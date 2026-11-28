@@ -45,5 +45,6 @@
 
 import './runtime.js'
 
+export * from './browser-guard.js'
 export { runCli } from './cli.js'
 export * from './provider.js'
