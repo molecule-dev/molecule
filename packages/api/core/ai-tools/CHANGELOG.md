@@ -1,5 +1,11 @@
 # @molecule/api-ai-tools
 
+## 2.2.3
+
+### Patch Changes
+
+- `parseCheckProblem` returns `null`, not an empty string, for a parse check that failed without printing anything.
+
 ## 2.2.2
 
 ### Patch Changes

@@ -1,5 +1,11 @@
 # @molecule/eslint-config
 
+## 1.3.0
+
+### Minor Changes
+
+- Report a `beforeEach` or `beforeAll` callback that returns a mock, which Vitest calls as the hook's teardown, in test files; the autofix moves the call into a block body.
+
 ## 1.2.0
 
 ### Minor Changes
