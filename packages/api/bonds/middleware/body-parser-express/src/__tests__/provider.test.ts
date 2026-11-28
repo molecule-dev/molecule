@@ -3,23 +3,28 @@
  * request size limits added to `express.json()` and `busboy`.
  */
 
+import type { EventEmitter } from 'node:events'
+
+import type { BusboyConfig } from 'busboy'
+import type express from 'express'
+
+import type { JsonParserOptions } from '@molecule/api-middleware-body-parser'
+
 const { mockJsonFactory, mockBusboy, captured } = await vi.hoisted(async () => {
-  const { EventEmitter } = await import('node:events')
+  const { EventEmitter: NodeEventEmitter } = await import('node:events')
   /**
    * Mutable container so factory-captured options survive across the module
    * boundary (vi.hoisted returns by value for primitives).
    */
   const captured: {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    jsonOptions: any
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    busboyOptions: any
-  } = { jsonOptions: null, busboyOptions: null }
+    jsonOptions: JsonParserOptions | undefined
+    busboyOptions: BusboyConfig | undefined
+  } = { jsonOptions: undefined, busboyOptions: undefined }
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const mockJsonMiddleware = vi.fn((_req: any, _res: any, next: (err?: unknown) => void) => next())
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const mockJsonFactory = vi.fn((options: any) => {
+  const mockJsonMiddleware = vi.fn(
+    (_req: express.Request, _res: express.Response, next: express.NextFunction) => next(),
+  )
+  const mockJsonFactory = vi.fn((options?: JsonParserOptions) => {
     captured.jsonOptions = options
     return mockJsonMiddleware
   })
@@ -29,10 +34,9 @@ const { mockJsonFactory, mockBusboy, captured } = await vi.hoisted(async () => {
    * write/end calls `req.pipe()` makes on its destination and emits `finish`, so the full
    * urlEncodedParser flow completes.
    */
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const mockBusboy = vi.fn((config: any) => {
+  const mockBusboy = vi.fn((config: BusboyConfig) => {
     captured.busboyOptions = config
-    return Object.assign(new EventEmitter(), { write: () => true, end: () => undefined })
+    return Object.assign(new NodeEventEmitter(), { write: () => true, end: () => undefined })
   })
 
   return { mockJsonFactory, mockBusboy, captured }
@@ -67,18 +71,25 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { jsonParserFactory, provider } from '../provider.js'
 
+interface MockRequest {
+  headers: Record<string, string> | null
+  body?: unknown
+  on?: () => undefined
+  pipe?: <T extends EventEmitter>(dest: T) => T
+}
+
+const mockRes = {} as express.Response
+
 /**
  * A URL-encoded request whose pipe ends at once, as an empty body does.
  *
  * @param contentType - Its Content-Type.
  * @returns The request stand-in.
  */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const formRequest = (contentType: string): any => ({
+const formRequest = (contentType: string): MockRequest => ({
   headers: { 'content-type': contentType },
   on: () => undefined,
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  pipe: (dest: any) => {
+  pipe: <T extends EventEmitter>(dest: T): T => {
     process.nextTick(() => dest.emit('finish'))
     return dest
   },
@@ -96,32 +107,23 @@ describe('@molecule/api-middleware-body-parser-express', () => {
 
     it('should call next() for requests without multipart content-type', () => {
       const next = vi.fn()
-      provider(
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        { headers: { 'content-type': 'application/json' } } as any,
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        {} as any,
-        next,
-      )
+      const req: MockRequest = { headers: { 'content-type': 'application/json' } }
+      provider(req, mockRes, next)
       expect(next).toHaveBeenCalled()
     })
 
     it('should set req.body and call next for requests with null headers', () => {
       const next = vi.fn()
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const req = { headers: null } as any
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      provider(req, {} as any, next)
+      const req: MockRequest = { headers: null }
+      provider(req, mockRes, next)
       expect(req.body).toEqual({})
       expect(next).toHaveBeenCalled()
     })
 
     it("leaves a multipart body unread for the route's upload parser", () => {
       const next = vi.fn()
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const req = { headers: { 'content-type': 'multipart/form-data; boundary=x' } } as any
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      provider(req, {} as any, next)
+      const req: MockRequest = { headers: { 'content-type': 'multipart/form-data; boundary=x' } }
+      provider(req, mockRes, next)
       expect(next).toHaveBeenCalledWith()
       expect(req.body).toEqual({})
       expect(mockBusboy).not.toHaveBeenCalled()
@@ -133,18 +135,15 @@ describe('@molecule/api-middleware-body-parser-express', () => {
     ])('should route %s to busboy parser', async (contentType) => {
       const next = vi.fn()
       const req = formRequest(contentType)
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      provider(req, {} as any, next)
+      provider(req, mockRes, next)
       await vi.waitFor(() => expect(next).toHaveBeenCalled())
       expect(mockBusboy).toHaveBeenCalledWith(expect.objectContaining({ headers: req.headers }))
     })
 
     it('sets req.body to {} when the JSON parser read nothing', () => {
       const next = vi.fn()
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const req = { headers: { 'content-type': 'text/plain' } } as any
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      provider(req, {} as any, next)
+      const req: MockRequest = { headers: { 'content-type': 'text/plain' } }
+      provider(req, mockRes, next)
       expect(req.body).toEqual({})
       expect(next).toHaveBeenCalledWith(undefined)
     })
@@ -153,20 +152,19 @@ describe('@molecule/api-middleware-body-parser-express', () => {
   describe('JSON parser audit limits', () => {
     it('should set a 2MB limit on express.json()', () => {
       expect(captured.jsonOptions).toBeDefined()
-      expect(captured.jsonOptions.limit).toBe('2mb')
+      expect(captured.jsonOptions?.limit).toBe('2mb')
     })
 
     it('should include a verify function for rawBody support', () => {
       expect(captured.jsonOptions).toBeDefined()
-      expect(typeof captured.jsonOptions.verify).toBe('function')
+      expect(typeof captured.jsonOptions?.verify).toBe('function')
     })
   })
 
   describe('Busboy audit limits', () => {
     beforeEach(async () => {
       const next = vi.fn()
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      provider(formRequest('application/x-www-form-urlencoded'), {} as any, next)
+      provider(formRequest('application/x-www-form-urlencoded'), mockRes, next)
       await vi.waitFor(() => expect(next).toHaveBeenCalled())
     })
 
@@ -174,27 +172,27 @@ describe('@molecule/api-middleware-body-parser-express', () => {
       // busboy drops every field past its limit without a word, so 101 is passed: the parser sees
       // the 101st field and refuses the body (413) instead of passing on the first 100.
       expect(captured.busboyOptions).toBeDefined()
-      expect(captured.busboyOptions.limits.fields).toBe(101)
+      expect(captured.busboyOptions?.limits?.fields).toBe(101)
     })
 
     it('should set a files limit of 0 (no file uploads through body parser)', () => {
       expect(captured.busboyOptions).toBeDefined()
-      expect(captured.busboyOptions.limits.files).toBe(0)
+      expect(captured.busboyOptions?.limits?.files).toBe(0)
     })
 
     it('should set a fieldSize limit of 1MB (1024 * 1024)', () => {
       expect(captured.busboyOptions).toBeDefined()
-      expect(captured.busboyOptions.limits.fieldSize).toBe(1024 * 1024)
+      expect(captured.busboyOptions?.limits?.fieldSize).toBe(1024 * 1024)
     })
 
     it('should set a fileSize limit of 1024 bytes', () => {
       expect(captured.busboyOptions).toBeDefined()
-      expect(captured.busboyOptions.limits.fileSize).toBe(1024)
+      expect(captured.busboyOptions?.limits?.fileSize).toBe(1024)
     })
 
     it('should set a parts limit of 110', () => {
       expect(captured.busboyOptions).toBeDefined()
-      expect(captured.busboyOptions.limits.parts).toBe(110)
+      expect(captured.busboyOptions?.limits?.parts).toBe(110)
     })
   })
 
@@ -215,8 +213,7 @@ describe('@molecule/api-middleware-body-parser-express', () => {
     it('should call next when the created middleware is invoked', () => {
       const middleware = jsonParserFactory()
       const next = vi.fn()
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      middleware({} as any, {} as any, next)
+      middleware({}, mockRes, next)
       expect(next).toHaveBeenCalled()
     })
   })
