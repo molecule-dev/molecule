@@ -78,6 +78,12 @@
     "react": "^18.0.0 || ^19.0.0"
   },
   "peerDependenciesMeta": {
+    "@molecule/app-ai-chat": {
+      "optional": true
+    },
+    "@molecule/app-ai-models": {
+      "optional": true
+    },
     "@molecule/app-code-editor": {
       "optional": true
     },
@@ -85,6 +91,9 @@
       "optional": true
     },
     "@molecule/app-live-preview": {
+      "optional": true
+    },
+    "@molecule/app-push": {
       "optional": true
     },
     "@molecule/app-routing-next": {
@@ -99,6 +108,7 @@
     "@molecule/app-ai-models": "1.4.4",
     "@molecule/app-bonds-default-react": "3.1.0",
     "@molecule/app-i18n": "1.4.0",
+    "@molecule/app-push": "1.2.2",
     "@testing-library/dom": "10.4.2",
     "@testing-library/react": "16.3.3",
     "@types/node": "26.6.5",

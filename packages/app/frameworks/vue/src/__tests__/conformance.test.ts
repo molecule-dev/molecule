@@ -18,9 +18,15 @@ import {
   runBindingConformance,
 } from '@molecule/app-framework-conformance/bindings'
 
+import * as AiModels from '../ai-models.js'
+import * as Chat from '../chat/index.js'
 import * as VueBindings from '../index.js'
+import * as Push from '../push.js'
 import knownGaps from './conformance/known-gaps.json' with { type: 'json' }
 
-const vueBindingAdapter = createVueBindingAdapter({ exports: VueBindings, binding: VueBindings })
+const vueBindingAdapter = createVueBindingAdapter({
+  exports: { ...VueBindings, ...AiModels, ...Chat, ...Push },
+  binding: { ...VueBindings, ...Chat },
+})
 
 runBindingConformance(vueBindingAdapter, { knownGaps: knownGaps as BindingKnownGaps })

@@ -6,7 +6,6 @@
 
 import type { App, Component, Plugin } from 'vue'
 
-import type { ChatProvider } from '@molecule/app-ai-chat'
 import type { AuthClient } from '@molecule/app-auth'
 import type { EditorProvider } from '@molecule/app-code-editor'
 import type { HttpClient } from '@molecule/app-http'
@@ -23,7 +22,6 @@ import {
 import type { StorageProvider } from '@molecule/app-storage'
 import type { ThemeProvider } from '@molecule/app-theme'
 
-import { ChatKey } from './chat-context.js'
 import {
   AuthKey,
   EditorKey,
@@ -51,8 +49,6 @@ export interface MoleculePluginOptions {
   http?: HttpClient
   storage?: StorageProvider
   logger?: LoggerProvider
-  /** The AI chat provider `useChat` and `useChatProvider` use. */
-  chat?: ChatProvider
   /** The IDE workspace provider `useWorkspace` and `useWorkspaceProvider` use. */
   workspace?: WorkspaceProvider
   /** The code editor provider `useEditor` and `useEditorProvider` use. */
@@ -83,20 +79,8 @@ export interface MoleculePluginOptions {
  */
 export const moleculePlugin: Plugin<MoleculePluginOptions> = {
   install(app: App, options: MoleculePluginOptions = {}) {
-    const {
-      state,
-      auth,
-      theme,
-      router,
-      i18n,
-      http,
-      storage,
-      logger,
-      chat,
-      workspace,
-      editor,
-      preview,
-    } = options
+    const { state, auth, theme, router, i18n, http, storage, logger, workspace, editor, preview } =
+      options
 
     if (state) {
       app.provide(StateKey, state)
@@ -139,10 +123,6 @@ export const moleculePlugin: Plugin<MoleculePluginOptions> = {
 
     if (logger) {
       app.provide(LoggerKey, logger)
-    }
-
-    if (chat) {
-      app.provide(ChatKey, chat)
     }
 
     if (workspace) {

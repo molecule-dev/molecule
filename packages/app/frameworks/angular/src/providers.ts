@@ -29,7 +29,6 @@ import {
 import type { StorageProvider } from '@molecule/app-storage'
 import type { ThemeProvider } from '@molecule/app-theme'
 
-import { CHAT_PROVIDER } from './chat-context.js'
 import { provideDomPlacement } from './dom-placement.js'
 import { bumpLocaleVersion } from './i18n-reactive.js'
 import { ROUTED_VIEW } from './routed-view-token.js'
@@ -240,9 +239,6 @@ export function provideMolecule(config: MoleculeModuleConfig): EnvironmentProvid
   }
   if (config.logger) {
     providers.push({ provide: LOGGER_PROVIDER, useValue: config.logger })
-  }
-  if (config.chat) {
-    providers.push({ provide: CHAT_PROVIDER, useValue: config.chat })
   }
   if (config.workspace) {
     providers.push({ provide: WORKSPACE_PROVIDER, useValue: config.workspace })

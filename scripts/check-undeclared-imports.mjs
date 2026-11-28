@@ -321,6 +321,22 @@ export const OPTIONAL_PEERS_SUPPLIED_ELSEWHERE = {
   },
 }
 
+/** Feature peers loaded by the framework bindings through dedicated subpaths. */
+const optionalBindingFeatures = {
+  '@molecule/app-ai-chat': {
+    files: ['src/chat/index.ts'],
+    reason: 'Applications opting into chat import the binding’s ./chat entry.',
+  },
+  '@molecule/app-ai-models': {
+    files: ['src/ai-models.ts'],
+    reason: 'Applications opting into model selection import the binding’s ./ai-models entry.',
+  },
+  '@molecule/app-push': {
+    files: ['src/push.ts'],
+    reason: 'Applications opting into push notifications import the binding’s ./push entry.',
+  },
+}
+
 /**
  * Optional peers a package may load from named files only, by package name and peer. Each file is
  * an entry of its own (an `exports` subpath or condition) that only a consumer who has the peer loads. The
@@ -330,6 +346,10 @@ export const OPTIONAL_PEERS_SUPPLIED_ELSEWHERE = {
  * other file is still flagged.
  */
 export const OPTIONAL_PEER_ENTRY_FILES = {
+  '@molecule/app-react': optionalBindingFeatures,
+  '@molecule/app-solid': optionalBindingFeatures,
+  '@molecule/app-svelte': optionalBindingFeatures,
+  '@molecule/app-angular': optionalBindingFeatures,
   '@molecule/app-ui-react': {
     '@molecule/app-ui-react-native': {
       condition: 'react-native',
@@ -383,6 +403,7 @@ export const OPTIONAL_PEER_ENTRY_FILES = {
     },
   },
   '@molecule/app-vue': {
+    ...optionalBindingFeatures,
     vitest: {
       files: ['src/testing/setup.ts'],
       reason:

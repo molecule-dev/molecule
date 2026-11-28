@@ -29,7 +29,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import type { ChatEventHandler, ChatProvider, ChatStreamEvent } from '@molecule/app-ai-chat'
 
 import { resetChatStoresForTests, useChat } from '../chat.js'
-import { provideMolecule } from '../providers.js'
+import { provideChat } from '../chat-provider.js'
 
 /**
  * Scriptable mock chat provider: each sendMessage call shifts the next script
@@ -107,7 +107,7 @@ function renderChat(provider: ChatProvider): ReturnType<typeof useChat> {
     readonly chat = useChat({ endpoint: '/chat', projectId: 'proj-1', loadOnMount: false })
   }
 
-  const fixture = mount(ChatRetryProbeComponent, provideMolecule({ chat: provider }))
+  const fixture = mount(ChatRetryProbeComponent, provideChat(provider))
   return fixture.componentInstance.chat
 }
 

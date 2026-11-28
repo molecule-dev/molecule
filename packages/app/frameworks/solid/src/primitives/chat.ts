@@ -105,7 +105,7 @@ export function useChatProvider(): ChatProvider {
  * @returns Each state field as an accessor, and the chat controls.
  * @example
  * ```tsx
- * import { useChat } from '@molecule/app-solid/chat'
+ * import { useChat } from '@molecule/app-solid'
  *
  * function Chat(props: { conversationId: string }) {
  *   const chat = useChat(() => ({

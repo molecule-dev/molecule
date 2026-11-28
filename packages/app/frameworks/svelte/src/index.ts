@@ -154,8 +154,7 @@
  *   nothing until a target exists.
  *
  * Use `@molecule/app-svelte/chat`, `@molecule/app-svelte/ai-models`, and
- * `@molecule/app-svelte/push` for those features. The corresponding exports at the
- * package root are deprecated.
+ * `@molecule/app-svelte/push` for those features.
  *
  * @module
  */
@@ -164,9 +163,6 @@ export * from './components/index.js'
 export * from './content.js'
 export * from './context.js'
 export * from './hooks/index.js'
-export * from './legacy-ai-models.js'
-export * from './legacy-chat.js'
-export * from './legacy-push.js'
 export * from './link/index.js'
 export * from './providers/index.js'
 export * from './routed-view/index.js'

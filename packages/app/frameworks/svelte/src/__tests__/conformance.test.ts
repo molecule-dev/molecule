@@ -18,12 +18,15 @@ import {
   runBindingConformance,
 } from '@molecule/app-framework-conformance/bindings'
 
+import * as AiModels from '../ai-models.js'
+import * as Chat from '../chat/index.js'
 import * as SvelteBindings from '../index.js'
+import * as Push from '../push.js'
 import knownGaps from './conformance/known-gaps.json' with { type: 'json' }
 
 const svelteBindingAdapter = createSvelteBindingAdapter({
-  exports: SvelteBindings,
-  binding: SvelteBindings,
+  exports: { ...SvelteBindings, ...AiModels, ...Chat, ...Push },
+  binding: { ...SvelteBindings, ...Chat },
 })
 
 runBindingConformance(svelteBindingAdapter, { knownGaps: knownGaps as BindingKnownGaps })

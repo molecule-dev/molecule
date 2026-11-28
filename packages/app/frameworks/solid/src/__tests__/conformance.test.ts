@@ -26,12 +26,15 @@ import {
   runBindingConformance,
 } from '@molecule/app-framework-conformance/bindings'
 
+import * as AiModels from '../ai-models.js'
+import * as Chat from '../chat/index.js'
 import * as SolidBindings from '../index.js'
+import * as Push from '../push.js'
 import knownGaps from './conformance/known-gaps.json' with { type: 'json' }
 
 const solidBindingAdapter = createSolidBindingAdapter({
-  exports: SolidBindings,
-  binding: SolidBindings,
+  exports: { ...SolidBindings, ...AiModels, ...Chat, ...Push },
+  binding: { ...SolidBindings, ...Chat },
 })
 
 runBindingConformance(solidBindingAdapter, { knownGaps: knownGaps as BindingKnownGaps })

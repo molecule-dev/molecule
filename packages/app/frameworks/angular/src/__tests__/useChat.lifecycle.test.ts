@@ -43,7 +43,7 @@ import type {
 } from '@molecule/app-ai-chat'
 
 import { resetChatStoresForTests, useChat } from '../chat.js'
-import { provideMolecule } from '../providers.js'
+import { provideChat } from '../chat-provider.js'
 
 /**
  * A dropped-stream provider: `sendMessage` replays a script entry's events and
@@ -145,7 +145,7 @@ function renderChat(provider: ChatProvider): ReturnType<typeof useChat> {
     readonly chat = useChat({ endpoint: '/chat', projectId: 'proj-1', loadOnMount: false })
   }
 
-  const fixture = mount(ChatLifecycleProbeComponent, provideMolecule({ chat: provider }))
+  const fixture = mount(ChatLifecycleProbeComponent, provideChat(provider))
   return fixture.componentInstance.chat
 }
 

@@ -52,7 +52,7 @@
     "@molecule/app-filesystem": "^1.1.0",
     "@molecule/app-i18n": "^1.0.1",
     "@molecule/app-icons": "^1.0.1",
-    "@molecule/app-svelte": "^3.13.0",
+    "@molecule/app-svelte": "^3.13.0 || ^4.0.0",
     "@molecule/app-ui": "^1.16.0",
     "svelte": "^5.43.15"
   },

@@ -3,10 +3,11 @@
  * shipped source must be declared in its own package.json, or it breaks for
  * consumers on pnpm / Yarn PnP (npm workspaces hoist it and hide the gap).
  */
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 
+import semver from 'semver'
 import ts from 'typescript'
 import { describe, expect, it } from 'vitest'
 
@@ -547,5 +548,55 @@ describe('the fleet', () => {
     () => {
       expect(scanFleet()).toEqual([])
     },
+  )
+})
+
+describe('framework feature entry points', () => {
+  const peers = ['@molecule/app-ai-chat', '@molecule/app-ai-models', '@molecule/app-push']
+  const fleet =
+    process.env.MOL_BINDING_TEST_ROOT ?? join(import.meta.dirname, '../../packages/app/frameworks')
+
+  it('keeps React Native root exports consistent across its supported React bindings', () => {
+    const pkg = JSON.parse(readFileSync(join(fleet, 'react-native/package.json'), 'utf8'))
+    const range = pkg.peerDependencies['@molecule/app-react']
+    expect(semver.intersects(range, '4.x')).toBe(false)
+    expect(semver.intersects(range, '5.x')).toBe(true)
+  })
+
+  it.each(['react', 'vue', 'svelte', 'solid', 'angular'])(
+    '%s can load its root without chat, model selection or push',
+    (framework) => {
+      const dir = join(fleet, framework)
+      const pkg = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'))
+      const optional = Object.fromEntries(peers.map((peer) => [peer, { optional: true }]))
+      const src = join(dir, 'src')
+      const emit = emitOptionsFor(dir)
+      const imports = readdirSync(src, { recursive: true, encoding: 'utf8' })
+        .filter((file) => /\.(?:ts|tsx|svelte)$/.test(file) && !isTestFile(file))
+        .flatMap((file) => {
+          const pathname = join(src, file)
+          return loadTimeImports(readFileSync(pathname, 'utf8'), pathname, emit).map(
+            (specifier) => ({
+              specifier,
+              file: 'src/' + file,
+            }),
+          )
+        })
+
+      // Mark the peers optional even on a pre-migration checkout, so this check
+      // detects the root linkage that made marking them optional unsafe.
+      expect(
+        findOptionalPeersLoaded(
+          {
+            ...pkg,
+            peerDependenciesMeta: { ...pkg.peerDependenciesMeta, ...optional },
+          },
+          imports,
+        ),
+      ).toEqual([])
+      expect(pkg.peerDependenciesMeta).toMatchObject(optional)
+      expect(imports.some((item) => item.specifier === peers[0])).toBe(true)
+    },
+    30_000,
   )
 })

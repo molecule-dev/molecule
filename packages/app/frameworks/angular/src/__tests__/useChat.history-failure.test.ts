@@ -25,7 +25,7 @@ import type { ChatProvider } from '@molecule/app-ai-chat'
 import { setProvider as setLoggerProvider } from '@molecule/app-logger'
 
 import { resetChatStoresForTests, useChat } from '../chat.js'
-import { provideMolecule } from '../providers.js'
+import { provideChat } from '../chat-provider.js'
 import { createTestLogger, createTestLoggerProvider } from './helpers/test-providers.js'
 
 /**
@@ -88,7 +88,7 @@ describe('useChat history load failure', () => {
       readonly chat = useChat({ endpoint: '/chat', projectId: 'proj-1', loadOnMount: true })
     }
 
-    const fixture = mount(ChatHistoryProbeComponent, provideMolecule({ chat: provider }))
+    const fixture = mount(ChatHistoryProbeComponent, provideChat(provider))
     await new Promise((resolve) => setTimeout(resolve, 0))
 
     expect(loadHistory).toHaveBeenCalled()

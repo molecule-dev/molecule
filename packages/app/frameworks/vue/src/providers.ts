@@ -26,7 +26,6 @@ import {
 import type { StorageProvider as CoreStorageProvider } from '@molecule/app-storage'
 import type { ThemeProvider as CoreThemeProvider } from '@molecule/app-theme'
 
-import { ChatKey } from './chat-context.js'
 import {
   AuthKey,
   EditorKey,
@@ -323,7 +322,6 @@ export const MoleculeProvider = defineComponent<
         [HttpKey, props.http],
         [StorageKey, props.storage],
         [LoggerKey, props.logger],
-        [ChatKey, props.chat],
         [WorkspaceKey, props.workspace],
         [EditorKey, props.editor],
         [PreviewKey, props.preview],
@@ -350,7 +348,6 @@ export const MoleculeProvider = defineComponent<
       'http',
       'storage',
       'logger',
-      'chat',
       'workspace',
       'editor',
       'preview',

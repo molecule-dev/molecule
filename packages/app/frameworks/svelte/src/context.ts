@@ -25,7 +25,6 @@ import {
 import type { StorageProvider } from '@molecule/app-storage'
 import type { ThemeProvider } from '@molecule/app-theme'
 
-import { setChatContext } from './chat-context.js'
 import { type MaybeReadable, toReadable } from './hooks/maybe-readable.js'
 import { setRoutedViewContext } from './routed-view-context.js'
 import type { MoleculeConfig } from './types.js'
@@ -67,7 +66,7 @@ const PREVIEW_KEY = Symbol('molecule-preview')
  *
  * <slot />
  * ```
- * @param config - Provider instances to register (state, auth, theme, router, i18n, http, storage, logger, chat, workspace, editor, preview).
+ * @param config - Provider instances to register (state, auth, theme, router, i18n, http, storage, logger, workspace, editor, preview).
  */
 export function setMoleculeContext(config: MoleculeConfig): void {
   // A `state` option wins; otherwise the BONDED state provider, the singleton every
@@ -81,7 +80,6 @@ export function setMoleculeContext(config: MoleculeConfig): void {
   if (config.http) setContext(HTTP_KEY, config.http)
   if (config.storage) setContext(STORAGE_KEY, config.storage)
   if (config.logger) setContext(LOGGER_KEY, config.logger)
-  if (config.chat) setChatContext(config.chat)
   if (config.workspace) setContext(WORKSPACE_KEY, config.workspace)
   if (config.editor) setContext(EDITOR_KEY, config.editor)
   if (config.preview) setContext(PREVIEW_KEY, config.preview)

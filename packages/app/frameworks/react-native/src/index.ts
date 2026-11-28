@@ -1,7 +1,7 @@
 /**
  * React Native framework bindings for molecule.dev.
  *
- * Re-exports every hook and provider from `@molecule/app-react` (they are pure
+ * Re-exports the core hooks and providers from `@molecule/app-react` (they are pure
  * React — no DOM dependency) and adds RN-specific hooks: `useAppState`
  * (foreground/background), `useBackHandler` (Android back button),
  * `useKeyboardHeight`, and `useSafeArea`.
@@ -51,13 +51,12 @@
  *   styling requires the NativeWind setup (`@molecule/app-ui-nativewind`) — see that package's docs.
  *
  * Use `@molecule/app-react-native/chat`, `@molecule/app-react-native/ai-models`, and
- * `@molecule/app-react-native/push` for those features. The corresponding exports at the
- * package root are deprecated.
+ * `@molecule/app-react-native/push` for those features.
  *
  * @module
  */
 
-// Re-export everything from @molecule/app-react — all hooks are RN-compatible
+// React 5 exposes only core bindings at its root.
 export * from '@molecule/app-react'
 
 // RN-specific hooks

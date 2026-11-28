@@ -46,7 +46,7 @@ import type {
 } from '@molecule/app-ai-chat'
 
 import { resetChatStoresForTests, useChat } from '../chat.js'
-import { provideMolecule } from '../providers.js'
+import { provideChat } from '../chat-provider.js'
 
 const task: BackgroundTaskState = {
   id: 'summary-1',
@@ -115,7 +115,7 @@ function mountChat(
   }
   TestBed.configureTestingModule({
     imports: [ChatProgressQueueProbeComponent],
-    providers: [provideZonelessChangeDetection(), provideMolecule({ chat: provider })],
+    providers: [provideZonelessChangeDetection(), provideChat(provider)],
   })
   const fixture = TestBed.createComponent(ChatProgressQueueProbeComponent)
   fixture.detectChanges()

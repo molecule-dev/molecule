@@ -7,7 +7,6 @@
 import type { Component, Snippet } from 'svelte'
 import type { Readable, Writable } from 'svelte/store'
 
-import type { ChatProvider } from '@molecule/app-ai-chat'
 import type { AuthClient, AuthState } from '@molecule/app-auth'
 import type { EditorProvider } from '@molecule/app-code-editor'
 import type { FormController, FormOptions, FormResetOptions } from '@molecule/app-forms'
@@ -39,8 +38,6 @@ export interface MoleculeConfig {
   http?: HttpClient
   storage?: StorageProvider
   logger?: LoggerProvider
-  /** The AI chat provider useChat and useChatProvider use. */
-  chat?: ChatProvider
   /** The IDE workspace provider useWorkspace and useWorkspaceProvider use. */
   workspace?: WorkspaceProvider
   /** The code editor provider useEditor and useEditorProvider use. */

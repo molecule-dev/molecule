@@ -267,7 +267,6 @@ describe('MoleculeProvider', () => {
     ['http', reader(HttpContext)],
     ['storage', reader(StorageContext)],
     ['logger', reader(LoggerContext)],
-    ['chat', reader(ChatContext)],
     ['workspace', reader(WorkspaceContext)],
     ['editor', reader(EditorContext)],
     ['preview', reader(PreviewContext)],

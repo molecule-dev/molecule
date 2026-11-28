@@ -32,7 +32,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 import type { ChatEventHandler, ChatProvider } from '@molecule/app-ai-chat'
 
 import { resetChatStoresForTests, useChat } from '../chat.js'
-import { provideMolecule } from '../providers.js'
+import { provideChat } from '../chat-provider.js'
 
 /**
  * Mounts one probe component under the given providers and renders it once.
@@ -121,7 +121,7 @@ describe('useChat conversation switch during a stream', () => {
         loadHistory: vi.fn<ChatProvider['loadHistory']>(async () => []),
       }
       activeSwitchLoadOnMount = loadOnMount
-      const fixture = mount(ChatSwitchProbeComponent, provideMolecule({ chat: provider }))
+      const fixture = mount(ChatSwitchProbeComponent, provideChat(provider))
       const chat = fixture.componentInstance.chat
 
       void chat.sendMessage('in conversation a')
@@ -178,7 +178,7 @@ describe('useChat conversation switch when the old stream drops', () => {
           : [],
       ),
     }
-    const fixture = mount(ChatSwitchProbeComponent, provideMolecule({ chat: provider }))
+    const fixture = mount(ChatSwitchProbeComponent, provideChat(provider))
     const chat = fixture.componentInstance.chat
     void chat.sendMessage('in conversation a')
     await flush()

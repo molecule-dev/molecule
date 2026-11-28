@@ -43,7 +43,7 @@
   "peerDependencies": {
     "@molecule/app-audio": "^1.0.0",
     "@molecule/app-logger": "^1.0.0",
-    "@molecule/app-react": "^4.13.0",
+    "@molecule/app-react": "^4.13.0 || ^5.0.0",
     "@molecule/app-ui": "^1.16.0",
     "@molecule/app-ui-react": "^4.14.0",
     "react": "^18.0.0 || ^19.0.0"

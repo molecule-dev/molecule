@@ -5,7 +5,6 @@
  * @module
  */
 
-import { setChatContext } from '../chat-context.js'
 import {
   setAuthContext,
   setEditorContext,
@@ -37,7 +36,6 @@ export function setServiceContexts(services: MoleculeConfig): void {
   if (services.http) setHttpContext(services.http)
   if (services.storage) setStorageContext(services.storage)
   if (services.logger) setLoggerContext(services.logger)
-  if (services.chat) setChatContext(services.chat)
   if (services.workspace) setWorkspaceContext(services.workspace)
   if (services.editor) setEditorContext(services.editor)
   if (services.preview) setPreviewContext(services.preview)
@@ -81,7 +79,6 @@ export function servicesKey(services: MoleculeConfig): string {
     services.http,
     services.storage,
     services.logger,
-    services.chat,
     services.workspace,
     services.editor,
     services.preview,

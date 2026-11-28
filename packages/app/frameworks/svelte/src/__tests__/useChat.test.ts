@@ -25,7 +25,7 @@ import type {
   ChatStreamEvent,
 } from '@molecule/app-ai-chat'
 
-import { setMoleculeContext } from '../context.js'
+import { setChatContext } from '../chat-context.js'
 import {
   convergeHistory,
   localOnlyMessages,
@@ -204,7 +204,7 @@ function renderChat(
   svelteLifecycle.contextStore.clear()
   svelteLifecycle.mountCallbacks.length = 0
   svelteLifecycle.destroyCallbacks.length = 0
-  setMoleculeContext({ chat: provider })
+  setChatContext(provider)
   const chat = useChat(options)
   const cleanups: Array<() => void> = []
   for (const callback of svelteLifecycle.mountCallbacks.splice(0)) {

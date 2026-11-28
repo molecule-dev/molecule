@@ -21,7 +21,6 @@ import {
 import type { StorageProvider as CoreStorageProvider } from '@molecule/app-storage'
 import type { ThemeProvider as CoreThemeProvider } from '@molecule/app-theme'
 
-import { ChatContext } from './chat-context.js'
 import {
   AuthContext,
   EditorContext,
@@ -351,7 +350,6 @@ export function MoleculeProvider(
       http: s.http,
       storage: s.storage,
       logger: s.logger,
-      chat: s.chat,
       workspace: s.workspace,
       editor: s.editor,
       preview: s.preview,
@@ -383,7 +381,6 @@ export function MoleculeProvider(
           })
       }
 
-      render = wrap(ChatContext, s.chat, render)
       render = wrap(PreviewContext, s.preview, render)
       render = wrap(EditorContext, s.editor, render)
       render = wrap(WorkspaceContext, s.workspace, render)

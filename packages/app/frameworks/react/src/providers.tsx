@@ -14,7 +14,6 @@ import {
   hasProvider as hasStateProvider,
 } from '@molecule/app-state'
 
-import { ChatContext } from './chat-context.js'
 import {
   AuthContext,
   EditorContext,
@@ -322,7 +321,6 @@ export function MoleculeProvider({
   http,
   storage,
   logger,
-  chat,
   workspace,
   editor,
   preview,
@@ -348,10 +346,6 @@ export function MoleculeProvider({
 
   if (workspace) {
     result = <WorkspaceContext.Provider value={workspace}>{result}</WorkspaceContext.Provider>
-  }
-
-  if (chat) {
-    result = <ChatContext.Provider value={chat}>{result}</ChatContext.Provider>
   }
 
   if (logger) {

@@ -45,7 +45,7 @@
   },
   "peerDependencies": {
     "@molecule/app-oauth-logos-solid": "^1.0.0",
-    "@molecule/app-solid": "^3.5.0",
+    "@molecule/app-solid": "^3.5.0 || ^4.0.0",
     "@molecule/app-ui": "^1.0.1",
     "solid-js": "^1.8.0"
   },

@@ -20,7 +20,7 @@ import type { ChatProvider } from '@molecule/app-ai-chat'
 import type { Logger, LoggerProvider } from '@molecule/app-logger'
 import { setProvider as setLoggerProvider } from '@molecule/app-logger'
 
-import { setMoleculeContext } from '../context.js'
+import { setChatContext } from '../chat-context.js'
 import { resetChatStoresForTests, useChat, type UseChatOptions } from '../stores/chat.js'
 
 const svelteLifecycle = vi.hoisted(() => ({
@@ -57,7 +57,7 @@ function renderChat(provider: ChatProvider, options: UseChatOptions) {
   svelteLifecycle.contextStore.clear()
   svelteLifecycle.mountCallbacks.length = 0
   svelteLifecycle.destroyCallbacks.length = 0
-  setMoleculeContext({ chat: provider })
+  setChatContext(provider)
   const chat = useChat(options)
   for (const callback of svelteLifecycle.mountCallbacks.splice(0)) callback()
   stops.push(() => {

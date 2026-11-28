@@ -4,7 +4,6 @@
  * @module
  */
 
-import type { ChatProvider } from '@molecule/app-ai-chat'
 import type { AuthClient, AuthState } from '@molecule/app-auth'
 import type { EditorProvider } from '@molecule/app-code-editor'
 import type { FormController, FormOptions, FormResetOptions } from '@molecule/app-forms'
@@ -49,8 +48,6 @@ export interface MoleculeModuleConfig {
   http?: HttpClient
   storage?: StorageProvider
   logger?: LoggerProvider
-  /** The AI chat provider useChat and useChatProvider use. */
-  chat?: ChatProvider
   /** The IDE workspace provider useWorkspace and useWorkspaceProvider use. */
   workspace?: WorkspaceProvider
   /** The code editor provider useEditor and useEditorProvider use. */
@@ -71,7 +68,6 @@ export interface MoleculeTokens {
   HTTP_CLIENT: symbol
   STORAGE_PROVIDER: symbol
   LOGGER_PROVIDER: symbol
-  CHAT_PROVIDER: symbol
   WORKSPACE_PROVIDER: symbol
   EDITOR_PROVIDER: symbol
   PREVIEW_PROVIDER: symbol

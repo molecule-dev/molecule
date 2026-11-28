@@ -51,7 +51,7 @@ import {
   type UseChatOptions,
   type UseChatResult,
 } from '../chat.js'
-import { provideMolecule } from '../providers.js'
+import { provideChat } from '../chat-provider.js'
 
 // ── Mock provider factory ─────────────────────────────────────────────────
 
@@ -261,7 +261,7 @@ function mount<P extends ChatProbe>(
 ): ComponentFixture<P> {
   TestBed.configureTestingModule({
     imports: [component],
-    providers: [provideZonelessChangeDetection(), provideMolecule({ chat: provider })],
+    providers: [provideZonelessChangeDetection(), provideChat(provider)],
   })
   const fixture = TestBed.createComponent(component)
   fixture.detectChanges()

@@ -69,6 +69,12 @@
     "rxjs": "^7.8.0"
   },
   "peerDependenciesMeta": {
+    "@molecule/app-ai-chat": {
+      "optional": true
+    },
+    "@molecule/app-ai-models": {
+      "optional": true
+    },
     "@molecule/app-code-editor": {
       "optional": true
     },
@@ -76,6 +82,9 @@
       "optional": true
     },
     "@molecule/app-live-preview": {
+      "optional": true
+    },
+    "@molecule/app-push": {
       "optional": true
     },
     "@molecule/app-routing-angular-router": {
@@ -90,6 +99,7 @@
     "@molecule/app-ai-chat": "1.8.1",
     "@molecule/app-ai-models": "1.4.4",
     "@molecule/app-framework-conformance": "0.0.0",
+    "@molecule/app-push": "1.2.2",
     "@molecule/app-utilities": "1.0.7",
     "@types/node": "26.6.5",
     "rxjs": "7.8.2",

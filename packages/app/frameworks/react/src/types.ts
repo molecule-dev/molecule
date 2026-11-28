@@ -6,7 +6,6 @@
 
 import type { ComponentType, ReactNode } from 'react'
 
-import type { ChatProvider } from '@molecule/app-ai-chat'
 import type { AuthClient, AuthState, RegisterExtraShape } from '@molecule/app-auth'
 import type {
   DiffFile,
@@ -178,7 +177,6 @@ export interface MoleculeProviderProps extends ProviderProps {
   http?: HttpClient
   storage?: StorageProvider
   logger?: LoggerProvider
-  chat?: ChatProvider
   workspace?: WorkspaceProvider
   editor?: EditorProvider
   preview?: PreviewProvider

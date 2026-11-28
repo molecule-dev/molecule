@@ -76,7 +76,7 @@ export interface UsePushOptions {
  * @example
  * ```svelte
  * <script>
- *   import { usePush } from '@molecule/app-svelte/push'
+ *   import { usePush } from '@molecule/app-svelte'
  *   const { permission, requestPermission, register } = usePush({ checkOnMount: true })
  * </script>
  *

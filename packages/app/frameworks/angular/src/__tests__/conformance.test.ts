@@ -18,12 +18,15 @@ import {
   runBindingConformance,
 } from '@molecule/app-framework-conformance/bindings'
 
+import * as AiModels from '../ai-models.js'
+import * as Chat from '../chat/index.js'
 import * as AngularBindings from '../index.js'
+import * as Push from '../push.js'
 import knownGaps from './conformance/known-gaps.json' with { type: 'json' }
 
 const angularBindingAdapter = createAngularBindingAdapter({
-  exports: AngularBindings,
-  binding: AngularBindings,
+  exports: { ...AngularBindings, ...AiModels, ...Chat, ...Push },
+  binding: { ...AngularBindings, ...Chat },
 })
 
 runBindingConformance(angularBindingAdapter, { knownGaps: knownGaps as BindingKnownGaps })

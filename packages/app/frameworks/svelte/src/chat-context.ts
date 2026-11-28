@@ -14,7 +14,7 @@ export function setChatContext(provider: ChatProvider): void {
 }
 
 /**
- * Gets the AI chat provider from Svelte context (`setMoleculeContext({ chat })`).
+ * Gets the AI chat provider from Svelte context.
  * @returns The chat provider instance.
  * @throws {Error} If no chat provider has been set in context.
  */

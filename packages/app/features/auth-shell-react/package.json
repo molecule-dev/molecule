@@ -36,7 +36,7 @@
   },
   "peerDependencies": {
     "@molecule/app-logger": "^1.0.1",
-    "@molecule/app-react": "^4.13.0",
+    "@molecule/app-react": "^4.13.0 || ^5.0.0",
     "@molecule/app-storage": "^1.0.1",
     "@molecule/app-ui": "^1.9.0",
     "@molecule/app-ui-react": "^4.7.0",
