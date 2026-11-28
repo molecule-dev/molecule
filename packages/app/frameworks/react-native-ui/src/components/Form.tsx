@@ -7,8 +7,11 @@
 import React from 'react'
 import { Text, View } from 'react-native'
 
+import { isReactNode } from '@molecule/app-react-ui-kit-components/helpers'
 import type { BaseProps, FormFieldProps, FormProps } from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
+
+import { splitClasses, wrapStrings } from '../elements/inherited.js'
 
 /** Local label props (not exported from `@molecule/app-ui`). */
 interface LabelProps extends BaseProps {
@@ -57,14 +60,16 @@ export const FormField: React.FC<FormFieldProps> = ({
   className,
 }) => {
   const cm = getClassMap()
+  const classes = cm.cn(cm.inputWrapper, cm.sp('mb', 4), className)
+  const text = splitClasses(classes, '').text
   return (
-    <View className={cm.cn(cm.formField, className)}>
+    <View className={classes}>
       {!!label && (
-        <Text className={cm.cn(cm.labelBlock, cm.label({ required: !!required }))}>
+        <Text className={cm.cn(cm.label({ required: !!required }), cm.labelBlock)}>
           {label as React.ReactNode}
         </Text>
       )}
-      <View className={cm.formFieldWrapper}>{children as React.ReactNode}</View>
+      {wrapStrings(isReactNode(children) ? children : undefined, text)}
       {!!error && typeof error === 'string' && <Text className={cm.formError}>{error}</Text>}
       {!!hint && !error && <Text className={cm.formHint}>{hint as React.ReactNode}</Text>}
     </View>

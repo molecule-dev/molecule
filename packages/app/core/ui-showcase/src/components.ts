@@ -12,6 +12,7 @@ import type { ComponentShowcase } from './types.js'
 
 const COLORS = ['primary', 'secondary', 'success', 'warning', 'error', 'info'] as const
 const SIZES = ['xs', 'sm', 'md', 'lg', 'xl'] as const
+const DOM_FRAMEWORKS = ['react', 'vue', 'svelte', 'solid', 'angular'] as const
 
 /**
  * Full showcase specification for all molecule UI components.
@@ -256,5 +257,212 @@ export const showcaseComponents: ComponentShowcase[] = [
       orientation: ['horizontal', 'vertical'],
     },
     children: false,
+  },
+
+  // ── Card Sub-Components ──────────────────────────────────────────────
+
+  {
+    name: 'CardHeader',
+    propMatrix: {},
+    children: 'Card Header',
+  },
+  {
+    name: 'CardTitle',
+    propMatrix: {},
+    children: 'Card Title',
+  },
+  {
+    name: 'CardDescription',
+    propMatrix: {},
+    children: 'Card description text.',
+  },
+  {
+    name: 'CardContent',
+    propMatrix: {},
+    children: 'Card body content.',
+  },
+  {
+    name: 'CardFooter',
+    propMatrix: {},
+    children: 'Card Footer',
+  },
+
+  // ── Layout Primitives ────────────────────────────────────────────────
+
+  {
+    name: 'Container',
+    propMatrix: {
+      maxWidth: ['sm', 'md', 'lg'],
+      centered: [false, true],
+    },
+    children: 'Container content',
+  },
+  {
+    name: 'Flex',
+    propMatrix: {
+      direction: ['row', 'column'],
+      gap: ['sm', 'md'],
+    },
+    children: 'Flex content',
+  },
+  {
+    name: 'Grid',
+    propMatrix: {
+      columns: [2, 3],
+      gap: ['sm', 'md'],
+    },
+    children: 'Grid item',
+  },
+  {
+    name: 'Spacer',
+    propMatrix: {
+      size: ['sm', 'md', 'lg'],
+      horizontal: [false, true],
+    },
+    children: false,
+  },
+
+  // ── Form Primitives ──────────────────────────────────────────────────
+
+  {
+    name: 'Label',
+    propMatrix: {
+      required: [false, true],
+    },
+    children: 'Field Label',
+  },
+  {
+    name: 'FormField',
+    propMatrix: {
+      required: [false, true],
+      error: ['', 'This field is required'],
+    },
+    defaultProps: { label: 'Email', hint: 'We never share your email.' },
+    children: 'Field control',
+  },
+  {
+    name: 'FileField',
+    propMatrix: {
+      disabled: [false, true],
+    },
+    children: 'Choose file',
+  },
+
+  // ── Skeleton & Dropdown Parts ────────────────────────────────────────
+
+  {
+    name: 'SkeletonCircle',
+    propMatrix: {
+      size: [24, 40, 56],
+    },
+    children: false,
+  },
+  {
+    name: 'SkeletonText',
+    propMatrix: {
+      lines: [2, 3, 4],
+    },
+    children: false,
+  },
+  {
+    name: 'DropdownLabel',
+    propMatrix: {},
+    children: 'Section Label',
+  },
+  {
+    name: 'DropdownSeparator',
+    propMatrix: {},
+    children: false,
+  },
+
+  // ── DOM Kit Components ───────────────────────────────────────────────
+
+  {
+    name: 'EmptyState',
+    propMatrix: {},
+    defaultProps: {
+      title: 'No items yet',
+      description: 'Create your first item to get started.',
+    },
+    children: false,
+    frameworks: DOM_FRAMEWORKS,
+  },
+  {
+    name: 'FloatingInput',
+    propMatrix: {
+      disabled: [false, true],
+    },
+    defaultProps: {
+      placeholder: 'Email address',
+      defaultValue: 'user@example.com',
+    },
+    children: false,
+    frameworks: DOM_FRAMEWORKS,
+  },
+  {
+    name: 'Icon',
+    propMatrix: {
+      name: ['check', 'search', 'trash', 'settings'],
+      size: [16, 20, 24],
+    },
+    children: false,
+    frameworks: DOM_FRAMEWORKS,
+  },
+  {
+    name: 'PageHeader',
+    propMatrix: {},
+    defaultProps: {
+      title: 'Projects',
+      description: 'Manage your workspace projects.',
+      breadcrumbs: [{ label: 'Home' }, { label: 'Projects' }],
+    },
+    children: false,
+    frameworks: DOM_FRAMEWORKS,
+  },
+  {
+    name: 'PageShell',
+    propMatrix: {
+      sidebarCollapsed: [false, true],
+    },
+    children: 'Main workspace content',
+    frameworks: DOM_FRAMEWORKS,
+  },
+  {
+    name: 'LoadErrorBanner',
+    propMatrix: {},
+    defaultProps: {
+      message: 'Could not load records.',
+      onRetry: () => {},
+    },
+    children: false,
+    frameworks: DOM_FRAMEWORKS,
+  },
+  {
+    name: 'OptimisticToggleButton',
+    propMatrix: {
+      value: [false, true],
+      variant: ['solid', 'outline'],
+    },
+    defaultProps: {
+      activeLabel: 'Unstar',
+      inactiveLabel: 'Star',
+      commit: async (next: boolean) => next,
+    },
+    children: false,
+    frameworks: DOM_FRAMEWORKS,
+  },
+  {
+    name: 'ConfirmButton',
+    propMatrix: {
+      variant: ['solid', 'outline'],
+      color: ['primary', 'error'],
+    },
+    defaultProps: {
+      label: 'Delete',
+      confirmLabel: 'Confirm?',
+      onConfirm: () => {},
+    },
+    children: false,
+    frameworks: DOM_FRAMEWORKS,
   },
 ]

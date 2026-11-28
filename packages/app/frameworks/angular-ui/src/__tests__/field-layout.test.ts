@@ -195,4 +195,16 @@ describe('wrappers that are not closed controls keep their own classes', () => {
     expect(classesOf(host)).toEqual(sorted(cm.floatingInputWrapper))
     for (const token of sorted(cm.formFieldWrapper)) expect(classesOf(host)).not.toContain(token)
   })
+
+  it('FloatingInput forwards bound [disabled] and [required] inputs to the native input', async () => {
+    const root = await mount(
+      '<span mol-floating-input placeholder="Email" [disabled]="true" [required]="true" type="email" name="email"></span>',
+      [FloatingInput],
+    )
+    const input = root.querySelector('input') as HTMLInputElement
+    expect(input.disabled).toBe(true)
+    expect(input.required).toBe(true)
+    expect(input.type).toBe('email')
+    expect(input.name).toBe('email')
+  })
 })

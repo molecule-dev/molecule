@@ -36,6 +36,10 @@ import { adoptHostDataMolId, moveRestAttributes } from '../utilities/rest-attrs.
   selector: 'span[mol-floating-input]',
   standalone: true,
   inputs: [
+    'type',
+    'name',
+    'disabled',
+    'required',
     'placeholder',
     'className',
     'value',
@@ -51,8 +55,12 @@ import { adoptHostDataMolId, moveRestAttributes } from '../utilities/rest-attrs.
     '[class]': 'cm().floatingInputWrapper',
   },
   template: `<input
+      [attr.type]="type ?? null"
+      [attr.name]="name ?? null"
       [attr.id]="inputId()"
       [attr.placeholder]="placeholder"
+      [disabled]="isDisabled()"
+      [attr.required]="isRequired() ? '' : null"
       [class]="classes()"
       [attr.value]="currentValue()"
       [attr.data-mol-id]="molId()"
@@ -70,6 +78,14 @@ import { adoptHostDataMolId, moveRestAttributes } from '../utilities/rest-attrs.
 export class FloatingInput
   implements OnInit, AfterViewInit, AfterViewChecked, HasElement<HTMLInputElement>
 {
+  /** Input type attribute. */
+  type?: string
+  /** Form field name attribute. */
+  name?: string
+  /** Whether the input is disabled (accepts boolean binding or static HTML attribute). */
+  disabled?: boolean | ''
+  /** Whether the input is required (accepts boolean binding or static HTML attribute). */
+  required?: boolean | ''
   /** Placeholder text, also rendered as the floating label. */
   placeholder?: string
   /** Extra classes joined onto the input classes. */
@@ -141,6 +157,16 @@ export class FloatingInput
    */
   molId(): string | undefined {
     return this.automationId ?? this.dataMolId ?? this.externalMolId
+  }
+
+  /** Whether the input is disabled (handles `[disabled]="true"` and static `disabled`). */
+  isDisabled(): boolean {
+    return this.disabled === true || this.disabled === ''
+  }
+
+  /** Whether the input is required (handles `[required]="true"` and static `required`). */
+  isRequired(): boolean {
+    return this.required === true || this.required === ''
   }
 
   /**

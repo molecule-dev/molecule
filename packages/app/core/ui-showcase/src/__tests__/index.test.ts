@@ -73,9 +73,45 @@ describe('@molecule/app-ui-showcase', () => {
         'Toast',
         'Card',
         'Separator',
+        'CardHeader',
+        'CardTitle',
+        'CardDescription',
+        'CardContent',
+        'CardFooter',
+        'Container',
+        'Flex',
+        'Grid',
+        'Spacer',
+        'Label',
+        'FormField',
+        'FileField',
+        'SkeletonCircle',
+        'SkeletonText',
+        'DropdownLabel',
+        'DropdownSeparator',
+        'EmptyState',
+        'FloatingInput',
+        'Icon',
+        'PageHeader',
+        'PageShell',
+        'LoadErrorBanner',
+        'OptimisticToggleButton',
+        'ConfirmButton',
       ]
       for (const name of expected) {
         expect(names.has(name), `Missing showcase for ${name}`).toBe(true)
+      }
+    })
+
+    it('frameworks, when provided, is a non-empty array of strings', () => {
+      for (const entry of showcaseComponents) {
+        if (entry.frameworks !== undefined) {
+          expect(Array.isArray(entry.frameworks)).toBe(true)
+          expect(entry.frameworks.length).toBeGreaterThan(0)
+          for (const fw of entry.frameworks) {
+            expect(typeof fw).toBe('string')
+          }
+        }
       }
     })
 

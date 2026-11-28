@@ -36,4 +36,10 @@ export interface ComponentShowcase {
    * don't accept children (e.g., Spinner, Separator).
    */
   children?: string | false
+
+  /**
+   * Frameworks that export and render this component. Omit when every
+   * showcase framework (including `react-native-web`) renders it.
+   */
+  frameworks?: readonly string[]
 }

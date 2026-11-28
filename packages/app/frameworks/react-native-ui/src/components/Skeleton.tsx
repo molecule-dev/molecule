@@ -85,9 +85,16 @@ export const SkeletonText: React.FC<{
 }> = ({ lines = 3, className, testId }) => {
   const cm = getClassMap()
   return (
-    <View className={cm.cn(cm.skeletonTextContainer, className)} testID={testId}>
+    <View
+      className={cm.cn(
+        cm.skeletonTextContainer,
+        cm.flex({ direction: 'col', gap: 'sm' }),
+        className,
+      )}
+      testID={testId}
+    >
       {Array.from({ length: lines }, (_, i) => (
-        <Skeleton key={i} height={12} width={i === lines - 1 ? '75%' : '100%'} />
+        <Skeleton key={i} height={16} width={i === lines - 1 ? '60%' : '100%'} />
       ))}
     </View>
   )
