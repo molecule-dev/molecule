@@ -436,6 +436,35 @@ it('hit-tests hover at the canvas using the view box, leaving touch and keyboard
   expect(click).toHaveBeenCalledTimes(2)
 })
 
+it('hit-tests a percentage rectangle using its measured native bounds', () => {
+  const { Svg, Rect } = nativeElements
+  const enter = vi.fn()
+  const getBBox = vi.fn(() => ({ x: 10, y: 20, width: 50, height: 30 }))
+  rect.mockImplementation(({ children, ref }) => {
+    useImperativeHandle(ref, () => ({ measure: () => undefined, getBBox }), [])
+    return children
+  })
+  act(() =>
+    root.render(
+      <Svg width={300} height={100} viewBox="10 20 100 100">
+        <Rect x={10} y={20} width="50%" height="30%" onMouseEnter={enter} />
+      </Svg>,
+    ),
+  )
+  const canvas = host.mock.lastCall?.[0]
+  expect(canvas?.onPointerMoveCapture).toBeTypeOf('function')
+  act(() => canvas?.onPointerMoveCapture?.(pointer(181, 25)))
+  expect(enter).not.toHaveBeenCalled()
+  act(() => canvas?.onPointerMoveCapture?.(pointer(179, 25)))
+  expect(enter).toHaveBeenCalledOnce()
+  expect(getBBox).toHaveBeenCalledWith({
+    fill: true,
+    stroke: false,
+    markers: false,
+    clipped: false,
+  })
+})
+
 it('measures the viewport through the native scroll wrapper for a viewport observer', async () => {
   const measureInWindow = vi.fn()
   const wrapper = {

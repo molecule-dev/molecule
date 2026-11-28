@@ -3,6 +3,9 @@ import type { AudioRecorderTranslations } from './types.js'
 /** AudioRecorder translations for lt. */
 export const lt: Partial<AudioRecorderTranslations> = {
   'audioRecorder.unsupported': 'Garso įrašymas šioje naršyklėje nepalaikomas',
+  'audioRecorder.unsupportedDevice': 'Garso įrašymas šiame įrenginyje nepalaikomas',
+  'audioRecorder.missingProvider':
+    'Sukonfigūruokite garso įrašymą funkcijoje setupProviders(). Importuokite provider iš {{bond}} ir iškvieskite setProvider(provider) iš {{core}} setupProviders() funkcijoje.',
   'audioRecorder.error': 'Įrašyti nepavyko. Bandykite dar kartą.',
   'audioRecorder.permissionDenied':
     'Mikrofono leidimas atmestas. Suteikite prieigą ir bandykite dar kartą.',

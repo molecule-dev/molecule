@@ -7,6 +7,7 @@
     "src/__tests__/http-error-instanceof.test.ts",
     "src/__tests__/method-union.test.ts",
     "src/__tests__/response-type.test.ts",
+    "src/__tests__/streaming.test.ts",
     "src/__tests__/index.test.ts"
   ],
   "exclude": [

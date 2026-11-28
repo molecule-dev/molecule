@@ -41,7 +41,8 @@
   "peerDependencies": {
     "@molecule/app-audio": "^1.0.0",
     "@molecule/app-logger": "^1.0.0",
-    "expo-audio": "0.4.9"
+    "expo-audio": "0.4.9",
+    "react-native": "0.79.6"
   },
   "devDependencies": {
     "@molecule/app-audio": "1.0.3",

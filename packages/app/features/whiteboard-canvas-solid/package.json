@@ -47,7 +47,7 @@
     "access": "public"
   },
   "peerDependencies": {
-    "@molecule/app-feature-canvas-solid": "^1.0.0",
+"@molecule/app-feature-canvas-solid": "^1.2.0",
     "@molecule/app-solid": "^3.5.0 || ^4.0.0",
     "@molecule/app-ui": "^1.0.1",
     "@molecule/app-ui-solid": "^1.1.0",
@@ -67,5 +67,8 @@
     "typescript": "6.0.3",
     "vite-plugin-solid": "2.11.15",
     "vitest": "4.1.12"
+  },
+  "dependencies": {
+    "@molecule/app-canvas-logic": "1.0.0"
   }
 }

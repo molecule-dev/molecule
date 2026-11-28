@@ -9,6 +9,18 @@ export default defineConfig({
   // Follow the native entry points without activating native exports in Vitest's own dependencies.
   resolve: {
     alias: [
+      {
+        find: /^@molecule\/app-feature-canvas-react$/,
+        replacement: fileURLToPath(
+          new URL('../../features/canvas-react/src/native.ts', import.meta.url),
+        ),
+      },
+      {
+        find: /^@molecule\/app-flow-canvas-react$/,
+        replacement: fileURLToPath(
+          new URL('../../features/flow-canvas-react/src/native.ts', import.meta.url),
+        ),
+      },
       // Test imports use local source; the forwarded elements must share those same contexts.
       {
         find: /^@molecule\/app-ui-react-native\/elements$/,

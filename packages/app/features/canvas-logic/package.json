@@ -1,0 +1,56 @@
+{
+  "name": "@molecule/app-canvas-logic",
+  "version": "1.0.0",
+  "description": "Framework-neutral viewport, hit-testing and editing logic for Molecule canvas features",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./flow": {
+      "types": "./dist/flow.d.ts",
+      "import": "./dist/flow.js"
+    },
+    "./whiteboard": {
+      "types": "./dist/whiteboard.d.ts",
+      "import": "./dist/whiteboard.js"
+    },
+    "./mind-map": {
+      "types": "./dist/mind-map.d.ts",
+      "import": "./dist/mind-map.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc --watch",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "author": "Molecule Dev, Inc. (https://molecule.dev)",
+  "license": "Apache-2.0",
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "typescript": "6.0.3",
+    "vitest": "4.1.12"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/molecule-dev/molecule.git",
+    "directory": "packages/app/features/canvas-logic"
+  },
+  "homepage": "https://www.molecule.dev/packages/app-canvas-logic",
+  "bugs": "https://github.com/molecule-dev/molecule/issues",
+  "publishConfig": {
+    "access": "public"
+  }
+}

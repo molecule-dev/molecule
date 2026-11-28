@@ -159,6 +159,47 @@ export const featureCanvasFeature: FeatureCases = {
           interactions: [pointer('span[data-child]', 'pointerdown', 5, 5)],
         },
         {
+          name: 'a resize grip owns the capture at a nonzero 2x viewport',
+          props: {
+            width: 400,
+            height: 300,
+            viewport: viewport(10, 20, 2),
+            limits: { maxZoom: 2.1 },
+          },
+          layout: [{ selector: SURFACE, rect: { x: 20, y: 30, width: 400, height: 300 } }],
+          callbacks: ['onViewportChange', 'onBackgroundPointerDown'],
+          children: [
+            {
+              component: 'CanvasNode',
+              props: {
+                id: 'a',
+                position: point(40, 60),
+                size: size(80, 40),
+                onDrag: { $callback: 'nodeDrag' },
+                onResize: { $callback: 'nodeResize' },
+                onSelect: { $callback: 'nodeSelect' },
+              },
+              children: [{ tag: 'button', attrs: { type: 'button' }, children: ['Edit'] }],
+            },
+          ],
+          interactions: [
+            // The focal point is measured in the untransformed surface and keeps anchoring at the limit.
+            { type: 'wheel', selector: SURFACE, deltaY: -100 },
+            pointer(HANDLE, 'pointerdown', 228, 178),
+            // A captured move and release can arrive outside the grip and the surface.
+            pointer('window', 'pointermove', 440, 360),
+            pointer('window', 'pointerup', 440, 360),
+            pointer(`${NODE} button`, 'pointerdown', 100, 125),
+            pointer(`${NODE} button`, 'pointermove', 130, 140),
+            pointer(`${NODE} button`, 'pointerup', 130, 140),
+            pointer(NODE, 'pointerdown', 100, 125),
+            pointer(NODE, 'pointerup', 100, 125),
+            pointer(SURFACE, 'pointerdown', 32, 42),
+            pointer(SURFACE, 'pointermove', 48, 52),
+            pointer(SURFACE, 'pointerup', 48, 52),
+          ],
+        },
+        {
           // The kit's wheel step carries no deltaY/clientX, so the recorded
           // viewport would be NaN and React warns about NaN attributes. A
           // negated zoom factor is the one wheel spelling that stays finite:

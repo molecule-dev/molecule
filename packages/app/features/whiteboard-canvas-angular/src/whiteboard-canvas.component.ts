@@ -4,35 +4,29 @@
  * @module
  */
 
-import { Component, ElementRef, inject, type OnInit, signal, ViewChild } from '@angular/core'
+import { Component, ElementRef, inject, type OnDestroy, type OnInit, signal } from '@angular/core'
 
 import { useTranslation } from '@molecule/app-angular'
 import {
-  type CanvasViewport,
-  clampViewport,
-  screenToCanvas,
-  type ViewportLimits,
-} from '@molecule/app-feature-canvas-angular'
-import type { UIClassMap } from '@molecule/app-ui'
-import { getClassMap } from '@molecule/app-ui'
-
+  canvasZoomSample,
+  createCanvasSurfaceDrag,
+  panViewport,
+  zoomViewport,
+} from '@molecule/app-canvas-logic'
 import {
-  buildShapePath,
-  buildStrokePath,
-  defaultShapeStyle,
-  defaultStickyNoteStyle,
-  defaultStrokeColor,
-  defaultStrokeWidth,
-  generateWhiteboardId,
-  shapeBounds,
-} from './strokes.js'
+  createWhiteboardInteraction,
+  type WhiteboardDraft,
+} from '@molecule/app-canvas-logic/whiteboard'
+import type { CanvasViewport, ViewportLimits } from '@molecule/app-feature-canvas-angular'
+import { createWebDrag } from '@molecule/app-pointer-events-dom'
+import { getClassMap, type UIClassMap } from '@molecule/app-ui'
+
+import { buildShapePath, buildStrokePath, shapeBounds } from './strokes.js'
 import type {
   WhiteboardChange,
   WhiteboardShape,
-  WhiteboardShapeKind,
   WhiteboardStickyNote,
   WhiteboardStroke,
-  WhiteboardStrokeKind,
   WhiteboardTool,
 } from './types.js'
 
@@ -40,32 +34,13 @@ import type {
 const DEFAULT_VIEWPORT: CanvasViewport = { x: 0, y: 0, zoom: 1 }
 
 /**
- * Narrows a tool to the stroke kinds it draws with.
- *
- * @param tk - The active tool.
- * @returns Whether the tool draws a free-form stroke.
- */
-const isStrokeTool = (tk: WhiteboardTool): tk is WhiteboardStrokeKind =>
-  tk === 'pen' || tk === 'marker' || tk === 'eraser'
-
-/**
- * Narrows a tool to the shape kinds it draws with.
- *
- * @param tk - The active tool.
- * @returns Whether the tool draws a vector shape.
- */
-const isShapeTool = (tk: WhiteboardTool): tk is WhiteboardShapeKind =>
-  tk === 'line' || tk === 'arrow' || tk === 'rect' || tk === 'ellipse'
-
-/**
  * WhiteboardCanvas component.
  *
  * The host IS the pan/zoom surface element (`div[mol-whiteboard-canvas]`),
  * matching React's root (`<CanvasSurface>`'s `<div role="application"
  * data-mol-id="canvas-surface">`) exactly. Pan + zoom are handled here the way
- * the base's `<CanvasSurface>` does it — this component only adds
- * tool-specific pointer-event interpretation and rendering of strokes, shapes,
- * and sticky notes inside the canvas-space inner layer. All styling goes
+ * the base surface does it. The shared whiteboard controller handles tools,
+ * and this component renders their strokes, shapes and sticky notes. All styling goes
  * through `getClassMap()`; all user-facing text goes through `t()`.
  *
  * Controlled state model: pass `strokes` / `shapes` / `stickyNotes` and listen
@@ -103,10 +78,6 @@ const isShapeTool = (tk: WhiteboardTool): tk is WhiteboardShapeKind =>
     '[style.width.px]': 'width',
     '[style.height.px]': 'height',
     '(pointerdown)': 'onSurfacePointerDown($event)',
-    '(pointermove)': 'onSurfacePointerMove($event)',
-    '(pointerup)': 'endPan($event)',
-    '(pointercancel)': 'endPan($event)',
-    '(wheel)': 'onWheel($event)',
   },
   template: `<div
     data-mol-id="canvas-surface-inner"
@@ -122,16 +93,11 @@ const isShapeTool = (tk: WhiteboardTool): tk is WhiteboardShapeKind =>
     [style.height]="'0px'"
   >
     <div
-      #toolLayer
       data-mol-id="whiteboard-canvas-tool-layer"
       [attr.data-whiteboard-tool]="tool"
       [style.position]="'absolute'"
       [style.inset]="'0px'"
       [style.pointer-events]="toolPointerEvents()"
-      (pointerdown)="onInnerPointerDown($event)"
-      (pointermove)="onInnerPointerMove($event)"
-      (pointerup)="finishGesture($event)"
-      (pointercancel)="finishGesture($event)"
     >
       <svg
         data-mol-id="whiteboard-canvas-svg"
@@ -217,7 +183,7 @@ const isShapeTool = (tk: WhiteboardTool): tk is WhiteboardShapeKind =>
     </div>
   </div>`,
 })
-export class WhiteboardCanvas implements OnInit {
+export class WhiteboardCanvas implements OnInit, OnDestroy {
   /** Free-form strokes (pen / marker / eraser) currently on the board. */
   strokes: WhiteboardStroke[] = []
   /** Vector shapes on the board. */
@@ -254,22 +220,38 @@ export class WhiteboardCanvas implements OnInit {
   /** Reactive translation. */
   private readonly i18n = useTranslation()
 
-  /** The tool layer element, the gesture target React measures from. */
-  @ViewChild('toolLayer') private toolLayer?: ElementRef<HTMLDivElement>
-
-  /** The viewport (React's `useState`). */
   private readonly viewportState = signal<CanvasViewport>(DEFAULT_VIEWPORT)
-  /** Active in-flight stroke (pen / marker / eraser). */
-  private readonly activeStroke = signal<WhiteboardStroke | null>(null)
-  /** Active in-flight shape (line / arrow / rect / ellipse). */
-  private readonly activeShape = signal<WhiteboardShape | null>(null)
-
-  /** Pointer id of the active text gesture (null = none). */
-  private activePointerId: number | null = null
-  /** Pointer id of the active pan gesture (null = no active pan). */
-  private panPointerId: number | null = null
-  /** Last screen-space position seen during the active pan. */
-  private lastScreen: { x: number; y: number } | null = null
+  private readonly draft = signal<WhiteboardDraft | null>(null)
+  private readonly draw = createWhiteboardInteraction(
+    () => ({
+      viewport: this.viewport(),
+      tool: this.tool,
+      readOnly: this.readOnly,
+      strokeColor: this.strokeColor,
+      strokeWidth: this.strokeWidth,
+      stickyBackground: this.stickyBackground,
+      strokes: this.strokes,
+      shapes: this.shapes,
+      stickyNotes: this.stickyNotes,
+      onChange: this.onChange,
+    }),
+    (next) => this.draft.set(next),
+    () => this.i18n.t('whiteboard.stickyNote.placeholder', {}, { defaultValue: 'New note' }),
+  )
+  private readonly gesture = createWebDrag({
+    drag: createCanvasSurfaceDrag(() => ({
+      contentDrag: this.toolPointerEvents() === 'auto' ? this.draw : undefined,
+      panBy: (x, y) =>
+        this.viewportState.set(panViewport(this.viewport(), { x, y }, this.viewportLimits)),
+    })),
+    zoom: {
+      wheel: 'all',
+      onZoom: (sample) => {
+        const { factor, from, at } = canvasZoomSample(sample, 1.1)
+        this.viewportState.set(zoomViewport(this.viewport(), factor, from, at, this.viewportLimits))
+      },
+    },
+  })
 
   /**
    * Seeds the viewport from the initial one, once (React's `useState` seed):
@@ -277,6 +259,12 @@ export class WhiteboardCanvas implements OnInit {
    */
   ngOnInit(): void {
     this.viewportState.set(this.initialViewport ?? DEFAULT_VIEWPORT)
+    this.gesture.attach(this.host.nativeElement)
+  }
+
+  /** Releases the surface's gesture and wheel listeners on unmount. */
+  ngOnDestroy(): void {
+    this.gesture.attach(null)
   }
 
   /**
@@ -352,8 +340,8 @@ export class WhiteboardCanvas implements OnInit {
    * @returns The strokes to render.
    */
   renderStrokes(): WhiteboardStroke[] {
-    const active = this.activeStroke()
-    return active ? [...this.strokes, active] : this.strokes
+    const active = this.draft()
+    return active?.type === 'stroke' ? [...this.strokes, active.value] : this.strokes
   }
 
   /**
@@ -362,8 +350,8 @@ export class WhiteboardCanvas implements OnInit {
    * @returns The shapes to render.
    */
   renderShapes(): WhiteboardShape[] {
-    const active = this.activeShape()
-    return active ? [...this.shapes, active] : this.shapes
+    const active = this.draft()
+    return active?.type === 'shape' ? [...this.shapes, active.value] : this.shapes
   }
 
   /**
@@ -397,267 +385,14 @@ export class WhiteboardCanvas implements OnInit {
   }
 
   /**
-   * Translate a raw pointer event into canvas-space using the surface's inner
-   * layer as the screen-space reference (see React's `eventToCanvas`).
+   * Offers a press to the same outer-frame owner for drawing, panning and zooming.
    *
-   * @param e - The pointer event.
-   * @returns The point in canvas-space.
-   */
-  private eventToCanvas(e: PointerEvent): { x: number; y: number } {
-    const el = this.toolLayer?.nativeElement
-    if (!el) return { x: 0, y: 0 }
-    const rect = el.getBoundingClientRect()
-    // Use the parent surface (React's `innerRef.current.parentElement`) as
-    // the screen-space origin; the inner layer's rect is offset/scaled by
-    // the current viewport transform, but its parent's is not.
-    const surfaceEl = el.parentElement ?? el
-    const surfaceRect = surfaceEl.getBoundingClientRect()
-    const screenPoint = {
-      x: e.clientX - surfaceRect.left,
-      y: e.clientY - surfaceRect.top,
-    }
-    // The tool layer carries no data-canvas-* attrs, so — like React — this
-    // falls back to the component's viewport state.
-    const vp = this.viewport()
-    const innerZoom = Number(el.dataset.canvasZoom ?? vp.zoom) || 1
-    const innerX = Number(el.dataset.canvasX ?? vp.x) || 0
-    const innerY = Number(el.dataset.canvasY ?? vp.y) || 0
-    // Kept for the reflow read React performs at the same spot.
-    void rect
-    return screenToCanvas(screenPoint, { x: innerX, y: innerY, zoom: innerZoom })
-  }
-
-  /**
-   * Starts a gesture on the tool layer: stroke / shape drafts commit on
-   * pointer up; sticky notes commit here.
-   *
-   * @param e - The pointerdown event.
-   */
-  onInnerPointerDown(e: PointerEvent): void {
-    if (this.readOnly) return
-    if (this.tool === 'select') return
-    if (e.button !== 0 && e.pointerType === 'mouse') return
-    // Block surface pan for our active gesture.
-    e.stopPropagation()
-    this.activePointerId = e.pointerId
-    try {
-      ;(e.currentTarget as HTMLDivElement).setPointerCapture(e.pointerId)
-    } catch (_error) {
-      /* jsdom can throw — safe to ignore. */
-    }
-    const point = this.eventToCanvas(e)
-
-    if (isStrokeTool(this.tool)) {
-      this.activeStroke.set({
-        id: generateWhiteboardId(),
-        kind: this.tool,
-        points: [point],
-        color: this.strokeColor ?? defaultStrokeColor(this.tool),
-        width: this.strokeWidth ?? defaultStrokeWidth(this.tool),
-      })
-      return
-    }
-
-    if (isShapeTool(this.tool)) {
-      const style = defaultShapeStyle(this.tool)
-      this.activeShape.set({
-        id: generateWhiteboardId(),
-        kind: this.tool,
-        from: point,
-        to: point,
-        stroke: this.strokeColor ?? style.stroke,
-        strokeWidth: this.strokeWidth ?? style.strokeWidth,
-        fill: style.fill,
-      })
-      return
-    }
-
-    if (this.tool === 'sticky' || this.tool === 'text') {
-      const sticky = defaultStickyNoteStyle()
-      const placeholder = this.i18n.t(
-        'whiteboard.stickyNote.placeholder',
-        {},
-        {
-          defaultValue: 'New note',
-        },
-      )
-      const note: WhiteboardStickyNote = {
-        id: generateWhiteboardId(),
-        position: { x: point.x - sticky.width / 2, y: point.y - sticky.height / 2 },
-        width: sticky.width,
-        height: sticky.height,
-        text: placeholder,
-        background:
-          this.stickyBackground ?? (this.tool === 'text' ? 'transparent' : sticky.background),
-        color: sticky.color,
-      }
-      this.onChange?.({
-        strokes: this.strokes,
-        shapes: this.shapes,
-        stickyNotes: [...this.stickyNotes, note],
-      })
-      // Sticky notes are committed on tap-down — no drag needed.
-      this.activePointerId = null
-    }
-  }
-
-  /**
-   * Extends the in-flight stroke or shape to the pointer's position.
-   *
-   * @param e - The pointermove event.
-   */
-  onInnerPointerMove(e: PointerEvent): void {
-    if (this.activePointerId !== e.pointerId) return
-    const point = this.eventToCanvas(e)
-    const stroke = this.activeStroke()
-    if (stroke) {
-      this.activeStroke.set({ ...stroke, points: [...stroke.points, point] })
-      return
-    }
-    const shape = this.activeShape()
-    if (shape) this.activeShape.set({ ...shape, to: point })
-  }
-
-  /**
-   * Commits the in-flight stroke or shape (or discards a zero-size shape) and
-   * releases the pointer.
-   *
-   * @param e - The pointerup or pointercancel event.
-   */
-  finishGesture(e: PointerEvent): void {
-    if (this.activePointerId !== e.pointerId) return
-    this.activePointerId = null
-    try {
-      ;(e.currentTarget as HTMLDivElement).releasePointerCapture(e.pointerId)
-    } catch (_error) {
-      /* jsdom — safe to ignore. */
-    }
-    const stroke = this.activeStroke()
-    if (stroke) {
-      // Commit the stroke even if it's a single tap (1 point) — that
-      // represents a dot mark.
-      const next = [...this.strokes, stroke]
-      this.activeStroke.set(null)
-      this.onChange?.({ strokes: next, shapes: this.shapes, stickyNotes: this.stickyNotes })
-      return
-    }
-    const shape = this.activeShape()
-    if (shape) {
-      const b = shapeBounds(shape)
-      // Drop zero-size shapes (a click without drag).
-      if (b.width < 1 && b.height < 1) {
-        this.activeShape.set(null)
-        return
-      }
-      const next = [...this.shapes, shape]
-      this.activeShape.set(null)
-      this.onChange?.({ strokes: this.strokes, shapes: next, stickyNotes: this.stickyNotes })
-    }
-  }
-
-  /**
-   * Replaces the viewport (clamped to the limits), as the base surface does.
-   *
-   * @param next - The desired viewport.
-   */
-  private setViewport(next: CanvasViewport): void {
-    this.viewportState.set(clampViewport(next, this.viewportLimits))
-  }
-
-  /**
-   * Pans by a screen-space delta, interpreted through the current zoom.
-   *
-   * @param deltaX - Screen-space x delta.
-   * @param deltaY - Screen-space y delta.
-   */
-  private panBy(deltaX: number, deltaY: number): void {
-    const vp = this.viewport()
-    const safeZoom = vp.zoom === 0 ? 1 : vp.zoom
-    this.setViewport({ x: vp.x - deltaX / safeZoom, y: vp.y - deltaY / safeZoom, zoom: vp.zoom })
-  }
-
-  /**
-   * Zooms around a screen-space focal point, holding its canvas-space position.
-   *
-   * @param factor - Zoom multiplier (> 1 zooms in).
-   * @param focalScreenX - Focal x in screen space.
-   * @param focalScreenY - Focal y in screen space.
-   */
-  private zoomBy(factor: number, focalScreenX: number, focalScreenY: number): void {
-    if (factor <= 0) return
-    const vp = this.viewport()
-    const safeZoom = vp.zoom === 0 ? 1 : vp.zoom
-    const focalCanvasX = focalScreenX / safeZoom + vp.x
-    const focalCanvasY = focalScreenY / safeZoom + vp.y
-    const nextZoom = vp.zoom * factor
-    this.setViewport({
-      x: focalCanvasX - focalScreenX / nextZoom,
-      y: focalCanvasY - focalScreenY / nextZoom,
-      zoom: nextZoom,
-    })
-  }
-
-  /**
-   * Handles a surface pointer-down: background pan only (children keep their
-   * own gestures), exactly as the base `<CanvasSurface>` does.
-   *
-   * @param event - The pointer event.
+   * @param event - The bubbling pointer press.
    */
   onSurfacePointerDown(event: PointerEvent): void {
-    // Only react to gestures on the surface itself, not on children.
-    if (event.target !== event.currentTarget) return
-    if (event.button !== 0 && event.pointerType === 'mouse') return
-    this.panPointerId = event.pointerId
-    this.lastScreen = { x: event.clientX, y: event.clientY }
-    try {
-      ;(event.currentTarget as HTMLDivElement).setPointerCapture(event.pointerId)
-    } catch (_error) {
-      // setPointerCapture throws in jsdom; the pan still works without it.
+    const host = this.host.nativeElement
+    if (this.toolPointerEvents() === 'auto' || event.target === host) {
+      this.gesture.start(host, event)
     }
-  }
-
-  /**
-   * Pans by the delta since the previous move of the active gesture.
-   *
-   * @param event - The pointer event.
-   */
-  onSurfacePointerMove(event: PointerEvent): void {
-    if (this.panPointerId !== event.pointerId) return
-    const last = this.lastScreen
-    if (!last) return
-    const dx = event.clientX - last.x
-    const dy = event.clientY - last.y
-    this.lastScreen = { x: event.clientX, y: event.clientY }
-    this.panBy(dx, dy)
-  }
-
-  /**
-   * Ends the active pan gesture (pointer-up or pointer-cancel).
-   *
-   * @param event - The pointer event.
-   */
-  endPan(event: PointerEvent): void {
-    if (this.panPointerId !== event.pointerId) return
-    this.panPointerId = null
-    this.lastScreen = null
-    try {
-      ;(event.currentTarget as HTMLDivElement).releasePointerCapture(event.pointerId)
-    } catch (_error) {
-      // releasePointerCapture throws in jsdom; capture was never held there.
-    }
-  }
-
-  /**
-   * Zooms around the cursor on a wheel tick.
-   *
-   * @param event - The wheel event.
-   */
-  onWheel(event: WheelEvent): void {
-    const rect = this.host.nativeElement.getBoundingClientRect()
-    if (!rect) return
-    const focalX = event.clientX - rect.left
-    const focalY = event.clientY - rect.top
-    const factor = event.deltaY < 0 ? 1.1 : 1 / 1.1
-    this.zoomBy(factor, focalX, focalY)
   }
 }

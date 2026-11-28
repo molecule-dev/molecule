@@ -35,7 +35,7 @@
     "directory": "packages/app/bonds/video/hls"
   },
   "peerDependencies": {
-    "@molecule/app-video": "^1.0.1"
+    "@molecule/app-video": "^2.0.0"
   },
   "devDependencies": {
     "@molecule/app-video": "1.0.3",

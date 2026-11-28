@@ -6,6 +6,9 @@ export const nl: Partial<AudioRecorderTranslations> = {
   'audioRecorder.resume': 'Hervatten',
   'audioRecorder.statusPaused': 'Gepauzeerd',
   'audioRecorder.unsupported': 'Audio-opname wordt niet ondersteund in deze browser.',
+  'audioRecorder.unsupportedDevice': 'Audio-opname wordt op dit apparaat niet ondersteund.',
+  'audioRecorder.missingProvider':
+    'Configureer audio-opname in setupProviders(). Importeer provider uit {{bond}} en roep setProvider(provider) aan vanuit {{core}} in setupProviders().',
   'audioRecorder.error': 'Opname mislukt. Probeer het opnieuw.',
   'audioRecorder.permissionDenied':
     'Toegang tot de microfoon geweigerd. Geef toestemming en probeer het opnieuw.',

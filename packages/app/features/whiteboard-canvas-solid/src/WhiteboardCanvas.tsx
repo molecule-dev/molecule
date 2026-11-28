@@ -10,30 +10,22 @@
 import { type Component, createSignal, For, Match, Switch } from 'solid-js'
 
 import {
+  createWhiteboardInteraction,
+  type WhiteboardDraft,
+} from '@molecule/app-canvas-logic/whiteboard'
+import {
   CanvasSurface,
   type CanvasViewport,
-  screenToCanvas,
   type ViewportLimits,
 } from '@molecule/app-feature-canvas-solid'
 import { useTranslation } from '@molecule/app-solid'
 import { getClassMap } from '@molecule/app-ui'
 
-import {
-  buildShapePath,
-  buildStrokePath,
-  defaultShapeStyle,
-  defaultStickyNoteStyle,
-  defaultStrokeColor,
-  defaultStrokeWidth,
-  generateWhiteboardId,
-  shapeBounds,
-} from './strokes.js'
+import { buildShapePath, buildStrokePath, shapeBounds } from './strokes.js'
 import type {
   WhiteboardShape,
-  WhiteboardShapeKind,
   WhiteboardStickyNote,
   WhiteboardStroke,
-  WhiteboardStrokeKind,
   WhiteboardTool,
 } from './types.js'
 
@@ -105,24 +97,6 @@ interface KeyedRow {
 }
 
 /**
- * Narrows a tool to the stroke kinds it draws with.
- *
- * @param tk - The active tool.
- * @returns Whether the tool draws a free-form stroke.
- */
-const isStrokeTool = (tk: WhiteboardTool): tk is WhiteboardStrokeKind =>
-  tk === 'pen' || tk === 'marker' || tk === 'eraser'
-
-/**
- * Narrows a tool to the shape kinds it draws with.
- *
- * @param tk - The active tool.
- * @returns Whether the tool draws a vector shape.
- */
-const isShapeTool = (tk: WhiteboardTool): tk is WhiteboardShapeKind =>
-  tk === 'line' || tk === 'arrow' || tk === 'rect' || tk === 'ellipse'
-
-/**
  * Keeps one stable record per element id, in the current list's order (React
  * keys each rendered element by its id; Solid's `For` keys by reference, so the
  * record for an id is created once and reused — a re-passed or reversed array
@@ -175,198 +149,37 @@ export const WhiteboardCanvas: Component<WhiteboardCanvasProps> = (props) => {
     props.initialViewport ?? { x: 0, y: 0, zoom: 1 },
   )
 
-  // The tool layer element, for screen-space reference measurements.
-  let innerEl: HTMLDivElement | undefined
-
-  // Active in-flight stroke (pen / marker / eraser).
-  const [activeStroke, setActiveStroke] = createSignal<WhiteboardStroke | null>(null)
-  // Active in-flight shape (line / arrow / rect / ellipse).
-  const [activeShape, setActiveShape] = createSignal<WhiteboardShape | null>(null)
-  // Active pointer id, so multi-touch / pen pressure don't cross-fire.
-  let activePointerId: number | null = null
+  const [draft, setDraft] = createSignal<WhiteboardDraft | null>(null)
+  const draw = createWhiteboardInteraction(
+    () => ({ ...props, viewport: viewport() }),
+    setDraft,
+    () => t('whiteboard.stickyNote.placeholder', {}, { defaultValue: 'New note' }),
+  )
+  const drawing = (): boolean => props.tool !== 'select' && !props.readOnly
 
   // Stable per-id records, so the rendered elements are keyed by id.
   const strokeRows = new Map<string, KeyedRow>()
   const shapeRows = new Map<string, KeyedRow>()
   const stickyRows = new Map<string, KeyedRow>()
 
-  const strokeIds = (): string[] =>
-    (activeStroke() ? [...props.strokes, activeStroke()!] : props.strokes).map((s) => s.id)
-  const shapeIds = (): string[] =>
-    (activeShape() ? [...props.shapes, activeShape()!] : props.shapes).map((s) => s.id)
-  const stickyIds = (): string[] => props.stickyNotes.map((n) => n.id)
+  const renderStrokes = (): WhiteboardStroke[] => {
+    const active = draft()
+    return active?.type === 'stroke' ? [...props.strokes, active.value] : props.strokes
+  }
+  const renderShapes = (): WhiteboardShape[] => {
+    const active = draft()
+    return active?.type === 'shape' ? [...props.shapes, active.value] : props.shapes
+  }
+  const strokeIds = (): string[] => renderStrokes().map((stroke) => stroke.id)
+  const shapeIds = (): string[] => renderShapes().map((shape) => shape.id)
+  const stickyIds = (): string[] => props.stickyNotes.map((note) => note.id)
 
   const strokeById = (id: string): WhiteboardStroke | undefined =>
-    (activeStroke() ? [...props.strokes, activeStroke()!] : props.strokes).find((s) => s.id === id)
+    renderStrokes().find((stroke) => stroke.id === id)
   const shapeById = (id: string): WhiteboardShape | undefined =>
-    (activeShape() ? [...props.shapes, activeShape()!] : props.shapes).find((s) => s.id === id)
+    renderShapes().find((shape) => shape.id === id)
   const stickyById = (id: string): WhiteboardStickyNote | undefined =>
-    props.stickyNotes.find((n) => n.id === id)
-
-  /**
-   * Translate a raw pointer event into canvas-space using the surface's
-   * inner layer as the screen-space reference. We intentionally do NOT
-   * read transforms via getComputedStyle — the inner layer is rendered
-   * at the canvas-space origin, so its bounding rect already accounts
-   * for the viewport translate + zoom.
-   *
-   * @param e - The pointer event.
-   * @returns The point in canvas-space.
-   */
-  const eventToCanvas = (e: PointerEvent): { x: number; y: number } => {
-    const el = innerEl
-    if (!el) return { x: 0, y: 0 }
-    const rect = el.getBoundingClientRect()
-    // Use the parent surface (the canvas-surface root) as the
-    // screen-space origin; the inner layer's rect is offset/scaled by
-    // the current viewport transform, but the surface itself isn't.
-    const surfaceEl = el.parentElement ?? el
-    const surfaceRect = surfaceEl.getBoundingClientRect()
-    const screenPoint = {
-      x: e.clientX - surfaceRect.left,
-      y: e.clientY - surfaceRect.top,
-    }
-    // We rely on the surface's data-canvas-* attrs for the most
-    // accurate viewport (state may be a tick behind during fast
-    // pointer streams).
-    const vp = viewport()
-    const innerZoom = Number(el.dataset.canvasZoom ?? vp.zoom) || 1
-    const innerX = Number(el.dataset.canvasX ?? vp.x) || 0
-    const innerY = Number(el.dataset.canvasY ?? vp.y) || 0
-    // Avoid the unused-rect lint by keeping the rect call above; it
-    // also forces a reflow read so jsdom tests get consistent
-    // measurements.
-    void rect
-    return screenToCanvas(screenPoint, { x: innerX, y: innerY, zoom: innerZoom })
-  }
-
-  /**
-   * Starts a gesture on the tool layer: stroke / shape drafts commit on
-   * pointer up; sticky notes commit here.
-   *
-   * @param e - The pointerdown event.
-   */
-  const onInnerPointerDown = (e: PointerEvent): void => {
-    if (props.readOnly) return
-    if (props.tool === 'select') return
-    if (e.button !== 0 && e.pointerType === 'mouse') return
-    // Block surface pan for our active gesture.
-    e.stopPropagation()
-    activePointerId = e.pointerId
-    try {
-      ;(e.currentTarget as HTMLDivElement).setPointerCapture(e.pointerId)
-    } catch (_error) {
-      /* jsdom can throw — safe to ignore. */
-    }
-    const point = eventToCanvas(e)
-
-    if (isStrokeTool(props.tool)) {
-      setActiveStroke({
-        id: generateWhiteboardId(),
-        kind: props.tool,
-        points: [point],
-        color: props.strokeColor ?? defaultStrokeColor(props.tool),
-        width: props.strokeWidth ?? defaultStrokeWidth(props.tool),
-      })
-      return
-    }
-
-    if (isShapeTool(props.tool)) {
-      const style = defaultShapeStyle(props.tool)
-      setActiveShape({
-        id: generateWhiteboardId(),
-        kind: props.tool,
-        from: point,
-        to: point,
-        stroke: props.strokeColor ?? style.stroke,
-        strokeWidth: props.strokeWidth ?? style.strokeWidth,
-        fill: style.fill,
-      })
-      return
-    }
-
-    if (props.tool === 'sticky' || props.tool === 'text') {
-      const sticky = defaultStickyNoteStyle()
-      const placeholder = t(
-        'whiteboard.stickyNote.placeholder',
-        {},
-        {
-          defaultValue: 'New note',
-        },
-      )
-      const note: WhiteboardStickyNote = {
-        id: generateWhiteboardId(),
-        position: { x: point.x - sticky.width / 2, y: point.y - sticky.height / 2 },
-        width: sticky.width,
-        height: sticky.height,
-        text: placeholder,
-        background:
-          props.stickyBackground ?? (props.tool === 'text' ? 'transparent' : sticky.background),
-        color: sticky.color,
-      }
-      props.onChange({
-        strokes: props.strokes,
-        shapes: props.shapes,
-        stickyNotes: [...props.stickyNotes, note],
-      })
-      // Sticky notes are committed on tap-down — no drag needed.
-      activePointerId = null
-    }
-  }
-
-  /**
-   * Extends the in-flight stroke or shape to the pointer's position.
-   *
-   * @param e - The pointermove event.
-   */
-  const onInnerPointerMove = (e: PointerEvent): void => {
-    if (activePointerId !== e.pointerId) return
-    const point = eventToCanvas(e)
-    const stroke = activeStroke()
-    if (stroke) {
-      setActiveStroke({ ...stroke, points: [...stroke.points, point] })
-      return
-    }
-    const shape = activeShape()
-    if (shape) setActiveShape({ ...shape, to: point })
-  }
-
-  /**
-   * Commits the in-flight stroke or shape (or discards a zero-size
-   * shape) and releases the pointer.
-   *
-   * @param e - The pointerup or pointercancel event.
-   */
-  const finishGesture = (e: PointerEvent): void => {
-    if (activePointerId !== e.pointerId) return
-    activePointerId = null
-    try {
-      ;(e.currentTarget as HTMLDivElement).releasePointerCapture(e.pointerId)
-    } catch (_error) {
-      /* jsdom — safe to ignore. */
-    }
-    const stroke = activeStroke()
-    if (stroke) {
-      // Commit the stroke even if it's a single tap (1 point) — that
-      // represents a dot mark.
-      const next = [...props.strokes, stroke]
-      setActiveStroke(null)
-      props.onChange({ strokes: next, shapes: props.shapes, stickyNotes: props.stickyNotes })
-      return
-    }
-    const shape = activeShape()
-    if (shape) {
-      const b = shapeBounds(shape)
-      // Drop zero-size shapes (a click without drag).
-      if (b.width < 1 && b.height < 1) {
-        setActiveShape(null)
-        return
-      }
-      const next = [...props.shapes, shape]
-      setActiveShape(null)
-      props.onChange({ strokes: props.strokes, shapes: next, stickyNotes: props.stickyNotes })
-    }
-  }
+    props.stickyNotes.find((note) => note.id === id)
 
   const resolvedAriaLabel = (): string =>
     props.ariaLabel ?? t('whiteboard.aria.canvas', {}, { defaultValue: 'Whiteboard canvas' })
@@ -374,6 +187,7 @@ export const WhiteboardCanvas: Component<WhiteboardCanvasProps> = (props) => {
   return (
     <CanvasSurface
       viewport={viewport()}
+      contentDrag={drawing() ? draw : undefined}
       onViewportChange={(next) => setViewport(next)}
       width={props.width}
       height={props.height}
@@ -382,24 +196,14 @@ export const WhiteboardCanvas: Component<WhiteboardCanvasProps> = (props) => {
       className={cm.cn(cm.surfaceSecondary, props.className)}
     >
       <div
-        ref={(element) => {
-          innerEl = element
-        }}
         data-mol-id="whiteboard-canvas-tool-layer"
         data-whiteboard-tool={props.tool}
-        // Synced with the surface's inner layer transform via the parent.
-        // We piggy-back on the surface's inner-layer data attrs by
-        // pulling them from our parent in `eventToCanvas`.
         style={{
           position: 'absolute',
           inset: '0px',
           // Only intercept events when a tool is active (incl. sticky/text).
-          'pointer-events': props.tool === 'select' || props.readOnly ? 'none' : 'auto',
+          'pointer-events': drawing() ? 'auto' : 'none',
         }}
-        onPointerDown={onInnerPointerDown}
-        onPointerMove={onInnerPointerMove}
-        onPointerUp={finishGesture}
-        onPointerCancel={finishGesture}
       >
         <svg
           data-mol-id="whiteboard-canvas-svg"

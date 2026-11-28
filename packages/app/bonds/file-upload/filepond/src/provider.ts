@@ -366,10 +366,9 @@ function uploadWithFetch(
  * @returns A promise resolving to the data URL string, or undefined.
  */
 async function generatePreview(source: PickedFile, maxSize: number): Promise<string | undefined> {
-  if (typeof FileReader === 'undefined' || typeof FormData.prototype.get !== 'function')
-    return undefined
-
+  if (typeof FileReader === 'undefined') return undefined
   const formData = new FormData()
+  if (typeof formData.get !== 'function') return undefined
   source.appendTo(formData, 'file')
   const file = formData.get('file')
   if (file === null || typeof file === 'string') return undefined
@@ -384,13 +383,18 @@ async function generatePreview(source: PickedFile, maxSize: number): Promise<str
         return
       }
 
-      // If no canvas available (Node), return the raw data URL
-      if (typeof document === 'undefined' || typeof HTMLCanvasElement === 'undefined') {
+      // Return the original preview where canvas resizing is unavailable.
+      if (
+        typeof document === 'undefined' ||
+        typeof HTMLCanvasElement === 'undefined' ||
+        typeof Image !== 'function'
+      ) {
         resolve(dataUrl)
         return
       }
 
       // Resize using canvas in browser environments
+      const browserDocument = document
       const img = new Image()
       img.onload = () => {
         let { width, height } = img
@@ -399,7 +403,7 @@ async function generatePreview(source: PickedFile, maxSize: number): Promise<str
           width = Math.round(width * ratio)
           height = Math.round(height * ratio)
         }
-        const canvas = document.createElement('canvas')
+        const canvas = browserDocument.createElement('canvas')
         canvas.width = width
         canvas.height = height
         const ctx = canvas.getContext('2d')

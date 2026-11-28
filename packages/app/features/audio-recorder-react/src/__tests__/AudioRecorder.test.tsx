@@ -8,142 +8,12 @@
 
 // @vitest-environment jsdom
 
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { act, fireEvent, render, screen } from '@testing-library/react'
+import { describe, expect, it, vi } from 'vitest'
 
-vi.mock('@molecule/app-ui', async (importOriginal) => ({
-  ...(await importOriginal<Record<string, unknown>>()),
-  getClassMap: () => ({
-    cn: (...args: unknown[]) => args.flat().filter(Boolean).join(' '),
-    flex: () => 'flex',
-    textSize: () => 'text',
-    fontWeight: () => 'fw',
-    button: (opts?: { variant?: string; color?: string; size?: string }) =>
-      `button-${opts?.variant ?? 'solid'}-${opts?.color ?? 'default'}-${opts?.size ?? 'md'}`,
-    touchTargetCompact: 'touch-target-compact',
-  }),
-}))
-
-vi.mock('@molecule/app-react', async (importOriginal) => ({
-  ...(await importOriginal<Record<string, unknown>>()),
-  useTranslation: () => ({
-    t: (_key: string, values?: Record<string, unknown>, opts?: { defaultValue?: string }) => {
-      let s = opts?.defaultValue ?? _key
-      if (values) {
-        for (const [k, v] of Object.entries(values)) {
-          s = s.replaceAll(`{{${k}}}`, String(v))
-        }
-      }
-      return s
-    },
-  }),
-}))
-
-import { AudioRecorder } from '../AudioRecorder.js'
-
-interface FakeRecorderListeners {
-  dataavailable?: (e: BlobEvent) => void
-  stop?: () => void
-  error?: () => void
-}
-
-/**
- * Minimal in-memory stub that replaces the browser MediaRecorder in jsdom tests.
- */
-class FakeMediaRecorder {
-  static instances: FakeMediaRecorder[] = []
-  state: 'inactive' | 'recording' | 'paused' = 'inactive'
-  mimeType: string
-  private listeners: FakeRecorderListeners = {}
-
-  constructor(_stream: MediaStream, opts?: MediaRecorderOptions) {
-    this.mimeType = opts?.mimeType ?? 'audio/webm'
-    FakeMediaRecorder.instances.push(this)
-  }
-
-  /**
-   * Registers a listener for the given recorder event type.
-   */
-  addEventListener<K extends keyof FakeRecorderListeners>(
-    type: K,
-    listener: NonNullable<FakeRecorderListeners[K]>,
-  ): void {
-    this.listeners[type] = listener as FakeRecorderListeners[K]
-  }
-
-  /**
-   * No-op stub satisfying the EventTarget interface shape.
-   */
-  removeEventListener(): void {
-    /* no-op */
-  }
-
-  /**
-   * Transitions state to recording.
-   */
-  start(): void {
-    this.state = 'recording'
-  }
-
-  /**
-   * Transitions state to paused.
-   */
-  pause(): void {
-    this.state = 'paused'
-  }
-
-  /**
-   * Transitions state back to recording from paused.
-   */
-  resume(): void {
-    this.state = 'recording'
-  }
-
-  /**
-   * Finalises recording: fires the dataavailable and stop events then marks state inactive.
-   */
-  stop(): void {
-    this.state = 'inactive'
-    this.listeners.dataavailable?.({
-      data: new Blob(['hello'], { type: this.mimeType }),
-    } as BlobEvent)
-    this.listeners.stop?.()
-  }
-
-  /**
-   * Simulates a MediaRecorder error event for testing error-handling paths.
-   */
-  triggerError(): void {
-    this.listeners.error?.()
-  }
-}
-
-const originalNavigator = globalThis.navigator
-let mockGetUserMedia: ReturnType<typeof vi.fn>
-let mockTrackStop: ReturnType<typeof vi.fn>
-
-beforeEach(() => {
-  FakeMediaRecorder.instances = []
-  mockTrackStop = vi.fn()
-  mockGetUserMedia = vi.fn(async () => ({
-    getTracks: () => [{ stop: mockTrackStop }],
-  }))
-  ;(globalThis as { MediaRecorder?: unknown }).MediaRecorder =
-    FakeMediaRecorder as unknown as typeof MediaRecorder
-  Object.defineProperty(globalThis, 'navigator', {
-    configurable: true,
-    value: { mediaDevices: { getUserMedia: mockGetUserMedia } },
-  })
-})
-
-afterEach(() => {
-  cleanup()
-  delete (globalThis as { MediaRecorder?: unknown }).MediaRecorder
-  Object.defineProperty(globalThis, 'navigator', {
-    configurable: true,
-    value: originalNavigator,
-  })
-})
+import { AudioRecorder } from '../index.js'
+import type { AudioRecording } from '../types.js'
+import { FakeMediaRecorder, mockGetUserMedia, mockTrackStop, stream } from './browser-fixture.js'
 
 describe('<AudioRecorder>', () => {
   it('renders idle state with a Record button', () => {
@@ -188,7 +58,9 @@ describe('<AudioRecorder>', () => {
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: /record/i }))
     })
-    fireEvent.click(screen.getByRole('button', { name: /^stop$/i }))
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /^stop$/i }))
+    })
     expect(onRecorded).toHaveBeenCalledTimes(1)
     const arg = onRecorded.mock.calls[0]?.[0]
     expect(arg.blob).toBeInstanceOf(Blob)
@@ -202,7 +74,9 @@ describe('<AudioRecorder>', () => {
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: /record/i }))
     })
-    fireEvent.click(screen.getByRole('button', { name: /^stop$/i }))
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /^stop$/i }))
+    })
     expect(onRecorded.mock.calls[0]?.[0].mimeType).toBe('audio/ogg;codecs=opus')
   })
 
@@ -211,14 +85,16 @@ describe('<AudioRecorder>', () => {
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: /record/i }))
     })
-    fireEvent.click(screen.getByRole('button', { name: /^stop$/i }))
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /^stop$/i }))
+    })
     expect(mockTrackStop).toHaveBeenCalled()
   })
 
   it('shows an error message when getUserMedia rejects', async () => {
     const onError = vi.fn()
     mockGetUserMedia.mockImplementationOnce(async () => {
-      throw new Error('NotAllowedError')
+      throw new DOMException('Permission denied', 'NotAllowedError')
     })
     render(<AudioRecorder onRecorded={() => {}} onError={onError} />)
     await act(async () => {
@@ -229,7 +105,7 @@ describe('<AudioRecorder>', () => {
   })
 
   it('shows an unsupported message when MediaRecorder is missing', async () => {
-    delete (globalThis as { MediaRecorder?: unknown }).MediaRecorder
+    vi.stubGlobal('MediaRecorder', undefined)
     const onError = vi.fn()
     render(<AudioRecorder onRecorded={() => {}} onError={onError} />)
     await act(async () => {
@@ -245,7 +121,7 @@ describe('<AudioRecorder>', () => {
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: /record/i }))
     })
-    act(() => {
+    await act(async () => {
       FakeMediaRecorder.instances[0]?.triggerError()
     })
     expect(onError).toHaveBeenCalledTimes(1)
@@ -253,8 +129,8 @@ describe('<AudioRecorder>', () => {
   })
 
   it('exposes data-state attribute reflecting the current lifecycle', async () => {
-    const { container } = render(<AudioRecorder onRecorded={() => {}} />)
-    const wrapper = container.querySelector('[data-mol-id="audio-recorder"]') as HTMLElement
+    render(<AudioRecorder onRecorded={() => {}} />)
+    const wrapper = screen.getByRole('group')
     expect(wrapper.getAttribute('data-state')).toBe('idle')
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: /record/i }))
@@ -262,7 +138,46 @@ describe('<AudioRecorder>', () => {
     expect(wrapper.getAttribute('data-state')).toBe('recording')
     fireEvent.click(screen.getByRole('button', { name: /pause/i }))
     expect(wrapper.getAttribute('data-state')).toBe('paused')
-    fireEvent.click(screen.getByRole('button', { name: /^stop$/i }))
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /^stop$/i }))
+    })
     expect(wrapper.getAttribute('data-state')).toBe('processed')
   })
+})
+
+it('records an unsupported preference in the browser default and returns its portable file', async () => {
+  const onRecorded = vi.fn<(recording: AudioRecording) => void>()
+  const onError = vi.fn()
+  render(<AudioRecorder mimeType="audio/unavailable" onRecorded={onRecorded} onError={onError} />)
+
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Record' }))
+  })
+  expect(onError).not.toHaveBeenCalled()
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Stop' }))
+  })
+
+  expect(onRecorded).toHaveBeenCalledWith({
+    blob: expect.any(Blob),
+    mimeType: 'audio/webm',
+    durationSeconds: 0,
+    file: expect.objectContaining({ name: 'recording.webm', size: 5, type: 'audio/webm' }),
+  })
+})
+
+it('releases the browser microphone granted after unmount', async () => {
+  const { promise, resolve } = Promise.withResolvers<typeof stream>()
+  mockGetUserMedia.mockReturnValueOnce(promise)
+  const onRecorded = vi.fn()
+  const onError = vi.fn()
+  const { unmount } = render(<AudioRecorder onRecorded={onRecorded} onError={onError} />)
+  fireEvent.click(screen.getByRole('button', { name: 'Record' }))
+  unmount()
+
+  await act(async () => resolve(stream))
+  expect(mockTrackStop).toHaveBeenCalledTimes(1)
+  expect(FakeMediaRecorder.instances).toHaveLength(0)
+  expect(onRecorded).not.toHaveBeenCalled()
+  expect(onError).not.toHaveBeenCalled()
 })

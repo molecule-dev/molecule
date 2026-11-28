@@ -6,34 +6,13 @@
 
 import { defineComponent, h, type PropType, type VNode } from 'vue'
 
+import { buildEdgePath } from '@molecule/app-canvas-logic'
 import { getClassMap } from '@molecule/app-ui'
 import { useTranslation } from '@molecule/app-vue'
 
 import type { CanvasEdgeKind, Point } from './types.js'
 
-/**
- * Build the SVG `path` `d` attribute for one of the supported edge kinds.
- *
- * @param from - Edge start in canvas-space.
- * @param to - Edge end in canvas-space.
- * @param kind - Edge geometry.
- * @returns SVG path data.
- */
-export function buildEdgePath(from: Point, to: Point, kind: CanvasEdgeKind): string {
-  if (kind === 'orthogonal') {
-    return `M ${from.x} ${from.y} L ${to.x} ${from.y} L ${to.x} ${to.y}`
-  }
-  if (kind === 'bezier') {
-    const handle = Math.max(20, Math.abs(to.x - from.x) / 2)
-    const c1x = from.x + handle
-    const c1y = from.y
-    const c2x = to.x - handle
-    const c2y = to.y
-    return `M ${from.x} ${from.y} C ${c1x} ${c1y}, ${c2x} ${c2y}, ${to.x} ${to.y}`
-  }
-  // 'line'
-  return `M ${from.x} ${from.y} L ${to.x} ${to.y}`
-}
+export { buildEdgePath }
 
 /**
  * Generic edge between two canvas-space points. Renders an absolutely-

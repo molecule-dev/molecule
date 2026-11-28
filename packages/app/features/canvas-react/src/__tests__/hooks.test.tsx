@@ -14,7 +14,8 @@ describe('useCanvasViewport', () => {
   it('panBy translates by screen-space delta divided by zoom', () => {
     const { result } = renderHook(() => useCanvasViewport({ initial: { x: 0, y: 0, zoom: 2 } }))
     act(() => {
-      result.current.panBy(100, 50)
+      result.current.panBy(60, 30)
+      result.current.panBy(40, 20)
     })
     // With zoom 2, screen 100 = canvas 50; pan moves origin opposite direction.
     expect(result.current.viewport.x).toBe(-50)

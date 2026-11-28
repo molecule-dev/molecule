@@ -3,6 +3,9 @@ import type { AudioRecorderTranslations } from './types.js'
 /** AudioRecorder translations for cy. */
 export const cy: Partial<AudioRecorderTranslations> = {
   'audioRecorder.unsupported': 'Ni chefnogir recordio sain yn y porwr hwn',
+  'audioRecorder.unsupportedDevice': 'Ni chefnogir recordio sain ar y ddyfais hon',
+  'audioRecorder.missingProvider':
+    'Ffurfweddwch recordio sain yn setupProviders(). Mewnforiwch provider o {{bond}} a galwch setProvider(provider) o {{core}} yn setupProviders().',
   'audioRecorder.error': 'Methodd y recordiad. Rhowch gynnig arall arni.',
   'audioRecorder.permissionDenied':
     'Gwrthodwyd caniatâd meicroffon. Caniatewch fynediad a cheisiwch eto.',

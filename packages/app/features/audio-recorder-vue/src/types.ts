@@ -4,24 +4,19 @@
  * @module
  */
 
+import type { AudioRecording as SharedAudioRecording } from '@molecule/app-audio-recording'
+
 /** Recorder lifecycle states. */
 export type AudioRecorderState = 'idle' | 'recording' | 'paused' | 'processed' | 'error'
 
 /** Result emitted via `onRecorded` once a recording finishes. */
-export interface AudioRecording {
-  /** The captured audio as a `Blob`. */
-  blob: Blob
-  /** Audio MIME type (e.g. `'audio/webm'`). */
-  mimeType: string
-  /** Recording duration in seconds (whole-second precision). */
-  durationSeconds: number
-}
+export type AudioRecording = SharedAudioRecording
 
 /** Props for {@link AudioRecorder} — the same props `@molecule/app-audio-recorder-react` accepts. */
 export interface AudioRecorderProps {
   /**
-   * Called once the user stops recording and a Blob is ready. Parents are
-   * responsible for uploading or persisting the blob.
+   * Called once the user stops recording and the Blob and portable file are ready.
+   * Parents are responsible for uploading or persisting the recording.
    */
   onRecorded: (rec: AudioRecording) => void
   /**

@@ -9,4 +9,6 @@ export const ar: Partial<VideoPlayerTranslations> = {
   'video.unmute': 'إلغاء كتم الصوت',
   'video.fullscreen': 'ملء الشاشة',
   'video.captions': 'الترجمة والشرح',
+  'video.error.missingProvider':
+    'اربط مزوّد فيديو في setupProviders() قبل عرض VideoPlayer. في Expo، استخدم @molecule/app-video-expo مع setProvider من @molecule/app-video.',
 }

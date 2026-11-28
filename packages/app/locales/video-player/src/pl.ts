@@ -9,4 +9,6 @@ export const pl: Partial<VideoPlayerTranslations> = {
   'video.unmute': 'Włącz dźwięk',
   'video.fullscreen': 'Pełny ekran',
   'video.captions': 'Napisy',
+  'video.error.missingProvider':
+    'Powiąż dostawcę wideo w setupProviders() przed wyrenderowaniem VideoPlayer. W Expo użyj @molecule/app-video-expo z funkcją setProvider z @molecule/app-video.',
 }

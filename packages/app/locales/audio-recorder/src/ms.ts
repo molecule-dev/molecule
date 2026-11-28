@@ -6,6 +6,9 @@ export const ms: Partial<AudioRecorderTranslations> = {
   'audioRecorder.resume': 'Sambung semula',
   'audioRecorder.statusPaused': 'Dijeda',
   'audioRecorder.unsupported': 'Rakaman audio tidak disokong dalam pelayar ini',
+  'audioRecorder.unsupportedDevice': 'Rakaman audio tidak disokong pada peranti ini',
+  'audioRecorder.missingProvider':
+    'Konfigurasikan rakaman audio dalam setupProviders(). Import provider daripada {{bond}} dan panggil setProvider(provider) daripada {{core}} dalam setupProviders().',
   'audioRecorder.error': 'Rakaman gagal. Sila cuba lagi.',
   'audioRecorder.permissionDenied': 'Kebenaran mikrofon ditolak. Benarkan akses dan cuba lagi.',
   'audioRecorder.stop': 'Berhenti',

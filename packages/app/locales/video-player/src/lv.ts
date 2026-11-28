@@ -9,4 +9,6 @@ export const lv: Partial<VideoPlayerTranslations> = {
   'video.unmute': 'Ieslēgt skaņu',
   'video.fullscreen': 'Pilnekrāns',
   'video.captions': 'Subtitri',
+  'video.error.missingProvider':
+    'Pirms VideoPlayer renderēšanas piesaistiet video nodrošinātāju funkcijā setupProviders(). Expo gadījumā lietojiet @molecule/app-video-expo kopā ar setProvider no @molecule/app-video.',
 }

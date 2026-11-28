@@ -1,5 +1,7 @@
-import type { Component } from 'solid-js'
+import { type Component, onCleanup } from 'solid-js'
 
+import { canvasZoomSample, createCanvasSurfaceDrag, zoomViewport } from '@molecule/app-canvas-logic'
+import { createWebDrag } from '@molecule/app-pointer-events-dom'
 import { useTranslation } from '@molecule/app-solid'
 import { getClassMap } from '@molecule/app-ui'
 
@@ -36,57 +38,33 @@ export const CanvasSurface: Component<CanvasSurfaceProps> = (props) => {
     onChange: props.onViewportChange,
   }))
 
-  // The root element, for the wheel's cursor-relative focal point.
-  let rootEl: HTMLDivElement | undefined
-  // Pointer id of the active pan gesture (null = no active pan).
-  let panPointerId: number | null = null
-  // Last screen-space position seen during the active pan, so each tick's
-  // delta comes from the events themselves, never from `movementX`.
-  let lastScreen: { x: number; y: number } | null = null
+  let root: HTMLDivElement | undefined
+  const drag = createCanvasSurfaceDrag(() => ({
+    contentDrag: props.contentDrag,
+    panOnDrag: props.panOnDrag,
+    onBackgroundContact: props.onBackgroundContact,
+    panBy: canvas.panBy,
+  }))
+  const gesture = createWebDrag({
+    drag,
+    zoom: {
+      wheel: 'all',
+      onZoom(sample) {
+        const { factor, from, at } = canvasZoomSample(sample, props.zoomFactor ?? 1.1)
+        const current = canvas.viewport
+        const next = zoomViewport(current, factor, from, at, props.limits)
+        if (next !== current) canvas.setViewport(next)
+      },
+    },
+  })
+  onCleanup(() => gesture.attach(null))
 
-  const onPointerDown = (e: PointerEvent): void => {
-    // Only react to gestures on the surface itself, not on children.
-    if (e.target !== e.currentTarget) return
-    props.onBackgroundPointerDown?.(e)
-    if (props.panOnDrag === false) return
-    if (e.button !== 0 && e.pointerType === 'mouse') return
-    panPointerId = e.pointerId
-    lastScreen = { x: e.clientX, y: e.clientY }
-    try {
-      ;(e.currentTarget as HTMLDivElement).setPointerCapture(e.pointerId)
-    } catch (_error) {
-      // setPointerCapture throws in jsdom; the pan still works without it.
-    }
-  }
-
-  const onPointerMove = (e: PointerEvent): void => {
-    if (panPointerId !== e.pointerId) return
-    const last = lastScreen
-    if (!last) return
-    const dx = e.clientX - last.x
-    const dy = e.clientY - last.y
-    lastScreen = { x: e.clientX, y: e.clientY }
-    canvas.panBy(dx, dy)
-  }
-
-  const endPan = (e: PointerEvent): void => {
-    if (panPointerId !== e.pointerId) return
-    panPointerId = null
-    lastScreen = null
-    try {
-      ;(e.currentTarget as HTMLDivElement).releasePointerCapture(e.pointerId)
-    } catch (_error) {
-      // releasePointerCapture throws in jsdom; capture was never held there.
-    }
-  }
-
-  const onWheel = (e: WheelEvent): void => {
-    const rect = rootEl?.getBoundingClientRect()
-    if (!rect) return
-    const focalX = e.clientX - rect.left
-    const focalY = e.clientY - rect.top
-    const factor = e.deltaY < 0 ? (props.zoomFactor ?? 1.1) : 1 / (props.zoomFactor ?? 1.1)
-    canvas.zoomBy(factor, focalX, focalY)
+  /** Offers background and tool gestures without claiming an ordinary child press. */
+  function pointerDown(event: PointerEvent): void {
+    if (!root) return
+    const background = event.target === root
+    if (background) props.onBackgroundPointerDown?.(event)
+    if (background || props.contentDrag) gesture.start(root, event)
   }
 
   const resolvedAriaLabel = (): string =>
@@ -95,7 +73,8 @@ export const CanvasSurface: Component<CanvasSurfaceProps> = (props) => {
   return (
     <div
       ref={(element) => {
-        rootEl = element
+        root = element
+        gesture.attach(element)
       }}
       role="application"
       aria-label={resolvedAriaLabel()}
@@ -108,11 +87,7 @@ export const CanvasSurface: Component<CanvasSurfaceProps> = (props) => {
         width: `${props.width}px`,
         height: `${props.height}px`,
       }}
-      onPointerDown={onPointerDown}
-      onPointerMove={onPointerMove}
-      onPointerUp={endPan}
-      onPointerCancel={endPan}
-      onWheel={onWheel}
+      onPointerDown={pointerDown}
     >
       <div
         data-mol-id="canvas-surface-inner"

@@ -4,13 +4,20 @@
  * @module
  */
 
-import { Component, ElementRef, inject, type OnInit } from '@angular/core'
+import { Component, ElementRef, inject, type OnDestroy, type OnInit, signal } from '@angular/core'
 
 import { useTranslation } from '@molecule/app-angular'
-import type { UIClassMap } from '@molecule/app-ui'
-import { getClassMap } from '@molecule/app-ui'
+import {
+  type CanvasContact,
+  canvasZoomSample,
+  clampViewport,
+  createCanvasSurfaceDrag,
+  panViewport,
+  zoomViewport,
+} from '@molecule/app-canvas-logic'
+import { createWebDrag } from '@molecule/app-pointer-events-dom'
+import { type ElementDrag, getClassMap, type UIClassMap } from '@molecule/app-ui'
 
-import { clampViewport } from './coordinates.js'
 import type { CanvasViewport, ViewportLimits } from './types.js'
 
 /** The viewport an uncontrolled surface starts from (React's `useState` default). */
@@ -40,6 +47,8 @@ const DEFAULT_VIEWPORT: CanvasViewport = { x: 0, y: 0, zoom: 1 }
     'zoomFactor',
     'panOnDrag',
     'onBackgroundPointerDown',
+    'onBackgroundContact',
+    'contentDrag',
     'width',
     'height',
     'ariaLabel',
@@ -56,10 +65,6 @@ const DEFAULT_VIEWPORT: CanvasViewport = { x: 0, y: 0, zoom: 1 }
     '[style.width.px]': 'width',
     '[style.height.px]': 'height',
     '(pointerdown)': 'onPointerDown($event)',
-    '(pointermove)': 'onPointerMove($event)',
-    '(pointerup)': 'endPan($event)',
-    '(pointercancel)': 'endPan($event)',
-    '(wheel)': 'onWheel($event)',
   },
   template: `<div
     data-mol-id="canvas-surface-inner"
@@ -77,7 +82,7 @@ const DEFAULT_VIEWPORT: CanvasViewport = { x: 0, y: 0, zoom: 1 }
     <ng-content></ng-content>
   </div>`,
 })
-export class CanvasSurface implements OnInit {
+export class CanvasSurface implements OnInit, OnDestroy {
   /** Controlled viewport; omit it for an uncontrolled surface. */
   viewport?: CanvasViewport
   /** Initial viewport (uncontrolled mode only, read once). */
@@ -92,6 +97,10 @@ export class CanvasSurface implements OnInit {
   panOnDrag?: boolean
   /** Called when an empty-area pointerdown fires. */
   onBackgroundPointerDown?: (e: PointerEvent) => void
+  /** Reports an acquired background contact in portable coordinates. */
+  onBackgroundContact?: (contact: CanvasContact) => void
+  /** Receives content-tool samples in the unscaled surface coordinates. */
+  contentDrag?: ElementDrag
   /** Width of the surface in CSS pixels. */
   width?: number
   /** Height of the surface in CSS pixels. */
@@ -107,19 +116,38 @@ export class CanvasSurface implements OnInit {
   private readonly i18n = useTranslation()
 
   /** The uncontrolled viewport (React's `useState` seed, read once). */
-  private internal: CanvasViewport = DEFAULT_VIEWPORT
+  private readonly internal = signal(DEFAULT_VIEWPORT)
 
-  /** Pointer id of the active pan gesture (null = no active pan). */
-  private panPointerId: number | null = null
-  /** Last screen-space position seen during the active pan. */
-  private lastScreen: { x: number; y: number } | null = null
+  private readonly gesture = createWebDrag({
+    drag: createCanvasSurfaceDrag(() => ({
+      contentDrag: this.contentDrag,
+      panOnDrag: this.panOnDrag,
+      onBackgroundContact: this.onBackgroundContact,
+      panBy: (x, y) => this.panBy(x, y),
+    })),
+    zoom: {
+      wheel: 'all',
+      onZoom: (sample) => {
+        const { factor, from, at } = canvasZoomSample(sample, this.zoomFactor ?? 1.1)
+        const current = this.currentViewport()
+        const next = zoomViewport(current, factor, from, at, this.limits)
+        if (next !== current) this.setViewport(next)
+      },
+    },
+  })
 
   /**
    * Seeds the uncontrolled viewport from the initial one, once (React's
    * `useRef` seed): inputs are set before this hook runs.
    */
   ngOnInit(): void {
-    this.internal = this.initialViewport ?? DEFAULT_VIEWPORT
+    this.internal.set(this.initialViewport ?? DEFAULT_VIEWPORT)
+    this.gesture.attach(this.host.nativeElement)
+  }
+
+  /** Retires the pointer and wheel binding when the host is removed. */
+  ngOnDestroy(): void {
+    this.gesture.attach(null)
   }
 
   /**
@@ -157,7 +185,7 @@ export class CanvasSurface implements OnInit {
    * @returns The current viewport.
    */
   currentViewport(): CanvasViewport {
-    return this.viewport ?? this.internal
+    return this.viewport ?? this.internal()
   }
 
   /**
@@ -178,7 +206,7 @@ export class CanvasSurface implements OnInit {
   setViewport(next: CanvasViewport): void {
     const clamped = clampViewport(next, this.limits)
     this.onViewportChange?.(clamped)
-    if (this.viewport === undefined) this.internal = clamped
+    if (this.viewport === undefined) this.internal.set(clamped)
   }
 
   /**
@@ -188,13 +216,7 @@ export class CanvasSurface implements OnInit {
    * @param deltaY - Screen-space y delta.
    */
   panBy(deltaX: number, deltaY: number): void {
-    const vp = this.currentViewport()
-    const safeZoom = vp.zoom === 0 ? 1 : vp.zoom
-    this.setViewport({
-      x: vp.x - deltaX / safeZoom,
-      y: vp.y - deltaY / safeZoom,
-      zoom: vp.zoom,
-    })
+    this.setViewport(panViewport(this.currentViewport(), { x: deltaX, y: deltaY }))
   }
 
   /**
@@ -205,17 +227,10 @@ export class CanvasSurface implements OnInit {
    * @param focalScreenY - Focal y in screen space.
    */
   zoomBy(factor: number, focalScreenX: number, focalScreenY: number): void {
-    if (factor <= 0) return
-    const vp = this.currentViewport()
-    const safeZoom = vp.zoom === 0 ? 1 : vp.zoom
-    const focalCanvasX = focalScreenX / safeZoom + vp.x
-    const focalCanvasY = focalScreenY / safeZoom + vp.y
-    const nextZoom = vp.zoom * factor
-    this.setViewport({
-      x: focalCanvasX - focalScreenX / nextZoom,
-      y: focalCanvasY - focalScreenY / nextZoom,
-      zoom: nextZoom,
-    })
+    const current = this.currentViewport()
+    const at = { x: focalScreenX, y: focalScreenY }
+    const next = zoomViewport(current, factor, at, at, this.limits)
+    if (next !== current) this.setViewport(next)
   }
 
   /**
@@ -224,63 +239,9 @@ export class CanvasSurface implements OnInit {
    * @param event - The pointer event.
    */
   onPointerDown(event: PointerEvent): void {
-    // Only react to gestures on the surface itself, not on children.
-    if (event.target !== event.currentTarget) return
-    this.onBackgroundPointerDown?.(event)
-    if (this.panOnDrag === false) return
-    if (event.button !== 0 && event.pointerType === 'mouse') return
-    this.panPointerId = event.pointerId
-    this.lastScreen = { x: event.clientX, y: event.clientY }
-    try {
-      ;(event.currentTarget as HTMLDivElement).setPointerCapture(event.pointerId)
-    } catch (_error) {
-      // setPointerCapture throws in jsdom; the pan still works without it.
-    }
-  }
-
-  /**
-   * Pans by the delta since the previous move of the active gesture.
-   *
-   * @param event - The pointer event.
-   */
-  onPointerMove(event: PointerEvent): void {
-    if (this.panPointerId !== event.pointerId) return
-    const last = this.lastScreen
-    if (!last) return
-    const dx = event.clientX - last.x
-    const dy = event.clientY - last.y
-    this.lastScreen = { x: event.clientX, y: event.clientY }
-    this.panBy(dx, dy)
-  }
-
-  /**
-   * Ends the active pan gesture (pointer-up or pointer-cancel).
-   *
-   * @param event - The pointer event.
-   */
-  endPan(event: PointerEvent): void {
-    if (this.panPointerId !== event.pointerId) return
-    this.panPointerId = null
-    this.lastScreen = null
-    try {
-      ;(event.currentTarget as HTMLDivElement).releasePointerCapture(event.pointerId)
-    } catch (_error) {
-      // releasePointerCapture throws in jsdom; capture was never held there.
-    }
-  }
-
-  /**
-   * Zooms around the cursor on a wheel tick.
-   *
-   * @param event - The wheel event.
-   */
-  onWheel(event: WheelEvent): void {
-    const rect = this.host.nativeElement.getBoundingClientRect()
-    if (!rect) return
-    const focalX = event.clientX - rect.left
-    const focalY = event.clientY - rect.top
-    const zoomFactor = this.zoomFactor ?? 1.1
-    const factor = event.deltaY < 0 ? zoomFactor : 1 / zoomFactor
-    this.zoomBy(factor, focalX, focalY)
+    const host = this.host.nativeElement
+    const background = event.target === host
+    if (background) this.onBackgroundPointerDown?.(event)
+    if (background || this.contentDrag) this.gesture.start(host, event)
   }
 }

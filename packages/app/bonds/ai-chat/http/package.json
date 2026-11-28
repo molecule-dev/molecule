@@ -29,14 +29,18 @@
   "license": "Apache-2.0",
   "devDependencies": {
     "@molecule/app-ai-chat": "1.8.1",
+    "@molecule/app-http": "1.10.0",
     "@molecule/app-i18n": "1.4.0",
+    "@molecule/app-utilities": "1.0.7",
     "@types/node": "26.6.5",
     "typescript": "6.0.3",
     "vitest": "4.1.12"
   },
   "peerDependencies": {
     "@molecule/app-ai-chat": "^1.7.0",
-    "@molecule/app-i18n": "^1.0.1"
+    "@molecule/app-http": "^1.11.0",
+    "@molecule/app-i18n": "^1.0.1",
+    "@molecule/app-utilities": "^1.0.8"
   },
   "peerDependenciesMeta": {
     "@molecule/app-ai-chat": {

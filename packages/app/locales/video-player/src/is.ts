@@ -9,4 +9,6 @@ export const is: Partial<VideoPlayerTranslations> = {
   'video.unmute': 'Afþagga',
   'video.fullscreen': 'Fullur skjár',
   'video.captions': 'Skjátextar',
+  'video.error.missingProvider':
+    'Tengdu myndbandsveitu í setupProviders() áður en VideoPlayer er birtur. Fyrir Expo skaltu nota @molecule/app-video-expo með setProvider úr @molecule/app-video.',
 }

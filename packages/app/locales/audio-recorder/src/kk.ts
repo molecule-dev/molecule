@@ -3,6 +3,9 @@ import type { AudioRecorderTranslations } from './types.js'
 /** AudioRecorder translations for kk. */
 export const kk: Partial<AudioRecorderTranslations> = {
   'audioRecorder.unsupported': 'Бұл браузерде аудио жазу мүмкіндігі жоқ',
+  'audioRecorder.unsupportedDevice': 'Бұл құрылғыда аудио жазу мүмкіндігі жоқ',
+  'audioRecorder.missingProvider':
+    'Аудио жазуды setupProviders() ішінде баптаңыз. {{bond}} ішінен provider импорттаңыз және setupProviders() ішінде {{core}} ішінен setProvider(provider) шақырыңыз.',
   'audioRecorder.error': 'Жазу сәтсіз аяқталды. Қайталап көріңіз.',
   'audioRecorder.permissionDenied':
     'Микрофонға рұқсат берілмеді. Кіруге рұқсат беріп, қайталап көріңіз.',

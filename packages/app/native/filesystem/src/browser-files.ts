@@ -35,9 +35,25 @@ export interface BrowserFileInputOptions<F> extends FileSelectionOptions {
   onPickError?(error: Error): void
 }
 
-type Click = Pick<MouseEvent, 'target' | 'defaultPrevented'>
-type KeyDown = Click & Pick<KeyboardEvent, 'key' | 'repeat' | 'preventDefault'>
-type Drop = Pick<DragEvent, 'dataTransfer' | 'preventDefault'>
+// Declare the fields these handlers read so the shared file types can also
+// be imported by native consumers that do not load the DOM type library.
+interface Click {
+  readonly target: EventTarget | null
+  readonly defaultPrevented: boolean
+}
+
+interface Preventable {
+  preventDefault(): void
+}
+
+interface KeyDown extends Click, Preventable {
+  readonly key: string
+  readonly repeat: boolean
+}
+
+interface Drop extends Preventable {
+  readonly dataTransfer: { readonly files: ArrayLike<File> } | null
+}
 
 /** Event handlers for one browse target and its file input. */
 export interface BrowserFileInputHandlers {
@@ -46,7 +62,7 @@ export interface BrowserFileInputHandlers {
   /** Opens the chooser on Enter or Space. */
   onKeyDown(event: KeyDown): void
   /** Accepts a drag over the target if enabled, returning whether it can be highlighted. */
-  onDragOver(event: Pick<DragEvent, 'preventDefault'>): boolean
+  onDragOver(event: Preventable): boolean
   /** Snapshots and delivers the files in a drop. */
   onDrop(event: Drop): void
   /** Snapshots the input's files and clears it before delivering them. */

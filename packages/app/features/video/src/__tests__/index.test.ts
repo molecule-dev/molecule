@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import type { BrowserVideoPlayer, PlayerConfig, VideoProvider } from '../browser-types.js'
 import {
   createNativePlayer,
   createNativeVideoProvider,
@@ -11,7 +12,7 @@ import {
   parseTime,
   setProvider,
 } from '../index.js'
-import type { PlayerConfig, VideoPlayer, VideoProvider, VideoSource } from '../types.js'
+import type { VideoSource } from '../types.js'
 
 interface MockVideoElement {
   style: { width: string; height: string; backgroundColor: string }
@@ -49,6 +50,10 @@ interface MockVideoElement {
   addEventListener: ReturnType<typeof vi.fn>
   removeEventListener: ReturnType<typeof vi.fn>
   requestPictureInPicture: ReturnType<typeof vi.fn>
+  removeAttribute: ReturnType<typeof vi.fn>
+  querySelector: ReturnType<typeof vi.fn>
+  querySelectorAll: ReturnType<typeof vi.fn>
+  insertBefore: ReturnType<typeof vi.fn>
   innerHTML: string
   triggerEvent: (event: string) => void
 }
@@ -104,6 +109,10 @@ const createMockVideoElement = (): MockVideoElement => {
     }),
     removeEventListener: vi.fn(),
     requestPictureInPicture: vi.fn().mockResolvedValue({}),
+    removeAttribute: vi.fn(),
+    querySelector: vi.fn(() => null),
+    querySelectorAll: vi.fn(() => []),
+    insertBefore: vi.fn(),
     innerHTML: '',
   }
 
@@ -118,13 +127,11 @@ const createMockVideoElement = (): MockVideoElement => {
 /**
  * Helper to create a mock container element
  */
-const createMockContainer = (): {
-  appendChild: ReturnType<typeof vi.fn>
-  requestFullscreen: ReturnType<typeof vi.fn>
-} => ({
-  appendChild: vi.fn(),
-  requestFullscreen: vi.fn().mockResolvedValue(undefined),
-})
+const createMockContainer = () =>
+  Object.assign(document.createElement('div'), {
+    appendChild: vi.fn(),
+    requestFullscreen: vi.fn().mockResolvedValue(undefined),
+  })
 
 describe('video', () => {
   describe('utilities', () => {
@@ -319,7 +326,7 @@ describe('video', () => {
 
         vi.spyOn(document, 'getElementById').mockImplementation((id) => {
           if (id === 'video-container') {
-            return mockContainer as unknown as HTMLElement
+            return mockContainer
           }
           return null
         })
@@ -334,7 +341,7 @@ describe('video', () => {
 
       it('should create player using default provider', () => {
         const config: PlayerConfig = {
-          container: mockContainer as unknown as HTMLElement,
+          container: mockContainer,
           sources: [{ src: 'video.mp4', type: 'video/mp4' }],
         }
 
@@ -347,7 +354,7 @@ describe('video', () => {
   describe('player', () => {
     let mockVideo: ReturnType<typeof createMockVideoElement>
     let mockContainer: ReturnType<typeof createMockContainer>
-    let player: VideoPlayer
+    let player: BrowserVideoPlayer
     let originalCreateElement: typeof document.createElement
 
     const defaultSources: VideoSource[] = [
@@ -416,7 +423,7 @@ describe('video', () => {
       })
 
       const config: PlayerConfig = {
-        container: mockContainer as unknown as HTMLElement,
+        container: mockContainer,
         sources: defaultSources,
       }
 
@@ -452,7 +459,7 @@ describe('video', () => {
 
       it('should apply poster if provided', () => {
         const configWithPoster: PlayerConfig = {
-          container: mockContainer as unknown as HTMLElement,
+          container: mockContainer,
           sources: defaultSources,
           poster: 'poster.jpg',
         }
@@ -463,7 +470,7 @@ describe('video', () => {
 
       it('should apply autoplay if provided', () => {
         const configWithAutoplay: PlayerConfig = {
-          container: mockContainer as unknown as HTMLElement,
+          container: mockContainer,
           sources: defaultSources,
           autoplay: true,
         }
@@ -474,7 +481,7 @@ describe('video', () => {
 
       it('should apply loop if provided', () => {
         const configWithLoop: PlayerConfig = {
-          container: mockContainer as unknown as HTMLElement,
+          container: mockContainer,
           sources: defaultSources,
           loop: true,
         }
@@ -485,7 +492,7 @@ describe('video', () => {
 
       it('should apply muted if provided', () => {
         const configWithMuted: PlayerConfig = {
-          container: mockContainer as unknown as HTMLElement,
+          container: mockContainer,
           sources: defaultSources,
           muted: true,
         }
@@ -496,7 +503,7 @@ describe('video', () => {
 
       it('should apply volume if provided', () => {
         const configWithVolume: PlayerConfig = {
-          container: mockContainer as unknown as HTMLElement,
+          container: mockContainer,
           sources: defaultSources,
           volume: 0.5,
         }
@@ -507,7 +514,7 @@ describe('video', () => {
 
       it('should apply preload if provided', () => {
         const configWithPreload: PlayerConfig = {
-          container: mockContainer as unknown as HTMLElement,
+          container: mockContainer,
           sources: defaultSources,
           preload: 'metadata',
         }
@@ -518,7 +525,7 @@ describe('video', () => {
 
       it('should apply playsinline if provided', () => {
         const configWithPlaysinline: PlayerConfig = {
-          container: mockContainer as unknown as HTMLElement,
+          container: mockContainer,
           sources: defaultSources,
           playsinline: true,
         }
@@ -529,7 +536,7 @@ describe('video', () => {
 
       it('should apply crossorigin if provided', () => {
         const configWithCrossorigin: PlayerConfig = {
-          container: mockContainer as unknown as HTMLElement,
+          container: mockContainer,
           sources: defaultSources,
           crossorigin: 'anonymous',
         }
@@ -540,7 +547,7 @@ describe('video', () => {
 
       it('should disable controls when set to false', () => {
         const configWithoutControls: PlayerConfig = {
-          container: mockContainer as unknown as HTMLElement,
+          container: mockContainer,
           sources: defaultSources,
           controls: false,
         }
@@ -553,7 +560,7 @@ describe('video', () => {
 
       it('should apply className if provided', () => {
         const configWithClassName: PlayerConfig = {
-          container: mockContainer as unknown as HTMLElement,
+          container: mockContainer,
           sources: defaultSources,
           className: 'my-video-class',
         }
@@ -564,7 +571,7 @@ describe('video', () => {
 
       it('should add text tracks if provided', () => {
         const configWithTracks: PlayerConfig = {
-          container: mockContainer as unknown as HTMLElement,
+          container: mockContainer,
           sources: defaultSources,
           tracks: [
             {
@@ -582,9 +589,7 @@ describe('video', () => {
       })
 
       it('should resolve container by ID string', () => {
-        vi.spyOn(document, 'getElementById').mockReturnValue(
-          mockContainer as unknown as HTMLElement,
-        )
+        vi.spyOn(document, 'getElementById').mockReturnValue(mockContainer)
 
         const configWithStringContainer: PlayerConfig = {
           container: 'video-container',
@@ -1067,7 +1072,7 @@ describe('video', () => {
 
         it('should return configured tracks', () => {
           const configWithTracks: PlayerConfig = {
-            container: mockContainer as unknown as HTMLElement,
+            container: mockContainer,
             sources: defaultSources,
             tracks: [
               { kind: 'subtitles', label: 'English', language: 'en', src: 'subs-en.vtt' },
@@ -1131,7 +1136,7 @@ describe('video', () => {
 
         it('should return active track', () => {
           const configWithTracks: PlayerConfig = {
-            container: mockContainer as unknown as HTMLElement,
+            container: mockContainer,
             sources: defaultSources,
             tracks: [{ kind: 'subtitles', label: 'English', language: 'en', src: 'subs-en.vtt' }],
           }

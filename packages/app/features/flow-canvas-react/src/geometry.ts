@@ -1,3 +1,5 @@
+import * as geometry from '@molecule/app-canvas-logic/flow'
+
 import type { FlowEdge, FlowNode, FlowPoint } from './types.js'
 
 /**
@@ -8,9 +10,9 @@ import type { FlowEdge, FlowNode, FlowPoint } from './types.js'
  */
 
 /** Default node width when `node.width` is unset. */
-export const DEFAULT_NODE_WIDTH = 180
+export const DEFAULT_NODE_WIDTH = geometry.DEFAULT_NODE_WIDTH
 /** Default node height when `node.height` is unset. */
-export const DEFAULT_NODE_HEIGHT = 80
+export const DEFAULT_NODE_HEIGHT = geometry.DEFAULT_NODE_HEIGHT
 
 /**
  * World-space coordinates of a node's default source port (right edge,
@@ -20,9 +22,7 @@ export const DEFAULT_NODE_HEIGHT = 80
  * @returns Centre-right anchor point in world coordinates.
  */
 export function defaultSourcePort(node: FlowNode): FlowPoint {
-  const w = node.width ?? DEFAULT_NODE_WIDTH
-  const h = node.height ?? DEFAULT_NODE_HEIGHT
-  return { x: node.position.x + w, y: node.position.y + h / 2 }
+  return geometry.defaultSourcePort(node)
 }
 
 /**
@@ -33,8 +33,7 @@ export function defaultSourcePort(node: FlowNode): FlowPoint {
  * @returns Centre-left anchor point in world coordinates.
  */
 export function defaultTargetPort(node: FlowNode): FlowPoint {
-  const h = node.height ?? DEFAULT_NODE_HEIGHT
-  return { x: node.position.x, y: node.position.y + h / 2 }
+  return geometry.defaultTargetPort(node)
 }
 
 /**
@@ -46,10 +45,7 @@ export function defaultTargetPort(node: FlowNode): FlowPoint {
  * @returns SVG `d` attribute string.
  */
 export function bezierPath(a: FlowPoint, b: FlowPoint): string {
-  const dx = Math.max(40, Math.abs(b.x - a.x) * 0.5)
-  const c1x = a.x + dx
-  const c2x = b.x - dx
-  return `M ${a.x} ${a.y} C ${c1x} ${a.y}, ${c2x} ${b.y}, ${b.x} ${b.y}`
+  return geometry.bezierPath(a, b)
 }
 
 /**
@@ -61,7 +57,7 @@ export function bezierPath(a: FlowPoint, b: FlowPoint): string {
  * @returns New node array (same length, with the matching node updated).
  */
 export function moveNode(nodes: FlowNode[], id: string, position: FlowPoint): FlowNode[] {
-  return nodes.map((n) => (n.id === id ? { ...n, position } : n))
+  return geometry.moveNode(nodes, id, position)
 }
 
 /**
@@ -74,9 +70,7 @@ export function moveNode(nodes: FlowNode[], id: string, position: FlowPoint): Fl
  * @returns New node array.
  */
 export function translateNode(nodes: FlowNode[], id: string, dx: number, dy: number): FlowNode[] {
-  return nodes.map((n) =>
-    n.id === id ? { ...n, position: { x: n.position.x + dx, y: n.position.y + dy } } : n,
-  )
+  return geometry.translateNode(nodes, id, dx, dy)
 }
 
 /**
@@ -92,10 +86,7 @@ export function removeNode(
   edges: FlowEdge[],
   id: string,
 ): { nodes: FlowNode[]; edges: FlowEdge[] } {
-  return {
-    nodes: nodes.filter((n) => n.id !== id),
-    edges: edges.filter((e) => e.source !== id && e.target !== id),
-  }
+  return geometry.removeNode(nodes, edges, id)
 }
 
 /**
@@ -106,7 +97,7 @@ export function removeNode(
  * @returns Filtered edge array.
  */
 export function removeEdge(edges: FlowEdge[], id: string): FlowEdge[] {
-  return edges.filter((e) => e.id !== id)
+  return geometry.removeEdge(edges, id)
 }
 
 /**
@@ -118,16 +109,7 @@ export function removeEdge(edges: FlowEdge[], id: string): FlowEdge[] {
  *   self-loop or duplicate an existing source/target/handle pair.
  */
 export function addEdge(edges: FlowEdge[], edge: FlowEdge): FlowEdge[] {
-  if (edge.source === edge.target) return edges
-  const dup = edges.some(
-    (e) =>
-      e.source === edge.source &&
-      e.target === edge.target &&
-      e.sourceHandle === edge.sourceHandle &&
-      e.targetHandle === edge.targetHandle,
-  )
-  if (dup) return edges
-  return [...edges, edge]
+  return geometry.addEdge(edges, edge)
 }
 
 /**
@@ -147,8 +129,5 @@ export function clientToWorld(
   rect: { left: number; top: number },
   viewport: { x: number; y: number; zoom: number },
 ): FlowPoint {
-  return {
-    x: (clientX - rect.left - viewport.x) / viewport.zoom,
-    y: (clientY - rect.top - viewport.y) / viewport.zoom,
-  }
+  return geometry.clientToWorld(clientX, clientY, rect, viewport)
 }

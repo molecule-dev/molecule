@@ -32,6 +32,7 @@ function stream(lines: string[]): Record<string, unknown> {
           read = true
           return Promise.resolve({ done: false, value: encoder.encode(body) })
         }),
+        releaseLock: vi.fn(),
       }),
     },
   }

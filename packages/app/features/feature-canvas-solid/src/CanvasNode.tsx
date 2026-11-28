@@ -1,9 +1,11 @@
-import { type Component, createUniqueId, Show } from 'solid-js'
+import { type Component, createUniqueId, onCleanup, Show } from 'solid-js'
 
+import { createCanvasNodeInteraction } from '@molecule/app-canvas-logic'
+import { createWebDrag } from '@molecule/app-pointer-events-dom'
 import { useTranslation } from '@molecule/app-solid'
 import { getClassMap } from '@molecule/app-ui'
 
-import type { CanvasNodeProps, Point, Size } from './types.js'
+import type { CanvasNodeProps } from './types.js'
 
 /**
  * Read the canvas zoom from the nearest surface ancestor (defaults to 1).
@@ -58,124 +60,39 @@ export const CanvasNode: Component<CanvasNodeProps> = (props) => {
   const cm = getClassMap()
   const { t } = useTranslation()
 
-  // Drag gesture state.
-  let dragPointerId: number | null = null
-  let dragLastScreen: { x: number; y: number } | null = null
-  let dragPosition: Point = props.position
-  let movedDuringGesture = false
-
-  // Resize gesture state.
-  let resizePointerId: number | null = null
-  let resizeStartScreen: { x: number; y: number } | null = null
-  let resizeStartSize: Size | null = null
-
-  const onPointerDown = (e: PointerEvent): void => {
-    // Block surface pan.
-    e.stopPropagation()
-    if (e.button !== 0 && e.pointerType === 'mouse') return
-    dragPointerId = e.pointerId
-    dragLastScreen = { x: e.clientX, y: e.clientY }
-    dragPosition = props.position
-    movedDuringGesture = false
-    try {
-      ;(e.currentTarget as HTMLDivElement).setPointerCapture(e.pointerId)
-    } catch (_error) {
-      // setPointerCapture throws in jsdom; the drag still works without it.
-    }
-  }
-
-  const onPointerMove = (e: PointerEvent): void => {
-    if (dragPointerId !== e.pointerId) return
-    const last = dragLastScreen
-    if (!last) return
-    const zoom = readSurfaceZoom(e.currentTarget as Element) || 1
-    const dx = (e.clientX - last.x) / zoom
-    const dy = (e.clientY - last.y) / zoom
-    if (dx === 0 && dy === 0) return
-    dragLastScreen = { x: e.clientX, y: e.clientY }
-    const next: Point = { x: dragPosition.x + dx, y: dragPosition.y + dy }
-    const start = !movedDuringGesture
-    movedDuringGesture = true
-    dragPosition = next
-    props.onDrag?.({ position: next, delta: { x: dx, y: dy }, start, end: false })
-  }
-
-  const onPointerUp = (e: PointerEvent): void => {
-    if (dragPointerId !== e.pointerId) return
-    dragPointerId = null
-    dragLastScreen = null
-    try {
-      ;(e.currentTarget as HTMLDivElement).releasePointerCapture(e.pointerId)
-    } catch (_error) {
-      // releasePointerCapture throws in jsdom; capture was never held there.
-    }
-    if (movedDuringGesture) {
-      props.onDrag?.({
-        position: dragPosition,
-        delta: { x: 0, y: 0 },
-        start: false,
-        end: true,
+  let host: HTMLDivElement | undefined
+  let grip: HTMLDivElement | undefined
+  let selected = false
+  const input = createCanvasNodeInteraction(() => ({
+    position: props.position,
+    size: props.size,
+    zoom: readSurfaceZoom(host ?? null),
+    select(point) {
+      selected = true
+      queueMicrotask(() => {
+        selected = false
       })
-    } else {
-      props.onSelect?.(props.id, e)
-    }
-    movedDuringGesture = false
-  }
+      props.onSelectContact?.(props.id, point)
+    },
+    move: props.onDrag,
+    resize: props.onResize,
+  }))
+  const bodyInput = createWebDrag(input.body)
+  const gripInput = createWebDrag(input.grip)
+  onCleanup(() => {
+    bodyInput.cancel()
+    gripInput.cancel()
+  })
 
-  const onResizePointerDown = (e: PointerEvent): void => {
-    e.stopPropagation()
-    const current = props.size
-    if (!props.onResize || !current) return
-    if (e.button !== 0 && e.pointerType === 'mouse') return
-    resizePointerId = e.pointerId
-    resizeStartScreen = { x: e.clientX, y: e.clientY }
-    resizeStartSize = { width: current.width, height: current.height }
-    try {
-      ;(e.currentTarget as HTMLDivElement).setPointerCapture(e.pointerId)
-    } catch (_error) {
-      // setPointerCapture throws in jsdom; the resize still works without it.
-    }
-  }
-
-  const onResizePointerMove = (e: PointerEvent): void => {
-    if (resizePointerId !== e.pointerId) return
-    const onResize = props.onResize
-    if (!onResize) return
-    const start = resizeStartScreen
-    const startSize = resizeStartSize
-    if (!start || !startSize) return
-    const zoom = readSurfaceZoom(e.currentTarget as Element) || 1
-    const dx = (e.clientX - start.x) / zoom
-    const dy = (e.clientY - start.y) / zoom
-    onResize({
-      position: props.position,
-      size: {
-        width: Math.max(0, startSize.width + dx),
-        height: Math.max(0, startSize.height + dy),
-      },
-      end: false,
-    })
-  }
-
-  const onResizePointerUp = (e: PointerEvent): void => {
-    if (resizePointerId !== e.pointerId) return
-    resizePointerId = null
-    const startSize = resizeStartSize
-    resizeStartScreen = null
-    resizeStartSize = null
-    try {
-      ;(e.currentTarget as HTMLDivElement).releasePointerCapture(e.pointerId)
-    } catch (_error) {
-      // releasePointerCapture throws in jsdom; capture was never held there.
-    }
-    const onResize = props.onResize
-    if (onResize && startSize) {
-      onResize({
-        position: props.position,
-        size: props.size ?? startSize,
-        end: true,
-      })
-    }
+  /**
+   * Delivers the browser release only when the kit completed a stationary tap.
+   *
+   * @param event - Original browser event for the release.
+   */
+  function onPointerUp(event: PointerEvent): void {
+    if (!selected) return
+    selected = false
+    props.onSelect?.(props.id, event)
   }
 
   const selectedDescriptionId = createUniqueId()
@@ -204,10 +121,13 @@ export const CanvasNode: Component<CanvasNodeProps> = (props) => {
       data-selected={props.selected ? 'true' : undefined}
       class={cm.cn(cm.position('absolute'), props.className)}
       style={wrapperStyle()}
-      onPointerDown={onPointerDown}
-      onPointerMove={onPointerMove}
+      ref={(element) => {
+        host = element
+      }}
+      onPointerDown={(event) => {
+        if (host) bodyInput.start(host, event)
+      }}
       onPointerUp={onPointerUp}
-      onPointerCancel={onPointerUp}
     >
       {props.children}
       <Show when={props.selected}>
@@ -223,10 +143,16 @@ export const CanvasNode: Component<CanvasNodeProps> = (props) => {
             props.id ? `canvas-node-resize-handle-${props.id}` : 'canvas-node-resize-handle'
           }
           style={handleStyle}
-          onPointerDown={onResizePointerDown}
-          onPointerMove={onResizePointerMove}
-          onPointerUp={onResizePointerUp}
-          onPointerCancel={onResizePointerUp}
+          ref={(element) => {
+            grip = element
+            onCleanup(() => {
+              gripInput.cancel()
+              grip = undefined
+            })
+          }}
+          onPointerDown={(event) => {
+            if (grip) gripInput.start(grip, event)
+          }}
         />
       </Show>
     </div>

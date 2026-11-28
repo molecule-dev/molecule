@@ -53,8 +53,8 @@
     "access": "public"
   },
   "peerDependencies": {
-    "@molecule/app-svelte": "^3.5.0 || ^4.0.0",
-    "@molecule/app-ui": "^1.0.1",
+"@molecule/app-svelte": "^3.5.0 || ^4.0.0",
+    "@molecule/app-ui": "^1.17.0",
     "@molecule/app-ui-svelte": "^1.1.0",
     "svelte": "^5.0.0"
   },
@@ -74,5 +74,9 @@
     "typescript": "6.0.3",
     "vite": "8.3.5",
     "vitest": "4.1.12"
+  },
+  "dependencies": {
+    "@molecule/app-canvas-logic": "1.0.0",
+    "@molecule/app-pointer-events-dom": "1.2.0"
   }
 }

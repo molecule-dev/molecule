@@ -6,7 +6,7 @@
 
 import { createElement, forwardRef, type ReactElement, useCallback } from 'react'
 
-import { markPressTarget } from '@molecule/app-pointer-events-dom'
+import { markPressTarget, setDragPassthrough } from '@molecule/app-pointer-events-dom'
 import type { ElementHandle, KitMouseEvent, PressableProps } from '@molecule/app-ui'
 
 import { useWebDrag } from './drag.js'
@@ -25,16 +25,19 @@ import type { ElementNode } from './types.js'
  * @returns The element.
  */
 export const Pressable = forwardRef<ElementHandle, PressableProps<ElementNode>>(function Pressable(
-  { as, children, drag, zoom, secondaryAction, ...props },
+  { as, children, drag, zoom, passDragToParent, secondaryAction, ...props },
   ref,
 ): ReactElement {
   const forward = useElementRef<HTMLElement>(ref)
   const setNode = useCallback(
     (element: HTMLElement | null): void => {
-      if (element) markPressTarget(element)
+      if (element) {
+        markPressTarget(element)
+        setDragPassthrough(element, passDragToParent ?? false)
+      }
       forward?.(element)
     },
-    [forward],
+    [forward, passDragToParent],
   )
   const gesture = useWebDrag(props.disabled ? {} : { drag, zoom }, setNode, as)
   const hover = useWebHover<HTMLElement>(props)

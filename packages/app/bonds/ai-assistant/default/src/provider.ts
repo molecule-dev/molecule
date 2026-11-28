@@ -17,6 +17,7 @@ import type {
   AssistantStateListener,
   AssistantStreamEvent,
 } from '@molecule/app-ai-assistant'
+import { decodeStreamingBody, fetchStream, type StreamingBody } from '@molecule/app-http/streaming'
 
 import type { DefaultAssistantConfig } from './types.js'
 
@@ -152,7 +153,7 @@ export class DefaultAssistantProvider implements AIAssistantProvider {
     }
 
     try {
-      const response = await fetch(url, {
+      const response = await fetchStream(url, {
         method: 'POST',
         headers,
         body: JSON.stringify(body),
@@ -184,8 +185,8 @@ export class DefaultAssistantProvider implements AIAssistantProvider {
 
       await this.consumeStream(response.body, assistantMessage.id, onEvent)
     } catch (error: unknown) {
-      if (error instanceof DOMException && error.name === 'AbortError') {
-        this.markAborted(assistantMessage.id)
+      if (controller.signal.aborted || (error instanceof Error && error.name === 'AbortError')) {
+        this.markAborted(assistantMessage.id, controller)
         return
       }
 
@@ -313,58 +314,49 @@ export class DefaultAssistantProvider implements AIAssistantProvider {
   /**
    * Consume an SSE stream, parsing events and updating state.
    *
-   * @param body - The ReadableStream from the fetch response
+   * @param body - The streaming response body
    * @param assistantMsgId - The ID of the assistant message being streamed
    * @param onEvent - Callback for stream events
    */
   private async consumeStream(
-    body: ReadableStream<Uint8Array>,
+    body: StreamingBody,
     assistantMsgId: string,
     onEvent: AssistantEventHandler,
   ): Promise<void> {
-    const reader = body.getReader()
-    const decoder = new TextDecoder()
     let buffer = ''
 
-    try {
-      for (;;) {
-        const { done, value } = await reader.read()
-        if (done) break
+    for await (const chunk of decodeStreamingBody(body)) {
+      buffer += chunk
+      const lines = buffer.split('\n')
+      buffer = lines.pop() ?? ''
 
-        buffer += decoder.decode(value, { stream: true })
-        const lines = buffer.split('\n')
-        buffer = lines.pop() ?? ''
+      for (const line of lines) {
+        if (!line.startsWith('data: ')) continue
 
-        for (const line of lines) {
-          if (!line.startsWith('data: ')) continue
-
-          const json = line.slice(6)
-          let event: AssistantStreamEvent
-          try {
-            event = JSON.parse(json) as AssistantStreamEvent
-          } catch (_error) {
-            // Malformed SSE line — skip and continue processing the stream
-            continue
-          }
-
-          onEvent(event)
-          this.applyStreamEvent(event, assistantMsgId)
-        }
-      }
-
-      // Process any remaining buffer
-      if (buffer.startsWith('data: ')) {
-        const json = buffer.slice(6)
+        const json = line.slice(6)
+        let event: AssistantStreamEvent
         try {
-          const event = JSON.parse(json) as AssistantStreamEvent
-          onEvent(event)
-          this.applyStreamEvent(event, assistantMsgId)
+          event = JSON.parse(json) as AssistantStreamEvent
         } catch (_error) {
-          // Incomplete trailing SSE data — safe to ignore; stream finalization handles state
+          // Malformed SSE line — skip and continue processing the stream
+          continue
         }
+
+        onEvent(event)
+        this.applyStreamEvent(event, assistantMsgId)
       }
-    } finally {
-      reader.releaseLock()
+    }
+
+    // Process any remaining buffer
+    if (buffer.startsWith('data: ')) {
+      const json = buffer.slice(6)
+      try {
+        const event = JSON.parse(json) as AssistantStreamEvent
+        onEvent(event)
+        this.applyStreamEvent(event, assistantMsgId)
+      } catch (_error) {
+        // Incomplete trailing SSE data — safe to ignore; stream finalization handles state
+      }
     }
 
     // If stream ended without a done/error event, finalize
@@ -424,11 +416,16 @@ export class DefaultAssistantProvider implements AIAssistantProvider {
    * Mark a streaming message as aborted.
    *
    * @param assistantMsgId - The ID of the assistant message
+   * @param controller - The aborted request's controller
    */
-  private markAborted(assistantMsgId: string): void {
+  private markAborted(assistantMsgId: string, controller: AbortController): void {
     const messages = this.state.messages.map((m) =>
       m.id === assistantMsgId ? { ...m, isStreaming: false, aborted: true } : m,
     )
+    if (this.abortController && this.abortController !== controller) {
+      this.setState({ messages })
+      return
+    }
     this.abortController = null
     this.setState({ messages, isLoading: false })
   }

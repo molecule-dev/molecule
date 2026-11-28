@@ -9,4 +9,6 @@ export const mr: Partial<VideoPlayerTranslations> = {
   'video.unmute': 'अनम्यूट करा',
   'video.fullscreen': 'पूर्ण स्क्रीन',
   'video.captions': 'उपशीर्षके',
+  'video.error.missingProvider':
+    'VideoPlayer रेंडर करण्यापूर्वी setupProviders() मध्ये व्हिडिओ प्रदाता जोडा. Expo साठी @molecule/app-video मधील setProvider सोबत @molecule/app-video-expo वापरा.',
 }

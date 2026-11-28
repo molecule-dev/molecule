@@ -1,7 +1,7 @@
 {
   "name": "@molecule/app-audio-recorder-react",
   "version": "4.0.1",
-  "description": "Mic permission + MediaRecorder wrapper that emits a Blob — voice notes, meeting capture, AI voice agents",
+  "description": "Microphone recording controls for React DOM and React Native.",
   "homepage": "https://www.molecule.dev/packages/app-audio-recorder-react",
   "type": "module",
   "main": "dist/index.js",
@@ -13,6 +13,14 @@
   },
   "exports": {
     ".": {
+      "browser": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "react-native": {
+        "types": "./dist/native.d.ts",
+        "default": "./dist/native.js"
+      },
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     }
@@ -24,9 +32,9 @@
   "keywords": [
     "molecule",
     "audio-recorder",
-    "mediarecorder",
     "voice",
-    "react"
+    "react",
+    "react-native"
   ],
   "license": "Apache-2.0",
   "repository": {
@@ -35,15 +43,23 @@
     "directory": "packages/app/features/audio-recorder-react"
   },
   "peerDependencies": {
+    "@molecule/app-audio-recording": "^1.0.0",
     "@molecule/app-i18n": "^1.0.1",
-    "@molecule/app-react": "^4.0.0 || ^5.0.0",
-    "@molecule/app-ui": "^1.1.0",
+"@molecule/app-logger": "^1.1.0",
+    "@molecule/app-react": "^4.13.0 || ^5.0.0",
+    "@molecule/app-ui": "^1.16.0",
+    "@molecule/app-ui-react": "^4.14.0",
     "react": "^18.0.0 || ^19.0.0"
   },
   "devDependencies": {
+    "@molecule/app-audio-recording": "1.0.0",
+    "@molecule/app-bond": "1.0.5",
     "@molecule/app-i18n": "1.4.0",
+    "@molecule/app-logger": "1.1.0",
     "@molecule/app-react": "4.19.0",
     "@molecule/app-ui": "1.16.0",
+    "@molecule/app-ui-react": "4.14.1",
+    "@molecule/app-ui-react-native": "2.3.0",
     "@molecule/app-ui-tailwind": "1.5.1",
     "@testing-library/dom": "10.4.2",
     "@testing-library/react": "16.3.3",
@@ -53,7 +69,12 @@
     "jsdom": "31.0.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
+    "react-native": "0.79.6",
+    "react-native-web": "0.20.0",
     "typescript": "6.0.3",
     "vitest": "4.1.12"
+  },
+  "dependencies": {
+    "@molecule/app-audio-recording-media-recorder": "1.0.0"
   }
 }

@@ -3,6 +3,9 @@ import type { AudioRecorderTranslations } from './types.js'
 /** AudioRecorder translations for ur. */
 export const ur: Partial<AudioRecorderTranslations> = {
   'audioRecorder.unsupported': 'اس براؤزر میں آڈیو ریکارڈنگ کی سہولت نہیں ہے۔',
+  'audioRecorder.unsupportedDevice': 'اس ڈیوائس میں آڈیو ریکارڈنگ کی سہولت نہیں ہے۔',
+  'audioRecorder.missingProvider':
+    'setupProviders() میں آڈیو ریکارڈنگ کی ترتیب دیں۔ {{bond}} سے provider درآمد کریں اور setupProviders() میں {{core}} سے setProvider(provider) کال کریں۔',
   'audioRecorder.error': 'ریکارڈنگ ناکام ہو گئی۔ براہ کرم دوبارہ کوشش کریں۔',
   'audioRecorder.permissionDenied':
     'مائیکروفون کی اجازت مسترد کر دی گئی۔ رسائی کی اجازت دیں اور دوبارہ کوشش کریں۔',

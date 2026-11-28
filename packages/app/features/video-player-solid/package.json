@@ -45,6 +45,7 @@
     "@molecule/app-solid": "^3.5.0 || ^4.0.0",
     "@molecule/app-ui": "^1.4.0",
     "@molecule/app-ui-solid": "^1.1.0",
+    "@molecule/app-video": "^2.0.0",
     "solid-js": "^1.8.0"
   },
   "devDependencies": {
@@ -54,6 +55,7 @@
     "@molecule/app-solid": "3.19.0",
     "@molecule/app-ui": "1.16.0",
     "@molecule/app-ui-solid": "1.12.1",
+    "@molecule/app-video": "1.0.3",
     "@types/node": "26.6.5",
     "jsdom": "31.0.1",
     "solid-js": "1.9.17",

@@ -9,4 +9,6 @@ export const sk: Partial<VideoPlayerTranslations> = {
   'video.unmute': 'Zrušiť stlmenie',
   'video.fullscreen': 'Celá obrazovka',
   'video.captions': 'Titulky',
+  'video.error.missingProvider':
+    'Pred vykreslením VideoPlayer pripojte poskytovateľa videa v setupProviders(). Pre Expo použite @molecule/app-video-expo so setProvider z @molecule/app-video.',
 }

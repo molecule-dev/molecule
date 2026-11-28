@@ -9,4 +9,6 @@ export const cy: Partial<VideoPlayerTranslations> = {
   'video.unmute': 'Dadtawelu',
   'video.fullscreen': 'Sgrin lawn',
   'video.captions': 'Isdeitlau',
+  'video.error.missingProvider':
+    'Cysylltwch ddarparwr fideo yn setupProviders() cyn rendro VideoPlayer. Ar gyfer Expo, defnyddiwch @molecule/app-video-expo gyda setProvider o @molecule/app-video.',
 }

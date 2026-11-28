@@ -9,4 +9,6 @@ export const ha: Partial<VideoPlayerTranslations> = {
   'video.unmute': 'Kunna sauti',
   'video.fullscreen': 'Cikakkar allo',
   'video.captions': 'Rubutun magana',
+  'video.error.missingProvider':
+    'Haɗa mai samar da bidiyo a cikin setupProviders() kafin a nuna VideoPlayer. Ga Expo, yi amfani da @molecule/app-video-expo tare da setProvider daga @molecule/app-video.',
 }

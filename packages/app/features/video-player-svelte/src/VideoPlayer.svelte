@@ -14,6 +14,7 @@
   import { useTranslation } from '@molecule/app-svelte'
   import { getClassMap } from '@molecule/app-ui'
   import { Button } from '@molecule/app-ui-svelte'
+  import { watchBrowserCaptions } from '@molecule/app-video'
 
   import type { VideoPlayerProps } from './types.js'
 
@@ -55,6 +56,15 @@
   let muted = $state(initialMuted())
   let duration = $state(0)
   let current = $state(0)
+  let track: HTMLTrackElement | undefined = $state()
+  let caption = $state('')
+  $effect(() => {
+    caption = ''
+    if (!src || !captionsSrc || !video || !track) return
+    return watchBrowserCaptions(video, track, (text) => {
+      caption = text
+    })
+  })
 
   $effect(() => {
     const element = video
@@ -171,6 +181,7 @@
     {muted}
     style="display: block; width: 100%; height: auto"
     ><track
+      bind:this={track}
       kind="captions"
       src={captionsSrc || undefined}
       srclang={captionsLang}
@@ -188,7 +199,14 @@
     )}
     style="position: absolute; left: 0px; right: 0px; bottom: 0px"
   >
-    <Button
+    {#if captionsSrc && caption}<p
+        aria-live="polite"
+        lang={captionsLang}
+        class={cm.cn(cm.bgScrim, cm.textOnTone, cm.textSize('sm'), cm.sp('px', 3), cm.sp('py', 2))}
+        style="position: absolute; left: 0px; right: 0px; bottom: 100%; margin: 0px; text-align: center; pointer-events: none; white-space: pre-line"
+      >
+        {caption}
+      </p>{/if}<Button
       variant="ghost"
       size="sm"
       onClick={toggle}

@@ -6,6 +6,9 @@ export const cs: Partial<AudioRecorderTranslations> = {
   'audioRecorder.resume': 'Obnovit',
   'audioRecorder.statusPaused': 'Pozastaveno',
   'audioRecorder.unsupported': 'Nahrávání zvuku není v tomto prohlížeči podporováno',
+  'audioRecorder.unsupportedDevice': 'Nahrávání zvuku není na tomto zařízení podporováno',
+  'audioRecorder.missingProvider':
+    'Nastavte nahrávání zvuku v setupProviders(). Importujte provider z {{bond}} a zavolejte setProvider(provider) z {{core}} v setupProviders().',
   'audioRecorder.error': 'Nahrávání se nezdařilo. Zkuste to prosím znovu.',
   'audioRecorder.permissionDenied':
     'Přístup k mikrofonu byl zamítnut. Povolte přístup a zkuste to znovu.',

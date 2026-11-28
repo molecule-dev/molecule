@@ -1,16 +1,10 @@
 {
   "features": [
-    "audio-recorder-react",
     "barcode-scanner-react",
     "canvas-engine-react",
-    "canvas-react",
-    "flow-canvas-react",
     "ide-react",
     "image-canvas-react",
-    "mind-map-canvas-react",
-    "three-viewer-react",
-    "video-player-react",
-    "whiteboard-canvas-react"
+    "three-viewer-react"
   ],
   "kitComponents": []
 }

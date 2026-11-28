@@ -21,7 +21,7 @@ import type { StorageAdapter } from './types.js'
  */
 export function getBrowserStorage(): StorageAdapter | null {
   try {
-    const ls = globalThis.localStorage as Storage | undefined
+    const ls = typeof localStorage === 'undefined' ? undefined : localStorage
     if (!ls) return null
     // Some environments expose the object but throw on first use (private mode,
     // disabled storage). Probe with a throwaway key before trusting it.

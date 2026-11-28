@@ -3,7 +3,7 @@
  *
  * Manages in-memory kanban board state with support for column / card CRUD,
  * drag state tracking, column reordering, and subscription-based state change
- * notifications. No external dependencies — pure TypeScript.
+ * notifications.
  *
  * @module
  */
@@ -19,6 +19,9 @@ import type {
 } from '@molecule/app-kanban'
 
 import type { DefaultKanbanConfig } from './types.js'
+
+/** Copies card data with the runtime's structured clone implementation. */
+type CloneCardData = <T>(value: T) => T
 
 // ---------------------------------------------------------------------------
 // Internal helpers
@@ -36,31 +39,17 @@ function cloneColumn<T>(column: KanbanColumn<T>): KanbanColumn<T> {
 }
 
 /**
- * Deep-clones a value for snapshot isolation of card `data`. Uses the
- * `structuredClone` global (available on Node >= 17, always present on the
- * Node >= 20 baseline), so honoring `cloneCardData` needs no extra dependency.
- *
- * @param value - The value to clone.
- * @returns A structurally-equal, reference-independent copy.
- */
-function deepClone<T>(value: T): T {
-  return structuredClone(value)
-}
-
-// ---------------------------------------------------------------------------
-// Instance factory
-// ---------------------------------------------------------------------------
-
-/**
  * Creates a KanbanInstance managing board state in memory.
  *
  * @param options - Kanban board configuration from the core interface.
  * @param config - Provider-specific configuration (e.g. `cloneCardData`).
+ * @param clone - The structured clone implementation for this runtime.
  * @returns A KanbanInstance.
  */
 function createInstance<T>(
   options: KanbanOptions<T>,
   config: DefaultKanbanConfig,
+  clone: CloneCardData,
 ): KanbanInstance<T> {
   const cloneCardData = config.cloneCardData ?? false
   let columns: KanbanColumn<T>[] = options.columns.map(cloneColumn)
@@ -84,7 +73,7 @@ function createInstance<T>(
    * @returns A card safe to hand back to callers.
    */
   function snapshotCard(card: KanbanCard<T>): KanbanCard<T> {
-    return cloneCardData ? { ...card, data: deepClone(card.data) } : { ...card }
+    return cloneCardData ? { ...card, data: clone(card.data) } : { ...card }
   }
 
   /**
@@ -304,6 +293,23 @@ function createInstance<T>(
 // ---------------------------------------------------------------------------
 
 /**
+ * Binds a structured clone implementation to the same board engine on every runtime.
+ *
+ * @param clone - The runtime's structured clone implementation.
+ * @returns A provider factory.
+ * @internal
+ */
+export function createProviderFactory(
+  clone: CloneCardData,
+): (config?: DefaultKanbanConfig) => KanbanProvider {
+  return (config = {}) => ({
+    createBoard<T>(options: KanbanOptions<T>): KanbanInstance<T> {
+      return createInstance(options, config, clone)
+    },
+  })
+}
+
+/**
  * Creates a default kanban provider.
  *
  * @param config - Optional provider-specific configuration. Set
@@ -319,13 +325,12 @@ function createInstance<T>(
  * setProvider(createDefaultProvider())
  * ```
  */
-export function createDefaultProvider(config: DefaultKanbanConfig = {}): KanbanProvider {
-  return {
-    createBoard<T>(options: KanbanOptions<T>): KanbanInstance<T> {
-      return createInstance(options, config)
-    },
+export const createDefaultProvider = createProviderFactory((value) => {
+  if (typeof structuredClone !== 'function') {
+    throw new TypeError('cloneCardData requires structuredClone')
   }
-}
+  return structuredClone(value)
+})
 
 /** Default kanban provider instance. */
 export const provider: KanbanProvider = createDefaultProvider()

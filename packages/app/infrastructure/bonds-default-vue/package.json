@@ -38,7 +38,7 @@
     "directory": "packages/app/infrastructure/bonds-default-vue"
   },
   "peerDependencies": {
-    "@molecule/app-bonds-default": "^1.2.0",
+    "@molecule/app-bonds-default": "^1.2.1",
     "@molecule/app-charts": "^1.0.1",
     "@molecule/app-charts-chartjs": "^1.0.1",
     "@molecule/app-client-search": "^1.0.0",
@@ -57,8 +57,8 @@
     "@molecule/app-realtime-socketio": "^1.0.1",
     "@molecule/app-routing": "^1.0.1",
     "@molecule/app-routing-vue-router": "^1.0.9",
-    "@molecule/app-video": "^1.0.1",
-    "@molecule/app-video-hls": "^1.0.1",
+    "@molecule/app-video": "^2.0.0",
+    "@molecule/app-video-hls": "^1.0.4",
     "@molecule/app-virtual-scroll": "^1.0.1",
     "@molecule/app-virtual-scroll-tanstack": "^1.0.1",
     "vue": "^3.4.0",
@@ -131,6 +131,7 @@
     "@molecule/app-clipboard": "1.0.5",
     "@molecule/app-routing": "1.5.3",
     "@molecule/app-routing-vue-router": "1.4.0",
+    "@molecule/app-video": "1.0.3",
     "@molecule/app-vue": "3.17.0",
     "@types/node": "26.6.5",
     "jsdom": "31.0.1",

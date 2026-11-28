@@ -9,4 +9,6 @@ export const en: VideoPlayerTranslations = {
   'video.unmute': 'Unmute',
   'video.fullscreen': 'Fullscreen',
   'video.captions': 'Captions',
+  'video.error.missingProvider':
+    'Bond a video provider in setupProviders() before rendering VideoPlayer. For Expo, use @molecule/app-video-expo with setProvider from @molecule/app-video.',
 }

@@ -6,6 +6,9 @@ export const pt: Partial<AudioRecorderTranslations> = {
   'audioRecorder.resume': 'Retomar',
   'audioRecorder.statusPaused': 'Pausado',
   'audioRecorder.unsupported': 'A gravação de áudio não é suportada neste navegador.',
+  'audioRecorder.unsupportedDevice': 'A gravação de áudio não é suportada neste dispositivo.',
+  'audioRecorder.missingProvider':
+    'Configure a gravação de áudio em setupProviders(). Importe provider de {{bond}} e chame setProvider(provider) de {{core}} em setupProviders().',
   'audioRecorder.error': 'A gravação falhou. Tente novamente.',
   'audioRecorder.permissionDenied':
     'Acesso ao microfone negado. Permita o acesso e tente novamente.',

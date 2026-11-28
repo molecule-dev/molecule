@@ -9,4 +9,6 @@ export const uz: Partial<VideoPlayerTranslations> = {
   'video.unmute': 'Ovozni yoqish',
   'video.fullscreen': "To'liq ekran",
   'video.captions': 'Subtitrlar',
+  'video.error.missingProvider':
+    'VideoPlayerʼni renderlashdan oldin setupProviders() ichida video provayderni ulang. Expo uchun @molecule/app-video-expo paketini @molecule/app-video paketidagi setProvider bilan ishlating.',
 }

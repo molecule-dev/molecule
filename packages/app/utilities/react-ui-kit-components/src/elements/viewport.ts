@@ -47,13 +47,16 @@ export function readElementViewport(handle: ElementHandle): ElementViewport | un
  *
  * @param handle - The registered element. Scrolls in its document, including nested scrollers, are observed.
  * @param update - Receives the viewport and whether its size may have changed.
+ * @param trackLayout - Also invalidate when the observed element changes size.
  * @returns Unsubscribes and cancels queued measurements.
  */
 export function observeElementViewport(
   handle: ElementHandle,
   update: (viewport: ElementViewport, resized: boolean) => void,
+  trackLayout = false,
 ): () => void {
-  const view = domElement(handle)?.ownerDocument.defaultView
+  const element = domElement(handle)
+  const view = element?.ownerDocument.defaultView
   if (!view) return () => undefined
   let frame: number | undefined
   let resized = false
@@ -73,11 +76,14 @@ export function observeElementViewport(
   }
   view.addEventListener('scroll', schedule, { capture: true, passive: true })
   view.addEventListener('resize', resize)
+  const observer = trackLayout && view.ResizeObserver ? new view.ResizeObserver(resize) : undefined
+  if (element) observer?.observe(element)
   resized = true
   read()
   return () => {
     view.removeEventListener('scroll', schedule, true)
     view.removeEventListener('resize', resize)
+    observer?.disconnect()
     if (frame !== undefined) view.cancelAnimationFrame(frame)
   }
 }

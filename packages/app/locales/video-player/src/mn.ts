@@ -9,4 +9,6 @@ export const mn: Partial<VideoPlayerTranslations> = {
   'video.unmute': 'Дуутай болгох',
   'video.fullscreen': 'Бүтэн дэлгэц',
   'video.captions': 'Дэд бичвэр',
+  'video.error.missingProvider':
+    'VideoPlayer-ийг дүрслэхээс өмнө setupProviders() функцэд видео үйлчилгээ үзүүлэгчийг холбоно уу. Expo-д @molecule/app-video багцын setProvider-тэй хамт @molecule/app-video-expo-г ашиглана уу.',
 }

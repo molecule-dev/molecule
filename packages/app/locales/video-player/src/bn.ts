@@ -9,4 +9,6 @@ export const bn: Partial<VideoPlayerTranslations> = {
   'video.unmute': 'শব্দ চালু',
   'video.fullscreen': 'পূর্ণ পর্দা',
   'video.captions': 'উপশিরোনাম',
+  'video.error.missingProvider':
+    'VideoPlayer রেন্ডার করার আগে setupProviders()-এ একটি ভিডিও প্রোভাইডার সংযুক্ত করুন। Expo-র জন্য @molecule/app-video থেকে setProvider-এর সঙ্গে @molecule/app-video-expo ব্যবহার করুন।',
 }

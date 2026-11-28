@@ -13,9 +13,8 @@
  * setProvider(provider)
  *
  * // then anywhere (the container needs a size; the player fills it):
- * const el = document.getElementById('player') as HTMLElement
  * const player = await createPlayer({
- *   container: el,
+ *   container: 'player',
  *   sources: [{ src: 'https://example.com/stream.m3u8', type: 'application/x-mpegurl' }],
  *   controls: true,
  * })

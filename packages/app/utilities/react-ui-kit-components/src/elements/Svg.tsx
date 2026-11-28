@@ -4,8 +4,16 @@
  * @module
  */
 
-import { createElement, forwardRef, type ReactElement, type ReactNode } from 'react'
+import {
+  createElement,
+  forwardRef,
+  type ReactElement,
+  type ReactNode,
+  useCallback,
+  useRef,
+} from 'react'
 
+import { markPressTarget } from '@molecule/app-pointer-events-dom'
 import type {
   ElementHandle,
   SvgCircleProps,
@@ -40,7 +48,7 @@ import type { ElementNode, ShapeNode } from './types.js'
  * @returns The element.
  */
 export const Svg = forwardRef<ElementHandle, SvgProps<ShapeNode>>(function Svg(
-  { drag, zoom, metadata, children, ...props },
+  { drag, zoom, metadata, children, nativeViewport: _nativeViewport, ...props },
   ref,
 ): ReactElement {
   const forward = useElementRef<SVGSVGElement>(ref)
@@ -65,7 +73,7 @@ export const Svg = forwardRef<ElementHandle, SvgProps<ShapeNode>>(function Svg(
  * @returns The element.
  */
 export const SvgMarkup = forwardRef<ElementHandle, SvgMarkupProps>(function SvgMarkup(
-  { markup, ...props },
+  { markup, nativeViewport: _nativeViewport, ...props },
   ref,
 ): ReactElement {
   return createElement(
@@ -106,7 +114,13 @@ function metadataChildren(metadata: SvgMetadata | undefined): ReactElement[] {
  * @returns The element.
  */
 export function Path(props: SvgPathProps): ReactElement {
-  return shape('path', props)
+  const target = useRef<SVGPathElement | null>(null)
+  const setTarget = useCallback((element: SVGPathElement | null) => {
+    if (target.current) markPressTarget(target.current, false)
+    if (element) markPressTarget(element)
+    target.current = element
+  }, [])
+  return shape('path', { ...props, ref: props.onClick ? setTarget : undefined })
 }
 
 /**

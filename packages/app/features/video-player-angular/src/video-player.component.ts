@@ -20,6 +20,7 @@ import { useTranslation } from '@molecule/app-angular'
 import type { UIClassMap } from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
 import { Button } from '@molecule/app-ui-angular'
+import { watchBrowserCaptions } from '@molecule/app-video'
 
 /** The wrapper's inline style, exactly as React writes it. */
 const WRAPPER_STYLE = 'border-radius: 8px; overflow: hidden'
@@ -73,7 +74,7 @@ function fmtTime(s: number): string {
     '[style]': 'wrapperStyle()',
   },
   // prettier-ignore
-  template: `<video #video [attr.src]="src" [attr.poster]="poster ?? null" [attr.autoplay]="autoPlay ? '' : null" [muted]="muted" style="display: block; width: 100%; height: auto"><track kind="captions" [attr.src]="captionsSrc || null" [attr.srclang]="captionsLang ?? 'en'" [attr.label]="captionsLabelText()" [attr.default]="''" /></video><div [class]="controlsClasses()" [style]="controlsStyle"><button mol-button [variant]="'ghost'" [size]="'sm'" (click)="toggle()" [attr.aria-label]="toggleLabel()">{{ playing ? '⏸' : '▶' }}</button><span [class]="timeClasses()" style="min-width: 64px">{{ timeText() }}</span><input type="range" [attr.min]="0" [attr.max]="duration || 0" [attr.step]="0.1" [attr.value]="current" (input)="onSeek($event)" [attr.aria-label]="seekLabel()" [class]="seekClasses()" /><button mol-button [variant]="'ghost'" [size]="'sm'" (click)="toggleMute()" [attr.aria-label]="muteLabel()">{{ muted ? '🔇' : '🔊' }}</button><button mol-button [variant]="'ghost'" [size]="'sm'" (click)="toggleFullscreen()" [attr.aria-label]="fullscreenLabel()">⛶</button></div>`,
+  template: `<video #video [attr.src]="src" [attr.poster]="poster ?? null" [attr.autoplay]="autoPlay ? '' : null" [muted]="muted" style="display: block; width: 100%; height: auto"><track #track kind="captions" [attr.src]="captionsSrc || null" [attr.srclang]="captionsLang ?? 'en'" [attr.label]="captionsLabelText()" [attr.default]="''" /></video><div [class]="controlsClasses()" [style]="controlsStyle">@if (captionsSrc && caption) {<p aria-live="polite" [attr.lang]="captionsLang ?? 'en'" [class]="captionClasses()" style="position: absolute; left: 0px; right: 0px; bottom: 100%; margin: 0px; text-align: center; pointer-events: none; white-space: pre-line">{{ caption }}</p>}<button mol-button [variant]="'ghost'" [size]="'sm'" (click)="toggle()" [attr.aria-label]="toggleLabel()">{{ playing ? '⏸' : '▶' }}</button><span [class]="timeClasses()" style="min-width: 64px">{{ timeText() }}</span><input type="range" [attr.min]="0" [attr.max]="duration || 0" [attr.step]="0.1" [attr.value]="current" (input)="onSeek($event)" [attr.aria-label]="seekLabel()" [class]="seekClasses()" /><button mol-button [variant]="'ghost'" [size]="'sm'" (click)="toggleMute()" [attr.aria-label]="muteLabel()">{{ muted ? '🔇' : '🔊' }}</button><button mol-button [variant]="'ghost'" [size]="'sm'" (click)="toggleFullscreen()" [attr.aria-label]="fullscreenLabel()">⛶</button></div>`,
 })
 export class VideoPlayer implements OnInit, AfterViewInit, DoCheck, OnDestroy {
   /** Video URL. */
@@ -105,6 +106,10 @@ export class VideoPlayer implements OnInit, AfterViewInit, DoCheck, OnDestroy {
 
   /** The `<video>` element the listeners attach to. */
   @ViewChild('video') videoRef?: ElementRef<HTMLVideoElement>
+  /** The browser track that supplies the caption cues. */
+  @ViewChild('track') trackRef?: ElementRef<HTMLTrackElement>
+  /** The caption visible at the current playback position. */
+  caption = ''
 
   /** Whether the media is playing (React's `playing` state). */
   playing = false
@@ -123,6 +128,18 @@ export class VideoPlayer implements OnInit, AfterViewInit, DoCheck, OnDestroy {
   private readonly host: HTMLElement = inject(ElementRef).nativeElement
   /** The positioned listener cleanups, for the teardown. */
   private detach: Array<() => void> = []
+  private detachCaptions?: () => void
+  private captionSource?: string
+  private captionVideo?: string
+
+  /**
+   * The shared caption backdrop, typography and spacing.
+   * @returns The caption class string.
+   */
+  captionClasses(): string {
+    const cm = this.cm()
+    return cm.cn(cm.bgScrim, cm.textOnTone, cm.textSize('sm'), cm.sp('px', 3), cm.sp('py', 2))
+  }
 
   /**
    * The current class map.
@@ -186,6 +203,7 @@ export class VideoPlayer implements OnInit, AfterViewInit, DoCheck, OnDestroy {
 
   /** Attaches the media listeners (React's effect). */
   ngAfterViewInit(): void {
+    this.syncCaptions()
     const video = this.videoRef?.nativeElement
     if (!video) return
     const onTimeUpdate = (): void => {
@@ -228,10 +246,12 @@ export class VideoPlayer implements OnInit, AfterViewInit, DoCheck, OnDestroy {
   /** Keeps the range input's live value on React's controlled value (its state). */
   ngDoCheck(): void {
     this.syncRange()
+    this.syncCaptions()
   }
 
   /** Removes the media listeners (React's effect cleanup). */
   ngOnDestroy(): void {
+    this.detachCaptions?.()
     for (const undo of this.detach.splice(0)) undo()
   }
 
@@ -323,6 +343,28 @@ export class VideoPlayer implements OnInit, AfterViewInit, DoCheck, OnDestroy {
     if (!video) return
     if (document.fullscreenElement) void document.exitFullscreen()
     else void video.requestFullscreen?.()
+  }
+
+  /** Reattaches when the browser starts loading another caption or video. */
+  private syncCaptions(): void {
+    const video = this.videoRef?.nativeElement
+    const track = this.trackRef?.nativeElement
+    if (
+      !video ||
+      !track ||
+      (this.captionSource === this.captionsSrc && this.captionVideo === this.src)
+    )
+      return
+    this.detachCaptions?.()
+    this.caption = ''
+    this.captionSource = this.captionsSrc
+    this.captionVideo = this.src
+    this.detachCaptions = this.captionsSrc
+      ? watchBrowserCaptions(video, track, (text) => {
+          this.caption = text
+          this.cd.markForCheck()
+        })
+      : undefined
   }
 
   /**

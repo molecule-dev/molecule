@@ -9,4 +9,6 @@ export const si: Partial<VideoPlayerTranslations> = {
   'video.unmute': 'ශබ්දය සක්‍රීය කරන්න',
   'video.fullscreen': 'පූර්ණ තිරය',
   'video.captions': 'උපසිරැසි',
+  'video.error.missingProvider':
+    'VideoPlayer විදැහුම් කිරීමට පෙර setupProviders() තුළ වීඩියෝ සැපයුම්කරුවෙකු සම්බන්ධ කරන්න. Expo සඳහා @molecule/app-video වෙතින් setProvider සමඟ @molecule/app-video-expo භාවිත කරන්න.',
 }

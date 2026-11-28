@@ -9,4 +9,6 @@ export const id: Partial<VideoPlayerTranslations> = {
   'video.unmute': 'Suarakan',
   'video.fullscreen': 'Layar penuh',
   'video.captions': 'Subtitel',
+  'video.error.missingProvider':
+    'Hubungkan penyedia video di setupProviders() sebelum merender VideoPlayer. Untuk Expo, gunakan @molecule/app-video-expo dengan setProvider dari @molecule/app-video.',
 }

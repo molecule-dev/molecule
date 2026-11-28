@@ -7,10 +7,17 @@
 <script lang="ts">
   import { untrack } from 'svelte'
 
+  import {
+    canvasZoomSample,
+    clampViewport,
+    createCanvasSurfaceDrag,
+    panViewport,
+    zoomViewport,
+  } from '@molecule/app-canvas-logic'
+  import { createWebDrag } from '@molecule/app-pointer-events-dom'
   import { useTranslation } from '@molecule/app-svelte'
   import { getClassMap } from '@molecule/app-ui'
 
-  import { clampViewport } from './coordinates.js'
   import type { CanvasSurfaceProps, CanvasViewport } from './types.js'
 
   let {
@@ -21,6 +28,8 @@
     zoomFactor = 1.1,
     panOnDrag = true,
     onBackgroundPointerDown,
+    onBackgroundContact,
+    contentDrag,
     width,
     height,
     ariaLabel,
@@ -49,142 +58,56 @@
     `position: absolute; top: 0px; left: 0px; transform-origin: 0 0; transform: scale(${current.zoom}) translate(${-current.x}px, ${-current.y}px); width: 0px; height: 0px`,
   )
 
-  // The root element, for the wheel's cursor-relative focal point.
-  let rootEl: HTMLDivElement
+  let root = $state<HTMLDivElement>()
+  const drag = createCanvasSurfaceDrag(() => ({
+    contentDrag,
+    panOnDrag,
+    onBackgroundContact,
+    panBy(dx, dy) {
+      setViewport(panViewport(current, { x: dx, y: dy }))
+    },
+  }))
+  const gesture = createWebDrag({
+    drag,
+    zoom: {
+      wheel: 'all',
+      onZoom(sample) {
+        const { factor, from, at } = canvasZoomSample(sample, zoomFactor)
+        const next = zoomViewport(current, factor, from, at, limits)
+        if (next !== current) setViewport(next)
+      },
+    },
+  })
 
-  // Pointer id of the active pan gesture (null = no active pan).
-  let panPointerId: number | null = null
-  // Last screen-space position seen during the active pan.
-  let lastScreen: { x: number; y: number } | null = null
+  $effect(() => {
+    gesture.attach(root ?? null)
+    return () => gesture.attach(null)
+  })
 
-  /**
-   * Replaces the viewport (clamped), reports it, and keeps it when
-   * uncontrolled.
-   *
-   * @param next - The desired viewport.
-   */
+  /** Clamps the requested viewport, notifies the caller and updates the uncontrolled camera. */
   function setViewport(next: CanvasViewport): void {
     const clamped = clampViewport(next, limits)
     onViewportChange?.(clamped)
     if (viewport === undefined) internal = clamped
   }
 
-  /**
-   * Pans by a screen-space delta, interpreted through the current zoom.
-   *
-   * @param deltaX - Screen-space x delta.
-   * @param deltaY - Screen-space y delta.
-   */
-  function panBy(deltaX: number, deltaY: number): void {
-    const vp = current
-    const safeZoom = vp.zoom === 0 ? 1 : vp.zoom
-    setViewport({
-      x: vp.x - deltaX / safeZoom,
-      y: vp.y - deltaY / safeZoom,
-      zoom: vp.zoom,
-    })
-  }
-
-  /**
-   * Zooms around a screen-space focal point, holding its canvas-space
-   * position fixed.
-   *
-   * @param factor - Zoom multiplier (> 1 zooms in).
-   * @param focalScreenX - Focal x in screen space.
-   * @param focalScreenY - Focal y in screen space.
-   */
-  function zoomBy(factor: number, focalScreenX: number, focalScreenY: number): void {
-    if (factor <= 0) return
-    const vp = current
-    const safeZoom = vp.zoom === 0 ? 1 : vp.zoom
-    const focalCanvasX = focalScreenX / safeZoom + vp.x
-    const focalCanvasY = focalScreenY / safeZoom + vp.y
-    const nextZoom = vp.zoom * factor
-    setViewport({
-      x: focalCanvasX - focalScreenX / nextZoom,
-      y: focalCanvasY - focalScreenY / nextZoom,
-      zoom: nextZoom,
-    })
-  }
-
-  /**
-   * Handles a surface pointer-down: background callback, then pan.
-   *
-   * @param event - The pointer event.
-   */
-  function onPointerDown(event: PointerEvent): void {
-    // Only react to gestures on the surface itself, not on children.
-    if (event.target !== event.currentTarget) return
-    onBackgroundPointerDown?.(event)
-    if (!panOnDrag) return
-    if (event.button !== 0 && event.pointerType === 'mouse') return
-    panPointerId = event.pointerId
-    lastScreen = { x: event.clientX, y: event.clientY }
-    try {
-      ;(event.currentTarget as HTMLDivElement).setPointerCapture(event.pointerId)
-    } catch (_error) {
-      // setPointerCapture throws in jsdom; the pan still works without it.
-    }
-  }
-
-  /**
-   * Pans by the delta since the previous move of the active gesture.
-   *
-   * @param event - The pointer event.
-   */
-  function onPointerMove(event: PointerEvent): void {
-    if (panPointerId !== event.pointerId) return
-    const last = lastScreen
-    if (!last) return
-    const dx = event.clientX - last.x
-    const dy = event.clientY - last.y
-    lastScreen = { x: event.clientX, y: event.clientY }
-    panBy(dx, dy)
-  }
-
-  /**
-   * Ends the active pan gesture (pointer-up or pointer-cancel).
-   *
-   * @param event - The pointer event.
-   */
-  function endPan(event: PointerEvent): void {
-    if (panPointerId !== event.pointerId) return
-    panPointerId = null
-    lastScreen = null
-    try {
-      ;(event.currentTarget as HTMLDivElement).releasePointerCapture(event.pointerId)
-    } catch (_error) {
-      // releasePointerCapture throws in jsdom; capture was never held there.
-    }
-  }
-
-  /**
-   * Zooms around the cursor on a wheel tick.
-   *
-   * @param event - The wheel event.
-   */
-  function onWheel(event: WheelEvent): void {
-    const rect = rootEl?.getBoundingClientRect()
-    if (!rect) return
-    const focalX = event.clientX - rect.left
-    const focalY = event.clientY - rect.top
-    const factor = event.deltaY < 0 ? zoomFactor : 1 / zoomFactor
-    zoomBy(factor, focalX, focalY)
+  /** Offers the gesture to the canvas owner when it starts on the background or a content tool. */
+  function pointerDown(event: PointerEvent): void {
+    if (!root) return
+    const background = event.target === root
+    if (background) onBackgroundPointerDown?.(event)
+    if (background || contentDrag) gesture.start(root, event)
   }
 </script>
 
 <div
-  bind:this={rootEl}
+  bind:this={root}
   role="application"
   aria-label={resolvedAriaLabel}
   data-mol-id="canvas-surface"
   class={cm.cn(cm.position('relative'), cm.surfaceSecondary, className)}
   style={wrapperStyle}
-  onpointerdown={onPointerDown}
-  onpointermove={onPointerMove}
-  onpointerup={endPan}
-  onpointercancel={endPan}
-  onwheel={onWheel}
+  onpointerdown={pointerDown}
 >
   <div
     data-mol-id="canvas-surface-inner"

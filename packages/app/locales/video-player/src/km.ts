@@ -9,4 +9,6 @@ export const km: Partial<VideoPlayerTranslations> = {
   'video.unmute': 'បើកសំឡេង',
   'video.fullscreen': 'អេក្រង់ពេញ',
   'video.captions': 'ចំណងជើងរង',
+  'video.error.missingProvider':
+    'ភ្ជាប់អ្នកផ្តល់សេវាវីដេអូក្នុង setupProviders() មុននឹងបង្ហាញ VideoPlayer។ សម្រាប់ Expo សូមប្រើ @molecule/app-video-expo ជាមួយ setProvider ពី @molecule/app-video។',
 }

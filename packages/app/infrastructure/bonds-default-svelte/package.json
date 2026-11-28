@@ -39,7 +39,7 @@
     "directory": "packages/app/infrastructure/bonds-default-svelte"
   },
   "peerDependencies": {
-    "@molecule/app-bonds-default": "^1.2.0",
+    "@molecule/app-bonds-default": "^1.2.1",
     "@molecule/app-charts": "^1.0.1",
     "@molecule/app-charts-chartjs": "^1.0.1",
     "@molecule/app-client-search": "^1.0.0",
@@ -58,8 +58,8 @@
     "@molecule/app-realtime-socketio": "^1.0.1",
     "@molecule/app-routing": "^1.0.1",
     "@molecule/app-routing-sveltekit": "^1.0.0 || ^2.0.0 || ^3.0.0",
-    "@molecule/app-video": "^1.0.1",
-    "@molecule/app-video-hls": "^1.0.1",
+    "@molecule/app-video": "^2.0.0",
+    "@molecule/app-video-hls": "^1.0.4",
     "@molecule/app-virtual-scroll": "^1.0.1",
     "@molecule/app-virtual-scroll-tanstack": "^1.0.1",
     "svelte": "^5.0.0"
@@ -132,6 +132,7 @@
     "@molecule/app-routing": "1.5.3",
     "@molecule/app-routing-sveltekit": "3.0.0",
     "@molecule/app-svelte": "3.18.0",
+    "@molecule/app-video": "1.0.3",
     "@sveltejs/vite-plugin-svelte": "7.1.2",
     "@types/node": "26.6.5",
     "jsdom": "31.0.1",

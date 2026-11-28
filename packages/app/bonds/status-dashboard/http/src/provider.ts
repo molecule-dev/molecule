@@ -67,8 +67,8 @@ export class HttpStatusDashboardProvider implements StatusDashboardProvider {
     options?: { status?: IncidentStatus; limit?: number },
   ): Promise<StatusIncident[]> {
     const params = new URLSearchParams()
-    if (options?.status) params.set('status', options.status)
-    if (options?.limit) params.set('limit', String(options.limit))
+    if (options?.status) params.append('status', options.status)
+    if (options?.limit) params.append('limit', String(options.limit))
     const qs = params.toString()
     const url = `${config.apiBaseUrl ?? this.config.baseUrl ?? ''}/status/incidents${qs ? `?${qs}` : ''}`
     const response = await fetch(url, { headers: { ...this.config.headers, ...config.headers } })
@@ -85,7 +85,7 @@ export class HttpStatusDashboardProvider implements StatusDashboardProvider {
    */
   async fetchUptime(config: StatusDashboardConfig, serviceId?: string): Promise<ServiceUptime[]> {
     const params = new URLSearchParams()
-    if (serviceId) params.set('serviceId', serviceId)
+    if (serviceId) params.append('serviceId', serviceId)
     const qs = params.toString()
     const url = `${config.apiBaseUrl ?? this.config.baseUrl ?? ''}/status/uptime${qs ? `?${qs}` : ''}`
     const response = await fetch(url, { headers: { ...this.config.headers, ...config.headers } })

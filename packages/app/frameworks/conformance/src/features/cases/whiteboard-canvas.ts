@@ -291,6 +291,24 @@ export const whiteboardCanvasFeature: FeatureCases = {
           ],
         },
         {
+          name: 'captured ink commits once under the fingertip in a zoomed, offset surface',
+          props: { ...board, tool: 'pen', initialViewport: { x: 40, y: -20, zoom: 2 } },
+          callbacks: ['onChange'],
+          layout: [
+            { selector: SURFACE, rect: { x: 60, y: 90, width: 400, height: 300 } },
+            {
+              selector: '[data-mol-id="canvas-surface-inner"]',
+              rect: { x: -20, y: 130, width: 0, height: 0 },
+            },
+          ],
+          interactions: [
+            { ...pointer(TOOL_LAYER, 'pointerdown', 110, 150), pointerType: 'touch' },
+            { ...pointer('window', 'pointermove', 154, 174), pointerType: 'touch' },
+            { ...pointer('window', 'pointercancel', 154, 174), pointerType: 'touch' },
+            { ...pointer('window', 'pointerup', 154, 174), pointerType: 'touch' },
+          ],
+        },
+        {
           name: 'a tool change keeps the in-flight stroke',
           props: { ...board, tool: 'pen' },
           callbacks: ['onChange'],

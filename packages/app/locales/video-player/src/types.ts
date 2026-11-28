@@ -7,6 +7,7 @@ export type VideoPlayerTranslationKey =
   | 'video.unmute'
   | 'video.fullscreen'
   | 'video.captions'
+  | 'video.error.missingProvider'
 
 /** Translation record mapping video-player-react keys to translated strings. */
 export type VideoPlayerTranslations = Record<VideoPlayerTranslationKey, string>

@@ -9,4 +9,6 @@ export const uk: Partial<VideoPlayerTranslations> = {
   'video.unmute': 'Увімкнути звук',
   'video.fullscreen': 'Повний екран',
   'video.captions': 'Субтитри',
+  'video.error.missingProvider':
+    'Підʼєднайте постачальника відео в setupProviders() перед відображенням VideoPlayer. Для Expo використовуйте @molecule/app-video-expo разом із setProvider з @molecule/app-video.',
 }

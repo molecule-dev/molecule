@@ -36,6 +36,7 @@
   },
   "devDependencies": {
     "@molecule/app-ai-image-generator": "1.0.3",
+    "@molecule/app-http": "1.10.0",
     "@molecule/app-i18n": "1.4.0",
     "@types/node": "26.6.5",
     "typescript": "6.0.3",
@@ -43,6 +44,7 @@
   },
   "peerDependencies": {
     "@molecule/app-ai-image-generator": "^1.0.1",
+    "@molecule/app-http": "^1.11.0",
     "@molecule/app-i18n": "^1.0.1"
   },
   "peerDependenciesMeta": {

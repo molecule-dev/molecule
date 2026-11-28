@@ -3,6 +3,9 @@ import type { AudioRecorderTranslations } from './types.js'
 /** AudioRecorder translations for lo. */
 export const lo: Partial<AudioRecorderTranslations> = {
   'audioRecorder.unsupported': 'ບຣາວເຊີນີ້ບໍ່ຮອງຮັບການບັນທຶກສຽງ',
+  'audioRecorder.unsupportedDevice': 'ອຸປະກອນນີ້ບໍ່ຮອງຮັບການບັນທຶກສຽງ',
+  'audioRecorder.missingProvider':
+    'ຕັ້ງຄ່າການບັນທຶກສຽງໃນ setupProviders(). ນຳເຂົ້າ provider ຈາກ {{bond}} ແລະ ເອີ້ນ setProvider(provider) ຈາກ {{core}} ໃນ setupProviders().',
   'audioRecorder.error': 'ການບັນທຶກບໍ່ສຳເລັດ. ກະລຸນາລອງໃໝ່ອີກຄັ້ງ.',
   'audioRecorder.permissionDenied':
     'ການອະນຸຍາດເຂົ້າໃຊ້ໄມໂຄຣໂຟນຖືກປະຕິເສດ. ອະນຸຍາດການເຂົ້າເຖິງແລະລອງໃໝ່.',

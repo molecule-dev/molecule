@@ -47,6 +47,31 @@ describe('@molecule/app-file-upload-filepond', () => {
   })
 
   describe('queue management', () => {
+    it('keeps the raw preview when the host has a document but no Image constructor', async () => {
+      const preview = 'data:image/png;base64,cG5n'
+      class PreviewReader {
+        result = preview
+        onload?: () => void
+
+        readAsDataURL(): void {
+          this.onload?.()
+        }
+      }
+      vi.stubGlobal('FileReader', PreviewReader)
+      vi.stubGlobal('document', {})
+      vi.stubGlobal('HTMLCanvasElement', class {})
+      vi.stubGlobal('Image', undefined)
+
+      try {
+        const uploader = provider.createUploader(createOptions({ imagePreview: true }))
+        const [file] = uploader.addFiles([createImageFile()])
+
+        await vi.waitFor(() => expect(file.preview).toBe(preview))
+      } finally {
+        vi.unstubAllGlobals()
+      }
+    })
+
     it('starts with an empty file list', () => {
       const uploader = provider.createUploader(createOptions())
       expect(uploader.getFiles()).toEqual([])

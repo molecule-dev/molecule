@@ -10,6 +10,7 @@ export type WebDragOptions = ElementDrag | ElementDragProps
 
 const claimed = new WeakSet<Event>()
 const pressTargets = new WeakSet<Element>()
+const dragPassthrough = new WeakSet<Element>()
 const controls = 'button, input, textarea, select, label, a[href], [role="button"], [role="link"]'
 const LONG_PRESS_MS = 500
 const TOUCH_SLOP = 8
@@ -18,9 +19,23 @@ const TOUCH_SLOP = 8
  * Marks a custom press target so an enclosing drag leaves its activation alone.
  *
  * @param host - The element that owns the activation.
+ * @param enabled - Whether the element currently owns press activation.
  */
-export function markPressTarget(host: Element): void {
-  pressTargets.add(host)
+export function markPressTarget(host: Element, enabled = true): void {
+  if (enabled) pressTargets.add(host)
+  else pressTargets.delete(host)
+}
+
+/**
+ * Lets an enclosing drag handle contact starting on this specific control.
+ * Nested controls that are not marked still keep their own activation.
+ *
+ * @param host - The keyboard or assistive control under a drag surface.
+ * @param enabled - Whether the enclosing drag is allowed to acquire here.
+ */
+export function setDragPassthrough(host: Element, enabled = true): void {
+  if (enabled) dragPassthrough.add(host)
+  else dragPassthrough.delete(host)
 }
 
 /** Finds a descendant control that owns the interaction. */
@@ -30,6 +45,7 @@ function insideControl(host: Element, target: EventTarget | null): boolean {
     return true
   }
   for (let child: Element | null = target; child && child !== host; child = child.parentElement) {
+    if (dragPassthrough.has(child)) continue
     if (
       pressTargets.has(child) ||
       child.matches(controls) ||

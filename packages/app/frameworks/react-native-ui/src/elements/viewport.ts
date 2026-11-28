@@ -9,6 +9,7 @@ import { Dimensions } from 'react-native'
 
 import type { ElementHandle, ElementViewport, KitFocusEvent } from '@molecule/app-ui'
 
+import { observeLayout } from '../platform/layout.js'
 import { measureElement } from './measure.js'
 
 const windowScope = {}
@@ -42,16 +43,31 @@ export function readElementViewport(_handle: ElementHandle): ElementViewport {
  *
  * @param handle - The registered element.
  * @param update - Receives the current viewport and its resize flag.
- * @returns Unsubscribes from window updates.
+ * @param trackLayout - Also invalidate when a measured native box lays out.
+ * @returns Unsubscribes from window and layout updates.
  */
 export function observeElementViewport(
   handle: ElementHandle,
   update: (viewport: ElementViewport, resized: boolean) => void,
+  trackLayout = false,
 ): () => void {
   const resize = (): void => update(readElementViewport(handle), true)
   const subscription = Dimensions.addEventListener('change', resize)
+  let frame: number | undefined
+  const stop = trackLayout
+    ? observeLayout(() => {
+        frame ??= requestAnimationFrame(() => {
+          frame = undefined
+          resize()
+        })
+      })
+    : undefined
   resize()
-  return () => subscription.remove()
+  return () => {
+    subscription.remove()
+    stop?.()
+    if (frame !== undefined) cancelAnimationFrame(frame)
+  }
 }
 
 /**

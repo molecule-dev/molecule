@@ -11,7 +11,7 @@
 /** Wires `@molecule/app-video-hls` (hls.js — HLS streaming everywhere) to `@molecule/app-video`. */
 export async function setupAppVideoHls(): Promise<void> {
   const [{ setProvider: setVideo }, { provider }] = await Promise.all([
-    import('@molecule/app-video'),
+    import('@molecule/app-video/browser'),
     import('@molecule/app-video-hls'),
   ])
   setVideo(provider)

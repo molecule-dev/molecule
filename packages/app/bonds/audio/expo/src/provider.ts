@@ -1,4 +1,5 @@
 import { createAudioPlayer } from 'expo-audio'
+import { AppState, Platform } from 'react-native'
 
 import type { AudioPlayerInstance, AudioPlayerOptions, AudioProvider } from '@molecule/app-audio'
 import { getLogger } from '@molecule/app-logger'
@@ -22,10 +23,12 @@ function createPlayer(options: AudioPlayerOptions): AudioPlayerInstance {
   let sourceIndex = 0
   let loadTimeout: ReturnType<typeof setTimeout> | undefined
   let wantsPlayback = options.autoplay ?? false
+  let backgrounded = Platform.OS === 'android' && AppState.currentState === 'background'
   let ended = false
   let destroyed = false
   let playRequest = 0
   let pendingSeek: Promise<boolean> | undefined
+  let appStateSubscription: ReturnType<typeof AppState.addEventListener> | undefined
 
   /** Seeks in seconds and lets play wait for an in-flight seek or a rewind after completion. */
   function seekTo(time: number): Promise<boolean> {
@@ -58,7 +61,7 @@ function createPlayer(options: AudioPlayerOptions): AudioPlayerInstance {
     playRequest += 1
     watchSourceLoad()
     player.replace(source)
-    if (wantsPlayback) player.play()
+    if (wantsPlayback && !backgrounded) player.play()
   }
 
   /** Leaves a single source, or the last fallback, under the native player's loading policy. */
@@ -88,27 +91,47 @@ function createPlayer(options: AudioPlayerOptions): AudioPlayerInstance {
       if (finished && !destroyed) options.onEnd?.()
     })
 
+    const play = (): void => {
+      if (destroyed || !sources.length) return
+      wantsPlayback = true
+      if (backgrounded) return
+      const request = ++playRequest
+      const seek = pendingSeek ?? (ended ? seekTo(0) : undefined)
+      if (!seek) {
+        player.play()
+        return
+      }
+      void seek
+        .then((ready) => {
+          if (ready && request === playRequest) player.play()
+        })
+        .catch((error: unknown) => {
+          getLogger().warn('Could not resume Expo audio playback after seeking.', { error })
+        })
+    }
+
+    if (Platform.OS === 'android') {
+      // The recorder temporarily disables Expo's shared background policy to
+      // keep an explicit pause. Preserve foreground-only playback on Android.
+      appStateSubscription = AppState.addEventListener('change', (state) => {
+        if (destroyed || (state !== 'active' && state !== 'background')) return
+        const nextBackgrounded = state === 'background'
+        if (backgrounded === nextBackgrounded) return
+        backgrounded = nextBackgrounded
+        if (backgrounded) {
+          playRequest += 1
+          if (wantsPlayback) player.pause()
+        } else if (wantsPlayback) {
+          play()
+        }
+      })
+    }
+
     watchSourceLoad()
-    if (wantsPlayback && sources.length) player.play()
+    if (wantsPlayback) play()
 
     return {
-      play() {
-        if (destroyed || !sources.length) return
-        wantsPlayback = true
-        const request = ++playRequest
-        const seek = pendingSeek ?? (ended ? seekTo(0) : undefined)
-        if (!seek) {
-          player.play()
-          return
-        }
-        void seek
-          .then((ready) => {
-            if (ready && request === playRequest) player.play()
-          })
-          .catch((error: unknown) => {
-            getLogger().warn('Could not resume Expo audio playback after seeking.', { error })
-          })
-      },
+      play,
       pause() {
         if (destroyed) return
         playRequest += 1
@@ -138,6 +161,7 @@ function createPlayer(options: AudioPlayerOptions): AudioPlayerInstance {
         playRequest += 1
         clearTimeout(loadTimeout)
         try {
+          appStateSubscription?.remove()
           subscription.remove()
         } finally {
           // The SDK's remove() only unregisters the player. SharedObject.release() frees it.
@@ -148,6 +172,7 @@ function createPlayer(options: AudioPlayerOptions): AudioPlayerInstance {
   } catch (error) {
     destroyed = true
     clearTimeout(loadTimeout)
+    appStateSubscription?.remove()
     player.release()
     throw error
   }

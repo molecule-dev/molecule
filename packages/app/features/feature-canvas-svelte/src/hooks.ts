@@ -14,7 +14,8 @@
 import { onDestroy } from 'svelte'
 import { get, type Readable, writable } from 'svelte/store'
 
-import { clampViewport } from './coordinates.js'
+import { clampViewport, panViewport, zoomViewport } from '@molecule/app-canvas-logic'
+
 import type {
   CanvasItemId,
   CanvasViewport,
@@ -80,26 +81,14 @@ export function useCanvasViewport(
 
   const panBy = (deltaX: number, deltaY: number): void => {
     const vp = viewportNow()
-    const safeZoom = vp.zoom === 0 ? 1 : vp.zoom
-    setViewport({
-      x: vp.x - deltaX / safeZoom,
-      y: vp.y - deltaY / safeZoom,
-      zoom: vp.zoom,
-    })
+    setViewport(panViewport(vp, { x: deltaX, y: deltaY }))
   }
 
   const zoomBy = (factor: number, focalScreenX: number, focalScreenY: number): void => {
-    if (factor <= 0) return
     const vp = viewportNow()
-    const safeZoom = vp.zoom === 0 ? 1 : vp.zoom
-    const focalCanvasX = focalScreenX / safeZoom + vp.x
-    const focalCanvasY = focalScreenY / safeZoom + vp.y
-    const nextZoom = vp.zoom * factor
-    setViewport({
-      x: focalCanvasX - focalScreenX / nextZoom,
-      y: focalCanvasY - focalScreenY / nextZoom,
-      zoom: nextZoom,
-    })
+    const focal = { x: focalScreenX, y: focalScreenY }
+    const next = zoomViewport(vp, factor, focal, focal, current?.limits)
+    if (next !== vp) setViewport(next)
   }
 
   const snapshot = (): UseCanvasViewportResult => ({

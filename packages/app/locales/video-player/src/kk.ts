@@ -9,4 +9,6 @@ export const kk: Partial<VideoPlayerTranslations> = {
   'video.unmute': 'Дыбысты қосу',
   'video.fullscreen': 'Толық экран',
   'video.captions': 'Субтитрлер',
+  'video.error.missingProvider':
+    'VideoPlayer компонентін көрсетпес бұрын setupProviders() функциясында бейне провайдерін байланыстырыңыз. Expo үшін @molecule/app-video-expo пакетін @molecule/app-video пакетіндегі setProvider функциясымен бірге қолданыңыз.',
 }

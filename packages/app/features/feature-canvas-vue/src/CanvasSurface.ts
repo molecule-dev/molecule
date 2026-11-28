@@ -4,13 +4,15 @@
  * @module
  */
 
-import { defineComponent, h, type PropType, type VNode, type VNodeChild } from 'vue'
+import { defineComponent, h, onUnmounted, type VNode, type VNodeChild } from 'vue'
 
+import { canvasZoomSample, createCanvasSurfaceDrag, zoomViewport } from '@molecule/app-canvas-logic'
+import { createWebDrag } from '@molecule/app-pointer-events-dom'
 import { getClassMap } from '@molecule/app-ui'
 import { useTranslation } from '@molecule/app-vue'
 
 import { useCanvasViewport } from './hooks.js'
-import type { CanvasViewport, ViewportLimits } from './types.js'
+import type { CanvasSurfaceProps } from './types.js'
 
 /**
  * Resolves the children that may arrive as the default slot or as a `children`
@@ -47,90 +49,45 @@ const slotOrProp = (
  * @param props - Component props (React names).
  * @returns The canvas surface component.
  */
-export const CanvasSurface = defineComponent({
-  name: 'CanvasSurface',
-  props: {
-    viewport: { type: Object as PropType<CanvasViewport>, default: undefined },
-    initialViewport: { type: Object as PropType<CanvasViewport>, default: undefined },
-    onViewportChange: {
-      type: Function as PropType<(next: CanvasViewport) => void>,
-      default: undefined,
-    },
-    limits: { type: Object as PropType<ViewportLimits>, default: undefined },
-    zoomFactor: { type: Number, default: 1.1 },
-    panOnDrag: { type: Boolean, default: true },
-    onBackgroundPointerDown: {
-      type: Function as PropType<(e: PointerEvent) => void>,
-      default: undefined,
-    },
-    width: { type: Number, required: true },
-    height: { type: Number, required: true },
-    ariaLabel: String,
-    children: null,
-    className: String,
-  },
-  setup(props, { slots }) {
+export const CanvasSurface = defineComponent(
+  (props: CanvasSurfaceProps, { slots }) => {
     const cm = getClassMap()
     const { t } = useTranslation()
 
-    const { viewport, panBy, zoomBy } = useCanvasViewport(() => ({
+    const { viewport, panBy, setViewport } = useCanvasViewport(() => ({
       initial: props.initialViewport,
       limits: props.limits,
       value: props.viewport,
       onChange: props.onViewportChange,
     }))
 
-    // The root element, for the wheel's cursor-relative focal point.
-    let rootEl: HTMLDivElement | null = null
-    // Pointer id of the active pan gesture (null = no active pan).
-    let panPointerId: number | null = null
-    // Last screen-space position seen during the active pan, so each tick's
-    // delta comes from the events themselves, never from `movementX`.
-    let lastScreen: { x: number; y: number } | null = null
+    let root: HTMLDivElement | null = null
+    const drag = createCanvasSurfaceDrag(() => ({
+      contentDrag: props.contentDrag,
+      panOnDrag: props.panOnDrag,
+      onBackgroundContact: props.onBackgroundContact,
+      panBy,
+    }))
+    const gesture = createWebDrag({
+      drag,
+      zoom: {
+        wheel: 'all',
+        onZoom(sample) {
+          const { factor, from, at } = canvasZoomSample(sample, props.zoomFactor ?? 1.1)
+          const current = viewport.value
+          const next = zoomViewport(current, factor, from, at, props.limits)
+          if (next !== current) setViewport(next)
+        },
+      },
+    })
+    onUnmounted(() => gesture.attach(null))
 
-    const onPointerDown = (e: PointerEvent): void => {
-      // Only react to gestures on the surface itself, not on children.
-      if (e.target !== e.currentTarget) return
-      props.onBackgroundPointerDown?.(e)
-      if (!props.panOnDrag) return
-      if (e.button !== 0 && e.pointerType === 'mouse') return
-      panPointerId = e.pointerId
-      lastScreen = { x: e.clientX, y: e.clientY }
-      try {
-        ;(e.currentTarget as HTMLDivElement).setPointerCapture(e.pointerId)
-      } catch (_error) {
-        // setPointerCapture throws in jsdom; the pan still works without it.
-      }
-    }
-
-    const onPointerMove = (e: PointerEvent): void => {
-      if (panPointerId !== e.pointerId) return
-      const last = lastScreen
-      if (!last) return
-      const dx = e.clientX - last.x
-      const dy = e.clientY - last.y
-      lastScreen = { x: e.clientX, y: e.clientY }
-      panBy(dx, dy)
-    }
-
-    const endPan = (e: PointerEvent): void => {
-      if (panPointerId !== e.pointerId) return
-      panPointerId = null
-      lastScreen = null
-      try {
-        ;(e.currentTarget as HTMLDivElement).releasePointerCapture(e.pointerId)
-      } catch (_error) {
-        // releasePointerCapture throws in jsdom; capture was never held there.
-      }
-    }
-
-    const onWheel = (e: WheelEvent): void => {
-      const rect = rootEl?.getBoundingClientRect()
-      if (!rect) return
-      const focalX = e.clientX - rect.left
-      const focalY = e.clientY - rect.top
-      const factor = e.deltaY < 0 ? props.zoomFactor : 1 / props.zoomFactor
-      zoomBy(factor, focalX, focalY)
+    /** Offers background presses and content-tool presses to the same gesture owner. */
+    function pointerDown(event: PointerEvent): void {
+      if (!root) return
+      const background = event.target === root
+      if (background) props.onBackgroundPointerDown?.(event)
+      if (background || props.contentDrag) gesture.start(root, event)
     }
 
     return (): VNode => {
@@ -140,8 +97,9 @@ export const CanvasSurface = defineComponent({
       return h(
         'div',
         {
-          ref: (el: unknown) => {
-            rootEl = el as HTMLDivElement | null
+          ref: (element: unknown) => {
+            root = element instanceof HTMLDivElement ? element : null
+            gesture.attach(root)
           },
           role: 'application',
           'aria-label': resolvedAriaLabel,
@@ -154,11 +112,7 @@ export const CanvasSurface = defineComponent({
             width: `${props.width}px`,
             height: `${props.height}px`,
           },
-          onPointerdown: onPointerDown,
-          onPointermove: onPointerMove,
-          onPointerup: endPan,
-          onPointercancel: endPan,
-          onWheel,
+          onPointerdown: pointerDown,
         },
         [
           h(
@@ -184,4 +138,23 @@ export const CanvasSurface = defineComponent({
       )
     }
   },
-})
+  {
+    name: 'CanvasSurface',
+    props: [
+      'viewport',
+      'initialViewport',
+      'onViewportChange',
+      'limits',
+      'zoomFactor',
+      'panOnDrag',
+      'onBackgroundPointerDown',
+      'onBackgroundContact',
+      'contentDrag',
+      'width',
+      'height',
+      'ariaLabel',
+      'children',
+      'className',
+    ],
+  },
+)

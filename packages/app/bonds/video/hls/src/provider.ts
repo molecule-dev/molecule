@@ -12,13 +12,13 @@
 import Hls from 'hls.js'
 
 import type {
+  BrowserVideoPlayer,
   PlayerConfig,
   QualityLevel,
-  VideoPlayer,
   VideoProvider,
   VideoSource,
-} from '@molecule/app-video'
-import { createNativePlayer } from '@molecule/app-video'
+} from '@molecule/app-video/browser'
+import { createNativePlayer } from '@molecule/app-video/browser'
 
 const HLS_MIME_TYPES = new Set(['application/x-mpegurl', 'application/vnd.apple.mpegurl'])
 
@@ -54,7 +54,7 @@ const AUTO_LEVEL: QualityLevel = { id: -1, label: 'Auto' }
  * @param config - The player configuration (container, sources, controls, etc.).
  * @returns A `VideoPlayer` that plays HLS streams in every browser.
  */
-export const createHlsPlayer = (config: PlayerConfig): VideoPlayer => {
+export const createHlsPlayer = (config: PlayerConfig): BrowserVideoPlayer => {
   const sources = config.sources ?? []
   const hlsSource = sources.find(isHlsSource)
   const nativeSources = sources.filter((source) => !isHlsSource(source))
@@ -65,16 +65,18 @@ export const createHlsPlayer = (config: PlayerConfig): VideoPlayer => {
   const video = player.getVideoElement()
 
   let hls: Hls | undefined
-  let activeSource: VideoSource | undefined = hlsSource
+  let activeSource: VideoSource | undefined
 
   const attachHls = (source: VideoSource): void => {
     if (canPlayNativeHls(video)) {
       // Safari / iOS play HLS through the native element — no library needed.
       video.src = source.src
+      activeSource = source
     } else if (Hls.isSupported()) {
       hls = new Hls()
       hls.loadSource(source.src)
       hls.attachMedia(video)
+      activeSource = source
     }
     // else: no HLS support anywhere — the non-HLS <source>s native kept are the fallback.
   }
@@ -95,7 +97,7 @@ export const createHlsPlayer = (config: PlayerConfig): VideoPlayer => {
       detachHls()
       const nextHls = newSources.find(isHlsSource)
       const nextNative = newSources.filter((source) => !isHlsSource(source))
-      activeSource = nextHls
+      activeSource = undefined
       player.load(nextNative, poster)
       if (nextHls) attachHls(nextHls)
     },

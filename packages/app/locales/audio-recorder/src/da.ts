@@ -6,6 +6,9 @@ export const da: Partial<AudioRecorderTranslations> = {
   'audioRecorder.resume': 'Genoptag',
   'audioRecorder.statusPaused': 'Sat på pause',
   'audioRecorder.unsupported': 'Lydoptagelse understøttes ikke i denne browser',
+  'audioRecorder.unsupportedDevice': 'Lydoptagelse understøttes ikke på denne enhed',
+  'audioRecorder.missingProvider':
+    'Konfigurer lydoptagelse i setupProviders(). Importer provider fra {{bond}} og kald setProvider(provider) fra {{core}} i setupProviders().',
   'audioRecorder.error': 'Optagelsen mislykkedes. Prøv igen.',
   'audioRecorder.permissionDenied': 'Mikrofontilladelse nægtet. Tillad adgang, og prøv igen.',
   'audioRecorder.stop': 'Stop',

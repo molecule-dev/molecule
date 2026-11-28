@@ -793,6 +793,22 @@ runFeatureConformance('${REACT_FEATURE}', adapter, { module, cases: widgetFeatur
       )
     })
 
+    it('keeps an optional React peer on a renderer-specific entry outside feature parity', () => {
+      const root = featureTree()
+      const directory = join(root, 'packages/app/features/media-session')
+      mkdirSync(directory, { recursive: true })
+      writeFileSync(
+        join(directory, 'package.json'),
+        JSON.stringify({
+          name: '@molecule/app-media-session',
+          exports: { '.': { 'react-native': './dist/native.js', default: './dist/index.js' } },
+          peerDependencies: { react: '^19.0.0' },
+          peerDependenciesMeta: { react: { optional: true } },
+        }),
+      )
+      expect(check(root)).toEqual([])
+    })
+
     it('fails an unsuffixed React package with no counterparts, and measures its counterparts against it', () => {
       const root = featureTree()
       const write = (file, text) => {

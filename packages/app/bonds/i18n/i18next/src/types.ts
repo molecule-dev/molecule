@@ -45,12 +45,12 @@ export interface I18nextProviderConfig {
   locales?: LocaleConfig[]
 
   /**
-   * Enable language detection.
+   * Enable language detection. On React Native, use the device locale.
    */
   detection?: boolean
 
   /**
-   * Language detection options.
+   * Browser language detection options.
    */
   detectionOptions?: {
     order?: (

@@ -37,6 +37,7 @@ function createMockStreamResponse(lines: string[]): Record<string, unknown> {
           }
           return Promise.resolve({ done: true, value: undefined })
         }),
+        releaseLock: vi.fn(),
       }),
     },
   }

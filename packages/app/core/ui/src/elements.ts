@@ -558,6 +558,8 @@ export interface BoxProps<Node = unknown>
   extends ElementProps, InteractionProps, MousePressProps, ElementDragProps {
   /** The web tag. A label activates the first labelable control it wraps. */
   as: BoxTag | 'label'
+  /** Lets a surrounding drag surface handle direct contact on this view. */
+  passDragToParent?: boolean
   /** Tooltip text (native: the accessibility label when there is no `aria-label`). */
   title?: string
   /** HTML hidden state. Native excludes the box from layout, hits and accessibility while mounted. */
@@ -685,6 +687,7 @@ export interface PulseDotsProps {
 
 /** Web tags a {@link TextProps} element renders. */
 export type TextTag =
+  | 'div'
   | 'span'
   | 'p'
   | 'h1'
@@ -744,6 +747,8 @@ export interface PressableProps<Node = unknown>
   extends ElementProps, InteractionProps, MousePressProps, ElementDragProps {
   /** The web tag. */
   as: PressableTag
+  /** Lets a surrounding drag surface handle direct contact while focus and assistive activation stay on this control. */
+  passDragToParent?: boolean
   /** A button's type: always set it, a button inside a form submits it by default. */
   type?: 'button' | 'submit' | 'reset'
   /** Web-only: the form field name a submit button sends. */
@@ -1394,6 +1399,18 @@ export interface SvgProps<Node = unknown> extends SvgElementProps, ElementDragPr
   height?: number | `${number}%`
   /** The user coordinate system (`'0 0 24 24'`). */
   viewBox?: string
+  /**
+   * World-space rectangle painted inside a transformed native canvas layer. The native SVG
+   * viewport is positioned at this rectangle and draws it as its view box. The scale of the
+   * enclosing transform lets the native drawing use screen-sized raster dimensions. Browsers keep
+   * the authored SVG attributes and can paint past its bounds with visible overflow.
+   */
+  nativeViewport?: Readonly<
+    ElementBox & {
+      /** Positive scale of the enclosing transform, defaulting to 1. */
+      scale?: number
+    }
+  >
   /** How the view box fits the element. */
   preserveAspectRatio?: string
   /** Whether the canvas takes keyboard focus (web). */
@@ -1438,9 +1455,9 @@ export interface SvgRectProps extends SvgElementProps {
   /** Top edge. */
   y?: number
   /** Width. */
-  width: number
+  width: ElementLength
   /** Height. */
-  height: number
+  height: ElementLength
   /** Corner radius on x. */
   rx?: number
   /** Corner radius on y. */

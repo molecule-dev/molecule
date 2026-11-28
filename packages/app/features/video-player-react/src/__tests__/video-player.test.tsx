@@ -17,6 +17,7 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
               .join(' ')
         }
         const token = String(prop)
+        if (['bgScrim', 'textOnTone', 'flex1'].includes(token)) return token
         return (..._args: unknown[]) => token
       },
     }

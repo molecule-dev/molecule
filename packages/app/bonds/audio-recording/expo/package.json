@@ -1,0 +1,66 @@
+{
+  "name": "@molecule/app-audio-recording-expo",
+  "version": "1.0.0",
+  "description": "Expo microphone recording provider for molecule.dev.",
+  "homepage": "https://www.molecule.dev/packages/app-audio-recording-expo",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "exports": {
+    ".": {
+      "browser": {
+        "types": "./dist/browser.d.ts",
+        "default": "./dist/browser.js"
+      },
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "keywords": [
+    "molecule",
+    "audio-recording",
+    "expo-audio",
+    "react-native"
+  ],
+  "author": "Molecule Dev, Inc. (https://molecule.dev)",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/molecule-dev/molecule.git",
+    "directory": "packages/app/bonds/audio-recording/expo"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "dependencies": {
+    "@molecule/app-audio-recording-media-recorder": "1.0.0"
+  },
+  "peerDependencies": {
+    "@molecule/app-audio-recording": "^1.0.0",
+    "@molecule/app-logger": "^1.0.0",
+    "expo-audio": "0.4.9",
+    "expo-file-system": "18.1.11",
+    "react-native": "0.79.6"
+  },
+  "devDependencies": {
+    "@molecule/app-audio-recording": "1.0.0",
+    "@molecule/app-logger": "1.1.0",
+    "@types/node": "26.6.5",
+    "expo-audio": "0.4.9",
+    "expo-file-system": "18.1.11",
+    "expo-modules-core": "2.5.0",
+    "react-native": "0.79.6",
+    "typescript": "6.0.3",
+    "vitest": "4.1.12"
+  }
+}

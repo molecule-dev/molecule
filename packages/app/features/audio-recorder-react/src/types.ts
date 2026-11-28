@@ -1,39 +1,29 @@
 /**
- * Public types for `<AudioRecorder>`.
+ * Public audio recorder types.
  *
  * @module
  */
 
+import type { AudioRecording as RecordedAudio } from '@molecule/app-audio-recording'
+
 /** Recorder lifecycle states. */
 export type AudioRecorderState = 'idle' | 'recording' | 'paused' | 'processed' | 'error'
 
-/** Result emitted via `onRecorded` once a recording finishes. */
-export interface AudioRecording {
-  /** The captured audio as a `Blob`. */
-  blob: Blob
-  /** Audio MIME type (e.g. `'audio/webm'`). */
-  mimeType: string
-  /** Recording duration in seconds (whole-second precision). */
-  durationSeconds: number
-}
+/** Result emitted once after the recording provider finalizes the audio. */
+export type AudioRecording = RecordedAudio
 
 /** Props for {@link AudioRecorder}. */
 export interface AudioRecorderProps {
   /**
-   * Called once the user stops recording and a Blob is ready. Parents are
-   * responsible for uploading or persisting the blob.
+   * Called once a recording finishes. Upload or persist its blob or portable file.
    */
   onRecorded: (rec: AudioRecording) => void
   /**
-   * Called whenever a recording error occurs (permission denied, no
-   * MediaRecorder support, hardware failure). Optional — the component
-   * surfaces a translated error message regardless.
+   * Called when recording fails. The controls also show a translated error message.
    */
   onError?: (err: Error) => void
   /**
-   * Optional MIME type to request from MediaRecorder. Falls back to the
-   * browser's default if unsupported. Common values: `'audio/webm'`,
-   * `'audio/mp4'`, `'audio/ogg;codecs=opus'`.
+   * Preferred MIME type. The provider chooses a supported encoding and reports its actual type.
    */
   mimeType?: string
   /**

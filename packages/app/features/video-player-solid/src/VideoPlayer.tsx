@@ -9,11 +9,12 @@
  * @module
  */
 
-import { type Component, createSignal, onCleanup, onMount } from 'solid-js'
+import { type Component, createEffect, createSignal, onCleanup, onMount } from 'solid-js'
 
 import { useTranslation } from '@molecule/app-solid'
 import { getClassMap } from '@molecule/app-ui'
 import { Button } from '@molecule/app-ui-solid'
+import { watchBrowserCaptions } from '@molecule/app-video'
 
 import type { VideoPlayerProps } from './types.js'
 
@@ -42,12 +43,19 @@ export const VideoPlayer: Component<VideoPlayerProps> = (props) => {
   const cm = getClassMap()
   const { t } = useTranslation()
   let video: HTMLVideoElement | undefined
+  let track: HTMLTrackElement | undefined
   // React's `useState(!!autoPlay)` / `useState(!!defaultMuted || !!autoPlay)`:
   // captured once, at mount — a later prop change does not reset them.
   const [playing, setPlaying] = createSignal(!!props.autoPlay)
   const [muted, setMuted] = createSignal(!!props.defaultMuted || !!props.autoPlay)
   const [duration, setDuration] = createSignal(0)
   const [current, setCurrent] = createSignal(0)
+  const [caption, setCaption] = createSignal('')
+  createEffect(() => {
+    setCaption('')
+    if (!props.src || !props.captionsSrc || !video || !track) return
+    onCleanup(watchBrowserCaptions(video, track, setCaption))
+  })
 
   /** Reads the position from the media element (React's `timeupdate`). */
   const onTimeUpdate = (): void => {
@@ -142,6 +150,9 @@ export const VideoPlayer: Component<VideoPlayerProps> = (props) => {
             without a `captionsSrc` (an empty one included) it is a captions
             track with no source. */}
         <track
+          ref={(element) => {
+            track = element
+          }}
           kind="captions"
           src={props.captionsSrc || undefined}
           srclang={props.captionsLang ?? 'en'}
@@ -159,6 +170,31 @@ export const VideoPlayer: Component<VideoPlayerProps> = (props) => {
         )}
         style={{ position: 'absolute', left: '0px', right: '0px', bottom: '0px' }}
       >
+        {props.captionsSrc && caption() ? (
+          <p
+            aria-live="polite"
+            lang={props.captionsLang ?? 'en'}
+            class={cm.cn(
+              cm.bgScrim,
+              cm.textOnTone,
+              cm.textSize('sm'),
+              cm.sp('px', 3),
+              cm.sp('py', 2),
+            )}
+            style={{
+              position: 'absolute',
+              left: '0px',
+              right: '0px',
+              bottom: '100%',
+              margin: '0px',
+              'text-align': 'center',
+              'pointer-events': 'none',
+              'white-space': 'pre-line',
+            }}
+          >
+            {caption()}
+          </p>
+        ) : null}
         <Button
           variant="ghost"
           size="sm"

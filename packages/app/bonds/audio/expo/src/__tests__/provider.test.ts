@@ -28,6 +28,27 @@ const expo = vi.hoisted(() => ({
 }))
 vi.mock('expo-audio', () => expo)
 
+const native = vi.hoisted(() => {
+  const listeners = new Set<(state: 'active' | 'background') => void>()
+  const appState = {
+    currentState: 'active',
+    addEventListener(_event: string, listener: (state: 'active' | 'background') => void) {
+      listeners.add(listener)
+      return { remove: () => listeners.delete(listener) }
+    },
+  }
+  return {
+    appState,
+    listeners,
+    platform: { OS: 'ios' },
+    change(state: 'active' | 'background') {
+      appState.currentState = state
+      for (const listener of listeners) listener(state)
+    },
+  }
+})
+vi.mock('react-native', () => ({ AppState: native.appState, Platform: native.platform }))
+
 const FIRST = 'https://example.com/episode.opus'
 const SECOND = 'https://example.com/episode.mp3'
 
@@ -84,7 +105,12 @@ function fixture() {
   return { player, emit, remove }
 }
 
-beforeEach(() => vi.resetAllMocks())
+beforeEach(() => {
+  vi.resetAllMocks()
+  native.appState.currentState = 'active'
+  native.platform.OS = 'ios'
+  native.listeners.clear()
+})
 afterEach(() => vi.useRealTimers())
 
 describe('Expo audio provider (SDK 53)', () => {
@@ -221,5 +247,31 @@ describe('Expo audio provider (SDK 53)', () => {
     expect(player.replace).not.toHaveBeenCalled()
     expect(progress).not.toHaveBeenCalled()
     expect(end).not.toHaveBeenCalled()
+  })
+
+  it('preserves foreground-only playback when the recorder takes over Android audio mode', () => {
+    native.platform.OS = 'android'
+    const { player } = fixture()
+    const audio = provider.createPlayer({ src: FIRST, autoplay: true })
+    expect(player.play).toHaveBeenCalledOnce()
+
+    native.change('background')
+    const playingInBackground = audio.isPlaying()
+    audio.play()
+    const playRequestsInBackground = player.play.mock.calls.length
+    native.change('active')
+    const playingAfterForeground = audio.isPlaying()
+
+    native.change('background')
+    audio.pause()
+    native.change('active')
+    const playingAfterUserPause = audio.isPlaying()
+    audio.destroy()
+
+    expect(playingInBackground).toBe(false)
+    expect(playRequestsInBackground).toBe(1)
+    expect(playingAfterForeground).toBe(true)
+    expect(playingAfterUserPause).toBe(false)
+    expect(native.listeners.size).toBe(0)
   })
 })

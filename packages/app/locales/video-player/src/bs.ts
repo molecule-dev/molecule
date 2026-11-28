@@ -9,4 +9,6 @@ export const bs: Partial<VideoPlayerTranslations> = {
   'video.unmute': 'Uključi zvuk',
   'video.fullscreen': 'Cijeli ekran',
   'video.captions': 'Titlovi',
+  'video.error.missingProvider':
+    'Povežite pružaoca videa u setupProviders() prije prikazivanja komponente VideoPlayer. Za Expo koristite @molecule/app-video-expo sa setProvider iz @molecule/app-video.',
 }

@@ -1,0 +1,60 @@
+{
+  "name": "@molecule/app-video-expo",
+  "version": "1.0.0",
+  "description": "Expo video playback provider for React Native.",
+  "homepage": "https://www.molecule.dev/packages/app-video-expo",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "keywords": [
+    "molecule",
+    "video",
+    "expo-video",
+    "react-native"
+  ],
+  "author": "Molecule Dev, Inc. (https://molecule.dev)",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/molecule-dev/molecule.git",
+    "directory": "packages/app/bonds/video/expo"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "peerDependencies": {
+    "@molecule/app-i18n": "^1.3.0",
+    "@molecule/app-video": "^2.0.0",
+    "expo-video": "2.2.2",
+    "react": "^19.0.0",
+    "react-native": "0.79.6"
+  },
+  "devDependencies": {
+    "@molecule/app-i18n": "1.4.0",
+    "@molecule/app-video": "1.0.3",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "expo": "53.0.27",
+    "expo-modules-core": "2.5.0",
+    "expo-video": "2.2.2",
+    "react": "19.0.0",
+    "react-native": "0.79.6",
+    "typescript": "6.0.3",
+    "vitest": "4.1.12"
+  }
+}

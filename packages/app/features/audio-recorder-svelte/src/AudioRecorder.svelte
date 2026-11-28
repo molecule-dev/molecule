@@ -7,6 +7,11 @@
 <script lang="ts">
   import { onMount } from 'svelte'
 
+  import {
+    createBrowserAudioRecording,
+    getMediaRecorderOptions,
+    isMicrophonePermissionError,
+  } from '@molecule/app-audio-recording-media-recorder'
   import { useTranslation } from '@molecule/app-svelte'
   import { getClassMap } from '@molecule/app-ui'
 
@@ -35,6 +40,8 @@
   let startedAt = 0
   let pausedAccum = 0
   let pausedAt: number | null = null
+  let stoppedDuration: number | undefined
+  let pendingAcquisition: AbortController | undefined
 
   /**
    * Format a duration (seconds) as `m:ss`.
@@ -48,26 +55,15 @@
   }
 
   /**
-   * Resolve the MediaRecorder constructor at call time so jsdom + tests can
-   * stub `globalThis.MediaRecorder` without leaking through static imports.
-   * @returns The runtime MediaRecorder constructor or `undefined` when the
-   *   browser environment lacks support.
-   */
-  function getMediaRecorder(): typeof MediaRecorder | undefined {
-    if (typeof globalThis === 'undefined') return undefined
-    return (globalThis as { MediaRecorder?: typeof MediaRecorder }).MediaRecorder
-  }
-
-  /**
    * Computes the final recording duration from the refs at stop time (React's
    * `elapsedFromRefs`).
-   * @returns Duration in whole seconds.
+   * @returns Active duration in seconds.
    */
   function elapsedFromRefs(): number {
     const now = Date.now()
     const pausedNow = pausedAt ? now - pausedAt : 0
     const totalPaused = pausedAccum + pausedNow
-    return Math.max(0, Math.floor((now - startedAt - totalPaused) / 1000))
+    return Math.max(0, (now - startedAt - totalPaused) / 1000)
   }
 
   /** Stops the elapsed-time interval, if one is running. */
@@ -86,29 +82,33 @@
   function startTick(limit: number): void {
     stopTick()
     tick = setInterval(() => {
-      const now = Date.now()
-      const totalPaused = pausedAccum + (pausedAt ? now - pausedAt : 0)
-      const sec = Math.floor((now - startedAt - totalPaused) / 1000)
-      elapsed = sec
-      if (limit > 0 && sec >= limit) {
-        // Auto-stop.
-        try {
-          recorder?.stop()
-        } catch (_error) {
-          // Best-effort auto-stop at max duration; recorder may have already stopped or been torn down.
-        }
-      }
+      if (stoppedDuration !== undefined) return
+      const seconds = elapsedFromRefs()
+      elapsed = Math.floor(seconds)
+      if (limit > 0 && seconds >= limit) handleStop()
     }, 250)
+  }
+
+  /** Releases the captured microphone and invalidates its recorder callbacks. */
+  function releaseCapture(): void {
+    stopTick()
+    recorder = null
+    stream?.getTracks().forEach((track) => track.stop())
+    stream = null
+    chunks = []
+    stoppedDuration = undefined
   }
 
   /** Starts a recording (React's `handleStart`): mic permission, then MediaRecorder. */
   async function handleStart(): Promise<void> {
+    if (pendingAcquisition || recorder) return
+
     errorMessage = null
     chunks = []
     pausedAccum = 0
     pausedAt = null
 
-    const Ctor = getMediaRecorder()
+    const Ctor = typeof MediaRecorder === 'undefined' ? undefined : MediaRecorder
     if (!Ctor) {
       const err = new Error('MediaRecorder is not supported in this environment')
       errorMessage = t(
@@ -122,42 +122,39 @@
     }
 
     const requestedMime = mimeType
+    const acquisition = new AbortController()
+    pendingAcquisition = acquisition
     try {
-      const md = (
-        globalThis as {
-          navigator?: {
-            mediaDevices?: { getUserMedia?: typeof navigator.mediaDevices.getUserMedia }
-          }
-        }
-      ).navigator?.mediaDevices
+      const md = globalThis.navigator?.mediaDevices
       if (!md?.getUserMedia) {
         throw new Error('Microphone access (getUserMedia) is not available')
       }
       const nextStream = await md.getUserMedia({ audio: true })
+      if (acquisition.signal.aborted) {
+        nextStream.getTracks().forEach((track) => track.stop())
+        return
+      }
       stream = nextStream
 
-      const opts: MediaRecorderOptions | undefined = requestedMime
-        ? { mimeType: requestedMime }
-        : undefined
-      const rec = new Ctor(nextStream, opts)
+      const rec = new Ctor(nextStream, getMediaRecorderOptions(Ctor, requestedMime))
       recorder = rec
 
       rec.addEventListener('dataavailable', (e: BlobEvent) => {
-        if (e.data && e.data.size > 0) chunks.push(e.data)
+        if (recorder === rec && e.data.size > 0) chunks.push(e.data)
       })
       rec.addEventListener('stop', () => {
-        stopTick()
-        const finalMime = rec.mimeType || requestedMime || 'audio/webm'
-        const blob = new Blob(chunks, { type: finalMime })
-        const dur = elapsedFromRefs()
-        // Tear down stream tracks so the OS mic indicator turns off.
-        stream?.getTracks().forEach((tr) => tr.stop())
-        stream = null
-        recorder = null
+        if (recorder !== rec) return
+        const recordedChunks = chunks
+        const durationSeconds = stoppedDuration ?? Math.floor(elapsedFromRefs())
+        releaseCapture()
+        const result = createBrowserAudioRecording(recordedChunks, rec.mimeType, durationSeconds)
+        elapsed = durationSeconds
         recorderState = 'processed'
-        onRecorded({ blob, mimeType: finalMime, durationSeconds: dur })
+        onRecorded(result)
       })
       rec.addEventListener('error', () => {
+        if (recorder !== rec) return
+        releaseCapture()
         const err = new Error('Recording failed')
         errorMessage = t(
           'audioRecorder.error',
@@ -167,7 +164,6 @@
           },
         )
         recorderState = 'error'
-        stopTick()
         onError?.(err)
       })
 
@@ -176,15 +172,22 @@
       rec.start()
       startTick(maxDurationSeconds)
       recorderState = 'recording'
-    } catch (err) {
-      const e = err instanceof Error ? err : new Error('Microphone permission denied')
-      errorMessage = t(
-        'audioRecorder.permissionDenied',
-        {},
-        { defaultValue: 'Microphone permission denied. Allow access and try again.' },
-      )
+    } catch (error) {
+      if (acquisition.signal.aborted) return
+      const permissionDenied = stream === null && isMicrophonePermissionError(error)
+      releaseCapture()
+      const message = !permissionDenied
+        ? t('audioRecorder.error', {}, { defaultValue: 'Recording failed. Please try again.' })
+        : t(
+            'audioRecorder.permissionDenied',
+            {},
+            { defaultValue: 'Microphone permission denied. Allow access and try again.' },
+          )
+      errorMessage = message
       recorderState = 'error'
-      onError?.(e)
+      onError?.(error instanceof Error ? error : new Error(message, { cause: error }))
+    } finally {
+      pendingAcquisition = undefined
     }
   }
 
@@ -220,22 +223,24 @@
   /** Stops a recording (React's `handleStop`). */
   function handleStop(): void {
     const rec = recorder
-    if (!rec) return
-    if (rec.state === 'inactive') return
+    if (!rec || rec.state === 'inactive' || stoppedDuration !== undefined) return
+    stoppedDuration = Math.floor(elapsedFromRefs())
     try {
       rec.stop()
     } catch (err) {
+      stoppedDuration = undefined
       onError?.(err instanceof Error ? err : new Error('Stop failed'))
     }
   }
 
   onMount(() => {
     return () => {
-      stopTick()
-      stream?.getTracks().forEach((tr) => tr.stop())
-      if (recorder && recorder.state !== 'inactive') {
+      pendingAcquisition?.abort()
+      const rec = recorder
+      releaseCapture()
+      if (rec && rec.state !== 'inactive') {
         try {
-          recorder.stop()
+          rec.stop()
         } catch (_error) {
           // Best-effort cleanup on unmount; recorder may already be inactive or torn down.
         }

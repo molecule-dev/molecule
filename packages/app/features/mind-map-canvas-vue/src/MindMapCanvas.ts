@@ -18,6 +18,7 @@ import {
   watch,
 } from 'vue'
 
+import { type CanvasViewport, createCanvasInteraction } from '@molecule/app-canvas-logic'
 import {
   CanvasEdge,
   type CanvasItemId,
@@ -36,6 +37,12 @@ import {
 } from './layout.js'
 import { addChild, setNodeText, toggleCollapsed } from './tree.js'
 import type { MindMapLayout, MindMapLayoutResult, MindMapNode } from './types.js'
+
+/** Vue option for the caller's initial viewport. */
+const initialViewport: { type: PropType<CanvasViewport>; default: undefined } = {
+  type: Object,
+  default: undefined,
+}
 
 /**
  * Mind-map canvas — a thin domain wrapper over
@@ -67,6 +74,7 @@ export const MindMapCanvas = defineComponent({
   props: {
     root: { type: Object as PropType<MindMapNode>, required: true },
     onChange: { type: Function as PropType<(next: MindMapNode) => void>, default: undefined },
+    initialViewport,
     layout: { type: String as PropType<MindMapLayout>, default: 'radial' },
     width: { type: Number, default: 800 },
     height: { type: Number, default: 600 },
@@ -86,6 +94,7 @@ export const MindMapCanvas = defineComponent({
     // Internal mirror used in uncontrolled mode (React's `useState`): the
     // initial props are read once, at mount.
     const internalRoot = ref<MindMapNode>(props.root)
+    const edit = createCanvasInteraction<string>()
     const editingId = ref<string | null>(null)
     const editingDraft = ref('')
     const editInputRef = ref<HTMLInputElement | null>(null)
@@ -145,6 +154,9 @@ export const MindMapCanvas = defineComponent({
      */
     const beginEdit = (node: MindMapNode, e: Event): void => {
       e.stopPropagation()
+      if (edit.active === node.id) return
+      edit.take()
+      if (!edit.begin(node.id)) return
       editingId.value = node.id
       editingDraft.value = node.text
     }
@@ -154,8 +166,8 @@ export const MindMapCanvas = defineComponent({
      * `commit`) and exit edit mode.
      */
     const commitEdit = (): void => {
-      if (editingId.value == null) return
-      const id = editingId.value
+      const id = edit.take()
+      if (id === undefined) return
       const text = editingDraft.value
       editingId.value = null
       editingDraft.value = ''
@@ -165,6 +177,7 @@ export const MindMapCanvas = defineComponent({
 
     /** Cancel edit mode without committing. */
     const cancelEdit = (): void => {
+      edit.take()
       editingId.value = null
       editingDraft.value = ''
     }
@@ -176,6 +189,7 @@ export const MindMapCanvas = defineComponent({
      * @param e - Keyboard event from the input.
      */
     const onEditKeyDown = (e: KeyboardEvent): void => {
+      if (e.isComposing) return
       if (e.key === 'Enter') {
         e.preventDefault()
         commitEdit()
@@ -232,7 +246,8 @@ export const MindMapCanvas = defineComponent({
                 'data-mol-id': `mind-map-node-input-${node.id}`,
                 value: editingDraft.value,
                 onInput: (e: Event) => {
-                  editingDraft.value = (e.currentTarget as HTMLInputElement).value
+                  if (e.currentTarget instanceof HTMLInputElement)
+                    editingDraft.value = e.currentTarget.value
                 },
                 onBlur: () => {
                   commitEdit()
@@ -368,7 +383,12 @@ export const MindMapCanvas = defineComponent({
         [
           h(
             CanvasSurface,
-            { width: props.width, height: props.height, ariaLabel: surfaceAriaLabel },
+            {
+              width: props.width,
+              height: props.height,
+              ariaLabel: surfaceAriaLabel,
+              initialViewport: props.initialViewport,
+            },
             () => [
               ...edgeEndpoints.map((e) =>
                 h(CanvasEdge, { key: e.id, from: e.from, to: e.to, kind: 'bezier' }),

@@ -675,11 +675,10 @@ export function counterpartPackages(root = ROOT) {
 
 /**
  * Whether a package is a React package that needs framework counterparts: an
- * `@molecule/app-*` package depending on `react`, named `-react` or without a
- * framework suffix (`@molecule/app-embeddable-chat-widget`). A `-react` package
- * without a `react` dependency is framework-neutral (mlcl's `packageFramework`
- * reads the same dependencies), so every framework already uses it; React Native
- * packages are their own platform.
+ * `@molecule/app-*` package requiring `react`, named `-react` or without a
+ * framework suffix (`@molecule/app-embeddable-chat-widget`). An optional React
+ * peer can support an alternate entry of a framework-neutral package. React
+ * Native packages are their own platform.
  *
  * @param pkg - A package.json.
  * @returns True when it needs counterparts.
@@ -687,8 +686,10 @@ export function counterpartPackages(root = ROOT) {
 export const isReactPackage = (pkg) => {
   const name = pkg.name ?? ''
   const deps = { ...pkg.peerDependencies, ...pkg.dependencies }
-  if (!name.startsWith('@molecule/app-') || !('react' in deps) || 'react-native' in deps)
-    return false
+  const requiresReact =
+    'react' in (pkg.dependencies ?? {}) ||
+    ('react' in deps && pkg.peerDependenciesMeta?.react?.optional !== true)
+  if (!name.startsWith('@molecule/app-') || !requiresReact || 'react-native' in deps) return false
   return name.endsWith('-react') || !(FEATURE_SUFFIX.test(name) || /-react-native$/.test(name))
 }
 
@@ -813,6 +814,12 @@ export const TITLE_PARITY_EXEMPT = {
   '@molecule/app-audio-player-react': {
     'src/__tests__/native.test.tsx':
       'drives the native media entry, the audio bond, and the device slider; the DOM ports use browser media events and match the shared controls through the conformance goldens',
+  },
+  '@molecule/app-audio-recorder-react': {
+    'src/__tests__/browser-recording-bond.test.tsx':
+      'drives the React entry with an injected recording bond; the DOM ports capture through their browser recorder implementation and cover the shared capture and file behavior',
+    'src/__tests__/native.test.tsx':
+      'drives the React Native recorder entry and native recording session lifecycle; each DOM port tests its own browser recording entry, provider, and microphone lifecycle',
   },
   '@molecule/app-copy-link-field-react': {
     'src/__tests__/copy-link-field-native-focus.test.tsx':

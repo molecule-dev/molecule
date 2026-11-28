@@ -9,4 +9,6 @@ export const lt: Partial<VideoPlayerTranslations> = {
   'video.unmute': 'Įjungti garsą',
   'video.fullscreen': 'Visas ekranas',
   'video.captions': 'Subtitrai',
+  'video.error.missingProvider':
+    'Prieš atvaizduodami VideoPlayer, funkcijoje setupProviders() susiekite vaizdo įrašų tiekėją. Jei naudojate Expo, naudokite @molecule/app-video-expo su setProvider iš @molecule/app-video.',
 }

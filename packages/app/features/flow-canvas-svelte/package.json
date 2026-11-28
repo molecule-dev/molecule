@@ -50,9 +50,13 @@
   "publishConfig": {
     "access": "public"
   },
+  "dependencies": {
+    "@molecule/app-canvas-logic": "1.0.0",
+    "@molecule/app-pointer-events-dom": "1.2.0"
+  },
   "peerDependencies": {
-    "@molecule/app-svelte": "^3.13.0 || ^4.0.0",
-    "@molecule/app-ui": "^1.0.1",
+"@molecule/app-svelte": "^3.13.0 || ^4.0.0",
+    "@molecule/app-ui": "^1.17.0",
     "@molecule/app-ui-svelte": "^1.1.0",
     "svelte": "^5.29.0"
   },

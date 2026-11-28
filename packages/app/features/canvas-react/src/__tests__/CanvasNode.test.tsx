@@ -91,7 +91,9 @@ describe('<CanvasNode>', () => {
   })
 
   it('fires onSelect on pointer-down → pointer-up without movement', () => {
-    const onSelect = vi.fn()
+    const onSelect = vi.fn(
+      (_id: string | undefined, event: React.PointerEvent<HTMLDivElement>) => event.currentTarget,
+    )
     const { container } = render(
       <Wrap>
         <CanvasNode id="a" position={{ x: 0, y: 0 }} onSelect={onSelect} />
@@ -102,12 +104,16 @@ describe('<CanvasNode>', () => {
       pointerId: 1,
       button: 0,
       pointerType: 'mouse',
+      isPrimary: true,
       clientX: 10,
       clientY: 10,
     })
-    fireEvent.pointerUp(node, { pointerId: 1, clientX: 10, clientY: 10 })
+    fireEvent.pointerUp(node, { pointerId: 1, clientX: 10, clientY: 10, shiftKey: true })
     expect(onSelect).toHaveBeenCalledTimes(1)
     expect(onSelect.mock.calls[0][0]).toBe('a')
+    expect(onSelect.mock.calls[0][1].nativeEvent).toBeInstanceOf(PointerEvent)
+    expect(onSelect.mock.calls[0][1].shiftKey).toBe(true)
+    expect(onSelect.mock.results[0].value).toBe(node)
   })
 
   it('drags fire onDrag with canvas-space deltas (no surface zoom = 1)', () => {
@@ -123,6 +129,7 @@ describe('<CanvasNode>', () => {
       pointerId: 1,
       button: 0,
       pointerType: 'mouse',
+      isPrimary: true,
       clientX: 0,
       clientY: 0,
     })
@@ -155,6 +162,7 @@ describe('<CanvasNode>', () => {
       pointerId: 1,
       button: 0,
       pointerType: 'mouse',
+      isPrimary: true,
       clientX: 0,
       clientY: 0,
     })
@@ -200,6 +208,7 @@ describe('<CanvasNode>', () => {
       pointerId: 2,
       button: 0,
       pointerType: 'mouse',
+      isPrimary: true,
       clientX: 0,
       clientY: 0,
     })

@@ -50,6 +50,32 @@ export const videoPlayerFeature: FeatureCases = {
           props: { src: 'clip.mp4', captionsSrc: 'caps.vtt', captionsLang: 'fr' },
         },
         {
+          name: 'caption cues render with default language and clear between cues',
+          props: { src: 'clip.mp4', captionsSrc: 'caps.vtt' },
+          interactions: [
+            { type: 'cues', selector: 'track', cues: ['First cue', 'Overlapping cue'] },
+            { type: 'cues', selector: 'track', cues: [] },
+          ],
+        },
+        {
+          name: 'visible captions keep the control row and follow language changes',
+          props: { src: 'clip.mp4', captionsSrc: 'caps.vtt', captionsLang: 'fr' },
+          interactions: [
+            { type: 'cues', selector: 'track', cues: ['Bonjour'] },
+            { type: 'props', props: { captionsLang: 'fr-CA' } },
+            { type: 'click', selector: muteSelector },
+          ],
+        },
+        {
+          name: 'adding and removing a track attaches and detaches its visible captions',
+          props: { src: 'clip.mp4' },
+          interactions: [
+            { type: 'props', props: { captionsSrc: 'caps.vtt', captionsLang: 'de' } },
+            { type: 'cues', selector: 'track', cues: ['Hallo'] },
+            { type: 'props', props: { captionsSrc: undefined } },
+          ],
+        },
+        {
           name: 'empty captionsSrc renders a track with no source',
           props: { src: 'clip.mp4', captionsSrc: '' },
         },

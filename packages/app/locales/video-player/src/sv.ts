@@ -9,4 +9,6 @@ export const sv: Partial<VideoPlayerTranslations> = {
   'video.unmute': 'Ljud på',
   'video.fullscreen': 'Helskärm',
   'video.captions': 'Undertexter',
+  'video.error.missingProvider':
+    'Anslut en videoleverantör i setupProviders() innan VideoPlayer renderas. För Expo använder du @molecule/app-video-expo med setProvider från @molecule/app-video.',
 }

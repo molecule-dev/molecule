@@ -15,7 +15,15 @@ import type {
   ChatProvider,
   ChatStreamEvent,
 } from '@molecule/app-ai-chat'
+import {
+  decodeStreamingBody,
+  fetchStream,
+  type StreamingBody,
+  type StreamingRequest,
+  type StreamingResponse,
+} from '@molecule/app-http/streaming'
 import { t } from '@molecule/app-i18n'
+import { uuid } from '@molecule/app-utilities'
 
 import type { HttpChatConfig } from './types.js'
 
@@ -113,7 +121,7 @@ export class HttpChatProvider implements ChatProvider {
     try {
       // Retry loop for HTTP 409 — the server holds a per-conversation lock
       // that may not be released yet after a page refresh or rapid resend.
-      let response: Response | undefined
+      let response: StreamingResponse | undefined
       // Body of a 409, read exactly once per attempt (a body can be consumed only
       // once, so the error path below reuses this instead of reading it again).
       let conflictText: string | undefined
@@ -265,7 +273,7 @@ export class HttpChatProvider implements ChatProvider {
     } catch (err) {
       // AbortError can be a DOMException or a plain Error depending on the environment.
       // Silently return — this request was superseded by a newer one.
-      if (err instanceof Error && err.name === 'AbortError') {
+      if (signal.aborted || (err instanceof Error && err.name === 'AbortError')) {
         return
       }
       const message =
@@ -306,12 +314,12 @@ export class HttpChatProvider implements ChatProvider {
    */
   private static async fetchResumeAware(
     url: string,
-    init: RequestInit,
+    init: StreamingRequest,
     signal: AbortSignal,
     enabled: boolean,
-  ): Promise<Response> {
+  ): Promise<StreamingResponse> {
     for (let attempt = 0; ; attempt++) {
-      const response = await fetch(url, init)
+      const response = await fetchStream(url, init)
       const retryable = HttpChatProvider.RESUME_RETRY_STATUSES.includes(response.status)
       if (
         !enabled ||
@@ -349,19 +357,14 @@ export class HttpChatProvider implements ChatProvider {
    * @param onId - Callback invoked with each SSE `id:` (the stream's resume cursor).
    */
   private static async pumpSse(
-    body: ReadableStream<Uint8Array>,
+    body: StreamingBody,
     onEvent: ChatEventHandler,
     onId?: (id: string) => void,
   ): Promise<void> {
-    const reader = body.getReader()
-    const decoder = new TextDecoder()
     let buffer = ''
 
-    while (true) {
-      const { done, value } = await reader.read()
-      if (done) break
-
-      buffer += decoder.decode(value, { stream: true })
+    for await (const chunk of decodeStreamingBody(body)) {
+      buffer += chunk
       const lines = buffer.split('\n')
       buffer = lines.pop() ?? ''
 
@@ -421,7 +424,7 @@ export class HttpChatProvider implements ChatProvider {
   ): Promise<void> {
     const url = `${this.config.baseUrl ?? ''}${config.endpoint}`
     try {
-      const response = await fetch(url, {
+      const response = await fetchStream(url, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -493,22 +496,28 @@ export class HttpChatProvider implements ChatProvider {
       queryAt < 0
         ? `${endpoint}-queue`
         : `${endpoint.slice(0, queryAt)}-queue${endpoint.slice(queryAt)}`
-    const response = await fetch(url, {
-      method,
-      headers: { 'Content-Type': 'application/json', ...this.config.headers },
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(20_000),
-    })
-    const result = (await response.json()) as { message?: ChatMessage; error?: string }
-    if (!response.ok) {
-      throw new Error(
-        result.error ??
-          t('chat.error.sendFailed', undefined, {
-            defaultValue: 'Failed to send message',
-          }),
-      )
+    const controller = new AbortController()
+    const timer = setTimeout(() => controller.abort(), 20_000)
+    try {
+      const response = await fetch(url, {
+        method,
+        headers: { 'Content-Type': 'application/json', ...this.config.headers },
+        body: JSON.stringify(body),
+        signal: controller.signal,
+      })
+      const result = (await response.json()) as { message?: ChatMessage; error?: string }
+      if (!response.ok) {
+        throw new Error(
+          result.error ??
+            t('chat.error.sendFailed', undefined, {
+              defaultValue: 'Failed to send message',
+            }),
+        )
+      }
+      return result
+    } finally {
+      clearTimeout(timer)
     }
-    return result
   }
 
   /** Accept a message for the next safe tool boundary, preserving its stable id. */
@@ -519,7 +528,7 @@ export class HttpChatProvider implements ChatProvider {
     attachments?: ChatAttachment[],
     messageId?: string,
   ): Promise<void> {
-    const id = messageId ?? config.messageId ?? crypto.randomUUID()
+    const id = messageId ?? config.messageId ?? uuid()
     const result = await this.requestQueue(config, 'POST', {
       id,
       message,
@@ -608,7 +617,11 @@ export class HttpChatProvider implements ChatProvider {
       ...(conversationId ? { conversationId } : {}),
       ...(opts?.userInitiated ? { userInitiated: true } : {}),
     })
-    if (typeof navigator !== 'undefined' && navigator.sendBeacon) {
+    if (
+      typeof navigator !== 'undefined' &&
+      'sendBeacon' in navigator &&
+      typeof navigator.sendBeacon === 'function'
+    ) {
       navigator.sendBeacon(url, new Blob([body], { type: 'application/json' }))
     } else {
       fetch(url, {

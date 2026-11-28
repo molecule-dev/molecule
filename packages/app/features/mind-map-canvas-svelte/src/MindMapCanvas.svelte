@@ -8,6 +8,7 @@
 <script lang="ts">
   import { untrack } from 'svelte'
 
+  import { createCanvasInteraction } from '@molecule/app-canvas-logic'
   import { CanvasEdge, CanvasNode, CanvasSurface } from '@molecule/app-feature-canvas-svelte'
   import { useTranslation } from '@molecule/app-svelte'
   import { getClassMap } from '@molecule/app-ui'
@@ -27,6 +28,7 @@
     root: rootProp,
     onChange,
     layout = 'radial',
+    initialViewport,
     width = 800,
     height = 600,
     nodeWidth = DEFAULT_NODE_WIDTH,
@@ -42,6 +44,7 @@
   // Internal mirror used in uncontrolled mode (React's `useState`): the
   // initial props are read once, at mount.
   let internalRoot = $state<MindMapNode>(untrack(() => rootProp))
+  const edit = createCanvasInteraction<string>()
   let editingId = $state<string | null>(null)
   let editingDraft = $state('')
 
@@ -119,6 +122,9 @@
    */
   function beginEdit(node: MindMapNode, event: Event): void {
     event.stopPropagation()
+    if (edit.active === node.id) return
+    edit.take()
+    if (!edit.begin(node.id)) return
     editingId = node.id
     editingDraft = node.text
   }
@@ -128,8 +134,8 @@
    * and exit edit mode.
    */
   function commitEdit(): void {
-    if (editingId == null) return
-    const id = editingId
+    const id = edit.take()
+    if (id === undefined) return
     const text = editingDraft
     editingId = null
     editingDraft = ''
@@ -139,6 +145,7 @@
 
   /** Cancel edit mode without committing. */
   function cancelEdit(): void {
+    edit.take()
     editingId = null
     editingDraft = ''
   }
@@ -150,6 +157,7 @@
    * @param event - Keyboard event from the input.
    */
   function onEditKeyDown(event: KeyboardEvent): void {
+    if (event.isComposing) return
     if (event.key === 'Enter') {
       event.preventDefault()
       commitEdit()
@@ -165,7 +173,7 @@
   data-mind-map-layout={layout}
   class={cm.cn(cm.position('relative'), className)}
 >
-  <CanvasSurface {width} {height} ariaLabel={surfaceAriaLabel}>
+  <CanvasSurface {width} {height} {initialViewport} ariaLabel={surfaceAriaLabel}>
     {#each edgeEndpoints as edge (edge.id)}
       <CanvasEdge from={edge.from} to={edge.to} kind="bezier" />
     {/each}

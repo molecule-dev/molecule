@@ -9,4 +9,6 @@ export const ms: Partial<VideoPlayerTranslations> = {
   'video.unmute': 'Nyahbisu',
   'video.fullscreen': 'Skrin penuh',
   'video.captions': 'Sarikata',
+  'video.error.missingProvider':
+    'Pautkan pembekal video dalam setupProviders() sebelum memaparkan VideoPlayer. Untuk Expo, gunakan @molecule/app-video-expo dengan setProvider daripada @molecule/app-video.',
 }

@@ -9,4 +9,6 @@ export const lo: Partial<VideoPlayerTranslations> = {
   'video.unmute': 'ເປີດສຽງ',
   'video.fullscreen': 'ເຕັມຈໍ',
   'video.captions': 'ຄຳບັນຍາຍ',
+  'video.error.missingProvider':
+    'ເຊື່ອມຜູ້ໃຫ້ບໍລິການວິດີໂອໃນ setupProviders() ກ່ອນສະແດງ VideoPlayer. ສຳລັບ Expo ໃຫ້ໃຊ້ @molecule/app-video-expo ກັບ setProvider ຈາກ @molecule/app-video.',
 }

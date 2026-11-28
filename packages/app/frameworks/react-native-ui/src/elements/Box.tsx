@@ -114,12 +114,14 @@ function BoxView(
   const addressFontStyle = as === 'address' ? (resolvedStyle?.fontStyle ?? 'italic') : undefined
   if (as === 'address' && resolvedStyle) delete resolvedStyle.fontStyle
   // Keep the individual cells accessible when the grid owns the gesture.
+  const passDrag = !hidden && !responder && props.passDragToParent
   const grid = props.role === 'grid' && ownDrag
   const pressable = isPressable(dialog ? { ...props, tabIndex: undefined } : props)
   const accessible =
     hidden || as === 'label' || dialog || grid
       ? false
-      : (props.accessibilityGroup ?? (responder && (secondary || pressable) ? true : undefined))
+      : (props.accessibilityGroup ??
+        ((responder && secondary) || ((responder || passDrag) && pressable) ? true : undefined))
   const view: ViewProps = {
     ...nativeAccessibility({ ...props, 'aria-label': props['aria-label'] ?? title }, as),
     ...dialogAccessibility,
@@ -144,6 +146,14 @@ function BoxView(
         secondary,
       ),
     }),
+    ...(passDrag &&
+      pressable &&
+      dragViewActions(
+        props,
+        interaction,
+        interaction.onPress ? () => activatePress(props.onClick, activateLabel) : undefined,
+        secondary,
+      )),
     onLayout:
       ref || responder
         ? (event) => {
@@ -159,7 +169,8 @@ function BoxView(
       hidden && { display: 'none' },
     ],
   }
-  const press = !responder && (activateLabel || pressable || paste) ? interaction : null
+  const press =
+    !responder && !passDrag && (activateLabel || pressable || paste) ? interaction : null
   const longPressScope = ownDrag
     ? ownDrag.touchStart === 'longPress'
       ? { frame, drag: ownDrag }

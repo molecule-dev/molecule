@@ -9,4 +9,6 @@ export const he: Partial<VideoPlayerTranslations> = {
   'video.unmute': 'בטל השתקה',
   'video.fullscreen': 'מסך מלא',
   'video.captions': 'כתוביות',
+  'video.error.missingProvider':
+    'יש לחבר ספק וידאו ב-setupProviders() לפני הרינדור של VideoPlayer. ב-Expo יש להשתמש ב-@molecule/app-video-expo עם setProvider מתוך @molecule/app-video.',
 }

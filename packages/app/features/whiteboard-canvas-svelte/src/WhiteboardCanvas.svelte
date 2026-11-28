@@ -9,32 +9,15 @@
   import { untrack } from 'svelte'
 
   import {
-    CanvasSurface,
-    type CanvasViewport,
-    screenToCanvas,
-  } from '@molecule/app-feature-canvas-svelte'
+    createWhiteboardInteraction,
+    type WhiteboardDraft,
+  } from '@molecule/app-canvas-logic/whiteboard'
+  import { CanvasSurface, type CanvasViewport } from '@molecule/app-feature-canvas-svelte'
   import { useTranslation } from '@molecule/app-svelte'
   import { getClassMap } from '@molecule/app-ui'
 
-  import {
-    buildShapePath,
-    buildStrokePath,
-    defaultShapeStyle,
-    defaultStickyNoteStyle,
-    defaultStrokeColor,
-    defaultStrokeWidth,
-    generateWhiteboardId,
-    shapeBounds,
-  } from './strokes.js'
-  import type {
-    WhiteboardCanvasProps,
-    WhiteboardShape,
-    WhiteboardShapeKind,
-    WhiteboardStickyNote,
-    WhiteboardStroke,
-    WhiteboardStrokeKind,
-    WhiteboardTool,
-  } from './types.js'
+  import { buildShapePath, buildStrokePath, shapeBounds } from './strokes.js'
+  import type { WhiteboardCanvasProps, WhiteboardStickyNote } from './types.js'
 
   let {
     strokes,
@@ -57,209 +40,43 @@
   const cm = $derived(getClassMap())
   const { t } = useTranslation()
 
-  /**
-   * Narrows a tool to the stroke kinds it draws with.
-   *
-   * @param tk - The active tool.
-   * @returns Whether the tool draws a free-form stroke.
-   */
-  const isStrokeTool = (tk: WhiteboardTool): tk is WhiteboardStrokeKind =>
-    tk === 'pen' || tk === 'marker' || tk === 'eraser'
-
-  /**
-   * Narrows a tool to the shape kinds it draws with.
-   *
-   * @param tk - The active tool.
-   * @returns Whether the tool draws a vector shape.
-   */
-  const isShapeTool = (tk: WhiteboardTool): tk is WhiteboardShapeKind =>
-    tk === 'line' || tk === 'arrow' || tk === 'rect' || tk === 'ellipse'
-
   // React's `useState` seed: the initial viewport is read once, so a later
   // `initialViewport` prop never resets the viewport.
   let viewport = $state<CanvasViewport>(untrack(() => initialViewport ?? { x: 0, y: 0, zoom: 1 }))
 
-  // The tool layer element, for screen-space reference measurements.
-  let innerEl: HTMLDivElement | undefined
-
-  // Active in-flight stroke (pen / marker / eraser).
-  let activeStroke = $state<WhiteboardStroke | null>(null)
-  // Active in-flight shape (line / arrow / rect / ellipse).
-  let activeShape = $state<WhiteboardShape | null>(null)
-  // Active pointer id, so multi-touch / pen pressure don't cross-fire.
-  let activePointerId: number | null = null
-
-  // All committed strokes plus the in-flight stroke for live preview.
-  const renderStrokes = $derived(activeStroke ? [...strokes, activeStroke] : strokes)
-  const renderShapes = $derived(activeShape ? [...shapes, activeShape] : shapes)
+  let draft = $state.raw<WhiteboardDraft | null>(null)
+  const draw = createWhiteboardInteraction(
+    () => ({
+      viewport,
+      tool,
+      readOnly,
+      strokeColor,
+      strokeWidth,
+      stickyBackground,
+      strokes,
+      shapes,
+      stickyNotes,
+      onChange,
+    }),
+    (next) => {
+      draft = next
+    },
+    () => t('whiteboard.stickyNote.placeholder', {}, { defaultValue: 'New note' }),
+  )
+  const drawing = $derived(tool !== 'select' && !readOnly)
+  const renderStrokes = $derived(draft?.type === 'stroke' ? [...strokes, draft.value] : strokes)
+  const renderShapes = $derived(draft?.type === 'shape' ? [...shapes, draft.value] : shapes)
 
   const resolvedAriaLabel = $derived(
     ariaLabel ?? t('whiteboard.aria.canvas', {}, { defaultValue: 'Whiteboard canvas' }),
   )
 
   const innerStyle = $derived(
-    `position: absolute; inset: 0px; pointer-events: ${tool === 'select' || readOnly ? 'none' : 'auto'}`,
+    `position: absolute; inset: 0px; pointer-events: ${drawing ? 'auto' : 'none'}`,
   )
 
   const svgStyle =
     'position: absolute; top: 0px; left: 0px; overflow: visible; pointer-events: none'
-
-  /**
-   * Translate a raw pointer event into canvas-space using the surface's
-   * inner layer as the screen-space reference. We intentionally do NOT
-   * read transforms via getComputedStyle — the inner layer is rendered
-   * at the canvas-space origin, so its bounding rect already accounts
-   * for the viewport translate + zoom.
-   *
-   * @param e - The pointer event.
-   * @returns The point in canvas-space.
-   */
-  function eventToCanvas(e: PointerEvent): { x: number; y: number } {
-    const el = innerEl
-    if (!el) return { x: 0, y: 0 }
-    const rect = el.getBoundingClientRect()
-    // Use the parent surface (the canvas-surface root) as the
-    // screen-space origin; the inner layer's rect is offset/scaled by
-    // the current viewport transform, but the surface itself isn't.
-    const surfaceEl = el.parentElement ?? el
-    const surfaceRect = surfaceEl.getBoundingClientRect()
-    const screenPoint = {
-      x: e.clientX - surfaceRect.left,
-      y: e.clientY - surfaceRect.top,
-    }
-    // We rely on the surface's data-canvas-* attrs for the most
-    // accurate viewport (state may be a tick behind during fast
-    // pointer streams).
-    const innerZoom = Number(el.dataset.canvasZoom ?? viewport.zoom) || 1
-    const innerX = Number(el.dataset.canvasX ?? viewport.x) || 0
-    const innerY = Number(el.dataset.canvasY ?? viewport.y) || 0
-    // Avoid the unused-rect lint by keeping the rect call above; it
-    // also forces a reflow read so jsdom tests get consistent
-    // measurements.
-    void rect
-    return screenToCanvas(screenPoint, { x: innerX, y: innerY, zoom: innerZoom })
-  }
-
-  /**
-   * Starts a gesture on the tool layer: stroke / shape drafts commit on
-   * pointer up; sticky notes commit here.
-   *
-   * @param e - The pointerdown event.
-   */
-  function onInnerPointerDown(e: PointerEvent): void {
-    if (readOnly) return
-    if (tool === 'select') return
-    if (e.button !== 0 && e.pointerType === 'mouse') return
-    // Block surface pan for our active gesture.
-    e.stopPropagation()
-    activePointerId = e.pointerId
-    try {
-      ;(e.currentTarget as HTMLDivElement).setPointerCapture(e.pointerId)
-    } catch (_error) {
-      /* jsdom can throw — safe to ignore. */
-    }
-    const point = eventToCanvas(e)
-
-    if (isStrokeTool(tool)) {
-      activeStroke = {
-        id: generateWhiteboardId(),
-        kind: tool,
-        points: [point],
-        color: strokeColor ?? defaultStrokeColor(tool),
-        width: strokeWidth ?? defaultStrokeWidth(tool),
-      }
-      return
-    }
-
-    if (isShapeTool(tool)) {
-      const style = defaultShapeStyle(tool)
-      activeShape = {
-        id: generateWhiteboardId(),
-        kind: tool,
-        from: point,
-        to: point,
-        stroke: strokeColor ?? style.stroke,
-        strokeWidth: strokeWidth ?? style.strokeWidth,
-        fill: style.fill,
-      }
-      return
-    }
-
-    if (tool === 'sticky' || tool === 'text') {
-      const sticky = defaultStickyNoteStyle()
-      const placeholder = t(
-        'whiteboard.stickyNote.placeholder',
-        {},
-        {
-          defaultValue: 'New note',
-        },
-      )
-      const note: WhiteboardStickyNote = {
-        id: generateWhiteboardId(),
-        position: { x: point.x - sticky.width / 2, y: point.y - sticky.height / 2 },
-        width: sticky.width,
-        height: sticky.height,
-        text: placeholder,
-        background: stickyBackground ?? (tool === 'text' ? 'transparent' : sticky.background),
-        color: sticky.color,
-      }
-      onChange({ strokes, shapes, stickyNotes: [...stickyNotes, note] })
-      // Sticky notes are committed on tap-down — no drag needed.
-      activePointerId = null
-    }
-  }
-
-  /**
-   * Extends the in-flight stroke or shape to the pointer's position.
-   *
-   * @param e - The pointermove event.
-   */
-  function onInnerPointerMove(e: PointerEvent): void {
-    if (activePointerId !== e.pointerId) return
-    const point = eventToCanvas(e)
-    if (activeStroke) {
-      activeStroke = { ...activeStroke, points: [...activeStroke.points, point] }
-      return
-    }
-    if (activeShape) {
-      activeShape = { ...activeShape, to: point }
-    }
-  }
-
-  /**
-   * Commits the in-flight stroke or shape (or discards a zero-size
-   * shape) and releases the pointer.
-   *
-   * @param e - The pointerup or pointercancel event.
-   */
-  function finishGesture(e: PointerEvent): void {
-    if (activePointerId !== e.pointerId) return
-    activePointerId = null
-    try {
-      ;(e.currentTarget as HTMLDivElement).releasePointerCapture(e.pointerId)
-    } catch (_error) {
-      /* jsdom — safe to ignore. */
-    }
-    if (activeStroke) {
-      // Commit the stroke even if it's a single tap (1 point) — that
-      // represents a dot mark.
-      const next = [...strokes, activeStroke]
-      activeStroke = null
-      onChange({ strokes: next, shapes, stickyNotes })
-      return
-    }
-    if (activeShape) {
-      const b = shapeBounds(activeShape)
-      // Drop zero-size shapes (a click without drag).
-      if (b.width < 1 && b.height < 1) {
-        activeShape = null
-        return
-      }
-      const next = [...shapes, activeShape]
-      activeShape = null
-      onChange({ strokes, shapes: next, stickyNotes })
-    }
-  }
 
   /**
    * The inline style of one sticky note.
@@ -274,6 +91,7 @@
 
 <CanvasSurface
   {viewport}
+  contentDrag={drawing ? draw : undefined}
   onViewportChange={(next: CanvasViewport) => {
     viewport = next
   }}
@@ -283,20 +101,7 @@
   ariaLabel={resolvedAriaLabel}
   className={cm.cn(cm.surfaceSecondary, className)}
 >
-  <!-- React's reference tool layer is a plain `<div>` carrying the pointer
-       handlers and no role; adding one would change the DOM every framework
-       must match. -->
-  <!-- svelte-ignore a11y_no_static_element_interactions -->
-  <div
-    bind:this={innerEl}
-    data-mol-id="whiteboard-canvas-tool-layer"
-    data-whiteboard-tool={tool}
-    style={innerStyle}
-    onpointerdown={onInnerPointerDown}
-    onpointermove={onInnerPointerMove}
-    onpointerup={finishGesture}
-    onpointercancel={finishGesture}
-  >
+  <div data-mol-id="whiteboard-canvas-tool-layer" data-whiteboard-tool={tool} style={innerStyle}>
     <svg data-mol-id="whiteboard-canvas-svg" {width} {height} style={svgStyle}>
       {#each renderShapes as shape (shape.id)}
         {#if shape.kind === 'rect'}

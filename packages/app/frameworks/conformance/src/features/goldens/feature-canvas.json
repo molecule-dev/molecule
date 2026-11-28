@@ -481,6 +481,96 @@
     ],
     "calls": []
    },
+   "a resize grip owns the capture at a nonzero 2x viewport": {
+    "snapshots": [
+     "<div aria-label=\"Canvas surface\" class=\"cf74bfc1b cfc82911d\" data-mol-id=\"canvas-surface\" role=\"application\" style=\"height: 300px; overflow-x: hidden; overflow-y: hidden; position: relative; touch-action: none; width: 400px\">\n<div data-canvas-x=\"10\" data-canvas-y=\"20\" data-canvas-zoom=\"2\" data-mol-id=\"canvas-surface-inner\" style=\"height: 0px; left: 0px; position: absolute; top: 0px; transform-origin: 0px 0px; transform: scale(2) translate(-10px, -20px); width: 0px\">\n<div aria-label=\"Canvas node\" class=\"c0dd268bc\" data-canvas-node-id=\"a\" data-mol-id=\"canvas-node-a\" role=\"group\" style=\"height: 40px; left: 40px; position: absolute; top: 60px; touch-action: none; width: 80px\">\n<button type=\"button\">\nEdit\n</button>\n<div aria-label=\"Resize node\" data-mol-id=\"canvas-node-resize-handle-a\" role=\"button\" style=\"bottom: 0px; cursor: se-resize; height: 12px; position: absolute; right: 0px; touch-action: none; width: 12px\">\n</div>\n</div>\n</div>\n</div>\n@route /",
+     "<div aria-label=\"Canvas surface\" class=\"cf74bfc1b cfc82911d\" data-mol-id=\"canvas-surface\" role=\"application\" style=\"height: 300px; overflow-x: hidden; overflow-y: hidden; position: relative; touch-action: none; width: 400px\">\n<div data-canvas-x=\"10\" data-canvas-y=\"20\" data-canvas-zoom=\"2\" data-mol-id=\"canvas-surface-inner\" style=\"height: 0px; left: 0px; position: absolute; top: 0px; transform-origin: 0px 0px; transform: scale(2) translate(-10px, -20px); width: 0px\">\n<div aria-label=\"Canvas node\" class=\"c0dd268bc\" data-canvas-node-id=\"a\" data-mol-id=\"canvas-node-a\" role=\"group\" style=\"height: 40px; left: 40px; position: absolute; top: 60px; touch-action: none; width: 80px\">\n<button type=\"button\">\nEdit\n</button>\n<div aria-label=\"Resize node\" data-mol-id=\"canvas-node-resize-handle-a\" role=\"button\" style=\"bottom: 0px; cursor: se-resize; height: 12px; position: absolute; right: 0px; touch-action: none; width: 12px\">\n</div>\n</div>\n</div>\n</div>\n@route /\n@wheel default prevented",
+     "<div aria-label=\"Canvas surface\" class=\"cf74bfc1b cfc82911d\" data-mol-id=\"canvas-surface\" role=\"application\" style=\"height: 300px; overflow-x: hidden; overflow-y: hidden; position: relative; touch-action: none; width: 400px\">\n<div data-canvas-x=\"10\" data-canvas-y=\"20\" data-canvas-zoom=\"2\" data-mol-id=\"canvas-surface-inner\" style=\"height: 0px; left: 0px; position: absolute; top: 0px; transform-origin: 0px 0px; transform: scale(2) translate(-10px, -20px); width: 0px\">\n<div aria-label=\"Canvas node\" class=\"c0dd268bc\" data-canvas-node-id=\"a\" data-mol-id=\"canvas-node-a\" role=\"group\" style=\"height: 40px; left: 40px; position: absolute; top: 60px; touch-action: none; width: 80px\">\n<button type=\"button\">\nEdit\n</button>\n<div aria-label=\"Resize node\" data-mol-id=\"canvas-node-resize-handle-a\" role=\"button\" style=\"bottom: 0px; cursor: se-resize; height: 12px; position: absolute; right: 0px; touch-action: none; width: 12px\">\n</div>\n</div>\n</div>\n</div>\n@route /",
+     "<div aria-label=\"Canvas surface\" class=\"cf74bfc1b cfc82911d\" data-mol-id=\"canvas-surface\" role=\"application\" style=\"height: 300px; overflow-x: hidden; overflow-y: hidden; position: relative; touch-action: none; width: 400px\">\n<div data-canvas-x=\"10\" data-canvas-y=\"20\" data-canvas-zoom=\"2\" data-mol-id=\"canvas-surface-inner\" style=\"height: 0px; left: 0px; position: absolute; top: 0px; transform-origin: 0px 0px; transform: scale(2) translate(-10px, -20px); width: 0px\">\n<div aria-label=\"Canvas node\" class=\"c0dd268bc\" data-canvas-node-id=\"a\" data-mol-id=\"canvas-node-a\" role=\"group\" style=\"height: 40px; left: 40px; position: absolute; top: 60px; touch-action: none; width: 80px\">\n<button type=\"button\">\nEdit\n</button>\n<div aria-label=\"Resize node\" data-mol-id=\"canvas-node-resize-handle-a\" role=\"button\" style=\"bottom: 0px; cursor: se-resize; height: 12px; position: absolute; right: 0px; touch-action: none; width: 12px\">\n</div>\n</div>\n</div>\n</div>\n@route /",
+     "<div aria-label=\"Canvas surface\" class=\"cf74bfc1b cfc82911d\" data-mol-id=\"canvas-surface\" role=\"application\" style=\"height: 300px; overflow-x: hidden; overflow-y: hidden; position: relative; touch-action: none; width: 400px\">\n<div data-canvas-x=\"10\" data-canvas-y=\"20\" data-canvas-zoom=\"2\" data-mol-id=\"canvas-surface-inner\" style=\"height: 0px; left: 0px; position: absolute; top: 0px; transform-origin: 0px 0px; transform: scale(2) translate(-10px, -20px); width: 0px\">\n<div aria-label=\"Canvas node\" class=\"c0dd268bc\" data-canvas-node-id=\"a\" data-mol-id=\"canvas-node-a\" role=\"group\" style=\"height: 40px; left: 40px; position: absolute; top: 60px; touch-action: none; width: 80px\">\n<button type=\"button\">\nEdit\n</button>\n<div aria-label=\"Resize node\" data-mol-id=\"canvas-node-resize-handle-a\" role=\"button\" style=\"bottom: 0px; cursor: se-resize; height: 12px; position: absolute; right: 0px; touch-action: none; width: 12px\">\n</div>\n</div>\n</div>\n</div>\n@route /",
+     "<div aria-label=\"Canvas surface\" class=\"cf74bfc1b cfc82911d\" data-mol-id=\"canvas-surface\" role=\"application\" style=\"height: 300px; overflow-x: hidden; overflow-y: hidden; position: relative; touch-action: none; width: 400px\">\n<div data-canvas-x=\"10\" data-canvas-y=\"20\" data-canvas-zoom=\"2\" data-mol-id=\"canvas-surface-inner\" style=\"height: 0px; left: 0px; position: absolute; top: 0px; transform-origin: 0px 0px; transform: scale(2) translate(-10px, -20px); width: 0px\">\n<div aria-label=\"Canvas node\" class=\"c0dd268bc\" data-canvas-node-id=\"a\" data-mol-id=\"canvas-node-a\" role=\"group\" style=\"height: 40px; left: 40px; position: absolute; top: 60px; touch-action: none; width: 80px\">\n<button type=\"button\">\nEdit\n</button>\n<div aria-label=\"Resize node\" data-mol-id=\"canvas-node-resize-handle-a\" role=\"button\" style=\"bottom: 0px; cursor: se-resize; height: 12px; position: absolute; right: 0px; touch-action: none; width: 12px\">\n</div>\n</div>\n</div>\n</div>\n@route /",
+     "<div aria-label=\"Canvas surface\" class=\"cf74bfc1b cfc82911d\" data-mol-id=\"canvas-surface\" role=\"application\" style=\"height: 300px; overflow-x: hidden; overflow-y: hidden; position: relative; touch-action: none; width: 400px\">\n<div data-canvas-x=\"10\" data-canvas-y=\"20\" data-canvas-zoom=\"2\" data-mol-id=\"canvas-surface-inner\" style=\"height: 0px; left: 0px; position: absolute; top: 0px; transform-origin: 0px 0px; transform: scale(2) translate(-10px, -20px); width: 0px\">\n<div aria-label=\"Canvas node\" class=\"c0dd268bc\" data-canvas-node-id=\"a\" data-mol-id=\"canvas-node-a\" role=\"group\" style=\"height: 40px; left: 40px; position: absolute; top: 60px; touch-action: none; width: 80px\">\n<button type=\"button\">\nEdit\n</button>\n<div aria-label=\"Resize node\" data-mol-id=\"canvas-node-resize-handle-a\" role=\"button\" style=\"bottom: 0px; cursor: se-resize; height: 12px; position: absolute; right: 0px; touch-action: none; width: 12px\">\n</div>\n</div>\n</div>\n</div>\n@route /",
+     "<div aria-label=\"Canvas surface\" class=\"cf74bfc1b cfc82911d\" data-mol-id=\"canvas-surface\" role=\"application\" style=\"height: 300px; overflow-x: hidden; overflow-y: hidden; position: relative; touch-action: none; width: 400px\">\n<div data-canvas-x=\"10\" data-canvas-y=\"20\" data-canvas-zoom=\"2\" data-mol-id=\"canvas-surface-inner\" style=\"height: 0px; left: 0px; position: absolute; top: 0px; transform-origin: 0px 0px; transform: scale(2) translate(-10px, -20px); width: 0px\">\n<div aria-label=\"Canvas node\" class=\"c0dd268bc\" data-canvas-node-id=\"a\" data-mol-id=\"canvas-node-a\" role=\"group\" style=\"height: 40px; left: 40px; position: absolute; top: 60px; touch-action: none; width: 80px\">\n<button type=\"button\">\nEdit\n</button>\n<div aria-label=\"Resize node\" data-mol-id=\"canvas-node-resize-handle-a\" role=\"button\" style=\"bottom: 0px; cursor: se-resize; height: 12px; position: absolute; right: 0px; touch-action: none; width: 12px\">\n</div>\n</div>\n</div>\n</div>\n@route /",
+     "<div aria-label=\"Canvas surface\" class=\"cf74bfc1b cfc82911d\" data-mol-id=\"canvas-surface\" role=\"application\" style=\"height: 300px; overflow-x: hidden; overflow-y: hidden; position: relative; touch-action: none; width: 400px\">\n<div data-canvas-x=\"10\" data-canvas-y=\"20\" data-canvas-zoom=\"2\" data-mol-id=\"canvas-surface-inner\" style=\"height: 0px; left: 0px; position: absolute; top: 0px; transform-origin: 0px 0px; transform: scale(2) translate(-10px, -20px); width: 0px\">\n<div aria-label=\"Canvas node\" class=\"c0dd268bc\" data-canvas-node-id=\"a\" data-mol-id=\"canvas-node-a\" role=\"group\" style=\"height: 40px; left: 40px; position: absolute; top: 60px; touch-action: none; width: 80px\">\n<button type=\"button\">\nEdit\n</button>\n<div aria-label=\"Resize node\" data-mol-id=\"canvas-node-resize-handle-a\" role=\"button\" style=\"bottom: 0px; cursor: se-resize; height: 12px; position: absolute; right: 0px; touch-action: none; width: 12px\">\n</div>\n</div>\n</div>\n</div>\n@route /",
+     "<div aria-label=\"Canvas surface\" class=\"cf74bfc1b cfc82911d\" data-mol-id=\"canvas-surface\" role=\"application\" style=\"height: 300px; overflow-x: hidden; overflow-y: hidden; position: relative; touch-action: none; width: 400px\">\n<div data-canvas-x=\"10\" data-canvas-y=\"20\" data-canvas-zoom=\"2\" data-mol-id=\"canvas-surface-inner\" style=\"height: 0px; left: 0px; position: absolute; top: 0px; transform-origin: 0px 0px; transform: scale(2) translate(-10px, -20px); width: 0px\">\n<div aria-label=\"Canvas node\" class=\"c0dd268bc\" data-canvas-node-id=\"a\" data-mol-id=\"canvas-node-a\" role=\"group\" style=\"height: 40px; left: 40px; position: absolute; top: 60px; touch-action: none; width: 80px\">\n<button type=\"button\">\nEdit\n</button>\n<div aria-label=\"Resize node\" data-mol-id=\"canvas-node-resize-handle-a\" role=\"button\" style=\"bottom: 0px; cursor: se-resize; height: 12px; position: absolute; right: 0px; touch-action: none; width: 12px\">\n</div>\n</div>\n</div>\n</div>\n@route /",
+     "<div aria-label=\"Canvas surface\" class=\"cf74bfc1b cfc82911d\" data-mol-id=\"canvas-surface\" role=\"application\" style=\"height: 300px; overflow-x: hidden; overflow-y: hidden; position: relative; touch-action: none; width: 400px\">\n<div data-canvas-x=\"10\" data-canvas-y=\"20\" data-canvas-zoom=\"2\" data-mol-id=\"canvas-surface-inner\" style=\"height: 0px; left: 0px; position: absolute; top: 0px; transform-origin: 0px 0px; transform: scale(2) translate(-10px, -20px); width: 0px\">\n<div aria-label=\"Canvas node\" class=\"c0dd268bc\" data-canvas-node-id=\"a\" data-mol-id=\"canvas-node-a\" role=\"group\" style=\"height: 40px; left: 40px; position: absolute; top: 60px; touch-action: none; width: 80px\">\n<button type=\"button\">\nEdit\n</button>\n<div aria-label=\"Resize node\" data-mol-id=\"canvas-node-resize-handle-a\" role=\"button\" style=\"bottom: 0px; cursor: se-resize; height: 12px; position: absolute; right: 0px; touch-action: none; width: 12px\">\n</div>\n</div>\n</div>\n</div>\n@route /",
+     "<div aria-label=\"Canvas surface\" class=\"cf74bfc1b cfc82911d\" data-mol-id=\"canvas-surface\" role=\"application\" style=\"height: 300px; overflow-x: hidden; overflow-y: hidden; position: relative; touch-action: none; width: 400px\">\n<div data-canvas-x=\"10\" data-canvas-y=\"20\" data-canvas-zoom=\"2\" data-mol-id=\"canvas-surface-inner\" style=\"height: 0px; left: 0px; position: absolute; top: 0px; transform-origin: 0px 0px; transform: scale(2) translate(-10px, -20px); width: 0px\">\n<div aria-label=\"Canvas node\" class=\"c0dd268bc\" data-canvas-node-id=\"a\" data-mol-id=\"canvas-node-a\" role=\"group\" style=\"height: 40px; left: 40px; position: absolute; top: 60px; touch-action: none; width: 80px\">\n<button type=\"button\">\nEdit\n</button>\n<div aria-label=\"Resize node\" data-mol-id=\"canvas-node-resize-handle-a\" role=\"button\" style=\"bottom: 0px; cursor: se-resize; height: 12px; position: absolute; right: 0px; touch-action: none; width: 12px\">\n</div>\n</div>\n</div>\n</div>\n@route /",
+     "<div aria-label=\"Canvas surface\" class=\"cf74bfc1b cfc82911d\" data-mol-id=\"canvas-surface\" role=\"application\" style=\"height: 300px; overflow-x: hidden; overflow-y: hidden; position: relative; touch-action: none; width: 400px\">\n<div data-canvas-x=\"10\" data-canvas-y=\"20\" data-canvas-zoom=\"2\" data-mol-id=\"canvas-surface-inner\" style=\"height: 0px; left: 0px; position: absolute; top: 0px; transform-origin: 0px 0px; transform: scale(2) translate(-10px, -20px); width: 0px\">\n<div aria-label=\"Canvas node\" class=\"c0dd268bc\" data-canvas-node-id=\"a\" data-mol-id=\"canvas-node-a\" role=\"group\" style=\"height: 40px; left: 40px; position: absolute; top: 60px; touch-action: none; width: 80px\">\n<button type=\"button\">\nEdit\n</button>\n<div aria-label=\"Resize node\" data-mol-id=\"canvas-node-resize-handle-a\" role=\"button\" style=\"bottom: 0px; cursor: se-resize; height: 12px; position: absolute; right: 0px; touch-action: none; width: 12px\">\n</div>\n</div>\n</div>\n</div>\n@route /"
+    ],
+    "calls": [
+     {
+      "name": "onViewportChange",
+      "args": [
+       {
+        "x": 9.523809523809524,
+        "y": 19.285714285714285,
+        "zoom": 2.1
+       }
+      ]
+     },
+     {
+      "name": "nodeResize",
+      "args": [
+       {
+        "end": false,
+        "position": {
+         "x": 40,
+         "y": 60
+        },
+        "size": {
+         "height": 131,
+         "width": 186
+        }
+       }
+      ]
+     },
+     {
+      "name": "nodeResize",
+      "args": [
+       {
+        "end": true,
+        "position": {
+         "x": 40,
+         "y": 60
+        },
+        "size": {
+         "height": 40,
+         "width": 80
+        }
+       }
+      ]
+     },
+     {
+      "name": "nodeSelect",
+      "args": [
+       "a",
+       {
+        "event": "pointerup",
+        "target": "div"
+       }
+      ]
+     },
+     {
+      "name": "onBackgroundPointerDown",
+      "args": [
+       {
+        "event": "pointerdown",
+        "target": "div"
+       }
+      ]
+     },
+     {
+      "name": "onViewportChange",
+      "args": [
+       {
+        "x": 2,
+        "y": 15,
+        "zoom": 2
+       }
+      ]
+     }
+    ]
+   },
    "a wheel with a negated zoom factor leaves the viewport": {
     "snapshots": [
      "<div aria-label=\"Canvas surface\" class=\"cf74bfc1b cfc82911d\" data-mol-id=\"canvas-surface\" role=\"application\" style=\"height: 300px; overflow-x: hidden; overflow-y: hidden; position: relative; touch-action: none; width: 400px\">\n<div data-canvas-x=\"0\" data-canvas-y=\"0\" data-canvas-zoom=\"1\" data-mol-id=\"canvas-surface-inner\" style=\"height: 0px; left: 0px; position: absolute; top: 0px; transform-origin: 0px 0px; transform: scale(1) translate(0px); width: 0px\">\n</div>\n</div>\n@route /",
@@ -533,6 +623,97 @@
      "<div aria-label=\"Canvas surface\" class=\"cf74bfc1b cfc82911d\" data-mol-id=\"canvas-surface\" role=\"application\" style=\"height: 300px; overflow-x: hidden; overflow-y: hidden; position: relative; touch-action: none; width: 400px\">\n<div data-canvas-x=\"0\" data-canvas-y=\"0\" data-canvas-zoom=\"1\" data-mol-id=\"canvas-surface-inner\" style=\"height: 0px; left: 0px; position: absolute; top: 0px; transform-origin: 0px 0px; transform: scale(1) translate(0px); width: 0px\">\n<span data-child=\"1\">\nhello\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</span>\n</div>\n</div>\n@route /\n@lifetime children created=1 disposed=0"
     ],
     "calls": []
+   },
+   "a resize grip owns the capture at a nonzero 2x viewport, with a stateful children": {
+    "snapshots": [
+     "<div aria-label=\"Canvas surface\" class=\"cf74bfc1b cfc82911d\" data-mol-id=\"canvas-surface\" role=\"application\" style=\"height: 300px; overflow-x: hidden; overflow-y: hidden; position: relative; touch-action: none; width: 400px\">\n<div data-canvas-x=\"10\" data-canvas-y=\"20\" data-canvas-zoom=\"2\" data-mol-id=\"canvas-surface-inner\" style=\"height: 0px; left: 0px; position: absolute; top: 0px; transform-origin: 0px 0px; transform: scale(2) translate(-10px, -20px); width: 0px\">\n<div aria-label=\"Canvas node\" class=\"c0dd268bc\" data-canvas-node-id=\"a\" data-mol-id=\"canvas-node-a\" role=\"group\" style=\"height: 40px; left: 40px; position: absolute; top: 60px; touch-action: none; width: 80px\">\n<button type=\"button\">\nEdit\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</button>\n<div aria-label=\"Resize node\" data-mol-id=\"canvas-node-resize-handle-a\" role=\"button\" style=\"bottom: 0px; cursor: se-resize; height: 12px; position: absolute; right: 0px; touch-action: none; width: 12px\">\n</div>\n</div>\n</div>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div aria-label=\"Canvas surface\" class=\"cf74bfc1b cfc82911d\" data-mol-id=\"canvas-surface\" role=\"application\" style=\"height: 300px; overflow-x: hidden; overflow-y: hidden; position: relative; touch-action: none; width: 400px\">\n<div data-canvas-x=\"10\" data-canvas-y=\"20\" data-canvas-zoom=\"2\" data-mol-id=\"canvas-surface-inner\" style=\"height: 0px; left: 0px; position: absolute; top: 0px; transform-origin: 0px 0px; transform: scale(2) translate(-10px, -20px); width: 0px\">\n<div aria-label=\"Canvas node\" class=\"c0dd268bc\" data-canvas-node-id=\"a\" data-mol-id=\"canvas-node-a\" role=\"group\" style=\"height: 40px; left: 40px; position: absolute; top: 60px; touch-action: none; width: 80px\">\n<button type=\"button\">\nEdit\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</button>\n<div aria-label=\"Resize node\" data-mol-id=\"canvas-node-resize-handle-a\" role=\"button\" style=\"bottom: 0px; cursor: se-resize; height: 12px; position: absolute; right: 0px; touch-action: none; width: 12px\">\n</div>\n</div>\n</div>\n</div>\n@route /\n@lifetime children created=1 disposed=0\n@wheel default prevented",
+     "<div aria-label=\"Canvas surface\" class=\"cf74bfc1b cfc82911d\" data-mol-id=\"canvas-surface\" role=\"application\" style=\"height: 300px; overflow-x: hidden; overflow-y: hidden; position: relative; touch-action: none; width: 400px\">\n<div data-canvas-x=\"10\" data-canvas-y=\"20\" data-canvas-zoom=\"2\" data-mol-id=\"canvas-surface-inner\" style=\"height: 0px; left: 0px; position: absolute; top: 0px; transform-origin: 0px 0px; transform: scale(2) translate(-10px, -20px); width: 0px\">\n<div aria-label=\"Canvas node\" class=\"c0dd268bc\" data-canvas-node-id=\"a\" data-mol-id=\"canvas-node-a\" role=\"group\" style=\"height: 40px; left: 40px; position: absolute; top: 60px; touch-action: none; width: 80px\">\n<button type=\"button\">\nEdit\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</button>\n<div aria-label=\"Resize node\" data-mol-id=\"canvas-node-resize-handle-a\" role=\"button\" style=\"bottom: 0px; cursor: se-resize; height: 12px; position: absolute; right: 0px; touch-action: none; width: 12px\">\n</div>\n</div>\n</div>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div aria-label=\"Canvas surface\" class=\"cf74bfc1b cfc82911d\" data-mol-id=\"canvas-surface\" role=\"application\" style=\"height: 300px; overflow-x: hidden; overflow-y: hidden; position: relative; touch-action: none; width: 400px\">\n<div data-canvas-x=\"10\" data-canvas-y=\"20\" data-canvas-zoom=\"2\" data-mol-id=\"canvas-surface-inner\" style=\"height: 0px; left: 0px; position: absolute; top: 0px; transform-origin: 0px 0px; transform: scale(2) translate(-10px, -20px); width: 0px\">\n<div aria-label=\"Canvas node\" class=\"c0dd268bc\" data-canvas-node-id=\"a\" data-mol-id=\"canvas-node-a\" role=\"group\" style=\"height: 40px; left: 40px; position: absolute; top: 60px; touch-action: none; width: 80px\">\n<button type=\"button\">\nEdit\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</button>\n<div aria-label=\"Resize node\" data-mol-id=\"canvas-node-resize-handle-a\" role=\"button\" style=\"bottom: 0px; cursor: se-resize; height: 12px; position: absolute; right: 0px; touch-action: none; width: 12px\">\n</div>\n</div>\n</div>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div aria-label=\"Canvas surface\" class=\"cf74bfc1b cfc82911d\" data-mol-id=\"canvas-surface\" role=\"application\" style=\"height: 300px; overflow-x: hidden; overflow-y: hidden; position: relative; touch-action: none; width: 400px\">\n<div data-canvas-x=\"10\" data-canvas-y=\"20\" data-canvas-zoom=\"2\" data-mol-id=\"canvas-surface-inner\" style=\"height: 0px; left: 0px; position: absolute; top: 0px; transform-origin: 0px 0px; transform: scale(2) translate(-10px, -20px); width: 0px\">\n<div aria-label=\"Canvas node\" class=\"c0dd268bc\" data-canvas-node-id=\"a\" data-mol-id=\"canvas-node-a\" role=\"group\" style=\"height: 40px; left: 40px; position: absolute; top: 60px; touch-action: none; width: 80px\">\n<button type=\"button\">\nEdit\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</button>\n<div aria-label=\"Resize node\" data-mol-id=\"canvas-node-resize-handle-a\" role=\"button\" style=\"bottom: 0px; cursor: se-resize; height: 12px; position: absolute; right: 0px; touch-action: none; width: 12px\">\n</div>\n</div>\n</div>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div aria-label=\"Canvas surface\" class=\"cf74bfc1b cfc82911d\" data-mol-id=\"canvas-surface\" role=\"application\" style=\"height: 300px; overflow-x: hidden; overflow-y: hidden; position: relative; touch-action: none; width: 400px\">\n<div data-canvas-x=\"10\" data-canvas-y=\"20\" data-canvas-zoom=\"2\" data-mol-id=\"canvas-surface-inner\" style=\"height: 0px; left: 0px; position: absolute; top: 0px; transform-origin: 0px 0px; transform: scale(2) translate(-10px, -20px); width: 0px\">\n<div aria-label=\"Canvas node\" class=\"c0dd268bc\" data-canvas-node-id=\"a\" data-mol-id=\"canvas-node-a\" role=\"group\" style=\"height: 40px; left: 40px; position: absolute; top: 60px; touch-action: none; width: 80px\">\n<button type=\"button\">\nEdit\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</button>\n<div aria-label=\"Resize node\" data-mol-id=\"canvas-node-resize-handle-a\" role=\"button\" style=\"bottom: 0px; cursor: se-resize; height: 12px; position: absolute; right: 0px; touch-action: none; width: 12px\">\n</div>\n</div>\n</div>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div aria-label=\"Canvas surface\" class=\"cf74bfc1b cfc82911d\" data-mol-id=\"canvas-surface\" role=\"application\" style=\"height: 300px; overflow-x: hidden; overflow-y: hidden; position: relative; touch-action: none; width: 400px\">\n<div data-canvas-x=\"10\" data-canvas-y=\"20\" data-canvas-zoom=\"2\" data-mol-id=\"canvas-surface-inner\" style=\"height: 0px; left: 0px; position: absolute; top: 0px; transform-origin: 0px 0px; transform: scale(2) translate(-10px, -20px); width: 0px\">\n<div aria-label=\"Canvas node\" class=\"c0dd268bc\" data-canvas-node-id=\"a\" data-mol-id=\"canvas-node-a\" role=\"group\" style=\"height: 40px; left: 40px; position: absolute; top: 60px; touch-action: none; width: 80px\">\n<button type=\"button\">\nEdit\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</button>\n<div aria-label=\"Resize node\" data-mol-id=\"canvas-node-resize-handle-a\" role=\"button\" style=\"bottom: 0px; cursor: se-resize; height: 12px; position: absolute; right: 0px; touch-action: none; width: 12px\">\n</div>\n</div>\n</div>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div aria-label=\"Canvas surface\" class=\"cf74bfc1b cfc82911d\" data-mol-id=\"canvas-surface\" role=\"application\" style=\"height: 300px; overflow-x: hidden; overflow-y: hidden; position: relative; touch-action: none; width: 400px\">\n<div data-canvas-x=\"10\" data-canvas-y=\"20\" data-canvas-zoom=\"2\" data-mol-id=\"canvas-surface-inner\" style=\"height: 0px; left: 0px; position: absolute; top: 0px; transform-origin: 0px 0px; transform: scale(2) translate(-10px, -20px); width: 0px\">\n<div aria-label=\"Canvas node\" class=\"c0dd268bc\" data-canvas-node-id=\"a\" data-mol-id=\"canvas-node-a\" role=\"group\" style=\"height: 40px; left: 40px; position: absolute; top: 60px; touch-action: none; width: 80px\">\n<button type=\"button\">\nEdit\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</button>\n<div aria-label=\"Resize node\" data-mol-id=\"canvas-node-resize-handle-a\" role=\"button\" style=\"bottom: 0px; cursor: se-resize; height: 12px; position: absolute; right: 0px; touch-action: none; width: 12px\">\n</div>\n</div>\n</div>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div aria-label=\"Canvas surface\" class=\"cf74bfc1b cfc82911d\" data-mol-id=\"canvas-surface\" role=\"application\" style=\"height: 300px; overflow-x: hidden; overflow-y: hidden; position: relative; touch-action: none; width: 400px\">\n<div data-canvas-x=\"10\" data-canvas-y=\"20\" data-canvas-zoom=\"2\" data-mol-id=\"canvas-surface-inner\" style=\"height: 0px; left: 0px; position: absolute; top: 0px; transform-origin: 0px 0px; transform: scale(2) translate(-10px, -20px); width: 0px\">\n<div aria-label=\"Canvas node\" class=\"c0dd268bc\" data-canvas-node-id=\"a\" data-mol-id=\"canvas-node-a\" role=\"group\" style=\"height: 40px; left: 40px; position: absolute; top: 60px; touch-action: none; width: 80px\">\n<button type=\"button\">\nEdit\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</button>\n<div aria-label=\"Resize node\" data-mol-id=\"canvas-node-resize-handle-a\" role=\"button\" style=\"bottom: 0px; cursor: se-resize; height: 12px; position: absolute; right: 0px; touch-action: none; width: 12px\">\n</div>\n</div>\n</div>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div aria-label=\"Canvas surface\" class=\"cf74bfc1b cfc82911d\" data-mol-id=\"canvas-surface\" role=\"application\" style=\"height: 300px; overflow-x: hidden; overflow-y: hidden; position: relative; touch-action: none; width: 400px\">\n<div data-canvas-x=\"10\" data-canvas-y=\"20\" data-canvas-zoom=\"2\" data-mol-id=\"canvas-surface-inner\" style=\"height: 0px; left: 0px; position: absolute; top: 0px; transform-origin: 0px 0px; transform: scale(2) translate(-10px, -20px); width: 0px\">\n<div aria-label=\"Canvas node\" class=\"c0dd268bc\" data-canvas-node-id=\"a\" data-mol-id=\"canvas-node-a\" role=\"group\" style=\"height: 40px; left: 40px; position: absolute; top: 60px; touch-action: none; width: 80px\">\n<button type=\"button\">\nEdit\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</button>\n<div aria-label=\"Resize node\" data-mol-id=\"canvas-node-resize-handle-a\" role=\"button\" style=\"bottom: 0px; cursor: se-resize; height: 12px; position: absolute; right: 0px; touch-action: none; width: 12px\">\n</div>\n</div>\n</div>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div aria-label=\"Canvas surface\" class=\"cf74bfc1b cfc82911d\" data-mol-id=\"canvas-surface\" role=\"application\" style=\"height: 300px; overflow-x: hidden; overflow-y: hidden; position: relative; touch-action: none; width: 400px\">\n<div data-canvas-x=\"10\" data-canvas-y=\"20\" data-canvas-zoom=\"2\" data-mol-id=\"canvas-surface-inner\" style=\"height: 0px; left: 0px; position: absolute; top: 0px; transform-origin: 0px 0px; transform: scale(2) translate(-10px, -20px); width: 0px\">\n<div aria-label=\"Canvas node\" class=\"c0dd268bc\" data-canvas-node-id=\"a\" data-mol-id=\"canvas-node-a\" role=\"group\" style=\"height: 40px; left: 40px; position: absolute; top: 60px; touch-action: none; width: 80px\">\n<button type=\"button\">\nEdit\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</button>\n<div aria-label=\"Resize node\" data-mol-id=\"canvas-node-resize-handle-a\" role=\"button\" style=\"bottom: 0px; cursor: se-resize; height: 12px; position: absolute; right: 0px; touch-action: none; width: 12px\">\n</div>\n</div>\n</div>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div aria-label=\"Canvas surface\" class=\"cf74bfc1b cfc82911d\" data-mol-id=\"canvas-surface\" role=\"application\" style=\"height: 300px; overflow-x: hidden; overflow-y: hidden; position: relative; touch-action: none; width: 400px\">\n<div data-canvas-x=\"10\" data-canvas-y=\"20\" data-canvas-zoom=\"2\" data-mol-id=\"canvas-surface-inner\" style=\"height: 0px; left: 0px; position: absolute; top: 0px; transform-origin: 0px 0px; transform: scale(2) translate(-10px, -20px); width: 0px\">\n<div aria-label=\"Canvas node\" class=\"c0dd268bc\" data-canvas-node-id=\"a\" data-mol-id=\"canvas-node-a\" role=\"group\" style=\"height: 40px; left: 40px; position: absolute; top: 60px; touch-action: none; width: 80px\">\n<button type=\"button\">\nEdit\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</button>\n<div aria-label=\"Resize node\" data-mol-id=\"canvas-node-resize-handle-a\" role=\"button\" style=\"bottom: 0px; cursor: se-resize; height: 12px; position: absolute; right: 0px; touch-action: none; width: 12px\">\n</div>\n</div>\n</div>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div aria-label=\"Canvas surface\" class=\"cf74bfc1b cfc82911d\" data-mol-id=\"canvas-surface\" role=\"application\" style=\"height: 300px; overflow-x: hidden; overflow-y: hidden; position: relative; touch-action: none; width: 400px\">\n<div data-canvas-x=\"10\" data-canvas-y=\"20\" data-canvas-zoom=\"2\" data-mol-id=\"canvas-surface-inner\" style=\"height: 0px; left: 0px; position: absolute; top: 0px; transform-origin: 0px 0px; transform: scale(2) translate(-10px, -20px); width: 0px\">\n<div aria-label=\"Canvas node\" class=\"c0dd268bc\" data-canvas-node-id=\"a\" data-mol-id=\"canvas-node-a\" role=\"group\" style=\"height: 40px; left: 40px; position: absolute; top: 60px; touch-action: none; width: 80px\">\n<button type=\"button\">\nEdit\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\n</i>\n</button>\n<div aria-label=\"Resize node\" data-mol-id=\"canvas-node-resize-handle-a\" role=\"button\" style=\"bottom: 0px; cursor: se-resize; height: 12px; position: absolute; right: 0px; touch-action: none; width: 12px\">\n</div>\n</div>\n</div>\n</div>\n@route /\n@lifetime children created=1 disposed=0",
+     "<div aria-label=\"Canvas surface\" class=\"cf74bfc1b cfc82911d\" data-mol-id=\"canvas-surface\" role=\"application\" style=\"height: 300px; overflow-x: hidden; overflow-y: hidden; position: relative; touch-action: none; width: 400px\">\n<div data-canvas-x=\"10\" data-canvas-y=\"20\" data-canvas-zoom=\"2\" data-mol-id=\"canvas-surface-inner\" style=\"height: 0px; left: 0px; position: absolute; top: 0px; transform-origin: 0px 0px; transform: scale(2) translate(-10px, -20px); width: 0px\">\n<div aria-label=\"Canvas node\" class=\"c0dd268bc\" data-canvas-node-id=\"a\" data-mol-id=\"canvas-node-a\" role=\"group\" style=\"height: 40px; left: 40px; position: absolute; top: 60px; touch-action: none; width: 80px\">\n<button type=\"button\">\nEdit\n<i data-parity-lifetime=\"children\" data-parity-ordinal=\"1\">\non\n</i>\n</button>\n<div aria-label=\"Resize node\" data-mol-id=\"canvas-node-resize-handle-a\" role=\"button\" style=\"bottom: 0px; cursor: se-resize; height: 12px; position: absolute; right: 0px; touch-action: none; width: 12px\">\n</div>\n</div>\n</div>\n</div>\n@route /\n@lifetime children created=1 disposed=0"
+    ],
+    "calls": [
+     {
+      "name": "onViewportChange",
+      "args": [
+       {
+        "x": 9.523809523809524,
+        "y": 19.285714285714285,
+        "zoom": 2.1
+       }
+      ]
+     },
+     {
+      "name": "nodeResize",
+      "args": [
+       {
+        "end": false,
+        "position": {
+         "x": 40,
+         "y": 60
+        },
+        "size": {
+         "height": 131,
+         "width": 186
+        }
+       }
+      ]
+     },
+     {
+      "name": "nodeResize",
+      "args": [
+       {
+        "end": true,
+        "position": {
+         "x": 40,
+         "y": 60
+        },
+        "size": {
+         "height": 40,
+         "width": 80
+        }
+       }
+      ]
+     },
+     {
+      "name": "nodeSelect",
+      "args": [
+       "a",
+       {
+        "event": "pointerup",
+        "target": "div"
+       }
+      ]
+     },
+     {
+      "name": "onBackgroundPointerDown",
+      "args": [
+       {
+        "event": "pointerdown",
+        "target": "div"
+       }
+      ]
+     },
+     {
+      "name": "onViewportChange",
+      "args": [
+       {
+        "x": 2,
+        "y": 15,
+        "zoom": 2
+       }
+      ]
+     }
+    ]
    }
   }
  },

@@ -12,7 +12,8 @@
 
 import { createSignal } from 'solid-js'
 
-import { clampViewport } from './coordinates.js'
+import { clampViewport, panViewport, zoomViewport } from '@molecule/app-canvas-logic'
+
 import type {
   CanvasItemId,
   CanvasViewport,
@@ -67,26 +68,14 @@ export function useCanvasViewport(
 
   const panBy = (deltaX: number, deltaY: number): void => {
     const vp = viewport()
-    const safeZoom = vp.zoom === 0 ? 1 : vp.zoom
-    setViewport({
-      x: vp.x - deltaX / safeZoom,
-      y: vp.y - deltaY / safeZoom,
-      zoom: vp.zoom,
-    })
+    setViewport(panViewport(vp, { x: deltaX, y: deltaY }))
   }
 
   const zoomBy = (factor: number, focalScreenX: number, focalScreenY: number): void => {
-    if (factor <= 0) return
     const vp = viewport()
-    const safeZoom = vp.zoom === 0 ? 1 : vp.zoom
-    const focalCanvasX = focalScreenX / safeZoom + vp.x
-    const focalCanvasY = focalScreenY / safeZoom + vp.y
-    const nextZoom = vp.zoom * factor
-    setViewport({
-      x: focalCanvasX - focalScreenX / nextZoom,
-      y: focalCanvasY - focalScreenY / nextZoom,
-      zoom: nextZoom,
-    })
+    const focal = { x: focalScreenX, y: focalScreenY }
+    const next = zoomViewport(vp, factor, focal, focal, read()?.limits)
+    if (next !== vp) setViewport(next)
   }
 
   const reset = (): void => {

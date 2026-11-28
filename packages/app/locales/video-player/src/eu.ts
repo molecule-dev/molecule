@@ -9,4 +9,6 @@ export const eu: Partial<VideoPlayerTranslations> = {
   'video.unmute': 'Desmututu',
   'video.fullscreen': 'Pantaila osoa',
   'video.captions': 'Azpitituluak',
+  'video.error.missingProvider':
+    'Lotu bideo-hornitzaile bat setupProviders() funtzioan VideoPlayer errendatu aurretik. Expo-rako, erabili @molecule/app-video-expo @molecule/app-video paketeko setProvider funtzioarekin.',
 }

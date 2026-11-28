@@ -13,6 +13,14 @@
   },
   "exports": {
     ".": {
+      "browser": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "react-native": {
+        "types": "./dist/native.d.ts",
+        "default": "./dist/native.js"
+      },
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     }
@@ -38,14 +46,16 @@
     "directory": "packages/app/features/canvas-react"
   },
   "peerDependencies": {
-    "@molecule/app-react": "^4.0.0 || ^5.0.0",
-    "@molecule/app-ui": "^1.0.1",
+"@molecule/app-react": "^4.0.0 || ^5.0.0",
+    "@molecule/app-ui": "^1.17.0",
+    "@molecule/app-ui-react": "^4.15.0",
     "react": "^18.0.0 || ^19.0.0"
   },
   "devDependencies": {
     "@molecule/app-i18n": "1.4.0",
     "@molecule/app-react": "4.19.0",
     "@molecule/app-ui": "1.16.0",
+    "@molecule/app-ui-react": "4.14.1",
     "@testing-library/react": "16.3.3",
     "@types/node": "26.6.5",
     "@types/react": "19.3.0",
@@ -54,5 +64,8 @@
     "react-dom": "19.3.1",
     "typescript": "6.0.3",
     "vitest": "4.1.12"
+  },
+  "dependencies": {
+    "@molecule/app-canvas-logic": "1.0.0"
   }
 }

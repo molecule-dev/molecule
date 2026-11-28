@@ -6,9 +6,10 @@
  * @module
  */
 
-import { useCallback, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 
-import { clampViewport } from './coordinates.js'
+import { clampViewport, panViewport, zoomViewport } from '@molecule/app-canvas-logic'
+
 import type { CanvasItemId, CanvasViewport, ViewportLimits } from './types.js'
 
 /** Result of {@link useCanvasViewport}. */
@@ -55,43 +56,38 @@ export function useCanvasViewport(options?: {
     () => options?.initial ?? { x: 0, y: 0, zoom: 1 },
   )
   const [internal, setInternal] = useState<CanvasViewport>(initialViewport)
-  const limits = options?.limits
-  const isControlled = options?.value !== undefined
-  const viewport = isControlled ? (options!.value as CanvasViewport) : internal
+  const latestInternal = useRef(internal)
+  const { value, limits, onChange } = options ?? {}
+  const viewport = value ?? internal
 
   const setViewport = useCallback(
     (next: CanvasViewport) => {
       const clamped = clampViewport(next, limits)
-      if (options?.onChange) options.onChange(clamped)
-      if (!isControlled) setInternal(clamped)
+      onChange?.(clamped)
+      if (value === undefined) {
+        // The kit can deliver several measured contacts in one native render batch.
+        latestInternal.current = clamped
+        setInternal(clamped)
+      }
     },
-    [isControlled, limits, options],
+    [limits, onChange, value],
   )
 
   const panBy = useCallback(
     (deltaX: number, deltaY: number) => {
-      const safeZoom = viewport.zoom === 0 ? 1 : viewport.zoom
-      setViewport({
-        x: viewport.x - deltaX / safeZoom,
-        y: viewport.y - deltaY / safeZoom,
-        zoom: viewport.zoom,
-      })
+      setViewport(panViewport(value ?? latestInternal.current, { x: deltaX, y: deltaY }))
     },
-    [viewport, setViewport],
+    [value, setViewport],
   )
 
   const zoomBy = useCallback(
     (factor: number, focalScreenX: number, focalScreenY: number) => {
-      if (factor <= 0) return
-      const safeZoom = viewport.zoom === 0 ? 1 : viewport.zoom
-      const focalCanvasX = focalScreenX / safeZoom + viewport.x
-      const focalCanvasY = focalScreenY / safeZoom + viewport.y
-      const nextZoom = viewport.zoom * factor
-      const nextX = focalCanvasX - focalScreenX / nextZoom
-      const nextY = focalCanvasY - focalScreenY / nextZoom
-      setViewport({ x: nextX, y: nextY, zoom: nextZoom })
+      const focal = { x: focalScreenX, y: focalScreenY }
+      const current = value ?? latestInternal.current
+      const next = zoomViewport(current, factor, focal, focal, limits)
+      if (next !== current) setViewport(next)
     },
-    [viewport, setViewport],
+    [value, setViewport, limits],
   )
 
   const reset = useCallback(() => {
@@ -140,9 +136,7 @@ export function useCanvasSelection(options?: {
 }): UseCanvasSelectionResult {
   const [internal, setInternal] = useState<Set<CanvasItemId>>(() => new Set(options?.initial ?? []))
   const isControlled = options?.value !== undefined
-  const selected: ReadonlySet<CanvasItemId> = isControlled
-    ? (options!.value as ReadonlySet<CanvasItemId>)
-    : internal
+  const selected: ReadonlySet<CanvasItemId> = options?.value ?? internal
 
   const apply = useCallback(
     (next: Set<CanvasItemId>) => {

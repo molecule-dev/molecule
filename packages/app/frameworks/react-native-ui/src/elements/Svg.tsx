@@ -222,6 +222,7 @@ function useCanvasProps(props: Omit<SvgProps, 'children'>): {
 } {
   const {
     viewBox,
+    nativeViewport,
     preserveAspectRatio,
     fill,
     fillOpacity,
@@ -248,12 +249,23 @@ function useCanvasProps(props: Omit<SvgProps, 'children'>): {
     style: measuredStyle,
   } = canvasSize(props.width, props.height, split.sized, viewBox)
   const cell = useGridCell()
+  const scale = nativeViewport?.scale ?? 1
   const frameStyle: Array<ViewStyle | undefined> = [
     measuredStyle,
     width === undefined ? undefined : { width },
     height === undefined ? undefined : { height },
     nativeStyle(undefined, props.webStyle),
     cell,
+    nativeViewport && {
+      position: 'absolute',
+      left: nativeViewport.x,
+      top: nativeViewport.y,
+      // The SVG raster stays the size of the screen region at every camera zoom.
+      width: nativeViewport.width * scale,
+      height: nativeViewport.height * scale,
+      transform: [{ scale: 1 / scale }],
+      transformOrigin: [0, 0, 0],
+    },
   ]
   // Percentage dimensions on a view-box-only drawing give its auto-sized frame a
   // 300px intrinsic width on web, even in a flex slot that would shrink to zero.
@@ -276,7 +288,9 @@ function useCanvasProps(props: Omit<SvgProps, 'children'>): {
         ),
       accessibilityRole: accessibility.role === 'img' ? 'image' : undefined,
       className: split.text || undefined,
-      viewBox,
+      viewBox: nativeViewport
+        ? `${nativeViewport.x} ${nativeViewport.y} ${nativeViewport.width} ${nativeViewport.height}`
+        : viewBox,
       preserveAspectRatio,
       fill,
       fillOpacity,
@@ -290,6 +304,7 @@ function useCanvasProps(props: Omit<SvgProps, 'children'>): {
       opacity,
       transform,
       ...style,
+      pointerEvents: props.webStyle?.pointerEvents === 'none' ? 'none' : style?.pointerEvents,
       onPress:
         props.onClick && style?.pointerEvents !== 'none'
           ? (event) => props.onClick?.(mouseEvent(event))

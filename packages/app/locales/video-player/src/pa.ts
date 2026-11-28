@@ -9,4 +9,6 @@ export const pa: Partial<VideoPlayerTranslations> = {
   'video.unmute': 'ਅਨਮਿਊਟ ਕਰੋ',
   'video.fullscreen': 'ਪੂਰੀ ਸਕਰੀਨ',
   'video.captions': 'ਉਪ-ਸਿਰਲੇਖ',
+  'video.error.missingProvider':
+    'VideoPlayer ਰੈਂਡਰ ਕਰਨ ਤੋਂ ਪਹਿਲਾਂ setupProviders() ਵਿੱਚ ਵੀਡੀਓ ਪ੍ਰਦਾਤਾ ਜੋੜੋ। Expo ਲਈ @molecule/app-video ਦੇ setProvider ਨਾਲ @molecule/app-video-expo ਵਰਤੋ।',
 }

@@ -1,8 +1,8 @@
-import type { CSSProperties, JSX } from 'react'
+import type { JSX } from 'react'
 
-import { useTranslation } from '@molecule/app-react'
-import { getClassMap } from '@molecule/app-ui'
+import { buildEdgePath } from '@molecule/app-canvas-logic'
 
+import { CanvasEdgeView } from './CanvasEdgeView.js'
 import type { CanvasEdgeKind, Point } from './types.js'
 
 /** `<CanvasEdge>` props. */
@@ -28,29 +28,7 @@ export interface CanvasEdgeProps {
   className?: string
 }
 
-/**
- * Build the SVG `path` `d` attribute for one of the supported edge kinds.
- *
- * @param from - Edge start in canvas-space.
- * @param to - Edge end in canvas-space.
- * @param kind - Edge geometry.
- * @returns SVG path data.
- */
-export function buildEdgePath(from: Point, to: Point, kind: CanvasEdgeKind): string {
-  if (kind === 'orthogonal') {
-    return `M ${from.x} ${from.y} L ${to.x} ${from.y} L ${to.x} ${to.y}`
-  }
-  if (kind === 'bezier') {
-    const handle = Math.max(20, Math.abs(to.x - from.x) / 2)
-    const c1x = from.x + handle
-    const c1y = from.y
-    const c2x = to.x - handle
-    const c2y = to.y
-    return `M ${from.x} ${from.y} C ${c1x} ${c1y}, ${c2x} ${c2y}, ${to.x} ${to.y}`
-  }
-  // 'line'
-  return `M ${from.x} ${from.y} L ${to.x} ${to.y}`
-}
+export { buildEdgePath }
 
 /**
  * Generic edge between two canvas-space points. Renders an absolutely-
@@ -65,64 +43,5 @@ export function buildEdgePath(from: Point, to: Point, kind: CanvasEdgeKind): str
  * @returns The edge element.
  */
 export function CanvasEdge(props: CanvasEdgeProps): JSX.Element {
-  const cm = getClassMap()
-  const { t } = useTranslation()
-
-  const {
-    from,
-    to,
-    kind = 'line',
-    strokeWidth = 2,
-    stroke = 'currentColor',
-    ariaLabel,
-    className,
-  } = props
-
-  const margin = Math.max(20, strokeWidth * 4)
-  const minX = Math.min(from.x, to.x) - margin
-  const minY = Math.min(from.y, to.y) - margin
-  const width = Math.abs(to.x - from.x) + margin * 2
-  const height = Math.abs(to.y - from.y) + margin * 2
-
-  // Express the path in viewBox-local coordinates so we can position the
-  // <svg> at (minX, minY) and have the geometry inside start at 0,0.
-  const localFrom: Point = { x: from.x - minX, y: from.y - minY }
-  const localTo: Point = { x: to.x - minX, y: to.y - minY }
-  const d = buildEdgePath(localFrom, localTo, kind)
-
-  const wrapperStyle: CSSProperties = {
-    position: 'absolute',
-    left: minX,
-    top: minY,
-    width,
-    height,
-    pointerEvents: 'none',
-    overflow: 'visible',
-  }
-
-  const resolvedAriaLabel = ariaLabel ?? t('canvas.aria.edge', {}, { defaultValue: 'Canvas edge' })
-
-  return (
-    <svg
-      role="img"
-      aria-label={resolvedAriaLabel}
-      data-mol-id="canvas-edge"
-      data-edge-kind={kind}
-      className={cm.cn(cm.position('absolute'), className)}
-      style={wrapperStyle}
-      width={width}
-      height={height}
-      viewBox={`0 0 ${width} ${height}`}
-    >
-      <path
-        d={d}
-        fill="none"
-        stroke={stroke}
-        strokeWidth={strokeWidth}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        data-mol-id="canvas-edge-path"
-      />
-    </svg>
-  )
+  return <CanvasEdgeView {...props} />
 }

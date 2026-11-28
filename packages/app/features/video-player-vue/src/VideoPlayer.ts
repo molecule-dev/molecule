@@ -9,10 +9,20 @@
  * @module
  */
 
-import { defineComponent, h, onBeforeUnmount, onMounted, type PropType, ref, type VNode } from 'vue'
+import {
+  defineComponent,
+  h,
+  onBeforeUnmount,
+  onMounted,
+  type PropType,
+  ref,
+  type VNode,
+  watch,
+} from 'vue'
 
 import { getClassMap } from '@molecule/app-ui'
 import { Button } from '@molecule/app-ui-vue'
+import { watchBrowserCaptions } from '@molecule/app-video'
 import { useTranslation } from '@molecule/app-vue'
 
 import type { VideoPlayerProps } from './types.js'
@@ -69,6 +79,21 @@ export const VideoPlayer = defineComponent({
     const muted = ref(!!props.defaultMuted || !!props.autoPlay)
     const duration = ref(0)
     const current = ref(0)
+    const track = ref<HTMLTrackElement | null>(null)
+    const caption = ref('')
+    watch(
+      () => [props.captionsSrc, props.src, video.value, track.value],
+      (_, __, onCleanup) => {
+        caption.value = ''
+        if (!props.captionsSrc || !video.value || !track.value) return
+        onCleanup(
+          watchBrowserCaptions(video.value, track.value, (text) => {
+            caption.value = text
+          }),
+        )
+      },
+      { flush: 'post' },
+    )
 
     /** Reads the position from the media element (React's `timeupdate`). */
     const onTimeUpdate = (): void => {
@@ -177,6 +202,7 @@ export const VideoPlayer = defineComponent({
             // captions track with no source.
             [
               h('track', {
+                ref: track,
                 kind: 'captions',
                 src: props.captionsSrc || undefined,
                 srcLang: props.captionsLang,
@@ -198,6 +224,33 @@ export const VideoPlayer = defineComponent({
               style: { position: 'absolute', left: 0, right: 0, bottom: 0 },
             },
             [
+              props.captionsSrc && caption.value
+                ? h(
+                    'p',
+                    {
+                      'aria-live': 'polite',
+                      lang: props.captionsLang,
+                      class: cm.cn(
+                        cm.bgScrim,
+                        cm.textOnTone,
+                        cm.textSize('sm'),
+                        cm.sp('px', 3),
+                        cm.sp('py', 2),
+                      ),
+                      style: {
+                        position: 'absolute',
+                        left: 0,
+                        right: 0,
+                        bottom: '100%',
+                        margin: 0,
+                        textAlign: 'center',
+                        pointerEvents: 'none',
+                        whiteSpace: 'pre-line',
+                      },
+                    },
+                    caption.value,
+                  )
+                : null,
               h(
                 Button,
                 {

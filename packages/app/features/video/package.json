@@ -1,7 +1,7 @@
 {
   "name": "@molecule/app-video",
   "version": "1.0.3",
-  "description": "Video playback core — provider-swappable player interface with a built-in native HTML5 provider (MP4/WebM/Ogg; HLS/DASH require a custom provider)",
+  "description": "Video playback core with renderer-specific provider bindings and built-in HTML5 playback",
   "type": "module",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
@@ -12,8 +12,24 @@
   },
   "exports": {
     ".": {
+      "browser": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "react-native": {
+        "types": "./dist/native.d.ts",
+        "default": "./dist/native.js"
+      },
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./browser": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./native": {
+      "types": "./dist/native.d.ts",
+      "import": "./dist/native.js"
     }
   },
   "files": [
@@ -31,12 +47,20 @@
   "devDependencies": {
     "@molecule/app-bond": "1.0.5",
     "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "react": "19.3.1",
     "typescript": "6.0.3",
     "vitest": "4.1.12"
   },
   "peerDependencies": {
-    "@molecule/app-bond": "^1.0.1",
-    "@molecule/app-i18n": "^1.0.1"
+    "@molecule/app-bond": "^1.1.0",
+    "@molecule/app-i18n": "^1.0.1",
+    "react": "^18.0.0 || ^19.0.0"
+  },
+  "peerDependenciesMeta": {
+    "react": {
+      "optional": true
+    }
   },
   "repository": {
     "type": "git",

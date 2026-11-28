@@ -3,6 +3,9 @@ import type { AudioRecorderTranslations } from './types.js'
 /** AudioRecorder translations for is. */
 export const is: Partial<AudioRecorderTranslations> = {
   'audioRecorder.unsupported': 'Hljóðupptaka er ekki studd í þessum vafra',
+  'audioRecorder.unsupportedDevice': 'Hljóðupptaka er ekki studd á þessu tæki',
+  'audioRecorder.missingProvider':
+    'Stilltu hljóðupptöku í setupProviders(). Flyttu inn provider frá {{bond}} og kallaðu á setProvider(provider) frá {{core}} í setupProviders().',
   'audioRecorder.error': 'Upptaka mistókst. Reyndu aftur.',
   'audioRecorder.permissionDenied': 'Aðgangur að hljóðnema hafnað. Leyfðu aðgang og reyndu aftur.',
   'audioRecorder.pause': 'Gera hlé',

@@ -23,9 +23,9 @@
  *
  * @remarks
  * **Startup locale vs. `detection`:** with `detection: true` (the default),
- * `defaultLocale` is only the FALLBACK — the actual startup locale is
- * whatever the browser detector resolves (querystring, then `navigator`, by
- * default). Apps that want a pinned startup locale must pass
+ * `defaultLocale` is the fallback. The startup locale comes from the device on
+ * React Native and from the browser detector on web (querystring, then
+ * `navigator` by default). Apps that want a pinned startup locale must pass
  * `detection: false` (or an explicit `i18nextOptions.lng`).
  *
  * **`setLocale()` contract:** THROWS `Error('Locale "<code>" not found')`

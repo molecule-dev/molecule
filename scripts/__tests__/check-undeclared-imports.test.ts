@@ -351,6 +351,67 @@ describe('findOptionalPeersLoaded', () => {
     expect(findOptionalPeersLoaded(required, imports)).toEqual([])
   })
 
+  it('keeps Expo streaming out of the browser and default HTTP entries', () => {
+    const http = {
+      name: '@molecule/app-http',
+      peerDependencies: { expo: '53.0.27' },
+      peerDependenciesMeta: { expo: { optional: true } },
+      exports: {
+        './streaming': {
+          types: './dist/streaming.d.ts',
+          browser: './dist/streaming.js',
+          'react-native': './dist/streaming.native.js',
+          default: './dist/streaming.js',
+        },
+      },
+    }
+    const native = at('src/streaming.native.ts', "export { fetch } from 'expo/fetch.js'")
+    const browser = at('src/streaming.ts', "export * from './streaming.native.js'")
+
+    expect(findOptionalPeersLoaded(http, native)).toEqual([])
+    expect(findOptionalPeersLoaded(http, [...native, ...browser])).toEqual([
+      { name: 'expo', files: ['src/streaming.native.ts'] },
+    ])
+  })
+
+  it.each([
+    {
+      name: '@molecule/app-video',
+      peer: 'react',
+      nativeFile: 'src/native.ts',
+      additionalExports: { './native': { import: './dist/native.js' } },
+    },
+    {
+      name: '@molecule/app-video-player-react',
+      peer: 'react-native',
+      nativeFile: 'src/native.tsx',
+      additionalExports: {},
+    },
+  ])('keeps $peer out of the default $name entry', (fixture) => {
+    const { name, peer, nativeFile, additionalExports } = fixture
+    const video = {
+      name,
+      peerDependencies: { [peer]: '*' },
+      peerDependenciesMeta: { [peer]: { optional: true } },
+      main: 'dist/index.js',
+      exports: {
+        '.': {
+          browser: { default: './dist/index.js' },
+          'react-native': { default: './dist/native.js' },
+          import: './dist/index.js',
+        },
+        ...additionalExports,
+      },
+    }
+    const native = at(nativeFile, `import '${peer}'`)
+    const browser = at('src/index.ts', "export * from './native.js'")
+
+    expect(findOptionalPeersLoaded(video, native)).toEqual([])
+    expect(findOptionalPeersLoaded(video, [...native, ...browser])).toEqual([
+      { name: peer, files: [nativeFile] },
+    ])
+  })
+
   it('accepts an optional peer only from the entry files listed for it', () => {
     const vue = {
       name: '@molecule/app-vue',

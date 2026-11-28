@@ -3,7 +3,7 @@
  *
  * Provides an in-memory kanban board implementation with column/card CRUD,
  * drag state tracking, column reordering, and subscription-based state
- * notifications. No external dependencies.
+ * notifications.
  *
  * @example
  * ```typescript
@@ -23,7 +23,7 @@
  * - **`DefaultKanbanConfig.cloneCardData`** controls snapshot isolation of card
  *   `data`. Default `false` returns `data` by reference (columns/cards are
  *   shallow-cloned) for performance. Set it `true` to deep-clone each card's
- *   `data` (via `structuredClone`) in every returned snapshot
+ *   `data` in every returned snapshot, including on React Native
  *   (`getColumns`/`getColumn`/`findCard`/`getState`/`onUpdate`), so callers can
  *   mutate returned data without touching board state.
  * - `destroy()` clears the board and detaches all subscribers; instances are
@@ -32,5 +32,5 @@
  * @module
  */
 
-export * from './provider.js'
+export { createDefaultProvider, provider } from './provider.js'
 export * from './types.js'

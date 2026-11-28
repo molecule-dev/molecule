@@ -9,4 +9,6 @@ export const fi: Partial<VideoPlayerTranslations> = {
   'video.unmute': 'Poista mykistys',
   'video.fullscreen': 'Koko näyttö',
   'video.captions': 'Tekstitys',
+  'video.error.missingProvider':
+    'Liitä videopalveluntarjoaja setupProviders()-funktiossa ennen VideoPlayerin renderöintiä. Käytä Expossa pakettia @molecule/app-video-expo ja paketin @molecule/app-video setProvider-funktiota.',
 }

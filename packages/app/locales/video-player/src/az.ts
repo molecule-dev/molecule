@@ -9,4 +9,6 @@ export const az: Partial<VideoPlayerTranslations> = {
   'video.unmute': 'Səssi aç',
   'video.fullscreen': 'Tam ekran',
   'video.captions': 'Altyazılar',
+  'video.error.missingProvider':
+    'VideoPlayer komponentini göstərməzdən əvvəl setupProviders() funksiyasında video provayderini bağlayın. Expo üçün @molecule/app-video-expo paketini @molecule/app-video paketindən olan setProvider ilə istifadə edin.',
 }

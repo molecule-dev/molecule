@@ -9,4 +9,6 @@ export const sq: Partial<VideoPlayerTranslations> = {
   'video.unmute': 'Me zë',
   'video.fullscreen': 'Ekran i plotë',
   'video.captions': 'Titra',
+  'video.error.missingProvider':
+    'Lidh një ofrues videoje në setupProviders() para se të renderosh VideoPlayer. Për Expo, përdor @molecule/app-video-expo me setProvider nga @molecule/app-video.',
 }

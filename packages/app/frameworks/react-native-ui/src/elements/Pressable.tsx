@@ -120,7 +120,7 @@ export function Pressable(props: PressableProps<ElementNode> & ElementRefProps):
   const content = layoutChildren(children, split)
   return (
     <ElementScope split={split} text={text}>
-      {responder ? (
+      {responder || props.passDragToParent ? (
         <View
           {...view}
           ref={dragRef}

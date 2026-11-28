@@ -108,6 +108,9 @@ export interface PlayerState {
    */
   duration: number
 
+  /** Width divided by height, when video dimensions are available. */
+  aspectRatio?: number
+
   /**
    * Buffered time ranges.
    */
@@ -241,12 +244,7 @@ export interface ControlsConfig {
 /**
  * Video player initialization options (sources, poster, autoplay, controls, tracks, aspect ratio, etc.).
  */
-export interface PlayerConfig {
-  /**
-   * Container element.
-   */
-  container: HTMLElement | string
-
+export interface VideoOptions {
   /**
    * Video sources.
    */
@@ -298,12 +296,12 @@ export interface PlayerConfig {
   controls?: ControlsConfig | boolean
 
   /**
-   * Inline playback (iOS).
+   * Browser option for inline playback on iOS.
    */
   playsinline?: boolean
 
   /**
-   * Cross-origin mode.
+   * Browser cross-origin mode.
    */
   crossorigin?: 'anonymous' | 'use-credentials'
 
@@ -323,7 +321,7 @@ export interface PlayerConfig {
   fill?: boolean
 
   /**
-   * Custom CSS class.
+   * Browser CSS class for the video element.
    */
   className?: string
 
@@ -553,24 +551,9 @@ export interface VideoPlayer {
   hideControls(): void
 
   /**
-   * Gets the video element.
-   */
-  getVideoElement(): HTMLVideoElement
-
-  /**
-   * Gets the container element.
-   */
-  getContainer(): HTMLElement
-
-  /**
    * Gets the underlying player instance.
    */
   getInstance(): unknown
-
-  /**
-   * Takes a screenshot.
-   */
-  screenshot(): string
 
   /**
    * Destroys the player.
@@ -579,15 +562,9 @@ export interface VideoPlayer {
 }
 
 /**
- * Video provider interface.
+ * Capabilities reported by a video provider.
  */
-export interface VideoProvider {
-  /**
-   * Create a new video player instance with the given configuration.
-   * @returns A VideoPlayer instance for controlling playback.
-   */
-  createPlayer(config: PlayerConfig): VideoPlayer | Promise<VideoPlayer>
-
+export interface VideoProviderInfo {
   /**
    * Get the name of this video provider (e.g., 'html5', 'hls.js', 'shaka').
    * @returns The provider name string.
@@ -617,4 +594,14 @@ export interface VideoProvider {
    * @returns Whether DASH is supported by this provider.
    */
   supportsDash(): boolean
+}
+
+/** Video provider with the initialization options and player for its renderer. */
+export interface VideoProviderFor<Config, Player extends VideoPlayer> extends VideoProviderInfo {
+  /**
+   * Creates a player with the renderer's configuration.
+   * @param config - Initialization options for this renderer.
+   * @returns A playback session.
+   */
+  createPlayer: (config: Config) => Player | Promise<Player>
 }

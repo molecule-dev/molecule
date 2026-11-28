@@ -144,6 +144,7 @@ describe('<WhiteboardCanvas>', () => {
         pointerId: 1,
         button: 0,
         pointerType: 'mouse',
+        isPrimary: true,
         clientX: 100,
         clientY: 100,
       })
@@ -178,6 +179,7 @@ describe('<WhiteboardCanvas>', () => {
         pointerId: 1,
         button: 0,
         pointerType: 'mouse',
+        isPrimary: true,
         clientX: 50,
         clientY: 50,
       })
@@ -211,6 +213,7 @@ describe('<WhiteboardCanvas>', () => {
         pointerId: 1,
         button: 0,
         pointerType: 'mouse',
+        isPrimary: true,
         clientX: 50,
         clientY: 50,
       })
@@ -239,6 +242,7 @@ describe('<WhiteboardCanvas>', () => {
         pointerId: 1,
         button: 0,
         pointerType: 'mouse',
+        isPrimary: true,
         clientX: 200,
         clientY: 200,
       })
@@ -269,6 +273,7 @@ describe('<WhiteboardCanvas>', () => {
       pointerId: 1,
       button: 0,
       pointerType: 'mouse',
+      isPrimary: true,
       clientX: 100,
       clientY: 100,
     })
@@ -291,6 +296,7 @@ describe('<WhiteboardCanvas>', () => {
       pointerId: 1,
       button: 0,
       pointerType: 'mouse',
+      isPrimary: true,
       clientX: 50,
       clientY: 50,
     })

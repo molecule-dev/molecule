@@ -9,6 +9,7 @@
 
 import {
   type Component,
+  createEffect,
   createMemo,
   createSignal,
   createUniqueId,
@@ -18,33 +19,31 @@ import {
   Show,
 } from 'solid-js'
 
+import {
+  createFlowInteraction,
+  DEFAULT_FLOW_VIEWPORT,
+  FLOW_EDGE_HIT_WIDTH,
+  type FlowConnection,
+} from '@molecule/app-canvas-logic/flow'
+import { bindWebDrag, markPressTarget, setDragPassthrough } from '@molecule/app-pointer-events-dom'
 import { ResolveNode, useTranslation } from '@molecule/app-solid'
-import { getClassMap } from '@molecule/app-ui'
+import { type ElementDragProps, getClassMap } from '@molecule/app-ui'
 
 import {
-  addEdge,
   bezierPath,
-  clientToWorld,
   DEFAULT_NODE_HEIGHT,
   DEFAULT_NODE_WIDTH,
   defaultSourcePort,
   defaultTargetPort,
-  removeEdge,
-  removeNode,
-  translateNode,
 } from './geometry.js'
 import type {
   FlowCanvasProps,
   FlowChange,
   FlowEdge,
   FlowNode,
-  FlowPoint,
   FlowSelection,
   FlowViewport,
 } from './types.js'
-
-/** The viewport the canvas starts with when `initialViewport` is unset. */
-const DEFAULT_VIEWPORT: FlowViewport = { x: 0, y: 0, zoom: 1 }
 
 // The two inline styles whose values the CSSOM normalizes: written straight
 // into the template (a static JSX style object or string is compiled to a style
@@ -58,16 +57,6 @@ const selectButtonStyle = (): string => 'background: transparent; border: none; 
 const handleStyle = (): string =>
   'position: absolute; right: -6px; top: 50%; width: 12px; height: 12px; ' +
   'margin-top: -6px; border-radius: 50%; background: currentColor; cursor: crosshair'
-
-/** A connection being drawn from a source handle. */
-interface PendingConnection {
-  /** The source node the drag started from. */
-  sourceId: string
-  /** Optional source handle id. */
-  sourceHandle?: string
-  /** The pointer position in world coordinates. */
-  pointer: FlowPoint
-}
 
 /**
  * Visual flow / DAG editor.
@@ -106,16 +95,11 @@ export const FlowCanvas: Component<FlowCanvasProps> = (props) => {
 
   const [selection, setSelection] = createSignal<FlowSelection>({ nodeIds: [], edgeIds: [] })
   const [viewport, setViewport] = createSignal<FlowViewport>(
-    props.initialViewport ?? DEFAULT_VIEWPORT,
+    props.initialViewport ?? DEFAULT_FLOW_VIEWPORT,
   )
-  const [pendingConnection, setPendingConnection] = createSignal<PendingConnection | null>(null)
+  const [pendingConnection, setPendingConnection] = createSignal<FlowConnection | null>(null)
   const idBase = createUniqueId()
   let rootEl: HTMLDivElement | undefined
-
-  // Pending drags and pans (React's `useRef` holders): not rendered, so plain
-  // mutable state.
-  let drag: { id: string; pointerId: number; lastWorld: FlowPoint } | null = null
-  let pan: { pointerId: number; startClient: FlowPoint; startVp: FlowViewport } | null = null
 
   /** Whether `onChange` makes the canvas controlled. */
   const controlled = (): boolean => typeof props.onChange === 'function'
@@ -147,267 +131,45 @@ export const FlowCanvas: Component<FlowCanvasProps> = (props) => {
     props.onSelectionChange?.(next)
   }
 
-  /**
-   * Select a single node and surface the node-click callback. Shared by the
-   * pointer-down path and the node's select button (keyboard).
-   *
-   * @param node - The node to select.
-   */
-  const selectNode = (node: FlowNode): void => {
-    setSelectionAndNotify({ nodeIds: [node.id], edgeIds: [] })
-    props.onNodeClick?.(node)
-  }
-
-  // ---- Delete-key shortcut ----
-
-  /**
-   * Window-level keydown listener for Backspace / Delete, registered on mount
-   * like React's effect.
-   *
-   * @param event - Native keyboard event.
-   */
+  const interaction = createFlowInteraction(() => ({
+    nodes: nodes(),
+    edges: edges(),
+    selection: selection(),
+    viewport: viewport(),
+    disablePan: props.disablePan,
+    disableZoom: props.disableZoom,
+    commit,
+    select: setSelectionAndNotify,
+    onNodeClick: props.onNodeClick,
+    onEdgeClick: props.onEdgeClick,
+    updateViewport: setViewport,
+    preview: setPendingConnection,
+  }))
+  const gestureOptions = (): ElementDragProps => ({
+    drag: interaction,
+    zoom: props.disableZoom ? undefined : { wheel: 'all', onZoom: interaction.onZoom },
+  })
   const onKeyDown = (event: KeyboardEvent): void => {
-    if (props.disableDeleteShortcut) return
-    if (event.key !== 'Backspace' && event.key !== 'Delete') return
-    const target = event.target as HTMLElement | null
-    // Don't steal text-editing keystrokes.
-    if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return
-    if (target && target.isContentEditable) return
-    const current = selection()
-    if (current.nodeIds.length === 0 && current.edgeIds.length === 0) return
-    let nextNodes = nodes()
-    let nextEdges = edges()
-    for (const id of current.nodeIds) {
-      const pruned = removeNode(nextNodes, nextEdges, id)
-      nextNodes = pruned.nodes
-      nextEdges = pruned.edges
-    }
-    for (const id of current.edgeIds) nextEdges = removeEdge(nextEdges, id)
-    commit({ nodes: nextNodes, edges: nextEdges })
-    setSelectionAndNotify({ nodeIds: [], edgeIds: [] })
-  }
-
-  onMount(() => window.addEventListener('keydown', onKeyDown))
-  onCleanup(() => window.removeEventListener('keydown', onKeyDown))
-
-  // ---- Node drag ----
-
-  /**
-   * Begin a node drag.
-   *
-   * @param event - Pointer-down event on the node body.
-   * @param node - The node being dragged.
-   */
-  const onNodePointerDown = (event: PointerEvent, node: FlowNode): void => {
-    if (event.button !== 0) return
-    event.stopPropagation()
-    const rect = rootEl?.getBoundingClientRect()
-    if (!rect) return
-    const world = clientToWorld(event.clientX, event.clientY, rect, viewport())
-    drag = { id: node.id, pointerId: event.pointerId, lastWorld: world }
-    try {
-      ;(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId)
-    } catch (_error) {
-      // Safe to ignore: setPointerCapture is unsupported in jsdom and very old
-      // browsers; dragging still works, just without implicit pointer capture.
-    }
-    selectNode(node)
-  }
-
-  /**
-   * Translate the node by the world-space delta since the previous frame.
-   *
-   * @param event - Pointer-move event.
-   */
-  const onNodePointerMove = (event: PointerEvent): void => {
-    const current = drag
-    if (!current || current.pointerId !== event.pointerId) return
-    const rect = rootEl?.getBoundingClientRect()
-    if (!rect) return
-    const world = clientToWorld(event.clientX, event.clientY, rect, viewport())
-    const dx = world.x - current.lastWorld.x
-    const dy = world.y - current.lastWorld.y
-    if (dx === 0 && dy === 0) return
-    current.lastWorld = world
-    commit({ nodes: translateNode(nodes(), current.id, dx, dy), edges: edges() })
-  }
-
-  /**
-   * End the drag, releasing pointer capture.
-   *
-   * @param event - Pointer-up event.
-   */
-  const onNodePointerUp = (event: PointerEvent): void => {
-    if (drag?.pointerId === event.pointerId) {
-      try {
-        ;(event.currentTarget as HTMLElement).releasePointerCapture(event.pointerId)
-      } catch (_error) {
-        // Safe to ignore: releasePointerCapture may throw in jsdom or if
-        // the pointer was never captured (e.g. drag started outside window).
-      }
-      drag = null
-    }
-  }
-
-  // ---- Pan ----
-
-  /**
-   * Begin a viewport pan when the user presses on empty canvas space.
-   *
-   * @param event - Pointer-down event on the root.
-   */
-  const onCanvasPointerDown = (event: PointerEvent): void => {
-    if (props.disablePan) return
-    if (event.button !== 0) return
-    if (event.target !== rootEl) return
-    pan = {
-      pointerId: event.pointerId,
-      startClient: { x: event.clientX, y: event.clientY },
-      startVp: viewport(),
-    }
-    try {
-      rootEl?.setPointerCapture(event.pointerId)
-    } catch (_error) {
-      // Safe to ignore: setPointerCapture is unsupported in jsdom and very old
-      // browsers; panning still works, just without implicit pointer capture.
-    }
-    setSelectionAndNotify({ nodeIds: [], edgeIds: [] })
-  }
-
-  /**
-   * Pan the viewport, or update the pending-connection pointer.
-   *
-   * @param event - Pointer-move event.
-   */
-  const onCanvasPointerMove = (event: PointerEvent): void => {
-    const pending = pendingConnection()
-    if (pending) {
-      const rect = rootEl?.getBoundingClientRect()
-      if (!rect) return
-      const world = clientToWorld(event.clientX, event.clientY, rect, viewport())
-      setPendingConnection({ ...pending, pointer: world })
+    if (props.disableDeleteShortcut || (event.key !== 'Backspace' && event.key !== 'Delete')) return
+    const target = event.target
+    if (
+      target instanceof HTMLElement &&
+      (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)
+    )
       return
-    }
-    const current = pan
-    if (!current || current.pointerId !== event.pointerId) return
-    const dx = event.clientX - current.startClient.x
-    const dy = event.clientY - current.startClient.y
-    setViewport({ ...current.startVp, x: current.startVp.x + dx, y: current.startVp.y + dy })
+    interaction.deleteSelection()
   }
-
-  /**
-   * Finish a pan or cancel a pending connection.
-   *
-   * @param event - Pointer-up event.
-   */
-  const onCanvasPointerUp = (event: PointerEvent): void => {
-    if (pan?.pointerId === event.pointerId) {
-      try {
-        rootEl?.releasePointerCapture(event.pointerId)
-      } catch (_error) {
-        // Safe to ignore: releasePointerCapture may throw in jsdom or if the
-        // pointer was never captured (e.g. pan started outside window).
-      }
-      pan = null
-    }
-    if (pendingConnection()) {
-      // No target node was hit → cancel.
-      setPendingConnection(null)
-    }
-  }
-
-  // ---- Zoom ----
-
-  /**
-   * Anchored zoom around the cursor.
-   *
-   * @param event - Wheel event.
-   */
-  const onWheel = (event: WheelEvent): void => {
-    if (props.disableZoom) return
-    event.preventDefault()
-    const rect = rootEl?.getBoundingClientRect()
-    if (!rect) return
-    const current = viewport()
-    const factor = Math.exp(-event.deltaY * 0.001)
-    const nextZoom = Math.max(0.2, Math.min(4, current.zoom * factor))
-    const cx = event.clientX - rect.left
-    const cy = event.clientY - rect.top
-    const wx = (cx - current.x) / current.zoom
-    const wy = (cy - current.y) / current.zoom
-    setViewport({
-      x: cx - wx * nextZoom,
-      y: cy - wy * nextZoom,
-      zoom: nextZoom,
+  onMount(() => {
+    if (!rootEl) return
+    const view = rootEl.ownerDocument.defaultView
+    const gesture = bindWebDrag(rootEl, gestureOptions())
+    createEffect(() => gesture.update(gestureOptions()))
+    view?.addEventListener('keydown', onKeyDown)
+    onCleanup(() => {
+      gesture.destroy()
+      view?.removeEventListener('keydown', onKeyDown)
     })
-  }
-
-  // ---- Connection draw ----
-
-  /**
-   * Begin drawing a connection edge from a source handle.
-   *
-   * @param event - Pointer-down on the handle.
-   * @param node - Source node.
-   * @param handle - Optional source handle id.
-   */
-  const onHandlePointerDown = (event: PointerEvent, node: FlowNode, handle?: string): void => {
-    if (event.button !== 0) return
-    event.stopPropagation()
-    const rect = rootEl?.getBoundingClientRect()
-    if (!rect) return
-    const world = clientToWorld(event.clientX, event.clientY, rect, viewport())
-    setPendingConnection({ sourceId: node.id, sourceHandle: handle, pointer: world })
-    try {
-      rootEl?.setPointerCapture(event.pointerId)
-    } catch (_error) {
-      // Safe to ignore: setPointerCapture is unsupported in jsdom and very old
-      // browsers; connection drawing still works without pointer capture.
-    }
-  }
-
-  /**
-   * Complete a pending connection on pointer-up over a target node.
-   *
-   * @param node - The target node.
-   * @param handle - Optional target handle id.
-   */
-  // The stamp of the last edge this canvas drew: the epoch ms, moved past the
-  // previous stamp so two edges drawn in one millisecond still get distinct ids.
-  let lastEdgeStamp = 0
-  const completeConnection = (node: FlowNode, handle?: string): void => {
-    const pending = pendingConnection()
-    if (!pending) return
-    if (pending.sourceId === node.id) {
-      setPendingConnection(null)
-      return
-    }
-    const stamp = Math.max(Date.now(), lastEdgeStamp + 1)
-    lastEdgeStamp = stamp
-    const newEdge: FlowEdge = {
-      id: `e-${pending.sourceId}-${node.id}-${stamp}`,
-      source: pending.sourceId,
-      sourceHandle: pending.sourceHandle,
-      target: node.id,
-      targetHandle: handle,
-    }
-    commit({ nodes: nodes(), edges: addEdge(edges(), newEdge) })
-    setPendingConnection(null)
-  }
-
-  // ---- Edge selection ----
-
-  /**
-   * Select an edge (single-edge selection on click).
-   *
-   * @param edge - The clicked edge.
-   * @param event - The mouse event.
-   */
-  const selectEdge = (edge: FlowEdge, event: MouseEvent): void => {
-    event.stopPropagation()
-    setSelectionAndNotify({ nodeIds: [], edgeIds: [edge.id] })
-    props.onEdgeClick?.(edge)
-  }
+  })
 
   // ---- Render ----
 
@@ -435,10 +197,6 @@ export const FlowCanvas: Component<FlowCanvasProps> = (props) => {
       aria-label={t('flowCanvas.aria.canvas', {}, { defaultValue: 'Flow canvas' })}
       data-mol-id="flow-canvas"
       class={cm.cn(cm.position('relative'), cm.surfaceSecondary, props.className)}
-      onPointerDown={onCanvasPointerDown}
-      onPointerMove={onCanvasPointerMove}
-      onPointerUp={onCanvasPointerUp}
-      onWheel={onWheel}
       style={{
         overflow: 'hidden',
         'touch-action': 'none',
@@ -499,11 +257,15 @@ export const FlowCanvas: Component<FlowCanvasProps> = (props) => {
                       <path
                         d={bezierPath(p().a, p().b)}
                         data-mol-id={`flow-canvas-edge-hit-${edge.id}`}
+                        ref={(element) => markPressTarget(element)}
                         fill="none"
                         stroke="transparent"
-                        stroke-width={14}
+                        stroke-width={FLOW_EDGE_HIT_WIDTH}
                         style={{ 'pointer-events': 'stroke', cursor: 'pointer' }}
-                        onClick={(event) => selectEdge(edge, event)}
+                        onClick={(event) => {
+                          event.stopPropagation()
+                          interaction.selectEdge(edge)
+                        }}
                       />
                       <path
                         d={bezierPath(p().a, p().b)}
@@ -569,13 +331,6 @@ export const FlowCanvas: Component<FlowCanvasProps> = (props) => {
                   isSelected() ? cm.borderBPrimary : '',
                   cm.cursorPointer,
                 )}
-                onPointerDown={(event) => onNodePointerDown(event, node)}
-                onPointerMove={onNodePointerMove}
-                onPointerUp={(event) => {
-                  onNodePointerUp(event)
-                  const pending = pendingConnection()
-                  if (pending && pending.sourceId !== node.id) completeConnection(node)
-                }}
                 style={{
                   position: 'absolute',
                   transform: `translate(${node.position.x}px, ${node.position.y}px)`,
@@ -596,6 +351,7 @@ export const FlowCanvas: Component<FlowCanvasProps> = (props) => {
                     return (
                       <>
                         <button
+                          ref={(element) => setDragPassthrough(element)}
                           type="button"
                           data-mol-id={`flow-canvas-node-select-${node.id}`}
                           aria-label={name()}
@@ -603,7 +359,7 @@ export const FlowCanvas: Component<FlowCanvasProps> = (props) => {
                           onClick={(event) => {
                             // Only keyboard activation (Enter / Space on the focused
                             // button) — a browser synthesizes those clicks with `detail === 0`.
-                            if (event.detail === 0) selectNode(node)
+                            if (event.detail === 0) interaction.selectNode(node)
                           }}
                           class={cm.cn(cm.position('absolute'), cm.inset0, cm.cursorPointer)}
                           style={selectButtonStyle()}
@@ -629,7 +385,7 @@ export const FlowCanvas: Component<FlowCanvasProps> = (props) => {
                     { defaultValue: 'Drag to connect' },
                   )}
                   data-mol-id={`flow-canvas-node-handle-${node.id}`}
-                  onPointerDown={(event) => onHandlePointerDown(event, node)}
+                  ref={(element) => setDragPassthrough(element)}
                   style={handleStyle()}
                 />
               </div>

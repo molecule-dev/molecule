@@ -153,6 +153,49 @@ export const mindMapCanvasFeature: FeatureCases = {
           interactions: [dblclickBodyA, typeIntoInputA('Alpha v2'), keyInInputA('Enter')],
         },
         {
+          name: 'an edited label survives folding and reopening at two times zoom',
+          props: { root: sampleRoot(), initialViewport: { x: 200, y: 400, zoom: 2 } },
+          callbacks: ['onNodeEdit'],
+          layout: [
+            {
+              selector: '[data-mol-id="canvas-surface"]',
+              rect: { x: 55, y: 75, width: 800, height: 600 },
+            },
+          ],
+          interactions: [
+            { type: 'dblclick', selector: '[data-mol-id="mind-map-node-body-a1"]' },
+            {
+              type: 'pointer',
+              selector: '[data-mol-id="mind-map-node-input-a1"]',
+              event: 'pointerdown',
+              clientX: 360,
+              clientY: 560,
+            },
+            {
+              type: 'pointer',
+              selector: '[data-mol-id="mind-map-node-input-a1"]',
+              event: 'pointermove',
+              clientX: 390,
+              clientY: 580,
+            },
+            {
+              type: 'pointer',
+              selector: '[data-mol-id="mind-map-node-input-a1"]',
+              event: 'pointerup',
+              clientX: 390,
+              clientY: 580,
+            },
+            {
+              type: 'input',
+              selector: '[data-mol-id="mind-map-node-input-a1"]',
+              value: 'Edited grandchild',
+            },
+            { type: 'keydown', selector: '[data-mol-id="mind-map-node-input-a1"]', key: 'Enter' },
+            clickToggleA,
+            clickToggleA,
+          ],
+        },
+        {
           name: 'Escape cancels the edit',
           props: { root: sampleRoot() },
           interactions: [dblclickBodyA, typeIntoInputA('should not stick'), keyInInputA('Escape')],

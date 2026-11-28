@@ -4,11 +4,12 @@
  * @module
  */
 
-import { Component } from '@angular/core'
+import { Component, ElementRef, inject, type OnDestroy } from '@angular/core'
 
 import { useTranslation } from '@molecule/app-angular'
-import type { UIClassMap } from '@molecule/app-ui'
-import { getClassMap } from '@molecule/app-ui'
+import { type CanvasContact, createCanvasNodeInteraction } from '@molecule/app-canvas-logic'
+import { createWebDrag } from '@molecule/app-pointer-events-dom'
+import { getClassMap, type UIClassMap } from '@molecule/app-ui'
 
 import type { CanvasDragInfo, CanvasItemId, CanvasResizeInfo, Point, Size } from './types.js'
 
@@ -60,6 +61,7 @@ function readSurfaceZoom(el: Element | null): number {
     'size',
     'selected',
     'onSelect',
+    'onSelectContact',
     'onDrag',
     'onResize',
     'ariaLabel',
@@ -80,9 +82,7 @@ function readSurfaceZoom(el: Element | null): number {
     '[style.height]': 'heightPx()',
     '[style.touch-action]': "'none'",
     '(pointerdown)': 'onPointerDown($event)',
-    '(pointermove)': 'onPointerMove($event)',
     '(pointerup)': 'onPointerUp($event)',
-    '(pointercancel)': 'onPointerUp($event)',
   },
   template: `<ng-content></ng-content>
     @if (selected) {
@@ -90,6 +90,7 @@ function readSurfaceZoom(el: Element | null): number {
     }
     @if (onResize && size) {
       <div
+        #grip
         role="button"
         [attr.aria-label]="handleLabel()"
         [attr.data-mol-id]="handleMolId()"
@@ -100,14 +101,11 @@ function readSurfaceZoom(el: Element | null): number {
         [style.height]="'12px'"
         [style.cursor]="'se-resize'"
         [style.touch-action]="'none'"
-        (pointerdown)="onResizePointerDown($event)"
-        (pointermove)="onResizePointerMove($event)"
-        (pointerup)="onResizePointerUp($event)"
-        (pointercancel)="onResizePointerUp($event)"
+        (pointerdown)="onResizePointerDown($event, grip)"
       ></div>
     }`,
 })
-export class CanvasNode {
+export class CanvasNode implements OnDestroy {
   /** Optional id, surfaced on `data-canvas-node-id` and via `onSelect`. */
   id?: CanvasItemId
   /** Canvas-space top-left position of the node. */
@@ -118,6 +116,8 @@ export class CanvasNode {
   selected?: boolean
   /** Called when a press that never moved activates the node. */
   onSelect?: (id: CanvasItemId | undefined, e: PointerEvent) => void
+  /** Reports a stationary tap through the portable contact contract. */
+  onSelectContact?: (id: CanvasItemId | undefined, contact: CanvasContact) => void
   /** Called continuously during a drag gesture. */
   onDrag?: (info: CanvasDragInfo) => void
   /** Called continuously during a resize gesture from the SE corner. */
@@ -132,16 +132,30 @@ export class CanvasNode {
   /** This node's generated description id (React's `useId()`). */
   readonly descriptionId = `mol-canvas-node-${nextDescriptionId++}`
 
-  // Drag gesture state.
-  private dragPointerId: number | null = null
-  private dragLastScreen: { x: number; y: number } | null = null
-  private dragPosition: Point = { x: 0, y: 0 }
-  private movedDuringGesture = false
+  private readonly host = inject<ElementRef<HTMLDivElement>>(ElementRef)
+  private selectOnRelease = false
+  private readonly input = createCanvasNodeInteraction(() => ({
+    position: this.position ?? { x: 0, y: 0 },
+    size: this.size,
+    zoom: readSurfaceZoom(this.host.nativeElement),
+    select: (point) => {
+      this.selectOnRelease = true
+      queueMicrotask(() => {
+        this.selectOnRelease = false
+      })
+      this.onSelectContact?.(this.id, point)
+    },
+    move: this.onDrag,
+    resize: this.onResize,
+  }))
+  private readonly body = createWebDrag(this.input.body)
+  private readonly grip = createWebDrag(this.input.grip)
 
-  // Resize gesture state.
-  private resizePointerId: number | null = null
-  private resizeStartScreen: { x: number; y: number } | null = null
-  private resizeStartSize: Size | null = null
+  /** Cancels any gesture whose host is being destroyed. */
+  ngOnDestroy(): void {
+    this.body.cancel()
+    this.grip.cancel()
+  }
 
   /**
    * The current class map.
@@ -234,134 +248,32 @@ export class CanvasNode {
   }
 
   /**
-   * Starts a drag gesture (or a selection press) on the node body.
+   * Offers a node body press to the kit contact owner.
    *
-   * @param event - The pointer event.
+   * @param event - The genuine browser pointer event.
    */
   onPointerDown(event: PointerEvent): void {
-    // Block surface pan.
-    event.stopPropagation()
-    if (event.button !== 0 && event.pointerType === 'mouse') return
-    this.dragPointerId = event.pointerId
-    this.dragLastScreen = { x: event.clientX, y: event.clientY }
-    this.dragPosition = this.position ?? { x: 0, y: 0 }
-    this.movedDuringGesture = false
-    try {
-      ;(event.currentTarget as HTMLDivElement).setPointerCapture(event.pointerId)
-    } catch (_error) {
-      // setPointerCapture throws in jsdom; the drag still works without it.
-    }
+    this.body.start(this.host.nativeElement, event)
   }
 
   /**
-   * Reports each drag tick in canvas-space.
+   * Preserves the node's original browser pointer callback after an owned stationary release.
    *
-   * @param event - The pointer event.
-   */
-  onPointerMove(event: PointerEvent): void {
-    if (this.dragPointerId !== event.pointerId) return
-    const last = this.dragLastScreen
-    if (!last) return
-    const zoom = readSurfaceZoom(event.currentTarget as Element) || 1
-    const dx = (event.clientX - last.x) / zoom
-    const dy = (event.clientY - last.y) / zoom
-    if (dx === 0 && dy === 0) return
-    this.dragLastScreen = { x: event.clientX, y: event.clientY }
-    const next: Point = { x: this.dragPosition.x + dx, y: this.dragPosition.y + dy }
-    const start = !this.movedDuringGesture
-    this.movedDuringGesture = true
-    this.dragPosition = next
-    this.onDrag?.({ position: next, delta: { x: dx, y: dy }, start, end: false })
-  }
-
-  /**
-   * Ends the drag: reports the final delta, or selects the node when the
-   * gesture never moved.
-   *
-   * @param event - The pointer event.
+   * @param event - The genuine browser pointer release.
    */
   onPointerUp(event: PointerEvent): void {
-    if (this.dragPointerId !== event.pointerId) return
-    this.dragPointerId = null
-    this.dragLastScreen = null
-    try {
-      ;(event.currentTarget as HTMLDivElement).releasePointerCapture(event.pointerId)
-    } catch (_error) {
-      // releasePointerCapture throws in jsdom; capture was never held there.
-    }
-    if (this.movedDuringGesture) {
-      this.onDrag?.({ position: this.dragPosition, delta: { x: 0, y: 0 }, start: false, end: true })
-    } else {
-      this.onSelect?.(this.id, event)
-    }
-    this.movedDuringGesture = false
+    if (!this.selectOnRelease) return
+    this.selectOnRelease = false
+    this.onSelect?.(this.id, event)
   }
 
   /**
-   * Starts a resize gesture from the SE handle.
+   * Offers a grip press before the node body can start a drag.
    *
-   * @param event - The pointer event.
+   * @param event - The genuine browser pointer event.
+   * @param grip - The grip host.
    */
-  onResizePointerDown(event: PointerEvent): void {
-    event.stopPropagation()
-    const size = this.size
-    if (!this.onResize || !size) return
-    if (event.button !== 0 && event.pointerType === 'mouse') return
-    this.resizePointerId = event.pointerId
-    this.resizeStartScreen = { x: event.clientX, y: event.clientY }
-    this.resizeStartSize = { width: size.width, height: size.height }
-    try {
-      ;(event.currentTarget as HTMLDivElement).setPointerCapture(event.pointerId)
-    } catch (_error) {
-      // setPointerCapture throws in jsdom; the resize still works without it.
-    }
-  }
-
-  /**
-   * Reports each resize tick in canvas-space.
-   *
-   * @param event - The pointer event.
-   */
-  onResizePointerMove(event: PointerEvent): void {
-    if (this.resizePointerId !== event.pointerId) return
-    if (!this.onResize) return
-    const start = this.resizeStartScreen
-    const startSize = this.resizeStartSize
-    if (!start || !startSize) return
-    const zoom = readSurfaceZoom(event.currentTarget as Element) || 1
-    const dx = (event.clientX - start.x) / zoom
-    const dy = (event.clientY - start.y) / zoom
-    this.onResize({
-      position: this.position ?? { x: 0, y: 0 },
-      size: {
-        width: Math.max(0, startSize.width + dx),
-        height: Math.max(0, startSize.height + dy),
-      },
-      end: false,
-    })
-  }
-
-  /**
-   * Ends the resize gesture.
-   *
-   * @param event - The pointer event.
-   */
-  onResizePointerUp(event: PointerEvent): void {
-    if (this.resizePointerId !== event.pointerId) return
-    this.resizePointerId = null
-    const startSize = this.resizeStartSize
-    this.resizeStartScreen = null
-    this.resizeStartSize = null
-    try {
-      ;(event.currentTarget as HTMLDivElement).releasePointerCapture(event.pointerId)
-    } catch (_error) {
-      // releasePointerCapture throws in jsdom; capture was never held there.
-    }
-    if (this.onResize && startSize)
-      this.onResize({
-        position: this.position ?? { x: 0, y: 0 },
-        size: this.size ?? startSize,
-        end: true,
-      })
+  onResizePointerDown(event: PointerEvent, grip: HTMLDivElement): void {
+    this.grip.start(grip, event)
   }
 }

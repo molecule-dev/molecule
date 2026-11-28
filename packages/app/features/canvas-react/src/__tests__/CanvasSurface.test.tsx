@@ -161,6 +161,7 @@ describe('<CanvasSurface>', () => {
       pointerId: 1,
       button: 0,
       pointerType: 'mouse',
+      isPrimary: true,
       clientX: 100,
       clientY: 100,
     })
@@ -181,7 +182,7 @@ describe('<CanvasSurface>', () => {
       </Wrap>,
     )
     const root = container.querySelector('[data-mol-id="canvas-surface"]')!
-    fireEvent.pointerDown(root, { pointerId: 1, button: 0, pointerType: 'mouse' })
+    fireEvent.pointerDown(root, { pointerId: 1, button: 0, pointerType: 'mouse', isPrimary: true })
     expect(onBg).toHaveBeenCalledTimes(1)
   })
 })

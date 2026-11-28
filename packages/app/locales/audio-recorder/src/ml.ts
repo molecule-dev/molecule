@@ -3,6 +3,9 @@ import type { AudioRecorderTranslations } from './types.js'
 /** AudioRecorder translations for ml. */
 export const ml: Partial<AudioRecorderTranslations> = {
   'audioRecorder.unsupported': 'ഈ ബ്രൗസറിൽ ഓഡിയോ റെക്കോർഡിംഗ് പിന്തുണയ്ക്കുന്നില്ല.',
+  'audioRecorder.unsupportedDevice': 'ഈ ഉപകരണത്തിൽ ഓഡിയോ റെക്കോർഡിംഗ് പിന്തുണയ്ക്കുന്നില്ല.',
+  'audioRecorder.missingProvider':
+    'setupProviders()-ൽ ഓഡിയോ റെക്കോർഡിംഗ് ക്രമീകരിക്കുക. {{bond}}-ൽ നിന്ന് provider ഇറക്കുമതി ചെയ്യുക, setupProviders()-ൽ {{core}}-ൽ നിന്ന് setProvider(provider) വിളിക്കുക.',
   'audioRecorder.error': 'റെക്കോർഡിംഗ് പരാജയപ്പെട്ടു. വീണ്ടും ശ്രമിക്കുക.',
   'audioRecorder.permissionDenied':
     'മൈക്രോഫോൺ അനുമതി നിരസിച്ചു. ആക്‌സസ് അനുവദിച്ച് വീണ്ടും ശ്രമിക്കുക.',

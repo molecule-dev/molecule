@@ -9,4 +9,6 @@ export const zu: Partial<VideoPlayerTranslations> = {
   'video.unmute': 'Vula isandi',
   'video.fullscreen': 'Isikrini esigcwele',
   'video.captions': 'Izihloko ezingaphansi',
+  'video.error.missingProvider':
+    'Xhuma umhlinzeki wevidiyo ku-setupProviders() ngaphambi kokubonisa i-VideoPlayer. Ku-Expo, sebenzisa i-@molecule/app-video-expo ne-setProvider evela ku-@molecule/app-video.',
 }

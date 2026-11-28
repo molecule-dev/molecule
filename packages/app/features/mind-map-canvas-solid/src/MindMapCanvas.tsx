@@ -9,6 +9,7 @@
 
 import { type Component, createEffect, createMemo, createSignal, For, Show } from 'solid-js'
 
+import { createCanvasInteraction } from '@molecule/app-canvas-logic'
 import {
   CanvasEdge,
   type CanvasItemId,
@@ -74,6 +75,7 @@ export const MindMapCanvas: Component<MindMapCanvasProps> = (props) => {
   // Internal mirror used in uncontrolled mode (React's `useState`): the
   // initial props are read once, at mount.
   const [internalRoot, setInternalRoot] = createSignal<MindMapNode>(props.root)
+  const edit = createCanvasInteraction<string>()
   const [editingId, setEditingId] = createSignal<string | null>(null)
   const [editingDraft, setEditingDraft] = createSignal('')
 
@@ -134,6 +136,9 @@ export const MindMapCanvas: Component<MindMapCanvasProps> = (props) => {
    */
   const beginEdit = (node: MindMapNode, e: Event): void => {
     e.stopPropagation()
+    if (edit.active === node.id) return
+    edit.take()
+    if (!edit.begin(node.id)) return
     setEditingId(node.id)
     setEditingDraft(node.text)
   }
@@ -143,8 +148,8 @@ export const MindMapCanvas: Component<MindMapCanvasProps> = (props) => {
    * `commit`) and exit edit mode.
    */
   const commitEdit = (): void => {
-    if (editingId() == null) return
-    const id = editingId()!
+    const id = edit.take()
+    if (id === undefined) return
     const text = editingDraft()
     setEditingId(null)
     setEditingDraft('')
@@ -154,6 +159,7 @@ export const MindMapCanvas: Component<MindMapCanvasProps> = (props) => {
 
   /** Cancel edit mode without committing. */
   const cancelEdit = (): void => {
+    edit.take()
     setEditingId(null)
     setEditingDraft('')
   }
@@ -165,6 +171,7 @@ export const MindMapCanvas: Component<MindMapCanvasProps> = (props) => {
    * @param e - Keyboard event from the input.
    */
   const onEditKeyDown = (e: KeyboardEvent): void => {
+    if (e.isComposing) return
     if (e.key === 'Enter') {
       e.preventDefault()
       commitEdit()
@@ -189,6 +196,7 @@ export const MindMapCanvas: Component<MindMapCanvasProps> = (props) => {
       <CanvasSurface
         width={dims().width}
         height={dims().height}
+        initialViewport={props.initialViewport}
         ariaLabel={t('mindMap.aria.canvas', {}, { defaultValue: 'Mind map canvas' })}
       >
         {/* Compute edge endpoints by reading positions; edges connect
@@ -256,9 +264,7 @@ export const MindMapCanvas: Component<MindMapCanvasProps> = (props) => {
                       )}
                       style={bodyStyle()}
                       onDblClick={(e: MouseEvent) => {
-                        e.stopPropagation()
-                        setEditingId(node.id)
-                        setEditingDraft(node.text)
+                        beginEdit(node, e)
                       }}
                     >
                       <Show

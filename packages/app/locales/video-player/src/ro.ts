@@ -9,4 +9,6 @@ export const ro: Partial<VideoPlayerTranslations> = {
   'video.unmute': 'Activare sunet',
   'video.fullscreen': 'Ecran complet',
   'video.captions': 'Subtitrări',
+  'video.error.missingProvider':
+    'Asociați un furnizor video în setupProviders() înainte de a randa VideoPlayer. Pentru Expo, utilizați @molecule/app-video-expo cu setProvider din @molecule/app-video.',
 }

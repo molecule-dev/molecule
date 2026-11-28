@@ -16,6 +16,7 @@ import type {
   CopilotEventHandler,
   CopilotSuggestion,
 } from '@molecule/app-ai-copilot'
+import { decodeStreamingBody, fetchStream } from '@molecule/app-http/streaming'
 import { t } from '@molecule/app-i18n'
 
 import type { DefaultCopilotConfig } from './types.js'
@@ -62,7 +63,7 @@ export class DefaultCopilotProvider implements AICopilotProvider {
     const url = `${this.config.baseUrl ?? ''}${config.endpoint}`
 
     try {
-      const response = await fetch(url, {
+      const response = await fetchStream(url, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -120,15 +121,10 @@ export class DefaultCopilotProvider implements AICopilotProvider {
         return
       }
 
-      const reader = response.body.getReader()
-      const decoder = new TextDecoder()
       let buffer = ''
 
-      while (true) {
-        const { done, value } = await reader.read()
-        if (done) break
-
-        buffer += decoder.decode(value, { stream: true })
+      for await (const chunk of decodeStreamingBody(response.body)) {
+        buffer += chunk
         const lines = buffer.split('\n')
         buffer = lines.pop() ?? ''
 
@@ -162,7 +158,7 @@ export class DefaultCopilotProvider implements AICopilotProvider {
         }
       }
     } catch (err) {
-      if (err instanceof Error && err.name === 'AbortError') {
+      if (signal.aborted || (err instanceof Error && err.name === 'AbortError')) {
         return
       }
       const message =

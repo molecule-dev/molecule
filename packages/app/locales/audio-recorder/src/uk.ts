@@ -6,6 +6,9 @@ export const uk: Partial<AudioRecorderTranslations> = {
   'audioRecorder.resume': 'Відновити',
   'audioRecorder.statusPaused': 'Призупинено',
   'audioRecorder.unsupported': 'Запис аудіо не підтримується в цьому браузері',
+  'audioRecorder.unsupportedDevice': 'Запис аудіо не підтримується на цьому пристрої',
+  'audioRecorder.missingProvider':
+    'Налаштуйте запис аудіо в setupProviders(). Імпортуйте provider з {{bond}} та викличте setProvider(provider) з {{core}} у setupProviders().',
   'audioRecorder.error': 'Запис не вдалося. Спробуйте ще раз.',
   'audioRecorder.permissionDenied':
     'Доступ до мікрофона відхилено. Надайте доступ і спробуйте ще раз.',

@@ -9,4 +9,6 @@ export const sw: Partial<VideoPlayerTranslations> = {
   'video.unmute': 'Washa sauti',
   'video.fullscreen': 'Skrini kamili',
   'video.captions': 'Manukuu',
+  'video.error.missingProvider':
+    'Unganisha mtoa huduma wa video katika setupProviders() kabla ya kuonyesha VideoPlayer. Kwa Expo, tumia @molecule/app-video-expo pamoja na setProvider kutoka @molecule/app-video.',
 }

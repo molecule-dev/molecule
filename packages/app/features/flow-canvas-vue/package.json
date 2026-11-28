@@ -44,8 +44,12 @@
   "publishConfig": {
     "access": "public"
   },
+  "dependencies": {
+    "@molecule/app-canvas-logic": "1.0.0",
+    "@molecule/app-pointer-events-dom": "1.2.0"
+  },
   "peerDependencies": {
-    "@molecule/app-ui": "^1.0.1",
+    "@molecule/app-ui": "^1.17.0",
     "@molecule/app-ui-vue": "^1.1.0",
     "@molecule/app-vue": "^3.13.0 || ^4.0.0",
     "vue": "^3.5.0"

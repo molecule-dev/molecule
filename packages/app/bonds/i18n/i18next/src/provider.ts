@@ -7,7 +7,11 @@
  * @module
  */
 
-import i18next, { type i18n as I18nInstance, type InitOptions } from 'i18next'
+import i18next, {
+  type i18n as I18nInstance,
+  type InitOptions,
+  type LanguageDetectorModule,
+} from 'i18next'
 import LanguageDetector from 'i18next-browser-languagedetector'
 
 import type { TranslateOptions } from '@molecule/app-i18n'
@@ -60,9 +64,15 @@ const changesText = (target: Translations, source: Translations): boolean =>
       : current !== next
   })
 
+/** Hermes exposes the device's locale through Intl, while React Native has no browser URL. */
+const deviceLanguageDetector: LanguageDetectorModule = {
+  type: 'languageDetector',
+  detect: () => new Intl.DateTimeFormat().resolvedOptions().locale,
+}
+
 /**
  * Creates a framework-agnostic i18n provider backed by i18next. Supports eager and lazy-loaded
- * locale translations, browser language detection, custom plugins, and Intl-based number/date/list formatting.
+ * locale translations, language detection, custom plugins, and Intl-based number/date/list formatting.
  * @param config - i18next provider configuration including `defaultLocale`, `locales` (with optional `loader` for lazy loading), `detection` flag, `debug`, `plugins`, and raw `i18nextOptions`.
  * @returns An `I18nProvider` with translation, formatting, locale management methods, plus the underlying `i18n` instance and `initialize()` function.
  */
@@ -234,8 +244,13 @@ export const createI18nextProvider = (
       ...i18nextOptions,
     }
 
-    // Add language detector if enabled
-    if (detection) {
+    const onDevice =
+      typeof navigator !== 'undefined' &&
+      navigator.product === 'ReactNative' &&
+      typeof document === 'undefined'
+    if (detection && onDevice) {
+      i18n.use(deviceLanguageDetector)
+    } else if (detection) {
       i18n.use(LanguageDetector)
       // Default: detect from querystring and navigator only, no caching.
       // Users can explicitly enable localStorage caching via detectionOptions.

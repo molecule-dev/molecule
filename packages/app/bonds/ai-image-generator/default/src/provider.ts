@@ -15,6 +15,11 @@ import type {
   ImageGenerationEventHandler,
   ImageGenerationRequest,
 } from '@molecule/app-ai-image-generator'
+import {
+  decodeStreamingBody,
+  fetchStream,
+  type StreamingResponse,
+} from '@molecule/app-http/streaming'
 import { t } from '@molecule/app-i18n'
 
 import type { HttpImageGeneratorConfig } from './types.js'
@@ -101,7 +106,7 @@ export class HttpImageGeneratorProvider implements AIImageGeneratorProvider {
     const { width, height } = parseSize(request.size)
 
     try {
-      const response = await fetch(url, {
+      const response = await fetchStream(url, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -158,7 +163,7 @@ export class HttpImageGeneratorProvider implements AIImageGeneratorProvider {
       // Plain JSON response — single batch of images
       return await this.handleJsonResponse(response, onEvent, width, height)
     } catch (err) {
-      if (err instanceof Error && err.name === 'AbortError') {
+      if (signal.aborted || (err instanceof Error && err.name === 'AbortError')) {
         return []
       }
       const message =
@@ -186,7 +191,7 @@ export class HttpImageGeneratorProvider implements AIImageGeneratorProvider {
    * @returns The collected generated images.
    */
   private async handleStreamResponse(
-    response: Response,
+    response: StreamingResponse,
     onEvent: ImageGenerationEventHandler,
     controller: AbortController,
     signal: AbortSignal,
@@ -201,16 +206,11 @@ export class HttpImageGeneratorProvider implements AIImageGeneratorProvider {
       return []
     }
 
-    const reader = response.body.getReader()
-    const decoder = new TextDecoder()
     let buffer = ''
     const images: GeneratedImage[] = []
 
-    while (true) {
-      const { done, value } = await reader.read()
-      if (done) break
-
-      buffer += decoder.decode(value, { stream: true })
+    for await (const chunk of decodeStreamingBody(response.body)) {
+      buffer += chunk
       const lines = buffer.split('\n')
       buffer = lines.pop() ?? ''
 
@@ -270,7 +270,7 @@ export class HttpImageGeneratorProvider implements AIImageGeneratorProvider {
    * @returns The generated images.
    */
   private async handleJsonResponse(
-    response: Response,
+    response: StreamingResponse,
     onEvent: ImageGenerationEventHandler,
     width: number,
     height: number,

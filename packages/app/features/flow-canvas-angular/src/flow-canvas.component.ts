@@ -13,6 +13,7 @@ import {
   Component,
   ElementRef,
   inject,
+  type OnChanges,
   type OnDestroy,
   type OnInit,
   type Renderer2,
@@ -30,46 +31,35 @@ import {
   usePlacement,
   useTranslation,
 } from '@molecule/app-angular'
-import { getClassMap, type UIClassMap } from '@molecule/app-ui'
+import {
+  createFlowInteraction,
+  DEFAULT_FLOW_VIEWPORT,
+  FLOW_EDGE_HIT_WIDTH,
+  type FlowConnection,
+} from '@molecule/app-canvas-logic/flow'
+import {
+  bindWebDrag,
+  markPressTarget,
+  setDragPassthrough,
+  type WebDragBinding,
+} from '@molecule/app-pointer-events-dom'
+import { type ElementDragProps, getClassMap, type UIClassMap } from '@molecule/app-ui'
 
 import {
-  addEdge,
   bezierPath,
-  clientToWorld,
   DEFAULT_NODE_HEIGHT,
   DEFAULT_NODE_WIDTH,
   defaultSourcePort,
   defaultTargetPort,
-  removeEdge,
-  removeNode,
-  translateNode,
 } from './geometry.js'
 import type {
   FlowChange,
   FlowEdge,
   FlowNode,
   FlowNodeRenderers,
-  FlowPoint,
   FlowSelection,
   FlowViewport,
 } from './types.js'
-
-/** The viewport the canvas starts with when `initialViewport` is unset. */
-const DEFAULT_VIEWPORT: FlowViewport = { x: 0, y: 0, zoom: 1 }
-
-/**
- * A connection being drawn from a source handle.
- *
- * @module
- */
-interface PendingConnection {
-  /** The source node the drag started from. */
-  sourceId: string
-  /** Optional source handle id. */
-  sourceHandle?: string
-  /** The pointer position in world coordinates. */
-  pointer: FlowPoint
-}
 
 /** One edge's rendered geometry. */
 interface RenderableEdge {
@@ -138,15 +128,11 @@ let canvasInstances = 0
     '[style.touch-action]': '"none"',
     '[style.width]': '"100%"',
     '[style.height]': '"100%"',
-    '(pointerdown)': 'canvasPointerDown($event)',
-    '(pointermove)': 'canvasPointerMove($event)',
-    '(pointerup)': 'canvasPointerUp($event)',
-    '(wheel)': 'wheel($event)',
   },
   // prettier-ignore
-  template: `@if (showGridValue()) {<div aria-hidden="true" data-mol-id="flow-canvas-grid" [style.position]="'absolute'" [style.inset]="'0px'" [style.background-image]="'radial-gradient(circle, rgba(127,127,127,0.35) 1px, transparent 1px)'" [style.background-size]="gridSize()" [style.background-position]="gridPosition()" [style.pointer-events]="'none'"></div>}<div data-mol-id="flow-canvas-world" [style.transform]="worldTransform()" [style.transform-origin]="'0 0'" [style.position]="'absolute'" [style.inset]="'0px'"><svg aria-hidden="true" data-mol-id="flow-canvas-edges" width="100%" height="100%" [style.position]="'absolute'" [style.inset]="'0px'" [style.overflow]="'visible'" [style.pointer-events]="'none'">@for (item of renderableEdges(); track item.edge.id) {<g><path [attr.d]="item.d" [attr.data-mol-id]="'flow-canvas-edge-hit-' + item.edge.id" fill="none" stroke="transparent" stroke-width="14" [style.pointer-events]="'stroke'" [style.cursor]="'pointer'" (click)="edgeClick($event, item.edge)"></path><path [attr.d]="item.d" [attr.data-mol-id]="'flow-canvas-edge-' + item.edge.id" [attr.data-selected]="item.selected ? 'true' : 'false'" fill="none" stroke="currentColor" [attr.stroke-width]="item.selected ? 2.5 : 1.5" [attr.opacity]="item.selected ? 1 : 0.6" [style.pointer-events]="'none'"></path></g>}@if (pendingPath(); as pendingD) {<path [attr.d]="pendingD" data-mol-id="flow-canvas-pending-edge" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="4 4" opacity="0.7" [style.pointer-events]="'none'"></path>}</svg>@for (node of nodeList(); track node.id; let i = $index) {<div role="group" [attr.data-mol-id]="'flow-canvas-node-' + node.id" [attr.data-selected]="isNodeSelected(node) ? 'true' : 'false'" [attr.data-node-type]="node.type" [class]="nodeClasses(node)" (pointerdown)="nodePointerDown($event, node)" (pointermove)="nodePointerMove($event)" (pointerup)="nodePointerUp($event, node)" [style.position]="'absolute'" [style.transform]="nodeTransform(node)" [style.width.px]="nodeWidth(node)" [style.height.px]="nodeHeight(node)"><button type="button" [attr.data-mol-id]="'flow-canvas-node-select-' + node.id" [attr.aria-label]="selectButtonName(node, i)" [attr.aria-labelledby]="selectButtonLabel(node, i)" (click)="selectClick($event, node)" [class]="selectClasses()" [style.background]="'transparent'" [style.border]="'none'" [style.padding]="'0px'"></button><div [attr.id]="contentId(i)" [class]="relativeClass()" [style.width]="'100%'" [style.height]="'100%'">@if (rendererFor(node); as nodeTpl) {<ng-container [ngTemplateOutlet]="nodeTpl" [ngTemplateOutletContext]="rendererContext(node)" />} @else {<ng-container [molSlotCopy]="fallbackChildren()" />}</div><div role="button" [attr.aria-label]="handleLabel()" [attr.data-mol-id]="'flow-canvas-node-handle-' + node.id" (pointerdown)="handlePointerDown($event, node)" [style.position]="'absolute'" [style.right]="'-6px'" [style.top]="'50%'" [style.width]="'12px'" [style.height]="'12px'" [style.margin-top]="'-6px'" [style.border-radius]="'50%'" [style.background]="'currentColor'" [style.cursor]="'crosshair'"></div></div>}<div #childSlot [style.display]="'none'"><ng-content></ng-content></div></div>`,
+  template: `@if (showGridValue()) {<div aria-hidden="true" data-mol-id="flow-canvas-grid" [style.position]="'absolute'" [style.inset]="'0px'" [style.background-image]="'radial-gradient(circle, rgba(127,127,127,0.35) 1px, transparent 1px)'" [style.background-size]="gridSize()" [style.background-position]="gridPosition()" [style.pointer-events]="'none'"></div>}<div data-mol-id="flow-canvas-world" [style.transform]="worldTransform()" [style.transform-origin]="'0 0'" [style.position]="'absolute'" [style.inset]="'0px'"><svg aria-hidden="true" data-mol-id="flow-canvas-edges" width="100%" height="100%" [style.position]="'absolute'" [style.inset]="'0px'" [style.overflow]="'visible'" [style.pointer-events]="'none'">@for (item of renderableEdges(); track item.edge.id) {<g><path [attr.d]="item.d" [attr.data-mol-id]="'flow-canvas-edge-hit-' + item.edge.id" fill="none" stroke="transparent" [attr.stroke-width]="edgeHitWidth" [style.pointer-events]="'stroke'" [style.cursor]="'pointer'" (click)="edgeClick($event, item.edge)"></path><path [attr.d]="item.d" [attr.data-mol-id]="'flow-canvas-edge-' + item.edge.id" [attr.data-selected]="item.selected ? 'true' : 'false'" fill="none" stroke="currentColor" [attr.stroke-width]="item.selected ? 2.5 : 1.5" [attr.opacity]="item.selected ? 1 : 0.6" [style.pointer-events]="'none'"></path></g>}@if (pendingPath(); as pendingD) {<path [attr.d]="pendingD" data-mol-id="flow-canvas-pending-edge" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="4 4" opacity="0.7" [style.pointer-events]="'none'"></path>}</svg>@for (node of nodeList(); track node.id; let i = $index) {<div role="group" [attr.data-mol-id]="'flow-canvas-node-' + node.id" [attr.data-selected]="isNodeSelected(node) ? 'true' : 'false'" [attr.data-node-type]="node.type" [class]="nodeClasses(node)" [style.position]="'absolute'" [style.transform]="nodeTransform(node)" [style.width.px]="nodeWidth(node)" [style.height.px]="nodeHeight(node)"><button type="button" [attr.data-mol-id]="'flow-canvas-node-select-' + node.id" [attr.aria-label]="selectButtonName(node, i)" [attr.aria-labelledby]="selectButtonLabel(node, i)" (click)="selectClick($event, node)" [class]="selectClasses()" [style.background]="'transparent'" [style.border]="'none'" [style.padding]="'0px'"></button><div [attr.id]="contentId(i)" [class]="relativeClass()" [style.width]="'100%'" [style.height]="'100%'">@if (rendererFor(node); as nodeTpl) {<ng-container [ngTemplateOutlet]="nodeTpl" [ngTemplateOutletContext]="rendererContext(node)" />} @else {<ng-container [molSlotCopy]="fallbackChildren()" />}</div><div role="button" [attr.aria-label]="handleLabel()" [attr.data-mol-id]="'flow-canvas-node-handle-' + node.id" [style.position]="'absolute'" [style.right]="'-6px'" [style.top]="'50%'" [style.width]="'12px'" [style.height]="'12px'" [style.margin-top]="'-6px'" [style.border-radius]="'50%'" [style.background]="'currentColor'" [style.cursor]="'crosshair'"></div></div>}<div #childSlot [style.display]="'none'"><ng-content></ng-content></div></div>`,
 })
-export class FlowCanvas implements OnInit, OnDestroy {
+export class FlowCanvas implements OnInit, OnChanges, OnDestroy {
   /** Nodes (controlled) or initial nodes (uncontrolled). */
   nodes?: FlowNode[]
   /** Edges (controlled) or initial edges (uncontrolled). */
@@ -181,17 +167,13 @@ export class FlowCanvas implements OnInit, OnDestroy {
   /** Current selection. */
   private selection: FlowSelection = { nodeIds: [], edgeIds: [] }
   /** Current pan + zoom. */
-  private viewport: FlowViewport = DEFAULT_VIEWPORT
+  private viewport: FlowViewport = DEFAULT_FLOW_VIEWPORT
   /** The connection being drawn, if any. */
-  private pendingConnection: PendingConnection | null = null
-  // The stamp of the last edge this canvas drew: the epoch ms, moved past the
-  // previous stamp so two edges drawn in one millisecond still get distinct ids.
-  private lastEdgeStamp = 0
+  private pendingConnection: FlowConnection | null = null
+  /** Shared width of the invisible hit stroke. */
+  readonly edgeHitWidth = FLOW_EDGE_HIT_WIDTH
 
-  /** The node drag in progress. */
-  private drag: { id: string; pointerId: number; lastWorld: FlowPoint } | null = null
-  /** The pan in progress. */
-  private pan: { pointerId: number; startClient: FlowPoint; startVp: FlowViewport } | null = null
+  private gesture?: WebDragBinding
 
   /** The projected children, rendered in every node that has no renderer. */
   readonly fallbackChildren = signal<readonly Node[]>([])
@@ -210,6 +192,42 @@ export class FlowCanvas implements OnInit, OnDestroy {
   private readonly renderer: Renderer2 = inject(RendererFactory2).createRenderer(null, null)
   /** The window keydown listener, so it can be removed on destroy. */
   private readonly onKeyDown = (event: KeyboardEvent): void => this.handleKeyDown(event)
+  private view: Window | null = null
+
+  private readonly interaction = createFlowInteraction(() => ({
+    nodes: this.nodeList(),
+    edges: this.edgeList(),
+    selection: this.selection,
+    viewport: this.viewport,
+    disablePan: this.disablePan,
+    disableZoom: this.disableZoom,
+    commit: (next) => {
+      this.commit(next)
+      this.cdr.markForCheck()
+    },
+    select: (next) => {
+      this.setSelectionAndNotify(next)
+      this.cdr.markForCheck()
+    },
+    onNodeClick: this.onNodeClick,
+    onEdgeClick: this.onEdgeClick,
+    updateViewport: (next) => {
+      this.viewport = next
+      this.cdr.markForCheck()
+    },
+    preview: (next) => {
+      this.pendingConnection = next
+      this.cdr.markForCheck()
+    },
+  }))
+
+  /** Returns the current portable drag and focal zoom handlers. */
+  private gestureOptions(): ElementDragProps {
+    return {
+      drag: this.interaction,
+      zoom: this.disableZoom ? undefined : { wheel: 'all', onZoom: this.interaction.onZoom },
+    }
+  }
 
   /**
    * Reactive translation, read in the injection context. Its `t` reads the
@@ -225,13 +243,22 @@ export class FlowCanvas implements OnInit, OnDestroy {
   ngOnInit(): void {
     this.internalNodes = this.nodes ?? []
     this.internalEdges = this.edges ?? []
-    this.viewport = this.initialViewport ?? DEFAULT_VIEWPORT
-    window.addEventListener('keydown', this.onKeyDown)
+    this.viewport = this.initialViewport ?? DEFAULT_FLOW_VIEWPORT
+    const host = this.host.nativeElement
+    this.gesture = bindWebDrag(host, this.gestureOptions())
+    this.view = host.ownerDocument.defaultView
+    this.view?.addEventListener('keydown', this.onKeyDown)
   }
 
-  /** Removes the window keydown listener. */
+  /** Updates the gesture when its wheel and pinch settings change. */
+  ngOnChanges(): void {
+    this.gesture?.update(this.gestureOptions())
+  }
+
+  /** Releases the element gesture and global shortcut. */
   ngOnDestroy(): void {
-    window.removeEventListener('keydown', this.onKeyDown)
+    this.gesture?.destroy()
+    this.view?.removeEventListener('keydown', this.onKeyDown)
   }
 
   /**
@@ -504,32 +531,22 @@ export class FlowCanvas implements OnInit, OnDestroy {
   }
 
   /**
-   * Selects a single node and surfaces the node-click callback.
-   * @param node - The node to select.
-   */
-  selectNode(node: FlowNode): void {
-    this.setSelectionAndNotify({ nodeIds: [node.id], edgeIds: [] })
-    this.onNodeClick?.(node)
-  }
-
-  /**
-   * Selects a node from the keyboard-activated select button (React's `detail === 0` path).
+   * Selects a node from the keyboard-activated select button.
    * @param event - The click event.
    * @param node - The node.
    */
   selectClick(event: MouseEvent, node: FlowNode): void {
-    if (event.detail === 0) this.selectNode(node)
+    if (event.detail === 0) this.interaction.selectNode(node)
   }
 
   /**
-   * Selects an edge (single-edge selection on click).
+   * Selects an edge from non-pointer activation. Direct contact is resolved by geometry.
    * @param event - The click event.
    * @param edge - The clicked edge.
    */
   edgeClick(event: MouseEvent, edge: FlowEdge): void {
     event.stopPropagation()
-    this.setSelectionAndNotify({ nodeIds: [], edgeIds: [edge.id] })
-    this.onEdgeClick?.(edge)
+    this.interaction.selectEdge(edge)
   }
 
   /**
@@ -537,212 +554,14 @@ export class FlowCanvas implements OnInit, OnDestroy {
    * @param event - Native keyboard event.
    */
   handleKeyDown(event: KeyboardEvent): void {
-    if (this.disableDeleteShortcut) return
-    if (event.key !== 'Backspace' && event.key !== 'Delete') return
-    const target = event.target as HTMLElement | null
-    // Don't steal text-editing keystrokes.
-    if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return
-    if (target && target.isContentEditable) return
-    if (this.selection.nodeIds.length === 0 && this.selection.edgeIds.length === 0) return
-    let nextNodes = this.nodeList()
-    let nextEdges = this.edgeList()
-    for (const id of this.selection.nodeIds) {
-      const pruned = removeNode(nextNodes, nextEdges, id)
-      nextNodes = pruned.nodes
-      nextEdges = pruned.edges
-    }
-    for (const id of this.selection.edgeIds) nextEdges = removeEdge(nextEdges, id)
-    this.commit({ nodes: nextNodes, edges: nextEdges })
-    this.setSelectionAndNotify({ nodeIds: [], edgeIds: [] })
-    this.cdr.markForCheck()
-  }
-
-  /**
-   * Begins a node drag.
-   * @param event - Pointer-down event on the node body.
-   * @param node - The node being dragged.
-   */
-  nodePointerDown(event: PointerEvent, node: FlowNode): void {
-    if (event.button !== 0) return
-    event.stopPropagation()
-    const rect = this.host.nativeElement.getBoundingClientRect()
-    if (!rect) return
-    const world = clientToWorld(event.clientX, event.clientY, rect, this.viewport)
-    this.drag = { id: node.id, pointerId: event.pointerId, lastWorld: world }
-    try {
-      ;(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId)
-    } catch (_error) {
-      // Safe to ignore: setPointerCapture is unsupported in jsdom and very old
-      // browsers; dragging still works, just without implicit pointer capture.
-    }
-    this.selectNode(node)
-  }
-
-  /**
-   * Translates the dragged node by the world-space delta since the last frame.
-   * @param event - Pointer-move event.
-   */
-  nodePointerMove(event: PointerEvent): void {
-    const current = this.drag
-    if (!current || current.pointerId !== event.pointerId) return
-    const rect = this.host.nativeElement.getBoundingClientRect()
-    if (!rect) return
-    const world = clientToWorld(event.clientX, event.clientY, rect, this.viewport)
-    const dx = world.x - current.lastWorld.x
-    const dy = world.y - current.lastWorld.y
-    if (dx === 0 && dy === 0) return
-    current.lastWorld = world
-    this.commit({
-      nodes: translateNode(this.nodeList(), current.id, dx, dy),
-      edges: this.edgeList(),
-    })
-  }
-
-  /**
-   * Ends a drag and completes a pending connection over a target node.
-   * @param event - Pointer-up event.
-   * @param node - The node the pointer was released over.
-   */
-  nodePointerUp(event: PointerEvent, node: FlowNode): void {
-    if (this.drag?.pointerId === event.pointerId) {
-      try {
-        ;(event.currentTarget as HTMLElement).releasePointerCapture(event.pointerId)
-      } catch (_error) {
-        // Safe to ignore: releasePointerCapture may throw in jsdom or if
-        // the pointer was never captured (e.g. drag started outside window).
-      }
-      this.drag = null
-    }
-    const pending = this.pendingConnection
-    if (pending && pending.sourceId !== node.id) this.completeConnection(node)
-  }
-
-  /**
-   * Begins a viewport pan on empty canvas space.
-   * @param event - Pointer-down event on the root.
-   */
-  canvasPointerDown(event: PointerEvent): void {
-    if (this.disablePan) return
-    if (event.button !== 0) return
-    if (event.target !== this.host.nativeElement) return
-    this.pan = {
-      pointerId: event.pointerId,
-      startClient: { x: event.clientX, y: event.clientY },
-      startVp: this.viewport,
-    }
-    try {
-      this.host.nativeElement.setPointerCapture(event.pointerId)
-    } catch (_error) {
-      // Safe to ignore: setPointerCapture is unsupported in jsdom and very old
-      // browsers; panning still works, just without implicit pointer capture.
-    }
-    this.setSelectionAndNotify({ nodeIds: [], edgeIds: [] })
-  }
-
-  /**
-   * Pans the viewport, or updates the pending-connection pointer.
-   * @param event - Pointer-move event.
-   */
-  canvasPointerMove(event: PointerEvent): void {
-    const pending = this.pendingConnection
-    if (pending) {
-      const rect = this.host.nativeElement.getBoundingClientRect()
-      if (!rect) return
-      const world = clientToWorld(event.clientX, event.clientY, rect, this.viewport)
-      this.pendingConnection = { ...pending, pointer: world }
+    if (this.disableDeleteShortcut || (event.key !== 'Backspace' && event.key !== 'Delete')) return
+    const target = event.target
+    if (
+      target instanceof HTMLElement &&
+      (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)
+    )
       return
-    }
-    const current = this.pan
-    if (!current || current.pointerId !== event.pointerId) return
-    const dx = event.clientX - current.startClient.x
-    const dy = event.clientY - current.startClient.y
-    this.viewport = { ...current.startVp, x: current.startVp.x + dx, y: current.startVp.y + dy }
-  }
-
-  /**
-   * Finishes a pan or cancels a pending connection.
-   * @param event - Pointer-up event.
-   */
-  canvasPointerUp(event: PointerEvent): void {
-    if (this.pan?.pointerId === event.pointerId) {
-      try {
-        this.host.nativeElement.releasePointerCapture(event.pointerId)
-      } catch (_error) {
-        // Safe to ignore: releasePointerCapture may throw in jsdom or if the
-        // pointer was never captured (e.g. pan started outside window).
-      }
-      this.pan = null
-    }
-    if (this.pendingConnection) {
-      // No target node was hit → cancel.
-      this.pendingConnection = null
-    }
-  }
-
-  /**
-   * Anchored zoom around the cursor.
-   * @param event - Wheel event.
-   */
-  wheel(event: WheelEvent): void {
-    if (this.disableZoom) return
-    event.preventDefault()
-    const rect = this.host.nativeElement.getBoundingClientRect()
-    if (!rect) return
-    const factor = Math.exp(-event.deltaY * 0.001)
-    const nextZoom = Math.max(0.2, Math.min(4, this.viewport.zoom * factor))
-    const cx = event.clientX - rect.left
-    const cy = event.clientY - rect.top
-    const wx = (cx - this.viewport.x) / this.viewport.zoom
-    const wy = (cy - this.viewport.y) / this.viewport.zoom
-    this.viewport = {
-      x: cx - wx * nextZoom,
-      y: cy - wy * nextZoom,
-      zoom: nextZoom,
-    }
-  }
-
-  /**
-   * Begins drawing a connection edge from a source handle.
-   * @param event - Pointer-down on the handle.
-   * @param node - Source node.
-   */
-  handlePointerDown(event: PointerEvent, node: FlowNode): void {
-    if (event.button !== 0) return
-    event.stopPropagation()
-    const rect = this.host.nativeElement.getBoundingClientRect()
-    if (!rect) return
-    const world = clientToWorld(event.clientX, event.clientY, rect, this.viewport)
-    this.pendingConnection = { sourceId: node.id, pointer: world }
-    try {
-      this.host.nativeElement.setPointerCapture(event.pointerId)
-    } catch (_error) {
-      // Safe to ignore: setPointerCapture is unsupported in jsdom and very old
-      // browsers; connection drawing still works without pointer capture.
-    }
-  }
-
-  /**
-   * Completes a pending connection on pointer-up over a target node.
-   * @param node - The target node.
-   */
-  completeConnection(node: FlowNode): void {
-    const pending = this.pendingConnection
-    if (!pending) return
-    if (pending.sourceId === node.id) {
-      this.pendingConnection = null
-      return
-    }
-    const stamp = Math.max(Date.now(), this.lastEdgeStamp + 1)
-    this.lastEdgeStamp = stamp
-    const newEdge: FlowEdge = {
-      id: `e-${pending.sourceId}-${node.id}-${stamp}`,
-      source: pending.sourceId,
-      sourceHandle: pending.sourceHandle,
-      target: node.id,
-      targetHandle: undefined,
-    }
-    this.commit({ nodes: this.nodeList(), edges: addEdge(this.edgeList(), newEdge) })
-    this.pendingConnection = null
+    this.interaction.deleteSelection()
   }
 
   /**
@@ -762,6 +581,11 @@ export class FlowCanvas implements OnInit, OnDestroy {
       // removes a child re-runs this function in the same renderer call.
       this.fallbackChildren.set(hasContent.nodes(capture))
       setElementPresent(capture, false)
+    }
+    for (const path of this.host.nativeElement.querySelectorAll(
+      '[data-mol-id^="flow-canvas-edge-hit-"]',
+    )) {
+      markPressTarget(path)
     }
     this.syncSelectButtonNames()
   }
@@ -783,6 +607,9 @@ export class FlowCanvas implements OnInit, OnDestroy {
       )
       const button = content?.previousElementSibling
       if (!button) continue
+      setDragPassthrough(button)
+      const handle = content?.nextElementSibling
+      if (handle) setDragPassthrough(handle)
       const name = this.selectButtonName(node, index)
       const labelledBy = this.selectButtonLabel(node, index)
       if (name !== null) {

@@ -13,6 +13,9 @@
 
 import type { Snippet } from 'svelte'
 
+import type { CanvasContact } from '@molecule/app-canvas-logic'
+import type { ElementDrag } from '@molecule/app-ui'
+
 /** A 2D point in either screen-space or canvas-space. */
 export interface Point {
   /** X coordinate. */
@@ -146,6 +149,10 @@ export interface CanvasSurfaceProps {
    * selection on background clicks.
    */
   onBackgroundPointerDown?: (e: PointerEvent) => void
+  /** Receives content gestures in the surface frame, ahead of background pan. */
+  contentDrag?: ElementDrag
+  /** Reports an acquired background contact in portable coordinates. */
+  onBackgroundContact?: (contact: CanvasContact) => void
   /** Width of the surface in CSS pixels. */
   width: number
   /** Height of the surface in CSS pixels. */
@@ -178,6 +185,8 @@ export interface CanvasNodeProps {
    * selection.
    */
   onSelect?: (id: CanvasItemId | undefined, e: PointerEvent) => void
+  /** Reports a stationary tap through the portable contact contract. */
+  onSelectContact?: (id: CanvasItemId | undefined, contact: CanvasContact) => void
   /**
    * Called continuously during a drag gesture. The base does NOT
    * mutate `position` itself — consumers update their own state from

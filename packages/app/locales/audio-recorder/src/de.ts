@@ -6,6 +6,9 @@ export const de: Partial<AudioRecorderTranslations> = {
   'audioRecorder.resume': 'Fortsetzen',
   'audioRecorder.statusPaused': 'Pausiert',
   'audioRecorder.unsupported': 'Die Audioaufnahme wird von diesem Browser nicht unterstützt.',
+  'audioRecorder.unsupportedDevice': 'Die Audioaufnahme wird auf diesem Gerät nicht unterstützt.',
+  'audioRecorder.missingProvider':
+    'Richten Sie die Audioaufnahme in setupProviders() ein. Importieren Sie provider aus {{bond}} und rufen Sie setProvider(provider) aus {{core}} in setupProviders() auf.',
   'audioRecorder.error': 'Die Aufnahme ist fehlgeschlagen. Bitte versuchen Sie es erneut.',
   'audioRecorder.permissionDenied':
     'Mikrofonzugriff verweigert. Erlauben Sie den Zugriff und versuchen Sie es erneut.',

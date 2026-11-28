@@ -9,4 +9,6 @@ export const bg: Partial<VideoPlayerTranslations> = {
   'video.unmute': 'Включване на звука',
   'video.fullscreen': 'Цял екран',
   'video.captions': 'Субтитри',
+  'video.error.missingProvider':
+    'Свържете доставчик на видео в setupProviders(), преди да изобразите VideoPlayer. За Expo използвайте @molecule/app-video-expo със setProvider от @molecule/app-video.',
 }

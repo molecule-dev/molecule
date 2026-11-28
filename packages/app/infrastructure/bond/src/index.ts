@@ -64,6 +64,12 @@
  * - `require` collides with CommonJS — import it renamed:
  *   `import { require as bondRequire } from '@molecule/app-bond'`.
  *
+ * @remarks
+ * Device providers with a visible surface can pair their factory with
+ * `NativeSessionView<Session>` from `@molecule/app-bond/react-native`.
+ * Register the factory and view together in a renderer-typed setter so a
+ * component always receives the session that its own provider created.
+ *
  * @module
  */
 

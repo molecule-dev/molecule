@@ -47,7 +47,8 @@
     "@angular/platform-browser": "^22.0.0",
     "@molecule/app-angular": "^3.5.0 || ^4.0.0",
     "@molecule/app-ui": "^1.4.0",
-    "@molecule/app-ui-angular": "^1.1.0"
+    "@molecule/app-ui-angular": "^1.1.0",
+    "@molecule/app-video": "^2.0.0"
   },
   "devDependencies": {
     "@angular/common": "22.2.3",
@@ -61,6 +62,7 @@
     "@molecule/app-icons": "1.0.4",
     "@molecule/app-ui": "1.16.0",
     "@molecule/app-ui-angular": "1.13.2",
+    "@molecule/app-video": "1.0.3",
     "@types/node": "26.6.5",
     "jsdom": "31.0.1",
     "rxjs": "7.8.2",

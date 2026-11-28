@@ -6,6 +6,9 @@ export const tr: Partial<AudioRecorderTranslations> = {
   'audioRecorder.resume': 'Devam et',
   'audioRecorder.statusPaused': 'Duraklatıldı',
   'audioRecorder.unsupported': 'Bu tarayıcıda ses kaydı desteklenmiyor.',
+  'audioRecorder.unsupportedDevice': 'Bu cihazda ses kaydı desteklenmiyor.',
+  'audioRecorder.missingProvider':
+    "setupProviders() içinde ses kaydını yapılandırın. {{bond}} paketinden provider'ı içe aktarın ve setupProviders() içinde {{core}} paketinden setProvider(provider)'ı çağırın.",
   'audioRecorder.error': 'Kayıt işlemi başarısız oldu. Lütfen tekrar deneyin.',
   'audioRecorder.permissionDenied':
     'Mikrofon izni reddedildi. Erişime izin verin ve tekrar deneyin.',

@@ -269,6 +269,27 @@ describe('@molecule/app-status-dashboard-http', () => {
     })
   })
 
+  it('passes incident and uptime filters through the device URLSearchParams API', async () => {
+    // React Native 0.79.6 Libraries/Blob/URLSearchParams.js implements append and throws in set.
+    class DeviceURLSearchParams extends URLSearchParams {
+      override set(): never {
+        throw new Error('URLSearchParams.set is not implemented')
+      }
+    }
+    vi.stubGlobal('URLSearchParams', DeviceURLSearchParams)
+    mockFetch.mockResolvedValue({ ok: true, json: vi.fn().mockResolvedValue({}) })
+
+    const provider = new HttpStatusDashboardProvider()
+    await expect(
+      provider.fetchIncidents(defaultConfig, { status: 'investigating', limit: 5 }),
+    ).resolves.toEqual([])
+    await expect(provider.fetchUptime(defaultConfig, 'service+5')).resolves.toEqual([])
+    expect(mockFetch.mock.calls.map(([url]) => url)).toEqual([
+      'http://localhost:3000/status/incidents?status=investigating&limit=5',
+      'http://localhost:3000/status/uptime?serviceId=service%2B5',
+    ])
+  })
+
   describe('startPolling', () => {
     it('should fetch immediately when polling starts', async () => {
       mockFetch.mockResolvedValue({

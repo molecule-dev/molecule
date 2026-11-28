@@ -1,37 +1,38 @@
 /**
- * Mic-permission + MediaRecorder UI primitive — emits a `Blob` once the
- * user finishes recording. Pure browser API; no upload, no transcription.
- *
- * Used by AI-voice-assistant, AI-meeting-notes (manual capture), and
- * AI-customer-service-bot. Wire to any backend by handling `onRecorded`.
+ * Microphone recording controls for React DOM and React Native.
  *
  * @example
  * ```tsx
  * import { AudioRecorder } from '@molecule/app-audio-recorder-react'
  *
  * <AudioRecorder
- *   maxDurationSeconds={300}
- *   onRecorded={({ blob, mimeType, durationSeconds }) => {
- *     console.log(`Captured ${durationSeconds}s of ${mimeType}`)
- *     uploadVoiceNote(blob)
+ *   maxDurationSeconds={120}
+ *   onRecorded={({ file }) => {
+ *     const form = new FormData()
+ *     file.appendTo(form, 'voiceNote')
+ *     void fetch('/voice-notes', { method: 'POST', body: form })
  *   }}
  * />
  * ```
  *
  * @remarks
- * `getUserMedia` only exists in a secure context — the recorder works on
- * `https://` and `localhost`, and permanently shows the error state on
- * plain HTTP. The requested `mimeType` is best-effort: unsupported types
- * silently fall back to the browser default (the actual type is reported
- * in `onRecorded`). Reaching `maxDurationSeconds` auto-stops and still
- * fires `onRecorded`. The recording dot's pulse uses a `mol-pulse` CSS
- * animation shipped in the molecule base stylesheet
- * (`@molecule/app-ui-tailwind`'s `base.css`, loaded by every molecule app),
- * so the dot animates out of the box; a host that does not load that
- * stylesheet can define `@keyframes mol-pulse { 50% { opacity: .4 } }`
- * itself (without it the dot is static but recording still works).
- * Translations come from the companion
- * `@molecule/app-locales-audio-recorder` locale bond.
+ * The browser entry works on secure origins and uses MediaRecorder by default.
+ * On React Native, bond a recording provider in setupProviders(). For Expo SDK
+ * 53, use `@molecule/app-audio-recording-expo` and configure its microphone plugin.
+ * Add `"expo-audio"` to `expo.plugins` in app.json when configuring Expo manually.
+ * Set up the provider before rendering the app:
+ *
+ * ```ts
+ * import { setProvider } from '@molecule/app-audio-recording'
+ * import { provider } from '@molecule/app-audio-recording-expo'
+ *
+ * setProvider(provider)
+ * ```
+ *
+ * Both entries honor an explicitly bonded provider. The microphone is requested
+ * when the user presses Record. The result includes the encoded Blob, its MIME
+ * type, active duration and a PickedFile for byte reads and multipart upload.
+ * Paused time does not count toward maxDurationSeconds.
  *
  * @module
  */

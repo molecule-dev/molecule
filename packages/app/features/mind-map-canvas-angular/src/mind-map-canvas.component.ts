@@ -18,6 +18,7 @@ import {
 } from '@angular/core'
 
 import { useTranslation } from '@molecule/app-angular'
+import { type CanvasViewport, createCanvasInteraction } from '@molecule/app-canvas-logic'
 import { CanvasEdge, CanvasNode, CanvasSurface } from '@molecule/app-feature-canvas-angular'
 import type { UIClassMap } from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
@@ -78,6 +79,7 @@ interface LayoutInputs {
     'root',
     'onChange',
     'layout',
+    'initialViewport',
     'width',
     'height',
     'nodeWidth',
@@ -96,6 +98,7 @@ interface LayoutInputs {
     [width]="surfaceWidth()"
     [height]="surfaceHeight()"
     [ariaLabel]="canvasLabel()"
+    [initialViewport]="initialViewport"
   >
     @for (edge of edgeEndpoints(); track edge.id) {
       <svg mol-canvas-edge [from]="edge.from" [to]="edge.to" [kind]="'bezier'"></svg>
@@ -171,6 +174,8 @@ export class MindMapCanvas implements OnInit, OnDestroy {
   onChange?: (next: MindMapNode) => void
   /** Layout strategy (defaults to `'radial'` at read time). */
   layout?: 'radial' | 'horizontal' | 'vertical'
+  /** Initial pan and zoom of the mind-map camera. */
+  initialViewport?: CanvasViewport
   /** Width of the surface in CSS pixels (defaults to `800` at read time). */
   width?: number
   /** Height of the surface in CSS pixels (defaults to `600` at read time). */
@@ -188,6 +193,7 @@ export class MindMapCanvas implements OnInit, OnDestroy {
 
   /** Internal mirror used in uncontrolled mode (React's `useState` seed). */
   private internalRoot: MindMapNode | null = null
+  private readonly edit = createCanvasInteraction<string>()
   /** The node currently being edited, or null. */
   private editingId: string | null = null
   /** The draft text of the open inline editor. */
@@ -549,6 +555,9 @@ export class MindMapCanvas implements OnInit, OnDestroy {
    */
   beginEdit(node: MindMapNode, event: Event): void {
     event.stopPropagation()
+    if (this.edit.active === node.id) return
+    this.edit.take()
+    if (!this.edit.begin(node.id)) return
     this.editingId = node.id
     this.editingDraft = node.text
     this.focusedFor = null
@@ -559,8 +568,8 @@ export class MindMapCanvas implements OnInit, OnDestroy {
    * and exit edit mode.
    */
   commitEdit(): void {
-    if (this.editingId == null) return
-    const id = this.editingId
+    const id = this.edit.take()
+    if (id === undefined) return
     const text = this.editingDraft
     this.editingId = null
     this.editingDraft = ''
@@ -572,6 +581,7 @@ export class MindMapCanvas implements OnInit, OnDestroy {
 
   /** Cancel edit mode without committing. */
   cancelEdit(): void {
+    this.edit.take()
     this.editingId = null
     this.editingDraft = ''
     this.focusedFor = null
@@ -583,7 +593,7 @@ export class MindMapCanvas implements OnInit, OnDestroy {
    * @param event - The native input event.
    */
   onDraftInput(event: Event): void {
-    this.editingDraft = (event.target as HTMLInputElement).value
+    if (event.target instanceof HTMLInputElement) this.editingDraft = event.target.value
   }
 
   /**
@@ -593,6 +603,7 @@ export class MindMapCanvas implements OnInit, OnDestroy {
    * @param event - Keyboard event from the input.
    */
   onEditKeyDown(event: KeyboardEvent): void {
+    if (event.isComposing) return
     if (event.key === 'Enter') {
       event.preventDefault()
       this.commitEdit()

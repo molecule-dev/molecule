@@ -14,6 +14,8 @@
  * @module
  */
 
+import assert from 'node:assert/strict'
+
 import '@angular/compiler'
 import {
   type ApplicationRef,
@@ -58,6 +60,8 @@ vi.mock('@molecule/app-angular', async () => {
   }
 })
 
+import type { AudioRecorderProps } from '../types.js'
+
 const { AudioRecorder } = await import('../audio-recorder.component.js')
 
 /** The host template: every input bound from `p`. */
@@ -74,11 +78,20 @@ interface FakeRecorderListeners {
  */
 class FakeMediaRecorder {
   static instances: FakeMediaRecorder[] = []
+
+  /** The formats implemented by this browser fixture. */
+  static isTypeSupported(mimeType: string): boolean {
+    return mimeType === 'audio/webm' || mimeType === 'audio/ogg;codecs=opus'
+  }
+
   state: 'inactive' | 'recording' | 'paused' = 'inactive'
   mimeType: string
   private listeners: FakeRecorderListeners = {}
 
   constructor(_stream: MediaStream, opts?: MediaRecorderOptions) {
+    if (opts?.mimeType && !FakeMediaRecorder.isTypeSupported(opts.mimeType)) {
+      throw new DOMException('Unsupported recording MIME type', 'NotSupportedError')
+    }
     this.mimeType = opts?.mimeType ?? 'audio/webm'
     FakeMediaRecorder.instances.push(this)
   }
@@ -140,6 +153,7 @@ class FakeMediaRecorder {
    */
   triggerError(): void {
     this.listeners.error?.()
+    this.stop()
   }
 }
 
@@ -242,6 +256,18 @@ const click = async (m: Mounted, el: Element | null): Promise<void> => {
   await flush(m)
 }
 
+/**
+ * Defers the browser's microphone response until the test grants access.
+ *
+ * @returns A callback that grants the pending request.
+ */
+function deferMicrophoneGrant(): () => void {
+  const stream = { getTracks: () => [{ stop: mockTrackStop }] }
+  const acquisition = Promise.withResolvers<typeof stream>()
+  mockGetUserMedia.mockReturnValueOnce(acquisition.promise)
+  return () => acquisition.resolve(stream)
+}
+
 describe('<AudioRecorder>', () => {
   it('renders idle state with a Record button', async () => {
     await mountRecorder({ onRecorded: () => {} })
@@ -265,6 +291,41 @@ describe('<AudioRecorder>', () => {
     expect(FakeMediaRecorder.instances[0]?.state).toBe('recording')
     expect(getByRole(document.body, 'button', { name: /pause/i })).toBeDefined()
     expect(getByRole(document.body, 'button', { name: /^stop$/i })).toBeDefined()
+  })
+
+  it('acquires the microphone only once during repeated Record presses', async () => {
+    const grant = deferMicrophoneGrant()
+    const m = await mountRecorder({ onRecorded: vi.fn() })
+    const record = getByRole(document.body, 'button', { name: /record/i })
+    await click(m, record)
+    await click(m, record)
+    grant()
+    await flush(m)
+
+    expect(mockGetUserMedia).toHaveBeenCalledExactlyOnceWith({ audio: true })
+    expect(FakeMediaRecorder.instances).toHaveLength(1)
+  })
+
+  it('releases the browser microphone granted after unmount', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+    try {
+      const grant = deferMicrophoneGrant()
+      const onRecorded = vi.fn()
+      const onError = vi.fn()
+      const m = await mountRecorder({ onRecorded, onError })
+      await click(m, getByRole(document.body, 'button', { name: /record/i }))
+      assert.equal(mounted.pop(), m)
+      await m.destroy()
+      grant()
+      await new Promise((resolve) => setTimeout(resolve, 0))
+
+      expect(mockTrackStop).toHaveBeenCalledTimes(1)
+      expect(FakeMediaRecorder.instances).toHaveLength(0)
+      expect(onRecorded).not.toHaveBeenCalled()
+      expect(onError).not.toHaveBeenCalled()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('pauses and resumes via the buttons', async () => {
@@ -297,6 +358,94 @@ describe('<AudioRecorder>', () => {
     expect(onRecorded.mock.calls[0]?.[0].mimeType).toBe('audio/ogg;codecs=opus')
   })
 
+  it('records an unsupported preference in the browser default and returns its portable file', async () => {
+    const onRecorded = vi.fn<AudioRecorderProps['onRecorded']>()
+    const onError = vi.fn()
+    const m = await mountRecorder({ mimeType: 'audio/x-unsupported', onRecorded, onError })
+    await click(m, getByRole(document.body, 'button', { name: /record/i }))
+    expect(onError).not.toHaveBeenCalled()
+    expect(FakeMediaRecorder.instances[0]?.mimeType).toBe('audio/webm')
+    await click(m, getByRole(document.body, 'button', { name: /^stop$/i }))
+    expect(onRecorded).toHaveBeenCalledTimes(1)
+    const result = onRecorded.mock.calls[0]?.[0]
+    expect(result?.mimeType).toBe('audio/webm')
+    expect(result?.blob).toBeInstanceOf(Blob)
+    expect(result?.file).toMatchObject({ name: 'recording.webm', type: 'audio/webm', size: 5 })
+    await expect(result?.file.arrayBuffer()).resolves.toEqual(
+      new TextEncoder().encode('hello').buffer,
+    )
+  })
+
+  it('delivers the same bytes through the portable result and multipart upload', async () => {
+    const onRecorded = vi.fn<AudioRecorderProps['onRecorded']>()
+    const m = await mountRecorder({ onRecorded })
+    await click(m, getByRole(document.body, 'button', { name: /record/i }))
+    await click(m, getByRole(document.body, 'button', { name: /^stop$/i }))
+    const result = onRecorded.mock.calls[0]?.[0]
+    expect(result?.file).toMatchObject({ type: 'audio/webm', size: 5 })
+
+    const form = new FormData()
+    result?.file.appendTo(form, 'audio')
+    const part = form.get('audio')
+    assert(part instanceof File)
+    expect(part.name).toBe(result?.file.name)
+    expect(part.type).toBe(result?.mimeType)
+    const bytes = new TextEncoder().encode('hello').buffer
+    await expect(part.arrayBuffer()).resolves.toEqual(bytes)
+    await expect(result?.file.arrayBuffer()).resolves.toEqual(bytes)
+    await expect(result?.blob.arrayBuffer()).resolves.toEqual(bytes)
+  })
+
+  it('reports active duration at Stop even when the recorder delivers its bytes later', async () => {
+    const onRecorded = vi.fn<AudioRecorderProps['onRecorded']>()
+    const m = await mountRecorder({ onRecorded })
+    const time = vi.spyOn(Date, 'now')
+    try {
+      time.mockReturnValue(1_000)
+      await click(m, getByRole(document.body, 'button', { name: /record/i }))
+
+      time.mockReturnValue(2_600)
+      await click(m, getByRole(document.body, 'button', { name: /^pause$/i }))
+      time.mockReturnValue(8_600)
+      await click(m, getByRole(document.body, 'button', { name: /^resume$/i }))
+
+      const recorder = FakeMediaRecorder.instances[0]
+      assert(recorder)
+      const finish = recorder.stop.bind(recorder)
+      const stop = vi.spyOn(recorder, 'stop').mockImplementationOnce(() => {
+        recorder.state = 'inactive'
+      })
+      time.mockReturnValue(10_100)
+      await click(m, getByRole(document.body, 'button', { name: /^stop$/i }))
+      expect(stop).toHaveBeenCalledTimes(1)
+      expect(onRecorded).not.toHaveBeenCalled()
+
+      time.mockReturnValue(16_100)
+      finish()
+      await flush(m)
+      expect(onRecorded).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ durationSeconds: 3 }),
+      )
+    } finally {
+      time.mockRestore()
+    }
+  })
+
+  it('releases the microphone and reports recording failure when the recorder cannot start', async () => {
+    const error = new Error('Recorder start failed')
+    vi.spyOn(FakeMediaRecorder.prototype, 'start').mockImplementationOnce(() => {
+      throw error
+    })
+    const onError = vi.fn()
+    const m = await mountRecorder({ onRecorded: () => {}, onError })
+    await click(m, getByRole(document.body, 'button', { name: /record/i }))
+    expect(getByRole(document.body, 'alert').textContent).toBe(
+      'Recording failed. Please try again.',
+    )
+    expect(mockTrackStop).toHaveBeenCalledTimes(1)
+    expect(onError).toHaveBeenCalledExactlyOnceWith(error)
+  })
+
   it('stops the underlying mic stream when recording finishes', async () => {
     const m = await mountRecorder({ onRecorded: () => {} })
     await click(m, getByRole(document.body, 'button', { name: /record/i }))
@@ -307,12 +456,28 @@ describe('<AudioRecorder>', () => {
   it('shows an error message when getUserMedia rejects', async () => {
     const onError = vi.fn()
     mockGetUserMedia.mockImplementationOnce(async () => {
-      throw new Error('NotAllowedError')
+      throw new DOMException('Microphone access denied', 'NotAllowedError')
     })
     const m = await mountRecorder({ onRecorded: () => {}, onError })
     await click(m, getByRole(document.body, 'button', { name: /record/i }))
     expect(onError).toHaveBeenCalledTimes(1)
     expect(within(document.body).getByRole('alert').textContent).toMatch(/microphone/i)
+  })
+
+  it('reports an unreadable microphone as a recording failure', async () => {
+    mockGetUserMedia.mockRejectedValueOnce(
+      new DOMException('The microphone is already in use', 'NotReadableError'),
+    )
+    const onRecorded = vi.fn()
+    const onError = vi.fn()
+    const m = await mountRecorder({ onRecorded, onError })
+    await click(m, getByRole(document.body, 'button', { name: /record/i }))
+
+    expect(getByRole(document.body, 'alert').textContent).toBe(
+      'Recording failed. Please try again.',
+    )
+    expect(onError).toHaveBeenCalledTimes(1)
+    expect(onRecorded).not.toHaveBeenCalled()
   })
 
   it('shows an unsupported message when MediaRecorder is missing', async () => {
@@ -325,13 +490,16 @@ describe('<AudioRecorder>', () => {
   })
 
   it('surfaces MediaRecorder error events', async () => {
+    const onRecorded = vi.fn()
     const onError = vi.fn()
-    const m = await mountRecorder({ onRecorded: () => {}, onError })
+    const m = await mountRecorder({ onRecorded, onError })
     await click(m, getByRole(document.body, 'button', { name: /record/i }))
     FakeMediaRecorder.instances[0]?.triggerError()
     m.detect()
     expect(onError).toHaveBeenCalledTimes(1)
     expect(within(document.body).getByRole('alert')).toBeDefined()
+    expect(onRecorded).not.toHaveBeenCalled()
+    expect(mockTrackStop).toHaveBeenCalledTimes(1)
   })
 
   it('exposes data-state attribute reflecting the current lifecycle', async () => {

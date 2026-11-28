@@ -1,6 +1,8 @@
 /** Translation keys for the audio-recorder locale package. */
 export type AudioRecorderTranslationKey =
   | 'audioRecorder.unsupported'
+  | 'audioRecorder.unsupportedDevice'
+  | 'audioRecorder.missingProvider'
   | 'audioRecorder.error'
   | 'audioRecorder.permissionDenied'
   | 'audioRecorder.pause'

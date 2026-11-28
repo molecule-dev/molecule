@@ -14,6 +14,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./react-native": {
+      "types": "./dist/react-native.d.ts",
+      "import": "./dist/react-native.js"
     }
   },
   "files": [
@@ -30,6 +34,7 @@
   ],
   "license": "Apache-2.0",
   "devDependencies": {
+    "@types/react": "19.3.0",
     "typescript": "6.0.3",
     "vitest": "4.1.12"
   },

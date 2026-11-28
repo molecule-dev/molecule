@@ -14,6 +14,12 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./streaming": {
+      "types": "./dist/streaming.d.ts",
+      "browser": "./dist/streaming.js",
+      "react-native": "./dist/streaming.native.js",
+      "default": "./dist/streaming.js"
     }
   },
   "files": [
@@ -30,13 +36,20 @@
   "peerDependencies": {
     "@molecule/app-bond": "^1.0.1",
     "@molecule/app-i18n": "^1.0.1",
-    "@molecule/app-logger": "^1.0.4"
+    "@molecule/app-logger": "^1.0.4",
+    "expo": ">=53.0.0"
+  },
+  "peerDependenciesMeta": {
+    "expo": {
+      "optional": true
+    }
   },
   "devDependencies": {
     "@molecule/app-bond": "1.0.5",
     "@molecule/app-i18n": "1.4.0",
     "@molecule/app-logger": "1.1.0",
     "@types/node": "26.6.5",
+    "expo": "53.0.27",
     "typescript": "6.0.3",
     "vitest": "4.1.12"
   },

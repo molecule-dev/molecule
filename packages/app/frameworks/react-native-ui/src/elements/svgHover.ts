@@ -145,8 +145,17 @@ function localPoint(shape: Rect | null, viewport: Point): Point | null | undefin
 }
 
 /** Tests a rectangle's actual local outline, including rounded corners. */
-function inRect(point: Point, props: SvgRectProps): boolean {
-  const { x = 0, y = 0, width, height, rx, ry } = props
+function inRect(point: Point, props: SvgRectProps, shape: Rect | null): boolean {
+  const { x = 0, y = 0, rx, ry } = props
+  // The renderer resolves lengths against the current SVG viewport. Its geometry also
+  // covers transformed view boxes and nested SVGs, whose percentage basis can differ.
+  const measured =
+    typeof props.width !== 'number' || typeof props.height !== 'number'
+      ? shape?.getBBox?.({ fill: true, stroke: false, markers: false, clipped: false })
+      : undefined
+  const width = typeof props.width === 'number' ? props.width : measured?.width
+  const height = typeof props.height === 'number' ? props.height : measured?.height
+  if (width === undefined || height === undefined) return false
   const dx = point.x - x
   const dy = point.y - y
   if (!(dx >= 0 && dx < width && dy >= 0 && dy < height)) return false
@@ -176,7 +185,7 @@ export function useRectHover(props: SvgRectProps): RefObject<Rect | null> | unde
       enter: onMouseEnter,
       hit: (viewport, svg) => {
         const point = localPoint(shape.current, viewport)
-        return point !== null && inRect(point ?? svg, props)
+        return point !== null && inRect(point ?? svg, props, shape.current)
       },
     })
   }, [id, onMouseEnter, pointerEvents, props, register])

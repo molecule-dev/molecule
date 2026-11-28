@@ -1,47 +1,19 @@
-import { type ReactElement, useEffect, useRef, useState } from 'react'
+import {
+  type ComponentPropsWithRef,
+  createElement,
+  type ReactElement,
+  useEffect,
+  useRef,
+  useState,
+} from 'react'
 
 import { useTranslation } from '@molecule/app-react'
-import { getClassMap } from '@molecule/app-ui'
-import { Button } from '@molecule/app-ui-react'
+import { watchBrowserCaptions } from '@molecule/app-video'
 
-/** Props for the {@link VideoPlayer} component. */
-export interface VideoPlayerProps {
-  /** Video URL. */
-  src: string
-  /** Optional poster image URL. */
-  poster?: string
-  /** Caption track URL (.vtt). */
-  captionsSrc?: string
-  /** Caption language code. */
-  captionsLang?: string
-  /**
-   * Human-readable name of the captions track (the track's `label`, which
-   * screen readers and the browser's caption menu announce). Defaults
-   * through i18n (`video.captions`, English "Captions").
-   */
-  captionsLabel?: string
-  /** Autoplay (must be muted to work in most browsers). */
-  autoPlay?: boolean
-  /** Initial muted state. */
-  defaultMuted?: boolean
-  /** Called on play/pause/end events. */
-  onPlay?: () => void
-  onPause?: () => void
-  onEnded?: () => void
-  /** Extra classes. */
-  className?: string
-}
+import type { VideoPlayerProps } from './types.js'
+import { VideoPlayerChrome } from './VideoPlayerChrome.js'
 
-/**
- * Formats a time value in seconds as `m:ss`.
- * @param s
- */
-function fmtTime(s: number): string {
-  if (!isFinite(s)) return '0:00'
-  const m = Math.floor(s / 60)
-  const sec = Math.floor(s % 60)
-  return `${m}:${String(sec).padStart(2, '0')}`
-}
+export type { VideoPlayerProps } from './types.js'
 
 /**
  * HTML5 video player with custom chrome — play/pause, scrub bar,
@@ -64,28 +36,37 @@ export function VideoPlayer({
   onEnded,
   className,
 }: VideoPlayerProps): ReactElement {
-  const cm = getClassMap()
   const { t } = useTranslation()
   // The captions track renders on every <video> (a media element needs a
   // captions <track> for keyboard and screen-reader users); without a
   // `captionsSrc` it is a captions track with no source yet.
   const captionsText = captionsLabel ?? t('video.captions', {}, { defaultValue: 'Captions' })
   const ref = useRef<HTMLVideoElement>(null)
+  const trackRef = useRef<HTMLTrackElement>(null)
+  const [caption, setCaption] = useState('')
+  useEffect(() => {
+    setCaption('')
+    const video = ref.current
+    const track = trackRef.current
+    if (!video || !track || !captionsSrc) return
+    return watchBrowserCaptions(video, track, setCaption)
+  }, [captionsSrc, src])
   const [playing, setPlaying] = useState(!!autoPlay)
   const [muted, setMuted] = useState(!!defaultMuted || !!autoPlay)
   const [duration, setDuration] = useState(0)
   const [current, setCurrent] = useState(0)
 
   useEffect(() => {
-    const v = ref.current
-    if (!v) return
+    const video = ref.current
+    if (!video) return
+    const v = video
     /** Updates current-time state on each timeupdate event. */
     function onTime(): void {
-      setCurrent(v!.currentTime)
+      setCurrent(v.currentTime)
     }
     /** Stores video duration once metadata is loaded. */
     function onMeta(): void {
-      setDuration(v!.duration)
+      setDuration(v.duration)
     }
     /** Syncs playing state and calls the onPlay callback. */
     function onP(): void {
@@ -147,85 +128,42 @@ export function VideoPlayer({
     else void v.requestFullscreen?.()
   }
 
+  // This browser entry owns the media tags. Omitting an empty track URL
+  // prevents the browser from requesting the page itself as a caption file.
+  const media = createElement(
+    'video',
+    {
+      ref,
+      src,
+      poster,
+      autoPlay,
+      muted,
+      style: { display: 'block', width: '100%', height: 'auto' },
+    } satisfies ComponentPropsWithRef<'video'>,
+    createElement('track', {
+      ref: trackRef,
+      kind: 'captions',
+      src: captionsSrc || undefined,
+      srcLang: captionsLang,
+      label: captionsText,
+      default: true,
+    } satisfies ComponentPropsWithRef<'track'>),
+  )
+
   return (
-    <div
-      className={cm.cn(cm.position('relative'), cm.bgScrim, className)}
-      style={{ borderRadius: 8, overflow: 'hidden' }}
-    >
-      <video
-        ref={ref}
-        src={src}
-        poster={poster}
-        autoPlay={autoPlay}
-        muted={muted}
-        style={{ display: 'block', width: '100%', height: 'auto' }}
-      >
-        {/* An empty captionsSrc is no source at all (an empty `src` makes the
-            browser fetch the page itself), so it renders without one. */}
-        <track
-          kind="captions"
-          src={captionsSrc || undefined}
-          srcLang={captionsLang}
-          label={captionsText}
-          default
-        />
-      </video>
-      <div
-        className={cm.cn(
-          cm.flex({ align: 'center', gap: 'sm' }),
-          cm.bgScrim,
-          cm.textOnTone,
-          cm.sp('px', 3),
-          cm.sp('py', 2),
-        )}
-        style={{ position: 'absolute', left: 0, right: 0, bottom: 0 }}
-      >
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={toggle}
-          aria-label={
-            playing
-              ? t('video.pause', {}, { defaultValue: 'Pause' })
-              : t('video.play', {}, { defaultValue: 'Play' })
-          }
-        >
-          {playing ? '⏸' : '▶'}
-        </Button>
-        <span className={cm.textSize('xs')} style={{ minWidth: 64 }}>
-          {fmtTime(current)} / {fmtTime(duration)}
-        </span>
-        <input
-          type="range"
-          min={0}
-          max={duration || 0}
-          step={0.1}
-          value={current}
-          onChange={(e) => seek(Number(e.target.value))}
-          aria-label={t('video.seek', {}, { defaultValue: 'Seek' })}
-          className={cm.flex1}
-        />
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={toggleMute}
-          aria-label={
-            muted
-              ? t('video.unmute', {}, { defaultValue: 'Unmute' })
-              : t('video.mute', {}, { defaultValue: 'Mute' })
-          }
-        >
-          {muted ? '🔇' : '🔊'}
-        </Button>
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={toggleFullscreen}
-          aria-label={t('video.fullscreen', {}, { defaultValue: 'Fullscreen' })}
-        >
-          ⛶
-        </Button>
-      </div>
-    </div>
+    <VideoPlayerChrome
+      media={media}
+      caption={captionsSrc ? caption : undefined}
+      captionsLang={captionsLang}
+      className={className}
+      playing={playing}
+      muted={muted}
+      duration={duration}
+      current={current}
+      toggle={toggle}
+      seek={seek}
+      toggleMute={toggleMute}
+      toggleFullscreen={toggleFullscreen}
+    />
   )
 }

@@ -15,6 +15,11 @@ import type { FeatureCases } from '../spec.js'
 /** The instant every case's `Date.now()` is pinned to (2026-05-13T12:00:00Z). */
 const NOW = Date.UTC(2026, 4, 13, 12, 0, 0)
 
+/** Screen translation (-40,-20) is a world origin of (20,10) at 2×. */
+const SHIFTED_VIEWPORT = { x: -40, y: -20, zoom: 2 }
+const SURFACE = '[data-mol-id="flow-canvas"]'
+const SHIFTED_FRAME = [{ selector: SURFACE, rect: { x: 31, y: 47, width: 480, height: 260 } }]
+const SOURCE = '[data-mol-id="flow-canvas-node-handle-a"]'
 /** A node at a world position, with the default size. */
 const node = (
   id: string,
@@ -23,6 +28,11 @@ const node = (
   y: number,
   extra: Record<string, unknown> = {},
 ): Record<string, unknown> => ({ id, type, position: { x, y }, ...extra })
+
+const SHIFTED_NODES = [
+  node('a', 'task', 30, 30, { width: 50, height: 32 }),
+  node('b', 'task', 155, 60, { width: 60, height: 32 }),
+]
 
 /** The fallback content a case passes as `children`. */
 const fallback: NodeSpec[] = [
@@ -455,6 +465,105 @@ export const flowCanvasFeature: FeatureCases = {
               clientX: 260,
               clientY: 90,
             },
+          ],
+        },
+        {
+          name: 'captured release connects two ports once at a shifted 2x viewport',
+          props: {
+            nodes: SHIFTED_NODES,
+            // An externally supplied named edge can already own this clock tick.
+            edges: [{ id: `e-a-b-${NOW}`, source: 'a', sourceHandle: 'other', target: 'b' }],
+            initialViewport: SHIFTED_VIEWPORT,
+          },
+          callbacks: ['onChange', 'onNodeClick', 'onSelectionChange'],
+          layout: SHIFTED_FRAME,
+          now: NOW,
+          interactions: [
+            { type: 'pointer', selector: SOURCE, event: 'pointerdown', clientX: 151, clientY: 119 },
+            {
+              type: 'pointer',
+              selector: SURFACE,
+              event: 'pointermove',
+              clientX: 231,
+              clientY: 143,
+            },
+            // The root is the captured event target. The last 4 world units beyond the
+            // destination node are painted by the handle only, so the body cannot match.
+            { type: 'pointer', selector: SURFACE, event: 'pointerup', clientX: 429, clientY: 179 },
+            { type: 'pointer', selector: SURFACE, event: 'pointerup', clientX: 429, clientY: 179 },
+            {
+              type: 'props',
+              props: {
+                edges: [
+                  { id: `e-a-b-${NOW}`, source: 'a', sourceHandle: 'other', target: 'b' },
+                  { id: `e-a-b-${NOW + 1}`, source: 'a', target: 'b' },
+                ],
+              },
+            },
+            { type: 'pointer', selector: SOURCE, event: 'pointerdown', clientX: 151, clientY: 119 },
+            { type: 'pointer', selector: SURFACE, event: 'pointerup', clientX: 429, clientY: 179 },
+            { type: 'pointer', selector: SOURCE, event: 'pointerdown', clientX: 151, clientY: 119 },
+            { type: 'pointer', selector: SURFACE, event: 'pointerup', clientX: 151, clientY: 119 },
+          ],
+        },
+        {
+          name: 'captured edge selection uses the painted 14-unit stroke at 2x',
+          props: {
+            nodes: [SHIFTED_NODES[0], node('b', 'task', 155, 30, { width: 60, height: 32 })],
+            edges: [{ id: 'e1', source: 'a', target: 'b' }],
+            initialViewport: SHIFTED_VIEWPORT,
+            disablePan: true,
+          },
+          callbacks: ['onSelectionChange', 'onEdgeClick'],
+          layout: SHIFTED_FRAME,
+          interactions: [
+            // Six world units off the curve hits, even though the visible paint is narrower.
+            {
+              type: 'pointer',
+              selector: SURFACE,
+              event: 'pointerdown',
+              clientX: 225,
+              clientY: 131,
+            },
+            { type: 'pointer', selector: SURFACE, event: 'pointerup', clientX: 225, clientY: 131 },
+            // Eight world units off the curve misses, even at 2×.
+            {
+              type: 'pointer',
+              selector: SURFACE,
+              event: 'pointerdown',
+              clientX: 225,
+              clientY: 135,
+            },
+            { type: 'pointer', selector: SURFACE, event: 'pointerup', clientX: 225, clientY: 135 },
+          ],
+        },
+        {
+          name: 'a nested editor keeps focus and owns its press at a shifted 2x viewport',
+          props: {
+            nodes: SHIFTED_NODES,
+            edges: [],
+            initialViewport: SHIFTED_VIEWPORT,
+            nodeRenderers: { task: inputRenderer },
+          },
+          callbacks: ['onChange', 'onNodeClick', 'onSelectionChange'],
+          layout: SHIFTED_FRAME,
+          interactions: [
+            { type: 'focus', selector: '[data-mol-id="flow-canvas-node-a"] input' },
+            {
+              type: 'pointer',
+              selector: '[data-mol-id="flow-canvas-node-a"] input',
+              event: 'pointerdown',
+              clientX: 79,
+              clientY: 115,
+            },
+            {
+              type: 'pointer',
+              selector: 'window',
+              event: 'pointermove',
+              clientX: 160,
+              clientY: 145,
+            },
+            { type: 'pointer', selector: 'window', event: 'pointerup', clientX: 160, clientY: 145 },
           ],
         },
         {

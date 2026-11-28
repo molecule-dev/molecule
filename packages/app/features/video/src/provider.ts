@@ -6,8 +6,8 @@
 
 import { bond, get as bondGet, isBonded } from '@molecule/app-bond'
 
+import type { BrowserVideoPlayer, PlayerConfig, VideoProvider } from './browser-types.js'
 import { createNativeVideoProvider } from './player.js'
-import type { PlayerConfig, VideoPlayer, VideoProvider } from './types.js'
 
 const BOND_TYPE = 'video'
 
@@ -28,7 +28,18 @@ export const getProvider = (): VideoProvider => {
   if (!isBonded(BOND_TYPE)) {
     bond(BOND_TYPE, createNativeVideoProvider())
   }
-  return bondGet<VideoProvider>(BOND_TYPE)!
+  return requireProvider()
+}
+
+/**
+ * Get a bonded video provider without creating a fallback.
+ * @returns The active provider.
+ * @throws {Error} If no provider has been bonded.
+ */
+export const requireProvider = (): VideoProvider => {
+  const provider = bondGet<VideoProvider>(BOND_TYPE)
+  if (provider) return provider
+  throw new Error('No video provider has been bonded.')
 }
 
 /**
@@ -44,6 +55,8 @@ export const hasProvider = (): boolean => {
  * @param config - Player configuration (container, source, autoplay, controls, etc.).
  * @returns A VideoPlayer instance for controlling playback.
  */
-export const createPlayer = (config: PlayerConfig): VideoPlayer | Promise<VideoPlayer> => {
+export const createPlayer = (
+  config: PlayerConfig,
+): BrowserVideoPlayer | Promise<BrowserVideoPlayer> => {
   return getProvider().createPlayer(config)
 }

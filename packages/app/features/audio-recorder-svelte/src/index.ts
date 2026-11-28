@@ -27,7 +27,9 @@
  * `https://` and `localhost`, and permanently shows the error state on
  * plain HTTP. The requested `mimeType` is best-effort: unsupported types
  * silently fall back to the browser default (the actual type is reported
- * in `onRecorded`). Reaching `maxDurationSeconds` auto-stops and still
+ * in `onRecorded`). Use `recording.file.arrayBuffer()` to read the bytes or
+ * `recording.file.appendTo(form, field)` to upload them with multipart form data.
+ * Reaching `maxDurationSeconds` auto-stops and still
  * fires `onRecorded`. The recording dot's pulse uses a `mol-pulse` CSS
  * animation shipped in the molecule base stylesheet
  * (`@molecule/app-ui-tailwind`'s `base.css`, loaded by every molecule app),

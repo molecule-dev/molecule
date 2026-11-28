@@ -350,11 +350,30 @@ export const OPTIONAL_PEER_ENTRY_FILES = {
   '@molecule/app-solid': optionalBindingFeatures,
   '@molecule/app-svelte': optionalBindingFeatures,
   '@molecule/app-angular': optionalBindingFeatures,
+  '@molecule/app-http': {
+    expo: {
+      condition: 'react-native',
+      reason: 'Only the device streaming entry uses the Expo fetch implementation.',
+    },
+  },
   '@molecule/app-ui-react': {
     '@molecule/app-ui-react-native': {
       condition: 'react-native',
       reason:
         'The React Native scaffold declares the native UI peer. The package resolves browser exports before device exports.',
+    },
+  },
+  '@molecule/app-video': {
+    react: {
+      files: ['src/native.ts'],
+      reason:
+        'The ./native subpath and React Native condition share the device entry that renders a React provider view.',
+    },
+  },
+  '@molecule/app-video-player-react': {
+    'react-native': {
+      condition: 'react-native',
+      reason: 'Only the device video player uses the native fullscreen host.',
     },
   },
   '@molecule/app-ui-react-native': {

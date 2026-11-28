@@ -26,37 +26,27 @@
  * ```
  *
  * @remarks
- * Two shipped providers: the built-in native HTML5 one (default) and
- * **`@molecule/app-video-hls`**. For HLS (`.m3u8`) streaming that works in
- * EVERY browser (adaptive bitrate; the native provider only plays HLS in
- * Safari), bond it: `import { provider } from '@molecule/app-video-hls';
- * setProvider(provider)` at startup. For other libraries (Video.js / Plyr /
- * Vidstack) or MPEG-DASH, implement the `VideoProvider` interface yourself and
- * wire it with `setProvider()` (registered on the app bond registry under
- * 'video').
+ * Use the HTML5 provider for browser playback, `@molecule/app-video-hls` for
+ * adaptive HLS in browsers, or `@molecule/app-video-expo` on iOS and Android.
+ * Bind a provider with `setProvider()` in your app's setup.
  *
- * Native-provider limits a weak integrator must know: MP4/WebM/Ogg only
- * (`supportsHls()` / `supportsDash()` return false — no HLS outside Safari's
- * native support unless you bond `@molecule/app-video-hls`, no DASH);
- * `controls` is effectively boolean —
- * passing a `ControlsConfig` object just enables the browser's native
- * controls and every granular toggle, `seekTime` and `playbackRates` are
- * ignored; `fluid`, `fill`, `aspectRatio`, `language`, `keyboard`,
- * `clickToPlay`, `doubleClickFullscreen`, `hideControlsDelay` and the
- * initial `playbackRate` are also ignored (the `<video>` is styled
- * 100%x100% of its container — size the container). `setQuality` accepts a
- * source index or label string; passing a `QualityLevel` object is
- * currently a no-op. Quality "levels" are just the `sources` array —
- * switching swaps `video.src` and restores the current time.
+ * Browser `PlayerConfig` requires an HTML container or its ID. Browser
+ * factories return a `BrowserVideoPlayer` with HTML element access and
+ * frame capture. React Native resolves a separate entry whose setter takes
+ * a `NativeVideoProvider`, pairing a host-free factory with its session view.
+ * Set `customConditions` to include `react-native` in a device project's
+ * tsconfig. Expo's base config and mlcl's React Native scaffold include it.
  *
- * Source-label strings route through `t('video.source.label')` — the
- * companion `@molecule/app-locales-video` bond translates them. For
- * ready-made React chrome see `@molecule/app-video-player-react` (a
- * standalone `<video>` wrapper; it does NOT consume this package).
+ * The HTML5 provider fills the container, supports external text tracks, and
+ * switches among supplied sources by quality index or label. The supported
+ * video formats depend on the browser. For ready-made controls with WebVTT
+ * captions see `@molecule/app-video-player-react`.
  *
  * @module
  */
 
+export * from './browser-types.js'
+export * from './captions.js'
 export * from './player.js'
 export * from './provider.js'
 export * from './types.js'

@@ -5,17 +5,22 @@ import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { unbond } from '@molecule/app-bond'
+import { AnimationCanvas } from '@molecule/app-feature-animation-canvas-react'
+import { CanvasEdge, CanvasNode, CanvasSurface } from '@molecule/app-feature-canvas-react'
 import { setProvider as setFilePicker } from '@molecule/app-file-picker'
+import { FlowCanvas } from '@molecule/app-flow-canvas-react'
 import { createSimpleI18nProvider } from '@molecule/app-i18n'
 import { setIconSet } from '@molecule/app-icons'
 import { ImageGalleryEditor } from '@molecule/app-image-gallery-editor-react'
 import { MapDrawing } from '@molecule/app-map-drawing-react'
+import { MindMapCanvas } from '@molecule/app-mind-map-canvas-react'
 import { I18nProvider } from '@molecule/app-react'
 import { SpreadsheetGrid, type SpreadsheetSelection } from '@molecule/app-spreadsheet-grid-react'
 import type { ElementHandle } from '@molecule/app-ui'
 import { setClassMap } from '@molecule/app-ui'
 import { FloatingInput } from '@molecule/app-ui-react'
 import { classMap } from '@molecule/app-ui-tailwind'
+import { WhiteboardCanvas } from '@molecule/app-whiteboard-canvas-react'
 
 import { Box } from '../elements/Box.js'
 import { Pressable } from '../elements/Pressable.js'
@@ -52,6 +57,10 @@ type HostProps = {
   children?: ReactNode
   testID?: string
   style?: unknown
+  viewBox?: string
+  d?: string
+  onKeyPress?: (event: { nativeEvent: { key: string } }) => void
+  onBlur?: () => void
   onLayout?: (event: { nativeEvent: { layout: { width: number; height: number } } }) => void
   horizontal?: boolean
   selectTextOnFocus?: boolean
@@ -84,6 +93,7 @@ type HostProps = {
 const native = vi.hoisted(() => ({
   props: new WeakMap<HTMLElement, HostProps>(),
   frame: { pageX: 30, pageY: 20, windowX: 100, windowY: 75, width: 40, height: 50 },
+  canvasNodeFrame: { pageX: 50, pageY: 60, windowX: 120, windowY: 115, width: 120, height: 80 },
   pending: Array<() => void>(),
   defer: false,
   scrollTo: vi.fn(),
@@ -107,6 +117,7 @@ vi.mock('react-native', async () => {
         return { pageX: 100, pageY: 110, windowX: 170, windowY: 165, width: 20, height: 25 }
       if (props.testID === 'spreadsheet-grid-cell-A1')
         return { pageX: 78, pageY: 48, windowX: 148, windowY: 103, width: 96, height: 28 }
+      if (props.testID === 'canvas-node') return native.canvasNodeFrame
       return native.frame
     }
     useImperativeHandle(
@@ -158,6 +169,10 @@ vi.mock('react-native', async () => {
     Text: Host,
     TextInput: Host,
     Alert: { alert: native.alert },
+    Dimensions: {
+      get: () => ({ width: 640, height: 480 }),
+      addEventListener: () => ({ remove() {} }),
+    },
     I18nManager: { isRTL: false },
     Platform: { OS: 'ios', select: ({ default: value }: { default: unknown }) => value },
     processColor: (color: unknown) => (typeof color === 'string' ? 0 : undefined),
@@ -219,6 +234,7 @@ beforeEach(() => {
     width: 40,
     height: 50,
   })
+  Object.assign(native.canvasNodeFrame, { width: 120, height: 80 })
   container = document.createElement('div')
   root = createRoot(container)
 })
@@ -868,5 +884,377 @@ describe('native element interaction', () => {
       ['A2', 9],
       ['B2', 10],
     ])
+  })
+})
+
+describe('native canvas features', () => {
+  const initialViewport = { x: 40, y: -20, zoom: 2 }
+
+  function renderCanvas(children: ReactNode): void {
+    render(<I18nProvider provider={createSimpleI18nProvider('en')}>{children}</I18nProvider>)
+  }
+
+  it('resizes through the grip without dragging the node or panning the surface', async () => {
+    const onResize = vi.fn()
+    const onDrag = vi.fn()
+    const onViewportChange = vi.fn()
+    renderCanvas(
+      <CanvasSurface
+        width={400}
+        height={300}
+        initialViewport={initialViewport}
+        onViewportChange={onViewportChange}
+      >
+        <CanvasNode
+          id="sample"
+          position={{ x: 70, y: 30 }}
+          size={{ width: 80, height: 40 }}
+          onDrag={onDrag}
+          onResize={onResize}
+        />
+      </CanvasSurface>,
+    )
+
+    const grip = host('canvas-node-resize-handle-sample')
+    const start = touch('1', 242, 191)
+    const end = touch('1', 282, 211)
+    await act(async () => {
+      expect(grip.onStartShouldSetResponder?.(event(start))).toBe(true)
+      grip.onResponderGrant?.(event(start))
+      grip.onResponderMove?.(event(end))
+      grip.onResponderRelease?.(event(end, []))
+    })
+    expect(onResize.mock.calls).toEqual([
+      [{ position: { x: 70, y: 30 }, size: { width: 100, height: 50 }, end: false }],
+      [{ position: { x: 70, y: 30 }, size: { width: 80, height: 40 }, end: true }],
+    ])
+    expect(onDrag).not.toHaveBeenCalled()
+    expect(onViewportChange).not.toHaveBeenCalled()
+  })
+
+  it('routes a surface-owned contact through the measured bounds of an anonymous canvas node', async () => {
+    const onSelect = vi.fn()
+    const onDrag = vi.fn()
+    const onViewportChange = vi.fn()
+    Object.assign(native.frame, { width: 400, height: 300 })
+    renderCanvas(
+      <CanvasSurface
+        width={400}
+        height={300}
+        viewport={initialViewport}
+        onViewportChange={onViewportChange}
+      >
+        <CanvasNode position={{ x: 50, y: 0 }} onSelect={onSelect} onDrag={onDrag}>
+          measured content
+        </CanvasNode>
+      </CanvasSurface>,
+    )
+
+    const surface = host('canvas-surface')
+    const overNode = touch('1', 70, 80)
+    const outsideNode = touch('1', 190, 120)
+    await act(async () => {
+      expect(surface.onStartShouldSetResponder?.(event(overNode))).toBe(true)
+      surface.onResponderGrant?.(event(overNode))
+      surface.onResponderRelease?.(event(overNode, []))
+      surface.onResponderGrant?.(event(overNode))
+      surface.onResponderMove?.(event(outsideNode))
+      surface.onResponderRelease?.(event(outsideNode, []))
+    })
+    expect(onSelect.mock.calls).toEqual([
+      [
+        undefined,
+        {
+          x: 20,
+          y: 20,
+          dx: 0,
+          dy: 0,
+          bounds: { x: 120, y: 115, width: 120, height: 80 },
+          altKey: false,
+          ctrlKey: false,
+          metaKey: false,
+          shiftKey: false,
+        },
+      ],
+    ])
+    expect(onDrag.mock.calls).toEqual([
+      [{ position: { x: 110, y: 20 }, delta: { x: 60, y: 20 }, start: true, end: false }],
+      [{ position: { x: 110, y: 20 }, delta: { x: 0, y: 0 }, start: false, end: true }],
+    ])
+    expect(onViewportChange).not.toHaveBeenCalled()
+
+    await act(async () => {
+      surface.onResponderGrant?.(event(outsideNode))
+      const pan = touch('1', 210, 140)
+      surface.onResponderMove?.(event(pan))
+      surface.onResponderRelease?.(event(pan, []))
+    })
+    expect(onViewportChange.mock.calls).toEqual([[{ x: 30, y: -30, zoom: 2 }]])
+
+    // A child's own layout change invalidates its measured hit without a surface rerender.
+    vi.useFakeTimers()
+    native.canvasNodeFrame.width = 200
+    act(() => {
+      host('canvas-node').onLayout?.({ nativeEvent: { layout: { width: 100, height: 40 } } })
+      vi.advanceTimersToNextFrame()
+    })
+    await act(async () => {
+      surface.onResponderGrant?.(event(outsideNode))
+      surface.onResponderRelease?.(event(outsideNode, []))
+    })
+    expect(onSelect.mock.calls).toHaveLength(2)
+    expect(onSelect.mock.calls[1]).toEqual([
+      undefined,
+      {
+        x: 140,
+        y: 60,
+        dx: 0,
+        dy: 0,
+        bounds: { x: 120, y: 115, width: 200, height: 80 },
+        altKey: false,
+        ctrlKey: false,
+        metaKey: false,
+        shiftKey: false,
+      },
+    ])
+  })
+
+  it('includes the paint of a long reverse Bézier in the native SVG view', () => {
+    renderCanvas(<CanvasEdge from={{ x: 1000, y: 100 }} to={{ x: 0, y: 100 }} kind="bezier" />)
+    expect(host('canvas-edge').viewBox).toBe('0 0 2002 40')
+    expect(host('canvas-edge-path').d).toBe('M 1501 20 C 2001 20, 1 20, 501 20')
+    const svg = container.querySelector('[data-testid="canvas-edge"]')
+    const frame = svg?.parentElement && native.props.get(svg.parentElement)
+    expect(frame?.style).toContainEqual(
+      expect.objectContaining({ left: -501, top: 80, width: 2002, height: 40 }),
+    )
+  })
+
+  it('connects once when the Flow contact releases over a different node port', async () => {
+    const onChange = vi.fn()
+    Object.assign(native.frame, { width: 400, height: 300 })
+    renderCanvas(
+      <FlowCanvas
+        nodes={[
+          { id: 'a', type: 'task', position: { x: 60, y: 0 }, width: 40, height: 40 },
+          { id: 'b', type: 'task', position: { x: 160, y: 20 }, width: 40, height: 40 },
+        ]}
+        edges={[]}
+        initialViewport={{ x: -80, y: 40, zoom: 2 }}
+        onChange={onChange}
+        showGrid={false}
+      />,
+    )
+    expect(host('flow-canvas-edges').viewBox).toBe('0 0 200 150')
+    const surface = host('flow-canvas')
+    await act(async () => {
+      Object.assign(native.frame, { width: 480 })
+      surface.onLayout?.({ nativeEvent: { layout: { width: 480, height: 300 } } })
+      await new Promise<void>((done) => requestAnimationFrame(() => done()))
+    })
+    expect(host('flow-canvas-edges').viewBox).toBe('0 0 240 150')
+    const source = touch('1', 150, 100)
+    const target = touch('1', 270, 140)
+    await act(async () => {
+      expect(surface.onStartShouldSetResponder?.(event(source))).toBe(true)
+      surface.onResponderGrant?.(event(source))
+      surface.onResponderMove?.(event(target))
+      surface.onResponderRelease?.(event(target, []))
+      surface.onResponderTerminate?.()
+    })
+    expect(onChange).toHaveBeenCalledTimes(1)
+    expect(onChange).toHaveBeenCalledWith({
+      nodes: [
+        { id: 'a', type: 'task', position: { x: 60, y: 0 }, width: 40, height: 40 },
+        { id: 'b', type: 'task', position: { x: 160, y: 20 }, width: 40, height: 40 },
+      ],
+      edges: [{ id: expect.any(String), source: 'a', target: 'b' }],
+    })
+  })
+
+  it('applies each queued native Flow node move before React renders', async () => {
+    Object.assign(native.frame, { width: 400, height: 300 })
+    renderCanvas(
+      <FlowCanvas
+        nodes={[{ id: 'a', type: 'task', position: { x: 60, y: 0 }, width: 40, height: 40 }]}
+        edges={[]}
+        initialViewport={{ x: -80, y: 40, zoom: 2 }}
+        showGrid={false}
+      />,
+    )
+    const surface = host('flow-canvas')
+    const start = touch('1', 90, 80)
+    const first = touch('1', 110, 90)
+    const last = touch('1', 130, 98)
+    await act(async () => {
+      surface.onResponderGrant?.(event(start))
+      surface.onResponderMove?.(event(first))
+      surface.onResponderMove?.(event(last))
+      surface.onResponderRelease?.(event(last, []))
+    })
+    expect(host('flow-canvas-node-a').style).toContainEqual(
+      expect.objectContaining({
+        transform: [{ translateX: 40 }, { translateY: 29 }, { scale: 1 }],
+      }),
+    )
+  })
+
+  it('applies each queued native Flow pinch to the preceding camera', async () => {
+    Object.assign(native.frame, { width: 400, height: 300 })
+    renderCanvas(
+      <FlowCanvas
+        nodes={[]}
+        edges={[]}
+        initialViewport={{ x: -80, y: 40, zoom: 2 }}
+        showGrid={false}
+      />,
+    )
+    const surface = host('flow-canvas')
+    const first = touch('1', 130, 120)
+    const second = touch('2', 230, 120)
+    const mid1 = touch('1', 105, 120)
+    const mid2 = touch('2', 255, 120)
+    const end1 = touch('1', 80, 120)
+    const end2 = touch('2', 280, 120)
+    await act(async () => {
+      surface.onResponderGrant?.(event(first))
+      surface.onResponderStart?.(event(second, [first, second]))
+      surface.onResponderMove?.(event(mid2, [mid1, mid2], [mid1, mid2]))
+      surface.onResponderMove?.(event(end2, [end1, end2], [end1, end2]))
+      surface.onResponderTerminate?.()
+    })
+    expect(host('flow-canvas-edges').viewBox).toBe('0 0 100 75')
+  })
+
+  it('paints and commits the stroke under the fingertip once on cancellation', async () => {
+    const onChange = vi.fn()
+    renderCanvas(
+      <WhiteboardCanvas
+        strokes={[]}
+        shapes={[]}
+        stickyNotes={[]}
+        tool="pen"
+        width={400}
+        height={300}
+        initialViewport={initialViewport}
+        onChange={onChange}
+      />,
+    )
+    expect(host('whiteboard-canvas-svg').viewBox).toBe('40 -20 200 150')
+    const svg = container.querySelector('[data-testid="whiteboard-canvas-svg"]')
+    const frame = svg?.parentElement && native.props.get(svg.parentElement)
+    expect(frame?.style).toContainEqual(
+      expect.objectContaining({
+        left: 40,
+        top: -20,
+        width: 400,
+        height: 300,
+        transform: [{ scale: 0.5 }],
+      }),
+    )
+    const surface = host('canvas-surface')
+    const start = touch('1', 130, 120)
+    const move = touch('1', 170, 140)
+    await act(async () => {
+      expect(surface.onStartShouldSetResponder?.(event(start))).toBe(true)
+      surface.onResponderGrant?.(event(start))
+      surface.onResponderMove?.(event(move))
+    })
+    expect(host('whiteboard-canvas-stroke').d).toBe('M 90 30 L 110 40')
+    await act(async () => {
+      surface.onResponderTerminate?.()
+      surface.onResponderRelease?.(event(move, []))
+    })
+    expect(onChange).toHaveBeenCalledTimes(1)
+    expect(onChange).toHaveBeenCalledWith(
+      expect.objectContaining({
+        strokes: [
+          expect.objectContaining({
+            points: [
+              { x: 90, y: 30 },
+              { x: 110, y: 40 },
+            ],
+          }),
+        ],
+      }),
+    )
+  })
+
+  it('retains the edited label when a folded mind-map branch is reopened', async () => {
+    const onNodeEdit = vi.fn()
+    const onNodeClick = vi.fn()
+    renderCanvas(
+      <MindMapCanvas
+        root={{
+          id: 'root',
+          text: 'Topic',
+          children: [{ id: 'branch', text: 'Draft', children: [] }],
+        }}
+        width={400}
+        height={300}
+        initialViewport={initialViewport}
+        onNodeEdit={onNodeEdit}
+        onNodeClick={onNodeClick}
+      />,
+    )
+    const node = host('canvas-node-branch')
+    expect(node.accessibilityActions).toContainEqual({
+      name: 'secondaryAction',
+      label: 'Edit node text',
+    })
+    vi.useFakeTimers()
+    const tap = touch('1', 195, 96)
+    const activate = async (): Promise<void> => {
+      await act(async () => {
+        expect(node.onStartShouldSetResponder?.(event(tap))).toBe(true)
+        node.onResponderGrant?.(event(tap))
+        node.onResponderRelease?.(event(tap, []))
+      })
+    }
+    await activate()
+    vi.advanceTimersByTime(100)
+    await activate()
+    expect(onNodeClick).toHaveBeenCalledTimes(1)
+    vi.useRealTimers()
+    const input = host('mind-map-node-input-branch')
+    expect(native.focus).toHaveBeenCalledTimes(1)
+    await act(async () => {
+      input.onChangeText?.('Revised')
+      input.onKeyPress?.({ nativeEvent: { key: 'Enter' } })
+      input.onBlur?.()
+    })
+    expect(onNodeEdit.mock.calls).toEqual([['branch', 'Revised']])
+    const toggle = () => host('mind-map-node-toggle-root')
+    await act(async () => toggle().onPress?.(event(touch('1', 160, 140))))
+    expect(container.querySelector('[data-testid="mind-map-node-text-branch"]')).toBeNull()
+    await act(async () => toggle().onPress?.(event(touch('1', 160, 140))))
+    expect(container.querySelector('[data-testid="mind-map-node-text-branch"]')?.textContent).toBe(
+      'Revised',
+    )
+  })
+
+  it('continues to seek an animation using its untransformed SVG frame', async () => {
+    const onSeek = vi.fn()
+    renderCanvas(
+      <AnimationCanvas
+        keyframes={[
+          { time: 1, state: [] },
+          { time: 9, state: [] },
+        ]}
+        currentTime={1}
+        width={40}
+        height={50}
+        onSeek={onSeek}
+      />,
+    )
+    const svg = container.querySelector('[data-testid="animation-canvas"]')
+    const frame = svg?.parentElement && native.props.get(svg.parentElement)
+    const start = touch('1', 40, 38)
+    await act(async () => {
+      expect(frame?.onStartShouldSetResponder?.(event(start))).toBe(true)
+      frame?.onResponderGrant?.(event(start))
+      frame?.onResponderRelease?.(event(start, []))
+    })
+    expect(onSeek.mock.calls).toEqual([[3]])
   })
 })

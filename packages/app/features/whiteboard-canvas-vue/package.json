@@ -47,7 +47,7 @@
     "access": "public"
   },
   "peerDependencies": {
-    "@molecule/app-feature-canvas-vue": "^1.0.0",
+    "@molecule/app-feature-canvas-vue": "^1.2.0",
     "@molecule/app-ui": "^1.0.1",
     "@molecule/app-ui-vue": "^1.1.0",
     "@molecule/app-vue": "^3.5.0 || ^4.0.0",
@@ -68,5 +68,8 @@
     "vitest": "4.1.12",
     "vue": "3.5.44",
     "vue-tsc": "3.3.13"
+  },
+  "dependencies": {
+    "@molecule/app-canvas-logic": "1.0.0"
   }
 }

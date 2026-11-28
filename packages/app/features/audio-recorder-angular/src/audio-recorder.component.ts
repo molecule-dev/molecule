@@ -7,6 +7,11 @@
 import { ChangeDetectorRef, Component, inject, type OnDestroy, signal } from '@angular/core'
 
 import { useTranslation } from '@molecule/app-angular'
+import {
+  createBrowserAudioRecording,
+  getMediaRecorderOptions,
+  isMicrophonePermissionError,
+} from '@molecule/app-audio-recording-media-recorder'
 import type { UIClassMap } from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
 
@@ -22,18 +27,6 @@ function formatDuration(seconds: number): string {
   const m = Math.floor(seconds / 60)
   const s = Math.floor(seconds % 60)
   return `${m}:${String(s).padStart(2, '0')}`
-}
-
-/**
- * Resolve the MediaRecorder constructor at call time so jsdom + tests can
- * stub `globalThis.MediaRecorder` without leaking through static imports.
- *
- * @returns The runtime MediaRecorder constructor or `undefined` when the
- *   browser environment lacks support.
- */
-function getMediaRecorder(): typeof MediaRecorder | undefined {
-  if (typeof globalThis === 'undefined') return undefined
-  return (globalThis as { MediaRecorder?: typeof MediaRecorder }).MediaRecorder
 }
 
 /**
@@ -92,6 +85,8 @@ export class AudioRecorder implements OnDestroy {
   private startedAt = 0
   private pausedAccum = 0
   private pausedAt: number | null = null
+  private stoppedDuration: number | undefined
+  private pendingAcquisition: AbortController | undefined
 
   private readonly cd = inject(ChangeDetectorRef)
 
@@ -111,11 +106,12 @@ export class AudioRecorder implements OnDestroy {
 
   /** Stops the interval and releases the mic stream (React's unmount cleanup). */
   ngOnDestroy(): void {
-    this.stopTick()
-    this.stream?.getTracks().forEach((tr) => tr.stop())
-    if (this.recorder && this.recorder.state !== 'inactive') {
+    this.pendingAcquisition?.abort()
+    const rec = this.recorder
+    this.releaseCapture()
+    if (rec && rec.state !== 'inactive') {
       try {
-        this.recorder.stop()
+        rec.stop()
       } catch (_error) {
         // Best-effort cleanup on unmount; recorder may already be inactive or torn down.
       }
@@ -331,13 +327,13 @@ export class AudioRecorder implements OnDestroy {
   /**
    * Computes the final recording duration from the refs at stop time (React's
    * `elapsedFromRefs`).
-   * @returns Duration in whole seconds.
+   * @returns Active duration in seconds.
    */
   private elapsedFromRefs(): number {
     const now = Date.now()
     const pausedNow = this.pausedAt ? now - this.pausedAt : 0
     const totalPaused = this.pausedAccum + pausedNow
-    return Math.max(0, Math.floor((now - this.startedAt - totalPaused) / 1000))
+    return Math.max(0, (now - this.startedAt - totalPaused) / 1000)
   }
 
   /** Stops the elapsed-time interval, if one is running. */
@@ -356,29 +352,33 @@ export class AudioRecorder implements OnDestroy {
   private startTick(limit: number): void {
     this.stopTick()
     this.tick = setInterval(() => {
-      const now = Date.now()
-      const totalPaused = this.pausedAccum + (this.pausedAt ? now - this.pausedAt : 0)
-      const sec = Math.floor((now - this.startedAt - totalPaused) / 1000)
-      this.elapsed.set(sec)
-      if (limit > 0 && sec >= limit) {
-        // Auto-stop.
-        try {
-          this.recorder?.stop()
-        } catch (_error) {
-          // Best-effort auto-stop at max duration; recorder may have already stopped or been torn down.
-        }
-      }
+      if (this.stoppedDuration !== undefined) return
+      const seconds = this.elapsedFromRefs()
+      this.elapsed.set(Math.floor(seconds))
+      if (limit > 0 && seconds >= limit) this.handleStop()
     }, 250)
+  }
+
+  /** Releases the captured microphone and invalidates its recorder callbacks. */
+  private releaseCapture(): void {
+    this.stopTick()
+    this.recorder = null
+    this.stream?.getTracks().forEach((track) => track.stop())
+    this.stream = null
+    this.chunks = []
+    this.stoppedDuration = undefined
   }
 
   /** Starts a recording (React's `handleStart`): mic permission, then MediaRecorder. */
   async handleStart(): Promise<void> {
+    if (this.pendingAcquisition || this.recorder) return
+
     this.errorMessage.set(null)
     this.chunks = []
     this.pausedAccum = 0
     this.pausedAt = null
 
-    const Ctor = getMediaRecorder()
+    const Ctor = typeof MediaRecorder === 'undefined' ? undefined : MediaRecorder
     if (!Ctor) {
       const err = new Error('MediaRecorder is not supported in this environment')
       this.errorMessage.set(
@@ -394,42 +394,39 @@ export class AudioRecorder implements OnDestroy {
     }
 
     const requestedMime = this.mimeType
+    const acquisition = new AbortController()
+    this.pendingAcquisition = acquisition
     try {
-      const md = (
-        globalThis as {
-          navigator?: {
-            mediaDevices?: { getUserMedia?: typeof navigator.mediaDevices.getUserMedia }
-          }
-        }
-      ).navigator?.mediaDevices
+      const md = globalThis.navigator?.mediaDevices
       if (!md?.getUserMedia) {
         throw new Error('Microphone access (getUserMedia) is not available')
       }
       const nextStream = await md.getUserMedia({ audio: true })
+      if (acquisition.signal.aborted) {
+        nextStream.getTracks().forEach((track) => track.stop())
+        return
+      }
       this.stream = nextStream
 
-      const opts: MediaRecorderOptions | undefined = requestedMime
-        ? { mimeType: requestedMime }
-        : undefined
-      const rec = new Ctor(nextStream, opts)
+      const rec = new Ctor(nextStream, getMediaRecorderOptions(Ctor, requestedMime))
       this.recorder = rec
 
       rec.addEventListener('dataavailable', (e: BlobEvent) => {
-        if (e.data && e.data.size > 0) this.chunks.push(e.data)
+        if (this.recorder === rec && e.data.size > 0) this.chunks.push(e.data)
       })
       rec.addEventListener('stop', () => {
-        this.stopTick()
-        const finalMime = rec.mimeType || requestedMime || 'audio/webm'
-        const blob = new Blob(this.chunks, { type: finalMime })
-        const dur = this.elapsedFromRefs()
-        // Tear down stream tracks so the OS mic indicator turns off.
-        this.stream?.getTracks().forEach((tr) => tr.stop())
-        this.stream = null
-        this.recorder = null
+        if (this.recorder !== rec) return
+        const recordedChunks = this.chunks
+        const durationSeconds = this.stoppedDuration ?? Math.floor(this.elapsedFromRefs())
+        this.releaseCapture()
+        const result = createBrowserAudioRecording(recordedChunks, rec.mimeType, durationSeconds)
+        this.elapsed.set(durationSeconds)
         this.state.set('processed')
-        this.onRecorded?.({ blob, mimeType: finalMime, durationSeconds: dur })
+        this.onRecorded?.(result)
       })
       rec.addEventListener('error', () => {
+        if (this.recorder !== rec) return
+        this.releaseCapture()
         const err = new Error('Recording failed')
         this.errorMessage.set(
           this.i18n.t(
@@ -441,7 +438,6 @@ export class AudioRecorder implements OnDestroy {
           ),
         )
         this.state.set('error')
-        this.stopTick()
         this.onError?.(err)
       })
 
@@ -450,17 +446,26 @@ export class AudioRecorder implements OnDestroy {
       rec.start()
       this.startTick(this.maxDurationSeconds ?? 0)
       this.state.set('recording')
-    } catch (err) {
-      const e = err instanceof Error ? err : new Error('Microphone permission denied')
-      this.errorMessage.set(
-        this.i18n.t(
-          'audioRecorder.permissionDenied',
-          {},
-          { defaultValue: 'Microphone permission denied. Allow access and try again.' },
-        ),
-      )
+    } catch (error) {
+      if (acquisition.signal.aborted) return
+      const permissionDenied = this.stream === null && isMicrophonePermissionError(error)
+      this.releaseCapture()
+      const message = !permissionDenied
+        ? this.i18n.t(
+            'audioRecorder.error',
+            {},
+            { defaultValue: 'Recording failed. Please try again.' },
+          )
+        : this.i18n.t(
+            'audioRecorder.permissionDenied',
+            {},
+            { defaultValue: 'Microphone permission denied. Allow access and try again.' },
+          )
+      this.errorMessage.set(message)
       this.state.set('error')
-      this.onError?.(e)
+      this.onError?.(error instanceof Error ? error : new Error(message, { cause: error }))
+    } finally {
+      this.pendingAcquisition = undefined
     }
     this.cd.markForCheck()
   }
@@ -497,11 +502,12 @@ export class AudioRecorder implements OnDestroy {
   /** Stops a recording (React's `handleStop`). */
   handleStop(): void {
     const rec = this.recorder
-    if (!rec) return
-    if (rec.state === 'inactive') return
+    if (!rec || rec.state === 'inactive' || this.stoppedDuration !== undefined) return
+    this.stoppedDuration = Math.floor(this.elapsedFromRefs())
     try {
       rec.stop()
     } catch (err) {
+      this.stoppedDuration = undefined
       this.onError?.(err instanceof Error ? err : new Error('Stop failed'))
     }
   }

@@ -14,7 +14,7 @@
  * @module
  */
 
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import { createI18nextProvider, provider as defaultProvider } from '../provider.js'
 import type { LocaleConfig } from '../types.js'
@@ -104,6 +104,26 @@ describe('@molecule/app-i18n-i18next × REAL i18next', () => {
       expect(p.t('greeting')).toBe('Bonjour')
     } finally {
       delete (globalThis as { window?: unknown }).window
+    }
+  })
+
+  it('detects the device locale when React Native aliases window to the global object', async () => {
+    vi.stubGlobal('window', globalThis)
+    vi.stubGlobal('location', undefined)
+    vi.stubGlobal('navigator', { product: 'ReactNative' })
+    const formatOptions = new Intl.DateTimeFormat().resolvedOptions()
+    const resolvedOptions = vi
+      .spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions')
+      .mockReturnValue({ ...formatOptions, locale: 'fr-CA' })
+
+    try {
+      const p = createI18nextProvider({ defaultLocale: 'en', locales: LOCALES })
+      await expect(p.initialize()).resolves.toBeUndefined()
+      expect(p.getLocale()).toBe('fr')
+      expect(p.t('greeting')).toBe('Bonjour')
+    } finally {
+      resolvedOptions.mockRestore()
+      vi.unstubAllGlobals()
     }
   })
 

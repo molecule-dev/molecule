@@ -3,6 +3,9 @@ import type { AudioRecorderTranslations } from './types.js'
 /** AudioRecorder translations for kn. */
 export const kn: Partial<AudioRecorderTranslations> = {
   'audioRecorder.unsupported': 'ಈ ಬ್ರೌಸರ್‌ನಲ್ಲಿ ಆಡಿಯೋ ರೆಕಾರ್ಡಿಂಗ್ ಬೆಂಬಲಿತವಾಗಿಲ್ಲ.',
+  'audioRecorder.unsupportedDevice': 'ಈ ಸಾಧನದಲ್ಲಿ ಆಡಿಯೋ ರೆಕಾರ್ಡಿಂಗ್ ಬೆಂಬಲಿತವಾಗಿಲ್ಲ.',
+  'audioRecorder.missingProvider':
+    'setupProviders() ನಲ್ಲಿ ಆಡಿಯೋ ರೆಕಾರ್ಡಿಂಗ್ ಅನ್ನು ಕಾನ್ಫಿಗರ್ ಮಾಡಿ. {{bond}} ನಿಂದ provider ಆಮದು ಮಾಡಿಕೊಳ್ಳಿ ಮತ್ತು setupProviders() ನಲ್ಲಿ {{core}} ನಿಂದ setProvider(provider) ಕರೆ ಮಾಡಿ.',
   'audioRecorder.error': 'ರೆಕಾರ್ಡಿಂಗ್ ವಿಫಲವಾಗಿದೆ. ದಯವಿಟ್ಟು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.',
   'audioRecorder.permissionDenied':
     'ಮೈಕ್ರೋಫೋನ್ ಅನುಮತಿ ನಿರಾಕರಿಸಲಾಗಿದೆ. ಪ್ರವೇಶವನ್ನು ಅನುಮತಿಸಿ ಮತ್ತು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.',

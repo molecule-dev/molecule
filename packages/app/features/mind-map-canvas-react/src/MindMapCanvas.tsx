@@ -1,11 +1,6 @@
-import type {
-  CSSProperties,
-  JSX,
-  KeyboardEvent as ReactKeyboardEvent,
-  PointerEvent as ReactPointerEvent,
-} from 'react'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { type JSX, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
+import { type CanvasViewport, createCanvasInteraction } from '@molecule/app-canvas-logic'
 import {
   CanvasEdge,
   CanvasNode,
@@ -13,7 +8,13 @@ import {
   type Point,
 } from '@molecule/app-feature-canvas-react'
 import { useTranslation } from '@molecule/app-react'
-import { getClassMap } from '@molecule/app-ui'
+import {
+  type ElementHandle,
+  getClassMap,
+  type TextFieldKeyEvent,
+  type WebStyle,
+} from '@molecule/app-ui'
+import { Box, Pressable, Text, TextField } from '@molecule/app-ui-react/elements'
 
 import {
   computeHorizontalTreePositions,
@@ -40,6 +41,8 @@ export interface MindMapCanvasProps {
   onChange?: (next: MindMapNode) => void
   /** Layout strategy. Defaults to `'radial'`. */
   layout?: MindMapLayout
+  /** Initial pan and zoom of the mind-map camera. */
+  initialViewport?: CanvasViewport
   /** Width of the surface in CSS pixels. Defaults to `800`. */
   width?: number
   /** Height of the surface in CSS pixels. Defaults to `600`. */
@@ -102,6 +105,7 @@ export function MindMapCanvas(props: MindMapCanvasProps): JSX.Element {
     root: rootProp,
     onChange,
     layout = 'radial',
+    initialViewport,
     width = 800,
     height = 600,
     nodeWidth = DEFAULT_NODE_WIDTH,
@@ -116,9 +120,10 @@ export function MindMapCanvas(props: MindMapCanvasProps): JSX.Element {
   const [internalRoot, setInternalRoot] = useState<MindMapNode>(rootProp)
   const root = controlled ? rootProp : internalRoot
 
+  const [edit] = useState(() => createCanvasInteraction<{ id: string; text: string }>())
   const [editingId, setEditingId] = useState<string | null>(null)
   const [editingDraft, setEditingDraft] = useState<string>('')
-  const editInputRef = useRef<HTMLInputElement | null>(null)
+  const editInputRef = useRef<ElementHandle>(null)
 
   // Move focus into the freshly-mounted inline editor (the WAI-ARIA
   // inline-edit pattern) without `autoFocus`, which jsx-a11y forbids.
@@ -134,13 +139,13 @@ export function MindMapCanvas(props: MindMapCanvasProps): JSX.Element {
    */
   const commit = useCallback(
     (next: MindMapNode) => {
-      if (controlled) {
-        onChange!(next)
+      if (onChange) {
+        onChange(next)
       } else {
         setInternalRoot(next)
       }
     },
-    [controlled, onChange],
+    [onChange],
   )
 
   const layoutResult = useMemo(() => {
@@ -159,53 +164,47 @@ export function MindMapCanvas(props: MindMapCanvasProps): JSX.Element {
 
   const { positions, edges, visibleNodes } = layoutResult
 
-  /**
-   * Begin an inline-edit on the given node — seeds the draft with the
-   * current text and stops surface pan via `e.stopPropagation()`.
-   *
-   * @param node - Node to start editing.
-   * @param e - The triggering pointer event.
-   */
-  function beginEdit(node: MindMapNode, e: ReactPointerEvent<HTMLDivElement>): void {
-    e.stopPropagation()
+  /** Claims the inline editor and seeds its draft from the node. */
+  function beginEdit(node: MindMapNode): void {
+    if (edit.active?.id === node.id) return
+    edit.take()
+    if (!edit.begin({ id: node.id, text: node.text })) return
     setEditingId(node.id)
     setEditingDraft(node.text)
   }
 
-  /**
-   * Commit the current draft to the tree (calls `onNodeEdit` after
-   * `commit`) and exit edit mode.
-   */
+  /** Records the latest field value before a key or blur settles the edit. */
+  function updateDraft(text: string): void {
+    if (!edit.active) return
+    edit.active.text = text
+    setEditingDraft(text)
+  }
+
+  /** Retires the editor before updating the tree and notifying observers. */
   function commitEdit(): void {
-    if (editingId == null) return
-    const id = editingId
-    const text = editingDraft
+    const draft = edit.take()
+    if (!draft) return
     setEditingId(null)
     setEditingDraft('')
-    commit(setNodeText(root, id, text))
-    onNodeEdit?.(id, text)
+    commit(setNodeText(root, draft.id, draft.text))
+    onNodeEdit?.(draft.id, draft.text)
   }
 
-  /**
-   * Cancel edit mode without committing.
-   */
+  /** Discards the draft and closes the field. */
   function cancelEdit(): void {
+    edit.take()
     setEditingId(null)
     setEditingDraft('')
   }
 
-  /**
-   * Handle key events inside the inline-edit input — Enter commits,
-   * Escape cancels, every other key bubbles normally.
-   *
-   * @param e - Keyboard event from the input.
-   */
-  function onEditKeyDown(e: ReactKeyboardEvent<HTMLInputElement>): void {
-    if (e.key === 'Enter') {
-      e.preventDefault()
+  /** Commits or cancels the edit without interrupting composition. */
+  function onEditKeyDown(event: TextFieldKeyEvent): void {
+    if (event.isComposing) return
+    if (event.key === 'Enter') {
+      event.preventDefault()
       commitEdit()
-    } else if (e.key === 'Escape') {
-      e.preventDefault()
+    } else if (event.key === 'Escape') {
+      event.preventDefault()
       cancelEdit()
     }
   }
@@ -215,9 +214,10 @@ export function MindMapCanvas(props: MindMapCanvasProps): JSX.Element {
   // and node-center → node-center (radial / vertical) so the bezier
   // looks natural in every layout.
   const edgeEndpoints = useMemo(() => {
-    return edges.map((e) => {
-      const p = positions.get(e.parentId)!
-      const c = positions.get(e.childId)!
+    return edges.flatMap((e) => {
+      const p = positions.get(e.parentId)
+      const c = positions.get(e.childId)
+      if (!p || !c) return []
       const fromCenter: Point = { x: p.x + nodeWidth / 2, y: p.y + nodeHeight / 2 }
       const toCenter: Point = { x: c.x + nodeWidth / 2, y: c.y + nodeHeight / 2 }
       return { id: `${e.parentId}->${e.childId}`, from: fromCenter, to: toCenter }
@@ -232,12 +232,18 @@ export function MindMapCanvas(props: MindMapCanvasProps): JSX.Element {
   const editAriaLabel = t('mindMap.aria.edit', {}, { defaultValue: 'Edit node text' })
 
   return (
-    <div
+    <Box
+      as="div"
       data-mol-id="mind-map-canvas"
       data-mind-map-layout={layout}
       className={cm.cn(cm.position('relative'), className)}
     >
-      <CanvasSurface width={width} height={height} ariaLabel={surfaceAriaLabel}>
+      <CanvasSurface
+        width={width}
+        height={height}
+        initialViewport={initialViewport}
+        ariaLabel={surfaceAriaLabel}
+      >
         {edgeEndpoints.map((e) => (
           <CanvasEdge key={e.id} from={e.from} to={e.to} kind="bezier" />
         ))}
@@ -249,10 +255,8 @@ export function MindMapCanvas(props: MindMapCanvasProps): JSX.Element {
           const hasChildren = node.children.length > 0
           // node.color drives an inset accent bar on the body (DESIGN.md →
           // "Accent bars"); the recipe's class carries the left padding.
-          const accentStyle: CSSProperties = node.color
-            ? { ['--mol-accent' as string]: node.color }
-            : {}
-          const bodyStyle: CSSProperties = {
+          const accentStyle = node.color ? { '--mol-accent': node.color } : {}
+          const bodyStyle: WebStyle = {
             ...accentStyle,
             width: '100%',
             height: '100%',
@@ -260,6 +264,7 @@ export function MindMapCanvas(props: MindMapCanvasProps): JSX.Element {
             display: 'flex',
             alignItems: 'center',
             padding: node.color ? '0 8px 0 30px' : '0 8px',
+            flexDirection: undefined,
           }
           return (
             <CanvasNode
@@ -267,19 +272,20 @@ export function MindMapCanvas(props: MindMapCanvasProps): JSX.Element {
               id={node.id}
               position={pos}
               size={{ width: nodeWidth, height: nodeHeight }}
-              onSelect={(_id, e) => {
-                if (isEditing) return
-                // Fire click only if not double-clicking; the surface
-                // forwards detail count via the native event when
-                // available.
-                if ((e.detail ?? 1) >= 2) {
-                  beginEdit(node, e)
+              onSelect={(_id, event) => {
+                if (edit.active?.id === node.id) return
+                if ('detail' in event && typeof event.detail === 'number' && event.detail >= 2) {
+                  beginEdit(node)
                   return
                 }
                 onNodeClick?.(node)
               }}
+              secondaryAction={
+                isEditing ? undefined : { label: editAriaLabel, run: () => beginEdit(node) }
+              }
             >
-              <div
+              <Box
+                as="div"
                 data-mol-id={`mind-map-node-body-${node.id}`}
                 className={cm.cn(
                   cm.surface,
@@ -287,24 +293,28 @@ export function MindMapCanvas(props: MindMapCanvasProps): JSX.Element {
                   cm.cursorPointer,
                   node.color && cm.accentCard({ tone: 'custom' }),
                 )}
-                style={bodyStyle}
-                onDoubleClick={(e) => {
-                  e.stopPropagation()
-                  setEditingId(node.id)
-                  setEditingDraft(node.text)
+                style={{ flexDirection: 'row', paddingLeft: node.color ? 30 : 8, paddingRight: 8 }}
+                webStyle={{
+                  ...bodyStyle,
+                  paddingLeft: undefined,
+                  paddingRight: undefined,
+                }}
+                onDoubleClick={(event) => {
+                  event.stopPropagation()
+                  beginEdit(node)
                 }}
               >
                 {isEditing ? (
-                  <input
+                  <TextField
+                    as="input"
                     ref={editInputRef}
                     aria-label={editAriaLabel}
                     data-mol-id={`mind-map-node-input-${node.id}`}
                     value={editingDraft}
-                    onChange={(e) => setEditingDraft(e.currentTarget.value)}
+                    onValueChange={updateDraft}
                     onBlur={commitEdit}
                     onKeyDown={onEditKeyDown}
-                    onPointerDown={(e) => e.stopPropagation()}
-                    style={{
+                    webStyle={{
                       width: '100%',
                       background: 'transparent',
                       border: 'none',
@@ -314,11 +324,14 @@ export function MindMapCanvas(props: MindMapCanvasProps): JSX.Element {
                     }}
                   />
                 ) : (
-                  <span data-mol-id={`mind-map-node-text-${node.id}`}>{node.text}</span>
+                  <Text as="span" data-mol-id={`mind-map-node-text-${node.id}`}>
+                    {node.text}
+                  </Text>
                 )}
 
                 {hasChildren ? (
-                  <button
+                  <Pressable
+                    as="button"
                     type="button"
                     aria-label={node.collapsed ? expandLabel : collapseLabel}
                     aria-expanded={!node.collapsed}
@@ -328,7 +341,6 @@ export function MindMapCanvas(props: MindMapCanvasProps): JSX.Element {
                     // ClassMap's, not an off-scale inline `borderRadius: 4`,
                     // and the touch floor comes from the ClassMap too.
                     className={cm.cn(cm.cursorPointer, cm.roundedFull, cm.touchTargetCompact)}
-                    onPointerDown={(e) => e.stopPropagation()}
                     onClick={(e) => {
                       e.stopPropagation()
                       commit(toggleCollapsed(root, node.id))
@@ -340,16 +352,16 @@ export function MindMapCanvas(props: MindMapCanvasProps): JSX.Element {
                     }}
                   >
                     {node.collapsed ? '+' : '−'}
-                  </button>
+                  </Pressable>
                 ) : null}
 
-                <button
+                <Pressable
+                  as="button"
                   type="button"
                   aria-label={addChildLabel}
                   data-mol-id={`mind-map-node-add-${node.id}`}
                   // Same icon-only node chrome as the collapse toggle above.
                   className={cm.cn(cm.cursorPointer, cm.roundedFull, cm.touchTargetCompact)}
-                  onPointerDown={(e) => e.stopPropagation()}
                   onClick={(e) => {
                     e.stopPropagation()
                     const newId = `${node.id}-c-${Date.now()}-${Math.floor(Math.random() * 1000)}`
@@ -368,12 +380,12 @@ export function MindMapCanvas(props: MindMapCanvasProps): JSX.Element {
                   }}
                 >
                   +
-                </button>
-              </div>
+                </Pressable>
+              </Box>
             </CanvasNode>
           )
         })}
       </CanvasSurface>
-    </div>
+    </Box>
   )
 }

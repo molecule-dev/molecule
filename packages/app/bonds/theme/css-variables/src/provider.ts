@@ -10,7 +10,7 @@
 import type { Theme, ThemeProvider } from '@molecule/app-theme'
 
 import { darkTheme, lightTheme } from './themes.js'
-import type { CSSVariablesThemeConfig } from './types.js'
+import type { CSSVariablesThemeConfig, ThemeStorageAdapter } from './types.js'
 
 /**
  * Converts a camelCase string to kebab-case (e.g. `'primaryColor'` → `'primary-color'`).
@@ -126,6 +126,23 @@ function applyThemeToDocument(themes: Theme[], activeTheme: Theme, prefix: strin
 }
 
 /**
+ * Reads the optional browser store only when its accessor and methods are available.
+ *
+ * @returns The browser theme store when available.
+ */
+function getBrowserStorage(): ThemeStorageAdapter | undefined {
+  try {
+    if (typeof localStorage === 'undefined') return undefined
+    const storage = localStorage
+    if (typeof storage?.getItem === 'function' && typeof storage.setItem === 'function')
+      return storage
+  } catch (_error) {
+    // Browsers can deny access to the storage property itself.
+  }
+  return undefined
+}
+
+/**
  * Creates a framework-agnostic ThemeProvider that applies theme tokens
  * as CSS custom properties on the document root element.
  *
@@ -156,28 +173,7 @@ export function createCSSVariablesThemeProvider(config: CSSVariablesThemeConfig)
     systemDefault = false,
   } = config
 
-  // If a persistKey is set without an explicit storage adapter, fall back to
-  // window.localStorage. The previous behavior — persistKey but no storage =
-  // silent no-op — was the source of "I toggled dark mode and it reset on
-  // reload" bugs across multiple flagships. SSR/non-browser environments
-  // still get undefined and skip persistence.
-  // Guard against partial localStorage shims (some test runners stub
-  // `globalThis.localStorage = {}` without methods); only adopt it when
-  // both getItem and setItem are real functions.
-  const browserStorage = (globalThis as { localStorage?: Partial<Storage> }).localStorage
-  const storage =
-    config.storage ??
-    (browserStorage &&
-    typeof browserStorage.getItem === 'function' &&
-    typeof browserStorage.setItem === 'function'
-      ? {
-          getItem: (key: string): string | null =>
-            (browserStorage.getItem as (k: string) => string | null)(key),
-          setItem: (key: string, value: string): void => {
-            ;(browserStorage.setItem as (k: string, v: string) => void)(key, value)
-          },
-        }
-      : undefined)
+  const storage = config.storage ?? (persistKey ? getBrowserStorage() : undefined)
 
   // What a render without a browser starts on — no storage, no media query.
   const serverTheme: Theme = themes.find((t) => t.name === defaultTheme) || themes[0]
@@ -199,14 +195,10 @@ export function createCSSVariablesThemeProvider(config: CSSVariablesThemeConfig)
   }
 
   // Nothing persisted: follow the OS preference when asked to (browser only).
-  if (!restored && systemDefault) {
-    const matchMedia = (globalThis as { matchMedia?: (query: string) => { matches: boolean } })
-      .matchMedia
-    if (typeof matchMedia === 'function') {
-      const mode = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
-      const found = themes.find((t) => t.mode === mode)
-      if (found) currentTheme = found
-    }
+  if (!restored && systemDefault && typeof matchMedia === 'function') {
+    const mode = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+    const found = themes.find((t) => t.mode === mode)
+    if (found) currentTheme = found
   }
 
   // Apply initial theme

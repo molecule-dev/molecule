@@ -3,6 +3,9 @@ import type { AudioRecorderTranslations } from './types.js'
 /** AudioRecorder translations for mn. */
 export const mn: Partial<AudioRecorderTranslations> = {
   'audioRecorder.unsupported': 'Энэ хөтөч дээр аудио бичлэгийг дэмжихгүй байна',
+  'audioRecorder.unsupportedDevice': 'Энэ төхөөрөмж дээр аудио бичлэгийг дэмжихгүй байна',
+  'audioRecorder.missingProvider':
+    'Аудио бичлэгийг setupProviders() дотор тохируулна уу. {{bond}}-с provider импортлоод setupProviders() дотор {{core}}-с setProvider(provider)-г дуудна уу.',
   'audioRecorder.error': 'Бичлэг амжилтгүй боллоо. Дахин оролдоно уу.',
   'audioRecorder.permissionDenied':
     'Микрофоны зөвшөөрөл олгохоос татгалзсан. Хандалтыг зөвшөөрөөд дахин оролдоно уу.',

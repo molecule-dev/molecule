@@ -283,6 +283,33 @@ describe('createCSSVariablesThemeProvider', () => {
   })
 
   describe('persistence via globalThis.localStorage fallback', () => {
+    it('keeps theme state usable when browser storage access is blocked', () => {
+      const descriptor = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
+      Object.defineProperty(globalThis, 'localStorage', {
+        configurable: true,
+        get() {
+          throw new Error('Storage blocked')
+        },
+      })
+
+      try {
+        const createTheme = () =>
+          createCSSVariablesThemeProvider({
+            themes: [lightTheme, darkTheme],
+            defaultTheme: 'light',
+            applyToDocument: false,
+            persistKey: 'mol-theme',
+          })
+        expect(createTheme).not.toThrow()
+        const theme = createTheme()
+        theme.toggleMode()
+        expect(theme.getTheme().name).toBe('dark')
+      } finally {
+        if (descriptor) Object.defineProperty(globalThis, 'localStorage', descriptor)
+        else Reflect.deleteProperty(globalThis, 'localStorage')
+      }
+    })
+
     it('uses globalThis.localStorage when persistKey is set but no storage adapter is supplied', () => {
       const localStorageStub = {
         getItem: vi.fn().mockReturnValue(null),
