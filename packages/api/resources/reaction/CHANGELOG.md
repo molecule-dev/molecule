@@ -1,5 +1,11 @@
 # @molecule/api-resource-reaction
 
+## 1.1.0
+
+### Minor Changes
+
+- Enforce shared parent-resource access policies transactionally in `@molecule/api-resource-reaction` (`create`/`del`/`list`) and register article draft visibility explicitly in `@molecule/api-resource-article`'s scaffolded router.
+
 ## 1.0.8
 
 ### Patch Changes

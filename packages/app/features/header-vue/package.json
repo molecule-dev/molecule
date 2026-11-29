@@ -1,6 +1,6 @@
 {
   "name": "@molecule/app-header-vue",
-  "version": "1.2.2",
+  "version": "1.2.3",
   "description": "Top app-shell header: branded logo + appName on the left, slotted actions (theme toggle, user menu, extras) on the right",
   "homepage": "https://www.molecule.dev/packages/app-header-vue",
   "type": "module",

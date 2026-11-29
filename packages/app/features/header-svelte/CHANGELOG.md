@@ -1,5 +1,11 @@
 # @molecule/app-header-svelte
 
+## 1.2.5
+
+### Patch Changes
+
+- Allow `undefined` entries in `AppHeaderNavigation.links` so conditional literal-key object spreads compile without type errors.
+
 ## 1.2.4
 
 ### Patch Changes

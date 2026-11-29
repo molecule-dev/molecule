@@ -1,5 +1,11 @@
 # @molecule/app-header-solid
 
+## 1.2.3
+
+### Patch Changes
+
+- Allow `undefined` entries in `AppHeaderNavigation.links` so conditional literal-key object spreads compile without type errors.
+
 ## 1.2.2
 
 ### Patch Changes

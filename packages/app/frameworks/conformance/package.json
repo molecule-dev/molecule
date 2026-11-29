@@ -174,7 +174,7 @@
     "@molecule/app-forum-thread-row-react": "4.1.1",
     "@molecule/app-gradebook-react": "4.1.1",
     "@molecule/app-habit-streak-card-react": "4.1.1",
-    "@molecule/app-header-react": "4.3.2",
+    "@molecule/app-header-react": "4.3.3",
     "@molecule/app-heatmap-react": "4.1.1",
     "@molecule/app-help-button-react": "4.0.3",
     "@molecule/app-hero-metric-card-react": "4.1.1",
