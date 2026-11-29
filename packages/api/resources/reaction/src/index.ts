@@ -25,11 +25,13 @@
  *
  * The GET summary route is PUBLIC by default (no `authenticate`) so anonymous
  * visitors can see counts; when a session is present it also includes the
- * current user's reactions. This resource does NOT validate that the target
- * resource exists or that the caller may see it — if reactions attach to
- * private resources in your app, gate these routes behind the parent
- * resource's own access check; this package cannot know who owns an arbitrary
- * `(resourceType, resourceId)`.
+ * current user's reactions. `create`, `del`, and `list` enforce any parent-resource
+ * access policy registered via `registerReactionResourceAccessPolicy` (sharing the
+ * `Symbol.for('@molecule/api-resource/access-policies')` registry with
+ * `@molecule/api-resource-comment` and `@molecule/api-resource-article`): when denied,
+ * handlers return `404` and `addReaction` runs the policy check and insert atomically
+ * inside a database transaction when supported by the bonded pool. Sibling resources
+ * like `@molecule/api-resource-article` register draft visibility automatically on import.
  *
  * A scaffold that lists this package already has this table: its `__setup__` SQL is copied
  * into the app at create time and replayed on every boot, so do not copy it into

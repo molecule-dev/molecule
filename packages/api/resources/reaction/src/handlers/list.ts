@@ -8,6 +8,7 @@ import { t } from '@molecule/api-i18n'
 import { logger } from '@molecule/api-logger'
 import type { MoleculeRequest, MoleculeResponse } from '@molecule/api-resource'
 
+import { canAccessReactionResource } from '../authorizers/index.js'
 import { getReactionSummary } from '../service.js'
 
 /**
@@ -32,6 +33,13 @@ export async function list(req: MoleculeRequest, res: MoleculeResponse): Promise
   const userId = (res.locals.session as { userId?: string } | undefined)?.userId
 
   try {
+    if (!(await canAccessReactionResource(resourceType, resourceId, 'read', userId))) {
+      res.status(404).json({
+        error: t('resource.error.notFound', undefined, { defaultValue: 'Not found.' }),
+        errorKey: 'resource.error.notFound',
+      })
+      return
+    }
     const summary = await getReactionSummary(resourceType, resourceId, userId)
     res.json(summary)
   } catch (error) {

@@ -550,7 +550,7 @@ export async function setFavorite(
 ): Promise<Article | null> {
   const row = await findArticleRow(slug)
   if (!row) return null
-  if (row.status === 'draft' && row.authorId !== userId) return null
+  if (row.status === 'draft') return null
   if (favorite) await addReaction(ARTICLE_RESOURCE_TYPE, row.id, userId, FAVORITE_REACTION)
   else await removeReaction(ARTICLE_RESOURCE_TYPE, row.id, userId, FAVORITE_REACTION)
   const [article] = await hydrateArticles([row], userId)

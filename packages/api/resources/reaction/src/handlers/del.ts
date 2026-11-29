@@ -8,6 +8,7 @@ import { t } from '@molecule/api-i18n'
 import { logger } from '@molecule/api-logger'
 import type { MoleculeRequest, MoleculeResponse } from '@molecule/api-resource'
 
+import { canAccessReactionResource } from '../authorizers/index.js'
 import { removeReaction } from '../service.js'
 
 /**
@@ -41,6 +42,13 @@ export async function del(req: MoleculeRequest, res: MoleculeResponse): Promise<
   const type = req.query.type as string | undefined
 
   try {
+    if (!(await canAccessReactionResource(resourceType, resourceId, 'read', userId))) {
+      res.status(404).json({
+        error: t('resource.error.notFound', undefined, { defaultValue: 'Not found.' }),
+        errorKey: 'resource.error.notFound',
+      })
+      return
+    }
     await removeReaction(resourceType, resourceId, userId, type)
     res.status(204).end()
   } catch (error) {

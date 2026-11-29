@@ -321,6 +321,7 @@ describe('articles', () => {
     expect((await getArticleBySlug(draft.slug, ALICE))?.status).toBe('draft')
     expect(await getArticleBySlug(draft.slug)).toBeNull()
     expect(await getArticleBySlug(draft.slug, BOB)).toBeNull()
+    expect(await setFavorite(draft.slug, ALICE, true)).toBeNull()
     expect(await setFavorite(draft.slug, BOB, true)).toBeNull()
 
     // Public lists, other-author draft queries, and public tags exclude drafts.

@@ -8,6 +8,7 @@ import { t } from '@molecule/api-i18n'
 import { logger } from '@molecule/api-logger'
 import type { MoleculeRequest, MoleculeResponse } from '@molecule/api-resource'
 
+import { ReactionResourceAccessError } from '../authorizers/index.js'
 import { addReaction } from '../service.js'
 import { addReactionSchema } from '../validation.js'
 
@@ -50,6 +51,13 @@ export async function create(req: MoleculeRequest, res: MoleculeResponse): Promi
     const reaction = await addReaction(resourceType, resourceId, userId, parsed.data.type)
     res.status(201).json(reaction)
   } catch (error) {
+    if (error instanceof ReactionResourceAccessError) {
+      res.status(404).json({
+        error: t('resource.error.notFound', undefined, { defaultValue: 'Not found.' }),
+        errorKey: 'resource.error.notFound',
+      })
+      return
+    }
     logger.error('Failed to add reaction', { resourceType, resourceId, userId, error })
     res.status(500).json({
       error: t('reaction.error.createFailed', undefined, {

@@ -12,10 +12,14 @@ import {
   getFeed,
   listArticles,
   popularTags,
+  registerArticleResourceAccess,
   setFavorite,
   updateArticle,
   updateArticleSchema,
 } from '@molecule/api-resource-article'
+
+// Enforce article draft visibility on polymorphic comment and reaction routes.
+registerArticleResourceAccess()
 
 // Edit paths, request fields and JSON here. Article services own slugs, authorship,
 // tags, favorites and pagination. The app's auth middleware supplies the session.

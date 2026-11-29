@@ -7,8 +7,22 @@
  * @module
  */
 
-import { count, create as dbCreate, deleteMany, findMany, findOne } from '@molecule/api-database'
+import {
+  count,
+  create as dbCreate,
+  deleteMany,
+  findMany,
+  findOne,
+  getActiveTransaction,
+  getPool,
+  hasPool,
+  withTransaction,
+} from '@molecule/api-database'
 
+import {
+  getReactionResourceAccessPolicy,
+  ReactionResourceAccessError,
+} from './authorizers/index.js'
 import type { Reaction, ReactionSummary } from './types.js'
 
 const TABLE = 'reactions'
@@ -29,22 +43,49 @@ export async function addReaction(
   userId: string,
   type: string,
 ): Promise<Reaction> {
-  const existing = await findOne<Reaction>(TABLE, [
-    { field: 'resourceType', operator: '=', value: resourceType },
-    { field: 'resourceId', operator: '=', value: resourceId },
-    { field: 'userId', operator: '=', value: userId },
-    { field: 'type', operator: '=', value: type },
-  ])
+  const policy = getReactionResourceAccessPolicy(resourceType)
 
-  if (existing) return existing
+  const execute = async (): Promise<Reaction> => {
+    if (policy) {
+      const allowed = await policy({
+        resourceType,
+        resourceId,
+        action: 'create',
+        viewerId: userId,
+      })
+      if (!allowed) {
+        throw new ReactionResourceAccessError(resourceType, resourceId)
+      }
+    }
 
-  const result = await dbCreate<Reaction>(TABLE, {
-    resourceType,
-    resourceId,
-    userId,
-    type,
-  })
-  return result.data!
+    const existing = await findOne<Reaction>(TABLE, [
+      { field: 'resourceType', operator: '=', value: resourceType },
+      { field: 'resourceId', operator: '=', value: resourceId },
+      { field: 'userId', operator: '=', value: userId },
+      { field: 'type', operator: '=', value: type },
+    ])
+
+    if (existing) return existing
+
+    const result = await dbCreate<Reaction>(TABLE, {
+      resourceType,
+      resourceId,
+      userId,
+      type,
+    })
+    return result.data!
+  }
+
+  if (
+    policy &&
+    !getActiveTransaction() &&
+    hasPool() &&
+    typeof getPool().transaction === 'function'
+  ) {
+    return withTransaction(execute)
+  }
+
+  return execute()
 }
 
 /**

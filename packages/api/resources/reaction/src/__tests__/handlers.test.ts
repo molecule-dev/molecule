@@ -29,8 +29,12 @@ vi.mock('@molecule/api-logger', async (importOriginal) => ({
   },
 }))
 
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import {
+  clearReactionResourceAccessPolicies,
+  registerReactionResourceAccessPolicy,
+} from '../authorizers/index.js'
 import { create } from '../handlers/create.js'
 import { del } from '../handlers/del.js'
 import { list } from '../handlers/list.js'
@@ -229,6 +233,58 @@ describe('@molecule/api-resource-reaction handlers', () => {
         counts: {},
         userReactions: [],
       })
+    })
+  })
+
+  describe('parent-resource access policies', () => {
+    afterEach(() => {
+      clearReactionResourceAccessPolicies()
+    })
+
+    it('returns 404 across create, list, and del when the registered policy denies access', async () => {
+      registerReactionResourceAccessPolicy('article', ({ resourceId, action, viewerId }) => {
+        if (resourceId === 'pub-1') return true
+        return action === 'read' && viewerId === 'author-1'
+      })
+
+      const createDraftRes = mockRes({ locals: { session: { userId: 'reader-1' } } })
+      await create(
+        mockReq({
+          params: { resourceType: 'article', resourceId: 'draft-1' },
+          body: { type: 'like' },
+        }),
+        createDraftRes,
+      )
+      expect(createDraftRes.status).toHaveBeenCalledWith(404)
+      expect(mockCreate).not.toHaveBeenCalled()
+
+      const listDraftAnonRes = mockRes({ locals: {} })
+      await list(
+        mockReq({ params: { resourceType: 'article', resourceId: 'draft-1' } }),
+        listDraftAnonRes,
+      )
+      expect(listDraftAnonRes.status).toHaveBeenCalledWith(404)
+
+      const delDraftRes = mockRes({ locals: { session: { userId: 'reader-1' } } })
+      await del(
+        mockReq({ params: { resourceType: 'article', resourceId: 'draft-1' } }),
+        delDraftRes,
+      )
+      expect(delDraftRes.status).toHaveBeenCalledWith(404)
+      expect(mockDeleteMany).not.toHaveBeenCalled()
+
+      // Published target succeeds
+      mockFindOne.mockResolvedValue(null)
+      mockCreate.mockResolvedValue({ data: { id: 'r-pub', type: 'like', userId: 'reader-1' } })
+      const createPubRes = mockRes({ locals: { session: { userId: 'reader-1' } } })
+      await create(
+        mockReq({
+          params: { resourceType: 'article', resourceId: 'pub-1' },
+          body: { type: 'like' },
+        }),
+        createPubRes,
+      )
+      expect(createPubRes.status).toHaveBeenCalledWith(201)
     })
   })
 })
