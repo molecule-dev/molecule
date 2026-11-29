@@ -1815,4 +1815,36 @@ describe('the registry reads', () => {
     })
     expect(existsSync(join(cache, '@molecule+gone@1.0.0'))).toBe(false)
   })
+
+  it('ignores non-package re-export specifiers when linking declaration re-exports', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'peer-floors-tar-nonpkg-'))
+    const pkgDir = join(dir, 'package')
+    mkdirSync(join(pkgDir, 'dist'), { recursive: true })
+    writeFileSync(
+      join(pkgDir, 'package.json'),
+      JSON.stringify({
+        name: '@molecule/nonpkg-reexport',
+        version: '1.0.0',
+        types: 'dist/index.d.ts',
+      }),
+    )
+    writeFileSync(
+      join(pkgDir, 'dist/index.d.ts'),
+      "export * from 'events'\nexport * from '#internal'\nexport declare const ok: number\n",
+    )
+    const tgz = execFileSync('tar', ['-czf', '-', '-C', dir, 'package'])
+    rmSync(dir, { recursive: true, force: true })
+    await withRegistry(
+      {
+        '/@molecule/nonpkg-reexport/-/nonpkg-reexport-1.0.0.tgz': {
+          type: 'application/octet-stream',
+          body: tgz,
+        },
+      },
+      async () => {
+        await expect(prefetchTarballs(['@molecule/nonpkg-reexport@1.0.0'])).resolves.toBeUndefined()
+        expect([...publishedExports('@molecule/nonpkg-reexport', '1.0.0')]).toContain('ok')
+      },
+    )
+  })
 })

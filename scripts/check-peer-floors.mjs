@@ -953,7 +953,7 @@ function reexportedPackages(dir, self) {
         !node.moduleSpecifier.text.startsWith('node:')
       ) {
         const name = packageNameOf(node.moduleSpecifier.text)
-        if (name !== self) out.add(name)
+        if (name && name !== self) out.add(name)
       } else if (ts.isModuleDeclaration(node) && node.body && ts.isModuleBlock(node.body)) {
         visit(node.body.statements)
       }
