@@ -120,28 +120,33 @@ describe('a raised version ships with its CHANGELOG section', () => {
     expect((await run(root, ['--staged'], { MOL_PRECOMMIT_BASE: base })).status).toBe(1)
   })
 
-  it('reads the same private index from its checkout and from an export naming MOL_INDEX_REPO', async () => {
-    const root = fixture()
-    const exported = join(root, 'export')
-    mkdirSync(exported)
-    const index = '.git/version-changelogs-index'
-    const gitIndex = (...args) =>
-      execFileSync('git', ['-C', root, ...args], {
-        env: { ...process.env, GIT_INDEX_FILE: index },
-      })
-    gitIndex('read-tree', 'HEAD')
-    changesetVersion(root)
-    git(root, 'add', '.')
-    gitIndex('add', `${PKG}/package.json`)
-    const local = await run(root, ['--staged'], { GIT_INDEX_FILE: index })
-    const env = { MOL_INDEX_REPO: root, GIT_INDEX_FILE: index, MOL_INDEX_TIP: 'no-such-tip' }
-    expect(local.status).toBe(1)
-    expect(local.stderr).toContain('has no `## 1.1.0` section')
-    expect(await run(exported, ['--staged'], env)).toEqual(local)
-    expect((await run(root, ['--staged'])).status).toBe(0)
-    gitIndex('add', `${PKG}/CHANGELOG.md`)
-    expect((await run(exported, ['--staged'], env)).status).toBe(0)
-  })
+  // Spawns 9 sequential git and Node child processes across a private index and exported copy (~2.6s in CI).
+  it(
+    'reads the same private index from its checkout and from an export naming MOL_INDEX_REPO',
+    { timeout: 15_000 },
+    async () => {
+      const root = fixture()
+      const exported = join(root, 'export')
+      mkdirSync(exported)
+      const index = '.git/version-changelogs-index'
+      const gitIndex = (...args) =>
+        execFileSync('git', ['-C', root, ...args], {
+          env: { ...process.env, GIT_INDEX_FILE: index },
+        })
+      gitIndex('read-tree', 'HEAD')
+      changesetVersion(root)
+      git(root, 'add', '.')
+      gitIndex('add', `${PKG}/package.json`)
+      const local = await run(root, ['--staged'], { GIT_INDEX_FILE: index })
+      const env = { MOL_INDEX_REPO: root, GIT_INDEX_FILE: index, MOL_INDEX_TIP: 'no-such-tip' }
+      expect(local.status).toBe(1)
+      expect(local.stderr).toContain('has no `## 1.1.0` section')
+      expect(await run(exported, ['--staged'], env)).toEqual(local)
+      expect((await run(root, ['--staged'])).status).toBe(0)
+      gitIndex('add', `${PKG}/CHANGELOG.md`)
+      expect((await run(exported, ['--staged'], env)).status).toBe(0)
+    },
+  )
 
   it('finds a version bump in a path Git would quote without NUL delimiters', async () => {
     const root = fixture()
