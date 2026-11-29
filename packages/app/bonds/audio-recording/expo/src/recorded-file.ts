@@ -74,9 +74,15 @@ function withReads(blob: Blob): ReadableBlob {
     arrayBuffer,
     bytes,
     async text(): Promise<string> {
+      if (typeof TextDecoder === 'undefined') {
+        throw new Error('TextDecoder is not available in this runtime.')
+      }
       return new TextDecoder().decode(await bytes())
     },
     stream(): ReadableStream<Uint8Array<ArrayBuffer>> {
+      if (typeof ReadableStream === 'undefined') {
+        throw new Error('ReadableStream is not available in this runtime.')
+      }
       return new ReadableStream({
         async start(controller) {
           controller.enqueue(await bytes())

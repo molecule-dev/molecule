@@ -477,4 +477,23 @@ describe('Expo recording provider', () => {
     expect(sdk.lifecycle.size).toBe(0)
     expect(recorder.statusListeners.size).toBe(0)
   })
+
+  it('throws clear errors from text() and stream() when RN lacks web globals', async () => {
+    const session = await start()
+    const [recorder] = sdk.recorders
+    session.stop()
+    recorder.emitFinished()
+    const result = await session.result
+    expect(result.status).toBe('recorded')
+    if (result.status !== 'recorded') throw new Error('Missing recording.')
+
+    vi.stubGlobal('TextDecoder', undefined)
+    vi.stubGlobal('ReadableStream', undefined)
+    try {
+      await expect(result.recording.blob.text()).rejects.toThrow('TextDecoder is not available')
+      expect(() => result.recording.blob.stream()).toThrow('ReadableStream is not available')
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
 })
