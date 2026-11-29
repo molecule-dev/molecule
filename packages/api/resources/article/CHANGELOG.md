@@ -1,5 +1,11 @@
 # @molecule/api-resource-article
 
+## 1.4.0
+
+### Minor Changes
+
+- Add draft/publish workflow (`status`, `publishedAt`) and case-insensitive search (`q`) across title, description, body, and tags to `@molecule/api-resource-article`.
+
 ## 1.3.3
 
 ### Patch Changes
