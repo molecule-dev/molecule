@@ -5,8 +5,8 @@
  * type, and a rejection that is not an Error still renders `error.message`. This file failing to
  * typecheck is half of the regression.
  */
-import { get } from 'svelte/store'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { get, writable } from 'svelte/store'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { QueryProvider } from '@molecule/app-query'
 import { resetQueryClient, setProvider } from '@molecule/app-query'
@@ -78,5 +78,32 @@ describe.each([
     const requests = mountRequests(closed)
     await settle()
     expect(get(requests.value()).error?.message).toBe('The tool shed is closed.')
+  })
+
+  it('skips fetching while enabled is false and fetches once enabled becomes true', async () => {
+    const fetchLists = vi.fn(async (): Promise<RequestLists> => ({
+      sent: [{ id: 't1', name: 'Saw' }],
+    }))
+    const opts = writable({
+      key: ['requests', 'toggle'] as const,
+      principal: 'member-1',
+      enabled: false,
+      fetch: () => fetchLists(),
+    })
+    const mounted = renderBare(() => useQuery(opts))
+    mounts.push(mounted)
+    await settle()
+    expect(fetchLists).not.toHaveBeenCalled()
+    expect(get(mounted.value()).status).toBe('idle')
+
+    opts.set({
+      key: ['requests', 'toggle'] as const,
+      principal: 'member-1',
+      enabled: true,
+      fetch: () => fetchLists(),
+    })
+    await settle()
+    expect(fetchLists).toHaveBeenCalledTimes(1)
+    expect(get(mounted.value()).data?.sent[0]?.name).toBe('Saw')
   })
 })

@@ -7,7 +7,7 @@
  */
 import { act, createElement, type ReactNode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { QueryProvider } from '@molecule/app-query'
 import { resetQueryClient, setProvider } from '@molecule/app-query'
@@ -98,5 +98,35 @@ describe.each([
     })
     await settle()
     expect(container.querySelector('[role="alert"]')?.textContent).toBe('The tool shed is closed.')
+  })
+
+  it('skips fetching while enabled is false and fetches once enabled becomes true', async () => {
+    const fetchLists = vi.fn(async (): Promise<RequestLists> => ({
+      sent: [{ id: 't1', name: 'Saw' }],
+    }))
+    function Toggle(props: { enabled: boolean }): ReactNode {
+      const q = useQuery({
+        key: ['requests', 'toggle'],
+        principal: 'member-1',
+        enabled: props.enabled,
+        fetch: () => fetchLists(),
+      })
+      return createElement('div', null, `${q.status}:${q.data?.sent[0]?.name ?? ''}`)
+    }
+    const container = document.createElement('div')
+    root = createRoot(container)
+    act(() => {
+      root!.render(createElement(Toggle, { enabled: false }))
+    })
+    await settle()
+    expect(fetchLists).not.toHaveBeenCalled()
+    expect(container.textContent).toBe('idle:')
+
+    act(() => {
+      root!.render(createElement(Toggle, { enabled: true }))
+    })
+    await settle()
+    expect(fetchLists).toHaveBeenCalledTimes(1)
+    expect(container.textContent).toBe('success:Saw')
   })
 })

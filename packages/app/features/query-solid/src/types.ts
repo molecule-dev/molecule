@@ -9,7 +9,10 @@ import type { Accessor, JSX } from 'solid-js'
 import type { QueryOptions, QueryState } from '@molecule/app-query'
 
 /** What `useQuery` observes: the options for one key or `null` (nothing), as plain values or an accessor of them. */
-export type QueryOptionsInput<T> = QueryOptions<T> | null | Accessor<QueryOptions<T> | null>
+export type QueryOptionsInput<T> =
+  | (QueryOptions<T> & { enabled?: boolean })
+  | null
+  | Accessor<(QueryOptions<T> & { enabled?: boolean }) | null>
 
 /**
  * A mounted query's state and its explicit cache and refresh actions. The state

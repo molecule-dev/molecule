@@ -126,18 +126,20 @@ interface ObservedKey {
 export function useQuery<T>(options: QueryOptionsInput<T>): Readable<UseQueryResult<T>> {
   // The store form is how an app (and the conformance kit) passes options that
   // change on a live component: a new key re-observes here, on the same mount.
-  const source: Readable<QueryOptions<T> | null> | null = isStore(options) ? options : null
+  type HookOptions = QueryOptions<T> & { enabled?: boolean }
+  const source: Readable<HookOptions | null> | null = isStore(options) ? options : null
 
   /** The options' current value. */
-  const readOptions = (): QueryOptions<T> | null =>
+  const readOptions = (): HookOptions | null =>
     // `source` below is exactly the store half of the union, so the other half is the plain form.
-    source ? get(source) : (options as QueryOptions<T> | null)
+    source ? get(source) : (options as HookOptions | null)
 
   // Refuse before anything is observed: nothing is subscribed, nothing fetches.
-  const first = readOptions()
-  if (first?.keepPreviousData === true && first.principal === undefined) {
+  const rawFirst = readOptions()
+  if (rawFirst?.keepPreviousData === true && rawFirst.principal === undefined) {
     throw new Error(PRINCIPAL_REQUIRED)
   }
+  const first = rawFirst && rawFirst.enabled !== false ? rawFirst : null
 
   // The first options object seen for each key (React's useMemo(…, [hash])): a
   // fresh `fetch` closure for the same key never resubscribes.
@@ -277,12 +279,13 @@ export function useQuery<T>(options: QueryOptionsInput<T>): Readable<UseQueryRes
    *
    * @param next - The options the store delivered.
    */
-  const applyOptions = (next: QueryOptions<T> | null): void => {
-    if (next?.keepPreviousData === true && next.principal === undefined) {
+  const applyOptions = (rawNext: HookOptions | null): void => {
+    if (rawNext?.keepPreviousData === true && rawNext.principal === undefined) {
       // React throws while rendering the changed options: refuse rather than
       // risk showing one principal's document to another.
       throw new Error(PRINCIPAL_REQUIRED)
     }
+    const next = rawNext && rawNext.enabled !== false ? rawNext : null
     principal = next?.principal
     keepPreviousData = next?.keepPreviousData === true
     const nextHash = next ? hashQueryKey(next.key) : ''

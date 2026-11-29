@@ -5,8 +5,8 @@
  * type, and a rejection that is not an Error still renders `error.message`. This file failing to
  * typecheck is half of the regression.
  */
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { h } from 'vue'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { h, ref } from 'vue'
 
 import type { QueryProvider } from '@molecule/app-query'
 import { resetQueryClient, setProvider } from '@molecule/app-query'
@@ -82,5 +82,29 @@ describe.each([
     const host = mountRequests(closed)
     await settle()
     expect(host.querySelector('[role="alert"]')?.textContent).toBe('The tool shed is closed.')
+  })
+
+  it('skips fetching while enabled is false and fetches once enabled becomes true', async () => {
+    const enabled = ref(false)
+    const fetchLists = vi.fn(async (): Promise<RequestLists> => ({
+      sent: [{ id: 't1', name: 'Saw' }],
+    }))
+    const host = mountApp(() => {
+      const q = useQuery(() => ({
+        key: ['requests', 'toggle'],
+        principal: 'member-1',
+        enabled: enabled.value,
+        fetch: () => fetchLists(),
+      }))
+      return () => h('div', `${q.value.status}:${q.value.data?.sent[0]?.name ?? ''}`)
+    }).host
+    await settle()
+    expect(fetchLists).not.toHaveBeenCalled()
+    expect(host.textContent).toBe('idle:')
+
+    enabled.value = true
+    await settle()
+    expect(fetchLists).toHaveBeenCalledTimes(1)
+    expect(host.textContent).toBe('success:Saw')
   })
 })

@@ -6,7 +6,8 @@
  * typecheck is half of the regression.
  */
 import '@angular/compiler'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { computed, signal } from '@angular/core'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { QueryProvider } from '@molecule/app-query'
 import { resetQueryClient, setProvider } from '@molecule/app-query'
@@ -75,5 +76,30 @@ describe.each([
     const requests = await mountRequests(closed)
     await requests.settle()
     expect(requests.result().error?.message).toBe('The tool shed is closed.')
+  })
+
+  it('skips fetching while enabled is false and fetches once enabled becomes true', async () => {
+    const enabled = signal(false)
+    const fetchLists = vi.fn(async (): Promise<RequestLists> => ({
+      sent: [{ id: 't1', name: 'Saw' }],
+    }))
+    const mounted = await mountTracked(() =>
+      useQuery(
+        computed(() => ({
+          key: ['requests', 'toggle'] as const,
+          principal: 'member-1',
+          enabled: enabled(),
+          fetch: () => fetchLists(),
+        })),
+      ),
+    )
+    await mounted.settle()
+    expect(fetchLists).not.toHaveBeenCalled()
+    expect(mounted.result().status).toBe('idle')
+
+    enabled.set(true)
+    await mounted.settle()
+    expect(fetchLists).toHaveBeenCalledTimes(1)
+    expect(mounted.result().data?.sent[0]?.name).toBe('Saw')
   })
 })

@@ -45,6 +45,8 @@ describe('query principal contract at the compiler boundary', () => {
 
   it.each([
     '',
+    'enabled: false',
+    'enabled: true',
     'keepPreviousData: false',
     "principal: 'public', keepPreviousData: true",
     "principal: 'account-42', keepPreviousData: retain",

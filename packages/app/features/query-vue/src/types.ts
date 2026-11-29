@@ -104,4 +104,6 @@ export interface QueryRecordContentProps<T, Id extends string | number> extends 
  * follow a changed key on the SAME instance — the Vue counterpart of React
  * re-rendering `useQuery` with a new options object.
  */
-export type QueryOptionsInput<T> = MaybeRefOrGetter<QueryOptions<T> | null>
+export type QueryOptionsInput<T> = MaybeRefOrGetter<
+  (QueryOptions<T> & { enabled?: boolean }) | null
+>

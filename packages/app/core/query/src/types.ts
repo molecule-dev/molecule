@@ -58,6 +58,13 @@ export type QueryOptions<T> = {
   gcTime?: number
 
   /**
+   * Whether an observer hook should subscribe and fetch this query (TanStack Query's option;
+   * defaults to `true`). Passing `enabled: false` behaves identically to passing `null` to
+   * `useQuery`: no subscription, no fetch, and `status: 'idle'`.
+   */
+  enabled?: boolean
+
+  /**
    * Whose answer the document is: the viewer the request is made for, as a stable id — the
    * signed-in principal's `String(user.id)`, or `'anonymous'` while signed out — whenever the
    * server can filter or personalize the response by the session the app's HTTP client sends;

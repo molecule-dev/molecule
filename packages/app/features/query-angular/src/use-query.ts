@@ -91,7 +91,8 @@ interface ObservedKey {
  *   rather than risk showing one principal's document to another.
  */
 export function useQuery<T>(options: QueryOptionsInput<T>): UseQueryResult<T> {
-  const readOptions = (): QueryOptions<T> | null =>
+  type HookOptions = QueryOptions<T> & { enabled?: boolean }
+  const readOptions = (): HookOptions | null =>
     isSignal(options) ? untracked(() => options()) : options
   /** The options a later options change must carry to be accepted. */
   const validate = (value: QueryOptions<T> | null): void => {
@@ -102,8 +103,9 @@ export function useQuery<T>(options: QueryOptionsInput<T>): UseQueryResult<T> {
     }
   }
 
-  const initial = readOptions()
-  validate(initial)
+  const rawInitial = readOptions()
+  validate(rawInitial)
+  const initial = rawInitial && rawInitial.enabled !== false ? rawInitial : null
 
   // `current` is the latest options (the render's principal/keep flags come from it);
   // `bound` is what the subscription and the actions are bound to, updated only when the
@@ -247,8 +249,9 @@ export function useQuery<T>(options: QueryOptionsInput<T>): UseQueryResult<T> {
    * later one (the options signal changed): renders with the new key, updates
    * the previous-document memory, and resubscribes only when the key changed.
    */
-  const applyOptions = (next: QueryOptions<T> | null): void => {
-    validate(next)
+  const applyOptions = (rawNext: HookOptions | null): void => {
+    validate(rawNext)
+    const next = rawNext && rawNext.enabled !== false ? rawNext : null
     const hashAtEntry = hash
     const nextHash = next ? hashQueryKey(next.key) : ''
     if (nextHash !== hashAtEntry) {

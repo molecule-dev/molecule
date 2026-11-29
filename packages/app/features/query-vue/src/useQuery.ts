@@ -111,7 +111,7 @@ export function useQuery<T>(queryOptions: QueryOptionsInput<T>): Ref<UseQueryRes
         'useQuery: keepPreviousData requires principal — the viewer the document is for (the signed-in id, "anonymous" while signed out, or "public" for an endpoint that answers every viewer the same) so a viewer switch never shows the previous document.',
       )
     }
-    return options
+    return options && options.enabled !== false ? options : null
   })
   const initial = optionsRef.value
   const initialHash = initial ? hashQueryKey(initial.key) : ''

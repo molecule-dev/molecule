@@ -10,7 +10,10 @@ import type { Readable } from 'svelte/store'
 import type { QueryOptions, QueryState } from '@molecule/app-query'
 
 /** What `useQuery` observes: the options for one key or `null` (nothing), as plain values or a store of them. */
-export type QueryOptionsInput<T> = QueryOptions<T> | null | Readable<QueryOptions<T> | null>
+export type QueryOptionsInput<T> =
+  | (QueryOptions<T> & { enabled?: boolean })
+  | null
+  | Readable<(QueryOptions<T> & { enabled?: boolean }) | null>
 
 /**
  * A mounted query's state and its explicit cache and refresh actions. The

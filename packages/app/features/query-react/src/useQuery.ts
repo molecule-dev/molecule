@@ -82,15 +82,16 @@ interface ObservedKey {
  *   hook cannot tell a route change from a principal switch, so it refuses
  *   rather than risk showing one principal's document to another.
  */
-export function useQuery<T>(options: QueryOptionsInput<T>): UseQueryResult<T> {
-  const hash = options ? hashQueryKey(options.key) : ''
-  const principal = options?.principal
-  const keepPreviousData = options?.keepPreviousData === true
-  if (keepPreviousData && principal === undefined) {
+export function useQuery<T>(rawOptions: QueryOptionsInput<T>): UseQueryResult<T> {
+  if (rawOptions?.keepPreviousData === true && rawOptions.principal === undefined) {
     throw new Error(
       'useQuery: keepPreviousData requires principal — the viewer the document is for (the signed-in id, "anonymous" while signed out, or "public" for an endpoint that answers every viewer the same) so a viewer switch never shows the previous document.',
     )
   }
+  const options = rawOptions && rawOptions.enabled !== false ? rawOptions : null
+  const hash = options ? hashQueryKey(options.key) : ''
+  const principal = options?.principal
+  const keepPreviousData = options?.keepPreviousData === true
   // Options are read once per key: a fresh `fetch` closure every render must
   // not resubscribe. They are the options of the render in which the key last
   // changed, kept in state, so a render React throws away (an interrupted

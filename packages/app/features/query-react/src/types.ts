@@ -10,7 +10,7 @@ import type { QueryOptions, QueryState } from '@molecule/app-query'
  * What `useQuery` observes: the options for one key, or `null` to observe nothing. React reads
  * them on every render; the other bindings also take a ref, accessor, store or signal of them.
  */
-export type QueryOptionsInput<T> = QueryOptions<T> | null
+export type QueryOptionsInput<T> = (QueryOptions<T> & { enabled?: boolean }) | null
 
 /** A mounted query's state and its explicit cache and refresh actions. */
 export interface UseQueryResult<T> extends QueryState<T> {

@@ -9,7 +9,10 @@ import type { Signal, TemplateRef } from '@angular/core'
 import type { QueryOptions, QueryState } from '@molecule/app-query'
 
 /** What `useQuery` observes: the options for one key or `null` (nothing), as plain values or a signal of them. */
-export type QueryOptionsInput<T> = QueryOptions<T> | null | Signal<QueryOptions<T> | null>
+export type QueryOptionsInput<T> =
+  | (QueryOptions<T> & { enabled?: boolean })
+  | null
+  | Signal<(QueryOptions<T> & { enabled?: boolean }) | null>
 
 /**
  * A mounted query's state and its explicit cache and refresh actions. The state
