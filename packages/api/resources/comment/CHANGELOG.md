@@ -1,5 +1,11 @@
 # @molecule/api-resource-comment
 
+## 1.3.0
+
+### Minor Changes
+
+- Add parent-resource access policies with transactional comment creation checks, automatic article draft visibility enforcement, immutable article lookup by ID, and optional permalink preservation on title edits.
+
 ## 1.2.6
 
 ### Patch Changes

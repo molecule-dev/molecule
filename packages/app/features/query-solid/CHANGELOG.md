@@ -1,5 +1,11 @@
 # @molecule/app-query-solid
 
+## 1.5.0
+
+### Minor Changes
+
+- Add `enabled?: boolean` to `QueryOptions` and honor `enabled: false` as idle across all framework `useQuery` bindings.
+
 ## 1.4.1
 
 ### Patch Changes

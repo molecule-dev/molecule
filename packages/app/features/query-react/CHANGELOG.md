@@ -1,5 +1,11 @@
 # @molecule/app-query-react
 
+## 1.9.0
+
+### Minor Changes
+
+- Add `enabled?: boolean` to `QueryOptions` and honor `enabled: false` as idle across all framework `useQuery` bindings.
+
 ## 1.8.3
 
 ### Patch Changes
