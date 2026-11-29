@@ -193,6 +193,21 @@ describe('bindWebDrag', () => {
 
     expect(drag.onStart).toHaveBeenCalledWith(expect.objectContaining({ x: 30, y: 40 }))
   })
+
+  it('delivers pointermove to descendants before updating an enclosing drag host', () => {
+    const surface = host()
+    const child = document.createElement('div')
+    surface.append(child)
+    const order: string[] = []
+    child.addEventListener('pointermove', () => order.push('child'))
+    const drag = handlers({ onMove: () => order.push('host') })
+    bindWebDrag(surface, drag)
+
+    surface.dispatchEvent(pointer('pointerdown', { clientX: 15, clientY: 30 }))
+    child.dispatchEvent(pointer('pointermove', { clientX: 40, clientY: 35 }))
+
+    expect(order).toEqual(['child', 'host'])
+  })
 })
 
 describe('touch', () => {

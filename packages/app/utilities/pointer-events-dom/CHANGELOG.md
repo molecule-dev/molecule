@@ -6,6 +6,10 @@
 
 - Let an explicitly marked assistive control share its direct pointer input with the enclosing drag surface.
 
+### Patch Changes
+
+- Deliver `pointermove` to descendant handlers before updating an enclosing drag host.
+
 ## 1.2.0
 
 ### Minor Changes

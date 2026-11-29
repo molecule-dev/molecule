@@ -309,7 +309,7 @@ export function createWebDrag(initial?: WebDragOptions): WebDrag {
       if (active !== session) return
       active = null
       clearTimeout(timer)
-      ownerWindow?.removeEventListener('pointermove', move, true)
+      ownerWindow?.removeEventListener('pointermove', move)
       ownerWindow?.removeEventListener('pointerup', up, true)
       ownerWindow?.removeEventListener('pointercancel', cancel, true)
       ownerWindow?.removeEventListener('touchmove', preventScroll)
@@ -329,7 +329,9 @@ export function createWebDrag(initial?: WebDragOptions): WebDrag {
     }
 
     // Captured events bubble here too, so the fallback and the captured stream share one listener.
-    ownerWindow.addEventListener('pointermove', move, true)
+    // Listen to pointermove in the bubble phase so descendants handle movement before an enclosing
+    // drag host updates shared state (e.g. a canvas viewport); keep terminal events on capture.
+    ownerWindow.addEventListener('pointermove', move)
     ownerWindow.addEventListener('pointerup', up, true)
     ownerWindow.addEventListener('pointercancel', cancel, true)
     ownerWindow.addEventListener('blur', session.cancel)
