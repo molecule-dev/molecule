@@ -131,6 +131,12 @@
     "@elastic/transport": {
       "undici": "7.30.1"
     },
+    "@expo/metro-config": {
+      "postcss": "8.5.31"
+    },
+    "xcode": {
+      "uuid": "14.0.3"
+    },
     "serialize-javascript": "7.1.4"
   },
   "license": "Apache-2.0",
