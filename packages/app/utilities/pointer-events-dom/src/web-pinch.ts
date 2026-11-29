@@ -86,7 +86,7 @@ export function trackWebPinch(
   /** Removes all observers before notifying the owner. */
   function finish(cancelDrag: boolean): void {
     contacts.clear()
-    owner.removeEventListener('pointermove', move, true)
+    owner.removeEventListener('pointermove', move)
     owner.removeEventListener('pointerup', up, true)
     owner.removeEventListener('pointercancel', interrupt, true)
     owner.removeEventListener('lostpointercapture', interrupt, true)
@@ -94,7 +94,7 @@ export function trackWebPinch(
     callbacks.close(cancelDrag)
   }
 
-  owner.addEventListener('pointermove', move, true)
+  owner.addEventListener('pointermove', move)
   owner.addEventListener('pointerup', up, true)
   owner.addEventListener('pointercancel', interrupt, true)
   owner.addEventListener('lostpointercapture', interrupt, true)

@@ -208,6 +208,39 @@ describe('bindWebDrag', () => {
 
     expect(order).toEqual(['child', 'host'])
   })
+
+  it('delivers one move when resuming a surviving touch contact after pinch', () => {
+    const surface = host()
+    const drag = handlers()
+    const onZoom = vi.fn()
+    bindWebDrag(surface, { drag, zoom: { wheel: 'all', onZoom } })
+
+    surface.dispatchEvent(
+      pointer('pointerdown', { pointerType: 'touch', pointerId: 1, clientX: 60, clientY: 80 }),
+    )
+    surface.dispatchEvent(
+      pointer('pointerdown', {
+        pointerType: 'touch',
+        pointerId: 2,
+        isPrimary: false,
+        clientX: 100,
+        clientY: 80,
+      }),
+    )
+    window.dispatchEvent(
+      pointer('pointerup', { pointerType: 'touch', pointerId: 1, clientX: 60, clientY: 80 }),
+    )
+    window.dispatchEvent(
+      pointer('pointermove', { pointerType: 'touch', pointerId: 2, clientX: 120, clientY: 90 }),
+    )
+    window.dispatchEvent(
+      pointer('pointerup', { pointerType: 'touch', pointerId: 2, clientX: 125, clientY: 92 }),
+    )
+
+    expect(drag.onCancel).toHaveBeenCalledTimes(1)
+    expect(drag.onMove).toHaveBeenCalledTimes(1)
+    expect(drag.onEnd).toHaveBeenCalledTimes(1)
+  })
 })
 
 describe('touch', () => {

@@ -8,7 +8,7 @@
 
 ### Patch Changes
 
-- Deliver `pointermove` to descendant handlers before updating an enclosing drag host.
+- Deliver `pointermove` to descendant handlers before updating an enclosing drag host, and avoid duplicate move delivery when resuming drag after a pinch.
 
 ## 1.2.0
 

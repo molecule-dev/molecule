@@ -235,6 +235,7 @@ export function createWebDrag(initial?: WebDragOptions): WebDrag {
     const longPress = touch && !resumed && drag.touchStart === 'longPress'
     let timer: ReturnType<typeof setTimeout> | undefined
     let last: ElementDragPoint | undefined
+    let lastMoveEvent: PointerEvent | undefined
     let captured = false
     let axisChosen =
       longPress ||
@@ -277,7 +278,8 @@ export function createWebDrag(initial?: WebDragOptions): WebDrag {
 
     /** Delivers movement from the owned pointer after scroll negotiation. */
     function move(sample: PointerEvent): void {
-      if (active !== session || sample.pointerId !== pointerId) return
+      if (active !== session || sample.pointerId !== pointerId || sample === lastMoveEvent) return
+      lastMoveEvent = sample
       if (shouldYield(sample.clientX, sample.clientY)) finish()
       else if (last) {
         last = point(viewport, down, sample)
