@@ -1,5 +1,11 @@
 # @molecule/app-settings-panel-svelte
 
+## 2.0.3
+
+### Patch Changes
+
+- Accepts the next major version of the framework binding.
+
 ## 2.0.2
 
 ### Patch Changes

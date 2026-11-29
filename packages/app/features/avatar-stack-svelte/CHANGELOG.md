@@ -1,5 +1,11 @@
 # @molecule/app-avatar-stack-svelte
 
+## 1.2.4
+
+### Patch Changes
+
+- Accepts the next major version of the framework binding.
+
 ## 1.2.3
 
 ### Patch Changes

@@ -1,6 +1,6 @@
 {
   "name": "@molecule/app-bonds-default-solid",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Default app-side bond wirings for Solid: the framework-neutral defaults from @molecule/app-bonds-default plus the Solid router setup and bootstrapApp().",
   "homepage": "https://www.molecule.dev/packages/app-bonds-default-solid",
   "type": "module",
@@ -127,12 +127,12 @@
     }
   },
   "devDependencies": {
-    "@molecule/app-bonds-default": "1.2.0",
+    "@molecule/app-bonds-default": "1.2.1",
     "@molecule/app-clipboard": "1.0.5",
     "@molecule/app-routing": "1.5.3",
-    "@molecule/app-routing-solid-router": "1.4.0",
-    "@molecule/app-solid": "3.19.0",
-    "@molecule/app-video": "1.0.3",
+    "@molecule/app-routing-solid-router": "1.4.1",
+    "@molecule/app-solid": "4.0.0",
+    "@molecule/app-video": "2.0.0",
     "@solidjs/router": "0.16.1",
     "@types/node": "26.6.5",
     "jsdom": "31.0.1",

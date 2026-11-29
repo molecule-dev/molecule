@@ -1,5 +1,20 @@
 # @molecule/app-ui-react
 
+## 4.15.0
+
+### Minor Changes
+
+- Support canvas drag passthrough, layout observation and genuine browser pointer callbacks.
+
+### Patch Changes
+
+- Accepts the next major version of the framework binding.
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @molecule/app-react-ui-kit-components@1.1.0
+  - @molecule/app-pointer-events-dom@1.3.0
+
 ## 4.14.1
 
 ### Patch Changes

@@ -46,7 +46,7 @@
   },
   "devDependencies": {
     "@molecule/app-i18n": "1.4.0",
-    "@molecule/app-video": "1.0.3",
+    "@molecule/app-video": "2.0.0",
     "@types/node": "26.6.5",
     "@types/react": "19.3.0",
     "expo": "53.0.27",

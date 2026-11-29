@@ -1,5 +1,11 @@
 # @molecule/app-notifications-page-react
 
+## 4.3.1
+
+### Patch Changes
+
+- Accepts the next major version of the framework binding.
+
 ## 4.3.0
 
 ### Minor Changes

@@ -1,5 +1,11 @@
 # @molecule/app-bonds-default-solid
 
+## 1.2.1
+
+### Patch Changes
+
+- Support video core 2 and its matching HLS provider in the optional browser bond wiring.
+
 ## 1.2.0
 
 ### Minor Changes

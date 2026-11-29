@@ -1,5 +1,11 @@
 # @molecule/app-share-link-card-angular
 
+## 1.2.3
+
+### Patch Changes
+
+- Accepts the next major version of the framework binding.
+
 ## 1.2.2
 
 ### Patch Changes

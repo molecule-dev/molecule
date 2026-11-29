@@ -1,5 +1,11 @@
 # @molecule/app-status-summary-vue
 
+## 1.1.2
+
+### Patch Changes
+
+- Accepts the next major version of the framework binding.
+
 ## 1.1.1
 
 ### Patch Changes

@@ -1,5 +1,11 @@
 # @molecule/app-canvas-engine-react
 
+## 4.0.3
+
+### Patch Changes
+
+- Accepts the next major version of the framework binding.
+
 ## 4.0.2
 
 ### Patch Changes

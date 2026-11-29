@@ -1,5 +1,11 @@
 # @molecule/api-paracrine-file
 
+## 1.3.3
+
+### Patch Changes
+
+- Export the browser guard from `@molecule/api-paracrine-file`.
+
 ## 1.3.2
 
 ### Patch Changes

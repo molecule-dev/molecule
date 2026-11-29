@@ -1,5 +1,11 @@
 # @molecule/app-video
 
+## 2.0.0
+
+### Major Changes
+
+- Type video providers by renderer and move HTML element access and frame capture to `BrowserVideoPlayer`.
+
 ## 1.0.1
 
 ### Patch Changes

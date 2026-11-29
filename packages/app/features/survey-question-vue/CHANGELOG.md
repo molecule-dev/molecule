@@ -1,5 +1,11 @@
 # @molecule/app-survey-question-vue
 
+## 2.0.1
+
+### Patch Changes
+
+- Accepts the next major version of the framework binding.
+
 ## 2.0.0
 
 ### Major Changes

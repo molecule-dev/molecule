@@ -1,5 +1,11 @@
 # @molecule/app-bonds-default-svelte
 
+## 1.2.3
+
+### Patch Changes
+
+- Support video core 2 and its matching HLS provider in the optional browser bond wiring.
+
 ## 1.2.2
 
 ### Patch Changes

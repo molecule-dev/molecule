@@ -1,6 +1,6 @@
 {
   "name": "@molecule/app-ai-assistant-default",
-  "version": "1.0.5",
+  "version": "1.0.6",
   "description": "Default HTTP/SSE AI assistant panel provider",
   "homepage": "https://www.molecule.dev/packages/app-ai-assistant-default",
   "type": "module",
@@ -35,7 +35,7 @@
   },
   "devDependencies": {
     "@molecule/app-ai-assistant": "1.0.3",
-    "@molecule/app-http": "1.10.0",
+    "@molecule/app-http": "1.11.0",
     "@types/node": "26.6.5",
     "typescript": "6.0.3",
     "vitest": "4.1.12"

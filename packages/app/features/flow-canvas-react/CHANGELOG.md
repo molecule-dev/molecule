@@ -1,5 +1,17 @@
 # @molecule/app-flow-canvas-react
 
+## 4.2.0
+
+### Minor Changes
+
+- Use the Flow canvas on React Native and connect nodes by releasing over their painted ports on web and device.
+
+### Patch Changes
+
+- Accepts the next major version of the framework binding.
+- Updated dependencies
+  - @molecule/app-canvas-logic@1.1.0
+
 ## 4.1.1
 
 ### Patch Changes

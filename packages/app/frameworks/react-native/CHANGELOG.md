@@ -1,5 +1,13 @@
 # @molecule/app-react-native
 
+## 5.0.0
+
+### Major Changes
+
+- Uses React binding 5 and moves chat, AI models and push out of the package root.
+
+  Migrate chat to `import { useChat } from '@molecule/app-react-native/chat'`. Use `@molecule/app-react-native/ai-models` for model selection and `@molecule/app-react-native/push` for push.
+
 ## 4.6.0
 
 ### Minor Changes

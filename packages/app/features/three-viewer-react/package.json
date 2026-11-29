@@ -1,6 +1,6 @@
 {
   "name": "@molecule/app-three-viewer-react",
-  "version": "4.0.0",
+  "version": "4.0.1",
   "description": "WebGL 3D model viewer wrapping three.js — supports GLTF/GLB, OBJ, STL with orbit controls + lighting presets",
   "homepage": "https://www.molecule.dev/packages/app-three-viewer-react",
   "type": "module",
@@ -48,9 +48,9 @@
   },
   "devDependencies": {
     "@molecule/app-i18n": "1.4.0",
-    "@molecule/app-react": "4.19.0",
-    "@molecule/app-ui": "1.16.0",
-    "@molecule/app-ui-react": "4.14.1",
+    "@molecule/app-react": "5.0.0",
+    "@molecule/app-ui": "1.17.0",
+    "@molecule/app-ui-react": "4.15.0",
     "@testing-library/react": "16.3.3",
     "@types/node": "26.6.5",
     "@types/react": "19.3.0",

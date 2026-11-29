@@ -1,6 +1,6 @@
 {
   "name": "@molecule/app-survey-question-vue",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "Multi-type survey-question renderer (11 kinds: multi-choice, true-false, short/long text, numeric, rating-scale, NPS, date, file-upload, matrix)",
   "homepage": "https://www.molecule.dev/packages/app-survey-question-vue",
   "type": "module",
@@ -51,14 +51,14 @@
     "vue": "^3.4.0"
   },
   "devDependencies": {
-    "@molecule/app-file-dropzone-vue": "2.0.0",
-    "@molecule/app-filesystem": "1.1.0",
+    "@molecule/app-file-dropzone-vue": "2.0.1",
+    "@molecule/app-filesystem": "1.1.1",
     "@molecule/app-framework-conformance": "0.0.0",
     "@molecule/app-i18n": "1.4.0",
     "@molecule/app-icons": "1.0.4",
-    "@molecule/app-ui": "1.16.0",
-    "@molecule/app-ui-vue": "1.11.1",
-    "@molecule/app-vue": "3.17.0",
+    "@molecule/app-ui": "1.17.0",
+    "@molecule/app-ui-vue": "1.11.2",
+    "@molecule/app-vue": "4.0.0",
     "@types/node": "26.6.5",
     "jsdom": "31.0.1",
     "typescript": "6.0.3",

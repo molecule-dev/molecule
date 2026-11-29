@@ -1,6 +1,6 @@
 {
   "name": "@molecule/app-whiteboard-canvas-vue",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Vue whiteboard canvas — pen / marker / eraser / sticky-note / line / arrow / shape / text tools layered on top of @molecule/app-feature-canvas-react",
   "homepage": "https://www.molecule.dev/packages/app-whiteboard-canvas-vue",
   "type": "module",
@@ -54,13 +54,13 @@
     "vue": "^3.4.0"
   },
   "devDependencies": {
-    "@molecule/app-feature-canvas-vue": "1.1.0",
+    "@molecule/app-feature-canvas-vue": "1.2.0",
     "@molecule/app-framework-conformance": "0.0.0",
     "@molecule/app-i18n": "1.4.0",
     "@molecule/app-icons": "1.0.4",
-    "@molecule/app-ui": "1.16.0",
-    "@molecule/app-ui-vue": "1.11.1",
-    "@molecule/app-vue": "3.17.0",
+    "@molecule/app-ui": "1.17.0",
+    "@molecule/app-ui-vue": "1.11.2",
+    "@molecule/app-vue": "4.0.0",
     "@types/node": "26.6.5",
     "jsdom": "31.0.1",
     "typescript": "6.0.3",
@@ -70,6 +70,6 @@
     "vue-tsc": "3.3.13"
   },
   "dependencies": {
-    "@molecule/app-canvas-logic": "1.0.0"
+    "@molecule/app-canvas-logic": "1.1.0"
   }
 }

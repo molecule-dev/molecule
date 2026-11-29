@@ -1,5 +1,11 @@
 # @molecule/app-filesystem
 
+## 1.1.1
+
+### Patch Changes
+
+- Allow React Native projects to import portable file types without loading the browser DOM type library.
+
 ## 1.1.0
 
 ### Minor Changes

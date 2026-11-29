@@ -1,5 +1,11 @@
 # @molecule/app-video-hls
 
+## 1.0.4
+
+### Patch Changes
+
+- Support video core 2 and report the playable fallback source when the browser cannot play HLS.
+
 ## 1.0.1
 
 ### Patch Changes

@@ -1,5 +1,11 @@
 # @molecule/app-query-react
 
+## 1.8.3
+
+### Patch Changes
+
+- Accepts the next major version of the framework binding.
+
 ## 1.8.2
 
 ### Patch Changes

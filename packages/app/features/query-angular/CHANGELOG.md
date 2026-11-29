@@ -1,5 +1,11 @@
 # @molecule/app-query-angular
 
+## 1.4.3
+
+### Patch Changes
+
+- Accepts the next major version of the framework binding.
+
 ## 1.4.2
 
 ### Patch Changes

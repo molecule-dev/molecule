@@ -1,5 +1,11 @@
 # @molecule/app-top-nav-layout-react
 
+## 4.2.2
+
+### Patch Changes
+
+- Accepts the next major version of the framework binding.
+
 ## 4.2.1
 
 ### Patch Changes

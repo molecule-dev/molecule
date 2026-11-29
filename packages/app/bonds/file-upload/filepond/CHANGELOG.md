@@ -1,5 +1,11 @@
 # @molecule/app-file-upload-filepond
 
+## 1.1.1
+
+### Patch Changes
+
+- Preserve the original image preview when the runtime cannot resize it.
+
 ## 1.1.0
 
 ### Minor Changes

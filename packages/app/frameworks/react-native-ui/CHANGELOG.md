@@ -1,5 +1,19 @@
 # @molecule/app-ui-react-native
 
+## 2.4.0
+
+### Minor Changes
+
+- Support canvas drag passthrough, layout observation and positioned SVG drawing on React Native.
+
+### Patch Changes
+
+- Accepts the next major version of the framework binding.
+- Match React DOM layout and dimensions in FormField and SkeletonText.
+- Updated dependencies
+- Updated dependencies
+  - @molecule/app-react-ui-kit-components@1.1.0
+
 ## 2.3.0
 
 ### Minor Changes

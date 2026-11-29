@@ -1,5 +1,11 @@
 # @molecule/app-status-dashboard-http
 
+## 1.0.4
+
+### Patch Changes
+
+- Send incident and uptime filters correctly on React Native.
+
 ## 1.0.1
 
 ### Patch Changes

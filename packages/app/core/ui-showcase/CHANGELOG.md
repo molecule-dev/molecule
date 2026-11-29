@@ -1,5 +1,11 @@
 # @molecule/app-ui-showcase
 
+## 2.1.0
+
+### Minor Changes
+
+- Add visual showcase specifications for layout, card, form, skeleton, dropdown, and DOM kit components.
+
 ## 2.0.0
 
 ### Major Changes

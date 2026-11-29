@@ -1,6 +1,6 @@
 {
   "name": "@molecule/app-audio-expo",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Expo audio playback provider for molecule.dev.",
   "homepage": "https://www.molecule.dev/packages/app-audio-expo",
   "type": "module",

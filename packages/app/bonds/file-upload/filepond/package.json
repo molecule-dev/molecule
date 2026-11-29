@@ -1,6 +1,6 @@
 {
   "name": "@molecule/app-file-upload-filepond",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "FilePond-style file upload provider for @molecule/app-file-upload",
   "homepage": "https://www.molecule.dev/packages/app-file-upload-filepond",
   "type": "module",
@@ -40,7 +40,7 @@
   },
   "devDependencies": {
     "@molecule/app-file-upload": "1.1.0",
-    "@molecule/app-filesystem": "1.1.0",
+    "@molecule/app-filesystem": "1.1.1",
     "@molecule/app-i18n": "1.4.0",
     "@types/node": "26.6.5",
     "typescript": "6.0.3",

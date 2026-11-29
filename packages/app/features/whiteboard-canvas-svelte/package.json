@@ -1,6 +1,6 @@
 {
   "name": "@molecule/app-whiteboard-canvas-svelte",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Svelte whiteboard canvas — pen / marker / eraser / sticky-note / line / arrow / shape / text tools layered on top of @molecule/app-feature-canvas-react",
   "homepage": "https://www.molecule.dev/packages/app-whiteboard-canvas-svelte",
   "type": "module",
@@ -53,20 +53,20 @@
     "access": "public"
   },
   "peerDependencies": {
-"@molecule/app-feature-canvas-svelte": "^1.2.0",
+    "@molecule/app-feature-canvas-svelte": "^1.2.0",
     "@molecule/app-svelte": "^3.5.0 || ^4.0.0",
     "@molecule/app-ui": "^1.0.1",
     "@molecule/app-ui-svelte": "^1.1.0",
     "svelte": "^5.0.0"
   },
   "devDependencies": {
-    "@molecule/app-feature-canvas-svelte": "1.1.1",
+    "@molecule/app-feature-canvas-svelte": "1.2.0",
     "@molecule/app-framework-conformance": "0.0.0",
     "@molecule/app-i18n": "1.4.0",
     "@molecule/app-icons": "1.0.4",
-    "@molecule/app-svelte": "3.18.0",
-    "@molecule/app-ui": "1.16.0",
-    "@molecule/app-ui-svelte": "1.12.1",
+    "@molecule/app-svelte": "4.0.0",
+    "@molecule/app-ui": "1.17.0",
+    "@molecule/app-ui-svelte": "1.12.2",
     "@sveltejs/package": "3.0.2",
     "@sveltejs/vite-plugin-svelte": "7.1.2",
     "@types/node": "26.6.5",
@@ -78,6 +78,6 @@
     "vitest": "4.1.12"
   },
   "dependencies": {
-    "@molecule/app-canvas-logic": "1.0.0"
+    "@molecule/app-canvas-logic": "1.1.0"
   }
 }

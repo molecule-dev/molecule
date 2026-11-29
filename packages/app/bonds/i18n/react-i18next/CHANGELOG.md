@@ -1,5 +1,12 @@
 # @molecule/app-i18n-react-i18next
 
+## 1.0.9
+
+### Patch Changes
+
+- Updated dependencies
+  - @molecule/app-i18n-i18next@1.0.8
+
 ## 1.0.8
 
 ### Patch Changes

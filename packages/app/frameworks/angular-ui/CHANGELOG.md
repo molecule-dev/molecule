@@ -1,5 +1,14 @@
 # @molecule/app-ui-angular
 
+## 1.13.3
+
+### Patch Changes
+
+- Accepts the next major version of the framework binding.
+- Bind disabled, required, type, and name inputs on FloatingInput.
+- Updated dependencies
+  - @molecule/app-pointer-events-dom@1.3.0
+
 ## 1.13.2
 
 ### Patch Changes

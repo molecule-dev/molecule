@@ -1,5 +1,15 @@
 # @molecule/app-utilities
 
+## 1.1.0
+
+### Minor Changes
+
+- Share timed WebVTT parsing for audio and video captions.
+
+### Patch Changes
+
+- Stream AI responses on Expo devices and generate chat message IDs across runtimes.
+
 ## 1.0.7
 
 ### Patch Changes

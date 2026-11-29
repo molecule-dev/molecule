@@ -1,5 +1,11 @@
 # @molecule/app-ide-svelte
 
+## 2.0.7
+
+### Patch Changes
+
+- Accepts the next major version of the framework binding.
+
 ## 2.0.6
 
 ### Patch Changes

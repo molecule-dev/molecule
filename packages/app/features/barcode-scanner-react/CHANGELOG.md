@@ -1,5 +1,11 @@
 # @molecule/app-feature-barcode-scanner-react
 
+## 5.0.2
+
+### Patch Changes
+
+- Accepts the next major version of the framework binding.
+
 ## 5.0.1
 
 ### Patch Changes

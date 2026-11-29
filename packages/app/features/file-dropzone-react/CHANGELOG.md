@@ -1,5 +1,11 @@
 # @molecule/app-file-dropzone-react
 
+## 5.1.1
+
+### Patch Changes
+
+- Accepts the next major version of the framework binding.
+
 ## 5.1.0
 
 ### Minor Changes

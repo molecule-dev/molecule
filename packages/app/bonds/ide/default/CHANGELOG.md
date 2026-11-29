@@ -1,5 +1,11 @@
 # @molecule/app-ide-default
 
+## 1.1.1
+
+### Patch Changes
+
+- Use in-memory IDE layouts when the browser storage API is unavailable.
+
 ## 1.1.0
 
 ### Minor Changes

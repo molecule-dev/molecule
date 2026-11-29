@@ -1,5 +1,11 @@
 # @molecule/app-bond
 
+## 1.1.0
+
+### Minor Changes
+
+- Expose a shared type for pairing a React Native view with the session its provider creates.
+
 ## 1.0.5
 
 ### Patch Changes

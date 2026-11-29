@@ -38,8 +38,8 @@
     "@molecule/app-filesystem": "^1.1.0"
   },
   "devDependencies": {
-    "@molecule/app-bond": "1.0.5",
-    "@molecule/app-filesystem": "1.1.0",
+    "@molecule/app-bond": "1.1.0",
+    "@molecule/app-filesystem": "1.1.1",
     "@types/node": "26.6.5",
     "typescript": "6.0.3",
     "vitest": "4.1.12"

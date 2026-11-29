@@ -1,5 +1,11 @@
 # @molecule/app-kanban-default
 
+## 1.0.4
+
+### Patch Changes
+
+- Preserve structured kanban card snapshots on React Native devices.
+
 ## 1.0.1
 
 ### Patch Changes

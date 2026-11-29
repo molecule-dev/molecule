@@ -1,6 +1,6 @@
 {
   "name": "@molecule/app-video-hls",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "description": "hls.js provider for @molecule/app-video — plays HLS (.m3u8) streams in every browser with adaptive bitrate (the built-in HTML5 default only plays HLS in Safari)",
   "homepage": "https://www.molecule.dev/packages/app-video-hls",
   "type": "module",
@@ -38,7 +38,7 @@
     "@molecule/app-video": "^2.0.0"
   },
   "devDependencies": {
-    "@molecule/app-video": "1.0.3",
+    "@molecule/app-video": "2.0.0",
     "@types/node": "26.6.5",
     "typescript": "6.0.3",
     "vitest": "4.1.12"

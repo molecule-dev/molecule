@@ -1,5 +1,11 @@
 # @molecule/app-ui
 
+## 1.17.0
+
+### Minor Changes
+
+- Add block text, drag passthrough and positioned native SVG viewports for canvas editing.
+
 ## 1.16.0
 
 ### Minor Changes

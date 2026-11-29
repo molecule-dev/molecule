@@ -1,5 +1,11 @@
 # @molecule/app-rating-form-react
 
+## 4.1.1
+
+### Patch Changes
+
+- Accepts the next major version of the framework binding.
+
 ## 4.1.0
 
 ### Minor Changes

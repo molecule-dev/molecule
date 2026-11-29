@@ -1,5 +1,11 @@
 # @molecule/app-ide-react
 
+## 4.4.3
+
+### Patch Changes
+
+- Accepts the next major version of the framework binding.
+
 ## 4.4.2
 
 ### Patch Changes

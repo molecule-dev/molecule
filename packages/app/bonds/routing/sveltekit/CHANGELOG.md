@@ -1,5 +1,11 @@
 # @molecule/app-routing-sveltekit
 
+## 3.0.1
+
+### Patch Changes
+
+- Accepts the next major version of the framework binding.
+
 ## 3.0.0
 
 ### Major Changes

@@ -1,5 +1,11 @@
 # @molecule/app-settings-panel-react
 
+## 5.1.2
+
+### Patch Changes
+
+- Accepts the next major version of the framework binding.
+
 ## 5.1.1
 
 ### Patch Changes

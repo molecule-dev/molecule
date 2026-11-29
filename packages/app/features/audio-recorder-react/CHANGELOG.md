@@ -1,5 +1,15 @@
 # @molecule/app-audio-recorder-react
 
+## 4.1.0
+
+### Minor Changes
+
+- Use the same recorder controls on React DOM and React Native, with portable files alongside Blob results.
+
+### Patch Changes
+
+- Accepts the next major version of the framework binding.
+
 ## 4.0.1
 
 ### Patch Changes

@@ -1,5 +1,11 @@
 # @molecule/app-locales-video-player
 
+## 1.1.1
+
+### Patch Changes
+
+- Translate the native video player’s provider setup instructions.
+
 ## 1.1.0
 
 ### Minor Changes

@@ -1,5 +1,17 @@
 # @molecule/app-feature-canvas-react
 
+## 4.1.0
+
+### Minor Changes
+
+- Run canvas surfaces, nodes, and edges on React Native and expose portable canvas contacts.
+
+### Patch Changes
+
+- Accepts the next major version of the framework binding.
+- Updated dependencies
+  - @molecule/app-canvas-logic@1.1.0
+
 ## 4.0.2
 
 ### Patch Changes

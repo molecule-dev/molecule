@@ -1,5 +1,11 @@
 # @molecule/app-reading-progress-bar-vue
 
+## 1.1.1
+
+### Patch Changes
+
+- Accepts the next major version of the framework binding.
+
 ## 1.1.0
 
 ### Minor Changes

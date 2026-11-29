@@ -1,6 +1,6 @@
 {
   "name": "@molecule/app-password-generator-react",
-  "version": "4.2.0",
+  "version": "4.2.1",
   "description": "Configurable secure password generator UI with length slider + character class toggles + regenerate + copy-to-clipboard",
   "homepage": "https://www.molecule.dev/packages/app-password-generator-react",
   "type": "module",
@@ -44,9 +44,9 @@
   "devDependencies": {
     "@molecule/app-clipboard": "1.0.5",
     "@molecule/app-i18n": "1.4.0",
-    "@molecule/app-react": "4.19.0",
-    "@molecule/app-ui": "1.16.0",
-    "@molecule/app-ui-react": "4.14.1",
+    "@molecule/app-react": "5.0.0",
+    "@molecule/app-ui": "1.17.0",
+    "@molecule/app-ui-react": "4.15.0",
     "@molecule/app-ui-tailwind": "1.5.1",
     "@testing-library/react": "16.3.3",
     "@types/node": "26.6.5",

@@ -1,5 +1,11 @@
 # @molecule/app-amount-input-react
 
+## 4.0.5
+
+### Patch Changes
+
+- Accepts the next major version of the framework binding.
+
 ## 4.0.4
 
 ### Patch Changes

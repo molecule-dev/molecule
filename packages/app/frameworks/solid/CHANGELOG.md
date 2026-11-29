@@ -1,5 +1,13 @@
 # @molecule/app-solid
 
+## 4.0.0
+
+### Major Changes
+
+- Makes chat, AI models and push optional for apps using the framework binding.
+
+  Migrate chat to `import { useChat } from '@molecule/app-solid/chat'`. Use `@molecule/app-solid/ai-models` for model selection and `@molecule/app-solid/push` for push. Wire chat with its dedicated provider and import agent identity defaults from `@molecule/app-ai-chat`.
+
 ## 3.19.0
 
 ### Minor Changes

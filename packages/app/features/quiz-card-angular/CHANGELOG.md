@@ -1,5 +1,11 @@
 # @molecule/app-quiz-card-angular
 
+## 1.1.4
+
+### Patch Changes
+
+- Accepts the next major version of the framework binding.
+
 ## 1.1.3
 
 ### Patch Changes

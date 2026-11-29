@@ -1,5 +1,11 @@
 # @molecule/app-locales-audio-recorder
 
+## 1.1.1
+
+### Patch Changes
+
+- Translate audio recorder setup and device support messages.
+
 ## 1.1.0
 
 ### Minor Changes

@@ -1,6 +1,6 @@
 {
   "name": "@molecule/app-video",
-  "version": "1.0.3",
+  "version": "2.0.0",
   "description": "Video playback core with renderer-specific provider bindings and built-in HTML5 playback",
   "type": "module",
   "main": "dist/index.js",
@@ -45,7 +45,7 @@
   ],
   "license": "Apache-2.0",
   "devDependencies": {
-    "@molecule/app-bond": "1.0.5",
+    "@molecule/app-bond": "1.1.0",
     "@types/node": "26.6.5",
     "@types/react": "19.3.0",
     "react": "19.3.1",

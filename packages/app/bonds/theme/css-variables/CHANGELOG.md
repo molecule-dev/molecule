@@ -1,5 +1,11 @@
 # @molecule/app-theme-css-variables
 
+## 1.0.7
+
+### Patch Changes
+
+- Keep theme selection available when a browser blocks access to its storage.
+
 ## 1.0.6
 
 ### Patch Changes

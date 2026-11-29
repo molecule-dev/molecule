@@ -1,5 +1,11 @@
 # @molecule/app-ai-image-generator-default
 
+## 1.0.6
+
+### Patch Changes
+
+- Stream AI responses on Expo devices and generate chat message IDs across runtimes.
+
 ## 1.0.5
 
 ### Patch Changes

@@ -1,5 +1,17 @@
 # @molecule/app-whiteboard-canvas-solid
 
+## 1.2.0
+
+### Minor Changes
+
+- Support pinch zoom and keep whiteboard ink aligned with the pointer after pan and zoom.
+
+### Patch Changes
+
+- Accepts the next major version of the framework binding.
+- Updated dependencies
+  - @molecule/app-canvas-logic@1.1.0
+
 ## 1.1.0
 
 ### Minor Changes

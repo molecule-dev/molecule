@@ -1,5 +1,11 @@
 # @molecule/app-i18n-i18next
 
+## 1.0.8
+
+### Patch Changes
+
+- Detect the device locale when initializing translations on React Native.
+
 ## 1.0.7
 
 ### Patch Changes

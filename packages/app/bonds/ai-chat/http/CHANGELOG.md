@@ -1,5 +1,11 @@
 # @molecule/app-ai-chat-http
 
+## 1.5.5
+
+### Patch Changes
+
+- Stream AI responses on Expo devices and generate chat message IDs across runtimes.
+
 ## 1.5.4
 
 ### Patch Changes

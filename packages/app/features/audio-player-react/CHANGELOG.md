@@ -1,5 +1,12 @@
 # @molecule/app-audio-player-react
 
+## 4.2.1
+
+### Patch Changes
+
+- Accepts the next major version of the framework binding.
+- Share timed WebVTT parsing for audio and video captions.
+
 ## 4.2.0
 
 ### Minor Changes

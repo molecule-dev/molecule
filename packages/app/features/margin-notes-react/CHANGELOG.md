@@ -1,5 +1,11 @@
 # @molecule/app-margin-notes-react
 
+## 5.0.1
+
+### Patch Changes
+
+- Accepts the next major version of the framework binding.
+
 ## 5.0.0
 
 ### Major Changes

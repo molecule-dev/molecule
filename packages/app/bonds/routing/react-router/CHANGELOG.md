@@ -1,5 +1,11 @@
 # @molecule/app-routing-react-router
 
+## 1.10.2
+
+### Patch Changes
+
+- Accepts the next major version of the framework binding.
+
 ## 1.10.1
 
 ### Patch Changes

@@ -1,5 +1,15 @@
 # @molecule/app-video-player-react
 
+## 4.1.0
+
+### Minor Changes
+
+- Play video on React Native with the same controls and language-tagged captions as React DOM.
+
+### Patch Changes
+
+- Accepts the next major version of the framework binding.
+
 ## 4.0.2
 
 ### Patch Changes

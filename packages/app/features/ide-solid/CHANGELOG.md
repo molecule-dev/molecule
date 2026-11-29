@@ -1,5 +1,11 @@
 # @molecule/app-ide-solid
 
+## 1.1.7
+
+### Patch Changes
+
+- Accepts the next major version of the framework binding.
+
 ## 1.1.6
 
 ### Patch Changes

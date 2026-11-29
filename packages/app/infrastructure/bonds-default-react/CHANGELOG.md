@@ -1,5 +1,13 @@
 # @molecule/app-bonds-default-react
 
+## 3.1.1
+
+### Patch Changes
+
+- Support video core 2 and its matching HLS provider in the optional browser bond wiring.
+- Updated dependencies
+  - @molecule/app-bonds-default@1.2.1
+
 ## 3.1.0
 
 ### Minor Changes

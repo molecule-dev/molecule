@@ -1,5 +1,11 @@
 # @molecule/app-routing-vue-router
 
+## 1.4.1
+
+### Patch Changes
+
+- Accepts the next major version of the framework binding.
+
 ## 1.4.0
 
 ### Minor Changes

@@ -1,5 +1,11 @@
 # @molecule/app-plan-updated-page-solid
 
+## 1.2.1
+
+### Patch Changes
+
+- Accepts the next major version of the framework binding.
+
 ## 1.2.0
 
 ### Minor Changes

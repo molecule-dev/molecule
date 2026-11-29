@@ -1,6 +1,6 @@
 {
   "name": "@molecule/app-ai-chat-http",
-  "version": "1.5.4",
+  "version": "1.5.5",
   "description": "HTTP/SSE AI chat provider implementation",
   "type": "module",
   "main": "dist/index.js",
@@ -29,9 +29,9 @@
   "license": "Apache-2.0",
   "devDependencies": {
     "@molecule/app-ai-chat": "1.8.1",
-    "@molecule/app-http": "1.10.0",
+    "@molecule/app-http": "1.11.0",
     "@molecule/app-i18n": "1.4.0",
-    "@molecule/app-utilities": "1.0.7",
+    "@molecule/app-utilities": "1.1.0",
     "@types/node": "26.6.5",
     "typescript": "6.0.3",
     "vitest": "4.1.12"

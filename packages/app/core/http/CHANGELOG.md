@@ -1,5 +1,11 @@
 # @molecule/app-http
 
+## 1.11.0
+
+### Minor Changes
+
+- Stream AI responses on Expo devices and generate chat message IDs across runtimes.
+
 ## 1.10.0
 
 ### Minor Changes

@@ -1,5 +1,11 @@
 # @molecule/app-feature-flag-row-svelte
 
+## 1.1.3
+
+### Patch Changes
+
+- Accepts the next major version of the framework binding.
+
 ## 1.1.2
 
 ### Patch Changes

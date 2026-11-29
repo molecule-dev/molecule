@@ -1,5 +1,17 @@
 # @molecule/app-mind-map-canvas-react
 
+## 4.1.0
+
+### Minor Changes
+
+- Support mind-map editing on React Native with touch and accessibility activation.
+
+### Patch Changes
+
+- Accepts the next major version of the framework binding.
+- Updated dependencies
+  - @molecule/app-canvas-logic@1.1.0
+
 ## 4.0.3
 
 ### Patch Changes

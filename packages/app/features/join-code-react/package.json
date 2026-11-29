@@ -1,6 +1,6 @@
 {
   "name": "@molecule/app-join-code-react",
-  "version": "4.1.0",
+  "version": "4.1.1",
   "description": "Multi-slot join-code input with auto-advance, paste-to-fill, and alphabet validation. Used for live quiz join, virtual classroom room codes, and similar short-code entry UX.",
   "homepage": "https://www.molecule.dev/packages/app-join-code-react",
   "type": "module",
@@ -41,9 +41,9 @@
   },
   "devDependencies": {
     "@molecule/app-i18n": "1.4.0",
-    "@molecule/app-react": "4.19.0",
-    "@molecule/app-ui": "1.16.0",
-    "@molecule/app-ui-react": "4.14.1",
+    "@molecule/app-react": "5.0.0",
+    "@molecule/app-ui": "1.17.0",
+    "@molecule/app-ui-react": "4.15.0",
     "@testing-library/react": "16.3.3",
     "@types/node": "26.6.5",
     "@types/react": "19.3.0",

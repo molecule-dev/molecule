@@ -1,5 +1,11 @@
 # @molecule/app-settings-panel-angular
 
+## 3.0.4
+
+### Patch Changes
+
+- Accepts the next major version of the framework binding.
+
 ## 3.0.3
 
 ### Patch Changes

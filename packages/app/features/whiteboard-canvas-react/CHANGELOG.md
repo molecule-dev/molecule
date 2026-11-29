@@ -1,5 +1,17 @@
 # @molecule/app-whiteboard-canvas-react
 
+## 4.1.0
+
+### Minor Changes
+
+- Draw, pan, and pinch-zoom whiteboards on React Native.
+
+### Patch Changes
+
+- Accepts the next major version of the framework binding.
+- Updated dependencies
+  - @molecule/app-canvas-logic@1.1.0
+
 ## 4.0.1
 
 ### Patch Changes

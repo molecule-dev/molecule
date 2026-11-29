@@ -1,5 +1,11 @@
 # @molecule/app-margin-notes-solid
 
+## 1.3.2
+
+### Patch Changes
+
+- Accepts the next major version of the framework binding.
+
 ## 1.3.1
 
 ### Patch Changes

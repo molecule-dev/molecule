@@ -1,5 +1,19 @@
 # @molecule/app-flow-canvas-solid
 
+## 1.2.0
+
+### Minor Changes
+
+- Pinch to zoom the Flow canvas and connect nodes by releasing over their painted ports under pointer capture.
+
+### Patch Changes
+
+- Accepts the next major version of the framework binding.
+- Updated dependencies
+- Updated dependencies
+  - @molecule/app-pointer-events-dom@1.3.0
+  - @molecule/app-canvas-logic@1.1.0
+
 ## 1.1.1
 
 ### Patch Changes

@@ -1,5 +1,11 @@
 # @molecule/app-pointer-events-dom
 
+## 1.3.0
+
+### Minor Changes
+
+- Let an explicitly marked assistive control share its direct pointer input with the enclosing drag surface.
+
 ## 1.2.0
 
 ### Minor Changes

@@ -1,5 +1,12 @@
 # @molecule/app-video-player-solid
 
+## 1.1.1
+
+### Patch Changes
+
+- Accepts the next major version of the framework binding.
+- Show language-tagged video captions in the same position as the React player.
+
 ## 1.1.0
 
 ### Minor Changes

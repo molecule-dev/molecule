@@ -35,9 +35,9 @@
     "@molecule/app-push": "^1.0.1"
   },
   "devDependencies": {
-    "@molecule/app-bond": "1.0.5",
+    "@molecule/app-bond": "1.1.0",
     "@molecule/app-lifecycle": "1.0.3",
-    "@molecule/app-push": "1.2.2",
+    "@molecule/app-push": "1.2.3",
     "@types/node": "26.6.5",
     "typescript": "6.0.3",
     "vitest": "4.1.12"

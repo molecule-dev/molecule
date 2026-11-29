@@ -1,5 +1,11 @@
 # @molecule/app-push
 
+## 1.2.3
+
+### Patch Changes
+
+- Documents how to install push with its web service worker.
+
 ## 1.2.2
 
 ### Patch Changes

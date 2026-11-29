@@ -52,8 +52,8 @@
     }
   },
   "devDependencies": {
-    "@molecule/app-bond": "1.0.5",
-    "@molecule/app-ui": "1.16.0",
+    "@molecule/app-bond": "1.1.0",
+    "@molecule/app-ui": "1.17.0",
     "@types/node": "26.6.5",
     "@types/react": "19.3.0",
     "react": "19.3.1",

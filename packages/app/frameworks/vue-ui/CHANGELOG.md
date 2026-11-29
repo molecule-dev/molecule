@@ -1,5 +1,13 @@
 # @molecule/app-ui-vue
 
+## 1.11.2
+
+### Patch Changes
+
+- Accepts the next major version of the framework binding.
+- Updated dependencies
+  - @molecule/app-pointer-events-dom@1.3.0
+
 ## 1.11.1
 
 ### Patch Changes
