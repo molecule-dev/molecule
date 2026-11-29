@@ -98,7 +98,8 @@ export interface CreateArticleInput {
 }
 
 /**
- * Input for updating an article. A changed title gives the article a new slug.
+ * Input for updating an article. A changed title gives the article a new slug
+ * unless `preserveSlug: true` is passed to keep existing public permalinks stable.
  */
 export interface UpdateArticleInput {
   /** New title. */
@@ -111,6 +112,8 @@ export interface UpdateArticleInput {
   tagList?: string[]
   /** New publication state (`'draft'` or `'published'`). */
   status?: ArticleStatus
+  /** When `true`, keep the current `slug` even if `title` changes. */
+  preserveSlug?: boolean
 }
 
 /**

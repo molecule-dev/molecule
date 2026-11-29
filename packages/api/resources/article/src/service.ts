@@ -19,6 +19,7 @@ import {
   create as dbCreate,
   deleteById,
   deleteMany,
+  findById,
   findMany,
   findOne,
   updateById,
@@ -273,6 +274,25 @@ export async function getArticleBySlug(
   return article
 }
 
+/**
+ * An article by immutable ID. Drafts are visible only to their author
+ * (`viewerId === row.authorId`); any other viewer receives `null`.
+ *
+ * @param id - The article UUID.
+ * @param viewerId - The viewing user, for `favorited` and draft visibility; null or omitted is anonymous.
+ * @returns The article, or null.
+ */
+export async function getArticleById(
+  id: string,
+  viewerId?: string | null,
+): Promise<Article | null> {
+  const row = await findById<ArticleRow>(ARTICLES, id)
+  if (!row) return null
+  if (row.status === 'draft' && row.authorId !== viewerId) return null
+  const [article] = await hydrateArticles([row], viewerId)
+  return article
+}
+
 const SEARCH_FIELDS = ['title', 'description', 'body', 'tagList'] as const
 
 /**
@@ -467,7 +487,7 @@ export async function updateArticle(
   userId: string,
   input: UpdateArticleInput,
 ): Promise<AuthorChange<Article>> {
-  const { title, description, body, tagList, status } = updateInput.parse(input)
+  const { title, description, body, tagList, status, preserveSlug } = updateInput.parse(input)
   const row = await findArticleRow(slug)
   if (!row) return { status: 'not_found' }
   if (row.authorId !== userId) return { status: 'forbidden' }
@@ -475,7 +495,9 @@ export async function updateArticle(
   const patch: Record<string, unknown> = { updatedAt }
   if (title !== undefined && title !== row.title) {
     patch.title = title
-    patch.slug = await uniqueArticleSlug(title, row.id)
+    if (!preserveSlug) {
+      patch.slug = await uniqueArticleSlug(title, row.id)
+    }
   }
   if (description !== undefined) patch.description = description
   if (body !== undefined) patch.body = body
@@ -598,3 +620,64 @@ const countTagRows = async (): Promise<TagCount[]> => {
     .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
     .map(([tag, n]) => ({ tag, count: n }))
 }
+
+const RESOURCE_ACCESS_POLICIES_KEY = Symbol.for('@molecule/api-resource/access-policies')
+
+type ResourceAccessCheck = (context: {
+  resourceType: string
+  resourceId: string
+  action: 'read' | 'create'
+  viewerId?: string | null
+}) => boolean | Promise<boolean>
+
+/**
+ * Parent-resource access policy for polymorphic attachments (such as
+ * `@molecule/api-resource-comment`) targeting an article by ID or slug.
+ *
+ * - Missing articles are never accessible (`false`).
+ * - `'create'` (e.g. posting a comment) is permitted only on published articles.
+ * - `'read'` is permitted on published articles for any viewer, and on drafts only for their author.
+ *
+ * @param context - Resource access request context.
+ * @param context.resourceId - Article UUID or slug.
+ * @param context.action - `'read'` or `'create'`.
+ * @param context.viewerId - Signed-in viewer ID, or `null`/`undefined` for anonymous callers.
+ * @returns `true` when the viewer may perform `action` on the article's attachments.
+ */
+export async function checkArticleResourceAccess(context: {
+  resourceType?: string
+  resourceId: string
+  action: 'read' | 'create'
+  viewerId?: string | null
+}): Promise<boolean> {
+  const row =
+    (await findById<ArticleRow>(ARTICLES, context.resourceId)) ??
+    (await findArticleRow(context.resourceId))
+  if (!row) return false
+  if (context.action === 'create') {
+    return row.status !== 'draft'
+  }
+  return row.status !== 'draft' || (Boolean(context.viewerId) && row.authorId === context.viewerId)
+}
+
+/**
+ * Registers {@link checkArticleResourceAccess} under `'article'` and `'articles'` in
+ * the shared process-wide resource access policy registry read by polymorphic resource
+ * packages such as `@molecule/api-resource-comment`. Existing custom policies are kept
+ * unless `force` is `true`.
+ *
+ * @param force - When `true`, replaces any existing policy registered for `'article'` / `'articles'`.
+ */
+export function registerArticleResourceAccess(force = false): void {
+  const holder = globalThis as typeof globalThis & {
+    [RESOURCE_ACCESS_POLICIES_KEY]?: Map<string, ResourceAccessCheck>
+  }
+  holder[RESOURCE_ACCESS_POLICIES_KEY] ??= new Map<string, ResourceAccessCheck>()
+  for (const key of [ARTICLE_RESOURCE_TYPE, 'articles']) {
+    if (force || !holder[RESOURCE_ACCESS_POLICIES_KEY].has(key)) {
+      holder[RESOURCE_ACCESS_POLICIES_KEY].set(key, checkArticleResourceAccess)
+    }
+  }
+}
+
+registerArticleResourceAccess()

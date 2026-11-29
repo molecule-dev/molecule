@@ -15,12 +15,15 @@ import { createMigrator, createPool, createStore } from '@molecule/api-database-
 
 import {
   allTags,
+  checkArticleResourceAccess,
   createArticle,
   deleteArticle,
+  getArticleById,
   getArticleBySlug,
   getFeed,
   listArticles,
   popularTags,
+  registerArticleResourceAccess,
   setFavorite,
   updateArticle,
 } from '../service.js'
@@ -406,5 +409,96 @@ describe('articles', () => {
     await deleteArticle(a1.slug, ALICE)
     await deleteArticle(a2.slug, BOB)
     await deleteArticle(draftHit.slug, ALICE)
+  })
+
+  it('supports getArticleById with draft isolation and preserveSlug on title edits', async () => {
+    const draft = await createArticle(ALICE, {
+      title: 'Permalink Story',
+      body: 'Original body',
+      status: 'draft',
+    })
+
+    expect(await getArticleById(draft.id)).toBeNull()
+    expect(await getArticleById(draft.id, BOB)).toBeNull()
+    expect((await getArticleById(draft.id, ALICE))?.slug).toBe(draft.slug)
+
+    const published = await updateArticle(draft.slug, ALICE, {
+      title: 'Renamed Permalink Story',
+      status: 'published',
+      preserveSlug: true,
+    })
+    expect(published.status).toBe('ok')
+    if (published.status !== 'ok') return
+    expect(published.article.title).toBe('Renamed Permalink Story')
+    expect(published.article.slug).toBe(draft.slug)
+    expect((await getArticleById(draft.id))?.title).toBe('Renamed Permalink Story')
+
+    await deleteArticle(draft.slug, ALICE)
+  })
+
+  it('auto-registers an article access policy that blocks comments on drafts and missing articles', async () => {
+    registerArticleResourceAccess(true)
+    const policies = (
+      globalThis as Record<
+        symbol,
+        Map<
+          string,
+          (ctx: {
+            resourceType: string
+            resourceId: string
+            action: 'read' | 'create'
+            viewerId?: string | null
+          }) => Promise<boolean>
+        >
+      >
+    )[Symbol.for('@molecule/api-resource/access-policies')]
+
+    expect(policies.get('article')).toBe(checkArticleResourceAccess)
+    expect(policies.get('articles')).toBe(checkArticleResourceAccess)
+
+    const draft = await createArticle(ALICE, {
+      title: 'Private Draft Policy Test',
+      body: 'Draft text',
+      status: 'draft',
+    })
+
+    // Missing article -> denied
+    expect(await checkArticleResourceAccess({ resourceId: 'missing-id', action: 'read' })).toBe(
+      false,
+    )
+    expect(
+      await checkArticleResourceAccess({
+        resourceId: 'missing-id',
+        action: 'create',
+        viewerId: ALICE,
+      }),
+    ).toBe(false)
+
+    // Draft -> cannot comment (even author); only author can read
+    expect(
+      await checkArticleResourceAccess({ resourceId: draft.id, action: 'create', viewerId: ALICE }),
+    ).toBe(false)
+    expect(
+      await checkArticleResourceAccess({ resourceId: draft.id, action: 'create', viewerId: BOB }),
+    ).toBe(false)
+    expect(await checkArticleResourceAccess({ resourceId: draft.id, action: 'read' })).toBe(false)
+    expect(
+      await checkArticleResourceAccess({ resourceId: draft.id, action: 'read', viewerId: BOB }),
+    ).toBe(false)
+    expect(
+      await checkArticleResourceAccess({ resourceId: draft.id, action: 'read', viewerId: ALICE }),
+    ).toBe(true)
+
+    // Published -> readable and commentable by id and by slug
+    await updateArticle(draft.slug, ALICE, { status: 'published' })
+    expect(
+      await checkArticleResourceAccess({ resourceId: draft.id, action: 'create', viewerId: BOB }),
+    ).toBe(true)
+    expect(
+      await checkArticleResourceAccess({ resourceId: draft.slug, action: 'create', viewerId: BOB }),
+    ).toBe(true)
+    expect(await checkArticleResourceAccess({ resourceId: draft.id, action: 'read' })).toBe(true)
+
+    await deleteArticle(draft.slug, ALICE)
   })
 })

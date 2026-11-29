@@ -174,7 +174,9 @@
  *   re-stamps these columns itself.
  * - **Slugs are unique and stable.** The first "Hello World" is `hello-world`,
  *   the next `hello-world-2`; `feed` and `tags` are never used (they are routes).
- *   Changing the title changes the slug — link with the slug the response returns.
+ *   Changing the title updates the slug by default — pass `preserveSlug: true`
+ *   to `updateArticle` (or `PUT /articles/:slug`) to keep published permalinks
+ *   stable across title edits, or look up by immutable ID with `getArticleById`.
  * - **The author is the session user**, always: create ignores any client
  *   author, and update/delete answer 403 to anyone else.
  * - **Drafts and publishing**: `status` defaults to `'published'` on create (setting
@@ -190,9 +192,11 @@
  * - Article bodies are stored as given. Render markdown with
  *   `@molecule/app-markdown` + a provider (sanitized HTML) on the client.
  * - Comments on articles: `@molecule/api-resource-comment` with resource type
- *   `'article'` and the article id. An API whose comment ids are integers
- *   (RealWorld's) creates them with its `createNumberedComment` and finds them with
- *   `getCommentByNumber`.
+ *   `'article'` and the article id. Importing this package automatically registers
+ *   an article visibility policy with `@molecule/api-resource-comment` so draft
+ *   articles cannot receive comments and draft comments stay hidden from non-authors.
+ *   An API whose comment ids are integers (RealWorld's) creates them with
+ *   `createNumberedComment` and finds them with `getCommentByNumber`.
  *
  * @e2e
  * Integration checklist — drive the real UI (live preview, no mocks), adapt

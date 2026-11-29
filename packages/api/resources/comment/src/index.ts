@@ -47,10 +47,17 @@
  *   `getCommentByNumber(n)` — never hand-build an id from the UUID, and never read a missing
  *   `commentNumbers(ids)` entry as `0` (a row inserted without `createComment()` has no number;
  *   `numberComment(id)` gives it one). Never build your own id-mapping table.
- * - **Reads are PUBLIC by default.** `list`, `read`, `replies`, and `count` ship
- *   with no auth middleware (comment threads on public content). If the
- *   commented resources are private in your app, add an authorizer that checks
- *   access to the PARENT resource before serving its comments.
+ * - **Parent-resource visibility and publication policies.** `list`, `read`,
+ *   `replies`, `count`, and `create` enforce any policy registered via
+ *   `registerResourceAccessPolicy(resourceType, check)` (or `'*'` as a fallback).
+ *   When denied, handlers return `404` and `createComment` runs the access check
+ *   and insert atomically inside a database transaction (when supported by the
+ *   bonded pool) to prevent check-then-write races. Sibling resources such as
+ *   `@molecule/api-resource-article` register their visibility rules automatically
+ *   on import (rejecting comments on unpublished drafts and hiding draft comments
+ *   from non-authors). For your own private resources, call
+ *   `registerResourceAccessPolicy('my-type', ({ resourceId, action, viewerId }) => …)`
+ *   at startup. When no policy is registered for a type, reads remain public.
  * - **The author is always the session user.** Create/update/delete require
  *   `authenticate`; the create handler ignores any client-supplied author id,
  *   and update/delete verify ownership in the handler — keep those properties

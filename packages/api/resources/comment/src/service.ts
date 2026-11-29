@@ -13,9 +13,14 @@ import {
   deleteById,
   findById,
   findMany,
+  getActiveTransaction,
+  getPool,
+  hasPool,
   updateById,
+  withTransaction,
 } from '@molecule/api-database'
 
+import { CommentResourceAccessError, getResourceAccessPolicy } from './authorizers/index.js'
 import { allocateCommentNumber, numbersForComments } from './numbering.js'
 import type { NumberedComment } from './numbers.js'
 import type {
@@ -65,30 +70,64 @@ export async function createComment(
   userId: string,
   data: CreateCommentInput,
 ): Promise<NumberedComment> {
-  const result = await dbCreate<Comment>(TABLE, {
-    resourceType,
-    resourceId,
-    userId,
-    parentId: data.parentId ?? null,
-    body: data.body,
-    editedAt: null,
-  })
-  const comment = result.data!
-  try {
-    return { ...comment, number: await allocateCommentNumber(comment.id) }
-  } catch (error) {
-    // The caller is told the create failed, so the row must not stay behind.
-    try {
-      await deleteById(TABLE, comment.id)
-    } catch (cleanupError) {
-      throw new AggregateError(
-        [error, cleanupError],
-        `Could not number comment ${comment.id}, and could not remove the unnumbered row`,
-        { cause: cleanupError },
-      )
+  const policy = getResourceAccessPolicy(resourceType)
+
+  const execute = async (): Promise<NumberedComment> => {
+    if (policy) {
+      const allowed = await policy({
+        resourceType,
+        resourceId,
+        action: 'create',
+        viewerId: userId,
+      })
+      if (!allowed) {
+        throw new CommentResourceAccessError(resourceType, resourceId)
+      }
     }
-    throw error
+
+    const result = await dbCreate<Comment>(TABLE, {
+      resourceType,
+      resourceId,
+      userId,
+      parentId: data.parentId ?? null,
+      body: data.body,
+      editedAt: null,
+    })
+    const comment = result.data!
+    try {
+      return { ...comment, number: await allocateCommentNumber(comment.id) }
+    } catch (error) {
+      // Inside a transaction, throwing rolls back the inserted row automatically.
+      // Outside a transaction, remove the unnumbered row manually so the caller is
+      // not told a create failed while the row remains behind.
+      if (!getActiveTransaction()) {
+        try {
+          await deleteById(TABLE, comment.id)
+        } catch (cleanupError) {
+          throw new AggregateError(
+            [error, cleanupError],
+            `Could not number comment ${comment.id}, and could not remove the unnumbered row`,
+            { cause: cleanupError },
+          )
+        }
+      }
+      throw error
+    }
   }
+
+  // When a parent-resource policy is active and the bonded pool supports
+  // interactive transactions, run the visibility check and insert atomically
+  // so a concurrent unpublish/delete cannot race between check and write.
+  if (
+    policy &&
+    !getActiveTransaction() &&
+    hasPool() &&
+    typeof getPool().transaction === 'function'
+  ) {
+    return withTransaction(execute)
+  }
+
+  return execute()
 }
 
 /**

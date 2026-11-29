@@ -8,6 +8,7 @@ import { t } from '@molecule/api-i18n'
 import { logger } from '@molecule/api-logger'
 import type { MoleculeRequest, MoleculeResponse } from '@molecule/api-resource'
 
+import { CommentResourceAccessError } from '../authorizers/index.js'
 import { createComment } from '../service.js'
 import { createCommentSchema } from '../validation.js'
 
@@ -49,6 +50,13 @@ export async function create(req: MoleculeRequest, res: MoleculeResponse): Promi
     const comment = await createComment(resourceType, resourceId, userId, parsed.data)
     res.status(201).json(comment)
   } catch (error) {
+    if (error instanceof CommentResourceAccessError) {
+      res.status(404).json({
+        error: t('resource.error.notFound', undefined, { defaultValue: 'Not found.' }),
+        errorKey: 'resource.error.notFound',
+      })
+      return
+    }
     logger.error('Failed to create comment', { resourceType, resourceId, userId, error })
     res.status(500).json({
       error: t('comment.error.createFailed', undefined, {
