@@ -617,4 +617,24 @@ describe('AppHeader', () => {
     expect(shape()).toBe('I,HEADER,I')
     expect(m.host.querySelector('[data-extra]')).toBeNull()
   })
+
+  it('accepts conditional navigation link spreads with undefined entries', async () => {
+    const signedIn = Boolean(1)
+    const m = await renderHeader({
+      appName: 'Acme',
+      navigation: {
+        label: 'Site',
+        links: {
+          '/': { children: 'Home' },
+          ...(signedIn
+            ? { '/mine': { children: 'My Posts' } }
+            : { '/login': { children: 'Log in' } }),
+          '/hidden': undefined,
+        },
+      },
+    })
+    expect(m.host.querySelector('a[href="/mine"]')).not.toBeNull()
+    expect(m.host.querySelector('a[href="/login"]')).toBeNull()
+    expect(m.host.querySelector('a[href="/hidden"]')).toBeNull()
+  })
 })

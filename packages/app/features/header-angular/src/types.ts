@@ -41,7 +41,7 @@ export interface AppHeaderNavigation {
   /** Accessible name for the navigation landmark. */
   label: string
   /** Router destinations mapped to their link props, the destination itself being the key. */
-  links: Readonly<Record<string, AppHeaderNavigationLink>>
+  links: Readonly<Record<string, AppHeaderNavigationLink | undefined>>
   /** Additional class on the native nav element. */
   className?: string
   /** Additional class on the links' list. */

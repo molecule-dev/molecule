@@ -15,10 +15,11 @@ export interface AppHeaderNavigation {
   links: Readonly<
     Record<
       string,
-      Omit<LinkProps, 'to' | 'children' | 'class'> & {
-        children: Snippet | string | number
-        className?: string
-      }
+      | (Omit<LinkProps, 'to' | 'children' | 'class'> & {
+          children: Snippet | string | number
+          className?: string
+        })
+      | undefined
     >
   >
   /** Additional class on the native nav element. */

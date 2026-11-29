@@ -16,7 +16,10 @@ export interface AppHeaderNavigation {
    * the same children so they share one native link and one keyboard stop.
    */
   links: Readonly<
-    Record<string, Omit<ElementLinkProps, 'to' | 'children'> & { children: ReactNode }>
+    Record<
+      string,
+      (Omit<ElementLinkProps, 'to' | 'children'> & { children: ReactNode }) | undefined
+    >
   >
   /** Additional class on the native nav element. */
   className?: string
@@ -140,11 +143,13 @@ export function AppHeader({
           <Flex align="center" gap="sm">
             {navigation && (
               <Box as="ul" className={navigation.listClassName}>
-                {Object.entries(navigation.links).map(([to, link]) => (
-                  <Box as="li" key={to} className={navigation.itemClassName}>
-                    <Link {...link} to={to} />
-                  </Box>
-                ))}
+                {Object.entries(navigation.links).map(([to, link]) =>
+                  link ? (
+                    <Box as="li" key={to} className={navigation.itemClassName}>
+                      <Link {...link} to={to} />
+                    </Box>
+                  ) : null,
+                )}
               </Box>
             )}
             {themeToggle}

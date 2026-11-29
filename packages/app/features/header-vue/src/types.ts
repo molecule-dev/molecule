@@ -30,7 +30,7 @@ export interface AppHeaderNavigation {
    * `aria-*`, `onClick`) rides along as an attribute, as `Link` passes it to
    * the anchor.
    */
-  links: Readonly<Record<string, AppHeaderNavigationLink>>
+  links: Readonly<Record<string, AppHeaderNavigationLink | undefined>>
   /** Additional class on the native nav element. */
   className?: string
   /** Additional class on the links' list. */

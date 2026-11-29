@@ -169,11 +169,14 @@ export const AppHeader = defineComponent({
                                 h(
                                   'ul',
                                   { class: navigation.listClassName },
-                                  Object.entries(navigation.links).map(([to, link]) => {
+                                  Object.entries(navigation.links).flatMap(([to, link]) => {
+                                    if (!link) return []
                                     const { children, ...attributes } = link
-                                    return h('li', { class: navigation?.itemClassName }, [
-                                      h(Link, { to, ...attributes }, linkSlot(children)),
-                                    ])
+                                    return [
+                                      h('li', { class: navigation?.itemClassName }, [
+                                        h(Link, { to, ...attributes }, linkSlot(children)),
+                                      ]),
+                                    ]
                                   }),
                                 ),
                               ]

@@ -77,7 +77,12 @@ export const AppHeader: Component<AppHeaderProps> = (props) => {
           <Flex align="center" gap="sm">
             {props.navigation && (
               <ul class={props.navigation.listClassName}>
-                <For each={Object.entries(props.navigation.links)}>
+                <For
+                  each={Object.entries(props.navigation.links).filter(
+                    (entry): entry is [string, NonNullable<(typeof entry)[1]>] =>
+                      entry[1] !== undefined,
+                  )}
+                >
                   {([to, { className, ...link }]) => (
                     <li class={props.navigation?.itemClassName}>
                       <Link class={className} {...link} to={to} />

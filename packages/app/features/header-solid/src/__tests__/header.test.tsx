@@ -274,4 +274,26 @@ describe('AppHeader', () => {
     expect(container.innerHTML).toContain('data-mol-id="hdr-x"')
     expect(container.innerHTML).toContain('hdr-cls')
   })
+
+  it('accepts conditional navigation link spreads with undefined entries', () => {
+    const signedIn = Boolean(1)
+    const container = mount(() => (
+      <AppHeader
+        appName="Acme"
+        navigation={{
+          label: 'Site',
+          links: {
+            '/': { children: 'Home' },
+            ...(signedIn
+              ? { '/mine': { children: 'My Posts' } }
+              : { '/login': { children: 'Log in' } }),
+            '/hidden': undefined,
+          },
+        }}
+      />
+    ))
+    expect(container.innerHTML).toContain('href="/mine"')
+    expect(container.innerHTML).not.toContain('href="/login"')
+    expect(container.innerHTML).not.toContain('href="/hidden"')
+  })
 })

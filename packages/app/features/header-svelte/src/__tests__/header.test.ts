@@ -194,4 +194,24 @@ describe('AppHeader', () => {
     expect(header?.getAttribute('data-mol-id')).toBe('hdr-x')
     expect(header?.getAttribute('class')).toContain('hdr-cls')
   })
+
+  it('accepts conditional navigation link spreads with undefined entries', async () => {
+    const signedIn = Boolean(1)
+    await render({
+      appName: 'Acme',
+      navigation: {
+        label: 'Site',
+        links: {
+          '/': { children: 'Home' },
+          ...(signedIn
+            ? { '/mine': { children: 'My Posts' } }
+            : { '/login': { children: 'Log in' } }),
+          '/hidden': undefined,
+        },
+      },
+    })
+    expect(document.body.querySelector('a[href="/mine"]')).not.toBeNull()
+    expect(document.body.querySelector('a[href="/login"]')).toBeNull()
+    expect(document.body.querySelector('a[href="/hidden"]')).toBeNull()
+  })
 })

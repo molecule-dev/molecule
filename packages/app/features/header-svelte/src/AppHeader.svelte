@@ -82,7 +82,7 @@
       <Flex bind:ref={actionsEl} align="center" gap="sm">
         {#if navigation}
           <ul bind:this={navListEl} class={navigation.listClassName}>
-            {#each Object.entries(navigation.links) as [to, { children, className, ...anchor }] (to)}
+            {#each Object.entries(navigation.links).filter((entry): entry is [string, NonNullable<(typeof entry)[1]>] => entry[1] !== undefined) as [to, { children, className, ...anchor }] (to)}
               <li class={navigation.itemClassName}>
                 <Link class={className} {...anchor} {to}
                   >{#if typeof children === 'function'}{@render children?.()}{:else}{children}{/if}</Link

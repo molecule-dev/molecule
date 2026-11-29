@@ -14,7 +14,11 @@ export interface AppHeaderNavigation {
   links: Readonly<
     Record<
       string,
-      Omit<LinkProps, 'to' | 'children' | 'class'> & { children: JSX.Element; className?: string }
+      | (Omit<LinkProps, 'to' | 'children' | 'class'> & {
+          children: JSX.Element
+          className?: string
+        })
+      | undefined
     >
   >
   /** Additional class on the native nav element. */

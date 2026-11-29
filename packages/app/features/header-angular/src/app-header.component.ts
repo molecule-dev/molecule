@@ -29,7 +29,7 @@ interface NavLinkEntry {
   /** The destination path (the key of the link record). */
   readonly to: string
   /** The destination's link props. */
-  readonly link: AppHeaderNavigation['links'][string]
+  readonly link: NonNullable<AppHeaderNavigation['links'][string]>
 }
 
 /**
@@ -216,7 +216,9 @@ export class AppHeader {
    * @returns One entry per destination.
    */
   navigationLinks(): NavLinkEntry[] {
-    return Object.entries(this.navigation?.links ?? {}).map(([to, link]) => ({ to, link }))
+    return Object.entries(this.navigation?.links ?? {}).flatMap(([to, link]) =>
+      link ? [{ to, link }] : [],
+    )
   }
 
   /**
