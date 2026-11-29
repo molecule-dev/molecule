@@ -302,4 +302,109 @@ describe('articles', () => {
     // truncated population. This does not turn bounded views into unbounded ones.
     expect(await popularTags(3)).toEqual(catalog.slice(0, 3))
   })
+
+  it('supports draft/publish workflow without leaking drafts to other readers, feeds, or tags', async () => {
+    const draft = await createArticle(ALICE, {
+      title: 'Secret Roadmap Draft',
+      description: 'Internal notes',
+      body: 'Not ready for public consumption',
+      tagList: ['secret-draft-tag'],
+      status: 'draft',
+    })
+    expect(draft.status).toBe('draft')
+    expect(draft.publishedAt).toBeNull()
+
+    // Author can read their own draft; anonymous and other users get null.
+    expect((await getArticleBySlug(draft.slug, ALICE))?.status).toBe('draft')
+    expect(await getArticleBySlug(draft.slug)).toBeNull()
+    expect(await getArticleBySlug(draft.slug, BOB)).toBeNull()
+    expect(await setFavorite(draft.slug, BOB, true)).toBeNull()
+
+    // Public lists, other-author draft queries, and public tags exclude drafts.
+    expect((await listArticles()).data.map((a) => a.slug)).not.toContain(draft.slug)
+    expect((await listArticles({ status: 'draft' })).total).toBe(0)
+    expect((await listArticles({ status: 'draft', viewerId: BOB })).total).toBe(0)
+    expect((await listArticles({ status: 'draft', authorId: ALICE, viewerId: BOB })).total).toBe(0)
+    expect((await allTags()).map((t) => t.tag)).not.toContain('secret-draft-tag')
+
+    // Followed-author feed excludes drafts too.
+    await pool.query(
+      `INSERT OR IGNORE INTO "follows" ("id", "followerId", "targetId", "targetType")
+       VALUES ('follow-bob-alice-draft', $1, $2, 'user')`,
+      [BOB, ALICE],
+    )
+    expect((await getFeed(BOB)).data.map((a) => a.slug)).not.toContain(draft.slug)
+
+    // Author can list their own drafts and 'all' their posts.
+    const aliceDrafts = await listArticles({ status: 'draft', viewerId: ALICE })
+    expect(aliceDrafts.data.map((a) => a.slug)).toEqual([draft.slug])
+    const aliceAll = await listArticles({ status: 'all', authorId: ALICE, viewerId: ALICE })
+    expect(aliceAll.data.map((a) => a.slug)).toContain(draft.slug)
+
+    // Publishing makes it public, stamps publishedAt, and exposes its tags and feed entry.
+    const pub = await updateArticle(draft.slug, ALICE, { status: 'published' })
+    expect(pub.status).toBe('ok')
+    if (pub.status !== 'ok') return
+    expect(pub.article.status).toBe('published')
+    expect(pub.article.publishedAt).toBeTruthy()
+    expect((await getArticleBySlug(draft.slug))?.status).toBe('published')
+    expect((await listArticles({ tag: 'secret-draft-tag' })).data.map((a) => a.slug)).toEqual([
+      draft.slug,
+    ])
+    expect((await allTags()).map((t) => t.tag)).toContain('secret-draft-tag')
+    expect((await getFeed(BOB)).data.map((a) => a.slug)).toContain(draft.slug)
+
+    // Unpublishing hides it again and clears publishedAt.
+    const unpub = await updateArticle(draft.slug, ALICE, { status: 'draft' })
+    expect(unpub.status).toBe('ok')
+    if (unpub.status !== 'ok') return
+    expect(unpub.article.status).toBe('draft')
+    expect(unpub.article.publishedAt).toBeNull()
+    expect(await getArticleBySlug(draft.slug)).toBeNull()
+
+    await deleteArticle(draft.slug, ALICE)
+  })
+
+  it('searches articles case-insensitively across title, description, body, and tags', async () => {
+    const a1 = await createArticle(ALICE, {
+      title: 'Zebra SQLite Guide',
+      description: 'Fast embedded storage',
+      body: 'Details about WAL mode',
+      tagList: ['databases'],
+    })
+    const a2 = await createArticle(BOB, {
+      title: 'Frontend Patterns',
+      description: 'Composable UI kits',
+      body: 'Works cleanly with sqlite backends',
+      tagList: ['react', 'architecture'],
+    })
+    const draftHit = await createArticle(ALICE, {
+      title: 'Unpublished SQLite Notes',
+      body: 'Private sqlite draft',
+      status: 'draft',
+    })
+
+    // Case-insensitive match across title and body, excluding drafts for anonymous readers.
+    const byKeyword = await listArticles({ q: 'SQLITE' })
+    expect(byKeyword.data.map((a) => a.slug)).toEqual([a2.slug, a1.slug])
+    expect(byKeyword.total).toBe(2)
+
+    // Matches description and tags too.
+    expect((await listArticles({ q: 'composable ui' })).data.map((a) => a.slug)).toEqual([a2.slug])
+    expect((await listArticles({ q: 'ARCHITECT' })).data.map((a) => a.slug)).toEqual([a2.slug])
+
+    // Composes with tag and status filters (author can search their own drafts).
+    expect((await listArticles({ q: 'sqlite', tag: 'databases' })).data.map((a) => a.slug)).toEqual(
+      [a1.slug],
+    )
+    expect(
+      (await listArticles({ q: 'sqlite', status: 'draft', viewerId: ALICE })).data.map(
+        (a) => a.slug,
+      ),
+    ).toEqual([draftHit.slug])
+
+    await deleteArticle(a1.slug, ALICE)
+    await deleteArticle(a2.slug, BOB)
+    await deleteArticle(draftHit.slug, ALICE)
+  })
 })

@@ -66,3 +66,22 @@ describe('article_tags setup SQL', () => {
     )
   })
 })
+
+describe('articles status setup SQL', () => {
+  it('declares the same columns in articles.sql and articles_status.sql', () => {
+    const created = columnsOf(file('articles.sql'), 'articles')
+    expect(created).toContain('status')
+    expect(created).toContain('publishedAt')
+    expect(columnsOf(file('articles_status.sql'), 'articles')).toEqual(created)
+  })
+
+  it('adds status and publishedAt idempotently for databases that already applied articles.sql', () => {
+    const sql = file('articles_status.sql')
+    expect(sql).toMatch(
+      /ALTER\s+TABLE\s+"articles"\s+ADD\s+COLUMN\s+IF\s+NOT\s+EXISTS\s+"status"\s+VARCHAR\(20\)\s+NOT\s+NULL\s+DEFAULT\s+'published'\s*;/i,
+    )
+    expect(sql).toMatch(
+      /ALTER\s+TABLE\s+"articles"\s+ADD\s+COLUMN\s+IF\s+NOT\s+EXISTS\s+"publishedAt"\s+TIMESTAMPTZ\s*;/i,
+    )
+  })
+})

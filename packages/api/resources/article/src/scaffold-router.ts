@@ -4,6 +4,7 @@ import { t } from '@molecule/api-i18n'
 import { logger } from '@molecule/api-logger'
 import {
   allTags,
+  articleStatusFilterSchema,
   createArticle,
   createArticleSchema,
   deleteArticle,
@@ -126,11 +127,21 @@ router.post('/articles', async (req, res): Promise<void> => {
 })
 
 router.get('/articles', async (req, res): Promise<void> => {
+  const rawStatus = queryString(req.query.status)
+  let status: 'draft' | 'published' | 'all' | undefined
+  if (rawStatus !== undefined) {
+    const parsedStatus = articleStatusFilterSchema.safeParse(rawStatus)
+    if (!parsedStatus.success) return invalid(res, parsedStatus.error.issues)
+    status = parsedStatus.data
+  }
+  const q = queryString(req.query.q)
   try {
     const page = await listArticles({
       tag: queryString(req.query.tag),
       authorId: queryString(req.query.authorId) ?? queryString(req.query.author),
       favoritedBy: queryString(req.query.favoritedBy),
+      ...(status !== undefined ? { status } : {}),
+      ...(q !== undefined ? { q } : {}),
       limit: queryInt(req.query.limit),
       offset: queryInt(req.query.offset),
       viewerId: viewerId(res),

@@ -65,6 +65,7 @@ describe('a database built from this package’s own setup only', () => {
     expect(setupFiles).toEqual([
       'articles.sql',
       'articles_position.sql',
+      'articles_status.sql',
       'follows.sql',
       'reactions.sql',
     ])

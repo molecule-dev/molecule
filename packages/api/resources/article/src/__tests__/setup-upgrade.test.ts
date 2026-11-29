@@ -55,10 +55,13 @@ beforeAll(async () => {
   prevPath = process.env.SQLITE_PATH
   process.env.SQLITE_PATH = dbPath
   await createMigrator(setupDir)()
-  // Undo the column, leaving every other effect of articles.sql in place: the
-  // shape a database scaffolded before the column has.
+  // Undo the upgraded columns, leaving every other effect of articles.sql in place: the
+  // shape a database scaffolded before the columns existed has.
   const db = new Database(dbPath)
+  db.exec('DROP INDEX IF EXISTS "idx_articles_status"')
   db.exec('ALTER TABLE "article_tags" DROP COLUMN "position"')
+  db.exec('ALTER TABLE "articles" DROP COLUMN "status"')
+  db.exec('ALTER TABLE "articles" DROP COLUMN "publishedAt"')
   db.close()
 })
 
@@ -108,5 +111,29 @@ describe('article_tags position upgrade', () => {
     } finally {
       db.close()
     }
+  })
+
+  it('adds status and publishedAt to a pre-status articles table without warnings', async () => {
+    copyFileSync(join(setup, 'articles_status.sql'), join(dir, '__setup__', 'articles_status.sql'))
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    vi.spyOn(console, 'log').mockImplementation(() => {})
+    await createMigrator(join(dir, '__setup__'))()
+
+    const db = new Database(dbPath)
+    try {
+      const cols = (
+        db.prepare("SELECT name FROM pragma_table_info('articles')").all() as { name: string }[]
+      ).map((c) => c.name)
+      expect(cols).toContain('status')
+      expect(cols).toContain('publishedAt')
+      const legacy = db.prepare(`SELECT "status" FROM "articles" WHERE "id" = 'a'`).get() as {
+        status: string
+      }
+      expect(legacy.status).toBe('published')
+    } finally {
+      db.close()
+    }
+    expect(ledger()).toEqual(['articles.sql', 'articles_position.sql', 'articles_status.sql'])
+    expect(warn).not.toHaveBeenCalled()
   })
 })

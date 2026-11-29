@@ -5,6 +5,19 @@
  */
 
 /**
+ * Publication state of an article.
+ * - `'published'` (default): visible to all readers and listed in public feeds and tags.
+ * - `'draft'`: visible only to its author until published.
+ */
+export type ArticleStatus = 'draft' | 'published'
+
+/**
+ * Filter for article publication state in {@link ListArticlesOptions}.
+ * `'all'` returns drafts and published articles for the signed-in author only.
+ */
+export type ArticleStatusFilter = ArticleStatus | 'all'
+
+/**
  * An article row as stored. `tagList` is a JSON array of tag names, in the order they were
  * given, and it is what every article response returns. The `article_tags` table holds the same
  * tags one row each, for the tag filter and the tag lists. `createArticle` and `updateArticle`
@@ -25,6 +38,10 @@ export interface ArticleRow {
   tagList: string
   /** The user who wrote it. */
   authorId: string
+  /** Publication state (`'published'` by default on legacy rows). */
+  status?: ArticleStatus
+  /** When it was published (ISO 8601), or `null` for drafts. */
+  publishedAt?: string | null
   /** When it was created (ISO 8601, millisecond precision). */
   createdAt: string
   /** When it was last updated (ISO 8601). */
@@ -50,6 +67,10 @@ export interface Article {
   tagList: string[]
   /** The user who wrote it. */
   authorId: string
+  /** Publication state (`'draft'` or `'published'`). */
+  status: ArticleStatus
+  /** When it was published (ISO 8601), or `null` while in draft. */
+  publishedAt: string | null
   /** When it was created (ISO 8601). */
   createdAt: string
   /** When it was last updated (ISO 8601). */
@@ -72,6 +93,8 @@ export interface CreateArticleInput {
   body: string
   /** Tag names. */
   tagList?: string[]
+  /** Publication state (`'published'` when omitted). */
+  status?: ArticleStatus
 }
 
 /**
@@ -86,6 +109,8 @@ export interface UpdateArticleInput {
   body?: string
   /** New tag names (replaces the old ones). */
   tagList?: string[]
+  /** New publication state (`'draft'` or `'published'`). */
+  status?: ArticleStatus
 }
 
 /**
@@ -98,11 +123,18 @@ export interface ListArticlesOptions {
   authorId?: string
   /** Only articles this user id favorited. */
   favoritedBy?: string
+  /**
+   * Publication state filter (default `'published'`).
+   * `'draft'` and `'all'` only expose drafts belonging to `viewerId`.
+   */
+  status?: ArticleStatusFilter
+  /** Case-insensitive search query across title, description, body, and tags. */
+  q?: string
   /** Page size (default 20, at most 100). */
   limit?: number
   /** Rows to skip. */
   offset?: number
-  /** The viewing user, for `favorited`; null or omitted means an anonymous reader. */
+  /** The viewing user, for `favorited` and viewing own drafts; null or omitted means an anonymous reader. */
   viewerId?: string | null
 }
 

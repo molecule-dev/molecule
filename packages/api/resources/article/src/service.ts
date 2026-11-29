@@ -13,7 +13,7 @@
 
 import { z } from 'zod'
 
-import type { OrderBy } from '@molecule/api-database'
+import type { OrderBy, WhereCondition } from '@molecule/api-database'
 import {
   count,
   create as dbCreate,
@@ -29,6 +29,7 @@ import { uniqueSlug } from '@molecule/api-slug'
 import type {
   Article,
   ArticleRow,
+  ArticleStatus,
   CreateArticleInput,
   ListArticlesOptions,
   PaginatedArticles,
@@ -163,19 +164,25 @@ export async function hydrateArticles(
     counts.set(f.resourceId, (counts.get(f.resourceId) ?? 0) + 1)
     if (viewerId && f.userId === viewerId) mine.add(f.resourceId)
   }
-  return rows.map((row) => ({
-    id: row.id,
-    slug: row.slug,
-    title: row.title,
-    description: row.description ?? '',
-    body: row.body,
-    tagList: parseTags(row.tagList),
-    authorId: row.authorId,
-    createdAt: row.createdAt,
-    updatedAt: row.updatedAt,
-    favoritesCount: counts.get(row.id) ?? 0,
-    favorited: mine.has(row.id),
-  }))
+  return rows.map((row) => {
+    const status: ArticleStatus = row.status === 'draft' ? 'draft' : 'published'
+    const publishedAt = status === 'published' ? (row.publishedAt ?? row.createdAt) : null
+    return {
+      id: row.id,
+      slug: row.slug,
+      title: row.title,
+      description: row.description ?? '',
+      body: row.body,
+      tagList: parseTags(row.tagList),
+      authorId: row.authorId,
+      status,
+      publishedAt,
+      createdAt: row.createdAt,
+      updatedAt: row.updatedAt,
+      favoritesCount: counts.get(row.id) ?? 0,
+      favorited: mine.has(row.id),
+    }
+  })
 }
 
 /**
@@ -210,9 +217,10 @@ const writeTags = async (articleId: string, tags: string[]): Promise<void> => {
  * @returns The created article.
  */
 export async function createArticle(authorId: string, input: CreateArticleInput): Promise<Article> {
-  const { title, description, body, tagList } = createInput.parse(input)
+  const { title, description, body, tagList, status } = createInput.parse(input)
   const slug = await uniqueArticleSlug(title)
   const tags = cleanTags(tagList)
+  const articleStatus: ArticleStatus = status ?? 'published'
   // Written here rather than left to the column default: the default is
   // millisecond-precision, so two articles created inside the same millisecond
   // would still tie and "newest first" would come back in either order. This one
@@ -225,6 +233,8 @@ export async function createArticle(authorId: string, input: CreateArticleInput)
     body,
     tagList: JSON.stringify(tags),
     authorId,
+    status: articleStatus,
+    publishedAt: articleStatus === 'published' ? now : null,
     createdAt: now,
     updatedAt: now,
   })
@@ -245,10 +255,11 @@ export async function findArticleRow(slug: string): Promise<ArticleRow | null> {
 }
 
 /**
- * An article by slug.
+ * An article by slug. Drafts are visible only to their author (`viewerId === row.authorId`);
+ * any other viewer receives `null`.
  *
  * @param slug - The article slug.
- * @param viewerId - The viewing user, for `favorited`; null or omitted is anonymous.
+ * @param viewerId - The viewing user, for `favorited` and draft visibility; null or omitted is anonymous.
  * @returns The article, or null.
  */
 export async function getArticleBySlug(
@@ -257,18 +268,49 @@ export async function getArticleBySlug(
 ): Promise<Article | null> {
   const row = await findArticleRow(slug)
   if (!row) return null
+  if (row.status === 'draft' && row.authorId !== viewerId) return null
   const [article] = await hydrateArticles([row], viewerId)
   return article
 }
 
+const SEARCH_FIELDS = ['title', 'description', 'body', 'tagList'] as const
+
 /**
- * Article ids matching the tag and favorited-by filters; `null` when neither
- * filter is set (no restriction).
+ * Collect every article id matching a `WhereCondition[]` across bounded pages.
+ *
+ * @param where - Conditions to apply to `articles`.
+ * @returns All matching article ids.
+ */
+async function findAllArticleIds(where: WhereCondition[]): Promise<string[]> {
+  const ids: string[] = []
+  const pageSize = 1_000
+  for (let offset = 0; ;) {
+    const rows = await findMany<{ id: string }>(ARTICLES, {
+      where,
+      orderBy: [{ field: 'id', direction: 'asc' }],
+      select: ['id'],
+      limit: pageSize,
+      offset,
+    })
+    for (const row of rows) ids.push(row.id)
+    if (rows.length < pageSize) break
+    offset += rows.length
+  }
+  return ids
+}
+
+/**
+ * Article ids matching the tag, favorited-by and text search filters; `null`
+ * when none of those filters are set (no restriction).
  *
  * @param options - The filters.
+ * @param baseWhere - Visibility/author conditions to push down into search queries.
  * @returns The allowed ids, or null.
  */
-async function filteredIds(options: ListArticlesOptions): Promise<string[] | null> {
+async function filteredIds(
+  options: ListArticlesOptions,
+  baseWhere: WhereCondition[],
+): Promise<string[] | null> {
   let ids: string[] | null = null
   if (options.tag) {
     const rows = await findMany<{ articleId: string }>(ARTICLE_TAGS, {
@@ -290,23 +332,61 @@ async function filteredIds(options: ListArticlesOptions): Promise<string[] | nul
     const favorited = new Set(rows.map((r) => r.resourceId))
     ids = (ids ?? [...favorited]).filter((id) => favorited.has(id))
   }
+  const search = options.q?.trim()
+  if (search) {
+    const perField = await Promise.all(
+      SEARCH_FIELDS.map((field) =>
+        findAllArticleIds([...baseWhere, { field, operator: 'ilike', value: search }]),
+      ),
+    )
+    const matched = new Set<string>()
+    for (const fieldIds of perField) {
+      for (const id of fieldIds) matched.add(id)
+    }
+    ids = (ids ?? [...matched]).filter((id) => matched.has(id))
+  }
   return ids
 }
 
 /**
- * Articles newest first, filtered by tag, author and who favorited them.
+ * Articles newest first, filtered by status, search query, tag, author and who favorited them.
+ * Defaults to `'published'` articles only; `'draft'` and `'all'` only include drafts belonging to `viewerId`.
  *
  * @param options - Filters, paging and the viewer.
  * @returns A page of articles and the total matching.
  */
 export async function listArticles(options: ListArticlesOptions = {}): Promise<PaginatedArticles> {
   const { limit, offset } = pageOf(options)
-  const ids = await filteredIds(options)
-  if (ids !== null && ids.length === 0) return { data: [], total: 0, limit, offset }
-  const where = [
-    ...(options.authorId
-      ? [{ field: 'authorId', operator: '=' as const, value: options.authorId }]
+  const requestedStatus = options.status ?? 'published'
+  let effectiveAuthorId = options.authorId
+  let statusFilter: ArticleStatus | null = 'published'
+
+  if (requestedStatus === 'draft') {
+    if (!options.viewerId) return { data: [], total: 0, limit, offset }
+    if (effectiveAuthorId && effectiveAuthorId !== options.viewerId) {
+      return { data: [], total: 0, limit, offset }
+    }
+    effectiveAuthorId = options.viewerId
+    statusFilter = 'draft'
+  } else if (requestedStatus === 'all') {
+    if (options.viewerId && (!effectiveAuthorId || effectiveAuthorId === options.viewerId)) {
+      effectiveAuthorId = options.viewerId
+      statusFilter = null
+    } else {
+      statusFilter = 'published'
+    }
+  }
+
+  const baseWhere: WhereCondition[] = [
+    ...(effectiveAuthorId
+      ? [{ field: 'authorId', operator: '=' as const, value: effectiveAuthorId }]
       : []),
+    ...(statusFilter ? [{ field: 'status', operator: '=' as const, value: statusFilter }] : []),
+  ]
+  const ids = await filteredIds(options, baseWhere)
+  if (ids !== null && ids.length === 0) return { data: [], total: 0, limit, offset }
+  const where: WhereCondition[] = [
+    ...baseWhere,
     ...(ids !== null ? [{ field: 'id', operator: 'in' as const, value: ids }] : []),
   ]
   const [rows, total] = await Promise.all([
@@ -350,7 +430,10 @@ export async function getFeed(
   })
   const authors = follows.map((f) => f.targetId)
   if (authors.length === 0) return { data: [], total: 0, limit, offset }
-  const where = [{ field: 'authorId', operator: 'in' as const, value: authors }]
+  const where: WhereCondition[] = [
+    { field: 'authorId', operator: 'in' as const, value: authors },
+    { field: 'status', operator: '=' as const, value: 'published' },
+  ]
   const [rows, total] = await Promise.all([
     findMany<ArticleRow>(ARTICLES, {
       where,
@@ -384,17 +467,23 @@ export async function updateArticle(
   userId: string,
   input: UpdateArticleInput,
 ): Promise<AuthorChange<Article>> {
-  const { title, description, body, tagList } = updateInput.parse(input)
+  const { title, description, body, tagList, status } = updateInput.parse(input)
   const row = await findArticleRow(slug)
   if (!row) return { status: 'not_found' }
   if (row.authorId !== userId) return { status: 'forbidden' }
-  const patch: Record<string, unknown> = { updatedAt: nextUpdatedAt(row.updatedAt) }
+  const updatedAt = nextUpdatedAt(row.updatedAt)
+  const patch: Record<string, unknown> = { updatedAt }
   if (title !== undefined && title !== row.title) {
     patch.title = title
     patch.slug = await uniqueArticleSlug(title, row.id)
   }
   if (description !== undefined) patch.description = description
   if (body !== undefined) patch.body = body
+  const currentStatus: ArticleStatus = row.status === 'draft' ? 'draft' : 'published'
+  if (status !== undefined && status !== currentStatus) {
+    patch.status = status
+    patch.publishedAt = status === 'published' ? updatedAt : null
+  }
   const tags = tagList !== undefined ? cleanTags(tagList) : null
   if (tags) patch.tagList = JSON.stringify(tags)
   const result = await updateById<ArticleRow>(ARTICLES, row.id, patch)
@@ -439,6 +528,7 @@ export async function setFavorite(
 ): Promise<Article | null> {
   const row = await findArticleRow(slug)
   if (!row) return null
+  if (row.status === 'draft' && row.authorId !== userId) return null
   if (favorite) await addReaction(ARTICLE_RESOURCE_TYPE, row.id, userId, FAVORITE_REACTION)
   else await removeReaction(ARTICLE_RESOURCE_TYPE, row.id, userId, FAVORITE_REACTION)
   const [article] = await hydrateArticles([row], userId)
@@ -483,18 +573,24 @@ export async function popularTags(limit = 20): Promise<TagCount[]> {
  * @returns Every tag in use.
  */
 const countTagRows = async (): Promise<TagCount[]> => {
+  const draftIds = new Set(
+    await findAllArticleIds([{ field: 'status', operator: '=', value: 'draft' }]),
+  )
   const counts = new Map<string, number>()
   // DataStore providers cap a single read. Count every page in a total order, so
   // the complete catalog and leaderboard counts never silently become a prefix.
   const pageSize = 1_000
   for (let offset = 0; ;) {
-    const rows = await findMany<{ tag: string }>(ARTICLE_TAGS, {
+    const rows = await findMany<{ articleId: string; tag: string }>(ARTICLE_TAGS, {
       orderBy: [{ field: 'id', direction: 'asc' }],
-      select: ['tag'],
+      select: ['articleId', 'tag'],
       limit: pageSize,
       offset,
     })
-    for (const row of rows) counts.set(row.tag, (counts.get(row.tag) ?? 0) + 1)
+    for (const row of rows) {
+      if (draftIds.has(row.articleId)) continue
+      counts.set(row.tag, (counts.get(row.tag) ?? 0) + 1)
+    }
     if (rows.length < pageSize) break
     offset += rows.length
   }

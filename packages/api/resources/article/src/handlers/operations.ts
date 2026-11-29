@@ -18,7 +18,11 @@ import {
   setFavorite,
   updateArticle,
 } from '../service.js'
-import { createArticleSchema, updateArticleSchema } from '../validation.js'
+import {
+  articleStatusFilterSchema,
+  createArticleSchema,
+  updateArticleSchema,
+} from '../validation.js'
 import {
   failed,
   forbidden,
@@ -52,7 +56,8 @@ export async function create(req: MoleculeRequest, res: MoleculeResponse): Promi
 
 /**
  * `GET /articles` — newest first; `?tag=`, `?authorId=` (user id),
- * `?favoritedBy=` (user id), `?limit=`, `?offset=`. The legacy `?author=`
+ * `?favoritedBy=` (user id), `?status=` (`published` | `draft` | `all`),
+ * `?q=` (case-insensitive search), `?limit=`, `?offset=`. The legacy `?author=`
  * key is used when there is no non-empty `authorId`.
  *
  * @param req - The request.
@@ -60,6 +65,14 @@ export async function create(req: MoleculeRequest, res: MoleculeResponse): Promi
  * @returns A structured page or error response.
  */
 export async function list(req: MoleculeRequest, res: MoleculeResponse): Promise<Response> {
+  const rawStatus = queryString(req.query.status)
+  let status: 'draft' | 'published' | 'all' | undefined
+  if (rawStatus !== undefined) {
+    const parsedStatus = articleStatusFilterSchema.safeParse(rawStatus)
+    if (!parsedStatus.success) return invalid(parsedStatus.error.issues)
+    status = parsedStatus.data
+  }
+  const q = queryString(req.query.q)
   try {
     return {
       statusCode: 200,
@@ -67,6 +80,8 @@ export async function list(req: MoleculeRequest, res: MoleculeResponse): Promise
         tag: queryString(req.query.tag),
         authorId: queryString(req.query.authorId) ?? queryString(req.query.author),
         favoritedBy: queryString(req.query.favoritedBy),
+        ...(status !== undefined ? { status } : {}),
+        ...(q !== undefined ? { q } : {}),
         limit: queryInt(req.query.limit),
         offset: queryInt(req.query.offset),
         viewerId: sessionUserId(res),

@@ -1,12 +1,13 @@
 /**
  * Articles and blog posts for molecule.dev.
  *
- * Articles with unique slugs, tags, favorites, a feed of the authors a user
- * follows, and lists filtered by tag, author and who favorited them — the
- * domain of a blog, a Medium-style platform (RealWorld "Conduit"), a news or
- * docs site. Favorites are `@molecule/api-resource-reaction` reactions and the
- * feed reads `@molecule/api-resource-follow`'s follows, so they are the same
- * favorites and follows the rest of the app sees.
+ * Articles with unique slugs, draft/publish status (`status: 'draft' | 'published'`,
+ * `publishedAt`), case-insensitive search (`?q=`), tags, favorites, a feed of the
+ * authors a user follows, and lists filtered by status, search query, tag, author and
+ * who favorited them — the domain of a blog, a Medium-style platform (RealWorld
+ * "Conduit"), a news or docs site. Favorites are `@molecule/api-resource-reaction`
+ * reactions and the feed reads `@molecule/api-resource-follow`'s follows, so they are
+ * the same favorites and follows the rest of the app sees.
  *
  * **Tables this package owns: `articles` and `article_tags`.** The join between them is
  * `article_tags.articleId` = `articles.id` (a declared FK, `ON DELETE CASCADE`; `("articleId", "tag")` is
@@ -88,8 +89,8 @@
  * import { routes, requestHandlerMap } from '@molecule/api-resource-article'
  *
  * // Wire routes into your Express app via mlcl inject:
- * // POST   /articles                   create (signed in)
- * // GET    /articles                   ?tag= &authorId= &favoritedBy= &limit= &offset=
+ * // POST   /articles                   create (signed in; optional status: 'draft' | 'published', default 'published')
+ * // GET    /articles                   ?tag= &authorId= &favoritedBy= &status=published|draft|all &q= &limit= &offset=
  * // GET    /articles/feed              authors the signed-in user follows
  * // GET    /articles/tags              every tag in use, most-used first (?limit= caps it)
  * // GET    /articles/:slug
@@ -176,7 +177,16 @@
  *   Changing the title changes the slug — link with the slug the response returns.
  * - **The author is the session user**, always: create ignores any client
  *   author, and update/delete answer 403 to anyone else.
- * - **Reads are public**; `favorited` is `false` without a signed-in viewer.
+ * - **Drafts and publishing**: `status` defaults to `'published'` on create (setting
+ *   `publishedAt`). Pass `status: 'draft'` to save an unpublished draft (`publishedAt: null`),
+ *   and update `status: 'published'` to publish it. Drafts are hidden from anonymous readers,
+ *   other users, public feeds, and tag lists; `GET /articles?status=draft` or `?status=all`
+ *   returns the signed-in author's own drafts, and `GET /articles/:slug` returns a draft only
+ *   to its author.
+ * - **Search**: `GET /articles?q=term` (or `listArticles({ q })`) performs a case-insensitive
+ *   substring match across `title`, `description`, `body`, and `tagList`, composable with
+ *   `tag`, `authorId`, `favoritedBy`, `status`, and pagination.
+ * - **Reads of published articles are public**; `favorited` is `false` without a signed-in viewer.
  * - Article bodies are stored as given. Render markdown with
  *   `@molecule/app-markdown` + a provider (sanitized HTML) on the client.
  * - Comments on articles: `@molecule/api-resource-comment` with resource type

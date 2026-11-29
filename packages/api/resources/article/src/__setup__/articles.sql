@@ -6,11 +6,14 @@ CREATE TABLE IF NOT EXISTS "articles" (
   "body" TEXT NOT NULL,
   "tagList" TEXT NOT NULL DEFAULT '[]',
   "authorId" UUID NOT NULL,
+  "status" VARCHAR(20) NOT NULL DEFAULT 'published',
+  "publishedAt" TIMESTAMPTZ,
   "createdAt" TIMESTAMPTZ NOT NULL DEFAULT now(),
   "updatedAt" TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
 CREATE INDEX IF NOT EXISTS "idx_articles_author" ON "articles" ("authorId");
+CREATE INDEX IF NOT EXISTS "idx_articles_status" ON "articles" ("status");
 CREATE INDEX IF NOT EXISTS "idx_articles_created" ON "articles" ("createdAt");
 
 CREATE TABLE IF NOT EXISTS "article_tags" (

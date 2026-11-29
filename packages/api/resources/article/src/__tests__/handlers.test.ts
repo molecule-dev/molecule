@@ -107,6 +107,29 @@ describe('article handlers', () => {
     })
   })
 
+  it('list forwards status and q search filters and rejects an invalid status', async () => {
+    service.listArticles.mockResolvedValue({ data: [], total: 0, limit: 20, offset: 0 })
+    const ok = res('v1')
+    await list(req({ query: { status: 'draft', q: 'sqlite' } }), ok as never)
+    expect(ok.statusCode).toBe(200)
+    expect(service.listArticles).toHaveBeenCalledWith({
+      tag: undefined,
+      authorId: undefined,
+      favoritedBy: undefined,
+      status: 'draft',
+      q: 'sqlite',
+      limit: undefined,
+      offset: undefined,
+      viewerId: 'v1',
+    })
+
+    service.listArticles.mockReset()
+    const bad = res('v1')
+    await list(req({ query: { status: 'archived' } }), bad as never)
+    expect(bad.statusCode).toBe(400)
+    expect(service.listArticles).not.toHaveBeenCalled()
+  })
+
   it('feed needs a session', async () => {
     const anon = res()
     await feed(req(), anon as never)
