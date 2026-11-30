@@ -1,5 +1,11 @@
 # @molecule/api-resource-comment
 
+## 1.5.0
+
+### Minor Changes
+
+- Add a cast-free scaffold router with comment creation rate limiting, resourceType validation, and asc/desc listing order support.
+
 ## 1.4.1
 
 ### Patch Changes
