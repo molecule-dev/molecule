@@ -68,7 +68,7 @@
     "@molecule/app-theme": "1.0.4",
     "@molecule/app-theme-css-variables": "1.0.7",
     "@molecule/app-ui": "1.17.0",
-    "@molecule/app-ui-tailwind": "1.5.1",
+    "@molecule/app-ui-tailwind": "1.6.0",
     "@molecule/app-video": "2.0.0",
     "@molecule/app-video-hls": "1.0.4",
     "@molecule/app-virtual-scroll": "1.0.4",

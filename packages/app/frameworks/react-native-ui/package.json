@@ -76,7 +76,7 @@
     "@molecule/app-spreadsheet-grid-react": "4.1.1",
     "@molecule/app-ui": "1.17.0",
     "@molecule/app-ui-react": "4.15.0",
-    "@molecule/app-ui-tailwind": "1.5.1",
+    "@molecule/app-ui-tailwind": "1.6.0",
     "@molecule/app-whiteboard-canvas-react": "4.1.0",
     "@react-native-community/slider": "4.5.6",
     "@testing-library/react": "16.3.3",

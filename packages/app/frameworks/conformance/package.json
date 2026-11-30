@@ -302,7 +302,7 @@
     "@molecule/app-typing-indicator-react": "4.1.1",
     "@molecule/app-ui": "1.17.0",
     "@molecule/app-ui-react": "4.15.0",
-    "@molecule/app-ui-tailwind": "1.5.1",
+    "@molecule/app-ui-tailwind": "1.6.0",
     "@molecule/app-ui-vue": "1.11.2",
     "@molecule/app-utilities": "1.1.0",
     "@molecule/app-vendor-card-react": "4.1.1",

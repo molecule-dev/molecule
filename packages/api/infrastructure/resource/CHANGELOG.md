@@ -1,5 +1,11 @@
 # @molecule/api-resource
 
+## 1.4.0
+
+### Minor Changes
+
+- Add shared Express route helpers, optional follow/reaction peers and cascade comment cleanup for articles, optional guest commenting and trimmed body validation for articles and comments, and built-in skip-link and focus-visible accessibility styles.
+
 ## 1.3.0
 
 ### Minor Changes
