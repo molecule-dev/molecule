@@ -502,4 +502,36 @@ describe('articles', () => {
 
     await deleteArticle(draft.slug, ALICE)
   })
+
+  it('hydrates author public profiles when a profile loader is registered', async () => {
+    const key = Symbol.for('@molecule/api-resource/public-profiles')
+    const holder = globalThis as Record<symbol, unknown>
+    const previous = holder[key]
+    holder[key] = async (ids: readonly string[]) =>
+      new Map(
+        ids.map((id) => [
+          id,
+          { id, username: 'alice-writer', name: 'Alice Writer', bio: null, avatar: null },
+        ]),
+      )
+    try {
+      const created = await createArticle(ALICE, {
+        title: 'Hydrated Author Post',
+        body: 'Body text',
+      })
+      expect(created.author).toEqual({
+        id: ALICE,
+        username: 'alice-writer',
+        name: 'Alice Writer',
+        bio: null,
+        avatar: null,
+      })
+      const listed = await listArticles({ authorId: ALICE })
+      expect(listed.data.find((a) => a.id === created.id)?.author?.username).toBe('alice-writer')
+      await deleteArticle(created.slug, ALICE)
+    } finally {
+      if (previous === undefined) delete holder[key]
+      else holder[key] = previous
+    }
+  })
 })

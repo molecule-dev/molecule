@@ -29,6 +29,7 @@ import { uniqueSlug } from '@molecule/api-slug'
 
 import type {
   Article,
+  ArticleAuthor,
   ArticleRow,
   ArticleStatus,
   CreateArticleInput,
@@ -43,6 +44,7 @@ const ARTICLES = 'articles'
 const ARTICLE_TAGS = 'article_tags'
 const REACTIONS = 'reactions'
 const FOLLOWS = 'follows'
+const PUBLIC_PROFILES_KEY = Symbol.for('@molecule/api-resource/public-profiles')
 
 // Service callers can import tags in bulk. The HTTP schemas cap a single request.
 const serviceTags = z.array(z.string()).optional()
@@ -165,9 +167,24 @@ export async function hydrateArticles(
     counts.set(f.resourceId, (counts.get(f.resourceId) ?? 0) + 1)
     if (viewerId && f.userId === viewerId) mine.add(f.resourceId)
   }
+  const profilesLoader = (
+    globalThis as typeof globalThis & {
+      [PUBLIC_PROFILES_KEY]?: (userIds: readonly string[]) => Promise<Map<string, ArticleAuthor>>
+    }
+  )[PUBLIC_PROFILES_KEY]
+  let profiles = new Map<string, ArticleAuthor>()
+  if (profilesLoader) {
+    try {
+      profiles = await profilesLoader(rows.map((row) => row.authorId))
+    } catch (_error) {
+      // Users table may be absent in isolated article-only unit tests.
+      profiles = new Map()
+    }
+  }
   return rows.map((row) => {
     const status: ArticleStatus = row.status === 'draft' ? 'draft' : 'published'
     const publishedAt = status === 'published' ? (row.publishedAt ?? row.createdAt) : null
+    const author = profiles.get(row.authorId)
     return {
       id: row.id,
       slug: row.slug,
@@ -176,6 +193,7 @@ export async function hydrateArticles(
       body: row.body,
       tagList: parseTags(row.tagList),
       authorId: row.authorId,
+      ...(author ? { author } : {}),
       status,
       publishedAt,
       createdAt: row.createdAt,

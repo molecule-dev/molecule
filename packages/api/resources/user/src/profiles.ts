@@ -56,3 +56,17 @@ export async function getPublicProfiles(
     ]),
   )
 }
+
+const PUBLIC_PROFILES_KEY = Symbol.for('@molecule/api-resource/public-profiles')
+
+/**
+ * Registers {@link getPublicProfiles} in the process-wide public-profile lookup
+ * slot read by sibling resource packages (articles, comments) so responses carry
+ * author display metadata without coupling those packages to `@molecule/api-resource-user`.
+ */
+const profileRegistry = globalThis as typeof globalThis & {
+  [PUBLIC_PROFILES_KEY]?: (userIds: readonly string[]) => Promise<Map<string, PublicProfile>>
+}
+if (!profileRegistry[PUBLIC_PROFILES_KEY]) {
+  profileRegistry[PUBLIC_PROFILES_KEY] = (userIds) => getPublicProfiles(userIds)
+}

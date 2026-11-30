@@ -285,6 +285,17 @@ describe('@molecule/api-resource-reaction handlers', () => {
         createPubRes,
       )
       expect(createPubRes.status).toHaveBeenCalledWith(201)
+
+      // Unregistered resourceType fails closed (404) while a policy is active
+      const createUnknownRes = mockRes({ locals: { session: { userId: 'reader-1' } } })
+      await create(
+        mockReq({
+          params: { resourceType: 'unregistered', resourceId: 'x-1' },
+          body: { type: 'like' },
+        }),
+        createUnknownRes,
+      )
+      expect(createUnknownRes.status).toHaveBeenCalledWith(404)
     })
   })
 })

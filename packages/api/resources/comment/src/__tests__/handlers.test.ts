@@ -473,5 +473,28 @@ describe('@molecule/api-resource-comment handlers', () => {
 
       expect(res.json).toHaveBeenCalledWith({ count: 5 })
     })
+
+    it('fails closed for unregistered resource types once any policy is registered', async () => {
+      const { registerResourceAccessPolicy, clearResourceAccessPolicies } =
+        await import('../authorizers/index.js')
+      registerResourceAccessPolicy('article', async () => true)
+      try {
+        const res = mockRes({ locals: { session: { userId: 'u1' } } })
+        await create(
+          mockReq({
+            params: { resourceType: 'unknown-type', resourceId: 'x1' },
+            body: { body: 'sneaky' },
+          }),
+          res,
+        )
+        expect(res.status).toHaveBeenCalledWith(404)
+
+        const listRes = mockRes()
+        await list(mockReq({ params: { resourceType: 'unknown-type', resourceId: 'x1' } }), listRes)
+        expect(listRes.status).toHaveBeenCalledWith(404)
+      } finally {
+        clearResourceAccessPolicies()
+      }
+    })
   })
 })

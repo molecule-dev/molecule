@@ -7,6 +7,20 @@
  * @module
  */
 
+/** Public display profile attached to a comment when `@molecule/api-resource-user` is loaded. */
+export interface CommentAuthor {
+  /** The user's canonical id. */
+  id: string
+  /** The public username, when set. */
+  username: string | null
+  /** The public display name, when set. */
+  name: string | null
+  /** The public biography, when set. */
+  bio: string | null
+  /** The public avatar URL, when set. */
+  avatar: string | null
+}
+
 /**
  * A comment attached to a resource, with optional threading via `parentId`.
  */
@@ -21,6 +35,8 @@ export interface Comment {
   resourceId: string
   /** The ID of the user who created this comment. */
   userId: string
+  /** Hydrated public author profile when `@molecule/api-resource-user` is loaded. */
+  author?: CommentAuthor | null
   /** The parent comment ID for threaded replies, or `null` for top-level comments. */
   parentId: string | null
   /** The comment body text. */

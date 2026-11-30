@@ -21,6 +21,7 @@ import {
 
 import {
   getReactionResourceAccessPolicy,
+  hasReactionResourceAccessPolicies,
   ReactionResourceAccessError,
 } from './authorizers/index.js'
 import type { Reaction, ReactionSummary } from './types.js'
@@ -43,10 +44,14 @@ export async function addReaction(
   userId: string,
   type: string,
 ): Promise<Reaction> {
+  const hasPolicies = hasReactionResourceAccessPolicies()
   const policy = getReactionResourceAccessPolicy(resourceType)
 
   const execute = async (): Promise<Reaction> => {
-    if (policy) {
+    if (hasPolicies) {
+      if (!policy) {
+        throw new ReactionResourceAccessError(resourceType, resourceId)
+      }
       const allowed = await policy({
         resourceType,
         resourceId,

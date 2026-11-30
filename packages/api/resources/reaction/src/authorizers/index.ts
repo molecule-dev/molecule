@@ -129,8 +129,19 @@ export function getReactionResourceAccessPolicy(
 }
 
 /**
+ * Returns `true` when at least one parent-resource access policy is registered.
+ *
+ * @returns Whether any access policy is active.
+ */
+export function hasReactionResourceAccessPolicies(): boolean {
+  return getPolicyMap().size > 0
+}
+
+/**
  * Evaluates the registered access policy for `(resourceType, resourceId)`.
- * Returns `true` when no policy is registered for that type (or `'*'`).
+ * When no policies are registered at all, returns `true`. Once any resource
+ * access policy is registered, unregistered resource types fail closed (`false`)
+ * unless a `'*'` wildcard policy explicitly allows them.
  *
  * @param resourceType - Canonical resource type slug.
  * @param resourceId - The parent resource identifier.
@@ -144,7 +155,9 @@ export async function canAccessReactionResource(
   action: ReactionResourceAction,
   viewerId?: string | null,
 ): Promise<boolean> {
-  const policy = getReactionResourceAccessPolicy(resourceType)
-  if (!policy) return true
+  const policies = getPolicyMap()
+  if (policies.size === 0) return true
+  const policy = policies.get(resourceType) ?? policies.get('*')
+  if (!policy) return false
   return Boolean(await policy({ resourceType, resourceId, action, viewerId }))
 }

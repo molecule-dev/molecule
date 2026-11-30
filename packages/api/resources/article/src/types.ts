@@ -48,6 +48,20 @@ export interface ArticleRow {
   updatedAt: string
 }
 
+/** Public display profile attached to an article when `@molecule/api-resource-user` is loaded. */
+export interface ArticleAuthor {
+  /** The user's canonical id. */
+  id: string
+  /** The public username, when set. */
+  username: string | null
+  /** The public display name, when set. */
+  name: string | null
+  /** The public biography, when set. */
+  bio: string | null
+  /** The public avatar URL, when set. */
+  avatar: string | null
+}
+
 /**
  * An article as the service returns it: tags decoded, favorites counted, and
  * whether the viewing user favorited it.
@@ -67,6 +81,8 @@ export interface Article {
   tagList: string[]
   /** The user who wrote it. */
   authorId: string
+  /** Hydrated public author profile when `@molecule/api-resource-user` is loaded. */
+  author?: ArticleAuthor | null
   /** Publication state (`'draft'` or `'published'`). */
   status: ArticleStatus
   /** When it was published (ISO 8601), or `null` while in draft. */

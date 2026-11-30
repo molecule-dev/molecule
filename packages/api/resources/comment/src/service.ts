@@ -20,11 +20,16 @@ import {
   withTransaction,
 } from '@molecule/api-database'
 
-import { CommentResourceAccessError, getResourceAccessPolicy } from './authorizers/index.js'
+import {
+  CommentResourceAccessError,
+  getResourceAccessPolicy,
+  hasResourceAccessPolicies,
+} from './authorizers/index.js'
 import { allocateCommentNumber, numbersForComments } from './numbering.js'
 import type { NumberedComment } from './numbers.js'
 import type {
   Comment,
+  CommentAuthor,
   CreateCommentInput,
   PaginatedResult,
   PaginationOptions,
@@ -32,14 +37,38 @@ import type {
 } from './types.js'
 
 const TABLE = 'comments'
+const PUBLIC_PROFILES_KEY = Symbol.for('@molecule/api-resource/public-profiles')
+
+type PublicProfilesLoader = (userIds: readonly string[]) => Promise<Map<string, CommentAuthor>>
+
+/** Load public author profiles in one batch query when `@molecule/api-resource-user` is loaded. */
+async function withAuthors<T extends Comment>(comments: T[]): Promise<T[]> {
+  if (comments.length === 0) return comments
+  const loader = (
+    globalThis as typeof globalThis & { [PUBLIC_PROFILES_KEY]?: PublicProfilesLoader }
+  )[PUBLIC_PROFILES_KEY]
+  if (!loader) return comments
+  try {
+    const profiles = await loader(comments.map((comment) => comment.userId))
+    if (profiles.size === 0) return comments
+    return comments.map((comment) => {
+      const author = profiles.get(comment.userId)
+      return author ? { ...comment, author } : comment
+    })
+  } catch (_error) {
+    // Users table may be absent in isolated comment-only unit tests.
+    return comments
+  }
+}
 
 /** Keep a page's stable integer identities beside its UUIDs without allocating on read. */
 async function withNumbers(comments: Comment[]): Promise<Comment[]> {
   const numbers = await numbersForComments(comments.map((comment) => comment.id))
-  return comments.map((comment) => {
+  const numbered = comments.map((comment) => {
     const number = numbers.get(comment.id)
     return number === undefined ? comment : { ...comment, number }
   })
+  return withAuthors(numbered)
 }
 
 /**
@@ -70,10 +99,14 @@ export async function createComment(
   userId: string,
   data: CreateCommentInput,
 ): Promise<NumberedComment> {
+  const hasPolicies = hasResourceAccessPolicies()
   const policy = getResourceAccessPolicy(resourceType)
 
   const execute = async (): Promise<NumberedComment> => {
-    if (policy) {
+    if (hasPolicies) {
+      if (!policy) {
+        throw new CommentResourceAccessError(resourceType, resourceId)
+      }
       const allowed = await policy({
         resourceType,
         resourceId,
@@ -95,7 +128,12 @@ export async function createComment(
     })
     const comment = result.data!
     try {
-      return { ...comment, number: await allocateCommentNumber(comment.id) }
+      const numbered: NumberedComment = {
+        ...comment,
+        number: await allocateCommentNumber(comment.id),
+      }
+      const [hydrated] = await withAuthors([numbered])
+      return hydrated!
     } catch (error) {
       // Inside a transaction, throwing rolls back the inserted row automatically.
       // Outside a transaction, remove the unnumbered row manually so the caller is
@@ -179,7 +217,10 @@ export async function getCommentsByResource(
  * @returns The comment or `null` if not found.
  */
 export async function getCommentById(commentId: string): Promise<Comment | null> {
-  return findById<Comment>(TABLE, commentId)
+  const comment = await findById<Comment>(TABLE, commentId)
+  if (!comment) return null
+  const [hydrated] = await withAuthors([comment])
+  return hydrated ?? comment
 }
 
 /**
@@ -208,7 +249,9 @@ export async function updateComment(
       Math.max(Date.now(), (Date.parse(String(existing.updatedAt ?? '')) || 0) + 1),
     ).toISOString(),
   })
-  return result.data
+  if (!result.data) return null
+  const [hydrated] = await withAuthors([result.data])
+  return hydrated ?? result.data
 }
 
 /**
