@@ -1,5 +1,12 @@
 # @molecule/api-resource-comment
 
+## 1.4.1
+
+### Patch Changes
+
+- Return not-found when non-authors attempt to modify or delete another user's private draft article, and clamp negative pagination offsets to zero in comment list and reply handlers.
+- Fail fast on missing production JWT keys, rate-limit user signup, add foreign keys and composite browse/tag/comment indexes, cap article list limits, and support optional extensible article metadata.
+
 ## 1.4.0
 
 ### Minor Changes

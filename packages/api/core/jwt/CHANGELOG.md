@@ -1,5 +1,11 @@
 # @molecule/api-jwt
 
+## 1.0.12
+
+### Patch Changes
+
+- Fail fast on missing production JWT keys, rate-limit user signup, add foreign keys and composite browse/tag/comment indexes, cap article list limits, and support optional extensible article metadata.
+
 ## 1.0.11
 
 ### Patch Changes

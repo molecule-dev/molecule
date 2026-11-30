@@ -1,5 +1,11 @@
 # @molecule/api-resource-user
 
+## 1.11.7
+
+### Patch Changes
+
+- Fail fast on missing production JWT keys, rate-limit user signup, add foreign keys and composite browse/tag/comment indexes, cap article list limits, and support optional extensible article metadata.
+
 ## 1.11.6
 
 ### Patch Changes

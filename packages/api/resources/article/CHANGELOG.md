@@ -1,5 +1,15 @@
 # @molecule/api-resource-article
 
+## 1.7.0
+
+### Minor Changes
+
+- Fail fast on missing production JWT keys, rate-limit user signup, add foreign keys and composite browse/tag/comment indexes, cap article list limits, and support optional extensible article metadata.
+
+### Patch Changes
+
+- Return not-found when non-authors attempt to modify or delete another user's private draft article, and clamp negative pagination offsets to zero in comment list and reply handlers.
+
 ## 1.6.0
 
 ### Minor Changes
