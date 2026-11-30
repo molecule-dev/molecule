@@ -225,6 +225,31 @@ describe('@molecule/api-resource-comment service', () => {
         offset: 0,
       })
     })
+
+    it('supports explicit order direction on getCommentsByResource and getReplies', async () => {
+      mockFindMany.mockResolvedValue([])
+      mockCount.mockResolvedValue(0)
+
+      await getCommentsByResource('article', 'a1', { limit: 10, offset: 0, order: 'asc' })
+      expect(mockFindMany).toHaveBeenLastCalledWith('comments', {
+        where: [
+          { field: 'resourceType', operator: '=', value: 'article' },
+          { field: 'resourceId', operator: '=', value: 'a1' },
+          { field: 'parentId', operator: 'is_null' },
+        ],
+        orderBy: [{ field: 'createdAt', direction: 'asc' }],
+        limit: 10,
+        offset: 0,
+      })
+
+      await getReplies('c1', { limit: 10, offset: 0, order: 'desc' })
+      expect(mockFindMany).toHaveBeenLastCalledWith('comments', {
+        where: [{ field: 'parentId', operator: '=', value: 'c1' }],
+        orderBy: [{ field: 'createdAt', direction: 'desc' }],
+        limit: 10,
+        offset: 0,
+      })
+    })
   })
 
   describe('getCommentCount', () => {

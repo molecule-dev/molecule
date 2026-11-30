@@ -189,6 +189,7 @@ export async function getCommentsByResource(
 ): Promise<PaginatedResult<Comment>> {
   const limit = options.limit ?? 20
   const offset = options.offset ?? 0
+  const direction = options.order === 'asc' ? 'asc' : 'desc'
 
   const where = [
     { field: 'resourceType', operator: '=' as const, value: resourceType },
@@ -199,7 +200,7 @@ export async function getCommentsByResource(
   const [data, total] = await Promise.all([
     findMany<Comment>(TABLE, {
       where,
-      orderBy: [{ field: 'createdAt', direction: 'desc' }],
+      orderBy: [{ field: 'createdAt', direction }],
       limit,
       offset,
     }),
@@ -285,13 +286,14 @@ export async function getReplies(
 ): Promise<PaginatedResult<Comment>> {
   const limit = options.limit ?? 20
   const offset = options.offset ?? 0
+  const direction = options.order === 'desc' ? 'desc' : 'asc'
 
   const where = [{ field: 'parentId', operator: '=' as const, value: commentId }]
 
   const [data, total] = await Promise.all([
     findMany<Comment>(TABLE, {
       where,
-      orderBy: [{ field: 'createdAt', direction: 'asc' }],
+      orderBy: [{ field: 'createdAt', direction }],
       limit,
       offset,
     }),

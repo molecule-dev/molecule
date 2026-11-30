@@ -75,6 +75,8 @@ export interface PaginationOptions {
   limit?: number
   /** Number of results to skip. */
   offset?: number
+  /** Sort direction by creation time (`'asc'` or `'desc'`). */
+  order?: 'asc' | 'desc'
 }
 
 /**
