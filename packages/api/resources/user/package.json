@@ -1,6 +1,6 @@
 {
   "name": "@molecule/api-resource-user",
-  "version": "1.11.5",
+  "version": "1.11.6",
   "description": "User registration, login, JWT sessions",
   "type": "module",
   "main": "dist/index.js",

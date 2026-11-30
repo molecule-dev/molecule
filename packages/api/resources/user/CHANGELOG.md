@@ -1,5 +1,11 @@
 # @molecule/api-resource-user
 
+## 1.11.6
+
+### Patch Changes
+
+- Fail closed on unregistered polymorphic resource types when access policies are active, and automatically hydrate public author profiles on article and comment responses when `@molecule/api-resource-user` is loaded.
+
 ## 1.11.5
 
 ### Patch Changes
