@@ -292,4 +292,17 @@ describe('default keys directory (JWT_KEYS_DIR override + legacy node_modules mi
     // No migration occurred, so no migration warning was logged.
     expect(mockLoggerWarn).not.toHaveBeenCalledWith(expect.stringContaining('Migrated JWT keys'))
   })
+
+  it('fails fast in NODE_ENV=production when neither JWT_PRIVATE_KEY nor disk key files exist', async () => {
+    process.env.NODE_ENV = 'production'
+    await expect(importKeys()).rejects.toThrow(/JWT_PRIVATE_KEY is required in production/)
+  })
+
+  it('allows NODE_ENV=production when JWT_PRIVATE_KEY is provided via env', async () => {
+    process.env.NODE_ENV = 'production'
+    const pair = generateKeyPairSync()
+    process.env.JWT_PRIVATE_KEY = pair.privateKey
+    const keys = await importKeys()
+    expect(keys.JWT_PRIVATE_KEY.toString()).toBe(pair.privateKey)
+  })
 })

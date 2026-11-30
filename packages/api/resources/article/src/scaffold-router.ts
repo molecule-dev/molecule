@@ -18,20 +18,27 @@ import {
   updateArticleSchema,
 } from '@molecule/api-resource-article'
 
-// Enforce article draft visibility on polymorphic comment and reaction routes.
+// Enforce article draft visibility on polymorphic comment and reaction routes:
+// drafts are readable only by their author, and posting comments on drafts is
+// blocked for everyone (including the author) until the article is published.
 registerArticleResourceAccess()
 
 // Edit paths, request fields and JSON here. Article services own slugs, authorship,
 // tags, favorites and pagination. The app's auth middleware supplies the session.
 const router = Router()
 
+/** Maximum page size accepted by list and tag endpoints. */
+const MAX_LIST_LIMIT = 100
+
 /**
- * Read the session populated by the app's authorization middleware.
+ * Read the session populated by the app's authorization middleware without type casts.
  * @param res - Express response for this request.
  * @returns The signed-in viewer ID, if present.
  */
 function viewerId(res: Response): string | undefined {
-  return (res.locals.session as { userId?: string } | undefined)?.userId
+  const session: unknown = res.locals.session
+  if (typeof session !== 'object' || session === null || !('userId' in session)) return undefined
+  return typeof session.userId === 'string' && session.userId ? session.userId : undefined
 }
 
 /**
@@ -44,13 +51,23 @@ function queryString(value: unknown): string | undefined {
 }
 
 /**
- * Read an optional pagination parameter.
+ * Read an optional non-negative pagination offset.
  * @param value - Raw query value.
- * @returns The parsed integer, if present.
+ * @returns The clamped non-negative integer, if present.
  */
-function queryInt(value: unknown): number | undefined {
+function queryOffset(value: unknown): number | undefined {
   const number = parseInt(String(value ?? ''), 10)
-  return Number.isFinite(number) ? number : undefined
+  return Number.isFinite(number) ? Math.max(0, number) : undefined
+}
+
+/**
+ * Read an optional bounded page size (`1..MAX_LIST_LIMIT`).
+ * @param value - Raw query value.
+ * @returns The bounded integer, if present.
+ */
+function queryLimit(value: unknown): number | undefined {
+  const number = parseInt(String(value ?? ''), 10)
+  return Number.isFinite(number) ? Math.min(MAX_LIST_LIMIT, Math.max(1, number)) : undefined
 }
 
 /**
@@ -146,8 +163,8 @@ router.get('/articles', async (req, res): Promise<void> => {
       favoritedBy: queryString(req.query.favoritedBy),
       ...(status !== undefined ? { status } : {}),
       ...(q !== undefined ? { q } : {}),
-      limit: queryInt(req.query.limit),
-      offset: queryInt(req.query.offset),
+      limit: queryLimit(req.query.limit),
+      offset: queryOffset(req.query.offset),
       viewerId: viewerId(res),
     })
     res.json(page)
@@ -161,8 +178,8 @@ router.get('/articles/feed', async (req, res): Promise<void> => {
   if (!userId) return unauthorized(res)
   try {
     const page = await getFeed(userId, {
-      limit: queryInt(req.query.limit),
-      offset: queryInt(req.query.offset),
+      limit: queryLimit(req.query.limit),
+      offset: queryOffset(req.query.offset),
     })
     res.json(page)
   } catch (error) {
@@ -172,7 +189,7 @@ router.get('/articles/feed', async (req, res): Promise<void> => {
 
 router.get('/articles/tags', async (req, res): Promise<void> => {
   try {
-    const limit = queryInt(req.query.limit)
+    const limit = queryLimit(req.query.limit)
     res.json(limit === undefined ? await allTags() : await popularTags(limit))
   } catch (error) {
     failed(res, 'article.error.tagsFailed', 'Failed to list tags', error)

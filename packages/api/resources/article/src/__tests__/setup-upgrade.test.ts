@@ -59,9 +59,11 @@ beforeAll(async () => {
   // shape a database scaffolded before the columns existed has.
   const db = new Database(dbPath)
   db.exec('DROP INDEX IF EXISTS "idx_articles_status"')
+  db.exec('DROP INDEX IF EXISTS "idx_articles_status_published"')
   db.exec('ALTER TABLE "article_tags" DROP COLUMN "position"')
   db.exec('ALTER TABLE "articles" DROP COLUMN "status"')
   db.exec('ALTER TABLE "articles" DROP COLUMN "publishedAt"')
+  db.exec('ALTER TABLE "articles" DROP COLUMN "metadata"')
   db.close()
 })
 

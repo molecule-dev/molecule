@@ -138,6 +138,15 @@ if (!process.env.JWT_PRIVATE_KEY) {
         )
         writeKeys()
       }
+    } else if (nodeEnv === 'production') {
+      // Never silently generate ephemeral per-replica keys in production: each
+      // container or replica would mint tokens other replicas cannot verify,
+      // and every redeploy would log out every user. Operators must pass
+      // JWT_PRIVATE_KEY (and optional JWT_PUBLIC_KEY) or mount persistent PEM
+      // files in JWT_KEYS_DIR.
+      throw new Error(
+        `JWT_PRIVATE_KEY is required in production (or mount persistent PEM files in ${keysPath}). Refusing to auto-generate ephemeral production keys.`,
+      )
     } else {
       writeKeys()
     }

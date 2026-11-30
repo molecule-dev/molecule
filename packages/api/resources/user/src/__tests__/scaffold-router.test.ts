@@ -85,6 +85,18 @@ describe('editable user router', () => {
     expect(await editable.text()).toEqual(await factory.text())
   })
 
+  it('rate-limits POST /users signup in both the route manifest and scaffold router', () => {
+    const signupRoute = routes.find((route) => route.method === 'post' && route.path === '/users')
+    expect(signupRoute?.middlewares).toContain('rateLimitAuth')
+    const layer = router.stack.find(
+      (entry) =>
+        entry.route?.path === '/users' &&
+        (entry.route as unknown as { methods: Record<string, boolean> }).methods.post,
+    )
+    // Middleware + handler = at least 2 handlers in the route stack.
+    expect(layer?.route?.stack.length).toBeGreaterThanOrEqual(2)
+  })
+
   it('keeps provider routes out of the base router', async () => {
     const response = await fetch(`${origin}/core/users/example/verify-payment/stripe`)
     expect(response.status).toBe(404)

@@ -11,5 +11,6 @@ CREATE TABLE IF NOT EXISTS "comments" (
 );
 
 CREATE INDEX IF NOT EXISTS "idx_comments_resource" ON "comments" ("resourceType", "resourceId");
+CREATE INDEX IF NOT EXISTS "idx_comments_resource_created" ON "comments" ("resourceType", "resourceId", "createdAt");
 CREATE INDEX IF NOT EXISTS "idx_comments_parent" ON "comments" ("parentId");
 CREATE INDEX IF NOT EXISTS "idx_comments_user" ON "comments" ("userId");

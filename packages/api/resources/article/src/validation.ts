@@ -15,6 +15,13 @@ export const articleStatusSchema = z.enum(['draft', 'published'])
 /** Publication state filter for listing articles. */
 export const articleStatusFilterSchema = z.enum(['draft', 'published', 'all'])
 
+/** Optional custom JSON metadata object (e.g. `{ coverImageUrl }`), bounded to 16 KB serialized. */
+export const articleMetadataSchema = z
+  .record(z.string(), z.unknown())
+  .refine((value) => JSON.stringify(value).length <= 16_384, {
+    message: 'metadata must be at most 16 KB serialized',
+  })
+
 /**
  * Schema for creating an article.
  */
@@ -24,6 +31,7 @@ export const createArticleSchema = z.object({
   body: z.string().min(1).max(200_000),
   tagList: tagList.optional(),
   status: articleStatusSchema.optional(),
+  metadata: articleMetadataSchema.optional(),
 })
 
 /**
@@ -36,4 +44,5 @@ export const updateArticleSchema = z.object({
   tagList: tagList.optional(),
   status: articleStatusSchema.optional(),
   preserveSlug: z.boolean().optional(),
+  metadata: articleMetadataSchema.optional(),
 })

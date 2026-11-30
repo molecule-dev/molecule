@@ -83,5 +83,11 @@ describe('articles status setup SQL', () => {
     expect(sql).toMatch(
       /ALTER\s+TABLE\s+"articles"\s+ADD\s+COLUMN\s+IF\s+NOT\s+EXISTS\s+"publishedAt"\s+TIMESTAMPTZ\s*;/i,
     )
+    expect(sql).toMatch(
+      /ALTER\s+TABLE\s+"articles"\s+ADD\s+COLUMN\s+IF\s+NOT\s+EXISTS\s+"metadata"\s+TEXT\s+NOT\s+NULL\s+DEFAULT\s+'\{\}'\s*;/i,
+    )
+    expect(file('articles.sql')).toContain(`CHECK ("status" IN ('draft', 'published'))`)
+    expect(file('articles.sql')).toContain('idx_articles_status_published')
+    expect(file('articles.sql')).toContain('idx_article_tags_tag_article')
   })
 })

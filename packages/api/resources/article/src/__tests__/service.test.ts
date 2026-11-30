@@ -545,4 +545,31 @@ describe('articles', () => {
     expect((await deleteArticle(draft.slug, BOB)).status).toBe('not_found')
     expect((await deleteArticle(draft.slug, ALICE)).status).toBe('ok')
   })
+
+  it('persists and updates optional custom metadata (e.g. coverImageUrl) and rejects >16 KB payloads', async () => {
+    const created = await createArticle(ALICE, {
+      title: 'Post With Cover',
+      body: 'Body text',
+      metadata: { coverImageUrl: '/uploads/cover.jpg', readingMinutes: 4 },
+    })
+    expect(created.metadata).toEqual({ coverImageUrl: '/uploads/cover.jpg', readingMinutes: 4 })
+
+    const updated = await updateArticle(created.slug, ALICE, {
+      metadata: { coverImageUrl: '/uploads/new-cover.jpg' },
+    })
+    expect(updated.status).toBe('ok')
+    if (updated.status === 'ok') {
+      expect(updated.article.metadata).toEqual({ coverImageUrl: '/uploads/new-cover.jpg' })
+    }
+
+    await expect(
+      createArticle(ALICE, {
+        title: 'Oversized Metadata',
+        body: 'Body',
+        metadata: { blob: 'x'.repeat(20_000) },
+      }),
+    ).rejects.toThrow(/16 KB/)
+
+    await deleteArticle(created.slug, ALICE)
+  })
 })

@@ -42,6 +42,8 @@ export interface ArticleRow {
   status?: ArticleStatus
   /** When it was published (ISO 8601), or `null` for drafts. */
   publishedAt?: string | null
+  /** Optional custom JSON metadata (e.g. `{ coverImageUrl }` or domain fields). */
+  metadata?: string
   /** When it was created (ISO 8601, millisecond precision). */
   createdAt: string
   /** When it was last updated (ISO 8601). */
@@ -87,6 +89,8 @@ export interface Article {
   status: ArticleStatus
   /** When it was published (ISO 8601), or `null` while in draft. */
   publishedAt: string | null
+  /** Optional custom JSON metadata when set (e.g. `{ coverImageUrl }`). */
+  metadata?: Record<string, unknown>
   /** When it was created (ISO 8601). */
   createdAt: string
   /** When it was last updated (ISO 8601). */
@@ -111,6 +115,8 @@ export interface CreateArticleInput {
   tagList?: string[]
   /** Publication state (`'published'` when omitted). */
   status?: ArticleStatus
+  /** Optional custom JSON metadata (e.g. `{ coverImageUrl }`, max 16 KB serialized). */
+  metadata?: Record<string, unknown>
 }
 
 /**
@@ -130,6 +136,8 @@ export interface UpdateArticleInput {
   status?: ArticleStatus
   /** When `true`, keep the current `slug` even if `title` changes. */
   preserveSlug?: boolean
+  /** Optional custom JSON metadata replacement (max 16 KB serialized). */
+  metadata?: Record<string, unknown>
 }
 
 /**

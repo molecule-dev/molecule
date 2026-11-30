@@ -135,6 +135,25 @@ const parseTags = (raw: string): string[] => {
   }
 }
 
+const parseMetadata = (raw: unknown): Record<string, unknown> | undefined => {
+  if (typeof raw === 'object' && raw !== null && !Array.isArray(raw)) {
+    const record = raw as Record<string, unknown>
+    return Object.keys(record).length > 0 ? record : undefined
+  }
+  if (typeof raw !== 'string' || !raw.trim() || raw === '{}') return undefined
+  try {
+    const parsed: unknown = JSON.parse(raw)
+    if (typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)) {
+      const record = parsed as Record<string, unknown>
+      return Object.keys(record).length > 0 ? record : undefined
+    }
+    return undefined
+  } catch (_error) {
+    // Malformed metadata written outside this package is ignored rather than breaking reads.
+    return undefined
+  }
+}
+
 /** Distinct, trimmed tag names in the order given. */
 const cleanTags = (tags: readonly string[] | undefined): string[] => [
   ...new Set((tags ?? []).map((t) => t.trim()).filter(Boolean)),
@@ -185,6 +204,7 @@ export async function hydrateArticles(
     const status: ArticleStatus = row.status === 'draft' ? 'draft' : 'published'
     const publishedAt = status === 'published' ? (row.publishedAt ?? row.createdAt) : null
     const author = profiles.get(row.authorId)
+    const metadata = parseMetadata(row.metadata)
     return {
       id: row.id,
       slug: row.slug,
@@ -196,6 +216,7 @@ export async function hydrateArticles(
       ...(author ? { author } : {}),
       status,
       publishedAt,
+      ...(metadata ? { metadata } : {}),
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
       favoritesCount: counts.get(row.id) ?? 0,
@@ -236,7 +257,7 @@ const writeTags = async (articleId: string, tags: string[]): Promise<void> => {
  * @returns The created article.
  */
 export async function createArticle(authorId: string, input: CreateArticleInput): Promise<Article> {
-  const { title, description, body, tagList, status } = createInput.parse(input)
+  const { title, description, body, tagList, status, metadata } = createInput.parse(input)
   const slug = await uniqueArticleSlug(title)
   const tags = cleanTags(tagList)
   const articleStatus: ArticleStatus = status ?? 'published'
@@ -254,6 +275,7 @@ export async function createArticle(authorId: string, input: CreateArticleInput)
     authorId,
     status: articleStatus,
     publishedAt: articleStatus === 'published' ? now : null,
+    ...(metadata !== undefined ? { metadata: JSON.stringify(metadata) } : {}),
     createdAt: now,
     updatedAt: now,
   })
@@ -505,7 +527,8 @@ export async function updateArticle(
   userId: string,
   input: UpdateArticleInput,
 ): Promise<AuthorChange<Article>> {
-  const { title, description, body, tagList, status, preserveSlug } = updateInput.parse(input)
+  const { title, description, body, tagList, status, preserveSlug, metadata } =
+    updateInput.parse(input)
   const row = await findArticleRow(slug)
   if (!row) return { status: 'not_found' }
   if (row.authorId !== userId) {
@@ -522,6 +545,7 @@ export async function updateArticle(
   }
   if (description !== undefined) patch.description = description
   if (body !== undefined) patch.body = body
+  if (metadata !== undefined) patch.metadata = JSON.stringify(metadata)
   const currentStatus: ArticleStatus = row.status === 'draft' ? 'draft' : 'published'
   if (status !== undefined && status !== currentStatus) {
     patch.status = status

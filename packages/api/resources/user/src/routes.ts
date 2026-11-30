@@ -6,7 +6,7 @@
  */
 export const routes = [
   // Auth
-  { method: 'post' as const, path: '/users', middlewares: [], handler: 'create' },
+  { method: 'post' as const, path: '/users', middlewares: ['rateLimitAuth'], handler: 'create' },
   {
     method: 'post' as const,
     path: '/users/log-in',
