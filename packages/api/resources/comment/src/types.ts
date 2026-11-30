@@ -33,8 +33,10 @@ export interface Comment {
   resourceType: string
   /** The ID of the resource this comment is attached to. */
   resourceId: string
-  /** The ID of the user who created this comment. */
-  userId: string
+  /** The ID of the user who created this comment, or `null` for guest comments. */
+  userId: string | null
+  /** Display name supplied for a guest comment, or `null` for authenticated comments. */
+  authorName?: string | null
   /** Hydrated public author profile when `@molecule/api-resource-user` is loaded. */
   author?: CommentAuthor | null
   /** The parent comment ID for threaded replies, or `null` for top-level comments. */
@@ -57,6 +59,8 @@ export interface CreateCommentInput {
   body: string
   /** Optional parent comment ID for threaded replies. */
   parentId?: string
+  /** Display name when posting as an unauthenticated guest (ignored when signed in). */
+  authorName?: string
 }
 
 /**

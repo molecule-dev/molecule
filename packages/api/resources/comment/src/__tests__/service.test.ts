@@ -263,4 +263,76 @@ describe('@molecule/api-resource-comment service', () => {
       ])
     })
   })
+
+  describe('guest comments and body trimming', () => {
+    it('supports guest comments with required authorName and rejects blank bodies', async () => {
+      const guestComment = {
+        id: 'cg1',
+        resourceType: 'article',
+        resourceId: 'a1',
+        userId: null,
+        authorName: 'Reader',
+        parentId: null,
+        body: 'Great article',
+        editedAt: null,
+        createdAt: '2026-01-01T00:00:00.000Z',
+        updatedAt: '2026-01-01T00:00:00.000Z',
+      }
+      mockCreate.mockResolvedValue({ data: guestComment })
+      mockCreate.mockResolvedValueOnce({ data: guestComment })
+      mockCreate.mockResolvedValueOnce({ data: { number: 1, commentId: 'cg1' } })
+
+      const created = await createComment('article', 'a1', null, {
+        body: '  Great article  ',
+        authorName: '  Reader  ',
+      })
+      expect(created.userId).toBeNull()
+      expect(created.authorName).toBe('Reader')
+      expect(mockCreate).toHaveBeenNthCalledWith(1, 'comments', {
+        resourceType: 'article',
+        resourceId: 'a1',
+        userId: null,
+        authorName: 'Reader',
+        parentId: null,
+        body: 'Great article',
+        editedAt: null,
+      })
+
+      await expect(createComment('article', 'a1', null, { body: 'Hi' })).rejects.toThrow(
+        /Author name is required/,
+      )
+      await expect(createComment('article', 'a1', 'u1', { body: '   ' })).rejects.toThrow(
+        /Comment body is required/,
+      )
+    })
+
+    it('ignores authorName for authenticated users to prevent spoofing', async () => {
+      const authed = {
+        id: 'ca1',
+        resourceType: 'article',
+        resourceId: 'a1',
+        userId: 'u1',
+        parentId: null,
+        body: 'Signed in',
+        editedAt: null,
+        createdAt: '2026-01-01T00:00:00.000Z',
+        updatedAt: '2026-01-01T00:00:00.000Z',
+      }
+      mockCreate.mockResolvedValueOnce({ data: authed })
+      mockCreate.mockResolvedValueOnce({ data: { number: 2, commentId: 'ca1' } })
+
+      await createComment('article', 'a1', 'u1', {
+        body: 'Signed in',
+        authorName: 'Imposter',
+      })
+      expect(mockCreate).toHaveBeenNthCalledWith(1, 'comments', {
+        resourceType: 'article',
+        resourceId: 'a1',
+        userId: 'u1',
+        parentId: null,
+        body: 'Signed in',
+        editedAt: null,
+      })
+    })
+  })
 })

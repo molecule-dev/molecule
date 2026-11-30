@@ -48,11 +48,15 @@ async function withAuthors<T extends Comment>(comments: T[]): Promise<T[]> {
     globalThis as typeof globalThis & { [PUBLIC_PROFILES_KEY]?: PublicProfilesLoader }
   )[PUBLIC_PROFILES_KEY]
   if (!loader) return comments
+  const userIds = comments
+    .map((comment) => comment.userId)
+    .filter((id): id is string => Boolean(id))
+  if (userIds.length === 0) return comments
   try {
-    const profiles = await loader(comments.map((comment) => comment.userId))
+    const profiles = await loader(userIds)
     if (profiles.size === 0) return comments
     return comments.map((comment) => {
-      const author = profiles.get(comment.userId)
+      const author = comment.userId ? profiles.get(comment.userId) : undefined
       return author ? { ...comment, author } : comment
     })
   } catch (_error) {
@@ -96,9 +100,18 @@ async function withNumbers(comments: Comment[]): Promise<Comment[]> {
 export async function createComment(
   resourceType: string,
   resourceId: string,
-  userId: string,
+  userId: string | null,
   data: CreateCommentInput,
 ): Promise<NumberedComment> {
+  const trimmedBody = data.body.trim()
+  if (!trimmedBody) {
+    throw new Error('Comment body is required')
+  }
+  const guestName = userId ? null : (data.authorName?.trim() ?? '')
+  if (!userId && !guestName) {
+    throw new Error('Author name is required for guest comments')
+  }
+
   const hasPolicies = hasResourceAccessPolicies()
   const policy = getResourceAccessPolicy(resourceType)
 
@@ -122,8 +135,9 @@ export async function createComment(
       resourceType,
       resourceId,
       userId,
+      ...(guestName ? { authorName: guestName } : {}),
       parentId: data.parentId ?? null,
-      body: data.body,
+      body: trimmedBody,
       editedAt: null,
     })
     const comment = result.data!
@@ -239,10 +253,10 @@ export async function updateComment(
   data: UpdateCommentInput,
 ): Promise<Comment | null> {
   const existing = await findById<Comment>(TABLE, commentId)
-  if (!existing || existing.userId !== userId) return null
+  if (!existing || !existing.userId || existing.userId !== userId) return null
 
   const result = await updateById<Comment>(TABLE, commentId, {
-    body: data.body,
+    body: data.body.trim(),
     editedAt: new Date().toISOString(),
     // Strictly later than the last write: an edit in the same millisecond as the create
     // still shows a changed updatedAt.
@@ -266,7 +280,7 @@ export async function updateComment(
  */
 export async function deleteComment(commentId: string, userId: string): Promise<boolean> {
   const existing = await findById<Comment>(TABLE, commentId)
-  if (!existing || existing.userId !== userId) return false
+  if (!existing || !existing.userId || existing.userId !== userId) return false
 
   await deleteById(TABLE, commentId)
   return true

@@ -21,12 +21,17 @@ beforeEach(async () => {
   const migrations = join(directory, 'migrations')
   mkdirSync(migrations)
   const setup = new URL('../__setup__/', import.meta.url)
-  readdirSync(setup)
-    .filter((file) => file.endsWith('.sql'))
-    .sort()
-    .forEach((file, index) => {
-      copyFileSync(new URL(file, setup), join(migrations, `${index + 1}-${file}`))
-    })
+  const sqlFiles = [
+    ...readdirSync(setup)
+      .filter((file) => file.endsWith('.sql'))
+      .sort()
+      .map((file) => new URL(file, setup)),
+    new URL('../../../follow/src/__setup__/follows.sql', import.meta.url),
+    new URL('../../../reaction/src/__setup__/reactions.sql', import.meta.url),
+  ]
+  sqlFiles.forEach((src, index) => {
+    copyFileSync(src, join(migrations, `${index + 1}-${src.pathname.split('/').pop()}`))
+  })
   const path = join(directory, 'newsletter.db')
   const previousPath = process.env.SQLITE_PATH
   process.env.SQLITE_PATH = path
@@ -69,6 +74,7 @@ describe('shared services in a newsletter workflow', () => {
       title: 'Feed',
       body: 'Newsletter issue',
       authorId: 'editor',
+      status: 'published',
     })
     const found = await article.findArticleRow(slug)
     expect(found).toMatchObject({ id: row.data!.id, slug, body: 'Newsletter issue' })

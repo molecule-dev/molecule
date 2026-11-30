@@ -14,7 +14,13 @@
 export const routes = [
   { method: 'post', path: '/articles', handler: 'create', middlewares: ['authenticate'] },
   { method: 'get', path: '/articles', handler: 'list' },
-  { method: 'get', path: '/articles/feed', handler: 'feed', middlewares: ['authenticate'] },
+  {
+    method: 'get',
+    path: '/articles/feed',
+    handler: 'feed',
+    middlewares: ['authenticate'],
+    optional: 'follows',
+  },
   { method: 'get', path: '/articles/tags', handler: 'tags' },
   { method: 'get', path: '/articles/:slug', handler: 'read' },
   { method: 'put', path: '/articles/:slug', handler: 'update', middlewares: ['authenticate'] },
@@ -24,11 +30,13 @@ export const routes = [
     path: '/articles/:slug/favorite',
     handler: 'favorite',
     middlewares: ['authenticate'],
+    optional: 'reactions',
   },
   {
     method: 'delete',
     path: '/articles/:slug/favorite',
     handler: 'unfavorite',
     middlewares: ['authenticate'],
+    optional: 'reactions',
   },
 ] as const

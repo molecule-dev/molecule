@@ -60,12 +60,17 @@ beforeAll(async () => {
   // dirs here would hide a missing table: the test would build a database the
   // scaffold never builds. self-sufficient-setup.test.ts is the guard.
   const setupDir = join(here, '../__setup__')
-  readdirSync(setupDir)
-    .filter((file) => file.endsWith('.sql'))
-    .sort()
-    .forEach((file, index) => {
-      copyFileSync(join(setupDir, file), join(migrations, `${index + 1}-${file}`))
-    })
+  const sqlFiles = [
+    ...readdirSync(setupDir)
+      .filter((file) => file.endsWith('.sql'))
+      .sort()
+      .map((file) => join(setupDir, file)),
+    join(here, '../../../follow/src/__setup__/follows.sql'),
+    join(here, '../../../reaction/src/__setup__/reactions.sql'),
+  ]
+  sqlFiles.forEach((src, index) => {
+    copyFileSync(src, join(migrations, `${index + 1}-${src.split('/').pop()}`))
+  })
   const path = join(dir, 'app.db')
   process.env.SQLITE_PATH = path
   await createMigrator(migrations)()

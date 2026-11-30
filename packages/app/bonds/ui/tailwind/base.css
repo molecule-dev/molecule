@@ -455,6 +455,53 @@
     -webkit-appearance: none;
     margin: 0;
   }
+
+  /* Accessible keyboard focus ring across interactive controls. */
+  :where(a, button, input, textarea, select, summary, [tabindex]):focus-visible {
+    outline: 2px solid var(--color-border-focus);
+    outline-offset: 2px;
+  }
+
+  /* Skip-to-content link used by AppShellLayout: visually hidden until keyboard focused. */
+  .mol-skip-link {
+    position: absolute;
+    left: -9999px;
+    top: auto;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    z-index: 9999;
+  }
+
+  .mol-skip-link:focus,
+  .mol-skip-link:focus-visible {
+    position: fixed;
+    left: 1rem;
+    top: 0.75rem;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    padding: 0.5rem 0.875rem;
+    border-radius: 0.375rem;
+    background-color: var(--color-surface);
+    color: var(--color-foreground);
+    border: 2px solid var(--color-border-focus);
+    font-size: 0.875rem;
+    font-weight: 600;
+    text-decoration: none;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
 }
 
 /*

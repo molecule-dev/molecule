@@ -29,5 +29,4 @@ CREATE TABLE IF NOT EXISTS "articles" (
 ALTER TABLE "articles" ADD COLUMN IF NOT EXISTS "status" VARCHAR(20) NOT NULL DEFAULT 'published';
 ALTER TABLE "articles" ADD COLUMN IF NOT EXISTS "publishedAt" TIMESTAMPTZ;
 ALTER TABLE "articles" ADD COLUMN IF NOT EXISTS "metadata" TEXT NOT NULL DEFAULT '{}';
-CREATE INDEX IF NOT EXISTS "idx_articles_status" ON "articles" ("status");
 CREATE INDEX IF NOT EXISTS "idx_articles_status_published" ON "articles" ("status", "publishedAt" DESC, "createdAt" DESC);

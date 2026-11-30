@@ -24,7 +24,6 @@ import {
   findOne,
   updateById,
 } from '@molecule/api-database'
-import { addReaction, removeReaction } from '@molecule/api-resource-reaction'
 import { uniqueSlug } from '@molecule/api-slug'
 
 import type {
@@ -172,14 +171,20 @@ export async function hydrateArticles(
   viewerId?: string | null,
 ): Promise<Article[]> {
   if (rows.length === 0) return []
-  const favorites = await findMany<{ resourceId: string; userId: string }>(REACTIONS, {
-    where: [
-      { field: 'resourceType', operator: '=', value: ARTICLE_RESOURCE_TYPE },
-      { field: 'type', operator: '=', value: FAVORITE_REACTION },
-      { field: 'resourceId', operator: 'in', value: rows.map((r) => r.id) },
-    ],
-    select: ['resourceId', 'userId'],
-  })
+  let favorites: Array<{ resourceId: string; userId: string }>
+  try {
+    favorites = await findMany<{ resourceId: string; userId: string }>(REACTIONS, {
+      where: [
+        { field: 'resourceType', operator: '=', value: ARTICLE_RESOURCE_TYPE },
+        { field: 'type', operator: '=', value: FAVORITE_REACTION },
+        { field: 'resourceId', operator: 'in', value: rows.map((r) => r.id) },
+      ],
+      select: ['resourceId', 'userId'],
+    })
+  } catch (_error) {
+    // Reactions table is optional when `@molecule/api-resource-reaction` is not installed.
+    favorites = []
+  }
   const counts = new Map<string, number>()
   const mine = new Set<string>()
   for (const f of favorites) {
@@ -381,14 +386,20 @@ async function filteredIds(
     ids = rows.map((r) => r.articleId)
   }
   if (options.favoritedBy) {
-    const rows = await findMany<{ resourceId: string }>(REACTIONS, {
-      where: [
-        { field: 'resourceType', operator: '=', value: ARTICLE_RESOURCE_TYPE },
-        { field: 'type', operator: '=', value: FAVORITE_REACTION },
-        { field: 'userId', operator: '=', value: options.favoritedBy },
-      ],
-      select: ['resourceId'],
-    })
+    let rows: Array<{ resourceId: string }>
+    try {
+      rows = await findMany<{ resourceId: string }>(REACTIONS, {
+        where: [
+          { field: 'resourceType', operator: '=', value: ARTICLE_RESOURCE_TYPE },
+          { field: 'type', operator: '=', value: FAVORITE_REACTION },
+          { field: 'userId', operator: '=', value: options.favoritedBy },
+        ],
+        select: ['resourceId'],
+      })
+    } catch (_error) {
+      // Reactions table is optional when `@molecule/api-resource-reaction` is not installed.
+      rows = []
+    }
     const favorited = new Set(rows.map((r) => r.resourceId))
     ids = (ids ?? [...favorited]).filter((id) => favorited.has(id))
   }
@@ -481,13 +492,19 @@ export async function getFeed(
   options: { limit?: number; offset?: number } = {},
 ): Promise<PaginatedArticles> {
   const { limit, offset } = pageOf(options)
-  const follows = await findMany<{ targetId: string }>(FOLLOWS, {
-    where: [
-      { field: 'followerId', operator: '=', value: userId },
-      { field: 'targetType', operator: '=', value: 'user' },
-    ],
-    select: ['targetId'],
-  })
+  let follows: Array<{ targetId: string }>
+  try {
+    follows = await findMany<{ targetId: string }>(FOLLOWS, {
+      where: [
+        { field: 'followerId', operator: '=', value: userId },
+        { field: 'targetType', operator: '=', value: 'user' },
+      ],
+      select: ['targetId'],
+    })
+  } catch (_error) {
+    // Follows table is optional when `@molecule/api-resource-follow` is not installed.
+    return { data: [], total: 0, limit, offset }
+  }
   const authors = follows.map((f) => f.targetId)
   if (authors.length === 0) return { data: [], total: 0, limit, offset }
   const where: WhereCondition[] = [
@@ -575,10 +592,22 @@ export async function deleteArticle(slug: string, userId: string): Promise<Autho
     return row.status === 'draft' ? { status: 'not_found' } : { status: 'forbidden' }
   }
   await deleteMany(ARTICLE_TAGS, [{ field: 'articleId', operator: '=', value: row.id }])
-  await deleteMany(REACTIONS, [
-    { field: 'resourceType', operator: '=', value: ARTICLE_RESOURCE_TYPE },
-    { field: 'resourceId', operator: '=', value: row.id },
-  ])
+  try {
+    await deleteMany('comments', [
+      { field: 'resourceType', operator: '=', value: ARTICLE_RESOURCE_TYPE },
+      { field: 'resourceId', operator: '=', value: row.id },
+    ])
+  } catch (_error) {
+    // Comments table is optional when `@molecule/api-resource-comment` is not installed.
+  }
+  try {
+    await deleteMany(REACTIONS, [
+      { field: 'resourceType', operator: '=', value: ARTICLE_RESOURCE_TYPE },
+      { field: 'resourceId', operator: '=', value: row.id },
+    ])
+  } catch (_error) {
+    // Reactions table is optional when `@molecule/api-resource-reaction` is not installed.
+  }
   await deleteById(ARTICLES, row.id)
   return { status: 'ok', article: true }
 }
@@ -599,6 +628,7 @@ export async function setFavorite(
   const row = await findArticleRow(slug)
   if (!row) return null
   if (row.status === 'draft') return null
+  const { addReaction, removeReaction } = await import('@molecule/api-resource-reaction')
   if (favorite) await addReaction(ARTICLE_RESOURCE_TYPE, row.id, userId, FAVORITE_REACTION)
   else await removeReaction(ARTICLE_RESOURCE_TYPE, row.id, userId, FAVORITE_REACTION)
   const [article] = await hydrateArticles([row], userId)

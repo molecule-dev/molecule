@@ -28,7 +28,7 @@ export const articleMetadataSchema = z
 export const createArticleSchema = z.object({
   title: z.string().trim().min(1).max(300),
   description: z.string().max(1_000).optional(),
-  body: z.string().min(1).max(200_000),
+  body: z.string().trim().min(1).max(200_000),
   tagList: tagList.optional(),
   status: articleStatusSchema.optional(),
   metadata: articleMetadataSchema.optional(),
@@ -40,7 +40,7 @@ export const createArticleSchema = z.object({
 export const updateArticleSchema = z.object({
   title: z.string().trim().min(1).max(300).optional(),
   description: z.string().max(1_000).optional(),
-  body: z.string().min(1).max(200_000).optional(),
+  body: z.string().trim().min(1).max(200_000).optional(),
   tagList: tagList.optional(),
   status: articleStatusSchema.optional(),
   preserveSlug: z.boolean().optional(),

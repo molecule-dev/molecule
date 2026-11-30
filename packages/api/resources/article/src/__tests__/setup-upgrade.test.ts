@@ -5,7 +5,7 @@
  * through `articles_position.sql`. This drives the real SQLite migrator over a
  * database in exactly that state.
  */
-import { copyFileSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs'
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -50,21 +50,18 @@ beforeAll(async () => {
   dir = mkdtempSync(join(tmpdir(), 'article-setup-upgrade-'))
   const setupDir = join(dir, '__setup__')
   mkdirSync(setupDir)
-  copyFileSync(join(setup, 'articles.sql'), join(setupDir, 'articles.sql'))
+  // Simulate a pre-status/pre-position articles.sql fixture without those columns.
+  const preUpgradeSql = readFileSync(join(setup, 'articles.sql'), 'utf8')
+    .replace(/^\s*"status"[^\n]*\n/m, '')
+    .replace(/^\s*"publishedAt"[^\n]*\n/m, '')
+    .replace(/^\s*"metadata"[^\n]*\n/m, '')
+    .replace(/^\s*"position"[^\n]*\n/m, '')
+    .replace(/^CREATE INDEX IF NOT EXISTS "idx_articles_status_published"[^\n]*\n/m, '')
+  writeFileSync(join(setupDir, 'articles.sql'), preUpgradeSql)
   dbPath = join(dir, 'app.db')
   prevPath = process.env.SQLITE_PATH
   process.env.SQLITE_PATH = dbPath
   await createMigrator(setupDir)()
-  // Undo the upgraded columns, leaving every other effect of articles.sql in place: the
-  // shape a database scaffolded before the columns existed has.
-  const db = new Database(dbPath)
-  db.exec('DROP INDEX IF EXISTS "idx_articles_status"')
-  db.exec('DROP INDEX IF EXISTS "idx_articles_status_published"')
-  db.exec('ALTER TABLE "article_tags" DROP COLUMN "position"')
-  db.exec('ALTER TABLE "articles" DROP COLUMN "status"')
-  db.exec('ALTER TABLE "articles" DROP COLUMN "publishedAt"')
-  db.exec('ALTER TABLE "articles" DROP COLUMN "metadata"')
-  db.close()
 })
 
 afterAll(() => {

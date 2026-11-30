@@ -64,7 +64,7 @@ export async function numberComment(commentId: string): Promise<number> {
 export async function createNumberedComment(
   resourceType: string,
   resourceId: string,
-  userId: string,
+  userId: string | null,
   data: CreateCommentInput,
 ): Promise<NumberedComment> {
   return createComment(resourceType, resourceId, userId, data)

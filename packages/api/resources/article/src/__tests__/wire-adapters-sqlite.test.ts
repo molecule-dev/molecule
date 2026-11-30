@@ -11,7 +11,7 @@ import { createMigrator, createPool, createStore } from '@molecule/api-database-
 import type { RequestHandlerOptions } from '@molecule/api-resource'
 
 import * as handlers from '../handlers/index.js'
-import scaffoldRouter from '../scaffold-router.js'
+import scaffoldRouter, { followsRouter, reactionsRouter } from '../scaffold-router.js'
 
 let directory: string
 let server: Server
@@ -30,12 +30,17 @@ beforeAll(async () => {
   const migrations = join(directory, 'migrations')
   mkdirSync(migrations)
   const setup = new URL('../__setup__/', import.meta.url)
-  readdirSync(setup)
-    .filter((file) => file.endsWith('.sql'))
-    .sort()
-    .forEach((file, index) => {
-      copyFileSync(new URL(file, setup), join(migrations, `${index + 1}-${file}`))
-    })
+  const sqlFiles = [
+    ...readdirSync(setup)
+      .filter((file) => file.endsWith('.sql'))
+      .sort()
+      .map((file) => new URL(file, setup)),
+    new URL('../../../follow/src/__setup__/follows.sql', import.meta.url),
+    new URL('../../../reaction/src/__setup__/reactions.sql', import.meta.url),
+  ]
+  sqlFiles.forEach((src, index) => {
+    copyFileSync(src, join(migrations, `${index + 1}-${src.pathname.split('/').pop()}`))
+  })
   const path = join(directory, 'archive.db')
   const previousPath = process.env.SQLITE_PATH
   process.env.SQLITE_PATH = path
@@ -81,6 +86,8 @@ beforeAll(async () => {
   app.get('/native', handlers.list)
   app.post('/native', handlers.create)
   app.use('/editable', scaffoldRouter)
+  app.use('/editable', followsRouter)
+  app.use('/editable', reactionsRouter)
   server = app.listen(0, '127.0.0.1')
   await new Promise<void>((resolve, reject) => {
     server.once('listening', resolve)

@@ -11,8 +11,10 @@
  *
  * **Tables this package owns: `articles` and `article_tags`.** The join between them is
  * `article_tags.articleId` = `articles.id` (a declared FK, `ON DELETE CASCADE`; `("articleId", "tag")` is
- * unique, and `article_tags.position` is the order the tags were given in). It also ships
- * `src/__setup__/reactions.sql` and `src/__setup__/follows.sql`, which create the `reactions` and `follows` tables it reads by name.
+ * unique, and `article_tags.position` is the order the tags were given in). Optional favorites and
+ * followed-author feeds integrate with `@molecule/api-resource-reaction` and
+ * `@molecule/api-resource-follow` when those packages are installed; without them, articles run
+ * standalone with zero unused tables or routes.
  *
  * **Edit the scaffold's Express routes in `api/src/handlers/articles.ts`.** Adjust paths,
  * request fields and JSON there. Use `createArticle`, `updateArticle`, `deleteArticle`,
@@ -139,20 +141,12 @@
  * @remarks
  * - **A scaffold that lists this package already has these tables** — its `__setup__` SQL is
  *   copied into the app at create time and replayed on every boot, so do not copy it into
- *   `api/migrations/` yourself. This package ships every table it reads, four in
- *   all. `src/__setup__/articles.sql` creates the `articles` and `article_tags` tables;
- *   `src/__setup__/articles_position.sql` adds the `position` column to a database whose
- *   `article_tags` predates it; `src/__setup__/reactions.sql` and `src/__setup__/follows.sql` create the
- *   `reactions` and `follows` tables, which this package reads directly by name
- *   on every response (favorites) and on its feed (who a reader follows). Those
- *   last two are copies of `@molecule/api-resource-reaction`'s and
- *   `@molecule/api-resource-follow`'s own setup files, statement for statement,
- *   and each creates its table only if it is not there yet, so an app that also
- *   installs those packages runs both copies harmlessly. A scaffold copies the
- *   tables a package's registry entry declares, and this one declares all four,
- *   so a project that installs only this package gets every table its endpoints
- *   need. Applying `src/__setup__/articles.sql` alone leaves every article response failing
- *   with `no such table: reactions`.
+ *   `api/migrations/` yourself. `src/__setup__/articles.sql` creates the `articles` and
+ *   `article_tags` tables; `src/__setup__/articles_position.sql` and
+ *   `src/__setup__/articles_status.sql` upgrade pre-existing databases. When
+ *   `@molecule/api-resource-reaction` or `@molecule/api-resource-follow` are also installed,
+ *   favorites (`setFavorite`) and followed-author feeds (`getFeed`) activate automatically;
+ *   without them, `articles` runs standalone with `favoritesCount: 0` and no extra tables.
  * - **`article_tags` keeps the order the tags were given in**, in its `position`
  *   column (0-based). An app that reads the join table itself must order by
  *   `position` — a submission-order assertion (`tagList[0]`, `tagList[1]`) reads
