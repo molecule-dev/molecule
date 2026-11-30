@@ -534,4 +534,15 @@ describe('articles', () => {
       else holder[key] = previous
     }
   })
+
+  it('returns not_found instead of forbidden when another user updates or deletes a private draft', async () => {
+    const draft = await createArticle(ALICE, {
+      title: 'Secret Draft Slug',
+      body: 'Private body',
+      status: 'draft',
+    })
+    expect((await updateArticle(draft.slug, BOB, { title: 'Probe' })).status).toBe('not_found')
+    expect((await deleteArticle(draft.slug, BOB)).status).toBe('not_found')
+    expect((await deleteArticle(draft.slug, ALICE)).status).toBe('ok')
+  })
 })

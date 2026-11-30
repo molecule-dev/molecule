@@ -508,7 +508,10 @@ export async function updateArticle(
   const { title, description, body, tagList, status, preserveSlug } = updateInput.parse(input)
   const row = await findArticleRow(slug)
   if (!row) return { status: 'not_found' }
-  if (row.authorId !== userId) return { status: 'forbidden' }
+  if (row.authorId !== userId) {
+    // Do not leak private draft slug existence via a 403 oracle.
+    return row.status === 'draft' ? { status: 'not_found' } : { status: 'forbidden' }
+  }
   const updatedAt = nextUpdatedAt(row.updatedAt)
   const patch: Record<string, unknown> = { updatedAt }
   if (title !== undefined && title !== row.title) {
@@ -543,7 +546,10 @@ export async function updateArticle(
 export async function deleteArticle(slug: string, userId: string): Promise<AuthorChange<true>> {
   const row = await findArticleRow(slug)
   if (!row) return { status: 'not_found' }
-  if (row.authorId !== userId) return { status: 'forbidden' }
+  if (row.authorId !== userId) {
+    // Do not leak private draft slug existence via a 403 oracle.
+    return row.status === 'draft' ? { status: 'not_found' } : { status: 'forbidden' }
+  }
   await deleteMany(ARTICLE_TAGS, [{ field: 'articleId', operator: '=', value: row.id }])
   await deleteMany(REACTIONS, [
     { field: 'resourceType', operator: '=', value: ARTICLE_RESOURCE_TYPE },

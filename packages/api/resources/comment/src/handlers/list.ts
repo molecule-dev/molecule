@@ -33,7 +33,7 @@ export async function list(req: MoleculeRequest, res: MoleculeResponse): Promise
   }
 
   const limit = Math.min(MAX_LIST_LIMIT, Math.max(1, parseInt(req.query.limit as string, 10) || 20))
-  const offset = parseInt(req.query.offset as string, 10) || 0
+  const offset = Math.max(0, parseInt(req.query.offset as string, 10) || 0)
 
   const viewerId = (res.locals.session as { userId?: string } | undefined)?.userId
 

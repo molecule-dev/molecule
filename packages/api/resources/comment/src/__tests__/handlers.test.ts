@@ -449,6 +449,31 @@ describe('@molecule/api-resource-comment handlers', () => {
 
       expect(res.json).toHaveBeenCalledWith({ data: [], total: 0, limit: 500, offset: 0 })
     })
+
+    it('clamps negative offset to 0 on list and replies', async () => {
+      mockFindMany.mockResolvedValue([])
+      mockCount.mockResolvedValue(0)
+
+      const listRes = mockRes()
+      await list(
+        mockReq({
+          params: { resourceType: 'post', resourceId: 'p1' },
+          query: { limit: '10', offset: '-25' },
+        }),
+        listRes,
+      )
+      expect(listRes.json).toHaveBeenCalledWith({ data: [], total: 0, limit: 10, offset: 0 })
+
+      const repliesRes = mockRes()
+      await replies(
+        mockReq({
+          params: { commentId: 'c1' },
+          query: { limit: '10', offset: '-5' },
+        }),
+        repliesRes,
+      )
+      expect(repliesRes.json).toHaveBeenCalledWith({ data: [], total: 0, limit: 10, offset: 0 })
+    })
   })
 
   describe('commentCount', () => {
