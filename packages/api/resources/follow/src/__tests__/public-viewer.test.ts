@@ -67,22 +67,31 @@ describe('public follow projections', () => {
     expect(store.findOne).toHaveBeenCalledOnce()
   })
 
-  it('compiles a public knowledge-base projection using optional auth directly', () => {
-    expect(
-      diagnostics(`
+  // Spawns a full TypeScript program via ts.createProgram(), which takes ~2.5s under CI load.
+  it(
+    'compiles a public knowledge-base projection using optional auth directly',
+    { timeout: 15_000 },
+    () => {
+      expect(
+        diagnostics(`
         declare const viewerId: string | null | undefined
         export const topic = isFollowing(viewerId, 'topic', 'topic-id')
       `),
-    ).toEqual([])
-  })
+      ).toEqual([])
+    },
+  )
 
-  it('still rejects invalid identities and anonymous relationship mutations', () => {
-    expect(
-      diagnostics(`
+  it(
+    'still rejects invalid identities and anonymous relationship mutations',
+    { timeout: 15_000 },
+    () => {
+      expect(
+        diagnostics(`
         isFollowing(123, 'topic', 'topic-id')
         follow(null, 'topic', 'topic-id')
         unfollow(undefined, 'topic', 'topic-id')
       `),
-    ).toEqual([2345, 2345, 2345])
-  })
+      ).toEqual([2345, 2345, 2345])
+    },
+  )
 })
