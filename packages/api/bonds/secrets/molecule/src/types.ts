@@ -34,8 +34,9 @@ export interface MoleculeSecretsProviderOptions {
   cacheTtl?: number
 
   /**
-   * On fetch failure, serve last-good cached values (stale) before falling
-   * back to `process.env`. When `false`, fall back to `process.env` immediately.
+   * On a transient failure, serve cached values before falling back to
+   * `process.env`. When `false`, fall back to `process.env` immediately.
+   * A vault access denial disables both fallbacks until the vault authorizes a request.
    * @default true
    */
   staleWhileError?: boolean

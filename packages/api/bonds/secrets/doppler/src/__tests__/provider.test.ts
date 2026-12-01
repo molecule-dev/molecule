@@ -6,6 +6,11 @@ let createDopplerProvider: typeof CreateDopplerProviderFn
 
 // Mock fetch globally
 const mockFetch = vi.fn()
+const { trackBondFailure } = vi.hoisted(() => ({ trackBondFailure: vi.fn() }))
+vi.mock('@molecule/api-analytics', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  trackBondFailure,
+}))
 
 describe('@molecule/api-secrets-doppler', () => {
   beforeEach(async () => {
@@ -30,6 +35,127 @@ describe('@molecule/api-secrets-doppler', () => {
   })
 
   describe('createDopplerProvider', () => {
+    it('never serves an older response after denial and recovery, including a delayed body', async () => {
+      const provider = createDopplerProvider({ token: 'dp.test' })
+      let finishBody!: (body: Record<string, string>) => void
+      let readingBody!: () => void
+      const bodyStarted = new Promise<void>((resolve) => {
+        readingBody = resolve
+      })
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: () => {
+          readingBody()
+          return new Promise((resolve) => {
+            finishBody = resolve
+          })
+        },
+      })
+      const pending = provider.get('KEY')
+      await bodyStarted
+      mockFetch.mockResolvedValueOnce(new Response(null, { status: 403 }))
+      await expect(provider.getMany(['KEY', 'OTHER'])).rejects.toThrow('403')
+      mockFetch.mockResolvedValueOnce(Response.json({ KEY: 'new' }))
+      expect(await provider.get('KEY')).toBe('new')
+      finishBody({ KEY: 'stale' })
+      await expect(pending).rejects.toThrow('403')
+      expect(await provider.get('KEY')).toBe('new')
+    })
+
+    it('sets a deadline covering receipt of headers and the secret body', async () => {
+      const controller = new AbortController()
+      const bodyAborted = vi.fn()
+      const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(controller.signal)
+      try {
+        mockFetch.mockImplementationOnce(async (_url, init: RequestInit) => {
+          expect(init.signal).toBe(controller.signal)
+          return {
+            ok: true,
+            json: () =>
+              new Promise((_resolve, reject) => {
+                init.signal!.addEventListener(
+                  'abort',
+                  () => {
+                    bodyAborted()
+                    reject(new Error('private data'))
+                  },
+                  { once: true },
+                )
+                controller.abort()
+              }),
+          }
+        })
+        const provider = createDopplerProvider({ token: 'dp.test' })
+        await expect(provider.get('__MISSING_DEADLINE_KEY__')).resolves.toBeUndefined()
+        expect(timeout).toHaveBeenCalledWith(10_000)
+        expect(bodyAborted).toHaveBeenCalledOnce()
+        const event = trackBondFailure.mock.lastCall?.[0]
+        expect(event.operation).toBe('get')
+        expect(event.error.message).not.toContain('private')
+      } finally {
+        timeout.mockRestore()
+      }
+    })
+
+    it('releases the unused bodies from successful mutations', async () => {
+      const cancel = vi.fn()
+      mockFetch.mockImplementation(() => new Response(new ReadableStream({ cancel })))
+      const provider = createDopplerProvider({ token: 'dp.test' })
+      await provider.set!('KEY', 'v')
+      await provider.delete!('KEY')
+      expect(cancel).toHaveBeenCalledTimes(2)
+    })
+    it('serves own secret keys and treats prototype names as ordinary data', async () => {
+      mockFetch.mockResolvedValueOnce(Response.json({ ['__proto__']: 'stored' }))
+      const provider = createDopplerProvider({ token: 'dp.test' })
+      const values = await provider.getMany(['__proto__', 'constructor', 'toString'])
+      expect(Object.hasOwn(values, '__proto__')).toBe(true)
+      expect(values['__proto__']).toBe('stored')
+      expect(values.constructor).toBeUndefined()
+      expect(values.toString).toBeUndefined()
+      expect(await provider.get('constructor')).toBeUndefined()
+    })
+
+    it('reports every failed vault operation once, including fallbacks and probes, without raw response data', async () => {
+      trackBondFailure.mockClear()
+      mockFetch.mockImplementation(() =>
+        Promise.resolve(new Response('private-reply', { status: 503 })),
+      )
+      const provider = createDopplerProvider({ token: 'dp.test' })
+      await expect(provider.get('constructor')).resolves.toBeUndefined()
+      const values = await provider.getMany(['__proto__'])
+      expect(Object.hasOwn(values, '__proto__')).toBe(true)
+      expect(values['__proto__']).toBeUndefined()
+      await provider.syncToEnv!(['MISSING'])
+      await expect(provider.isAvailable()).resolves.toBe(false)
+      await expect(provider.set!('KEY', 'private-value')).rejects.toThrow('503')
+      await expect(provider.delete!('KEY')).rejects.toThrow('503')
+      expect(trackBondFailure.mock.calls.map(([event]) => event.operation)).toEqual([
+        'get',
+        'getMany',
+        'syncToEnv',
+        'isAvailable',
+        'set',
+        'delete',
+      ])
+      for (const [event] of trackBondFailure.mock.calls) {
+        expect(event.bond).toBe('secrets-doppler')
+        expect(event.error.message).toMatch(/503/)
+        expect(event.error.message).not.toContain('private')
+      }
+      for (const [, init] of mockFetch.mock.calls) expect(init.redirect).toBe('error')
+    })
+
+    it('reports malformed secret responses without retaining partial values', async () => {
+      trackBondFailure.mockClear()
+      mockFetch.mockResolvedValueOnce(Response.json({ A: 'untrusted', B: 123 }))
+      const provider = createDopplerProvider({ token: 'dp.test' })
+      expect(await provider.getMany(['A', 'B'])).toEqual({ A: undefined, B: undefined })
+      expect(trackBondFailure).toHaveBeenCalledOnce()
+      mockFetch.mockResolvedValueOnce(Response.json({ A: 'fresh' }))
+      expect(await provider.get('A')).toBe('fresh')
+    })
+
     it('should create a provider with name "doppler"', () => {
       const provider = createDopplerProvider({ token: 'dp.st.test' })
       expect(provider.name).toBe('doppler')
@@ -88,12 +214,12 @@ describe('@molecule/api-secrets-doppler', () => {
       expect(result).toBe('fallback-value')
     })
 
-    it('should fall back to process.env on non-200 response', async () => {
+    it('should fall back to process.env on a service error', async () => {
       process.env.__TEST_DOPPLER_KEY__ = 'env-fallback'
       mockFetch.mockResolvedValueOnce({
         ok: false,
-        status: 401,
-        text: () => Promise.resolve('Unauthorized'),
+        status: 503,
+        text: () => Promise.resolve('Unavailable'),
       })
 
       const provider = createDopplerProvider({ token: 'dp.st.test' })
@@ -200,6 +326,23 @@ describe('@molecule/api-secrets-doppler', () => {
   })
 
   describe('getMany', () => {
+    it.each([401, 403])(
+      'clears cached secrets and refuses env fallback after HTTP %s until reauthorized',
+      async (status) => {
+        const provider = createDopplerProvider({ token: 'dp.test', fallbackToEnv: true })
+        process.env.__TEST_DOPPLER_KEY__ = 'old-environment'
+        mockFetch.mockResolvedValueOnce(Response.json({ __TEST_DOPPLER_KEY__: 'cached' }))
+        expect(await provider.get('__TEST_DOPPLER_KEY__')).toBe('cached')
+        mockFetch.mockResolvedValueOnce(new Response(null, { status }))
+        expect(await provider.isAvailable()).toBe(false)
+        mockFetch.mockRejectedValueOnce(new Error('offline'))
+        await expect(provider.get('__TEST_DOPPLER_KEY__')).rejects.toThrow(String(status))
+        mockFetch.mockResolvedValueOnce(Response.json({ __TEST_DOPPLER_KEY__: 'fresh' }))
+        expect(await provider.getMany(['__TEST_DOPPLER_KEY__'])).toEqual({
+          __TEST_DOPPLER_KEY__: 'fresh',
+        })
+      },
+    )
     it('should return requested keys from Doppler', async () => {
       mockFetch.mockResolvedValueOnce({
         ok: true,
@@ -246,6 +389,22 @@ describe('@molecule/api-secrets-doppler', () => {
   })
 
   describe('set', () => {
+    it('does not refill the cache from a read that began before rotation', async () => {
+      const provider = createDopplerProvider({ token: 'dp.test' })
+      let finishRead!: (value: Response) => void
+      mockFetch.mockReturnValueOnce(
+        new Promise<Response>((resolve) => {
+          finishRead = resolve
+        }),
+      )
+      const pending = provider.get('KEY')
+      mockFetch.mockResolvedValueOnce(new Response())
+      await provider.set!('KEY', 'new')
+      finishRead(Response.json({ KEY: 'old' }))
+      await pending
+      mockFetch.mockResolvedValueOnce(Response.json({ KEY: 'new' }))
+      expect(await provider.get('KEY')).toBe('new')
+    })
     it('should POST secret to Doppler API', async () => {
       mockFetch.mockResolvedValueOnce({
         ok: true,
@@ -479,7 +638,9 @@ describe('@molecule/api-secrets-doppler', () => {
 
       const provider = createDopplerProvider({ token: 'dp.st.test', fallbackToEnv: false })
 
-      await expect(provider.get('__TEST_DOPPLER_KEY__')).rejects.toThrow('Network error')
+      await expect(provider.get('__TEST_DOPPLER_KEY__')).rejects.toThrow(
+        'Doppler network request failed',
+      )
       expect(errorSpy).toHaveBeenCalled()
       errorSpy.mockRestore()
     })
@@ -490,7 +651,7 @@ describe('@molecule/api-secrets-doppler', () => {
 
       const provider = createDopplerProvider({ token: 'dp.st.test', fallbackToEnv: false })
 
-      await expect(provider.getMany(['A', 'B'])).rejects.toThrow('API error')
+      await expect(provider.getMany(['A', 'B'])).rejects.toThrow('Doppler network request failed')
       expect(errorSpy).toHaveBeenCalled()
       errorSpy.mockRestore()
     })
@@ -516,7 +677,7 @@ describe('@molecule/api-secrets-doppler', () => {
 
       const provider = createDopplerProvider({ token: 'dp.st.test' })
 
-      await expect(provider.get('ANY_KEY')).rejects.toThrow('Network error')
+      await expect(provider.get('ANY_KEY')).rejects.toThrow('Doppler network request failed')
       errorSpy.mockRestore()
     })
 

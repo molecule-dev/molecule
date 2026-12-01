@@ -134,15 +134,17 @@ describe('@molecule/api-password-bcrypt × REAL bcrypt', () => {
     expect(costOf(await provider.hash('pw', 6))).toBe(6)
   })
 
-  it('CONSUMER PROPERTY: bcrypt reads only the first 72 BYTES — differing tails compare equal', async () => {
-    // Real, surprising bcrypt semantics that consumers must design around (documented
-    // in the module @remarks): a long passphrase (or an app-prepended prefix) that
-    // pushes user-controlled bytes past 72 makes the tail meaningless.
+  it('rejects new passwords past 72 UTF-8 bytes and still verifies existing bcrypt hashes', async () => {
     const first72 = 'a'.repeat(72)
-    const hash = await provider.hash(`${first72}-tail-ONE`, 10)
-
-    await expect(provider.compare(`${first72}-tail-TWO`, hash)).resolves.toBe(true)
-    // But the cap is exactly 72: byte 72 still matters.
+    const hash = await provider.hash(first72, 10)
+    await expect(provider.compare(first72, hash)).resolves.toBe(true)
+    await expect(provider.hash(`${first72}x`, 10)).rejects.toThrow(/72 UTF-8 bytes/)
+    await expect(provider.hash(String.fromCodePoint(0x1f512).repeat(19), 10)).rejects.toThrow(
+      /72 UTF-8 bytes/,
+    )
+    const legacy = await bcryptjs.hash(`${first72}-legacy`, 10)
+    await expect(provider.compare(`${first72}-legacy`, legacy)).resolves.toBe(true)
+    await expect(provider.compare(first72, legacy)).resolves.toBe(true)
     await expect(provider.compare('a'.repeat(71), hash)).resolves.toBe(false)
     await expect(provider.compare(`${'a'.repeat(71)}b`, hash)).resolves.toBe(false)
   })

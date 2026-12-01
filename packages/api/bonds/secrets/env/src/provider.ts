@@ -6,7 +6,8 @@
  * @module
  */
 
-import { access, readFile, writeFile } from 'node:fs/promises'
+import { randomUUID } from 'node:crypto'
+import { access, constants, lstat, open, readFile, realpath, rename, rm } from 'node:fs/promises'
 
 import type { SecretsProvider } from '@molecule/api-secrets'
 
@@ -17,7 +18,7 @@ import type { SecretsProvider } from '@molecule/api-secrets'
  * @returns A record of environment variable key-value pairs.
  */
 function parseEnvFile(content: string): Record<string, string> {
-  const result: Record<string, string> = {}
+  const result: Record<string, string> = Object.create(null)
 
   for (const line of content.split('\n')) {
     // Skip empty lines and comments
@@ -40,11 +41,12 @@ function parseEnvFile(content: string): Record<string, string> {
 
       // Handle escape sequences in double-quoted values
       if (match[2].trim().startsWith('"')) {
-        value = value
-          .replace(/\\n/g, '\n')
-          .replace(/\\r/g, '\r')
-          .replace(/\\t/g, '\t')
-          .replace(/\\\\/g, '\\')
+        value = value.replace(/\\([nrt"\\])/g, (_, character: string) => {
+          if (character === 'n') return '\n'
+          if (character === 'r') return '\r'
+          if (character === 't') return '\t'
+          return character
+        })
       }
 
       result[key] = value
@@ -65,8 +67,13 @@ function serializeEnvFile(values: Record<string, string>): string {
 
   for (const [key, value] of Object.entries(values)) {
     // Quote values that contain special characters
-    if (value.includes('\n') || value.includes(' ') || value.includes('"') || value.includes("'")) {
-      const escaped = value.replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/"/g, '\\"')
+    if (/[\s"'#\\]/u.test(value)) {
+      const escaped = value
+        .replace(/\\/g, '\\\\')
+        .replace(/\n/g, '\\n')
+        .replace(/\r/g, '\\r')
+        .replace(/\t/g, '\\t')
+        .replace(/"/g, '\\"')
       lines.push(`${key}="${escaped}"`)
     } else {
       lines.push(`${key}=${value}`)
@@ -123,31 +130,89 @@ export function createEnvProvider(options: EnvProviderOptions = {}): SecretsProv
   const envPath = layers[layers.length - 1]
   const override = options.override ?? false
 
-  let envFileCache: Record<string, string> | null = null
-  let loaded = false
+  let envFileCache: Promise<Record<string, string>> | undefined
+  let writes = Promise.resolve()
+
+  /** Reads an optional env file, propagating errors other than its absence. */
+  async function readLayer(path: string): Promise<Record<string, string>> {
+    try {
+      return parseEnvFile(await readFile(path, 'utf8'))
+    } catch (error) {
+      if (error instanceof Error && 'code' in error && error.code === 'ENOENT')
+        return Object.create(null)
+      throw error
+    }
+  }
+
+  /** Returns a value only when the environment owns the requested entry. */
+  function fromEnvironment(key: string): string | undefined {
+    return Object.hasOwn(process.env, key) ? process.env[key] : undefined
+  }
+
+  /** Replaces the actual writable file while preserving a configured symbolic link. */
+  async function writablePath(): Promise<string> {
+    try {
+      await lstat(envPath)
+    } catch (error) {
+      if (error instanceof Error && 'code' in error && error.code === 'ENOENT') return envPath
+      throw error
+    }
+    const target = await realpath(envPath)
+    await access(target, constants.W_OK)
+    return target
+  }
 
   /**
    * Loads and caches the merged `.env` file contents from all layers.
    * Later layers override earlier ones. Returns the cached result on subsequent calls.
    * @returns The merged key-value pairs from all `.env` layers, or an empty record if none exist.
    */
-  async function loadEnvFile(): Promise<Record<string, string>> {
-    if (envFileCache !== null) return envFileCache
-
-    const merged: Record<string, string> = {}
-
-    for (const layerPath of layers) {
-      try {
-        const content = await readFile(layerPath, 'utf-8')
-        const parsed = parseEnvFile(content)
-        Object.assign(merged, parsed)
-      } catch (_error) {
-        // Layer file doesn't exist — skip silently; missing layers are optional
-      }
-    }
-
-    envFileCache = merged
+  function loadEnvFile(): Promise<Record<string, string>> {
+    envFileCache ??= Promise.all(layers.map(readLayer)).then(
+      (records) => Object.assign(Object.create(null), ...records),
+      (error: unknown) => {
+        envFileCache = undefined
+        throw error
+      },
+    )
     return envFileCache
+  }
+
+  /** Atomically changes the writable layer and refreshes the process environment. */
+  function update(key: string, value: string | undefined): Promise<void> {
+    if (!key || /[^A-Za-z0-9_]/.test(key) || /^[0-9]/.test(key)) {
+      return Promise.reject(new TypeError('Invalid environment variable name.'))
+    }
+    if (value?.includes('\0'))
+      return Promise.reject(new TypeError('Environment variables cannot contain NUL.'))
+    // Serialize writes and persist only the writable layer. The cache and
+    // process environment move forward after the private file is in place.
+    const write = writes.then(async () => {
+      const target = await writablePath()
+      const current = await readLayer(target)
+      if (value === undefined) delete current[key]
+      else current[key] = value
+      const tempPath = `${target}.${randomUUID()}.tmp`
+      const handle = await open(tempPath, 'wx', 0o600)
+      try {
+        try {
+          await handle.writeFile(serializeEnvFile(current))
+        } finally {
+          await handle.close()
+        }
+        await rename(tempPath, target)
+      } catch (error) {
+        await rm(tempPath, { force: true })
+        throw error
+      }
+      envFileCache = undefined
+      if (value === undefined) delete process.env[key]
+      else process.env[key] = value
+    })
+    writes = write.catch((_error) => {
+      /* The caller receives the original rejection. */
+    })
+    return write
   }
 
   return {
@@ -155,8 +220,8 @@ export function createEnvProvider(options: EnvProviderOptions = {}): SecretsProv
 
     async get(key: string): Promise<string | undefined> {
       // Check process.env first (unless override is set)
-      if (!override && process.env[key] !== undefined) {
-        return process.env[key]
+      if (!override && Object.hasOwn(process.env, key)) {
+        return fromEnvironment(key)
       }
 
       // Then check .env file
@@ -166,20 +231,20 @@ export function createEnvProvider(options: EnvProviderOptions = {}): SecretsProv
       }
 
       // Fall back to process.env
-      return process.env[key]
+      return fromEnvironment(key)
     },
 
     async getMany(keys: string[]): Promise<Record<string, string | undefined>> {
       const envFile = await loadEnvFile()
-      const result: Record<string, string | undefined> = {}
+      const result: Record<string, string | undefined> = Object.create(null)
 
       for (const key of keys) {
-        if (!override && process.env[key] !== undefined) {
-          result[key] = process.env[key]
+        if (!override && Object.hasOwn(process.env, key)) {
+          result[key] = fromEnvironment(key)
         } else if (envFile[key] !== undefined) {
           result[key] = envFile[key]
         } else {
-          result[key] = process.env[key]
+          result[key] = fromEnvironment(key)
         }
       }
 
@@ -187,49 +252,26 @@ export function createEnvProvider(options: EnvProviderOptions = {}): SecretsProv
     },
 
     async set(key: string, value: string): Promise<void> {
-      const envFile = await loadEnvFile()
-      envFile[key] = value
-      envFileCache = envFile
-
-      // Write back to file
-      await writeFile(envPath, serializeEnvFile(envFile))
-
-      // Also set in process.env
-      process.env[key] = value
+      await update(key, value)
     },
 
     async delete(key: string): Promise<void> {
-      const envFile = await loadEnvFile()
-      delete envFile[key]
-      envFileCache = envFile
-
-      await writeFile(envPath, serializeEnvFile(envFile))
-      delete process.env[key]
+      await update(key, undefined)
     },
 
     async isAvailable(): Promise<boolean> {
-      try {
-        await access(envPath)
-        return true
-      } catch (_error) {
-        // .env file doesn't exist, but we can still use process.env
-        return true
-      }
+      return true // process.env is available even without a file.
     },
 
     async syncToEnv(keys: string[]): Promise<void> {
-      if (loaded && !override) return
-
       const envFile = await loadEnvFile()
 
       for (const key of keys) {
         const value = envFile[key]
-        if (value !== undefined && (override || process.env[key] === undefined)) {
+        if (value !== undefined && (override || !Object.hasOwn(process.env, key))) {
           process.env[key] = value
         }
       }
-
-      loaded = true
     },
   }
 }

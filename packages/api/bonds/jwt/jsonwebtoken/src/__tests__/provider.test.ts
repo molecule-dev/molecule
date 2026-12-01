@@ -35,7 +35,12 @@ describe('@molecule/api-jwt-jsonwebtoken', () => {
 
       const result = provider.sign({ sub: 'user-123' }, { expiresIn: '1h' }, 'private-key')
 
-      expect(mockSign).toHaveBeenCalledWith({ sub: 'user-123' }, 'private-key', { expiresIn: '1h' })
+      expect(mockSign).toHaveBeenCalledWith({ sub: 'user-123' }, 'private-key', {
+        expiresIn: '1h',
+        algorithm: 'HS256',
+        allowInsecureKeySizes: false,
+        allowInvalidAsymmetricKeyTypes: false,
+      })
       expect(result).toBe('signed-token')
     })
 
@@ -43,12 +48,16 @@ describe('@molecule/api-jwt-jsonwebtoken', () => {
       expect(() => provider.sign({ sub: '123' })).toThrow('JWT private key is required for signing')
     })
 
-    it('should pass undefined options when not provided', () => {
+    it('uses the library default signing algorithm with key checks enabled', () => {
       mockSign.mockReturnValue('token')
 
       provider.sign({ sub: '123' }, undefined, 'key')
 
-      expect(mockSign).toHaveBeenCalledWith({ sub: '123' }, 'key', undefined)
+      expect(mockSign).toHaveBeenCalledWith({ sub: '123' }, 'key', {
+        algorithm: 'HS256',
+        allowInsecureKeySizes: false,
+        allowInvalidAsymmetricKeyTypes: false,
+      })
     })
 
     it('should propagate errors from jsonwebtoken', () => {
@@ -69,6 +78,8 @@ describe('@molecule/api-jwt-jsonwebtoken', () => {
 
       expect(mockVerify).toHaveBeenCalledWith('token-string', 'public-key', {
         algorithms: ['RS256'],
+        clockTimestamp: undefined,
+        allowInvalidAsymmetricKeyTypes: false,
         ignoreExpiration: false,
         ignoreNotBefore: false,
       })

@@ -32,6 +32,97 @@ const rsaPair = (): { privateKey: string; publicKey: string } =>
 const { privateKey, publicKey } = rsaPair()
 
 describe('@molecule/api-jwt-jsonwebtoken × REAL jsonwebtoken', () => {
+  it('requires a supported algorithm and rejects conflicting header overrides', () => {
+    expect(() => provider.sign({}, { header: { alg: 'none' } }, privateKey)).toThrow(
+      /signature algorithm/,
+    )
+    expect(() =>
+      provider.sign({}, { algorithm: 'RS256', header: { alg: 'RS512' } }, privateKey),
+    ).toThrow(/must match/)
+    const token = provider.sign(
+      {},
+      { algorithm: 'RS256', header: { alg: 'RS256', kid: 'v1' } },
+      privateKey,
+    )
+    expect(provider.verify(token, { algorithms: ['RS256'] }, publicKey)).toBeDefined()
+  })
+
+  it('ignores inherited header fields and signs using the declared or default algorithm', () => {
+    const header = Object.assign(Object.create({ alg: 'none' }), { kid: 'v1' })
+    const token = provider.sign({}, { header }, 'hmac-key')
+    const decoded = jsonwebtoken.decode(token, { complete: true })
+    expect(decoded?.header).toMatchObject({ alg: 'HS256', kid: 'v1' })
+  })
+
+  it('rejects a signing header with a prototype setter key', () => {
+    expect(() => provider.sign({}, { header: { ['__proto__']: {} } }, privateKey)).toThrow(
+      /Invalid JWT signing header/,
+    )
+  })
+
+  it.each([
+    ['issuer', {}],
+    ['issuer', ''],
+    ['issuer', []],
+    ['issuer', [undefined]],
+    ['algorithms', 'RS256'],
+    ['algorithms', []],
+    ['algorithms', ['none']],
+    ['audience', [null]],
+    ['subject', false],
+    ['maxAge', Infinity],
+  ])('rejects malformed %s restrictions from JavaScript callers', (field, value) => {
+    const token = provider.sign({}, { algorithm: 'RS256' }, privateKey)
+    expect(() => provider.verify(token, { [field]: value }, publicKey)).toThrow(TypeError)
+  })
+
+  it('enforces a zero max age and supports valid claim lists', () => {
+    const token = provider.sign(
+      { iss: 'source', aud: 'service' },
+      { algorithm: 'RS256' },
+      privateKey,
+    )
+    expect(() => provider.verify(token, { maxAge: 0 }, publicKey)).toThrow(
+      jsonwebtoken.TokenExpiredError,
+    )
+    expect(
+      provider.verify(token, { issuer: ['source'], audience: ['service'] }, publicKey),
+    ).toMatchObject({ iss: 'source' })
+  })
+
+  it('rejects verification options that change prototype during library normalization', () => {
+    const token = provider.sign({}, { algorithm: 'RS256' }, privateKey)
+    const options = { algorithms: ['RS256'] as ['RS256'], ['__proto__']: {} }
+    expect(() => provider.verify(token, options, publicKey)).toThrow(
+      /Invalid JWT verification options/,
+    )
+  })
+
+  it('requires non-empty key material including for buffer keys', () => {
+    expect(() => provider.sign({}, { algorithm: 'HS256' }, Buffer.alloc(0))).toThrow(
+      /key is required/,
+    )
+    expect(() => provider.verify('token', {}, Buffer.alloc(0))).toThrow(/key is required/)
+  })
+
+  it('uses the real clock and finite skew for expiry checks', () => {
+    const token = provider.sign({ exp: 500 }, { algorithm: 'RS256' }, privateKey)
+    const options = { algorithms: ['RS256'] as const, clockTimestamp: 100 }
+    expect(() => provider.verify(token, { ...options, algorithms: ['RS256'] }, publicKey)).toThrow(
+      jsonwebtoken.TokenExpiredError,
+    )
+    expect(() => provider.verify(token, { clockTolerance: Infinity }, publicKey)).toThrow(/finite/)
+  })
+
+  it('keeps minimum RSA key size checks enabled for JavaScript callers', () => {
+    const pair = generateKeyPairSync('rsa', {
+      modulusLength: 1024,
+      privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
+      publicKeyEncoding: { type: 'spki', format: 'pem' },
+    })
+    const options = { algorithm: 'RS256' as const, allowInsecureKeySizes: true }
+    expect(() => provider.sign({}, options, pair.privateKey)).toThrow(/minimum key size/)
+  })
   it('full lifecycle: sign RS256 → verify returns claims with the exact expiry → decode without a key', () => {
     const token = provider.sign(
       { sub: 'user-1', role: 'admin' },

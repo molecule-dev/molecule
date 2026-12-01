@@ -22,6 +22,7 @@
 // (not through the package barrel).
 import './secrets.js'
 
+import { trackBondFailure } from '@molecule/api-analytics'
 import { getLogger } from '@molecule/api-bond'
 import { t } from '@molecule/api-i18n'
 import type { SecretsProvider } from '@molecule/api-secrets'
@@ -32,23 +33,11 @@ const logger = getLogger()
 
 const DEFAULT_VAULT_URL = 'https://api.molecule.dev/v1/vault'
 
-/** Maximum raw error-body characters carried in thrown messages and warns. */
-const MAX_ERROR_BODY_CHARS = 200
+const CACHE_LIMIT = 1024
+const REQUEST_TIMEOUT_MS = 10_000
 
-/**
- * Caps a raw error body before it is embedded in a thrown message or a warn
- * log. The body is upstream output (proxy/gateway pages included) that no app
- * code chose — bounding it keeps exception messages and the log stream small
- * no matter what the vault or an intermediary returns.
- *
- * @param body - The raw response body of a failed vault call.
- * @returns The body, at most {@link MAX_ERROR_BODY_CHARS} characters plus a truncation marker.
- */
-function capErrorBody(body: string): string {
-  return body.length > MAX_ERROR_BODY_CHARS
-    ? `${body.slice(0, MAX_ERROR_BODY_CHARS)}…(truncated)`
-    : body
-}
+/** Identifies explicit vault denials even when another request has since recovered. */
+class VaultAccessDenied extends Error {}
 
 /**
  * Creates a managed-vault secrets provider that fetches a single app's secrets
@@ -74,14 +63,33 @@ export function createMoleculeSecretsProvider(
   // `value` is `undefined` means the vault was asked for that key and
   // authoritatively does not have it (known-absent) — that is a HIT and is not
   // refetched until its TTL expires.
-  const cache = new Map<string, { value: string | undefined; cachedAt: number }>()
+  let cache = new Map<string, { value: string | undefined; cachedAt: number }>()
+  let lastDenial: VaultAccessDenied | undefined
+  let accessDenied = false
 
-  /**
-   * Builds the authenticated request headers for vault calls. Never logs the
-   * token or any secret value.
-   * @returns Headers including the bearer token and per-app scoping id.
-   */
-  function buildHeaders(): Record<string, string> {
+  /** Records a locally constructed message because fetch and JSON errors can contain secret values. */
+  function failure(operation: string, message: string): Error {
+    const error = new Error(message)
+    trackBondFailure({ bond: 'secrets-molecule', operation, error })
+    return error
+  }
+
+  /** Authenticates a vault operation and invalidates cached access on an explicit denial. */
+  async function request(
+    operation: string,
+    endpoint: string,
+    init: RequestInit = {},
+  ): Promise<Response> {
+    const observedDenial = lastDenial
+    if (!token) {
+      throw failure(
+        operation,
+        t('secrets.molecule.error.tokenNotConfigured', undefined, {
+          defaultValue:
+            'Molecule vault token not configured. Set MOLECULE_VAULT_TOKEN or pass token option.',
+        }),
+      )
+    }
     const headers: Record<string, string> = {
       Authorization: `Bearer ${token}`,
       'Content-Type': 'application/json',
@@ -89,7 +97,41 @@ export function createMoleculeSecretsProvider(
     if (appId) {
       headers['X-Molecule-App-Id'] = appId
     }
-    return headers
+    let response: Response
+    try {
+      response = await fetch(endpoint, {
+        ...init,
+        headers,
+        redirect: 'error',
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      })
+    } catch (_error) {
+      // Fetch may include raw header values in exceptions about malformed credentials.
+      throw failure(operation, 'Molecule vault network request failed.')
+    }
+    if (!response.ok || init.method || operation === 'isAvailable') {
+      void response.body?.cancel().catch((_error) => {
+        /* Discard an unused reply body without changing the operation outcome. */
+      })
+    }
+    if (!response.ok) {
+      const message = t(
+        'secrets.molecule.error.vaultError',
+        { status: String(response.status), error: '' },
+        { defaultValue: 'Molecule vault error: {{status}}' },
+      )
+      if (response.status === 401 || response.status === 403) {
+        lastDenial = new VaultAccessDenied(message)
+        accessDenied = true
+        cache = new Map()
+        trackBondFailure({ bond: 'secrets-molecule', operation, error: lastDenial })
+        throw lastDenial
+      }
+      throw failure(operation, message)
+    }
+    if (lastDenial !== observedDenial) throw lastDenial
+    accessDenied = false
+    return response
   }
 
   /**
@@ -104,87 +146,96 @@ export function createMoleculeSecretsProvider(
    * @param keys - The exact keys to resolve; the set is requested via `?keys=`.
    * @returns A record of the requested keys to their values (`undefined` if absent).
    */
-  async function fetchSecrets(keys: string[]): Promise<Record<string, string | undefined>> {
+  async function fetchSecrets(
+    keys: string[],
+    operation: string,
+  ): Promise<Record<string, string | undefined>> {
     const now = Date.now()
+    const readCache = cache
+    const observedDenial = lastDenial
+    const result: Record<string, string | undefined> = Object.create(null)
+    if (!keys.length) return result
 
     // Fast path: serve entirely from cache when EVERY requested key has a fresh
     // (within-TTL) entry. A single missing or stale key forces a refetch — a key
     // that was never fetched is a MISS, not a cached `undefined`.
-    const allFresh =
-      keys.length > 0 &&
-      keys.every((key) => {
-        const entry = cache.get(key)
-        return entry !== undefined && now - entry.cachedAt < cacheTtl
-      })
+    const allFresh = keys.every((key) => {
+      const entry = cache.get(key)
+      return entry !== undefined && now - entry.cachedAt < cacheTtl
+    })
     if (allFresh) {
-      const result: Record<string, string | undefined> = {}
       for (const key of keys) {
         result[key] = cache.get(key)!.value
       }
       return result
     }
 
-    if (!token) {
-      throw new Error(
-        t('secrets.molecule.error.tokenNotConfigured', undefined, {
-          defaultValue:
-            'Molecule vault token not configured. Set MOLECULE_VAULT_TOKEN or pass token option.',
-        }),
-      )
-    }
-
-    const url = new URL(`${vaultUrl}/secrets`)
-    if (keys.length > 0) {
-      url.searchParams.set('keys', keys.join(','))
-    }
-
     try {
-      const response = await fetch(url.toString(), {
-        headers: buildHeaders(),
-      })
-
-      if (!response.ok) {
-        // Capped so the body cannot flood the thrown message — and, transitively,
-        // the stale-while-error logger.warn below that re-logs this error.
-        const error = capErrorBody(await response.text())
-        throw new Error(
-          t(
-            'secrets.molecule.error.vaultError',
-            { status: String(response.status), error },
-            { defaultValue: 'Molecule vault error: {{status}} {{error}}' },
-          ),
-        )
+      const query = new URLSearchParams({ keys: keys.join(',') })
+      const response = await request(operation, `${vaultUrl}/secrets?${query}`)
+      let data: unknown
+      try {
+        data = await response.json()
+      } catch (_error) {
+        throw failure(operation, 'Molecule vault returned invalid JSON.')
       }
-
-      const data = (await response.json()) as Record<string, string>
+      if (!data || typeof data !== 'object' || Array.isArray(data)) {
+        throw failure(operation, 'Molecule vault returned an invalid secret map.')
+      }
 
       // Cache ONLY the keys we actually requested. The vault's response to a
       // keyed query contains just that subset, so writing anything else would be
       // guessing; and a requested key absent from `data` is authoritatively
       // known-absent — cache it as `undefined` so it isn't refetched within TTL,
       // but NEVER touch an unrequested key.
-      const result: Record<string, string | undefined> = {}
       for (const key of keys) {
-        const value = data[key]
-        cache.set(key, { value, cachedAt: now })
+        const value: unknown = Object.hasOwn(data, key)
+          ? (data as Record<string, unknown>)[key]
+          : undefined
+        if (value !== undefined && typeof value !== 'string') {
+          throw failure(operation, 'Molecule vault returned an invalid secret value.')
+        }
         result[key] = value
       }
+      for (const [key, value] of Object.entries(result)) {
+        readCache.delete(key)
+        readCache.set(key, { value, cachedAt: now })
+        if (readCache.size > CACHE_LIMIT) readCache.delete(readCache.keys().next().value!)
+      }
+      if (lastDenial !== observedDenial) throw lastDenial
       return result
     } catch (error) {
       // Stale-while-error: serve the last-good cached values for the requested
       // keys so a transient vault blip does not brown out a running app. Only
       // when NO requested key has any cached value do we let the error propagate
       // to the caller's process.env fallback.
+      if (lastDenial !== observedDenial || accessDenied) throw lastDenial
       if (staleWhileError && keys.some((key) => cache.has(key))) {
         logger.warn('Molecule vault fetch failed, serving stale cache:', error)
-        const result: Record<string, string | undefined> = {}
         for (const key of keys) {
-          result[key] = cache.get(key)?.value
+          const entry = cache.get(key)
+          result[key] = entry
+            ? entry.value
+            : Object.hasOwn(process.env, key)
+              ? process.env[key]
+              : undefined
         }
         return result
       }
       throw error
     }
+  }
+
+  /** Mutates one vault key and invalidates previously cached and in-flight reads. */
+  async function update(
+    operation: 'set' | 'delete',
+    key: string,
+    init: RequestInit,
+  ): Promise<void> {
+    if (!key || key === '.' || key === '..') throw new TypeError('Invalid vault secret key.')
+    await request(operation, `${vaultUrl}/secrets/${encodeURIComponent(key)}`, init)
+    // In-flight reads may still complete against the previous generation.
+    cache = new Map()
   }
 
   return {
@@ -194,12 +245,13 @@ export function createMoleculeSecretsProvider(
       try {
         // Scope the request to this one key so its cache entry is per-key —
         // a fresh entry for it is a HIT, its absence a MISS that refetches.
-        const secrets = await fetchSecrets([key])
+        const secrets = await fetchSecrets([key], 'get')
         return secrets[key]
       } catch (error) {
+        if (error instanceof VaultAccessDenied) throw error
         // No cache available — fall back to process.env.
         logger.warn('Molecule vault get() failed, falling back to process.env:', error)
-        return process.env[key]
+        return Object.hasOwn(process.env, key) ? process.env[key] : undefined
       }
     },
 
@@ -207,89 +259,36 @@ export function createMoleculeSecretsProvider(
       try {
         // fetchSecrets already scopes its result (and its cache writes) to
         // exactly `keys`, so no unrequested key can be poisoned by this call.
-        return await fetchSecrets(keys)
+        return await fetchSecrets(keys, 'getMany')
       } catch (error) {
+        if (error instanceof VaultAccessDenied) throw error
         // No cache available — fall back to process.env.
         logger.warn('Molecule vault getMany() failed, falling back to process.env:', error)
-        const result: Record<string, string | undefined> = {}
+        const result: Record<string, string | undefined> = Object.create(null)
         for (const key of keys) {
-          result[key] = process.env[key]
+          result[key] = Object.hasOwn(process.env, key) ? process.env[key] : undefined
         }
         return result
       }
     },
 
     async set(key: string, value: string): Promise<void> {
-      if (!token) {
-        throw new Error(
-          t('secrets.molecule.error.tokenNotConfigured', undefined, {
-            defaultValue:
-              'Molecule vault token not configured. Set MOLECULE_VAULT_TOKEN or pass token option.',
-          }),
-        )
-      }
-
-      const response = await fetch(`${vaultUrl}/secrets/${encodeURIComponent(key)}`, {
+      await update('set', key, {
         method: 'PUT',
-        headers: buildHeaders(),
         body: JSON.stringify({ value }),
       })
-
-      if (!response.ok) {
-        const error = capErrorBody(await response.text())
-        throw new Error(
-          t(
-            'secrets.molecule.error.vaultError',
-            { status: String(response.status), error },
-            { defaultValue: 'Molecule vault error: {{status}} {{error}}' },
-          ),
-        )
-      }
-
-      // Invalidate cache so the next read reflects the control-plane write.
-      cache.clear()
     },
 
     async delete(key: string): Promise<void> {
-      if (!token) {
-        throw new Error(
-          t('secrets.molecule.error.tokenNotConfigured', undefined, {
-            defaultValue:
-              'Molecule vault token not configured. Set MOLECULE_VAULT_TOKEN or pass token option.',
-          }),
-        )
-      }
-
-      const response = await fetch(`${vaultUrl}/secrets/${encodeURIComponent(key)}`, {
-        method: 'DELETE',
-        headers: buildHeaders(),
-      })
-
-      if (!response.ok) {
-        const error = capErrorBody(await response.text())
-        throw new Error(
-          t(
-            'secrets.molecule.error.vaultError',
-            { status: String(response.status), error },
-            { defaultValue: 'Molecule vault error: {{status}} {{error}}' },
-          ),
-        )
-      }
-
-      // Invalidate cache so the next read reflects the control-plane write.
-      cache.clear()
+      await update('delete', key, { method: 'DELETE' })
     },
 
     async isAvailable(): Promise<boolean> {
-      if (!token) return false
-
       try {
         // Direct reachability probe — deliberately does NOT read or populate the
         // TTL cache, so a boot-time check always reflects the vault's live state.
-        const response = await fetch(`${vaultUrl}/secrets`, {
-          headers: buildHeaders(),
-        })
-        return response.ok
+        await request('isAvailable', `${vaultUrl}/secrets`)
+        return true
       } catch (_error) {
         // Availability probe — any failure means the vault is unreachable; returning
         // false is the correct contract. The actual error is surfaced by get/getMany.
@@ -299,7 +298,7 @@ export function createMoleculeSecretsProvider(
 
     async syncToEnv(keys: string[]): Promise<void> {
       try {
-        const secrets = await fetchSecrets(keys)
+        const secrets = await fetchSecrets(keys, 'syncToEnv')
         for (const key of keys) {
           const value = secrets[key]
           if (value !== undefined) {

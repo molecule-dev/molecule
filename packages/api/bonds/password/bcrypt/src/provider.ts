@@ -13,6 +13,7 @@
 
 import bcryptjs from 'bcryptjs'
 
+import { trackBondFailure } from '@molecule/api-analytics'
 import type { PasswordProvider } from '@molecule/api-password'
 
 /**
@@ -39,8 +40,10 @@ export type NativeBcrypt = {
  *
  * @returns The bcrypt cost factor to hash with.
  */
-const envSaltRounds = (): number =>
-  Math.min(Math.max(Number(process.env.SALT_ROUNDS) || 12, 10), 16)
+const envSaltRounds = (): number => {
+  const rounds = Number(process.env.SALT_ROUNDS)
+  return Number.isInteger(rounds) && rounds !== 0 ? Math.min(Math.max(rounds, 10), 16) : 12
+}
 
 let nativeLoad: Promise<NativeBcrypt | null> | undefined
 
@@ -75,6 +78,11 @@ export const loadNativeBcrypt = (): Promise<NativeBcrypt | null> => {
       // on a path that is expected on some platforms, and `console.warn(msg, err)`
       // prints a ten-frame Node-internals stack that reads as a crash in the
       // sandbox logs a coding agent is reading. The message is the diagnostic.
+      trackBondFailure({
+        bond: 'password-bcrypt',
+        operation: 'loadNativeBcrypt',
+        error: new Error('The installed native bcrypt addon could not be loaded.'),
+      })
       console.warn(
         '@molecule/api-password-bcrypt: the native `bcrypt` addon did not load, so hashing fell ' +
           `back to bcryptjs (pure JS): ${error instanceof Error ? error.message : String(error)}. ` +
@@ -92,8 +100,23 @@ export const loadNativeBcrypt = (): Promise<NativeBcrypt | null> => {
  */
 export const provider: PasswordProvider = {
   async hash(password: string, saltRounds: number = envSaltRounds()): Promise<string> {
+    if (Buffer.byteLength(password, 'utf8') > 72) {
+      throw new RangeError('bcrypt passwords must be at most 72 UTF-8 bytes.')
+    }
+    if (!Number.isInteger(saltRounds) || saltRounds < 4 || saltRounds > 16) {
+      throw new RangeError('Explicit bcrypt cost must be an integer from 4 to 16.')
+    }
     const native = await loadNativeBcrypt()
-    return native ? native.hash(password, saltRounds) : bcryptjs.hash(password, saltRounds)
+    try {
+      return await (native ?? bcryptjs).hash(password, saltRounds)
+    } catch (error) {
+      trackBondFailure({
+        bond: 'password-bcrypt',
+        operation: 'hash',
+        error: new Error('bcrypt hashing failed.'),
+      })
+      throw error
+    }
   },
 
   async compare(password: string, passwordHash: string): Promise<boolean> {
@@ -111,8 +134,15 @@ export const provider: PasswordProvider = {
       )
     }
     const native = await loadNativeBcrypt()
-    return native
-      ? native.compare(password, passwordHash)
-      : bcryptjs.compare(password, passwordHash)
+    try {
+      return await (native ?? bcryptjs).compare(password, passwordHash)
+    } catch (error) {
+      trackBondFailure({
+        bond: 'password-bcrypt',
+        operation: 'compare',
+        error: new Error('bcrypt verification failed.'),
+      })
+      throw error
+    }
   },
 }

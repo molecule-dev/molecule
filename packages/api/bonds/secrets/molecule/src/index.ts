@@ -25,6 +25,8 @@
  * - Without a reachable vault AND no cached values, reads fall back to `process.env`
  *   with a logged warning — `provider.isAvailable()` at boot tells you which path
  *   you're on.
+ * - A 401 or 403 from the vault clears cached values and disables environment
+ *   fallback until the vault authorizes a request again.
  *
  * @module
  */

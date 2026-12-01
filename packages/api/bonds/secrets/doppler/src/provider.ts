@@ -13,6 +13,7 @@
 // (not through the package barrel).
 import './secrets.js'
 
+import { trackBondFailure } from '@molecule/api-analytics'
 import { getLogger } from '@molecule/api-bond'
 import { t } from '@molecule/api-i18n'
 import type { SecretsProvider } from '@molecule/api-secrets'
@@ -20,6 +21,10 @@ import type { SecretsProvider } from '@molecule/api-secrets'
 const logger = getLogger()
 
 const DOPPLER_API_URL = 'https://api.doppler.com/v3'
+const REQUEST_TIMEOUT_MS = 10_000
+
+/** Identifies an explicit denial independently of concurrent recovery. */
+class DopplerAccessDenied extends Error {}
 
 /**
  * Options for doppler provider.
@@ -50,7 +55,7 @@ export interface DopplerProviderOptions {
   cacheTtl?: number
 
   /**
-   * When a Doppler fetch fails (missing/invalid token, network, non-2xx), whether
+   * When a Doppler fetch fails (missing token, network or service error), whether
    * to fall back to `process.env` for reads (`get`/`getMany`).
    *
    * - `true` (**default**) — return the `process.env` value. Resilient (env is a
@@ -63,6 +68,7 @@ export interface DopplerProviderOptions {
    *
    * Defaults from the `DOPPLER_FALLBACK_TO_ENV` env var (set to `false`/`0`/`no`/`off`
    * to disable) when unset here, else `true`.
+   * A 401 or 403 disables fallback until Doppler authorizes a request.
    */
   fallbackToEnv?: boolean
 }
@@ -95,25 +101,74 @@ export function createDopplerProvider(options: DopplerProviderOptions = {}): Sec
 
   let secretsCache: Record<string, string> | null = null
   let cacheTime = 0
+  let cacheGeneration = 0
+  let lastDenial: DopplerAccessDenied | undefined
+  let accessDenied = false
 
-  /**
-   * Fetches all secrets from the Doppler API, using the in-memory cache if within TTL.
-   * @returns A record of secret key-value pairs.
-   */
-  async function fetchSecrets(): Promise<Record<string, string>> {
-    // Check cache
-    if (secretsCache && Date.now() - cacheTime < cacheTtl) {
-      return secretsCache
-    }
+  /** Records a credential-free failure at the originating Doppler operation. */
+  function failure(operation: string, message: string): Error {
+    const error = new Error(message)
+    trackBondFailure({ bond: 'secrets-doppler', operation, error })
+    return error
+  }
 
+  /** Issues one authenticated request without forwarding credentials or bodies on redirects. */
+  async function request(operation: string, url: URL, init: RequestInit = {}): Promise<Response> {
+    const observedDenial = lastDenial
     if (!token) {
-      throw new Error(
+      throw failure(
+        operation,
         t('secrets.doppler.error.tokenNotConfigured', undefined, {
           defaultValue: 'Doppler token not configured. Set DOPPLER_TOKEN or pass token option.',
         }),
       )
     }
 
+    let response: Response
+    try {
+      response = await fetch(url.toString(), {
+        ...init,
+        redirect: 'error',
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      })
+    } catch (_error) {
+      // Fetch errors can include the raw Authorization field if it is malformed.
+      const error = failure(operation, 'Doppler network request failed.')
+      throw accessDenied || lastDenial !== observedDenial ? lastDenial : error
+    }
+    if (!response.ok || init.method) {
+      void response.body?.cancel().catch((_error) => {
+        /* Discard an unused reply body without changing the operation outcome. */
+      })
+    }
+    if (!response.ok) {
+      const message = t(
+        'secrets.doppler.error.apiError',
+        { status: String(response.status), error: '' },
+        { defaultValue: 'Doppler API error: {{status}}' },
+      )
+      if (response.status === 401 || response.status === 403) {
+        lastDenial = new DopplerAccessDenied(message)
+        accessDenied = true
+        secretsCache = null
+        cacheGeneration++
+        trackBondFailure({ bond: 'secrets-doppler', operation, error: lastDenial })
+        throw lastDenial
+      }
+      const error = failure(operation, message)
+      throw accessDenied || lastDenial !== observedDenial ? lastDenial : error
+    }
+    if (lastDenial !== observedDenial) throw lastDenial
+    accessDenied = false
+    return response
+  }
+
+  /** Reads the latest secret map, reusing a cached map for ordinary reads. */
+  async function fetchSecrets(operation: string): Promise<Record<string, string>> {
+    if (operation !== 'isAvailable' && secretsCache && Date.now() - cacheTime < cacheTtl) {
+      return secretsCache
+    }
     const url = new URL(`${DOPPLER_API_URL}/configs/config/secrets/download`)
     url.searchParams.set('format', 'json')
 
@@ -124,31 +179,45 @@ export function createDopplerProvider(options: DopplerProviderOptions = {}): Sec
       url.searchParams.set('config', options.config)
     }
 
-    const response = await fetch(url.toString(), {
-      headers: {
-        Authorization: `Bearer ${token}`,
-        'Content-Type': 'application/json',
-      },
-    })
-
-    if (!response.ok) {
-      const error = await response.text()
-      throw new Error(
-        t(
-          'secrets.doppler.error.apiError',
-          { status: String(response.status), error },
-          { defaultValue: 'Doppler API error: {{status}} {{error}}' },
-        ),
-      )
+    const generation = cacheGeneration
+    const observedDenial = lastDenial
+    const response = await request(operation, url)
+    const data: Record<string, string> = Object.create(null)
+    try {
+      const body: unknown = await response.json()
+      if (!body || typeof body !== 'object' || Array.isArray(body)) throw new TypeError()
+      for (const [key, value] of Object.entries(body)) {
+        if (typeof value !== 'string') throw new TypeError()
+        data[key] = value
+      }
+    } catch (_error) {
+      const error = failure(operation, 'Doppler returned an invalid secret map.')
+      throw lastDenial !== observedDenial ? lastDenial : error
     }
 
-    const data = (await response.json()) as Record<string, string>
-
     // Cache the secrets
-    secretsCache = data
-    cacheTime = Date.now()
+    if (lastDenial !== observedDenial) throw lastDenial
+    if (generation === cacheGeneration) {
+      secretsCache = data
+      cacheTime = Date.now()
+    }
 
     return data
+  }
+
+  /** Updates a single secret and invalidates outstanding and cached reads. */
+  async function update(operation: string, key: string, value: string): Promise<void> {
+    const url = new URL(`${DOPPLER_API_URL}/configs/config/secrets`)
+    await request(operation, url, {
+      method: 'POST',
+      body: JSON.stringify({
+        project: options.project,
+        config: options.config,
+        secrets: { [key]: value },
+      }),
+    })
+    secretsCache = null
+    cacheGeneration++
   }
 
   return {
@@ -156,113 +225,65 @@ export function createDopplerProvider(options: DopplerProviderOptions = {}): Sec
 
     async get(key: string): Promise<string | undefined> {
       try {
-        const secrets = await fetchSecrets()
+        const secrets = await fetchSecrets('get')
         return secrets[key]
       } catch (error) {
+        if (error instanceof DopplerAccessDenied) throw error
         if (!fallbackToEnv) {
           // Fail closed: never serve a possibly-stale/wrong env value as if it
           // were the vault value. Log loudly and re-throw so the caller knows.
-          logger.error(
-            `Doppler get('${key}') failed and fallbackToEnv is disabled; re-throwing (no process.env fallback).`,
-            { error },
-          )
+          logger.error('Doppler get() failed and fallbackToEnv is disabled.', { error })
           throw error
         }
         // Fall back to process.env — NOT silent: the returned value may be stale
         // or wrong relative to Doppler, so surface the failure at error severity.
         logger.error(
-          `Doppler get('${key}') failed; falling back to process.env (value may be stale or wrong).`,
+          'Doppler get() failed; falling back to process.env (value may be stale or wrong).',
           { error },
         )
-        return process.env[key]
+        return Object.hasOwn(process.env, key) ? process.env[key] : undefined
       }
     },
 
     async getMany(keys: string[]): Promise<Record<string, string | undefined>> {
       try {
-        const secrets = await fetchSecrets()
-        const result: Record<string, string | undefined> = {}
+        const secrets = await fetchSecrets('getMany')
+        const result: Record<string, string | undefined> = Object.create(null)
         for (const key of keys) {
           result[key] = secrets[key]
         }
         return result
       } catch (error) {
+        if (error instanceof DopplerAccessDenied) throw error
         if (!fallbackToEnv) {
-          logger.error(
-            `Doppler getMany([${keys.join(', ')}]) failed and fallbackToEnv is disabled; re-throwing (no process.env fallback).`,
-            { error },
-          )
+          logger.error('Doppler getMany() failed and fallbackToEnv is disabled.', { error })
           throw error
         }
         // Fall back to process.env — logged, not silent (see get()).
         logger.error(
-          `Doppler getMany([${keys.join(', ')}]) failed; falling back to process.env (values may be stale or wrong).`,
+          'Doppler getMany() failed; falling back to process.env (values may be stale or wrong).',
           { error },
         )
-        const result: Record<string, string | undefined> = {}
+        const result: Record<string, string | undefined> = Object.create(null)
         for (const key of keys) {
-          result[key] = process.env[key]
+          result[key] = Object.hasOwn(process.env, key) ? process.env[key] : undefined
         }
         return result
       }
     },
 
     async set(key: string, value: string): Promise<void> {
-      if (!token) {
-        throw new Error(
-          t('secrets.doppler.error.tokenNotConfigured', undefined, {
-            defaultValue: 'Doppler token not configured. Set DOPPLER_TOKEN or pass token option.',
-          }),
-        )
-      }
-
-      const url = new URL(`${DOPPLER_API_URL}/configs/config/secrets`)
-
-      const body: Record<string, unknown> = {
-        secrets: { [key]: value },
-      }
-
-      if (options.project) {
-        body.project = options.project
-      }
-      if (options.config) {
-        body.config = options.config
-      }
-
-      const response = await fetch(url.toString(), {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${token}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(body),
-      })
-
-      if (!response.ok) {
-        const error = await response.text()
-        throw new Error(
-          t(
-            'secrets.doppler.error.apiError',
-            { status: String(response.status), error },
-            { defaultValue: 'Doppler API error: {{status}} {{error}}' },
-          ),
-        )
-      }
-
-      // Invalidate cache
-      secretsCache = null
+      await update('set', key, value)
     },
 
     async delete(key: string): Promise<void> {
       // Doppler doesn't have a direct delete - set to empty or use dashboard
-      await this.set!(key, '')
+      await update('delete', key, '')
     },
 
     async isAvailable(): Promise<boolean> {
-      if (!token) return false
-
       try {
-        await fetchSecrets()
+        await fetchSecrets('isAvailable')
         return true
       } catch (_error) {
         // Best-effort availability probe — a fetch failure just means Doppler is unavailable.
@@ -272,7 +293,7 @@ export function createDopplerProvider(options: DopplerProviderOptions = {}): Sec
 
     async syncToEnv(keys: string[]): Promise<void> {
       try {
-        const secrets = await fetchSecrets()
+        const secrets = await fetchSecrets('syncToEnv')
         for (const key of keys) {
           if (secrets[key] !== undefined) {
             process.env[key] = secrets[key]

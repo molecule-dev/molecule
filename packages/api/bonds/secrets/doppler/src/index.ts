@@ -17,8 +17,9 @@
  *   the default `provider` is created at import time and captures the token then. If
  *   the token arrives later (e.g. loaded from a `.env` file afterwards), wire
  *   `createDopplerProvider({ token })` yourself instead of using `provider`.
- * - **Read-failure policy is configurable and NEVER silent.** On ANY Doppler read
- *   failure (missing/invalid token, network, non-2xx) the error is logged at `error`
+ * - An explicit 401 or 403 clears the cache and disables environment fallback
+ *   until Doppler authorizes a request again. For other Doppler read
+ *   failures (missing token, network or service errors), the error is logged at `error`
  *   severity, then `fallbackToEnv` decides: `true` (**default**) returns the
  *   `process.env` value — resilient, but that value may be STALE or WRONG relative to
  *   Doppler; `false` RE-THROWS so callers get a hard failure instead of a possibly-wrong

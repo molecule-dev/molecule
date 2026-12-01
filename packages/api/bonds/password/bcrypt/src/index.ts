@@ -9,16 +9,17 @@
  *
  * bcrypt semantics a consumer must know (identical in both implementations):
  *
- * - **Only the first 72 BYTES of a password are read** — passwords sharing the same
- *   first 72 bytes compare equal (multi-byte UTF-8 hits the cap sooner). Don't prepend
- *   long app-controlled prefixes before hashing.
+ * - New passwords can contain up to 72 UTF-8 bytes. Longer inputs throw a
+ *   `RangeError` on hash. Standard bcrypt hashes store no input length.
+ *   Verification retains bcrypt's legacy behavior for existing accounts:
+ *   inputs with the same first 72 bytes match the same hash.
  * - `compare()` returns `false` (never throws) for a malformed/non-bcrypt stored hash —
  *   an empty or corrupted `passwordHash` column is indistinguishable from a wrong
  *   password by design (no user enumeration). It throws a `TypeError` when
  *   passed `undefined`/`null` — that means a wiring bug (e.g. an OAuth-only account with
  *   no password hash), not a wrong password; guard those rows before calling.
- * - The default cost reads `SALT_ROUNDS`, clamped to 10–16: cost is EXPONENTIAL and
- *   bcrypt accepts absurd values (32 = hours per hash, silently).
+ * - The default cost reads `SALT_ROUNDS`, clamped to 10–16. An explicit cost
+ *   must be an integer from 4 to 16. Values below 10 are intended for test fixtures.
  *
  * @example
  * ```typescript

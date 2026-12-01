@@ -12,7 +12,12 @@ it('installs only bcryptjs with scripts disabled and verifies existing native ha
   try {
     // Install packed copies of the real local packages so this test works offline
     // and the provider cannot see its own devDependencies through a workspace link.
-    const packages = ['@molecule/api-password', '@molecule/api-i18n', '@molecule/api-bond']
+    const packages = [
+      '@molecule/api-password',
+      '@molecule/api-analytics',
+      '@molecule/api-i18n',
+      '@molecule/api-bond',
+    ]
     const dependencies: Record<string, string> = {
       '@molecule/api-password-bcrypt': `file:${resolve(import.meta.dirname, '../..')}`,
     }
@@ -47,23 +52,29 @@ it('installs only bcryptjs with scripts disabled and verifies existing native ha
     expect(installed.filter((path) => path.endsWith('node_modules/bcrypt'))).toEqual([])
 
     const storedHash = await bcrypt.hash('existing-password', 10)
-    const verify = () =>
+    const verify = (expectedFailures: number) =>
       spawnSync(
         process.execPath,
         [
           '--input-type=module',
           '-e',
           `import assert from 'node:assert/strict'
+           import { setProvider } from '@molecule/api-analytics'
            import { loadNativeBcrypt, provider } from '@molecule/api-password-bcrypt'
+           const failures = []
+           setProvider({ track: async event => failures.push(event) })
            assert.equal(await loadNativeBcrypt(), null)
            assert.equal(await provider.compare('existing-password', process.argv[1]), true)
            assert.equal(await provider.compare('wrong', process.argv[1]), false)
-           process.stdout.write(await provider.hash('new-password', 10))`,
+           process.stdout.write(await provider.hash('new-password', 10))
+           assert.equal(failures.length, Number(process.argv[2]))
+           if (failures.length) assert.equal(failures[0].properties.operation, 'loadNativeBcrypt')`,
           storedHash,
+          String(expectedFailures),
         ],
         { cwd: consumer, encoding: 'utf8' },
       )
-    const defaultInstall = verify()
+    const defaultInstall = verify(0)
     expect(defaultInstall.status, defaultInstall.stderr).toBe(0)
     expect(defaultInstall.stderr).toBe('')
     await expect(bcrypt.compare('new-password', defaultInstall.stdout)).resolves.toBe(true)
@@ -73,7 +84,7 @@ it('installs only bcryptjs with scripts disabled and verifies existing native ha
     const addon = join(consumer, 'node_modules/bcrypt')
     mkdirSync(addon)
     writeFileSync(join(addon, 'package.json'), '{')
-    const brokenAddon = verify()
+    const brokenAddon = verify(1)
     expect(brokenAddon.status, brokenAddon.stderr).toBe(0)
     expect(brokenAddon.stderr).toMatch(/fell back to bcryptjs/)
   } finally {

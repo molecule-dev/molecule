@@ -8,6 +8,11 @@ const { nativeHash, nativeCompare, jsHash, jsCompare } = vi.hoisted(() => ({
 vi.mock('bcryptjs', () => ({
   default: { hash: jsHash, compare: jsCompare },
 }))
+const { trackBondFailure } = vi.hoisted(() => ({ trackBondFailure: vi.fn() }))
+vi.mock('@molecule/api-analytics', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  trackBondFailure,
+}))
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -102,6 +107,24 @@ describe('@molecule/api-password-bcrypt', () => {
       expect(nativeHash).toHaveBeenCalledWith('password', 13)
     })
 
+    it.each([NaN, Infinity, -1, 0, 3, 10.1, 17, 32])(
+      'rejects invalid explicit cost %s before invoking bcrypt',
+      async (rounds) => {
+        await expect(provider.hash('password', rounds)).rejects.toThrow(/integer from 4 to 16/)
+        expect(nativeHash).not.toHaveBeenCalled()
+        expect(jsHash).not.toHaveBeenCalled()
+      },
+    )
+
+    it('uses the default cost for fractional environment values and caps high costs', async () => {
+      process.env.SALT_ROUNDS = '12.5'
+      await provider.hash('pw')
+      expect(nativeHash).toHaveBeenLastCalledWith('pw', 12)
+      process.env.SALT_ROUNDS = '40'
+      await provider.hash('pw')
+      expect(nativeHash).toHaveBeenLastCalledWith('pw', 16)
+    })
+
     it('should use SALT_ROUNDS env var when set', async () => {
       process.env.SALT_ROUNDS = '14'
       nativeHash.mockResolvedValue('hashed')
@@ -121,9 +144,19 @@ describe('@molecule/api-password-bcrypt', () => {
     })
 
     it('should propagate errors from the native module', async () => {
-      nativeHash.mockRejectedValue(new Error('bcrypt failure'))
+      const error = new Error('vendor diagnostic with private input')
+      nativeHash.mockRejectedValueOnce(error)
+      nativeCompare.mockRejectedValueOnce(error)
 
-      await expect(provider.hash('password')).rejects.toThrow('bcrypt failure')
+      await expect(provider.hash('password')).rejects.toBe(error)
+      await expect(provider.compare('password', 'stored')).rejects.toBe(error)
+      expect(trackBondFailure.mock.calls.map(([event]) => event.operation)).toEqual([
+        'hash',
+        'compare',
+      ])
+      for (const [event] of trackBondFailure.mock.calls) {
+        expect(event.error.message).not.toContain('private')
+      }
     })
 
     it('should load the native module once no matter how many calls are made', async () => {
@@ -181,6 +214,11 @@ describe('@molecule/api-password-bcrypt', () => {
       await provider.hash('b')
 
       expect(warn).toHaveBeenCalledTimes(1)
+      expect(trackBondFailure).toHaveBeenCalledExactlyOnceWith({
+        bond: 'password-bcrypt',
+        operation: 'loadNativeBcrypt',
+        error: expect.any(Error),
+      })
       const [message] = warn.mock.calls[0] as [string]
       expect(message).toContain('fell back to bcryptjs')
       // The CAUSE is interpolated into the message (non-empty, and followed by

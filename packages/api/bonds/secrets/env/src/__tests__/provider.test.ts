@@ -1,4 +1,4 @@
-import { mkdir, unlink, writeFile } from 'node:fs/promises'
+import { lstat, mkdir, readFile, rm, stat, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -34,12 +34,7 @@ describe('@molecule/api-secrets-env', () => {
       }
     }
 
-    // Try to clean up temp files
-    try {
-      await unlink(testEnvPath)
-    } catch (_error) {
-      // Safe to ignore: file may not exist if the test never wrote it
-    }
+    await rm(testDir, { recursive: true, force: true })
   })
 
   describe('createEnvProvider', () => {
@@ -161,6 +156,16 @@ describe('@molecule/api-secrets-env', () => {
   })
 
   describe('getMany', () => {
+    it('serves own values for prototype-named keys from each layer', async () => {
+      await writeFile(testEnvPath, '__proto__=mine\n')
+      const provider = createEnvProvider({ path: testEnvPath, override: true })
+      expect(await provider.get('__proto__')).toBe('mine')
+      expect(await provider.get('constructor')).toBeUndefined()
+      const values = await provider.getMany(['__proto__', 'toString'])
+      expect(Object.hasOwn(values, '__proto__')).toBe(true)
+      expect(values['__proto__']).toBe('mine')
+      expect(values.toString).toBeUndefined()
+    })
     it('should return multiple values from process.env', async () => {
       process.env.__TEST_ENV_A__ = 'value-a'
       process.env.__TEST_ENV_B__ = 'value-b'
@@ -210,6 +215,87 @@ describe('@molecule/api-secrets-env', () => {
   })
 
   describe('set', () => {
+    it('updates the target of an existing symbolic link and preserves the link', async () => {
+      const target = join(testDir, 'writable.env')
+      await writeFile(target, 'ORIGINAL=yes\n')
+      await symlink(target, testEnvPath)
+      const provider = createEnvProvider({ path: testEnvPath })
+      await provider.set!('__TEST_ENV_SYMLINK__', 'updated')
+      expect((await lstat(testEnvPath)).isSymbolicLink()).toBe(true)
+      expect(await readFile(target, 'utf8')).toContain('__TEST_ENV_SYMLINK__=updated')
+      expect((await stat(target)).mode & 0o777).toBe(0o600)
+    })
+    it('leaves an existing temporary file untouched on an exclusive-create collision', async () => {
+      vi.doMock('node:crypto', async (original) => ({
+        ...(await original<Record<string, unknown>>()),
+        randomUUID: () => 'collision',
+      }))
+      try {
+        vi.resetModules()
+        const { createEnvProvider } = await import('../provider.js')
+        const path = `${testEnvPath}.collision.tmp`
+        await writeFile(path, 'another writer')
+        const provider = createEnvProvider({ path: testEnvPath })
+        await expect(provider.set!('__TEST_ENV_COLLISION__', 'v')).rejects.toMatchObject({
+          code: 'EEXIST',
+        })
+        expect(await readFile(path, 'utf8')).toBe('another writer')
+      } finally {
+        vi.doUnmock('node:crypto')
+      }
+    })
+    it.each(['BAD\nKEY', 'BAD\rKEY', 'BAD=KEY', 'BAD\0KEY', 'BAD\n'])(
+      'rejects invalid key %j without changing the environment file',
+      async (key) => {
+        await writeFile(testEnvPath, 'ORIGINAL=yes\n')
+        const provider = createEnvProvider({ path: testEnvPath })
+        await expect(provider.set!(key, 'v')).rejects.toThrow(/name/)
+        expect(await readFile(testEnvPath, 'utf8')).toBe('ORIGINAL=yes\n')
+      },
+    )
+
+    it('round-trips separators and literal escapes as a single private record', async () => {
+      const provider = createEnvProvider({ path: testEnvPath })
+      const value = 'line\r\nnext="quoted"\\n\t'
+      await provider.set!('__TEST_ENV_RECORD__', value)
+      expect((await stat(testEnvPath)).mode & 0o777).toBe(0o600)
+      const content = await readFile(testEnvPath, 'utf8')
+      expect(content.trimEnd().split(/[\r\n]/)).toHaveLength(1)
+      delete process.env.__TEST_ENV_RECORD__
+      await expect(
+        createEnvProvider({ path: testEnvPath }).get('__TEST_ENV_RECORD__'),
+      ).resolves.toBe(value)
+    })
+
+    it('persists concurrent writes without copying private values from other layers', async () => {
+      const privateLayer = join(testDir, 'base.env')
+      await writeFile(privateLayer, 'PRIVATE_KEY=base-only\n')
+      const provider = createEnvProvider({ layers: [privateLayer, testEnvPath] })
+      await Promise.all([
+        provider.set!('__TEST_ENV_LAYER_A__', 'a'),
+        provider.set!('__TEST_ENV_LAYER_B__', 'b'),
+      ])
+      const content = await readFile(testEnvPath, 'utf8')
+      expect(content).toContain('__TEST_ENV_LAYER_A__=a')
+      expect(content).toContain('__TEST_ENV_LAYER_B__=b')
+      expect(content).not.toContain('PRIVATE_KEY')
+      expect(await provider.get('PRIVATE_KEY')).toBe('base-only')
+    })
+
+    it('propagates read failures without mutating environment or cached values', async () => {
+      const provider = createEnvProvider({ path: testEnvPath })
+      await mkdir(testEnvPath)
+      await expect(provider.set!('__TEST_ENV_NOT_WRITTEN__', 'v')).rejects.toMatchObject({
+        code: 'EISDIR',
+      })
+      await expect(provider.get('__TEST_ENV_NOT_WRITTEN__')).rejects.toMatchObject({
+        code: 'EISDIR',
+      })
+      expect(process.env.__TEST_ENV_NOT_WRITTEN__).toBeUndefined()
+      await rm(testEnvPath, { recursive: true })
+      await provider.set!('__TEST_ENV_NOT_WRITTEN__', 'retry')
+      expect(await provider.get('__TEST_ENV_NOT_WRITTEN__')).toBe('retry')
+    })
     it('should set a value and write to .env file', async () => {
       await writeFile(testEnvPath, '')
       const provider = createEnvProvider({ path: testEnvPath })
@@ -339,19 +425,17 @@ describe('@molecule/api-secrets-env', () => {
       expect(process.env.__TEST_ENV_SYNC_NOTFOUND__).toBeUndefined()
     })
 
-    it('should not re-sync on subsequent calls without override', async () => {
-      await writeFile(testEnvPath, '__TEST_ENV_SYNC_ONCE__=value\n')
+    it('syncs each requested set while preserving values already in the environment', async () => {
+      await writeFile(testEnvPath, '__TEST_ENV_SYNC_ONCE__=value\n__TEST_ENV_SYNC_LATER__=later\n')
       const provider = createEnvProvider({ path: testEnvPath })
 
       await provider.syncToEnv!(['__TEST_ENV_SYNC_ONCE__'])
       expect(process.env.__TEST_ENV_SYNC_ONCE__).toBe('value')
 
-      // Delete from process.env manually
-      delete process.env.__TEST_ENV_SYNC_ONCE__
-
-      // Second sync should be a no-op because loaded flag is set
-      await provider.syncToEnv!(['__TEST_ENV_SYNC_ONCE__'])
-      expect(process.env.__TEST_ENV_SYNC_ONCE__).toBeUndefined()
+      process.env.__TEST_ENV_SYNC_ONCE__ = 'live'
+      await provider.syncToEnv!(['__TEST_ENV_SYNC_ONCE__', '__TEST_ENV_SYNC_LATER__'])
+      expect(process.env.__TEST_ENV_SYNC_ONCE__).toBe('live')
+      expect(process.env.__TEST_ENV_SYNC_LATER__).toBe('later')
     })
   })
 

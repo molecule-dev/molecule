@@ -6,6 +6,11 @@ let createMoleculeSecretsProvider: typeof CreateMoleculeSecretsProviderFn
 
 // Mock fetch globally
 const mockFetch = vi.fn()
+const { trackBondFailure } = vi.hoisted(() => ({ trackBondFailure: vi.fn() }))
+vi.mock('@molecule/api-analytics', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  trackBondFailure,
+}))
 
 const DEFAULT_VAULT_URL = 'https://api.molecule.dev/v1/vault'
 
@@ -36,6 +41,127 @@ describe('@molecule/api-secrets-molecule', () => {
   })
 
   describe('createMoleculeSecretsProvider', () => {
+    it('never serves an older response after denial and recovery, including a delayed body', async () => {
+      const provider = createMoleculeSecretsProvider({ token: 'mol.test' })
+      let finishBody!: (body: Record<string, string>) => void
+      let readingBody!: () => void
+      const bodyStarted = new Promise<void>((resolve) => {
+        readingBody = resolve
+      })
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: () => {
+          readingBody()
+          return new Promise((resolve) => {
+            finishBody = resolve
+          })
+        },
+      })
+      const pending = provider.get('KEY')
+      await bodyStarted
+      mockFetch.mockResolvedValueOnce(new Response(null, { status: 403 }))
+      await expect(provider.getMany(['KEY', 'OTHER'])).rejects.toThrow('403')
+      mockFetch.mockResolvedValueOnce(Response.json({ KEY: 'new' }))
+      expect(await provider.get('KEY')).toBe('new')
+      finishBody({ KEY: 'stale' })
+      await expect(pending).rejects.toThrow('403')
+      expect(await provider.get('KEY')).toBe('new')
+    })
+
+    it('sets a deadline covering receipt of headers and the secret body', async () => {
+      const controller = new AbortController()
+      const bodyAborted = vi.fn()
+      const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(controller.signal)
+      try {
+        mockFetch.mockImplementationOnce(async (_url, init: RequestInit) => {
+          expect(init.signal).toBe(controller.signal)
+          return {
+            ok: true,
+            json: () =>
+              new Promise((_resolve, reject) => {
+                init.signal!.addEventListener(
+                  'abort',
+                  () => {
+                    bodyAborted()
+                    reject(new Error('private data'))
+                  },
+                  { once: true },
+                )
+                controller.abort()
+              }),
+          }
+        })
+        const provider = createMoleculeSecretsProvider({ token: 'mol.test' })
+        await expect(provider.get('__MISSING_DEADLINE_KEY__')).resolves.toBeUndefined()
+        expect(timeout).toHaveBeenCalledWith(10_000)
+        expect(bodyAborted).toHaveBeenCalledOnce()
+        const event = trackBondFailure.mock.lastCall?.[0]
+        expect(event.operation).toBe('get')
+        expect(event.error.message).not.toContain('private')
+      } finally {
+        timeout.mockRestore()
+      }
+    })
+
+    it('releases the unused bodies from successful mutations', async () => {
+      const cancel = vi.fn()
+      mockFetch.mockImplementation(() => new Response(new ReadableStream({ cancel })))
+      const provider = createMoleculeSecretsProvider({ token: 'mol.test' })
+      await provider.set!('KEY', 'v')
+      await provider.delete!('KEY')
+      expect(cancel).toHaveBeenCalledTimes(2)
+    })
+    it('serves own secret keys and treats prototype names as ordinary data', async () => {
+      mockFetch.mockResolvedValueOnce(Response.json({ ['__proto__']: 'stored' }))
+      const provider = createMoleculeSecretsProvider({ token: 'mol.test' })
+      const values = await provider.getMany(['__proto__', 'constructor', 'toString'])
+      expect(Object.hasOwn(values, '__proto__')).toBe(true)
+      expect(values['__proto__']).toBe('stored')
+      expect(values.constructor).toBeUndefined()
+      expect(values.toString).toBeUndefined()
+      expect(await provider.get('constructor')).toBeUndefined()
+    })
+
+    it('reports every failed vault operation once, including fallbacks and probes, without raw response data', async () => {
+      trackBondFailure.mockClear()
+      mockFetch.mockImplementation(() =>
+        Promise.resolve(new Response('private-reply', { status: 503 })),
+      )
+      const provider = createMoleculeSecretsProvider({ token: 'mol.test' })
+      await expect(provider.get('constructor')).resolves.toBeUndefined()
+      const values = await provider.getMany(['__proto__'])
+      expect(Object.hasOwn(values, '__proto__')).toBe(true)
+      expect(values['__proto__']).toBeUndefined()
+      await provider.syncToEnv!(['MISSING'])
+      await expect(provider.isAvailable()).resolves.toBe(false)
+      await expect(provider.set!('KEY', 'private-value')).rejects.toThrow('503')
+      await expect(provider.delete!('KEY')).rejects.toThrow('503')
+      expect(trackBondFailure.mock.calls.map(([event]) => event.operation)).toEqual([
+        'get',
+        'getMany',
+        'syncToEnv',
+        'isAvailable',
+        'set',
+        'delete',
+      ])
+      for (const [event] of trackBondFailure.mock.calls) {
+        expect(event.bond).toBe('secrets-molecule')
+        expect(event.error.message).toMatch(/503/)
+        expect(event.error.message).not.toContain('private')
+      }
+      for (const [, init] of mockFetch.mock.calls) expect(init.redirect).toBe('error')
+    })
+
+    it('reports malformed secret responses without retaining partial values', async () => {
+      trackBondFailure.mockClear()
+      mockFetch.mockResolvedValueOnce(Response.json({ A: 'untrusted', B: 123 }))
+      const provider = createMoleculeSecretsProvider({ token: 'mol.test' })
+      expect(await provider.getMany(['A', 'B'])).toEqual({ A: undefined, B: undefined })
+      expect(trackBondFailure).toHaveBeenCalledOnce()
+      mockFetch.mockResolvedValueOnce(Response.json({ A: 'fresh' }))
+      expect(await provider.get('A')).toBe('fresh')
+    })
+
     it('should create a provider with name "molecule"', () => {
       const provider = createMoleculeSecretsProvider({ token: 'mol.test' })
       expect(provider.name).toBe('molecule')
@@ -171,6 +297,54 @@ describe('@molecule/api-secrets-molecule', () => {
   })
 
   describe('getMany', () => {
+    it.each([401, 403])(
+      'clears stale values and stops fallback after HTTP %s until access recovers',
+      async (status) => {
+        process.env.__TEST_MOLECULE_KEY__ = 'old-environment'
+        const provider = createMoleculeSecretsProvider({ token: 'mol.test' })
+        mockFetch.mockResolvedValueOnce(Response.json({ __TEST_MOLECULE_KEY__: 'cached' }))
+        await provider.get('__TEST_MOLECULE_KEY__')
+        mockFetch.mockResolvedValueOnce(new Response(null, { status }))
+        await expect(provider.getMany(['__TEST_MOLECULE_KEY__', 'OTHER'])).rejects.toThrow(
+          String(status),
+        )
+        mockFetch.mockRejectedValueOnce(new Error('offline'))
+        await expect(provider.get('__TEST_MOLECULE_KEY__')).rejects.toThrow(String(status))
+        mockFetch.mockResolvedValueOnce(Response.json({ __TEST_MOLECULE_KEY__: 'authorized' }))
+        expect(await provider.get('__TEST_MOLECULE_KEY__')).toBe('authorized')
+      },
+    )
+    it('bounds the cache for both absent and present keys and returns the full requested result', async () => {
+      const keys = Array.from({ length: 1025 }, (_, i) => `BATCH_${i}`)
+      const provider = createMoleculeSecretsProvider({ token: 'mol.test' })
+      mockFetch.mockResolvedValueOnce(Response.json({ BATCH_0: 'first', BATCH_1024: 'last' }))
+      const values = await provider.getMany(keys)
+      expect(Object.keys(values)).toHaveLength(keys.length)
+      expect(values.BATCH_0).toBe('first')
+      expect(await provider.get('BATCH_1024')).toBe('last')
+      mockFetch.mockResolvedValueOnce(Response.json({ BATCH_0: 'renewed' }))
+      expect(await provider.get('BATCH_0')).toBe('renewed')
+      expect(mockFetch).toHaveBeenCalledTimes(2)
+    })
+
+    it('uses the environment for uncached keys alongside stale cached values', async () => {
+      const provider = createMoleculeSecretsProvider({ token: 'mol.test', cacheTtl: 0 })
+      process.env.__TEST_MOLECULE_KEY__ = 'fallback'
+      mockFetch.mockResolvedValueOnce(Response.json({ CACHED: 'stale' }))
+      await provider.get('CACHED')
+      mockFetch.mockRejectedValueOnce(new Error('network unavailable'))
+      expect(await provider.getMany(['CACHED', '__TEST_MOLECULE_KEY__'])).toEqual({
+        CACHED: 'stale',
+        __TEST_MOLECULE_KEY__: 'fallback',
+      })
+    })
+
+    it('avoids a full-vault fetch when there are no requested keys', async () => {
+      const provider = createMoleculeSecretsProvider({ token: 'mol.test' })
+      expect(await provider.getMany([])).toEqual({})
+      await provider.syncToEnv!([])
+      expect(mockFetch).not.toHaveBeenCalled()
+    })
     it('should return requested keys from the vault and pass them via ?keys=', async () => {
       mockFetch.mockResolvedValueOnce({
         ok: true,
@@ -397,6 +571,32 @@ describe('@molecule/api-secrets-molecule', () => {
   })
 
   describe('set', () => {
+    it.each(['', '.', '..'])(
+      'rejects a non-key path segment %j before sending credentials',
+      async (key) => {
+        const provider = createMoleculeSecretsProvider({ token: 'mol.test' })
+        await expect(provider.set!(key, 'value')).rejects.toThrow('Invalid vault secret key')
+        await expect(provider.delete!(key)).rejects.toThrow('Invalid vault secret key')
+        expect(mockFetch).not.toHaveBeenCalled()
+      },
+    )
+
+    it('keeps a completed write from being overwritten by an older in-flight read', async () => {
+      const provider = createMoleculeSecretsProvider({ token: 'mol.test' })
+      let finishRead!: (value: Response) => void
+      mockFetch.mockReturnValueOnce(
+        new Promise<Response>((resolve) => {
+          finishRead = resolve
+        }),
+      )
+      const pending = provider.get('KEY')
+      mockFetch.mockResolvedValueOnce(new Response())
+      await provider.set!('KEY', 'new')
+      finishRead(Response.json({ KEY: 'old' }))
+      await pending
+      mockFetch.mockResolvedValueOnce(Response.json({ KEY: 'new' }))
+      expect(await provider.get('KEY')).toBe('new')
+    })
     it('should PUT secret to the vault at /secrets/:key', async () => {
       mockFetch.mockResolvedValueOnce({
         ok: true,
@@ -623,8 +823,8 @@ describe('@molecule/api-secrets-molecule', () => {
     })
   })
 
-  describe('error-body cap', () => {
-    it('caps a huge vault error body embedded in a set() error message', async () => {
+  describe('error-body privacy', () => {
+    it('keeps a huge vault error body out of a set() error message', async () => {
       mockFetch.mockResolvedValueOnce({
         ok: false,
         status: 500,
@@ -634,14 +834,12 @@ describe('@molecule/api-secrets-molecule', () => {
       const provider = createMoleculeSecretsProvider({ token: 'mol.test' })
       const error = (await provider.set!('KEY', 'value').catch((e: unknown) => e)) as Error
 
-      expect(error.message).toContain('E'.repeat(200))
-      expect(error.message).toContain('(truncated)')
-      // The full 5000-char body must NOT ride along.
-      expect(error.message).not.toContain('E'.repeat(201))
+      expect(error.message).toContain('500')
+      expect(error.message).not.toContain('EE')
       expect(error.message.length).toBeLessThan(300)
     })
 
-    it('passes a short error body through uncapped', async () => {
+    it('keeps short upstream messages private as well', async () => {
       mockFetch.mockResolvedValueOnce({
         ok: false,
         status: 400,
@@ -651,11 +849,11 @@ describe('@molecule/api-secrets-molecule', () => {
       const provider = createMoleculeSecretsProvider({ token: 'mol.test' })
       const error = (await provider.set!('KEY', 'value').catch((e: unknown) => e)) as Error
 
-      expect(error.message).toContain('400 Bad request')
-      expect(error.message).not.toContain('(truncated)')
+      expect(error.message).toContain('400')
+      expect(error.message).not.toContain('Bad request')
     })
 
-    it('caps the error body in the stale-while-error warn log', async () => {
+    it('reports the HTTP status without logging the body when serving stale values', async () => {
       const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
       vi.useFakeTimers()
 
@@ -677,8 +875,9 @@ describe('@molecule/api-secrets-molecule', () => {
       await provider.get('KEY')
 
       const warnText = warnSpy.mock.calls.flat().map(String).join(' ')
-      expect(warnText).toContain('F'.repeat(200))
-      expect(warnText).not.toContain('F'.repeat(201))
+      expect(warnText).toContain('503')
+      expect(warnText).not.toContain('FF')
+      expect(trackBondFailure).toHaveBeenCalledWith(expect.objectContaining({ operation: 'get' }))
 
       vi.useRealTimers()
       warnSpy.mockRestore()
