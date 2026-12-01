@@ -1,5 +1,11 @@
 # @molecule/app-ui-vue
 
+## 1.11.3
+
+### Patch Changes
+
+- Input, Textarea, and Select change handlers expose the field's string value through `event.target.value`.
+
 ## 1.11.2
 
 ### Patch Changes

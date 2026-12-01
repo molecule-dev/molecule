@@ -1,5 +1,13 @@
 # @molecule/api-resource-user
 
+## 1.11.9
+
+### Patch Changes
+
+- Provide database hooks that remove comment threads when their user or article is deleted.
+- Use Node's native `crypto.randomUUID()` instead of the third-party `uuid` package.
+- Remove redundant keys and indexes from resource setup SQL and index articles by author and descending update time.
+
 ## 1.11.8
 
 ### Patch Changes

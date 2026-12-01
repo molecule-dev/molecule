@@ -1,5 +1,11 @@
 # @molecule/api-password-bcrypt
 
+## 1.1.1
+
+### Patch Changes
+
+- Install bcryptjs by default and use the native bcrypt addon for threadpool hashing when your application installs it.
+
 ## 1.1.0
 
 ### Minor Changes

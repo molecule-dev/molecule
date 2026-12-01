@@ -1,5 +1,11 @@
 # @molecule/app-angular
 
+## 4.0.1
+
+### Patch Changes
+
+- Make type-only peer dependencies optional in framework bindings.
+
 ## 4.0.0
 
 ### Major Changes

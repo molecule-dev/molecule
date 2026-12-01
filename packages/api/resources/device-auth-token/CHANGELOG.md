@@ -1,5 +1,11 @@
 # @molecule/api-resource-device-auth-token
 
+## 1.0.4
+
+### Patch Changes
+
+- Remove redundant keys and indexes from resource setup SQL and index articles by author and descending update time.
+
 ## 1.0.1
 
 ### Patch Changes

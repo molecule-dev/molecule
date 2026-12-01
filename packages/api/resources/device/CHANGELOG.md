@@ -1,5 +1,12 @@
 # @molecule/api-resource-device
 
+## 1.2.3
+
+### Patch Changes
+
+- Use Node's native `crypto.randomUUID()` instead of the third-party `uuid` package.
+- Remove redundant keys and indexes from resource setup SQL and index articles by author and descending update time.
+
 ## 1.2.2
 
 ### Patch Changes

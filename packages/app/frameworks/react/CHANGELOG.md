@@ -1,5 +1,11 @@
 # @molecule/app-react
 
+## 5.0.1
+
+### Patch Changes
+
+- Make type-only peer dependencies optional in framework bindings.
+
 ## 5.0.0
 
 ### Major Changes

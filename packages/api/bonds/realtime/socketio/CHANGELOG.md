@@ -1,5 +1,11 @@
 # @molecule/api-realtime-socketio
 
+## 1.0.5
+
+### Patch Changes
+
+- Upgrade `engine.io` to `6.6.13` to address GHSA-v775-f652-7rv6.
+
 ## 1.0.3
 
 ### Patch Changes

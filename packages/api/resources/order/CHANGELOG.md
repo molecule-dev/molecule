@@ -1,5 +1,11 @@
 # @molecule/api-resource-order
 
+## 1.1.9
+
+### Patch Changes
+
+- Harden API resource route ownership checks, rate limits, and SQLite/PostgreSQL schema integrity.
+
 ## 1.1.8
 
 ### Patch Changes

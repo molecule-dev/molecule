@@ -1,5 +1,11 @@
 # @molecule/app-ui-react-native
 
+## 2.4.1
+
+### Patch Changes
+
+- Input, Textarea, and Select change handlers expose the field's string value through `event.target.value`.
+
 ## 2.4.0
 
 ### Minor Changes

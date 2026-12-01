@@ -1,5 +1,12 @@
 # @molecule/api-resource
 
+## 1.5.1
+
+### Patch Changes
+
+- Use Node's native `crypto.randomUUID()` instead of the third-party `uuid` package.
+- Harden API resource route ownership checks, rate limits, and SQLite/PostgreSQL schema integrity.
+
 ## 1.5.0
 
 ### Minor Changes

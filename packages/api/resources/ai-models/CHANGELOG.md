@@ -1,5 +1,13 @@
 # @molecule/api-resource-ai-models
 
+## 1.23.2
+
+### Patch Changes
+
+- Notes that Gemini 4 Argon's launch promo ended on November 30, 2026, so the catalog's $4/$20 rates (cached input $0.20) are now the provider's list rates; no price changes.
+- Corrects the knowledge cutoff of GPT-5.6 Sol, GPT-5.6 Terra and GPT-5.6 Luna to February 16, 2026, the date OpenAI publishes; no price changes.
+- Notes that OpenAI's GPT-5.6 Sol promotional pricing ended on November 30, 2026, so the catalog's $5/$30 rates (cached input $0.50) are the provider's list rates again; no price changes.
+
 ## 1.23.1
 
 ### Patch Changes

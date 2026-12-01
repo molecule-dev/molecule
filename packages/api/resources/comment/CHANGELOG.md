@@ -1,5 +1,11 @@
 # @molecule/api-resource-comment
 
+## 1.6.1
+
+### Patch Changes
+
+- Provide database hooks that remove comment threads when their user or article is deleted.
+
 ## 1.6.0
 
 ### Minor Changes

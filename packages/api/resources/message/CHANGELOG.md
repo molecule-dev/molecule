@@ -1,5 +1,11 @@
 # @molecule/api-resource-message
 
+## 1.0.11
+
+### Patch Changes
+
+- Harden API resource route ownership checks, rate limits, and SQLite/PostgreSQL schema integrity.
+
 ## 1.0.10
 
 ### Patch Changes

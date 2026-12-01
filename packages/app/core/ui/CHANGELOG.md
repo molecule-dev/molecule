@@ -1,5 +1,11 @@
 # @molecule/app-ui
 
+## 1.18.0
+
+### Minor Changes
+
+- Input, Textarea, and Select change handlers expose the field's string value through `event.target.value`.
+
 ## 1.17.0
 
 ### Minor Changes

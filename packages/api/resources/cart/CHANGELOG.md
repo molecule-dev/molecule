@@ -1,5 +1,11 @@
 # @molecule/api-resource-cart
 
+## 1.0.6
+
+### Patch Changes
+
+- Harden API resource route ownership checks, rate limits, and SQLite/PostgreSQL schema integrity.
+
 ## 1.0.5
 
 ### Patch Changes

@@ -1,5 +1,11 @@
 # @molecule/api-resource-course
 
+## 1.0.7
+
+### Patch Changes
+
+- Harden API resource route ownership checks, rate limits, and SQLite/PostgreSQL schema integrity.
+
 ## 1.0.6
 
 ### Patch Changes

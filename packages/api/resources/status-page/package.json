@@ -1,6 +1,6 @@
 {
   "name": "@molecule/api-resource-status-page",
-  "version": "1.0.9",
+  "version": "1.0.10",
   "description": "Status page resource with service monitoring, incidents, and uptime",
   "type": "module",
   "main": "dist/index.js",

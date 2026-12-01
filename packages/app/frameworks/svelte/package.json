@@ -1,6 +1,6 @@
 {
   "name": "@molecule/app-svelte",
-  "version": "4.0.0",
+  "version": "4.0.1",
   "description": "Svelte framework bindings for molecule.dev",
   "type": "module",
   "main": "dist/index.js",

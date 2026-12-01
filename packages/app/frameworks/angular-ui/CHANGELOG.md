@@ -1,5 +1,11 @@
 # @molecule/app-ui-angular
 
+## 1.13.4
+
+### Patch Changes
+
+- Input, Textarea, and Select change handlers expose the field's string value through `event.target.value`.
+
 ## 1.13.3
 
 ### Patch Changes

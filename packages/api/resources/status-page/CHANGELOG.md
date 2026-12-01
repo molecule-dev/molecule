@@ -1,5 +1,11 @@
 # @molecule/api-resource-status-page
 
+## 1.0.10
+
+### Patch Changes
+
+- Remove redundant keys and indexes from resource setup SQL and index articles by author and descending update time.
+
 ## 1.0.9
 
 ### Patch Changes

@@ -1,5 +1,11 @@
 # @molecule/api-resource-firmware
 
+## 1.0.10
+
+### Patch Changes
+
+- Harden API resource route ownership checks, rate limits, and SQLite/PostgreSQL schema integrity.
+
 ## 1.0.9
 
 ### Patch Changes

@@ -1,5 +1,11 @@
 # @molecule/app-ui-react
 
+## 4.15.1
+
+### Patch Changes
+
+- Input, Textarea, and Select change handlers expose the field's string value through `event.target.value`.
+
 ## 4.15.0
 
 ### Minor Changes
