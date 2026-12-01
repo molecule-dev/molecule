@@ -295,6 +295,33 @@ const CHINA_PUBLIC_HOLIDAYS = [
  *   (gpt-6.2-astra, gpt-6.2-sol, gpt-6.1-sol, gpt-6-astra, gpt-6.1-terra,
  *   gpt-6-luna, gpt-6-sol, gpt-5.6-terra, gpt-5.6-luna, gpt-5.5, gpt-5.4,
  *   gpt-5.4-mini), as is web search at $10/1k.)
+ *   (re-read 2026-12-01 08:45Z — 2026-12-01 00:45 Pacific, so November 30 HAD
+ *   ended in the provider's own timezone: the pricing page (.md twin, and the
+ *   HTML, whose Last-Modified is 06:58Z = 2026-11-30 22:58 Pacific) is
+ *   identical to the 04:42Z read — Standard table still on the promo card,
+ *   footnote still "…available until November 30, 2026". The model page
+ *   developers.openai.com/api/docs/models/gpt-5.6-sol prints the same card and
+ *   calls it "a 20% reduction in input pricing and a 33% reduction in output
+ *   pricing", i.e. off $5/$30 — the list the catalog carries — and the
+ *   changelog's newest entry is Nov 24. So the page prints a rate its own
+ *   footnote dates as expired and still names no successor: nothing to fold.
+ *   The four gpt-5.6-sol rows stay open and check-model-freshness.mjs
+ *   KNOWN_DIVERGENCES stays LAPSED, so the drift against models.dev's promo
+ *   card keeps firing. $4/$20 becomes the catalog rate ONLY once the page
+ *   stops calling it promotional (footnote removed; an end date that moved is
+ *   an extension and re-dates the divergence entry instead) — a stale table
+ *   under the unchanged end-dated footnote is not a permanent card. OpenAI's
+ *   /v1/organization/usage answers 404 to the workspace's only OpenAI key
+ *   (checked the same day), so the billed rate cannot be read any other way;
+ *   the page is the whole evidence.
+ *   First-party facts this read DID settle: the three GPT-5.6 model pages
+ *   (gpt-5.6-sol, gpt-5.6-terra, gpt-5.6-luna) each publish "Feb 16, 2026
+ *   knowledge cutoff" — the catalog's three "not published — best-effort
+ *   estimate" 2026-03-01 values are corrected to it. Every other cataloged
+ *   OpenAI price on the page is unchanged (gpt-6.2-astra, gpt-6.2-sol,
+ *   gpt-6.1-sol, gpt-6-astra, gpt-6.1-terra, gpt-6-luna, gpt-6-sol,
+ *   gpt-5.6-terra, gpt-5.6-luna, gpt-5.5, gpt-5.4, gpt-5.4-mini), as is web
+ *   search at $10/1k.)
  * - Google: https://ai.google.dev/gemini-api/docs/pricing (gemini-3.6-flash GA
  *   2026-07-21 $1.50/$7.50 supersedes 3.5-flash as the agentic flagship;
  *   gemini-3.1-pro-preview still the pro tier — "3.5 Pro" has NOT shipped as
@@ -1521,16 +1548,22 @@ export const MODELS: readonly ModelDefinition[] = [
     // $0.40, cache write $5) — "GPT-5.6 Sol's promotional pricing is available
     // until November 30, 2026" per the pricing page's own footnote (re-read
     // 2026-11-18; it previously said "at least through November 21, 2026").
-    // Billed here at list so metering never under-charges when it lapses; same
-    // policy as the gemini-flash and claude-sonnet-5 promos, and recorded in
-    // check-model-freshness.mjs KNOWN_DIVERGENCES (expires 2026-11-30).
+    // Billed here at list so metering never under-charges; same policy as the
+    // gemini-flash promos. The promo ended 2026-11-30 (Pacific) and the page
+    // had printed no successor rate as of 2026-12-01 08:45Z (see the OpenAI
+    // Sources note) — list stays until it does. The KNOWN_DIVERGENCES entry
+    // that suppressed the promo drift in check-model-freshness.mjs lapsed with
+    // the promo, so the drift against models.dev's $4/$20 fires meanwhile, on
+    // purpose.
     inputPricePerMTok: 5,
     outputPricePerMTok: 30,
     // Cached input 0.1× input, cache write 1.25× input (see section note).
     cacheReadPricePerMTok: 0.5,
     cacheWritePricePerMTok: 6.25,
-    // Not published — best-effort estimate.
-    knowledgeCutoff: '2026-03-01',
+    // The model page's published cutoff (read 2026-12-01 on
+    // developers.openai.com/api/docs/models/gpt-5.6-sol). Until then the
+    // catalog carried an unpublished best-effort estimate (2026-03-01).
+    knowledgeCutoff: '2026-02-16',
     // Superseded by gpt-6-sol ($2/$10 vs $5/$30 list); points one hop to
     // gpt-6.2-sol since 2026-11-18, when gpt-6.1-sol was itself superseded.
     // Still served and priceable — just not offered in the picker.
@@ -1567,8 +1600,10 @@ export const MODELS: readonly ModelDefinition[] = [
     // Cached input 0.1× input, cache write 1.25× input (see section note).
     cacheReadPricePerMTok: 0.2,
     cacheWritePricePerMTok: 2.5,
-    // Not published — best-effort estimate.
-    knowledgeCutoff: '2026-03-01',
+    // The model page's published cutoff (read 2026-12-01 on
+    // developers.openai.com/api/docs/models/gpt-5.6-terra). Until then the
+    // catalog carried an unpublished best-effort estimate (2026-03-01).
+    knowledgeCutoff: '2026-02-16',
     // Superseded by gpt-6.1-terra — the same tier returns at $1/$5. (Pointed
     // at gpt-6.1-sol since 2026-09-30 while GPT-6.x had no Terra id.) Still
     // served and priceable — just not offered in the picker.
@@ -1610,8 +1645,10 @@ export const MODELS: readonly ModelDefinition[] = [
     // (outright freeTier), so the carve-out is removed — a stale one would
     // claim a free-tier relationship Luna no longer has (see deepseek-v4-pro's
     // note for the same removal pattern).
-    // Not published — best-effort estimate.
-    knowledgeCutoff: '2026-03-01',
+    // The model page's published cutoff (read 2026-12-01 on
+    // developers.openai.com/api/docs/models/gpt-5.6-luna). Until then the
+    // catalog carried an unpublished best-effort estimate (2026-03-01).
+    knowledgeCutoff: '2026-02-16',
     // Superseded by gpt-6-luna ($0.10/$0.50 — half the price).
     deprecatedAt: '2026-09-23',
     supersededBy: 'gpt-6-luna',
