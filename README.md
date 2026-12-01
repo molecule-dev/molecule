@@ -1,8 +1,8 @@
 # molecule
 
-1,900+ free, open-source building blocks for web, mobile, and backend apps.
+1,900+ free, open-source building blocks across 150+ categories for almost any web, mobile, or backend app.
 
-Add logins, billing, email, databases, search, AI, analytics, or UI components in minutes, and swap any service later without rewriting your app.
+Drop polished features and infrastructure into your existing app in minutes, or build a fresh one from scratch. Every piece is swappable, so changing tools or providers later never means rewriting your app.
 
 [Website](https://www.molecule.dev) · [Catalog](https://www.molecule.dev/packages) · [CLI & MCP (`mlcl`)](https://github.com/molecule-dev/mlcl) · [For AI Agents](#for-ai-agents) · [Apache-2.0](LICENSE)
 
@@ -18,11 +18,11 @@ npx mlcl setup
 
 ### 2. Ask your agent for what you need
 
+- _"Add a data table with search, filters, and translations"_
 - _"Add Stripe subscriptions"_
-- _"Add Google login"_
 - _"Switch our email from Mailgun to AWS SES"_
 
-Your agent finds the right package, wires it up, and verifies tests pass.
+Your agent finds the right packages, wires them up, and verifies tests pass.
 
 ### Or use the CLI directly
 
@@ -56,13 +56,14 @@ Your agent finds the right package, wires it up, and verifies tests pass.
   - Built for B2B products, internal tools, and customer apps.
   - Leaves your existing router, entry point, and tests alone.
   - Works out of the box for brand-new apps too.
-- **Zero vendor lock-in**
-  - Databases, logins, payments, email, storage, AI, analytics, and UI frameworks are all swappable.
+- **Zero lock-in**
+  - Every backend service, frontend framework, styling library, and integration sits behind a swappable interface.
   - Change one connection instead of rewriting your app.
-- **Basics already solved**
-  - Auth, billing, email, uploads, search, translations, analytics, error tracking, and UI kits are ready to use.
+- **Covers the full stack (and keeps growing)**
+  - Backend infrastructure, APIs, rich UI features, native mobile tools, translations in dozens of languages, testing, and CI/CD.
+  - 1,900+ tested packages across 150+ categories, with new ones added continuously.
 - **Faster and cheaper with AI**
-  - Agents install tested packages instead of burning tokens on glue code.
+  - Agents install tested packages instead of burning tokens rebuilding common features from scratch.
 - **Plain TypeScript you own**
   - Apache-2.0, standard Node.js tools, no proprietary runtime.
   - Export any [molecule.dev](https://www.molecule.dev) project anytime.
@@ -72,7 +73,7 @@ Your agent finds the right package, wires it up, and verifies tests pass.
 
 ## What's Included
 
-1,900+ packages across 150+ categories ([browse catalog](https://www.molecule.dev/packages)):
+A sample of the 1,900+ packages across 150+ categories, growing daily ([browse full catalog](https://www.molecule.dev/packages)):
 
 | Backend (`@molecule/api-*`) | Examples                                                                   |
 | --------------------------- | -------------------------------------------------------------------------- |
