@@ -5,6 +5,7 @@
 ### Patch Changes
 
 - Type UI adapter component props, align prop exports across frameworks, and preserve accessible field and tab associations.
+- Support custom CSS length values in `Container` `maxWidth`.
 
 ## 1.12.3
 

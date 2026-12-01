@@ -470,8 +470,8 @@ export interface ConfirmDialogProps {
 export interface ContainerProps extends WithElementRef<object, HTMLDivElement> {
   /** Content. */
   children?: Snippet
-  /** Max width preset. */
-  maxWidth?: Size | '2xl' | 'full'
+  /** Max width preset or custom CSS length. */
+  maxWidth?: Size | '2xl' | 'full' | string
   /** Whether the container centers. */
   centered?: boolean
   /** Legacy horizontal padding prop (ignored). */

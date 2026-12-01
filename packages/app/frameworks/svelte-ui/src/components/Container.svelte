@@ -1,11 +1,10 @@
 <!-- Container: a max-width centered content wrapper. -->
 <script lang="ts">
-  import { getClassMap } from '@molecule/app-ui'
-
   import { reactAttrs, withoutEvents } from '../attrs.js'
   import { spreadEvents } from '../dom.js'
   import { reactStyle } from '../style.js'
   import type { ContainerProps } from '../types.js'
+  import { getContainerClasses, getContainerCustomStyle } from './container.js'
 
   let {
     ref = $bindable(null),
@@ -19,16 +18,17 @@
     ...rest
   }: ContainerProps = $props()
 
-  const cm = $derived(getClassMap())
-  const containerClasses = $derived(
-    cm.cn(cm.container({ size: maxWidth }), centered && cm.mxAuto, className),
-  )
+  const containerClasses = $derived(getContainerClasses({ maxWidth, centered, className }))
+  const containerStyle = $derived.by(() => {
+    const custom = getContainerCustomStyle(maxWidth)
+    return custom ? { ...custom, ...style } : style
+  })
 </script>
 
 <div
   bind:this={ref}
   class={containerClasses}
-  use:reactStyle={style}
+  use:reactStyle={containerStyle}
   data-testid={testId}
   {...reactAttrs(withoutEvents(rest))}
   use:spreadEvents={rest}
