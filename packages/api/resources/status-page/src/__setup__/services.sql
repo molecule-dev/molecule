@@ -4,7 +4,7 @@ CREATE TABLE IF NOT EXISTS "services" (
   "updatedAt" timestamptz DEFAULT current_timestamp NOT NULL,
   "name" varchar(255) NOT NULL,
   "url" text NOT NULL,
-  "method" varchar(10) DEFAULT 'GET' NOT NULL,
+  "method" varchar(10) DEFAULT 'GET' NOT NULL CHECK ("method" IN ('GET', 'HEAD', 'POST')),
   "expectedStatus" integer DEFAULT 200 NOT NULL,
   "timeoutMs" integer DEFAULT 10000 NOT NULL,
   "intervalMs" integer DEFAULT 60000 NOT NULL,

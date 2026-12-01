@@ -10,4 +10,5 @@ CREATE TABLE IF NOT EXISTS "devices" (
 );
 CREATE INDEX IF NOT EXISTS "devices_createdAt_index" ON "devices" ("createdAt");
 CREATE INDEX IF NOT EXISTS "devices_updatedAt_index" ON "devices" ("updatedAt");
-CREATE INDEX IF NOT EXISTS "devices_userId_index" ON "devices" ("userId");
+CREATE INDEX IF NOT EXISTS "devices_userId_createdAt_index" ON "devices" ("userId", "createdAt");
+CREATE INDEX IF NOT EXISTS "devices_userId_updatedAt_index" ON "devices" ("userId", "updatedAt");

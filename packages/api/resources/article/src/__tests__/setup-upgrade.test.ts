@@ -101,6 +101,11 @@ describe('article_tags position upgrade', () => {
       )
       db.exec(`INSERT INTO "article_tags" ("articleId", "tag", "position") VALUES ('a', 'z', 0)`)
       db.exec(`INSERT INTO "article_tags" ("articleId", "tag", "position") VALUES ('a', 'm', 1)`)
+      expect(() =>
+        db.exec(
+          `INSERT INTO "article_tags" ("articleId", "tag", "position") VALUES ('a', 'bad', -1)`,
+        ),
+      ).toThrow(/CHECK constraint failed/)
       const rows = db
         .prepare(
           `SELECT "tag" FROM "article_tags" WHERE "articleId" = 'a' ORDER BY "position" ASC, "tag" ASC`,
@@ -129,6 +134,9 @@ describe('article_tags position upgrade', () => {
         status: string
       }
       expect(legacy.status).toBe('published')
+      expect(() => db.exec(`UPDATE "articles" SET "status" = 'invalid' WHERE "id" = 'a'`)).toThrow(
+        /CHECK constraint failed/,
+      )
     } finally {
       db.close()
     }

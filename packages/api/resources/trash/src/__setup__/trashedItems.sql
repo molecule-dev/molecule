@@ -1,5 +1,5 @@
 CREATE TABLE IF NOT EXISTS "trashedItems" (
-  "id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  "id" UUID PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
   "resourceType" VARCHAR(255) NOT NULL,
   "resourceId" VARCHAR(255) NOT NULL,
   "userId" UUID,
@@ -13,7 +13,6 @@ CREATE TABLE IF NOT EXISTS "trashedItems" (
   CONSTRAINT "uq_trashed_items_resource_active" UNIQUE ("resourceType", "resourceId", "trashedAt")
 );
 
-CREATE INDEX IF NOT EXISTS "idx_trashed_items_resource" ON "trashedItems" ("resourceType", "resourceId");
 CREATE INDEX IF NOT EXISTS "idx_trashed_items_user" ON "trashedItems" ("userId");
 CREATE INDEX IF NOT EXISTS "idx_trashed_items_trashed_at" ON "trashedItems" ("trashedAt");
 CREATE INDEX IF NOT EXISTS "idx_trashed_items_expires_at" ON "trashedItems" ("expiresAt");

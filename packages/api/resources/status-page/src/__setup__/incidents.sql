@@ -5,8 +5,8 @@ CREATE TABLE IF NOT EXISTS "incidents" (
   "serviceId" uuid NOT NULL REFERENCES "services"("id") ON DELETE CASCADE,
   "title" varchar(500) NOT NULL,
   "description" text,
-  "severity" varchar(20) NOT NULL,
-  "status" varchar(20) NOT NULL,
+  "severity" varchar(20) NOT NULL CHECK ("severity" IN ('minor', 'major', 'critical')),
+  "status" varchar(20) NOT NULL CHECK ("status" IN ('investigating', 'identified', 'monitoring', 'resolved')),
   "autoDetected" boolean DEFAULT false NOT NULL,
   "startedAt" timestamptz NOT NULL,
   "resolvedAt" timestamptz

@@ -42,7 +42,7 @@ export class PaymentRecordConflictError extends Error {
 /**
  * Detects whether a caught error is a database unique-constraint / duplicate-key
  * violation, across the supported DataStore backends (Postgres `23505`, MySQL
- * `ER_DUP_ENTRY`/1062, SQLite `SQLITE_CONSTRAINT`), with a message fallback.
+ * `ER_DUP_ENTRY`/1062, SQLite extended uniqueness codes), with a message fallback.
  * @param error - The caught error.
  * @returns `true` if the error represents a unique/duplicate-key conflict.
  */
@@ -50,8 +50,13 @@ const isUniqueConstraintViolation = (error: unknown): boolean => {
   const e = error as
     { code?: string | number; errno?: number; message?: unknown } | null | undefined
   if (!e) return false
-  if (e.code === '23505' || e.code === 'ER_DUP_ENTRY' || e.code === 'SQLITE_CONSTRAINT') return true
-  if (typeof e.code === 'string' && e.code.startsWith('SQLITE_CONSTRAINT')) return true
+  if (
+    e.code === '23505' ||
+    e.code === 'ER_DUP_ENTRY' ||
+    e.code === 'SQLITE_CONSTRAINT_UNIQUE' ||
+    e.code === 'SQLITE_CONSTRAINT_PRIMARYKEY'
+  )
+    return true
   if (e.errno === 1062) return true
   return typeof e.message === 'string' && /duplicate key|unique constraint/i.test(e.message)
 }

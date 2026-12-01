@@ -1,5 +1,5 @@
 CREATE TABLE IF NOT EXISTS "comments" (
-  "id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  "id" UUID PRIMARY KEY NOT NULL DEFAULT gen_random_uuid(),
   "resourceType" VARCHAR(255) NOT NULL,
   "resourceId" VARCHAR(255) NOT NULL,
   "userId" UUID,

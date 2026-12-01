@@ -15,10 +15,10 @@
 -- and it is what lets the scaffolding tool find the file at all: a setup file is
 -- copied into a project through the table it declares.
 CREATE TABLE IF NOT EXISTS "article_tags" (
-  "id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  "id" UUID PRIMARY KEY NOT NULL DEFAULT gen_random_uuid(),
   "articleId" UUID NOT NULL REFERENCES "articles"("id") ON DELETE CASCADE,
   "tag" VARCHAR(100) NOT NULL,
-  "position" INTEGER NOT NULL DEFAULT 0,
+  "position" INTEGER NOT NULL DEFAULT 0 CHECK ("position" >= 0),
   "createdAt" TIMESTAMPTZ NOT NULL DEFAULT now(),
   UNIQUE ("articleId", "tag")
 );
@@ -27,4 +27,4 @@ CREATE TABLE IF NOT EXISTS "article_tags" (
 -- database bond accepts this form: Postgres and PGlite take the clause natively,
 -- and the SQLite and MySQL bonds apply the statement only when the column is not
 -- there yet.
-ALTER TABLE "article_tags" ADD COLUMN IF NOT EXISTS "position" INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE "article_tags" ADD COLUMN IF NOT EXISTS "position" INTEGER NOT NULL DEFAULT 0 CHECK ("position" >= 0);

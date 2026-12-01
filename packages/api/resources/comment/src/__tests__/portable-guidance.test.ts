@@ -17,7 +17,7 @@ describe('portable comment identifier guidance', () => {
 
   it('counterexample: keeps the schema relationship between the integer number and comment UUID', () => {
     const sql = readFileSync(new URL('../__setup__/comment_numbers.sql', import.meta.url), 'utf8')
-    expect(sql).toContain('"number" INTEGER PRIMARY KEY')
+    expect(sql).toContain('"number" INT PRIMARY KEY NOT NULL')
     expect(sql).toContain(
       '"commentId" UUID NOT NULL UNIQUE REFERENCES "comments"("id") ON DELETE CASCADE',
     )

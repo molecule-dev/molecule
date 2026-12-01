@@ -1,5 +1,5 @@
 CREATE TABLE IF NOT EXISTS "tags" (
-  "id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  "id" UUID PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
   "name" VARCHAR(100) NOT NULL,
   "slug" VARCHAR(120) NOT NULL UNIQUE,
   "color" VARCHAR(7),
@@ -9,7 +9,7 @@ CREATE TABLE IF NOT EXISTS "tags" (
 );
 
 CREATE TABLE IF NOT EXISTS "resource_tags" (
-  "id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  "id" UUID PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
   "tagId" UUID NOT NULL REFERENCES "tags"("id") ON DELETE CASCADE,
   "resourceType" VARCHAR(50) NOT NULL,
   "resourceId" UUID NOT NULL,
@@ -18,4 +18,3 @@ CREATE TABLE IF NOT EXISTS "resource_tags" (
 );
 
 CREATE INDEX IF NOT EXISTS "idx_resource_tags_resource" ON "resource_tags"("resourceType", "resourceId");
-CREATE INDEX IF NOT EXISTS "idx_resource_tags_tag" ON "resource_tags"("tagId");

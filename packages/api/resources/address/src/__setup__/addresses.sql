@@ -1,5 +1,5 @@
 CREATE TABLE IF NOT EXISTS "addresses" (
-  "id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  "id" UUID PRIMARY KEY NOT NULL DEFAULT gen_random_uuid(),
   "userId" UUID NOT NULL,
   "label" VARCHAR(100),
   "recipientName" VARCHAR(255) NOT NULL,

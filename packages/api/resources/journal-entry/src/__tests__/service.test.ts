@@ -3,7 +3,6 @@ const {
   mockDeleteById,
   mockFindById,
   mockFindMany,
-  mockQuery,
   mockUpdateById,
   mockEncrypt,
   mockDecrypt,
@@ -13,7 +12,6 @@ const {
   mockDeleteById: vi.fn(),
   mockFindById: vi.fn(),
   mockFindMany: vi.fn(),
-  mockQuery: vi.fn(),
   mockUpdateById: vi.fn(),
   mockEncrypt: vi.fn(),
   mockDecrypt: vi.fn(),
@@ -26,7 +24,6 @@ vi.mock('@molecule/api-database', async (importOriginal) => ({
   deleteById: mockDeleteById,
   findById: mockFindById,
   findMany: mockFindMany,
-  query: mockQuery,
   updateById: mockUpdateById,
 }))
 
@@ -291,7 +288,7 @@ describe('createEntryForOwner', () => {
   })
 
   it('mood = same-day mood row: updates score in place (no new mood row)', async () => {
-    mockQuery.mockResolvedValue({ rows: [{ id: 'm-existing' }] })
+    mockFindMany.mockResolvedValueOnce([{ id: 'm-existing' }])
     mockCreate.mockResolvedValueOnce({ data: { id: 'e-new' } })
     mockFindById.mockResolvedValue(makeEntry({ mood_id: 'm-existing' }))
     await createEntryForOwner('user-1', { body: 'b', mood: 'radiant' })
@@ -304,7 +301,7 @@ describe('createEntryForOwner', () => {
   })
 
   it('mood = no same-day row: creates a mood + links journal_entry_id back to it', async () => {
-    mockQuery.mockResolvedValue({ rows: [] })
+    mockFindMany.mockResolvedValueOnce([])
     // Mood create first, then entry create
     mockCreate
       .mockResolvedValueOnce({ data: { id: 'm-new' } }) // mood
@@ -405,38 +402,38 @@ describe('computeStreak', () => {
     const d = new Date()
     d.setUTCHours(0, 0, 0, 0)
     d.setUTCDate(d.getUTCDate() - n)
-    return d.toISOString().slice(0, 10)
+    return d.toISOString()
   }
 
   it('returns 0 when no entries exist', async () => {
-    mockQuery.mockResolvedValue({ rows: [] })
+    mockFindMany.mockResolvedValueOnce([])
     expect(await computeStreak('user-1')).toBe(0)
   })
 
   it('returns 1 when only today is present', async () => {
-    mockQuery.mockResolvedValue({ rows: [{ day: isoDaysAgo(0) }] })
+    mockFindMany.mockResolvedValueOnce([{ written_at: isoDaysAgo(0) }])
     expect(await computeStreak('user-1')).toBe(1)
   })
 
   it('returns 3 for consecutive (today, yesterday, day-before)', async () => {
-    mockQuery.mockResolvedValue({
-      rows: [{ day: isoDaysAgo(0) }, { day: isoDaysAgo(1) }, { day: isoDaysAgo(2) }],
-    })
+    mockFindMany.mockResolvedValueOnce(
+      [0, 1, 2].map((daysAgo) => ({ written_at: isoDaysAgo(daysAgo) })),
+    )
     expect(await computeStreak('user-1')).toBe(3)
   })
 
   it('counts yesterday-only streak (no entry today yet)', async () => {
-    mockQuery.mockResolvedValue({
-      rows: [{ day: isoDaysAgo(1) }, { day: isoDaysAgo(2) }],
-    })
+    mockFindMany.mockResolvedValueOnce(
+      [1, 2].map((daysAgo) => ({ written_at: isoDaysAgo(daysAgo) })),
+    )
     // First day (today) misses → cursor moves back; then yesterday matches → 1, then prior matches → 2
     expect(await computeStreak('user-1')).toBe(2)
   })
 
   it('stops counting at the first gap', async () => {
-    mockQuery.mockResolvedValue({
-      rows: [{ day: isoDaysAgo(0) }, { day: isoDaysAgo(1) }, { day: isoDaysAgo(5) }],
-    })
+    mockFindMany.mockResolvedValueOnce(
+      [0, 1, 5].map((daysAgo) => ({ written_at: isoDaysAgo(daysAgo) })),
+    )
     expect(await computeStreak('user-1')).toBe(2)
   })
 })

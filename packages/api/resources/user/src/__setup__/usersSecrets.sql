@@ -7,3 +7,4 @@ CREATE TABLE IF NOT EXISTS "usersSecrets" (
   "twoFactorSecret" text,
   "lastTwoFactorTimeStep" integer
 );
+CREATE UNIQUE INDEX IF NOT EXISTS "usersSecrets_password_reset_token_unique" ON "usersSecrets" ("passwordResetToken");

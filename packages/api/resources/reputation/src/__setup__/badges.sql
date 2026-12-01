@@ -6,6 +6,5 @@ CREATE TABLE IF NOT EXISTS "badges" (
   UNIQUE ("userId", "kind")
 );
 
-CREATE INDEX IF NOT EXISTS "badges_userId_index" ON "badges" ("userId");
 CREATE INDEX IF NOT EXISTS "badges_kind_index" ON "badges" ("kind");
 CREATE INDEX IF NOT EXISTS "badges_awardedAt_index" ON "badges" ("awardedAt");

@@ -9,7 +9,7 @@
 -- always writes it (JSON-serialized delivery channels, null default) — without
 -- the column every create() fails with "column channels does not exist".
 CREATE TABLE IF NOT EXISTS "notifications" (
-  "id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  "id" UUID PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
   "user_id" UUID NOT NULL,
   "type" TEXT NOT NULL,
   "title" TEXT NOT NULL,
@@ -29,7 +29,7 @@ CREATE INDEX IF NOT EXISTS "notifications_user_id_read_idx" ON "notifications" (
 -- per-type overrides. Nothing else in the fleet creates this table, so without
 -- it GET /api/notifications/preferences 500s out of the box.
 CREATE TABLE IF NOT EXISTS "notification_preferences" (
-  "id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  "id" UUID PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
   "user_id" UUID NOT NULL UNIQUE,
   "email" BOOLEAN NOT NULL DEFAULT true,
   "push" BOOLEAN NOT NULL DEFAULT true,

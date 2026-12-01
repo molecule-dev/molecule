@@ -5,7 +5,8 @@ CREATE TABLE IF NOT EXISTS "medications" (
   "generic_name" varchar(255),
   "dosage" varchar(80) NOT NULL,
   "unit" varchar(40),
-  "frequency" varchar(40) NOT NULL DEFAULT 'daily',
+  "frequency" varchar(40) NOT NULL DEFAULT 'daily'
+    CHECK ("frequency" IN ('once', 'daily', 'twice_daily', 'three_times_daily', 'four_times_daily', 'as_needed', 'weekly', 'custom')),
   "times_of_day" jsonb NOT NULL DEFAULT '[]',
   "start_date" date,
   "end_date" date,
@@ -23,7 +24,7 @@ CREATE TABLE IF NOT EXISTS "medication_logs" (
   "medication_id" uuid NOT NULL REFERENCES "medications"("id") ON DELETE CASCADE,
   "owner_id" uuid NOT NULL,
   "taken_at" timestamptz NOT NULL DEFAULT current_timestamp,
-  "status" varchar(20) NOT NULL DEFAULT 'taken',
+  "status" varchar(20) NOT NULL DEFAULT 'taken' CHECK ("status" IN ('taken', 'skipped', 'late', 'missed')),
   "notes" text,
   "created_at" timestamptz NOT NULL DEFAULT current_timestamp
 );

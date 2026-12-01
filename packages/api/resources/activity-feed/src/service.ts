@@ -7,7 +7,7 @@
  * @module
  */
 
-import { count, create as dbCreate, findById, findMany, updateById } from '@molecule/api-database'
+import { count, create as dbCreate, findById, findMany, updateMany } from '@molecule/api-database'
 
 import type {
   Activity,
@@ -129,7 +129,7 @@ export async function markSeen(userId: string, upToId: string): Promise<void> {
   })
 
   if (existing.length > 0) {
-    await updateById(SEEN_STATUS_TABLE, existing[0].userId, {
+    await updateMany(SEEN_STATUS_TABLE, where, {
       lastSeenActivityId: upToId,
       updatedAt: new Date().toISOString(),
     })

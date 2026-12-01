@@ -5,7 +5,7 @@
  * @module
  */
 
-import { create, deleteById, findById, findMany, query, updateById } from '@molecule/api-database'
+import { create, deleteById, findById, findMany, updateById } from '@molecule/api-database'
 import { decrypt, encrypt, hasProvider as hasEncryption } from '@molecule/api-encryption'
 
 import {
@@ -19,6 +19,7 @@ import {
 
 const TABLE = 'journal_entries'
 const MOOD_TABLE = 'mood_entries'
+const DAY_MS = 24 * 60 * 60 * 1000
 
 /** Coerce a date-like value to an ISO-8601 string, defaulting to now. */
 function toIso(d: string | Date | null | undefined): string {
@@ -125,7 +126,7 @@ export interface CreateEntryInput {
 }
 
 /**
- * Create a journal entry and, if `mood` is provided, upsert today's
+ * Create a journal entry and, if `mood` is provided, upsert today's UTC
  * `mood_entries` row + link it to the journal entry.
  */
 export async function createEntryForOwner(
@@ -135,14 +136,20 @@ export async function createEntryForOwner(
   let moodId: string | null = null
   if (input.mood) {
     const score = SCORE_BY_LEVEL[input.mood]
-    const sameDay = await query<{ id: string }>(
-      `SELECT id FROM ${MOOD_TABLE}
-         WHERE user_id = $1 AND recorded_at::date = NOW()::date
-         ORDER BY recorded_at DESC LIMIT 1`,
-      [userId],
-    )
-    if (sameDay.rows.length > 0) {
-      moodId = sameDay.rows[0].id
+    const now = new Date()
+    const today = new Date(now).setUTCHours(0, 0, 0, 0)
+    const [existing] = await findMany<Pick<MoodEntryRow, 'id'>>(MOOD_TABLE, {
+      select: ['id'],
+      where: [
+        { field: 'user_id', operator: '=', value: userId },
+        { field: 'recorded_at', operator: '>=', value: new Date(today).toISOString() },
+        { field: 'recorded_at', operator: '<', value: new Date(today + DAY_MS).toISOString() },
+      ],
+      orderBy: [{ field: 'recorded_at', direction: 'desc' }],
+      limit: 1,
+    })
+    if (existing) {
+      moodId = existing.id
       await updateById(MOOD_TABLE, moodId, { score, label: input.mood })
     } else {
       const created = await create<MoodEntryRow>(MOOD_TABLE, {
@@ -150,8 +157,8 @@ export async function createEntryForOwner(
         score,
         label: input.mood,
         activities: '[]',
-        recorded_at: new Date(),
-        created_at: new Date(),
+        recorded_at: now,
+        created_at: now,
       })
       moodId = (created.data as { id?: string } | null)?.id ?? null
     }
@@ -249,27 +256,22 @@ export async function deleteEntryForOwner(userId: string, id: string): Promise<b
 
 /** Daily-write streak: consecutive distinct UTC days ending today/yesterday. */
 export async function computeStreak(userId: string): Promise<number> {
-  const { rows } = await query<{ day: string }>(
-    `SELECT DISTINCT to_char(written_at AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS day
-       FROM ${TABLE}
-       WHERE user_id = $1
-       ORDER BY day DESC
-       LIMIT 365`,
-    [userId],
-  )
-  if (rows.length === 0) return 0
-  const set = new Set(rows.map((r) => r.day))
+  const today = new Date().setUTCHours(0, 0, 0, 0)
+  const rows = await findMany<Pick<JournalEntryRow, 'written_at'>>(TABLE, {
+    select: ['written_at'],
+    where: [
+      { field: 'user_id', operator: '=', value: userId },
+      { field: 'written_at', operator: '>=', value: new Date(today - 364 * DAY_MS).toISOString() },
+      { field: 'written_at', operator: '<', value: new Date(today + DAY_MS).toISOString() },
+    ],
+  })
+  const days = new Set(rows.map((row) => toIso(row.written_at).slice(0, 10)))
   let streak = 0
-  const cursor = new Date()
-  cursor.setUTCHours(0, 0, 0, 0)
   for (let i = 0; i < 365; i++) {
-    const iso = cursor.toISOString().slice(0, 10)
-    if (set.has(iso)) {
+    const day = new Date(today - i * DAY_MS).toISOString().slice(0, 10)
+    if (days.has(day)) {
       streak++
-      cursor.setUTCDate(cursor.getUTCDate() - 1)
-    } else if (i === 0) {
-      cursor.setUTCDate(cursor.getUTCDate() - 1)
-    } else {
+    } else if (i > 0) {
       break
     }
   }

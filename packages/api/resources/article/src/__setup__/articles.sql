@@ -1,5 +1,5 @@
 CREATE TABLE IF NOT EXISTS "articles" (
-  "id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  "id" UUID PRIMARY KEY NOT NULL DEFAULT gen_random_uuid(),
   "slug" VARCHAR(255) NOT NULL UNIQUE,
   "title" VARCHAR(300) NOT NULL,
   "description" TEXT NOT NULL DEFAULT '',
@@ -18,13 +18,13 @@ CREATE INDEX IF NOT EXISTS "idx_articles_status_published" ON "articles" ("statu
 CREATE INDEX IF NOT EXISTS "idx_articles_created" ON "articles" ("createdAt");
 
 CREATE TABLE IF NOT EXISTS "article_tags" (
-  "id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  "id" UUID PRIMARY KEY NOT NULL DEFAULT gen_random_uuid(),
   "articleId" UUID NOT NULL REFERENCES "articles"("id") ON DELETE CASCADE,
   "tag" VARCHAR(100) NOT NULL,
   -- The order the tag was given in (0-based). Without it a reader of this table
   -- gets the tags in whatever order the database returns rows, which is not the
   -- order the article was submitted with.
-  "position" INTEGER NOT NULL DEFAULT 0,
+  "position" INTEGER NOT NULL DEFAULT 0 CHECK ("position" >= 0),
   "createdAt" TIMESTAMPTZ NOT NULL DEFAULT now(),
   UNIQUE ("articleId", "tag")
 );

@@ -4,7 +4,7 @@ CREATE TABLE IF NOT EXISTS "tasks" (
   "parent_id" uuid,
   "title" varchar(1000) NOT NULL,
   "description" text,
-  "priority" smallint NOT NULL DEFAULT 4,
+  "priority" smallint NOT NULL DEFAULT 4 CHECK ("priority" BETWEEN 1 AND 4),
   "due_date" date,
   "due_time" varchar(8),
   "recurrence_rule" varchar(255),

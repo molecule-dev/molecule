@@ -62,7 +62,7 @@ describe('article_tags setup SQL', () => {
 
   it('adds position idempotently, so a database that applied articles.sql is upgraded', () => {
     expect(file('articles_position.sql')).toMatch(
-      /ALTER\s+TABLE\s+"article_tags"\s+ADD\s+COLUMN\s+IF\s+NOT\s+EXISTS\s+"position"\s+INTEGER\s+NOT\s+NULL\s+DEFAULT\s+0\s*;/i,
+      /ALTER\s+TABLE\s+"article_tags"\s+ADD\s+COLUMN\s+IF\s+NOT\s+EXISTS\s+"position"\s+INTEGER\s+NOT\s+NULL\s+DEFAULT\s+0\s+CHECK\s*\("position"\s*>=\s*0\)\s*;/i,
     )
   })
 })
@@ -78,7 +78,7 @@ describe('articles status setup SQL', () => {
   it('adds status and publishedAt idempotently for databases that already applied articles.sql', () => {
     const sql = file('articles_status.sql')
     expect(sql).toMatch(
-      /ALTER\s+TABLE\s+"articles"\s+ADD\s+COLUMN\s+IF\s+NOT\s+EXISTS\s+"status"\s+VARCHAR\(20\)\s+NOT\s+NULL\s+DEFAULT\s+'published'\s*;/i,
+      /ALTER\s+TABLE\s+"articles"\s+ADD\s+COLUMN\s+IF\s+NOT\s+EXISTS\s+"status"\s+VARCHAR\(20\)\s+NOT\s+NULL\s+DEFAULT\s+'published'\s+CHECK\s*\("status"\s+IN\s*\('draft',\s*'published'\)\)\s*;/i,
     )
     expect(sql).toMatch(
       /ALTER\s+TABLE\s+"articles"\s+ADD\s+COLUMN\s+IF\s+NOT\s+EXISTS\s+"publishedAt"\s+TIMESTAMPTZ\s*;/i,

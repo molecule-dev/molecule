@@ -8,14 +8,15 @@ CREATE TABLE IF NOT EXISTS "users" (
   "emailVerified" boolean DEFAULT false NOT NULL,
   "avatar" text,
   "bio" text,
-  "twoFactorEnabled" boolean DEFAULT false,
+  "twoFactorEnabled" boolean DEFAULT false NOT NULL,
   "oauthServer" text,
   "oauthId" text,
   "oauthData" jsonb,
   "planKey" text,
   "planExpiresAt" timestamptz,
-  "planAutoRenews" boolean DEFAULT false
+  "planAutoRenews" boolean DEFAULT false NOT NULL
 );
 CREATE INDEX IF NOT EXISTS "users_createdAt_index" ON "users" ("createdAt");
 CREATE INDEX IF NOT EXISTS "users_updatedAt_index" ON "users" ("updatedAt");
-CREATE INDEX IF NOT EXISTS "users_username_index" ON "users" ("username");
+CREATE UNIQUE INDEX IF NOT EXISTS "users_username_unique" ON "users" ("username");
+CREATE UNIQUE INDEX IF NOT EXISTS "users_oauth_identity_unique" ON "users" ("oauthServer", "oauthId");

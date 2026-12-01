@@ -62,7 +62,7 @@ describe('order_items setup SQL', () => {
 
   it('adds position idempotently, so a database that applied orders.sql is upgraded', () => {
     expect(file('orders_position.sql')).toMatch(
-      /ALTER\s+TABLE\s+"order_items"\s+ADD\s+COLUMN\s+IF\s+NOT\s+EXISTS\s+"position"\s+INTEGER\s+NOT\s+NULL\s+DEFAULT\s+0\s*;/i,
+      /ALTER\s+TABLE\s+"order_items"\s+ADD\s+COLUMN\s+IF\s+NOT\s+EXISTS\s+"position"\s+INTEGER\s+NOT\s+NULL\s+DEFAULT\s+0\s+CHECK\s*\("position"\s*>=\s*0\)\s*;/i,
     )
   })
 

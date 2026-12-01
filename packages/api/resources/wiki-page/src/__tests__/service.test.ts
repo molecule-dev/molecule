@@ -6,6 +6,7 @@ const {
   mockFindMany,
   mockFindOne,
   mockUpdateById,
+  mockUpdateMany,
   mockHasSearch,
   mockIndex,
 } = vi.hoisted(() => ({
@@ -16,6 +17,7 @@ const {
   mockFindMany: vi.fn(),
   mockFindOne: vi.fn(),
   mockUpdateById: vi.fn(),
+  mockUpdateMany: vi.fn(),
   mockHasSearch: vi.fn(),
   mockIndex: vi.fn(),
 }))
@@ -29,6 +31,7 @@ vi.mock('@molecule/api-database', async (importOriginal) => ({
   findMany: mockFindMany,
   findOne: mockFindOne,
   updateById: mockUpdateById,
+  updateMany: mockUpdateMany,
 }))
 
 vi.mock('@molecule/api-search', async (importOriginal) => ({
@@ -47,6 +50,7 @@ import {
   getBreadcrumbs,
   getPageById,
   getPageBySlug,
+  InvalidWikiParentError,
   listPagesInSpace,
   updatePage,
 } from '../service.js'
@@ -78,7 +82,7 @@ function makeSpace(overrides: Partial<WikiSpaceRow> = {}): WikiSpaceRow {
 }
 
 beforeEach(() => {
-  vi.clearAllMocks()
+  vi.resetAllMocks()
   mockHasSearch.mockReturnValue(false) // default off — search is decorative
 })
 
@@ -195,15 +199,31 @@ describe('getBreadcrumbs', () => {
     expect(await getBreadcrumbs('missing')).toEqual([])
   })
 
-  it('respects maxDepth to prevent infinite loops on cyclic parent_id', async () => {
+  it('stops at a repeated page in a legacy cycle', async () => {
     // Cycle: a → b → a → b ...
     const a = makePage({ id: 'a', parent_id: 'b' })
     const b = makePage({ id: 'b', parent_id: 'a' })
     mockFindById.mockImplementation((_table: string, id: string) =>
       Promise.resolve({ a, b }[id] ?? null),
     )
-    const trail = await getBreadcrumbs('a', 3)
-    expect(trail.length).toBeLessThanOrEqual(3)
+    const trail = await getBreadcrumbs('a')
+    expect(trail.map((page) => page.id)).toEqual(['b', 'a'])
+  })
+
+  it('keeps the depth limit for a valid parent chain', async () => {
+    const leaf = makePage({ id: 'leaf', parent_id: 'root' })
+    mockFindById.mockResolvedValueOnce(leaf)
+    const trail = await getBreadcrumbs('leaf', 1)
+    expect(trail.map((page) => page.id)).toEqual(['leaf'])
+    expect(mockFindById).toHaveBeenCalledTimes(1)
+  })
+
+  it('stops at a legacy foreign-space parent without exposing its title', async () => {
+    mockFindById
+      .mockResolvedValueOnce(makePage({ id: 'leaf', parent_id: 'private' }))
+      .mockResolvedValueOnce(makePage({ id: 'private', space_id: 'another-space' }))
+    const trail = await getBreadcrumbs('leaf')
+    expect(trail.map((page) => page.id)).toEqual(['leaf'])
   })
 })
 
@@ -220,6 +240,7 @@ describe('createPage', () => {
 
   it('preserves provided body / position / is_published / parent_id', async () => {
     mockCreate.mockResolvedValue({ data: makePage() })
+    mockFindById.mockResolvedValueOnce(makePage({ id: 'parent' }))
     await createPage({
       space_id: 'sp-1',
       slug: 'x',
@@ -235,6 +256,17 @@ describe('createPage', () => {
     expect(payload.is_published).toBe(true)
     expect(payload.parent_id).toBe('parent')
   })
+
+  it.each([null, makePage({ id: 'parent', space_id: 'another-space' })])(
+    'rejects a missing or cross-space parent before creating a page',
+    async (parent) => {
+      mockFindById.mockResolvedValueOnce(parent)
+      await expect(
+        createPage({ space_id: 'sp-1', slug: 'x', title: 'X', parent_id: 'parent' }),
+      ).rejects.toBeInstanceOf(InvalidWikiParentError)
+      expect(mockCreate).not.toHaveBeenCalled()
+    },
+  )
 
   it('skips search indexing when search provider is absent', async () => {
     mockHasSearch.mockReturnValue(false)
@@ -265,6 +297,51 @@ describe('createPage', () => {
 })
 
 describe('updatePage', () => {
+  it('rejects reparenting to a descendant before updating', async () => {
+    mockFindById
+      .mockResolvedValueOnce(makePage({ id: 'p-1' }))
+      .mockResolvedValueOnce(makePage({ id: 'p-1' }))
+      .mockResolvedValueOnce(makePage({ id: 'descendant', parent_id: 'p-1' }))
+    await expect(updatePage('p-1', { parent_id: 'descendant' })).rejects.toBeInstanceOf(
+      InvalidWikiParentError,
+    )
+    expect(mockUpdateById).not.toHaveBeenCalled()
+  })
+
+  it('allows moving a page to a valid parent in the same space', async () => {
+    const updated = makePage({ id: 'p-1', parent_id: 'parent' })
+    mockFindById
+      .mockResolvedValueOnce(makePage())
+      .mockResolvedValueOnce(makePage())
+      .mockResolvedValueOnce(makePage({ id: 'parent' }))
+      .mockResolvedValueOnce(updated)
+    expect(await updatePage('p-1', { parent_id: 'parent' })).toEqual(updated)
+    expect(mockUpdateById).toHaveBeenCalledWith('wiki_pages', 'p-1', { parent_id: 'parent' })
+  })
+
+  it('serializes competing reparent operations within a space', async () => {
+    const pages = new Map([
+      ['page-a', makePage({ id: 'page-a' })],
+      ['page-b', makePage({ id: 'page-b' })],
+    ])
+    mockFindById.mockImplementation(async (_table: string, id: string) => pages.get(id) ?? null)
+    mockUpdateById.mockImplementation(
+      async (_table: string, id: string, patch: Partial<WikiPageRow>) => {
+        pages.set(id, makePage({ ...pages.get(id), ...patch }))
+      },
+    )
+
+    const outcomes = await Promise.allSettled([
+      updatePage('page-a', { parent_id: 'page-b' }),
+      updatePage('page-b', { parent_id: 'page-a' }),
+    ])
+    expect(outcomes).toEqual([
+      { status: 'fulfilled', value: expect.objectContaining({ parent_id: 'page-b' }) },
+      { status: 'rejected', reason: expect.any(InvalidWikiParentError) },
+    ])
+    expect(pages.get('page-b')?.parent_id).toBeNull()
+  })
+
   it('returns the refreshed row and reindexes when search is on', async () => {
     mockHasSearch.mockReturnValue(true)
     mockFindById.mockResolvedValue(makePage({ title: 'Updated' }))
@@ -288,10 +365,11 @@ describe('updatePage', () => {
 describe('deletePage', () => {
   it('recursively deletes children before parent', async () => {
     // p-1 has children c1, c2; c1 has grandchild gc1; c2 has none.
+    mockFindById.mockResolvedValueOnce(makePage()).mockResolvedValueOnce(makePage())
     mockFindMany.mockImplementation((_table: string, q: { where: Array<{ value: string }> }) => {
       const parent = q.where[0].value
-      if (parent === 'p-1') return Promise.resolve([{ id: 'c1' }, { id: 'c2' }])
-      if (parent === 'c1') return Promise.resolve([{ id: 'gc1' }])
+      if (parent === 'p-1') return Promise.resolve([makePage({ id: 'c1' }), makePage({ id: 'c2' })])
+      if (parent === 'c1') return Promise.resolve([makePage({ id: 'gc1' })])
       return Promise.resolve([])
     })
     mockDeleteById.mockResolvedValue({ affected: 1 })
@@ -301,6 +379,36 @@ describe('deletePage', () => {
     expect(deletedOrder.indexOf('gc1')).toBeLessThan(deletedOrder.indexOf('c1'))
     expect(deletedOrder.indexOf('c1')).toBeLessThan(deletedOrder.indexOf('p-1'))
     expect(deletedOrder.indexOf('c2')).toBeLessThan(deletedOrder.indexOf('p-1'))
+  })
+
+  it('detaches legacy foreign-space children before deletion can cascade', async () => {
+    mockFindById.mockResolvedValueOnce(makePage()).mockResolvedValueOnce(makePage())
+    mockFindMany.mockResolvedValueOnce([makePage({ id: 'other', space_id: 'sp-2' })])
+    await deletePage('p-1')
+    expect(mockUpdateMany).toHaveBeenCalledWith(
+      'wiki_pages',
+      [
+        { field: 'parent_id', operator: '=', value: 'p-1' },
+        { field: 'space_id', operator: '!=', value: 'sp-1' },
+      ],
+      { parent_id: null },
+    )
+    expect(mockUpdateMany.mock.invocationCallOrder[0]).toBeLessThan(
+      mockDeleteById.mock.invocationCallOrder[0],
+    )
+    expect(mockDeleteById.mock.calls).toEqual([['wiki_pages', 'p-1']])
+  })
+
+  it('visits each page once in a legacy cycle', async () => {
+    const page = makePage({ id: 'root', parent_id: 'child' })
+    const child = makePage({ id: 'child', parent_id: 'root' })
+    mockFindById.mockResolvedValueOnce(page).mockResolvedValueOnce(page)
+    mockFindMany.mockResolvedValueOnce([child]).mockResolvedValueOnce([page])
+    await deletePage('root')
+    expect(mockDeleteById.mock.calls).toEqual([
+      ['wiki_pages', 'child'],
+      ['wiki_pages', 'root'],
+    ])
   })
 
   it('returns true after deletion (no-op safe)', async () => {

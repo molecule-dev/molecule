@@ -1,5 +1,5 @@
 CREATE TABLE IF NOT EXISTS "follows" (
-  "id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  "id" UUID PRIMARY KEY NOT NULL DEFAULT gen_random_uuid(),
   "followerId" UUID NOT NULL,
   "targetType" VARCHAR(255) NOT NULL,
   "targetId" VARCHAR(255) NOT NULL,
@@ -8,5 +8,4 @@ CREATE TABLE IF NOT EXISTS "follows" (
   UNIQUE ("followerId", "targetType", "targetId")
 );
 
-CREATE INDEX IF NOT EXISTS "idx_follows_follower" ON "follows" ("followerId");
 CREATE INDEX IF NOT EXISTS "idx_follows_target" ON "follows" ("targetType", "targetId");

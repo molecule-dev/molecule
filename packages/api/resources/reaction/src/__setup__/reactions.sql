@@ -1,5 +1,5 @@
 CREATE TABLE IF NOT EXISTS "reactions" (
-  "id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  "id" UUID PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
   "resourceType" VARCHAR(255) NOT NULL,
   "resourceId" VARCHAR(255) NOT NULL,
   "userId" UUID NOT NULL,
@@ -9,5 +9,4 @@ CREATE TABLE IF NOT EXISTS "reactions" (
   UNIQUE ("resourceType", "resourceId", "userId", "type")
 );
 
-CREATE INDEX IF NOT EXISTS "idx_reactions_resource" ON "reactions" ("resourceType", "resourceId");
 CREATE INDEX IF NOT EXISTS "idx_reactions_user" ON "reactions" ("userId");

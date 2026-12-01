@@ -1,9 +1,9 @@
 CREATE TABLE IF NOT EXISTS "subscribers" (
-  "id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  "channel" TEXT NOT NULL,
+  "id" UUID PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+  "channel" TEXT NOT NULL CHECK ("channel" IN ('email', 'sms', 'webhook')),
   "address" TEXT NOT NULL,
   "topic" TEXT,
-  "status" TEXT NOT NULL DEFAULT 'pending',
+  "status" TEXT NOT NULL DEFAULT 'pending' CHECK ("status" IN ('pending', 'confirmed', 'unsubscribed')),
   "confirmToken" TEXT NOT NULL,
   "unsubscribeToken" TEXT NOT NULL,
   "metadata" JSONB,

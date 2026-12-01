@@ -28,6 +28,11 @@
  * - **Migration required.** The `src/__setup__/device_auth_tokens.sql` migration
  *   file ships with this package and must be applied to the target database
  *   before use.
+ * - If an earlier package migration created a `device_auth_tokens` table
+ *   with the camelCase `hashedToken` column, apply
+ *   `sql/upgrade-legacy-columns.sql` once in a transaction to retain
+ *   existing tokens, then replace the old copied setup file before restarting
+ *   the app. A table with `hashed_token` already uses the new names.
  * - **No routes ship — you own the HTTP surface AND the ownership checks.**
  *   `rotateToken(id)`, `revokeToken(id)`, and `listTokens(deviceId)` are
  *   auth-agnostic: any endpoint exposing them must authenticate the caller and

@@ -1,9 +1,9 @@
-const { mockCreate, mockFindById, mockFindMany, mockCount, mockUpdateById } = vi.hoisted(() => ({
+const { mockCreate, mockFindById, mockFindMany, mockCount, mockUpdateMany } = vi.hoisted(() => ({
   mockCreate: vi.fn(),
   mockFindById: vi.fn(),
   mockFindMany: vi.fn(),
   mockCount: vi.fn(),
-  mockUpdateById: vi.fn(),
+  mockUpdateMany: vi.fn(),
 }))
 
 vi.mock('@molecule/api-database', async (importOriginal) => ({
@@ -12,7 +12,7 @@ vi.mock('@molecule/api-database', async (importOriginal) => ({
   findById: mockFindById,
   findMany: mockFindMany,
   count: mockCount,
-  updateById: mockUpdateById,
+  updateMany: mockUpdateMany,
 }))
 
 vi.mock('@molecule/api-i18n', async (importOriginal) => ({

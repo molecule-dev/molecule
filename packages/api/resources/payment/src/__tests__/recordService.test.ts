@@ -101,6 +101,25 @@ describe('paymentRecordService.store', () => {
     )
   })
 
+  it.each(['SQLITE_CONSTRAINT_UNIQUE', 'SQLITE_CONSTRAINT_PRIMARYKEY'])(
+    'classifies SQLite %s as a conflicting record',
+    async (code) => {
+      mockCreate.mockRejectedValueOnce(Object.assign(new Error('insert failed'), { code }))
+      await expect(paymentRecordService.store(record)).rejects.toBeInstanceOf(
+        PaymentRecordConflictError,
+      )
+    },
+  )
+
+  it('reports a missing required SQLite column as a storage failure', async () => {
+    const error = Object.assign(new Error('NOT NULL constraint failed: payments.productId'), {
+      code: 'SQLITE_CONSTRAINT_NOTNULL',
+    })
+    mockCreate.mockRejectedValueOnce(error)
+    await expect(paymentRecordService.store(record)).resolves.toBeUndefined()
+    expect(mockLogger.error).toHaveBeenCalledWith('Failed to store payment record:', error)
+  })
+
   it('should handle null receipt', async () => {
     mockCreate.mockResolvedValueOnce({ affected: 1 })
 

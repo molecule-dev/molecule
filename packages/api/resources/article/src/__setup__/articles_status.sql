@@ -10,7 +10,7 @@
 -- scaffolded app it is a no-op — articles.sql sorts first — and it lets the
 -- scaffolding tool discover this file via the table it declares.
 CREATE TABLE IF NOT EXISTS "articles" (
-  "id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  "id" UUID PRIMARY KEY NOT NULL DEFAULT gen_random_uuid(),
   "slug" VARCHAR(255) NOT NULL UNIQUE,
   "title" VARCHAR(300) NOT NULL,
   "description" TEXT NOT NULL DEFAULT '',
@@ -26,7 +26,7 @@ CREATE TABLE IF NOT EXISTS "articles" (
 
 -- Upgrade a database whose "articles" predates draft/publish status or metadata. Every
 -- database bond accepts this form (native on Postgres/PGlite; guarded on SQLite/MySQL).
-ALTER TABLE "articles" ADD COLUMN IF NOT EXISTS "status" VARCHAR(20) NOT NULL DEFAULT 'published';
+ALTER TABLE "articles" ADD COLUMN IF NOT EXISTS "status" VARCHAR(20) NOT NULL DEFAULT 'published' CHECK ("status" IN ('draft', 'published'));
 ALTER TABLE "articles" ADD COLUMN IF NOT EXISTS "publishedAt" TIMESTAMPTZ;
 ALTER TABLE "articles" ADD COLUMN IF NOT EXISTS "metadata" TEXT NOT NULL DEFAULT '{}';
 CREATE INDEX IF NOT EXISTS "idx_articles_status_published" ON "articles" ("status", "publishedAt" DESC, "createdAt" DESC);

@@ -105,6 +105,9 @@ describe('order_items position upgrade', () => {
         )
         .all() as { name: string }[]
       expect(rows.map((r) => r.name)).toEqual(['First line', 'Second line'])
+      expect(() => db.exec('UPDATE "order_items" SET "position" = -1')).toThrow(
+        /CHECK constraint failed/,
+      )
     } finally {
       db.close()
     }

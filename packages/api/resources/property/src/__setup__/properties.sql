@@ -1,5 +1,5 @@
 CREATE TABLE IF NOT EXISTS "properties" (
-  "id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  "id" UUID PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
   "ownerId" TEXT,
   "name" VARCHAR(255) NOT NULL,
   "slug" VARCHAR(255) NOT NULL UNIQUE,
@@ -12,9 +12,9 @@ CREATE TABLE IF NOT EXISTS "properties" (
   "region" VARCHAR(120),
   "postalCode" VARCHAR(32),
   "countryCode" VARCHAR(2) NOT NULL,
-  "latitude" DOUBLE PRECISION,
-  "longitude" DOUBLE PRECISION,
-  "unitCount" INTEGER NOT NULL DEFAULT 0,
+  "latitude" DOUBLE PRECISION CHECK ("latitude" BETWEEN -90 AND 90),
+  "longitude" DOUBLE PRECISION CHECK ("longitude" BETWEEN -180 AND 180),
+  "unitCount" INTEGER NOT NULL DEFAULT 0 CHECK ("unitCount" >= 0),
   "coverImageUrl" TEXT,
   "createdAt" TIMESTAMPTZ NOT NULL DEFAULT now(),
   "updatedAt" TIMESTAMPTZ NOT NULL DEFAULT now(),
@@ -31,15 +31,15 @@ CREATE INDEX IF NOT EXISTS "idx_properties_type" ON "properties" ("type") WHERE 
 CREATE INDEX IF NOT EXISTS "idx_properties_city" ON "properties" ("city") WHERE "deletedAt" IS NULL;
 
 CREATE TABLE IF NOT EXISTS "property_units" (
-  "id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  "id" UUID PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
   "propertyId" UUID NOT NULL REFERENCES "properties" ("id") ON DELETE CASCADE,
   "name" VARCHAR(120) NOT NULL,
   "description" TEXT,
   "floor" INTEGER,
-  "bedrooms" INTEGER,
-  "bathrooms" INTEGER,
-  "maxOccupancy" INTEGER,
-  "areaSquareMetres" DOUBLE PRECISION,
+  "bedrooms" INTEGER CHECK ("bedrooms" >= 0),
+  "bathrooms" INTEGER CHECK ("bathrooms" >= 0),
+  "maxOccupancy" INTEGER CHECK ("maxOccupancy" >= 0),
+  "areaSquareMetres" DOUBLE PRECISION CHECK ("areaSquareMetres" >= 0),
   "isAvailable" BOOLEAN NOT NULL DEFAULT TRUE,
   "createdAt" TIMESTAMPTZ NOT NULL DEFAULT now(),
   "updatedAt" TIMESTAMPTZ NOT NULL DEFAULT now()
@@ -48,7 +48,7 @@ CREATE TABLE IF NOT EXISTS "property_units" (
 CREATE INDEX IF NOT EXISTS "idx_property_units_propertyId" ON "property_units" ("propertyId");
 
 CREATE TABLE IF NOT EXISTS "property_photos" (
-  "id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  "id" UUID PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
   "propertyId" UUID NOT NULL REFERENCES "properties" ("id") ON DELETE CASCADE,
   "url" TEXT NOT NULL,
   "caption" TEXT,
@@ -59,12 +59,10 @@ CREATE TABLE IF NOT EXISTS "property_photos" (
 CREATE INDEX IF NOT EXISTS "idx_property_photos_propertyId" ON "property_photos" ("propertyId");
 
 CREATE TABLE IF NOT EXISTS "property_amenities" (
-  "id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  "id" UUID PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
   "propertyId" UUID NOT NULL REFERENCES "properties" ("id") ON DELETE CASCADE,
   "code" VARCHAR(64) NOT NULL,
   "label" VARCHAR(160) NOT NULL,
   "createdAt" TIMESTAMPTZ NOT NULL DEFAULT now(),
   UNIQUE ("propertyId", "code")
 );
-
-CREATE INDEX IF NOT EXISTS "idx_property_amenities_propertyId" ON "property_amenities" ("propertyId");

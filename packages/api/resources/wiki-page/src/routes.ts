@@ -26,6 +26,7 @@ import {
   getBreadcrumbs,
   getPageById,
   getPageBySlug,
+  InvalidWikiParentError,
   listPagesInSpace,
   updatePage,
 } from './service.js'
@@ -36,6 +37,20 @@ import {
   wikiPageQuerySchema,
   wikiPageUpdateSchema,
 } from './validation.js'
+
+/**
+ * Translates a rejected parent change into a client error.
+ * @param error - Error thrown by the page service.
+ * @param res - Response for this request.
+ */
+function rejectInvalidParent(error: unknown, res: Response): void {
+  if (!(error instanceof InvalidWikiParentError)) throw error
+  res.status(400).json({
+    error: t('wiki.invalidParent', undefined, {
+      defaultValue: 'Choose a valid parent page in this space',
+    }),
+  })
+}
 
 /**
  * Creates and returns the Express router with all wiki-page CRUD routes.
@@ -141,7 +156,11 @@ export function createWikiPageRouter(): Router {
       return
     }
     const slug = body.slug ?? slugify(body.title)
-    res.status(201).json(await createPage({ ...body, slug }))
+    try {
+      res.status(201).json(await createPage({ ...body, slug }))
+    } catch (error) {
+      rejectInvalidParent(error, res)
+    }
   })
 
   router.put('/:id', validateBody(wikiPageUpdateSchema), async (req: Request, res: Response) => {
@@ -161,8 +180,12 @@ export function createWikiPageRouter(): Router {
         .json({ error: t('wiki.pageNotFound', undefined, { defaultValue: 'Page not found' }) })
       return
     }
-    const updated = await updatePage(page.id, req.body as Partial<WikiPageRow>)
-    res.json(updated)
+    try {
+      const updated = await updatePage(page.id, req.body as Partial<WikiPageRow>)
+      res.json(updated)
+    } catch (error) {
+      rejectInvalidParent(error, res)
+    }
   })
 
   router.delete('/:id', async (req: Request, res: Response) => {

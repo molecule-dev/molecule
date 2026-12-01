@@ -25,6 +25,11 @@
  *   package and must be applied to the target database before use. An
  *   mlcl-scaffolded API replays `__setup__/*.sql` on migrate; anywhere else
  *   run it once — nothing at runtime creates the table.
+ * - If an earlier package migration created an `api_keys` table with the
+ *   camelCase `hashedToken` column, apply `sql/upgrade-legacy-columns.sql`
+ *   once in a transaction to retain existing keys, then replace the old
+ *   copied setup file before restarting the app. A table with `hashed_token`
+ *   already uses the new names.
  * - **No routes ship — you own the HTTP surface AND the ownership checks.** The
  *   service functions are deliberately auth-agnostic: `rotateApiKey(id)` and
  *   `revokeApiKey(id)` act on any id. Every endpoint you expose must

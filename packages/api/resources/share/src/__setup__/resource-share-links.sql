@@ -1,9 +1,9 @@
 CREATE TABLE IF NOT EXISTS "resource-share-links" (
-  "id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  "id" UUID PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
   "resourceType" VARCHAR(255) NOT NULL,
   "resourceId" VARCHAR(255) NOT NULL,
   "slug" VARCHAR(64) NOT NULL UNIQUE,
-  "role" VARCHAR(32) NOT NULL,
+  "role" VARCHAR(32) NOT NULL CHECK ("role" IN ('viewer', 'commenter', 'editor', 'owner')),
   "createdBy" UUID,
   "expiresAt" TIMESTAMPTZ,
   "revokedAt" TIMESTAMPTZ,
