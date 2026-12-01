@@ -18,7 +18,6 @@ export { Dropdown, DropdownLabel, DropdownSeparator } from './components/Dropdow
 export { Form, FormField, Label } from './components/Form.js'
 export { Input } from './components/Input.js'
 export { Container, Flex, Grid, Spacer } from './components/Layout.js'
-export { Modal } from './components/Modal.js'
 export { Progress } from './components/Progress.js'
 export { Separator } from './components/Separator.js'
 export { Skeleton, SkeletonCircle, SkeletonText } from './components/Skeleton.js'
@@ -33,18 +32,11 @@ export type {
   AccordionProps,
   AlertProps,
   AvatarProps,
-  BadgeProps,
   BaseProps,
-  DropdownProps,
-  FormFieldProps,
-  FormProps,
-  ModalProps,
   PaginationProps,
   RadioGroupProps,
-  SkeletonProps,
   SpinnerProps,
   TableProps,
   TabsProps,
   ToastProps,
-  TooltipProps,
 } from '@molecule/app-ui'

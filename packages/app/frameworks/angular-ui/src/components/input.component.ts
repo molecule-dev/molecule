@@ -25,6 +25,7 @@ import {
   useTranslation,
 } from '@molecule/app-angular'
 import type {
+  AriaBoolean,
   FocusEventHandler,
   KeyboardEventHandler,
   KitFieldChangeEvent,
@@ -35,7 +36,7 @@ import { fieldLayout, getClassMap, isFieldChangeEvent } from '@molecule/app-ui'
 
 import type { HasElement } from '../utilities/element.js'
 import type { FormFieldContext } from '../utilities/form-field-context.js'
-import { fieldContext } from '../utilities/form-field-context.js'
+import { descriptionIds, fieldContext, FieldHostAria } from '../utilities/form-field-context.js'
 import { nextInstanceId } from '../utilities/ids.js'
 import { MolIconSvg, type ResolvedIcon, resolveIcon } from '../utilities/render-icon.js'
 import {
@@ -70,6 +71,8 @@ import { styleText } from '../utilities/style.js'
     'label',
     'error',
     'hint',
+    'externalDescription: aria-describedby',
+    'externalInvalid: aria-invalid',
     'leftElement',
     'rightElement',
     'clearable',
@@ -117,7 +120,9 @@ import { styleText } from '../utilities/style.js'
         [attr.placeholder]="placeholder"
         [disabled]="disabled"
         [attr.required]="required ? '' : null"
-        [attr.aria-invalid]="error || fieldContext()?.invalid ? 'true' : 'false'"
+        [attr.aria-invalid]="
+          error || fieldContext()?.invalid ? true : (externalInvalid ?? hostAria.invalid() ?? false)
+        "
         [attr.aria-describedby]="mergedDescribedBy()"
         [class]="classes()"
         [attr.style]="hostStyle()"
@@ -153,10 +158,10 @@ import { styleText } from '../utilities/style.js'
       </div>
     </div>
     @if (error) {
-      <p [attr.id]="inputId() + '-error'" [class]="cm().formError">{{ error }}</p>
+      <p [attr.id]="describedBy()" [class]="cm().formError">{{ error }}</p>
     }
     @if (hint && !error) {
-      <p [attr.id]="inputId() + '-hint'" [class]="cm().formHint">{{ hint }}</p>
+      <p [attr.id]="describedBy()" [class]="cm().formHint">{{ hint }}</p>
     }`,
 })
 export class Input implements AfterViewChecked, HasElement<HTMLInputElement> {
@@ -238,7 +243,7 @@ export class Input implements AfterViewChecked, HasElement<HTMLInputElement> {
   /** The right adornment inner span (React's ternary else branch). */
   @ViewChild('rightInner') rightInner?: ElementRef<HTMLSpanElement>
 
-  private readonly host = inject(ElementRef)
+  private readonly host: ElementRef<HTMLElement> = inject(ElementRef)
 
   /** Whether an adornment wrapper renders on each side (signals the class list reads). */
   private readonly hasLeft = signal(false)
@@ -249,7 +254,7 @@ export class Input implements AfterViewChecked, HasElement<HTMLInputElement> {
     usePlacement((hasContent) => this.syncAdornments(hasContent))
   }
 
-  /** The per-instance id used when the caller gives no `id` or `name` (React's `useId`). */
+  /** Stable fallback for label and feedback associations. */
   private readonly generatedId = nextInstanceId()
 
   /**
@@ -260,8 +265,11 @@ export class Input implements AfterViewChecked, HasElement<HTMLInputElement> {
   private readonly i18n = useTranslation()
 
   private movedRest = false
-  /** The `aria-describedby` the caller spread onto the host (React's rest). */
-  private restDescribedBy: string | null = null
+  /** Additional description ids supplied by the caller. */
+  externalDescription?: string | null
+  /** Validation state supplied by the caller when no local or enclosing field error is shown. */
+  externalInvalid?: AriaBoolean
+  protected readonly hostAria = new FieldHostAria()
   /** The `data-mol-id` a caller bound on the host (React spreads it onto the input). */
   private externalMolId: string | undefined
 
@@ -283,12 +291,13 @@ export class Input implements AfterViewChecked, HasElement<HTMLInputElement> {
   }
 
   /**
-   * The input id (`id`, `name`, or a stable generated id; the DOM normalizer
-   * renumbers generated ids in order of appearance, like React's `useId`).
+   * Uses the caller's id, the enclosing field's id, or this instance's fallback.
    * @returns The id value.
    */
   inputId(): string {
-    return this.id || this.fieldContext()?.id || this.name || this.generatedId
+    // A standalone control without label or feedback may be named by an external label.
+    const externalId = !this.label && !this.hint && !this.error ? this.name : undefined
+    return this.id || this.fieldContext()?.id || externalId || this.generatedId
   }
 
   /**
@@ -296,9 +305,8 @@ export class Input implements AfterViewChecked, HasElement<HTMLInputElement> {
    * @returns The id or null.
    */
   describedBy(): string | null {
-    if (this.error) return `${this.inputId()}-error`
-    if (this.hint) return `${this.inputId()}-hint`
-    return null
+    const id = this.fieldContext()?.id === this.inputId() ? this.generatedId : this.inputId()
+    return this.error ? `${id}-error` : this.hint ? `${id}-hint` : null
   }
 
   /**
@@ -306,7 +314,7 @@ export class Input implements AfterViewChecked, HasElement<HTMLInputElement> {
    * @returns The context, or null.
    */
   fieldContext(): FormFieldContext | null {
-    return fieldContext(this.host.nativeElement as HTMLElement)
+    return fieldContext(this.host.nativeElement)
   }
 
   /**
@@ -315,9 +323,11 @@ export class Input implements AfterViewChecked, HasElement<HTMLInputElement> {
    * @returns The attribute value, or null.
    */
   mergedDescribedBy(): string | null {
-    const target = this.fieldContext()?.describedBy
-    if (target) return [this.restDescribedBy, target].filter(Boolean).join(' ')
-    return this.restDescribedBy ?? this.describedBy()
+    return descriptionIds(
+      this.externalDescription ?? this.hostAria.description(),
+      this.describedBy(),
+      this.fieldContext()?.describedBy,
+    )
   }
 
   /**
@@ -433,10 +443,7 @@ export class Input implements AfterViewChecked, HasElement<HTMLInputElement> {
     // after-view-init), so the view queries are set here.
     const left = this.leftSlot?.nativeElement
     const right = this.rightSlot?.nativeElement
-    const inner =
-      this.rightInner?.nativeElement ??
-      (right ? (right.querySelector('span') as HTMLElement | null) : null) ??
-      undefined
+    const inner = this.rightInner?.nativeElement ?? right?.querySelector('span') ?? undefined
     const hasLeft = this.isGiven(this.leftElement) || hasContent(left)
     const hasRight = this.isGiven(this.rightElement) || hasContent(inner)
     this.hasLeft.set(hasLeft)
@@ -452,16 +459,16 @@ export class Input implements AfterViewChecked, HasElement<HTMLInputElement> {
    * value in step with the `value` input.
    */
   ngDoCheck(): void {
+    this.hostAria.read(this.host.nativeElement)
     // Registering this view against the locale: a switch marks it for check,
     // so this hook runs and the reapply below moves the caller's re-bound
     // rest attribute onto the input. Without the read, zoneless change
     // detection never re-checks this view — the parent's re-bound
     // `[attr.aria-label]` would land on the host and stay there.
     void this.i18n.locale()
-    const host = this.host.nativeElement as HTMLElement
+    const host = this.host.nativeElement
     const input = this.inputEl?.nativeElement ?? host.querySelector('input')
     if (!this.movedRest && input) {
-      this.restDescribedBy = host.getAttribute('aria-describedby')
       this.movedRest = true
       adoptHostDataMolId(
         host,
@@ -471,7 +478,7 @@ export class Input implements AfterViewChecked, HasElement<HTMLInputElement> {
         },
         () => this.molId(),
       )
-      moveRestAttributes(host, input)
+      moveRestAttributes(host, input, true)
     }
     // A caller's re-bound rest attribute (`[attr.aria-label]` following a
     // locale switch) lands back on the host; move it onto the input again.
@@ -483,7 +490,7 @@ export class Input implements AfterViewChecked, HasElement<HTMLInputElement> {
       },
       () => this.molId(),
     )
-    reapplyRestAttributes(host, input)
+    reapplyRestAttributes(host, input, { keepInvalid: true })
     // React's controlled input: the live value always follows the `value` prop
     // after a re-render (the binding sets the attribute; the property is only
     // moved by the browser on an uncontrolled edit).

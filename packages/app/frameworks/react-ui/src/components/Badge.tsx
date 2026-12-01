@@ -4,12 +4,12 @@
  * @module
  */
 
-import React, { forwardRef } from 'react'
+import { forwardRef } from 'react'
 
-import type { BadgeProps } from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
 import { Box, registerInline } from '@molecule/app-ui-react/elements'
 
+import type { BadgeProps } from '../types.js'
 import { rootProps } from '../utilities/rootProps.js'
 
 /**
@@ -49,7 +49,7 @@ export const Badge = forwardRef<HTMLSpanElement, BadgeProps>(
         data-testid={testId}
         {...rootProps(rest)}
       >
-        {children as React.ReactNode}
+        {children}
       </Box>
     )
   },

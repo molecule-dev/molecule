@@ -32,8 +32,19 @@
   }: TabsProps = $props()
 
   const cm = $derived(getClassMap())
-  let internalValue = $state(untrack(() => defaultValue || items[0]?.value))
-  const activeValue = $derived(value !== undefined ? value : internalValue)
+  let internalValue = $state(
+    untrack(() => defaultValue ?? items.find((item) => !item.disabled)?.value),
+  )
+  const firstEnabled = $derived(items.find((item) => !item.disabled)?.value)
+  const activeValue = $derived(
+    value ??
+      (items.some((item) => item.value === internalValue && !item.disabled)
+        ? internalValue
+        : firstEnabled),
+  )
+  const tabStop = $derived(
+    items.some((item) => item.value === activeValue && !item.disabled) ? activeValue : firstEnabled,
+  )
 
   // Per-instance id prefix: bare `tab-${value}` ids collided whenever two
   // Tabs instances on one page shared a tab value.
@@ -112,9 +123,11 @@
         type="button"
         role="tab"
         aria-selected={isActive}
-        aria-controls={isActive && !!item.content ? `${idBase}-tabpanel-${item.value}` : undefined}
+        aria-controls={isActive && item.content != null
+          ? `${idBase}-tabpanel-${item.value}`
+          : undefined}
         data-state={isActive ? 'active' : 'inactive'}
-        tabindex={isActive ? 0 : -1}
+        tabindex={item.value === tabStop ? 0 : -1}
         disabled={disabled || item.disabled}
         onclick={() => !disabled && !item.disabled && selectTab(item.value)}
         onkeydown={handleKeyDown}
@@ -125,7 +138,7 @@
       </button>
     {/each}
   </div>
-  {#if activeItem?.content}
+  {#if activeItem?.content != null}
     <div
       role="tabpanel"
       id={`${idBase}-tabpanel-${activeValue}`}

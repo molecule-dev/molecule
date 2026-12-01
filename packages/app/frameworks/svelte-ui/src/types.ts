@@ -23,6 +23,7 @@ import type {
   CheckboxProps as KitCheckboxProps,
   ColorVariant,
   ElementProps,
+  FlexProps as KitFlexProps,
   InputProps as KitInputProps,
   KeyboardEventHandler,
   KitFieldChangeEvent,
@@ -81,7 +82,19 @@ export type {
  * element. It is `null` while that element is not rendered (a closed Tooltip,
  * Dropdown or Modal).
  */
-export type WithElementRef<P, E extends Element = HTMLElement> = P & { ref?: E | null }
+export type WithElementRef<P, E extends Element = HTMLElement> = P &
+  Pick<ElementProps, 'aria-describedby' | 'aria-invalid' | 'aria-busy'> & {
+    ref?: E | null
+    onClick?: (event: MouseEvent) => void
+    onDoubleClick?: (event: MouseEvent) => void
+    onMouseEnter?: (event: MouseEvent) => void
+    onMouseLeave?: (event: MouseEvent) => void
+    onFocus?: (event: FocusEvent) => void
+    onBlur?: (event: FocusEvent) => void
+    onKeyDown?: (event: KeyboardEvent) => void
+    onKeyUp?: (event: KeyboardEvent) => void
+    onKeyPress?: (event: KeyboardEvent) => void
+  }
 
 /** One accordion entry. */
 export interface AccordionEntry {
@@ -106,7 +119,7 @@ export interface AccordionProps extends WithElementRef<object, HTMLDivElement> {
   /** Initially expanded value(s). */
   defaultValue?: string | string[]
   /** Called with the new expanded value(s). */
-  onChange?: (value: string & string[]) => void
+  onChange?: (value: string | string[]) => void
   /** Whether several items can be expanded at once. */
   multiple?: boolean
   /** Whether the last expanded item can collapse. */
@@ -270,7 +283,7 @@ export interface CardProps extends WithElementRef<object, HTMLDivElement> {
   /** Whether the card is an interactive button target. */
   interactive?: boolean
   /** Padding size. */
-  padding?: string
+  padding?: Size | 'none'
   /** Extra class names. */
   className?: string
   /** Inline styles. */
@@ -375,7 +388,7 @@ export interface CheckboxProps
   /** Explicit id. */
   id?: string
   /** Change handler (fires on the click-driven change, like React onChange). */
-  onChange?: (event: Event) => void
+  onChange?: (event: MouseEvent & { currentTarget: HTMLInputElement }) => void
   /** Any extra attributes forwarded to the input. */
   [key: string]: unknown
 }
@@ -441,7 +454,7 @@ export interface ContainerProps extends WithElementRef<object, HTMLDivElement> {
   /** Content. */
   children?: Snippet
   /** Max width preset. */
-  maxWidth?: string
+  maxWidth?: Size | '2xl' | 'full'
   /** Whether the container centers. */
   centered?: boolean
   /** Legacy horizontal padding prop (ignored). */
@@ -578,13 +591,13 @@ export interface FlexProps extends WithElementRef<object, HTMLDivElement> {
   /** Content. */
   children?: Snippet
   /** Flex direction. */
-  direction?: string
+  direction?: KitFlexProps['direction']
   /** Main-axis alignment. */
-  justify?: string
+  justify?: KitFlexProps['justify']
   /** Cross-axis alignment. */
-  align?: string
+  align?: KitFlexProps['align']
   /** Wrapping. */
-  wrap?: string
+  wrap?: KitFlexProps['wrap']
   /** Gap token or raw value. */
   gap?: number | string
   /** Extra class names. */
@@ -608,7 +621,7 @@ export interface FloatingInputProps extends WithElementRef<object, HTMLInputElem
   /** Controlled value. */
   value?: string
   /** Change handler (fires on input events, like React onChange). */
-  onChange?: (event: Event) => void
+  onChange?: (event: Event & { currentTarget: HTMLInputElement }) => void
   /** Receives the typed text on each input event. */
   onValueChange?: (value: string) => void
   /** Initial value for uncontrolled usage. */
@@ -634,7 +647,7 @@ export interface FormProps extends WithElementRef<object, HTMLFormElement> {
   /** data-testid. */
   testId?: string
   /** Native submit handler. */
-  onSubmit?: (event: Event) => void | Promise<void>
+  onSubmit?: (event: SubmitEvent & { currentTarget: HTMLFormElement }) => void | Promise<void>
   /** Native form action. */
   action?: string
   /** Native form method. */
@@ -739,7 +752,7 @@ export interface InputProps
   /** Whether a clear button renders when a value exists. */
   clearable?: boolean
   /** Called when the clear button is clicked. */
-  onClear?: () => void
+  onClear?: (event: MouseEvent) => void
   /** Accessible label of the clear button. */
   clearLabel?: string
   /** Extra class names. */
@@ -1404,7 +1417,7 @@ export interface SwitchProps
   /** Disables the switch. */
   disabled?: boolean
   /** Receives the native change event from the hidden checkbox. */
-  onChange?: (event: Event) => void
+  onChange?: (event: Event & { currentTarget: HTMLInputElement }) => void
   /** Click handler; can veto the toggle with preventDefault(). */
   onClick?: (event: MouseEvent) => void
   /** Any extra attributes forwarded to the button. */
@@ -1414,7 +1427,7 @@ export interface SwitchProps
 /** One table column. */
 export interface TableColumnSpec {
   /** Row field this column reads. */
-  key?: string
+  key: string
   /** Header cell content. */
   header?: Snippet | string
   /** Cell renderer: a snippet or a plain function, called with (value, row, index). */
@@ -1476,7 +1489,7 @@ export interface TabItem {
   /** Trigger label. */
   label?: Snippet | string
   /** Panel content. */
-  content?: Snippet | string
+  content?: Snippet | string | number
   /** Disables the trigger. */
   disabled?: boolean
   /** Trigger icon. */

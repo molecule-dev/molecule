@@ -7,10 +7,11 @@
 import { ChangeDetectionStrategy, Component, EventEmitter, Input, Output } from '@angular/core'
 
 import { useTranslation } from '@molecule/app-angular'
-import type { InputType, Size, UIClassMap } from '@molecule/app-ui'
-import { fieldLayout, getClassMap } from '@molecule/app-ui'
+import type { InputType, KitFieldChangeEvent, Size, UIClassMap } from '@molecule/app-ui'
+import { fieldLayout, getClassMap, isFieldChangeEvent } from '@molecule/app-ui'
 
 import { getIconSvg } from '../../utilities/icon-markup.js'
+import { nextInstanceId } from '../../utilities/ids.js'
 
 /**
  * Angular Input UI component with UIClassMap-driven styling.
@@ -19,6 +20,7 @@ import { getIconSvg } from '../../utilities/icon-markup.js'
   selector: 'mol-input',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '[attr.id]': 'null' },
   template: `
     <div [class]="field.root">
       @if (label) {
@@ -45,8 +47,8 @@ import { getIconSvg } from '../../utilities/icon-markup.js'
           [attr.minlength]="minLength"
           [attr.pattern]="pattern"
           [attr.autocomplete]="autoComplete"
-          (input)="handleInput.emit($event)"
-          (change)="handleChange.emit($event)"
+          (input)="emitFieldEvent(handleInput, $event)"
+          (change)="emitFieldEvent(handleChange, $event)"
           (focus)="handleFocus.emit($event)"
           (blur)="handleBlur.emit($event)"
         />
@@ -103,11 +105,18 @@ export class MoleculeInput {
   @Input() pattern?: string
   @Input() autoComplete?: string
 
-  @Output() handleInput = new EventEmitter<Event>()
-  @Output() handleChange = new EventEmitter<Event>()
+  private readonly generatedId = nextInstanceId()
+
+  @Output() handleInput = new EventEmitter<Event & KitFieldChangeEvent>()
+  @Output() handleChange = new EventEmitter<Event & KitFieldChangeEvent>()
   @Output() handleFocus = new EventEmitter<FocusEvent>()
   @Output() handleBlur = new EventEmitter<FocusEvent>()
   @Output() handleClear = new EventEmitter<void>()
+
+  /** Delivers the native event while its field targets are available. */
+  emitFieldEvent(output: EventEmitter<Event & KitFieldChangeEvent>, event: Event): void {
+    if (isFieldChangeEvent(event)) output.emit(event)
+  }
 
   /**
    * Reactive translation, read in the injection context. Its `t` reads the
@@ -159,10 +168,10 @@ export class MoleculeInput {
 
   /**
    * Resolves the input element ID.
-   * @returns The resolved ID from the id or name input.
+   * @returns The explicit id or this instance's stable fallback.
    */
   get inputId(): string {
-    return this.id || this.name || ''
+    return this.id || this.generatedId
   }
 
   /**

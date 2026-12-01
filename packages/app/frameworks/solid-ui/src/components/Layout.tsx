@@ -6,7 +6,7 @@
 
 import { splitProps } from 'solid-js'
 
-import type { Size, SpacerProps } from '@molecule/app-ui'
+import type { SpacerProps } from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
 
 import type { ContainerProps, FlexProps, GridProps } from '../types.js'
@@ -39,7 +39,7 @@ export const Container = withDisplayName<WithRef<ContainerProps, HTMLDivElement>
   const containerClasses = (): string =>
     cm.cn(
       cm.container({
-        size: (local.maxWidth ?? 'lg') as 'sm' | 'md' | 'lg' | 'xl' | '2xl' | 'full',
+        size: local.maxWidth ?? 'lg',
       }),
       (local.centered ?? true) && cm.mxAuto,
       local.className,
@@ -91,13 +91,10 @@ export const Flex = withDisplayName<WithRef<FlexProps, HTMLDivElement>>((props) 
     cm.cn(
       cm.flex({
         direction: cmDirection(),
-        align: local.align as FlexProps['align'],
-        justify: local.justify as FlexProps['justify'],
-        wrap: local.wrap as FlexProps['wrap'],
-        gap:
-          typeof local.gap === 'string' && (GAP_SIZES as readonly string[]).includes(local.gap)
-            ? (local.gap as 'none' | 'xs' | 'sm' | 'md' | 'lg' | 'xl')
-            : undefined,
+        align: local.align,
+        justify: local.justify,
+        wrap: local.wrap,
+        gap: GAP_SIZES.find((size) => size === local.gap),
       }),
       local.className,
     )
@@ -106,7 +103,7 @@ export const Flex = withDisplayName<WithRef<FlexProps, HTMLDivElement>>((props) 
   const gapStyle = (): Record<string, string | number> | undefined =>
     typeof local.gap === 'number'
       ? { gap: local.gap }
-      : typeof local.gap === 'string' && !(GAP_SIZES as readonly string[]).includes(local.gap)
+      : typeof local.gap === 'string' && !GAP_SIZES.some((size) => size === local.gap)
         ? { gap: local.gap }
         : undefined
 
@@ -150,10 +147,7 @@ export const Grid = withDisplayName<WithRef<GridProps, HTMLDivElement>>((props) 
     cm.cn(
       cm.grid({
         cols: typeof local.columns === 'number' ? local.columns : undefined,
-        gap:
-          typeof local.gap === 'string' && (GAP_SIZES as readonly string[]).includes(local.gap)
-            ? (local.gap as 'none' | 'xs' | 'sm' | 'md' | 'lg' | 'xl')
-            : undefined,
+        gap: GAP_SIZES.find((size) => size === local.gap),
       }),
       local.className,
     )
@@ -166,7 +160,7 @@ export const Grid = withDisplayName<WithRef<GridProps, HTMLDivElement>>((props) 
     if (typeof local.rows === 'string') own.gridTemplateRows = local.rows
     if (
       typeof local.gap === 'number' ||
-      (typeof local.gap === 'string' && !(GAP_SIZES as readonly string[]).includes(local.gap))
+      (typeof local.gap === 'string' && !GAP_SIZES.some((size) => size === local.gap))
     )
       own.gap = local.gap
     if (typeof local.columnGap === 'number' || typeof local.columnGap === 'string')
@@ -199,13 +193,13 @@ export const Spacer = withDisplayName<WithRef<SpacerProps, HTMLDivElement>>((pro
   const cm = getClassMap()
   const size = (): string | number => local.size ?? 'md'
 
-  const isNamedSize = (): boolean =>
-    typeof size() === 'string' && (SPACER_SIZES as readonly string[]).includes(size() as string)
+  const namedSize = (): (typeof SPACER_SIZES)[number] | undefined =>
+    SPACER_SIZES.find((token) => token === size())
 
   const spacerClasses = (): string =>
     cm.cn(
-      isNamedSize()
-        ? cm.spacer({ size: size() as Size, horizontal: !!local.horizontal })
+      namedSize()
+        ? cm.spacer({ size: namedSize(), horizontal: !!local.horizontal })
         : local.horizontal
           ? cm.displayInlineBlock
           : cm.displayBlock,
@@ -217,7 +211,7 @@ export const Spacer = withDisplayName<WithRef<SpacerProps, HTMLDivElement>>((pro
     if (typeof s === 'number') {
       return local.horizontal ? { width: s, height: '1px' } : { height: s, width: '1px' }
     }
-    if (typeof s === 'string' && !isNamedSize()) {
+    if (typeof s === 'string' && !namedSize()) {
       return local.horizontal ? { width: s } : { height: s }
     }
     return undefined

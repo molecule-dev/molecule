@@ -13,7 +13,6 @@ import {
   useSyncExternalStore,
 } from 'react'
 import {
-  AccessibilityInfo,
   Modal,
   Platform,
   Pressable,
@@ -28,8 +27,9 @@ import type { OverlayLayer, OverlayPlatform, ToastMessageProps } from '@molecule
 import { type ElementHandle, getClassMap, type OverlayTarget } from '@molecule/app-ui'
 
 import { Box } from '../elements/Box.js'
-import { createLabelDirectory, FormLabels, labelText, useLabelText } from '../elements/labels.js'
+import { createLabelDirectory, FormLabels, useLabelText } from '../elements/labels.js'
 import { OutsidePressScope, useOutsidePressRoot } from '../elements/outsidePress.js'
+import { useAnnouncement } from './announcement.js'
 import { NativeFocus } from './focus.js'
 import { layoutChanged } from './layout.js'
 import { useNativePosition } from './position.js'
@@ -264,29 +264,7 @@ export const focusStaysWithin: OverlayPlatform['focusStaysWithin'] = () => false
 /** Announces one message via the stock platform API, using the effective live attributes. */
 export const ToastMessage = forwardRef<ElementHandle, Omit<ToastMessageProps, 'ref'>>(
   function ToastMessage({ spokenContent, 'aria-live': live, ...props }, ref) {
-    const [announcement] = useState(() => ({ text: '', announced: false }))
-    const text = props['aria-label'] ?? labelText(spokenContent)
-    const urgency =
-      live ??
-      (props.role === 'alert'
-        ? 'assertive'
-        : props.role === 'status' || props.role === 'log'
-          ? 'polite'
-          : 'off')
-    const hidden = props.hidden || props['aria-hidden'] === true || props['aria-hidden'] === 'true'
-    useEffect(() => {
-      if (announcement.text !== text) {
-        announcement.text = text
-        announcement.announced = false
-      }
-      if (!text || hidden || urgency === 'off' || announcement.announced) return
-      announcement.announced = true
-      if (Platform.OS === 'ios') {
-        AccessibilityInfo.announceForAccessibilityWithOptions(text, { queue: urgency === 'polite' })
-      } else {
-        AccessibilityInfo.announceForAccessibility(text)
-      }
-    }, [announcement, text, urgency, hidden])
+    useAnnouncement(spokenContent, { ...props, 'aria-live': live })
     return <Box as="div" {...props} ref={ref} />
   },
 )

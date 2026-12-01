@@ -19,12 +19,24 @@
 import type { JSX } from 'solid-js'
 import { describe, expect, expectTypeOf, it } from 'vitest'
 
-import type { FormProps as CoreFormProps } from '@molecule/app-ui'
+import type { ContainerClassOptions, FormProps as CoreFormProps } from '@molecule/app-ui'
 
 import type { ReactFormProps, SolidFormProps } from '../components/Form.jsx'
 import { Form } from '../components/Form.jsx'
-import type { FormProps } from '../types.js'
+import type { AlertProps, ContainerProps, FormProps, InputProps, ModalProps } from '../types.js'
 import type { WithRef } from '../utilities/dom.js'
+
+it('accepts the widths supported by the ClassMap container recipe', () => {
+  expectTypeOf<ContainerProps['maxWidth']>().toEqualTypeOf<ContainerClassOptions['size']>()
+})
+
+describe('DOM callback payloads', () => {
+  it('exposes native clicks and allows a keyboard dismissal without a click', () => {
+    expectTypeOf<Parameters<NonNullable<AlertProps['onDismiss']>>>().toEqualTypeOf<[MouseEvent]>()
+    expectTypeOf<Parameters<NonNullable<InputProps['onClear']>>>().toEqualTypeOf<[MouseEvent]>()
+    expectTypeOf<Parameters<ModalProps['onClose']>>().toEqualTypeOf<[MouseEvent?]>()
+  })
+})
 
 describe('form props types', () => {
   it('makes ReactFormProps and SolidFormProps one shape, so neither can drift', () => {

@@ -8,6 +8,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vitest'
+import type * as Vue from 'vue'
 
 import type * as OverlayDom from '@molecule/app-overlay-dom'
 import type { OverlayLayerOptions, OverlayTarget } from '@molecule/app-ui'
@@ -130,12 +131,15 @@ const mockDefineComponent = vi.fn((opts: Record<string, unknown>) => {
 let mockUseIdCounter = 0
 
 vi.mock('vue', async () => {
-  const actual = await vi.importActual<Record<string, unknown>>('vue')
+  const actual = await vi.importActual<typeof Vue>('vue')
   return {
     // A pure helper that needs no component instance: the real one merges the props these suites read.
     mergeProps: actual.mergeProps,
+    normalizeClass: actual.normalizeClass,
+    normalizeStyle: actual.normalizeStyle,
     // `toChildArray` reads vnode kinds: the real predicates see the mocked tree as plain objects.
     isVNode: actual.isVNode,
+    cloneVNode: actual.cloneVNode,
     Comment: actual.Comment,
     Text: actual.Text,
     defineComponent: (opts: Record<string, unknown>) => mockDefineComponent(opts),
@@ -527,7 +531,7 @@ describe('Button component', () => {
 
   it('should emit click events', async () => {
     const { Button } = await import('../components/Button.js')
-    expect(Button.emits).toContain('click')
+    expect(eventNames(Button.emits)).toContain('click')
   })
 
   it('should have a setup function', async () => {
@@ -1119,7 +1123,7 @@ describe('Select component', () => {
     expect(labelCall![1].for).toBe(selectId)
   })
 
-  it('setup should prefer id and name for the select id', async () => {
+  it('keeps bare named selects addressable and respects an explicit id', async () => {
     const { Select } = await import('../components/Select.js')
     const mockEmit = vi.fn()
 
@@ -1129,6 +1133,7 @@ describe('Select component', () => {
     )
     renderFn()
     const selectCall = mockH.mock.calls.find((call) => call[0] === 'select')
+    expect(selectCall![1].name).toBe('plan')
     expect(selectCall![1].id).toBe('plan')
 
     const renderFn2 = (Select.setup as (...args: unknown[]) => (...args: unknown[]) => unknown)(
@@ -1454,7 +1459,7 @@ describe('RadioGroup component', () => {
 
   it('should emit change', async () => {
     const { RadioGroup } = await import('../components/RadioGroup.js')
-    expect(RadioGroup.emits).toContain('change')
+    expect(eventNames(RadioGroup.emits)).toContain('change')
   })
 
   it('should render with role radiogroup', async () => {
@@ -1519,15 +1524,16 @@ describe('RadioGroup component', () => {
     renderFn()
     const inputCalls = mockH.mock.calls.filter((call) => call[0] === 'input')
     expect(inputCalls).toHaveLength(2)
-    const handleChange = inputCalls[1]![1].onChange as (event: unknown) => void
-
-    // The second input's handler; the fake target reports the radios Vue
-    // would find from `closest('[role="radiogroup"]')`.
+    const handleChange = inputCalls[1]![1].onChange!
     const radios = [
       { value: 'a', checked: true },
       { value: 'b', checked: true },
     ]
-    handleChange({ target: { closest: () => ({ querySelectorAll: () => radios }) } })
+    const rootRef = mockH.mock.calls.at(-1)![1].ref
+    if (!rootRef || typeof rootRef !== 'object' || !('value' in rootRef))
+      throw new Error('Missing group ref')
+    rootRef.value = { querySelectorAll: () => radios }
+    handleChange({ type: 'change', target: radios[1] })
     expect(mockEmit).toHaveBeenCalledWith('change', 'b')
     // Controlled restore: every radio returns to the rendered `value` prop.
     expect(radios[0]!.checked).toBe(true)
@@ -1850,7 +1856,7 @@ describe('Alert component', () => {
 
   it('should emit dismiss event', async () => {
     const { Alert } = await import('../components/Alert.js')
-    expect(Alert.emits).toContain('dismiss')
+    expect(eventNames(Alert.emits)).toContain('dismiss')
   })
 
   it('should render with role alert', async () => {
@@ -2028,7 +2034,7 @@ describe('Card components', () => {
 
   it('should emit click events', async () => {
     const { Card } = await import('../components/Card.js')
-    expect(Card.emits).toContain('click')
+    expect(eventNames(Card.emits)).toContain('click')
   })
 
   it('should define CardHeader', async () => {
@@ -2719,7 +2725,7 @@ describe('Modal component', () => {
 
   it('should emit close event', async () => {
     const { Modal } = await import('../components/Modal.js')
-    expect(Modal.emits).toContain('close')
+    expect(eventNames(Modal.emits)).toContain('close')
   })
 
   const modalBaseProps = {
@@ -2915,7 +2921,7 @@ describe('Toast components', () => {
 
   it('Toast should emit dismiss', async () => {
     const { Toast } = await import('../components/Toast.js')
-    expect(Toast.emits).toContain('dismiss')
+    expect(eventNames(Toast.emits)).toContain('dismiss')
   })
 
   it('should define ToastContainer with correct name', async () => {
@@ -3184,7 +3190,7 @@ describe('Form components', () => {
     expect(labelCall![1].class).toBe('label-classes required-false label-block')
     expect(labelCall![2]).toBe('Email address')
     const hintCall = mockH.mock.calls.find(
-      (call) => call[0] === 'p' && call[1]?.id === 'email-hint',
+      (call) => call[0] === 'p' && String(call[1]?.id).endsWith('-hint'),
     )
     expect(hintCall).toBeDefined()
     expect(hintCall![1].class).toBe('form-hint-classes')
@@ -3200,10 +3206,10 @@ describe('Form components', () => {
     })
     render()
     expect(
-      mockH.mock.calls.find((call) => call[0] === 'p' && call[1]?.id === 'email-hint'),
+      mockH.mock.calls.find((call) => call[0] === 'p' && String(call[1]?.id).endsWith('-hint')),
     ).toBeUndefined()
     const errorCall = mockH.mock.calls.find(
-      (call) => call[0] === 'p' && call[1]?.id === 'email-error',
+      (call) => call[0] === 'p' && String(call[1]?.id).endsWith('-error'),
     )
     expect(errorCall).toBeDefined()
     expect(errorCall![1].class).toBe('form-error-classes')
@@ -3507,7 +3513,7 @@ describe('Tabs component', () => {
 
   it('should emit change (React onChange)', async () => {
     const { Tabs } = await import('../components/Tabs.js')
-    expect(Tabs.emits).toContain('change')
+    expect(eventNames(Tabs.emits)).toContain('change')
   })
 
   it('should render the first item as the active tab by default', async () => {
@@ -3531,13 +3537,14 @@ describe('Tabs component', () => {
 
     const buttons = lastTabButtons()
     const panel = lastPanel()!
-    expect(String(buttons[0].id)).toMatch(/^mol-tabs-\d+-tab-account$/)
-    expect(String(buttons[1].id)).toMatch(/^mol-tabs-\d+-tab-profile$/)
+    expect(buttons[0].id).not.toBe(buttons[1].id)
     // Only the tab whose panel is rendered (the active one, when its item has
     // content) names it; the other tabs carry no aria-controls.
-    expect(buttons[0]['aria-controls']).toBe(String(buttons[0].id).replace(/-tab-/, '-tabpanel-'))
+    expect(buttons[0]['aria-controls']).toBe(panel.id)
     expect(buttons[1]['aria-controls']).toBeUndefined()
-    expect(panel.id).toMatch(/^mol-tabs-\d+-tabpanel-account$/)
+    expect(panel['aria-labelledby']).toBe(buttons[0].id)
+    await renderTabs({ items: ITEMS })
+    expect(lastPanel()!.id).not.toBe(panel.id)
   })
 
   it('should select the defaultValue tab', async () => {
@@ -3759,9 +3766,10 @@ describe('Table component', () => {
     attrs: Record<string, unknown> = {},
   ) => {
     const { Table } = await import('../components/Table.js')
+    const { onSort, onRowClick, ...rest } = attrs
     const renderFn = (Table.setup as (...args: unknown[]) => (...args: unknown[]) => unknown)(
-      props,
-      { attrs, slots: {} },
+      { ...props, onSort, onRowClick },
+      { attrs: rest, slots: {} },
     )
     renderFn()
     return { renderFn }
@@ -3820,9 +3828,10 @@ describe('Table component', () => {
     expect(props.hoverable.default).toBe(true)
   })
 
-  it('should declare no emits: onSort and onRowClick are attrs (React props)', async () => {
+  it('declares typed callback props for table sorting and row clicks', async () => {
     const { Table } = await import('../components/Table.js')
-    expect(Table.emits).toBeUndefined()
+    expect(Table.props).toHaveProperty('onSort')
+    expect(Table.props).toHaveProperty('onRowClick')
   })
 
   it('should render the wrapper, table, header and body', async () => {
@@ -4251,8 +4260,9 @@ describe('Tooltip component', () => {
   })
 
   it('injects aria-describedby on a single-element trigger while visible', async () => {
+    const { h, isVNode } = await vi.importActual<typeof Vue>('vue')
     await renderTooltip({ content: 'Hi', placement: 'top', delay: 0 }, [
-      mockH('button', { type: 'button' }, 'Hover me'),
+      h('button', { type: 'button', 'aria-describedby': 'help' }, 'Hover me'),
     ])
     renderCurrent()
     const buttonBefore = mockH.mock.calls.filter((call) => call[0] === 'button')
@@ -4260,13 +4270,11 @@ describe('Tooltip component', () => {
 
     showTooltip()
     renderCurrent()
-    const cloned = mockH.mock.calls.find(
-      (call) => call[0] === 'button' && call[1]?.['aria-describedby'],
-    )
-    expect(cloned).toBeDefined()
-    expect(cloned![1].type).toBe('button')
+    const cloned = mockH.mock.calls.findLast((call) => call[1]?.class === 'tooltip-trigger')?.[2]
+    if (!isVNode(cloned)) throw new Error('Expected the cloned trigger')
+    expect(cloned.props?.type).toBe('button')
     const tooltipCall = mockH.mock.calls.find((call) => call[1]?.role === 'tooltip')
-    expect(cloned![1]['aria-describedby']).toBe(tooltipCall![1].id)
+    expect(cloned.props?.['aria-describedby']).toBe(`help ${tooltipCall![1].id}`)
   })
 
   it('does not inject aria-describedby for a text trigger', async () => {
@@ -4329,7 +4337,7 @@ describe('Accordion component', () => {
 
   it('should emit change (React onChange)', async () => {
     const { Accordion } = await import('../components/Accordion.js')
-    expect(Accordion.emits).toContain('change')
+    expect(eventNames(Accordion.emits)).toContain('change')
   })
 })
 
@@ -4413,7 +4421,7 @@ describe('Pagination component', () => {
 
   it('should emit change', async () => {
     const { Pagination } = await import('../components/Pagination.js')
-    expect(Pagination.emits).toContain('change')
+    expect(eventNames(Pagination.emits)).toContain('change')
   })
 })
 
@@ -4455,8 +4463,8 @@ describe('Dropdown components', () => {
 
   it('should emit select and openChange', async () => {
     const { Dropdown } = await import('../components/Dropdown.js')
-    expect(Dropdown.emits).toContain('select')
-    expect(Dropdown.emits).toContain('openChange')
+    expect(eventNames(Dropdown.emits)).toContain('select')
+    expect(eventNames(Dropdown.emits)).toContain('openChange')
   })
 
   it('should define DropdownLabel with correct name', async () => {
@@ -4498,7 +4506,7 @@ describe('Layout components', () => {
       expect(props).toHaveProperty('className')
       expect(props).toHaveProperty('style')
       expect(props).toHaveProperty('testId')
-      expect(Container.emits).toContain('click')
+      expect(eventNames(Container.emits)).toContain('click')
     })
 
     it('should render container classes for standard sizes', async () => {
@@ -5241,7 +5249,7 @@ describe('OptimisticToggleButton component', () => {
     expect(props).toHaveProperty('size')
     expect(props).toHaveProperty('fullWidth')
     expect(props).toHaveProperty('disabled')
-    expect(OptimisticToggleButton.emits).toContain('error')
+    expect(eventNames(OptimisticToggleButton.emits)).toContain('error')
   })
 
   it('should require the server value', async () => {
@@ -6128,8 +6136,8 @@ describe('ConfirmDialog component', () => {
 
   it('should emit close and confirm', async () => {
     const { ConfirmDialog } = await import('../components/ConfirmDialog.js')
-    expect(ConfirmDialog.emits).toContain('close')
-    expect(ConfirmDialog.emits).toContain('confirm')
+    expect(eventNames(ConfirmDialog.emits)).toContain('close')
+    expect(eventNames(ConfirmDialog.emits)).toContain('confirm')
   })
 
   it('should forward open to Modal and emit close/confirm from the footer buttons', async () => {
@@ -6198,7 +6206,7 @@ describe('PromptDialog component', () => {
 
   it('should emit close only', async () => {
     const { PromptDialog } = await import('../components/PromptDialog.js')
-    expect(PromptDialog.emits).toEqual(['close'])
+    expect(eventNames(PromptDialog.emits)).toEqual(['close'])
   })
 
   it('should submit the typed value and close once the promise resolves', async () => {
@@ -6911,7 +6919,7 @@ describe('AuthGuard component', () => {
     expect(props.loadingKey.default).toBe('common.loading')
     expect(props.loadingDefault.default).toBe('Loading...')
     expect(props.loginPath.default).toBe('/login')
-    expect(AuthGuard.emits).toContain('authenticated')
+    expect(eventNames(AuthGuard.emits)).toContain('authenticated')
   })
 
   it('should render the default loading tag while the session is undecided', async () => {

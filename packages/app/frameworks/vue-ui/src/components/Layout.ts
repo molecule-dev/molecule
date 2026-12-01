@@ -6,9 +6,10 @@
 
 import { defineComponent, h, type PropType } from 'vue'
 
-import type { ContainerProps, FlexProps, GridProps, Size, SpacerProps } from '@molecule/app-ui'
+import type { FlexProps, GridProps, Size, SpacerProps } from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
 
+import type { ContainerProps } from '../types.js'
 import { classOf, restAttrs, styleOf } from '../utilities/attrs.js'
 import { useElementRef } from '../utilities/elementRef.js'
 import { setDisplayName } from './displayName.js'
@@ -18,25 +19,6 @@ const GAP_TOKENS = ['none', 'xs', 'sm', 'md', 'lg', 'xl'] as const
 
 /** The spacer size tokens the ClassMap accepts. */
 const SIZE_TOKENS = ['xs', 'sm', 'md', 'lg', 'xl'] as const
-
-/**
- * Merges an incoming style value with computed declarations the way React's
- * `{...style, ...computed}` object spread does.
- *
- * @param base - The incoming style prop value (object, string or array).
- * @param extra - The computed declarations, which win over `base`.
- * @returns The style value for `h()`, or `undefined` when neither is set.
- */
-function mergeStyles(
-  base: unknown,
-  extra: Record<string, string | undefined> | undefined,
-): unknown {
-  if (extra === undefined) return base
-  if (base === undefined || base === null) return extra
-  if (typeof base === 'string') return [base, extra]
-  if (Array.isArray(base)) return [...base, extra]
-  return { ...(base as Record<string, unknown>), ...extra }
-}
 
 /**
  * Map component direction values ('column'/'column-reverse') to ClassMap
@@ -67,7 +49,7 @@ export const Container = defineComponent({
   inheritAttrs: false,
   props: {
     maxWidth: {
-      type: String as PropType<'sm' | 'md' | 'lg' | 'xl' | '2xl' | 'full' | string>,
+      type: String as PropType<ContainerProps['maxWidth']>,
       default: 'lg',
     },
     centered: {
@@ -79,14 +61,14 @@ export const Container = defineComponent({
     style: [String, Object] as PropType<ContainerProps['style']>,
     testId: String,
   },
-  emits: ['click'],
+  emits: { click: (_event: MouseEvent) => true },
   setup(props, { attrs, slots, emit, expose }) {
     const cm = getClassMap()
     const element = useElementRef<HTMLDivElement>(expose)
 
     return () => {
       const containerClasses = cm.cn(
-        cm.container({ size: props.maxWidth as 'sm' | 'md' | 'lg' | 'xl' | '2xl' | 'full' }),
+        cm.container({ size: props.maxWidth }),
         props.centered && cm.mxAuto,
         ...classOf(props.className, attrs),
       )
@@ -140,10 +122,7 @@ export const Flex = defineComponent({
       const cmDirection = toFlexDirection(props.direction)
 
       // Map gap to classMap accepted values
-      const cmGap =
-        typeof props.gap === 'string' && (GAP_TOKENS as readonly string[]).includes(props.gap)
-          ? (props.gap as (typeof GAP_TOKENS)[number])
-          : undefined
+      const cmGap = GAP_TOKENS.find((token) => token === props.gap)
 
       const flexClasses = cm.cn(
         cm.flex({
@@ -161,7 +140,7 @@ export const Flex = defineComponent({
       const gapStyle =
         typeof props.gap === 'number'
           ? { gap: `${props.gap}px` }
-          : typeof props.gap === 'string' && !(GAP_TOKENS as readonly string[]).includes(props.gap)
+          : typeof props.gap === 'string' && cmGap === undefined
             ? { gap: props.gap }
             : undefined
 
@@ -170,7 +149,7 @@ export const Flex = defineComponent({
         {
           ref: element,
           class: flexClasses,
-          style: mergeStyles(styleOf(props.style, attrs), gapStyle),
+          style: styleOf(props.style, attrs, gapStyle),
           'data-testid': props.testId,
           // Every element prop (role, tabIndex, onClick, onKeyDown…) is forwarded
           // as given, the way Grid and Container forward theirs: a Flex is a plain
@@ -206,17 +185,14 @@ export const Grid = defineComponent({
     style: [String, Object] as PropType<GridProps['style']>,
     testId: String,
   },
-  emits: ['click'],
+  emits: { click: (_event: MouseEvent) => true },
   setup(props, { attrs, slots, emit, expose }) {
     const cm = getClassMap()
     const element = useElementRef<HTMLDivElement>(expose)
 
     return () => {
       const cmCols = typeof props.columns === 'number' ? props.columns : undefined
-      const cmGap =
-        typeof props.gap === 'string' && (GAP_TOKENS as readonly string[]).includes(props.gap)
-          ? (props.gap as (typeof GAP_TOKENS)[number])
-          : undefined
+      const cmGap = GAP_TOKENS.find((token) => token === props.gap)
 
       const gridClasses = cm.cn(
         cm.grid({ cols: cmCols, gap: cmGap }),
@@ -230,11 +206,7 @@ export const Grid = defineComponent({
       if (typeof props.columns === 'string') gridStyle.gridTemplateColumns = props.columns
       if (typeof props.rows === 'string') gridStyle.gridTemplateRows = props.rows
       if (typeof props.gap === 'number') gridStyle.gap = `${props.gap}px`
-      else if (
-        typeof props.gap === 'string' &&
-        !(GAP_TOKENS as readonly string[]).includes(props.gap)
-      )
-        gridStyle.gap = props.gap
+      else if (typeof props.gap === 'string' && cmGap === undefined) gridStyle.gap = props.gap
       if (typeof props.columnGap === 'number') gridStyle.columnGap = `${props.columnGap}px`
       else if (typeof props.columnGap === 'string') gridStyle.columnGap = props.columnGap
       if (typeof props.rowGap === 'number') gridStyle.rowGap = `${props.rowGap}px`
@@ -245,7 +217,7 @@ export const Grid = defineComponent({
         {
           ref: element,
           class: gridClasses,
-          style: mergeStyles(styleOf(props.style, attrs), gridStyle),
+          style: styleOf(props.style, attrs, gridStyle),
           'data-testid': props.testId,
           onClick: (event: MouseEvent) => emit('click', event),
           ...restAttrs(attrs),
@@ -278,18 +250,17 @@ export const Spacer = defineComponent({
     style: [String, Object] as PropType<SpacerProps['style']>,
     testId: String,
   },
-  emits: ['click'],
+  emits: { click: (_event: MouseEvent) => true },
   setup(props, { attrs, emit, expose }) {
     const cm = getClassMap()
     const element = useElementRef<HTMLDivElement>(expose)
 
     return () => {
-      const isNamedSize =
-        typeof props.size === 'string' && (SIZE_TOKENS as readonly string[]).includes(props.size)
+      const namedSize = SIZE_TOKENS.find((token) => token === props.size)
 
       const spacerClasses = cm.cn(
-        isNamedSize
-          ? cm.spacer({ size: props.size as Size, horizontal: !!props.horizontal })
+        namedSize
+          ? cm.spacer({ size: namedSize, horizontal: !!props.horizontal })
           : props.horizontal
             ? cm.displayInlineBlock
             : cm.displayBlock,
@@ -301,7 +272,7 @@ export const Spacer = defineComponent({
           ? props.horizontal
             ? { width: `${props.size}px`, height: '1px' }
             : { height: `${props.size}px`, width: '1px' }
-          : typeof props.size === 'string' && !isNamedSize
+          : typeof props.size === 'string' && !namedSize
             ? props.horizontal
               ? { width: props.size }
               : { height: props.size }
@@ -310,7 +281,7 @@ export const Spacer = defineComponent({
       return h('div', {
         ref: element,
         class: spacerClasses,
-        style: mergeStyles(styleOf(props.style, attrs), sizeStyle),
+        style: styleOf(props.style, attrs, sizeStyle),
         'data-testid': props.testId,
         onClick: (event: MouseEvent) => emit('click', event),
         ...restAttrs(attrs),

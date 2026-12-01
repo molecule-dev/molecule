@@ -20,7 +20,7 @@ import { resolveNode, useTranslation } from '@molecule/app-solid'
 import { getClassMap } from '@molecule/app-ui'
 
 import type { FormFieldProps, FormProps } from '../types.js'
-import { reactDomProps, toStyleProps, type WithRef } from '../utilities/dom.js'
+import { fieldDescription, reactDomProps, toStyleProps, type WithRef } from '../utilities/dom.js'
 import { withDisplayName } from './displayName.js'
 import { formSubmitErrorMessages } from './formSubmitError.js'
 
@@ -208,9 +208,8 @@ export const FormField = withDisplayName<WithRef<FormFieldProps, HTMLDivElement>
   // and so they never collide across multiple id-less FormFields on the
   // same page (same class of bug fixed inside Input/Select/Textarea).
   const generatedId = createUniqueId()
-  const fieldId = (): string => local.name || generatedId
-  const errorId = (): string => `${fieldId()}-error`
-  const hintId = (): string => `${fieldId()}-hint`
+  const errorId = (): string => `${generatedId}-field-error`
+  const hintId = (): string => `${generatedId}-field-hint`
 
   // The children as they render now. `children` resolves them once per change,
   // so the nodes are kept between reads, and it follows children that change (a
@@ -225,63 +224,76 @@ export const FormField = withDisplayName<WithRef<FormFieldProps, HTMLDivElement>
   // The child's own id wins over the field id (React reads it from the
   // child's props at render time; here it is read from the mounted control).
   const [childId, setChildId] = createSignal<string | undefined>(undefined)
-  const labelFor = (): string => childId() || fieldId()
+  const labelFor = (): string => childId() || local.name || generatedId
 
   const describedBy = (): string | undefined =>
     local.error ? errorId() : local.hint ? hintId() : undefined
 
-  let wrapperRef: HTMLDivElement | undefined
-  let originalDescribedBy: string | null | undefined
-  let injectedInvalid = false
-
-  // Inject id / aria-describedby / aria-invalid onto the single child's
-  // form control after it mounts (React clones these into the child's
-  // props; a Solid child is already composed, so the rendered control —
-  // the child element itself, or its first input/textarea/select — carries
-  // them instead).
   createEffect(() => {
-    void local.error
-    void local.hint
-    const target = describedBy()
     const child = singleChild()
-    if (!child || !wrapperRef) {
-      // No single child (any more): the label points at the field id, as React's does.
+    const control = child?.querySelector('input, textarea, select') ?? child
+    if (!control) {
       setChildId(undefined)
       return
     }
-    const root =
-      wrapperRef.querySelector('input, textarea, select') ??
-      ((): Element | null => {
-        // No form control inside: the child element itself (React would
-        // have cloned onto whatever the child was).
-        const skip = ['P', 'LABEL']
-        for (const el of Array.from(wrapperRef.children)) {
-          if (!skip.includes(el.tagName)) return el
-        }
-        return null
-      })()
-    if (!root) return
-    if (originalDescribedBy === undefined)
-      originalDescribedBy = root.getAttribute('aria-describedby')
-    root.setAttribute('id', root.id || fieldId())
-    setChildId(root.id)
-    const next = [originalDescribedBy, target].filter(Boolean).join(' ')
-    if (next) root.setAttribute('aria-describedby', next)
-    else if (originalDescribedBy === null) root.removeAttribute('aria-describedby')
-    if (local.error) {
-      root.setAttribute('aria-invalid', 'true')
-      injectedInvalid = true
-    } else if (injectedInvalid) {
-      root.removeAttribute('aria-invalid')
-      injectedInvalid = false
+
+    const message = describedBy()
+    const invalid = !!local.error
+    let originalId = control.id
+    let originalDescription = control.getAttribute('aria-describedby')
+    let originalInvalid = control.getAttribute('aria-invalid')
+    let id = originalId
+    let description = originalDescription
+    let invalidState = originalInvalid
+
+    // A child's own bindings may write these attributes without replacing its DOM node.
+    // Reconcile just this control and preserve the child's latest values on cleanup.
+    const sync = (): void => {
+      if (control.id !== id) originalId = control.id
+      const currentDescription = control.getAttribute('aria-describedby')
+      if (currentDescription !== description) originalDescription = currentDescription
+      const currentInvalid = control.getAttribute('aria-invalid')
+      if (currentInvalid !== invalidState) originalInvalid = currentInvalid
+
+      const existing = originalId && control.ownerDocument.getElementById(originalId)
+      id = originalId && (!existing || existing === control) ? originalId : generatedId
+      description = fieldDescription(originalDescription, message) ?? null
+      invalidState = invalid ? 'true' : originalInvalid
+      if (control.id !== id) control.id = id
+      if (description !== currentDescription && description !== null)
+        control.setAttribute('aria-describedby', description)
+      if (invalidState !== currentInvalid && invalidState !== null)
+        control.setAttribute('aria-invalid', invalidState)
+      setChildId(id)
     }
+    sync()
+    const observer = new MutationObserver(sync)
+    observer.observe(control, {
+      attributes: true,
+      attributeFilter: ['id', 'aria-describedby', 'aria-invalid'],
+    })
+    onCleanup(() => {
+      observer.disconnect()
+      if (originalId !== id && control.id === id) {
+        if (originalId) control.id = originalId
+        else control.removeAttribute('id')
+      }
+      if (
+        description !== originalDescription &&
+        control.getAttribute('aria-describedby') === description
+      ) {
+        if (originalDescription === null) control.removeAttribute('aria-describedby')
+        else control.setAttribute('aria-describedby', originalDescription)
+      }
+      if (invalid && control.getAttribute('aria-invalid') === 'true') {
+        if (originalInvalid === null) control.removeAttribute('aria-invalid')
+        else control.setAttribute('aria-invalid', originalInvalid)
+      }
+    })
   })
 
   return (
     <div
-      ref={(el) => {
-        wrapperRef = el
-      }}
       class={cm.cn(cm.inputWrapper, cm.sp('mb', 4), local.className)}
       style={toStyleProps(local.style)}
       data-testid={local.testId}

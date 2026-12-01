@@ -22,14 +22,20 @@ const isNgAttr = (name: string): boolean => name.startsWith('ng-') || name.start
  *
  * @param host - The component host element.
  * @param target - The element React's `...rest` targets.
+ * @param keepFieldAria - Keep the host attributes used by a field's description and validation bindings.
  * @returns The moved attribute names.
  */
-export function moveRestAttributes(host: Element, target: Element | undefined | null): string[] {
+export function moveRestAttributes(
+  host: Element,
+  target: Element | undefined | null,
+  keepFieldAria = false,
+): string[] {
   if (!target) return []
   const moved: string[] = []
   for (const attr of Array.from(host.attributes)) {
     const name = attr.name
     if (KEEP.test(name) || isNgAttr(name) || name.startsWith('mol-')) continue
+    if (keepFieldAria && (name === 'aria-describedby' || name === 'aria-invalid')) continue
     target.setAttribute(name, attr.value)
     host.removeAttribute(name)
     moved.push(name)
@@ -47,6 +53,8 @@ export function moveRestAttributes(host: Element, target: Element | undefined | 
    * `...rest` target has no merge to protect, so it opts in.
    */
   includeDescribedBy?: boolean
+  /** The field's validation binding owns aria-invalid on the control. */
+  keepInvalid?: boolean
 }
 
 /**
@@ -79,6 +87,7 @@ export function reapplyRestAttributes(
     const name = attr.name
     if (KEEP.test(name) || isNgAttr(name) || name.startsWith('mol-')) continue
     if (name === 'aria-describedby' && !options.includeDescribedBy) continue
+    if (name === 'aria-invalid' && options.keepInvalid) continue
     target.setAttribute(name, attr.value)
     host.removeAttribute(name)
     moved.push(name)

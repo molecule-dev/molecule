@@ -5,12 +5,12 @@
 -->
 <script lang="ts">
   import { PresentWhileContent, useTranslation } from '@molecule/app-svelte'
-  import type { MouseEventHandler } from '@molecule/app-ui'
   import { fieldLayout, getClassMap, isFieldChangeEvent } from '@molecule/app-ui'
 
   import { reactAttrs, withoutEvents } from '../attrs.js'
   import { contentPresence } from '../content-presence.js'
-  import { reactInputValue, spreadEvents, useGeneratedId } from '../dom.js'
+  import { reactInputValue, spreadEvents } from '../dom.js'
+  import { enclosingFieldControl } from '../field-id.js'
   import { reactStyle } from '../style.js'
   import type { InputProps } from '../types.js'
   import IconGlyph from './IconGlyph.svelte'
@@ -23,6 +23,8 @@
     label,
     error,
     hint,
+    'aria-describedby': description,
+    'aria-invalid': invalid,
     leftElement,
     rightElement,
     clearable,
@@ -46,8 +48,13 @@
     ...rest
   }: InputProps = $props()
 
-  const generatedId = useGeneratedId()
-  const inputId = $derived(id || name || generatedId)
+  const generatedId = $props.id()
+  const fieldControl = enclosingFieldControl()
+  const inputId = $derived(
+    id ||
+      (!label && !hint && !error && !(ref && fieldControl?.(ref)) ? name : undefined) ||
+      generatedId,
+  )
 
   const { t } = useTranslation()
   const cm = $derived(getClassMap())
@@ -116,8 +123,13 @@
       {placeholder}
       {disabled}
       {required}
-      aria-invalid={error ? 'true' : 'false'}
-      aria-describedby={error ? `${inputId}-error` : hint ? `${inputId}-hint` : undefined}
+      aria-invalid={!!error || (invalid ?? false)}
+      aria-describedby={[
+        description,
+        error ? `${inputId}-error` : hint ? `${inputId}-hint` : undefined,
+      ]
+        .filter(Boolean)
+        .join(' ') || undefined}
       class={inputClasses}
       use:reactStyle={style}
       data-testid={testId}
@@ -134,8 +146,7 @@
             type="button"
             {disabled}
             onclick={(event) => {
-              const onClearClick: MouseEventHandler | undefined = onClear
-              onClearClick?.(event)
+              onClear?.(event)
               onValueChange?.('')
             }}
             class={cm.inputClearButton}

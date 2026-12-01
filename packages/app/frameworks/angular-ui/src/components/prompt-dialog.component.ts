@@ -26,7 +26,7 @@ import {
   usePlacement,
   useTranslation,
 } from '@molecule/app-angular'
-import type { UIClassMap } from '@molecule/app-ui'
+import type { KitFieldChangeEvent, UIClassMap } from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
 
 import { elementTarget } from '../utilities/element.js'
@@ -218,7 +218,7 @@ export class PromptDialog implements AfterViewInit, DoCheck {
   readonly rendersNode = rendersNode
 
   /** Fires when the dialog should close (escape, backdrop, cancel, a fulfilled submit). */
-  @Output() readonly close = new EventEmitter<unknown>()
+  @Output() readonly close = new EventEmitter<MouseEvent | undefined>()
 
   /** The dialog heading element (its text seeds the input's aria-label). */
   @ViewChild('titleSlot') titleSlot?: ElementRef<HTMLHeadingElement>
@@ -378,8 +378,8 @@ export class PromptDialog implements AfterViewInit, DoCheck {
    *
    * @param event - The native input event.
    */
-  onInput(event: Event): void {
-    this.value.set((event.target as HTMLInputElement).value)
+  onInput(event: KitFieldChangeEvent): void {
+    this.value.set(event.target.value)
   }
 
   /**

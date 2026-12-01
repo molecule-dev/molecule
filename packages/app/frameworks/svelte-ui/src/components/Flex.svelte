@@ -29,28 +29,22 @@
     'column-reverse': 'col-reverse',
   }
   const cmDirection = $derived(dirMap[direction] || 'row')
-  const tokenGaps = ['none', 'xs', 'sm', 'md', 'lg', 'xl']
-  const cmGap = $derived(
-    typeof gap === 'string' && tokenGaps.includes(gap)
-      ? (gap as 'none' | 'xs' | 'sm' | 'md' | 'lg' | 'xl')
-      : undefined,
-  )
+  const tokenGaps = ['none', 'xs', 'sm', 'md', 'lg', 'xl'] as const
+  const cmGap = $derived(tokenGaps.find((token) => token === gap))
   const flexClasses = $derived(
     cm.cn(
       cm.flex({
         direction: cmDirection,
-        align: align as never,
-        justify: justify as never,
-        wrap: wrap as never,
+        align,
+        justify,
+        wrap,
         gap: cmGap,
       }),
       className,
     ),
   )
   const gapStyle = $derived(
-    typeof gap === 'number' || (typeof gap === 'string' && !tokenGaps.includes(gap))
-      ? { gap }
-      : undefined,
+    typeof gap === 'number' || (typeof gap === 'string' && !cmGap) ? { gap } : undefined,
   )
 </script>
 

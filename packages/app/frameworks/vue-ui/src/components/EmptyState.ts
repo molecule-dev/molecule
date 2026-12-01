@@ -10,7 +10,7 @@ import type { EmptyStateProps } from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
 import { toChildArray } from '@molecule/app-vue'
 
-import { classOf, styleOf } from '../utilities/attrs.js'
+import { childProp, classOf, styleOf } from '../utilities/attrs.js'
 import { useElementRef } from '../utilities/elementRef.js'
 
 /**
@@ -25,10 +25,10 @@ export const EmptyState = defineComponent({
   name: 'MEmptyState',
   inheritAttrs: false,
   props: {
-    icon: null,
-    title: null,
-    description: null,
-    action: null,
+    icon: childProp,
+    title: childProp,
+    description: childProp,
+    action: childProp,
     className: String,
     style: [String, Object] as PropType<EmptyStateProps['style']>,
     testId: String,

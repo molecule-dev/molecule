@@ -28,11 +28,5 @@ export const Separator: React.FC<SeparatorProps> = ({
   const cm = getClassMap()
   const classes = cm.cn(cm.separator({ orientation }), className)
 
-  return (
-    <View
-      className={classes}
-      testID={testId}
-      accessibilityRole={decorative ? 'none' : ('separator' as never)}
-    />
-  )
+  return <View className={classes} testID={testId} role={decorative ? 'none' : 'separator'} />
 }

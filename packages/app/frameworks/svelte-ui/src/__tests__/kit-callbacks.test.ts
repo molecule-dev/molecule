@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /** Verifies the portable callbacks alongside the genuine web events. */
 import '@molecule/app-framework-conformance/ui/setup'
-import { expect, it } from 'vitest'
+import { expect, expectTypeOf, it } from 'vitest'
 
 import { createSvelteAdapter } from '@molecule/app-framework-conformance/adapters/svelte'
 import * as AppSvelte from '@molecule/app-svelte'
@@ -9,6 +9,18 @@ import * as AppSvelte from '@molecule/app-svelte'
 import * as SvelteUI from '../index.js'
 
 const adapter = createSvelteAdapter({ exports: SvelteUI, binding: AppSvelte })
+
+it('types accordion changes and the native control events', () => {
+  expectTypeOf<Parameters<NonNullable<SvelteUI.AccordionProps['onChange']>>[0]>().toEqualTypeOf<
+    string | string[]
+  >()
+  expectTypeOf<
+    Parameters<NonNullable<SvelteUI.InputProps['onClear']>>[0]
+  >().toEqualTypeOf<MouseEvent>()
+  expectTypeOf<
+    Parameters<NonNullable<SvelteUI.CheckboxProps['onChange']>>[0]['currentTarget']
+  >().toMatchTypeOf<HTMLInputElement>()
+})
 
 it.each([
   { name: 'Input', selector: 'input' },

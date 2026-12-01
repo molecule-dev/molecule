@@ -18,12 +18,12 @@
   }: SpacerProps = $props()
 
   const cm = $derived(getClassMap())
-  const namedSizes = ['xs', 'sm', 'md', 'lg', 'xl']
-  const isNamedSize = $derived(typeof size === 'string' && namedSizes.includes(size))
+  const namedSizes = ['xs', 'sm', 'md', 'lg', 'xl'] as const
+  const preset = $derived(namedSizes.find((token) => token === size))
   const spacerClasses = $derived(
     cm.cn(
-      isNamedSize
-        ? cm.spacer({ size: size as 'md', horizontal: !!horizontal })
+      preset
+        ? cm.spacer({ size: preset, horizontal: !!horizontal })
         : horizontal
           ? cm.displayInlineBlock
           : cm.displayBlock,
@@ -35,7 +35,7 @@
       ? horizontal
         ? { width: size, height: '1px' }
         : { height: size, width: '1px' }
-      : typeof size === 'string' && !isNamedSize
+      : typeof size === 'string' && !preset
         ? horizontal
           ? { width: size }
           : { height: size }

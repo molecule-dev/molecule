@@ -17,6 +17,8 @@ import type {
 } from '../index.js'
 
 it('types the native value callbacks', () => {
+  expectTypeOf<{ leftIcon: { unexpected: string } }>().not.toExtend<ComponentProps<typeof Button>>()
+  expectTypeOf<{ rightElement: { unexpected: string } }>().not.toExtend<InputProps>()
   type TextChange = (value: string) => void
   type CheckedChange = (checked: boolean) => void
   expectTypeOf<ComponentProps<typeof Input>['onValueChange']>().toEqualTypeOf<

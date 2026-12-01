@@ -17,7 +17,7 @@ import { setIconSet } from '@molecule/app-icons'
 import type { ClassMapValue, UIClassMap } from '@molecule/app-ui'
 import { fieldLayout, getClassMap, setClassMap } from '@molecule/app-ui'
 
-import { FloatingInput, FormField, Input, Select, Textarea } from '../index.js'
+import { FloatingInput, FormField, Input, type InputProps, Select, Textarea } from '../index.js'
 
 /** The ClassMap members the components call; every other member is a plain token. */
 const RESOLVERS = new Set(['input', 'label', 'select', 'sp', 'textarea'])
@@ -66,6 +66,104 @@ beforeEach(() => {
 afterEach(cleanup)
 
 describe('closed form controls lay their wrappers out with the shared field layout', () => {
+  it.each([
+    ['Input', Input],
+    ['Textarea', Textarea],
+    [
+      'Select',
+      (
+        props: Pick<
+          InputProps,
+          'name' | 'error' | 'hint' | 'aria-invalid' | 'aria-describedby' | 'id'
+        >,
+      ) => <Select {...props} options={[]} />,
+    ],
+  ] as const)(
+    '%s keeps both field messages and external descriptions associated after rerenders',
+    (_, control) => {
+      const Control = control
+      function Field({ error }: { error?: string }) {
+        return (
+          <FormField label="Account" error={error} hint="From the wrapper">
+            <Control
+              name="account"
+              error={error && 'From the control'}
+              hint="Control hint"
+              aria-describedby="external"
+              aria-invalid={false}
+            />
+          </FormField>
+        )
+      }
+      const view = render(
+        <>
+          <span id="external">Policy</span>
+          <Field error="From the wrapper" />
+        </>,
+      )
+      function descriptions() {
+        const field = screen.getByLabelText('Account')
+        return field
+          .getAttribute('aria-describedby')
+          ?.split(' ')
+          .map((id) => document.getElementById(id)?.textContent)
+      }
+      expect(descriptions()).toEqual(['Policy', 'From the wrapper', 'From the control'])
+      expect(screen.getByLabelText('Account').getAttribute('aria-invalid')).toBe('true')
+      view.rerender(
+        <>
+          <span id="external">Policy</span>
+          <Field />
+        </>,
+      )
+      expect(descriptions()).toEqual(['Policy', 'From the wrapper', 'Control hint'])
+      expect(screen.getByLabelText('Account').getAttribute('aria-invalid')).toBe('false')
+    },
+  )
+
+  it('associates labels with their own controls when a form name is repeated', () => {
+    render(
+      <>
+        <Input name="contact" label="First contact" />
+        <Input name="contact" label="Second contact" />
+      </>,
+    )
+    expect(screen.getByLabelText('First contact')).not.toBe(screen.getByLabelText('Second contact'))
+  })
+
+  it('lets an external label address a bare named field', () => {
+    render(
+      <>
+        <label htmlFor="account">Account</label>
+        <Input name="account" />
+      </>,
+    )
+    expect(screen.getByLabelText('Account').id).toBe('account')
+  })
+
+  it('associates repeated field names through a fragment and layout wrapper', () => {
+    render(
+      <>
+        {['First', 'Second'].map((label) => (
+          <FormField key={label} name="item" label={label} error={label + ' required'}>
+            <>
+              <div>
+                <input name="item" />
+              </div>
+            </>
+          </FormField>
+        ))}
+      </>,
+    )
+    for (const label of ['First', 'Second']) {
+      const field = screen.getByRole('textbox', { name: label })
+      expect(field.getAttribute('aria-invalid')).toBe('true')
+      expect(
+        document.getElementById(field.getAttribute('aria-describedby') ?? '')?.textContent,
+      ).toBe(label + ' required')
+    }
+  })
+
   it('Input: the outer wrapper takes root and the control row takes inner', () => {
     render(
       <Input

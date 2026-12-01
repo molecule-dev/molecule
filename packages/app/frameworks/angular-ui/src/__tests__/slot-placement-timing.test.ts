@@ -299,7 +299,9 @@ describe('slot placement timing', () => {
     const ids = (): string[] => Array.from(m.root.querySelectorAll('input')).map((i) => i.id)
     const labelFor = (): string | null => m.root.querySelector('label')!.getAttribute('for')
     // One child: React clones it with the field id.
-    expect(ids()).toEqual(['pair'])
+    const fieldId = labelFor()
+    expect(fieldId).toBeTruthy()
+    expect(ids()).toEqual([fieldId])
     // Two children: React clones neither, so the first renders without the id it had.
     m.set({ keys: ['a', 'b'] })
     expect(ids()).toEqual(['', ''])
@@ -307,8 +309,8 @@ describe('slot placement timing', () => {
     m.set({ keys: ['a', 'b'] })
     expect(ids()).toEqual(['', ''])
     m.set({ keys: ['b'] })
-    expect(ids()).toEqual(['pair'])
-    expect(labelFor()).toBe('pair')
+    expect(ids()).toEqual([fieldId])
+    expect(labelFor()).toBe(fieldId)
   })
 
   it('gives neither Input the field id when the consumer list refills with two', async () => {

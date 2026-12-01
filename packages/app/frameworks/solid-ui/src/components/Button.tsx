@@ -43,6 +43,7 @@ export const Button = withDisplayName<WithRef<ButtonProps, HTMLButtonElement>>((
     'disabled',
     'type',
     'onClick',
+    'aria-busy',
   ])
 
   const cm = getClassMap()
@@ -66,7 +67,7 @@ export const Button = withDisplayName<WithRef<ButtonProps, HTMLButtonElement>>((
       class={classes()}
       style={toStyleProps(local.style)}
       data-testid={local.testId}
-      aria-busy={local.loading ? 'true' : 'false'}
+      aria-busy={!!local.loading || (local['aria-busy'] ?? false)}
       disabled={local.disabled || local.loading}
       onClick={local.onClick}
       {...reactDomProps(rest)}

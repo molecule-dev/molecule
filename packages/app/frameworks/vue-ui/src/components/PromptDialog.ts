@@ -31,6 +31,7 @@ import { domElement } from '@molecule/app-overlay-dom'
 import { getClassMap, type OverlayTarget } from '@molecule/app-ui'
 import { toChildArray, useTranslation } from '@molecule/app-vue'
 
+import { childProp } from '../utilities/attrs.js'
 import { Button } from './Button.js'
 import { Input } from './Input.js'
 import { Modal } from './Modal.js'
@@ -48,7 +49,7 @@ export interface PromptDialogProps {
   /** Whether the dialog is open. */
   open: boolean
   /** Called when the dialog should close (escape, backdrop, cancel, or a fulfilled submit). */
-  onClose?: () => void
+  onClose?: (event?: MouseEvent) => void
   /** Dialog heading. */
   title?: VNodeChild
   /** Explanatory line under the title. */
@@ -97,9 +98,9 @@ export const PromptDialog = defineComponent({
       required: true,
     },
     /** Dialog heading. */
-    title: null,
+    title: childProp,
     /** Explanatory line under the title. */
-    description: null,
+    description: childProp,
     /** Input placeholder. */
     placeholder: String as PropType<PromptDialogProps['placeholder']>,
     /** Value the input starts from every time the dialog opens. */
@@ -117,9 +118,9 @@ export const PromptDialog = defineComponent({
       default: undefined,
     },
     /** Confirm-button label. Falls back to a localized "Confirm". */
-    confirmLabel: null,
+    confirmLabel: childProp,
     /** Cancel-button label. Falls back to a localized "Cancel". */
-    cancelLabel: null,
+    cancelLabel: childProp,
     /** Render the confirm button in the error color. */
     destructive: {
       type: Boolean as PropType<PromptDialogProps['destructive']>,
@@ -132,7 +133,7 @@ export const PromptDialog = defineComponent({
     /** `data-mol-id` for the cancel button. */
     cancelMolId: String as PropType<PromptDialogProps['cancelMolId']>,
   },
-  emits: ['close'],
+  emits: { close: (_event?: MouseEvent) => true },
   setup(props, { slots, emit }) {
     const cm = getClassMap()
     const { t } = useTranslation()
@@ -216,8 +217,8 @@ export const PromptDialog = defineComponent({
                 h(Input, {
                   ref: inputRef,
                   value: value.value,
-                  onChange: (e: Event) => {
-                    value.value = (e.target as HTMLInputElement).value
+                  onValueChange: (next: string) => {
+                    value.value = next
                   },
                   placeholder: props.placeholder,
                   'aria-label': typeof props.title === 'string' ? props.title : props.placeholder,

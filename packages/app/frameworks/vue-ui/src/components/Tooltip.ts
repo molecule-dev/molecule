@@ -5,16 +5,14 @@
  */
 
 import {
-  type Component,
+  cloneVNode,
   defineComponent,
   h,
+  isVNode,
   onUnmounted,
   type PropType,
   ref,
   Teleport,
-  type VNode,
-  type VNodeArrayChildren,
-  type VNodeChild,
   watch,
 } from 'vue'
 
@@ -22,7 +20,7 @@ import { measureTooltipPosition, OverlayLayer } from '@molecule/app-overlay-dom'
 import type { TooltipPlacement, TooltipProps } from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
 
-import { classOf, type RenderableChildren, restAttrs, styleOf } from '../utilities/attrs.js'
+import { childProp, classOf, fieldDescription, restAttrs, styleOf } from '../utilities/attrs.js'
 import { useElementRef } from '../utilities/elementRef.js'
 import { setDisplayName } from './displayName.js'
 
@@ -123,7 +121,7 @@ export const Tooltip = defineComponent({
   inheritAttrs: false,
   props: {
     content: {
-      type: null,
+      ...childProp,
       required: true,
     },
     placement: {
@@ -216,9 +214,14 @@ export const Tooltip = defineComponent({
     // on the unknown selector — there we simply skip the focus-show (hover still
     // works), the safe default.
     const handleFocus = (event: FocusEvent): void => {
-      const target = event.target as HTMLElement
+      const target = event.target
       try {
-        if (typeof target.matches === 'function' && target.matches(':focus-visible')) {
+        if (
+          target &&
+          'matches' in target &&
+          typeof target.matches === 'function' &&
+          target.matches(':focus-visible')
+        ) {
           show()
         }
       } catch (_error) {
@@ -231,24 +234,52 @@ export const Tooltip = defineComponent({
     // only a crossing of the wrapper's boundary shows/hides — moving between
     // descendants (or into the tooltip gap) does neither.
     const handleMouseEnter = (e: MouseEvent): void => {
-      if (triggerRef.value?.contains(e.relatedTarget as Node)) return
+      if (
+        triggerRef.value?.contains(
+          e.relatedTarget && typeof Node !== 'undefined' && e.relatedTarget instanceof Node
+            ? e.relatedTarget
+            : null,
+        )
+      )
+        return
       show()
     }
 
     const handleMouseLeave = (e: MouseEvent): void => {
-      if (triggerRef.value?.contains(e.relatedTarget as Node)) return
+      if (
+        triggerRef.value?.contains(
+          e.relatedTarget && typeof Node !== 'undefined' && e.relatedTarget instanceof Node
+            ? e.relatedTarget
+            : null,
+        )
+      )
+        return
       scheduleHide()
     }
 
     const handleTooltipMouseEnter = (e: MouseEvent): void => {
       const el = tooltipRef.value
-      if (el?.parentElement?.contains(e.relatedTarget as Node)) return
+      if (
+        el?.parentElement?.contains(
+          e.relatedTarget && typeof Node !== 'undefined' && e.relatedTarget instanceof Node
+            ? e.relatedTarget
+            : null,
+        )
+      )
+        return
       keepVisible()
     }
 
     const handleTooltipMouseLeave = (e: MouseEvent): void => {
       const el = tooltipRef.value
-      if (el?.parentElement?.contains(e.relatedTarget as Node)) return
+      if (
+        el?.parentElement?.contains(
+          e.relatedTarget && typeof Node !== 'undefined' && e.relatedTarget instanceof Node
+            ? e.relatedTarget
+            : null,
+        )
+      )
+        return
       scheduleHide()
     }
 
@@ -293,33 +324,14 @@ export const Tooltip = defineComponent({
       // anything other than a single element node (plain text, a fragment,
       // multiple nodes) there is no single DOM node to attach the id to, so
       // the association is skipped rather than guessed.
-      const child = slots.default?.() as VNodeChild | undefined
+      const child = slots.default?.()
       const single = Array.isArray(child) && child.length === 1 ? child[0] : child
-      // A VNode, not a text/fragment/comment placeholder (those have symbol types).
-      const isCloneableChild =
-        !!single &&
-        typeof single === 'object' &&
-        'type' in single &&
-        typeof (single as { type: unknown }).type !== 'symbol'
-      let describedChildren: VNodeChild | undefined = child
-      if (isCloneableChild && isVisible.value) {
-        const vnode = single as VNode
-        // Element/component children keep their normalized children shape
-        // (string | VNodeArrayChildren | slots); `h` re-creates the same
-        // node with the describedby id injected on top of its own props.
-        describedChildren = h(
-          vnode.type as string | Component,
-          {
-            ...vnode.props,
-            'aria-describedby': [vnode.props?.['aria-describedby'], tooltipId]
-              .filter(Boolean)
-              .join(' '),
-          },
-          typeof vnode.children === 'string'
-            ? vnode.children
-            : ((vnode.children ?? undefined) as VNodeArrayChildren),
-        )
-      }
+      const describedChildren =
+        isVisible.value && isVNode(single) && typeof single.type !== 'symbol'
+          ? cloneVNode(single, {
+              'aria-describedby': fieldDescription(single.props?.['aria-describedby'], tooltipId),
+            })
+          : child
 
       // The wrapper is not a control: it listens for the events that bubble
       // up from the control inside it (hover, focus, Escape, a click), so it
@@ -344,9 +356,7 @@ export const Tooltip = defineComponent({
           onClick: () => hide(),
           class: cm.tooltipTrigger,
         },
-        // VNodeChild's null/undefined atoms are the "no children" case; `h`
-        // takes those as an omitted parameter instead.
-        describedChildren as RenderableChildren,
+        describedChildren,
       )
 
       // Outer positioned wrapper carries the top/left/zIndex placement; the

@@ -71,7 +71,7 @@ export const FloatingInput: Component<WithRef<FloatingInputProps, HTMLInputEleme
   const cm = getClassMap()
   const [internalValue, setInternalValue] = createSignal(String(local.defaultValue ?? ''))
   const isControlled = (): boolean => local.value !== undefined
-  const value = (): string => (isControlled() ? (local.value as string) : internalValue())
+  const value = (): string => (local.value !== undefined ? String(local.value) : internalValue())
   const generatedId = createUniqueId()
   const inputId = (): string => local.id || generatedId
 

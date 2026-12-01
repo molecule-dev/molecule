@@ -22,6 +22,7 @@ import { getClassMap } from '@molecule/app-ui'
 
 import { type HasElement, hostElement } from '../utilities/element.js'
 import { nextInstanceId } from '../utilities/ids.js'
+import { nodeText, rendersNode } from '../utilities/node-value.js'
 import { styleText } from '../utilities/style.js'
 import { MolTemplateOutlet } from './template-outlet.directive.js'
 
@@ -162,12 +163,10 @@ export class Tabs implements OnInit, HasElement<HTMLDivElement> {
   }
 
   /**
-   * Seeds the uncontrolled value once, at mount, like React's
-   * `useState(defaultValue || items[0]?.value)`: reordering the tabs later keeps
-   * the active tab rather than activating whichever tab is now first.
+   * Seeds the uncontrolled selection once so reordering tabs preserves it.
    */
   ngOnInit(): void {
-    this.internalValue.set(this.defaultValue || this.items[0]?.value)
+    this.internalValue.set(this.defaultValue ?? this.items.find((item) => !item.disabled)?.value)
   }
 
   /**
@@ -175,8 +174,10 @@ export class Tabs implements OnInit, HasElement<HTMLDivElement> {
    * @returns The active value.
    */
   activeValue(): string | undefined {
-    if (this.value !== undefined) return this.value
-    return this.internalValue()
+    const selected = this.value ?? this.internalValue()
+    return this.items.some((item) => item.value === selected && !item.disabled)
+      ? selected
+      : this.items.find((item) => !item.disabled)?.value
   }
 
   /**
@@ -207,7 +208,9 @@ export class Tabs implements OnInit, HasElement<HTMLDivElement> {
    * @returns The panel id, or null.
    */
   controlsId(item: TabItem<string>): string | null {
-    return item.value === this.activeValue() && !!item.content ? this.panelId(item.value) : null
+    return item.value === this.activeValue() && rendersNode(item.content)
+      ? this.panelId(item.value)
+      : null
   }
 
   /**
@@ -278,7 +281,7 @@ export class Tabs implements OnInit, HasElement<HTMLDivElement> {
    * @returns The text, or empty.
    */
   nodeText(value: unknown): string {
-    return typeof value === 'string' ? value : ''
+    return nodeText(value)
   }
 
   /**
@@ -287,7 +290,7 @@ export class Tabs implements OnInit, HasElement<HTMLDivElement> {
    */
   hasContent(): boolean {
     const active = this.items.find((item) => item.value === this.activeValue())
-    return !!active?.content
+    return rendersNode(active?.content)
   }
 
   /**

@@ -9,7 +9,7 @@ import { createEffect, createUniqueId, onCleanup, Show, splitProps } from 'solid
 import { fieldLayout, getClassMap } from '@molecule/app-ui'
 
 import type { TextareaProps } from '../types.js'
-import { reactDomProps, toStyleProps, type WithRef } from '../utilities/dom.js'
+import { fieldDescription, reactDomProps, toStyleProps, type WithRef } from '../utilities/dom.js'
 import { withDisplayName } from './displayName.js'
 
 /**
@@ -38,6 +38,8 @@ export const Textarea = withDisplayName<WithRef<TextareaProps, HTMLTextAreaEleme
     'id',
     'rows',
     'onChange',
+    'aria-invalid',
+    'aria-describedby',
     'onValueChange',
     'onFocus',
     'onBlur',
@@ -53,7 +55,8 @@ export const Textarea = withDisplayName<WithRef<TextareaProps, HTMLTextAreaEleme
   // point at `undefined-error` (which also collides across multiple
   // id-less textareas on the same page).
   const generatedId = createUniqueId()
-  const textareaId = (): string => local.id || local.name || generatedId
+  const textareaId = (): string =>
+    local.id || (local.label || local.error || local.hint ? generatedId : local.name || generatedId)
 
   // React's text-input onChange fires on the `input` event; a controlled
   // textarea restores the prop value after the event when the caller does
@@ -112,15 +115,16 @@ export const Textarea = withDisplayName<WithRef<TextareaProps, HTMLTextAreaEleme
         }}
         id={textareaId()}
         name={local.name}
-        value={(local.value ?? local.defaultValue) as string | undefined}
+        value={local.value ?? local.defaultValue}
         placeholder={local.placeholder}
         disabled={local.disabled}
         required={local.required}
         rows={local.rows || (local.minRows ?? 3)}
-        aria-invalid={!!local.error}
-        aria-describedby={
-          local.error ? `${textareaId()}-error` : local.hint ? `${textareaId()}-hint` : undefined
-        }
+        aria-invalid={!!local.error || (local['aria-invalid'] ?? false)}
+        aria-describedby={fieldDescription(
+          local['aria-describedby'],
+          local.error ? `${textareaId()}-error` : local.hint ? `${textareaId()}-hint` : undefined,
+        )}
         class={textareaClasses()}
         style={toStyleProps(
           local.autoResize

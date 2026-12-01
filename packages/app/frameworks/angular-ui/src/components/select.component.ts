@@ -18,6 +18,7 @@ import {
 
 import { useTranslation } from '@molecule/app-angular'
 import type {
+  AriaBoolean,
   FocusEventHandler,
   KeyboardEventHandler,
   KitFieldChangeEvent,
@@ -28,7 +29,7 @@ import { fieldLayout, getClassMap, isFieldChangeEvent } from '@molecule/app-ui'
 
 import type { HasElement } from '../utilities/element.js'
 import type { FormFieldContext } from '../utilities/form-field-context.js'
-import { fieldContext } from '../utilities/form-field-context.js'
+import { descriptionIds, fieldContext, FieldHostAria } from '../utilities/form-field-context.js'
 import { nextInstanceId } from '../utilities/ids.js'
 import { MolIconSvg, type ResolvedIcon, resolveIcon } from '../utilities/render-icon.js'
 import {
@@ -72,6 +73,8 @@ export interface SelectPropsOption {
     'placeholder',
     'error',
     'hint',
+    'externalDescription: aria-describedby',
+    'externalInvalid: aria-invalid',
     'clearable',
     'className',
     'style',
@@ -102,7 +105,9 @@ export interface SelectPropsOption {
         [attr.name]="name"
         [disabled]="disabled"
         [attr.required]="required ? '' : null"
-        [attr.aria-invalid]="error || fieldContext()?.invalid ? 'true' : 'false'"
+        [attr.aria-invalid]="
+          error || fieldContext()?.invalid ? true : (externalInvalid ?? hostAria.invalid() ?? false)
+        "
         [attr.aria-describedby]="mergedDescribedBy()"
         [class]="classes()"
         [attr.style]="hostStyle()"
@@ -143,10 +148,10 @@ export interface SelectPropsOption {
       </div>
     </div>
     @if (error) {
-      <p [attr.id]="selectId() + '-error'" [class]="cm().formError">{{ error }}</p>
+      <p [attr.id]="describedBy()" [class]="cm().formError">{{ error }}</p>
     }
     @if (hint && !error) {
-      <p [attr.id]="selectId() + '-hint'" [class]="cm().formHint">{{ hint }}</p>
+      <p [attr.id]="describedBy()" [class]="cm().formHint">{{ hint }}</p>
     }`,
 })
 export class Select implements AfterViewInit, AfterViewChecked, HasElement<HTMLSelectElement> {
@@ -212,9 +217,9 @@ export class Select implements AfterViewInit, AfterViewChecked, HasElement<HTMLS
   /** The element a caller's ref receives: the native `<select>`. */
   readonly element = this.inner.asReadonly()
 
-  private readonly host = inject(ElementRef)
+  private readonly host: ElementRef<HTMLElement> = inject(ElementRef)
 
-  /** The per-instance id used when the caller gives no `id` or `name` (React's `useId`). */
+  /** Stable fallback for label and feedback associations. */
   private readonly generatedId = nextInstanceId()
 
   /**
@@ -224,10 +229,11 @@ export class Select implements AfterViewInit, AfterViewChecked, HasElement<HTMLS
    */
   private readonly i18n = useTranslation()
 
-  /** The `aria-describedby` the caller spread onto the host (React's rest). */
-  private restDescribedBy: string | null = null
-  /** Whether the rest-describedby value was captured. */
-  private restDescribedByCaptured = false
+  /** Additional description ids supplied by the caller. */
+  externalDescription?: string | null
+  /** Validation state supplied by the caller when no local or enclosing field error is shown. */
+  externalInvalid?: AriaBoolean
+  protected readonly hostAria = new FieldHostAria()
   /** The `data-mol-id` a caller bound on the host (React spreads it onto the select). */
   private externalMolId: string | undefined
 
@@ -249,12 +255,13 @@ export class Select implements AfterViewInit, AfterViewChecked, HasElement<HTMLS
   }
 
   /**
-   * The select id (`id`, `name`, or a stable generated id; the DOM normalizer
-   * renumbers generated ids in order of appearance, like React's `useId`).
+   * Uses the caller's id, the enclosing field's id, or this instance's fallback.
    * @returns The id value.
    */
   selectId(): string {
-    return this.id || this.fieldContext()?.id || this.name || this.generatedId
+    // A standalone control without label or feedback may be named by an external label.
+    const externalId = !this.label && !this.hint && !this.error ? this.name : undefined
+    return this.id || this.fieldContext()?.id || externalId || this.generatedId
   }
 
   /**
@@ -262,16 +269,15 @@ export class Select implements AfterViewInit, AfterViewChecked, HasElement<HTMLS
    * @returns The id or null.
    */
   describedBy(): string | null {
-    if (this.error) return `${this.selectId()}-error`
-    if (this.hint) return `${this.selectId()}-hint`
-    return null
+    const id = this.fieldContext()?.id === this.selectId() ? this.generatedId : this.selectId()
+    return this.error ? `${id}-error` : this.hint ? `${id}-hint` : null
   }
   /**
    * The nearest enclosing `FormField` context (React's cloned props).
    * @returns The context, or null.
    */
   fieldContext(): FormFieldContext | null {
-    return fieldContext(this.host.nativeElement as HTMLElement)
+    return fieldContext(this.host.nativeElement)
   }
 
   /**
@@ -280,9 +286,11 @@ export class Select implements AfterViewInit, AfterViewChecked, HasElement<HTMLS
    * @returns The attribute value, or null.
    */
   mergedDescribedBy(): string | null {
-    const target = this.fieldContext()?.describedBy
-    if (target) return [this.restDescribedBy, target].filter(Boolean).join(' ')
-    return this.restDescribedBy ?? this.describedBy()
+    return descriptionIds(
+      this.externalDescription ?? this.hostAria.description(),
+      this.describedBy(),
+      this.fieldContext()?.describedBy,
+    )
   }
 
   /**
@@ -324,8 +332,8 @@ export class Select implements AfterViewInit, AfterViewChecked, HasElement<HTMLS
     for (const option of this.options ?? []) {
       const group = option.group || ''
       const list = acc.get(group)
-      if (list) list.push(option as SelectPropsOption)
-      else acc.set(group, [option as SelectPropsOption])
+      if (list) list.push(option)
+      else acc.set(group, [option])
     }
     return [...acc.entries()].map(([group, options]) => ({ group, options }))
   }
@@ -361,15 +369,16 @@ export class Select implements AfterViewInit, AfterViewChecked, HasElement<HTMLS
     this.applyValue(false)
   }
 
+  /** Observes the parent's native attribute binding even when this component's inputs are unchanged. */
+  ngDoCheck(): void {
+    this.hostAria.read(this.host.nativeElement)
+  }
+
   /**
    * Moves rest attributes onto the select and applies the initial value (a
    * select's value lives on the PROPERTY; the options must exist first).
    */
   ngAfterViewInit(): void {
-    if (!this.restDescribedByCaptured) {
-      this.restDescribedBy = this.host.nativeElement.getAttribute('aria-describedby')
-      this.restDescribedByCaptured = true
-    }
     adoptHostDataMolId(
       this.host.nativeElement,
       this.selectEl?.nativeElement,
@@ -378,7 +387,7 @@ export class Select implements AfterViewInit, AfterViewChecked, HasElement<HTMLS
       },
       () => this.molId(),
     )
-    moveRestAttributes(this.host.nativeElement, this.selectEl?.nativeElement)
+    moveRestAttributes(this.host.nativeElement, this.selectEl?.nativeElement, true)
     this.applyValue(true)
   }
 
@@ -403,7 +412,9 @@ export class Select implements AfterViewInit, AfterViewChecked, HasElement<HTMLS
       },
       () => this.molId(),
     )
-    reapplyRestAttributes(this.host.nativeElement, this.selectEl?.nativeElement)
+    reapplyRestAttributes(this.host.nativeElement, this.selectEl?.nativeElement, {
+      keepInvalid: true,
+    })
     this.applyValue(false)
   }
 

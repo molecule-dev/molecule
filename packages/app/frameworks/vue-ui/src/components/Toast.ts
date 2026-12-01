@@ -110,7 +110,7 @@ export const Toast = defineComponent({
     style: [String, Object] as PropType<ToastProps['style']>,
     testId: String,
   },
-  emits: ['dismiss'],
+  emits: { dismiss: () => true },
   setup(props, { attrs, emit, slots, expose }) {
     const cm = getClassMap()
     const { t } = useTranslation()

@@ -17,6 +17,13 @@ import { mergeProps, type Ref, splitProps } from 'solid-js'
 
 export { toStyleProps } from '../style.js'
 
+/** Preserve the caller's descriptions when a field adds a hint or an error. */
+export function fieldDescription(external?: string | null, message?: string): string | undefined {
+  const ids = external?.split(/\s+/).filter(Boolean) ?? []
+  if (message) ids.push(message)
+  return [...new Set(ids)].join(' ') || undefined
+}
+
 /**
  * A component's props plus the `ref` Solid passes the component. Solid hands a
  * component its ref as a callback prop: a component whose rest spread sits on

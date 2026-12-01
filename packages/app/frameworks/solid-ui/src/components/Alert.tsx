@@ -97,8 +97,7 @@ export const Alert = withDisplayName<WithRef<AlertProps & { live?: boolean }, HT
      * @param event - The dismiss button's click event.
      */
     const handleDismiss = (event: MouseEvent): void => {
-      const onDismiss = local.onDismiss as ((event: MouseEvent) => void) | undefined
-      onDismiss?.(event)
+      local.onDismiss?.(event)
     }
 
     return (

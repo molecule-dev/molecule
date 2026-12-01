@@ -172,13 +172,7 @@ export const Accordion = withDisplayName<WithRef<AccordionProps<string>, HTMLDiv
       }
 
       // Call onChange with appropriate type
-      if (local.onChange) {
-        if (multiple()) {
-          local.onChange(newExpanded as string & string[])
-        } else {
-          local.onChange((newExpanded[0] || '') as string & string[])
-        }
-      }
+      local.onChange?.(multiple() ? newExpanded : (newExpanded[0] ?? ''))
     }
 
     return (

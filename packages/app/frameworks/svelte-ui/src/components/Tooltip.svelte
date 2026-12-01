@@ -134,9 +134,9 @@
 
   // Show on focus ONLY for keyboard focus (:focus-visible).
   const handleFocus = (event: FocusEvent): void => {
-    const target = event.target as HTMLElement
+    const target = event.target
     try {
-      if (typeof target.matches === 'function' && target.matches(':focus-visible')) {
+      if (target instanceof Element && target.matches(':focus-visible')) {
         show()
       }
     } catch (_error) {
@@ -179,7 +179,7 @@
     if (!triggerEl) return
     // Comment anchors and empty placeholder text nodes are Svelte bookkeeping.
     const nodes = contentNodes(triggerEl)
-    const single = nodes.length === 1 && nodes[0]!.nodeType === 1 ? (nodes[0] as HTMLElement) : null
+    const single = nodes.length === 1 && nodes[0] instanceof Element ? nodes[0] : null
     if (!single) return
     if (isVisible) single.setAttribute('aria-describedby', tooltipId)
     else single.removeAttribute('aria-describedby')
@@ -192,11 +192,11 @@
     // React derives onMouseEnter from the BUBBLING mouseover (with a
     // relatedTarget check); a raw mouseenter listener would miss events
     // dispatched on the child trigger.
-    if (event.relatedTarget && triggerEl?.contains(event.relatedTarget as Node)) return
+    if (event.relatedTarget instanceof Node && triggerEl?.contains(event.relatedTarget)) return
     show()
   }
   const handleMouseOut = (event: MouseEvent): void => {
-    if (event.relatedTarget && triggerEl?.contains(event.relatedTarget as Node)) return
+    if (event.relatedTarget instanceof Node && triggerEl?.contains(event.relatedTarget)) return
     scheduleHide()
   }
   // WCAG 1.4.13: hover/focus-triggered content must be dismissable WITHOUT

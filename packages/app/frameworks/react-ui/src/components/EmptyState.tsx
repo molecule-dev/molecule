@@ -4,12 +4,13 @@
  * @module
  */
 
-import React, { forwardRef } from 'react'
+import { forwardRef } from 'react'
 
 import { slot } from '@molecule/app-react/render'
-import type { EmptyStateProps } from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
 import { Box, Text } from '@molecule/app-ui-react/elements'
+
+import type { EmptyStateProps } from '../types.js'
 
 /**
  * EmptyState component.
@@ -31,8 +32,8 @@ export const EmptyState = forwardRef<HTMLDivElement, EmptyStateProps>(
     },
     ref,
   ) => {
-    const icon = slot(iconProp as React.ReactNode)
-    const action = slot(actionProp as React.ReactNode)
+    const icon = slot(iconProp)
+    const action = slot(actionProp)
     const cm = getClassMap()
 
     return (

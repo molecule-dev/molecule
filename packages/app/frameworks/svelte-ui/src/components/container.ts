@@ -6,6 +6,8 @@
 
 import { getClassMap } from '@molecule/app-ui'
 
+const standardSizes = ['xs', 'sm', 'md', 'lg', 'xl', '2xl', 'full'] as const
+
 /**
  * Options for generating container classes.
  */
@@ -36,11 +38,9 @@ export interface ContainerClassOptions {
 export function getContainerClasses(options: ContainerClassOptions = {}): string {
   const { maxWidth = 'lg', centered = true, className } = options
   const cm = getClassMap()
-  const sizeParam = ['sm', 'md', 'lg', 'xl', '2xl', 'full'].includes(maxWidth)
-    ? (maxWidth as 'sm' | 'md' | 'lg' | 'xl')
-    : undefined
+  const sizeParam = standardSizes.find((size) => size === maxWidth)
   return cm.cn(
-    cm.container(sizeParam ? { size: sizeParam as 'sm' | 'md' | 'lg' | 'xl' } : undefined),
+    cm.container(sizeParam ? { size: sizeParam } : undefined),
     centered && cm.mxAuto,
     className,
   )
@@ -54,8 +54,7 @@ export function getContainerClasses(options: ContainerClassOptions = {}): string
  * @returns An inline style object, or undefined for standard sizes.
  */
 export function getContainerCustomStyle(maxWidth: string): Record<string, string> | undefined {
-  const standardSizes = ['sm', 'md', 'lg', 'xl', '2xl', 'full']
-  if (!standardSizes.includes(maxWidth)) {
+  if (!standardSizes.some((size) => size === maxWidth)) {
     return { maxWidth }
   }
   return undefined

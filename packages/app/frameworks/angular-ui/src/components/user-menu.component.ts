@@ -44,7 +44,7 @@ export interface UserMenuProps {
   /** Whether the trigger is disabled. */
   disabled?: boolean
   /** Overrides the trigger click (called instead of opening the panel). */
-  onClick?: () => void
+  onClick?: (event: MouseEvent) => void
   /** Which side the panel opens from (default `right`). */
   side?: 'left' | 'right'
 }
@@ -211,7 +211,7 @@ export class UserMenu {
    * @param event - The click event.
    */
   handleTriggerClick(event: MouseEvent): void {
-    if (this.onClick) (this.onClick as (e: MouseEvent) => void)(event)
+    if (this.onClick) this.onClick(event)
     else this.isOpen.set(true)
   }
 }

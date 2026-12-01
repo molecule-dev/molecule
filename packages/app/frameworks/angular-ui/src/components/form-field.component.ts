@@ -4,7 +4,15 @@
  * @module
  */
 
-import { Component, ElementRef, inject, type OnDestroy, signal, ViewChild } from '@angular/core'
+import {
+  Component,
+  ElementRef,
+  inject,
+  type OnChanges,
+  type OnDestroy,
+  signal,
+  ViewChild,
+} from '@angular/core'
 
 import {
   MolPlacement,
@@ -17,15 +25,23 @@ import type { UIClassMap } from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
 
 import { type HasElement, hostElement } from '../utilities/element.js'
-import { type FormFieldContext, FormFieldDomContext } from '../utilities/form-field-context.js'
+import {
+  descriptionIds,
+  type FormFieldContext,
+  FormFieldDomContext,
+} from '../utilities/form-field-context.js'
 import { nextInstanceId } from '../utilities/ids.js'
 import { styleText } from '../utilities/style.js'
 
 /** The native controls a single field child may render. */
-const FIELD_SELECTOR = 'input, select, textarea'
+const FIELD_SELECTOR = 'input:not([type="hidden"]), select, textarea'
+
+/** Components that apply FormFieldDomContext to their own native control. */
+const FIELD_COMPONENT = '[mol-input], [mol-select], [mol-textarea], [mol-checkbox]'
 
 /** The attributes React's cloneElement sets on a single native control child. */
 const PATCHED_ATTRIBUTES = ['id', 'aria-describedby', 'aria-invalid'] as const
+type FieldAttributes = Record<(typeof PATCHED_ATTRIBUTES)[number], string | null>
 
 /**
  * FormField component.
@@ -60,7 +76,7 @@ const PATCHED_ATTRIBUTES = ['id', 'aria-describedby', 'aria-invalid'] as const
   },
   template: `@if (label) {
       <label
-        [attr.for]="labelFor() || fieldId()"
+        [attr.for]="singleChild() ? labelFor() || fieldId() : name || fieldId()"
         [class]="cm().cn(cm().label({ required: !!required }), cm().labelBlock)"
         >{{ label }}</label
       >
@@ -73,10 +89,10 @@ const PATCHED_ATTRIBUTES = ['id', 'aria-describedby', 'aria-invalid'] as const
       <p [attr.id]="hintId" [class]="cm().formHint">{{ hint }}</p>
     }`,
 })
-export class FormField implements OnDestroy, HasElement<HTMLDivElement> {
+export class FormField implements OnChanges, OnDestroy, HasElement<HTMLDivElement> {
   /** Field label. */
   label?: string
-  /** Field name (drives the ids). */
+  /** Field name. */
   name?: string
   /** Error message (renders and associates via aria-describedby). */
   error?: string
@@ -101,8 +117,10 @@ export class FormField implements OnDestroy, HasElement<HTMLDivElement> {
   /** The label's `for` target (the single child's control id, read after view init). */
   readonly labelFor = signal('')
 
-  /** A generated id used when `name` is absent (the normalizer renumbers it). */
+  /** Distinct from other instances, including fields with the same submission name. */
   private readonly generatedId = nextInstanceId()
+  /** Current accessibility inputs for projected components that render in their own views. */
+  readonly context = signal<FormFieldContext>({})
   private readonly host: ElementRef<HTMLDivElement> = inject(ElementRef)
   /** The element a caller's ref receives: the host `<div>`. */
   readonly element = hostElement(this.host)
@@ -115,7 +133,8 @@ export class FormField implements OnDestroy, HasElement<HTMLDivElement> {
   /** The native control this field patched, with the attributes it had before. */
   private patched: {
     control: HTMLElement
-    attributes: Record<(typeof PATCHED_ATTRIBUTES)[number], string | null>
+    attributes: FieldAttributes
+    applied: FieldAttributes
   } | null = null
   /** The first projected node the last adoption saw: a different one is adopted again. */
   private adopted: Node | null = null
@@ -137,11 +156,11 @@ export class FormField implements OnDestroy, HasElement<HTMLDivElement> {
   }
 
   /**
-   * The field id (`name`, or a generated id).
+   * The stable id supplied to a child that has no explicit id.
    * @returns The id.
    */
   fieldId(): string {
-    return this.name || this.generatedId
+    return this.generatedId
   }
 
   /**
@@ -253,34 +272,22 @@ export class FormField implements OnDestroy, HasElement<HTMLDivElement> {
     // Angular inserts a list's nodes one at a time, and this runs after each:
     // a second child arriving after the first makes the field "not single" again.
     const single = children.length === 1 && first.nodeType === 1
-    if (this.adopted === first && this.single === single) {
-      // The adopted control's own id may bind after the first run; keep the
-      // label pointed at it as it settles (React adopts the child's id).
-      const control = this.single
-        ? this.host.nativeElement.querySelector<HTMLElement>(FIELD_SELECTOR)
-        : null
-      this.labelFor.set(control?.id || this.fieldId())
-      setElementPresent(capture, false)
-      return
-    }
     const host = this.host.nativeElement
-    this.singleState.set(single)
-    this.single = single
-    placeContent(capture, host, capture)
-    // React renders a child it no longer clones with its own props.
-    this.unpatchNativeControl()
-    if (single) {
-      const child = first as HTMLElement
-      const control = child.matches(FIELD_SELECTOR)
-        ? child
-        : child.querySelector<HTMLElement>(FIELD_SELECTOR)
-      if (child.matches(FIELD_SELECTOR)) this.patchNativeControl(child)
-      this.labelFor.set(control?.id || this.fieldId())
-    } else {
-      this.labelFor.set(this.fieldId())
+    if (this.adopted !== first || this.single !== single) {
+      this.singleState.set(single)
+      this.single = single
+      this.adopted = first
+      placeContent(capture, host, capture)
     }
+    const controls = single ? host.querySelectorAll<HTMLElement>(FIELD_SELECTOR) : null
+    const control = controls?.length === 1 ? controls[0] : undefined
+    const native = control && !control.closest(FIELD_COMPONENT) ? control : undefined
+    if (this.patched?.control !== native) {
+      this.unpatchNativeControl()
+      if (native) this.patchNativeControl(native)
+    }
+    this.labelFor.set(control?.id || this.fieldId())
     setElementPresent(capture, false)
-    this.adopted = first
   }
 
   /**
@@ -288,27 +295,59 @@ export class FormField implements OnDestroy, HasElement<HTMLDivElement> {
    * @param control - The native control element.
    */
   private patchNativeControl(control: HTMLElement): void {
-    this.patched = {
-      control,
-      attributes: Object.fromEntries(
-        PATCHED_ATTRIBUTES.map((name) => [name, control.getAttribute(name)]),
-      ) as Record<(typeof PATCHED_ATTRIBUTES)[number], string | null>,
+    const attributes = {
+      id: control.getAttribute('id'),
+      'aria-describedby': control.getAttribute('aria-describedby'),
+      'aria-invalid': control.getAttribute('aria-invalid'),
     }
-    control.setAttribute('id', this.fieldId())
-    const describedBy = this.describedByTarget()
-    if (describedBy) {
-      const existing = control.getAttribute('aria-describedby')
-      control.setAttribute('aria-describedby', [existing, describedBy].filter(Boolean).join(' '))
+    this.patched = { control, attributes, applied: { ...attributes } }
+    this.syncNativeControl()
+  }
+
+  /** Keeps projected fields and plain controls in sync with field validation. */
+  ngOnChanges(): void {
+    this.context.set({
+      id: this.fieldId(),
+      describedBy: this.describedByTarget(),
+      invalid: !!this.error,
+    })
+  }
+
+  /** Merges validation with the projected control's latest native bindings. */
+  ngAfterContentChecked(): void {
+    this.syncNativeControl()
+  }
+
+  /** Applies a field's label, description and validity after projected bindings run. */
+  private syncNativeControl(): void {
+    if (!this.patched) return
+    const { control, attributes, applied } = this.patched
+    for (const name of PATCHED_ATTRIBUTES) {
+      const current = control.getAttribute(name)
+      if (current !== applied[name]) attributes[name] = current
     }
-    if (this.error) control.setAttribute('aria-invalid', 'true')
+    const next: FieldAttributes = {
+      id: attributes.id || this.fieldId(),
+      'aria-describedby': descriptionIds(attributes['aria-describedby'], this.describedByTarget()),
+      'aria-invalid': this.error ? 'true' : attributes['aria-invalid'],
+    }
+    for (const name of PATCHED_ATTRIBUTES) {
+      const value = next[name]
+      if (control.getAttribute(name) === value) continue
+      if (value === null) control.removeAttribute(name)
+      else control.setAttribute(name, value)
+    }
+    this.patched.applied = next
+    this.labelFor.set(control.id)
   }
 
   /** Puts back the attributes a patched control had before this field cloned it. */
   private unpatchNativeControl(): void {
     if (this.patched === null) return
-    const { control, attributes } = this.patched
+    const { control, attributes, applied } = this.patched
     this.patched = null
     for (const name of PATCHED_ATTRIBUTES) {
+      if (control.getAttribute(name) !== applied[name]) continue
       const value = attributes[name]
       if (value === null) control.removeAttribute(name)
       else control.setAttribute(name, value)
@@ -332,16 +371,16 @@ class FormFieldContextValue implements FormFieldContext {
 
   /** The field id (only for a single cloned child). */
   get id(): string | undefined {
-    return this.field.singleChild() ? this.field.fieldId() : undefined
+    return this.field.singleChild() ? (this.field.context().id ?? this.field.fieldId()) : undefined
   }
 
   /** The error/hint target (only for a single cloned child). */
   get describedBy(): string | undefined {
-    return this.field.singleChild() ? this.field.describedByTarget() : undefined
+    return this.field.singleChild() ? this.field.context().describedBy : undefined
   }
 
   /** Whether the field is invalid (only for a single cloned child). */
   get invalid(): boolean | undefined {
-    return this.field.singleChild() ? !!this.field.error : undefined
+    return this.field.singleChild() ? this.field.context().invalid : undefined
   }
 }

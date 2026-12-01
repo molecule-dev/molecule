@@ -137,9 +137,7 @@
         </p>{/if}
       <Input
         {value}
-        onChange={(e) => {
-          value = (e.target as HTMLInputElement).value
-        }}
+        onValueChange={(next) => (value = next)}
         {placeholder}
         aria-label={inputLabel}
         disabled={pending}

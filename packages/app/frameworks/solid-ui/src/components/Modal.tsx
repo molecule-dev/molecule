@@ -126,8 +126,7 @@ export const Modal = withDisplayName<
    * @param event - The close button's click event.
    */
   const handleCloseClick = (event: MouseEvent): void => {
-    const onClose = local.onClose as (event: MouseEvent) => void
-    onClose(event)
+    local.onClose(event)
   }
 
   const closeButton = (closeClassName: string): JSX.Element | null =>

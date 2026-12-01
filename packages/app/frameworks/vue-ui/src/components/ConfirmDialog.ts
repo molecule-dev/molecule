@@ -18,6 +18,7 @@ import { defineComponent, h, type PropType, useId, type VNodeChild } from 'vue'
 import { getClassMap } from '@molecule/app-ui'
 import { toChildArray, useTranslation } from '@molecule/app-vue'
 
+import { childProp } from '../utilities/attrs.js'
 import { Button } from './Button.js'
 import { Modal } from './Modal.js'
 
@@ -33,7 +34,7 @@ export interface ConfirmDialogProps {
   /** Whether the dialog is open. */
   open: boolean
   /** Called when the dialog should close (escape, backdrop, cancel). */
-  onClose?: () => void
+  onClose?: (event?: MouseEvent) => void
   /** Title. */
   title?: VNodeChild
   /** Body / warning text. */
@@ -71,13 +72,13 @@ export const ConfirmDialog = defineComponent({
       required: true,
     },
     /** Title. */
-    title: null,
+    title: childProp,
     /** Body / warning text. */
-    description: null,
+    description: childProp,
     /** Confirm-button label (e.g. "Delete"). */
-    confirmLabel: null,
+    confirmLabel: childProp,
     /** Cancel-button label. */
-    cancelLabel: null,
+    cancelLabel: childProp,
     /** Is the confirm action destructive? Defaults to true. */
     destructive: {
       type: Boolean as PropType<ConfirmDialogProps['destructive']>,
@@ -89,7 +90,7 @@ export const ConfirmDialog = defineComponent({
       default: false,
     },
   },
-  emits: ['close', 'confirm'],
+  emits: { close: (_event?: MouseEvent) => true, confirm: () => true },
   setup(props, { slots, emit }) {
     const cm = getClassMap()
     const { t } = useTranslation()
@@ -121,7 +122,7 @@ export const ConfirmDialog = defineComponent({
           // Modal emits 'close' bare for escape/overlay and with the click
           // event for its chrome button; forward the exact same shape (an
           // extra undefined arg would change the recorded call).
-          onClose: (event?: unknown) => {
+          onClose: (event?: MouseEvent) => {
             if (event === undefined) emit('close')
             else emit('close', event)
           },

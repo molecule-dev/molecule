@@ -19,6 +19,7 @@
     color = 'primary',
     size = 'md',
     loading = false,
+    'aria-busy': busy,
     loadingText,
     fullWidth = false,
     leftIcon,
@@ -44,7 +45,7 @@
   data-testid={testId}
   disabled={disabled || loading}
   onclick={onClick}
-  aria-busy={loading ? 'true' : 'false'}
+  aria-busy={loading || (busy ?? false)}
   {...reactAttrs(withoutEvents(rest))}
   use:spreadEvents={rest}
 >

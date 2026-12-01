@@ -4,13 +4,14 @@
  * @module
  */
 
-import React, { forwardRef } from 'react'
+import { forwardRef } from 'react'
 
 import { useTranslation } from '@molecule/app-react'
 import { slot } from '@molecule/app-react/render'
-import type { PageShellProps } from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
 import { Box, Pressable } from '@molecule/app-ui-react/elements'
+
+import type { PageShellProps } from '../types.js'
 
 /**
  * PageShell component.
@@ -33,8 +34,8 @@ export const PageShell = forwardRef<HTMLDivElement, PageShellProps>(
     },
     ref,
   ) => {
-    const sidebar = slot(sidebarProp as React.ReactNode)
-    const topbar = slot(topbarProp as React.ReactNode)
+    const sidebar = slot(sidebarProp)
+    const topbar = slot(topbarProp)
     const cm = getClassMap()
     const { t } = useTranslation()
 
@@ -79,7 +80,7 @@ export const PageShell = forwardRef<HTMLDivElement, PageShellProps>(
             </Box>
           ) : null}
           <Box as="main" className={cm.pageShellContent}>
-            {children as React.ReactNode}
+            {children}
           </Box>
         </Box>
       </Box>

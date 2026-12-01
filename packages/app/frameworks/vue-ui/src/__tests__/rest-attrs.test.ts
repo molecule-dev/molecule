@@ -7,11 +7,29 @@
  */
 import { describe, expect, it } from 'vitest'
 
-import { restAttrs } from '../utilities/attrs.js'
+import { classOf, restAttrs, styleOf } from '../utilities/attrs.js'
 
 const handler = (): void => {}
 
 describe('restAttrs', () => {
+  it('combines conditional Vue classes with the component class name', () => {
+    expect(classOf('field', { class: ['primary', [{ invalid: true, hidden: false }]] })).toEqual([
+      'field',
+      'primary invalid',
+    ])
+  })
+
+  it('merges style strings and nested style arrays in declaration order', () => {
+    expect(
+      styleOf(
+        'color: red; width: 3px',
+        { style: [{ color: 'blue' }, ['height: 2rem']] },
+        { width: '4px' },
+      ),
+    ).toEqual({ color: 'blue', width: '4px', height: '2rem' })
+    expect(styleOf(undefined, {})).toBeUndefined()
+  })
+
   it('rewrites React callback names to Vue listener keys', () => {
     const rest = restAttrs({
       onKeyDown: handler,

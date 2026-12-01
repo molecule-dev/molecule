@@ -20,6 +20,7 @@ import type {
   FocusEventHandler,
   KeyboardEventHandler,
   MouseEventHandler,
+  Size,
   UIClassMap,
 } from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
@@ -106,7 +107,7 @@ export class Checkbox implements AfterViewChecked, HasElement<HTMLInputElement> 
   /** Whether the checkbox renders the indeterminate state. */
   indeterminate?: boolean
   /** Checkbox size (kept for prop parity). */
-  size?: unknown
+  size?: Size
   /** Error message (renders and associates via aria-describedby). */
   error?: string
   /** Extra classes joined onto the checkbox classes. */
@@ -161,7 +162,7 @@ export class Checkbox implements AfterViewChecked, HasElement<HTMLInputElement> 
   /** The label text wrapper. */
   @ViewChild('labelSlot') labelSlot?: ElementRef<HTMLSpanElement>
 
-  private readonly host = inject(ElementRef)
+  private readonly host: ElementRef<HTMLElement> = inject(ElementRef)
 
   /** The per-instance id used when the caller gives no `id` or `name` (React's `useId`). */
   private readonly generatedId = nextInstanceId()
@@ -212,7 +213,7 @@ export class Checkbox implements AfterViewChecked, HasElement<HTMLInputElement> 
    * @returns The context, or null.
    */
   fieldContext(): FormFieldContext | null {
-    return fieldContext(this.host.nativeElement as HTMLElement)
+    return fieldContext(this.host.nativeElement)
   }
 
   /**

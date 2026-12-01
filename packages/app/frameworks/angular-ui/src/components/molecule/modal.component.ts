@@ -4,25 +4,29 @@
  * @module
  */
 
+import { isPlatformBrowser } from '@angular/common'
 import {
+  type AfterViewChecked,
   ChangeDetectionStrategy,
   Component,
+  type ElementRef,
   EventEmitter,
   inject,
   Input,
-  type OnChanges,
   type OnDestroy,
-  type OnInit,
   Output,
-  type SimpleChanges,
+  PLATFORM_ID,
+  ViewChild,
 } from '@angular/core'
 import { DomSanitizer, type SafeHtml } from '@angular/platform-browser'
 
 import { useTranslation } from '@molecule/app-angular'
+import { OverlayLayer } from '@molecule/app-overlay-dom'
 import type { ModalSize, UIClassMap } from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
 
 import { getIconSvg } from '../../utilities/icon-markup.js'
+import { nextInstanceId } from '../../utilities/ids.js'
 
 /**
  * Get the inline style for the modal centering wrapper. `dialogWrapper` has
@@ -61,9 +65,11 @@ export function getModalWrapperStyle(centered: boolean): Record<string, string> 
       <div [class]="wrapperClass" [style]="wrapperStyle" (click)="onOverlayClick($event)">
         <!-- Content -->
         <div
+          #dialog
           role="dialog"
+          tabindex="-1"
           aria-modal="true"
-          [attr.aria-labelledby]="title ? 'modal-title' : null"
+          [attr.aria-labelledby]="title ? titleId : null"
           [class]="contentClasses"
           [style]="style"
           [attr.data-testid]="testId"
@@ -72,7 +78,7 @@ export function getModalWrapperStyle(centered: boolean): Record<string, string> 
           @if (title || showCloseButton) {
             <div [class]="headerClass">
               @if (title) {
-                <h2 id="modal-title" [class]="titleClass">{{ title }}</h2>
+                <h2 [id]="titleId" [class]="titleClass">{{ title }}</h2>
               } @else if (showCloseButton) {
                 <div></div>
               }
@@ -107,7 +113,7 @@ export function getModalWrapperStyle(centered: boolean): Record<string, string> 
  * Molecule Modal class.
  * @deprecated Use the React-named component `Modal` instead.
  */
-export class MoleculeModal implements OnInit, OnDestroy, OnChanges {
+export class MoleculeModal implements AfterViewChecked, OnDestroy {
   @Input() open = false
   @Input() title?: string
   @Input() size: ModalSize = 'md'
@@ -147,7 +153,11 @@ export class MoleculeModal implements OnInit, OnDestroy, OnChanges {
     return this.closeLabel || this.i18n.t('ui.modal.close', undefined, { defaultValue: 'Close' })
   }
 
-  private boundEscapeHandler = this.handleEscape.bind(this)
+  /** Unique heading for this dialog. */
+  readonly titleId = nextInstanceId()
+  @ViewChild('dialog') private dialog?: ElementRef<HTMLDivElement>
+  private readonly browser = isPlatformBrowser(inject(PLATFORM_ID))
+  private readonly layer = new OverlayLayer()
 
   /**
    * Retrieves the CSS class for the modal wrapper.
@@ -231,62 +241,29 @@ export class MoleculeModal implements OnInit, OnDestroy, OnChanges {
     return this.cm.cn(this.cm.modal({ size: this.size }), this.className)
   }
 
-  /**
-   * Initializes event listeners on component creation.
-   */
-  ngOnInit(): void {
-    this.updateListeners()
-  }
-
-  /**
-   * Handles input property changes.
-   * @param changes - The changed input properties.
-   */
-  ngOnChanges(changes: SimpleChanges): void {
-    if (changes['open']) {
-      this.updateListeners()
-      this.updateBodyScroll()
+  /** Registers the rendered dialog with the document's shared focus and dismissal stack. */
+  ngAfterViewChecked(): void {
+    if (!this.browser || !this.dialog) {
+      this.layer.release()
+      return
     }
+    this.layer.sync({
+      open: this.open,
+      kind: 'modal',
+      surface: { current: this.dialog.nativeElement },
+      dismissKey: this.closeOnEscape,
+      dismissBackdrop: this.closeOnOverlayClick,
+      focus: { trap: true, restore: 'opener' },
+      lockScroll: this.preventScroll,
+      onDismiss: () => this.close.emit(),
+    })
   }
 
   /**
    * Cleans up event listeners and body scroll on component destruction.
    */
   ngOnDestroy(): void {
-    document.removeEventListener('keydown', this.boundEscapeHandler)
-    if (this.preventScroll) {
-      document.body.style.overflow = ''
-    }
-  }
-
-  /**
-   * Adds or removes the keyboard escape listener based on open state.
-   */
-  private updateListeners(): void {
-    if (this.open) {
-      document.addEventListener('keydown', this.boundEscapeHandler)
-    } else {
-      document.removeEventListener('keydown', this.boundEscapeHandler)
-    }
-  }
-
-  /**
-   * Updates the document body overflow based on open state.
-   */
-  private updateBodyScroll(): void {
-    if (this.preventScroll) {
-      document.body.style.overflow = this.open ? 'hidden' : ''
-    }
-  }
-
-  /**
-   * Handles escape key press to close the modal.
-   * @param e - The keyboard event.
-   */
-  private handleEscape(e: KeyboardEvent): void {
-    if (this.closeOnEscape && e.key === 'Escape') {
-      this.close.emit()
-    }
+    this.layer.release()
   }
 
   /**
@@ -294,8 +271,6 @@ export class MoleculeModal implements OnInit, OnDestroy, OnChanges {
    * @param event - The mouse event from the overlay click.
    */
   onOverlayClick(event: MouseEvent): void {
-    if (this.closeOnOverlayClick && event.target === event.currentTarget) {
-      this.close.emit()
-    }
+    if (event.target === event.currentTarget) this.layer.dismissBackdrop()
   }
 }

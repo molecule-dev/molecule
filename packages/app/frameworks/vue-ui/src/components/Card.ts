@@ -52,7 +52,7 @@ export const Card = defineComponent({
     testId: String,
     disabled: Boolean,
   },
-  emits: ['click'],
+  emits: { click: (_event: MouseEvent) => true },
   setup(props, { attrs, slots, emit, expose }) {
     const cm = getClassMap()
     const element = useElementRef<HTMLDivElement>(expose)
@@ -132,7 +132,7 @@ export const CardHeader = defineComponent({
     className: String,
     style: [String, Object] as PropType<Record<string, string | number> | string>,
   },
-  emits: ['click'],
+  emits: { click: (_event: MouseEvent) => true },
   setup(props, { attrs, slots, emit, expose }) {
     const cm = getClassMap()
     const element = useElementRef<HTMLDivElement>(expose)
@@ -169,7 +169,7 @@ export const CardTitle = defineComponent({
     className: String,
     style: [String, Object] as PropType<Record<string, string | number> | string>,
   },
-  emits: ['click'],
+  emits: { click: (_event: MouseEvent) => true },
   setup(props, { attrs, slots, emit, expose }) {
     const cm = getClassMap()
     const element = useElementRef<HTMLHeadingElement>(expose)
@@ -207,7 +207,7 @@ export const CardDescription = defineComponent({
     lang: String,
     style: [String, Object] as PropType<Record<string, string | number> | string>,
   },
-  emits: ['click'],
+  emits: { click: (_event: MouseEvent) => true },
   setup(props, { attrs, slots, emit, expose }) {
     const cm = getClassMap()
     const element = useElementRef<HTMLParagraphElement>(expose)
@@ -245,7 +245,7 @@ export const CardContent = defineComponent({
     className: String,
     style: [String, Object] as PropType<Record<string, string | number> | string>,
   },
-  emits: ['click'],
+  emits: { click: (_event: MouseEvent) => true },
   setup(props, { attrs, slots, emit, expose }) {
     const cm = getClassMap()
     const element = useElementRef<HTMLDivElement>(expose)
@@ -282,7 +282,7 @@ export const CardFooter = defineComponent({
     className: String,
     style: [String, Object] as PropType<Record<string, string | number> | string>,
   },
-  emits: ['click'],
+  emits: { click: (_event: MouseEvent) => true },
   setup(props, { attrs, slots, emit, expose }) {
     const cm = getClassMap()
     const element = useElementRef<HTMLDivElement>(expose)

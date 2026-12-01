@@ -14,25 +14,6 @@ import { useElementRef } from '../utilities/elementRef.js'
 import { setDisplayName } from './displayName.js'
 
 /**
- * Merges an incoming style value with computed declarations the way React's
- * `{...style, ...computed}` object spread does.
- *
- * @param base - The incoming style prop value (object, string or array).
- * @param extra - The computed declarations, which win over `base`.
- * @returns The style value for `h()`, or `undefined` when neither is set.
- */
-function mergeStyles(
-  base: unknown,
-  extra: Record<string, string | undefined> | undefined,
-): unknown {
-  if (extra === undefined) return base
-  if (base === undefined || base === null) return extra
-  if (typeof base === 'string') return [base, extra]
-  if (Array.isArray(base)) return [...base, extra]
-  return { ...(base as Record<string, unknown>), ...extra }
-}
-
-/**
  * Vue Skeleton UI component with UIClassMap-driven styling.
  *
  * Faithful port of `@molecule/app-ui-react`'s Skeleton: a placeholder block
@@ -86,7 +67,7 @@ export const Skeleton = defineComponent({
       return h('div', {
         ref: element,
         class: skeletonClasses,
-        style: mergeStyles(styleOf(props.style, attrs), computedStyle),
+        style: styleOf(props.style, attrs, computedStyle),
         'data-testid': props.testId,
         ...restAttrs(attrs),
       })

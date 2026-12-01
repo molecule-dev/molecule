@@ -70,9 +70,7 @@ export const Icon: Component<IconProps> = (props) => {
   })
   const viewBox = (): string => icon()?.viewBox || '0 0 20 20'
   const decorative = (): boolean =>
-    (rest as { 'aria-label'?: unknown })['aria-label'] == null &&
-    (rest as { 'aria-labelledby'?: unknown })['aria-labelledby'] == null &&
-    (rest as { role?: unknown }).role == null
+    rest['aria-label'] == null && rest['aria-labelledby'] == null && rest.role == null
 
   const placeholder = (): JSX.Element => (
     <svg

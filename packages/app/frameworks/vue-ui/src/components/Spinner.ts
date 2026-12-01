@@ -68,9 +68,7 @@ export const Spinner = defineComponent({
           'aria-label':
             props.label || t('ui.spinner.loading', undefined, { defaultValue: 'Loading' }),
           class: classes,
-          style: colorStyle
-            ? mergeStyles(styleOf(props.style, attrs), colorStyle)
-            : styleOf(props.style, attrs),
+          style: colorStyle ? styleOf(props.style, attrs, colorStyle) : styleOf(props.style, attrs),
           'data-testid': props.testId,
           ...passthrough,
         },
@@ -81,18 +79,3 @@ export const Spinner = defineComponent({
 })
 
 setDisplayName(Spinner, 'Spinner')
-
-/**
- * Merges two style values the way React's `{...style, ...colorStyle}` does
- * when both are objects.
- *
- * @param base - The incoming style prop value.
- * @param extra - The computed color style.
- * @returns The merged style for `h()`.
- */
-function mergeStyles(base: unknown, extra: Record<string, string>): unknown {
-  if (base === undefined || base === null) return extra
-  if (typeof base === 'string') return [base, extra]
-  if (Array.isArray(base)) return [...base, extra]
-  return { ...(base as Record<string, unknown>), ...extra }
-}

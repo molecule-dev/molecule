@@ -32,7 +32,7 @@ export interface PromptDialogProps {
   /** Whether the dialog is open. */
   open: boolean
   /** Called when the dialog should close (escape, backdrop, cancel, or a fulfilled `onSubmit`). */
-  onClose: () => void
+  onClose: (event?: MouseEvent) => void
   /** Dialog heading. */
   title: JSX.Element
   /** Explanatory line under the title. */
@@ -172,6 +172,10 @@ export const PromptDialog: Component<PromptDialogProps> = (props) => {
           <ResolveNode node={local.title}>
             {(titleNode, hasTitle) => {
               title.report(hasTitle)
+              const inputLabel = (): string | undefined => {
+                const node = titleNode()
+                return typeof node === 'string' ? node : local.placeholder
+              }
               return (
                 <>
                   <h2
@@ -197,11 +201,9 @@ export const PromptDialog: Component<PromptDialogProps> = (props) => {
                       inputRef = element
                     }}
                     value={value()}
-                    onChange={(event) => setValue((event.target as HTMLInputElement).value)}
+                    onValueChange={setValue}
                     placeholder={local.placeholder}
-                    aria-label={
-                      typeof titleNode() === 'string' ? (titleNode() as string) : local.placeholder
-                    }
+                    aria-label={inputLabel()}
                     disabled={pending()}
                     data-mol-id={local.inputMolId}
                   />

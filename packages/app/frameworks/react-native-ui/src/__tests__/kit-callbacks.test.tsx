@@ -11,9 +11,11 @@ import { createSimpleI18nProvider, setProvider } from '@molecule/app-i18n'
 import { setClassMap } from '@molecule/app-ui'
 import { classMap } from '@molecule/app-ui-tailwind'
 
+import { Alert } from '../components/Alert.js'
 import { Button } from '../components/Button.js'
 import { Card } from '../components/Card.js'
 import { Checkbox } from '../components/Checkbox.js'
+import { FormField } from '../components/Form.js'
 import { Input } from '../components/Input.js'
 import { Flex } from '../components/Layout.js'
 import { Select } from '../components/Select.js'
@@ -30,8 +32,11 @@ vi.mock('react-native-svg', () => ({
   Path: 'path',
 }))
 
+const announce = vi.hoisted(() => vi.fn())
+
 vi.mock('react-native', async () => ({
   ...(await import('react-native-web')),
+  AccessibilityInfo: { announceForAccessibilityWithOptions: announce },
   Platform: {
     OS: 'ios',
     select: (options: Record<string, unknown>) => options.ios ?? options.default,
@@ -74,9 +79,13 @@ vi.mock('react-native', async () => ({
     onBlur,
     testID,
     value,
+    'aria-label': label,
+    accessibilityHint,
   }: ComponentProps<typeof Native.TextInput>) => {
     const props = {
       'data-testid': testID,
+      'aria-label': label,
+      'data-hint': accessibilityHint,
       'data-value-type': typeof value,
       defaultValue: value,
       disabled: editable === false,
@@ -206,11 +215,41 @@ describe('native kit callbacks', () => {
     expect(onBlur.mock.calls.map((args) => args.length)).toEqual([0])
   })
 
+  it('announces public Alert content once and respects a polite or silenced alert', () => {
+    render(
+      <Alert title="Notice" live={false}>
+        Saved
+      </Alert>,
+    )
+    expect(announce).toHaveBeenCalledExactlyOnceWith('Notice Saved', { queue: true })
+    render(
+      <Alert title="Notice" aria-live="off">
+        Quiet update
+      </Alert>,
+    )
+    expect(announce).toHaveBeenCalledTimes(1)
+    render(<Alert title="Error">Try again</Alert>)
+    expect(announce).toHaveBeenLastCalledWith('Error Try again', { queue: false })
+  })
+
   it('gives the native text primitive a string for numeric Input values', () => {
     render(<Input type="number" value={42} />)
     const input = find<HTMLInputElement>('input')
     expect(input.value).toBe('42')
     expect(input.dataset.valueType).toBe('string')
+  })
+
+  it('passes the field label and validation message through to the native text control', () => {
+    render(
+      <FormField label="Name" error="Name required">
+        <Input hint="Legal name" />
+      </FormField>,
+    )
+    const input = find('input')
+    expect(input.getAttribute('aria-label')).toBe('Name')
+    expect(input.getAttribute('data-hint')).toContain('Name required')
+    expect(input.getAttribute('data-hint')).toContain('Legal name')
+    expect(input.getAttribute('data-hint')).toContain('Invalid value')
   })
 
   it('reports the checkbox checked state without a legacy event', () => {

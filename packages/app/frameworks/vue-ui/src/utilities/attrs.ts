@@ -12,7 +12,20 @@
  * @module
  */
 
-import type { VNodeChild } from 'vue'
+import { normalizeClass, normalizeStyle, type Prop, type VNodeChild } from 'vue'
+
+/** Accept a value whose shape must be established by the receiving component. */
+export const opaqueProp: Prop<unknown> = { type: null }
+
+/** Accept a renderable Vue child without coercing booleans or unwrapping VNodes. */
+export const childProp: Prop<VNodeChild> = { type: null }
+
+/** Preserve the caller's descriptions when a field adds a hint or an error. */
+export function fieldDescription(external: unknown, message?: string): string | undefined {
+  const ids = typeof external === 'string' ? external.split(/\s+/).filter(Boolean) : []
+  if (message) ids.push(message)
+  return [...new Set(ids)].join(' ') || undefined
+}
 
 /** Vue's fallthrough attributes (everything not declared as a prop). */
 export type FallthroughAttrs = Record<string, unknown>
@@ -81,9 +94,8 @@ export function classOf(
   className: string | undefined,
   attrs: FallthroughAttrs,
 ): (string | undefined)[] {
-  const extra = attrs.class
-  if (extra === undefined || extra === null || extra === '') return [className]
-  return [className, Array.isArray(extra) ? extra.join(' ') : (extra as string)]
+  const extra = normalizeClass(attrs.class)
+  return extra ? [className, extra] : [className]
 }
 
 /**
@@ -92,14 +104,16 @@ export function classOf(
  *
  * @param style - The `style` prop value.
  * @param attrs - Vue fallthrough attrs.
- * @returns A style value for `h()`, or `undefined` when neither is set.
+ * @param computed - Component-owned declarations to apply last.
+ * @returns A normalized style value for `h()`.
  */
-export function styleOf(style: StyleValue, attrs: FallthroughAttrs): unknown {
-  const attrStyle = attrs.style as StyleValue
-  if (style === undefined && attrStyle === undefined) return undefined
-  if (attrStyle === undefined) return style
-  if (style === undefined) return attrStyle
-  return [style, attrStyle]
+export function styleOf(
+  style: StyleValue,
+  attrs: FallthroughAttrs,
+  computed?: StyleValue,
+): ReturnType<typeof normalizeStyle> {
+  const values = [style, attrs.style, computed].filter((value) => value != null)
+  return normalizeStyle(values.length < 2 ? values[0] : values)
 }
 
 /**
@@ -111,7 +125,7 @@ export function styleOf(style: StyleValue, attrs: FallthroughAttrs): unknown {
  * @param slot - The same-named slot's render function, when provided.
  * @returns The node content to render, or `undefined`.
  */
-export function nodeProp<T>(value: T | undefined, slot: (() => unknown) | undefined): T | unknown {
+export function nodeProp(value: VNodeChild, slot: (() => VNodeChild) | undefined): VNodeChild {
   if (value !== undefined && value !== null && value !== false) return value
   return slot?.()
 }

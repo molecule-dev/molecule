@@ -4,13 +4,13 @@
  * @module
  */
 
-import React, { forwardRef } from 'react'
+import { forwardRef } from 'react'
 
 import { slot } from '@molecule/app-react/render'
-import type { ButtonProps } from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
 import { Box, Pressable, registerInline } from '@molecule/app-ui-react/elements'
 
+import type { ButtonProps } from '../types.js'
 import { rootProps } from '../utilities/rootProps.js'
 import { Spinner } from './Spinner.js'
 
@@ -45,8 +45,8 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
     },
     ref,
   ) => {
-    const leftIcon = slot(leftIconProp as React.ReactNode)
-    const rightIcon = slot(rightIconProp as React.ReactNode)
+    const leftIcon = slot(leftIconProp)
+    const rightIcon = slot(rightIconProp)
     const cm = getClassMap()
     const classes = cm.cn(cm.button({ variant, color, size, fullWidth }), className)
 
@@ -60,8 +60,8 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
         data-testid={testId}
         disabled={disabled || loading}
         onClick={onClick}
-        aria-busy={loading}
         {...rootProps(rest)}
+        aria-busy={loading || rest['aria-busy'] || false}
       >
         {loading && <Spinner size="sm" className={cm.buttonIconLeft} />}
         {!loading && !!leftIcon && (
@@ -69,7 +69,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
             {leftIcon}
           </Box>
         )}
-        {loading && loadingText ? loadingText : (children as React.ReactNode)}
+        {loading && loadingText ? loadingText : children}
         {!loading && !!rightIcon && (
           <Box as="span" className={cm.buttonIconRight}>
             {rightIcon}

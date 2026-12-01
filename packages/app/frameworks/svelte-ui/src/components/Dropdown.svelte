@@ -332,13 +332,12 @@
   // left — never an ordering race with the attachment's effect.
   let triggerApplied = false
   const triggerAttachmentKey = createAttachmentKey()
-  const triggerProps = Object.defineProperty({}, triggerAttachmentKey, {
-    enumerable: true,
-    get() {
+  const triggerProps: DropdownTriggerProps = {
+    get [triggerAttachmentKey]() {
       triggerApplied = true
       return triggerAttachment
     },
-  }) as DropdownTriggerProps
+  }
 
   // React wraps anything that is not a single element in its role="button"
   // fallback. Once the snippet's first render has finished, a snippet that
@@ -370,7 +369,7 @@
     untrack(() => (probedTriggers += 1))
     return () => untrack(() => (probedTriggers -= 1))
   }
-  const probeProps = { [createAttachmentKey()]: probeAttachment } as DropdownTriggerProps
+  const probeProps: DropdownTriggerProps = { [createAttachmentKey()]: probeAttachment }
   $effect(() => {
     if (decidedFallback && probedTriggers > 0) decidedFallback = false
   })

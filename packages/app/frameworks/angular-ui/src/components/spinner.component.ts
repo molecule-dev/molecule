@@ -121,9 +121,7 @@ export class Spinner implements HasElement<HTMLDivElement> {
    */
   hostStyle(): string | null {
     const colorStyle =
-      this.color &&
-      typeof this.color === 'string' &&
-      !NAMED_COLORS.includes(this.color as (typeof NAMED_COLORS)[number])
+      this.color && typeof this.color === 'string' && !NAMED_COLORS.includes(this.color)
         ? { borderColor: this.color, borderTopColor: 'transparent' }
         : undefined
     return styleText({ ...this.style, ...colorStyle })

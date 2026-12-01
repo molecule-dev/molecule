@@ -7,17 +7,12 @@
 import React, { forwardRef, useEffect, useId, useRef, useState } from 'react'
 
 import { useTranslation } from '@molecule/app-react'
-import type {
-  AriaBoolean,
-  ElementRole,
-  FormEntries,
-  FormFieldProps,
-  FormProps,
-  KitEvent,
-} from '@molecule/app-ui'
+import type { AriaBoolean, ElementRole, FormEntries, KitEvent } from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
 import { Box, Fieldset, FormArea, Text } from '@molecule/app-ui-react/elements'
 
+import type { FormFieldProps, FormProps } from '../types.js'
+import { describedBy } from '../utilities/fieldAttributes.js'
 import { rootProps } from '../utilities/rootProps.js'
 import { formSubmitErrorMessages } from './formSubmitError.js'
 
@@ -130,7 +125,7 @@ export const Form = forwardRef<HTMLFormElement, ReactFormProps>((props, ref) => 
         </Box>
       )}
       <Fieldset as="fieldset" disabled={submitting || pending} className={cm.formFieldsetContents}>
-        {children as React.ReactNode}
+        {children}
       </Fieldset>
     </FormArea>
   )
@@ -138,49 +133,62 @@ export const Form = forwardRef<HTMLFormElement, ReactFormProps>((props, ref) => 
 
 Form.displayName = 'Form'
 
+/** Connect a single control, including one inside a fragment or a layout element. */
+function connectField(
+  child: React.ReactNode,
+  generatedId: string,
+  labelTarget: string,
+  message: string | undefined,
+  invalid: boolean,
+): { content: React.ReactNode; controlId: string } {
+  if (!React.isValidElement<Record<string, unknown>>(child)) {
+    return { content: child, controlId: labelTarget }
+  }
+  const { type, props } = child
+  if (type === React.Fragment || (typeof type === 'string' && !labelable.has(type))) {
+    if (!React.isValidElement(props.children)) return { content: child, controlId: labelTarget }
+    const nested = connectField(props.children, generatedId, labelTarget, message, invalid)
+    return { ...nested, content: React.cloneElement(child, {}, nested.content) }
+  }
+  const controlId = typeof props.id === 'string' && props.id ? props.id : generatedId
+  const external = props['aria-describedby']
+  return {
+    controlId,
+    content: React.cloneElement(child, {
+      id: controlId,
+      ...(message
+        ? {
+            'aria-describedby': describedBy(
+              typeof external === 'string' ? external : undefined,
+              message,
+            ),
+          }
+        : {}),
+      ...(invalid ? { 'aria-invalid': true } : {}),
+    }),
+  }
+}
+
+const labelable = new Set(['button', 'input', 'meter', 'output', 'progress', 'select', 'textarea'])
+
 /**
  * Form field wrapper component.
  */
 export const FormField = forwardRef<HTMLDivElement, FormFieldProps>(
   ({ children, label, name, error, hint, required, className, style, testId, ...rest }, ref) => {
     const cm = getClassMap()
-    // Fall back to a generated id when `name` is absent so `htmlFor`/the
-    // error-message id never resolve to the literal string "undefined" —
-    // and so they never collide across multiple id-less FormFields on the
-    // same page (same class of bug fixed inside Input/Select/Textarea).
     const generatedId = useId()
-    const fieldId = name || generatedId
-    const errorId = `${fieldId}-error`
-    const hintId = `${fieldId}-hint`
-    const describedBy = error ? errorId : hint ? hintId : undefined
+    const errorId = `${generatedId}-field-error`
+    const hintId = `${generatedId}-field-hint`
+    const message = error ? errorId : hint ? hintId : undefined
 
-    // The error/hint <p> below is a same-DOM sibling — invisible to a
-    // screen reader unless something actually points `aria-describedby` at
-    // it. When `children` is a single real element (the common case: one
-    // Input/Select/Textarea), inject `id`/`aria-describedby`/`aria-invalid`
-    // onto it directly so its own label association and the announced
-    // description both resolve correctly. Composite/text children can't be
-    // safely cloned into, so they fall back to label-only association —
-    // consumers with custom composite fields should wire their own
-    // `aria-describedby` (Input/Select/Textarea's own `error` prop remains
-    // the fully-automatic path).
-    const singleChild = React.isValidElement<Record<string, unknown>>(children) ? children : null
-    const content: React.ReactNode = singleChild
-      ? React.cloneElement(singleChild, {
-          id: (singleChild.props.id as string | undefined) || fieldId,
-          ...(describedBy
-            ? {
-                'aria-describedby': [
-                  singleChild.props['aria-describedby'] as string | undefined,
-                  describedBy,
-                ]
-                  .filter(Boolean)
-                  .join(' '),
-              }
-            : {}),
-          ...(error ? { 'aria-invalid': true } : {}),
-        })
-      : (children as React.ReactNode)
+    const { controlId, content } = connectField(
+      children,
+      generatedId,
+      name || generatedId,
+      message,
+      !!error,
+    )
 
     return (
       <Box
@@ -194,9 +202,7 @@ export const FormField = forwardRef<HTMLDivElement, FormFieldProps>(
         {label && (
           <Text
             as="label"
-            htmlFor={
-              singleChild ? (singleChild.props.id as string | undefined) || fieldId : fieldId
-            }
+            htmlFor={controlId}
             className={cm.cn(cm.label({ required: !!required }), cm.labelBlock)}
           >
             {label}

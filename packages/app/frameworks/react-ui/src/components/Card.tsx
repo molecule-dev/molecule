@@ -4,12 +4,13 @@
  * @module
  */
 
-import React, { forwardRef } from 'react'
+import { forwardRef } from 'react'
 
-import type { CardProps, CardSectionProps, KitKeyboardEvent } from '@molecule/app-ui'
+import type { KitKeyboardEvent } from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
 import { Box, Pressable, Text } from '@molecule/app-ui-react/elements'
 
+import type { CardProps, CardSectionProps } from '../types.js'
 import { rootProps } from '../utilities/rootProps.js'
 
 const variantMap: Record<string, 'default' | 'elevated' | 'outline' | 'ghost'> = {
@@ -57,7 +58,6 @@ export const Card = forwardRef<HTMLDivElement, CardProps & { 'data-mol-id'?: str
       interactive && cm.cardInteractive,
       className,
     )
-    const content = children as React.ReactNode
 
     // Every handler and the caller's own props reach the card. A disabled card never calls
     // onClick; on a device a card with a handler or a tab stop is pressable.
@@ -80,7 +80,7 @@ export const Card = forwardRef<HTMLDivElement, CardProps & { 'data-mol-id'?: str
     if (!interactive) {
       return (
         <Box {...common} role={role} tabIndex={tabIndex} onKeyDown={onKeyDown}>
-          {content}
+          {children}
         </Box>
       )
     }
@@ -111,7 +111,7 @@ export const Card = forwardRef<HTMLDivElement, CardProps & { 'data-mol-id'?: str
         aria-disabled={disabled ? true : undefined}
         onKeyDown={handleKeyDown}
       >
-        {content}
+        {children}
       </Pressable>
     )
   },
@@ -134,7 +134,7 @@ export const CardHeader = forwardRef<HTMLDivElement, CardSectionProps>(
         webStyle={style}
         {...props}
       >
-        {children as React.ReactNode}
+        {children}
       </Box>
     )
   },
@@ -157,7 +157,7 @@ export const CardTitle = forwardRef<HTMLHeadingElement, CardSectionProps>(
         webStyle={style}
         {...props}
       >
-        {children as React.ReactNode}
+        {children}
       </Text>
     )
   },
@@ -180,7 +180,7 @@ export const CardDescription = forwardRef<HTMLParagraphElement, CardSectionProps
         webStyle={style}
         {...props}
       >
-        {children as React.ReactNode}
+        {children}
       </Text>
     )
   },
@@ -203,7 +203,7 @@ export const CardContent = forwardRef<HTMLDivElement, CardSectionProps>(
         webStyle={style}
         {...props}
       >
-        {children as React.ReactNode}
+        {children}
       </Box>
     )
   },
@@ -226,7 +226,7 @@ export const CardFooter = forwardRef<HTMLDivElement, CardSectionProps>(
         webStyle={style}
         {...props}
       >
-        {children as React.ReactNode}
+        {children}
       </Box>
     )
   },

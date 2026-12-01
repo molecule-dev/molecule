@@ -21,7 +21,7 @@ import type { ModalProps, ModalSize, OverlayTarget } from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
 import { toChildArray, useTranslation } from '@molecule/app-vue'
 
-import { classOf, restAttrs, styleOf } from '../utilities/attrs.js'
+import { childProp, classOf, restAttrs, styleOf } from '../utilities/attrs.js'
 import { useElementRef } from '../utilities/elementRef.js'
 import { renderIcon } from '../utilities/renderIcon.js'
 import { setDisplayName } from './displayName.js'
@@ -76,7 +76,7 @@ export const Modal = defineComponent({
       type: Boolean,
       default: true,
     },
-    footer: null,
+    footer: childProp,
     centered: {
       type: Boolean,
       default: true,
@@ -91,7 +91,7 @@ export const Modal = defineComponent({
     style: [String, Object] as PropType<ModalProps['style']>,
     testId: String,
   },
-  emits: ['close'],
+  emits: { close: (_event?: MouseEvent) => true },
   setup(props, { attrs, emit, slots, expose }) {
     const cm = getClassMap()
     const { t } = useTranslation()

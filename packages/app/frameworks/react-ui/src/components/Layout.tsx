@@ -4,22 +4,24 @@
  * @module
  */
 
-import React, { forwardRef } from 'react'
+import { forwardRef } from 'react'
 
-import type {
-  ContainerProps,
-  CSSProperties,
-  FlexProps,
-  GridProps,
-  Size,
-  SpacerProps,
-} from '@molecule/app-ui'
+import type { CSSProperties, Size, SpacerProps } from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
 import { Box, registerInline } from '@molecule/app-ui-react/elements'
 
+import type { ContainerProps, FlexProps, GridProps } from '../types.js'
 import { rootProps } from '../utilities/rootProps.js'
 
-// spacerSizeMap removed — use cm.spacer({ size, horizontal }) instead
+/** The sizes a ClassMap accepts. Other CSS lengths pass through as styles. */
+function isSize(value: unknown): value is Size {
+  return value === 'xs' || value === 'sm' || value === 'md' || value === 'lg' || value === 'xl'
+}
+
+/** A gap also accepts the zero-spacing token. */
+function isGap(value: unknown): value is Size | 'none' {
+  return value === 'none' || isSize(value)
+}
 
 /**
  * Container component.
@@ -40,7 +42,7 @@ export const Container = forwardRef<HTMLDivElement, ContainerProps>(
   ) => {
     const cm = getClassMap()
     const containerClasses = cm.cn(
-      cm.container({ size: maxWidth as 'sm' | 'md' | 'lg' | 'xl' | '2xl' | 'full' }),
+      cm.container({ size: maxWidth }),
       centered && cm.mxAuto,
       className,
     )
@@ -54,7 +56,7 @@ export const Container = forwardRef<HTMLDivElement, ContainerProps>(
         data-testid={testId}
         {...rootProps(rest)}
       >
-        {children as React.ReactNode}
+        {children}
       </Box>
     )
   },
@@ -82,29 +84,21 @@ export const Flex = forwardRef<HTMLDivElement, FlexProps>(
     const cmDirection = dirMap[direction] || 'row'
 
     // Map gap to classMap accepted values
-    const cmGap =
-      typeof gap === 'string' && ['none', 'xs', 'sm', 'md', 'lg', 'xl'].includes(gap)
-        ? (gap as 'none' | 'xs' | 'sm' | 'md' | 'lg' | 'xl')
-        : undefined
+    const cmGap = isGap(gap) ? gap : undefined
 
     const flexClasses = cm.cn(
       cm.flex({
         direction: cmDirection,
-        align: align as FlexProps['align'],
-        justify: justify as FlexProps['justify'],
-        wrap: wrap as FlexProps['wrap'],
+        align,
+        justify,
+        wrap,
         gap: cmGap,
       }),
       className,
     )
 
     // If gap is a number or non-standard string, use inline style
-    const gapStyle =
-      typeof gap === 'number'
-        ? { gap }
-        : typeof gap === 'string' && !['none', 'xs', 'sm', 'md', 'lg', 'xl'].includes(gap)
-          ? { gap }
-          : undefined
+    const gapStyle = gap !== undefined && cmGap === undefined ? { gap } : undefined
 
     return (
       <Box
@@ -119,7 +113,7 @@ export const Flex = forwardRef<HTMLDivElement, FlexProps>(
         // that go with the click.
         {...rootProps(rest)}
       >
-        {children as React.ReactNode}
+        {children}
       </Box>
     )
   },
@@ -135,10 +129,7 @@ export const Grid = forwardRef<HTMLDivElement, GridProps>(
     const cm = getClassMap()
 
     const cmCols = typeof columns === 'number' ? columns : undefined
-    const cmGap =
-      typeof gap === 'string' && ['none', 'xs', 'sm', 'md', 'lg', 'xl'].includes(gap)
-        ? (gap as 'none' | 'xs' | 'sm' | 'md' | 'lg' | 'xl')
-        : undefined
+    const cmGap = isGap(gap) ? gap : undefined
 
     const gridClasses = cm.cn(cm.grid({ cols: cmCols, gap: cmGap }), className)
 
@@ -149,11 +140,7 @@ export const Grid = forwardRef<HTMLDivElement, GridProps>(
     const own: CSSProperties = {}
     if (typeof columns === 'string') own.gridTemplateColumns = columns
     if (typeof rows === 'string') own.gridTemplateRows = rows
-    if (
-      typeof gap === 'number' ||
-      (typeof gap === 'string' && !['none', 'xs', 'sm', 'md', 'lg', 'xl'].includes(gap))
-    )
-      own.gap = gap
+    if (gap !== undefined && cmGap === undefined) own.gap = gap
     if (typeof columnGap === 'number' || typeof columnGap === 'string') own.columnGap = columnGap
     if (typeof rowGap === 'number' || typeof rowGap === 'string') own.rowGap = rowGap
     const gridStyle: CSSProperties = { ...style, ...own }
@@ -167,7 +154,7 @@ export const Grid = forwardRef<HTMLDivElement, GridProps>(
         data-testid={testId}
         {...rootProps(rest)}
       >
-        {children as React.ReactNode}
+        {children}
       </Box>
     )
   },
@@ -182,11 +169,11 @@ export const Spacer = forwardRef<HTMLDivElement, SpacerProps>(
   ({ size = 'md', horizontal, className, style, testId, ...rest }, ref) => {
     const cm = getClassMap()
 
-    const isNamedSize = typeof size === 'string' && ['xs', 'sm', 'md', 'lg', 'xl'].includes(size)
+    const isNamedSize = isSize(size)
 
     const spacerClasses = cm.cn(
       isNamedSize
-        ? cm.spacer({ size: size as Size, horizontal: !!horizontal })
+        ? cm.spacer({ size, horizontal: !!horizontal })
         : horizontal
           ? cm.displayInlineBlock
           : cm.displayBlock,

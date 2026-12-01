@@ -12,7 +12,6 @@ import {
   type PropType,
   type Ref,
   ref,
-  type VNodeChild,
   watch,
 } from 'vue'
 
@@ -20,7 +19,7 @@ import type { SwitchProps } from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
 import { toChildArray } from '@molecule/app-vue'
 
-import { classOf, restAttrs, styleOf } from '../utilities/attrs.js'
+import { childProp, classOf, restAttrs, styleOf } from '../utilities/attrs.js'
 import { mountChecked, updateChecked } from '../utilities/checked.js'
 import { useElementRef } from '../utilities/elementRef.js'
 import { setDisplayName } from './displayName.js'
@@ -38,7 +37,7 @@ export const Switch = defineComponent({
   name: 'MSwitch',
   inheritAttrs: false,
   props: {
-    label: null,
+    label: childProp,
     checked: {
       type: Boolean,
       default: undefined,
@@ -52,14 +51,18 @@ export const Switch = defineComponent({
     style: [String, Object] as PropType<SwitchProps['style']>,
     testId: String,
     name: String,
-    value: [String, Number, Array],
+    value: [String, Number, Array] as PropType<SwitchProps['value']>,
     required: Boolean,
     disabled: {
       type: Boolean,
       default: false,
     },
   },
-  emits: { change: null, click: null, checkedChange: (_checked: boolean) => true },
+  emits: {
+    change: (_event: Event) => true,
+    click: (_event: MouseEvent) => true,
+    checkedChange: (_checked: boolean) => true,
+  },
   setup(props, { attrs, slots, emit, expose }) {
     const cm = getClassMap()
     // The visible `role="switch"` button is React's `forwardRef` target; the
@@ -124,7 +127,7 @@ export const Switch = defineComponent({
       const state = props.checked ? 'checked' : 'unchecked'
       // The label is node-valued (React: `{label as React.ReactNode}`); the
       // prop arrives as a VNode, or as the same-named slot.
-      const labelNode = (props.label ?? slots.label?.()) as VNodeChild | undefined
+      const labelNode = props.label ?? slots.label?.()
       const label = toChildArray(labelNode).length > 0 ? labelNode : undefined
 
       const children = [

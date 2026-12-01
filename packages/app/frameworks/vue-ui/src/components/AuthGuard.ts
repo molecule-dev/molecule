@@ -20,6 +20,8 @@ import {
   useTranslation,
 } from '@molecule/app-vue'
 
+import { childProp } from '../utilities/attrs.js'
+
 /**
  * Props for {@link AuthGuard}.
  *
@@ -120,7 +122,7 @@ export const AuthGuard = defineComponent({
      */
     // Vue's "no runtime type validation" declaration: a node value passes
     // through without a runtime type check.
-    loadingFallback: null,
+    loadingFallback: childProp,
     /**
      * i18n key used for the default loading-tag text. Defaults to
      * `'common.loading'`. Ignored when `loadingFallback` is set.
@@ -148,7 +150,7 @@ export const AuthGuard = defineComponent({
       default: '/login',
     },
   },
-  emits: ['authenticated'],
+  emits: { authenticated: () => true },
   setup(props, { slots, emit }) {
     const { isAuthenticated, status } = useAuth()
     const { t } = useTranslation()

@@ -184,7 +184,7 @@ export class ConfirmDialog {
   readonly isGiven = isGiven
 
   /** Fires when the dialog should close (escape, backdrop, cancel). */
-  @Output() readonly close = new EventEmitter<unknown>()
+  @Output() readonly close = new EventEmitter<MouseEvent | undefined>()
   /** Fires when the user confirms. */
   @Output() readonly confirm = new EventEmitter<void>()
 

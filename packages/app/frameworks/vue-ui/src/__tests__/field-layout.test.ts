@@ -9,11 +9,11 @@
 
 import '@molecule/app-framework-conformance/ui/setup'
 import { afterEach, describe, expect, it } from 'vitest'
-import { type App, createApp, h, type VNodeChild } from 'vue'
+import { type App, createApp, h, nextTick, ref, type VNodeChild } from 'vue'
 
 import { fieldLayout, getClassMap } from '@molecule/app-ui'
 
-import { FloatingInput, FormField, Input, Select, Textarea } from '../index.js'
+import { Button, FloatingInput, FormField, Input, Select, Tabs, Textarea } from '../index.js'
 
 /** A DOM element's classes as a sorted list, so token order never decides a comparison. */
 const classesOf = (element: Element | null): string[] =>
@@ -35,6 +35,122 @@ function mount(render: () => VNodeChild): HTMLElement {
 afterEach(() => {
   for (const app of apps.splice(0)) app.unmount()
   document.body.innerHTML = ''
+})
+
+describe('accessible control state', () => {
+  it('associates the label and error with a native control inside a layout element', () => {
+    const host = mount(() =>
+      h(FormField, { label: 'Email', error: 'Required' }, () =>
+        h('div', [h('input', { id: 'address' })]),
+      ),
+    )
+    const field = host.querySelector('input')!
+    expect(host.querySelector('label')?.control).toBe(field)
+    expect(field.getAttribute('aria-invalid')).toBe('true')
+    expect(document.getElementById(field.getAttribute('aria-describedby') ?? '')?.textContent).toBe(
+      'Required',
+    )
+  })
+  it('keeps bare named inputs addressable by an external label', () => {
+    const host = mount(() =>
+      h('div', [h('label', { for: 'email' }, 'Email'), h(Input, { name: 'email' })]),
+    )
+    expect(host.querySelector('label')?.control).toBe(host.querySelector('input'))
+  })
+
+  it('associates repeated names and nested field errors with their own controls', () => {
+    const host = mount(() =>
+      h(
+        'div',
+        ['First', 'Second'].map((label) =>
+          h('form', [
+            h(
+              FormField,
+              { name: 'email', label, error: 'Outer ' + label },
+              {
+                default: () => h(Input, { name: 'email', error: 'Inner ' + label }),
+              },
+            ),
+            h(Textarea, { name: 'notes', label }),
+            h(Select, { name: 'plan', label, options: [] }),
+          ]),
+        ),
+      ),
+    )
+    const ids = [...host.querySelectorAll('[id]')].map((element) => element.id)
+    expect(new Set(ids).size).toBe(ids.length)
+    for (const form of host.querySelectorAll('form')) {
+      const field = form.querySelector('input')!
+      const label = form.querySelector('label')!
+      expect(label.control).toBe(field)
+      expect(field.name).toBe('email')
+      const descriptions = field
+        .getAttribute('aria-describedby')!
+        .split(' ')
+        .map((id) => document.getElementById(id)?.textContent)
+      expect(descriptions.sort()).toEqual([
+        'Inner ' + label.textContent,
+        'Outer ' + label.textContent,
+      ])
+      for (const label of form.querySelectorAll('label'))
+        expect(form.contains(label.control)).toBe(true)
+    }
+  })
+  it('links every control to its label, external help and current error', () => {
+    const field = {
+      label: 'Name',
+      error: 'Required',
+      'aria-invalid': false,
+      'aria-describedby': 'help help',
+    }
+    const host = mount(() =>
+      h('div', [h(Input, field), h(Textarea, field), h(Select, { ...field, options: [] })]),
+    )
+    for (const control of host.querySelectorAll('input, textarea, select')) {
+      const label = host.querySelector('label[for="' + control.id + '"]')
+      expect(label?.textContent).toBe('Name')
+      expect(control.getAttribute('aria-invalid')).toBe('true')
+      const ids = control.getAttribute('aria-describedby')?.split(' ')
+      expect(ids).toEqual(['help', control.id + '-error'])
+      expect(document.getElementById(control.id + '-error')?.textContent).toBe('Required')
+    }
+  })
+  it('announces loading even when a caller supplied aria-busy=false', () => {
+    const host = mount(() => h(Button, { loading: true, 'aria-busy': false }))
+    const button = host.querySelector('button')!
+    expect(button.type).toBe('button')
+    expect(button.disabled).toBe(true)
+    expect(button.getAttribute('aria-busy')).toBe('true')
+  })
+  it('selects the first enabled tab and exposes numeric zero as panel content', () => {
+    const items = [
+      { value: 'disabled', label: 'Disabled', disabled: true },
+      { value: 'zero', label: 'Count', content: 0 },
+    ]
+    const host = mount(() => h(Tabs, { items }))
+    const tab = host.querySelector('[role="tablist"] [aria-selected="true"]')!
+    const panel = host.querySelector('[role="tabpanel"]')!
+    expect(tab.textContent).toBe('Count')
+    expect(tab.getAttribute('tabindex')).toBe('0')
+    expect(panel.textContent).toBe('0')
+    expect(panel.getAttribute('aria-labelledby')).toBe(tab.id)
+    expect(tab.getAttribute('aria-controls')).toBe(panel.id)
+  })
+
+  it('keeps label and description references current when the select id changes', async () => {
+    const id = ref('first')
+    const host = mount(() =>
+      h(Select, { id: id.value, label: 'Plan', error: 'Required', options: [] }),
+    )
+    id.value = 'second'
+    await nextTick()
+    const control = host.querySelector('select')!
+    expect(control.id).toBe('second')
+    expect(host.querySelector('label')?.control).toBe(control)
+    expect(document.getElementById(control.getAttribute('aria-describedby')!)?.textContent).toBe(
+      'Required',
+    )
+  })
 })
 
 describe('closed form controls lay their wrappers out with the shared field layout', () => {

@@ -122,7 +122,7 @@ export const Pagination = defineComponent({
     style: [String, Object] as PropType<PaginationProps['style']>,
     testId: String,
   },
-  emits: ['change'],
+  emits: { change: (_page: number) => true },
   setup(props, { attrs, emit, expose }) {
     const cm = getClassMap()
     const { t } = useTranslation()

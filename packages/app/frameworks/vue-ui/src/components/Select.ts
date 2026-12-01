@@ -9,6 +9,7 @@ import {
   h,
   onMounted,
   type PropType,
+  useId,
   type VNode,
   type VNodeChild,
   watch,
@@ -18,13 +19,10 @@ import type { KitFieldChangeEvent, SelectOption, SelectProps, Size } from '@mole
 import { fieldLayout, getClassMap, isFieldChangeEvent } from '@molecule/app-ui'
 import { useTranslation } from '@molecule/app-vue'
 
-import { classOf, restAttrs, styleOf } from '../utilities/attrs.js'
+import { classOf, fieldDescription, restAttrs, styleOf } from '../utilities/attrs.js'
 import { useElementRef } from '../utilities/elementRef.js'
 import { renderIcon } from '../utilities/renderIcon.js'
 import { setDisplayName } from './displayName.js'
-
-/** Source of the generated per-instance select ids. */
-let nextGeneratedId = 1
 
 /**
  * Vue Select UI component with UIClassMap-driven styling.
@@ -88,9 +86,7 @@ export const Select = defineComponent({
     // Fall back to a generated id so label htmlFor / aria-describedby never
     // point at `undefined-error` (which also collides across multiple
     // id-less selects on the same page).
-    const selectId = props.id || props.name || `mol-select-${nextGeneratedId++}`
-    const errorId = `${selectId}-error`
-    const hintId = `${selectId}-hint`
+    const generatedId = `mol-select-${useId()}`
 
     // React DOM syncs a controlled <select> after every commit
     // (`updateOptions`): the matching <option> gets its live `selected`
@@ -123,6 +119,11 @@ export const Select = defineComponent({
     }
 
     return () => {
+      const selectId =
+        props.id ||
+        (props.label || props.error || props.hint ? generatedId : props.name || generatedId)
+      const errorId = `${selectId}-error`
+      const hintId = `${selectId}-hint`
       const selectClasses = cm.cn(
         cm.select({ error: !!props.error, size: props.size }),
         cm.selectNative,
@@ -223,14 +224,17 @@ export const Select = defineComponent({
               name: props.name,
               disabled: props.disabled,
               required: props.required,
-              'aria-invalid': !!props.error,
-              'aria-describedby': props.error ? errorId : props.hint ? hintId : undefined,
               class: selectClasses,
               style: styleOf(props.style, attrs),
               'data-testid': props.testId,
               ref: element,
               onChange: handleChange,
               ...rest,
+              'aria-invalid': !!props.error || (attrs['aria-invalid'] ?? false),
+              'aria-describedby': fieldDescription(
+                attrs['aria-describedby'],
+                props.error ? errorId : props.hint ? hintId : undefined,
+              ),
             },
             selectChildren,
           ),

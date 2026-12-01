@@ -9,8 +9,9 @@
 import React, { useState } from 'react'
 import { Modal as RNModal, Pressable, Text, View } from 'react-native'
 
-import type { TooltipProps } from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
+
+import type { TooltipProps } from '../types.js'
 
 /**
  * Renders a Tooltip component.
@@ -36,14 +37,14 @@ export const Tooltip: React.FC<TooltipProps> = ({ children, content, className, 
         onPress={() => setIsVisible(false)}
         onPressOut={() => setIsVisible(false)}
       >
-        {children as React.ReactNode}
+        {children}
       </Pressable>
 
       <RNModal visible={isVisible} transparent animationType="fade">
         <Pressable className={cm.dialogOverlay} onPress={() => setIsVisible(false)}>
           <View className={cm.cn(cm.dialogWrapper, cm.pointerEventsAuto)}>
             <View className={cm.tooltip()}>
-              <Text>{content as React.ReactNode}</Text>
+              <Text>{content}</Text>
             </View>
           </View>
         </Pressable>

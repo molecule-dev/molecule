@@ -11,21 +11,17 @@ import {
   type PropType,
   ref,
   toRaw,
-  type VNodeChild,
+  useId,
 } from 'vue'
 
-import type { Size, TabItem, TabsProps } from '@molecule/app-ui'
+import { domElement } from '@molecule/app-overlay-dom'
+import type { Size } from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
 
+import type { TabItem, TabsProps } from '../types.js'
 import { classOf, restAttrs, styleOf } from '../utilities/attrs.js'
 import { useElementRef } from '../utilities/elementRef.js'
 import { setDisplayName } from './displayName.js'
-
-/** Counter backing the generated id prefix that stands in for React's `useId()`. */
-let nextGeneratedId = 0
-
-/** VNode children with the empty values that `h()`'s children type excludes. */
-type RenderableChild = Exclude<VNodeChild, null | undefined | void>
 
 /**
  * Vue Tabs UI component with UIClassMap-driven styling.
@@ -60,21 +56,28 @@ export const Tabs = defineComponent({
     testId: String,
     disabled: Boolean,
   },
-  emits: ['change'],
+  emits: { change: (_value: string) => true },
   setup(props, { attrs, emit, expose }) {
     const cm = getClassMap()
     const element = useElementRef<HTMLDivElement>(expose)
-    const internalValue = ref<string | undefined>(props.defaultValue || props.items[0]?.value)
+    const internalValue = ref<string | undefined>(
+      props.defaultValue ?? props.items.find((item) => !item.disabled)?.value,
+    )
     // Per-instance id prefix: bare `tab-${value}` ids collided whenever two
     // Tabs instances on one page shared a tab value (e.g. both have an
     // "overview" tab) — aria-labelledby/aria-controls then resolved to the
     // OTHER instance's elements. Allocated once per instance, like React's
     // `useId()`; the conformance normalizer renumbers ids by appearance.
-    const idBase = `mol-tabs-${nextGeneratedId++}`
+    const idBase = `mol-tabs-${useId()}`
     // React's `useRef` is not reactive; a plain object keeps the same shape
     // without making every patch's ref callback a state write (a reactive
     // store here re-triggers the render effect it runs inside).
-    const tabRefs: Record<string, HTMLButtonElement | null> = {}
+    const selectedValue = (): string | undefined =>
+      props.value ??
+      (props.items.some((item) => item.value === internalValue.value && !item.disabled)
+        ? internalValue.value
+        : props.items.find((item) => !item.disabled)?.value)
+    const tabRefs: Record<string, ReturnType<typeof domElement>> = {}
 
     const selectTab = (tabValue: string): void => {
       if (props.value === undefined) {
@@ -91,7 +94,7 @@ export const Tabs = defineComponent({
     const handleKeyDown = (event: KeyboardEvent): void => {
       const enabled = props.disabled ? [] : props.items.filter((item) => !item.disabled)
       if (enabled.length === 0) return
-      const activeValue = props.value !== undefined ? props.value : internalValue.value
+      const activeValue = selectedValue()
       const currentIndex = enabled.findIndex((item) => item.value === activeValue)
 
       let nextIndex: number
@@ -118,7 +121,7 @@ export const Tabs = defineComponent({
     }
 
     return () => {
-      const activeValue = props.value !== undefined ? props.value : internalValue.value
+      const activeValue = selectedValue()
       const activeItem = props.items.find((item) => item.value === activeValue)
       // Item `icon` / `content` are VNodes carried inside a data prop, and the
       // values a component receives may sit inside a reactive object (the
@@ -128,8 +131,7 @@ export const Tabs = defineComponent({
       // its instance recorded on it), which re-triggers this very update in a
       // loop. Vue keeps vnodes out of reactivity (its own `markRaw` guidance),
       // so render the underlying vnode.
-      const rawContent = (activeItem ? toRaw(activeItem.content) : undefined) as
-        RenderableChild | undefined
+      const rawContent = activeItem ? toRaw(activeItem.content) : undefined
 
       return h(
         'div',
@@ -157,7 +159,7 @@ export const Tabs = defineComponent({
                 {
                   key: item.value,
                   ref: (node: Element | ComponentPublicInstance | null) => {
-                    tabRefs[item.value] = node as HTMLButtonElement | null
+                    tabRefs[item.value] = domElement(node)
                   },
                   id: `${idBase}-tab-${item.value}`,
                   type: 'button',
@@ -169,7 +171,9 @@ export const Tabs = defineComponent({
                   // a content-less active item's) fails axe
                   // `aria-valid-attr-value` and misleads assistive tech.
                   'aria-controls':
-                    isActive && !!item.content ? `${idBase}-tabpanel-${item.value}` : undefined,
+                    isActive && item.content != null && typeof item.content !== 'boolean'
+                      ? `${idBase}-tabpanel-${item.value}`
+                      : undefined,
                   // The ACTIVE look itself stays a `data-[state=active]` CSS
                   // attribute selector baked into `cm.tabsTrigger()`'s output
                   // (see core/ui's `TabsClassOptions` doc) — this attribute is
@@ -195,13 +199,14 @@ export const Tabs = defineComponent({
                 },
                 [
                   !!item.icon &&
-                    h('span', { class: cm.tabTriggerIcon }, toRaw(item.icon) as RenderableChild),
-                  item.label as VNodeChild,
-                ] as VNodeChild[],
+                    h('span', { class: cm.tabTriggerIcon }, toRaw(item.icon) ?? undefined),
+                  item.label,
+                ],
               )
             }),
           ),
-          !!activeItem?.content &&
+          activeItem?.content != null &&
+            typeof activeItem.content !== 'boolean' &&
             h(
               'div',
               {
@@ -210,9 +215,9 @@ export const Tabs = defineComponent({
                 'aria-labelledby': `${idBase}-tab-${activeValue}`,
                 class: cm.tabsContent({ variant: props.variant, size: props.size }),
               },
-              rawContent,
+              rawContent ?? undefined,
             ),
-        ] as VNodeChild[],
+        ],
       )
     }
   },

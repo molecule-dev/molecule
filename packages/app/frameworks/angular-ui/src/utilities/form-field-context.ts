@@ -12,16 +12,36 @@
  * @module
  */
 
+import { signal } from '@angular/core'
+
 import { createDomContext } from './dom-context.js'
 
 /** The values `FormField` injects into its single child field. */
 export interface FormFieldContext {
-  /** The field id (`FormField`'s `name`, or a generated id). */
+  /** Stable id supplied to a control without an explicit id. */
   id?: string
   /** The id of the error/hint paragraph the field should describe itself with. */
   describedBy?: string
   /** Whether the field is invalid (`FormField` render an error). */
   invalid?: boolean
+}
+
+/** Combines ARIA ID references while preserving their order. */
+export function descriptionIds(...values: (string | null | undefined)[]): string | null {
+  const ids = values.flatMap((value) => value?.match(/\S+/g) ?? [])
+  return [...new Set(ids)].join(' ') || null
+}
+
+/** Reflects native attribute bindings from a field's Angular host into its control. */
+export class FieldHostAria {
+  readonly description = signal<string | null>(null)
+  readonly invalid = signal<string | null>(null)
+
+  /** Reads the caller's latest native bindings during each parent check. */
+  read(host: Element): void {
+    this.description.set(host.getAttribute('aria-describedby'))
+    this.invalid.set(host.getAttribute('aria-invalid'))
+  }
 }
 
 /**

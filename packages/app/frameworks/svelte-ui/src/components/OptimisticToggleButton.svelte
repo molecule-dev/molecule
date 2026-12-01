@@ -53,7 +53,7 @@
 <Button
   bind:ref
   data-mol-id="optimistic-toggle"
-  {...props as Record<string, unknown>}
+  {...props}
   type="button"
   aria-pressed={shown.value}
   aria-busy={shown.pending}

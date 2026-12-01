@@ -23,10 +23,11 @@ import {
   usePlacement,
   useTranslation,
 } from '@molecule/app-angular'
-import type { TableColumn, UIClassMap } from '@molecule/app-ui'
+import type { Size, TableColumn, UIClassMap } from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
 
 import type { HasElement } from '../utilities/element.js'
+import { nodeText } from '../utilities/node-value.js'
 import type { ResolvedIcon } from '../utilities/render-icon.js'
 import { MolIconSvg, resolveIcon } from '../utilities/render-icon.js'
 import {
@@ -37,6 +38,12 @@ import {
 import { styleText } from '../utilities/style.js'
 import { Spinner } from './spinner.component.js'
 import { MolTemplateOutlet } from './template-outlet.directive.js'
+
+/** A table column accepts either a cell template or the shared render callback. */
+export interface AngularTableColumn extends Omit<TableColumn<Record<string, unknown>>, 'render'> {
+  /** Renders the value, row and row index. */
+  render?: TableColumn<Record<string, unknown>>['render'] | TemplateRef<unknown>
+}
 
 /**
  * Table component.
@@ -136,7 +143,7 @@ import { MolTemplateOutlet } from './template-outlet.directive.js'
                         [molTemplateOutletContext]="cellContext(row, column, rowIdx)"
                       ></ng-container>
                     } @else {
-                      {{ renderText(row, column, $index) }}
+                      {{ renderText(row, column, rowIdx) }}
                     }
                   } @else {
                     {{ cellText(row, column) }}
@@ -153,7 +160,7 @@ export class Table implements AfterViewInit, AfterViewChecked, HasElement<HTMLTa
   /** The rows. */
   data: Record<string, unknown>[] = []
   /** The columns. */
-  columns: TableColumn<Record<string, unknown>>[] = []
+  columns: AngularTableColumn[] = []
   /** Row key: a field name or a function. */
   rowKey?: string | ((row: Record<string, unknown>) => string | number)
   /** Renders cell borders. */
@@ -163,7 +170,7 @@ export class Table implements AfterViewInit, AfterViewChecked, HasElement<HTMLTa
   /** Highlights rows on hover (default true). */
   hoverable = true
   /** Accepted for prop parity; the table has no size variants. */
-  size?: string
+  size?: Size
   /** Content shown when there are no rows (node-valued prop). */
   emptyContent?: unknown
   /** Shows the loading overlay. */
@@ -260,7 +267,7 @@ export class Table implements AfterViewInit, AfterViewChecked, HasElement<HTMLTa
    * @param column - The column.
    * @returns The class string.
    */
-  headClasses(column: TableColumn<Record<string, unknown>>): string {
+  headClasses(column: AngularTableColumn): string {
     return this.cm().cn(
       this.cm().tableHead,
       column.align === 'center' && this.cm().textCenter,
@@ -274,7 +281,7 @@ export class Table implements AfterViewInit, AfterViewChecked, HasElement<HTMLTa
    * @param column - The column.
    * @returns The style attribute text.
    */
-  columnStyle(column: TableColumn<Record<string, unknown>>): string | null {
+  columnStyle(column: AngularTableColumn): string | null {
     return styleText({ width: column.width })
   }
 
@@ -283,7 +290,7 @@ export class Table implements AfterViewInit, AfterViewChecked, HasElement<HTMLTa
    * @param column - The column.
    * @returns The class string.
    */
-  cellClasses(column: TableColumn<Record<string, unknown>>): string {
+  cellClasses(column: AngularTableColumn): string {
     return this.cm().cn(
       this.cm().tableCell,
       column.align === 'center' && this.cm().textCenter,
@@ -310,7 +317,7 @@ export class Table implements AfterViewInit, AfterViewChecked, HasElement<HTMLTa
    * @param column - The column.
    * @returns The attribute value, or null.
    */
-  ariaSort(column: TableColumn<Record<string, unknown>>): string | null {
+  ariaSort(column: AngularTableColumn): string | null {
     if (!column.sortable) return null
     if (this.sort?.key !== column.key) return 'none'
     return this.sort.direction === 'asc' ? 'ascending' : 'descending'
@@ -341,7 +348,7 @@ export class Table implements AfterViewInit, AfterViewChecked, HasElement<HTMLTa
    * @returns The text, or empty.
    */
   nodeText(value: unknown): string {
-    return typeof value === 'string' ? value : ''
+    return nodeText(value)
   }
 
   /**
@@ -363,8 +370,8 @@ export class Table implements AfterViewInit, AfterViewChecked, HasElement<HTMLTa
    */
   rowKeyOf(row: Record<string, unknown>, index: number): string | number {
     if (typeof this.rowKey === 'function') return this.rowKey(row)
-    if (this.rowKey && row[this.rowKey] !== undefined) return row[this.rowKey] as string | number
-    return index
+    const key = this.rowKey ? row[this.rowKey] : undefined
+    return typeof key === 'string' || typeof key === 'number' ? key : index
   }
 
   /**
@@ -377,10 +384,10 @@ export class Table implements AfterViewInit, AfterViewChecked, HasElement<HTMLTa
    */
   cellContext(
     row: Record<string, unknown>,
-    column: TableColumn<Record<string, unknown>>,
+    column: AngularTableColumn,
     index: number,
   ): Record<string, unknown> {
-    const value = row[column.key as string]
+    const value = row[column.key]
     return { $implicit: value, a0: value, a1: row, a2: index }
   }
 
@@ -391,16 +398,10 @@ export class Table implements AfterViewInit, AfterViewChecked, HasElement<HTMLTa
    * @param index - The row index.
    * @returns The rendered text.
    */
-  renderText(
-    row: Record<string, unknown>,
-    column: TableColumn<Record<string, unknown>>,
-    index: number,
-  ): string {
-    const render = column.render as unknown
+  renderText(row: Record<string, unknown>, column: AngularTableColumn, index: number): string {
+    const render = column.render
     if (typeof render !== 'function') return ''
-    const value = row[column.key as string]
-    const result = (render as (v: unknown, r: unknown, i: number) => unknown)(value, row, index)
-    return typeof result === 'string' ? result : ''
+    return this.nodeText(render(row[column.key], row, index))
   }
 
   /**
@@ -409,8 +410,8 @@ export class Table implements AfterViewInit, AfterViewChecked, HasElement<HTMLTa
    * @param column - The column.
    * @returns The cell text.
    */
-  cellText(row: Record<string, unknown>, column: TableColumn<Record<string, unknown>>): string {
-    const value = row[column.key as string]
+  cellText(row: Record<string, unknown>, column: AngularTableColumn): string {
+    const value = row[column.key]
     return value === undefined || value === null ? '' : String(value)
   }
 
@@ -418,9 +419,9 @@ export class Table implements AfterViewInit, AfterViewChecked, HasElement<HTMLTa
    * Sorts by a column (React's `handleSort`).
    * @param column - The clicked column.
    */
-  handleSort(column: TableColumn<Record<string, unknown>>): void {
+  handleSort(column: AngularTableColumn): void {
     if (!column.sortable || !this.onSort) return
-    const key = column.key as string
+    const key = column.key
     const currentDirection = this.sort?.key === key ? this.sort.direction : undefined
     this.onSort(key, currentDirection === 'asc' ? 'desc' : 'asc')
   }

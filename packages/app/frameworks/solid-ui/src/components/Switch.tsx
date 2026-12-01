@@ -81,7 +81,7 @@ export const Switch = withDisplayName<WithRef<SwitchProps, HTMLButtonElement>>((
   // preventDefault(); it used to be spread over this handler, so passing
   // one silently disabled the switch.
   const handleClick = (event: MouseEvent & { currentTarget: HTMLButtonElement }): void => {
-    ;(local.onClick as ((event: MouseEvent) => void) | undefined)?.(event)
+    local.onClick?.(event)
     if (!local.disabled && !event.defaultPrevented) {
       hiddenInput?.click()
     }

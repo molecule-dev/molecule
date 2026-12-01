@@ -7,6 +7,7 @@
 import { createKit } from '@molecule/app-react-ui-kit-components'
 import { nativeKitHosts } from '@molecule/app-ui-react-native/kit-hosts'
 
+import { accessibleKit } from './utilities/accessibleKit.js'
 import { renderIcon } from './utilities/renderIcon.js'
 
 /** Kit components bound to React Native's elements and the React kit's icon bond. */
@@ -24,4 +25,4 @@ export const {
   Tabs,
   Textarea,
   Toast,
-} = createKit({ ...nativeKitHosts, renderIcon })
+} = accessibleKit(createKit({ ...nativeKitHosts, renderIcon }))

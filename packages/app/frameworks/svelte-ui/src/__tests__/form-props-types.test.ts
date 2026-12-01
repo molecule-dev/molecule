@@ -29,7 +29,7 @@ describe('ReactFormProps', () => {
     expectTypeOf<ReactFormProps>().toMatchTypeOf<{
       onFormSubmit?: (data: Record<string, unknown>) => void | Promise<void>
       submitting?: boolean
-      onSubmit?: (event: Event) => void | Promise<void>
+      onSubmit?: (event: SubmitEvent & { currentTarget: HTMLFormElement }) => void | Promise<void>
       action?: string
       method?: 'get' | 'post'
       noValidate?: boolean

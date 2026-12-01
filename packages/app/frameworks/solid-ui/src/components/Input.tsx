@@ -7,11 +7,10 @@
 import { createUniqueId, Show, splitProps } from 'solid-js'
 
 import { ResolveNode, useTranslation } from '@molecule/app-solid'
-import type { MouseEventHandler } from '@molecule/app-ui'
 import { fieldLayout, getClassMap } from '@molecule/app-ui'
 
 import type { InputProps } from '../types.js'
-import { reactDomProps, toStyleProps, type WithRef } from '../utilities/dom.js'
+import { fieldDescription, reactDomProps, toStyleProps, type WithRef } from '../utilities/dom.js'
 import { renderIcon } from '../utilities/renderIcon.jsx'
 import { withDisplayName } from './displayName.js'
 
@@ -44,6 +43,8 @@ export const Input = withDisplayName<WithRef<InputProps, HTMLInputElement>>((pro
     'name',
     'id',
     'onChange',
+    'aria-invalid',
+    'aria-describedby',
     'onValueChange',
     'onFocus',
     'onBlur',
@@ -58,7 +59,8 @@ export const Input = withDisplayName<WithRef<InputProps, HTMLInputElement>>((pro
   // point at `undefined-error` (which also collides across multiple
   // id-less inputs on the same page).
   const generatedId = createUniqueId()
-  const inputId = (): string => local.id || local.name || generatedId
+  const inputId = (): string =>
+    local.id || (local.label || local.error || local.hint ? generatedId : local.name || generatedId)
 
   // React's text-input onChange fires on the `input` event, and a
   // controlled input restores the prop value after each event when the
@@ -113,14 +115,15 @@ export const Input = withDisplayName<WithRef<InputProps, HTMLInputElement>>((pro
                     placeholder={local.placeholder}
                     disabled={local.disabled}
                     required={local.required}
-                    aria-invalid={!!local.error}
-                    aria-describedby={
+                    aria-invalid={!!local.error || (local['aria-invalid'] ?? false)}
+                    aria-describedby={fieldDescription(
+                      local['aria-describedby'],
                       local.error
                         ? `${inputId()}-error`
                         : local.hint
                           ? `${inputId()}-hint`
-                          : undefined
-                    }
+                          : undefined,
+                    )}
                     class={inputClasses(hasLeft(), hasRight())}
                     style={toStyleProps(local.style)}
                     data-testid={local.testId}
@@ -139,8 +142,7 @@ export const Input = withDisplayName<WithRef<InputProps, HTMLInputElement>>((pro
                           type="button"
                           disabled={local.disabled}
                           onClick={(event) => {
-                            const onClearClick: MouseEventHandler | undefined = local.onClear
-                            onClearClick?.(event)
+                            local.onClear?.(event)
                             local.onValueChange?.('')
                           }}
                           class={cm.inputClearButton}

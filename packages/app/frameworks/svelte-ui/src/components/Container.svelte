@@ -21,11 +21,7 @@
 
   const cm = $derived(getClassMap())
   const containerClasses = $derived(
-    cm.cn(
-      cm.container({ size: maxWidth as 'sm' | 'md' | 'lg' | 'xl' | '2xl' | 'full' }),
-      centered && cm.mxAuto,
-      className,
-    ),
+    cm.cn(cm.container({ size: maxWidth }), centered && cm.mxAuto, className),
   )
 </script>
 

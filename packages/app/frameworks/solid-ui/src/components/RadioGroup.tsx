@@ -72,8 +72,7 @@ export const RadioGroup = withDisplayName<WithRef<RadioGroupProps<string>, HTMLD
     // still controlled: every radio restores to unchecked).
     const restoreControlled = (): void => {
       if (!groupRef) return
-      for (const radio of Array.from(groupRef.querySelectorAll('input[type="radio"]'))) {
-        const input = radio as HTMLInputElement
+      for (const input of groupRef.querySelectorAll<HTMLInputElement>('input[type="radio"]')) {
         input.checked = input.value === local.value
       }
     }

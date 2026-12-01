@@ -10,6 +10,7 @@ import { ActivityIndicator, Pressable, Text, View } from 'react-native'
 import { getClassMap } from '@molecule/app-ui'
 
 import { DisabledScope, FormScope, useFormRegistration } from '../elements/form.js'
+import { useOverlayTarget } from '../platform/focus.js'
 import type { ButtonProps } from '../types.js'
 
 /**
@@ -56,6 +57,7 @@ export const Button: React.FC<ButtonProps> = ({
   const submit = type === 'submit' ? form?.submit : undefined
   const activate = (): void => {
     if (unavailable) return
+    target.remember()
     onClick?.()
     submit?.()
   }
@@ -76,25 +78,24 @@ export const Button: React.FC<ButtonProps> = ({
     },
     [webType],
   )
+  const target = useOverlayTarget(setWebType, unavailable ? undefined : 'control')
 
   return (
     <Pressable
-      ref={setWebType}
+      ref={target.ref}
+      onFocus={target.remember}
       className={classes}
       disabled={unavailable}
       onPress={onClick || submit ? activate : undefined}
       testID={testId}
       accessibilityRole="button"
+      aria-busy={loading}
       accessibilityState={{ disabled: unavailable, busy: loading }}
     >
       {loading && <ActivityIndicator size="small" className={cm.buttonIconLeft} />}
-      {!loading && !!leftIcon && (
-        <View className={cm.buttonIconLeft}>{leftIcon as React.ReactNode}</View>
-      )}
-      <Text>{loading && loadingText ? loadingText : (children as React.ReactNode)}</Text>
-      {!loading && !!rightIcon && (
-        <View className={cm.buttonIconRight}>{rightIcon as React.ReactNode}</View>
-      )}
+      {!loading && !!leftIcon && <View className={cm.buttonIconLeft}>{leftIcon}</View>}
+      <Text>{loading && loadingText ? loadingText : children}</Text>
+      {!loading && !!rightIcon && <View className={cm.buttonIconRight}>{rightIcon}</View>}
     </Pressable>
   )
 }

@@ -27,7 +27,7 @@ export interface ConfirmDialogProps {
   /** Whether the dialog is open. */
   open: boolean
   /** Called when the dialog should close (escape, backdrop, cancel). */
-  onClose: () => void
+  onClose: (event?: MouseEvent) => void
   /** Title. */
   title: JSX.Element
   /** Body / warning text. */

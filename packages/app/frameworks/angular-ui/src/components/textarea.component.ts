@@ -18,6 +18,7 @@ import {
 
 import { useTranslation } from '@molecule/app-angular'
 import type {
+  AriaBoolean,
   FocusEventHandler,
   KeyboardEventHandler,
   KitFieldChangeEvent,
@@ -28,7 +29,7 @@ import { fieldLayout, getClassMap, isFieldChangeEvent } from '@molecule/app-ui'
 
 import type { HasElement } from '../utilities/element.js'
 import type { FormFieldContext } from '../utilities/form-field-context.js'
-import { fieldContext } from '../utilities/form-field-context.js'
+import { descriptionIds, fieldContext, FieldHostAria } from '../utilities/form-field-context.js'
 import { nextInstanceId } from '../utilities/ids.js'
 import {
   adoptHostDataMolId,
@@ -55,6 +56,8 @@ import { styleText } from '../utilities/style.js'
     'label',
     'error',
     'hint',
+    'externalDescription: aria-describedby',
+    'externalInvalid: aria-invalid',
     'autoResize',
     'minRows',
     'maxRows',
@@ -92,7 +95,9 @@ import { styleText } from '../utilities/style.js'
       [disabled]="disabled"
       [attr.required]="required ? '' : null"
       [attr.rows]="rows || minRows || 3"
-      [attr.aria-invalid]="error || fieldContext()?.invalid ? 'true' : 'false'"
+      [attr.aria-invalid]="
+        error || fieldContext()?.invalid ? true : (externalInvalid ?? hostAria.invalid() ?? false)
+      "
       [attr.aria-describedby]="mergedDescribedBy()"
       [class]="classes()"
       [attr.style]="hostStyle()"
@@ -106,10 +111,10 @@ import { styleText } from '../utilities/style.js'
       #textareaEl
     ></textarea>
     @if (error) {
-      <p [attr.id]="textareaId() + '-error'" [class]="cm().formError">{{ error }}</p>
+      <p [attr.id]="describedBy()" [class]="cm().formError">{{ error }}</p>
     }
     @if (hint && !error) {
-      <p [attr.id]="textareaId() + '-hint'" [class]="cm().formHint">{{ hint }}</p>
+      <p [attr.id]="describedBy()" [class]="cm().formHint">{{ hint }}</p>
     }`,
 })
 export class Textarea implements AfterViewInit, AfterViewChecked, HasElement<HTMLTextAreaElement> {
@@ -179,9 +184,9 @@ export class Textarea implements AfterViewInit, AfterViewChecked, HasElement<HTM
   /** The element a caller's ref receives: the native `<textarea>`. */
   readonly element = this.inner.asReadonly()
 
-  private readonly host = inject(ElementRef)
+  private readonly host: ElementRef<HTMLElement> = inject(ElementRef)
 
-  /** The per-instance id used when the caller gives no `id` or `name` (React's `useId`). */
+  /** Stable fallback for label and feedback associations. */
   private readonly generatedId = nextInstanceId()
 
   /**
@@ -190,10 +195,11 @@ export class Textarea implements AfterViewInit, AfterViewChecked, HasElement<HTM
    */
   private readonly i18n = useTranslation()
 
-  /** The `aria-describedby` the caller spread onto the host (React's rest). */
-  private restDescribedBy: string | null = null
-  /** Whether the rest-describedby value was captured. */
-  private restDescribedByCaptured = false
+  /** Additional description ids supplied by the caller. */
+  externalDescription?: string | null
+  /** Validation state supplied by the caller when no local or enclosing field error is shown. */
+  externalInvalid?: AriaBoolean
+  protected readonly hostAria = new FieldHostAria()
   /** The `data-mol-id` a caller bound on the host (React spreads it onto the textarea). */
   private externalMolId: string | undefined
 
@@ -215,13 +221,13 @@ export class Textarea implements AfterViewInit, AfterViewChecked, HasElement<HTM
   }
 
   /**
-   * The textarea id (`id`, `name`, or a stable generated id; the DOM
-   * normalizer renumbers generated ids in order of appearance, like React's
-   * `useId`).
+   * Uses the caller's id, the enclosing field's id, or this instance's fallback.
    * @returns The id value.
    */
   textareaId(): string {
-    return this.id || this.fieldContext()?.id || this.name || this.generatedId
+    // A standalone control without label or feedback may be named by an external label.
+    const externalId = !this.label && !this.hint && !this.error ? this.name : undefined
+    return this.id || this.fieldContext()?.id || externalId || this.generatedId
   }
 
   /**
@@ -229,16 +235,15 @@ export class Textarea implements AfterViewInit, AfterViewChecked, HasElement<HTM
    * @returns The id or null.
    */
   describedBy(): string | null {
-    if (this.error) return `${this.textareaId()}-error`
-    if (this.hint) return `${this.textareaId()}-hint`
-    return null
+    const id = this.fieldContext()?.id === this.textareaId() ? this.generatedId : this.textareaId()
+    return this.error ? `${id}-error` : this.hint ? `${id}-hint` : null
   }
   /**
    * The nearest enclosing `FormField` context (React's cloned props).
    * @returns The context, or null.
    */
   fieldContext(): FormFieldContext | null {
-    return fieldContext(this.host.nativeElement as HTMLElement)
+    return fieldContext(this.host.nativeElement)
   }
 
   /**
@@ -247,9 +252,11 @@ export class Textarea implements AfterViewInit, AfterViewChecked, HasElement<HTM
    * @returns The attribute value, or null.
    */
   mergedDescribedBy(): string | null {
-    const target = this.fieldContext()?.describedBy
-    if (target) return [this.restDescribedBy, target].filter(Boolean).join(' ')
-    return this.restDescribedBy ?? this.describedBy()
+    return descriptionIds(
+      this.externalDescription ?? this.hostAria.description(),
+      this.describedBy(),
+      this.fieldContext()?.describedBy,
+    )
   }
 
   /**
@@ -328,16 +335,13 @@ export class Textarea implements AfterViewInit, AfterViewChecked, HasElement<HTM
     element.style.height = `${element.scrollHeight}px`
   }
 
-  /**
-   * Moves rest attributes onto the textarea, applies the initial value (React
-   * sets a textarea's value through the PROPERTY — the `value` attribute is
-   * never rendered) and runs the first autoResize pass (React's mount effect).
-   */
+  /** Observes the parent's native attribute binding even when this component's inputs are unchanged. */
+  ngDoCheck(): void {
+    this.hostAria.read(this.host.nativeElement)
+  }
+
+  /** Applies the initial value, layout and rest attributes to the native textarea. */
   ngAfterViewInit(): void {
-    if (!this.restDescribedByCaptured) {
-      this.restDescribedBy = this.host.nativeElement.getAttribute('aria-describedby')
-      this.restDescribedByCaptured = true
-    }
     adoptHostDataMolId(
       this.host.nativeElement,
       this.textareaEl?.nativeElement,
@@ -346,7 +350,7 @@ export class Textarea implements AfterViewInit, AfterViewChecked, HasElement<HTM
       },
       () => this.molId(),
     )
-    moveRestAttributes(this.host.nativeElement, this.textareaEl?.nativeElement)
+    moveRestAttributes(this.host.nativeElement, this.textareaEl?.nativeElement, true)
     this.applyValue(true)
     this.resize()
   }
@@ -373,7 +377,9 @@ export class Textarea implements AfterViewInit, AfterViewChecked, HasElement<HTM
       },
       () => this.molId(),
     )
-    reapplyRestAttributes(this.host.nativeElement, this.textareaEl?.nativeElement)
+    reapplyRestAttributes(this.host.nativeElement, this.textareaEl?.nativeElement, {
+      keepInvalid: true,
+    })
     this.applyValue(false)
     this.resize()
   }

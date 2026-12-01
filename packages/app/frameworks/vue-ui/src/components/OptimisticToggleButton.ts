@@ -15,9 +15,8 @@ import {
   watch,
 } from 'vue'
 
-import type { ButtonProps } from '@molecule/app-ui'
-
-import { restAttrs } from '../utilities/attrs.js'
+import type { ButtonProps } from '../types.js'
+import { childProp, restAttrs } from '../utilities/attrs.js'
 import { useElementRef } from '../utilities/elementRef.js'
 import { Button } from './Button.js'
 
@@ -209,7 +208,7 @@ export const OptimisticToggleButton = defineComponent({
      * label would disappear from the button after a save.
      */
     activeLabel: {
-      type: null,
+      ...childProp,
       required: true,
     },
     /**
@@ -217,7 +216,7 @@ export const OptimisticToggleButton = defineComponent({
      * Required like React's `inactiveLabel`, for the same reason.
      */
     inactiveLabel: {
-      type: null,
+      ...childProp,
       required: true,
     },
     variant: {
@@ -240,13 +239,13 @@ export const OptimisticToggleButton = defineComponent({
       type: Boolean as PropType<OptimisticToggleButtonProps['disabled']>,
       default: false,
     },
-    leftIcon: null,
-    rightIcon: null,
+    leftIcon: childProp,
+    rightIcon: childProp,
     className: String as PropType<OptimisticToggleButtonProps['className']>,
     style: [String, Object] as PropType<OptimisticToggleButtonProps['style']>,
     testId: String as PropType<OptimisticToggleButtonProps['testId']>,
   },
-  emits: ['error'],
+  emits: { error: (_error: unknown) => true },
   setup(props, { attrs, slots, emit, expose }) {
     // React forwards its ref to the Button it renders, so read that
     // component's exposed element.

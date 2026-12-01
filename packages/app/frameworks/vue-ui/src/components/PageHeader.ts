@@ -11,7 +11,7 @@ import { getClassMap } from '@molecule/app-ui'
 import { toChildArray, useTranslation } from '@molecule/app-vue'
 import { Link } from '@molecule/app-vue/link'
 
-import { classOf, styleOf } from '../utilities/attrs.js'
+import { childProp, classOf, styleOf } from '../utilities/attrs.js'
 import { useElementRef } from '../utilities/elementRef.js'
 
 /**
@@ -30,7 +30,7 @@ export const PageHeader = defineComponent({
       required: true,
     },
     description: String,
-    actions: null,
+    actions: childProp,
     breadcrumbs: {
       type: Array as PropType<PageHeaderProps['breadcrumbs']>,
       default: undefined,

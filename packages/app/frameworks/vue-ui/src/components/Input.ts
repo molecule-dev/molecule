@@ -4,19 +4,16 @@
  * @module
  */
 
-import { defineComponent, h, type PropType, type VNodeChild } from 'vue'
+import { defineComponent, h, type PropType, useId, type VNodeChild } from 'vue'
 
 import type { InputProps, KitFieldChangeEvent } from '@molecule/app-ui'
 import { fieldLayout, getClassMap, isFieldChangeEvent } from '@molecule/app-ui'
 import { toChildArray, useTranslation } from '@molecule/app-vue'
 
-import { classOf, restAttrs, styleOf } from '../utilities/attrs.js'
+import { childProp, classOf, fieldDescription, restAttrs, styleOf } from '../utilities/attrs.js'
 import { useElementRef } from '../utilities/elementRef.js'
 import { renderIcon } from '../utilities/renderIcon.js'
 import { setDisplayName } from './displayName.js'
-
-/** Counter backing the generated ids that stand in for React's `useId()`. */
-let nextGeneratedId = 0
 
 /**
  * Vue Input UI component with UIClassMap-driven styling.
@@ -45,8 +42,8 @@ export const Input = defineComponent({
     label: String,
     error: String,
     hint: String,
-    leftElement: null,
-    rightElement: null,
+    leftElement: childProp,
+    rightElement: childProp,
     clearable: {
       type: Boolean,
       default: false,
@@ -71,9 +68,9 @@ export const Input = defineComponent({
   },
   emits: {
     change: (_event: Event & KitFieldChangeEvent) => true,
-    clear: null,
-    focus: null,
-    blur: null,
+    clear: (_event: MouseEvent) => true,
+    focus: (_event: FocusEvent) => true,
+    blur: (_event: FocusEvent) => true,
     valueChange: (_value: string) => true,
   },
   setup(props, { attrs, slots, emit, expose }) {
@@ -89,10 +86,12 @@ export const Input = defineComponent({
     // id-less inputs on the same page). Allocated once per instance, like
     // React's `useId()`; the conformance normalizer renumbers ids by
     // document order either way.
-    const generatedId = `mol-input-${nextGeneratedId++}`
+    const generatedId = `mol-input-${useId()}`
 
     return () => {
-      const inputId = props.id || props.name || generatedId
+      const inputId =
+        props.id ||
+        (props.label || props.error || props.hint ? generatedId : props.name || generatedId)
       const leftElementNode = props.leftElement ?? slots.leftElement?.()
       const leftElement = toChildArray(leftElementNode).length > 0 ? leftElementNode : undefined
       const rightElementNode = props.rightElement ?? slots.rightElement?.()
@@ -113,12 +112,6 @@ export const Input = defineComponent({
         placeholder: props.placeholder,
         disabled: props.disabled,
         required: props.required,
-        'aria-invalid': !!props.error,
-        'aria-describedby': props.error
-          ? `${inputId}-error`
-          : props.hint
-            ? `${inputId}-hint`
-            : undefined,
         class: inputClasses,
         style: styleOf(props.style, attrs),
         'data-testid': props.testId,
@@ -135,6 +128,11 @@ export const Input = defineComponent({
         onFocusin: (event: FocusEvent) => emit('focus', event),
         onFocusout: (event: FocusEvent) => emit('blur', event),
         ...restAttrs(attrs),
+        'aria-invalid': !!props.error || (attrs['aria-invalid'] ?? false),
+        'aria-describedby': fieldDescription(
+          attrs['aria-describedby'],
+          props.error ? `${inputId}-error` : props.hint ? `${inputId}-hint` : undefined,
+        ),
       }
       // Never pass both: an uncontrolled input's `value` key would set the
       // dirty flag and block `defaultValue` from updating the property.

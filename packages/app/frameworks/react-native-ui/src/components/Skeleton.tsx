@@ -7,8 +7,9 @@
 import React, { useEffect, useState } from 'react'
 import { Animated, Platform, View, type ViewStyle } from 'react-native'
 
-import type { SkeletonProps } from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
+
+import type { SkeletonProps } from '../types.js'
 
 /**
  * Renders a Skeleton component.
@@ -56,8 +57,8 @@ export const Skeleton: React.FC<SkeletonProps> = ({
   )
 
   const sizeStyle: ViewStyle = {
-    ...(width !== undefined ? { width: width as ViewStyle['width'] } : {}),
-    ...(height !== undefined ? { height: height as ViewStyle['height'] } : {}),
+    width,
+    height,
     ...(circle && width ? { borderRadius: typeof width === 'number' ? width / 2 : undefined } : {}),
   }
 

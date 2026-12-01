@@ -24,7 +24,7 @@
  * @module
  */
 
-import { fireEvent, screen } from '@testing-library/dom'
+import { fireEvent, screen, waitFor } from '@testing-library/dom'
 import { type Component, createRawSnippet, flushSync, mount, type Snippet, unmount } from 'svelte'
 import { createClassComponent } from 'svelte/legacy'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -76,6 +76,7 @@ const { default: ProviderSwitchHost } = await import('./ProviderSwitchHost.svelt
 const { default: ProviderTableHost } = await import('./ProviderTableHost.svelte')
 const { default: ProviderTabsHost } = await import('./ProviderTabsHost.svelte')
 const { default: ProviderToastHost } = await import('./ProviderToastHost.svelte')
+const { default: RepeatedFieldNames } = await import('./RepeatedFieldNames.svelte')
 
 // ---------------------------------------------------------------------------
 // A GENUINE (not mocked) ClassMap: a minimal naming-convention styling
@@ -768,6 +769,117 @@ describe('@molecule/app-ui-svelte × REAL Svelte mount + REAL @molecule/app-ui b
 })
 
 describe('a11y contract — what assistive technology actually receives', () => {
+  it('keeps caller descriptions alongside field errors and a loading button busy', () => {
+    const props = { error: 'Required', 'aria-invalid': false, 'aria-describedby': 'policy' }
+    const fields = [
+      mountIn(Input, { ...props, label: 'Name' }),
+      mountIn(Textarea, { ...props, label: 'Notes' }),
+      mountIn(Select, { ...props, label: 'Plan', options: [] }),
+    ]
+    for (const host of fields) {
+      const field = host.querySelector('input, textarea, select')!
+      expect(field.getAttribute('aria-invalid')).toBe('true')
+      expect(field.getAttribute('aria-describedby')?.split(' ')).toEqual([
+        'policy',
+        host.querySelector('p')?.id,
+      ])
+    }
+    const button = mountIn(Button, { loading: true, 'aria-busy': false }).querySelector('button')!
+    expect(button.type).toBe('button')
+    expect(button.disabled).toBe(true)
+    expect(button.getAttribute('aria-busy')).toBe('true')
+  })
+
+  it('removes only the field-owned relationships when an error clears', () => {
+    const target = document.createElement('div')
+    const view = createClassComponent({
+      component: FormField,
+      target,
+      props: {
+        label: 'Name',
+        error: 'Required',
+        hint: 'Use your full name',
+        children: markup('<input id="own" aria-invalid="false" aria-describedby="policy" />'),
+      },
+    })
+    try {
+      const field = target.querySelector('input')!
+      expect(target.querySelector('label')?.htmlFor).toBe(field.id)
+      expect(field.getAttribute('aria-invalid')).toBe('true')
+      flushSync(() => view.$set({ error: undefined }))
+      expect(field.getAttribute('aria-invalid')).toBe('false')
+      expect(field.getAttribute('aria-describedby')).toBe(`policy ${target.querySelector('p')?.id}`)
+      flushSync(() => view.$set({ hint: undefined }))
+      expect(field.getAttribute('aria-describedby')).toBe('policy')
+    } finally {
+      view.$destroy()
+    }
+  })
+
+  it('starts on an enabled tab and exposes numeric zero as panel content', () => {
+    mountIn(Tabs, {
+      items: [
+        { value: 'off', label: 'Off', disabled: true },
+        { value: '', label: 'Count', content: 0 },
+      ],
+    })
+    const tab = screen.getByRole('tab', { name: 'Count' })
+    expect(tab.tabIndex).toBe(0)
+    expect(tab.getAttribute('aria-selected')).toBe('true')
+    expect(screen.getByRole('tabpanel').textContent).toBe('0')
+    expect(tab.getAttribute('aria-controls')).toBe(screen.getByRole('tabpanel').id)
+  })
+
+  it('associates the replacement control rendered by a field child', async () => {
+    mountIn(FormField, {
+      label: 'Preferred contact',
+      error: 'Required',
+      children: markup('<input />'),
+    })
+    const old = screen.getByLabelText('Preferred contact')
+    const replacement = document.createElement('select')
+    replacement.id = 'contact-method'
+    old.replaceWith(replacement)
+    await Promise.resolve()
+    expect(screen.getByLabelText('Preferred contact')).toBe(replacement)
+    expect(replacement.getAttribute('aria-invalid')).toBe('true')
+    expect(
+      document.getElementById(replacement.getAttribute('aria-describedby')!)?.textContent,
+    ).toBe('Required')
+  })
+
+  it('distinguishes labels and descriptions when separate forms reuse a field name', async () => {
+    mountIn(RepeatedFieldNames, {})
+    await waitFor(() =>
+      expect(screen.getByLabelText('First email').id).not.toBe(
+        screen.getByLabelText('Second email').id,
+      ),
+    )
+    expect(screen.getByLabelText('Other email').id).toBe('contact')
+    for (const label of ['Billing', 'Shipping']) {
+      const props = { name: 'email', hint: label }
+      mountIn(Input, { ...props, label: `${label} input` })
+      mountIn(Textarea, { ...props, label: `${label} textarea` })
+      mountIn(Select, { ...props, label: `${label} select`, options: [] })
+      mountIn(FormField, {
+        ...props,
+        label: `${label} field`,
+        children: markup('<input name="email" />'),
+      })
+    }
+    const ids = new Set<string>()
+    for (const label of ['Billing', 'Shipping']) {
+      for (const suffix of ['input', 'textarea', 'select', 'field']) {
+        const control = screen.getByLabelText(`${label} ${suffix}`)
+        expect(ids.has(control.id)).toBe(false)
+        ids.add(control.id)
+        expect(
+          document.getElementById(control.getAttribute('aria-describedby')!)?.textContent,
+        ).toBe(label)
+      }
+    }
+  })
+
   it('FAILURE DISAMBIGUATION: two stacked modals announce their OWN titles (no shared id)', () => {
     // The regression this pins: a hardcoded id="modal-title" on every dialog
     // meant aria-labelledby resolved to the FIRST match in the DOM — a

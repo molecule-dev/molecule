@@ -393,9 +393,9 @@ export class Tooltip
    * @param event - The focus event.
    */
   handleFocus(event: FocusEvent): void {
-    const target = event.target as HTMLElement
+    const target = event.target
     try {
-      if (typeof target.matches === 'function' && target.matches(':focus-visible')) this.show()
+      if (target instanceof Element && target.matches(':focus-visible')) this.show()
     } catch (_error) {
       // :focus-visible unsupported here — do not show on focus; hover applies.
     }

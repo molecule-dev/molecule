@@ -33,7 +33,7 @@
   }: CardProps = $props()
 
   const cm = $derived(getClassMap())
-  const paddingClass = $derived(padding === 'none' ? '' : cm.cardPadding(padding as 'md'))
+  const paddingClass = $derived(padding === 'none' ? '' : cm.cardPadding(padding))
   const cardVariant = $derived(variantMap[variant] || 'default')
   const cardClasses = $derived(
     cm.cn(

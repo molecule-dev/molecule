@@ -8,7 +8,8 @@
   import { fieldLayout, getClassMap, isFieldChangeEvent } from '@molecule/app-ui'
 
   import { reactAttrs, withoutEvents } from '../attrs.js'
-  import { spreadEvents, useGeneratedId } from '../dom.js'
+  import { spreadEvents } from '../dom.js'
+  import { enclosingFieldControl } from '../field-id.js'
   import { reactStyle } from '../style.js'
   import type { SelectProps } from '../types.js'
   import IconGlyph from './IconGlyph.svelte'
@@ -23,6 +24,8 @@
     placeholder,
     error,
     hint,
+    'aria-describedby': description,
+    'aria-invalid': invalid,
     clearable,
     className,
     style,
@@ -40,8 +43,13 @@
   // A column around the label, the control's row and the message, so the control's margin
   // moves the control on every renderer (the same layout in every framework's kit).
   const field = $derived(fieldLayout(cm))
-  const generatedId = useGeneratedId()
-  const selectId = $derived(id || name || generatedId)
+  const generatedId = $props.id()
+  const fieldControl = enclosingFieldControl()
+  const selectId = $derived(
+    id ||
+      (!label && !hint && !error && !(ref && fieldControl?.(ref)) ? name : undefined) ||
+      generatedId,
+  )
   const selectClasses = $derived(
     cm.cn(cm.select({ error: !!error, size }), cm.selectNative, cm.inputPadRight, className),
   )
@@ -115,8 +123,13 @@
       {name}
       {disabled}
       {required}
-      aria-invalid={error ? 'true' : 'false'}
-      aria-describedby={error ? `${selectId}-error` : hint ? `${selectId}-hint` : undefined}
+      aria-invalid={!!error || (invalid ?? false)}
+      aria-describedby={[
+        description,
+        error ? `${selectId}-error` : hint ? `${selectId}-hint` : undefined,
+      ]
+        .filter(Boolean)
+        .join(' ') || undefined}
       class={selectClasses}
       use:reactStyle={style}
       data-testid={testId}

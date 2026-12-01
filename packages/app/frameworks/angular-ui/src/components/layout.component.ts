@@ -6,17 +6,17 @@
 
 import { Component, ElementRef, inject } from '@angular/core'
 
-import type { UIClassMap } from '@molecule/app-ui'
+import type { ContainerClassOptions, ContainerProps, FlexProps, UIClassMap } from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
 
 import { type HasElement, hostElement } from '../utilities/element.js'
 import { styleText } from '../utilities/style.js'
 
 /** Gap names the class map understands; anything else is a CSS value. */
-const GAP_NAMES = ['none', 'xs', 'sm', 'md', 'lg', 'xl']
+const GAP_NAMES = ['none', 'xs', 'sm', 'md', 'lg', 'xl'] as const
 
 /** Spacer size names the class map understands. */
-const SPACER_SIZES = ['xs', 'sm', 'md', 'lg', 'xl']
+const SPACER_SIZES = ['xs', 'sm', 'md', 'lg', 'xl'] as const
 
 /** The class-map direction spellings for React's flex directions. */
 const DIRECTION_MAP: Record<string, 'row' | 'col' | 'row-reverse' | 'col-reverse'> = {
@@ -58,11 +58,11 @@ export class Container implements HasElement<HTMLDivElement> {
   readonly element = hostElement(this.host)
 
   /** Maximum width preset. */
-  maxWidth: 'sm' | 'md' | 'lg' | 'xl' | '2xl' | 'full' | string = 'lg'
+  maxWidth: NonNullable<ContainerClassOptions['size']> = 'lg'
   /** Whether the column is centered. */
   centered = true
   /** Horizontal padding (accepted for React parity, not rendered). */
-  paddingX?: unknown
+  paddingX?: ContainerProps['paddingX']
   /** Extra classes. */
   className?: string
   /** Inline style object (React camelCase). */
@@ -89,7 +89,7 @@ export class Container implements HasElement<HTMLDivElement> {
   classes(): string {
     return this.cm().cn(
       this.cm().container({
-        size: this.maxWidth as 'sm' | 'md' | 'lg' | 'xl' | '2xl' | 'full',
+        size: this.maxWidth,
       }),
       this.centered && this.cm().mxAuto,
       this.className,
@@ -154,11 +154,11 @@ export class Flex implements HasElement<HTMLDivElement> {
   /** Flex direction. */
   direction: 'row' | 'column' | 'row-reverse' | 'column-reverse' = 'row'
   /** Main-axis justification. */
-  justify?: string
+  justify?: FlexProps['justify']
   /** Cross-axis alignment. */
-  align?: string
+  align?: FlexProps['align']
   /** Wrapping behavior. */
-  wrap?: string
+  wrap?: FlexProps['wrap']
   /** Gap (preset name, number in px, or any CSS value). */
   gap?: number | string
   /** Extra classes. */
@@ -185,16 +185,13 @@ export class Flex implements HasElement<HTMLDivElement> {
    * @returns The class string.
    */
   classes(): string {
-    const cmGap =
-      typeof this.gap === 'string' && GAP_NAMES.includes(this.gap)
-        ? (this.gap as 'none' | 'xs' | 'sm' | 'md' | 'lg' | 'xl')
-        : undefined
+    const cmGap = GAP_NAMES.find((name) => name === this.gap)
     return this.cm().cn(
       this.cm().flex({
         direction: DIRECTION_MAP[this.direction] || 'row',
-        align: this.align as never,
-        justify: this.justify as never,
-        wrap: this.wrap as never,
+        align: this.align,
+        justify: this.justify,
+        wrap: this.wrap,
         gap: cmGap,
       }),
       this.className,
@@ -222,7 +219,7 @@ export class Flex implements HasElement<HTMLDivElement> {
     const gapStyle =
       typeof this.gap === 'number'
         ? { gap: this.gap }
-        : typeof this.gap === 'string' && !GAP_NAMES.includes(this.gap)
+        : typeof this.gap === 'string' && !GAP_NAMES.some((name) => name === this.gap)
           ? { gap: this.gap }
           : undefined
     return styleText({ ...this.style, ...gapStyle })
@@ -297,10 +294,7 @@ export class Grid implements HasElement<HTMLDivElement> {
    * @returns The class string.
    */
   classes(): string {
-    const cmGap =
-      typeof this.gap === 'string' && GAP_NAMES.includes(this.gap)
-        ? (this.gap as 'none' | 'xs' | 'sm' | 'md' | 'lg' | 'xl')
-        : undefined
+    const cmGap = GAP_NAMES.find((name) => name === this.gap)
     return this.cm().cn(
       this.cm().grid({
         cols: typeof this.columns === 'number' ? this.columns : undefined,
@@ -335,7 +329,7 @@ export class Grid implements HasElement<HTMLDivElement> {
     if (typeof this.rows === 'string') own.gridTemplateRows = this.rows
     if (
       typeof this.gap === 'number' ||
-      (typeof this.gap === 'string' && !GAP_NAMES.includes(this.gap))
+      (typeof this.gap === 'string' && !GAP_NAMES.some((name) => name === this.gap))
     )
       own.gap = this.gap
     if (typeof this.columnGap === 'number' || typeof this.columnGap === 'string')
@@ -421,7 +415,7 @@ export class Spacer implements HasElement<HTMLDivElement> {
    * @returns True for preset names.
    */
   get isNamedSize(): boolean {
-    return typeof this.size === 'string' && SPACER_SIZES.includes(this.size)
+    return SPACER_SIZES.some((name) => name === this.size)
   }
 
   /**
@@ -429,10 +423,11 @@ export class Spacer implements HasElement<HTMLDivElement> {
    * @returns The class string.
    */
   classes(): string {
+    const namedSize = SPACER_SIZES.find((name) => name === this.size)
     return this.cm().cn(
-      this.isNamedSize
+      namedSize
         ? this.cm().spacer({
-            size: this.size as 'xs' | 'sm' | 'md' | 'lg' | 'xl',
+            size: namedSize,
             horizontal: !!this.horizontal,
           })
         : this.horizontal

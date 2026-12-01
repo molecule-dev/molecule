@@ -6,8 +6,10 @@
 
 import { ChangeDetectionStrategy, Component, EventEmitter, Input, Output } from '@angular/core'
 
-import type { SelectOption, Size, UIClassMap } from '@molecule/app-ui'
-import { fieldLayout, getClassMap } from '@molecule/app-ui'
+import type { KitFieldChangeEvent, SelectOption, Size, UIClassMap } from '@molecule/app-ui'
+import { fieldLayout, getClassMap, isFieldChangeEvent } from '@molecule/app-ui'
+
+import { nextInstanceId } from '../../utilities/ids.js'
 
 /**
  * Angular Select UI component with UIClassMap-driven styling.
@@ -16,6 +18,7 @@ import { fieldLayout, getClassMap } from '@molecule/app-ui'
   selector: 'mol-select',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '[attr.id]': 'null' },
   template: `
     <div [class]="field.root">
       @if (label) {
@@ -83,7 +86,9 @@ export class MoleculeSelect {
   @Input() id?: string
 
   @Output() valueChange = new EventEmitter<string>()
-  @Output() handleChange = new EventEmitter<Event>()
+  @Output() handleChange = new EventEmitter<Event & KitFieldChangeEvent>()
+
+  private readonly generatedId = nextInstanceId()
 
   /**
    * Retrieves the current UI class map.
@@ -120,10 +125,10 @@ export class MoleculeSelect {
 
   /**
    * Resolves the select element ID.
-   * @returns The resolved ID from the id or name input.
+   * @returns The explicit id or this instance's stable fallback.
    */
   get selectId(): string {
-    return this.id || this.name || ''
+    return this.id || this.generatedId
   }
 
   /**
@@ -161,8 +166,8 @@ export class MoleculeSelect {
    * @param event - The change event from the select element.
    */
   onSelectChange(event: Event): void {
-    const target = event.target as HTMLSelectElement
+    if (!isFieldChangeEvent(event)) return
     this.handleChange.emit(event)
-    this.valueChange.emit(target.value)
+    this.valueChange.emit(event.target.value)
   }
 }

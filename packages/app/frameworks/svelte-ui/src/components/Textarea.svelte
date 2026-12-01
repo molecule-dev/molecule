@@ -6,7 +6,8 @@
   import { fieldLayout, getClassMap, isFieldChangeEvent } from '@molecule/app-ui'
 
   import { reactAttrs, withoutEvents } from '../attrs.js'
-  import { spreadEvents, useGeneratedId } from '../dom.js'
+  import { spreadEvents } from '../dom.js'
+  import { enclosingFieldControl } from '../field-id.js'
   import { reactStyle } from '../style.js'
   import type { TextareaProps } from '../types.js'
 
@@ -16,6 +17,8 @@
     label,
     error,
     hint,
+    'aria-describedby': description,
+    'aria-invalid': invalid,
     autoResize,
     minRows = 3,
     maxRows,
@@ -41,8 +44,13 @@
   // A column around the label, the control and the message, so the control's margin moves
   // the control on every renderer (the same layout in every framework's kit).
   const field = $derived(fieldLayout(cm))
-  const generatedId = useGeneratedId()
-  const textareaId = $derived(id || name || generatedId)
+  const generatedId = $props.id()
+  const fieldControl = enclosingFieldControl()
+  const textareaId = $derived(
+    id ||
+      (!label && !hint && !error && !(ref && fieldControl?.(ref)) ? name : undefined) ||
+      generatedId,
+  )
   const textareaClasses = $derived(cm.cn(cm.textarea({ error: !!error, size }), className))
 
   const resize = (): void => {
@@ -100,8 +108,13 @@
     {disabled}
     {required}
     rows={rows || minRows}
-    aria-invalid={error ? 'true' : 'false'}
-    aria-describedby={error ? `${textareaId}-error` : hint ? `${textareaId}-hint` : undefined}
+    aria-invalid={!!error || (invalid ?? false)}
+    aria-describedby={[
+      description,
+      error ? `${textareaId}-error` : hint ? `${textareaId}-hint` : undefined,
+    ]
+      .filter(Boolean)
+      .join(' ') || undefined}
     class={textareaClasses}
     use:reactStyle={autoResize
       ? {

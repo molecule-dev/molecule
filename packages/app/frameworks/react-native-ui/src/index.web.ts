@@ -19,10 +19,11 @@ const kit: ReturnType<typeof createDomKit> = createDomKit({
 })
 
 /** Kit components drawn with the shared DOM hosts. */
-export const { Accordion, Avatar, Pagination, RadioGroup, Table, Tabs, Toast } = kit
+export const { Accordion, Avatar, Pagination, RadioGroup, Table, Toast } = kit
 /** Components retaining the native kit's eventless callbacks. */
-export const { Alert, Checkbox, Select, Switch, Textarea } = bindNativeCallbacks(kit)
+export const { Alert, Checkbox, Select, Switch, Tabs, Textarea } = bindNativeCallbacks(kit)
 /** The inline toast container and its numeric-handle provider. */
 export const { ToastContainer, ToastProvider } = bindNativeToasts({ Toast, Box })
 
 export * from './common.js'
+export { WebModal as Modal } from './components/WebModal.js'

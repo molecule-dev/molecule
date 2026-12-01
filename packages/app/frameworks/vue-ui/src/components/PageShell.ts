@@ -10,7 +10,7 @@ import type { PageShellProps } from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
 import { toChildArray, useTranslation } from '@molecule/app-vue'
 
-import { classOf, styleOf } from '../utilities/attrs.js'
+import { childProp, classOf, styleOf } from '../utilities/attrs.js'
 import { useElementRef } from '../utilities/elementRef.js'
 
 /**
@@ -31,8 +31,8 @@ export const PageShell = defineComponent({
   name: 'MPageShell',
   inheritAttrs: false,
   props: {
-    sidebar: null,
-    topbar: null,
+    sidebar: childProp,
+    topbar: childProp,
     sidebarCollapsed: {
       type: Boolean,
       default: false,

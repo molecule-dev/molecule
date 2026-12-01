@@ -62,7 +62,7 @@ export const Card: React.FC<CardProps> = ({
   return (
     <Wrapper
       className={classes}
-      style={style as object}
+      style={style}
       testID={testId}
       {...(onClick
         ? {
@@ -85,12 +85,12 @@ export const Card: React.FC<CardProps> = ({
  * @param root0.className - CSS class name override.
  * @returns The rendered CardHeader element.
  */
-export const CardHeader: React.FC<{ children: unknown; className?: string }> = ({
+export const CardHeader: React.FC<{ children: React.ReactNode; className?: string }> = ({
   children,
   className,
 }) => {
   const cm = getClassMap()
-  return <View className={cm.cn(cm.cardHeader, className)}>{children as React.ReactNode}</View>
+  return <View className={cm.cn(cm.cardHeader, className)}>{children}</View>
 }
 
 /**
@@ -100,12 +100,12 @@ export const CardHeader: React.FC<{ children: unknown; className?: string }> = (
  * @param root0.className - CSS class name override.
  * @returns The rendered CardTitle element.
  */
-export const CardTitle: React.FC<{ children: unknown; className?: string }> = ({
+export const CardTitle: React.FC<{ children: React.ReactNode; className?: string }> = ({
   children,
   className,
 }) => {
   const cm = getClassMap()
-  return <Text className={cm.cn(cm.cardTitle, className)}>{children as React.ReactNode}</Text>
+  return <Text className={cm.cn(cm.cardTitle, className)}>{children}</Text>
 }
 
 /**
@@ -115,12 +115,12 @@ export const CardTitle: React.FC<{ children: unknown; className?: string }> = ({
  * @param root0.className - CSS class name override.
  * @returns The rendered CardDescription element.
  */
-export const CardDescription: React.FC<{ children: unknown; className?: string }> = ({
+export const CardDescription: React.FC<{ children: React.ReactNode; className?: string }> = ({
   children,
   className,
 }) => {
   const cm = getClassMap()
-  return <Text className={cm.cn(cm.cardDescription, className)}>{children as React.ReactNode}</Text>
+  return <Text className={cm.cn(cm.cardDescription, className)}>{children}</Text>
 }
 
 /**
@@ -130,12 +130,12 @@ export const CardDescription: React.FC<{ children: unknown; className?: string }
  * @param root0.className - CSS class name override.
  * @returns The rendered CardContent element.
  */
-export const CardContent: React.FC<{ children: unknown; className?: string }> = ({
+export const CardContent: React.FC<{ children: React.ReactNode; className?: string }> = ({
   children,
   className,
 }) => {
   const cm = getClassMap()
-  return <View className={cm.cn(cm.cardContent, className)}>{children as React.ReactNode}</View>
+  return <View className={cm.cn(cm.cardContent, className)}>{children}</View>
 }
 
 /**
@@ -145,10 +145,10 @@ export const CardContent: React.FC<{ children: unknown; className?: string }> = 
  * @param root0.className - CSS class name override.
  * @returns The rendered CardFooter element.
  */
-export const CardFooter: React.FC<{ children: unknown; className?: string }> = ({
+export const CardFooter: React.FC<{ children: React.ReactNode; className?: string }> = ({
   children,
   className,
 }) => {
   const cm = getClassMap()
-  return <View className={cm.cn(cm.cardFooter, className)}>{children as React.ReactNode}</View>
+  return <View className={cm.cn(cm.cardFooter, className)}>{children}</View>
 }

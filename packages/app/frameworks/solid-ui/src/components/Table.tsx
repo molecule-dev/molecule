@@ -70,8 +70,9 @@ export const Table = withDisplayName<
     if (typeof local.rowKey === 'function') {
       return local.rowKey(row)
     }
-    if (local.rowKey && row[local.rowKey] !== undefined) {
-      return row[local.rowKey] as string | number
+    if (local.rowKey) {
+      const key = row[local.rowKey]
+      if (typeof key === 'string' || typeof key === 'number') return key
     }
     return index
   }
@@ -82,7 +83,7 @@ export const Table = withDisplayName<
   const rows = createKeyedList(() => local.data, getRowKey)
   const cols = createKeyedList(
     () => local.columns,
-    (column) => column.key as string,
+    (column) => column.key,
   )
 
   const getCellValue = (
@@ -91,15 +92,15 @@ export const Table = withDisplayName<
     index: number,
   ): JSX.Element => {
     if (column.render) {
-      return column.render(row[column.key as string], row, index)
+      return column.render(row[column.key], row, index)
     }
-    return cellNode(row[column.key as string])
+    return cellNode(row[column.key])
   }
 
   const handleSort = (column: TableColumn<Record<string, unknown>>): void => {
     if (!column.sortable || !local.onSort) return
 
-    const key = column.key as string
+    const key = column.key
     const currentDirection = local.sort?.key === key ? local.sort.direction : undefined
     const newDirection = currentDirection === 'asc' ? 'desc' : 'asc'
     local.onSort(key, newDirection)
@@ -138,7 +139,7 @@ export const Table = withDisplayName<
                     onClick={() => column().sortable && handleSort(column())}
                     aria-sort={
                       column().sortable
-                        ? local.sort?.key === (column().key as string)
+                        ? local.sort?.key === column().key
                           ? local.sort.direction === 'asc'
                             ? 'ascending'
                             : 'descending'
@@ -148,9 +149,7 @@ export const Table = withDisplayName<
                   >
                     <div class={cm.tableSortWrapper}>
                       {column().header}
-                      <Show
-                        when={column().sortable && local.sort?.key === (column().key as string)}
-                      >
+                      <Show when={column().sortable && local.sort?.key === column().key}>
                         <span class={cm.tableSortIcon}>
                           <Show
                             when={local.sort!.direction === 'asc'}

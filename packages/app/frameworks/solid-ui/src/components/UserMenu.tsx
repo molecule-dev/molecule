@@ -50,7 +50,7 @@ export interface UserMenuProps {
    * instead of opening the panel — hosts use this to intercept the click
    * (e.g. to open an auth modal for guest users).
    */
-  onClick?: () => void
+  onClick?: (event: MouseEvent) => void
   /**
    * Which side of the viewport the panel opens from. Defaults to `'right'`.
    */

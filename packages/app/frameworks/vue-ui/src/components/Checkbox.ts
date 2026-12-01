@@ -4,13 +4,13 @@
  * @module
  */
 
-import { defineComponent, h, onMounted, type PropType, type VNodeChild, watch } from 'vue'
+import { defineComponent, h, onMounted, type PropType, watch } from 'vue'
 
 import type { CheckboxProps } from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
 import { toChildArray } from '@molecule/app-vue'
 
-import { classOf, restAttrs, styleOf } from '../utilities/attrs.js'
+import { childProp, classOf, restAttrs, styleOf } from '../utilities/attrs.js'
 import { mountChecked, updateChecked } from '../utilities/checked.js'
 import { useElementRef } from '../utilities/elementRef.js'
 import { setDisplayName } from './displayName.js'
@@ -32,7 +32,7 @@ export const Checkbox = defineComponent({
   name: 'MCheckbox',
   inheritAttrs: false,
   props: {
-    label: null,
+    label: childProp,
     checked: {
       type: Boolean,
       default: undefined,
@@ -53,7 +53,11 @@ export const Checkbox = defineComponent({
     name: String,
     id: String,
   },
-  emits: { change: null, click: null, checkedChange: (_checked: boolean) => true },
+  emits: {
+    change: (_event: MouseEvent) => true,
+    click: (_event: MouseEvent) => true,
+    checkedChange: (_checked: boolean) => true,
+  },
   setup(props, { attrs, slots, emit, expose }) {
     const cm = getClassMap()
     // Allocated once per instance, like React's `useId()`; it only backs
@@ -96,7 +100,7 @@ export const Checkbox = defineComponent({
       const errorId = `${checkboxId || generatedId}-error`
       // The label is node-valued (React: `{label as React.ReactNode}`); the
       // prop arrives as a VNode, or as the same-named slot.
-      const labelNode = (props.label ?? slots.label?.()) as VNodeChild | undefined
+      const labelNode = props.label ?? slots.label?.()
       const label = toChildArray(labelNode).length > 0 ? labelNode : undefined
 
       const checkboxClasses = cm.cn(
@@ -122,11 +126,12 @@ export const Checkbox = defineComponent({
         // controlled input's `checked` right after the handler returns.
         onClick: (event: MouseEvent) => {
           emit('click', event)
-          const input = event.target as HTMLInputElement | null
-          const next = input?.checked
+          const input = event.target
+          const next = input && 'checked' in input ? input.checked : undefined
           emit('change', event)
-          if (next !== undefined) emit('checkedChange', next)
-          if (props.checked !== undefined && input) input.checked = !!props.checked
+          if (typeof next === 'boolean') emit('checkedChange', next)
+          if (props.checked !== undefined && input && 'checked' in input)
+            input.checked = props.checked
         },
         ...restAttrs(attrs),
       }

@@ -13,6 +13,7 @@ import {
   onUnmounted,
   type PropType,
   ref,
+  useId,
   type VNode,
   type VNodeChild,
 } from 'vue'
@@ -21,16 +22,13 @@ import type { FormProps } from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
 import { useTranslation } from '@molecule/app-vue'
 
-import { classOf, restAttrs, styleOf } from '../utilities/attrs.js'
+import { classOf, fieldDescription, opaqueProp, restAttrs, styleOf } from '../utilities/attrs.js'
 import { useElementRef } from '../utilities/elementRef.js'
 import { setDisplayName } from './displayName.js'
 import { formSubmitErrorMessages } from './formSubmitError.js'
 
 // Web bundlers substitute this at build time.
 declare const process: { env: { NODE_ENV?: string } }
-
-/** Counter backing the generated ids that stand in for React's `useId()`. */
-let nextGeneratedId = 0
 
 /** Props for the Vue form, including a failure managed by an external form controller. */
 export interface ReactFormProps extends FormProps {
@@ -55,7 +53,7 @@ export const Form = defineComponent({
     submitting: Boolean,
     // Vue's "no runtime type validation" declaration: the opaque failure value
     // React accepts passes through without a runtime type check.
-    submitError: null,
+    submitError: opaqueProp,
     className: String,
     style: [String, Object] as PropType<FormProps['style']>,
     testId: String,
@@ -189,6 +187,39 @@ export const Form = defineComponent({
 
 setDisplayName(Form, 'Form')
 
+const labelable = new Set(['button', 'input', 'meter', 'output', 'progress', 'select', 'textarea'])
+
+/** Connect a single control through a chain of native layout elements or fragments. */
+function connectField(
+  node: VNode,
+  generatedId: string,
+  message: string | undefined,
+  invalid: boolean,
+): { content: VNode; controlId: string } | undefined {
+  if (
+    typeof node.type === 'symbol' ||
+    (typeof node.type === 'string' && !labelable.has(node.type))
+  ) {
+    if (!Array.isArray(node.children) || node.children.length !== 1 || !isVNode(node.children[0]))
+      return
+    const child = connectField(node.children[0], generatedId, message, invalid)
+    if (child) return { controlId: child.controlId, content: h(node, null, [child.content]) }
+    return
+  }
+  const explicit = node.props?.id
+  const controlId = typeof explicit === 'string' && explicit ? explicit : generatedId
+  return {
+    controlId,
+    content: cloneVNode(node, {
+      id: controlId,
+      ...(message
+        ? { 'aria-describedby': fieldDescription(node.props?.['aria-describedby'], message) }
+        : {}),
+      ...(invalid ? { 'aria-invalid': true } : {}),
+    }),
+  }
+}
+
 /**
  * Form field wrapper component.
  *
@@ -220,42 +251,20 @@ export const FormField = defineComponent({
     // same page (same class of bug fixed inside Input/Select/Textarea).
     // Allocated once per instance, like React's `useId()`; the conformance
     // normalizer renumbers ids by document order either way.
-    const generatedId = `mol-form-field-${nextGeneratedId++}`
+    const generatedId = `mol-form-field-${useId()}`
     return () => {
-      const fieldId = props.name || generatedId
-      const errorId = `${fieldId}-error`
-      const hintId = `${fieldId}-hint`
+      const errorId = `${generatedId}-field-error`
+      const hintId = `${generatedId}-field-hint`
       const describedBy = props.error ? errorId : props.hint ? hintId : undefined
 
-      // The error/hint <p> below is a same-DOM sibling — invisible to a
-      // screen reader unless something actually points `aria-describedby` at
-      // it. When the default slot holds a single real element (the common
-      // case: one Input/Select/Textarea), inject `id`/`aria-describedby`/
-      // `aria-invalid` onto it directly so its own label association and the
-      // announced description both resolve correctly. Composite/text children
-      // can't be safely cloned into, so they fall back to label-only
-      // association — consumers with custom composite fields should wire their
-      // own `aria-describedby` (Input/Select/Textarea's own `error` prop
-      // remains the fully-automatic path).
       const children = slots.default?.() ?? []
-      const singleChild =
-        children.length === 1 && isVNode(children[0]) ? (children[0] as VNode) : null
-      const content: VNodeChild = singleChild
-        ? cloneVNode(singleChild, {
-            id: (singleChild.props?.id as string | undefined) || fieldId,
-            ...(describedBy
-              ? {
-                  'aria-describedby': [
-                    singleChild.props?.['aria-describedby'] as string | undefined,
-                    describedBy,
-                  ]
-                    .filter(Boolean)
-                    .join(' '),
-                }
-              : {}),
-            ...(props.error ? { 'aria-invalid': true } : {}),
-          })
-        : children
+      const only = children.length === 1 ? children[0] : undefined
+      const connected =
+        only && isVNode(only)
+          ? connectField(only, generatedId, describedBy, !!props.error)
+          : undefined
+      const content = connected?.content ?? children
+      const controlId = connected?.controlId ?? (props.name || generatedId)
 
       const rootChildren: VNodeChild[] = []
       if (props.label) {
@@ -263,7 +272,7 @@ export const FormField = defineComponent({
           h(
             'label',
             {
-              for: singleChild ? (singleChild.props?.id as string | undefined) || fieldId : fieldId,
+              for: controlId,
               class: cm.cn(cm.label({ required: !!props.required }), cm.labelBlock),
             },
             props.label,

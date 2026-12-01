@@ -4,14 +4,36 @@
  * @module
  */
 
-import { type FC, forwardRef, type ForwardRefExoticComponent, type RefAttributes } from 'react'
+import {
+  type FC,
+  forwardRef,
+  type ForwardRefExoticComponent,
+  type RefAttributes,
+  useId,
+  useState,
+} from 'react'
 import type { TextInput } from 'react-native'
 
 import { useTranslation } from '@molecule/app-react'
 import type { createKit } from '@molecule/app-react-ui-kit-components'
-import type { AlertProps } from '@molecule/app-ui'
+import type { AlertProps, ElementHandle, TabsProps } from '@molecule/app-ui'
 
 import type { CheckboxProps, SelectProps, SwitchProps, TextareaProps } from '../types.js'
+
+/** Preserve explicit descriptions alongside the message rendered by the shared field. */
+function useFieldAccessibility(
+  props: SelectProps | TextareaProps,
+): Pick<SelectProps, 'id' | 'aria-invalid' | 'aria-describedby'> {
+  const instance = useId()
+  const id =
+    props.id || (!props.label && !props.error && !props.hint ? props.name : undefined) || instance
+  const message = props.error ? `${id}-error` : props.hint ? `${id}-hint` : undefined
+  return {
+    id,
+    'aria-invalid': !!props.error || (props['aria-invalid'] ?? false),
+    'aria-describedby': [props['aria-describedby'], message].filter(Boolean).join(' ') || undefined,
+  }
+}
 
 /**
  * Adapts components to the native kit's eventless public props.
@@ -27,6 +49,7 @@ export function bindNativeCallbacks(
   Checkbox: FC<CheckboxProps>
   Switch: FC<SwitchProps>
   Select: FC<SelectProps>
+  Tabs: ForwardRefExoticComponent<TabsProps<string> & RefAttributes<ElementHandle>>
   Textarea: ForwardRefExoticComponent<TextareaProps & RefAttributes<TextInput>>
 } {
   const Alert: FC<AlertProps & { live?: boolean }> = ({ onDismiss, ...props }) => (
@@ -56,10 +79,12 @@ export function bindNativeCallbacks(
     ...props
   }) => {
     const { t } = useTranslation()
+    const accessibility = useFieldAccessibility(props)
     const usePlaceholder = device && !props.clearable && !props.multiple
     return (
       <kit.Select
         {...props}
+        {...accessibility}
         placeholder={
           placeholder ??
           (usePlaceholder
@@ -75,14 +100,40 @@ export function bindNativeCallbacks(
     { onChange: _onChange, onInput: _onInput, onFocus, onBlur, ...props },
     ref,
   ) {
+    const accessibility = useFieldAccessibility(props)
     return (
       <kit.Textarea
         {...props}
+        {...accessibility}
         ref={ref}
         onFocus={onFocus ? () => onFocus() : undefined}
         onBlur={onBlur ? () => onBlur() : undefined}
       />
     )
   })
-  return { Alert, Checkbox, Switch, Select, Textarea }
+  const Tabs = forwardRef<ElementHandle, TabsProps<string>>(function Tabs(
+    { items, defaultValue, value, onChange, ...props },
+    ref,
+  ) {
+    const [selected, setSelected] = useState(
+      () => defaultValue ?? items.find((item) => !item.disabled)?.value,
+    )
+    const active = value ?? selected
+    const enabled =
+      items.find((item) => item.value === active && !item.disabled) ??
+      items.find((item) => !item.disabled)
+    return (
+      <kit.Tabs
+        {...props}
+        ref={ref}
+        value={enabled?.value}
+        items={items.map((item) => (item.content === 0 ? { ...item, content: '0' } : item))}
+        onChange={(next) => {
+          if (value === undefined) setSelected(next)
+          onChange?.(next)
+        }}
+      />
+    )
+  })
+  return { Alert, Checkbox, Switch, Select, Tabs, Textarea }
 }

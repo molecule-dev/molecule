@@ -10,7 +10,7 @@ import type { ButtonProps, ButtonSize, ButtonVariant, ColorVariant } from '@mole
 import { getClassMap } from '@molecule/app-ui'
 import { toChildArray } from '@molecule/app-vue'
 
-import { classOf, restAttrs, styleOf } from '../utilities/attrs.js'
+import { childProp, classOf, restAttrs, styleOf } from '../utilities/attrs.js'
 import { useElementRef } from '../utilities/elementRef.js'
 import { setDisplayName } from './displayName.js'
 import { Spinner } from './Spinner.js'
@@ -54,13 +54,13 @@ export const Button = defineComponent({
       type: String as PropType<'button' | 'submit' | 'reset'>,
       default: 'button',
     },
-    leftIcon: null,
-    rightIcon: null,
+    leftIcon: childProp,
+    rightIcon: childProp,
     className: String,
     style: [String, Object] as PropType<ButtonProps['style']>,
     testId: String,
   },
-  emits: ['click'],
+  emits: { click: (_event: MouseEvent) => true },
   setup(props, { attrs, slots, emit, expose }) {
     const cm = getClassMap()
     const element = useElementRef<HTMLButtonElement>(expose)
@@ -99,9 +99,9 @@ export const Button = defineComponent({
           style: styleOf(props.style, attrs),
           'data-testid': props.testId,
           disabled: props.disabled || props.loading,
-          'aria-busy': props.loading,
           onClick: (event: MouseEvent) => emit('click', event),
           ...restAttrs(attrs),
+          'aria-busy': props.loading || (attrs['aria-busy'] ?? false),
         },
         children,
       )

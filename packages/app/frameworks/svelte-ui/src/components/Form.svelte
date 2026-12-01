@@ -44,7 +44,7 @@
     }
   })
 
-  const handleSubmit = (e: SubmitEvent): void => {
+  const handleSubmit = (e: SubmitEvent & { currentTarget: HTMLFormElement }): void => {
     if (!onFormSubmit && !onSubmit) return
     const current = ++attempt
     failure = null
@@ -61,7 +61,7 @@
         }
         if (onFormSubmit) {
           e.preventDefault()
-          const entries = Array.from(new FormData(e.currentTarget as HTMLFormElement))
+          const entries = Array.from(new FormData(e.currentTarget))
           // `Object.fromEntries` defines every name as an own key: a repeated name
           // keeps its last value, and `__proto__` stays an ordinary field instead
           // of replacing the object's prototype.

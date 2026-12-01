@@ -22,7 +22,12 @@ import { toStyleProps, type WithRef } from '../utilities/dom.js'
  * @returns The rendered page shell JSX.
  */
 export const PageShell: Component<
-  WithRef<WithNodes<PageShellProps, 'children' | 'sidebar' | 'topbar'>, HTMLDivElement>
+  WithRef<
+    WithNodes<Omit<PageShellProps, 'onSidebarToggle'>, 'children' | 'sidebar' | 'topbar'> & {
+      onSidebarToggle?: (event: MouseEvent) => void
+    },
+    HTMLDivElement
+  >
 > = (props) => {
   const [local] = splitProps(props, [
     'children',
@@ -48,8 +53,7 @@ export const PageShell: Component<
    * @param event - The sidebar toggle's click event.
    */
   const handleSidebarToggle = (event: MouseEvent): void => {
-    const onSidebarToggle = local.onSidebarToggle as (event: MouseEvent) => void
-    onSidebarToggle(event)
+    local.onSidebarToggle?.(event)
   }
 
   return (

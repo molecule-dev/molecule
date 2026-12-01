@@ -52,7 +52,7 @@
       newExpanded = [itemValue]
     }
     if (value === undefined) internalExpanded = newExpanded
-    onChange?.((multiple ? newExpanded : newExpanded[0] || '') as string & string[])
+    onChange?.(multiple ? newExpanded : newExpanded[0] || '')
   }
 
   // Per-item ids that stay with an item across re-renders (React's per-item useId): one

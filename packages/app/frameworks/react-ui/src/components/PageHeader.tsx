@@ -8,9 +8,10 @@ import React, { forwardRef } from 'react'
 
 import { useTranslation } from '@molecule/app-react'
 import { slot } from '@molecule/app-react/render'
-import type { PageHeaderProps } from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
 import { Box, Link, Text } from '@molecule/app-ui-react/elements'
+
+import type { PageHeaderProps } from '../types.js'
 
 /**
  * PageHeader component.
@@ -32,7 +33,7 @@ export const PageHeader = forwardRef<HTMLDivElement, PageHeaderProps>(
     },
     ref,
   ) => {
-    const actions = slot(actionsProp as React.ReactNode)
+    const actions = slot(actionsProp)
     const { t } = useTranslation()
     const cm = getClassMap()
 

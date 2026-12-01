@@ -7,8 +7,8 @@
 import React, { forwardRef } from 'react'
 
 import { useOptimisticValue } from '@molecule/app-react'
-import type { ButtonProps } from '@molecule/app-ui'
 
+import type { ButtonProps } from '../types.js'
 import { rootProps } from '../utilities/rootProps.js'
 import { Button } from './Button.js'
 

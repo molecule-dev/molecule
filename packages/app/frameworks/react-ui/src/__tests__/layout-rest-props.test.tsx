@@ -36,6 +36,14 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
 const { Container, Flex, Grid, Spacer } = await import('../components/Layout.js')
 
 describe('layout components forward rest props to the DOM', () => {
+  it('keeps an explicit CSS width when a named container size is used', () => {
+    const view = render(<Container maxWidth="md" style={{ maxWidth: '43rem' }} testId="content" />)
+    const element = view.getByTestId('content')
+    expect(element.style.maxWidth).toBe('43rem')
+    view.rerender(<Container maxWidth="lg" testId="content" />)
+    expect(element.style.maxWidth).toBe('')
+  })
+
   it('Flex passes data-mol-id + aria attributes through (and does not leak handled props)', () => {
     const { container } = render(
       <Flex justify="end" gap="sm" data-mol-id="row-actions" aria-label="Actions">

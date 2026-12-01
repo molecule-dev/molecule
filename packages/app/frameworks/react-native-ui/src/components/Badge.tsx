@@ -7,8 +7,9 @@
 import React from 'react'
 import { Text, View } from 'react-native'
 
-import type { BadgeProps } from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
+
+import type { BadgeProps } from '../types.js'
 
 /**
  * Renders a Badge component.
@@ -36,7 +37,7 @@ export const Badge: React.FC<BadgeProps> = ({
 
   return (
     <View className={classes} testID={testId}>
-      <Text>{children as React.ReactNode}</Text>
+      <Text>{children}</Text>
     </View>
   )
 }

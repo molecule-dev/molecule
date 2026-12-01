@@ -7,7 +7,7 @@
 import { Component, ElementRef, EventEmitter, inject, Output } from '@angular/core'
 
 import { useTranslation } from '@molecule/app-angular'
-import type { UIClassMap } from '@molecule/app-ui'
+import type { Size, UIClassMap } from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
 
 import { type HasElement, hostElement } from '../utilities/element.js'
@@ -95,7 +95,7 @@ export class RadioGroup implements HasElement<HTMLDivElement> {
   /** The selected option value. */
   value?: string
   /** Group size (kept for prop parity). */
-  size?: unknown
+  size?: Size
   /** Group label. */
   label?: string
   /** Native radio group name (defaults to a stable generated name). */
@@ -183,11 +183,11 @@ export class RadioGroup implements HasElement<HTMLDivElement> {
    */
   select(event: Event): void {
     event.stopPropagation()
-    this.change.emit((event.target as HTMLInputElement).value)
+    if (!(event.target instanceof HTMLInputElement)) return
+    this.change.emit(event.target.value)
     // React always controls radios (checked={value === option.value}); restore.
-    const radios = (this.host.nativeElement as HTMLElement).querySelectorAll('input[type="radio"]')
-    for (const radio of Array.from(radios) as HTMLInputElement[])
-      radio.checked = this.value === radio.value
+    const radios = this.host.nativeElement.querySelectorAll<HTMLInputElement>('input[type="radio"]')
+    for (const radio of Array.from(radios)) radio.checked = this.value === radio.value
   }
 
   /** Fires the selected option's value. */

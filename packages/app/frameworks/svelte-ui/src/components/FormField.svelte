@@ -4,15 +4,15 @@
   React injects id / aria-describedby / aria-invalid onto a single element
   child via cloneElement. Snippets cannot be cloned, so this component applies
   the same injection to the single rendered child's form-control element after
-  render: an id the child did not set itself (a generated or name-derived id)
-  is replaced by the field's id, an existing aria-describedby is appended to,
-  and aria-invalid is set when the field has an error.
+  render. It keeps existing control ids and descriptions and removes the field's
+  own contributions when the control or validation state changes.
 -->
 <script lang="ts">
   import { getClassMap } from '@molecule/app-ui'
 
   import { reactAttrs, withoutEvents } from '../attrs.js'
-  import { spreadEvents, useGeneratedId } from '../dom.js'
+  import { spreadEvents } from '../dom.js'
+  import { provideFieldControl } from '../field-id.js'
   import { reactStyle } from '../style.js'
   import type { FormFieldProps } from '../types.js'
 
@@ -31,10 +31,9 @@
   }: FormFieldProps = $props()
 
   const cm = $derived(getClassMap())
-  const generatedId = useGeneratedId()
-  const fieldId = $derived(name || generatedId)
-  const errorId = $derived(`${fieldId}-error`)
-  const hintId = $derived(`${fieldId}-hint`)
+  const generatedId = $props.id()
+  const errorId = $derived(`${generatedId}-error`)
+  const hintId = $derived(`${generatedId}-hint`)
   const describedBy = $derived(error ? errorId : hint ? hintId : undefined)
   // Every other declared prop (id, title, aria-*, data-*, automationId as
   // data-mol-id, the DOM event handlers) reaches the root wrapper.
@@ -43,32 +42,67 @@
   let labelEl = $state<HTMLLabelElement | null>(null)
   let errorEl = $state<HTMLParagraphElement | null>(null)
   let hintEl = $state<HTMLParagraphElement | null>(null)
+  let ownedControl = $state<Element | null>(null)
+  provideFieldControl((element) => element === ownedControl)
 
   $effect(() => {
-    if (!ref || !children) return
-    // The nodes the children snippet contributed: everything this component
-    // did not render itself (its own label and message paragraphs are bound).
-    const contributed = Array.from(ref.children).filter(
-      (el) => el !== labelEl && el !== errorEl && el !== hintEl,
-    )
-    if (contributed.length !== 1 || contributed[0]!.nodeType !== 1) return
-    // A raw control element contributes itself; a component child (Input,
-    // Select, …) contributes its wrapper, whose control is a descendant.
-    const only = contributed[0]! as HTMLElement
-    const control = only.matches('input, select, textarea')
-      ? only
-      : only.querySelector<HTMLElement>('input, select, textarea')
-    if (!control) return
-    const explicit =
-      control.id && control.id !== control.getAttribute('name') && !control.id.startsWith('mol-s')
-    const finalId = explicit ? control.id : fieldId
-    control.id = finalId
-    if (labelEl) labelEl.htmlFor = finalId
-    if (describedBy) {
-      const existing = control.getAttribute('aria-describedby')
-      control.setAttribute('aria-describedby', [existing, describedBy].filter(Boolean).join(' '))
+    const root = ref
+    if (!root || !children) return
+    const labelNode = labelEl
+    const ownNodes = [labelNode, errorEl, hintEl]
+    const fallbackId = generatedId
+    const message = describedBy
+    const invalid = !!error
+    let release: (() => void) | undefined
+
+    /** Reconnects a field when its child replaces the control or updates its attributes. */
+    function connect(): void {
+      observer.disconnect()
+      release?.()
+      release = undefined
+      const contributed = Array.from(root!.children).filter(
+        (el) => !ownNodes.some((own) => el === own),
+      )
+      const only = contributed.length === 1 ? contributed[0] : undefined
+      const selector = 'input, select, textarea'
+      const control = only?.matches(selector) ? only : only?.querySelector(selector)
+      ownedControl = control ?? null
+      if (!control && labelNode) labelNode.htmlFor = name || fallbackId
+      if (control) {
+        if (!control.id) control.id = fallbackId
+        if (labelNode) labelNode.htmlFor = control.id
+        const original = control.getAttribute('aria-invalid')
+        const descriptions = (): string[] =>
+          (control.getAttribute('aria-describedby') ?? '').split(/\s+/).filter(Boolean)
+        const added = message && !descriptions().includes(message)
+        if (added) control.setAttribute('aria-describedby', [...descriptions(), message].join(' '))
+        if (invalid) control.setAttribute('aria-invalid', 'true')
+        release = () => {
+          if (added) {
+            const remaining = descriptions().filter((id) => id !== message)
+            if (remaining.length) control.setAttribute('aria-describedby', remaining.join(' '))
+            else control.removeAttribute('aria-describedby')
+          }
+          if (invalid && control.getAttribute('aria-invalid') === 'true') {
+            if (original === null) control.removeAttribute('aria-invalid')
+            else control.setAttribute('aria-invalid', original)
+          }
+        }
+      }
+      observer.observe(root!, {
+        subtree: true,
+        childList: true,
+        attributes: true,
+        attributeFilter: ['id', 'aria-describedby', 'aria-invalid'],
+      })
     }
-    if (error) control.setAttribute('aria-invalid', 'true')
+
+    const observer = new MutationObserver(connect)
+    connect()
+    return () => {
+      observer.disconnect()
+      release?.()
+    }
   })
 </script>
 
@@ -83,7 +117,7 @@
   {#if label}
     <label
       bind:this={labelEl}
-      for={fieldId}
+      for={name || generatedId}
       class={cm.cn(cm.label({ required: !!required }), cm.labelBlock)}>{label}</label
     >
   {/if}

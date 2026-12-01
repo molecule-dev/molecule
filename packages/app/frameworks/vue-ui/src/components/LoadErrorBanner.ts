@@ -30,7 +30,7 @@ import { defineComponent, h, type PropType, ref, type VNodeChild } from 'vue'
 import { getClassMap, type HTMLElementProps } from '@molecule/app-ui'
 import { toChildArray, useTranslation } from '@molecule/app-vue'
 
-import { classOf, restAttrs, styleOf } from '../utilities/attrs.js'
+import { childProp, classOf, restAttrs, styleOf } from '../utilities/attrs.js'
 import { Alert } from './Alert.js'
 import { Button } from './Button.js'
 
@@ -73,8 +73,8 @@ export const LoadErrorBanner = defineComponent({
   name: 'MLoadErrorBanner',
   inheritAttrs: false,
   props: {
-    message: null,
-    detail: null,
+    message: childProp,
+    detail: childProp,
     // Declared as a prop (not an emit) because the pending state is driven
     // by the promise the listener RETURNS; Vue's `emit` discards return
     // values. `@retry` templates still bind here (Vue normalizes the
@@ -83,7 +83,7 @@ export const LoadErrorBanner = defineComponent({
       type: Function as PropType<LoadErrorBannerProps['onRetry']>,
       default: undefined,
     },
-    retryLabel: null,
+    retryLabel: childProp,
     retryMolId: {
       type: String as PropType<LoadErrorBannerProps['retryMolId']>,
       default: 'load-error-retry',

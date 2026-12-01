@@ -22,6 +22,7 @@ import type {
   ButtonProps as CoreButtonProps,
   CardProps as CoreCardProps,
   CheckboxProps as CoreCheckboxProps,
+  ContainerClassOptions,
   ContainerProps as CoreContainerProps,
   DropdownItem as CoreDropdownItem,
   DropdownProps as CoreDropdownProps,
@@ -103,7 +104,9 @@ export type AccordionProps<T = string> = Omit<CoreAccordionProps<T>, 'items'> & 
 }
 
 /** Alert props, with its children and icon typed as Solid nodes. */
-export type AlertProps = WithNodes<CoreAlertProps, 'children' | 'icon'>
+export type AlertProps = Omit<WithNodes<CoreAlertProps, 'children' | 'icon'>, 'onDismiss'> & {
+  onDismiss?: (event: MouseEvent) => void
+}
 
 /** Avatar props, with its fallback typed as a Solid node. */
 export type AvatarProps = WithNodes<CoreAvatarProps, 'fallback'>
@@ -112,7 +115,10 @@ export type AvatarProps = WithNodes<CoreAvatarProps, 'fallback'>
 export type BadgeProps = WithNodes<CoreBadgeProps, 'children'>
 
 /** Button props, with its children and icons typed as Solid nodes. */
-export type ButtonProps = WithNodes<CoreButtonProps, 'children' | 'leftIcon' | 'rightIcon'>
+export type ButtonProps = Omit<
+  WithNodes<CoreButtonProps, 'children' | 'leftIcon' | 'rightIcon'>,
+  'onClick'
+> & { onClick?: (event: MouseEvent) => void }
 
 /** Card props, with its children typed as Solid nodes. */
 export type CardProps = WithNodes<CoreCardProps, 'children'>
@@ -121,7 +127,10 @@ export type CardProps = WithNodes<CoreCardProps, 'children'>
 export type CheckboxProps = WithNodes<CoreCheckboxProps, 'label'>
 
 /** Container props, with its children typed as Solid nodes. */
-export type ContainerProps = WithNodes<CoreContainerProps, 'children'>
+export type ContainerProps = Omit<WithNodes<CoreContainerProps, 'children'>, 'maxWidth'> & {
+  /** Named ClassMap width. Use style.maxWidth for a CSS length. */
+  maxWidth?: ContainerClassOptions['size']
+}
 
 /** A dropdown item, with its label and icon typed as Solid nodes. */
 export type DropdownItem<T = string> = WithNodes<CoreDropdownItem<T>, 'label' | 'icon'>
@@ -152,7 +161,9 @@ type WithFieldChange<P, T> = Omit<P, 'onChange'> & { onChange?: JSX.ChangeEventH
 
 /** Input props, with its left and right elements typed as Solid nodes. */
 export type InputProps = WithFieldChange<
-  WithNodes<CoreInputProps, 'leftElement' | 'rightElement'>,
+  Omit<WithNodes<CoreInputProps, 'leftElement' | 'rightElement'>, 'onClear'> & {
+    onClear?: (event: MouseEvent) => void
+  },
   HTMLInputElement
 >
 
@@ -163,7 +174,9 @@ export type TextareaProps = WithFieldChange<CoreTextareaProps, HTMLTextAreaEleme
 export type SelectProps<T = string> = WithFieldChange<CoreSelectProps<T>, HTMLSelectElement>
 
 /** Modal props, with its children and footer typed as Solid nodes. */
-export type ModalProps = WithNodes<CoreModalProps, 'children' | 'footer'>
+export type ModalProps = Omit<WithNodes<CoreModalProps, 'children' | 'footer'>, 'onClose'> & {
+  onClose: (event?: MouseEvent) => void
+}
 
 /** A radio option, with its label typed as a Solid node. */
 export type RadioOption<T = string> = WithNodes<CoreRadioOption<T>, 'label'>

@@ -44,13 +44,13 @@
   /** The key a row keeps across re-renders, as React's `key={getRowKey(row, index)}`. */
   const getRowKey = (row: Record<string, unknown>, index: number): string | number => {
     if (typeof rowKey === 'function') return rowKey(row)
-    if (rowKey && row[rowKey] !== undefined) return row[rowKey] as string | number
-    return index
+    const key = rowKey ? row[rowKey] : undefined
+    return typeof key === 'number' || typeof key === 'string' ? key : index
   }
 
   const handleSort = (column: TableColumnSpec): void => {
     if (!column.sortable || !onSort) return
-    const key = column.key as string
+    const key = column.key
     const currentDirection = sort?.key === key ? sort.direction : undefined
     const newDirection = currentDirection === 'asc' ? 'desc' : 'asc'
     onSort(key, newDirection)
@@ -95,7 +95,7 @@
   >
     <thead class={cm.tableHeader}>
       <tr class={cm.tableRow}>
-        {#each columns as column (column.key as string)}
+        {#each columns as column (column.key)}
           <th
             class={cm.cn(
               cm.tableHead,
@@ -106,7 +106,7 @@
             use:reactStyle={{ width: column.width }}
             onclick={() => column.sortable && handleSort(column)}
             aria-sort={column.sortable
-              ? sort?.key === (column.key as string)
+              ? sort?.key === column.key
                 ? sort.direction === 'asc'
                   ? 'ascending'
                   : 'descending'
@@ -115,7 +115,7 @@
           >
             <div class={cm.tableSortWrapper}>
               <ReactNode node={column.header} />
-              {#if column.sortable && sort?.key === (column.key as string)}
+              {#if column.sortable && sort?.key === column.key}
                 <span class={cm.tableSortIcon}>
                   {#if sort.direction === 'asc'}
                     <IconGlyph name="chevron-up" className={cm.iconSm} />
@@ -150,7 +150,7 @@
             )}
             onclick={() => onRowClick?.(row, rowIndex)}
           >
-            {#each columns as column (column.key as string)}
+            {#each columns as column (column.key)}
               <td
                 class={cm.cn(
                   cm.tableCell,
@@ -160,11 +160,11 @@
               >
                 {#if column.render}
                   {#if isSnippet(column.render)}
-                    {@render column.render?.(row[column.key as string], row, rowIndex)}
+                    {@render column.render?.(row[column.key], row, rowIndex)}
                   {:else}
-                    {column.render(row[column.key as string], row, rowIndex)}
+                    {column.render(row[column.key], row, rowIndex)}
                   {/if}
-                {:else}{row[column.key as string]}{/if}
+                {:else}{row[column.key]}{/if}
               </td>
             {/each}
           </tr>

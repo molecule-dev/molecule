@@ -10,7 +10,10 @@
  *
  * @module
  */
+import type { EventEmitter } from '@angular/core'
 import { describe, expectTypeOf, it } from 'vitest'
+
+import type { ContainerClassOptions, FlexProps, KitFieldChangeEvent } from '@molecule/app-ui'
 
 import type { AuthGuard, AuthGuardProps } from '../components/auth-guard.component.js'
 import type { ConfirmButton, ConfirmButtonProps } from '../components/confirm-button.component.js'
@@ -21,10 +24,13 @@ import type {
   LanguagePicker,
   LanguagePickerProps,
 } from '../components/language-picker.component.js'
+import type { Container, Flex } from '../components/layout.component.js'
 import type {
   LoadErrorBanner,
   LoadErrorBannerProps,
 } from '../components/load-error-banner.component.js'
+import type { MoleculeInput } from '../components/molecule/input.component.js'
+import type { MoleculeSelect } from '../components/molecule/select.component.js'
 import type {
   OptimisticToggleButton,
   OptimisticToggleButtonProps,
@@ -67,6 +73,31 @@ import type {
 
 /** The prop type the component makes optional (defaulted) but React requires. */
 type Prop<T, K extends keyof T> = NonNullable<T[K]>
+
+describe('Layout inputs', () => {
+  it('accepts the sizes and flex options understood by the ClassMap', () => {
+    expectTypeOf<Container['maxWidth']>().toEqualTypeOf<
+      NonNullable<ContainerClassOptions['size']>
+    >()
+    expectTypeOf<Flex['align']>().toEqualTypeOf<FlexProps['align']>()
+    expectTypeOf<Flex['justify']>().toEqualTypeOf<FlexProps['justify']>()
+    expectTypeOf<Flex['wrap']>().toEqualTypeOf<FlexProps['wrap']>()
+  })
+})
+
+describe('Field events', () => {
+  it('exports value-bearing native field events for input and select outputs', () => {
+    expectTypeOf<MoleculeInput['handleInput']>().toEqualTypeOf<
+      EventEmitter<Event & KitFieldChangeEvent>
+    >()
+    expectTypeOf<MoleculeInput['handleChange']>().toEqualTypeOf<
+      EventEmitter<Event & KitFieldChangeEvent>
+    >()
+    expectTypeOf<MoleculeSelect['handleChange']>().toEqualTypeOf<
+      EventEmitter<Event & KitFieldChangeEvent>
+    >()
+  })
+})
 
 describe('AuthGuard props', () => {
   it('declares every input with its interface member type', () => {

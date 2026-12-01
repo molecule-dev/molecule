@@ -15,6 +15,7 @@ import {
   useWindowDimensions,
 } from 'react-native'
 
+import { useTranslation } from '@molecule/app-react'
 import type { NativeClassSplit, TextFieldProps } from '@molecule/app-ui'
 
 import { nativeAccessibility } from './accessibility.js'
@@ -31,7 +32,7 @@ import {
   useInheritedText,
   useTagClasses,
 } from './inherited.js'
-import { useLabelable } from './labels.js'
+import { useLabelable, useReferencedLabelText } from './labels.js'
 import { nativePasteProps, PasteScope } from './paste.js'
 import { useNativeRef } from './ref.js'
 import { nativeStyle } from './style.js'
@@ -188,6 +189,7 @@ function formText(text: string, singleLine: boolean, type: TextFieldProps['type'
  * @returns The element.
  */
 export function TextField(props: TextFieldProps & ElementRefProps): ReactElement {
+  const { t } = useTranslation()
   const {
     as,
     type,
@@ -258,6 +260,8 @@ export function TextField(props: TextFieldProps & ElementRefProps): ReactElement
     if (!disabled) node.current?.focus()
   }
   const label = useLabelable(props.id, focus)
+  const referencedName = useReferencedLabelText(props['aria-labelledby'])
+  const description = useReferencedLabelText(props['aria-describedby'])
   const readEntry = (): string => formText(field.read(), singleLine, type)
   useFormRegistration(form?.fields, {
     entries: () => (name && !disabled ? [[name, readEntry()]] : []),
@@ -313,7 +317,7 @@ export function TextField(props: TextFieldProps & ElementRefProps): ReactElement
     <TextInput
       {...nativeAccessibility({
         ...props,
-        'aria-label': props['aria-label'] ?? label,
+        'aria-label': props['aria-label'] ?? referencedName ?? label,
         'aria-disabled': disabled || props['aria-disabled'],
       })}
       ref={setNode}
@@ -341,7 +345,16 @@ export function TextField(props: TextFieldProps & ElementRefProps): ReactElement
           : enterKeyHint
       }
       selectTextOnFocus={selectTextOnFocus}
-      accessibilityHint={title}
+      accessibilityHint={
+        [
+          description,
+          title,
+          (props['aria-invalid'] === true || props['aria-invalid'] === 'true') &&
+            t('ui.a11y.invalid', undefined, { defaultValue: 'Invalid value' }),
+        ]
+          .filter(Boolean)
+          .join(', ') || undefined
+      }
       tabIndex={tabIndex === undefined ? undefined : tabIndex >= 0 ? 0 : -1}
       onContentSizeChange={grow.onContentSizeChange}
       onChangeText={handleText}

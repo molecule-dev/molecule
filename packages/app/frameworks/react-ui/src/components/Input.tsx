@@ -4,14 +4,16 @@
  * @module
  */
 
-import React, { forwardRef, useId } from 'react'
+import { forwardRef } from 'react'
 
 import { useTranslation } from '@molecule/app-react'
 import { slot } from '@molecule/app-react/render'
-import type { InputProps, MouseEventHandler } from '@molecule/app-ui'
+import type { MouseEventHandler } from '@molecule/app-ui'
 import { fieldLayout, getClassMap } from '@molecule/app-ui'
 import { Box, Pressable, Text, TextField } from '@molecule/app-ui-react/elements'
 
+import type { InputProps } from '../types.js'
+import { useFieldAttributes } from '../utilities/fieldAttributes.js'
 import { renderIcon } from '../utilities/renderIcon.js'
 import { rootProps } from '../utilities/rootProps.js'
 
@@ -50,8 +52,8 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
     },
     ref,
   ) => {
-    const leftElement = slot(leftElementProp as React.ReactNode)
-    const rightElement = slot(rightElementProp as React.ReactNode)
+    const leftElement = slot(leftElementProp)
+    const rightElement = slot(rightElementProp)
     const { t } = useTranslation()
     const cm = getClassMap()
     // A column around the label, the control's row and the message, so the control's margin
@@ -60,8 +62,8 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
     // Fall back to a generated id so label htmlFor / aria-describedby never
     // point at `undefined-error` (which also collides across multiple
     // id-less inputs on the same page).
-    const generatedId = useId()
-    const inputId = id || name || generatedId
+    const attributes = useFieldAttributes({ ...rest, id, name, label, error, hint })
+    const inputId = attributes.id
 
     const inputClasses = cm.cn(
       cm.input({ error: !!error, size, align }),
@@ -91,15 +93,12 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
             as="input"
             ref={ref}
             type={type}
-            id={inputId}
             name={name}
             value={fieldText(value)}
             defaultValue={fieldText(defaultValue)}
             placeholder={placeholder}
             disabled={disabled}
             required={required}
-            aria-invalid={!!error}
-            aria-describedby={error ? `${inputId}-error` : hint ? `${inputId}-hint` : undefined}
             className={inputClasses}
             webStyle={style}
             data-testid={testId}
@@ -108,6 +107,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
             onFocus={onFocus}
             onBlur={onBlur}
             {...rootProps(rest)}
+            {...attributes}
           />
           {(rightElement || (clearable && value)) && (
             <Box as="div" className={cm.inputRightElement}>

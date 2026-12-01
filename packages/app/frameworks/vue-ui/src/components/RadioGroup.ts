@@ -4,12 +4,13 @@
  * @module
  */
 
-import { defineComponent, h, type PropType, type VNode, type VNodeChild, withDirectives } from 'vue'
+import { defineComponent, h, type PropType, type VNodeChild, withDirectives } from 'vue'
 
-import type { RadioGroupProps, RadioOption, Size } from '@molecule/app-ui'
+import type { Size } from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
 import { useTranslation } from '@molecule/app-vue'
 
+import type { RadioGroupProps, RadioOption } from '../types.js'
 import { classOf, restAttrs, styleOf } from '../utilities/attrs.js'
 import { vControlledChecked } from '../utilities/checked.js'
 import { useElementRef } from '../utilities/elementRef.js'
@@ -53,7 +54,7 @@ export const RadioGroup = defineComponent({
     style: [String, Object] as PropType<RadioGroupProps['style']>,
     testId: String,
   },
-  emits: ['change'],
+  emits: { change: (_value: string) => true },
   setup(props, { attrs, emit, expose }) {
     const cm = getClassMap()
     const { t } = useTranslation()
@@ -67,15 +68,13 @@ export const RadioGroup = defineComponent({
     const groupName = props.name || `mol-radio-${nextGeneratedName++}`
     const errorId = `${groupName}-error`
 
-    const handleChange = (optionValue: string, event: Event): void => {
+    const handleChange = (optionValue: string): void => {
       emit('change', optionValue)
       // React restores every radio of the group to the rendered `value` prop
       // right after the change event (controlled `checked`): the selection
       // only moves when a re-render moves the prop. Without this, the
       // browser's own selection (the clicked radio) would stay checked.
-      const radios = (event.target as HTMLInputElement | null)
-        ?.closest('[role="radiogroup"]')
-        ?.querySelectorAll<HTMLInputElement>('input[type="radio"]')
+      const radios = element.value?.querySelectorAll<HTMLInputElement>('input[type="radio"]')
       if (radios) {
         for (const radio of radios) {
           radio.checked = radio.value === props.value
@@ -113,13 +112,13 @@ export const RadioGroup = defineComponent({
                 name: groupName,
                 value: option.value,
                 disabled: isDisabled,
-                onChange: (event: Event) => handleChange(option.value, event),
+                onChange: () => handleChange(option.value),
                 'data-state': isChecked ? 'checked' : 'unchecked',
                 class: cm.cn(cm.radio({ error: !!props.error }), cm.cursorPointer),
               }),
               [[vControlledChecked, isChecked]],
             ),
-            h('span', { class: cm.controlText }, option.label as string | VNode),
+            h('span', { class: cm.controlText }, option.label ?? undefined),
           ],
         )
       })

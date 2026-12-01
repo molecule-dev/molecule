@@ -8,13 +8,13 @@
  */
 
 import '@molecule/app-framework-conformance/ui/setup'
-import type { JSX } from 'solid-js'
+import { createSignal, type JSX } from 'solid-js'
 import { render } from 'solid-js/web'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { fieldLayout, getClassMap } from '@molecule/app-ui'
 
-import { FloatingInput, FormField, Input, Select, Textarea } from '../index.js'
+import { Button, FloatingInput, FormField, Input, Select, Tabs, Textarea } from '../index.js'
 
 /** A DOM element's classes as a sorted list, so token order never decides a comparison. */
 const classesOf = (element: Element | null): string[] =>
@@ -34,6 +34,140 @@ function mount(view: () => JSX.Element): HTMLElement {
 afterEach(() => {
   for (const dispose of disposers.splice(0)) dispose()
   document.body.innerHTML = ''
+})
+
+describe('accessible control state', () => {
+  it('follows changes to a mounted child’s id and descriptions', async () => {
+    const [id, setId] = createSignal('original')
+    const [help, setHelp] = createSignal('first-help')
+    const host = mount(() => (
+      <FormField label="Name" hint="Format">
+        <input id={id()} aria-describedby={help()} />
+      </FormField>
+    ))
+    const control = host.querySelector('input')!
+    setId('next')
+    setHelp('next-help')
+    await Promise.resolve()
+    expect(host.querySelector('label')?.htmlFor).toBe('next')
+    expect(host.querySelector('label')?.control).toBe(control)
+    expect(control.getAttribute('aria-describedby')?.split(' ')).toEqual([
+      'next-help',
+      host.querySelector('p')?.id,
+    ])
+  })
+
+  it('keeps bare named inputs addressable by an external label', () => {
+    const host = mount(() => (
+      <div>
+        <label for="email">Email</label>
+        <Input name="email" />
+      </div>
+    ))
+    expect(host.querySelector('label')?.control).toBe(host.querySelector('input'))
+  })
+
+  it('associates repeated names and nested field errors with their own controls', () => {
+    const host = mount(() => (
+      <div>
+        {['First', 'Second'].map((label) => (
+          <form>
+            <FormField name="email" label={label} error={'Outer ' + label}>
+              <Input name="email" error={'Inner ' + label} />
+            </FormField>
+            <Textarea name="notes" label={label} />
+            <Select name="plan" label={label} options={[]} />
+          </form>
+        ))}
+      </div>
+    ))
+    const ids = [...host.querySelectorAll('[id]')].map((element) => element.id)
+    expect(new Set(ids).size).toBe(ids.length)
+    for (const form of host.querySelectorAll('form')) {
+      const field = form.querySelector('input')!
+      const label = form.querySelector('label')!
+      expect(label.control).toBe(field)
+      expect(field.name).toBe('email')
+      const descriptions = field
+        .getAttribute('aria-describedby')!
+        .split(' ')
+        .map((id) => document.getElementById(id)?.textContent)
+      expect(descriptions.sort()).toEqual([
+        'Inner ' + label.textContent,
+        'Outer ' + label.textContent,
+      ])
+      for (const label of form.querySelectorAll('label'))
+        expect(form.contains(label.control)).toBe(true)
+    }
+  })
+  it('links every control to its label, external help and current error', () => {
+    const field = {
+      label: 'Name',
+      error: 'Required',
+      'aria-invalid': false,
+      'aria-describedby': 'help help',
+    }
+    const host = mount(() => (
+      <div>
+        <Input {...field} />
+        <Textarea {...field} />
+        <Select {...field} options={[]} />
+      </div>
+    ))
+    for (const control of host.querySelectorAll('input, textarea, select')) {
+      const label = host.querySelector('label[for="' + control.id + '"]')
+      expect(label?.textContent).toBe('Name')
+      expect(control.getAttribute('aria-invalid')).toBe('true')
+      const ids = control.getAttribute('aria-describedby')?.split(' ')
+      expect(ids).toEqual(['help', control.id + '-error'])
+      expect(document.getElementById(control.id + '-error')?.textContent).toBe('Required')
+    }
+  })
+  it('announces loading even when a caller supplied aria-busy=false', () => {
+    const host = mount(() => <Button loading aria-busy={false} />)
+    const button = host.querySelector('button')!
+    expect(button.type).toBe('button')
+    expect(button.disabled).toBe(true)
+    expect(button.getAttribute('aria-busy')).toBe('true')
+  })
+  it('selects the first enabled tab and exposes numeric zero as panel content', () => {
+    const items = [
+      { value: 'disabled', label: 'Disabled', disabled: true },
+      { value: 'zero', label: 'Count', content: 0 },
+    ]
+    const host = mount(() => <Tabs items={items} />)
+    const tab = host.querySelector('[role="tablist"] [aria-selected="true"]')!
+    const panel = host.querySelector('[role="tabpanel"]')!
+    expect(tab.textContent).toBe('Count')
+    expect(tab.getAttribute('tabindex')).toBe('0')
+    expect(panel.textContent).toBe('0')
+    expect(panel.getAttribute('aria-labelledby')).toBe(tab.id)
+    expect(tab.getAttribute('aria-controls')).toBe(panel.id)
+  })
+
+  it('restores a child’s invalid state and uses each new control’s descriptions', () => {
+    const [error, setError] = createSignal<string | undefined>('Required')
+    const [replace, setReplace] = createSignal(false)
+    const host = mount(() => (
+      <FormField error={error()} hint="Field help" label="Details">
+        {replace() ? (
+          <textarea aria-describedby="second" />
+        ) : (
+          <input aria-invalid="grammar" aria-describedby="first" />
+        )}
+      </FormField>
+    ))
+    expect(host.querySelector('input')?.getAttribute('aria-invalid')).toBe('true')
+    setError(undefined)
+    expect(host.querySelector('input')?.getAttribute('aria-invalid')).toBe('grammar')
+    setReplace(true)
+    const control = host.querySelector('textarea')!
+    expect(control.getAttribute('aria-describedby')?.split(' ')).toEqual([
+      'second',
+      host.querySelector('p')?.id,
+    ])
+    expect(host.querySelector('label')?.control).toBe(control)
+  })
 })
 
 describe('closed form controls lay their wrappers out with the shared field layout', () => {

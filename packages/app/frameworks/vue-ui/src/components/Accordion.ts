@@ -13,12 +13,11 @@ import {
   type PropType,
   provide,
   ref,
-  type VNodeChild,
 } from 'vue'
 
-import type { AccordionItem as AccordionItemType, AccordionProps } from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
 
+import type { AccordionItem as AccordionItemType, AccordionProps } from '../types.js'
 import { classOf, restAttrs, styleOf } from '../utilities/attrs.js'
 import { useElementRef } from '../utilities/elementRef.js'
 import { renderIcon } from '../utilities/renderIcon.js'
@@ -79,7 +78,7 @@ const AccordionItemComponent = defineComponent({
               'data-state': isExpanded ? 'open' : 'closed',
               disabled: isDisabled,
             },
-            [props.item.header, renderIcon('chevron-down', cm.accordionChevron)] as VNodeChild[],
+            [props.item.header, renderIcon('chevron-down', cm.accordionChevron)],
           ),
           h(
             'div',
@@ -93,7 +92,7 @@ const AccordionItemComponent = defineComponent({
                 display: isExpanded ? 'block' : 'none',
               },
             },
-            h('div', { class: cm.accordionContentInner }, [props.item.content] as VNodeChild[]),
+            h('div', { class: cm.accordionContentInner }, [props.item.content]),
           ),
         ],
       )
@@ -137,7 +136,7 @@ export const Accordion = defineComponent({
     testId: String,
     disabled: Boolean,
   },
-  emits: ['change'],
+  emits: { change: (_value: string | string[]) => true },
   setup(props, { attrs, emit, expose }) {
     const cm = getClassMap()
     const element = useElementRef<HTMLDivElement>(expose)

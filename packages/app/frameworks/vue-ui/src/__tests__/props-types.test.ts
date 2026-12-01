@@ -24,6 +24,7 @@
  */
 
 import { describe, expect, expectTypeOf, it } from 'vitest'
+import type { VNodeChild } from 'vue'
 
 import type {
   AuthGuardProps,
@@ -42,13 +43,17 @@ import type {
 } from '../index.js'
 import {
   AuthGuard,
+  type Button,
   ConfirmButton,
   ConfirmDialog,
+  type Input,
   LanguagePicker,
   LoadErrorBanner,
+  type Modal,
   OptimisticToggleButton,
   PanelCloseProvider,
   PromptDialog,
+  type Tabs,
   ThemeToggle,
   UserMenuPopover,
   UserMenuPopoverPanel,
@@ -60,6 +65,21 @@ import {
 type PublicProps<C> = C extends new (...args: never[]) => { $props: infer P } ? P : never
 
 describe('exported props types', () => {
+  it('types the payload of each DOM listener and node prop', () => {
+    type ButtonProps = PublicProps<typeof Button>
+    expectTypeOf<Parameters<NonNullable<ButtonProps['onClick']>>>().toEqualTypeOf<[MouseEvent]>()
+    expectTypeOf<ButtonProps['leftIcon']>().toEqualTypeOf<VNodeChild>()
+    expectTypeOf<Parameters<NonNullable<PublicProps<typeof Input>['onFocus']>>>().toEqualTypeOf<
+      [FocusEvent]
+    >()
+    expectTypeOf<Parameters<NonNullable<PublicProps<typeof Modal>['onClose']>>>().toEqualTypeOf<
+      [MouseEvent?]
+    >()
+    expectTypeOf<Parameters<NonNullable<PublicProps<typeof Tabs>['onChange']>>>().toEqualTypeOf<
+      [string]
+    >()
+  })
+
   it('keeps every interface mutually assignable with its component’s public props', () => {
     // AuthGuard
     expectTypeOf<PublicProps<typeof AuthGuard>>().toMatchTypeOf<AuthGuardProps>()

@@ -11,7 +11,7 @@ import type { AvatarProps, Size } from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
 import { toChildArray, useTranslation } from '@molecule/app-vue'
 
-import { classOf, restAttrs, styleOf } from '../utilities/attrs.js'
+import { childProp, classOf, restAttrs, styleOf } from '../utilities/attrs.js'
 import { useElementRef } from '../utilities/elementRef.js'
 import { getInitials } from '../utilities/initials.js'
 import { setDisplayName } from './displayName.js'
@@ -76,7 +76,7 @@ export const Avatar = defineComponent({
       type: Boolean,
       default: true,
     },
-    fallback: null,
+    fallback: childProp,
     className: String,
     style: [String, Object] as PropType<AvatarProps['style']>,
     testId: String,
@@ -112,7 +112,7 @@ export const Avatar = defineComponent({
         {
           ref: element,
           class: containerClasses,
-          style: mergeStyles(styleOf(props.style, attrs), customSize),
+          style: styleOf(props.style, attrs, customSize),
           'data-testid': props.testId,
           ...restAttrs(attrs),
         },
@@ -141,19 +141,3 @@ export const Avatar = defineComponent({
 })
 
 setDisplayName(Avatar, 'Avatar')
-
-/**
- * Merges a custom numeric size into the incoming style the way React's
- * `{ ...style, ...customSize }` does — the size wins.
- *
- * @param base - The incoming style value (`style` prop and/or attr).
- * @param extra - The computed `{ width, height }` px strings for a numeric size.
- * @returns The merged style for `h()`.
- */
-function mergeStyles(base: unknown, extra: Record<string, string> | undefined): unknown {
-  if (extra === undefined) return base
-  if (base === undefined || base === null) return extra
-  if (typeof base === 'string') return [base, extra]
-  if (Array.isArray(base)) return [...base, extra]
-  return { ...(base as Record<string, unknown>), ...extra }
-}

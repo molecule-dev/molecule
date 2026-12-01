@@ -28,7 +28,7 @@ import { OverlayLayer } from '@molecule/app-overlay-dom'
 import { getClassMap } from '@molecule/app-ui'
 import { useLocation, useTranslation } from '@molecule/app-vue'
 
-import { classOf, nodeProp, styleOf } from '../utilities/attrs.js'
+import { childProp, classOf, nodeProp, styleOf } from '../utilities/attrs.js'
 import { renderIcon } from '../utilities/renderIcon.js'
 
 /** The fleet-wide responsive breakpoint, as a `matchMedia` query. */
@@ -311,8 +311,8 @@ export const ResponsiveAppShellTopBar = defineComponent({
   name: 'MResponsiveAppShellTopBar',
   inheritAttrs: false,
   props: {
-    brand: null,
-    actions: null,
+    brand: childProp,
+    actions: childProp,
     mobileOnly: {
       type: Boolean,
       default: false,
@@ -332,8 +332,8 @@ export const ResponsiveAppShellTopBar = defineComponent({
     return () => {
       if (props.mobileOnly && shell.isDesktop.value) return null
 
-      const brand = nodeProp(props.brand, slots.brand) as VNodeChild
-      const actions = nodeProp(props.actions, slots.actions) as VNodeChild
+      const brand = nodeProp(props.brand, slots.brand)
+      const actions = nodeProp(props.actions, slots.actions)
       const triggerLabel = t('appShell.openMenu', {}, { defaultValue: 'Open navigation menu' })
 
       return h(
@@ -445,7 +445,7 @@ export const ResponsiveAppShellSidebar = defineComponent({
   inheritAttrs: false,
   props: {
     navLabel: String,
-    footer: null,
+    footer: childProp,
     className: String,
     dataMolId: {
       type: String,
@@ -461,7 +461,7 @@ export const ResponsiveAppShellSidebar = defineComponent({
     return () => {
       if (!shell.isDesktop.value) return null
 
-      const footer = nodeProp(props.footer, slots.footer) as VNodeChild
+      const footer = nodeProp(props.footer, slots.footer)
       const resolvedNavLabel =
         props.navLabel ?? t('appShell.primaryNav', {}, { defaultValue: 'Primary navigation' })
 
@@ -560,9 +560,9 @@ export const ResponsiveAppShellDrawer = defineComponent({
   name: 'MResponsiveAppShellDrawer',
   inheritAttrs: false,
   props: {
-    header: null,
+    header: childProp,
     navLabel: String,
-    footer: null,
+    footer: childProp,
     showCloseButton: {
       type: Boolean,
       default: true,
@@ -609,8 +609,8 @@ export const ResponsiveAppShellDrawer = defineComponent({
     return () => {
       if (!open.value || typeof document === 'undefined') return null
 
-      const header = nodeProp(props.header, slots.header) as VNodeChild
-      const footer = nodeProp(props.footer, slots.footer) as VNodeChild
+      const header = nodeProp(props.header, slots.header)
+      const footer = nodeProp(props.footer, slots.footer)
       const resolvedNavLabel =
         props.navLabel ?? t('appShell.primaryNav', {}, { defaultValue: 'Primary navigation' })
       const closeLabel = t('appShell.closeMenu', {}, { defaultValue: 'Close navigation menu' })

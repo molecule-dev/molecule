@@ -4,18 +4,28 @@
  * @module
  */
 
-import React from 'react'
-import { Text, View } from 'react-native'
+import React, { cloneElement, isValidElement, useId } from 'react'
+import { Platform, Text, View } from 'react-native'
 
-import { isReactNode } from '@molecule/app-react-ui-kit-components/helpers'
-import type { BaseProps, FormFieldProps, FormProps } from '@molecule/app-ui'
+import type { BaseProps } from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
 
 import { splitClasses, wrapStrings } from '../elements/inherited.js'
+import { useLabelText } from '../elements/labels.js'
+import type { FormFieldProps, FormProps } from '../types.js'
+
+interface FieldControl {
+  id?: string
+  'aria-label'?: string
+  'aria-labelledby'?: string
+  'aria-describedby'?: string
+  'aria-invalid'?: boolean
+  accessibilityHint?: string
+}
 
 /** Local label props (not exported from `@molecule/app-ui`). */
 interface LabelProps extends BaseProps {
-  children?: unknown
+  children?: React.ReactNode
   required?: boolean
 }
 
@@ -35,7 +45,7 @@ export const Form: React.FC<FormProps> = ({ children, onSubmit: _onSubmit, class
   const cm = getClassMap()
   return (
     <View className={cm.cn(cm.formFieldset, className)} testID={testId}>
-      {children as React.ReactNode}
+      {children}
     </View>
   )
 }
@@ -62,16 +72,46 @@ export const FormField: React.FC<FormFieldProps> = ({
   const cm = getClassMap()
   const classes = cm.cn(cm.inputWrapper, cm.sp('mb', 4), className)
   const text = splitClasses(classes, '').text
+  const instance = useId()
+  const labelId = `${instance}-label`
+  const messageId = `${instance}-message`
+  const message = error || hint
+  useLabelText(labelId, label)
+  useLabelText(messageId, message)
+  const child =
+    isValidElement<FieldControl>(children) && children.type !== React.Fragment ? children : null
+  const content = child
+    ? cloneElement(child, {
+        id: child.props.id || instance,
+        'aria-labelledby':
+          [child.props['aria-labelledby'], label && labelId].filter(Boolean).join(' ') || undefined,
+        'aria-describedby':
+          [child.props['aria-describedby'], message && messageId].filter(Boolean).join(' ') ||
+          undefined,
+        'aria-invalid': error ? true : child.props['aria-invalid'],
+        ...(Platform.OS !== 'web' && {
+          'aria-label': child.props['aria-label'] ?? label,
+          accessibilityHint:
+            [child.props.accessibilityHint, message].filter(Boolean).join(', ') || undefined,
+        }),
+      })
+    : children
   return (
     <View className={classes}>
       {!!label && (
-        <Text className={cm.cn(cm.label({ required: !!required }), cm.labelBlock)}>
-          {label as React.ReactNode}
+        <Text
+          nativeID={labelId}
+          className={cm.cn(cm.label({ required: !!required }), cm.labelBlock)}
+        >
+          {label}
         </Text>
       )}
-      {wrapStrings(isReactNode(children) ? children : undefined, text)}
-      {!!error && typeof error === 'string' && <Text className={cm.formError}>{error}</Text>}
-      {!!hint && !error && <Text className={cm.formHint}>{hint as React.ReactNode}</Text>}
+      {wrapStrings(content, text)}
+      {!!message && (
+        <Text nativeID={messageId} className={error ? cm.formError : cm.formHint}>
+          {message}
+        </Text>
+      )}
     </View>
   )
 }
@@ -86,9 +126,5 @@ export const FormField: React.FC<FormFieldProps> = ({
  */
 export const Label: React.FC<LabelProps> = ({ children, required, className }) => {
   const cm = getClassMap()
-  return (
-    <Text className={cm.cn(cm.label({ required: !!required }), className)}>
-      {children as React.ReactNode}
-    </Text>
-  )
+  return <Text className={cm.cn(cm.label({ required: !!required }), className)}>{children}</Text>
 }

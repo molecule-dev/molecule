@@ -41,10 +41,13 @@ export const Tabs = withDisplayName<WithRef<TabsProps<string>, HTMLDivElement>>(
   ])
 
   const [internalValue, setInternalValue] = createSignal<string | undefined>(
-    local.defaultValue || local.items[0]?.value,
+    local.defaultValue ?? local.items.find((item) => !item.disabled)?.value,
   )
   const activeValue = (): string | undefined =>
-    local.value !== undefined ? local.value : internalValue()
+    local.value ??
+    (local.items.some((item) => item.value === internalValue() && !item.disabled)
+      ? internalValue()
+      : local.items.find((item) => !item.disabled)?.value)
 
   const cm = getClassMap()
   // Per-instance id prefix: bare `tab-${value}` ids collided whenever two
@@ -135,7 +138,9 @@ export const Tabs = withDisplayName<WithRef<TabsProps<string>, HTMLDivElement>>(
                 // content-less active item's) fails axe
                 // `aria-valid-attr-value` and misleads assistive tech.
                 aria-controls={
-                  isActive() && !!item().content ? `${idBase}-tabpanel-${item().value}` : undefined
+                  isActive() && item().content != null && typeof item().content !== 'boolean'
+                    ? `${idBase}-tabpanel-${item().value}`
+                    : undefined
                 }
                 // The ACTIVE look itself stays a `data-[state=active]` CSS
                 // attribute selector baked into `cm.tabsTrigger()`'s output
@@ -170,7 +175,7 @@ export const Tabs = withDisplayName<WithRef<TabsProps<string>, HTMLDivElement>>(
           }}
         </For>
       </div>
-      <Show when={activeItem()?.content}>
+      <Show when={activeItem()?.content != null && typeof activeItem()?.content !== 'boolean'}>
         <div
           role="tabpanel"
           id={`${idBase}-tabpanel-${activeValue()}`}

@@ -1,6 +1,11 @@
-import { type ChangeEvent, useState } from 'react'
+import { type ChangeEvent, type ComponentProps, type ReactNode, useState } from 'react'
+import { expectTypeOf } from 'vitest'
 
-import { Input, Select, Textarea } from '@molecule/app-ui-react'
+import { type Button, type FormField, Input, Select, Textarea } from '@molecule/app-ui-react'
+
+expectTypeOf<ComponentProps<typeof Button>['leftIcon']>().toEqualTypeOf<ReactNode>()
+expectTypeOf<ComponentProps<typeof Input>['rightElement']>().toEqualTypeOf<ReactNode>()
+expectTypeOf<ComponentProps<typeof FormField>['children']>().toEqualTypeOf<ReactNode>()
 
 /** Checks contextual event typing at the consumer's JSX call site. */
 export function EditableFields() {

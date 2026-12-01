@@ -18,6 +18,8 @@ import {
 } from '@molecule/app-routing-react-navigation'
 import type { ElementHandle, OverlayLayerOptions } from '@molecule/app-ui'
 
+import { Button } from '../components/Button.js'
+import { Modal } from '../components/Modal.js'
 import { Box } from '../elements/Box.js'
 import { Pressable } from '../elements/Pressable.js'
 import { ScrollArea } from '../elements/ScrollArea.js'
@@ -66,8 +68,10 @@ const native = vi.hoisted(() => ({
 
 vi.mock('@molecule/app-ui', async (actual) => ({
   ...(await actual<Record<string, unknown>>()),
-  getClassMap: () => ({}),
+  getClassMap: () => classMap,
 }))
+
+import { classMap } from '@molecule/app-ui-tailwind'
 
 vi.mock('react-native-safe-area-context', async () => {
   const { createContext } = await import('react')
@@ -637,6 +641,33 @@ it('focuses the first enabled control after show and layout and restores the mou
   frame()
   expect(document.activeElement).toBe(opener)
   expect(native.accessFocus).toHaveBeenCalledTimes(2)
+})
+
+it('closes the public native Modal on accessibility Escape and restores its Button opener', () => {
+  function Screen(): ReactElement {
+    const [open, setOpen] = useState(false)
+    return (
+      <>
+        <Button onClick={() => setOpen(true)}>Open dialog</Button>
+        <Modal open={open} title="Edit name" onClose={() => setOpen(false)}>
+          <Button onClick={() => {}}>Edit</Button>
+        </Modal>
+      </>
+    )
+  }
+  render(<Screen />)
+  const opener = screen.getByText('Open dialog').closest('button')
+  fireEvent.click(screen.getByText('Open dialog'))
+  act(() => {
+    presenter('Edit name').onShow()
+    native.layout.forEach((layout) => layout())
+  })
+  frame()
+  expect(document.activeElement).toBe(screen.getByText('Edit').closest('button'))
+  act(() => native.escape.forEach((escape) => escape()))
+  frame()
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(document.activeElement).toBe(opener)
 })
 
 it('focuses and restores an overlay control through its React Native Web ref', () => {

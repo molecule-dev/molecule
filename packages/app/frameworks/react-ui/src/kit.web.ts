@@ -22,7 +22,9 @@ import type {
   TextareaProps,
 } from '@molecule/app-ui'
 
-const kit = createDomKit()
+import { accessibleKit } from './utilities/accessibleKit.js'
+
+const kit = accessibleKit(createDomKit())
 
 /** Accordion with its browser root ref. */
 export const Accordion: ForwardRefExoticComponent<AccordionProps & RefAttributes<HTMLDivElement>> =

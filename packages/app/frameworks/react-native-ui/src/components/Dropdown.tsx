@@ -9,8 +9,9 @@
 import React, { useState } from 'react'
 import { FlatList, Modal as RNModal, Pressable, Text, View } from 'react-native'
 
-import type { DropdownProps } from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
+
+import type { DropdownProps } from '../types.js'
 
 /**
  * Renders a Dropdown component.
@@ -35,7 +36,7 @@ export const Dropdown: React.FC<DropdownProps> = ({
   return (
     <View className={className} testID={testId}>
       <Pressable className={cm.dropdownTrigger} onPress={() => setIsOpen(true)}>
-        {trigger as React.ReactNode}
+        {trigger}
       </Pressable>
 
       <RNModal
@@ -65,14 +66,10 @@ export const Dropdown: React.FC<DropdownProps> = ({
                     }}
                     disabled={item.disabled}
                   >
-                    {!!item.icon && (
-                      <View className={cm.dropdownItemIcon}>{item.icon as React.ReactNode}</View>
-                    )}
-                    <Text className={cm.dropdownItemLabel}>{item.label as React.ReactNode}</Text>
+                    {!!item.icon && <View className={cm.dropdownItemIcon}>{item.icon}</View>}
+                    <Text className={cm.dropdownItemLabel}>{item.label}</Text>
                     {!!item.shortcut && (
-                      <Text className={cm.dropdownItemShortcut}>
-                        {item.shortcut as React.ReactNode}
-                      </Text>
+                      <Text className={cm.dropdownItemShortcut}>{item.shortcut}</Text>
                     )}
                   </Pressable>
                 )
@@ -100,7 +97,7 @@ export const DropdownSeparator: React.FC = () => {
  * @param root0.children - Label content.
  * @returns The rendered DropdownLabel element.
  */
-export const DropdownLabel: React.FC<{ children: unknown }> = ({ children }) => {
+export const DropdownLabel: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const cm = getClassMap()
-  return <Text className={cm.dropdownLabel}>{children as React.ReactNode}</Text>
+  return <Text className={cm.dropdownLabel}>{children}</Text>
 }

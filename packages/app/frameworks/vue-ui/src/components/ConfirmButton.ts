@@ -21,7 +21,7 @@ import type { ButtonProps } from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
 import { useTranslation } from '@molecule/app-vue'
 
-import { classOf, restAttrs, styleOf } from '../utilities/attrs.js'
+import { childProp, classOf, restAttrs, styleOf } from '../utilities/attrs.js'
 import { useElementRef } from '../utilities/elementRef.js'
 
 /** The arm/commit lifecycle a {@link ConfirmButton} moves through. */
@@ -89,11 +89,11 @@ export const ConfirmButton = defineComponent({
       required: true,
     },
     /** Visible label in the idle (armed-to-be-clicked) state. */
-    label: null,
+    label: childProp,
     /** Visible label in the armed state — the "click again to confirm" step. */
-    confirmLabel: null,
+    confirmLabel: childProp,
     /** Visible label while `onConfirm` is pending. */
-    pendingLabel: null,
+    pendingLabel: childProp,
     /**
      * Seconds before the armed state auto-disarms back to idle; `0` disables
      * auto-disarm.

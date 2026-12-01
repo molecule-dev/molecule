@@ -30,12 +30,12 @@ import {
   OverlayLayer,
   readOverlayAnchorWidth,
 } from '@molecule/app-overlay-dom'
-import type { DropdownItem, DropdownProps } from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
 import { useLocation } from '@molecule/app-vue'
 
 import { reactStyleProps } from '../style.js'
-import { classOf, type RenderableChildren } from '../utilities/attrs.js'
+import type { DropdownItem, DropdownProps } from '../types.js'
+import { childProp, classOf } from '../utilities/attrs.js'
 import { useElementRef } from '../utilities/elementRef.js'
 import { setDisplayName } from './displayName.js'
 
@@ -107,7 +107,7 @@ const DropdownMenuItem = defineComponent({
       required: true,
     },
   },
-  emits: ['select', 'close'],
+  emits: { select: (_value: string) => true, close: () => true },
   setup(props, { emit }) {
     const cm = getClassMap()
 
@@ -147,9 +147,8 @@ const DropdownMenuItem = defineComponent({
           'data-disabled': props.item.disabled || undefined,
         },
         [
-          !!props.item.icon &&
-            h('span', { class: cm.dropdownItemIcon }, [props.item.icon as VNodeChild]),
-          h('span', { class: cm.dropdownItemLabel }, props.item.label as RenderableChildren),
+          !!props.item.icon && h('span', { class: cm.dropdownItemIcon }, [props.item.icon]),
+          h('span', { class: cm.dropdownItemLabel }, props.item.label ?? undefined),
           props.item.shortcut &&
             h('span', { class: cm.dropdownItemShortcut }, [props.item.shortcut]),
         ],
@@ -181,7 +180,7 @@ export const Dropdown = defineComponent({
   name: 'MDropdown',
   inheritAttrs: false,
   props: {
-    trigger: null,
+    trigger: childProp,
     items: {
       type: Array as PropType<DropdownItem<string>[]>,
       required: true,
@@ -208,7 +207,7 @@ export const Dropdown = defineComponent({
     automationId: String,
     disabled: Boolean,
   },
-  emits: ['select', 'openChange'],
+  emits: { select: (_value: string) => true, openChange: (_open: boolean) => true },
   setup(props, { attrs, slots, emit, expose }) {
     const cm = getClassMap()
 
@@ -493,7 +492,7 @@ export const Dropdown = defineComponent({
             ])
           : null
 
-      const triggerContent = (props.trigger ?? slots.trigger?.()) as RenderableChildren | undefined
+      const triggerContent = props.trigger ?? slots.trigger?.()
       let renderedTrigger: VNodeChild
       if (
         triggerContent !== undefined &&
@@ -513,7 +512,7 @@ export const Dropdown = defineComponent({
             setTriggerRef(node)
             applyRef(sourceRef, node)
           },
-          tabindex: (source.props?.tabIndex as number | undefined) ?? 0,
+          tabindex: source.props?.tabIndex ?? 0,
           'aria-haspopup': 'menu',
           'aria-expanded': isOpen.value,
           'aria-controls': isOpen.value ? menuId : undefined,
@@ -543,7 +542,7 @@ export const Dropdown = defineComponent({
             'data-testid': props.testId,
             'data-mol-id': props.automationId,
           },
-          triggerContent,
+          triggerContent ?? undefined,
         )
       }
 

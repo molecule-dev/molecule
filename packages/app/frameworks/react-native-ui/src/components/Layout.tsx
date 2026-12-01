@@ -7,10 +7,14 @@
 import React from 'react'
 import { View } from 'react-native'
 
-import type { ContainerProps, GridProps, Size, SpacerProps } from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
 
-import type { FlexProps } from '../types.js'
+import { nativeStyle } from '../elements/style.js'
+import type { ContainerProps, FlexProps, GridProps, SpacerProps } from '../types.js'
+
+const sizes = ['xs', 'sm', 'md', 'lg', 'xl'] as const
+const gaps = ['none', ...sizes] as const
+const widths = [...sizes, '2xl', 'full'] as const
 
 /**
  * Renders a Container component.
@@ -32,15 +36,16 @@ export const Container: React.FC<ContainerProps> = ({
   testId,
 }) => {
   const cm = getClassMap()
-  const containerClasses = cm.cn(
-    cm.container({ size: maxWidth as 'sm' | 'md' | 'lg' | 'xl' | '2xl' | 'full' }),
-    centered && cm.mxAuto,
-    className,
-  )
+  const size = widths.find((width) => width === maxWidth)
+  const containerClasses = cm.cn(cm.container({ size }), centered && cm.mxAuto, className)
 
   return (
-    <View className={containerClasses} style={style as object} testID={testId}>
-      {children as React.ReactNode}
+    <View
+      className={containerClasses}
+      style={[size ? undefined : nativeStyle(undefined, { maxWidth }), style]}
+      testID={testId}
+    >
+      {children}
     </View>
   )
 }
@@ -82,17 +87,14 @@ export const Flex: React.FC<FlexProps> = ({
   }
   const cmDirection = dirMap[direction] || 'row'
 
-  const cmGap =
-    typeof gap === 'string' && ['none', 'xs', 'sm', 'md', 'lg', 'xl'].includes(gap)
-      ? (gap as 'none' | 'xs' | 'sm' | 'md' | 'lg' | 'xl')
-      : undefined
+  const cmGap = gaps.find((token) => token === gap)
 
   const flexClasses = cm.cn(
     cm.flex({
       direction: cmDirection,
-      align: align as FlexProps['align'],
-      justify: justify as FlexProps['justify'],
-      wrap: wrap as FlexProps['wrap'],
+      align,
+      justify,
+      wrap,
       gap: cmGap,
     }),
     className,
@@ -101,11 +103,11 @@ export const Flex: React.FC<FlexProps> = ({
   return (
     <View
       className={flexClasses}
-      style={style as object}
+      style={style}
       testID={testId}
       onTouchEnd={onClick ? () => onClick() : undefined}
     >
-      {children as React.ReactNode}
+      {children}
     </View>
   )
 }
@@ -125,16 +127,13 @@ export const Grid: React.FC<GridProps> = ({ children, columns, gap, className, s
   const cm = getClassMap()
 
   const cmCols = typeof columns === 'number' ? columns : undefined
-  const cmGap =
-    typeof gap === 'string' && ['none', 'xs', 'sm', 'md', 'lg', 'xl'].includes(gap)
-      ? (gap as 'none' | 'xs' | 'sm' | 'md' | 'lg' | 'xl')
-      : undefined
+  const cmGap = gaps.find((token) => token === gap)
 
   const gridClasses = cm.cn(cm.grid({ cols: cmCols, gap: cmGap }), className)
 
   return (
-    <View className={gridClasses} style={style as object} testID={testId}>
-      {children as React.ReactNode}
+    <View className={gridClasses} style={style} testID={testId}>
+      {children}
     </View>
   )
 }
@@ -158,21 +157,15 @@ export const Spacer: React.FC<SpacerProps> = ({
 }) => {
   const cm = getClassMap()
 
-  const isNamedSize = typeof size === 'string' && ['xs', 'sm', 'md', 'lg', 'xl'].includes(size)
+  const preset = sizes.find((token) => token === size)
 
   const spacerClasses = cm.cn(
-    isNamedSize ? cm.spacer({ size: size as Size, horizontal: !!horizontal }) : '',
+    preset ? cm.spacer({ size: preset, horizontal: !!horizontal }) : '',
     className,
   )
 
   const sizeStyle =
     typeof size === 'number' ? (horizontal ? { width: size } : { height: size }) : undefined
 
-  return (
-    <View
-      className={spacerClasses}
-      style={{ ...(style as object), ...sizeStyle }}
-      testID={testId}
-    />
-  )
+  return <View className={spacerClasses} style={{ ...style, ...sizeStyle }} testID={testId} />
 }

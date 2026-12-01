@@ -15,7 +15,7 @@ import { getClassMap } from '@molecule/app-ui'
 interface ProgressProps extends BaseProps {
   value?: number
   max?: number
-  label?: unknown
+  label?: React.ReactNode
   showValue?: boolean
   color?: ColorVariant
   size?: Size
@@ -55,7 +55,7 @@ export const Progress: React.FC<ProgressProps> = ({
     <View className={cm.cn(cm.progressWrapper, className)} testID={testId}>
       {(label || showValue) && (
         <View className={cm.progressLabelContainer}>
-          {!!label && <Text className={cm.progressLabelText}>{label as React.ReactNode}</Text>}
+          {!!label && <Text className={cm.progressLabelText}>{label}</Text>}
           {showValue && (
             <Text className={cm.progressLabelText}>
               {t(

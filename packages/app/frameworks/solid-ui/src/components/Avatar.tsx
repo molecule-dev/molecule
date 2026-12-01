@@ -37,7 +37,6 @@ export const Avatar = withDisplayName<WithRef<AvatarProps, HTMLDivElement>>((pro
 
   const cm = getClassMap()
   const { t } = useTranslation()
-  const size = (): 'xs' | 'sm' | 'md' | 'lg' | 'xl' | number => local.size ?? 'md'
   const rounded = (): boolean => local.rounded ?? true
   const showFallback = (): boolean => !local.src || imageError()
 
@@ -49,9 +48,7 @@ export const Avatar = withDisplayName<WithRef<AvatarProps, HTMLDivElement>>((pro
     )
 
   const customStyle = (): Record<string, string | number> | undefined =>
-    typeof size() === 'number'
-      ? ({ width: size() as number, height: size() as number } as const)
-      : undefined
+    typeof local.size === 'number' ? { width: local.size, height: local.size } : undefined
 
   return (
     <div

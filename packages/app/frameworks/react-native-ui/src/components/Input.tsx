@@ -4,12 +4,13 @@
  * @module
  */
 
-import React, { forwardRef, useCallback } from 'react'
-import { Pressable, Text, TextInput, View } from 'react-native'
+import React, { forwardRef, useCallback, useId } from 'react'
+import { Platform, Pressable, Text, TextInput, View } from 'react-native'
 
 import { useTranslation } from '@molecule/app-react'
 import { getClassMap } from '@molecule/app-ui'
 
+import { useReferencedLabelText } from '../elements/labels.js'
 import type { InputProps } from '../types.js'
 
 /**
@@ -38,11 +39,22 @@ export const Input = forwardRef<TextInput, InputProps>(
       onFocus,
       onBlur,
       required,
-      ..._rest
+      id,
+      name,
+      'aria-label': accessibleName,
+      'aria-labelledby': labelledBy,
+      'aria-describedby': describedBy,
+      'aria-invalid': invalid,
     },
     ref,
   ) => {
     const { t } = useTranslation()
+    const instance = useId()
+    const labelId = `${instance}-label`
+    const messageId = `${instance}-message`
+    const message = error || hint
+    const externalHint = useReferencedLabelText(describedBy)
+    const externalName = useReferencedLabelText(labelledBy)
     const cm = getClassMap()
     const inputClasses = cm.cn(
       cm.input({ error: !!error, size }),
@@ -69,18 +81,19 @@ export const Input = forwardRef<TextInput, InputProps>(
     return (
       <View className={cm.inputWrapper}>
         {!!label && (
-          <Text className={cm.cn(cm.labelBlock, cm.label({ required: !!required }))}>
-            {label as React.ReactNode}
+          <Text
+            nativeID={labelId}
+            className={cm.cn(cm.labelBlock, cm.label({ required: !!required }))}
+          >
+            {label}
           </Text>
         )}
         <View className={cm.inputInner}>
-          {!!leftElement && (
-            <View className={cm.inputLeftElement}>{leftElement as React.ReactNode}</View>
-          )}
+          {!!leftElement && <View className={cm.inputLeftElement}>{leftElement}</View>}
           <TextInput
             ref={ref}
             className={inputClasses}
-            style={style as object}
+            style={style}
             testID={testId}
             editable={!disabled}
             placeholder={placeholder}
@@ -90,7 +103,26 @@ export const Input = forwardRef<TextInput, InputProps>(
             onBlur={onBlur ? () => onBlur() : undefined}
             secureTextEntry={secureTextEntry}
             keyboardType={keyboardType}
-            accessibilityLabel={typeof label === 'string' ? label : undefined}
+            id={id || (!label && !message ? name : undefined) || instance}
+            aria-label={accessibleName ?? externalName ?? label}
+            aria-labelledby={[labelledBy, label && labelId].filter(Boolean).join(' ') || undefined}
+            {...(Platform.OS === 'web'
+              ? {
+                  'aria-describedby':
+                    [describedBy, message && messageId].filter(Boolean).join(' ') || undefined,
+                  'aria-invalid': !!error || invalid,
+                }
+              : {
+                  accessibilityHint:
+                    [
+                      externalHint,
+                      message,
+                      (error || invalid) &&
+                        t('ui.a11y.invalid', undefined, { defaultValue: 'Invalid value' }),
+                    ]
+                      .filter(Boolean)
+                      .join(', ') || undefined,
+                })}
           />
           {clearable && !!value && (
             <Pressable
@@ -106,11 +138,14 @@ export const Input = forwardRef<TextInput, InputProps>(
             </Pressable>
           )}
           {!!rightElement && !clearable && (
-            <View className={cm.inputRightElement}>{rightElement as React.ReactNode}</View>
+            <View className={cm.inputRightElement}>{rightElement}</View>
           )}
         </View>
-        {!!error && typeof error === 'string' && <Text className={cm.formError}>{error}</Text>}
-        {!!hint && !error && <Text className={cm.formHint}>{hint as React.ReactNode}</Text>}
+        {!!message && (
+          <Text nativeID={messageId} className={error ? cm.formError : cm.formHint}>
+            {message}
+          </Text>
+        )}
       </View>
     )
   },

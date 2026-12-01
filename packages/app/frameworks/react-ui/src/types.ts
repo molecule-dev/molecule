@@ -6,6 +6,7 @@
 
 import type { ReactNode } from 'react'
 
+import type * as Core from '@molecule/app-ui'
 import type {
   BoxProps,
   DataAttributes,
@@ -44,46 +45,62 @@ export interface TooltipProps
   children: ReactNode
 }
 
-// Re-export all UI types
+/** Renderer-neutral content props accept React nodes in this adapter. */
+type WithNodes<Props, Slots extends keyof Props> = {
+  [Key in keyof Props]: Key extends Slots ? ReactNode : Props[Key]
+}
+
+/** Content accepted by the React renderer. */
+export type Children = ReactNode
+/** Badge with React children. */
+export type BadgeProps = WithNodes<Core.BadgeProps, 'children'>
+/** Button content, icons and shared activation handlers. */
+export type ButtonProps = WithNodes<Core.ButtonProps, 'children' | 'leftIcon' | 'rightIcon'>
+/** Card with React children. */
+export type CardProps = WithNodes<Core.CardProps, 'children'>
+/** Content for a card header, title, description, body or footer. */
+export type CardSectionProps = WithNodes<Core.CardSectionProps, 'children'>
+/** Width-constrained container with React children. */
+export type ContainerProps = Omit<WithNodes<Core.ContainerProps, 'children'>, 'maxWidth'> & {
+  /** Named ClassMap width. Use style.maxWidth for a CSS length. */
+  maxWidth?: Core.ContainerClassOptions['size']
+}
+/** Empty state with a React illustration and action. */
+export type EmptyStateProps = WithNodes<Core.EmptyStateProps, 'icon' | 'action'>
+/** Flex layout with React children. */
+export type FlexProps = WithNodes<Core.FlexProps, 'children'>
+/** Labeled wrapper for a field and its validation message. */
+export type FormFieldProps = WithNodes<Core.FormFieldProps, 'children'>
+/** Form with React children and shared submit handlers. */
+export type FormProps = WithNodes<Core.FormProps, 'children'>
+/** Grid layout with React children. */
+export type GridProps = WithNodes<Core.GridProps, 'children'>
+/** Text input with React adornments and typed field events. */
+export type InputProps = WithNodes<Core.InputProps, 'leftElement' | 'rightElement'>
+/** Page header with a React action slot. */
+export type PageHeaderProps = WithNodes<Core.PageHeaderProps, 'actions'>
+/** Page shell with sidebar, top bar and main content. */
+export type PageShellProps = WithNodes<Core.PageShellProps, 'children' | 'sidebar' | 'topbar'>
+
+// Renderer-neutral types retain their shared event contracts.
 export type {
-  // Accordion
   AccordionItem,
   AccordionProps,
-  // Alert
   AlertProps,
-  // Avatar
   AvatarProps,
-  // Badge
-  BadgeProps,
   BaseProps,
   ButtonElementProps,
-  ButtonProps,
-  // Button
   ButtonVariant,
-  // Card
-  CardProps,
   ChangeEventHandler,
-  // Checkbox
   CheckboxProps,
-  Children,
   ColorVariant,
-  // Layout
-  ContainerProps,
-  // Base types
   CSSProperties,
   EventHandler,
-  FlexProps,
   FocusEventHandler,
   FormElementProps,
   FormEventHandler,
-  FormFieldProps,
-  // Form
-  FormProps,
-  GridProps,
   HTMLElementProps,
   InputElementProps,
-  InputProps,
-  // Input
   InputType,
   KeyboardEventHandler,
   KitEvent,
@@ -93,35 +110,24 @@ export type {
   KitModifierKeys,
   KitMouseEvent,
   ModalProps,
-  // Modal
   ModalSize,
   MouseEventHandler,
-  // Pagination
   PaginationProps,
   RadioGroupProps,
-  // Radio
   RadioOption,
   SelectElementProps,
-  // Select
   SelectOption,
   SelectProps,
   Size,
-  // Skeleton
   SkeletonProps,
   SpacerProps,
-  // Spinner
   SpinnerProps,
-  // Switch
   SwitchProps,
-  // Tabs
   TabItem,
-  // Table
   TableColumn,
   TableProps,
   TabsProps,
   TextareaElementProps,
-  // Textarea
   TextareaProps,
-  // Tooltip
   TooltipPlacement,
 } from '@molecule/app-ui'

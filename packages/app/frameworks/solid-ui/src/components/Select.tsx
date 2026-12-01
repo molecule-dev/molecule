@@ -20,7 +20,7 @@ import type { SelectOption } from '@molecule/app-ui'
 import { fieldLayout, getClassMap } from '@molecule/app-ui'
 
 import type { SelectProps } from '../types.js'
-import { reactDomProps, toStyleProps, type WithRef } from '../utilities/dom.js'
+import { fieldDescription, reactDomProps, toStyleProps, type WithRef } from '../utilities/dom.js'
 import { createKeyedList } from '../utilities/keyedList.js'
 import { renderIcon } from '../utilities/renderIcon.jsx'
 import { withDisplayName } from './displayName.js'
@@ -91,6 +91,8 @@ export const Select = withDisplayName<WithRef<SolidSelectProps<string>, HTMLSele
       'name',
       'id',
       'onChange',
+      'aria-invalid',
+      'aria-describedby',
     ])
 
     let selectRef: HTMLSelectElement | undefined
@@ -104,7 +106,9 @@ export const Select = withDisplayName<WithRef<SolidSelectProps<string>, HTMLSele
     // point at `undefined-error` (which also collides across multiple
     // id-less selects on the same page).
     const generatedId = createUniqueId()
-    const selectId = (): string => local.id || local.name || generatedId
+    const selectId = (): string =>
+      local.id ||
+      (local.label || local.error || local.hint ? generatedId : local.name || generatedId)
 
     // React's `<select>` selection (react-dom's updateOptions): mark the option
     // whose value matches as selected — for a `defaultValue` that also stamps
@@ -233,10 +237,11 @@ export const Select = withDisplayName<WithRef<SolidSelectProps<string>, HTMLSele
             name={local.name}
             disabled={local.disabled}
             required={local.required}
-            aria-invalid={!!local.error}
-            aria-describedby={
-              local.error ? `${selectId()}-error` : local.hint ? `${selectId()}-hint` : undefined
-            }
+            aria-invalid={!!local.error || (local['aria-invalid'] ?? false)}
+            aria-describedby={fieldDescription(
+              local['aria-describedby'],
+              local.error ? `${selectId()}-error` : local.hint ? `${selectId()}-hint` : undefined,
+            )}
             class={selectClasses()}
             style={toStyleProps(local.style)}
             data-testid={local.testId}

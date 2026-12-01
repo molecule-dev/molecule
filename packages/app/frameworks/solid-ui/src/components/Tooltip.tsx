@@ -208,9 +208,14 @@ export const Tooltip = withDisplayName<WithRef<TooltipProps, HTMLDivElement>>((p
   // Guarded: engines without :focus-visible support throw on the unknown selector —
   // there we skip the focus-show (hover still works), the safe default.
   const handleFocus = (event: FocusEvent): void => {
-    const target = event.target as HTMLElement
+    const target = event.target
     try {
-      if (typeof target.matches === 'function' && target.matches(':focus-visible')) {
+      if (
+        target &&
+        'matches' in target &&
+        typeof target.matches === 'function' &&
+        target.matches(':focus-visible')
+      ) {
         show()
       }
     } catch (_error) {

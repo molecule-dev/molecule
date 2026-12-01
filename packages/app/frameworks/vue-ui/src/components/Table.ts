@@ -4,20 +4,26 @@
  * @module
  */
 
-import { defineComponent, h, type PropType, type VNodeChild } from 'vue'
+import { defineComponent, h, isVNode, type PropType, type VNodeChild } from 'vue'
 
-import type { Size, TableColumn, TableProps } from '@molecule/app-ui'
+import type { Size } from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
 import { toChildArray, useTranslation } from '@molecule/app-vue'
 
-import { attrListener, classOf, restAttrs, styleOf } from '../utilities/attrs.js'
+import type { TableColumn, TableProps } from '../types.js'
+import { childProp, classOf, restAttrs, styleOf } from '../utilities/attrs.js'
 import { useElementRef } from '../utilities/elementRef.js'
 import { renderIcon } from '../utilities/renderIcon.js'
 import { setDisplayName } from './displayName.js'
 import { Spinner } from './Spinner.js'
 
-/** VNode children with the empty values that `h()`'s children type excludes. */
-type RenderableChild = Exclude<VNodeChild, null | undefined | void>
+/** Render unformatted row values only when Vue accepts them as children. */
+function cellNode(value: unknown): VNodeChild {
+  if (typeof value === 'string' || typeof value === 'number' || isVNode(value)) return value
+  if (typeof value === 'bigint') return String(value)
+  if (Array.isArray(value)) return value.map(cellNode)
+  return null
+}
 
 /**
  * Vue Table UI component with UIClassMap-driven styling.
@@ -43,6 +49,8 @@ export const Table = defineComponent({
       type: Array as PropType<TableColumn<Record<string, unknown>>[]>,
       required: true,
     },
+    onSort: Function as PropType<TableProps<Record<string, unknown>>['onSort']>,
+    onRowClick: Function as PropType<TableProps<Record<string, unknown>>['onRowClick']>,
     rowKey: [String, Function] as PropType<
       string | ((row: Record<string, unknown>) => string | number)
     >,
@@ -59,7 +67,7 @@ export const Table = defineComponent({
       default: true,
     },
     size: String as PropType<Size>,
-    emptyContent: null,
+    emptyContent: childProp,
     loading: {
       type: Boolean,
       default: false,
@@ -79,8 +87,9 @@ export const Table = defineComponent({
       if (typeof props.rowKey === 'function') {
         return props.rowKey(row)
       }
-      if (props.rowKey && row[props.rowKey] !== undefined) {
-        return row[props.rowKey] as string | number
+      if (props.rowKey) {
+        const key = row[props.rowKey]
+        if (typeof key === 'string' || typeof key === 'number') return key
       }
       return index
     }
@@ -89,31 +98,20 @@ export const Table = defineComponent({
       row: Record<string, unknown>,
       column: TableColumn<Record<string, unknown>>,
       index: number,
-    ): RenderableChild => {
+    ): VNodeChild => {
       if (column.render) {
-        return column.render(row[column.key as string], row, index) as RenderableChild
+        return column.render(row[column.key], row, index)
       }
-      return row[column.key as string] as RenderableChild
+      return cellNode(row[column.key])
     }
 
-    // React's `onSort` / `onRowClick` are named props its Table branches on
-    // (`rows are clickable` styles only when a handler exists), so the raw
-    // handlers are read from the incoming `on*` attrs instead of declared
-    // emits — a declared emit strips its listener out of `attrs` and the
-    // presence check would never see it.
-    const onSort = attrListener<[key: string, direction: 'asc' | 'desc']>(attrs, 'onSort')
-    const onRowClick = attrListener<[row: Record<string, unknown>, index: number]>(
-      attrs,
-      'onRowClick',
-    )
-
     const handleSort = (column: TableColumn<Record<string, unknown>>): void => {
-      if (!column.sortable || !onSort) return
+      if (!column.sortable || !props.onSort) return
 
-      const key = column.key as string
+      const key = column.key
       const currentDirection = props.sort?.key === key ? props.sort.direction : undefined
       const newDirection = currentDirection === 'asc' ? 'desc' : 'asc'
-      onSort(key, newDirection)
+      props.onSort(key, newDirection)
     }
 
     return () => {
@@ -126,12 +124,6 @@ export const Table = defineComponent({
       const emptyContentNode = props.emptyContent ?? slots.emptyContent?.()
       const emptyContent = toChildArray(emptyContentNode).length > 0 ? emptyContentNode : undefined
 
-      // React destructures `onSort`/`onRowClick` (they only branch the styles
-      // above), so they are not part of its root spread.
-      const rest = { ...attrs }
-      delete rest.onSort
-      delete rest.onRowClick
-
       return h('div', { class: cm.tableWrapper }, [
         props.loading && h('div', { class: cm.tableLoadingOverlay }, h(Spinner, { size: 'lg' })),
         h(
@@ -143,7 +135,7 @@ export const Table = defineComponent({
             'data-testid': props.testId,
             // Every other declared prop (id, title, aria-*, data-*, automationId
             // as data-mol-id, the DOM event handlers) reaches the table.
-            ...restAttrs(rest),
+            ...restAttrs(attrs),
           },
           [
             h('thead', { class: cm.tableHeader }, [
@@ -154,7 +146,7 @@ export const Table = defineComponent({
                   h(
                     'th',
                     {
-                      key: column.key as string,
+                      key: column.key,
                       class: cm.cn(
                         cm.tableHead,
                         column.align === 'center' && cm.textCenter,
@@ -164,7 +156,7 @@ export const Table = defineComponent({
                       style: { width: column.width },
                       onClick: () => column.sortable && handleSort(column),
                       'aria-sort': column.sortable
-                        ? props.sort?.key === (column.key as string)
+                        ? props.sort?.key === column.key
                           ? props.sort.direction === 'asc'
                             ? 'ascending'
                             : 'descending'
@@ -173,9 +165,9 @@ export const Table = defineComponent({
                     },
                     [
                       h('div', { class: cm.tableSortWrapper }, [
-                        column.header as VNodeChild,
+                        column.header,
                         column.sortable &&
-                          props.sort?.key === (column.key as string) &&
+                          props.sort?.key === column.key &&
                           h(
                             'span',
                             { class: cm.tableSortIcon },
@@ -183,7 +175,7 @@ export const Table = defineComponent({
                               ? renderIcon('chevron-up', cm.iconSm)
                               : renderIcon('chevron-down', cm.iconSm),
                           ),
-                      ] as VNodeChild[]),
+                      ]),
                     ],
                   ),
                 ),
@@ -215,22 +207,22 @@ export const Table = defineComponent({
                           cm.tableRow,
                           props.striped && rowIndex % 2 === 1 && cm.tableRowStriped,
                           props.hoverable && cm.tableRowHoverable,
-                          !!onRowClick && cm.tableRowClickable,
+                          !!props.onRowClick && cm.tableRowClickable,
                         ),
-                        onClick: () => onRowClick?.(row, rowIndex),
+                        onClick: () => props.onRowClick?.(row, rowIndex),
                       },
                       props.columns.map((column) =>
                         h(
                           'td',
                           {
-                            key: column.key as string,
+                            key: column.key,
                             class: cm.cn(
                               cm.tableCell,
                               column.align === 'center' && cm.textCenter,
                               column.align === 'right' && cm.textRight,
                             ),
                           },
-                          getCellValue(row, column, rowIndex),
+                          getCellValue(row, column, rowIndex) ?? undefined,
                         ),
                       ),
                     ),

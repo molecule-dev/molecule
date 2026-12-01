@@ -4,14 +4,14 @@
  * @module
  */
 
-import { defineComponent, h, type PropType, type VNodeChild } from 'vue'
+import { defineComponent, h, type PropType } from 'vue'
 
 import type { IconName } from '@molecule/app-icons'
 import type { AlertProps, ColorVariant } from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
 import { toChildArray, useTranslation } from '@molecule/app-vue'
 
-import { classOf, restAttrs, styleOf } from '../utilities/attrs.js'
+import { childProp, classOf, restAttrs, styleOf } from '../utilities/attrs.js'
 import { useElementRef } from '../utilities/elementRef.js'
 import { renderIcon } from '../utilities/renderIcon.js'
 import { setDisplayName } from './displayName.js'
@@ -57,7 +57,7 @@ export const Alert = defineComponent({
   name: 'MAlert',
   inheritAttrs: false,
   props: {
-    title: null,
+    title: childProp,
     status: {
       type: String as PropType<ColorVariant>,
       default: 'info',
@@ -72,12 +72,12 @@ export const Alert = defineComponent({
       default: false,
     },
     dismissLabel: String,
-    icon: null,
+    icon: childProp,
     className: String,
     style: [String, Object] as PropType<AlertProps['style']>,
     testId: String,
   },
-  emits: ['dismiss'],
+  emits: { dismiss: (_event: MouseEvent) => true },
   setup(props, { attrs, slots, emit, expose }) {
     const cm = getClassMap()
     // Reactive t: text re-renders when the locale changes (parity with app-react).
@@ -114,10 +114,9 @@ export const Alert = defineComponent({
           ...restAttrs(attrs),
         },
         [
-          (icon || defaultIcon) &&
-            h('span', { class: cm.alertIconWrapper }, [(icon || defaultIcon) as VNodeChild]),
+          (icon || defaultIcon) && h('span', { class: cm.alertIconWrapper }, [icon || defaultIcon]),
           h('div', { class: cm.alertContent }, [
-            props.title && h('h5', { class: cm.alertTitle }, [props.title as VNodeChild]),
+            props.title && h('h5', { class: cm.alertTitle }, [props.title]),
             h('div', { class: cm.alertDescription }, slots.default?.()),
           ]),
           props.dismissible &&

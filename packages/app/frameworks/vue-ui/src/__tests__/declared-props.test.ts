@@ -89,6 +89,32 @@ afterEach(() => {
 })
 
 const AUTO = 'parity-auto'
+
+it('dispatches table clicks to the current callbacks and renders unformatted cells safely', async () => {
+  const first = vi.fn()
+  const second = vi.fn()
+  const handler = ref(first)
+  const row = { detail: { nested: 'value' } }
+  mount(() =>
+    h(ui.Table, {
+      columns: [{ key: 'detail', header: 'Detail', sortable: true }],
+      data: [row],
+      onSort: handler.value,
+      onRowClick: handler.value,
+    }),
+  )
+  handler.value = second
+  await nextTick()
+  document.querySelector('th')!.click()
+  document.querySelector<HTMLElement>('tbody tr')!.click()
+  expect(second.mock.calls).toEqual([
+    ['detail', 'asc'],
+    [row, 0],
+  ])
+  expect(first).not.toHaveBeenCalled()
+  expect(document.querySelector('td')?.textContent).toBe('')
+})
+
 /** Components whose own `title` prop (their heading) takes the place of the HTML attribute. */
 const OWN_TITLE = new Set(['Modal', 'Alert', 'Toast'])
 const marked = (): HTMLElement | null => document.querySelector(`[data-mol-id="${AUTO}"]`)

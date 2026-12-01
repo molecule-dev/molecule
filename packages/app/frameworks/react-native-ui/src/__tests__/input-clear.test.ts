@@ -31,6 +31,7 @@ vi.mock('react-native', () => {
         props.children as never,
       )
   return {
+    Platform: { OS: 'ios' },
     View: host('View'),
     Text: host('Text'),
     Pressable: host('Pressable'),

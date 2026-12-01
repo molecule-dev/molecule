@@ -4,17 +4,14 @@
  * @module
  */
 
-import { defineComponent, h, onMounted, type PropType, watch } from 'vue'
+import { defineComponent, h, onMounted, type PropType, useId, watch } from 'vue'
 
 import type { KitFieldChangeEvent, TextareaProps } from '@molecule/app-ui'
 import { fieldLayout, getClassMap, isFieldChangeEvent } from '@molecule/app-ui'
 
-import { classOf, restAttrs, styleOf } from '../utilities/attrs.js'
+import { classOf, fieldDescription, restAttrs, styleOf } from '../utilities/attrs.js'
 import { useElementRef } from '../utilities/elementRef.js'
 import { setDisplayName } from './displayName.js'
-
-/** Counter backing the generated ids that stand in for React's `useId()`. */
-let nextGeneratedId = 0
 
 /**
  * Vue Textarea UI component with UIClassMap-driven styling.
@@ -67,8 +64,8 @@ export const Textarea = defineComponent({
   },
   emits: {
     change: (_event: Event & KitFieldChangeEvent) => true,
-    focus: null,
-    blur: null,
+    focus: (_event: FocusEvent) => true,
+    blur: (_event: FocusEvent) => true,
     valueChange: (_value: string) => true,
   },
   setup(props, { attrs, emit, expose }) {
@@ -80,7 +77,7 @@ export const Textarea = defineComponent({
     // point at `undefined-error` (which also collides across multiple
     // id-less textareas on the same page). Allocated once per instance, like
     // React's `useId()`.
-    const generatedId = `mol-textarea-${nextGeneratedId++}`
+    const generatedId = `mol-textarea-${useId()}`
     // The native textarea is React's `forwardRef` target; it also drives the
     // autoResize sizing and the controlled-value sync.
     const element = useElementRef<HTMLTextAreaElement>(expose)
@@ -132,7 +129,9 @@ export const Textarea = defineComponent({
     })
 
     return () => {
-      const textareaId = props.id || props.name || generatedId
+      const textareaId =
+        props.id ||
+        (props.label || props.error || props.hint ? generatedId : props.name || generatedId)
 
       const textareaClasses = cm.cn(
         cm.textarea({ error: !!props.error, size: props.size }),
@@ -147,12 +146,6 @@ export const Textarea = defineComponent({
         disabled: props.disabled,
         required: props.required,
         rows: props.rows || props.minRows,
-        'aria-invalid': !!props.error,
-        'aria-describedby': props.error
-          ? `${textareaId}-error`
-          : props.hint
-            ? `${textareaId}-hint`
-            : undefined,
         class: textareaClasses,
         style: props.autoResize
           ? [
@@ -177,6 +170,11 @@ export const Textarea = defineComponent({
         onFocusin: (event: FocusEvent) => emit('focus', event),
         onFocusout: (event: FocusEvent) => emit('blur', event),
         ...restAttrs(attrs),
+        'aria-invalid': !!props.error || (attrs['aria-invalid'] ?? false),
+        'aria-describedby': fieldDescription(
+          attrs['aria-describedby'],
+          props.error ? `${textareaId}-error` : props.hint ? `${textareaId}-hint` : undefined,
+        ),
       }
 
       const children = [h('textarea', textareaAttrs)]

@@ -177,6 +177,15 @@ describe('Button pending action', () => {
     expect(save).toHaveBeenLastCalledWith(true)
   })
 
+  it('keeps a loading button busy when an explicit aria-busy is false', () => {
+    const view = render(createElement(Button, { loading: true, 'aria-busy': false }, 'Save'))
+    const button = view.getByRole('button')
+    expect(button.getAttribute('type')).toBe('button')
+    expect(button.getAttribute('aria-busy')).toBe('true')
+    view.rerender(createElement(Button, { 'aria-busy': true }, 'Save'))
+    expect(button.getAttribute('aria-busy')).toBe('true')
+  })
+
   it('stays unavailable when the caller disables it explicitly', () => {
     const save = vi.fn<SaveBookmark>(async () => ({ bookmarked: true }))
     const control = renderBookmark(save, true)

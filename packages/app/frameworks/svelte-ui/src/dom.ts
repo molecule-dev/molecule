@@ -87,7 +87,7 @@ export function spreadEvents(
     for (const [key, value] of Object.entries(current)) {
       if (key.startsWith('on') && typeof value === 'function') {
         const type = REST_EVENT_TYPES[key] ?? key.slice(2).toLowerCase()
-        const listener = value as EventListener
+        const listener: EventListener = (event) => value.call(node, event)
         node.addEventListener(type, listener)
         attached.push([type, listener])
       }

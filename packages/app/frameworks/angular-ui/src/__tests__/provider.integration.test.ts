@@ -47,7 +47,7 @@ import { bond } from '@molecule/app-bond'
 import { createSimpleI18nProvider } from '@molecule/app-i18n'
 import type { IconData, IconSet } from '@molecule/app-icons'
 import { setIconSet } from '@molecule/app-icons'
-import type { ClassMapValue, KitEvent, UIClassMap } from '@molecule/app-ui'
+import type { ClassMapValue, KitEvent, KitFieldChangeEvent, UIClassMap } from '@molecule/app-ui'
 import { setClassMap } from '@molecule/app-ui'
 
 // The components load AFTER the JIT compiler facade (above): a static import
@@ -66,6 +66,9 @@ const {
   Icon,
   Input,
   Modal,
+  MoleculeInput,
+  MoleculeModal,
+  MoleculeSelect,
   PageHeader,
   PageShell,
   Progress,
@@ -1201,6 +1204,229 @@ describe('a11y contract — what assistive technology actually receives', () => 
     expect(describedBy).toBeTruthy()
     expect(document.getElementById(describedBy)?.textContent).toBe('Required')
     expect(input.getAttribute('aria-invalid')).toBe('true')
+  })
+
+  it('updates a projected native field as its error clears and preserves caller associations', () => {
+    const view = mount(
+      `<div mol-form-field label="Name" name="profile" [error]="error" [hint]="hint">
+        <input [id]="controlId" [attr.aria-describedby]="description" />
+      </div><span id="external">Always read</span><span id="other">Updated context</span>`,
+      [FormField],
+      { error: 'Required', hint: 'Use a full name', controlId: 'name', description: 'external' },
+    )
+    const field = screen.getByLabelText('Name')
+    expect(field.id).toBe('name')
+    expect(field.getAttribute('aria-describedby')?.split(' ')).toEqual([
+      'external',
+      screen.getByText('Required').id,
+    ])
+    view.update({ description: 'other', controlId: 'renamed' })
+    expect(screen.getByLabelText('Name').id).toBe('renamed')
+    expect(field.getAttribute('aria-describedby')?.split(' ')).toEqual([
+      'other',
+      screen.getByText('Required').id,
+    ])
+    view.update({ error: undefined })
+    expect(field.getAttribute('aria-invalid')).toBeNull()
+    expect(field.getAttribute('aria-describedby')?.split(' ')).toEqual([
+      'other',
+      screen.getByText('Use a full name').id,
+    ])
+    view.update({ hint: undefined })
+    expect(field.getAttribute('aria-describedby')).toBe('other')
+  })
+
+  it('associates the label and error with the only editable native control inside a wrapper', () => {
+    mount(
+      `<div mol-form-field label="Note" error="Missing">
+      <section><input type="hidden" name="metadata" /><textarea></textarea></section>
+    </div>`,
+      [FormField],
+    )
+    const field = screen.getByRole('textbox', { name: 'Note' })
+    expect(field.getAttribute('aria-invalid')).toBe('true')
+    expect(field.getAttribute('aria-describedby')).toBe(screen.getByText('Missing').id)
+  })
+
+  it.each([
+    ['input', Input],
+    ['select', Select],
+    ['textarea', Textarea],
+  ] as const)(
+    '%s announces its own feedback, its field feedback and external descriptions',
+    async (tag, component) => {
+      const view = mount(
+        `<div mol-form-field label="Choice" name="choice" [error]="error">
+          <div mol-${tag} [aria-describedby]="description" hint="Local hint"></div>
+        </div><p id="external">Context</p>`,
+        [FormField, component],
+        { error: 'Required', description: 'external' },
+      )
+      await flush()
+      const field = screen.getByLabelText('Choice')
+      const messages = (): (string | null | undefined)[] =>
+        field
+          .getAttribute('aria-describedby')
+          ?.split(' ')
+          .map((id) => document.getElementById(id)?.textContent) ?? []
+      expect(messages()).toEqual(['Context', 'Local hint', 'Required'])
+      expect(field.getAttribute('aria-invalid')).toBe('true')
+      view.update({ error: undefined, description: undefined })
+      await flush()
+      expect(messages()).toEqual(['Local hint'])
+      expect(field.getAttribute('aria-invalid')).toBe('false')
+    },
+  )
+
+  it('exposes zero-valued panel content and skips a disabled first tab', () => {
+    const view = mount('<div mol-tabs [items]="items" [value]="value"></div>', [Tabs], {
+      items: [
+        { value: 'locked', label: 'Locked', disabled: true },
+        { value: 'count', label: 'Count', content: 0 },
+      ],
+    })
+    const tab = screen.getByRole('tab', { selected: true })
+    const panel = screen.getByRole('tabpanel', { name: 'Count' })
+    expect(tab.tabIndex).toBe(0)
+    expect(tab.getAttribute('aria-controls')).toBe(panel.id)
+    expect(panel.textContent?.trim()).toBe('0')
+    view.update({ value: 'missing' })
+    expect(screen.getByRole('tab', { selected: true })).toBe(tab)
+    expect(tab.tabIndex).toBe(0)
+  })
+
+  it.each([
+    ['input', Input],
+    ['select', Select],
+    ['textarea', Textarea],
+  ] as const)(
+    '%s pairs repeated form names with the correct controls and descriptions',
+    async (tag, component) => {
+      mount(
+        `<div mol-${tag} name="plan" label="First" hint="First hint"></div>
+        <div mol-${tag} name="plan" label="Second" hint="Second hint"></div>
+        <div mol-form-field name="plan" label="Third" error="Third error"><div mol-${tag} name="plan"></div></div>
+        <div mol-form-field name="plan" label="Fourth" error="Fourth error"><div mol-${tag} name="plan"></div></div>`,
+        [component, FormField],
+      )
+      await flush()
+      const fields = ['First', 'Second', 'Third', 'Fourth'].map((name) =>
+        screen.getByLabelText(name),
+      )
+      expect(new Set(fields.map((field) => field.id)).size).toBe(4)
+      expect(fields.map((field) => field.getAttribute('name'))).toEqual([
+        'plan',
+        'plan',
+        'plan',
+        'plan',
+      ])
+      expect(
+        fields.map((field) =>
+          document
+            .getElementById(field.getAttribute('aria-describedby') ?? '')
+            ?.textContent?.trim(),
+        ),
+      ).toEqual(['First hint', 'Second hint', 'Third error', 'Fourth error'])
+    },
+  )
+
+  it.each([
+    ['input', Input],
+    ['select', Select],
+    ['textarea', Textarea],
+  ] as const)('%s follows changing native description bindings', async (tag, component) => {
+    const view = mount(
+      `<div mol-${tag} label="Field" [attr.aria-describedby]="description" [attr.aria-invalid]="invalid" [error]="error" hint="Local"></div>`,
+      [component],
+      { description: 'external', invalid: 'true', error: undefined },
+    )
+    await flush()
+    const field = screen.getByLabelText('Field')
+    expect(field.getAttribute('aria-describedby')?.split(' ')).toEqual([
+      'external',
+      field.id + '-hint',
+    ])
+    expect(field.getAttribute('aria-invalid')).toBe('true')
+    view.update({ description: null, invalid: 'false' })
+    await flush()
+    expect(field.getAttribute('aria-describedby')).toBe(field.id + '-hint')
+    expect(field.getAttribute('aria-invalid')).toBe('false')
+    view.update({ error: 'Required' })
+    expect(field.getAttribute('aria-invalid')).toBe('true')
+  })
+
+  it('passes each row index to custom cell renderers', () => {
+    mount('<div mol-table [data]="rows" [columns]="columns"></div>', [Table], {
+      rows: [{ name: 'A' }, { name: 'B' }],
+      columns: [
+        {
+          key: 'name',
+          header: 'Name',
+          render: (value: string, _row: unknown, index: number) => `${index}: ${value}`,
+        },
+      ],
+    })
+    expect(screen.getAllByRole('cell').map((cell) => cell.textContent?.trim())).toEqual([
+      '0: A',
+      '1: B',
+    ])
+  })
+
+  it('links deprecated field labels and feedback to unique controls and emits genuine field events', () => {
+    const observed: string[] = []
+    const changed = (event: Event & KitFieldChangeEvent): void => {
+      expect(event.target).toBe(event.currentTarget)
+      observed.push(event.target.value)
+    }
+    mount(
+      `<mol-input label="First" hint="Letters" (handleInput)="changed($event)"></mol-input>
+      <mol-input id="second" label="Second" error="Missing"></mol-input>
+      <mol-select id="plan" label="Plan" hint="Pick one" [options]="plans" (handleChange)="changed($event)"></mol-select>`,
+      [MoleculeInput, MoleculeSelect],
+      { changed, plans: [{ value: 'pro', label: 'Pro' }] },
+    )
+    const controls = ['First', 'Second', 'Plan'].map((name) => screen.getByLabelText(name))
+    expect(new Set(controls.map((control) => control.id)).size).toBe(3)
+    expect(controls[1]).toBe(document.getElementById('second'))
+    expect(controls[2]).toBe(document.getElementById('plan'))
+    expect(
+      controls.map((control) =>
+        document
+          .getElementById(control.getAttribute('aria-describedby') ?? '')
+          ?.textContent?.trim(),
+      ),
+    ).toEqual(['Letters', 'Missing', 'Pick one'])
+    fireEvent.input(controls[0], { target: { value: 'abc' } })
+    fireEvent.change(controls[2], { target: { value: 'pro' } })
+    expect(observed).toEqual(['abc', 'pro'])
+  })
+
+  it('focuses and restores stacked deprecated modals and dismisses only the top dialog with Escape', async () => {
+    const opener = document.createElement('button')
+    document.body.appendChild(opener)
+    opener.focus()
+    const closeFirst = vi.fn()
+    const closeSecond = vi.fn()
+    const view = mount(
+      `<mol-modal [open]="first" title="First dialog" (close)="closeFirst()"></mol-modal>
+      <mol-modal [open]="second" title="Second dialog" (close)="closeSecond()"></mol-modal>`,
+      [MoleculeModal],
+      { first: true, second: false, closeFirst, closeSecond },
+    )
+    const first = screen.getByRole('dialog', { name: 'First dialog' })
+    const firstFocus = document.activeElement
+    expect(first.contains(firstFocus)).toBe(true)
+    view.update({ second: true })
+    const second = screen.getByRole('dialog', { name: 'Second dialog' })
+    expect(second.getAttribute('aria-modal')).toBe('true')
+    expect(second.contains(document.activeElement)).toBe(true)
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(closeFirst).not.toHaveBeenCalled()
+    expect(closeSecond).toHaveBeenCalledOnce()
+    view.update({ second: false })
+    expect(document.activeElement).toBe(firstFocus)
+    view.destroy()
+    expect(document.activeElement).toBe(opener)
   })
 
   it('keeps a consumer list in order when an item is inserted in the middle of children', async () => {
