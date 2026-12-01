@@ -14,6 +14,8 @@ import { describe, expect, it } from 'vitest'
 
 const ROOT = resolve(import.meta.dirname, '..', '..')
 const RULES = ['react-hooks/rules-of-hooks', 'react-hooks/exhaustive-deps']
+// Reuse one ESLint instance so the flat config for the workspace is only loaded once.
+const eslint = new ESLint({ cwd: ROOT })
 
 /**
  * The rule levels eslint.config.js gives one file.
@@ -23,7 +25,7 @@ const RULES = ['react-hooks/rules-of-hooks', 'react-hooks/exhaustive-deps']
  */
 const rulesFor = async (file: string): Promise<Record<string, unknown>> =>
   (
-    (await new ESLint({ cwd: ROOT }).calculateConfigForFile(resolve(ROOT, file))) as {
+    (await eslint.calculateConfigForFile(resolve(ROOT, file))) as {
       rules: Record<string, unknown>
     }
   ).rules
@@ -47,7 +49,7 @@ const isError = (level: unknown): boolean => {
  * @returns `rule: message` per report from a hook rule.
  */
 const hookReports = async (file: string, text: string): Promise<string[]> => {
-  const [result] = await new ESLint({ cwd: ROOT }).lintText(text, { filePath: resolve(ROOT, file) })
+  const [result] = await eslint.lintText(text, { filePath: resolve(ROOT, file) })
   return result!.messages
     .filter((m) => m.ruleId?.startsWith('react-hooks/'))
     .map((m) => `${m.ruleId}: ${m.message}`)
@@ -70,17 +72,22 @@ export function useUndo(): () => void {
 `
 
 describe('the react-hooks rules in eslint.config.js', () => {
-  it('reports both hook rules as errors in React packages, whatever their name', async () => {
-    for (const file of [
-      'packages/app/features/ide-react/src/components/ChatPanel.tsx',
-      'packages/app/bonds/routing/react-router/src/data-router.tsx',
-      'packages/app/features/embeddable-chat-widget/src/EmbeddableChatPanel.tsx',
-      'packages/app/frameworks/react/src/index.ts',
-    ]) {
-      const rules = await rulesFor(file)
-      for (const rule of RULES) expect(isError(rules[rule]), `${file} ${rule}`).toBe(true)
-    }
-  })
+  it(
+    'reports both hook rules as errors in React packages, whatever their name',
+    // Loading the workspace flat ESLint config across all packages can take ~2-3s on cold CI runners.
+    { timeout: 15_000 },
+    async () => {
+      for (const file of [
+        'packages/app/features/ide-react/src/components/ChatPanel.tsx',
+        'packages/app/bonds/routing/react-router/src/data-router.tsx',
+        'packages/app/features/embeddable-chat-widget/src/EmbeddableChatPanel.tsx',
+        'packages/app/frameworks/react/src/index.ts',
+      ]) {
+        const rules = await rulesFor(file)
+        for (const rule of RULES) expect(isError(rules[rule]), `${file} ${rule}`).toBe(true)
+      }
+    },
+  )
 
   it('reports a callback that reads state from an earlier render, at its line', async () => {
     const reports = await hookReports('packages/app/features/ide-react/src/useUndo.ts', STALE)
