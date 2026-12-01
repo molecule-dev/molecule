@@ -24,31 +24,7 @@ npx mlcl setup
 
 Your agent finds the right packages, wires them up, and verifies tests pass.
 
-### Or use the CLI directly
-
-- Find a package:
-
-  ```bash
-  npx mlcl search payments
-  ```
-
-- Add and wire it into an existing repo:
-
-  ```bash
-  npx mlcl add @molecule/api-payments-stripe --inject
-  ```
-
-- Swap providers without touching app code:
-
-  ```bash
-  npx mlcl swap @molecule/api-database-mysql
-  ```
-
-- Start a brand-new app (or build at [molecule.dev](https://www.molecule.dev)):
-
-  ```bash
-  npx mlcl create
-  ```
+Prefer building in the browser? Open [molecule.dev](https://www.molecule.dev). (You can also run [mlcl](https://github.com/molecule-dev/mlcl) commands directly; see [For AI Agents](#for-ai-agents).)
 
 ## Why Molecule
 
@@ -189,6 +165,12 @@ Fits almost any JS/TS project (existing or new, B2B SaaS, API, web, mobile, inte
 
     ```bash
     npx mlcl check
+    ```
+
+  - Start a new app from scratch:
+
+    ```bash
+    npx mlcl create
     ```
 
 Guides: [AGENTS-AND-HARNESSES.md](https://github.com/molecule-dev/mlcl/blob/main/docs/AGENTS-AND-HARNESSES.md) · [INTEGRATE-EXISTING-APP.md](https://github.com/molecule-dev/mlcl/blob/main/docs/INTEGRATE-EXISTING-APP.md)
