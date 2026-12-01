@@ -1,5 +1,5 @@
 CREATE TABLE IF NOT EXISTS "checks" (
-  "id" uuid UNIQUE PRIMARY KEY NOT NULL,
+  "id" uuid PRIMARY KEY NOT NULL,
   "serviceId" uuid NOT NULL REFERENCES "services"("id") ON DELETE CASCADE,
   "status" varchar(20) NOT NULL,
   "httpStatus" integer,

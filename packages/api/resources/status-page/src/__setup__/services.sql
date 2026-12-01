@@ -1,5 +1,5 @@
 CREATE TABLE IF NOT EXISTS "services" (
-  "id" uuid UNIQUE PRIMARY KEY NOT NULL,
+  "id" uuid PRIMARY KEY NOT NULL,
   "createdAt" timestamptz DEFAULT current_timestamp NOT NULL,
   "updatedAt" timestamptz DEFAULT current_timestamp NOT NULL,
   "name" varchar(255) NOT NULL,

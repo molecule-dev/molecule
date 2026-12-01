@@ -1,5 +1,5 @@
 CREATE TABLE IF NOT EXISTS "users" (
-  "id" uuid UNIQUE PRIMARY KEY NOT NULL,
+  "id" uuid PRIMARY KEY NOT NULL,
   "createdAt" timestamptz DEFAULT current_timestamp NOT NULL,
   "updatedAt" timestamptz DEFAULT current_timestamp NOT NULL,
   "username" varchar(255),
@@ -19,4 +19,3 @@ CREATE TABLE IF NOT EXISTS "users" (
 CREATE INDEX IF NOT EXISTS "users_createdAt_index" ON "users" ("createdAt");
 CREATE INDEX IF NOT EXISTS "users_updatedAt_index" ON "users" ("updatedAt");
 CREATE INDEX IF NOT EXISTS "users_username_index" ON "users" ("username");
-CREATE INDEX IF NOT EXISTS "users_email_index" ON "users" ("email");

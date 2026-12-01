@@ -1,5 +1,5 @@
 CREATE TABLE IF NOT EXISTS "tasks" (
-  "id" uuid UNIQUE PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+  "id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
   "owner_id" uuid NOT NULL,
   "parent_id" uuid,
   "title" varchar(1000) NOT NULL,

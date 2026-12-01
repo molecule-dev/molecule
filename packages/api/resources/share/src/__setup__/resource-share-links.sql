@@ -13,5 +13,3 @@ CREATE TABLE IF NOT EXISTS "resource-share-links" (
 
 CREATE INDEX IF NOT EXISTS "idx_resource_share_links_resource"
   ON "resource-share-links" ("resourceType", "resourceId");
-CREATE INDEX IF NOT EXISTS "idx_resource_share_links_slug"
-  ON "resource-share-links" ("slug");

@@ -1,5 +1,5 @@
 CREATE TABLE IF NOT EXISTS "uptimeWindows" (
-  "id" uuid UNIQUE PRIMARY KEY NOT NULL,
+  "id" uuid PRIMARY KEY NOT NULL,
   "serviceId" uuid NOT NULL REFERENCES "services"("id") ON DELETE CASCADE,
   "window" varchar(10) NOT NULL,
   "uptimePct" numeric(6,3) NOT NULL,

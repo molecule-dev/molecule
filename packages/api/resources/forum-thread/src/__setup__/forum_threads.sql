@@ -1,5 +1,5 @@
 CREATE TABLE IF NOT EXISTS "forum_threads" (
-  "id" uuid UNIQUE PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+  "id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
   "author_id" uuid NOT NULL,
   "category_id" uuid,
   "title" varchar(255) NOT NULL,
@@ -22,7 +22,7 @@ CREATE INDEX IF NOT EXISTS "forum_threads_last_activity_index" ON "forum_threads
 CREATE INDEX IF NOT EXISTS "forum_threads_vote_score_index" ON "forum_threads" ("vote_score" DESC);
 
 CREATE TABLE IF NOT EXISTS "forum_replies" (
-  "id" uuid UNIQUE PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+  "id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
   "thread_id" uuid NOT NULL REFERENCES "forum_threads"("id") ON DELETE CASCADE,
   "parent_reply_id" uuid REFERENCES "forum_replies"("id") ON DELETE CASCADE,
   "author_id" uuid NOT NULL,
@@ -37,7 +37,7 @@ CREATE INDEX IF NOT EXISTS "forum_replies_thread_id_index" ON "forum_replies" ("
 CREATE INDEX IF NOT EXISTS "forum_replies_parent_reply_id_index" ON "forum_replies" ("parent_reply_id");
 
 CREATE TABLE IF NOT EXISTS "forum_votes" (
-  "id" uuid UNIQUE PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+  "id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
   "user_id" uuid NOT NULL,
   "target_type" varchar(20) NOT NULL,
   "target_id" uuid NOT NULL,

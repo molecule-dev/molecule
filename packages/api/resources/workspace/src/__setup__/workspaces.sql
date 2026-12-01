@@ -9,7 +9,6 @@ CREATE TABLE IF NOT EXISTS "workspaces" (
 );
 
 CREATE INDEX IF NOT EXISTS "idx_workspaces_owner" ON "workspaces" ("ownerId");
-CREATE INDEX IF NOT EXISTS "idx_workspaces_slug" ON "workspaces" ("slug");
 
 CREATE TABLE IF NOT EXISTS "workspace_members" (
   "workspaceId" UUID NOT NULL,
@@ -35,4 +34,3 @@ CREATE TABLE IF NOT EXISTS "workspace_invites" (
 
 CREATE INDEX IF NOT EXISTS "idx_workspace_invites_workspace" ON "workspace_invites" ("workspaceId");
 CREATE INDEX IF NOT EXISTS "idx_workspace_invites_email" ON "workspace_invites" ("email");
-CREATE INDEX IF NOT EXISTS "idx_workspace_invites_token" ON "workspace_invites" ("token");

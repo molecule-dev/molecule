@@ -26,7 +26,6 @@ CREATE TABLE IF NOT EXISTS "properties" (
 ALTER TABLE "properties" ADD COLUMN IF NOT EXISTS "ownerId" TEXT;
 
 CREATE INDEX IF NOT EXISTS "idx_properties_ownerId" ON "properties" ("ownerId");
-CREATE INDEX IF NOT EXISTS "idx_properties_slug" ON "properties" ("slug");
 CREATE INDEX IF NOT EXISTS "idx_properties_status" ON "properties" ("status") WHERE "deletedAt" IS NULL;
 CREATE INDEX IF NOT EXISTS "idx_properties_type" ON "properties" ("type") WHERE "deletedAt" IS NULL;
 CREATE INDEX IF NOT EXISTS "idx_properties_city" ON "properties" ("city") WHERE "deletedAt" IS NULL;

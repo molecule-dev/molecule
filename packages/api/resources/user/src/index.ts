@@ -11,7 +11,7 @@
  * **Table setup:** `src/__setup__/users.sql` + `src/__setup__/usersSecrets.sql`; an mlcl-scaffolded API replays `__setup__/*.sql` on migrate.
  *
  * **`usersSecrets.id` IS the user's id — the value of `users.id`, never a fresh uuid.** The DDL
- * declares it `UNIQUE PRIMARY KEY` with no foreign key, so nothing enforces it: a row written
+ * declares it `PRIMARY KEY` with no foreign key, so nothing enforces the join: a row written
  * under another id is never found again — login answers "invalid credentials" while
  * `GET /api/users/me` still answers 200.
  *

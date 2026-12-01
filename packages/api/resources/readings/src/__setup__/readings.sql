@@ -1,5 +1,5 @@
 CREATE TABLE IF NOT EXISTS "readings" (
-  "id" uuid UNIQUE PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+  "id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
   "owner_id" uuid NOT NULL,
   "sensor_id" varchar(120) NOT NULL,
   "metric" varchar(80) NOT NULL,

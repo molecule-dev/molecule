@@ -1,5 +1,5 @@
 CREATE TABLE IF NOT EXISTS "feature_flags" (
-  "id" uuid UNIQUE PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+  "id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
   "user_id" uuid NOT NULL,
   "project_id" uuid,
   "key" varchar(120) NOT NULL,
@@ -23,7 +23,7 @@ CREATE INDEX IF NOT EXISTS "feature_flags_state_index" ON "feature_flags" ("stat
 CREATE INDEX IF NOT EXISTS "feature_flags_environment_index" ON "feature_flags" ("environment");
 
 CREATE TABLE IF NOT EXISTS "feature_flag_targeting_rules" (
-  "id" uuid UNIQUE PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+  "id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
   "flag_id" uuid NOT NULL REFERENCES "feature_flags"("id") ON DELETE CASCADE,
   "attribute" varchar(120) NOT NULL,
   "operator" varchar(40) NOT NULL,

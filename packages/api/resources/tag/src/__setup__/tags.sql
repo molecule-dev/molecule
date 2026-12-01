@@ -19,4 +19,3 @@ CREATE TABLE IF NOT EXISTS "resource_tags" (
 
 CREATE INDEX IF NOT EXISTS "idx_resource_tags_resource" ON "resource_tags"("resourceType", "resourceId");
 CREATE INDEX IF NOT EXISTS "idx_resource_tags_tag" ON "resource_tags"("tagId");
-CREATE INDEX IF NOT EXISTS "idx_tags_slug" ON "tags"("slug");

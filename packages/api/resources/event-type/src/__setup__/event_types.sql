@@ -1,5 +1,5 @@
 CREATE TABLE IF NOT EXISTS "event_types" (
-  "id" uuid UNIQUE PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+  "id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
   "owner_id" uuid NOT NULL,
   "name" varchar(120) NOT NULL,
   "slug" varchar(80) NOT NULL UNIQUE,
@@ -23,7 +23,7 @@ CREATE INDEX IF NOT EXISTS "event_types_owner_id_index" ON "event_types" ("owner
 CREATE INDEX IF NOT EXISTS "event_types_is_active_index" ON "event_types" ("is_active");
 
 CREATE TABLE IF NOT EXISTS "availability_rules" (
-  "id" uuid UNIQUE PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+  "id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
   "user_id" uuid NOT NULL,
   "day_of_week" smallint NOT NULL,
   "start_minute" integer NOT NULL,

@@ -30,6 +30,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join, relative, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+import Database from 'better-sqlite3'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { createMigrator } from '../migrator.js'
@@ -85,6 +86,7 @@ function setupSqlFiles(): string[] {
 }
 
 const FILES = setupSqlFiles()
+const RESOURCE_FILES = FILES.filter((file) => file.startsWith('packages/api/resources/'))
 const HAVE_FLEET = FILES.length > 0
 
 let workDir: string | null = null
@@ -95,7 +97,7 @@ afterEach(() => {
 })
 
 /** Apply these setup files with the real migrator, on a fresh database. */
-async function migrate(files: readonly string[]): Promise<void> {
+async function migrate(files: readonly string[]): Promise<string> {
   workDir = mkdtempSync(join(tmpdir(), 'mol-setup-fleet-'))
   const migrationsDir = join(workDir, 'migrations')
   mkdirSync(migrationsDir, { recursive: true })
@@ -104,13 +106,15 @@ async function migrate(files: readonly string[]): Promise<void> {
     writeFileSync(join(migrationsDir, name), readFileSync(join(REPO_ROOT, file), 'utf-8'))
   })
   const previous = process.env.SQLITE_PATH
-  process.env.SQLITE_PATH = join(workDir, 'app.db')
+  const dbPath = join(workDir, 'app.db')
+  process.env.SQLITE_PATH = dbPath
   try {
     await createMigrator(migrationsDir)()
   } finally {
     if (previous === undefined) delete process.env.SQLITE_PATH
     else process.env.SQLITE_PATH = previous
   }
+  return dbPath
 }
 
 describe.runIf(HAVE_FLEET)('the fleet’s setup SQL on SQLite', () => {
@@ -143,6 +147,49 @@ describe.runIf(HAVE_FLEET)('the fleet’s setup SQL on SQLite', () => {
   it('applies the whole fleet in one database, the shape a scaffolded app runs', async () => {
     vi.spyOn(console, 'log').mockImplementation(() => {})
     await migrate(FILES)
+  }, 30_000)
+
+  it('omits redundant UNIQUE from resource primary keys', () => {
+    const redundant = RESOURCE_FILES.filter((file) => {
+      const sql = readFileSync(join(REPO_ROOT, file), 'utf8').replace(/--[^\n]*/g, '')
+      return /\b(?:UNIQUE\s+PRIMARY\s+KEY|PRIMARY\s+KEY\s+UNIQUE)\b/i.test(sql)
+    })
+    expect(redundant).toEqual([])
+  })
+
+  it('creates a single full index for each ordered resource key', async () => {
+    vi.spyOn(console, 'log').mockImplementation(() => {})
+    const db = new Database(await migrate(RESOURCE_FILES))
+    try {
+      // Partial and expression indexes can serve different queries on the same columns.
+      // Include implicit PRIMARY KEY and UNIQUE indexes in the comparison.
+      const duplicates = db
+        .prepare(
+          `
+        WITH indexes AS (
+          SELECT t.name AS table_name, i.name AS index_name,
+                 json_group_array(json_array(k.name, k.desc, k.coll) ORDER BY k.seqno) AS keys
+          FROM sqlite_schema AS t
+          JOIN pragma_index_list(t.name) AS i
+          JOIN pragma_index_xinfo(i.name) AS k
+          WHERE t.type = 'table' AND i.partial = 0 AND k.key = 1
+          GROUP BY t.name, i.name
+          HAVING min(k.cid) >= 0
+        )
+        SELECT table_name, group_concat(index_name) AS duplicate_indexes
+        FROM indexes GROUP BY table_name, keys HAVING count(*) > 1
+      `,
+        )
+        .all()
+      expect(duplicates).toEqual([])
+      const insert = db.prepare('INSERT INTO users (id, email) VALUES (?, ?)')
+      insert.run('first', 'same@example.test')
+      expect(() => insert.run('second', 'same@example.test')).toThrow(
+        /UNIQUE constraint failed: users.email/,
+      )
+    } finally {
+      db.close()
+    }
   }, 30_000)
 
   it('is Postgres dialect, which is why the translation is load-bearing', async () => {

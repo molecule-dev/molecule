@@ -54,6 +54,22 @@ describe('a database built from this package’s own setup only', () => {
     expect(setupFiles).toEqual(['articles.sql', 'articles_position.sql', 'articles_status.sql'])
   })
 
+  it('indexes each author’s articles by descending update time', async () => {
+    const pool = createPool({ path: join(dir, 'app.db') })
+    try {
+      const { rows } = await pool.query(
+        `SELECT name, "desc" FROM pragma_index_xinfo('idx_articles_author')
+         WHERE "key" = 1 ORDER BY seqno`,
+      )
+      expect(rows).toEqual([
+        { name: 'authorId', desc: 0 },
+        { name: 'updatedAt', desc: 1 },
+      ])
+    } finally {
+      await pool.end()
+    }
+  })
+
   it('creates, reads, lists, and deletes articles cleanly without follows/reactions tables', async () => {
     const article = await createArticle(ALICE, {
       title: 'Self sufficient',

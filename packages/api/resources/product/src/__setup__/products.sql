@@ -14,7 +14,6 @@ CREATE TABLE IF NOT EXISTS "products" (
   "deletedAt" TIMESTAMPTZ
 );
 
-CREATE INDEX IF NOT EXISTS "idx_products_slug" ON "products" ("slug");
 CREATE INDEX IF NOT EXISTS "idx_products_status" ON "products" ("status") WHERE "deletedAt" IS NULL;
 CREATE INDEX IF NOT EXISTS "idx_products_sku" ON "products" ("sku") WHERE "sku" IS NOT NULL;
 

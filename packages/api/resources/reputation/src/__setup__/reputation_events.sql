@@ -1,5 +1,5 @@
 CREATE TABLE IF NOT EXISTS "reputation_events" (
-  "id" uuid UNIQUE PRIMARY KEY NOT NULL DEFAULT gen_random_uuid(),
+  "id" uuid PRIMARY KEY NOT NULL DEFAULT gen_random_uuid(),
   "userId" uuid NOT NULL,
   "kind" varchar(64) NOT NULL,
   "delta" integer NOT NULL,

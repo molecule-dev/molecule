@@ -13,7 +13,7 @@ CREATE TABLE IF NOT EXISTS "articles" (
   "updatedAt" TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
-CREATE INDEX IF NOT EXISTS "idx_articles_author" ON "articles" ("authorId");
+CREATE INDEX IF NOT EXISTS "idx_articles_author" ON "articles" ("authorId", "updatedAt" DESC);
 CREATE INDEX IF NOT EXISTS "idx_articles_status_published" ON "articles" ("status", "publishedAt" DESC, "createdAt" DESC);
 CREATE INDEX IF NOT EXISTS "idx_articles_created" ON "articles" ("createdAt");
 

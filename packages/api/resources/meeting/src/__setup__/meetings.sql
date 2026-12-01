@@ -1,5 +1,5 @@
 CREATE TABLE IF NOT EXISTS "meetings" (
-  "id" uuid UNIQUE PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+  "id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
   "owner_id" uuid NOT NULL,
   "title" varchar(255) NOT NULL,
   "description" text,
@@ -21,7 +21,7 @@ CREATE INDEX IF NOT EXISTS "meetings_status_index" ON "meetings" ("status");
 CREATE INDEX IF NOT EXISTS "meetings_scheduled_at_index" ON "meetings" ("scheduled_at" DESC);
 
 CREATE TABLE IF NOT EXISTS "meeting_action_items" (
-  "id" uuid UNIQUE PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+  "id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
   "meeting_id" uuid NOT NULL REFERENCES "meetings"("id") ON DELETE CASCADE,
   "description" text NOT NULL,
   "assignee" varchar(255),

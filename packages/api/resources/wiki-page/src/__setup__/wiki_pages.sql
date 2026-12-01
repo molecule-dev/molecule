@@ -1,5 +1,5 @@
 CREATE TABLE IF NOT EXISTS "wiki_spaces" (
-  "id" uuid UNIQUE PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+  "id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
   "owner_id" uuid NOT NULL,
   "name" varchar(255) NOT NULL,
   "slug" varchar(120) NOT NULL UNIQUE,
@@ -12,7 +12,7 @@ CREATE TABLE IF NOT EXISTS "wiki_spaces" (
 CREATE INDEX IF NOT EXISTS "wiki_spaces_owner_id_index" ON "wiki_spaces" ("owner_id");
 
 CREATE TABLE IF NOT EXISTS "wiki_pages" (
-  "id" uuid UNIQUE PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+  "id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
   "space_id" uuid NOT NULL REFERENCES "wiki_spaces"("id") ON DELETE CASCADE,
   "parent_id" uuid REFERENCES "wiki_pages"("id") ON DELETE CASCADE,
   "slug" varchar(120) NOT NULL,
