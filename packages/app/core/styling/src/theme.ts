@@ -6,17 +6,8 @@
 
 import { camelToKebab } from './utilities.js'
 
-/**
- * Minimal theme shape required by themeToCSS().
- * Structurally compatible with Theme from `@molecule/app-theme`.
- */
-interface ThemeLike {
-  colors: Record<string, string | number>
-  spacing: Record<string, string | number>
-  typography: { fontSize: Record<string, string | number> }
-  borderRadius: Record<string, string | number>
-  shadows: Record<string, string | number>
-}
+/** A token scale can use named keys declared by an interface, such as ThemeColors. */
+type Tokens<Key extends string> = Record<Key, string | number>
 
 /**
  * Maps a molecule theme to CSS custom properties.
@@ -30,7 +21,19 @@ interface ThemeLike {
  * @param theme - A theme object with colors, spacing, typography, borderRadius, and shadows.
  * @returns A flat record of CSS custom properties (e.g. `{ '--color-primary': '#3b82f6' }`).
  */
-export const themeToCSS = (theme: ThemeLike): Record<string, string> => {
+export const themeToCSS = <
+  Color extends string,
+  Spacing extends string,
+  FontSize extends string,
+  Radius extends string,
+  Shadow extends string,
+>(theme: {
+  colors: Tokens<Color>
+  spacing: Tokens<Spacing>
+  typography: { fontSize: Tokens<FontSize> }
+  borderRadius: Tokens<Radius>
+  shadows: Tokens<Shadow>
+}): Record<string, string> => {
   const vars: Record<string, string> = {}
 
   // Colors

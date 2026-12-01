@@ -1,5 +1,7 @@
 import { describe, expectTypeOf, it } from 'vitest'
 
+import { getErrorMessage } from '@molecule/app-utilities'
+
 import type { useTranslation } from '../useTranslation.js'
 
 declare const t: ReturnType<typeof useTranslation>['t']
@@ -12,5 +14,9 @@ describe('useTranslation without app catalogs', () => {
     ] as const
     const labels = links.map(({ key, label }) => t(`footer.${key}`, {}, { defaultValue: label }))
     expectTypeOf(labels).toEqualTypeOf<string[]>()
+  })
+
+  it('passes the translator to getErrorMessage', () => {
+    expectTypeOf(getErrorMessage('FORBIDDEN', undefined, t)).toEqualTypeOf<string>()
   })
 })

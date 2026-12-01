@@ -51,12 +51,7 @@ import {
 // Mock Theme for Testing
 // =============================================================================
 
-// Declared with `satisfies` instead of a `: Theme` annotation so the mock keeps its
-// inferred object-literal type: `themeToCSS()` takes `ThemeLike`, whose record-shaped
-// properties (e.g. `colors: Record<string, string | number>`) accept an inferred
-// object-literal type's implicit index signatures but NOT the `Theme` interfaces
-// (`ThemeColors` etc.), which carry none.
-const mockTheme = {
+const mockTheme: Theme = {
   name: 'test',
   mode: 'light',
   colors: {
@@ -169,7 +164,7 @@ const mockTheme = {
     tooltip: 1500,
     toast: 1600,
   },
-} satisfies Theme
+}
 
 // =============================================================================
 // cn Utility Tests

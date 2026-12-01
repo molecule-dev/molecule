@@ -9,11 +9,7 @@ import { defaultTranslations } from './translations.js'
 /**
  * Translation function signature compatible with `@molecule/app-i18n`.
  */
-type TranslateFn = (
-  key: string,
-  values?: Record<string, unknown>,
-  options?: { defaultValue?: string },
-) => string
+type TranslateFn = (key: string, values: undefined, options: { defaultValue: string }) => string
 
 /**
  * Maps error codes to i18n translation keys.

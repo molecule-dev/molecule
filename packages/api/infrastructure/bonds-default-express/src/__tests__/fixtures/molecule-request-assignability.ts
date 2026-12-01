@@ -12,13 +12,20 @@
  * Express objects satisfy it without adapters.
  */
 
-import type { Request, Response } from 'express'
+import type { Request, Response, Router } from 'express'
 
+import { enforceLimit, requireCategory, requireCategoryAtLeast } from '@molecule/api-entitlements'
+import { createRateLimitMiddleware } from '@molecule/api-rate-limit'
 import type { MoleculeRequest, MoleculeResponse } from '@molecule/api-resource'
 import { authorization } from '@molecule/api-resource-user'
 
 declare const req: Request
 declare const res: Response
+declare const router: Router
+
+router.use(createRateLimitMiddleware())
+router.get('/reports', requireCategory('pro'), requireCategoryAtLeast('pro'))
+router.post('/posts', enforceLimit({ limitType: 'posts', getLimit: () => 10, getCurrent: () => 0 }))
 
 /** The shapes Express hands a handler ARE the shapes the package functions take. */
 export const moleculeRequest: MoleculeRequest = req
