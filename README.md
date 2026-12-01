@@ -8,17 +8,36 @@ Drop polished features and infrastructure into your existing app in minutes, or 
 
 ## Why Molecule
 
-**Drops into existing apps.** Built for B2B products, internal tools, and customer apps without touching your router, entry point, or tests. Works out of the box for brand-new apps too.
+**Drops into existing apps**
 
-**Zero lock-in.** Every backend service, frontend framework, styling library, and integration sits behind a swappable interface.
+- Built for B2B products, internal tools, and customer apps.
+- Leaves your existing router, entry point, and tests alone.
+- Works out of the box for brand-new apps too.
 
-**Covers the full stack.** 1,900+ tested packages across 150+ categories (backend, rich UI, native mobile, translations, testing, CI/CD), growing daily.
+**Zero lock-in**
 
-**Faster and cheaper with AI.** Agents install tested packages instead of burning tokens rebuilding common features from scratch.
+- Every backend service, frontend framework, styling library, and integration sits behind a swappable interface.
+- Change one connection instead of rewriting your app.
 
-**Plain TypeScript you own.** Apache-2.0, standard Node.js tools, exportable from [molecule.dev](https://www.molecule.dev) anytime.
+**Covers the full stack**
 
-**Built to keep improving.** Analytics, error tracking, and user feedback are packages too, so AI on molecule.dev can read real usage and help iterate.
+- 1,900+ tested packages across 150+ categories, growing daily.
+- Backend infrastructure, APIs, rich UI features, native mobile tools, translations in dozens of languages, testing, and CI/CD.
+
+**Faster and cheaper with AI**
+
+- Agents install tested packages instead of burning tokens rebuilding common features from scratch.
+- Docs generated from source let even smaller models wire packages cleanly.
+
+**Plain TypeScript you own**
+
+- Apache-2.0, standard Node.js tools, no proprietary runtime.
+- Export any [molecule.dev](https://www.molecule.dev) project anytime.
+
+**Built to keep improving**
+
+- Analytics, error tracking, and user feedback are packages too.
+- On molecule.dev, AI reads real usage and helps iterate.
 
 ## Quick Start
 
@@ -82,19 +101,32 @@ Your app only calls the core (`findMany`, `create`, `updateById`). Swap the bond
 
 ### Frontend, styling, and translations
 
-**Swappable frontends.** React, Vue, Svelte, Solid, Angular, and React Native share the same core interfaces.
+**Swappable frontends**
 
-**Swappable styling.** `UIClassMap` lets any styling library work across every framework.
+- React, Vue, Svelte, Solid, Angular, and React Native share the same core interfaces.
 
-**Built-in translations.** UI packages ship with pure-data locale packs in dozens of languages.
+**Swappable styling**
+
+- `UIClassMap` lets any styling library work across every framework.
+
+**Built-in translations**
+
+- UI packages ship with pure-data locale packs in dozens of languages.
 
 ## Add Your Service
 
-**Service providers.** Open a GitHub issue with your API and auth flow; we build, document, and publish the bond under `@molecule/*`.
+**Service providers**
 
-**Developers.** Open an issue or PR against any public core interface.
+- Open a GitHub issue with your API and auth flow.
+- We build, document, and publish the bond under `@molecule/*`.
 
-**Companies.** Build private bonds for internal services using the same contracts.
+**Developers**
+
+- Open an issue or PR against any public core interface.
+
+**Companies**
+
+- Build private bonds for internal services using the same contracts.
 
 ## Roadmap
 
