@@ -1,5 +1,11 @@
 # @molecule/api-database-postgresql
 
+## 1.4.4
+
+### Patch Changes
+
+- Update glob to 14.0.7.
+
 ## 1.4.3
 
 ### Patch Changes

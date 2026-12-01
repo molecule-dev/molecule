@@ -58,7 +58,7 @@
     "@molecule/api-cron-node-cron": "1.0.4",
     "@molecule/api-database": "1.2.2",
     "@molecule/api-database-pglite": "1.3.2",
-    "@molecule/api-database-postgresql": "1.4.3",
+    "@molecule/api-database-postgresql": "1.4.4",
     "@molecule/api-emails": "1.0.4",
     "@molecule/api-emails-capture": "1.0.4",
     "@molecule/api-emails-mailgun": "1.0.10",

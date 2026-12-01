@@ -20,11 +20,12 @@
     {
       "package": "glob 11/13 (via mjml -> js-beautify/mjml-cli, vite-plugin-pwa -> workbox-build, @vue/test-utils -> js-beautify)",
       "advisories": [
-        "GHSA-3g3m-2fjr-6pw4"
+        "GHSA-3g3m-2fjr-6pw4",
+        "GHSA-qxr8-q827-836c"
       ],
       "severity": "moderate",
       "expires": "2026-12-14",
-      "reason": "AbortSignal cancellation bypass: a walk keeps traversing after its signal aborts (advisory published 2026-10-30T23:09Z). Fixed only in glob 14.0.2+, a major released 2026-10-27. Re-checked 2026-11-15: the consumers that moved to glob 14 were bumped (e2b 2.64.0 declares ^14.0.3; @googleapis/androidpublisher 42.3.1 brings gaxios 8, which no longer declares rimraf), and our direct pin (@molecule/api-database-postgresql) is on 14.0.3. Re-checked 2026-11-30 at expiry: the remaining consumers still have no release on glob 14 — js-beautify 2.0.3 (^13.0.6), mjml-cli 5.4.1 (^13.0.6), workbox-build 7.4.1 (^11.0.1) are all still latest on npm. UNREACHABLE AS USED: the defect needs a caller that passes an AbortSignal (`signal`) to bound a walk; none of these three passes `signal`, and all patterns are developer-supplied. Residual risk: a consumer release that starts bounding a walk with a signal. Re-check at expiry for consumer releases on glob 14, bump, and drop this entry."
+      "reason": "Two moderate glob advisories in transitive glob 11/13 consumers: GHSA-3g3m-2fjr-6pw4 (AbortSignal cancellation bypass, fixed in 13.0.7/14.0.2+) and GHSA-qxr8-q827-836c (ignore patterns lack the braceExpandMax limit applied to pattern, range >=13.0.5 <=14.0.5, fixed in 14.0.6+). Direct pin @molecule/api-database-postgresql is bumped to glob 14.0.7 and e2b resolves glob 14.0.6 (both patched). Checked 2026-12-01: remaining transitive consumers still have no npm release accepting glob 14 — js-beautify 2.0.3 (^13.0.6), mjml-cli 5.4.1 (^13.0.6), and workbox-build 7.4.1 (^11.0.1) are all still latest on npm. UNREACHABLE AS USED: GHSA-3g3m-2fjr-6pw4 needs a caller passing an AbortSignal (`signal`), which none of these three passes; GHSA-qxr8-q827-836c needs attacker-controlled `ignore` glob patterns, whereas all patterns in js-beautify (test-only via @vue/test-utils), mjml-cli (developer CLI), and workbox-build (build-time PWA manifest) are developer-supplied. Residual risk: a consumer release passing untrusted user input into glob `ignore` or `signal`. Re-check at expiry for consumer releases on glob 14.0.6+, bump, and drop this entry."
     },
     {
       "package": "minimatch <11.0.1 (via casbin, mjml-cli, js-beautify -> editorconfig, glob 11/13; dev: typescript-eslint, ts-morph, workbox-build -> ejs -> jake -> filelist)",
