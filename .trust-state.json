@@ -443,6 +443,7 @@
   "@molecule/api-search-elasticsearch",
   "@molecule/api-search-meilisearch",
   "@molecule/api-search-postgres",
+  "@molecule/api-search-sqlite",
   "@molecule/api-search-typesense",
   "@molecule/api-secrets",
   "@molecule/api-secrets-doppler",
