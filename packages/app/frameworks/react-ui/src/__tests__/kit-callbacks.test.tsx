@@ -17,7 +17,10 @@ import { Textarea } from '../components/Textarea.js'
 const functions = new Set(['input', 'textarea', 'select', 'checkbox', 'switchBase', 'switchThumb'])
 
 beforeEach(() => {
-  setIconSet({ 'x-mark': { name: 'x-mark', viewBox: '0 0 16 16', paths: [] } })
+  setIconSet({
+    'x-mark': { name: 'x-mark', viewBox: '0 0 16 16', paths: [] },
+    'chevron-down': { name: 'chevron-down', viewBox: '0 0 16 16', paths: [] },
+  })
   setClassMap(
     new Proxy(
       {},
