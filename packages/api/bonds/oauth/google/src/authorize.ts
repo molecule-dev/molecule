@@ -49,7 +49,10 @@ export const getAuthorizeUrl: OAuthAuthorizeUrlBuilder = ({
   if (!clientId) {
     return null
   }
+  if (typeof state !== 'string' || !state.trim()) throw new Error('OAuth state is required')
   const url = new URL(process.env.OAUTH_GOOGLE_AUTHORIZE_URL || DEFAULT_AUTHORIZE_URL)
+  if (url.protocol !== 'https:' && url.protocol !== 'http:')
+    throw new Error('OAuth authorize endpoint requires HTTP or HTTPS')
   url.searchParams.set(`client_id`, clientId)
   if (redirectUri) {
     url.searchParams.set(`redirect_uri`, redirectUri)

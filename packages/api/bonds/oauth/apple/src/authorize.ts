@@ -54,7 +54,7 @@ export const getAuthorizationUrl = ({
     throw new Error(`OAUTH_APPLE_CLIENT_ID is not configured.`)
   }
 
-  if (!state) {
+  if (typeof state !== 'string' || !state.trim()) {
     throw new Error(`getAuthorizationUrl requires a non-empty 'state'.`)
   }
 
@@ -121,6 +121,7 @@ export const getAuthorizeUrl: OAuthAuthorizeUrlBuilder = ({
     return null
   }
 
+  if (typeof state !== 'string' || !state.trim()) throw new Error('OAuth state is required')
   const url = new URL(APPLE_AUTHORIZATION_URL)
   url.searchParams.set(`client_id`, clientId)
 

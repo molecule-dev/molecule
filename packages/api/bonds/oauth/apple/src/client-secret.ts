@@ -56,7 +56,11 @@ export const createAppleClientSecret = ({
     throw new Error(`Apple client secret requires teamId, clientId, keyId, and privateKey.`)
   }
 
-  if (lifetimeSeconds <= 0 || lifetimeSeconds > APPLE_CLIENT_SECRET_MAX_LIFETIME_SECONDS) {
+  if (
+    !Number.isSafeInteger(lifetimeSeconds) ||
+    lifetimeSeconds <= 0 ||
+    lifetimeSeconds > APPLE_CLIENT_SECRET_MAX_LIFETIME_SECONDS
+  ) {
     throw new Error(
       `Apple client secret lifetimeSeconds must be > 0 and <= ${APPLE_CLIENT_SECRET_MAX_LIFETIME_SECONDS}.`,
     )

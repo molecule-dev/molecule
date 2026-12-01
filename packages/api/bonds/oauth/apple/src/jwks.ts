@@ -11,7 +11,10 @@
 
 import { createPublicKey } from 'node:crypto'
 
+import { trackBondFailure } from '@molecule/api-analytics'
 import { get } from '@molecule/api-http'
+
+import { SigningKeyRequestError } from './error.js'
 
 /** A single public-key entry as returned by Apple's JWKS endpoint. */
 export interface AppleJwk {
@@ -35,12 +38,16 @@ interface CachedJwks {
 }
 
 let cache: CachedJwks | null = null
+let pending: Promise<Map<string, AppleJwk>> | undefined
+let nextRotationCheck = 0
+const ROTATION_COOLDOWN_MS = 30_000
 
 /**
  * Reset the JWKS cache. Exposed for tests; production code should not call this.
  */
 export const resetJwksCache = (): void => {
   cache = null
+  nextRotationCheck = 0
 }
 
 /**
@@ -48,13 +55,28 @@ export const resetJwksCache = (): void => {
  *
  * @returns A map of `kid` to JWK suitable for verifying Apple ID tokens.
  */
-export const getAppleJwks = async (): Promise<Map<string, AppleJwk>> => {
+export const getAppleJwks = async (refreshOnMiss = false): Promise<Map<string, AppleJwk>> => {
   const now = Date.now()
-
-  if (cache && cache.expiresAt > now) {
+  if (pending) return pending
+  if (cache && cache.expiresAt > now && (!refreshOnMiss || now < nextRotationCheck)) {
     return cache.keysByKid
   }
+  if (refreshOnMiss) nextRotationCheck = now + ROTATION_COOLDOWN_MS
+  pending = fetchKeys(now)
+    .catch((_error: unknown) => {
+      // The transport error may contain request data. All waiters share this safe failure.
+      const error = new SigningKeyRequestError('Signing key request failed')
+      trackBondFailure({ bond: 'oauth-apple', operation: 'getJwks', error })
+      throw error
+    })
+    .finally(() => {
+      pending = undefined
+    })
+  return pending
+}
 
+/** Downloads the current signing keys and refreshes the cached expiry time. */
+async function fetchKeys(now: number): Promise<Map<string, AppleJwk>> {
   const { data } = await get<{ keys: AppleJwk[] }>(APPLE_JWKS_URL, {
     headers: { accept: `application/json` },
     timeout: 15_000,
@@ -62,6 +84,13 @@ export const getAppleJwks = async (): Promise<Map<string, AppleJwk>> => {
 
   const keysByKid = new Map<string, AppleJwk>()
 
+  if (!Array.isArray(data?.keys) || data.keys.length === 0) {
+    trackBondFailure({
+      bond: 'oauth-apple',
+      operation: 'getJwks',
+      error: new Error('Signing key response has no keys'),
+    })
+  }
   for (const key of data?.keys ?? []) {
     if (key.kid) {
       keysByKid.set(key.kid, key)

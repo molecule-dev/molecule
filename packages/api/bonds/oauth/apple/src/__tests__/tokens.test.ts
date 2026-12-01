@@ -1,4 +1,8 @@
-const { mockPost } = vi.hoisted(() => ({ mockPost: vi.fn() }))
+const { mockPost, mockFailure } = vi.hoisted(() => ({ mockPost: vi.fn(), mockFailure: vi.fn() }))
+vi.mock('@molecule/api-analytics', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  trackBondFailure: mockFailure,
+}))
 
 vi.mock('@molecule/api-http', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
@@ -42,6 +46,33 @@ beforeEach(() => {
 
 afterEach(() => {
   clearEnv()
+})
+
+it('redacts refresh credentials and excludes vendor text from failure telemetry', async () => {
+  setEnv()
+  mockPost.mockImplementationOnce(async (_url: string, body: string) => {
+    throw new Error('receipt=' + new URLSearchParams(body).get('client_secret') + ' token=rt')
+  })
+  await expect(refreshAccessToken('rt')).rejects.toThrow('receipt=[REDACTED] token=[REDACTED]')
+  expect(mockFailure).toHaveBeenCalledExactlyOnceWith({
+    bond: 'oauth-apple',
+    operation: 'refreshAccessToken',
+    error: expect.objectContaining({
+      name: 'OAuthTransportError',
+      message: 'Apple token request failed',
+    }),
+  })
+})
+
+it('reports a malformed successful token exchange separately', async () => {
+  setEnv()
+  mockPost.mockResolvedValueOnce({ data: { access_token: 'access' } })
+  await expect(exchangeCodeForTokens('authorization-code')).rejects.toThrow(/missing credentials/)
+  expect(mockFailure).toHaveBeenCalledExactlyOnceWith({
+    bond: 'oauth-apple',
+    operation: 'exchangeCodeForTokens',
+    error: expect.objectContaining({ name: 'OAuthResponseError' }),
+  })
 })
 
 describe('APPLE_TOKEN_URL', () => {
@@ -104,7 +135,7 @@ describe('exchangeCodeForTokens — happy path', () => {
   })
 
   it('includes code, client_id, grant_type=authorization_code, redirect_uri, and a non-empty client_secret', async () => {
-    mockPost.mockResolvedValue({ data: {} })
+    mockPost.mockResolvedValue({ data: { access_token: 'access', id_token: 'identity' } })
     process.env.APP_ORIGIN = 'https://app.test'
     await exchangeCodeForTokens('the-code')
 
@@ -118,7 +149,7 @@ describe('exchangeCodeForTokens — happy path', () => {
   })
 
   it('uses explicit redirectUri argument over APP_ORIGIN env', async () => {
-    mockPost.mockResolvedValue({ data: {} })
+    mockPost.mockResolvedValue({ data: { access_token: 'access', id_token: 'identity' } })
     process.env.APP_ORIGIN = 'https://app.test'
     await exchangeCodeForTokens('the-code', 'https://custom.test/cb')
 
@@ -128,7 +159,7 @@ describe('exchangeCodeForTokens — happy path', () => {
   })
 
   it('falls back to APP_ORIGIN when redirectUri omitted', async () => {
-    mockPost.mockResolvedValue({ data: {} })
+    mockPost.mockResolvedValue({ data: { access_token: 'access', id_token: 'identity' } })
     process.env.APP_ORIGIN = 'https://app.test'
     await exchangeCodeForTokens('c')
     const body = mockPost.mock.calls[0][1] as string
@@ -136,7 +167,7 @@ describe('exchangeCodeForTokens — happy path', () => {
   })
 
   it('falls back to empty redirect_uri when neither arg nor APP_ORIGIN set', async () => {
-    mockPost.mockResolvedValue({ data: {} })
+    mockPost.mockResolvedValue({ data: { access_token: 'access', id_token: 'identity' } })
     delete process.env.APP_ORIGIN
     await exchangeCodeForTokens('c')
     const body = mockPost.mock.calls[0][1] as string
@@ -157,7 +188,7 @@ describe('refreshAccessToken', () => {
   })
 
   it('POSTs grant_type=refresh_token + refresh_token body', async () => {
-    mockPost.mockResolvedValue({ data: {} })
+    mockPost.mockResolvedValue({ data: { access_token: 'access', id_token: 'identity' } })
     await refreshAccessToken('my-refresh-token')
 
     const body = mockPost.mock.calls[0][1] as string
@@ -169,7 +200,7 @@ describe('refreshAccessToken', () => {
   })
 
   it('does NOT include code or redirect_uri (refresh-flow specific)', async () => {
-    mockPost.mockResolvedValue({ data: {} })
+    mockPost.mockResolvedValue({ data: { access_token: 'access', id_token: 'identity' } })
     await refreshAccessToken('rt')
     const params = new URLSearchParams(mockPost.mock.calls[0][1] as string)
     expect(params.has('code')).toBe(false)
@@ -177,7 +208,7 @@ describe('refreshAccessToken', () => {
   })
 
   it('passes the same headers + timeout as exchangeCodeForTokens', async () => {
-    mockPost.mockResolvedValue({ data: {} })
+    mockPost.mockResolvedValue({ data: { access_token: 'access', id_token: 'identity' } })
     await refreshAccessToken('rt')
     expect(mockPost.mock.calls[0][2]).toMatchObject({
       headers: {

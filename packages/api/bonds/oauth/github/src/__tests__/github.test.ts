@@ -10,6 +10,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 const mockPost = vi.fn()
 const mockGet = vi.fn()
 const mockLoggerError = vi.fn()
+const mockFailure = vi.fn()
+vi.mock('@molecule/api-analytics', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  trackBondFailure: mockFailure,
+}))
 
 vi.mock('@molecule/api-http', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
@@ -107,6 +112,7 @@ describe('GitHub OAuth Provider', () => {
             accept: 'application/json',
             'content-type': 'application/x-www-form-urlencoded',
           },
+          redirect: 'error',
           timeout: 15000,
         },
       )
@@ -267,7 +273,7 @@ describe('GitHub OAuth Provider', () => {
       expect(result!.emailVerified).toBe(false)
     })
 
-    it('should handle user without id', async () => {
+    it('rejects a provider profile without a valid user ID', async () => {
       mockPost.mockResolvedValue({
         data: {
           access_token: 'test-access-token',
@@ -286,10 +292,68 @@ describe('GitHub OAuth Provider', () => {
 
       const { verify } = await import('../provider.js')
 
-      const result = await verify('test-auth-code')
+      await expect(verify('test-auth-code')).rejects.toThrow(/valid user ID/)
+      expect(mockFailure).toHaveBeenCalledExactlyOnceWith({
+        bond: 'oauth-github',
+        operation: 'getUserInfo',
+        error: expect.any(Error),
+      })
+    })
 
-      expect(result).not.toBeNull()
-      expect(result!.oauthId).toBe('')
+    it('reports an invalid bearer header before calling userinfo', async () => {
+      mockPost.mockResolvedValueOnce({ data: { access_token: 'invalid\nvalue' } })
+      const { verify } = await import('../provider.js')
+      await expect(verify('auth-code')).rejects.toThrow()
+      expect(mockGet).not.toHaveBeenCalled()
+      expect(mockFailure).toHaveBeenCalledExactlyOnceWith({
+        bond: 'oauth-github',
+        operation: 'exchangeCodeForTokens',
+        error: expect.any(Error),
+      })
+    })
+
+    it('redacts the bearer token and PKCE verifier on profile failure', async () => {
+      mockPost.mockResolvedValueOnce({ data: { access_token: 'access+token' } })
+      mockGet.mockRejectedValueOnce(new Error('header=access+token verifier=pkce%2Btest'))
+      const { verify } = await import('../provider.js')
+      await expect(verify('auth-code', 'pkce+test')).rejects.toThrow(
+        'header=[REDACTED] verifier=[REDACTED]',
+      )
+      expect(mockFailure).toHaveBeenCalledExactlyOnceWith({
+        bond: 'oauth-github',
+        operation: 'getUserInfo',
+        error: expect.objectContaining({
+          name: 'OAuthTransportError',
+          message: 'OAuth provider request failed',
+        }),
+      })
+    })
+
+    it('reports a rejected token response before returning null', async () => {
+      mockPost.mockResolvedValueOnce({ data: {} })
+      const { verify } = await import('../provider.js')
+      await expect(verify('auth-code')).resolves.toBeNull()
+      expect(mockFailure).toHaveBeenCalledExactlyOnceWith({
+        bond: 'oauth-github',
+        operation: 'exchangeCodeForTokens',
+        error: expect.any(Error),
+      })
+    })
+
+    it('distinguishes a rejected code, a malformed response and a transport failure', async () => {
+      const { verify } = await import('../provider.js')
+      mockPost
+        .mockResolvedValueOnce({ data: { error: 'bad_verification_code' } })
+        .mockResolvedValueOnce({ data: {} })
+        .mockRejectedValueOnce(new Error('private vendor text'))
+      await expect(verify('auth-code')).resolves.toBeNull()
+      await expect(verify('auth-code')).resolves.toBeNull()
+      await expect(verify('auth-code')).rejects.toThrow()
+      expect(mockFailure.mock.calls.map(([event]) => [event.operation, event.error.name])).toEqual([
+        ['exchangeCodeForTokens', 'OAuthGrantRejected'],
+        ['exchangeCodeForTokens', 'OAuthResponseError'],
+        ['exchangeCodeForTokens', 'OAuthTransportError'],
+      ])
     })
 
     it('should handle token exchange failure', async () => {
@@ -475,6 +539,17 @@ describe('GitHub OAuth Provider', () => {
   })
 
   describe('getAuthorizeUrl', () => {
+    it('requires a nonempty state', async () => {
+      const { getAuthorizeUrl } = await import('../provider.js')
+      expect(() => getAuthorizeUrl({ state: ' ' })).toThrow(/state/)
+    })
+
+    it('rejects a non-HTTP authorize endpoint', async () => {
+      process.env.OAUTH_GITHUB_AUTHORIZE_URL = 'file:///oauth'
+      const { getAuthorizeUrl } = await import('../provider.js')
+      expect(() => getAuthorizeUrl({ state: 'valid-state' })).toThrow(/endpoint/)
+    })
+
     it('builds the GitHub authorize URL with client_id, state, redirect_uri, scopes, and PKCE', async () => {
       const { getAuthorizeUrl } = await import('../provider.js')
 
@@ -572,6 +647,13 @@ describe('GitHub OAuth Provider', () => {
       expect(r?.emailVerified).toBe(true)
     })
 
+    it('requires a boolean verified flag from the email endpoint', async () => {
+      expect(
+        (await wire([{ email: 'user@example.com', primary: true, verified: 'false' }]))
+          ?.emailVerified,
+      ).toBe(false)
+    })
+
     it('returns NO email when nothing anywhere is verified', async () => {
       const r = await wire([{ email: 'x@example.com', primary: true, verified: false }])
       expect(r).toBeTruthy()
@@ -592,6 +674,11 @@ describe('GitHub OAuth Provider', () => {
       })
       const { verify } = await import('../provider.js')
       const r = await verify('c')
+      expect(mockFailure).toHaveBeenCalledExactlyOnceWith({
+        bond: 'oauth-github',
+        operation: 'getEmails',
+        error: expect.any(Error),
+      })
       expect(r?.email).toBe('public@example.com')
       expect(r?.emailVerified).toBe(true) // public profile emails are verified by construction
     })

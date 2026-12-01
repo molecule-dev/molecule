@@ -15,6 +15,11 @@ import jwt from 'jsonwebtoken'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mockGet = vi.fn()
+const mockFailure = vi.fn()
+vi.mock('@molecule/api-analytics', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  trackBondFailure: mockFailure,
+}))
 const mockPost = vi.fn()
 const mockLoggerError = vi.fn()
 const mockLoggerWarn = vi.fn()
@@ -167,6 +172,11 @@ describe('Apple OAuth Provider', () => {
   })
 
   describe('getAuthorizeUrl (OAuthAuthorizeUrlBuilder contract)', () => {
+    it('requires a nonempty state', async () => {
+      const { getAuthorizeUrl } = await import('../authorize.js')
+      expect(() => getAuthorizeUrl({ state: ' ' })).toThrow(/state/)
+    })
+
     it('builds the Apple authorize URL with client_id, redirect_uri, code + form_post, scope, and state', async () => {
       const { getAuthorizeUrl } = await import('../authorize.js')
 
@@ -467,6 +477,72 @@ describe('Apple OAuth Provider', () => {
       await expect(verifyIdToken(idToken)).rejects.toThrow()
     })
 
+    it('limits repeated key misses and joins concurrent lookups', async () => {
+      mockGet.mockResolvedValue({ data: { keys: [{ ...RSA_PUBLIC_JWK, kid: 'old-key' }] } })
+      const { verifyIdToken } = await import('../verify-id-token.js')
+      const token = signAppleIdToken()
+      await Promise.all([1, 2, 3].map(() => expect(verifyIdToken(token)).rejects.toThrow(/JWKS/)))
+      await expect(verifyIdToken(token)).rejects.toThrow(/JWKS/)
+      expect(mockGet).toHaveBeenCalledTimes(2)
+    })
+
+    it('requires an expiration and a nonempty string subject', async () => {
+      mockJwksOk()
+      const withoutExp = jwt.sign(
+        { iss: 'https://appleid.apple.com', aud: CLIENT_ID, sub: 'user' },
+        RSA_PRIVATE_PEM,
+        { algorithm: 'RS256', keyid: APPLE_KID },
+      )
+      const { verifyIdToken } = await import('../verify-id-token.js')
+      await expect(verifyIdToken(withoutExp)).rejects.toThrow(/expiration/)
+      await expect(verifyIdToken(signAppleIdToken({ sub: 1 }))).rejects.toThrow(/sub/)
+      expect(mockFailure).toHaveBeenCalledWith({
+        bond: 'oauth-apple',
+        operation: 'verifyIdToken',
+        error: expect.any(Error),
+      })
+    })
+
+    it('rejects a JWKS key designated for encryption', async () => {
+      mockGet.mockResolvedValueOnce({
+        data: { keys: [{ ...RSA_PUBLIC_JWK, kid: APPLE_KID, use: 'enc' }] },
+      })
+      const { verifyIdToken } = await import('../verify-id-token.js')
+      await expect(verifyIdToken(signAppleIdToken())).rejects.toThrow(/signing key/)
+    })
+
+    it('shares one sanitized signing-key failure across concurrent callers', async () => {
+      let failRequest!: (error: Error) => void
+      mockGet.mockReturnValueOnce(
+        new Promise((_resolve, reject) => {
+          failRequest = reject
+        }),
+      )
+      const { verifyIdToken } = await import('../verify-id-token.js')
+      const token = signAppleIdToken()
+      const requests = Promise.allSettled([verifyIdToken(token), verifyIdToken(token)])
+      failRequest(new Error('private vendor response'))
+      const results = await requests
+      expect(results).toEqual([
+        {
+          status: 'rejected',
+          reason: expect.objectContaining({ message: 'Signing key request failed' }),
+        },
+        {
+          status: 'rejected',
+          reason: expect.objectContaining({ message: 'Signing key request failed' }),
+        },
+      ])
+      if (results[0].status !== 'rejected' || results[1].status !== 'rejected')
+        throw new Error('Expected rejections')
+      expect(results[0].reason).toBe(results[1].reason)
+      expect(mockFailure).toHaveBeenCalledExactlyOnceWith({
+        bond: 'oauth-apple',
+        operation: 'getJwks',
+        error: expect.any(Error),
+      })
+    })
+
     it('rejects expired tokens', async () => {
       mockJwksOk()
       const past = Math.floor(Date.now() / 1000) - 3600
@@ -644,6 +720,11 @@ describe('Apple OAuth Provider', () => {
       // A rejected code is a warn, not an error — logger.error would page
       // operators for what is a client-side (or attacker-side) mistake.
       expect(mockLoggerError).not.toHaveBeenCalled()
+      expect(mockFailure).toHaveBeenCalledExactlyOnceWith({
+        bond: 'oauth-apple',
+        operation: 'exchangeCodeForTokens',
+        error: expect.objectContaining({ name: 'OAuthGrantRejected' }),
+      })
       expect(mockLoggerWarn).toHaveBeenCalledWith('Apple OAuth code exchange rejected', {
         error: 'invalid_grant',
       })

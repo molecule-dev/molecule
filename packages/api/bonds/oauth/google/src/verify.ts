@@ -7,8 +7,11 @@
 // Side-effect import: registers this bond's secret definitions so the
 // runtime registry is populated even when verify.js is imported directly
 // (not through the package barrel).
+import { validateHeaderValue } from 'node:http'
+
 import './secrets.js'
 
+import { trackBondFailure } from '@molecule/api-analytics'
 import { getLogger } from '@molecule/api-bond'
 import type { HttpError } from '@molecule/api-http'
 import { get, post } from '@molecule/api-http'
@@ -30,25 +33,18 @@ export const serverName = `google` as const
  * @returns A sanitized error suitable for logging or surfacing.
  */
 const sanitizeError = (error: unknown, secrets: Array<string | undefined>): Error => {
-  // Only redact strings of meaningful length — short values would otherwise
-  // scrub legitimate prose out of the message.
-  const MIN_SECRET_LEN = 8
-  const filtered = secrets.filter(
-    (s): s is string => typeof s === 'string' && s.length >= MIN_SECRET_LEN,
-  )
-  const redact = (input: string): string => {
-    let out = input
-    for (const secret of filtered) {
-      while (out.includes(secret)) {
-        out = out.replace(secret, '[REDACTED]')
-      }
-    }
-    return out
+  const message = error instanceof Error ? error.message : String(error)
+  const values = new Set<string>()
+  for (const secret of secrets) {
+    if (typeof secret !== 'string' || !secret) continue
+    values.add(secret)
+    values.add(new URLSearchParams({ v: secret }).toString().slice(2))
   }
-
-  const baseMessage = error instanceof Error ? error.message : String(error)
-  const sanitized = new Error(redact(baseMessage))
-  sanitized.name = error instanceof Error ? error.name : 'Error'
+  const ordered = [...values].sort((a, b) => b.length - a.length)
+  const marker = ordered.some((value) => '[REDACTED]'.includes(value)) ? '' : '[REDACTED]'
+  let redacted = message
+  for (const value of ordered) redacted = redacted.replaceAll(value, marker)
+  const sanitized = new Error(redacted)
   if (error && typeof error === 'object') {
     const maybeResponse = (error as { response?: { status?: number } }).response
     if (maybeResponse && typeof maybeResponse.status === 'number') {
@@ -103,6 +99,9 @@ export const verify: OAuthVerifier = async (
   codeVerifier?: string,
   redirectUri?: string,
 ) => {
+  let operation = 'exchangeCodeForTokens'
+  let failureName = 'OAuthTransportError'
+  let token: string | undefined
   try {
     const tokenUrl = process.env.OAUTH_GOOGLE_TOKEN_URL || DEFAULT_TOKEN_URL
     const userUrl = process.env.OAUTH_GOOGLE_USER_URL || DEFAULT_USER_URL
@@ -123,10 +122,12 @@ export const verify: OAuthVerifier = async (
         accept: `application/json`,
         'content-type': `application/x-www-form-urlencoded`,
       },
+      redirect: 'error',
       timeout: 15_000,
     })
 
-    const token = response.data.access_token
+    failureName = 'OAuthResponseError'
+    token = response.data.access_token
 
     // Defensive: a 2xx token response with no `access_token` means the
     // exchange did not actually succeed (e.g. a proxy or mock responding 200
@@ -134,12 +135,19 @@ export const verify: OAuthVerifier = async (
     // return `null` — never call the userinfo endpoint with `Bearer
     // undefined` and surface Google's 401 as a misleading 500.
     if (!token) {
-      const exchangeError = (response.data as { error?: string }).error
-      logger.warn('Google OAuth token response had no access_token', {
-        error: exchangeError ?? 'no access_token in token response',
+      const code = (response.data as { error?: string }).error
+      const failure = Object.assign(new Error('Token response contained no access token'), {
+        name: code === 'invalid_grant' ? 'OAuthGrantRejected' : 'OAuthResponseError',
       })
+      trackBondFailure({ bond: 'oauth-google', operation, error: failure })
+      logger.warn('Google OAuth token response had no access_token')
       return null
     }
+
+    if (typeof token !== 'string') throw new Error('Invalid OAuth access token')
+    validateHeaderValue('authorization', `Bearer ${token}`)
+    operation = 'getUserInfo'
+    failureName = 'OAuthTransportError'
 
     const { data: oauthData } = await get<Record<string, unknown>>(userUrl, {
       headers: {
@@ -148,6 +156,12 @@ export const verify: OAuthVerifier = async (
       },
       timeout: 15_000,
     })
+
+    failureName = 'OAuthResponseError'
+    const id = Object.hasOwn(oauthData, 'sub') ? oauthData.sub : undefined
+    if (!(typeof id === 'string' && id.trim())) {
+      throw new Error('Google profile has no valid user ID')
+    }
 
     const email = (oauthData.email as string) || undefined
 
@@ -174,7 +188,7 @@ export const verify: OAuthVerifier = async (
       email,
       emailVerified,
       oauthServer: serverName,
-      oauthId: oauthData.sub ? String(oauthData.sub) : ``,
+      oauthId: String(id),
       oauthData,
     }
   } catch (error) {
@@ -188,14 +202,32 @@ export const verify: OAuthVerifier = async (
     const rejection =
       error && typeof error === 'object' ? (error as Partial<HttpError>).response : undefined
     if (
+      operation === 'exchangeCodeForTokens' &&
       rejection?.status === 400 &&
       (rejection.data as { error?: string } | null)?.error === 'invalid_grant'
     ) {
+      trackBondFailure({
+        bond: 'oauth-google',
+        operation,
+        error: Object.assign(new Error('Authorization code rejected'), {
+          name: 'OAuthGrantRejected',
+        }),
+      })
       logger.warn('Google OAuth code exchange rejected', { error: 'invalid_grant' })
       return null
     }
 
-    const safe = sanitizeError(error, [process.env.OAUTH_GOOGLE_CLIENT_SECRET, code])
+    const safe = sanitizeError(error, [
+      process.env.OAUTH_GOOGLE_CLIENT_SECRET,
+      code,
+      codeVerifier,
+      token,
+    ])
+    trackBondFailure({
+      bond: 'oauth-google',
+      operation,
+      error: Object.assign(new Error('OAuth provider request failed'), { name: failureName }),
+    })
     logger.error('Google OAuth verify error:', safe.message)
     throw safe
   }

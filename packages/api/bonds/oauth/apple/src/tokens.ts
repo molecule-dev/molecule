@@ -10,9 +10,11 @@
 // (not through the package barrel).
 import './secrets.js'
 
+import { trackBondFailure } from '@molecule/api-analytics'
 import { post } from '@molecule/api-http'
 
 import { createAppleClientSecret } from './client-secret.js'
+import { sanitizeError } from './error.js'
 import type { AppleTokenResponse } from './types.js'
 
 /** Apple token endpoint. */
@@ -36,6 +38,50 @@ const buildClientSecret = (): string =>
     privateKey: requireEnv(`OAUTH_APPLE_PRIVATE_KEY`),
   })
 
+/** Exchanges a grant at Apple's token endpoint and removes credentials from errors. */
+async function requestTokens(
+  operation: 'exchangeCodeForTokens' | 'refreshAccessToken',
+  grant: Record<string, string>,
+): Promise<AppleTokenResponse> {
+  const credentials: string[] = []
+  let failureName = 'OAuthConfigurationError'
+  try {
+    const clientId = requireEnv('OAUTH_APPLE_CLIENT_ID')
+    const clientSecret = buildClientSecret()
+    credentials.push(clientSecret, grant.code ?? grant.refresh_token)
+    const body = new URLSearchParams({ client_id: clientId, client_secret: clientSecret, ...grant })
+    failureName = 'OAuthTransportError'
+    const { data } = await post<AppleTokenResponse>(APPLE_TOKEN_URL, body.toString(), {
+      headers: { accept: 'application/json', 'content-type': 'application/x-www-form-urlencoded' },
+      redirect: 'error',
+      timeout: 15_000,
+    })
+    failureName = 'OAuthResponseError'
+    if (
+      typeof data?.access_token !== 'string' ||
+      !data.access_token ||
+      (operation === 'exchangeCodeForTokens' &&
+        (typeof data.id_token !== 'string' || !data.id_token))
+    ) {
+      throw new Error('Apple token response is missing credentials')
+    }
+    return data
+  } catch (error) {
+    const safe = sanitizeError(error, credentials)
+    const response = (error as { response?: { status?: number; data?: { error?: string } } } | null)
+      ?.response
+    const rejected = response?.status === 400 && response.data?.error === 'invalid_grant'
+    const diagnostic = new Error('Apple token request failed')
+    diagnostic.name = rejected ? 'OAuthGrantRejected' : failureName
+    trackBondFailure({ bond: 'oauth-apple', operation, error: diagnostic })
+    if (operation === 'exchangeCodeForTokens' && rejected) {
+      // Preserve the typed rejection for verify without carrying the HTTP request or token body.
+      throw Object.assign(safe, { response: { status: 400, data: { error: 'invalid_grant' } } })
+    }
+    throw safe
+  }
+}
+
 /**
  * Exchanges an authorization code for Apple-issued tokens.
  *
@@ -47,26 +93,11 @@ export const exchangeCodeForTokens = async (
   code: string,
   redirectUri?: string,
 ): Promise<AppleTokenResponse> => {
-  const clientId = requireEnv(`OAUTH_APPLE_CLIENT_ID`)
-  const clientSecret = buildClientSecret()
-
-  const body = new URLSearchParams({
-    client_id: clientId,
-    client_secret: clientSecret,
+  return requestTokens('exchangeCodeForTokens', {
     code,
-    grant_type: `authorization_code`,
-    redirect_uri: redirectUri || process.env.APP_ORIGIN || ``,
+    grant_type: 'authorization_code',
+    redirect_uri: redirectUri || process.env.APP_ORIGIN || '',
   })
-
-  const { data } = await post<AppleTokenResponse>(APPLE_TOKEN_URL, body.toString(), {
-    headers: {
-      accept: `application/json`,
-      'content-type': `application/x-www-form-urlencoded`,
-    },
-    timeout: 15_000,
-  })
-
-  return data
 }
 
 /**
@@ -76,23 +107,8 @@ export const exchangeCodeForTokens = async (
  * @returns The token-refresh response.
  */
 export const refreshAccessToken = async (refreshToken: string): Promise<AppleTokenResponse> => {
-  const clientId = requireEnv(`OAUTH_APPLE_CLIENT_ID`)
-  const clientSecret = buildClientSecret()
-
-  const body = new URLSearchParams({
-    client_id: clientId,
-    client_secret: clientSecret,
-    grant_type: `refresh_token`,
+  return requestTokens('refreshAccessToken', {
+    grant_type: 'refresh_token',
     refresh_token: refreshToken,
   })
-
-  const { data } = await post<AppleTokenResponse>(APPLE_TOKEN_URL, body.toString(), {
-    headers: {
-      accept: `application/json`,
-      'content-type': `application/x-www-form-urlencoded`,
-    },
-    timeout: 15_000,
-  })
-
-  return data
 }

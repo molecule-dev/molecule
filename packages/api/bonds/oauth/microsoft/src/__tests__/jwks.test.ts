@@ -12,6 +12,11 @@ import { createSign, generateKeyPairSync, type KeyObject } from 'node:crypto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mockGet = vi.fn()
+const mockFailure = vi.fn()
+vi.mock('@molecule/api-analytics', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  trackBondFailure: mockFailure,
+}))
 
 vi.mock('@molecule/api-http', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
@@ -72,6 +77,7 @@ const jwkFor = (key: KeyObject, kid: string): Record<string, string> => {
     e: jwk.e!,
     alg: 'RS256',
     use: 'sig',
+    issuer: 'https://login.microsoftonline.com/{tenantid}/v2.0',
   }
 }
 
@@ -96,7 +102,8 @@ const signRs256 = ({ privateKey, kid, payload, alg = 'RS256' }: SignTokenOptions
 describe('JWKS cache + ID-token verification', () => {
   const tenant = 'common'
   const audience = 'test-ms-client-id'
-  const validIss = `https://login.microsoftonline.com/${tenant}/v2.0`
+  const directory = '11111111-2222-3333-4444-555555555555'
+  const validIss = `https://login.microsoftonline.com/${directory}/v2.0`
   const nowSec = 1_700_000_000
 
   it('verifies a well-formed RS256 token signed with a known JWK', async () => {
@@ -116,7 +123,7 @@ describe('JWKS cache + ID-token verification', () => {
         iat: nowSec - 60,
         email: 'alice@contoso.com',
         name: 'Alice',
-        tid: tenant,
+        tid: directory,
       },
     })
     const claims = await verifyMicrosoftIdToken(
@@ -145,6 +152,29 @@ describe('JWKS cache + ID-token verification', () => {
     expect(mockGet).toHaveBeenCalledTimes(2)
   })
 
+  it('bounds the number of cached tenant directories', async () => {
+    mockGet.mockResolvedValue({ data: { keys: [jwkFor(keyA.publicKey, 'kid-A')] } })
+    const { getJwks } = await import('../jwks.js')
+    await getJwks('first-tenant')
+    for (let i = 0; i < 256; i++) await getJwks(String(i))
+    await getJwks('255')
+    expect(mockGet).toHaveBeenCalledTimes(257)
+    await getJwks('first-tenant')
+    expect(mockGet).toHaveBeenCalledTimes(258)
+  })
+
+  it('coalesces requests and limits rotation checks per tenant', async () => {
+    mockGet.mockResolvedValue({ data: { keys: [jwkFor(keyA.publicKey, 'kid-A')] } })
+    const { getJwks } = await import('../jwks.js')
+    await Promise.all([getJwks(tenant), getJwks(tenant)])
+    await Promise.all([
+      getJwks(tenant, { refreshOnMiss: true }),
+      getJwks(tenant, { refreshOnMiss: true }),
+    ])
+    await getJwks(tenant, { refreshOnMiss: true })
+    expect(mockGet).toHaveBeenCalledTimes(2)
+  })
+
   it('refreshes JWKS when the kid is unknown', async () => {
     // First fetch returns a stale set; second (forced) fetch returns the
     // real key.
@@ -164,6 +194,7 @@ describe('JWKS cache + ID-token verification', () => {
         iss: validIss,
         aud: audience,
         sub: 'oid-2',
+        tid: directory,
         exp: nowSec + 600,
         iat: nowSec - 60,
       },
@@ -224,6 +255,49 @@ describe('JWKS cache + ID-token verification', () => {
     await expect(
       verifyMicrosoftIdToken(token, { tenantId: tenant, audience }, { now: () => nowSec }),
     ).rejects.toThrow(/expired/i)
+  })
+
+  it.each([
+    { nbf: nowSec + 1, use: 'sig', issuer: validIss, reason: /not yet active/ },
+    { nbf: nowSec - 1, use: 'enc', issuer: validIss, reason: /signature/ },
+    { nbf: nowSec - 1, use: 'sig', issuer: validIss + '/other', reason: /key issuer/ },
+  ])('checks key usage, key issuer and activation time', async ({ nbf, use, issuer, reason }) => {
+    mockGet.mockResolvedValueOnce({
+      data: { keys: [{ ...jwkFor(keyA.publicKey, 'kid-A'), use, issuer }] },
+    })
+    const { verifyMicrosoftIdToken } = await import('../jwks.js')
+    const token = signRs256({
+      privateKey: keyA.privateKey,
+      kid: 'kid-A',
+      payload: {
+        iss: validIss,
+        aud: audience,
+        tid: directory,
+        sub: 'user',
+        iat: nowSec - 60,
+        nbf,
+        exp: nowSec + 600,
+      },
+    })
+    await expect(
+      verifyMicrosoftIdToken(token, { tenantId: tenant, audience }, { now: () => nowSec }),
+    ).rejects.toThrow(reason)
+    expect(mockFailure).toHaveBeenCalledExactlyOnceWith({
+      bond: 'oauth-microsoft',
+      operation: 'verifyIdToken',
+      error: expect.any(Error),
+    })
+  })
+
+  it('restricts personal and organizational authorities to eligible directories', async () => {
+    const { allowedIssuers } = await import('../jwks.js')
+    const personal = '9188040d-6c67-4c5b-b112-36a304b66dad'
+    expect(allowedIssuers('common', 'common')).toEqual([])
+    expect(allowedIssuers('organizations', personal)).toEqual([])
+    expect(allowedIssuers('consumers', directory)).toEqual([])
+    expect(allowedIssuers('consumers', personal)).toContain(
+      `https://login.microsoftonline.com/${personal}/v2.0`,
+    )
   })
 
   it('rejects a token with the wrong audience', async () => {
@@ -424,6 +498,11 @@ describe('JWKS cache + ID-token verification', () => {
     const { getJwks, clearJwksCache } = await import('../jwks.js')
     clearJwksCache()
     await expect(getJwks(tenant)).resolves.toEqual([])
+    expect(mockFailure).toHaveBeenCalledExactlyOnceWith({
+      bond: 'oauth-microsoft',
+      operation: 'getJwks',
+      error: expect.any(Error),
+    })
   })
 
   it('rejects a token missing the kid header', async () => {

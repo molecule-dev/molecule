@@ -7,8 +7,11 @@
 // Side-effect import: registers this bond's secret definitions so the
 // runtime registry is populated even when provider.js is imported directly
 // (not through the package barrel).
+import { validateHeaderValue } from 'node:http'
+
 import './secrets.js'
 
+import { trackBondFailure } from '@molecule/api-analytics'
 import { getLogger } from '@molecule/api-bond'
 import { get, post } from '@molecule/api-http'
 import type { OAuthAuthorizeUrlBuilder, OAuthVerifier } from '@molecule/api-oauth'
@@ -63,28 +66,19 @@ export const resolveConfig = (
  * @param secrets - Sensitive strings to redact.
  * @returns A sanitized error suitable for logging or surfacing.
  */
-export const sanitizeError = (error: unknown, secrets: string[]): Error => {
-  // Only redact strings of meaningful length — short tokens like
-  // single-char test fixtures would otherwise scrub legitimate prose.
-  const MIN_SECRET_LEN = 8
-  const filtered = secrets.filter(
-    (s): s is string => typeof s === 'string' && s.length >= MIN_SECRET_LEN,
-  )
-  const redact = (input: string): string => {
-    let out = input
-    for (const secret of filtered) {
-      while (out.includes(secret)) {
-        out = out.replace(secret, '[REDACTED]')
-      }
-    }
-    return out
+export const sanitizeError = (error: unknown, secrets: Array<string | undefined>): Error => {
+  const message = error instanceof Error ? error.message : String(error)
+  const values = new Set<string>()
+  for (const secret of secrets) {
+    if (!secret) continue
+    values.add(secret)
+    values.add(new URLSearchParams({ v: secret }).toString().slice(2))
   }
-
-  const baseMessage = error instanceof Error ? error.message : String(error)
-  const sanitized = new Error(redact(baseMessage))
-  sanitized.name = error instanceof Error ? error.name : 'Error'
-  // Carry over response status code only — never the body, which may
-  // echo the secret.
+  const ordered = [...values].sort((a, b) => b.length - a.length)
+  const marker = ordered.some((value) => '[REDACTED]'.includes(value)) ? '' : '[REDACTED]'
+  let redacted = message
+  for (const value of ordered) redacted = redacted.replaceAll(value, marker)
+  const sanitized = new Error(redacted)
   if (error && typeof error === 'object') {
     const maybeResponse = (error as { response?: { status?: number } }).response
     if (maybeResponse && typeof maybeResponse.status === 'number') {
@@ -138,6 +132,19 @@ const isInvalidGrantRejection = (error: unknown): boolean => {
   return (response.data as { error?: string } | undefined)?.error === 'invalid_grant'
 }
 
+/** The identity provider returned an unusable token or account profile. */
+class InvalidOAuthResponse extends Error {}
+
+const reportRequestFailure = (operation: string, error: unknown): void => {
+  const diagnostic = new Error('Microsoft OAuth request failed')
+  if (operation !== 'getUserInfo' && isInvalidGrantRejection(error))
+    diagnostic.name = 'OAuthGrantRejected'
+  else
+    diagnostic.name =
+      error instanceof InvalidOAuthResponse ? 'OAuthResponseError' : 'OAuthTransportError'
+  trackBondFailure({ bond: 'oauth-microsoft', operation, error: diagnostic })
+}
+
 const formEncode = (record: Record<string, string | undefined>): string => {
   const params = new URLSearchParams()
   for (const [key, value] of Object.entries(record)) {
@@ -158,8 +165,8 @@ interface MicrosoftTokenResponse {
 }
 
 const normalizeTokenResponse = (data: MicrosoftTokenResponse): MicrosoftTokenSet => {
-  if (!data.access_token) {
-    throw new Error('Microsoft OAuth token response missing access_token')
+  if (typeof data?.access_token !== 'string' || !data.access_token) {
+    throw new InvalidOAuthResponse('Microsoft OAuth token response missing access_token')
   }
   return {
     accessToken: data.access_token,
@@ -181,7 +188,10 @@ interface MicrosoftGraphMeResponse {
 }
 
 const normalizeGraphMe = (data: MicrosoftGraphMeResponse): OAuthUserInfo => {
-  const id = data.id ? String(data.id) : ''
+  const id = data?.id
+  if (typeof id !== 'string' || !id.trim() || !Object.hasOwn(data, 'id')) {
+    throw new InvalidOAuthResponse('Microsoft profile has no valid user ID')
+  }
   const email = data.mail || data.userPrincipalName || undefined
   const name =
     data.displayName || [data.givenName, data.surname].filter(Boolean).join(' ').trim() || undefined
@@ -207,6 +217,7 @@ export const createMicrosoftProvider = (overrides?: MicrosoftOAuthConfig): OAuth
     serverName,
 
     getAuthorizationUrl({ state, redirectUri, scope }) {
+      if (typeof state !== 'string' || !state.trim()) throw new Error('OAuth state is required')
       const cfg = resolveConfig(overrides)
       const params = new URLSearchParams({
         client_id: cfg.clientId,
@@ -239,11 +250,13 @@ export const createMicrosoftProvider = (overrides?: MicrosoftOAuthConfig): OAuth
             accept: 'application/json',
             'content-type': 'application/x-www-form-urlencoded',
           },
+          redirect: 'error',
           timeout: 15_000,
         })
         return normalizeTokenResponse(response.data)
       } catch (error) {
-        const safe = sanitizeError(error, [cfg.clientSecret, code])
+        const safe = sanitizeError(error, [cfg.clientSecret, code, codeVerifier])
+        reportRequestFailure('exchangeCodeForTokens', error)
         if (isInvalidGrantRejection(error)) {
           // Microsoft AFFIRMATIVELY rejected the code/verifier (HTTP 400
           // invalid_grant: expired/redeemed code, PKCE mismatch). A client
@@ -260,6 +273,7 @@ export const createMicrosoftProvider = (overrides?: MicrosoftOAuthConfig): OAuth
     async getUserInfo(accessToken) {
       const cfg = resolveConfig(overrides)
       try {
+        validateHeaderValue('authorization', `Bearer ${accessToken}`)
         const { data } = await get<MicrosoftGraphMeResponse>(GRAPH_ME_URL, {
           headers: {
             accept: 'application/json',
@@ -270,6 +284,7 @@ export const createMicrosoftProvider = (overrides?: MicrosoftOAuthConfig): OAuth
         return normalizeGraphMe(data)
       } catch (error) {
         const safe = sanitizeError(error, [cfg.clientSecret, accessToken])
+        reportRequestFailure('getUserInfo', error)
         logger.error('Microsoft Graph /me error:', safe.message)
         throw safe
       }
@@ -289,11 +304,13 @@ export const createMicrosoftProvider = (overrides?: MicrosoftOAuthConfig): OAuth
             accept: 'application/json',
             'content-type': 'application/x-www-form-urlencoded',
           },
+          redirect: 'error',
           timeout: 15_000,
         })
         return normalizeTokenResponse(response.data)
       } catch (error) {
         const safe = sanitizeError(error, [cfg.clientSecret, refreshToken])
+        reportRequestFailure('refreshAccessToken', error)
         logger.error('Microsoft OAuth refresh error:', safe.message)
         throw safe
       }
@@ -307,7 +324,7 @@ export const createMicrosoftProvider = (overrides?: MicrosoftOAuthConfig): OAuth
           audience: cfg.clientId,
         })
       } catch (error) {
-        const safe = sanitizeError(error, [cfg.clientSecret])
+        const safe = sanitizeError(error, [cfg.clientSecret, idToken])
         logger.error('Microsoft ID token verify error:', safe.message)
         throw safe
       }
@@ -357,6 +374,7 @@ export const getAuthorizeUrl: OAuthAuthorizeUrlBuilder = ({
   if (!cfg.clientId) {
     return null
   }
+  if (typeof state !== 'string' || !state.trim()) throw new Error('OAuth state is required')
   const url = new URL(authorizeEndpointFor(cfg.tenantId))
   url.searchParams.set('client_id', cfg.clientId)
   url.searchParams.set('response_type', 'code')
@@ -426,7 +444,7 @@ export const verify: OAuthVerifier = async (
     // ownership, so report unverified — the conservative, safe default.
     emailVerified: false,
     oauthServer: serverName,
-    oauthId: userInfo.id || '',
+    oauthId: userInfo.id,
     oauthData,
   }
 }

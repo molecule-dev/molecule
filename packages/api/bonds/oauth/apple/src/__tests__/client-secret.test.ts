@@ -86,6 +86,12 @@ describe('createAppleClientSecret — input validation', () => {
     ).toThrow(/lifetimeSeconds must be > 0/)
   })
 
+  it.each([NaN, 0.5])('rejects an invalid lifetime of %s', (lifetimeSeconds) => {
+    expect(() => createAppleClientSecret({ ...VALID_INPUT(pem), lifetimeSeconds })).toThrow(
+      /lifetimeSeconds/,
+    )
+  })
+
   it('accepts lifetime at exactly the max', () => {
     expect(() =>
       createAppleClientSecret({

@@ -11,6 +11,7 @@
 
 import { createPublicKey, createVerify } from 'node:crypto'
 
+import { trackBondFailure } from '@molecule/api-analytics'
 import { get } from '@molecule/api-http'
 
 import type { MicrosoftIdTokenClaims } from './types.js'
@@ -26,6 +27,7 @@ export interface JsonWebKey {
   e: string
   alg?: string
   x5c?: string[]
+  issuer?: string
 }
 
 /**
@@ -36,11 +38,18 @@ export interface JwksResponse {
 }
 
 interface CacheEntry {
-  fetchedAt: number
+  expiresAt: number
+  nextRotationCheck: number
   keys: JsonWebKey[]
+  pending?: Promise<JsonWebKey[]>
 }
 
+/** A key request already reported at the JWKS endpoint. */
+class SigningKeyRequestError extends Error {}
+
 const ONE_HOUR_MS = 60 * 60 * 1000
+const MAX_CACHED_TENANTS = 256
+const ROTATION_COOLDOWN_MS = 30_000
 
 const cache = new Map<string, CacheEntry>()
 
@@ -64,24 +73,60 @@ export const jwksUrlFor = (tenantId: string): string =>
  */
 export const getJwks = async (
   tenantId: string,
-  options: { force?: boolean; now?: () => number } = {},
+  options: { force?: boolean; refreshOnMiss?: boolean; now?: () => number } = {},
 ): Promise<JsonWebKey[]> => {
   const now = options.now ? options.now() : Date.now()
   const url = jwksUrlFor(tenantId)
-  const cached = cache.get(url)
-
-  if (!options.force && cached && now - cached.fetchedAt < ONE_HOUR_MS) {
-    return cached.keys
+  let entry = cache.get(url)
+  if (!entry) {
+    if (cache.size >= MAX_CACHED_TENANTS) {
+      const oldest = cache.keys().next().value
+      if (oldest !== undefined) cache.delete(oldest)
+    }
+    entry = { expiresAt: 0, nextRotationCheck: 0, keys: [] }
+    cache.set(url, entry)
   }
+  if (entry.pending) return entry.pending
+  if (
+    !options.force &&
+    now < entry.expiresAt &&
+    (!options.refreshOnMiss || now < entry.nextRotationCheck)
+  ) {
+    return entry.keys
+  }
+  if (options.refreshOnMiss) entry.nextRotationCheck = now + ROTATION_COOLDOWN_MS
+  entry.pending = fetchKeys(url)
+  try {
+    entry.keys = await entry.pending
+    entry.expiresAt = now + ONE_HOUR_MS
+    return entry.keys
+  } finally {
+    delete entry.pending
+  }
+}
 
-  const { data } = await get<JwksResponse>(url, {
-    headers: { accept: `application/json` },
-    timeout: 15_000,
-  })
-
-  const keys = Array.isArray(data?.keys) ? data.keys : []
-  cache.set(url, { fetchedAt: now, keys })
-  return keys
+/** Fetches the public keys for a single tenant and reports transport failures. */
+async function fetchKeys(url: string): Promise<JsonWebKey[]> {
+  try {
+    const { data } = await get<JwksResponse>(url, {
+      headers: { accept: 'application/json' },
+      timeout: 15_000,
+    })
+    if (!Array.isArray(data?.keys) || data.keys.length === 0) {
+      trackBondFailure({
+        bond: 'oauth-microsoft',
+        operation: 'getJwks',
+        error: new Error('Empty signing key response'),
+      })
+      return []
+    }
+    return data.keys
+  } catch (_error) {
+    // The transport error may contain request data. Only report the operation.
+    const error = new SigningKeyRequestError('Signing key request failed')
+    trackBondFailure({ bond: 'oauth-microsoft', operation: 'getJwks', error })
+    throw error
+  }
 }
 
 /**
@@ -92,9 +137,8 @@ export const clearJwksCache = (): void => {
 }
 
 const base64UrlToBuffer = (input: string): Buffer => {
-  const padded = input.replace(/-/g, '+').replace(/_/g, '/')
-  const padLen = (4 - (padded.length % 4)) % 4
-  return Buffer.from(padded + '='.repeat(padLen), 'base64')
+  if (!/^[A-Za-z0-9_-]+$/.test(input)) throw new Error('Invalid JWT segment')
+  return Buffer.from(input, 'base64url')
 }
 
 const decodeJoseSegment = (segment: string): Record<string, unknown> => {
@@ -118,7 +162,11 @@ export const verifyRs256Signature = (
   signingInput: string,
   signature: string,
 ): boolean => {
-  if (jwk.kty !== 'RSA') {
+  if (
+    jwk.kty !== 'RSA' ||
+    (jwk.alg !== undefined && jwk.alg !== 'RS256') ||
+    (jwk.use !== undefined && jwk.use !== 'sig')
+  ) {
     return false
   }
   const publicKey = createPublicKey({
@@ -139,6 +187,8 @@ export const verifyRs256Signature = (
  * the opposite: a single-tenant pin that must NOT be widened.
  */
 const MULTI_TENANT_AUTHORITIES = new Set(['common', 'organizations', 'consumers'])
+const PERSONAL_TENANT = '9188040d-6c67-4c5b-b112-36a304b66dad'
+const TENANT_GUID = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i
 
 /**
  * Acceptable issuer URLs for a given Microsoft tenant.
@@ -166,17 +216,19 @@ const MULTI_TENANT_AUTHORITIES = new Set(['common', 'organizations', 'consumers'
  * @returns A list of acceptable `iss` values.
  */
 export const allowedIssuers = (tenantId: string, tokenTid?: string): string[] => {
-  const issuers = new Set<string>()
-  issuers.add(`https://login.microsoftonline.com/${tenantId}/v2.0`)
-  issuers.add(`https://sts.windows.net/${tenantId}/`)
-  // Only a multi-tenant authority may resolve its issuer from the token's
-  // own `tid`. A concrete configured tenant is a single-tenant pin and must
-  // never be widened to "whatever tid the token claims".
-  if (tokenTid && MULTI_TENANT_AUTHORITIES.has(tenantId.toLowerCase())) {
-    issuers.add(`https://login.microsoftonline.com/${tokenTid}/v2.0`)
-    issuers.add(`https://sts.windows.net/${tokenTid}/`)
+  const authority = tenantId.toLowerCase()
+  let directory = tenantId
+  if (MULTI_TENANT_AUTHORITIES.has(authority)) {
+    if (!tokenTid || !TENANT_GUID.test(tokenTid)) return []
+    const personal = tokenTid.toLowerCase() === PERSONAL_TENANT
+    if ((authority === 'organizations' && personal) || (authority === 'consumers' && !personal))
+      return []
+    directory = tokenTid
   }
-  return [...issuers]
+  return [
+    `https://login.microsoftonline.com/${directory}/v2.0`,
+    `https://sts.windows.net/${directory}/`,
+  ]
 }
 
 /**
@@ -193,6 +245,26 @@ export const verifyMicrosoftIdToken = async (
   config: { tenantId: string; audience: string },
   options: { now?: () => number; refreshOnMiss?: boolean } = {},
 ): Promise<MicrosoftIdTokenClaims> => {
+  try {
+    return await verifyClaims(idToken, config, options)
+  } catch (error) {
+    if (!(error instanceof SigningKeyRequestError)) {
+      trackBondFailure({
+        bond: 'oauth-microsoft',
+        operation: 'verifyIdToken',
+        error: new Error('ID token validation failed'),
+      })
+    }
+    throw error
+  }
+}
+
+/** Verifies the signature and checks claim validity against the configured authority. */
+async function verifyClaims(
+  idToken: string,
+  config: { tenantId: string; audience: string },
+  options: { now?: () => number; refreshOnMiss?: boolean },
+): Promise<MicrosoftIdTokenClaims> {
   const now = options.now ? options.now() : Math.floor(Date.now() / 1000)
   const segments = idToken.split('.')
   if (segments.length !== 3) {
@@ -220,11 +292,11 @@ export const verifyMicrosoftIdToken = async (
   let keys = await getJwks(config.tenantId)
   let key = findKey(keys)
   if (!key && options.refreshOnMiss !== false) {
-    keys = await getJwks(config.tenantId, { force: true })
+    keys = await getJwks(config.tenantId, { refreshOnMiss: true })
     key = findKey(keys)
   }
   if (!key) {
-    throw new Error(`Unknown signing key: ${kid}`)
+    throw new Error('Unknown signing key')
   }
 
   const signingInput = `${headerSeg}.${payloadSeg}`
@@ -240,11 +312,25 @@ export const verifyMicrosoftIdToken = async (
   const aud = typeof payload.aud === 'string' ? payload.aud : undefined
   const tid = typeof payload.tid === 'string' ? payload.tid : undefined
 
-  if (!sub || !iss || !aud || exp === undefined || iat === undefined) {
+  if (
+    !sub?.trim() ||
+    !iss ||
+    !aud ||
+    exp === undefined ||
+    iat === undefined ||
+    !Number.isFinite(exp) ||
+    !Number.isFinite(iat)
+  ) {
     throw new Error('ID token missing required claims')
   }
   if (exp <= now) {
     throw new Error('ID token expired')
+  }
+  if (
+    payload.nbf !== undefined &&
+    (typeof payload.nbf !== 'number' || !Number.isFinite(payload.nbf) || payload.nbf > now)
+  ) {
+    throw new Error('ID token not yet active or invalid nbf')
   }
   if (aud !== config.audience) {
     throw new Error('ID token audience mismatch')
@@ -260,6 +346,13 @@ export const verifyMicrosoftIdToken = async (
   // accept any directory's `tid` and are exempt from this gate.
   if (!MULTI_TENANT_AUTHORITIES.has(config.tenantId.toLowerCase()) && tid !== config.tenantId) {
     throw new Error('ID token tenant mismatch')
+  }
+
+  // Tenant-independent keys carry an issuer restricting which directory may use them.
+  if (key.issuer !== undefined || MULTI_TENANT_AUTHORITIES.has(config.tenantId.toLowerCase())) {
+    if (!tid || typeof key.issuer !== 'string' || key.issuer.replace('{tenantid}', tid) !== iss) {
+      throw new Error('ID token signing key issuer mismatch')
+    }
   }
 
   return {

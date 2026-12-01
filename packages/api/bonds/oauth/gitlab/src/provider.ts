@@ -47,8 +47,11 @@
 // Side-effect import: registers this bond's secret definitions so the
 // runtime registry is populated even when provider.js is imported directly
 // (not through the package barrel).
+import { validateHeaderValue } from 'node:http'
+
 import './secrets.js'
 
+import { trackBondFailure } from '@molecule/api-analytics'
 import { getLogger } from '@molecule/api-bond'
 import { get, post } from '@molecule/api-http'
 import type { OAuthAuthorizeUrlBuilder, OAuthVerifier } from '@molecule/api-oauth'
@@ -69,25 +72,18 @@ export const serverName = `gitlab` as const
  * @returns A sanitized error suitable for logging or surfacing.
  */
 const sanitizeError = (error: unknown, secrets: Array<string | undefined>): Error => {
-  // Only redact strings of meaningful length — short values would otherwise
-  // scrub legitimate prose out of the message.
-  const MIN_SECRET_LEN = 8
-  const filtered = secrets.filter(
-    (s): s is string => typeof s === 'string' && s.length >= MIN_SECRET_LEN,
-  )
-  const redact = (input: string): string => {
-    let out = input
-    for (const secret of filtered) {
-      while (out.includes(secret)) {
-        out = out.replace(secret, '[REDACTED]')
-      }
-    }
-    return out
+  const message = error instanceof Error ? error.message : String(error)
+  const values = new Set<string>()
+  for (const secret of secrets) {
+    if (typeof secret !== 'string' || !secret) continue
+    values.add(secret)
+    values.add(new URLSearchParams({ v: secret }).toString().slice(2))
   }
-
-  const baseMessage = error instanceof Error ? error.message : String(error)
-  const sanitized = new Error(redact(baseMessage))
-  sanitized.name = error instanceof Error ? error.name : 'Error'
+  const ordered = [...values].sort((a, b) => b.length - a.length)
+  const marker = ordered.some((value) => '[REDACTED]'.includes(value)) ? '' : '[REDACTED]'
+  let redacted = message
+  for (const value of ordered) redacted = redacted.replaceAll(value, marker)
+  const sanitized = new Error(redacted)
   if (error && typeof error === 'object') {
     const maybeResponse = (error as { response?: { status?: number } }).response
     if (maybeResponse && typeof maybeResponse.status === 'number') {
@@ -148,7 +144,10 @@ export const getAuthorizeUrl: OAuthAuthorizeUrlBuilder = ({
   if (!clientId) {
     return null
   }
+  if (typeof state !== 'string' || !state.trim()) throw new Error('OAuth state is required')
   const url = new URL(process.env.OAUTH_GITLAB_AUTHORIZE_URL || DEFAULT_AUTHORIZE_URL)
+  if (url.protocol !== 'https:' && url.protocol !== 'http:')
+    throw new Error('OAuth authorize endpoint requires HTTP or HTTPS')
   url.searchParams.set(`client_id`, clientId)
   if (redirectUri) {
     url.searchParams.set(`redirect_uri`, redirectUri)
@@ -180,6 +179,9 @@ export const verify: OAuthVerifier = async (
   codeVerifier?: string,
   redirectUri?: string,
 ) => {
+  let operation = 'exchangeCodeForTokens'
+  let failureName = 'OAuthTransportError'
+  let token: string | undefined
   try {
     const tokenUrl = process.env.OAUTH_GITLAB_TOKEN_URL || DEFAULT_TOKEN_URL
     const userUrl = process.env.OAUTH_GITLAB_USER_URL || DEFAULT_USER_URL
@@ -201,10 +203,12 @@ export const verify: OAuthVerifier = async (
         accept: `application/json`,
         'content-type': `application/x-www-form-urlencoded`,
       },
+      redirect: 'error',
       timeout: 15_000,
     })
 
-    const token = response.data.access_token
+    failureName = 'OAuthResponseError'
+    token = response.data.access_token
 
     // Defensive: a 2xx token response with no `access_token` means the
     // exchange did not actually succeed. Per the `OAuthVerifier` contract
@@ -212,12 +216,19 @@ export const verify: OAuthVerifier = async (
     // reason to blunder on and hit the user endpoint with `Bearer undefined`
     // (which would surface GitLab's 401 as a misleading 500).
     if (!token) {
-      const exchangeError = (response.data as { error?: string }).error
-      logger.warn('GitLab OAuth code exchange rejected', {
-        error: exchangeError ?? 'no access_token in token response',
+      const code = (response.data as { error?: string }).error
+      const failure = Object.assign(new Error('Token response contained no access token'), {
+        name: code === 'invalid_grant' ? 'OAuthGrantRejected' : 'OAuthResponseError',
       })
+      trackBondFailure({ bond: 'oauth-gitlab', operation, error: failure })
+      logger.warn('GitLab OAuth token response had no access_token')
       return null
     }
+
+    if (typeof token !== 'string') throw new Error('Invalid OAuth access token')
+    validateHeaderValue('authorization', `Bearer ${token}`)
+    operation = 'getUserInfo'
+    failureName = 'OAuthTransportError'
 
     const { data: oauthData } = await get<Record<string, unknown>>(userUrl, {
       headers: {
@@ -227,6 +238,15 @@ export const verify: OAuthVerifier = async (
       timeout: 15_000,
     })
 
+    failureName = 'OAuthResponseError'
+    const id = Object.hasOwn(oauthData, 'id') ? oauthData.id : undefined
+    if (
+      !(typeof id === 'number' && Number.isSafeInteger(id) && id > 0) &&
+      !(typeof id === 'string' && id.trim())
+    ) {
+      throw new Error('GitLab profile has no valid user ID')
+    }
+
     const email = (oauthData.email as string) || undefined
 
     // GitLab's `/user` (current user) endpoint exposes `confirmed_at` — the
@@ -234,7 +254,11 @@ export const verify: OAuthVerifier = async (
     // email means GitLab verified mailbox ownership. Treat only a present
     // `confirmed_at` as verified; absent means unverified (the safe default,
     // e.g. self-hosted instances with email confirmation disabled).
-    const emailVerified = email !== undefined && Boolean(oauthData.confirmed_at)
+    const confirmedAt = oauthData.confirmed_at
+    const emailVerified =
+      email !== undefined &&
+      typeof confirmedAt === 'string' &&
+      Number.isFinite(Date.parse(confirmedAt))
 
     return {
       username: `${oauthData.username}@gitlab`,
@@ -246,7 +270,7 @@ export const verify: OAuthVerifier = async (
       email,
       emailVerified,
       oauthServer: serverName,
-      oauthId: oauthData.id ? String(oauthData.id) : ``,
+      oauthId: String(id),
       oauthData,
     }
   } catch (error) {
@@ -257,15 +281,32 @@ export const verify: OAuthVerifier = async (
     // contract return `null` (consumer responds 403 "verification failed")
     // instead of throwing, which would misreport it as a 500.
     const response = (error as { response?: { status?: number; data?: unknown } } | null)?.response
-    if (response?.status === 400) {
+    if (operation === 'exchangeCodeForTokens' && response?.status === 400) {
       const providerError = (response.data as { error?: string } | undefined)?.error
       if (providerError === 'invalid_grant') {
+        trackBondFailure({
+          bond: 'oauth-gitlab',
+          operation,
+          error: Object.assign(new Error('Authorization code rejected'), {
+            name: 'OAuthGrantRejected',
+          }),
+        })
         logger.warn('GitLab OAuth code exchange rejected', { error: providerError })
         return null
       }
     }
 
-    const safe = sanitizeError(error, [process.env.OAUTH_GITLAB_CLIENT_SECRET, code])
+    const safe = sanitizeError(error, [
+      process.env.OAUTH_GITLAB_CLIENT_SECRET,
+      code,
+      codeVerifier,
+      token,
+    ])
+    trackBondFailure({
+      bond: 'oauth-gitlab',
+      operation,
+      error: Object.assign(new Error('OAuth provider request failed'), { name: failureName }),
+    })
     logger.error('GitLab OAuth verify error:', safe.message)
     throw safe
   }

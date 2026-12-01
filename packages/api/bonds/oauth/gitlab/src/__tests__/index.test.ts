@@ -10,6 +10,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 const mockPost = vi.fn()
 const mockGet = vi.fn()
 const mockLoggerError = vi.fn()
+const mockFailure = vi.fn()
+vi.mock('@molecule/api-analytics', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  trackBondFailure: mockFailure,
+}))
 const mockLoggerWarn = vi.fn()
 
 vi.mock('@molecule/api-http', async (importOriginal) => ({
@@ -92,6 +97,7 @@ describe('GitLab OAuth Provider', () => {
             accept: 'application/json',
             'content-type': 'application/x-www-form-urlencoded',
           },
+          redirect: 'error',
           timeout: 15000,
         },
       )
@@ -251,7 +257,7 @@ describe('GitLab OAuth Provider', () => {
       expect(result!.username).toBe('testuser@gitlab')
     })
 
-    it('should handle user without id', async () => {
+    it('rejects a provider profile without a valid user ID', async () => {
       mockPost.mockResolvedValue({
         data: {
           access_token: 'test-access-token',
@@ -270,10 +276,52 @@ describe('GitLab OAuth Provider', () => {
 
       const { verify } = await import('../provider.js')
 
-      const result = await verify('test-auth-code')
+      await expect(verify('test-auth-code')).rejects.toThrow(/valid user ID/)
+      expect(mockFailure).toHaveBeenCalledExactlyOnceWith({
+        bond: 'oauth-gitlab',
+        operation: 'getUserInfo',
+        error: expect.any(Error),
+      })
+    })
 
-      expect(result).not.toBeNull()
-      expect(result!.oauthId).toBe('')
+    it('reports an invalid bearer header before calling userinfo', async () => {
+      mockPost.mockResolvedValueOnce({ data: { access_token: 'invalid\nvalue' } })
+      const { verify } = await import('../provider.js')
+      await expect(verify('auth-code')).rejects.toThrow()
+      expect(mockGet).not.toHaveBeenCalled()
+      expect(mockFailure).toHaveBeenCalledExactlyOnceWith({
+        bond: 'oauth-gitlab',
+        operation: 'exchangeCodeForTokens',
+        error: expect.any(Error),
+      })
+    })
+
+    it('redacts the bearer token and PKCE verifier on profile failure', async () => {
+      mockPost.mockResolvedValueOnce({ data: { access_token: 'access+token' } })
+      mockGet.mockRejectedValueOnce(new Error('header=access+token verifier=pkce%2Btest'))
+      const { verify } = await import('../provider.js')
+      await expect(verify('auth-code', 'pkce+test')).rejects.toThrow(
+        'header=[REDACTED] verifier=[REDACTED]',
+      )
+      expect(mockFailure).toHaveBeenCalledExactlyOnceWith({
+        bond: 'oauth-gitlab',
+        operation: 'getUserInfo',
+        error: expect.objectContaining({
+          name: 'OAuthTransportError',
+          message: 'OAuth provider request failed',
+        }),
+      })
+    })
+
+    it('reports a rejected token response before returning null', async () => {
+      mockPost.mockResolvedValueOnce({ data: {} })
+      const { verify } = await import('../provider.js')
+      await expect(verify('auth-code')).resolves.toBeNull()
+      expect(mockFailure).toHaveBeenCalledExactlyOnceWith({
+        bond: 'oauth-gitlab',
+        operation: 'exchangeCodeForTokens',
+        error: expect.any(Error),
+      })
     })
 
     it('should handle token exchange failure', async () => {
@@ -321,6 +369,11 @@ describe('GitLab OAuth Provider', () => {
       // The user-info endpoint must never be hit after a rejected exchange.
       expect(mockGet).not.toHaveBeenCalled()
       // A rejected code is a client-side event — warn, never error.
+      expect(mockFailure).toHaveBeenCalledExactlyOnceWith({
+        bond: 'oauth-gitlab',
+        operation: 'exchangeCodeForTokens',
+        error: expect.objectContaining({ name: 'OAuthGrantRejected' }),
+      })
       expect(mockLoggerError).not.toHaveBeenCalled()
       expect(mockLoggerWarn).toHaveBeenCalledWith('GitLab OAuth code exchange rejected', {
         error: 'invalid_grant',
@@ -500,6 +553,17 @@ describe('GitLab OAuth Provider', () => {
   })
 
   describe('getAuthorizeUrl', () => {
+    it('requires a nonempty state', async () => {
+      const { getAuthorizeUrl } = await import('../provider.js')
+      expect(() => getAuthorizeUrl({ state: ' ' })).toThrow(/state/)
+    })
+
+    it('rejects a non-HTTP authorize endpoint', async () => {
+      process.env.OAUTH_GITLAB_AUTHORIZE_URL = 'file:///oauth'
+      const { getAuthorizeUrl } = await import('../provider.js')
+      expect(() => getAuthorizeUrl({ state: 'valid-state' })).toThrow(/endpoint/)
+    })
+
     it('builds the GitLab authorize URL with client_id, state, redirect_uri, response_type, scope, and PKCE', async () => {
       const { getAuthorizeUrl } = await import('../provider.js')
 
@@ -567,6 +631,15 @@ describe('GitLab OAuth Provider', () => {
       expect(exports.getAuthorizeUrl).toBeDefined()
     })
   })
+})
+
+it('requires a confirmation timestamp before marking an email verified', async () => {
+  mockPost.mockResolvedValueOnce({ data: { access_token: 'access' } })
+  mockGet.mockResolvedValueOnce({
+    data: { id: 7, email: 'user@example.com', confirmed_at: 'false' },
+  })
+  const { verify } = await import('../provider.js')
+  expect((await verify('auth-code'))?.emailVerified).toBe(false)
 })
 
 describe('secret definitions', () => {

@@ -9,6 +9,11 @@ import { createSign, generateKeyPairSync, type KeyObject } from 'node:crypto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mockPost = vi.fn()
+const mockFailure = vi.fn()
+vi.mock('@molecule/api-analytics', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  trackBondFailure: mockFailure,
+}))
 const mockGet = vi.fn()
 const mockLoggerWarn = vi.fn()
 const mockLoggerError = vi.fn()
@@ -50,7 +55,15 @@ const rsa = generateKeyPairSync('rsa', { modulusLength: 2048 })
 
 const jwkForKid = (key: KeyObject, kid: string): Record<string, string> => {
   const jwk = key.export({ format: 'jwk' }) as JwkRsa
-  return { kty: jwk.kty, kid, n: jwk.n!, e: jwk.e!, alg: 'RS256', use: 'sig' }
+  return {
+    kty: jwk.kty,
+    kid,
+    n: jwk.n!,
+    e: jwk.e!,
+    alg: 'RS256',
+    use: 'sig',
+    issuer: 'https://login.microsoftonline.com/{tenantid}/v2.0',
+  }
 }
 
 const signRs256 = (kid: string, payload: Record<string, unknown>): string => {
@@ -138,6 +151,11 @@ describe('Microsoft OAuth provider', () => {
   })
 
   describe('getAuthorizeUrl (core initiation builder)', () => {
+    it('requires a nonempty state', async () => {
+      const { getAuthorizeUrl } = await import('../provider.js')
+      expect(() => getAuthorizeUrl({ state: ' ' })).toThrow(/state/)
+    })
+
     it('builds the full authorize URL with PKCE, state, scope, and response_mode=query', async () => {
       const { getAuthorizeUrl } = await import('../provider.js')
       const raw = getAuthorizeUrl({
@@ -246,9 +264,14 @@ describe('Microsoft OAuth provider', () => {
     it('throws if the token response lacks access_token', async () => {
       mockPost.mockResolvedValue({ data: { token_type: 'Bearer' } })
       const { provider } = await import('../provider.js')
-      await expect(provider.exchangeCodeForTokens('c', 'http://localhost:3000/cb')).rejects.toThrow(
-        /access_token/,
-      )
+      await expect(
+        provider.exchangeCodeForTokens('authorization-code', 'http://localhost:3000/cb'),
+      ).rejects.toThrow(/access_token/)
+      expect(mockFailure).toHaveBeenCalledExactlyOnceWith({
+        bond: 'oauth-microsoft',
+        operation: 'exchangeCodeForTokens',
+        error: expect.objectContaining({ name: 'OAuthResponseError' }),
+      })
     })
 
     it('redacts client secret and code from token-exchange errors', async () => {
@@ -267,6 +290,22 @@ describe('Microsoft OAuth provider', () => {
       expect(captured!.message).not.toContain('super-secret-shhh')
       expect(captured!.message).not.toContain('the-code')
       expect(captured!.message).toContain('[REDACTED]')
+    })
+
+    it('reports a failed exchange without disclosing the verifier or vendor message', async () => {
+      mockPost.mockRejectedValueOnce(new Error('private upstream text: pkce%2Btest'))
+      const { provider } = await import('../provider.js')
+      await expect(
+        provider.exchangeCodeForTokens('auth-code', 'https://app.example/cb', 'pkce+test'),
+      ).rejects.toThrow('[REDACTED]')
+      expect(mockFailure).toHaveBeenCalledExactlyOnceWith({
+        bond: 'oauth-microsoft',
+        operation: 'exchangeCodeForTokens',
+        error: expect.objectContaining({
+          name: 'OAuthTransportError',
+          message: 'Microsoft OAuth request failed',
+        }),
+      })
     })
 
     it('includes code_verifier in the form body when given (PKCE redemption)', async () => {
@@ -299,7 +338,11 @@ describe('Microsoft OAuth provider', () => {
       await expect(
         provider.exchangeCodeForTokens('expired-code', 'http://localhost:3000/cb'),
       ).rejects.toBeInstanceOf(MicrosoftOAuthCodeRejectedError)
-      // An affirmative rejection is a client-side failure, not an outage.
+      expect(mockFailure).toHaveBeenCalledExactlyOnceWith({
+        bond: 'oauth-microsoft',
+        operation: 'exchangeCodeForTokens',
+        error: expect.objectContaining({ name: 'OAuthGrantRejected' }),
+      })
       expect(mockLoggerWarn).toHaveBeenCalledTimes(1)
       expect(mockLoggerError).not.toHaveBeenCalled()
     })
@@ -345,6 +388,20 @@ describe('Microsoft OAuth provider', () => {
 
       expect(out.accessToken).toBe('new-access')
       expect(out.refreshToken).toBe('rotated-refresh')
+    })
+
+    it('reports a refresh failure once', async () => {
+      mockPost.mockRejectedValueOnce(new Error('private upstream response'))
+      const { provider } = await import('../provider.js')
+      await expect(provider.refreshAccessToken('refresh-token')).rejects.toThrow()
+      expect(mockFailure).toHaveBeenCalledExactlyOnceWith({
+        bond: 'oauth-microsoft',
+        operation: 'refreshAccessToken',
+        error: expect.objectContaining({
+          name: 'OAuthTransportError',
+          message: 'Microsoft OAuth request failed',
+        }),
+      })
     })
 
     it('redacts the refresh token and client secret from refresh errors', async () => {
@@ -421,17 +478,27 @@ describe('Microsoft OAuth provider', () => {
       }
     })
 
-    it('normalizes a malformed Graph /me response to an empty id', async () => {
+    it('rejects an invalid bearer header before contacting Graph', async () => {
+      const { provider } = await import('../provider.js')
+      await expect(provider.getUserInfo('invalid\nvalue')).rejects.toThrow()
+      expect(mockGet).not.toHaveBeenCalled()
+    })
+
+    it('rejects a malformed Graph profile without an ID', async () => {
       mockGet.mockResolvedValue({ data: {} })
       const { provider } = await import('../provider.js')
-      const info = await provider.getUserInfo('t')
-      expect(info).toEqual({ id: '', email: undefined, name: undefined, picture: undefined })
+      await expect(provider.getUserInfo('access-token')).rejects.toThrow(/valid user ID/)
+      expect(mockFailure).toHaveBeenCalledExactlyOnceWith({
+        bond: 'oauth-microsoft',
+        operation: 'getUserInfo',
+        error: expect.any(Error),
+      })
     })
   })
 
   describe('verifyIdToken (provider method)', () => {
     const nowSec = (): number => Math.floor(Date.now() / 1000)
-    const commonIss = 'https://login.microsoftonline.com/common/v2.0'
+    const commonIss = 'https://login.microsoftonline.com/11111111-2222-3333-4444-555555555555/v2.0'
 
     const jwksOk = (): void => {
       mockGet.mockResolvedValue({
@@ -449,7 +516,7 @@ describe('Microsoft OAuth provider', () => {
         exp: nowSec() + 600,
         iat: nowSec() - 60,
         email: 'dana@contoso.com',
-        tid: 'common',
+        tid: '11111111-2222-3333-4444-555555555555',
       })
       const claims = await provider.verifyIdToken(token)
       expect(claims.sub).toBe('oid-provider-1')
@@ -526,7 +593,7 @@ describe('Microsoft OAuth provider', () => {
       } catch (err) {
         const e = err as Error
         expect(e.message).not.toContain('super-secret-shhh')
-        expect(e.message).toContain('[REDACTED]')
+        expect(e.message).toBe('Signing key request failed')
       }
     })
   })
@@ -661,11 +728,12 @@ describe('Microsoft OAuth provider', () => {
   })
 
   describe('sanitizeError', () => {
-    it('redacts every occurrence of long secrets but leaves short strings alone', async () => {
+    it('redacts short secrets and repeated occurrences in a single pass', async () => {
       const { sanitizeError } = await import('../provider.js')
       const err = new Error('secret=super-secret-shhh again super-secret-shhh code=ab')
       const safe = sanitizeError(err, ['super-secret-shhh', 'ab'])
-      expect(safe.message).toBe('secret=[REDACTED] again [REDACTED] code=ab')
+      expect(safe.message).toBe('secret=[REDACTED] again [REDACTED] code=[REDACTED]')
+      expect(sanitizeError('code=REDACTED', ['REDACTED']).message).toBe('code=')
     })
 
     it('carries over the response status without the body', async () => {
