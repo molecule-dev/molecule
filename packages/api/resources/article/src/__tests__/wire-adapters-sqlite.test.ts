@@ -85,9 +85,9 @@ beforeAll(async () => {
   app.get('/filtered', filtered.list)
   app.get('/native', handlers.list)
   app.post('/native', handlers.create)
-  app.use('/editable', scaffoldRouter)
   app.use('/editable', followsRouter)
   app.use('/editable', reactionsRouter)
+  app.use('/editable', scaffoldRouter)
   server = app.listen(0, '127.0.0.1')
   await new Promise<void>((resolve, reject) => {
     server.once('listening', resolve)

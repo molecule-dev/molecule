@@ -88,11 +88,7 @@ router.get('/articles/tags', async (req, res): Promise<void> => {
   }
 })
 
-router.get('/articles/:slug', async (req, res, next): Promise<void> => {
-  if (req.params.slug === 'feed') {
-    next()
-    return
-  }
+router.get('/articles/:slug', async (req, res): Promise<void> => {
   try {
     const article = await getArticleBySlug(req.params.slug, getUserId(res) ?? undefined)
     if (!article) return sendNotFound(res, 'article.error.notFound', 'Article not found')

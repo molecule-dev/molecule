@@ -1,5 +1,11 @@
 # @molecule/api-resource-article
 
+## 1.8.1
+
+### Patch Changes
+
+- Remove the hardcoded `feed` slug skip from the editable article router so standalone mounts do not block the `feed` slug.
+
 ## 1.8.0
 
 ### Minor Changes
