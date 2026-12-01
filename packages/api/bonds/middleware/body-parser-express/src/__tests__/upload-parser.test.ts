@@ -14,6 +14,13 @@ import { connect } from 'node:net'
 import express from 'express'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { trackBondFailure } from '@molecule/api-analytics'
+
+vi.mock('@molecule/api-analytics', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  trackBondFailure: vi.fn(),
+}))
+
 vi.mock('@molecule/api-i18n', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   t: (_key: string, _values: unknown, opts?: { defaultValue?: string }) => opts?.defaultValue,
@@ -191,7 +198,44 @@ const png = (bytes: number): Blob => new Blob([new Uint8Array(bytes)], { type: '
 const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 50))
 
 describe('uploadParserFactory', () => {
+  it('retains multipart fields named after object properties', async () => {
+    const { url } = await app({ field: 'photo', required: false }, memoryStorage().storage)
+    const response = await fetch(url, {
+      method: 'POST',
+      body: form([
+        ['__proto__', 'sample'],
+        ['constructor', 'ordinary'],
+      ]),
+    })
+    expect((await response.json()).body).toEqual({
+      ['__proto__']: 'sample',
+      constructor: 'ordinary',
+    })
+  })
+
   const photo = { field: 'photo', maxFileBytes: 1024, types: ['image/png', 'image/jpeg'] }
+
+  it('records storage setup failure and preserves the error response', async () => {
+    const server = express()
+    server.post(
+      '/upload',
+      uploadParserFactory({
+        field: 'photo',
+        storage() {
+          throw new Error('test configuration')
+        },
+      }) as express.RequestHandler,
+    )
+    server.use(fail)
+    const url = await serve(server)
+    const response = await fetch(url, { method: 'POST', body: form([['photo', png(1), 'a.png']]) })
+    expect(await response.json()).toEqual({ error: 'test configuration' })
+    expect(trackBondFailure).toHaveBeenCalledExactlyOnceWith({
+      bond: 'middleware-body-parser-express',
+      operation: 'storage',
+      error: { name: 'StorageConfigurationError' },
+    })
+  })
 
   it('stores an accepted file and passes its text fields, mounted after the app-wide parser', async () => {
     const { storage, stored } = memoryStorage()
@@ -383,6 +427,11 @@ describe('uploadParserFactory', () => {
     const res = await fetch(url, { method: 'POST', body: form([['photo', png(100), 'a.png']]) })
     expect(res.status).toBe(500)
     expect(await res.json()).toEqual({ error: 'disk full' })
+    expect(trackBondFailure).toHaveBeenCalledExactlyOnceWith({
+      bond: 'middleware-body-parser-express',
+      operation: 'upload',
+      error: { name: 'StorageUploadError' },
+    })
     expect(stored.size).toBe(0)
     expect(handled()).toBe(0)
   })
@@ -432,6 +481,41 @@ describe('uploadParserFactory', () => {
     const res = await fetch(url, { method: 'POST', body: form([['photo', png(10), 'a.png']]) })
     expect(res.status).toBe(500)
     expect(await res.json()).toEqual({ error: 'bucket unavailable' })
+  })
+
+  it('cleans the file returned after a synchronous refusal and reports cleanup failures', async () => {
+    const { storage } = memoryStorage()
+    const abort = vi.fn(() => {
+      throw new Error('private storage detail')
+    })
+    const remove = vi.fn(async () => {
+      throw new Error('private storage detail')
+    })
+    const { url } = await app(photo, {
+      ...storage,
+      upload(fieldname, stream, info, onError) {
+        stream.resume()
+        onError(Object.assign(new Error('refused'), { status: 415, errorKey: 'uploads.type' }))
+        return { id: 'temporary', fieldname, mimetype: info.mimeType, size: 0, abort }
+      },
+      deleteFile: remove,
+    })
+    const res = await fetch(url, { method: 'POST', body: form([['photo', png(1), 'a.png']]) })
+    expect(res.status).toBe(415)
+    expect(abort).toHaveBeenCalledOnce()
+    expect(remove).toHaveBeenCalledWith('temporary')
+    expect(vi.mocked(trackBondFailure).mock.calls.map(([failure]) => failure)).toEqual([
+      {
+        bond: 'middleware-body-parser-express',
+        operation: 'abort',
+        error: { name: 'StorageAbortError' },
+      },
+      {
+        bond: 'middleware-body-parser-express',
+        operation: 'cleanup',
+        error: { name: 'StorageCleanupError' },
+      },
+    ])
   })
 
   it('answers instead of hanging when another parser read the body first', async () => {
@@ -704,6 +788,11 @@ describe('a storage that ignores the abort contract', () => {
       vi.useRealTimers()
     }
     await vi.waitFor(() => expect(events).toEqual(['abort', 'delete']))
+    expect(trackBondFailure).toHaveBeenCalledExactlyOnceWith({
+      bond: 'middleware-body-parser-express',
+      operation: 'cleanup',
+      error: new Error('An aborted upload did not settle before cleanup'),
+    })
   })
 })
 

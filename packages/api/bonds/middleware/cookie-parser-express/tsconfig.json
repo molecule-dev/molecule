@@ -1,6 +1,6 @@
 {
   "compilerOptions": {
-    "types": ["cookie-parser", "node"],
+    "types": ["node"],
     "target": "ES2022",
     "module": "NodeNext",
     "moduleResolution": "NodeNext",

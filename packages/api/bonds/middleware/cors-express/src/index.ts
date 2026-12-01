@@ -15,7 +15,7 @@
  *   the core `cors` middleware throwing "not configured".
  * - Default allowlist (never `*`): `APP_ORIGIN`, `SITE_ORIGIN`,
  *   `capacitor://localhost`, `capacitor-electron://-`, `${APP_URL_SCHEME}://-`,
- *   plus `http(s)://localhost:<port>` in NON-production only. **In production
+ *   plus `http(s)://localhost:<port>` when `NODE_ENV` is `development` or `test`. **In production
  *   you MUST set `APP_ORIGIN` (and/or `SITE_ORIGIN`)** or every browser
  *   cross-origin request fails with an opaque CORS error.
  * - The origin list is built ONCE, on the first request through the middleware

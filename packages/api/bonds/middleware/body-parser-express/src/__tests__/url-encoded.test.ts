@@ -67,6 +67,18 @@ const post = (url: string, body: URLSearchParams | string): Promise<Response> =>
   })
 
 describe('a URL-encoded body', () => {
+  it('preserves field names shared with Object.prototype as ordinary data', async () => {
+    const url = await formApp()
+    const res = await post(
+      url,
+      new URLSearchParams([
+        ['__proto__', 'sample'],
+        ['constructor', 'abc'],
+      ]),
+    )
+    expect(await res.json()).toEqual({ ['__proto__']: 6, constructor: 3 })
+  })
+
   it('refuses a field over the size limit with 413, and passes on one of exactly the limit whole (OLD MUSTFAIL)', async () => {
     const url = await formApp()
     const atLimit = await post(url, new URLSearchParams({ note: 'x'.repeat(FIELD_LIMIT) }))

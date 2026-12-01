@@ -207,7 +207,7 @@ const readFormFields = (req: express.Request, parser: busboy.Busboy): Promise<vo
 const urlEncodedParser: express.RequestHandler = async (req, res, next) => {
   try {
     const parser = busboy({ headers: req.headers, limits: FORM_LIMITS })
-    req.body = {}
+    req.body = Object.create(null)
     await readFormFields(req, parser)
     next()
   } catch (error) {

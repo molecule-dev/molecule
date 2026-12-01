@@ -123,14 +123,14 @@ describe('CORS origin list configuration', () => {
   })
 
   describe('default mode (NODE_ENV unset)', () => {
-    it('should include localhost regex origins when NODE_ENV is not production', async () => {
+    it('requires explicit development or test mode to trust localhost with credentials', async () => {
       delete process.env.NODE_ENV
       const origins = await getOrigins()
 
       const hasLocalhostRegex = origins.some(
         (o) => o instanceof RegExp && o.source.includes('localhost'),
       )
-      expect(hasLocalhostRegex).toBe(true)
+      expect(hasLocalhostRegex).toBe(false)
     })
   })
 

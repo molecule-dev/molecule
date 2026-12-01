@@ -8,6 +8,7 @@
 import busboy from 'busboy'
 import type express from 'express'
 
+import { trackBondFailure } from '@molecule/api-analytics'
 import { getLogger } from '@molecule/api-bond'
 import { t } from '@molecule/api-i18n'
 import {
@@ -150,6 +151,11 @@ export const uploadParserFactory: UploadParserFactory = <F extends StoredUpload>
     try {
       storage = options.storage()
     } catch (error) {
+      trackBondFailure({
+        bond: 'middleware-body-parser-express',
+        operation: 'storage',
+        error: { name: 'StorageConfigurationError' },
+      })
       req.resume()
       next(error)
       return
@@ -166,7 +172,7 @@ export const uploadParserFactory: UploadParserFactory = <F extends StoredUpload>
     }
     const files: F[] = []
     const stored = new Set<F>()
-    const fields: Record<string, string> = {}
+    const fields: Record<string, string> = Object.create(null)
     let state: 'reading' | 'failed' | 'done' = 'reading'
 
     /** The files whose removal this parser has taken on: each is removed once. */
@@ -184,33 +190,57 @@ export const uploadParserFactory: UploadParserFactory = <F extends StoredUpload>
         candidates.map(async (file) => {
           if (removed.has(file)) return
           removed.add(file)
+          const abortAndSettle = async (): Promise<boolean> => {
+            try {
+              await storage.abortUpload(file)
+            } catch (_error) {
+              // Keep removing the file if the write nevertheless completes.
+              trackBondFailure({
+                bond: 'middleware-body-parser-express',
+                operation: 'abort',
+                error: { name: 'StorageAbortError' },
+              })
+            }
+            return (
+              file.uploadPromise?.then(
+                () => true,
+                // A failed or aborted write leaves no completed file to delete.
+                (_error: unknown) => false,
+              ) ?? true
+            )
+          }
+          let timer: NodeJS.Timeout | undefined
           try {
-            if (!stored.has(file)) await storage.abortUpload(file)
-            const completed = file.uploadPromise
-              ? await Promise.race([
-                  file.uploadPromise.then(
-                    () => true,
-                    // A rejected write (the abort above, or the failure being handled) left no
-                    // file to delete; the failure itself is reported by `fail`.
-                    (_error: unknown) => false,
-                  ),
-                  // A storage whose abort never settles the write must not hold the answer:
-                  // delete what it may have written and move on.
-                  new Promise<'unsettled'>((resolve) =>
-                    setTimeout(() => resolve('unsettled'), ABORT_SETTLE_MS).unref(),
-                  ),
-                ])
-              : true
-            if (completed === 'unsettled')
+            const completed =
+              stored.has(file) ||
+              (await Promise.race([
+                abortAndSettle(),
+                new Promise<'unsettled'>((resolve) => {
+                  timer = setTimeout(() => resolve('unsettled'), ABORT_SETTLE_MS).unref()
+                }),
+              ]))
+            if (completed === 'unsettled') {
+              const error = new Error('An aborted upload did not settle before cleanup')
+              trackBondFailure({
+                bond: 'middleware-body-parser-express',
+                operation: 'cleanup',
+                error,
+              })
               logger.warn('upload parser: an aborted upload did not settle; deleting it', {
                 id: file.id,
+                error,
               })
+            }
             if (completed) await storage.deleteFile(file.id)
-          } catch (error) {
-            logger.warn('upload parser: could not remove a file of a failed upload', {
-              id: file.id,
-              error,
+          } catch (_error) {
+            // The caller's upload outcome survives a failed cleanup.
+            trackBondFailure({
+              bond: 'middleware-body-parser-express',
+              operation: 'cleanup',
+              error: { name: 'StorageCleanupError' },
             })
+          } finally {
+            clearTimeout(timer)
           }
         }),
       )
@@ -224,11 +254,14 @@ export const uploadParserFactory: UploadParserFactory = <F extends StoredUpload>
       // Drain the rest of the body, as Express's own parsers do on a refusal: a client still
       // sending then reads the answer instead of a reset connection.
       req.resume()
-      void discard().then(() => {
-        if (outcome === 'disconnected' || res.headersSent) return
-        if ('refusal' in outcome) refuse(outcome.refusal)
-        else next(outcome.error)
-      })
+      // An upload may call onError synchronously before returning the file to clean up.
+      void Promise.resolve()
+        .then(() => discard())
+        .then(() => {
+          if (outcome === 'disconnected' || res.headersSent) return
+          if ('refusal' in outcome) refuse(outcome.refusal)
+          else next(outcome.error)
+        })
     }
 
     const tooLarge: Refusal = {
@@ -298,7 +331,15 @@ export const uploadParserFactory: UploadParserFactory = <F extends StoredUpload>
       stream.on('limit', () => fail({ refusal: tooLarge }))
       // A storage refuses a file (a type it will not keep) with a 4xx error: the client's answer.
       const failed = (error: unknown): void => {
+        if (state !== 'reading') return
         const refusal = storageRefusal(error)
+        if (!refusal) {
+          trackBondFailure({
+            bond: 'middleware-body-parser-express',
+            operation: 'upload',
+            error: { name: 'StorageUploadError' },
+          })
+        }
         fail(refusal ? { refusal } : { error })
       }
       let file: F

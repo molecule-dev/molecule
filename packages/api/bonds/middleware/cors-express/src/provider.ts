@@ -18,7 +18,6 @@ import type { CorsOptions, Middleware } from '@molecule/api-middleware-cors'
  * - `capacitor://localhost` for mobile apps
  * - `capacitor-electron://-` for Electron apps
  * - Custom `APP_URL_SCHEME` for mobile apps
- * - `null` and `undefined` for certain mobile apps
  *
  * Exposes the auth token response headers for JWT auth — `authorization` (the
  * header the API actually sets the bearer token on) plus the legacy
@@ -39,8 +38,7 @@ let _cors: ReturnType<typeof createCors> | null = null
 function getLazyCors(): ReturnType<typeof createCors> {
   if (!_cors) {
     const origins: (string | RegExp)[] = [`capacitor://localhost`, `capacitor-electron://-`]
-    // Only allow localhost origins in development — not in production
-    if (process.env.NODE_ENV !== 'production') {
+    if (process.env.NODE_ENV === 'development' || process.env.NODE_ENV === 'test') {
       origins.push(/^https?:\/\/localhost(:\d+)?$/)
     }
     // Only add configured origins when they are actually set
