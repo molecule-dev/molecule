@@ -1,27 +1,9 @@
 /**
- * Password provider implementation: the native `bcrypt` addon when it loads,
- * `bcryptjs` when it does not.
+ * Password provider using bcryptjs and supporting an optional native bcrypt peer.
  *
  * @remarks
- * WHY BOTH, and why the cost factor is not the knob to turn.
- *
- * bcrypt's cost factor is what makes the hash expensive on purpose, so it is the
- * one thing that must not be lowered to buy speed — it is the defence, not the
- * overhead. What CAN change is where the work happens: bcryptjs is pure
- * JavaScript, so a cost-12 hash occupies the event loop for ~100 ms at a stretch
- * and every other request in the process waits behind it; the native addon runs
- * the same cost-12 computation on a libuv threadpool thread and leaves the loop
- * free. Measured at cost 12 on a pinned single CPU: bcryptjs stalls the loop
- * ~101 ms per hash (296 ms of accumulated delay for three concurrent signups)
- * against ~13 ms / 4 ms for the native addon — see this package's integration
- * suite.
- *
- * Loading is dynamic and cached. A native addon throws at import time when no
- * prebuild matches the platform, so a static import would make this bond
- * unloadable there; the dynamic import turns that into a fallback that keeps
- * hashing correct, and reports it on `console.warn` so the degradation is never
- * silent. Hashes are byte-compatible in both directions ($2b$, same cost), so a
- * process can switch between them without invalidating anything already stored.
+ * Applications can install the native peer to move expensive password hashing
+ * to a libuv threadpool thread while retaining the same cost and stored hashes.
  *
  * @see https://www.npmjs.com/package/bcrypt
  * @see https://www.npmjs.com/package/bcryptjs
@@ -63,27 +45,32 @@ const envSaltRounds = (): number =>
 let nativeLoad: Promise<NativeBcrypt | null> | undefined
 
 /**
- * Resolves the native `bcrypt` module, or `null` when it cannot be loaded.
+ * Resolves the optional native bcrypt peer once per process. Returns null when
+ * the peer is absent or its binding cannot load.
  *
- * Resolved once per process and cached, so the module load happens at most once
- * and every later call goes straight to the binding. A failure is reported on
- * `console.warn` exactly once, for the same reason: hashing silently dropping
- * from the threadpool back onto the event loop is a performance regression a
- * consumer must be able to see.
+ * An installed addon that fails to load produces a warning before falling back.
  *
  * @returns The native module to delegate to, or `null` to use bcryptjs.
  */
 export const loadNativeBcrypt = (): Promise<NativeBcrypt | null> => {
-  // try/catch rather than a rejection handler on the import: a missing prebuild
-  // makes the module's own evaluation throw, and `node-gyp-build` reads the
-  // binding through a getter, so the failure can surface either while resolving
-  // the specifier or while touching the module object. Both are the same
-  // condition — this platform has no usable addon — and both must fall back.
   nativeLoad ??= (async (): Promise<NativeBcrypt | null> => {
+    // Resolve separately so a missing dependency *inside* an installed addon
+    // still produces a diagnostic. An absent optional peer is the default.
+    let resolved = false
     try {
+      import.meta.resolve('bcrypt')
+      resolved = true
       const mod = await import('bcrypt')
       return mod.default ?? mod
     } catch (error) {
+      if (
+        !resolved &&
+        error instanceof Error &&
+        'code' in error &&
+        error.code === 'ERR_MODULE_NOT_FOUND'
+      ) {
+        return null
+      }
       // The error's MESSAGE, not the error object: this is a degradation notice
       // on a path that is expected on some platforms, and `console.warn(msg, err)`
       // prints a ten-frame Node-internals stack that reads as a crash in the
@@ -91,8 +78,8 @@ export const loadNativeBcrypt = (): Promise<NativeBcrypt | null> => {
       console.warn(
         '@molecule/api-password-bcrypt: the native `bcrypt` addon did not load, so hashing fell ' +
           `back to bcryptjs (pure JS): ${error instanceof Error ? error.message : String(error)}. ` +
-          'Hashes are identical ($2b$, same cost, same stored format), but each hash now blocks the ' +
-          'event loop instead of running on a threadpool thread.',
+          'Hashes are identical ($2b$, same cost, same stored format). Hashing now runs on the ' +
+          'JavaScript event loop.',
       )
       return null
     }
@@ -101,8 +88,7 @@ export const loadNativeBcrypt = (): Promise<NativeBcrypt | null> => {
 }
 
 /**
- * Password provider backed by the native bcrypt addon, falling back to bcryptjs
- * when the addon cannot be loaded on this platform.
+ * Password provider backed by bcryptjs, or by native bcrypt when installed.
  */
 export const provider: PasswordProvider = {
   async hash(password: string, saltRounds: number = envSaltRounds()): Promise<string> {
