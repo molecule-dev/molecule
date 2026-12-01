@@ -11,6 +11,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import type { MoleculeRequest, MoleculeResponse } from '../http-types.js'
 import {
+  authenticateResourceRoute,
   getParamId,
   getUserId,
   idParamSchema,
@@ -76,6 +77,20 @@ describe('requireUser', () => {
     const res = response()
     expect(requireUser(res)).toBeNull()
     expect(res.sent).toEqual({ status: 401, body: { error: 'Unauthorized.' } })
+  })
+})
+
+describe('authenticateResourceRoute', () => {
+  it('only advances the middleware chain when the session identifies a user', async () => {
+    const next = vi.fn()
+    const anonymous = response()
+    const authenticated = response({ session: { userId: 'trusted' } })
+    await authenticateResourceRoute(request({}), anonymous, next)
+    expect(anonymous.sent.status).toBe(401)
+    expect(next).not.toHaveBeenCalled()
+    await authenticateResourceRoute(request({}), authenticated, next)
+    expect(authenticated.sent).toEqual({})
+    expect(next).toHaveBeenCalledTimes(1)
   })
 })
 

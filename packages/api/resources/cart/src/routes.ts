@@ -26,7 +26,12 @@ export const routes = [
     middlewares: ['authenticate'],
   },
   { method: 'delete', path: '/cart', handler: 'clearCart', middlewares: ['authenticate'] },
-  { method: 'post', path: '/cart/coupon', handler: 'applyCoupon', middlewares: ['authenticate'] },
+  {
+    method: 'post',
+    path: '/cart/coupon',
+    handler: 'applyCoupon',
+    middlewares: ['authenticate', 'rateLimitCoupon'],
+  },
   {
     method: 'delete',
     path: '/cart/coupon',

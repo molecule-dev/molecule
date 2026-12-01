@@ -4,6 +4,8 @@
  * @module
  */
 
+import { authenticateResourceRoute, rateLimitResourceRoute } from '@molecule/api-resource'
+
 import { list } from './handlers/list.js'
 import { listLinks } from './handlers/listLinks.js'
 import { read } from './handlers/read.js'
@@ -11,8 +13,7 @@ import { resolveLink } from './handlers/resolveLink.js'
 
 /**
  * Handler map for the auto-mountable resource-share routes (see `routes.ts`).
- * It contains EXACTLY the four routes those `routes` mount — the read-only
- * `list`/`read`/`listLinks` plus the public `resolveLink` — and nothing else.
+ * It contains the four route handlers and their middleware.
  *
  * SECURITY: all five mutating handlers — the `create` / `update` / `del` grant
  * handlers AND the `createLink` / `revokeLink` public-link handlers — are
@@ -27,4 +28,6 @@ export const requestHandlerMap = {
   read,
   listLinks,
   resolveLink,
+  authenticate: authenticateResourceRoute,
+  rateLimitResolveLink: rateLimitResourceRoute('share:resolve-link'),
 } as const

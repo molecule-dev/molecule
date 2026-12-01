@@ -15,7 +15,7 @@ import type { z } from 'zod'
 import { t } from '@molecule/api-i18n'
 import { logger } from '@molecule/api-logger'
 import { validateBody, validateQuery } from '@molecule/api-middleware-validation'
-import { getParamId, getUserId } from '@molecule/api-resource'
+import { getParamId, getUserId, rateLimitResourceRoute } from '@molecule/api-resource'
 
 import {
   createFirmwareForOwner,
@@ -194,6 +194,7 @@ export function createFirmwareRouter(opts: { requireDeviceToken: DeviceTokenMidd
 
   router.post(
     '/rollouts/:rolloutId/devices/:deviceId/status',
+    rateLimitResourceRoute('firmware:device-status'),
     opts.requireDeviceToken,
     validateBody(rolloutDeviceStatusSchema),
     async (req: Request, res: Response) => {

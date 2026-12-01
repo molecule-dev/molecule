@@ -54,5 +54,10 @@ export const routes = [
     middlewares: ['authenticate'],
   },
   // Public — slug is the credential.
-  { method: 'get', path: '/resource-share-links/resolve/:slug', handler: 'resolveLink' },
+  {
+    method: 'get',
+    path: '/resource-share-links/resolve/:slug',
+    handler: 'resolveLink',
+    middlewares: ['rateLimitResolveLink'],
+  },
 ] as const

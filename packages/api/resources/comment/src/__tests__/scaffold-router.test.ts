@@ -3,6 +3,9 @@ import { join } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
+import { requestHandlerMap } from '../requestHandlerMap.js'
+import { routes } from '../routes.js'
+
 describe('comment scaffold-router.ts', () => {
   const source = readFileSync(join(import.meta.dirname, '..', 'scaffold-router.ts'), 'utf8')
 
@@ -17,6 +20,10 @@ describe('comment scaffold-router.ts', () => {
   })
 
   it('rate-limits comment creation and checks parent-resource access fail-closed', () => {
+    const create = routes.find((route) => route.handler === 'create')
+    expect(create?.middlewares).toContain('rateLimitComments')
+    expect(requestHandlerMap.rateLimitComments).toBeTypeOf('function')
+    expect(source).toContain("rateLimitResourceRoute('comment:create', getUserId)")
     expect(source).toContain(
       "router.post('/:resourceType/:resourceId/comments', rateLimitComments,",
     )

@@ -1,20 +1,32 @@
-const { mockCreate, mockFindById, mockFindMany, mockCount, mockUpdateById, mockDeleteById } =
-  vi.hoisted(() => ({
-    mockCreate: vi.fn(),
-    mockFindById: vi.fn(),
-    mockFindMany: vi.fn(),
-    mockCount: vi.fn(),
-    mockUpdateById: vi.fn(),
-    mockDeleteById: vi.fn(),
-  }))
+const {
+  mockCreate,
+  mockFindById,
+  mockFindMany,
+  mockFindOne,
+  mockCount,
+  mockUpdateById,
+  mockUpdateMany,
+  mockDeleteById,
+} = vi.hoisted(() => ({
+  mockCreate: vi.fn(),
+  mockFindById: vi.fn(),
+  mockFindMany: vi.fn(),
+  mockFindOne: vi.fn(),
+  mockCount: vi.fn(),
+  mockUpdateById: vi.fn(),
+  mockUpdateMany: vi.fn(),
+  mockDeleteById: vi.fn(),
+}))
 
 vi.mock('@molecule/api-database', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   create: mockCreate,
   findById: mockFindById,
   findMany: mockFindMany,
+  findOne: mockFindOne,
   count: mockCount,
   updateById: mockUpdateById,
+  updateMany: mockUpdateMany,
   deleteById: mockDeleteById,
 }))
 
@@ -334,10 +346,11 @@ describe('@molecule/api-resource-thread service', () => {
 
   describe('markRead', () => {
     it('should create read status when none exists', async () => {
-      mockFindMany.mockResolvedValue([])
-      mockCreate.mockResolvedValue({ data: {} })
+      mockFindOne.mockResolvedValueOnce({ id: 't1' }).mockResolvedValueOnce({ id: 'm5' })
+      mockUpdateMany.mockResolvedValueOnce({ affected: 0 })
+      mockCreate.mockResolvedValueOnce({ data: {} })
 
-      await markRead('t1', 'user-1', 'm5')
+      expect(await markRead('t1', 'user-1', 'm5')).toBe(true)
 
       expect(mockCreate).toHaveBeenCalledWith('thread_read_status', {
         threadId: 't1',
@@ -348,19 +361,37 @@ describe('@molecule/api-resource-thread service', () => {
     })
 
     it('should update existing read status', async () => {
-      mockFindMany.mockResolvedValue([{ threadId: 't1', userId: 'user-1' }])
-      mockUpdateById.mockResolvedValue({ data: {} })
+      mockFindOne.mockResolvedValueOnce({ id: 't1' }).mockResolvedValueOnce({ id: 'm10' })
+      mockUpdateMany.mockResolvedValueOnce({ affected: 1 })
 
-      await markRead('t1', 'user-1', 'm10')
+      expect(await markRead('t1', 'user-1', 'm10')).toBe(true)
 
-      expect(mockUpdateById).toHaveBeenCalledWith('thread_read_status', 't1', {
-        lastReadMessageId: 'm10',
-        updatedAt: expect.any(String),
-      })
+      expect(mockUpdateMany).toHaveBeenCalledWith(
+        'thread_read_status',
+        [
+          { field: 'threadId', operator: '=', value: 't1' },
+          { field: 'userId', operator: '=', value: 'user-1' },
+        ],
+        { lastReadMessageId: 'm10', updatedAt: expect.any(String) },
+      )
+      expect(mockCreate).not.toHaveBeenCalled()
     })
   })
 
   describe('getUnreadCount', () => {
+    it('counts unread messages when a legacy marker points to another thread', async () => {
+      mockFindMany
+        .mockResolvedValueOnce([{ threadId: 't1', lastReadMessageId: 'wrong-message' }])
+        .mockResolvedValueOnce([{ id: 't1' }])
+      mockFindById.mockResolvedValueOnce({ id: 'wrong-message', threadId: 't2' })
+      mockCount.mockResolvedValueOnce(1)
+
+      expect(await getUnreadCount('user-1')).toBe(1)
+      expect(mockCount).toHaveBeenCalledWith('thread_messages', [
+        { field: 'threadId', operator: '=', value: 't1' },
+      ])
+    })
+
     it('should return 0 when user has no threads', async () => {
       mockFindMany.mockImplementation((table: string) => {
         if (table === 'thread_read_status') return Promise.resolve([])

@@ -1,21 +1,42 @@
-const { mockCreate, mockFindOne, mockFindMany, mockCount, mockDeleteMany, mockUpdateById } =
-  vi.hoisted(() => ({
-    mockCreate: vi.fn(),
-    mockFindOne: vi.fn(),
-    mockFindMany: vi.fn(),
-    mockCount: vi.fn(),
-    mockDeleteMany: vi.fn(),
-    mockUpdateById: vi.fn(),
-  }))
+const {
+  mockCreate,
+  mockFindById,
+  mockFindOne,
+  mockFindMany,
+  mockGetPool,
+  mockHasPool,
+  mockCount,
+  mockDeleteMany,
+  mockUpdateById,
+  mockUpdateMany,
+  mockWithTransaction,
+} = vi.hoisted(() => ({
+  mockCreate: vi.fn(),
+  mockFindById: vi.fn(),
+  mockFindOne: vi.fn(),
+  mockFindMany: vi.fn(),
+  mockGetPool: vi.fn(),
+  mockHasPool: vi.fn(),
+  mockCount: vi.fn(),
+  mockDeleteMany: vi.fn(),
+  mockUpdateById: vi.fn(),
+  mockUpdateMany: vi.fn(),
+  mockWithTransaction: vi.fn(),
+}))
 
 vi.mock('@molecule/api-database', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   create: mockCreate,
+  findById: mockFindById,
   findOne: mockFindOne,
   findMany: mockFindMany,
+  getPool: mockGetPool,
+  hasPool: mockHasPool,
   count: mockCount,
   deleteMany: mockDeleteMany,
   updateById: mockUpdateById,
+  updateMany: mockUpdateMany,
+  withTransaction: mockWithTransaction,
 }))
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -36,6 +57,9 @@ import {
 describe('@molecule/api-resource-workspace service', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    mockHasPool.mockReturnValue(true)
+    mockGetPool.mockReturnValue({ transaction: vi.fn() })
+    mockWithTransaction.mockImplementation((work: () => Promise<unknown>) => work())
   })
 
   describe('slugify', () => {
@@ -266,6 +290,16 @@ describe('@molecule/api-resource-workspace service', () => {
   })
 
   describe('acceptInvite', () => {
+    const pendingInvite = {
+      id: 'i1',
+      workspaceId: 'w1',
+      email: 'recipient@example.test',
+      role: 'member',
+      token: 'tok',
+      acceptedAt: null,
+      expiresAt: '2100-01-01T00:00:00.000Z',
+    }
+
     it('rejects when token is invalid', async () => {
       mockFindOne.mockResolvedValueOnce(null)
       await expect(acceptInvite('bad', 'u1')).rejects.toThrow('workspace.error.invalidInvite')
@@ -273,76 +307,151 @@ describe('@molecule/api-resource-workspace service', () => {
 
     it('marks invite accepted and creates membership', async () => {
       const invite = {
-        id: 'i1',
-        workspaceId: 'w1',
+        ...pendingInvite,
         role: 'admin',
-        token: 'tok',
-        acceptedAt: null,
-        expiresAt: new Date(Date.now() + 60_000).toISOString(),
       }
       mockFindOne
         .mockResolvedValueOnce(invite) // getPendingInvite
         .mockResolvedValueOnce(null) // existing membership
-      mockUpdateById.mockResolvedValueOnce({ data: invite })
+      mockFindById.mockResolvedValueOnce({ email: 'Recipient@Example.Test' })
+      mockUpdateMany.mockResolvedValueOnce({ affected: 1 }).mockResolvedValueOnce({ affected: 1 })
       const member = { workspaceId: 'w1', userId: 'u1', role: 'admin' }
       mockCreate.mockResolvedValueOnce({ data: member })
 
       const result = await acceptInvite('tok', 'u1')
 
-      expect(mockUpdateById).toHaveBeenCalledWith(
+      expect(mockWithTransaction).toHaveBeenCalledTimes(1)
+      expect(mockUpdateMany).toHaveBeenNthCalledWith(
+        1,
+        'workspaces',
+        [
+          { field: 'id', operator: '=', value: 'w1' },
+          { field: 'deletedAt', operator: 'is_null' },
+        ],
+        { updatedAt: expect.any(String) },
+      )
+      expect(mockUpdateMany).toHaveBeenNthCalledWith(
+        2,
         'workspace_invites',
-        'i1',
+        [
+          { field: 'id', operator: '=', value: 'i1' },
+          { field: 'acceptedAt', operator: 'is_null' },
+          { field: 'expiresAt', operator: '>', value: expect.any(String) },
+        ],
         expect.objectContaining({ acceptedAt: expect.any(String) }),
       )
       expect(result).toEqual(member)
     })
 
     it('returns existing membership without downgrading role', async () => {
-      const invite = {
-        id: 'i1',
-        workspaceId: 'w1',
-        role: 'member',
-        token: 'tok',
-        acceptedAt: null,
-        expiresAt: new Date(Date.now() + 60_000).toISOString(),
-      }
       const existingMember = { workspaceId: 'w1', userId: 'u1', role: 'admin' }
-      mockFindOne.mockResolvedValueOnce(invite).mockResolvedValueOnce(existingMember)
-      mockUpdateById.mockResolvedValueOnce({ data: invite })
+      mockFindOne.mockResolvedValueOnce(pendingInvite).mockResolvedValueOnce(existingMember)
+      mockFindById.mockResolvedValueOnce({ email: pendingInvite.email })
+      mockUpdateMany.mockResolvedValueOnce({ affected: 1 }).mockResolvedValueOnce({ affected: 1 })
 
       const result = await acceptInvite('tok', 'u1')
       expect(result).toEqual(existingMember)
       expect(mockCreate).not.toHaveBeenCalled()
     })
 
-    it('handles concurrent acceptance — second call sees existing membership', async () => {
-      // Two callers race on the same invite. The second sees the membership
-      // already created and short-circuits without creating a duplicate row.
-      const invite = {
-        id: 'i1',
-        workspaceId: 'w1',
-        role: 'member',
-        token: 'tok',
-        acceptedAt: null,
-        expiresAt: new Date(Date.now() + 60_000).toISOString(),
-      }
-      const created = { workspaceId: 'w1', userId: 'u1', role: 'member' }
+    it('rejects a token claimed by a concurrent acceptance before membership creation', async () => {
+      mockFindOne.mockResolvedValueOnce(pendingInvite)
+      mockFindById.mockResolvedValueOnce({ email: pendingInvite.email })
+      mockUpdateMany.mockResolvedValueOnce({ affected: 1 }).mockResolvedValueOnce({ affected: 0 })
 
-      // Caller A: invite + no existing member
-      mockFindOne.mockResolvedValueOnce(invite).mockResolvedValueOnce(null)
-      mockUpdateById.mockResolvedValueOnce({ data: invite })
-      mockCreate.mockResolvedValueOnce({ data: created })
+      await expect(acceptInvite('tok', 'u1')).rejects.toThrow('workspace.error.invalidInvite')
+      expect(mockFindOne).toHaveBeenCalledTimes(1)
+      expect(mockCreate).not.toHaveBeenCalled()
+    })
 
-      // Caller B: invite (still appears pending in this test), existing member found
-      mockFindOne.mockResolvedValueOnce(invite).mockResolvedValueOnce(created)
-      mockUpdateById.mockResolvedValueOnce({ data: invite })
+    it('does not consume an invite for a deleted workspace', async () => {
+      mockFindOne.mockResolvedValueOnce(pendingInvite)
+      mockFindById.mockResolvedValueOnce({ email: pendingInvite.email })
+      mockUpdateMany.mockResolvedValueOnce({ affected: 0 })
 
-      const a = await acceptInvite('tok', 'u1')
-      const b = await acceptInvite('tok', 'u1')
+      await expect(acceptInvite('tok', 'u1')).rejects.toThrow('workspace.error.invalidInvite')
+      expect(mockUpdateMany).toHaveBeenCalledTimes(1)
+      expect(mockCreate).not.toHaveBeenCalled()
+    })
 
-      expect(a).toEqual(created)
-      expect(b).toEqual(created)
-      expect(mockCreate).toHaveBeenCalledTimes(1)
+    it('rejects a missing membership result inside the transaction so the token can roll back', async () => {
+      mockFindOne.mockResolvedValueOnce(pendingInvite).mockResolvedValueOnce(null)
+      mockFindById.mockResolvedValueOnce({ email: pendingInvite.email })
+      mockUpdateMany.mockResolvedValueOnce({ affected: 1 }).mockResolvedValueOnce({ affected: 1 })
+      mockCreate.mockResolvedValueOnce({ data: null, affected: 0 })
+
+      await expect(acceptInvite('tok', 'u1')).rejects.toThrow(
+        'Failed to create workspace membership',
+      )
+      expect(mockWithTransaction).toHaveBeenCalledTimes(1)
+    })
+
+    it.each([false, true])(
+      'accepts without interactive transactions (hasPool: %s)',
+      async (hasPool) => {
+        mockHasPool.mockReturnValueOnce(hasPool)
+        mockGetPool.mockReturnValue({})
+        const workspace = { id: 'w1', deletedAt: null }
+        const member = { workspaceId: 'w1', userId: 'u1', role: 'member' }
+        mockFindOne
+          .mockResolvedValueOnce(pendingInvite)
+          .mockResolvedValueOnce(workspace)
+          .mockResolvedValueOnce(null)
+          .mockResolvedValueOnce(workspace)
+        mockFindById.mockResolvedValueOnce({ email: pendingInvite.email })
+        mockUpdateMany.mockResolvedValueOnce({ affected: 1 })
+        mockCreate.mockResolvedValueOnce({ data: member })
+
+        expect(await acceptInvite('tok', 'u1')).toEqual(member)
+        expect(mockWithTransaction).not.toHaveBeenCalled()
+        expect(mockUpdateMany).toHaveBeenCalledTimes(1)
+      },
+    )
+
+    it('releases only its own claim if membership creation fails without a transaction', async () => {
+      mockHasPool.mockReturnValueOnce(false)
+      mockFindOne
+        .mockResolvedValueOnce(pendingInvite)
+        .mockResolvedValueOnce({ id: 'w1', deletedAt: null })
+        .mockResolvedValueOnce(null)
+      mockFindById.mockResolvedValueOnce({ email: pendingInvite.email })
+      mockUpdateMany.mockResolvedValueOnce({ affected: 1 }).mockResolvedValueOnce({ affected: 1 })
+      const insertError = new Error('Membership insert failed')
+      mockCreate.mockRejectedValueOnce(insertError)
+
+      await expect(acceptInvite('tok', 'u1')).rejects.toBe(insertError)
+
+      const claimedAt = mockUpdateMany.mock.calls[0][2].acceptedAt
+      expect(mockUpdateMany).toHaveBeenNthCalledWith(
+        2,
+        'workspace_invites',
+        [
+          { field: 'id', operator: '=', value: 'i1' },
+          { field: 'acceptedAt', operator: '=', value: claimedAt },
+        ],
+        { acceptedAt: null },
+      )
+    })
+
+    it('removes its new membership when a workspace is deleted during store-only acceptance', async () => {
+      mockHasPool.mockReturnValueOnce(false)
+      mockFindOne
+        .mockResolvedValueOnce(pendingInvite)
+        .mockResolvedValueOnce({ id: 'w1', deletedAt: null })
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce({ id: 'w1', deletedAt: '2026-01-01T00:00:00.000Z' })
+      mockFindById.mockResolvedValueOnce({ email: pendingInvite.email })
+      mockUpdateMany.mockResolvedValueOnce({ affected: 1 })
+      mockCreate.mockResolvedValueOnce({
+        data: { workspaceId: 'w1', userId: 'u1', role: 'member' },
+      })
+      mockDeleteMany.mockResolvedValueOnce({ affected: 1 })
+
+      await expect(acceptInvite('tok', 'u1')).rejects.toThrow('workspace.error.invalidInvite')
+      expect(mockDeleteMany).toHaveBeenCalledExactlyOnceWith('workspace_members', [
+        { field: 'workspaceId', operator: '=', value: 'w1' },
+        { field: 'userId', operator: '=', value: 'u1' },
+      ])
     })
   })
 

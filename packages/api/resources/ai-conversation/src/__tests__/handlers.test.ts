@@ -51,15 +51,46 @@ vi.mock('@molecule/api-bond', async (importOriginal) => ({
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { bond, unbondSingleton } from '@molecule/api-bond'
+
 import { authUser, ensureProjectAccess } from '../authorizers/authUser.js'
 import { chat } from '../handlers/create.js'
 import { clear } from '../handlers/del.js'
 import { history } from '../handlers/list.js'
 import { read } from '../handlers/read.js'
 import { update } from '../handlers/update.js'
+import { requestHandlerMap } from '../requestHandlerMap.js'
+import { routes } from '../routes.js'
 
 /** The project row the authenticated caller (`user-1`) owns. */
 const OWNED_PROJECT = { id: 'proj-1', userId: 'user-1' }
+
+describe('chat request pipeline', () => {
+  it('throttles by authenticated actor before calling the AI provider', async () => {
+    expect(routes.find((route) => route.handler === 'chat')?.middlewares).toEqual([
+      'authUser',
+      'rateLimitChat',
+    ])
+    const consume = vi.fn().mockResolvedValue({
+      allowed: false,
+      total: 1,
+      remaining: 0,
+      resetAt: new Date(),
+    })
+    bond('rate-limit', { consume })
+    const next = vi.fn()
+    const res = mockRes()
+    try {
+      await requestHandlerMap.rateLimitChat(mockReq(), res, next)
+      expect(consume).toHaveBeenCalledExactlyOnceWith('resource:ai-conversation:chat:actor:user-1')
+      expect(res.status).toHaveBeenCalledWith(429)
+      expect(next).not.toHaveBeenCalled()
+      expect(mockGetProvider).not.toHaveBeenCalled()
+    } finally {
+      unbondSingleton('rate-limit')
+    }
+  })
+})
 
 /**
  * Routes `findOne` so the object-level `projects` ownership lookup succeeds for

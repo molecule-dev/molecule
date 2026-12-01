@@ -14,9 +14,15 @@ import {
   count,
   create as dbCreate,
   deleteMany,
+  findById,
   findMany,
   findOne,
+  getActiveTransaction,
+  getPool,
+  hasPool,
   updateById,
+  updateMany,
+  withTransaction,
 } from '@molecule/api-database'
 import { slugify as slugifyText, uniqueSlugInTable } from '@molecule/api-slug'
 
@@ -409,24 +415,104 @@ export async function getPendingInvite(token: string): Promise<WorkspaceInvite |
  * @returns The new (or existing) membership row.
  */
 export async function acceptInvite(token: string, userId: string): Promise<WorkspaceMember> {
-  const invite = await getPendingInvite(token)
-  if (!invite) {
-    const err = new Error('workspace.error.invalidInvite')
-    ;(err as Error & { code?: string }).code = 'workspace.error.invalidInvite'
-    throw err
+  const transactional =
+    !!getActiveTransaction() || (hasPool() && typeof getPool().transaction === 'function')
+
+  const accept = async (): Promise<WorkspaceMember> => {
+    const invite = await getPendingInvite(token)
+    if (!invite) throw invalidInvite()
+
+    // The emailed token proves receipt; the account address binds the token
+    // to the intended account even if the link was copied to another user.
+    const account = await findById<{ email: string | null }>('users', userId)
+    if (
+      !account?.email ||
+      account.email.trim().toLowerCase() !== invite.email.trim().toLowerCase()
+    ) {
+      throw invalidInvite()
+    }
+
+    const now = new Date().toISOString()
+    // Lock the active workspace before claiming the invite so a concurrent
+    // soft delete cannot remove the members and then let us add one back.
+    if (transactional) {
+      const active = await updateMany(
+        WORKSPACES,
+        [
+          { field: 'id', operator: '=', value: invite.workspaceId },
+          { field: 'deletedAt', operator: 'is_null' },
+        ],
+        { updatedAt: now },
+      )
+      if (active.affected !== 1) throw invalidInvite()
+    } else if (!(await getWorkspace(invite.workspaceId))) {
+      throw invalidInvite()
+    }
+
+    const claim = await updateMany(
+      INVITES,
+      [
+        { field: 'id', operator: '=', value: invite.id },
+        { field: 'acceptedAt', operator: 'is_null' },
+        { field: 'expiresAt', operator: '>', value: now },
+      ],
+      { acceptedAt: now },
+    )
+    if (claim.affected !== 1) throw invalidInvite()
+
+    let membership: WorkspaceMember
+    try {
+      const existing = await getMembership(invite.workspaceId, userId)
+      if (existing) return existing
+
+      const result = await dbCreate<WorkspaceMember>(MEMBERS, {
+        workspaceId: invite.workspaceId,
+        userId,
+        role: invite.role,
+      })
+      if (!result.data) throw new Error('Failed to create workspace membership')
+      membership = result.data
+    } catch (error) {
+      if (!transactional) {
+        try {
+          await updateMany(
+            INVITES,
+            [
+              { field: 'id', operator: '=', value: invite.id },
+              { field: 'acceptedAt', operator: '=', value: now },
+            ],
+            { acceptedAt: null },
+          )
+        } catch (cleanupError) {
+          throw new AggregateError(
+            [error, cleanupError],
+            'Could not accept the invite or release its claim',
+            { cause: cleanupError },
+          )
+        }
+      }
+      throw error
+    }
+
+    if (!transactional && !(await getWorkspace(invite.workspaceId))) {
+      // The soft delete won the race and may already have removed the
+      // preceding membership rows before this insert took place.
+      await deleteMany(MEMBERS, [
+        { field: 'workspaceId', operator: '=', value: invite.workspaceId },
+        { field: 'userId', operator: '=', value: userId },
+      ])
+      throw invalidInvite()
+    }
+    return membership
   }
 
-  await updateById(INVITES, invite.id, { acceptedAt: new Date().toISOString() })
+  return transactional ? withTransaction(accept) : accept()
+}
 
-  const existing = await getMembership(invite.workspaceId, userId)
-  if (existing) return existing
-
-  const result = await dbCreate<WorkspaceMember>(MEMBERS, {
-    workspaceId: invite.workspaceId,
-    userId,
-    role: invite.role,
-  })
-  return result.data!
+/** Returns the same error for an unusable token and an unauthorized account. */
+function invalidInvite(): Error {
+  const code = 'workspace.error.invalidInvite'
+  return Object.assign(new Error(code), { code })
 }
 
 /**

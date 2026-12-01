@@ -4,6 +4,12 @@
  * @module
  */
 
+import {
+  authenticateResourceRoute,
+  getUserId,
+  rateLimitResourceRoute,
+} from '@molecule/api-resource'
+
 import { addItem } from './handlers/addItem.js'
 import { applyCoupon } from './handlers/applyCoupon.js'
 import { clearCart } from './handlers/clearCart.js'
@@ -17,6 +23,8 @@ import { updateQuantity } from './handlers/updateQuantity.js'
  * Handler map for the cart resource routes.
  */
 export const requestHandlerMap = {
+  authenticate: authenticateResourceRoute,
+  rateLimitCoupon: rateLimitResourceRoute('cart:coupon', getUserId),
   getCart,
   addItem,
   updateQuantity,

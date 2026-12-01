@@ -1,12 +1,12 @@
 /**
  * Subscriber authorizers.
  *
- * The public `subscribe`, `confirm`, and `unsubscribe` endpoints are intentionally
- * unauthenticated — anonymous visitors of a status page or newsletter form must
- * be able to use them.
+ * The public `confirm` and `unsubscribe` endpoints accept the delivered token
+ * as the credential.
  *
- * The `list`, `read`, and `del` endpoints expose / mutate subscriber PII (email
- * addresses, phone numbers, webhook URLs) and are therefore **admin-only**. That
+ * The `subscribe`, `list`, `read`, and `del` endpoints issue credentials or
+ * expose / mutate subscriber PII (email addresses, phone numbers, webhook URLs)
+ * and are therefore **admin-only**. That
  * intent is enforced in two independent layers:
  *
  * 1. {@link requireAdmin} — a route middleware referenced from {@link routes}. It
@@ -156,8 +156,8 @@ export async function isSubscriberAdmin(res: MoleculeResponse): Promise<boolean>
 }
 
 /**
- * Route middleware that gates the admin-only subscriber routes (`list`, `read`,
- * `del`). Calls `next()` only for an authenticated admin; otherwise forwards an
+ * Route middleware that gates the admin-only subscriber routes (`subscribe`,
+ * `list`, `read`, `del`). Calls `next()` only for an authenticated admin; otherwise forwards an
  * error to the framework error handler — `Unauthorized` when no session is
  * present, `Forbidden` when the session is authenticated but not an admin.
  *

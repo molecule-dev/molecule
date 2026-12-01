@@ -1,14 +1,11 @@
-import { type NextFunction, type Request, type Response, Router } from 'express'
+import { type Request, type Response, Router } from 'express'
 
-import {
-  consume as consumeRateLimit,
-  hasProvider as hasRateLimitProvider,
-} from '@molecule/api-rate-limit'
 import {
   getUserId,
   queryLimit,
   queryOffset,
   queryString,
+  rateLimitResourceRoute,
   sendError,
   sendNotFound,
   sendServerError,
@@ -60,28 +57,7 @@ function resourceParams(
   return { resourceType, resourceId }
 }
 
-/** Throttle comment creation when a rate-limit provider is bonded. */
-async function rateLimitComments(req: Request, res: Response, next: NextFunction): Promise<void> {
-  if (!hasRateLimitProvider()) {
-    next()
-    return
-  }
-  const key = `comments:create:${getUserId(res) ?? req.ip ?? 'unknown'}`
-  const result = await consumeRateLimit(key)
-  if (!result.allowed) {
-    const retryAfter =
-      result.retryAfter ?? Math.max(1, Math.ceil((result.resetAt.getTime() - Date.now()) / 1000))
-    res.set('Retry-After', String(retryAfter))
-    sendError(
-      res,
-      429,
-      'rateLimit.error.tooManyRequests',
-      'Too many requests. Please try again later.',
-    )
-    return
-  }
-  next()
-}
+const rateLimitComments = rateLimitResourceRoute('comment:create', getUserId)
 
 router.post('/:resourceType/:resourceId/comments', rateLimitComments, async (req, res) => {
   const userId = getUserId(res)

@@ -130,8 +130,8 @@ export async function listInvites(req: MoleculeRequest, res: MoleculeResponse): 
 }
 
 /**
- * Accepts an invite using its single-use token. The current user joins
- * the invite's workspace with the invite's role.
+ * Accepts an invite using its single-use token. A user with the invited
+ * account email joins the invite's workspace with the invite's role.
  *
  * @param req - The request with body `{ token }`.
  * @param res - The response object.

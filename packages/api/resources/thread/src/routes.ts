@@ -13,7 +13,7 @@ export const routes = [
   { method: 'post', path: '/threads', handler: 'create', middlewares: ['authenticate'] },
   { method: 'get', path: '/threads', handler: 'list', middlewares: ['authenticate'] },
   { method: 'get', path: '/threads/unread', handler: 'unread', middlewares: ['authenticate'] },
-  { method: 'get', path: '/threads/:threadId', handler: 'read' },
+  { method: 'get', path: '/threads/:threadId', handler: 'read', middlewares: ['authenticate'] },
   {
     method: 'patch',
     path: '/threads/:threadId',
@@ -26,7 +26,12 @@ export const routes = [
     handler: 'del',
     middlewares: ['authenticate'],
   },
-  { method: 'get', path: '/threads/:threadId/messages', handler: 'listMessages' },
+  {
+    method: 'get',
+    path: '/threads/:threadId/messages',
+    handler: 'listMessages',
+    middlewares: ['authenticate'],
+  },
   {
     method: 'post',
     path: '/threads/:threadId/messages',

@@ -15,7 +15,7 @@ export const routes = [
     method: 'post',
     path: '/me/payment-methods/setup-intent',
     handler: 'createSetupIntent',
-    middlewares: ['authenticate'],
+    middlewares: ['authenticate', 'rateLimitSetupIntent'],
   },
   {
     method: 'get',

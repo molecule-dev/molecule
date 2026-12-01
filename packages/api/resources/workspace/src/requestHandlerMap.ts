@@ -4,6 +4,12 @@
  * @module
  */
 
+import {
+  authenticateResourceRoute,
+  getUserId,
+  rateLimitResourceRoute,
+} from '@molecule/api-resource'
+
 import { create } from './handlers/create.js'
 import { del } from './handlers/del.js'
 import { accept, invite, listInvites, revoke } from './handlers/invites.js'
@@ -16,6 +22,9 @@ import { update } from './handlers/update.js'
  * Handler map for workspace routes.
  */
 export const requestHandlerMap = {
+  authenticate: authenticateResourceRoute,
+  rateLimitAcceptInvite: rateLimitResourceRoute('workspace:accept-invite', getUserId),
+  rateLimitCreateInvite: rateLimitResourceRoute('workspace:create-invite', getUserId),
   create,
   list,
   read,

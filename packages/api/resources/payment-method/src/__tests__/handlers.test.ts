@@ -53,6 +53,8 @@ import { createSetupIntent } from '../handlers/createSetupIntent.js'
 import { deletePaymentMethod } from '../handlers/deletePaymentMethod.js'
 import { listPaymentMethods } from '../handlers/listPaymentMethods.js'
 import { setDefaultPaymentMethod } from '../handlers/setDefaultPaymentMethod.js'
+import { requestHandlerMap } from '../requestHandlerMap.js'
+import { routes } from '../routes.js'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function mockReq(overrides: Record<string, unknown> = {}): any {
@@ -69,6 +71,7 @@ function mockRes(overrides: Record<string, unknown> = {}): any {
   const res: any = {
     status: vi.fn().mockReturnThis(),
     json: vi.fn().mockReturnThis(),
+    setHeader: vi.fn(),
     end: vi.fn(),
     locals: { session: { userId: 'user-1' } },
     ...overrides,
@@ -96,6 +99,29 @@ describe('@molecule/api-resource-payment-method handlers', () => {
   })
 
   describe('createSetupIntent', () => {
+    it('applies the bonded rate limit before minting the current user a setup credential', async () => {
+      expect(routes.find((route) => route.handler === 'createSetupIntent')?.middlewares).toContain(
+        'rateLimitSetupIntent',
+      )
+      const consume = vi.fn().mockResolvedValue({
+        allowed: false,
+        total: 1,
+        remaining: 0,
+        resetAt: new Date(),
+      })
+      mockGet.mockReturnValueOnce({ consume })
+      const res = mockRes()
+      const next = vi.fn()
+
+      await requestHandlerMap.rateLimitSetupIntent(mockReq(), res, next)
+
+      expect(consume).toHaveBeenCalledExactlyOnceWith(
+        'resource:payment-method:setup-intent:actor:user-1',
+      )
+      expect(res.status).toHaveBeenCalledWith(429)
+      expect(next).not.toHaveBeenCalled()
+      expect(mockFindMany).not.toHaveBeenCalled()
+    })
     it('returns 401 when not authenticated', async () => {
       const req = mockReq()
       const res = mockRes({ locals: {} })

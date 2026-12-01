@@ -22,8 +22,8 @@ export async function applyCoupon(req: MoleculeRequest, res: MoleculeResponse): 
     return
   }
 
-  const input = req.body as ApplyCouponInput
-  if (!input.code) {
+  const input = (req.body ?? {}) as Partial<ApplyCouponInput>
+  if (typeof input.code !== 'string' || !input.code) {
     res.status(400).json({
       error: t('cart.error.couponCodeRequired', undefined, {
         defaultValue: 'Coupon code is required',
@@ -84,10 +84,10 @@ export async function applyCoupon(req: MoleculeRequest, res: MoleculeResponse): 
       { field: 'id', operator: '=', value: cartRow.id },
     ]))!
 
-    logger.debug('Coupon applied', { userId, code: input.code })
+    logger.debug('Coupon applied', { userId })
     res.json(assembleCart(updatedCartRow, itemRows))
   } catch (error) {
-    logger.error('Failed to apply coupon', { userId, code: input.code, error })
+    logger.error('Failed to apply coupon', { userId, error })
     res.status(500).json({
       error: t('cart.error.applyCouponFailed', undefined, {
         defaultValue: 'Failed to apply coupon',

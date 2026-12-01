@@ -34,6 +34,8 @@ vi.mock('@molecule/api-logger', async (importOriginal) => ({
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { logger } from '@molecule/api-logger'
+
 import { setShareAdminAuthorizer } from '../authorizers/index.js'
 import { create } from '../handlers/create.js'
 import { createLink } from '../handlers/createLink.js'
@@ -58,6 +60,7 @@ function mockRes(overrides: Record<string, unknown> = {}): any {
   const res: any = {
     status: vi.fn().mockReturnThis(),
     json: vi.fn().mockReturnThis(),
+    setHeader: vi.fn(),
     end: vi.fn(),
     locals: { session: { userId: 'user-1' } },
     ...overrides,
@@ -591,6 +594,7 @@ describe('@molecule/api-resource-share — handlers', () => {
       const res = mockRes({ locals: {} })
       await resolveLink(req, res)
       expect(res.status).not.toHaveBeenCalledWith(401)
+      expect(res.setHeader).toHaveBeenCalledWith('Cache-Control', 'no-store')
       expect(res.json).toHaveBeenCalledWith({ id: 'l1', revokedAt: null, expiresAt: null })
     })
 
@@ -599,6 +603,18 @@ describe('@molecule/api-resource-share — handlers', () => {
       const res = mockRes({ locals: {} })
       await resolveLink(req, res)
       expect(res.status).toHaveBeenCalledWith(400)
+    })
+
+    it('does not log the bearer slug when lookup fails', async () => {
+      const error = new Error('Database unreachable')
+      mockFindOne.mockRejectedValueOnce(error)
+      const req = mockReq({ params: { slug: 'example-slug' } })
+      const res = mockRes({ locals: {} })
+
+      await resolveLink(req, res)
+
+      expect(res.status).toHaveBeenCalledWith(500)
+      expect(logger.error).toHaveBeenCalledWith('Failed to resolve share link', { error })
     })
 
     it('returns 404 when slug unknown / revoked / expired', async () => {
@@ -618,8 +634,26 @@ describe('@molecule/api-resource-share — handlers', () => {
     const AUTO_MOUNT_HANDLERS = ['list', 'read', 'listLinks', 'resolveLink']
     const MUTATING_HANDLERS = ['create', 'update', 'del', 'createLink', 'revokeLink']
 
-    it('requestHandlerMap exposes EXACTLY the four documented read/resolve handlers', () => {
-      expect(Object.keys(requestHandlerMap).sort()).toEqual([...AUTO_MOUNT_HANDLERS].sort())
+    it('requestHandlerMap exposes the four documented handlers and their middleware', () => {
+      expect(Object.keys(requestHandlerMap).sort()).toEqual(
+        [...AUTO_MOUNT_HANDLERS, 'authenticate', 'rateLimitResolveLink'].sort(),
+      )
+      expect(requestHandlerMap.rateLimitResolveLink).toBeTypeOf('function')
+    })
+
+    it('requires a session to read a caller role through the auto-mounted route', async () => {
+      const req = mockReq({ params: { resourceType: 'doc', resourceId: 'd1' } })
+      const res = mockRes({ locals: {} })
+      const next = vi.fn()
+      expect(routes.find((route) => route.handler === 'read')?.middlewares).toContain(
+        'authenticate',
+      )
+
+      await requestHandlerMap.authenticate(req, res, next)
+
+      expect(res.status).toHaveBeenCalledWith(401)
+      expect(next).not.toHaveBeenCalled()
+      expect(mockFindOne).not.toHaveBeenCalled()
     })
 
     it('requestHandlerMap contains none of the five mutating handlers', () => {
@@ -651,7 +685,7 @@ describe('@molecule/api-resource-share — handlers', () => {
         const middlewares = (r as { middlewares?: readonly string[] }).middlewares ?? []
         if (r.handler === 'resolveLink') {
           // The slug is the credential — no `authenticate` gate.
-          expect(middlewares).not.toContain('authenticate')
+          expect(middlewares).toEqual(['rateLimitResolveLink'])
         } else {
           expect(middlewares).toContain('authenticate')
         }

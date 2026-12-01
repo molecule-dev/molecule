@@ -14,7 +14,7 @@ import { z } from 'zod'
 import { getLogger } from '@molecule/api-bond'
 import { t } from '@molecule/api-i18n'
 
-import type { MoleculeRequest, MoleculeResponse } from './http-types.js'
+import type { MoleculeRequest, MoleculeRequestHandler, MoleculeResponse } from './http-types.js'
 
 /**
  * The signed-in user's id, from the session the auth middleware puts on `res.locals.session`.
@@ -52,6 +52,15 @@ export function requireUser(res: MoleculeResponse): string | null {
     return null
   }
   return id
+}
+
+/** Route middleware that requires a session carrying an authenticated user ID. */
+export const authenticateResourceRoute: MoleculeRequestHandler = (_req, res, next) => {
+  if (!getUserId(res)) {
+    sendUnauthorized(res)
+    return
+  }
+  next()
 }
 
 /**

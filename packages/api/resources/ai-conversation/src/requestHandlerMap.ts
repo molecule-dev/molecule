@@ -4,6 +4,8 @@
  * @module
  */
 
+import { getUserId, rateLimitResourceRoute } from '@molecule/api-resource'
+
 import { authUser } from './authorizers/authUser.js'
 import { chat } from './handlers/create.js'
 import { clear } from './handlers/del.js'
@@ -25,4 +27,5 @@ export const requestHandlerMap = {
   update,
   clear,
   authUser,
+  rateLimitChat: rateLimitResourceRoute('ai-conversation:chat', getUserId),
 } as const

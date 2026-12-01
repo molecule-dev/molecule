@@ -14,7 +14,7 @@ export const routes = [
     method: 'post',
     path: '/:resourceType/:resourceId/comments',
     handler: 'create',
-    middlewares: ['authenticate'],
+    middlewares: ['authenticate', 'rateLimitComments'],
   },
   { method: 'get', path: '/:resourceType/:resourceId/comments', handler: 'list' },
   { method: 'get', path: '/:resourceType/:resourceId/comments/count', handler: 'commentCount' },

@@ -43,6 +43,8 @@ import { getCartSummary } from '../handlers/getCartSummary.js'
 import { removeCoupon } from '../handlers/removeCoupon.js'
 import { removeItem } from '../handlers/removeItem.js'
 import { updateQuantity } from '../handlers/updateQuantity.js'
+import { requestHandlerMap } from '../requestHandlerMap.js'
+import { routes } from '../routes.js'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function mockReq(overrides: Record<string, unknown> = {}): any {
@@ -88,6 +90,15 @@ const ITEM_ROW = {
 }
 
 describe('@molecule/api-resource-cart handlers', () => {
+  it('runs authentication and rate limiting on the coupon code lookup', () => {
+    expect(routes.find((route) => route.handler === 'applyCoupon')?.middlewares).toEqual([
+      'authenticate',
+      'rateLimitCoupon',
+    ])
+    expect(requestHandlerMap.authenticate).toBeTypeOf('function')
+    expect(requestHandlerMap.rateLimitCoupon).toBeTypeOf('function')
+  })
+
   beforeEach(() => {
     vi.clearAllMocks()
   })
@@ -493,6 +504,19 @@ describe('@molecule/api-resource-cart handlers', () => {
   })
 
   describe('applyCoupon', () => {
+    it.each([null, { code: 123 }])(
+      'rejects malformed coupon input before lookup (%j)',
+      async (body) => {
+        const req = mockReq({ body })
+        const res = mockRes()
+
+        await applyCoupon(req, res)
+
+        expect(res.status).toHaveBeenCalledWith(400)
+        expect(mockFindOne).not.toHaveBeenCalled()
+      },
+    )
+
     it('should return 400 when code is missing', async () => {
       const req = mockReq({ body: {} })
       const res = mockRes()

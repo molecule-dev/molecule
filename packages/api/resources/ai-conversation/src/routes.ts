@@ -24,7 +24,7 @@ export const routes = [
     method: 'post',
     path: '/projects/:projectId/chat',
     handler: 'chat',
-    middlewares: ['authUser'],
+    middlewares: ['authUser', 'rateLimitChat'],
   },
   {
     method: 'get',

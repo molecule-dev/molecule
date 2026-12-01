@@ -58,12 +58,16 @@ vi.mock('@molecule/api-logger', async (importOriginal) => ({
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { bond, unbondSingleton } from '@molecule/api-bond'
+
 import { confirm } from '../handlers/confirm.js'
 import { del } from '../handlers/del.js'
 import { list } from '../handlers/list.js'
 import { read } from '../handlers/read.js'
 import { subscribe } from '../handlers/subscribe.js'
 import { unsubscribe } from '../handlers/unsubscribe.js'
+import { requestHandlerMap } from '../requestHandlerMap.js'
+import { routes } from '../routes.js'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function mockReq(overrides: Record<string, unknown> = {}): any {
@@ -123,6 +127,70 @@ describe('@molecule/api-resource-subscriber handlers', () => {
     // Fail-closed defaults for the admin gate: no bonded provider, deny.
     mockHasProvider.mockReturnValue(false)
     mockCan.mockResolvedValue(false)
+  })
+
+  describe('token routes', () => {
+    it('denies signup tokens to anonymous and ordinary authenticated callers', async () => {
+      const req = mockReq({ body: { channel: 'email', address: 'a@b.co' } })
+      const anonymous = mockRes()
+      const member = mockRes({ session: { userId: 'member' } })
+
+      await requestHandlerMap.subscribe(req, anonymous)
+      await requestHandlerMap.subscribe(req, member)
+
+      expect(anonymous.status).toHaveBeenCalledWith(401)
+      expect(member.status).toHaveBeenCalledWith(403)
+      expect(mockFindOne).not.toHaveBeenCalled()
+      expect(mockCreate).not.toHaveBeenCalled()
+      expect(routes.find((route) => route.handler === 'subscribe')?.middlewares).toEqual([
+        'requireAdmin',
+        'rateLimitSubscribe',
+      ])
+    })
+
+    it('returns delivery tokens to a trusted admin with no-store caching', async () => {
+      mockFindOne.mockResolvedValueOnce(null)
+      mockCreate.mockResolvedValueOnce({ data: SUBSCRIBER_ROW })
+      const req = mockReq({ body: { channel: 'email', address: 'a@b.co' } })
+      const res = mockAdminRes()
+
+      await requestHandlerMap.subscribe(req, res)
+
+      expect(res.status).toHaveBeenCalledWith(201)
+      expect(res.setHeader).toHaveBeenCalledWith('Cache-Control', 'no-store')
+      expect(res.json).toHaveBeenCalledWith(
+        expect.objectContaining({
+          confirmToken: expect.any(String),
+          unsubscribeToken: expect.any(String),
+        }),
+      )
+    })
+
+    it.each([
+      ['confirm', 'rateLimitConfirm'],
+      ['unsubscribe', 'rateLimitUnsubscribe'],
+    ] as const)('throttles anonymous %s before the token lookup', async (handler, name) => {
+      const route = routes.find((candidate) => candidate.handler === handler)
+      expect(route?.middlewares).toEqual([name])
+      const consume = vi.fn().mockResolvedValue({
+        allowed: false,
+        total: 1,
+        remaining: 0,
+        resetAt: new Date(),
+      })
+      bond('rate-limit', { consume })
+      const req = mockReq({ ip: '192.0.2.1', params: { token: 'example-token' } })
+      const res = mockRes()
+      const next = vi.fn()
+      try {
+        await requestHandlerMap[name](req, res, next)
+        expect(res.status).toHaveBeenCalledWith(429)
+        expect(next).not.toHaveBeenCalled()
+        expect(mockFindOne).not.toHaveBeenCalled()
+      } finally {
+        unbondSingleton('rate-limit')
+      }
+    })
   })
 
   describe('subscribe', () => {

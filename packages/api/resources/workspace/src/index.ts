@@ -75,8 +75,10 @@
  * Invite delivery is YOUR app's concern: `POST /workspaces/:id/invites` stores
  * a single-use, expiring token and returns it to the (admin) caller — this
  * package sends no email. Build the accept link from the token; `POST
- * /workspaces/invites/accept` with `{ token }` joins the CURRENT session user
- * at the invite's role.
+ * /workspaces/invites/accept` with `{ token }` joins the current user when
+ * their account email matches the invitee's address. Acceptance claims the
+ * token once and uses an interactive transaction when the bonded database
+ * supports one.
  *
  * Tables: `src/__setup__/workspaces.sql` creates `workspaces`,
  * `workspace_members`, and `workspace_invites`. An mlcl-scaffolded API replays

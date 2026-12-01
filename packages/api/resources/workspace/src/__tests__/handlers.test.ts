@@ -1,21 +1,33 @@
-const { mockCreate, mockFindOne, mockFindMany, mockCount, mockDeleteMany, mockUpdateById } =
-  vi.hoisted(() => ({
-    mockCreate: vi.fn(),
-    mockFindOne: vi.fn(),
-    mockFindMany: vi.fn(),
-    mockCount: vi.fn(),
-    mockDeleteMany: vi.fn(),
-    mockUpdateById: vi.fn(),
-  }))
+const {
+  mockCreate,
+  mockFindById,
+  mockFindOne,
+  mockFindMany,
+  mockCount,
+  mockDeleteMany,
+  mockUpdateById,
+  mockUpdateMany,
+} = vi.hoisted(() => ({
+  mockCreate: vi.fn(),
+  mockFindById: vi.fn(),
+  mockFindOne: vi.fn(),
+  mockFindMany: vi.fn(),
+  mockCount: vi.fn(),
+  mockDeleteMany: vi.fn(),
+  mockUpdateById: vi.fn(),
+  mockUpdateMany: vi.fn(),
+}))
 
 vi.mock('@molecule/api-database', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   create: mockCreate,
+  findById: mockFindById,
   findOne: mockFindOne,
   findMany: mockFindMany,
   count: mockCount,
   deleteMany: mockDeleteMany,
   updateById: mockUpdateById,
+  updateMany: mockUpdateMany,
 }))
 
 vi.mock('@molecule/api-i18n', async (importOriginal) => ({
@@ -41,6 +53,8 @@ import { list } from '../handlers/list.js'
 import { listAll, remove, updateRole } from '../handlers/members.js'
 import { read } from '../handlers/read.js'
 import { update } from '../handlers/update.js'
+import { requestHandlerMap } from '../requestHandlerMap.js'
+import { routes } from '../routes.js'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function mockReq(overrides: Record<string, unknown> = {}): any {
@@ -277,6 +291,20 @@ describe('@molecule/api-resource-workspace handlers', () => {
   })
 
   describe('accept', () => {
+    it('registers executable authorization and throttling middleware on invite routes', () => {
+      expect(routes.find((route) => route.handler === 'accept')?.middlewares).toEqual([
+        'authenticate',
+        'rateLimitAcceptInvite',
+      ])
+      expect(routes.find((route) => route.handler === 'invite')?.middlewares).toEqual([
+        'authenticate',
+        'rateLimitCreateInvite',
+      ])
+      expect(requestHandlerMap.authenticate).toBeTypeOf('function')
+      expect(requestHandlerMap.rateLimitAcceptInvite).toBeTypeOf('function')
+      expect(requestHandlerMap.rateLimitCreateInvite).toBeTypeOf('function')
+    })
+
     it('returns 401 without a session', async () => {
       const req = mockReq({ body: { token: 'tok' } })
       const res = mockRes({ locals: {} })
@@ -297,6 +325,25 @@ describe('@molecule/api-resource-workspace handlers', () => {
       const res = mockRes()
       await accept(req, res)
       expect(res.status).toHaveBeenCalledWith(400)
+    })
+
+    it('does not consume an invite when another account presents the token', async () => {
+      mockFindOne.mockResolvedValueOnce({
+        id: 'i1',
+        email: 'invitee@example.test',
+        acceptedAt: null,
+        expiresAt: new Date(Date.now() + 60_000).toISOString(),
+      })
+      mockFindById.mockResolvedValueOnce({ email: 'different-account@example.test' })
+      const req = mockReq({ body: { token: 'tok', email: 'invitee@example.test' } })
+      const res = mockRes()
+
+      await accept(req, res)
+
+      expect(res.status).toHaveBeenCalledWith(400)
+      expect(mockFindById).toHaveBeenCalledExactlyOnceWith('users', 'u1')
+      expect(mockUpdateMany).not.toHaveBeenCalled()
+      expect(mockCreate).not.toHaveBeenCalled()
     })
   })
 

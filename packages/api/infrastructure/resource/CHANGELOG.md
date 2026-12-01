@@ -1,5 +1,11 @@
 # @molecule/api-resource
 
+## 1.5.0
+
+### Minor Changes
+
+- Add shared resource authentication and rate-limiting middleware, and use Node's native UUID generator for new resource IDs.
+
 ## 1.4.0
 
 ### Minor Changes

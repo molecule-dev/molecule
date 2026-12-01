@@ -8,7 +8,7 @@
  * tokens are returned exactly once on creation and are never exposed via the
  * public listing/read endpoints.
  *
- * The `list`, `read`, and `del` routes are **admin-only** — always apply their
+ * The `subscribe`, `list`, `read`, and `del` routes are **admin-only** — always apply their
  * declared `middlewares` (the `requireAdmin` authorizer) when wiring, as shown
  * below. Each handler also re-checks admin authorization internally, so the gate
  * holds even if the middlewares are omitted; "admin" resolves via an admin
@@ -20,18 +20,17 @@
  * import { routes, requestHandlerMap } from '@molecule/api-resource-subscriber'
  *
  * for (const route of routes) {
- *   // Only the admin-only routes declare `middlewares` (routes is a const union).
- *   const names = 'middlewares' in route ? route.middlewares : []
- *   const middlewares = names.map((name) => requestHandlerMap[name])
+ *   const middlewares = route.middlewares.map((name) => requestHandlerMap[name])
  *   app[route.method](route.path, ...middlewares, requestHandlerMap[route.handler])
  * }
  * ```
  *
  * @remarks
- * Delivery is YOUR app's concern: `subscribe` stores the record and returns
- * `{ subscriber, confirmToken, unsubscribeToken }` exactly once (201) — this
- * package sends nothing. Build the confirm/unsubscribe links from those tokens
- * and deliver them via your email/SMS/webhook bond. Re-subscribing an existing
+ * The admin-only signup route returns `{ subscriber, confirmToken, unsubscribeToken }`
+ * once (201) for delivery by the app. A public signup form needs a trusted
+ * server-side handler that calls `subscribe`, delivers the confirmation and
+ * unsubscribe links through its email/SMS/webhook bond, and sends a response
+ * without either token. Re-subscribing an existing
  * `(channel, address, topic)` returns 409.
  *
  * Tables: `src/__setup__/subscribers.sql` creates `subscribers` (unique per
@@ -62,7 +61,7 @@
  *   (409), and an invalid or expired token shows a visible error — not a blank
  *   success.
  * - [ ] AUTHORIZATION — the one-time confirm/unsubscribe tokens are the ONLY
- *   capability: returned exactly once at signup and never re-exposed, so no
+ *   capability: issued once to the trusted sender and never re-exposed, so no
  *   caller can confirm or opt out someone else's subscription by guessing an id.
  *   The admin-only list/read/delete endpoints (they expose subscriber PII —
  *   emails, phone numbers, webhook URLs) deny an anonymous caller (401) and a

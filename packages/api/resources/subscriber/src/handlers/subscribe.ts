@@ -1,9 +1,8 @@
 /**
  * Subscribe handler.
  *
- * POST /subscribers — creates a `pending` subscriber and returns one-time
- * confirm + unsubscribe tokens. The caller is responsible for delivering the
- * confirmation link to the subscriber via the appropriate channel.
+ * Creates a pending subscriber and returns one-time confirm and unsubscribe
+ * tokens to the trusted caller for delivery.
  *
  * @module
  */
@@ -11,8 +10,15 @@
 import { create as dbCreate, findOne } from '@molecule/api-database'
 import { t } from '@molecule/api-i18n'
 import { logger } from '@molecule/api-logger'
-import type { MoleculeRequest, MoleculeResponse } from '@molecule/api-resource'
+import {
+  getUserId,
+  type MoleculeRequest,
+  type MoleculeResponse,
+  sendError,
+  sendUnauthorized,
+} from '@molecule/api-resource'
 
+import { isSubscriberAdmin } from '../authorizers/index.js'
 import type { CreateSubscriberInput, SubscriberRow } from '../types.js'
 import {
   generateToken,
@@ -22,7 +28,7 @@ import {
 } from '../utilities.js'
 
 /**
- * Creates a new pending subscriber. Re-issuing a subscription against an
+ * Creates a new pending subscriber for trusted server-side delivery. Re-issuing a subscription against an
  * existing `(channel, address, topic)` triple is rejected with 409 — callers
  * should resend the confirmation link out-of-band rather than mint a new one.
  *
@@ -112,4 +118,22 @@ export async function subscribe(req: MoleculeRequest, res: MoleculeResponse): Pr
       errorKey: 'subscriber.error.createFailed',
     })
   }
+}
+
+/**
+ * Mints subscriber tokens only for an authenticated administrator.
+ * @param req - The subscription creation request.
+ * @param res - The response carrying the trusted session.
+ */
+export async function subscribeAsAdmin(req: MoleculeRequest, res: MoleculeResponse): Promise<void> {
+  if (!getUserId(res)) {
+    sendUnauthorized(res)
+    return
+  }
+  if (!(await isSubscriberAdmin(res))) {
+    sendError(res, 403, 'subscriber.error.forbidden', 'Admin access required to manage subscribers')
+    return
+  }
+  res.setHeader('Cache-Control', 'no-store')
+  await subscribe(req, res)
 }

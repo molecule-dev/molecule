@@ -1,20 +1,32 @@
-const { mockCreate, mockFindById, mockFindMany, mockCount, mockUpdateById, mockDeleteById } =
-  vi.hoisted(() => ({
-    mockCreate: vi.fn(),
-    mockFindById: vi.fn(),
-    mockFindMany: vi.fn(),
-    mockCount: vi.fn(),
-    mockUpdateById: vi.fn(),
-    mockDeleteById: vi.fn(),
-  }))
+const {
+  mockCreate,
+  mockFindById,
+  mockFindMany,
+  mockFindOne,
+  mockCount,
+  mockUpdateById,
+  mockUpdateMany,
+  mockDeleteById,
+} = vi.hoisted(() => ({
+  mockCreate: vi.fn(),
+  mockFindById: vi.fn(),
+  mockFindMany: vi.fn(),
+  mockFindOne: vi.fn(),
+  mockCount: vi.fn(),
+  mockUpdateById: vi.fn(),
+  mockUpdateMany: vi.fn(),
+  mockDeleteById: vi.fn(),
+}))
 
 vi.mock('@molecule/api-database', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   create: mockCreate,
   findById: mockFindById,
   findMany: mockFindMany,
+  findOne: mockFindOne,
   count: mockCount,
   updateById: mockUpdateById,
+  updateMany: mockUpdateMany,
   deleteById: mockDeleteById,
 }))
 
@@ -527,8 +539,9 @@ describe('@molecule/api-resource-thread handlers', () => {
     })
 
     it('should mark thread as read', async () => {
-      mockFindMany.mockResolvedValue([])
-      mockCreate.mockResolvedValue({ data: {} })
+      mockFindOne.mockResolvedValueOnce({ id: 't1' }).mockResolvedValueOnce({ id: 'm5' })
+      mockUpdateMany.mockResolvedValueOnce({ affected: 0 })
+      mockCreate.mockResolvedValueOnce({ data: {} })
 
       const req = mockReq({ params: { threadId: 't1' }, body: { lastReadMessageId: 'm5' } })
       const res = mockRes()
@@ -537,6 +550,38 @@ describe('@molecule/api-resource-thread handlers', () => {
 
       expect(res.status).toHaveBeenCalledWith(204)
       expect(res.end).toHaveBeenCalled()
+    })
+
+    it('rejects a thread owned by another user before looking up the message', async () => {
+      mockFindOne.mockResolvedValueOnce(null)
+      const req = mockReq({ params: { threadId: 't1' }, body: { lastReadMessageId: 'm5' } })
+      const res = mockRes()
+
+      await markThreadRead(req, res)
+
+      expect(res.status).toHaveBeenCalledWith(404)
+      expect(mockFindOne).toHaveBeenCalledExactlyOnceWith('threads', [
+        { field: 'id', operator: '=', value: 't1' },
+        { field: 'creatorId', operator: '=', value: 'user-1' },
+      ])
+      expect(mockUpdateMany).not.toHaveBeenCalled()
+      expect(mockCreate).not.toHaveBeenCalled()
+    })
+
+    it('rejects read markers for messages outside the owned thread', async () => {
+      mockFindOne.mockResolvedValueOnce({ id: 't1' }).mockResolvedValueOnce(null)
+      const req = mockReq({ params: { threadId: 't1' }, body: { lastReadMessageId: 'm5' } })
+      const res = mockRes()
+
+      await markThreadRead(req, res)
+
+      expect(res.status).toHaveBeenCalledWith(404)
+      expect(mockFindOne).toHaveBeenNthCalledWith(2, 'thread_messages', [
+        { field: 'id', operator: '=', value: 'm5' },
+        { field: 'threadId', operator: '=', value: 't1' },
+      ])
+      expect(mockUpdateMany).not.toHaveBeenCalled()
+      expect(mockCreate).not.toHaveBeenCalled()
     })
   })
 

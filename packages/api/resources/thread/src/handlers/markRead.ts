@@ -35,8 +35,8 @@ export async function markThreadRead(req: MoleculeRequest, res: MoleculeResponse
     return
   }
 
-  const { lastReadMessageId } = req.body as { lastReadMessageId?: string }
-  if (!lastReadMessageId) {
+  const { lastReadMessageId } = (req.body ?? {}) as { lastReadMessageId?: unknown }
+  if (typeof lastReadMessageId !== 'string' || !lastReadMessageId) {
     res.status(400).json({
       error: t('thread.error.missingMessageId', undefined, {
         defaultValue: 'Message ID is required',
@@ -47,7 +47,13 @@ export async function markThreadRead(req: MoleculeRequest, res: MoleculeResponse
   }
 
   try {
-    await markRead(threadId, userId, lastReadMessageId)
+    if (!(await markRead(threadId, userId, lastReadMessageId))) {
+      res.status(404).json({
+        error: t('resource.error.notFound', undefined, { defaultValue: 'Not found.' }),
+        errorKey: 'resource.error.notFound',
+      })
+      return
+    }
     res.status(204).end()
   } catch (error) {
     logger.error('Failed to mark thread as read', { threadId, userId, error })

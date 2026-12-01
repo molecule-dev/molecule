@@ -41,7 +41,7 @@
     "@molecule/api-i18n": "1.0.6",
     "@molecule/api-logger": "1.0.3",
     "@molecule/api-permissions": "1.0.4",
-    "@molecule/api-resource": "1.4.0",
+    "@molecule/api-resource": "1.5.0",
     "@types/node": "26.6.5",
     "typescript": "6.0.3",
     "vitest": "4.1.12"
@@ -51,13 +51,10 @@
     "@molecule/api-i18n": "^1.0.1",
     "@molecule/api-logger": "^1.0.1",
     "@molecule/api-permissions": "^1.0.1",
-    "@molecule/api-resource": "^1.0.1"
+    "@molecule/api-resource": "^1.5.0"
   },
   "peerDependenciesMeta": {
     "@molecule/api-permissions": {
-      "optional": true
-    },
-    "@molecule/api-resource": {
       "optional": true
     }
   }

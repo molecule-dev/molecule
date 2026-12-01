@@ -4,6 +4,8 @@
  * @module
  */
 
+import { getUserId, rateLimitResourceRoute } from '@molecule/api-resource'
+
 import { commentCount } from './handlers/count.js'
 import { create } from './handlers/create.js'
 import { del } from './handlers/del.js'
@@ -16,6 +18,7 @@ import { update } from './handlers/update.js'
  * Handler map for comment routes.
  */
 export const requestHandlerMap = {
+  rateLimitComments: rateLimitResourceRoute('comment:create', getUserId),
   create,
   list,
   commentCount,

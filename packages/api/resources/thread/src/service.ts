@@ -13,7 +13,9 @@ import {
   deleteById,
   findById,
   findMany,
+  findOne,
   updateById,
+  updateMany,
 } from '@molecule/api-database'
 
 import type {
@@ -244,32 +246,36 @@ export async function deleteMessage(messageId: string, userId: string): Promise<
  * @param threadId - The thread ID.
  * @param userId - The user marking the thread as read.
  * @param lastReadMessageId - The ID of the last message read.
+ * @returns Whether the user owns the thread and the message belongs to it.
  */
 export async function markRead(
   threadId: string,
   userId: string,
   lastReadMessageId: string,
-): Promise<void> {
+): Promise<boolean> {
   const where = [
     { field: 'threadId', operator: '=' as const, value: threadId },
     { field: 'userId', operator: '=' as const, value: userId },
   ]
 
-  const existing = await findMany<ThreadReadStatus>(READ_STATUS_TABLE, { where, limit: 1 })
+  const thread = await findOne<Thread>(THREADS_TABLE, [
+    { field: 'id', operator: '=', value: threadId },
+    { field: 'creatorId', operator: '=', value: userId },
+  ])
+  if (!thread) return false
 
-  if (existing.length > 0) {
-    await updateById(READ_STATUS_TABLE, existing[0].threadId, {
-      lastReadMessageId,
-      updatedAt: new Date().toISOString(),
-    })
-  } else {
-    await dbCreate(READ_STATUS_TABLE, {
-      threadId,
-      userId,
-      lastReadMessageId,
-      updatedAt: new Date().toISOString(),
-    })
+  const message = await findOne<ThreadMessage>(MESSAGES_TABLE, [
+    { field: 'id', operator: '=', value: lastReadMessageId },
+    { field: 'threadId', operator: '=', value: threadId },
+  ])
+  if (!message) return false
+
+  const update = { lastReadMessageId, updatedAt: new Date().toISOString() }
+  const { affected } = await updateMany(READ_STATUS_TABLE, where, update)
+  if (affected === 0) {
+    await dbCreate(READ_STATUS_TABLE, { threadId, userId, ...update })
   }
+  return true
 }
 
 /**
@@ -302,17 +308,17 @@ export async function getUnreadCount(userId: string): Promise<number> {
         MESSAGES_TABLE,
         readStatus.lastReadMessageId,
       )
-      if (lastReadMessage) {
+      if (lastReadMessage?.threadId === thread.id) {
         const newerMessages = await count(MESSAGES_TABLE, [
           ...messageWhere,
           { field: 'createdAt', operator: '>', value: lastReadMessage.createdAt },
         ])
         if (newerMessages > 0) unreadCount++
+        continue
       }
-    } else {
-      const messageCount = await count(MESSAGES_TABLE, messageWhere)
-      if (messageCount > 0) unreadCount++
     }
+    const messageCount = await count(MESSAGES_TABLE, messageWhere)
+    if (messageCount > 0) unreadCount++
   }
 
   return unreadCount

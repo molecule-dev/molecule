@@ -19,6 +19,7 @@ import { resolveShareLink } from '../service.js'
  * @param res - The response object.
  */
 export async function resolveLink(req: MoleculeRequest, res: MoleculeResponse): Promise<void> {
+  res.setHeader('Cache-Control', 'no-store')
   const { slug } = req.params
   if (!slug) {
     res.status(400).json({
@@ -41,7 +42,7 @@ export async function resolveLink(req: MoleculeRequest, res: MoleculeResponse): 
     }
     res.json(link)
   } catch (error) {
-    logger.error('Failed to resolve share link', { slug, error })
+    logger.error('Failed to resolve share link', { error })
     res.status(500).json({
       error: t('share.error.linkResolveFailed', undefined, {
         defaultValue: 'Failed to resolve share link',

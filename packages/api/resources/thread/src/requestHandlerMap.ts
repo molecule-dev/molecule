@@ -4,6 +4,8 @@
  * @module
  */
 
+import { authenticateResourceRoute } from '@molecule/api-resource'
+
 import { create } from './handlers/create.js'
 import { del } from './handlers/del.js'
 import { deleteMsg } from './handlers/deleteMessage.js'
@@ -19,6 +21,7 @@ import { updateMsg } from './handlers/updateMessage.js'
  * Handler map for thread routes.
  */
 export const requestHandlerMap = {
+  authenticate: authenticateResourceRoute,
   create,
   list,
   read,

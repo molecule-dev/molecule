@@ -17,7 +17,7 @@ export const routes = [
     method: 'post',
     path: '/workspaces/invites/accept',
     handler: 'accept',
-    middlewares: ['authenticate'],
+    middlewares: ['authenticate', 'rateLimitAcceptInvite'],
   },
   { method: 'get', path: '/workspaces/:id', handler: 'read', middlewares: ['authenticate'] },
   { method: 'patch', path: '/workspaces/:id', handler: 'update', middlewares: ['authenticate'] },
@@ -44,7 +44,7 @@ export const routes = [
     method: 'post',
     path: '/workspaces/:id/invites',
     handler: 'invite',
-    middlewares: ['authenticate'],
+    middlewares: ['authenticate', 'rateLimitCreateInvite'],
   },
   {
     method: 'get',
