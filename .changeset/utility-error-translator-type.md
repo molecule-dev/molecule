@@ -1,4 +1,5 @@
 ---
+'@molecule/app-react': patch
 '@molecule/app-utilities': patch
 ---
 

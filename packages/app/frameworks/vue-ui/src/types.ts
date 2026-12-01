@@ -40,10 +40,7 @@ export type CardSectionProps = WithNodes<Core.CardSectionProps, 'children'>
 export type CheckboxProps = WithNodes<Core.CheckboxProps, 'label'>
 
 /** Layout container with Vue children. */
-export type ContainerProps = Omit<WithNodes<Core.ContainerProps, 'children'>, 'maxWidth'> & {
-  /** Named ClassMap width. Use style.maxWidth for a CSS length. */
-  maxWidth?: Core.ContainerClassOptions['size']
-}
+export type ContainerProps = WithNodes<Core.ContainerProps, 'children'>
 
 /** Empty state with a Vue illustration and action. */
 export type EmptyStateProps = WithNodes<Core.EmptyStateProps, 'icon' | 'action'>

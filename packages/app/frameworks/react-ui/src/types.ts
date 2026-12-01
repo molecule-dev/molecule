@@ -61,10 +61,7 @@ export type CardProps = WithNodes<Core.CardProps, 'children'>
 /** Content for a card header, title, description, body or footer. */
 export type CardSectionProps = WithNodes<Core.CardSectionProps, 'children'>
 /** Width-constrained container with React children. */
-export type ContainerProps = Omit<WithNodes<Core.ContainerProps, 'children'>, 'maxWidth'> & {
-  /** Named ClassMap width. Use style.maxWidth for a CSS length. */
-  maxWidth?: Core.ContainerClassOptions['size']
-}
+export type ContainerProps = WithNodes<Core.ContainerProps, 'children'>
 /** Empty state with a React illustration and action. */
 export type EmptyStateProps = WithNodes<Core.EmptyStateProps, 'icon' | 'action'>
 /** Flex layout with React children. */

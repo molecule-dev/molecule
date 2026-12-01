@@ -6,7 +6,7 @@
 
 import { splitProps } from 'solid-js'
 
-import type { SpacerProps } from '@molecule/app-ui'
+import type { ContainerClassOptions, SpacerProps } from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
 
 import type { ContainerProps, FlexProps, GridProps } from '../types.js'
@@ -18,6 +18,19 @@ const GAP_SIZES = ['none', 'xs', 'sm', 'md', 'lg', 'xl'] as const
 
 /** The named spacer sizes. */
 const SPACER_SIZES = ['xs', 'sm', 'md', 'lg', 'xl'] as const
+
+/** Named container widths accepted by the ClassMap container recipe. */
+const CONTAINER_SIZES = ['xs', 'sm', 'md', 'lg', 'xl', '2xl', 'full'] as const
+
+/**
+ * Checks whether a container width value is a named ClassMap token.
+ *
+ * @param value - The width value to test.
+ * @returns True when the value is a named container size.
+ */
+function isContainerSize(value: unknown): value is NonNullable<ContainerClassOptions['size']> {
+  return typeof value === 'string' && (CONTAINER_SIZES as readonly string[]).includes(value)
+}
 
 /**
  * Renders the Container component.
@@ -36,19 +49,26 @@ export const Container = withDisplayName<WithRef<ContainerProps, HTMLDivElement>
   ])
 
   const cm = getClassMap()
-  const containerClasses = (): string =>
-    cm.cn(
-      cm.container({
-        size: local.maxWidth ?? 'lg',
-      }),
+  const resolvedWidth = (): string => local.maxWidth ?? 'lg'
+  const containerClasses = (): string => {
+    const width = resolvedWidth()
+    return cm.cn(
+      cm.container(isContainerSize(width) ? { size: width } : undefined),
       (local.centered ?? true) && cm.mxAuto,
       local.className,
     )
+  }
+  const containerStyle = (): ReturnType<typeof toStyleProps> => {
+    const width = resolvedWidth()
+    const base = toStyleProps(local.style)
+    if (isContainerSize(width) || !width) return base
+    return { 'max-width': width, ...base }
+  }
 
   return (
     <div
       class={containerClasses()}
-      style={toStyleProps(local.style)}
+      style={containerStyle()}
       data-testid={local.testId}
       {...reactDomProps(rest)}
     >

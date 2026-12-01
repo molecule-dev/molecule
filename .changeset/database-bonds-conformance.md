@@ -1,6 +1,6 @@
 ---
 '@molecule/api-database-d1': patch
-'@molecule/api-database-duckdb': patch
+'@molecule/api-database-duckdb': minor
 '@molecule/api-database-motherduck': patch
 '@molecule/api-database-mysql': patch
 '@molecule/api-database-pglite': patch

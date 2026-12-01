@@ -6,7 +6,7 @@
 
 import { forwardRef } from 'react'
 
-import type { CSSProperties, Size, SpacerProps } from '@molecule/app-ui'
+import type { ContainerClassOptions, CSSProperties, Size, SpacerProps } from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
 import { Box, registerInline } from '@molecule/app-ui-react/elements'
 
@@ -16,6 +16,11 @@ import { rootProps } from '../utilities/rootProps.js'
 /** The sizes a ClassMap accepts. Other CSS lengths pass through as styles. */
 function isSize(value: unknown): value is Size {
   return value === 'xs' || value === 'sm' || value === 'md' || value === 'lg' || value === 'xl'
+}
+
+/** Named container widths accepted by the ClassMap container recipe. */
+function isContainerSize(value: unknown): value is NonNullable<ContainerClassOptions['size']> {
+  return value === '2xl' || value === 'full' || isSize(value)
 }
 
 /** A gap also accepts the zero-spacing token. */
@@ -41,18 +46,21 @@ export const Container = forwardRef<HTMLDivElement, ContainerProps>(
     ref,
   ) => {
     const cm = getClassMap()
+    const namedWidth = isContainerSize(maxWidth) ? maxWidth : undefined
     const containerClasses = cm.cn(
-      cm.container({ size: maxWidth }),
+      cm.container(namedWidth ? { size: namedWidth } : undefined),
       centered && cm.mxAuto,
       className,
     )
+    const containerStyle: CSSProperties | undefined =
+      namedWidth === undefined && maxWidth ? { maxWidth, ...style } : style
 
     return (
       <Box
         as="div"
         ref={ref}
         className={containerClasses}
-        webStyle={style}
+        webStyle={containerStyle}
         data-testid={testId}
         {...rootProps(rest)}
       >

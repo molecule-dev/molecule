@@ -23,7 +23,6 @@ import type {
   CardProps as CoreCardProps,
   CardSectionProps as CoreCardSectionProps,
   CheckboxProps as CoreCheckboxProps,
-  ContainerClassOptions,
   ContainerProps as CoreContainerProps,
   DropdownItem as CoreDropdownItem,
   DropdownProps as CoreDropdownProps,
@@ -134,10 +133,7 @@ export type CardSectionProps = WithNodes<CoreCardSectionProps, 'children'>
 export type CheckboxProps = WithNodes<CoreCheckboxProps, 'label'>
 
 /** Container props, with its children typed as Solid nodes. */
-export type ContainerProps = Omit<WithNodes<CoreContainerProps, 'children'>, 'maxWidth'> & {
-  /** Named ClassMap width. Use style.maxWidth for a CSS length. */
-  maxWidth?: ContainerClassOptions['size']
-}
+export type ContainerProps = WithNodes<CoreContainerProps, 'children'>
 
 /** A dropdown item, with its label and icon typed as Solid nodes. */
 export type DropdownItem<T = string> = WithNodes<CoreDropdownItem<T>, 'label' | 'icon'>

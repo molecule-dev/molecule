@@ -6,7 +6,13 @@
 
 import { defineComponent, h, type PropType } from 'vue'
 
-import type { FlexProps, GridProps, Size, SpacerProps } from '@molecule/app-ui'
+import type {
+  ContainerClassOptions,
+  FlexProps,
+  GridProps,
+  Size,
+  SpacerProps,
+} from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
 
 import type { ContainerProps } from '../types.js'
@@ -19,6 +25,12 @@ const GAP_TOKENS = ['none', 'xs', 'sm', 'md', 'lg', 'xl'] as const
 
 /** The spacer size tokens the ClassMap accepts. */
 const SIZE_TOKENS = ['xs', 'sm', 'md', 'lg', 'xl'] as const
+
+/** Named container widths accepted by the ClassMap container recipe. */
+const CONTAINER_SIZE_TOKENS = ['xs', 'sm', 'md', 'lg', 'xl', '2xl', 'full'] as const
+
+const isContainerSize = (value: unknown): value is NonNullable<ContainerClassOptions['size']> =>
+  typeof value === 'string' && (CONTAINER_SIZE_TOKENS as readonly string[]).includes(value)
 
 /**
  * Map component direction values ('column'/'column-reverse') to ClassMap
@@ -67,18 +79,24 @@ export const Container = defineComponent({
     const element = useElementRef<HTMLDivElement>(expose)
 
     return () => {
+      const namedWidth = isContainerSize(props.maxWidth) ? props.maxWidth : undefined
       const containerClasses = cm.cn(
-        cm.container({ size: props.maxWidth }),
+        cm.container(namedWidth ? { size: namedWidth } : undefined),
         props.centered && cm.mxAuto,
         ...classOf(props.className, attrs),
       )
+      const baseStyle = styleOf(props.style, attrs)
+      const style =
+        namedWidth === undefined && props.maxWidth
+          ? [{ maxWidth: props.maxWidth }, baseStyle]
+          : baseStyle
 
       return h(
         'div',
         {
           ref: element,
           class: containerClasses,
-          style: styleOf(props.style, attrs),
+          style,
           'data-testid': props.testId,
           onClick: (event: MouseEvent) => emit('click', event),
           ...restAttrs(attrs),
