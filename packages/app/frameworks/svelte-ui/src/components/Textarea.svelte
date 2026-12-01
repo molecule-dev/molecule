@@ -7,7 +7,7 @@
 
   import { reactAttrs, withoutEvents } from '../attrs.js'
   import { spreadEvents } from '../dom.js'
-  import { enclosingFieldControl } from '../field-id.js'
+  import { enclosingFieldControl, joinDescribedBy, registerFieldControl } from '../field-id.js'
   import { reactStyle } from '../style.js'
   import type { TextareaProps } from '../types.js'
 
@@ -46,10 +46,18 @@
   const field = $derived(fieldLayout(cm))
   const generatedId = $props.id()
   const fieldControl = enclosingFieldControl()
+  const inField = $derived(!!(ref && fieldControl?.isControl(ref)))
   const textareaId = $derived(
-    id ||
-      (!label && !hint && !error && !(ref && fieldControl?.(ref)) ? name : undefined) ||
-      generatedId,
+    id || (!label && !hint && !error && !inField ? name : undefined) || generatedId,
+  )
+  const fieldDescribedBy = $derived(inField ? fieldControl?.describedBy() : undefined)
+  const fieldInvalid = $derived(inField && !!fieldControl?.invalid())
+  const describedByIds = $derived(
+    joinDescribedBy(
+      description,
+      fieldDescribedBy,
+      error ? `${textareaId}-error` : hint ? `${textareaId}-hint` : undefined,
+    ),
   )
   const textareaClasses = $derived(cm.cn(cm.textarea({ error: !!error, size }), className))
 
@@ -101,6 +109,7 @@
   {/if}
   <textarea
     bind:this={ref}
+    use:registerFieldControl={fieldControl}
     id={textareaId}
     {name}
     value={shownValue}
@@ -108,13 +117,8 @@
     {disabled}
     {required}
     rows={rows || minRows}
-    aria-invalid={!!error || (invalid ?? false)}
-    aria-describedby={[
-      description,
-      error ? `${textareaId}-error` : hint ? `${textareaId}-hint` : undefined,
-    ]
-      .filter(Boolean)
-      .join(' ') || undefined}
+    aria-invalid={!!error || fieldInvalid || (invalid ?? false)}
+    aria-describedby={describedByIds}
     class={textareaClasses}
     use:reactStyle={autoResize
       ? {

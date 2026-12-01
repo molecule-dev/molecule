@@ -33,6 +33,9 @@ export type ButtonProps = Omit<
 /** Card container and its content. */
 export type CardProps = WithNodes<Core.CardProps, 'children'>
 
+/** Content for a card header, title, description, body or footer. */
+export type CardSectionProps = WithNodes<Core.CardSectionProps, 'children'>
+
 /** Checkbox state and its renderable label. */
 export type CheckboxProps = WithNodes<Core.CheckboxProps, 'label'>
 
@@ -41,6 +44,9 @@ export type ContainerProps = Omit<WithNodes<Core.ContainerProps, 'children'>, 'm
   /** Named ClassMap width. Use style.maxWidth for a CSS length. */
   maxWidth?: Core.ContainerClassOptions['size']
 }
+
+/** Empty state with a Vue illustration and action. */
+export type EmptyStateProps = WithNodes<Core.EmptyStateProps, 'icon' | 'action'>
 
 /** Flex layout with Vue children. */
 export type FlexProps = WithNodes<Core.FlexProps, 'children'>
@@ -53,6 +59,12 @@ export type FormProps = WithNodes<Core.FormProps, 'children'>
 
 /** Grid layout with Vue children. */
 export type GridProps = WithNodes<Core.GridProps, 'children'>
+
+/** Page header with a Vue action slot. */
+export type PageHeaderProps = WithNodes<Core.PageHeaderProps, 'actions'>
+
+/** Page shell with sidebar, top bar and main content. */
+export type PageShellProps = WithNodes<Core.PageShellProps, 'children' | 'sidebar' | 'topbar'>
 type FieldEvents = {
   onChange?: (event: Event & Core.KitFieldChangeEvent) => void
   onFocus?: (event: FocusEvent) => void

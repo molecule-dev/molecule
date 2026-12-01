@@ -43,7 +43,18 @@
   let errorEl = $state<HTMLParagraphElement | null>(null)
   let hintEl = $state<HTMLParagraphElement | null>(null)
   let ownedControl = $state<Element | null>(null)
-  provideFieldControl((element) => element === ownedControl)
+  const managedControls = new WeakSet<Element>()
+  provideFieldControl({
+    isControl: (element) => element === ownedControl,
+    describedBy: () => describedBy,
+    invalid: () => !!error,
+    manage: (element) => {
+      managedControls.add(element)
+      return () => {
+        managedControls.delete(element)
+      }
+    },
+  })
 
   $effect(() => {
     const root = ref
@@ -71,21 +82,25 @@
       if (control) {
         if (!control.id) control.id = fallbackId
         if (labelNode) labelNode.htmlFor = control.id
-        const original = control.getAttribute('aria-invalid')
-        const descriptions = (): string[] =>
-          (control.getAttribute('aria-describedby') ?? '').split(/\s+/).filter(Boolean)
-        const added = message && !descriptions().includes(message)
-        if (added) control.setAttribute('aria-describedby', [...descriptions(), message].join(' '))
-        if (invalid) control.setAttribute('aria-invalid', 'true')
-        release = () => {
-          if (added) {
-            const remaining = descriptions().filter((id) => id !== message)
-            if (remaining.length) control.setAttribute('aria-describedby', remaining.join(' '))
-            else control.removeAttribute('aria-describedby')
-          }
-          if (invalid && control.getAttribute('aria-invalid') === 'true') {
-            if (original === null) control.removeAttribute('aria-invalid')
-            else control.setAttribute('aria-invalid', original)
+        if (!managedControls.has(control)) {
+          const original = control.getAttribute('aria-invalid')
+          const descriptions = (): string[] =>
+            (control.getAttribute('aria-describedby') ?? '').split(/\s+/).filter(Boolean)
+          const added = message && !descriptions().includes(message)
+          if (added)
+            control.setAttribute('aria-describedby', [...descriptions(), message].join(' '))
+          const setInvalid = invalid && original !== 'true'
+          if (setInvalid) control.setAttribute('aria-invalid', 'true')
+          release = () => {
+            if (added) {
+              const remaining = descriptions().filter((id) => id !== message)
+              if (remaining.length) control.setAttribute('aria-describedby', remaining.join(' '))
+              else control.removeAttribute('aria-describedby')
+            }
+            if (setInvalid && control.getAttribute('aria-invalid') === 'true') {
+              if (original === null) control.removeAttribute('aria-invalid')
+              else control.setAttribute('aria-invalid', original)
+            }
           }
         }
       }

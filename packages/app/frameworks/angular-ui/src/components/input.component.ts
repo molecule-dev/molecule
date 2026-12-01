@@ -325,8 +325,8 @@ export class Input implements AfterViewChecked, HasElement<HTMLInputElement> {
   mergedDescribedBy(): string | null {
     return descriptionIds(
       this.externalDescription ?? this.hostAria.description(),
-      this.describedBy(),
       this.fieldContext()?.describedBy,
+      this.describedBy(),
     )
   }
 

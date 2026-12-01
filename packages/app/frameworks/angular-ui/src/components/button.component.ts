@@ -14,7 +14,7 @@ import {
   type SlotReader,
   usePlacement,
 } from '@molecule/app-angular'
-import type { ButtonVariant, ColorVariant, Size, UIClassMap } from '@molecule/app-ui'
+import type { AriaBoolean, ButtonVariant, ColorVariant, Size, UIClassMap } from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
 
 import { type HasElement, hostElement } from '../utilities/element.js'
@@ -96,6 +96,7 @@ export class SlotWrapper {
     'testId',
     'disabled',
     'type',
+    'ariaBusy: aria-busy',
     'automationId',
     'dataMolId: data-mol-id',
   ],
@@ -104,9 +105,9 @@ export class SlotWrapper {
     '[style]': 'hostStyle()',
     '[attr.data-testid]': 'testId',
     '[attr.data-mol-id]': 'molId()',
-    '[attr.type]': 'type',
+    '[attr.type]': 'type ?? "button"',
     '[disabled]': 'disabled || loading',
-    '[attr.aria-busy]': 'loading ? "true" : "false"',
+    '[attr.aria-busy]': 'ariaBusyAttr()',
   },
   template: `@if (loading) {
       <div mol-spinner [size]="'sm'" [className]="cm().buttonIconLeft"></div>
@@ -153,6 +154,8 @@ export class Button implements HasElement<HTMLButtonElement> {
   disabled = false
   /** The button's `type` attribute. */
   type: 'button' | 'submit' | 'reset' = 'button'
+  /** Explicit `aria-busy` (`loading` stays busy even when this is false). */
+  ariaBusy?: AriaBoolean
 
   /** The left icon wrapper (always in the template; detached when unused). */
   @ViewChild('leftSlot') leftSlot?: ElementRef<HTMLSpanElement>
@@ -184,6 +187,15 @@ export class Button implements HasElement<HTMLButtonElement> {
       this.host.nativeElement.getAttribute('data-mol-id') ??
       undefined
     )
+  }
+
+  /**
+   * The `aria-busy` attribute value (`loading` stays busy even when an explicit
+   * `aria-busy` is false; an explicit truthy `aria-busy` applies otherwise).
+   * @returns `"true"` or `"false"`.
+   */
+  ariaBusyAttr(): 'true' | 'false' {
+    return this.loading || this.ariaBusy === true || this.ariaBusy === 'true' ? 'true' : 'false'
   }
 
   /**

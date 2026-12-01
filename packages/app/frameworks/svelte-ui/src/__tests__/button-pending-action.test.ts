@@ -12,7 +12,8 @@
  * @module
  */
 import { screen, waitFor } from '@testing-library/dom'
-import { flushSync, mount, unmount } from 'svelte'
+import { createRawSnippet, flushSync, mount, unmount } from 'svelte'
+import { createClassComponent } from 'svelte/legacy'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@molecule/app-ui', async (importOriginal) => ({
@@ -37,6 +38,7 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
   },
 }))
 
+const { default: Button } = await import('../components/Button.svelte')
 const { default: BookmarkButtonHost } = await import('./BookmarkButtonHost.svelte')
 
 /** A promise the test settles explicitly. */
@@ -164,6 +166,30 @@ describe('Button pending action', () => {
     retrying.resolve({ bookmarked: true })
     await waitFor(() => expect(control().disabled).toBe(false))
     expect(save).toHaveBeenLastCalledWith(true)
+  })
+
+  it('keeps a loading button busy when an explicit aria-busy is false', () => {
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    hosts.push(host)
+    const view = createClassComponent({
+      component: Button,
+      target: host,
+      props: {
+        loading: true,
+        'aria-busy': false,
+        children: createRawSnippet(() => ({ render: () => '<span>Save</span>' })),
+      },
+    })
+    try {
+      const button = screen.getByRole('button')
+      expect(button.getAttribute('type')).toBe('button')
+      expect(button.getAttribute('aria-busy')).toBe('true')
+      flushSync(() => view.$set({ loading: false, 'aria-busy': true }))
+      expect(button.getAttribute('aria-busy')).toBe('true')
+    } finally {
+      view.$destroy()
+    }
   })
 
   it('stays unavailable when the caller disables it explicitly', () => {

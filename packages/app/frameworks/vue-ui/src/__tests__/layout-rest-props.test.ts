@@ -32,7 +32,7 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
   },
 }))
 
-import { type App, createApp, h, type RenderFunction } from 'vue'
+import { type App, createApp, h, nextTick, type RenderFunction, shallowRef } from 'vue'
 
 const { Container, Flex, Grid, Spacer } = await import('../components/Layout.js')
 
@@ -63,6 +63,20 @@ function mountRoot(render: RenderFunction): HTMLElement {
 }
 
 describe('layout components forward rest props to the DOM', () => {
+  it('keeps an explicit CSS width when a named container size is used', async () => {
+    const props = shallowRef<Record<string, unknown>>({
+      maxWidth: 'md',
+      style: { maxWidth: '43rem' },
+      testId: 'content',
+    })
+    const element = mountRoot(() => h(Container, props.value))
+    expect(element.getAttribute('data-testid')).toBe('content')
+    expect(element.style.maxWidth).toBe('43rem')
+    props.value = { maxWidth: 'lg', testId: 'content' }
+    await nextTick()
+    expect(element.style.maxWidth).toBe('')
+  })
+
   it('Flex passes data-mol-id + aria attributes through (and does not leak handled props)', () => {
     const el = mountRoot(() =>
       h(

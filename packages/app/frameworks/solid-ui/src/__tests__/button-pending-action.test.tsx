@@ -19,7 +19,7 @@
  * @module
  */
 import { waitFor } from '@testing-library/dom'
-import type { JSX } from 'solid-js'
+import { createSignal, type JSX } from 'solid-js'
 import { render } from 'solid-js/web'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -198,6 +198,29 @@ describe('Button pending action', () => {
     retrying.resolve({ bookmarked: true })
     await waitFor(() => expect(control().disabled).toBe(false))
     expect(save).toHaveBeenLastCalledWith(true)
+  })
+
+  it('keeps a loading button busy when an explicit aria-busy is false', () => {
+    const [loading, setLoading] = createSignal<boolean | undefined>(true)
+    const [busy, setBusy] = createSignal<boolean>(false)
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    disposers.push(
+      render(
+        () => (
+          <Button loading={loading()} aria-busy={busy()}>
+            Save
+          </Button>
+        ),
+        container,
+      ),
+    )
+    const button = container.querySelector('button')!
+    expect(button.getAttribute('type')).toBe('button')
+    expect(button.getAttribute('aria-busy')).toBe('true')
+    setLoading(undefined)
+    setBusy(true)
+    expect(button.getAttribute('aria-busy')).toBe('true')
   })
 
   it('stays unavailable when the caller disables it explicitly', () => {

@@ -21,17 +21,21 @@ import type {
   BadgeProps as CoreBadgeProps,
   ButtonProps as CoreButtonProps,
   CardProps as CoreCardProps,
+  CardSectionProps as CoreCardSectionProps,
   CheckboxProps as CoreCheckboxProps,
   ContainerClassOptions,
   ContainerProps as CoreContainerProps,
   DropdownItem as CoreDropdownItem,
   DropdownProps as CoreDropdownProps,
+  EmptyStateProps as CoreEmptyStateProps,
   FlexProps as CoreFlexProps,
   FormFieldProps as CoreFormFieldProps,
   FormProps as CoreFormProps,
   GridProps as CoreGridProps,
   InputProps as CoreInputProps,
   ModalProps as CoreModalProps,
+  PageHeaderProps as CorePageHeaderProps,
+  PageShellProps as CorePageShellProps,
   RadioGroupProps as CoreRadioGroupProps,
   RadioOption as CoreRadioOption,
   SelectProps as CoreSelectProps,
@@ -123,7 +127,10 @@ export type ButtonProps = Omit<
 /** Card props, with its children typed as Solid nodes. */
 export type CardProps = WithNodes<CoreCardProps, 'children'>
 
-/** Checkbox props, with its label typed as a Solid node. */
+/** Content for a card header, title, description, content or footer, with its children typed as Solid nodes. */
+export type CardSectionProps = WithNodes<CoreCardSectionProps, 'children'>
+
+/** Checkbox props, with its label typed as Solid node. */
 export type CheckboxProps = WithNodes<CoreCheckboxProps, 'label'>
 
 /** Container props, with its children typed as Solid nodes. */
@@ -143,6 +150,9 @@ export type DropdownProps<T = string> = Omit<
   /** The menu's items. */
   items: DropdownItem<T>[]
 }
+
+/** Empty state props, with its icon and action typed as Solid nodes. */
+export type EmptyStateProps = WithNodes<CoreEmptyStateProps, 'icon' | 'action'>
 
 /** Flex props, with its children typed as Solid nodes. */
 export type FlexProps = WithNodes<CoreFlexProps, 'children'>
@@ -176,6 +186,17 @@ export type SelectProps<T = string> = WithFieldChange<CoreSelectProps<T>, HTMLSe
 /** Modal props, with its children and footer typed as Solid nodes. */
 export type ModalProps = Omit<WithNodes<CoreModalProps, 'children' | 'footer'>, 'onClose'> & {
   onClose: (event?: MouseEvent) => void
+}
+
+/** Page header props, with its actions typed as Solid nodes. */
+export type PageHeaderProps = WithNodes<CorePageHeaderProps, 'actions'>
+
+/** Page shell props, with its children, sidebar and topbar typed as Solid nodes. */
+export type PageShellProps = Omit<
+  WithNodes<CorePageShellProps, 'children' | 'sidebar' | 'topbar'>,
+  'onSidebarToggle'
+> & {
+  onSidebarToggle?: (event: MouseEvent) => void
 }
 
 /** A radio option, with its label typed as a Solid node. */

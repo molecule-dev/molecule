@@ -6,10 +6,10 @@
 
 import { type Component, Show, splitProps } from 'solid-js'
 
-import { PresentWhileNode, type WithNodes } from '@molecule/app-solid'
-import type { EmptyStateProps } from '@molecule/app-ui'
+import { PresentWhileNode } from '@molecule/app-solid'
 import { getClassMap } from '@molecule/app-ui'
 
+import type { EmptyStateProps } from '../types.js'
 import { toStyleProps, type WithRef } from '../utilities/dom.js'
 
 /**
@@ -21,9 +21,7 @@ import { toStyleProps, type WithRef } from '../utilities/dom.js'
  * @param props - The component props.
  * @returns The rendered empty-state JSX.
  */
-export const EmptyState: Component<
-  WithRef<WithNodes<EmptyStateProps, 'icon' | 'action'>, HTMLDivElement>
-> = (props) => {
+export const EmptyState: Component<WithRef<EmptyStateProps, HTMLDivElement>> = (props) => {
   const [local] = splitProps(props, [
     'icon',
     'title',

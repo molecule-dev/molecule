@@ -606,6 +606,25 @@ describe('@molecule/app-ui-vue × REAL vue + REAL @molecule/app-ui bonds', () =>
     )
   })
 
+  it('opens the first enabled tab and connects it to a panel with zero content', async () => {
+    const items = [
+      { value: 'unavailable', label: 'Unavailable', disabled: true },
+      { value: 'count', label: 'Count', content: 0 },
+      { value: 'next', label: 'Next', content: 'Ready' },
+    ]
+    const view = mountProps(Tabs, { items })
+    await flush()
+    const tab = screen.getByRole('tab', { name: 'Count', selected: true })
+    const panel = screen.getByRole('tabpanel', { name: 'Count' })
+    expect(tab.tabIndex).toBe(0)
+    expect(tab.getAttribute('aria-controls')).toBe(panel.id)
+    expect(panel.textContent).toBe('0')
+    await view.update({ items: items.filter((item) => item.value !== 'count') })
+    expect(screen.getByRole('tab', { name: 'Next', selected: true }).tabIndex).toBe(0)
+    await view.update({ items, value: 'unavailable' })
+    expect(screen.getByRole('tab', { name: 'Count', selected: true }).tabIndex).toBe(0)
+  })
+
   it('Tabs: WAI-ARIA APG keyboard nav — Right/Left/Home/End move focus AND selection, roving tabindex skips disabled', async () => {
     const items = [
       { value: 'one', label: 'First', content: 'first' },

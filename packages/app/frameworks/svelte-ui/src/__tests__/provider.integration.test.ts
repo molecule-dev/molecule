@@ -529,6 +529,35 @@ describe('@molecule/app-ui-svelte × REAL Svelte mount + REAL @molecule/app-ui b
     )
   })
 
+  it('opens the first enabled tab and connects it to a panel with zero content', () => {
+    const items = [
+      { value: 'unavailable', label: 'Unavailable', disabled: true },
+      { value: 'count', label: 'Count', content: 0 },
+      { value: 'next', label: 'Next', content: 'Ready' },
+    ]
+    const target = document.createElement('div')
+    document.body.appendChild(target)
+    hosts.push(target)
+    const view = createClassComponent({
+      component: Tabs,
+      target,
+      props: { items },
+    })
+    try {
+      const tab = screen.getByRole('tab', { name: 'Count', selected: true })
+      const panel = screen.getByRole('tabpanel', { name: 'Count' })
+      expect(tab.tabIndex).toBe(0)
+      expect(tab.getAttribute('aria-controls')).toBe(panel.id)
+      expect(panel.textContent).toBe('0')
+      flushSync(() => view.$set({ items: items.filter((item) => item.value !== 'count') }))
+      expect(screen.getByRole('tab', { name: 'Next', selected: true }).tabIndex).toBe(0)
+      flushSync(() => view.$set({ items, value: 'unavailable' }))
+      expect(screen.getByRole('tab', { name: 'Count', selected: true }).tabIndex).toBe(0)
+    } finally {
+      view.$destroy()
+    }
+  })
+
   it('Tabs: WAI-ARIA APG keyboard nav — Right/Left/Home/End move focus AND selection, roving tabindex skips disabled', () => {
     const items = [
       { value: 'one', label: 'First', content: 'first' },

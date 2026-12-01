@@ -6,10 +6,10 @@
 
 import { type Component, Show, splitProps } from 'solid-js'
 
-import { PresentWhileNode, useTranslation, type WithNodes } from '@molecule/app-solid'
-import type { PageShellProps } from '@molecule/app-ui'
+import { PresentWhileNode, useTranslation } from '@molecule/app-solid'
 import { getClassMap } from '@molecule/app-ui'
 
+import type { PageShellProps } from '../types.js'
 import { toStyleProps, type WithRef } from '../utilities/dom.js'
 
 /**
@@ -21,14 +21,7 @@ import { toStyleProps, type WithRef } from '../utilities/dom.js'
  * @param props - The component props.
  * @returns The rendered page shell JSX.
  */
-export const PageShell: Component<
-  WithRef<
-    WithNodes<Omit<PageShellProps, 'onSidebarToggle'>, 'children' | 'sidebar' | 'topbar'> & {
-      onSidebarToggle?: (event: MouseEvent) => void
-    },
-    HTMLDivElement
-  >
-> = (props) => {
+export const PageShell: Component<WithRef<PageShellProps, HTMLDivElement>> = (props) => {
   const [local] = splitProps(props, [
     'children',
     'sidebar',

@@ -288,8 +288,8 @@ export class Select implements AfterViewInit, AfterViewChecked, HasElement<HTMLS
   mergedDescribedBy(): string | null {
     return descriptionIds(
       this.externalDescription ?? this.hostAria.description(),
-      this.describedBy(),
       this.fieldContext()?.describedBy,
+      this.describedBy(),
     )
   }
 

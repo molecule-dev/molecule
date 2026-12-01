@@ -37,7 +37,7 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
   },
 }))
 
-import { createApp, defineComponent, h, nextTick, type PropType } from 'vue'
+import { createApp, defineComponent, h, nextTick, type PropType, shallowRef } from 'vue'
 
 const { usePromise } = await import('@molecule/app-vue')
 const { Button } = await import('../components/Button.js')
@@ -191,6 +191,21 @@ describe('Button pending action', () => {
     retrying.resolve({ bookmarked: true })
     await waitFor(() => expect(control().disabled).toBe(false))
     expect(save).toHaveBeenLastCalledWith(true)
+  })
+
+  it('keeps a loading button busy when an explicit aria-busy is false', async () => {
+    const props = shallowRef<Record<string, unknown>>({ loading: true, 'aria-busy': false })
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const app = createApp({ render: () => h(Button, props.value, () => 'Save') })
+    app.mount(host)
+    mounted.push(app)
+    const button = host.querySelector('button')!
+    expect(button.getAttribute('type')).toBe('button')
+    expect(button.getAttribute('aria-busy')).toBe('true')
+    props.value = { 'aria-busy': true }
+    await nextTick()
+    expect(button.getAttribute('aria-busy')).toBe('true')
   })
 
   it('stays unavailable when the caller disables it explicitly', () => {

@@ -24,6 +24,7 @@ import {
   type Type,
 } from '@angular/core'
 import { createApplication } from '@angular/platform-browser'
+import { screen } from '@testing-library/dom'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { provideDomPlacement } from '@molecule/app-angular'
@@ -53,18 +54,18 @@ afterEach(() => {
 })
 
 /**
- * Mounts a host component carrying the template; the props are fields on it.
+ * Mounts a host component carrying the template and returns an updater for rerenders.
  *
  * @param template - The host template, written as an app writes the components.
  * @param imports - The standalone components the template uses.
  * @param props - Fields the template reads.
- * @returns The element the host rendered into.
+ * @returns The element the host rendered into and a rerender updater.
  */
-async function mount(
+async function mountView(
   template: string,
   imports: Type<unknown>[],
   props: Record<string, unknown> = {},
-): Promise<HTMLElement> {
+): Promise<{ root: HTMLElement; update: (next: Record<string, unknown>) => void }> {
   const Host = Component({
     changeDetection: ChangeDetectionStrategy.Eager,
     selector: 'div[data-field-layout-host]',
@@ -84,10 +85,112 @@ async function mount(
   document.body.appendChild(root)
   app.attachView(ref.hostView)
   app.tick()
-  return root
+  return {
+    root,
+    update: (next) => {
+      Object.assign(ref.instance, next)
+      ref.changeDetectorRef.markForCheck()
+      app.tick()
+    },
+  }
+}
+
+/**
+ * Mounts a host component carrying the template; the props are fields on it.
+ *
+ * @param template - The host template, written as an app writes the components.
+ * @param imports - The standalone components the template uses.
+ * @param props - Fields the template reads.
+ * @returns The element the host rendered into.
+ */
+async function mount(
+  template: string,
+  imports: Type<unknown>[],
+  props: Record<string, unknown> = {},
+): Promise<HTMLElement> {
+  return (await mountView(template, imports, props)).root
 }
 
 describe('closed form controls lay their wrappers out with the shared field layout', () => {
+  it.each([
+    ['Input', 'input', Input],
+    ['Textarea', 'textarea', Textarea],
+    ['Select', 'select', Select],
+  ] as const)(
+    '%s keeps both field messages and external descriptions associated after rerenders',
+    async (_, tag, control) => {
+      const optionsAttr = tag === 'select' ? ' [options]="options"' : ''
+      const view = await mountView(
+        `<span id="external">Policy</span>
+        <div mol-form-field label="Account" [error]="error" hint="From the wrapper">
+          <div
+            mol-${tag}
+            name="account"
+            [error]="error && 'From the control'"
+            hint="Control hint"
+            aria-describedby="external"
+            [aria-invalid]="false"${optionsAttr}
+          ></div>
+        </div>`,
+        [FormField, control],
+        { error: 'From the wrapper', options: [] },
+      )
+      function descriptions(): (string | null | undefined)[] | undefined {
+        const field = screen.getByLabelText('Account')
+        return field
+          .getAttribute('aria-describedby')
+          ?.split(' ')
+          .map((id) => document.getElementById(id)?.textContent)
+      }
+      expect(descriptions()).toEqual(['Policy', 'From the wrapper', 'From the control'])
+      expect(screen.getByLabelText('Account').getAttribute('aria-invalid')).toBe('true')
+      view.update({ error: undefined })
+      expect(descriptions()).toEqual(['Policy', 'From the wrapper', 'Control hint'])
+      expect(screen.getByLabelText('Account').getAttribute('aria-invalid')).toBe('false')
+    },
+  )
+
+  it('associates labels with their own controls when a form name is repeated', async () => {
+    await mount(
+      `<div mol-input name="contact" label="First contact"></div>
+      <div mol-input name="contact" label="Second contact"></div>`,
+      [Input],
+    )
+    expect(screen.getByLabelText('First contact')).not.toBe(screen.getByLabelText('Second contact'))
+  })
+
+  it('lets an external label address a bare named field', async () => {
+    await mount(
+      `<label for="account">Account</label>
+      <div mol-input name="account"></div>`,
+      [Input],
+    )
+    expect(screen.getByLabelText('Account').id).toBe('account')
+  })
+
+  it('associates repeated field names through a fragment and layout wrapper', async () => {
+    await mount(
+      `@for (label of labels; track label) {
+        <div mol-form-field name="item" [label]="label" [error]="label + ' required'">
+          <ng-container>
+            <div>
+              <input name="item" />
+            </div>
+          </ng-container>
+        </div>
+      }`,
+      [FormField],
+      { labels: ['First', 'Second'] },
+    )
+    for (const label of ['First', 'Second']) {
+      const field = screen.getByRole('textbox', { name: label })
+      expect(field.getAttribute('aria-invalid')).toBe('true')
+      expect(
+        document.getElementById(field.getAttribute('aria-describedby') ?? '')?.textContent,
+      ).toBe(label + ' required')
+    }
+  })
+
   it('Input: the outer wrapper takes root and the control row takes inner', async () => {
     const root = await mount('<div mol-input label="Email"></div>', [Input])
     const field = fieldLayout(getClassMap())

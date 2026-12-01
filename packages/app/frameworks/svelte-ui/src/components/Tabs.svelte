@@ -36,15 +36,13 @@
     untrack(() => defaultValue ?? items.find((item) => !item.disabled)?.value),
   )
   const firstEnabled = $derived(items.find((item) => !item.disabled)?.value)
+  const requestedValue = $derived(value ?? internalValue)
   const activeValue = $derived(
-    value ??
-      (items.some((item) => item.value === internalValue && !item.disabled)
-        ? internalValue
-        : firstEnabled),
+    items.some((item) => item.value === requestedValue && !item.disabled)
+      ? requestedValue
+      : firstEnabled,
   )
-  const tabStop = $derived(
-    items.some((item) => item.value === activeValue && !item.disabled) ? activeValue : firstEnabled,
-  )
+  const tabStop = $derived(activeValue)
 
   // Per-instance id prefix: bare `tab-${value}` ids collided whenever two
   // Tabs instances on one page shared a tab value.

@@ -8,8 +8,9 @@
  */
 
 import '@molecule/app-framework-conformance/ui/setup'
+import { screen } from '@testing-library/dom'
 import { afterEach, describe, expect, it } from 'vitest'
-import { type App, createApp, h, nextTick, ref, type VNodeChild } from 'vue'
+import { type App, createApp, Fragment, h, nextTick, ref, type VNodeChild } from 'vue'
 
 import { fieldLayout, getClassMap } from '@molecule/app-ui'
 
@@ -154,6 +155,81 @@ describe('accessible control state', () => {
 })
 
 describe('closed form controls lay their wrappers out with the shared field layout', () => {
+  it.each([
+    ['Input', (props: Record<string, unknown>) => h(Input, props)],
+    ['Textarea', (props: Record<string, unknown>) => h(Textarea, props)],
+    ['Select', (props: Record<string, unknown>) => h(Select, { ...props, options: [] })],
+  ] as const)(
+    '%s keeps both field messages and external descriptions associated after rerenders',
+    async (_, renderControl) => {
+      const error = ref<string | undefined>('From the wrapper')
+      mount(() =>
+        h(Fragment, [
+          h('span', { id: 'external' }, 'Policy'),
+          h(FormField, { label: 'Account', error: error.value, hint: 'From the wrapper' }, () =>
+            renderControl({
+              name: 'account',
+              error: error.value && 'From the control',
+              hint: 'Control hint',
+              'aria-describedby': 'external',
+              'aria-invalid': false,
+            }),
+          ),
+        ]),
+      )
+      const descriptions = (): (string | null | undefined)[] | undefined => {
+        const field = screen.getByLabelText('Account')
+        return field
+          .getAttribute('aria-describedby')
+          ?.split(' ')
+          .map((id) => document.getElementById(id)?.textContent)
+      }
+      expect(descriptions()).toEqual(['Policy', 'From the wrapper', 'From the control'])
+      expect(screen.getByLabelText('Account').getAttribute('aria-invalid')).toBe('true')
+      error.value = undefined
+      await nextTick()
+      expect(descriptions()).toEqual(['Policy', 'From the wrapper', 'Control hint'])
+      expect(screen.getByLabelText('Account').getAttribute('aria-invalid')).toBe('false')
+    },
+  )
+
+  it('associates labels with their own controls when a form name is repeated', () => {
+    mount(() =>
+      h(Fragment, [
+        h(Input, { name: 'contact', label: 'First contact' }),
+        h(Input, { name: 'contact', label: 'Second contact' }),
+      ]),
+    )
+    expect(screen.getByLabelText('First contact')).not.toBe(screen.getByLabelText('Second contact'))
+  })
+
+  it('lets an external label address a bare named field', () => {
+    mount(() =>
+      h(Fragment, [h('label', { for: 'account' }, 'Account'), h(Input, { name: 'account' })]),
+    )
+    expect(screen.getByLabelText('Account').id).toBe('account')
+  })
+
+  it('associates repeated field names through a fragment and layout wrapper', () => {
+    mount(() =>
+      h(
+        Fragment,
+        ['First', 'Second'].map((label) =>
+          h(FormField, { key: label, name: 'item', label, error: `${label} required` }, () =>
+            h(Fragment, [h('div', [h('input', { name: 'item' })])]),
+          ),
+        ),
+      ),
+    )
+    for (const label of ['First', 'Second']) {
+      const field = screen.getByRole('textbox', { name: label })
+      expect(field.getAttribute('aria-invalid')).toBe('true')
+      expect(
+        document.getElementById(field.getAttribute('aria-describedby') ?? '')?.textContent,
+      ).toBe(`${label} required`)
+    }
+  })
+
   it('Input: the outer wrapper takes root and the control row takes inner', () => {
     const host = mount(() => h(Input, { label: 'Email', testId: 'email' }))
     const field = fieldLayout(getClassMap())

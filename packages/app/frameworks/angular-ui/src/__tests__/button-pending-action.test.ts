@@ -20,6 +20,7 @@ import {
   inject,
   InjectionToken,
   provideZonelessChangeDetection,
+  signal,
 } from '@angular/core'
 import { TestBed } from '@angular/core/testing'
 import { platformBrowser } from '@angular/platform-browser'
@@ -136,6 +137,20 @@ const BookmarkButton = Component({
         (_error: unknown) => this.cdr.markForCheck(),
       )
     }
+  },
+)
+
+/** Host for testing explicit `aria-busy` precedence alongside `loading`. */
+const BusyButton = Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
+  selector: 'div[data-busy-host]',
+  standalone: true,
+  imports: [Button],
+  template: `<button mol-button [loading]="loading()" [aria-busy]="ariaBusy()">Save</button>`,
+})(
+  class BusyButtonComponent {
+    readonly loading = signal(false)
+    readonly ariaBusy = signal<boolean | undefined>(undefined)
   },
 )
 
@@ -265,6 +280,24 @@ describe('Button pending action', () => {
     await view.settle()
     expect(view.control().disabled).toBe(false)
     expect(save).toHaveBeenLastCalledWith(true)
+  })
+
+  it('keeps a loading button busy when an explicit aria-busy is false', () => {
+    TestBed.configureTestingModule({
+      imports: [BusyButton],
+      providers: [provideZonelessChangeDetection(), provideDomPlacement()],
+    })
+    const fixture = TestBed.createComponent(BusyButton)
+    fixture.componentInstance.loading.set(true)
+    fixture.componentInstance.ariaBusy.set(false)
+    fixture.detectChanges()
+    const button = fixture.nativeElement.querySelector('button') as HTMLButtonElement
+    expect(button.getAttribute('type')).toBe('button')
+    expect(button.getAttribute('aria-busy')).toBe('true')
+    fixture.componentInstance.loading.set(false)
+    fixture.componentInstance.ariaBusy.set(true)
+    fixture.detectChanges()
+    expect(button.getAttribute('aria-busy')).toBe('true')
   })
 
   it('stays unavailable when the caller disables it explicitly', async () => {

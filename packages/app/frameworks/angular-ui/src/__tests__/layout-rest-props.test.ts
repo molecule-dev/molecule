@@ -19,6 +19,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   provideZonelessChangeDetection,
+  signal,
   type Type,
 } from '@angular/core'
 import { type ComponentFixture, TestBed } from '@angular/core/testing'
@@ -98,6 +99,20 @@ const ContainerHost = Component({
   template: `<div mol-container data-mol-id="page-shell">x</div>`,
 })(class ContainerHostComponent {})
 
+/** Container with a named size and an explicit CSS max-width override. */
+const ContainerWidthHost = Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
+  selector: 'mol-spec-container-width',
+  standalone: true,
+  imports: [Container],
+  template: `<div mol-container [maxWidth]="maxWidth()" [style]="style()" testId="content"></div>`,
+})(
+  class ContainerWidthHostComponent {
+    readonly maxWidth = signal<'sm' | 'md' | 'lg' | 'xl' | '2xl' | 'full'>('md')
+    readonly style = signal<Record<string, unknown> | undefined>({ maxWidth: '43rem' })
+  },
+)
+
 /** Grid with a rest attribute and a handled prop. */
 const GridHost = Component({
   changeDetection: ChangeDetectionStrategy.Eager,
@@ -151,6 +166,16 @@ afterAll(() => {
 })
 
 describe('layout components forward rest props to the DOM', () => {
+  it('keeps an explicit CSS width when a named container size is used', () => {
+    const fixture = render(ContainerWidthHost)
+    const element = fixture.nativeElement.querySelector('[data-testid="content"]') as HTMLElement
+    expect(element.style.maxWidth).toBe('43rem')
+    fixture.componentInstance.maxWidth.set('lg')
+    fixture.componentInstance.style.set(undefined)
+    fixture.detectChanges()
+    expect(element.style.maxWidth).toBe('')
+  })
+
   it('Flex passes data-mol-id + aria attributes through (and does not leak handled props)', () => {
     const el = root(render(FlexAttrsHost))
     expect(el.getAttribute('data-mol-id')).toBe('row-actions')

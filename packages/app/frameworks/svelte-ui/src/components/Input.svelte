@@ -10,7 +10,7 @@
   import { reactAttrs, withoutEvents } from '../attrs.js'
   import { contentPresence } from '../content-presence.js'
   import { reactInputValue, spreadEvents } from '../dom.js'
-  import { enclosingFieldControl } from '../field-id.js'
+  import { enclosingFieldControl, joinDescribedBy, registerFieldControl } from '../field-id.js'
   import { reactStyle } from '../style.js'
   import type { InputProps } from '../types.js'
   import IconGlyph from './IconGlyph.svelte'
@@ -50,10 +50,18 @@
 
   const generatedId = $props.id()
   const fieldControl = enclosingFieldControl()
+  const inField = $derived(!!(ref && fieldControl?.isControl(ref)))
   const inputId = $derived(
-    id ||
-      (!label && !hint && !error && !(ref && fieldControl?.(ref)) ? name : undefined) ||
-      generatedId,
+    id || (!label && !hint && !error && !inField ? name : undefined) || generatedId,
+  )
+  const fieldDescribedBy = $derived(inField ? fieldControl?.describedBy() : undefined)
+  const fieldInvalid = $derived(inField && !!fieldControl?.invalid())
+  const describedByIds = $derived(
+    joinDescribedBy(
+      description,
+      fieldDescribedBy,
+      error ? `${inputId}-error` : hint ? `${inputId}-hint` : undefined,
+    ),
   )
 
   const { t } = useTranslation()
@@ -116,6 +124,7 @@
       >{/if}
     <input
       bind:this={ref}
+      use:registerFieldControl={fieldControl}
       {type}
       id={inputId}
       {name}
@@ -123,13 +132,8 @@
       {placeholder}
       {disabled}
       {required}
-      aria-invalid={!!error || (invalid ?? false)}
-      aria-describedby={[
-        description,
-        error ? `${inputId}-error` : hint ? `${inputId}-hint` : undefined,
-      ]
-        .filter(Boolean)
-        .join(' ') || undefined}
+      aria-invalid={!!error || fieldInvalid || (invalid ?? false)}
+      aria-describedby={describedByIds}
       class={inputClasses}
       use:reactStyle={style}
       data-testid={testId}

@@ -146,8 +146,8 @@ export function createDopplerProvider(options: DopplerProviderOptions = {}): Sec
       const message = t(
         'secrets.doppler.error.apiError',
         { status: String(response.status), error: '' },
-        { defaultValue: 'Doppler API error: {{status}}' },
-      )
+        { defaultValue: 'Doppler API error: {{status}} {{error}}' },
+      ).trim()
       if (response.status === 401 || response.status === 403) {
         lastDenial = new DopplerAccessDenied(message)
         accessDenied = true

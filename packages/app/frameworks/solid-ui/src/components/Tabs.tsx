@@ -43,11 +43,12 @@ export const Tabs = withDisplayName<WithRef<TabsProps<string>, HTMLDivElement>>(
   const [internalValue, setInternalValue] = createSignal<string | undefined>(
     local.defaultValue ?? local.items.find((item) => !item.disabled)?.value,
   )
-  const activeValue = (): string | undefined =>
-    local.value ??
-    (local.items.some((item) => item.value === internalValue() && !item.disabled)
-      ? internalValue()
-      : local.items.find((item) => !item.disabled)?.value)
+  const activeValue = (): string | undefined => {
+    const requested = local.value ?? internalValue()
+    return local.items.some((item) => item.value === requested && !item.disabled)
+      ? requested
+      : local.items.find((item) => !item.disabled)?.value
+  }
 
   const cm = getClassMap()
   // Per-instance id prefix: bare `tab-${value}` ids collided whenever two

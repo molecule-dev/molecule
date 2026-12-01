@@ -6,11 +6,11 @@
 
 import { type Component, Index, Show, splitProps } from 'solid-js'
 
-import { PresentWhileNode, useTranslation, type WithNodes } from '@molecule/app-solid'
+import { PresentWhileNode, useTranslation } from '@molecule/app-solid'
 import { Link } from '@molecule/app-solid/link'
-import type { PageHeaderProps } from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
 
+import type { PageHeaderProps } from '../types.js'
 import { toStyleProps, type WithRef } from '../utilities/dom.js'
 
 /**
@@ -22,9 +22,7 @@ import { toStyleProps, type WithRef } from '../utilities/dom.js'
  * @param props - The component props.
  * @returns The rendered page header JSX.
  */
-export const PageHeader: Component<
-  WithRef<WithNodes<PageHeaderProps, 'actions'>, HTMLDivElement>
-> = (props) => {
+export const PageHeader: Component<WithRef<PageHeaderProps, HTMLDivElement>> = (props) => {
   const [local] = splitProps(props, [
     'title',
     'description',

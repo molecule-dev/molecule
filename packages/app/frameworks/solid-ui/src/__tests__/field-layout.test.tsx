@@ -8,13 +8,23 @@
  */
 
 import '@molecule/app-framework-conformance/ui/setup'
+import { screen } from '@testing-library/dom'
 import { createSignal, type JSX } from 'solid-js'
 import { render } from 'solid-js/web'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { fieldLayout, getClassMap } from '@molecule/app-ui'
 
-import { Button, FloatingInput, FormField, Input, Select, Tabs, Textarea } from '../index.js'
+import {
+  Button,
+  FloatingInput,
+  FormField,
+  Input,
+  type InputProps,
+  Select,
+  Tabs,
+  Textarea,
+} from '../index.js'
 
 /** A DOM element's classes as a sorted list, so token order never decides a comparison. */
 const classesOf = (element: Element | null): string[] =>
@@ -171,6 +181,95 @@ describe('accessible control state', () => {
 })
 
 describe('closed form controls lay their wrappers out with the shared field layout', () => {
+  it.each([
+    ['Input', Input],
+    ['Textarea', Textarea],
+    [
+      'Select',
+      (
+        props: Pick<
+          InputProps,
+          'name' | 'error' | 'hint' | 'aria-invalid' | 'aria-describedby' | 'id'
+        >,
+      ) => <Select {...props} options={[]} />,
+    ],
+  ] as const)(
+    '%s keeps both field messages and external descriptions associated after rerenders',
+    (_, control) => {
+      const Control = control
+      const [error, setError] = createSignal<string | undefined>('From the wrapper')
+      mount(() => (
+        <>
+          <span id="external">Policy</span>
+          <FormField label="Account" error={error()} hint="From the wrapper">
+            <Control
+              name="account"
+              error={error() && 'From the control'}
+              hint="Control hint"
+              aria-describedby="external"
+              aria-invalid={false}
+            />
+          </FormField>
+        </>
+      ))
+      function descriptions(): Array<string | null | undefined> | undefined {
+        const field = screen.getByLabelText('Account')
+        return field
+          .getAttribute('aria-describedby')
+          ?.split(' ')
+          .map((id) => document.getElementById(id)?.textContent)
+      }
+      expect(descriptions()).toEqual(['Policy', 'From the control', 'From the wrapper'])
+      expect(screen.getByLabelText('Account').getAttribute('aria-invalid')).toBe('true')
+      setError(undefined)
+      expect(descriptions()).toEqual(['Policy', 'Control hint', 'From the wrapper'])
+      expect(screen.getByLabelText('Account').getAttribute('aria-invalid')).toBe('false')
+    },
+  )
+
+  it('associates labels with their own controls when a form name is repeated', () => {
+    mount(() => (
+      <>
+        <Input name="contact" label="First contact" />
+        <Input name="contact" label="Second contact" />
+      </>
+    ))
+    expect(screen.getByLabelText('First contact')).not.toBe(screen.getByLabelText('Second contact'))
+  })
+
+  it('lets an external label address a bare named field', () => {
+    mount(() => (
+      <>
+        <label for="account">Account</label>
+        <Input name="account" />
+      </>
+    ))
+    expect(screen.getByLabelText('Account').id).toBe('account')
+  })
+
+  it('associates repeated field names through a fragment and layout wrapper', () => {
+    mount(() => (
+      <>
+        {['First', 'Second'].map((label) => (
+          <FormField name="item" label={label} error={label + ' required'}>
+            <>
+              <div>
+                <input name="item" />
+              </div>
+            </>
+          </FormField>
+        ))}
+      </>
+    ))
+    for (const label of ['First', 'Second']) {
+      const field = screen.getByRole('textbox', { name: label })
+      expect(field.getAttribute('aria-invalid')).toBe('true')
+      expect(
+        document.getElementById(field.getAttribute('aria-describedby') ?? '')?.textContent,
+      ).toBe(label + ' required')
+    }
+  })
+
   it('Input: the outer wrapper takes root and the control row takes inner', () => {
     const host = mount(() => <Input label="Email" testId="email" />)
     const field = fieldLayout(getClassMap())

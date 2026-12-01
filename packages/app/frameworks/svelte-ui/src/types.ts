@@ -300,6 +300,23 @@ export interface CardProps extends WithElementRef<object, HTMLDivElement> {
   [key: string]: unknown
 }
 
+/** Props for a card section ({@link CardHeader}, {@link CardTitle}, {@link CardDescription}, {@link CardContent}, or {@link CardFooter}). */
+export interface CardSectionProps<E extends HTMLElement = HTMLElement> extends WithElementRef<
+  Pick<ElementProps, 'lang'>,
+  E
+> {
+  /** Content. */
+  children?: Snippet
+  /** Tooltip text. */
+  title?: string
+  /** Extra class names. */
+  className?: string
+  /** Inline styles. */
+  style?: CSSStyle
+  /** Any extra attributes forwarded to the section element. */
+  [key: string]: unknown
+}
+
 /** Props for {@link CardContent}. */
 export interface CardContentProps extends WithElementRef<object, HTMLDivElement> {
   /** Content. */

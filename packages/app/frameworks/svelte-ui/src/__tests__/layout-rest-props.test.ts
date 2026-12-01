@@ -11,8 +11,9 @@
  *
  * @module
  */
-import { fireEvent } from '@testing-library/dom'
+import { fireEvent, screen } from '@testing-library/dom'
 import { createRawSnippet, flushSync, mount, unmount } from 'svelte'
+import { createClassComponent } from 'svelte/legacy'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@molecule/app-ui', async (importOriginal) => ({
@@ -71,6 +72,25 @@ function renderLayout(component: typeof Flex, props: Record<string, unknown>): H
 const childSnippet: Snippet = createRawSnippet(() => ({ render: () => '<span>child</span>' }))
 
 describe('layout components forward rest props to the DOM', () => {
+  it('keeps an explicit CSS width when a named container size is used', () => {
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    hosts.push(host)
+    const view = createClassComponent({
+      component: Container,
+      target: host,
+      props: { maxWidth: 'md', style: { maxWidth: '43rem' }, testId: 'content' },
+    })
+    try {
+      const element = screen.getByTestId('content')
+      expect(element.style.maxWidth).toBe('43rem')
+      flushSync(() => view.$set({ maxWidth: 'lg', style: undefined }))
+      expect(element.style.maxWidth).toBe('')
+    } finally {
+      view.$destroy()
+    }
+  })
+
   it('Flex passes data-mol-id + aria attributes through (and does not leak handled props)', () => {
     const el = renderLayout(Flex, {
       justify: 'end',

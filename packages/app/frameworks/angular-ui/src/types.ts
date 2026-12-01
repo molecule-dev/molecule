@@ -22,6 +22,7 @@ export type {
   ButtonVariant,
   // Card
   CardProps,
+  CardSectionProps,
   ChangeEventHandler,
   // Checkbox
   CheckboxProps,
@@ -31,6 +32,8 @@ export type {
   ContainerProps,
   // Base types
   CSSProperties,
+  // EmptyState
+  EmptyStateProps,
   EventHandler,
   FlexProps,
   FocusEventHandler,
@@ -56,6 +59,9 @@ export type {
   // Modal
   ModalSize,
   MouseEventHandler,
+  // PageHeader / PageShell
+  PageHeaderProps,
+  PageShellProps,
   // Pagination
   PaginationProps,
   RadioGroupProps,

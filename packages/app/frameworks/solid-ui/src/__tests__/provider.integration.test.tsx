@@ -487,6 +487,27 @@ describe('@molecule/app-ui-solid × REAL solid-dom + REAL @molecule/app-ui bonds
     )
   })
 
+  it('opens the first enabled tab and connects it to a panel with zero content', () => {
+    const allItems = [
+      { value: 'unavailable', label: 'Unavailable', disabled: true },
+      { value: 'count', label: 'Count', content: 0 },
+      { value: 'next', label: 'Next', content: 'Ready' },
+    ]
+    const [items, setItems] = createSignal(allItems)
+    const [value, setValue] = createSignal<string | undefined>(undefined)
+    mount(() => <Tabs items={items()} value={value()} />)
+    const tab = screen.getByRole('tab', { name: 'Count', selected: true })
+    const panel = screen.getByRole('tabpanel', { name: 'Count' })
+    expect(tab.tabIndex).toBe(0)
+    expect(tab.getAttribute('aria-controls')).toBe(panel.id)
+    expect(panel.textContent).toBe('0')
+    setItems(allItems.filter((item) => item.value !== 'count'))
+    expect(screen.getByRole('tab', { name: 'Next', selected: true }).tabIndex).toBe(0)
+    setItems(allItems)
+    setValue('unavailable')
+    expect(screen.getByRole('tab', { name: 'Count', selected: true }).tabIndex).toBe(0)
+  })
+
   it('Tabs: WAI-ARIA APG keyboard nav — Right/Left/Home/End move focus AND selection, roving tabindex skips disabled', () => {
     const items = [
       { value: 'one', label: 'First', content: 'first' },

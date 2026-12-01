@@ -72,11 +72,12 @@ export const Tabs = defineComponent({
     // React's `useRef` is not reactive; a plain object keeps the same shape
     // without making every patch's ref callback a state write (a reactive
     // store here re-triggers the render effect it runs inside).
-    const selectedValue = (): string | undefined =>
-      props.value ??
-      (props.items.some((item) => item.value === internalValue.value && !item.disabled)
-        ? internalValue.value
-        : props.items.find((item) => !item.disabled)?.value)
+    const selectedValue = (): string | undefined => {
+      const requested = props.value ?? internalValue.value
+      return props.items.some((item) => item.value === requested && !item.disabled)
+        ? requested
+        : props.items.find((item) => !item.disabled)?.value
+    }
     const tabRefs: Record<string, ReturnType<typeof domElement>> = {}
 
     const selectTab = (tabValue: string): void => {

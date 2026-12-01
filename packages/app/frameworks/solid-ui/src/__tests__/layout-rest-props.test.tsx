@@ -10,7 +10,7 @@
  * @module
  */
 import { fireEvent } from '@testing-library/dom'
-import type { JSX } from 'solid-js'
+import { createSignal, type JSX } from 'solid-js'
 import { render } from 'solid-js/web'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -53,6 +53,19 @@ function mount(view: () => JSX.Element): HTMLElement {
 }
 
 describe('layout components forward rest props to the DOM', () => {
+  it('keeps an explicit CSS width when a named container size is used', () => {
+    const [maxWidth, setMaxWidth] = createSignal<'md' | 'lg'>('md')
+    const [style, setStyle] = createSignal<{ maxWidth: string } | undefined>({ maxWidth: '43rem' })
+    const container = mount(() => (
+      <Container maxWidth={maxWidth()} style={style()} testId="content" />
+    ))
+    const element = container.querySelector('[data-testid="content"]') as HTMLElement
+    expect(element.style.maxWidth).toBe('43rem')
+    setMaxWidth('lg')
+    setStyle(undefined)
+    expect(element.style.maxWidth).toBe('')
+  })
+
   it('Flex passes data-mol-id + aria attributes through (and does not leak handled props)', () => {
     const container = mount(() => (
       <Flex justify="end" gap="sm" data-mol-id="row-actions" aria-label="Actions">
