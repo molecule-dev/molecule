@@ -15,8 +15,11 @@
  * @module
  */
 
+import { randomUUID } from 'node:crypto'
+
 import { Redis } from 'ioredis'
 
+import { trackBondFailure } from '@molecule/api-analytics'
 import { getLogger } from '@molecule/api-bond'
 import type { RateLimitOptions, RateLimitProvider, RateLimitResult } from '@molecule/api-rate-limit'
 
@@ -44,7 +47,7 @@ const logger = getLogger()
  * ARGV[3]  = max requests allowed in the window.
  * ARGV[4]  = cost (number of members to insert).
  * ARGV[5]  = window length in ms (PEXPIRE TTL).
- * ARGV[6.] = the unique members to insert (one per unit of cost).
+ * ARGV[6]  = a unique request ID. Members are generated only after admission.
  *
  * Returns `{ allowed (1|0), resultingCount }`.
  */
@@ -62,8 +65,8 @@ if count + cost > max then
   return { 0, count }
 end
 
-for i = 6, #ARGV do
-  redis.call('ZADD', KEYS[1], now, ARGV[i])
+for i = 1, cost do
+  redis.call('ZADD', KEYS[1], now, ARGV[6] .. ':' .. i)
 end
 redis.call('PEXPIRE', KEYS[1], windowMs)
 
@@ -80,25 +83,21 @@ const DEFAULT_MAX = 100
 const DEFAULT_KEY_PREFIX = 'rl:'
 
 /**
- * Default behavior when Redis is unreachable. `'open'` (admit) — a rate limiter
- * is an availability control; failing closed on a transient blip would deny all
- * legitimate traffic (a worse outage than briefly un-throttled traffic). The
- * error is always logged either way, and `'closed'` is available for
- * abuse-sensitive endpoints. See {@link RedisRateLimitOptions.failMode}.
- */
-const DEFAULT_FAIL_MODE: RedisFailMode = 'open'
-
-/**
- * Resolves the effective {@link RedisFailMode} from an explicit option, then the
- * `REDIS_RATE_LIMIT_FAIL_MODE` env var, defaulting to {@link DEFAULT_FAIL_MODE}.
- * Only the exact string `'closed'` selects fail-closed; anything else is `'open'`.
+ * Resolves the failure policy. Only an explicit 'open' admits requests during an outage.
  *
  * @param option - Explicit `failMode` from provider options, if any.
  * @returns The effective fail mode.
  */
 const resolveFailMode = (option?: RedisFailMode): RedisFailMode => {
-  if (option === 'open' || option === 'closed') return option
-  return process.env.REDIS_RATE_LIMIT_FAIL_MODE === 'closed' ? 'closed' : DEFAULT_FAIL_MODE
+  return (option ?? process.env.REDIS_RATE_LIMIT_FAIL_MODE) === 'open' ? 'open' : 'closed'
+}
+
+/** Report the failure class without logging Redis commands, bucket keys or connection URLs. */
+function reportFailure(operation: string, cause: unknown): Error {
+  const error = new Error(`Redis ${operation} failed`)
+  if (cause instanceof Error) error.name = cause.name
+  trackBondFailure({ bond: 'rate-limit-redis', operation, error })
+  return error
 }
 
 /**
@@ -117,15 +116,24 @@ export const createProvider = (redisOptions?: RedisRateLimitOptions): RateLimitP
   const redisKeyPrefix = redisOptions?.keyPrefix ?? DEFAULT_KEY_PREFIX
   const failMode = resolveFailMode(redisOptions?.failMode)
 
-  const client = url
-    ? new Redis(url, { keyPrefix: redisKeyPrefix })
-    : new Redis({
-        host,
-        port,
-        password,
-        db: redisOptions?.db ?? 0,
-        keyPrefix: redisKeyPrefix,
-      })
+  let client: Redis
+  try {
+    client = url
+      ? new Redis(url, { keyPrefix: redisKeyPrefix })
+      : new Redis({
+          host,
+          port,
+          password,
+          db: redisOptions?.db ?? 0,
+          keyPrefix: redisKeyPrefix,
+        })
+    client.on('error', (error) => {
+      reportFailure('connect', error)
+    })
+  } catch (error) {
+    reportFailure('connect', error)
+    throw error
+  }
 
   /** Current rate-limit configuration. */
   let config: RateLimitOptions = {
@@ -166,14 +174,16 @@ export const createProvider = (redisOptions?: RedisRateLimitOptions): RateLimitP
     // unreachable/failing — do NOT silently treat it as an empty window (that
     // is the fail-open-without-a-signal bug). Throw so the caller logs it and
     // applies the configured failMode.
-    if (!results || !results[1]) {
+    if (!results || !results[0] || !results[1]) {
       throw new Error('Redis pipeline returned no results (connection error)')
     }
-    const [err, count] = results[1]
-    if (err) {
-      throw err instanceof Error ? err : new Error(String(err))
+    const [pruneError] = results[0]
+    const [countError, count] = results[1]
+    if (pruneError || countError) throw pruneError ?? countError
+    if (typeof count !== 'number' || !Number.isSafeInteger(count) || count < 0) {
+      throw new Error('Invalid Redis window count')
     }
-    return count as number
+    return count
   }
 
   /**
@@ -190,18 +200,17 @@ export const createProvider = (redisOptions?: RedisRateLimitOptions): RateLimitP
 
   /**
    * Logs a Redis backend error at `error` severity so the degradation is never
-   * silent, naming the operation, key, and the chosen fail behavior.
+   * silent, naming the operation and the chosen fail behavior.
    *
    * @param operation - The provider operation that failed (`check`/`consume`/`getRemaining`).
-   * @param key - The rate-limit bucket key involved.
    * @param error - The underlying Redis error.
    */
-  const logBackendError = (operation: string, key: string, error: unknown): void => {
+  const logBackendError = (operation: string, error: unknown): void => {
     logger.error(
-      `[api-rate-limit-redis] Redis error during ${operation}(${key}); ` +
+      `[api-rate-limit-redis] Redis error during ${operation}; ` +
         `failing ${failMode} (request ${failMode === 'closed' ? 'DENIED' : 'ADMITTED'}). ` +
         'Rate limiting is degraded until Redis recovers.',
-      { error },
+      { error: reportFailure(operation, error) },
     )
   }
 
@@ -239,21 +248,19 @@ export const createProvider = (redisOptions?: RedisRateLimitOptions): RateLimitP
         const allowed = count < config.max
         return buildResult(count, allowed, now)
       } catch (error) {
-        logBackendError('check', key, error)
+        logBackendError('check', error)
         return failResult(now)
       }
     },
 
     async consume(key: string, cost = 1): Promise<RateLimitResult> {
+      if (!Number.isSafeInteger(cost) || cost <= 0) {
+        throw new RangeError('Rate limit cost must be a positive safe integer')
+      }
       const fullKey = resolveKey(key)
       const now = Date.now()
       const windowStart = now - config.windowMs
-
-      // Generate one unique member per unit of cost (timestamp + random suffix).
-      const members: string[] = []
-      for (let i = 0; i < cost; i++) {
-        members.push(`${now}:${Math.random().toString(36).slice(2, 8)}:${i}`)
-      }
+      const max = config.max
 
       // Atomically prune → count → check → conditionally insert in a single
       // server-side Lua script. This eliminates the check-then-act race that a
@@ -266,33 +273,43 @@ export const createProvider = (redisOptions?: RedisRateLimitOptions): RateLimitP
           fullKey,
           String(windowStart),
           String(now),
-          String(config.max),
+          String(max),
           String(cost),
           String(config.windowMs),
-          ...members,
+          randomUUID(),
         )
 
         // Reply shape: [allowed (1|0), resultingCount]. A non-array reply means
         // the script/connection misbehaved — treat it as a backend error rather
         // than silently admitting (the old fail-open-without-a-signal bug).
-        if (!Array.isArray(reply)) {
-          throw new Error(`Unexpected Redis EVAL reply shape: ${JSON.stringify(reply)}`)
+        if (
+          !Array.isArray(reply) ||
+          reply.length !== 2 ||
+          (reply[0] !== 0 && reply[0] !== 1) ||
+          !Number.isSafeInteger(reply[1]) ||
+          reply[1] < 0 ||
+          (reply[0] === 1 && (reply[1] < cost || reply[1] > max))
+        ) {
+          throw new Error('Invalid Redis consume result')
         }
-        const allowed = Number(reply[0]) === 1
-        const count = Number(reply[1] ?? 0)
-
-        return buildResult(count, allowed, now)
+        return buildResult(reply[1], reply[0] === 1, now)
       } catch (error) {
         // Redis is unreachable or the script failed. Log loudly, then apply the
-        // configured failMode (default 'open' → admit) — never a silent admit.
-        logBackendError('consume', key, error)
+        // configured failMode.
+        logBackendError('consume', error)
+        if (cost > max) return buildResult(max, false, now)
         return failResult(now)
       }
     },
 
     async reset(key: string): Promise<void> {
       const fullKey = resolveKey(key)
-      await client.del(fullKey)
+      try {
+        await client.del(fullKey)
+      } catch (error) {
+        reportFailure('reset', error)
+        throw error
+      }
     },
 
     async getRemaining(key: string): Promise<number> {
@@ -302,7 +319,7 @@ export const createProvider = (redisOptions?: RedisRateLimitOptions): RateLimitP
         const count = await countInWindow(fullKey, now)
         return Math.max(0, config.max - count)
       } catch (error) {
-        logBackendError('getRemaining', key, error)
+        logBackendError('getRemaining', error)
         // Fail-open reports a full budget; fail-closed reports none.
         return failMode === 'closed' ? 0 : config.max
       }
@@ -314,6 +331,7 @@ export const createProvider = (redisOptions?: RedisRateLimitOptions): RateLimitP
       if (cost <= 0) {
         return
       }
+      if (!Number.isSafeInteger(cost)) throw new RangeError('Refund cost must be a safe integer')
       const fullKey = resolveKey(key)
       try {
         // Remove the `cost` most-recent members (highest ranks) from the sliding
@@ -326,15 +344,26 @@ export const createProvider = (redisOptions?: RedisRateLimitOptions): RateLimitP
         // self-heals as the window slides); never fail the request over it, but
         // don't swallow the degradation silently either.
         logger.warn(
-          `[api-rate-limit-redis] Redis error during refund(${key}); token stays counted. ` +
+          '[api-rate-limit-redis] Redis error during refund; token stays counted. ' +
             'Rate limiting is briefly over-counting until Redis recovers.',
-          { error },
+          { error: reportFailure('refund', error) },
         )
       }
     },
 
     configure(options: RateLimitOptions): void {
-      config = { ...config, ...options }
+      const next = { ...config, ...options }
+      if (
+        !Number.isSafeInteger(next.windowMs) ||
+        next.windowMs <= 0 ||
+        !Number.isSafeInteger(next.max) ||
+        next.max < 0
+      ) {
+        throw new RangeError(
+          'Rate limit windowMs must be a positive safe integer and max a nonnegative safe integer',
+        )
+      }
+      config = next
     },
   }
 }

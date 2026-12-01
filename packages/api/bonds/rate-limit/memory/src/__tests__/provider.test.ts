@@ -59,6 +59,14 @@ describe('@molecule/api-rate-limit-memory', () => {
   })
 
   describe('consume', () => {
+    it.each([NaN, Infinity, -1, 0, 0.5])(
+      'rejects invalid cost %s without changing the budget',
+      async (cost) => {
+        await provider.consume('test-key', 4)
+        await expect(provider.consume('test-key', cost)).rejects.toThrow(RangeError)
+        expect(await provider.getRemaining('test-key')).toBe(6)
+      },
+    )
     it('decrements remaining tokens', async () => {
       const result = await provider.consume('test-key')
       expect(result.allowed).toBe(true)
@@ -116,6 +124,14 @@ describe('@molecule/api-rate-limit-memory', () => {
   })
 
   describe('refund', () => {
+    it.each([NaN, Infinity, 1.5])(
+      'rejects invalid refund %s without changing the budget',
+      async (cost) => {
+        await provider.consume('test-key', 4)
+        await expect(provider.refund('test-key', cost)).rejects.toThrow(RangeError)
+        expect(await provider.getRemaining('test-key')).toBe(6)
+      },
+    )
     it('un-consumes a token, restoring remaining budget', async () => {
       await provider.consume('test-key', 5)
       expect(await provider.getRemaining('test-key')).toBe(5)
@@ -174,6 +190,13 @@ describe('@molecule/api-rate-limit-memory', () => {
   })
 
   describe('configure', () => {
+    it.each([
+      { windowMs: 0, max: 1 },
+      { windowMs: 1, max: NaN },
+    ])('rejects invalid limits atomically', async (options) => {
+      expect(() => provider.configure(options)).toThrow(RangeError)
+      expect((await provider.check('test-key')).total).toBe(10)
+    })
     it('updates window and max settings', async () => {
       provider.configure({ windowMs: 30_000, max: 5 })
       const result = await provider.check('test-key')
@@ -212,6 +235,33 @@ describe('@molecule/api-rate-limit-memory', () => {
   })
 
   describe('key isolation', () => {
+    it('preserves active limits at capacity and admits new keys as space becomes available', async () => {
+      vi.resetModules()
+      const { provider: isolated } = await import('../provider.js')
+      isolated.configure({ windowMs: 1_000, max: 2 })
+      await isolated.check('read-only')
+      await isolated.getRemaining('read-only-remaining')
+      await isolated.consume('oversized', 3)
+      await isolated.consume('earliest', 2)
+      const expiry = Date.now() + 1_000
+      vi.setSystemTime(Date.now() + 10)
+      for (let i = 1; i < 10_000; i++) {
+        expect((await isolated.consume(String(i))).allowed).toBe(true)
+      }
+      expect(await isolated.check('new')).toMatchObject({ allowed: false, remaining: 0 })
+      expect(await isolated.getRemaining('new')).toBe(0)
+      expect(await isolated.consume('new')).toMatchObject({
+        allowed: false,
+        resetAt: new Date(expiry),
+      })
+      expect((await isolated.consume('earliest')).allowed).toBe(false)
+      expect((await isolated.consume('1')).allowed).toBe(true)
+      vi.setSystemTime(expiry)
+      expect((await isolated.consume('new')).allowed).toBe(true)
+      expect((await isolated.consume('another')).allowed).toBe(false)
+      await isolated.refund('new')
+      expect((await isolated.consume('another')).allowed).toBe(true)
+    })
     it('tracks separate keys independently', async () => {
       await provider.consume('key-a', 2)
       await provider.consume('key-b', 8)

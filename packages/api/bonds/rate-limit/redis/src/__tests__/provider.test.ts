@@ -11,6 +11,11 @@ const mockPexpire = vi.fn()
 const mockDel = vi.fn()
 const mockOn = vi.fn()
 const mockEval = vi.fn()
+const trackFailure = vi.hoisted(() => vi.fn())
+vi.mock('@molecule/api-analytics', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  trackBondFailure: trackFailure,
+}))
 
 const mockPipelineInstance = {
   zremrangebyscore: vi.fn().mockReturnThis(),
@@ -52,6 +57,7 @@ describe('@molecule/api-rate-limit-redis', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     process.env = { ...originalEnv }
+    delete process.env.REDIS_RATE_LIMIT_FAIL_MODE
 
     // Reset pipeline mock to default (empty window)
     mockPipelineInstance.exec.mockResolvedValue([
@@ -275,11 +281,11 @@ describe('@molecule/api-rate-limit-redis', () => {
       expect(result.allowed).toBe(true)
       expect(result.remaining).toBe(5)
 
-      // One member per unit of cost must be passed as trailing ARGV.
+      // One request ID keeps the EVAL payload independent of the requested cost.
       const args = mockEval.mock.calls[0]
-      // [script, numkeys, key, windowStart, now, max, cost, windowMs, ...members]
       expect(args[6]).toBe('5') // cost arg
-      expect(args.length).toBe(8 + 5) // 5 unique members appended
+      expect(args.length).toBe(9)
+      expect(args[8]).toEqual(expect.any(String))
     })
 
     it('rejects when cost exceeds remaining', async () => {
@@ -310,7 +316,7 @@ describe('@molecule/api-rate-limit-redis', () => {
       expect(args[7]).toBe('60000')
     })
 
-    it('treats a malformed reply as a backend error: logs and applies failMode (default open)', async () => {
+    it('denies by default on a malformed reply and logs the error', async () => {
       const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
       const { createProvider } = await import('../provider.js')
       const provider = createProvider()
@@ -320,8 +326,7 @@ describe('@molecule/api-rate-limit-redis', () => {
 
       const result = await provider.consume('test-key')
 
-      // Default failMode is 'open' → admit — but NEVER silently: it must log.
-      expect(result.allowed).toBe(true)
+      expect(result.allowed).toBe(false)
       expect(errorSpy).toHaveBeenCalled()
       errorSpy.mockRestore()
     })
@@ -348,7 +353,7 @@ describe('@molecule/api-rate-limit-redis', () => {
           maxArg: string,
           cost: string,
           _windowMs: string,
-          ...members: string[]
+          requestId: string,
         ) => {
           const ws = Number(windowStart)
           for (const [member, score] of store) {
@@ -359,8 +364,8 @@ describe('@molecule/api-rate-limit-redis', () => {
           if (count + c > Number(maxArg)) {
             return [0, count]
           }
-          for (const member of members) {
-            store.set(member, Number(now))
+          for (let i = 1; i <= c; i++) {
+            store.set(`${requestId}:${i}`, Number(now))
           }
           return [1, count + c]
         },
@@ -530,7 +535,98 @@ describe('@molecule/api-rate-limit-redis', () => {
   })
 
   describe('error handling', () => {
-    it('returns 0 count when pipeline returns null results', async () => {
+    it('reports all backend failures without transmitting keys or Redis command arguments', async () => {
+      const { createProvider } = await import('../provider.js')
+      const provider = createProvider()
+      const key = 'private-test-identifier'
+      const cause = new TypeError(`backend echoed ${key}`)
+      const errorLog = vi.spyOn(console, 'error').mockImplementation(() => {})
+      const warnLog = vi.spyOn(console, 'warn').mockImplementation(() => {})
+      try {
+        mockOn.mock.calls.find(([event]) => event === 'error')![1](cause)
+        mockPipelineInstance.exec.mockResolvedValueOnce([
+          [cause, null],
+          [null, 0],
+        ])
+        expect((await provider.check(key)).allowed).toBe(false)
+        mockEval.mockRejectedValueOnce(cause)
+        expect((await provider.consume(key)).allowed).toBe(false)
+        mockPipelineInstance.exec.mockRejectedValueOnce(cause)
+        expect(await provider.getRemaining(key)).toBe(0)
+        mockDel.mockRejectedValueOnce(cause)
+        await expect(provider.reset(key)).rejects.toBe(cause)
+        mockZremrangebyrank.mockRejectedValueOnce(cause)
+        await expect(provider.refund(key)).resolves.toBeUndefined()
+        expect(trackFailure.mock.calls.map(([event]) => event.operation)).toEqual([
+          'connect',
+          'check',
+          'consume',
+          'getRemaining',
+          'reset',
+          'refund',
+        ])
+        for (const [event] of trackFailure.mock.calls) {
+          expect(event.bond).toBe('rate-limit-redis')
+          expect(event.error.name).toBe('TypeError')
+          expect(event.error.message).not.toContain(key)
+        }
+        for (const [message, context] of [...errorLog.mock.calls, ...warnLog.mock.calls]) {
+          expect(message).not.toContain(key)
+          expect(context.error.message).not.toContain(key)
+        }
+      } finally {
+        errorLog.mockRestore()
+        warnLog.mockRestore()
+      }
+    })
+
+    it('reports client construction failures and preserves the original error', async () => {
+      const { Redis } = await import('ioredis')
+      const { createProvider } = await import('../provider.js')
+      const cause = new Error('invalid connection settings')
+      vi.mocked(Redis).mockImplementationOnce(function () {
+        throw cause
+      })
+      expect(() => createProvider()).toThrow(cause)
+      expect(trackFailure).toHaveBeenCalledWith(expect.objectContaining({ operation: 'connect' }))
+    })
+
+    it('rejects invalid limits and costs before issuing Redis commands', async () => {
+      const { createProvider } = await import('../provider.js')
+      const provider = createProvider()
+      expect(() => provider.configure({ windowMs: 0, max: 1 })).toThrow(RangeError)
+      expect(() => provider.configure({ windowMs: 1, max: NaN })).toThrow(RangeError)
+      for (const cost of [-1, 0, NaN, 1.5, Infinity]) {
+        await expect(provider.consume('key', cost)).rejects.toThrow(RangeError)
+      }
+      for (const cost of [NaN, 1.5, Infinity]) {
+        await expect(provider.refund('key', cost)).rejects.toThrow(RangeError)
+      }
+      expect(mockEval).not.toHaveBeenCalled()
+      expect(mockZremrangebyrank).not.toHaveBeenCalled()
+      expect(trackFailure).not.toHaveBeenCalled()
+    })
+
+    it('reports malformed Redis counters instead of interpreting them as a decision', async () => {
+      const { createProvider } = await import('../provider.js')
+      const provider = createProvider()
+      const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+      try {
+        mockPipelineInstance.exec.mockResolvedValueOnce([
+          [null, 0],
+          [null, null],
+        ])
+        expect((await provider.check('key')).allowed).toBe(false)
+        for (const reply of [[1], [1, null], [7, 0], [1, 101]]) {
+          mockEval.mockResolvedValueOnce(reply)
+          expect((await provider.consume('key')).allowed).toBe(false)
+        }
+        expect(trackFailure).toHaveBeenCalledTimes(5)
+      } finally {
+        log.mockRestore()
+      }
+    })
+    it('denies when pipeline returns null results', async () => {
       const { createProvider } = await import('../provider.js')
       const provider = createProvider()
       provider.configure({ windowMs: 60_000, max: 10 })
@@ -539,11 +635,11 @@ describe('@molecule/api-rate-limit-redis', () => {
 
       const result = await provider.check('test-key')
 
-      expect(result.allowed).toBe(true)
-      expect(result.remaining).toBe(10)
+      expect(result.allowed).toBe(false)
+      expect(result.remaining).toBe(0)
     })
 
-    it('returns 0 count when pipeline returns error', async () => {
+    it('denies when pipeline returns an error', async () => {
       const { createProvider } = await import('../provider.js')
       const provider = createProvider()
       provider.configure({ windowMs: 60_000, max: 10 })
@@ -555,16 +651,16 @@ describe('@molecule/api-rate-limit-redis', () => {
 
       const result = await provider.check('test-key')
 
-      expect(result.allowed).toBe(true)
-      expect(result.remaining).toBe(10)
+      expect(result.allowed).toBe(false)
+      expect(result.remaining).toBe(0)
     })
   })
 
   describe('failMode (Redis backend errors)', () => {
-    it('consume fails OPEN by default and logs the error when Redis errors', async () => {
+    it('consume fails open on explicit opt-in and logs the error when Redis errors', async () => {
       const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
       const { createProvider } = await import('../provider.js')
-      const provider = createProvider() // default failMode 'open'
+      const provider = createProvider({ failMode: 'open' })
       provider.configure({ windowMs: 60_000, max: 10 })
 
       mockEval.mockRejectedValueOnce(new Error('ECONNREFUSED'))
@@ -609,10 +705,10 @@ describe('@molecule/api-rate-limit-redis', () => {
       errorSpy.mockRestore()
     })
 
-    it('check fails OPEN by default and logs when the pipeline errors', async () => {
+    it('check fails open on explicit opt-in and logs when the pipeline errors', async () => {
       const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
       const { createProvider } = await import('../provider.js')
-      const provider = createProvider()
+      const provider = createProvider({ failMode: 'open' })
       provider.configure({ windowMs: 60_000, max: 10 })
 
       mockPipelineInstance.exec.mockResolvedValueOnce(null)
@@ -649,7 +745,7 @@ describe('@molecule/api-rate-limit-redis', () => {
       const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
       const { createProvider } = await import('../provider.js')
 
-      const open = createProvider()
+      const open = createProvider({ failMode: 'open' })
       open.configure({ windowMs: 60_000, max: 10 })
       mockPipelineInstance.exec.mockResolvedValueOnce(null)
       expect(await open.getRemaining('k')).toBe(10)
@@ -665,7 +761,7 @@ describe('@molecule/api-rate-limit-redis', () => {
 
     it('resolves failMode from REDIS_RATE_LIMIT_FAIL_MODE env when no option is given', async () => {
       const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
-      process.env.REDIS_RATE_LIMIT_FAIL_MODE = 'closed'
+      process.env.REDIS_RATE_LIMIT_FAIL_MODE = 'open'
 
       const { createProvider } = await import('../provider.js')
       const provider = createProvider()
@@ -675,7 +771,7 @@ describe('@molecule/api-rate-limit-redis', () => {
 
       const result = await provider.consume('k')
 
-      expect(result.allowed).toBe(false)
+      expect(result.allowed).toBe(true)
       expect(errorSpy).toHaveBeenCalled()
       errorSpy.mockRestore()
     })

@@ -19,6 +19,9 @@ const DEFAULT_WINDOW_MS = 60_000
 /** Default max requests per window. */
 const DEFAULT_MAX = 100
 
+/** Upper bound on simultaneously tracked identities, including within a single window. */
+const MAX_BUCKETS = 10_000
+
 /** Store of active rate limit buckets keyed by prefixed key. */
 const store = new Map<string, MemoryBucket>()
 
@@ -37,14 +40,17 @@ let cleanupTimer: ReturnType<typeof setInterval> | null = null
  */
 const startCleanup = (): void => {
   stopCleanup()
-  cleanupTimer = setInterval(() => {
-    const now = Date.now()
-    for (const [key, bucket] of store) {
-      if (now - bucket.windowStart >= config.windowMs) {
-        store.delete(key)
+  cleanupTimer = setInterval(
+    () => {
+      const now = Date.now()
+      for (const [key, bucket] of store) {
+        if (now - bucket.windowStart >= config.windowMs) {
+          store.delete(key)
+        }
       }
-    }
-  }, config.windowMs)
+    },
+    Math.min(config.windowMs, 2_147_483_647),
+  )
 
   // Allow the process to exit even if the timer is still running
   if (cleanupTimer && typeof cleanupTimer === 'object' && 'unref' in cleanupTimer) {
@@ -73,7 +79,8 @@ const resolveKey = (key: string): string => {
 }
 
 /**
- * Gets or creates a bucket for the given key, resetting if the window has expired.
+ * Returns an existing bucket or an unstored estimate for a new key. At capacity,
+ * the oldest live window supplies the retry time without evicting an active limit.
  *
  * @param fullKey - The prefixed bucket key.
  * @returns The current bucket.
@@ -86,9 +93,19 @@ const getBucket = (fullKey: string): MemoryBucket => {
     return existing
   }
 
-  const bucket: MemoryBucket = { consumed: 0, windowStart: now }
-  store.set(fullKey, bucket)
-  return bucket
+  if (existing) store.delete(fullKey)
+  if (store.size >= MAX_BUCKETS) {
+    // New buckets are inserted in window-start order. Reclaim expired space
+    // even if the periodic cleanup callback has not had a chance to run.
+    for (const [key, oldest] of store) {
+      if (now - oldest.windowStart < config.windowMs) {
+        return { consumed: config.max, windowStart: oldest.windowStart }
+      }
+      store.delete(key)
+      break
+    }
+  }
+  return { consumed: 0, windowStart: now }
 }
 
 /**
@@ -130,6 +147,9 @@ export const provider: RateLimitProvider = {
   },
 
   async consume(key: string, cost = 1): Promise<RateLimitResult> {
+    if (!Number.isSafeInteger(cost) || cost <= 0) {
+      throw new RangeError('Rate limit cost must be a positive safe integer')
+    }
     const fullKey = resolveKey(key)
     const bucket = getBucket(fullKey)
 
@@ -139,6 +159,7 @@ export const provider: RateLimitProvider = {
     }
 
     bucket.consumed += cost
+    store.set(fullKey, bucket)
     return buildResult(bucket, true)
   },
 
@@ -157,19 +178,33 @@ export const provider: RateLimitProvider = {
     if (cost <= 0) {
       return
     }
+    if (!Number.isSafeInteger(cost)) throw new RangeError('Refund cost must be a safe integer')
     const fullKey = resolveKey(key)
     // Read the existing bucket directly — never create/refresh one via getBucket,
     // since there's nothing to refund on an unknown or expired window.
     const bucket = store.get(fullKey)
-    if (!bucket) {
+    if (!bucket || Date.now() - bucket.windowStart >= config.windowMs) {
       return
     }
     bucket.consumed = Math.max(0, bucket.consumed - cost)
+    if (bucket.consumed === 0) store.delete(fullKey)
   },
 
   configure(options: RateLimitOptions): void {
-    config = { ...config, ...options }
-    startCleanup()
+    const next = { ...config, ...options }
+    if (
+      !Number.isSafeInteger(next.windowMs) ||
+      next.windowMs <= 0 ||
+      !Number.isSafeInteger(next.max) ||
+      next.max < 0
+    ) {
+      throw new RangeError(
+        'Rate limit windowMs must be a positive safe integer and max a nonnegative safe integer',
+      )
+    }
+    const windowChanged = next.windowMs !== config.windowMs
+    config = next
+    if (windowChanged) startCleanup()
   },
 }
 

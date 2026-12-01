@@ -3,6 +3,9 @@
  *
  * Provides a fixed-window rate limiter backed by an in-memory `Map`.
  * Ideal for development, testing, and single-instance deployments.
+ * Each process tracks up to 10,000 active keys. At capacity, requests from
+ * new keys are denied until a bucket expires or is released. Checking a key
+ * without consuming tokens does not allocate a bucket.
  *
  * @example
  * ```typescript
