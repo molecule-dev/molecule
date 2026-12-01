@@ -15,6 +15,10 @@ const logger = getLogger()
  * the secrets, the devices (via the bonded DeviceService) and the payment
  * records (via the bonded PaymentRecordService).
  *
+ * Applications with polymorphic comment threads can install the delete triggers
+ * shipped in `@molecule/api-resource-comment/sql/<dialect>/`. Those triggers run
+ * with the row delete, including when it cascades to articles.
+ *
  * The row goes first so that a failed delete changes nothing: deleting the
  * secrets first meant a row delete that then failed left an account with no
  * password hash — no password sign-in, and a retried delete that no longer

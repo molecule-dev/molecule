@@ -303,6 +303,14 @@
  *   out · `GET /api/users/:id` — read one
  * The full, authoritative route list is the `routes` export (see `routes.ts`).
  *
+ * **Account deletion with comments.** If the application installs
+ * `@molecule/api-resource-comment`, copy that package's `sql/<dialect>/user.sql` into
+ * an app migration after the user and comment tables. For articles, also install
+ * `article.sql` so deleting an author's account cleans up threads on every article
+ * removed by a foreign-key cascade. MySQL 8.4 needs the additional
+ * `user-article-cascade.sql` hook when the article author FK uses `ON DELETE CASCADE`.
+ * See the comment package for supported dialects and custom resource keys.
+ *
  * @example
  * ```ts
  * // The routes it mounts (under /api) answer:

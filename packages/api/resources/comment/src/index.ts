@@ -66,6 +66,19 @@
  *   `resourceType`/`resourceId`): validate that the target exists in your domain
  *   code if orphaned threads matter, and reuse the same canonical type slugs as
  *   your other polymorphic resources (bookmarks, activity feed).
+ * - **Clean up threads when an account or its articles are deleted.** After the parent and
+ *   comment tables exist, copy `sql/<dialect>/user.sql` and, for apps with articles,
+ *   `sql/<dialect>/article.sql` from this package into new numbered app migrations.
+ *   Use `sqlite` for SQLite or D1, `postgresql` for PostgreSQL 14+ or PGlite, and `mysql`
+ *   for MySQL 8.4. On MySQL, also copy `sql/mysql/user-article-cascade.sql` **only when**
+ *   `articles.authorId` references `users.id ON DELETE CASCADE`. Apply these files with
+ *   the app's migration runner before serving traffic (`wrangler d1 migrations apply` on D1).
+ *   The triggers remove threads for the deleted parent, including replies and numbers,
+ *   in the same transaction. The user hook also clears any surviving comment's reference
+ *   to its deleted author. Each file assumes `resourceId` stores the parent's ID and
+ *   `resourceType` is `user` / `users` or `article` / `articles`. For a custom type,
+ *   table or parent key (such as an article slug), adapt the predicate to the values
+ *   your app stores before applying the migration.
  * - **Client: address the thread with an identifier the page already has, not with the
  *   loaded parent.** List and post with `/:resourceType/:resourceId/comments`, using the
  *   parent identifier from the route when it is the one this API expects; when the route
