@@ -6,26 +6,6 @@ Drop polished features and infrastructure into your existing app in minutes, or 
 
 [Website](https://www.molecule.dev) · [Catalog](https://www.molecule.dev/packages) · [CLI & MCP (`mlcl`)](https://github.com/molecule-dev/mlcl) · [For AI Agents](#for-ai-agents) · [Apache-2.0](LICENSE)
 
-## Quick Start
-
-### 1. Connect your AI coding tools
-
-Works with Claude Code, Codex, Cursor, Copilot, Gemini CLI, OpenCode, and more:
-
-```bash
-npx mlcl setup
-```
-
-### 2. Ask your agent for what you need
-
-- _"Add a data table with search, filters, and translations"_
-- _"Add Stripe subscriptions"_
-- _"Switch our email from Mailgun to AWS SES"_
-
-Your agent finds the right packages, wires them up, and verifies tests pass.
-
-Prefer building in the browser? Open [molecule.dev](https://www.molecule.dev). (You can also run [mlcl](https://github.com/molecule-dev/mlcl) commands directly; see [For AI Agents](#for-ai-agents).)
-
 ## Why Molecule
 
 - **Drops into existing apps**
@@ -46,6 +26,26 @@ Prefer building in the browser? Open [molecule.dev](https://www.molecule.dev). (
 - **Built to keep improving**
   - Analytics, error tracking, and user feedback are packages too.
   - On molecule.dev, AI reads real usage and helps iterate.
+
+## Quick Start
+
+### 1. Connect your AI coding tools
+
+Works with Claude Code, Codex, Cursor, Copilot, Gemini CLI, OpenCode, and more:
+
+```bash
+npx mlcl setup
+```
+
+### 2. Ask your agent for what you need
+
+- _"Add a data table with search, filters, and translations"_
+- _"Add Stripe subscriptions"_
+- _"Switch our email from Mailgun to AWS SES"_
+
+Your agent finds the right packages, wires them up, and verifies tests pass.
+
+Prefer building in the browser? Open [molecule.dev](https://www.molecule.dev). (You can also run [mlcl](https://github.com/molecule-dev/mlcl) commands directly; see [For AI Agents](#for-ai-agents).)
 
 ## What's Included
 
