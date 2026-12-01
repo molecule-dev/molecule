@@ -668,6 +668,24 @@ describe('@molecule/api-rate-limit-redis', () => {
   })
 
   describe('failMode (Redis backend errors)', () => {
+    it('honors the budget of the original request when reconfigured during an outage', async () => {
+      const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+      try {
+        const { createProvider } = await import('../provider.js')
+        const provider = createProvider({ failMode: 'open' })
+        provider.configure({ windowMs: 1_000, max: 0 })
+        mockPipelineInstance.exec.mockRejectedValueOnce(new Error('offline'))
+        mockEval.mockRejectedValueOnce(new Error('offline'))
+        const check = provider.check('key')
+        const consume = provider.consume('key')
+        provider.configure({ windowMs: 10_000, max: 10 })
+        for (const result of await Promise.all([check, consume])) {
+          expect(result).toMatchObject({ allowed: false, remaining: 0, total: 0, retryAfter: 1 })
+        }
+      } finally {
+        log.mockRestore()
+      }
+    })
     it('consume fails open on explicit opt-in and logs the error when Redis errors', async () => {
       const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
       const { createProvider } = await import('../provider.js')

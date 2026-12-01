@@ -197,8 +197,9 @@ export const createProvider = (redisOptions?: RedisRateLimitOptions): RateLimitP
    * @param now - Current timestamp in milliseconds.
    * @returns A `RateLimitResult` reflecting the configured fail mode.
    */
-  const failResult = (now: number): RateLimitResult => {
-    return failMode === 'closed' ? buildResult(config.max, false, now) : buildResult(0, true, now)
+  const failResult = (now: number, limits: RateLimitOptions, cost = 1): RateLimitResult => {
+    const count = failMode === 'closed' ? limits.max : 0
+    return buildResult(count, cost <= limits.max - count, now, limits)
   }
 
   /**
@@ -210,9 +211,7 @@ export const createProvider = (redisOptions?: RedisRateLimitOptions): RateLimitP
    */
   const logBackendError = (operation: string, error: unknown): void => {
     logger.error(
-      `[api-rate-limit-redis] Redis error during ${operation}; ` +
-        `failing ${failMode} (request ${failMode === 'closed' ? 'DENIED' : 'ADMITTED'}). ` +
-        'Rate limiting is degraded until Redis recovers.',
+      `[api-rate-limit-redis] Redis error during ${operation}. Applying the ${failMode} failure policy.`,
       { error: reportFailure(operation, error) },
     )
   }
@@ -225,18 +224,23 @@ export const createProvider = (redisOptions?: RedisRateLimitOptions): RateLimitP
    * @param now - Current timestamp in milliseconds.
    * @returns The rate limit result.
    */
-  const buildResult = (count: number, allowed: boolean, now: number): RateLimitResult => {
-    const remaining = Math.max(0, config.max - count)
-    const resetAt = new Date(now + config.windowMs)
+  const buildResult = (
+    count: number,
+    allowed: boolean,
+    now: number,
+    limits: RateLimitOptions,
+  ): RateLimitResult => {
+    const remaining = Math.max(0, limits.max - count)
+    const resetAt = new Date(now + limits.windowMs)
     const result: RateLimitResult = {
       allowed,
       remaining,
-      total: config.max,
+      total: limits.max,
       resetAt,
     }
 
     if (!allowed) {
-      result.retryAfter = Math.max(1, Math.ceil(config.windowMs / 1000))
+      result.retryAfter = Math.max(1, Math.ceil(limits.windowMs / 1000))
     }
 
     return result
@@ -244,31 +248,33 @@ export const createProvider = (redisOptions?: RedisRateLimitOptions): RateLimitP
 
   return {
     async check(key: string): Promise<RateLimitResult> {
+      const limits = config
       const fullKey = resolveKey(key)
       const now = Date.now()
       try {
         const count = await countInWindow(fullKey, now)
-        const allowed = count < config.max
-        return buildResult(count, allowed, now)
+        const allowed = count < limits.max
+        return buildResult(count, allowed, now, limits)
       } catch (error) {
         logBackendError('check', error)
-        return failResult(now)
+        return failResult(now, limits)
       }
     },
 
     async consume(key: string, cost = 1): Promise<RateLimitResult> {
+      const limits = config
       if (!Number.isSafeInteger(cost) || cost <= 0) {
         throw new RangeError('Rate limit cost must be a positive safe integer')
       }
-      if (cost > MAX_ATOMIC_COST && cost <= config.max) {
+      if (cost > MAX_ATOMIC_COST && cost <= limits.max) {
         throw new RangeError(
           `A Redis rate limit operation can consume at most ${MAX_ATOMIC_COST} tokens`,
         )
       }
       const fullKey = resolveKey(key)
       const now = Date.now()
-      const windowStart = now - config.windowMs
-      const max = config.max
+      const windowStart = now - limits.windowMs
+      const max = limits.max
 
       // Atomically prune → count → check → conditionally insert in a single
       // server-side Lua script. This eliminates the check-then-act race that a
@@ -283,7 +289,7 @@ export const createProvider = (redisOptions?: RedisRateLimitOptions): RateLimitP
           String(now),
           String(max),
           String(cost),
-          String(config.windowMs),
+          String(limits.windowMs),
           randomUUID(),
         )
 
@@ -300,13 +306,12 @@ export const createProvider = (redisOptions?: RedisRateLimitOptions): RateLimitP
         ) {
           throw new Error('Invalid Redis consume result')
         }
-        return buildResult(reply[1], reply[0] === 1, now)
+        return buildResult(reply[1], reply[0] === 1, now, limits)
       } catch (error) {
         // Redis is unreachable or the script failed. Log loudly, then apply the
         // configured failMode.
         logBackendError('consume', error)
-        if (cost > max) return buildResult(max, false, now)
-        return failResult(now)
+        return failResult(now, limits, cost)
       }
     },
 
@@ -321,15 +326,16 @@ export const createProvider = (redisOptions?: RedisRateLimitOptions): RateLimitP
     },
 
     async getRemaining(key: string): Promise<number> {
+      const { max } = config
       const fullKey = resolveKey(key)
       const now = Date.now()
       try {
         const count = await countInWindow(fullKey, now)
-        return Math.max(0, config.max - count)
+        return Math.max(0, max - count)
       } catch (error) {
         logBackendError('getRemaining', error)
         // Fail-open reports a full budget; fail-closed reports none.
-        return failMode === 'closed' ? 0 : config.max
+        return failMode === 'closed' ? 0 : max
       }
     },
 
