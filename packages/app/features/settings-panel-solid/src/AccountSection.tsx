@@ -98,13 +98,9 @@ export function AccountSection(): JSX.Element {
     }
   }
   const bindName = bindInput(name, nameValue)
-  // The email field's validation state rides the same element: React passes
-  // `aria-invalid`/`aria-describedby` through the Input's rest spread, which
-  // OVERRIDES the component's internal aria-invalid (absent when there is no
-  // error, `true` + a describedby reference when there is). Solid's spread
-  // cannot remove an attribute the component already rendered, so the same
-  // attributes are managed here against the bound element, re-read whenever
-  // the tracked validation error changes.
+  // The email field's validation state rides the same element: `aria-invalid` is
+  // `"true"` while invalid and `"false"` while valid, matching React's Input,
+  // and `aria-describedby` points at the error element only while invalid.
   const bindEmail = (node: HTMLElement | null): void => {
     bindInput(email, emailValue)(node)
     const input = node as HTMLInputElement | null
@@ -115,7 +111,7 @@ export function AccountSection(): JSX.Element {
         input.setAttribute('aria-invalid', 'true')
         input.setAttribute('aria-describedby', 'settings-email-error')
       } else {
-        input.removeAttribute('aria-invalid')
+        input.setAttribute('aria-invalid', 'false')
         input.removeAttribute('aria-describedby')
       }
     })

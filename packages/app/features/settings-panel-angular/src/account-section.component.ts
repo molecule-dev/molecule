@@ -256,9 +256,9 @@ export class AccountSection implements AfterViewInit {
   }
 
   /**
-   * Applies React's rest-prop state for one error value: `aria-invalid` and
-   * `aria-describedby` on the native control while invalid, removed while
-   * valid.
+   * Applies React's rest-prop state for one error value: `aria-invalid` is
+   * `"true"` while invalid and `"false"` while valid; `aria-describedby` is set
+   * while invalid and removed while valid.
    * @param error - The field's validation message, or null.
    */
   private syncEmailAria(error: string | null): void {
@@ -269,7 +269,7 @@ export class AccountSection implements AfterViewInit {
       control.setAttribute('aria-invalid', 'true')
       control.setAttribute('aria-describedby', 'settings-email-error')
     } else {
-      control.removeAttribute('aria-invalid')
+      control.setAttribute('aria-invalid', 'false')
       control.removeAttribute('aria-describedby')
     }
   }
