@@ -9,23 +9,13 @@ Drop polished features and infrastructure into your existing app in minutes, or 
 ## Why Molecule
 
 - **Drops into existing apps**
-  - Built for B2B products, internal tools, and customer apps.
-  - Leaves your existing router, entry point, and tests alone.
+  - Built for B2B products, internal tools, and customer apps without touching your router, entry point, or tests.
   - Works out of the box for brand-new apps too.
-- **Zero lock-in**
-  - Every backend service, frontend framework, styling library, and integration sits behind a swappable interface.
-  - Change one connection instead of rewriting your app.
-- **Covers the full stack (and keeps growing)**
-  - Backend infrastructure, APIs, rich UI features, native mobile tools, translations in dozens of languages, testing, and CI/CD.
-  - 1,900+ tested packages across 150+ categories, with new ones added continuously.
-- **Faster and cheaper with AI**
-  - Agents install tested packages instead of burning tokens rebuilding common features from scratch.
-- **Plain TypeScript you own**
-  - Apache-2.0, standard Node.js tools, no proprietary runtime.
-  - Export any [molecule.dev](https://www.molecule.dev) project anytime.
-- **Built to keep improving**
-  - Analytics, error tracking, and user feedback are packages too.
-  - On molecule.dev, AI reads real usage and helps iterate.
+- **Zero lock-in:** every backend service, frontend framework, styling library, and integration sits behind a swappable interface.
+- **Covers the full stack:** 1,900+ tested packages across 150+ categories (backend, rich UI, native mobile, translations, testing, CI/CD), growing daily.
+- **Faster and cheaper with AI:** agents install tested packages instead of burning tokens rebuilding common features from scratch.
+- **Plain TypeScript you own:** Apache-2.0, standard Node.js tools, exportable from [molecule.dev](https://www.molecule.dev) anytime.
+- **Built to keep improving:** analytics, error tracking, and user feedback are packages too, so AI on molecule.dev can read real usage and help iterate.
 
 ## Quick Start
 
@@ -73,47 +63,44 @@ Standard stack: TypeScript, Node.js (>= 22), Vite, Vitest, ESLint, Prettier, any
 
 ## How It's Built
 
-- **Core + Bond pattern**
-  - **Core:** the interface your app calls (`@molecule/api-database`).
-  - **Bond:** the vendor plugged in behind it (`@molecule/api-database-postgresql`).
+### Core + Bond pattern
 
-  ```typescript
-  import { setPool, setStore } from '@molecule/api-database'
-  import { pool, store } from '@molecule/api-database-postgresql' // swap to -mysql or -sqlite
+Every capability is split into a **core** interface (`@molecule/api-database`) and a **bond** for a specific vendor (`@molecule/api-database-postgresql`).
 
-  setPool(pool)
-  setStore(store)
-  ```
+```typescript
+import { setPool, setStore } from '@molecule/api-database'
+import { pool, store } from '@molecule/api-database-postgresql' // swap to -mysql or -sqlite
 
-  - Application code only calls the core (`findMany`, `create`, `updateById`).
-  - Swap the bond import to change providers.
+setPool(pool)
+setStore(store)
+```
 
-- **Swappable frontends**
-  - React, Vue, Svelte, Solid, Angular, and React Native share the same core interfaces.
-- **Swappable styling**
-  - `UIClassMap` lets any styling library work across every framework.
-- **Built-in translations**
-  - UI packages ship with pure-data locale packs in dozens of languages.
+Your app only calls the core (`findMany`, `create`, `updateById`). Swap the bond import to change providers.
+
+### Frontend, styling, and translations
+
+- **Swappable frontends:** React, Vue, Svelte, Solid, Angular, and React Native share the same core interfaces.
+- **Swappable styling:** `UIClassMap` lets any styling library work across every framework.
+- **Built-in translations:** UI packages ship with pure-data locale packs in dozens of languages.
 
 ## Add Your Service
 
-- **Service providers**
-  - Open a GitHub issue with your API and auth flow.
-  - We build, document, and publish the bond under `@molecule/*`.
-- **Developers**
-  - Open an issue or PR against any public core interface.
-- **Companies**
-  - Build private bonds for internal services using the same contracts.
+- **Service providers:** open a GitHub issue with your API and auth flow; we build, document, and publish the bond under `@molecule/*`.
+- **Developers:** open an issue or PR against any public core interface.
+- **Companies:** build private bonds for internal services using the same contracts.
 
 ## Roadmap
 
-- **Today**
-  - 1,900+ TypeScript packages across 150+ categories.
-  - 6 frontend frameworks, CLI + MCP server, source-generated docs, and [molecule.dev](https://www.molecule.dev).
-- **Next**
-  - Deeper agent maintenance and migrations.
-  - More languages beyond TypeScript/Node, plus desktop and edge targets.
-  - Enterprise compliance (SOC2, HIPAA, GDPR), private registries, and a bond marketplace.
+### Today
+
+- 1,900+ TypeScript packages across 150+ categories.
+- 6 frontend frameworks, CLI + MCP server, source-generated docs, and [molecule.dev](https://www.molecule.dev).
+
+### Next
+
+- Deeper agent maintenance and migrations.
+- More languages beyond TypeScript/Node, plus desktop and edge targets.
+- Enterprise compliance (SOC2, HIPAA, GDPR), private registries, and a bond marketplace.
 
 ## For AI Agents
 
