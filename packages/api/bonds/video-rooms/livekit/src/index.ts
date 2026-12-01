@@ -32,28 +32,23 @@
  *   `roomAdmin` — there is no subscribe-only token option in this revision.
  * - `createProvider()` throws at bond time when LIVEKIT_URL /
  *   LIVEKIT_API_KEY / LIVEKIT_API_SECRET are unset.
+ * - Give the owner token from `createRoom()` only to the room creator.
+ *   Issue other participants their own token. A supplied `userName` serves
+ *   as the participant identity. Omitting it generates a unique identity.
  *
  * @module
  * @example
  * ```typescript
- * import { setProvider } from '@molecule/api-video-rooms'
+ * import { createMeetingToken, createRoom, setProvider } from '@molecule/api-video-rooms'
  * import { createProvider } from '@molecule/api-video-rooms-livekit'
  *
  * // Bond at startup (reads LIVEKIT_URL / LIVEKIT_API_KEY /
  * // LIVEKIT_API_SECRET by default)
  * setProvider(createProvider())
  *
- * // Explicit config. For real cloud recording, also pass `recordingEgress` — a
- * // LiveKit `RoomEgress` (built with RoomCompositeEgressRequest + EncodedFileOutput
- * // + your S3/GCP/Azure upload), or a `(roomName) => RoomEgress` factory; see the
- * // `recordingEgress` docs in @remarks. With it, `createRoom({ recording: true })`
- * // starts a real room-composite egress; WITHOUT it, that call throws rather than
- * // silently not recording.
- * setProvider(createProvider({
- *   host: 'https://livekit.example.com',
- *   apiKey: 'APIxxx',
- *   apiSecret: 'secretxxx',
- * }))
+ * const room = await createRoom({ name: 'standup', maxParticipants: 10 })
+ * const guestToken = await createMeetingToken(room.name)
+ * // Send the invited guest { url: room.url, token: guestToken }.
  * ```
  */
 

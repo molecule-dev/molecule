@@ -14,6 +14,8 @@
  * @module
  */
 
+import { randomUUID } from 'node:crypto'
+
 // Side-effect import: registers this bond's secret definitions so the
 // runtime registry is populated even when provider.js is imported directly
 // (not through the package barrel).
@@ -312,13 +314,11 @@ export function createProvider(config: LiveKitVideoRoomsConfig = {}): VideoRooms
   ): Promise<string> {
     const ttl = toTtlSeconds(options.expiresAt) ?? defaultTokenTtl
 
-    const tokenOptions: { ttl: number; identity?: string; name?: string } = { ttl }
-    if (options.userName !== undefined) {
-      tokenOptions.identity = options.userName
-      tokenOptions.name = options.userName
-    }
-
-    const token = new accessTokenCtor(resolvedApiKey, resolvedApiSecret, tokenOptions)
+    const token = new accessTokenCtor(resolvedApiKey, resolvedApiSecret, {
+      ttl,
+      identity: options.userName || randomUUID(),
+      name: options.userName,
+    })
     const isOwner = options.isOwner === true
     token.addGrant({
       room: roomName,

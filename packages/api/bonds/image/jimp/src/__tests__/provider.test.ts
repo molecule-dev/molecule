@@ -54,13 +54,15 @@ describe('jimp image provider', () => {
       expect(meta.height).toBe(50)
     })
 
-    it('should resize width only', async () => {
-      const input = await createTestImage()
-      const p = createProvider()
-      const result = await p.resize(input, { width: 50 })
-
-      const meta = await p.getMetadata(result)
-      expect(meta.width).toBe(50)
+    it.each([
+      [{ width: 40 }, 40, 30],
+      [{ height: 15 }, 20, 15],
+      [{}, 80, 60],
+    ] as const)('preserves the source proportions for %o', async (size, width, height) => {
+      const source = new Jimp({ width: 80, height: 60, color: 0xff0000ff })
+      const input = await source.getBuffer('image/png')
+      const result = await provider.resize(input, size)
+      expect(await provider.getMetadata(result)).toMatchObject({ width, height })
     })
   })
 

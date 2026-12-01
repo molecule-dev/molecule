@@ -179,10 +179,8 @@ export const createProvider = (config?: JimpConfig): ImageProvider => {
     async resize(input: Buffer, options: ResizeOptions): Promise<Buffer> {
       const image = await loadImage(input)
 
-      image.resize({
-        w: options.width ?? image.width,
-        h: options.height ?? image.height,
-      })
+      if (options.width !== undefined) image.resize({ w: options.width, h: options.height })
+      else if (options.height !== undefined) image.resize({ h: options.height })
 
       return toBuffer(image)
     },

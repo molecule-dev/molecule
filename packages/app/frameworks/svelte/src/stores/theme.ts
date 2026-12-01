@@ -42,53 +42,8 @@ interface ThemeStores {
  * ```
  */
 export function createThemeStores(): ThemeStores & { colors: Readable<Theme['colors']> } {
-  const provider = getThemeProvider()
-
-  // Main theme store
-  const theme: Readable<Theme> = readable(provider.getTheme(), (set: (value: Theme) => void) => {
-    return provider.subscribe(() => {
-      set(provider.getTheme())
-    })
-  })
-
-  // Theme name store
-  const themeName: Readable<string> = readable(
-    provider.getTheme().name,
-    (set: (value: string) => void) => {
-      return provider.subscribe(() => {
-        set(provider.getTheme().name)
-      })
-    },
-  )
-
-  // Derived stores
-  const mode = derived(theme, ($theme: Theme) => $theme.mode)
-  const colors = derived(theme, ($theme: Theme) => $theme.colors)
-
-  // Get available themes
-  const themes = provider.getThemes?.() ?? []
-
-  // Actions
-  const setTheme = (name: string): void => {
-    provider.setTheme(name)
-  }
-
-  const toggleTheme = (): void => {
-    const currentName = provider.getTheme().name
-    const currentIndex = themes.findIndex((t: Theme) => t.name === currentName)
-    const nextIndex = (currentIndex + 1) % themes.length
-    provider.setTheme(themes[nextIndex])
-  }
-
-  return {
-    theme,
-    themeName,
-    mode,
-    colors,
-    themes,
-    setTheme,
-    toggleTheme,
-  }
+  const stores = createThemeStoresFromProvider(getThemeProvider())
+  return { ...stores, colors: createThemeColorsStore(stores.theme) }
 }
 
 /**
@@ -121,19 +76,13 @@ export function createThemeColorsStore(theme: Readable<Theme>): Readable<Theme['
  */
 export function createThemeStoresFromProvider(provider: ThemeProvider): ThemeStores {
   const theme: Readable<Theme> = readable(provider.getTheme(), (set: (value: Theme) => void) => {
-    return provider.subscribe(() => {
-      set(provider.getTheme())
-    })
+    const refresh = (): void => set(provider.getTheme())
+    const unsubscribe = provider.subscribe(refresh)
+    refresh()
+    return unsubscribe
   })
 
-  const themeName: Readable<string> = readable(
-    provider.getTheme().name,
-    (set: (value: string) => void) => {
-      return provider.subscribe(() => {
-        set(provider.getTheme().name)
-      })
-    },
-  )
+  const themeName = derived(theme, ($theme: Theme) => $theme.name)
 
   const mode = derived(theme, ($theme: Theme) => $theme.mode)
   const themes = provider.getThemes?.() ?? []
@@ -145,6 +94,10 @@ export function createThemeStoresFromProvider(provider: ThemeProvider): ThemeSto
     themes,
     setTheme: (name: string) => provider.setTheme(name),
     toggleTheme: () => {
+      if (themes.length === 0) {
+        provider.toggleMode()
+        return
+      }
       const currentName = provider.getTheme().name
       const idx = themes.findIndex((t: Theme) => t.name === currentName)
       provider.setTheme(themes[(idx + 1) % themes.length])

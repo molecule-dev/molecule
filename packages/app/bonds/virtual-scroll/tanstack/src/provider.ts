@@ -102,6 +102,8 @@ function createVirtualizerInstance(
 
   let currentOptions = { ...options }
   let cleanup: (() => void) | undefined
+  let mounting = true
+  let changedDuringMount = false
 
   const virtualizer = new Virtualizer<Element | Window, Element>({
     count: options.count,
@@ -120,13 +122,10 @@ function createVirtualizerInstance(
     debug: config.debug,
     isScrollingResetDelay: config.isScrollingResetDelay,
     useScrollendEvent: config.useScrollendEvent,
-    onChange: options.onChange
-      ? () => {
-          if (currentOptions.onChange) {
-            currentOptions.onChange(instance)
-          }
-        }
-      : undefined,
+    onChange: () => {
+      if (mounting) changedDuringMount = true
+      else currentOptions.onChange?.(instance)
+    },
     // Platform-specific observation/scroll functions — cast through `any`
     // because TanStack generics are contravariant on TScrollElement.
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -229,6 +228,10 @@ function createVirtualizerInstance(
     },
   }
 
+  // Observing a sized element can notify synchronously. Finish mounting before
+  // a caller reads items, changes options or destroys the instance.
+  mounting = false
+  if (changedDuringMount) currentOptions.onChange?.(instance)
   return instance
 }
 

@@ -188,10 +188,43 @@ describe('@molecule/app-virtual-scroll-tanstack', () => {
   })
 
   describe('onChange callback', () => {
+    it('provides a usable virtualizer for the first measured viewport', () => {
+      const element = Object.assign(new EventTarget(), {
+        ownerDocument: { defaultView: globalThis },
+        clientWidth: 200,
+        clientHeight: 100,
+        scrollTop: 0,
+      })
+      const sizes: number[] = []
+      const instance = provider.createVirtualizer(
+        element,
+        createOptions({ onChange: (mounted) => sizes.push(mounted.getTotalSize()) }),
+      )
+      try {
+        expect(sizes).toContain(50_000)
+        expect(instance.getVirtualItems().length).toBeGreaterThan(0)
+      } finally {
+        instance.destroy()
+      }
+    })
+
     it('accepts onChange in options', () => {
       const onChange = vi.fn()
       const instance = provider.createVirtualizer(null, createOptions({ onChange }))
       expect(instance).toBeDefined()
+    })
+
+    it('can attach and remove the change listener after mounting', () => {
+      const instance = provider.createVirtualizer(null, createOptions())
+      const onChange = vi.fn()
+      instance.setOptions({ onChange })
+      instance.measure()
+      expect(onChange).toHaveBeenCalledWith(instance)
+      onChange.mockClear()
+      instance.setOptions({ onChange: undefined })
+      instance.measure()
+      expect(onChange).not.toHaveBeenCalled()
+      instance.destroy()
     })
   })
 

@@ -6,15 +6,25 @@
  *
  * @example
  * ```typescript
+ * import { createVirtualizer, setProvider } from '@molecule/app-virtual-scroll'
  * import { provider } from '@molecule/app-virtual-scroll-tanstack'
- * import { setProvider } from '@molecule/app-virtual-scroll'
  *
  * setProvider(provider)
+ *
+ * function watchVisibleRows(element: HTMLElement, count: number, render: (indices: number[]) => void) {
+ *   const list = createVirtualizer(element, {
+ *     count,
+ *     estimateSize: () => 40,
+ *     onChange: (mounted) => render(mounted.getVirtualItems().map((row) => row.index)),
+ *   })
+ *   return () => list.destroy()
+ * }
  * ```
  *
  * @remarks
- * Provide `onChange` in the INITIAL options — `setOptions()` cannot attach
- * one after creation (the callback is wired only at `createVirtualizer` time).
+ * A sized scroll container can trigger the first `onChange` before
+ * `createVirtualizer()` returns. Read the instance passed to the callback.
+ * Use `setOptions({ onChange })` to replace the callback for later changes.
  *
  * @module
  */

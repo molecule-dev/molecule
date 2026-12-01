@@ -7,13 +7,20 @@
  *
  * @example
  * ```typescript
- * import { setProvider } from '@molecule/api-image'
+ * import { readFile, writeFile } from 'node:fs/promises'
+ *
+ * import { convert, resize, setProvider } from '@molecule/api-image'
  * import { provider } from '@molecule/api-image-jimp'
  *
  * setProvider(provider)
+ * const photo = await readFile('photo.png')
+ * const preview = await resize(photo, { width: 200 })
+ * await writeFile('preview.jpg', await convert(preview, 'jpeg', 75))
  * ```
  *
  * @remarks
+ * A single resize dimension preserves the source aspect ratio. Passing both
+ * width and height gives the exact requested dimensions.
  * - **WebP and AVIF are NOT supported** — Jimp 1.x ships no codec for either.
  *   The core `ImageFormat` union includes them, but this bond does not advertise
  *   them: `getSupportedFormats()` returns only `jpeg, png, gif, tiff`. Requesting

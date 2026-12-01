@@ -3,6 +3,7 @@ import {
   RoomCompositeEgressRequest,
   RoomEgress,
   S3Upload,
+  TokenVerifier,
 } from 'livekit-server-sdk'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -540,6 +541,21 @@ describe('@molecule/api-video-rooms-livekit', () => {
       expect(grant.canUpdateOwnMetadata).toBe(false)
       expect(grant.canPublish).toBe(true)
       expect(grant.canSubscribe).toBe(true)
+    })
+
+    it('signs separate identities for the room owner and unnamed participants', async () => {
+      const secret = 'example-signing-key-with-at-least-32-bytes'
+      const realSigner = buildProvider({ accessTokenCtor: undefined, apiSecret: secret })
+      const verifier = new TokenVerifier('APItestkey', secret)
+      roomStub.queueCreateRoom({ name: 'standup' })
+      const room = await realSigner.createRoom({ name: 'standup' })
+      const owner = await verifier.verify(room.token ?? '')
+      const guest = await verifier.verify(await realSigner.createMeetingToken('standup'))
+      expect(owner.sub).toBeTruthy()
+      expect(guest.sub).toBeTruthy()
+      expect(owner.sub).not.toBe(guest.sub)
+      expect(owner.video).toMatchObject({ room: 'standup', roomAdmin: true })
+      expect(guest.video).toMatchObject({ room: 'standup', roomAdmin: false })
     })
 
     it('uses the configured defaultTokenTtl when no expiresAt is given', async () => {

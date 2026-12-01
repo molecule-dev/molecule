@@ -1020,7 +1020,7 @@ describe('Theme stores', () => {
 
     result.toggleTheme()
     // Current theme is 'light' (index 0), so next should be 'dark' (index 1)
-    expect(mockThemeProvider.setTheme).toHaveBeenCalled()
+    expect(mockThemeProvider.setTheme).toHaveBeenCalledWith(darkTheme)
   })
 
   it('createThemeStoresFromProvider subscribes to theme changes when store is subscribed to', async () => {
@@ -1046,6 +1046,9 @@ describe('Theme stores', () => {
     const result = createThemeStoresFromProvider(mockThemeProvider)
 
     expect(result.themes).toEqual([])
+    result.toggleTheme()
+    expect(mockThemeProvider.toggleMode).toHaveBeenCalledOnce()
+    expect(mockThemeProvider.setTheme).not.toHaveBeenCalled()
   })
 })
 
