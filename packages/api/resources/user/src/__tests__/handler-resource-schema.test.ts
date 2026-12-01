@@ -95,8 +95,9 @@ vi.mock('@molecule/api-config', async (importOriginal) => ({
   get: mockGetConfig,
 }))
 
-vi.mock('uuid', () => ({
-  v4: () => '550e8400-e29b-41d4-a716-446655440000',
+vi.mock('node:crypto', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('node:crypto')>()),
+  randomUUID: () => '550e8400-e29b-41d4-a716-446655440000',
 }))
 
 import type { MoleculeRequest, MoleculeResponse } from '@molecule/api-resource'

@@ -117,8 +117,9 @@ vi.mock('@molecule/api-config', async (importOriginal) => ({
   get: mockGetConfig,
 }))
 
-vi.mock('uuid', () => ({
-  v4: () => '00000000-0000-0000-0000-000000000001',
+vi.mock('node:crypto', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('node:crypto')>()),
+  randomUUID: () => '00000000-0000-0000-0000-000000000001',
 }))
 
 // The avatar re-hoster does real DNS + HTTP — stub it to a deterministic

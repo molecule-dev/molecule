@@ -104,13 +104,14 @@ describe('create', () => {
     const body = result.body as { props: TestProps }
     expect(body.props.name).toBe('Test')
     expect(body.props.email).toBe('test@example.com')
-    expect(body.props.id).toBeDefined()
+    expect(z.uuidv4().safeParse(body.props.id).success).toBe(true)
     expect(body.props.createdAt).toBeDefined()
     expect(body.props.updatedAt).toBeDefined()
     expect(mockCreate).toHaveBeenCalledTimes(1)
     expect(mockCreate).toHaveBeenCalledWith(
       'test_resources',
       expect.objectContaining({
+        id: body.props.id,
         name: 'Test',
         email: 'test@example.com',
       }),

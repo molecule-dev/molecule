@@ -127,8 +127,9 @@ vi.mock('@molecule/api-two-factor', async (importOriginal) => ({
   verify: vi.fn(),
 }))
 
-vi.mock('uuid', () => ({
-  v4: () => {
+vi.mock('node:crypto', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('node:crypto')>()),
+  randomUUID: () => {
     uuidState.n += 1
     return `00000000-0000-4000-8000-${String(uuidState.n).padStart(12, '0')}`
   },

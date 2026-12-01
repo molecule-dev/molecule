@@ -1,6 +1,4 @@
-import crypto from 'node:crypto'
-
-import { v4 as uuid } from 'uuid'
+import crypto, { randomUUID } from 'node:crypto'
 
 import { get, getAnalytics, getLogger } from '@molecule/api-bond'
 import { get as getConfig } from '@molecule/api-config'
@@ -387,7 +385,7 @@ export const logInOAuth = ({ name, tableName, schema = propsSchema }: types.Hand
 
       if (!user) {
         // Create a new user.
-        const id = uuid()
+        const id = randomUUID()
 
         // Derive a username from the OAuth profile. Bonds return
         // `{provider_username}@{provider_name}` (e.g. `vialoh@github`) — the

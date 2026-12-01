@@ -4,7 +4,8 @@
  * @module
  */
 
-import { v4 as uuid } from 'uuid'
+import { randomUUID } from 'node:crypto'
+
 import type { ZodSchema } from 'zod'
 
 import { getLogger } from '@molecule/api-bond'
@@ -68,7 +69,7 @@ export const create =
     try {
       // Server-owned values win over any supplied properties.
       const now = new Date().toISOString()
-      const metadata = { id: id || uuid(), createdAt: now, updatedAt: now }
+      const metadata = { id: id || randomUUID(), createdAt: now, updatedAt: now }
       const validated = getValidProps<CreatedProps>({
         name,
         schema: schema as ZodSchema<CreatedProps>,

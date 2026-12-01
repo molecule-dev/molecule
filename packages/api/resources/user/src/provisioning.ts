@@ -66,7 +66,8 @@
  * @module
  */
 
-import { v4 as uuid } from 'uuid'
+import { randomUUID } from 'node:crypto'
+
 import type { ZodSchema } from 'zod'
 
 import { getLogger } from '@molecule/api-bond'
@@ -683,7 +684,7 @@ export const provisionUser = async (
 
   // The server controls id and timestamps: the caller cannot smuggle its own. They are set
   // BEFORE validation because the resource schema (`basePropsSchema`) requires them.
-  const id = uuid()
+  const id = randomUUID()
   const now = new Date().toISOString()
   let validated: SafeProps
   try {

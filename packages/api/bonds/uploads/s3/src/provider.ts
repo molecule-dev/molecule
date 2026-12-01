@@ -9,6 +9,9 @@
  * @module
  */
 
+import { randomUUID } from 'node:crypto'
+import { PassThrough } from 'node:stream'
+
 import type { ChecksumAlgorithm, StorageClass } from '@aws-sdk/client-s3'
 import {
   DeleteObjectCommand,
@@ -20,8 +23,6 @@ import {
   S3Client,
 } from '@aws-sdk/client-s3'
 import { Upload } from '@aws-sdk/lib-storage'
-import { PassThrough } from 'stream'
-import { v4 as uuid, validate as validateUuid, version as uuidVersion } from 'uuid'
 
 import { trackBondFailure } from '@molecule/api-analytics'
 import { getLogger } from '@molecule/api-bond'
@@ -40,6 +41,9 @@ import { registerLifecycleIntegration } from './lifecycle.js'
 import type { File, ObjectLockRetentionMode, S3UploadsConfig } from './types.js'
 
 const MAX_KEY_BYTES = 1024
+const FILE_ID_SUFFIX_LENGTH = 36
+const FILE_ID_SUFFIX_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
 
 /**
  * Metadata of a stored object, as returned by `headFile()`.
@@ -302,9 +306,8 @@ function buildProvider(config: S3UploadsConfig, envDriven: boolean): S3UploadPro
     if (!id.startsWith(keyPrefix)) return false
     const suffix = id.slice(keyPrefix.length)
     return (
-      validateUuid(suffix) &&
-      uuidVersion(suffix) === 4 &&
-      suffix === suffix.toLowerCase() &&
+      suffix.length === FILE_ID_SUFFIX_LENGTH &&
+      FILE_ID_SUFFIX_PATTERN.test(suffix) &&
       Buffer.byteLength(id, 'utf8') <= MAX_KEY_BYTES
     )
   }
@@ -324,7 +327,7 @@ function buildProvider(config: S3UploadsConfig, envDriven: boolean): S3UploadPro
     info: FileInfo,
     onError: (error: Error) => void,
   ): File => {
-    const id = `${keyPrefix}${uuid()}`
+    const id = `${keyPrefix}${randomUUID()}`
 
     const filename = (info.filename ?? '').substring(0, 1023)
     const encoding = info.encoding.substring(0, 1023)

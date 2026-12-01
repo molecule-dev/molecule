@@ -4,8 +4,8 @@
  * @module
  */
 
-import { PassThrough } from 'stream'
-import type * as Uuid from 'uuid'
+import { PassThrough } from 'node:stream'
+
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // Create mock functions
@@ -39,18 +39,15 @@ vi.mock('@aws-sdk/lib-storage', () => ({
   }),
 }))
 
-// Mock uuid. The mock is typed against v4's string-returning overload (no
-// buffer argument), which is the shape the provider actually calls.
-const { mockV4, storedFileId } = vi.hoisted(() => {
+const { mockRandomUUID, storedFileId } = vi.hoisted(() => {
   const storedFileId = 'abcdef01-2345-4567-89ab-cdef01234567'
-  const mockV4 = vi.fn<(options?: Uuid.Version4Options) => string>()
-  mockV4.mockReturnValue(storedFileId)
-  return { mockV4, storedFileId }
+  const mockRandomUUID = vi.fn<() => string>().mockReturnValue(storedFileId)
+  return { mockRandomUUID, storedFileId }
 })
 
-vi.mock('uuid', async (importOriginal) => ({
-  ...(await importOriginal<typeof Uuid>()),
-  v4: mockV4,
+vi.mock('node:crypto', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('node:crypto')>()),
+  randomUUID: mockRandomUUID,
 }))
 
 const mockLogger = { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn(), trace: vi.fn() }
@@ -373,7 +370,7 @@ describe('S3 Provider Edge Cases', () => {
   describe('concurrent operations', () => {
     it('should handle multiple simultaneous uploads', async () => {
       let callCount = 0
-      mockV4.mockImplementation(() => `abcdef01-2345-4567-89ab-cdef0123456${++callCount}`)
+      mockRandomUUID.mockImplementation(() => `abcdef01-2345-4567-89ab-cdef0123456${++callCount}`)
 
       mockUploadDone.mockResolvedValue({
         Location: 'https://test-bucket.s3.amazonaws.com/test-uuid',

@@ -48,10 +48,6 @@ vi.mock('@molecule/api-bond', async (importOriginal) => ({
   getAnalytics: mockGetAnalytics,
 }))
 
-vi.mock('uuid', () => ({
-  v4: () => 'fixed-uuid-v4',
-}))
-
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { deviceService } from '../service.js'
@@ -90,11 +86,11 @@ describe('createOrUpdate', () => {
     mockFindOne.mockResolvedValue(null)
     mockCreate.mockResolvedValue({ data: {} })
     const out = await deviceService.createOrUpdate('user-1', 'iPhone 15')
-    expect(out).toBe('fixed-uuid-v4')
+    expect(out).toMatch(/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/)
     expect(mockCreate).toHaveBeenCalledWith(
       'devices',
       expect.objectContaining({
-        id: 'fixed-uuid-v4',
+        id: out,
         userId: 'user-1',
         name: 'iPhone 15',
       }),
@@ -102,7 +98,7 @@ describe('createOrUpdate', () => {
     expect(mockTrack).toHaveBeenCalledWith({
       name: 'device.registered',
       userId: 'user-1',
-      properties: { deviceId: 'fixed-uuid-v4' },
+      properties: { deviceId: out },
     })
   })
 
@@ -121,13 +117,13 @@ describe('createOrUpdate', () => {
     mockCreate.mockResolvedValue({ data: {} })
     mockTrack.mockRejectedValue(new Error('analytics down'))
     const out = await deviceService.createOrUpdate('user-1', 'iPhone')
-    expect(out).toBe('fixed-uuid-v4') // not null — analytics failure doesn't break create
+    expect(out).toEqual(expect.any(String))
     // The rejection is logged with its error, never left unhandled.
     await vi.waitFor(() =>
       expect(mockLoggerDebug).toHaveBeenCalledWith('device.registered analytics track failed', {
         error: expect.objectContaining({ message: 'analytics down' }),
         userId: 'user-1',
-        deviceId: 'fixed-uuid-v4',
+        deviceId: out,
       }),
     )
   })

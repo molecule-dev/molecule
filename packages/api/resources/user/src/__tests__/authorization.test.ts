@@ -38,8 +38,9 @@ vi.mock('@molecule/api-bond', async (importOriginal) => ({
   getLogger: () => mockLogger,
 }))
 
-vi.mock('uuid', () => ({
-  v4: () => 'test-uuid-1234',
+vi.mock('node:crypto', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('node:crypto')>()),
+  randomUUID: () => 'test-uuid-1234',
 }))
 
 // Import after mocks are set up.

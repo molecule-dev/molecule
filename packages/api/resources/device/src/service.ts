@@ -1,4 +1,4 @@
-import { v4 as uuid } from 'uuid'
+import { randomUUID } from 'node:crypto'
 
 import { getAnalytics, getLogger } from '@molecule/api-bond'
 import {
@@ -38,7 +38,7 @@ export const deviceService: DeviceService = {
         return existingDevice.id
       }
 
-      const deviceId = uuid()
+      const deviceId = randomUUID()
       const now = new Date().toISOString()
 
       await create(tableName, {

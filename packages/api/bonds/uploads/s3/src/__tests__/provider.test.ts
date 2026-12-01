@@ -4,8 +4,8 @@
  * @module
  */
 
-import { PassThrough } from 'stream'
-import type * as Uuid from 'uuid'
+import { PassThrough } from 'node:stream'
+
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // Create mock functions
@@ -46,10 +46,9 @@ vi.mock('@aws-sdk/lib-storage', () => ({
   }),
 }))
 
-// Mock uuid
-vi.mock('uuid', async (importOriginal) => ({
-  ...(await importOriginal<typeof Uuid>()),
-  v4: vi.fn().mockReturnValue(storedFileId),
+vi.mock('node:crypto', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('node:crypto')>()),
+  randomUUID: vi.fn().mockReturnValue(storedFileId),
 }))
 
 const mockLogger = { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn(), trace: vi.fn() }
@@ -602,6 +601,12 @@ describe('S3 Security Tests', () => {
       { reason: 'a custom name', prefix: 'uploads/', id: 'uploads/document.bin' },
       { reason: 'a custom name without a prefix', prefix: '', id: 'folder/document.bin' },
       { reason: 'an uppercase UUID', prefix: '', id: storedFileId.toUpperCase() },
+      { reason: 'a trailing newline', prefix: '', id: `${storedFileId}\n` },
+      {
+        reason: 'a UUID with an invalid variant',
+        prefix: '',
+        id: 'abcdef01-2345-4567-79ab-cdef01234567',
+      },
       {
         reason: 'a UUID of another version',
         prefix: '',

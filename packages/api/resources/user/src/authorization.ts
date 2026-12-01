@@ -10,7 +10,7 @@
 // runtime registry is populated even when authorization.js is imported directly
 // (not through the package barrel).
 import './secrets.js'
-import { v4 as uuid } from 'uuid'
+import { randomUUID } from 'node:crypto'
 
 import { get, getLogger } from '@molecule/api-bond'
 import { get as getConfig } from '@molecule/api-config'
@@ -522,7 +522,7 @@ export const set = (
   try {
     // Create a session ID for web browser clients.
     if (!session.id) {
-      session.id = uuid()
+      session.id = randomUUID()
     }
 
     // Strip JWT-specific claims from the session before re-signing —

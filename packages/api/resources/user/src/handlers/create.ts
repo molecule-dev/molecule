@@ -1,4 +1,4 @@
-import { v4 as uuid } from 'uuid'
+import { randomUUID } from 'node:crypto'
 
 import { get, getAnalytics, getLogger } from '@molecule/api-bond'
 import { create as storeCreate, findOne } from '@molecule/api-database'
@@ -229,7 +229,7 @@ export const create = ({ name, tableName, schema = propsSchema }: types.HandlerR
     // foreign key, so a secrets row written under another id inserts fine and is
     // then simply never found: login answers "invalid credentials" forever while
     // a self-read of `users` still succeeds.
-    const id = uuid()
+    const id = randomUUID()
 
     // Create the user, then the secrets row under that same id.
     const createdResponse = await createResource({ props, id: id as string })
