@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, expectTypeOf, it } from 'vitest'
 
 import { themeToCSS } from '../theme.js'
 import { camelToKebab, cn, cva, setClassMerger } from '../utilities.js'
@@ -210,6 +210,24 @@ describe('@molecule/app-styling', () => {
       const vars = themeToCSS(theme)
 
       expect(vars['--spacing-base']).toBe('16')
+    })
+
+    it('accepts numeric token names and requires scalar token values', () => {
+      interface Spacing {
+        2: number
+      }
+      const spacing: Spacing = { 2: 8 }
+      const vars = themeToCSS({
+        colors: {},
+        spacing,
+        typography: { fontSize: {} },
+        borderRadius: {},
+        shadows: {},
+      })
+      expect(vars['--spacing-2']).toBe('8')
+      expectTypeOf<{ 2: { value: number } }>().not.toExtend<
+        Parameters<typeof themeToCSS>[0]['spacing']
+      >()
     })
 
     it('should handle empty theme sections', () => {

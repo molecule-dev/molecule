@@ -6,27 +6,34 @@
 
 import { camelToKebab } from './utilities.js'
 
+type TokenKey = string | number
+
 /** A token scale can use named keys declared by an interface, such as ThemeColors. */
-type Tokens<Key extends string> = Record<Key, string | number>
+type Tokens<Key extends TokenKey> = Record<Key, string | number>
 
 /**
- * Maps a molecule theme to CSS custom properties.
+ * Maps a Molecule theme to CSS custom properties. Each scale can use string or
+ * numeric token names. Token values must be strings or numbers.
  *
  * @example
  * ```typescript
- * const cssVars = themeToCSS(theme)
- * // Use in style attribute or inject into :root
+ * import { lightTheme } from '@molecule/app-theme'
+ * import { themeToCSS } from '@molecule/app-styling'
+ *
+ * for (const [name, value] of Object.entries(themeToCSS(lightTheme))) {
+ *   document.documentElement.style.setProperty(name, value)
+ * }
  * ```
  *
  * @param theme - A theme object with colors, spacing, typography, borderRadius, and shadows.
  * @returns A flat record of CSS custom properties (e.g. `{ '--color-primary': '#3b82f6' }`).
  */
 export const themeToCSS = <
-  Color extends string,
-  Spacing extends string,
-  FontSize extends string,
-  Radius extends string,
-  Shadow extends string,
+  Color extends TokenKey,
+  Spacing extends TokenKey,
+  FontSize extends TokenKey,
+  Radius extends TokenKey,
+  Shadow extends TokenKey,
 >(theme: {
   colors: Tokens<Color>
   spacing: Tokens<Spacing>
