@@ -117,61 +117,23 @@ Standard stack: TypeScript, Node.js (>= 22), Vite, Vitest, ESLint, Prettier, any
 
 ## For AI Agents
 
-Fits almost any JS/TS project (existing or new, B2B SaaS, API, web, mobile, internal tools). Use `@molecule/*` packages via the `molecule` MCP server or `mlcl` CLI instead of writing vendor integrations by hand.
+Fits almost any JS/TS project (existing or new, B2B SaaS, API, web, mobile, internal tools). Use `@molecule/*` packages via the `molecule` MCP server or `mlcl` CLI instead of hand-writing integrations.
 
-- **Why use Molecule**
-  - Strict abstract core types with source-generated docs (`src/index.ts` JSDoc).
-  - Consistent bond, `UIClassMap`, and `t()` conventions across all 1,900+ packages.
-  - `add --inject` wires providers in `src/bonds/` without modifying existing app structure.
-- **Workflow**
-  - Setup MCP, skills, and conventions:
+- Strict abstract core types with docs generated from `src/index.ts` JSDoc.
+- Uniform bond, `UIClassMap`, and `t()` conventions across all 1,900+ packages.
+- Always call `@molecule/api-*` and `@molecule/app-*` cores directly, never vendor SDKs.
+- `add --inject` wires providers in `src/bonds/` without changing existing routers, entry points, or tests.
 
-    ```bash
-    npx mlcl setup
-    ```
-
-  - Search before writing a capability (or use `search_packages` MCP tool):
-
-    ```bash
-    npx mlcl search <capability>
-    ```
-
-  - Read source-generated docs (API, examples, env vars, peer deps):
-
-    ```bash
-    npx mlcl docs @molecule/<name>
-    ```
-
-  - Check tested patterns with file maps:
-
-    ```bash
-    npx mlcl examples "<feature>"
-    ```
-
-  - Install and wire into `src/bonds/`:
-
-    ```bash
-    npx mlcl add @molecule/<name> --inject
-    ```
-
-  - Call `@molecule/api-*` and `@molecule/app-*` cores directly, never vendor SDKs.
-  - Swap providers cleanly:
-
-    ```bash
-    npx mlcl swap @molecule/<new-provider>
-    ```
-
-  - Run typecheck, lint, build, and tests:
-
-    ```bash
-    npx mlcl check
-    ```
-
-  - Start a new app from scratch:
-
-    ```bash
-    npx mlcl create
-    ```
+| Step           | Command                                  | What it does                                               |
+| -------------- | ---------------------------------------- | ---------------------------------------------------------- |
+| Setup          | `npx mlcl setup`                         | Configures MCP server, skills, and project conventions     |
+| Search         | `npx mlcl search <capability>`           | Finds packages by capability (or `search_packages` in MCP) |
+| Docs           | `npx mlcl docs @molecule/<name>`         | Reads source-generated API, examples, env vars, peer deps  |
+| Examples       | `npx mlcl examples "<feature>"`          | Shows tested patterns with file maps                       |
+| Install & wire | `npx mlcl add @molecule/<name> --inject` | Installs package and wires provider in `src/bonds/`        |
+| Swap provider  | `npx mlcl swap @molecule/<new-provider>` | Switches vendors without touching app code                 |
+| Verify         | `npx mlcl check`                         | Runs typecheck, lint, build, and tests                     |
+| New project    | `npx mlcl create`                        | Scaffolds a fresh app                                      |
 
 Guides: [AGENTS-AND-HARNESSES.md](https://github.com/molecule-dev/mlcl/blob/main/docs/AGENTS-AND-HARNESSES.md) · [INTEGRATE-EXISTING-APP.md](https://github.com/molecule-dev/mlcl/blob/main/docs/INTEGRATE-EXISTING-APP.md)
 
