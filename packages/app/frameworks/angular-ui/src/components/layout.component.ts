@@ -18,6 +18,19 @@ const GAP_NAMES = ['none', 'xs', 'sm', 'md', 'lg', 'xl'] as const
 /** Spacer size names the class map understands. */
 const SPACER_SIZES = ['xs', 'sm', 'md', 'lg', 'xl'] as const
 
+/** Container size names the class map understands; anything else is a CSS length. */
+const CONTAINER_SIZES = ['xs', 'sm', 'md', 'lg', 'xl', '2xl', 'full'] as const
+
+/**
+ * Checks whether a container width value is a named ClassMap token.
+ *
+ * @param value - The width value to test.
+ * @returns True when the value is a named container size.
+ */
+function isContainerSize(value: unknown): value is NonNullable<ContainerClassOptions['size']> {
+  return typeof value === 'string' && (CONTAINER_SIZES as readonly string[]).includes(value)
+}
+
 /** The class-map direction spellings for React's flex directions. */
 const DIRECTION_MAP: Record<string, 'row' | 'col' | 'row-reverse' | 'col-reverse'> = {
   row: 'row',
@@ -57,8 +70,8 @@ export class Container implements HasElement<HTMLDivElement> {
   /** The element a caller's ref receives: the host `<div>`. */
   readonly element = hostElement(this.host)
 
-  /** Maximum width preset. */
-  maxWidth: NonNullable<ContainerClassOptions['size']> = 'lg'
+  /** Maximum width preset or CSS length. */
+  maxWidth: NonNullable<ContainerProps['maxWidth']> = 'lg'
   /** Whether the column is centered. */
   centered = true
   /** Horizontal padding (accepted for React parity, not rendered). */
@@ -87,10 +100,9 @@ export class Container implements HasElement<HTMLDivElement> {
    * @returns The class string.
    */
   classes(): string {
+    const namedWidth = isContainerSize(this.maxWidth) ? this.maxWidth : undefined
     return this.cm().cn(
-      this.cm().container({
-        size: this.maxWidth,
-      }),
+      this.cm().container(namedWidth ? { size: namedWidth } : undefined),
       this.centered && this.cm().mxAuto,
       this.className,
     )
@@ -114,7 +126,9 @@ export class Container implements HasElement<HTMLDivElement> {
    * @returns The style attribute text.
    */
   hostStyle(): string | null {
-    return styleText(this.style)
+    const customWidth = !isContainerSize(this.maxWidth) && this.maxWidth ? this.maxWidth : undefined
+    const merged = customWidth ? { maxWidth: customWidth, ...this.style } : this.style
+    return styleText(merged)
   }
 }
 
