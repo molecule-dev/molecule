@@ -12,7 +12,10 @@ Drop polished features and infrastructure into your existing app in minutes, or 
 
 - Built for B2B products, internal tools, and customer apps.
 - Leaves your existing router, entry point, and tests alone.
-- Works out of the box for brand-new apps too.
+
+**Works out of the box for brand-new apps too**
+
+- Compose a fresh full-stack app from the packages you need with `npx mlcl create` or at [molecule.dev](https://www.molecule.dev).
 
 **Zero lock-in**
 
