@@ -30,6 +30,7 @@ import './secrets.js'
 import type { DatabasePool, DatabaseTransaction } from '@molecule/api-database'
 
 import { createPool } from './pool.js'
+import { maskSql, splitSqlStatements } from './sql-dialect.js'
 import { translateDdlToDuckdb } from './utilities.js'
 
 /** The table that records which migration files have run. */
@@ -56,10 +57,10 @@ export type MigratablePool = DatabasePool & {
  */
 export function isIdempotencyError(err: unknown): boolean {
   const msg = err instanceof Error ? err.message : String(err)
-  return (
-    /already exists/i.test(msg) ||
-    /duplicate (column|key|object) name/i.test(msg) ||
-    /multiple primary keys for table/i.test(msg)
+  // Other diagnostics quote the offending SQL (and the pool adds statement
+  // context), so an "already exists" literal or comment is not a diagnosis.
+  return /^Catalog Error: [A-Za-z ]+ with name "[^\n]+" already exists!(?:$| — in: |\r?\n)/i.test(
+    msg,
   )
 }
 
@@ -126,38 +127,49 @@ export async function applyMigrations(
       skipped++
       continue
     }
-    // In a transaction, so a file that fails applies none of its statements.
-    // `pool.transaction()` issues the BEGIN; COMMIT/ROLLBACK come from the
-    // transaction object. A file that manages its own BEGIN/COMMIT runs
-    // OUTSIDE ours — DuckDB refuses to nest transactions ("cannot start a
-    // transaction within a transaction"), the same case the sqlite migrator
-    // detects.
-    const selfManaged = /^\s*(?:BEGIN|START\s+TRANSACTION)\b/im.test(sql)
     try {
-      if (selfManaged) {
-        await pool.query(sql)
-        await pool.query(`INSERT INTO "${MIGRATION_LEDGER}" ("file", "namespace") VALUES (?, ?)`, [
+      // Keep a conventional explicit BEGIN/COMMIT wrapper and the ledger
+      // entry in the same transaction. An interior COMMIT would make a failed
+      // file partially permanent, so diagnose it before applying any writes.
+      const statements = splitSqlStatements(sql)
+        .map(({ text }) => ({ text, command: maskSql(text).replace(/;\s*$/, '').trim() }))
+        .filter(({ command }) => command.length > 0)
+      const begin = /^(?:BEGIN(?:\s+(?:WORK|TRANSACTION))?|START\s+TRANSACTION)$/i
+      const commit = /^(?:COMMIT|END)(?:\s+(?:WORK|TRANSACTION))?$/i
+      if (
+        begin.test(statements[0]?.command ?? '') &&
+        commit.test(statements.at(-1)?.command ?? '')
+      ) {
+        statements.shift()
+        statements.pop()
+      }
+      if (
+        statements.some(({ command }) =>
+          /^(?:BEGIN|START\s+TRANSACTION|END|COMMIT|ROLLBACK|ABORT)\b/i.test(command),
+        )
+      ) {
+        throw new Error(
+          'A migration file must commit atomically. Use a single outer BEGIN/COMMIT or omit the transaction commands.',
+        )
+      }
+      const tx = await pool.transaction()
+      try {
+        if (statements.length) await tx.query(statements.map(({ text }) => text).join(''))
+        await tx.query(`INSERT INTO "${MIGRATION_LEDGER}" ("file", "namespace") VALUES (?, ?)`, [
           key,
           namespace,
         ])
-      } else {
-        const tx = await pool.transaction()
+      } catch (error) {
         try {
-          // No values: the client runs a multi-statement string in full.
-          await tx.query(sql)
-          await tx.query(`INSERT INTO "${MIGRATION_LEDGER}" ("file", "namespace") VALUES (?, ?)`, [
-            key,
-            namespace,
-          ])
-          await tx.commit()
-        } catch (err) {
-          await tx.rollback().catch((_error) => {
-            // The transaction already aborted in the engine; the rollback is
-            // bookkeeping. The original error is the one to report.
+          await tx.rollback()
+        } catch (rollbackError) {
+          throw new AggregateError([error, rollbackError], 'Migration and rollback both failed', {
+            cause: rollbackError,
           })
-          throw err
         }
+        throw error
       }
+      await tx.commit()
       console.log(`✓ ${file}`)
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err)

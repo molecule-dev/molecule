@@ -16,6 +16,7 @@ import type {
   MutationResult,
   WhereCondition,
 } from '@molecule/api-database'
+import { getActiveTransaction } from '@molecule/api-database'
 import {
   assertFindManyOptions,
   assertOptionalWhereConditions,
@@ -194,7 +195,9 @@ export function createStore(pool: DatabasePool): DataStore {
    * @returns True if the table has an `id` column that is not the rowid.
    */
   async function tableHasIdColumn(table: string): Promise<boolean> {
-    const cached = hasIdColumnCache.get(table)
+    // Schema changes visible to this transaction can still roll back.
+    const cache = getActiveTransaction() ? undefined : hasIdColumnCache
+    const cached = cache?.get(table)
     if (cached !== undefined) return cached
     const result = await pool.query<{ type: string; pk: number }>(
       `SELECT type, pk FROM pragma_table_info(?) WHERE name = 'id' LIMIT 1`,
@@ -204,7 +207,7 @@ export function createStore(pool: DatabasePool): DataStore {
     const isRowid =
       column != null && Number(column.pk) > 0 && /^INTEGER$/i.test(String(column.type ?? '').trim())
     const has = column != null && !isRowid
-    hasIdColumnCache.set(table, has)
+    cache?.set(table, has)
     return has
   }
 
@@ -236,7 +239,7 @@ export function createStore(pool: DatabasePool): DataStore {
         /no such column|has no column named|no such table/i.test(error.message) &&
         !error.message.includes(`(table "${table}")`)
       ) {
-        error.message = `${error.message} (table "${table}")`
+        Reflect.set(error, 'message', `${error.message} (table "${table}")`)
       }
       throw error
     }

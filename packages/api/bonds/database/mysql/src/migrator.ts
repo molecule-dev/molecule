@@ -25,6 +25,8 @@ import { join } from 'node:path'
 import './secrets.js'
 import mysql from 'mysql2/promise'
 
+import { onFailure, reportFailure } from './failures.js'
+import { maskSql } from './sql-dialect.js'
 import { translateDdlToMysql } from './utilities.js'
 
 interface MysqlMigrateConfig {
@@ -54,7 +56,7 @@ const IDEMPOTENT_MYSQL_CODES = new Set([
  */
 function isIdempotencyError(err: unknown): boolean {
   const code = (err as { code?: string } | undefined)?.code
-  if (code && IDEMPOTENT_MYSQL_CODES.has(code)) return true
+  if (code) return IDEMPOTENT_MYSQL_CODES.has(code)
   const msg = err instanceof Error ? err.message : String(err)
   return /already exists/i.test(msg) || /duplicate (column|key) name/i.test(msg)
 }
@@ -82,29 +84,16 @@ function splitAddColumnIfNotExists(sql: string): { body: string; statements: str
   const statements: string[] = []
   let body = ''
   let cursor = 0
+  const mask = maskSql(sql)
+  const code = maskSql(sql, true)
   ADD_COLUMN_IF_NOT_EXISTS.lastIndex = 0
-  for (let m = ADD_COLUMN_IF_NOT_EXISTS.exec(sql); m; m = ADD_COLUMN_IF_NOT_EXISTS.exec(sql)) {
-    // The statement runs to its first `;` outside a string and outside parens
-    // (a `DEFAULT (…)` may hold one); no terminator means the file's end.
-    let depth = 0
-    let quote = ''
-    let i = m.index + m[0].length
-    for (; i < sql.length; i++) {
-      const ch = sql[i]
-      if (quote) {
-        if (ch === quote) quote = ''
-        continue
-      }
-      if (ch === "'" || ch === '"' || ch === '`') quote = ch
-      else if (ch === '(') depth++
-      else if (ch === ')') depth--
-      else if (ch === ';' && depth === 0) break
-    }
-    const to = i < sql.length ? i + 1 : sql.length
+  for (const m of mask.matchAll(ADD_COLUMN_IF_NOT_EXISTS)) {
+    if (m.index < cursor || code[m.index] === ' ') continue
+    const semicolon = code.indexOf(';', m.index + m[0].length)
+    const to = semicolon < 0 ? sql.length : semicolon + 1
     body += sql.slice(cursor, m.index)
     statements.push(sql.slice(m.index, to))
     cursor = to
-    ADD_COLUMN_IF_NOT_EXISTS.lastIndex = to
   }
   body += sql.slice(cursor)
   return { body, statements }
@@ -184,6 +173,26 @@ async function record(connection: mysql.Connection, file: string): Promise<void>
   )
 }
 
+/** Run migration work on one standalone client and preserve the original failure on cleanup. */
+async function usingConnection(
+  config: mysql.ConnectionOptions,
+  run: (connection: mysql.Connection) => Promise<void>,
+): Promise<void> {
+  const connection = await mysql.createConnection(config).catch(onFailure('connect'))
+  let failed = false
+  try {
+    await run(connection)
+  } catch (error) {
+    failed = true
+    throw error
+  } finally {
+    await connection.end().catch((error: unknown) => {
+      reportFailure('end', error)
+      if (!failed) throw error
+    })
+  }
+}
+
 /**
  * Returns a `runMigrations()` bound to a migrations directory.
  *
@@ -202,15 +211,19 @@ export function createMigrator(migrationsDir: string): () => Promise<void> {
     // Step 1: create the database if missing (connect to the server, no schema).
     if (config.database) {
       try {
-        const admin = await mysql.createConnection({
-          host: config.host,
-          port: config.port,
-          user: config.user,
-          password: config.password,
-        })
-        // Identifier quoting is backticks; the name comes from trusted app config.
-        await admin.query('CREATE DATABASE IF NOT EXISTS `' + config.database + '`')
-        await admin.end()
+        await usingConnection(
+          {
+            host: config.host,
+            port: config.port,
+            user: config.user,
+            password: config.password,
+          },
+          async (admin) => {
+            await admin
+              .query('CREATE DATABASE IF NOT EXISTS ??', [config.database])
+              .catch(onFailure('migrate'))
+          },
+        )
         console.log(`✓ Database '${config.database}' ready`)
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err)
@@ -219,103 +232,108 @@ export function createMigrator(migrationsDir: string): () => Promise<void> {
     }
 
     // Step 2: run migrations. multipleStatements so a multi-statement file applies.
-    const connection = await mysql.createConnection({
-      host: config.host,
-      port: config.port,
-      user: config.user,
-      password: config.password,
-      database: config.database,
-      multipleStatements: true,
-    })
-    try {
-      // ANSI_QUOTES so the migrations' "double-quote" identifiers parse; disable
-      // FK checks so cross-table FKs created out of dependency order don't fail.
-      await connection.query("SET SESSION sql_mode=CONCAT(@@sql_mode, ',ANSI_QUOTES')")
-      await connection.query('SET FOREIGN_KEY_CHECKS=0')
+    await usingConnection(
+      {
+        host: config.host,
+        port: config.port,
+        user: config.user,
+        password: config.password,
+        database: config.database,
+        multipleStatements: true,
+      },
+      async (connection) => {
+        // ANSI_QUOTES so the migrations' "double-quote" identifiers parse; disable
+        // FK checks so cross-table FKs created out of dependency order don't fail.
+        await connection
+          .query("SET SESSION sql_mode=CONCAT(@@sql_mode, ',ANSI_QUOTES')")
+          .catch(onFailure('migrate'))
+        await connection.query('SET FOREIGN_KEY_CHECKS=0').catch(onFailure('migrate'))
 
-      const sqlFiles = existsSync(migrationsDir)
-        ? readdirSync(migrationsDir)
-            .filter((file) => file.endsWith('.sql'))
-            .sort()
-        : []
+        const sqlFiles = existsSync(migrationsDir)
+          ? readdirSync(migrationsDir)
+              .filter((file) => file.endsWith('.sql'))
+              .sort()
+          : []
 
-      if (sqlFiles.length === 0) {
-        console.log('No migration files found.')
-        return
-      }
-
-      const failures: { file: string; message: string }[] = []
-      const { applied, adopting } = await openLedger(connection)
-      let skipped = 0
-
-      for (const file of sqlFiles) {
-        // A recorded file never runs again: a DROP or a backfill in it would repeat on
-        // every boot (X1 flash-m39).
-        if (applied.has(file)) {
-          skipped++
-          continue
+        if (sqlFiles.length === 0) {
+          console.log('No migration files found.')
+          return
         }
-        // Migrations are authored in Postgres dialect; translate the strict-MySQL
-        // incompatibilities (types, functions, index syntax/prefixes) before exec.
-        // `ADD COLUMN IF NOT EXISTS` is honored by the loop rather than by the
-        // server (MySQL has no such clause): those statements are applied on their
-        // own below, where a duplicate column means the column is already there.
-        const { body, statements: addColumns } = splitAddColumnIfNotExists(
-          readFileSync(join(migrationsDir, file), 'utf-8'),
-        )
-        const sql = translateDdlToMysql(body, { source: file })
-        try {
-          // A file that is only such statements has an empty body.
-          if (sql.trim()) await connection.query(sql)
-          for (const statement of addColumns) {
-            try {
-              await connection.query(translateDdlToMysql(statement, { source: file }))
-            } catch (err) {
-              // What the clause means: the column is already in place. Anything
-              // else is a real failure — the outer catch classifies it.
-              if (!isIdempotencyError(err)) throw err
-            }
+
+        const failures: { file: string; message: string; error: unknown }[] = []
+        const { applied, adopting } = await openLedger(connection).catch(onFailure('migrate'))
+        let skipped = 0
+
+        for (const file of sqlFiles) {
+          // A recorded file never runs again: a DROP or a backfill in it would repeat on
+          // every boot (X1 flash-m39).
+          if (applied.has(file)) {
+            skipped++
+            continue
           }
-          await record(connection, file)
-          console.log(`✓ ${file}`)
-        } catch (err) {
-          const msg = err instanceof Error ? err.message : String(err)
-          if (isIdempotencyError(err)) {
-            if (adopting) {
-              // Ran on an earlier boot, before this database kept a record.
-              await record(connection, file)
-              console.warn(`⚠ ${file}: ${msg} (applied before; now recorded)`)
+          // Migrations are authored in Postgres dialect; translate the strict-MySQL
+          // incompatibilities (types, functions, index syntax/prefixes) before exec.
+          // `ADD COLUMN IF NOT EXISTS` is honored by the loop rather than by the
+          // server (MySQL has no such clause): those statements are applied on their
+          // own below, where a duplicate column means the column is already there.
+          const { body, statements: addColumns } = splitAddColumnIfNotExists(
+            readFileSync(join(migrationsDir, file), 'utf-8'),
+          )
+          const sql = translateDdlToMysql(body, { source: file })
+          try {
+            // A file that is only such statements has an empty body.
+            if (sql.trim()) await connection.query(sql).catch(onFailure('migrate'))
+            for (const statement of addColumns) {
+              try {
+                await connection
+                  .query(translateDdlToMysql(statement, { source: file }))
+                  .catch(onFailure('migrate'))
+              } catch (err) {
+                // What the clause means: the column is already in place. Anything
+                // else is a real failure — the outer catch classifies it.
+                if (!isIdempotencyError(err)) throw err
+              }
+            }
+            await record(connection, file).catch(onFailure('migrate'))
+            console.log(`✓ ${file}`)
+          } catch (err) {
+            const msg = err instanceof Error ? err.message : String(err)
+            if (isIdempotencyError(err)) {
+              if (adopting) {
+                // Ran on an earlier boot, before this database kept a record.
+                await record(connection, file).catch(onFailure('migrate'))
+                console.warn(`⚠ ${file}: ${msg} (applied before; now recorded)`)
+              } else {
+                // A multi-statement query stops at the failing statement. Not recorded,
+                // so it is retried, and the log says what did not happen.
+                console.warn(
+                  `⚠ ${file}: ${msg} — the statements after this one did NOT run; ` +
+                    'move them to a new migration file',
+                )
+              }
             } else {
-              // A multi-statement query stops at the failing statement. Not recorded,
-              // so it is retried, and the log says what did not happen.
-              console.warn(
-                `⚠ ${file}: ${msg} — the statements after this one did NOT run; ` +
-                  'move them to a new migration file',
-              )
+              // A genuinely broken migration must NOT be swallowed as if it were
+              // idempotent — that boots the app with a missing/partial schema and
+              // the failure resurfaces later, far from the real cause. Collect it
+              // and keep going so ONE boot log reports every broken file at once.
+              console.error(`✗ ${file}: ${msg}`)
+              failures.push({ file, message: msg, error: err })
             }
-          } else {
-            // A genuinely broken migration must NOT be swallowed as if it were
-            // idempotent — that boots the app with a missing/partial schema and
-            // the failure resurfaces later, far from the real cause. Collect it
-            // and keep going so ONE boot log reports every broken file at once.
-            console.error(`✗ ${file}: ${msg}`)
-            failures.push({ file, message: msg })
           }
         }
-      }
 
-      if (failures.length > 0) {
-        throw new Error(
-          `Migrations failed — ${failures.length} file(s) had non-idempotency errors; ` +
-            `the app would boot with a missing/partial schema:\n` +
-            failures.map((f) => `  - ${f.file}: ${f.message}`).join('\n'),
-        )
-      }
+        if (failures.length > 0) {
+          throw new AggregateError(
+            failures.map((failure) => failure.error),
+            `Migrations failed — ${failures.length} file(s) had non-idempotency errors; ` +
+              `the app would boot with a missing/partial schema:\n` +
+              failures.map((f) => `  - ${f.file}: ${f.message}`).join('\n'),
+          )
+        }
 
-      if (skipped > 0) console.log(`· ${skipped} migration file(s) already applied`)
-      console.log('Migrations complete.')
-    } finally {
-      await connection.end()
-    }
+        if (skipped > 0) console.log(`· ${skipped} migration file(s) already applied`)
+        console.log('Migrations complete.')
+      },
+    )
   }
 }

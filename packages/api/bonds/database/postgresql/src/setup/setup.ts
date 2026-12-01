@@ -29,7 +29,9 @@ import process from 'process'
 
 import { getLogger } from '@molecule/api-bond'
 
+import { onFailure, reportFailure } from '../failures.js'
 import { deriveSsl } from '../ssl.js'
+import { usingClient } from './using-client.js'
 
 const logger = getLogger()
 
@@ -67,6 +69,7 @@ export const runSQL = async (client: pg.Client, sqlFilename: string): Promise<vo
 
     logger.info(`Successfully executed ${path.basename(sqlFilename)}.`)
   } catch (error) {
+    reportFailure('setup', error)
     logger.error(`Error executing ${path.basename(sqlFilename)}:`, error)
     throw error
   }
@@ -97,10 +100,9 @@ export const setup = async (
         ssl: deriveSsl(process.env.DATABASE_URL),
       })
 
-  await client.connect()
-
-  const failures: string[] = []
-  try {
+  await usingClient(client, async () => {
+    await client.connect().catch(onFailure('connect'))
+    const failures: string[] = []
     for (const SQLFilename of SQLFilenames) {
       try {
         await runSQL(client, SQLFilename)
@@ -110,14 +112,11 @@ export const setup = async (
         )
       }
     }
-  } finally {
-    await client.end()
-  }
-
-  if (failures.length > 0) {
-    throw new Error(
-      `setup() failed — ${failures.length} SQL file(s) errored; the database is left ` +
-        `partially provisioned:\n${failures.map((f) => `  - ${f}`).join('\n')}`,
-    )
-  }
+    if (failures.length > 0) {
+      throw new Error(
+        `setup() failed — ${failures.length} SQL file(s) errored; the database is left ` +
+          `partially provisioned:\n${failures.map((f) => `  - ${f}`).join('\n')}`,
+      )
+    }
+  })
 }

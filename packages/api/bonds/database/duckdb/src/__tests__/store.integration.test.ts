@@ -2,9 +2,10 @@
  * DataStore CRUD against the REAL embedded DuckDB engine (in-memory), so the
  * SQL the store builds is proven against the actual parser and binder.
  */
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import type { DatabasePool } from '@molecule/api-database'
+import { setPool, withTransaction } from '@molecule/api-database'
 
 import { createPool } from '../pool.js'
 import { createStore } from '../store.js'
@@ -23,7 +24,28 @@ beforeEach(async () => {
   )`)
 })
 
+afterEach(async () => {
+  await pool.end()
+})
+
 describe('create / read', () => {
+  it('discards the JSON metadata of a rolled-back table when its name is reused', async () => {
+    setPool(pool)
+    const store = createStore(pool)
+    await expect(
+      withTransaction(async () => {
+        await pool.query('CREATE TABLE dynamic (id INT, meta JSON)')
+        const { data } = await store.create('dynamic', { id: 1, meta: { a: 1 } })
+        expect(data).toMatchObject({ meta: { a: 1 } })
+        throw new Error('cancel')
+      }),
+    ).rejects.toThrow('cancel')
+    await pool.query('CREATE TABLE dynamic (id INT, meta VARCHAR)')
+    expect((await store.create('dynamic', { id: 1, meta: '{"a":1}' })).data).toEqual({
+      id: 1,
+      meta: '{"a":1}',
+    })
+  })
   it('generates an id when the caller omits one and returns the row', async () => {
     const store = createStore(pool)
     const result = await store.create<{ id: string; name: string }>('items', { name: 'duck' })

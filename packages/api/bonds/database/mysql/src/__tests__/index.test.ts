@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 const { mockCreatePool } = vi.hoisted(() => {
   const mockQuery = vi.fn()
   const mockGetConnection = vi.fn()
-  const mockEnd = vi.fn()
+  const mockEnd = vi.fn().mockResolvedValue(undefined)
   const mockRelease = vi.fn()
   const mockBeginTransaction = vi.fn()
   const mockCommit = vi.fn()
@@ -12,7 +12,10 @@ const { mockCreatePool } = vi.hoisted(() => {
 
   const mockConnection = {
     query: mockQuery,
+    execute: vi.fn(),
     release: mockRelease,
+    reset: vi.fn().mockResolvedValue(undefined),
+    destroy: vi.fn(),
     beginTransaction: mockBeginTransaction,
     commit: mockCommit,
     rollback: mockRollback,
@@ -20,6 +23,7 @@ const { mockCreatePool } = vi.hoisted(() => {
 
   const mockPool = {
     query: mockQuery,
+    execute: mockConnection.execute,
     getConnection: mockGetConnection.mockResolvedValue(mockConnection),
     end: mockEnd,
   }
@@ -316,12 +320,12 @@ describe('@molecule/api-database-mysql index exports', () => {
         const { createPool } = await import('../index.js')
 
         const mockPool = mysql.createPool({})
-        vi.mocked(mockPool.query).mockResolvedValueOnce([[], []] as never)
+        vi.mocked(mockPool.execute).mockResolvedValueOnce([[], []] as never)
 
         const pool = createPool()
         await pool.query('SELECT * FROM users WHERE id = $1 AND status = $2', [1, 'active'])
 
-        expect(mockPool.query).toHaveBeenCalledWith(
+        expect(mockPool.execute).toHaveBeenCalledWith(
           'SELECT * FROM users WHERE id = ? AND status = ?',
           [1, 'active'],
         )
@@ -348,7 +352,7 @@ describe('@molecule/api-database-mysql index exports', () => {
 
         const mockResult = { affectedRows: 3, insertId: 0 }
         const mockPool = mysql.createPool({})
-        vi.mocked(mockPool.query).mockResolvedValueOnce([mockResult, []] as never)
+        vi.mocked(mockPool.execute).mockResolvedValueOnce([mockResult, []] as never)
 
         const pool = createPool()
         const result = await pool.query('DELETE FROM users WHERE status = $1', ['inactive'])
@@ -390,7 +394,7 @@ describe('@molecule/api-database-mysql index exports', () => {
 
         const mockPool = mysql.createPool({})
         const mockConnection = await mockPool.getConnection()
-        vi.mocked(mockConnection.query).mockResolvedValueOnce([
+        vi.mocked(mockConnection.execute).mockResolvedValueOnce([
           [{ id: 1, email: 'test@example.com' }],
           [
             { name: 'id', type: 3 },
@@ -402,7 +406,7 @@ describe('@molecule/api-database-mysql index exports', () => {
         const connection = await pool.connect()
         const result = await connection.query('SELECT * FROM users WHERE id = $1', [1])
 
-        expect(mockConnection.query).toHaveBeenCalled()
+        expect(mockConnection.execute).toHaveBeenCalled()
         expect(result.rows).toEqual([{ id: 1, email: 'test@example.com' }])
       })
 
@@ -450,7 +454,7 @@ describe('@molecule/api-database-mysql index exports', () => {
 
         const mockPool = mysql.createPool({})
         const mockConnection = await mockPool.getConnection()
-        vi.mocked(mockConnection.query).mockResolvedValueOnce([
+        vi.mocked(mockConnection.execute).mockResolvedValueOnce([
           [{ id: 1 }],
           [{ name: 'id', type: 3 }],
         ] as never)
@@ -459,7 +463,7 @@ describe('@molecule/api-database-mysql index exports', () => {
         const tx = await pool.transaction!()
         const result = await tx.query('INSERT INTO users (name) VALUES ($1) RETURNING id', ['Test'])
 
-        expect(mockConnection.query).toHaveBeenCalled()
+        expect(mockConnection.execute).toHaveBeenCalled()
         expect(result.rows).toEqual([{ id: 1 }])
       })
 
@@ -504,7 +508,7 @@ describe('@molecule/api-database-mysql index exports', () => {
         const tx = await pool.transaction!()
         tx.release()
 
-        expect(mockConnection.release).toHaveBeenCalled()
+        expect(mockConnection.destroy).toHaveBeenCalled()
       })
     })
 
@@ -566,13 +570,13 @@ describe('@molecule/api-database-mysql index exports', () => {
       const mockPool = mysql.createPool({})
 
       // Create
-      vi.mocked(mockPool.query).mockResolvedValueOnce([
+      vi.mocked(mockPool.execute).mockResolvedValueOnce([
         { affectedRows: 1, insertId: 1 },
         [],
       ] as never)
 
       // Read
-      vi.mocked(mockPool.query).mockResolvedValueOnce([
+      vi.mocked(mockPool.execute).mockResolvedValueOnce([
         [{ id: 1, name: 'Test User', email: 'test@example.com' }],
         [
           { name: 'id', type: 3 },
@@ -582,10 +586,10 @@ describe('@molecule/api-database-mysql index exports', () => {
       ] as never)
 
       // Update
-      vi.mocked(mockPool.query).mockResolvedValueOnce([{ affectedRows: 1 }, []] as never)
+      vi.mocked(mockPool.execute).mockResolvedValueOnce([{ affectedRows: 1 }, []] as never)
 
       // Delete
-      vi.mocked(mockPool.query).mockResolvedValueOnce([{ affectedRows: 1 }, []] as never)
+      vi.mocked(mockPool.execute).mockResolvedValueOnce([{ affectedRows: 1 }, []] as never)
 
       const pool = createPool()
 
@@ -622,7 +626,7 @@ describe('@molecule/api-database-mysql index exports', () => {
       const mockPool = mysql.createPool({})
       const mockConnection = await mockPool.getConnection()
 
-      vi.mocked(mockConnection.query)
+      vi.mocked(mockConnection.execute)
         .mockResolvedValueOnce([{ affectedRows: 1 }, []] as never)
         .mockResolvedValueOnce([{ affectedRows: 1 }, []] as never)
 
@@ -637,7 +641,7 @@ describe('@molecule/api-database-mysql index exports', () => {
       await tx.commit()
 
       expect(mockConnection.beginTransaction).toHaveBeenCalled()
-      expect(mockConnection.query).toHaveBeenCalledTimes(2)
+      expect(mockConnection.execute).toHaveBeenCalledTimes(2)
       expect(mockConnection.commit).toHaveBeenCalled()
       expect(mockConnection.release).toHaveBeenCalled()
     })
@@ -649,7 +653,7 @@ describe('@molecule/api-database-mysql index exports', () => {
       const mockPool = mysql.createPool({})
       const mockConnection = await mockPool.getConnection()
 
-      vi.mocked(mockConnection.query)
+      vi.mocked(mockConnection.execute)
         .mockResolvedValueOnce([{ affectedRows: 1 }, []] as never)
         .mockRejectedValueOnce(new Error('Constraint violation'))
 

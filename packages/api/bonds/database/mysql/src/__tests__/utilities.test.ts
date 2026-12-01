@@ -9,6 +9,33 @@ import {
 } from '../utilities.js'
 
 describe('convertPlaceholders', () => {
+  it('only numbers executable parameters beside casts, identifiers, dollar quotes and MySQL comments', () => {
+    const protectedText = `'it''s $4', "quoted $6 ?", \`column$7\`, name$9,
+      $body$ $$ $? $8 $body$, $$ $9 $$, /* $7 ? */ 2 -- $6 ?
+      # $4 ?
+      `
+    expect(convertPlaceholders(protectedText + '$2::int, $1, $2', ['first', 'second'])).toEqual({
+      text: protectedText + '?::int, ?, ?',
+      values: ['second', 'first', 'second'],
+    })
+  })
+
+  it('recognizes escaped quotes, arithmetic with two minus signs, and real native markers', () => {
+    const fragment = String.raw`SELECT 'it\'s $4 ?', 1--`
+    expect(convertPlaceholders(fragment + '$1', [4])).toEqual({ text: fragment + '?', values: [4] })
+    expect(convertPlaceholders('SELECT "$1 ?" # ?\n', [9]).values).toEqual([])
+    expect(() => convertPlaceholders('SELECT $1, ?', [1, 2])).toThrow(/either/)
+    expect(() => convertPlaceholders('SELECT $1')).toThrow(/with no value/)
+  })
+
+  it('handles native identifier parameters alongside prepared values', () => {
+    const sql = 'SELECT ?? AS field, "??", ? /* ?? */'
+    expect(convertPlaceholders(sql, ['name', 9], (id) => '`' + id + '`')).toEqual({
+      text: 'SELECT `name` AS field, "??", ? /* ?? */',
+      values: [9],
+    })
+  })
+
   it('should convert PostgreSQL-style placeholders to MySQL-style', () => {
     const result = convertPlaceholders('SELECT * FROM users WHERE id = $1', ['u1'])
     expect(result.text).toBe('SELECT * FROM users WHERE id = ?')
@@ -134,7 +161,18 @@ describe('convertPlaceholders', () => {
 })
 
 describe('translateDdlToMysql', () => {
+  it('keeps casts, type names and index syntax inside literal values and comments', () => {
+    const literal = "'literal::text UUID JSONB ''CREATE INDEX IF NOT EXISTS idx''; __mol_ddl_0_'"
+    const comment = '/* DEFAULT gen_random_uuid() ::jsonb CREATE INDEX IF NOT EXISTS idx */'
+    const sql = `"UUID" TEXT DEFAULT ${literal}::text, "id" UUID ${comment}`
+    expect(translateDdlToMysql(sql)).toBe(
+      `"UUID" TEXT DEFAULT (${literal}), "id" CHAR(36) ${comment}`,
+    )
+  })
   it('maps postgres types to mysql (uuid/timestamptz/jsonb)', () => {
+    expect(translateDdlToMysql('SELECT 7::int4, 8::pg_catalog.int8[], 9::numeric(10, 2)')).toBe(
+      'SELECT 7, 8, 9',
+    )
     const out = translateDdlToMysql('"id" UUID, "at" TIMESTAMPTZ, "data" JSONB')
     expect(out).toContain('CHAR(36)')
     expect(out).toContain('TIMESTAMP')

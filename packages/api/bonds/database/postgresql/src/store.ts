@@ -15,6 +15,7 @@ import type {
   MutationResult,
   WhereCondition,
 } from '@molecule/api-database'
+import { getActiveTransaction } from '@molecule/api-database'
 import {
   assertFindManyOptions,
   assertOptionalWhereConditions,
@@ -195,7 +196,9 @@ export function createStore(pool: DatabasePool): DataStore {
    * @returns True if the table has an `id` column.
    */
   async function tableHasIdColumn(table: string): Promise<boolean> {
-    const cached = hasIdColumnCache.get(table)
+    // Schema changes visible to this transaction can still roll back.
+    const cache = getActiveTransaction() ? undefined : hasIdColumnCache
+    const cached = cache?.get(table)
     if (cached !== undefined) return cached
     const result = await pool.query(
       `SELECT 1 FROM information_schema.columns
@@ -203,7 +206,7 @@ export function createStore(pool: DatabasePool): DataStore {
       [table],
     )
     const has = (result.rows?.length ?? 0) > 0
-    hasIdColumnCache.set(table, has)
+    cache?.set(table, has)
     return has
   }
 
@@ -213,7 +216,8 @@ export function createStore(pool: DatabasePool): DataStore {
    * @returns A set of column names whose data type is json or jsonb.
    */
   async function tableJsonColumns(table: string): Promise<Set<string>> {
-    const cached = jsonColumnsCache.get(table)
+    const cache = getActiveTransaction() ? undefined : jsonColumnsCache
+    const cached = cache?.get(table)
     if (cached !== undefined) return cached
     const result = await pool.query<{ column_name: string }>(
       `SELECT column_name FROM information_schema.columns
@@ -221,7 +225,7 @@ export function createStore(pool: DatabasePool): DataStore {
       [table],
     )
     const cols = new Set((result.rows ?? []).map((r) => r.column_name))
-    jsonColumnsCache.set(table, cols)
+    cache?.set(table, cols)
     return cols
   }
 

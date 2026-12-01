@@ -74,148 +74,78 @@ const FK_REFERENTIAL_ACTION = /\bON\s+(DELETE|UPDATE)\s+(CASCADE|SET\s+NULL|SET\
  */
 export const splitSqlStatements = (sql: string): SqlStatement[] => {
   const statements: SqlStatement[] = []
+  const masked = maskSql(sql)
   let start = 0
-  let index = 0
-  const length = sql.length
-  while (index < length) {
-    const char = sql[index]
-    if (char === '-' && sql[index + 1] === '-') {
-      const newline = sql.indexOf('\n', index)
-      index = newline < 0 ? length : newline
-      continue
-    }
-    if (char === '/' && sql[index + 1] === '*') {
-      const close = sql.indexOf('*/', index + 2)
-      index = close < 0 ? length : close + 2
-      continue
-    }
-    if (char === "'") {
-      index++
-      while (index < length) {
-        if (sql[index] === '\\') {
-          index += 2
-          continue
-        }
-        if (sql[index] === "'" && sql[index + 1] === "'") {
-          index += 2
-          continue
-        }
-        if (sql[index] === "'") {
-          index++
-          break
-        }
-        index++
-      }
-      continue
-    }
-    if (char === '"') {
-      index++
-      while (index < length) {
-        if (sql[index] === '"' && sql[index + 1] === '"') {
-          index += 2
-          continue
-        }
-        if (sql[index] === '"') {
-          index++
-          break
-        }
-        index++
-      }
-      continue
-    }
-    if (char === '$') {
-      const opener = DOLLAR_QUOTE.exec(sql.slice(index))
-      if (opener) {
-        const tag = opener[0]
-        const close = sql.indexOf(tag, index + tag.length)
-        index = close < 0 ? length : close + tag.length
-        continue
-      }
-    }
-    if (char === ';') {
-      index++
-      statements.push({ text: sql.slice(start, index), start, end: index })
-      start = index
-      continue
-    }
-    index++
+  for (let index = masked.indexOf(';'); index !== -1; index = masked.indexOf(';', start)) {
+    const end = index + 1
+    statements.push({ text: sql.slice(start, end), start, end })
+    start = end
   }
-  if (start < length) {
-    statements.push({ text: sql.slice(start, length), start, end: length })
-  }
+  if (start < sql.length) statements.push({ text: sql.slice(start), start, end: sql.length })
   return statements
 }
 
 /**
- * Replace comment and string-literal CONTENT with spaces, keeping every offset
- * (and every double-quoted identifier) in place.
+ * Mask strings, comments and quoted identifier contents at their original
+ * offsets. Keep identifier delimiters for the index parser.
  *
- * Keyword and parenthesis scanning then cannot be fooled by text inside a
- * comment or a literal, while a slice taken from the mask still addresses the
- * same characters in the original.
- *
- * @param text - The SQL text to mask.
- * @returns A same-length string safe for structural scanning.
+ * @param text - SQL to scan.
+ * @returns SQL with only its structural tokens visible.
  */
-const maskSql = (text: string): string => {
-  let masked = ''
+export const maskSql = (text: string): string => {
+  const masked: string[] = []
   let index = 0
-  const length = text.length
-  while (index < length) {
-    const char = text[index]
-    if (char === '-' && text[index + 1] === '-') {
-      while (index < length && text[index] !== '\n') {
-        masked += ' '
-        index++
-      }
-      continue
-    }
-    if (char === '/' && text[index + 1] === '*') {
-      const close = text.indexOf('*/', index + 2)
-      const end = close < 0 ? length : close + 2
-      masked += ' '.repeat(end - index)
-      index = end
-      continue
-    }
-    if (char === "'") {
-      masked += ' '
+  while (index < text.length) {
+    const start = index
+    const char = text[index++]
+    if (char === '-' && text[index] === '-') {
+      while (index < text.length && text[index] !== '\n' && text[index] !== '\r') index++
+    } else if (char === '/' && text[index] === '*') {
       index++
-      while (index < length) {
-        if (text[index] === '\\') {
-          masked += '  '
+      let depth = 1
+      while (depth && index < text.length) {
+        if (text.startsWith('/*', index)) {
+          depth++
           index += 2
-          continue
-        }
-        if (text[index] === "'" && text[index + 1] === "'") {
-          masked += '  '
+        } else if (text.startsWith('*/', index)) {
+          depth--
           index += 2
-          continue
-        }
-        if (text[index] === "'") {
-          masked += ' '
-          index++
-          break
-        }
-        masked += ' '
-        index++
+        } else index++
       }
-      continue
-    }
-    if (char === '$') {
-      const opener = DOLLAR_QUOTE.exec(text.slice(index))
-      if (opener) {
-        const tag = opener[0]
-        const close = text.indexOf(tag, index + tag.length)
-        const end = close < 0 ? length : close + tag.length
-        masked += ' '.repeat(end - index)
-        index = end
+    } else if (char === "'" || char === '"') {
+      const escaped =
+        char === "'" &&
+        /[Ee]/.test(text[start - 1] ?? '') &&
+        !/[\w$\u0080-\uFFFF]/.test(text[start - 2] ?? '')
+      while (index < text.length) {
+        const next = text[index++]
+        if (escaped && next === '\\') index = Math.min(index + 1, text.length)
+        else if (next === char) {
+          if (text[index] === char) index++
+          else break
+        }
+      }
+      if (char === '"') {
+        masked.push('"', ' '.repeat(Math.max(0, index - start - 2)), index - start > 1 ? '"' : '')
         continue
       }
+    } else if (char === '$' && !/[\w$\u0080-\uFFFF]/.test(text[start - 1] ?? '')) {
+      const opener = DOLLAR_QUOTE.exec(text.slice(start))
+      if (opener) {
+        const tag = opener[0]
+        const close = text.indexOf(tag, start + tag.length)
+        index = close < 0 ? text.length : close + tag.length
+      } else {
+        masked.push(char)
+        continue
+      }
+    } else {
+      masked.push(char)
+      continue
     }
-    masked += char
-    index++
+    masked.push(' '.repeat(index - start))
   }
-  return masked
+  return masked.join('')
 }
 
 /**

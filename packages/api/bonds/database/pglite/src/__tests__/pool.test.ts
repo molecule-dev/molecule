@@ -11,6 +11,8 @@ import { join, resolve } from 'node:path'
 
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 
+import { setPool, withTransaction } from '@molecule/api-database'
+
 import { chooseDataDir, DEFAULT_NODE_DATA_DIR, MEMORY_DATA_DIR } from '../instances.js'
 import { createPool } from '../pool.js'
 import type { PglitePool } from '../types.js'
@@ -102,6 +104,35 @@ describe('data directories', () => {
 })
 
 describe('the single connection', () => {
+  it('shares an active transaction between pools on the same persistent directory', async () => {
+    const config = { dataDir: join(workDir, 'shared-transaction'), acquireTimeoutMillis: 100 }
+    const a = track(config)
+    const b = track(config)
+    setPool(a)
+    await a.query('CREATE TABLE shared_tx (id int)')
+    const abort = new Error('cancel both pools')
+    await expect(
+      withTransaction(async () => {
+        await b.query('INSERT INTO shared_tx VALUES ($1)', [1])
+        await b.exec('INSERT INTO shared_tx VALUES (2)')
+        await expect(b.connect()).rejects.toThrow(/nested/)
+        await expect(b.transaction()).rejects.toThrow(/nested/)
+        throw abort
+      }),
+    ).rejects.toBe(abort)
+    expect((await b.query('SELECT * FROM shared_tx')).rows).toEqual([])
+  })
+  it('leaves a checked-out transaction usable after shutdown times out, and permits a retry', async () => {
+    const pool = track({ dataDir: 'memory://', acquireTimeoutMillis: 20 })
+    const tx = await pool.transaction()
+    await expect(Promise.all([pool.end(), pool.end()])).rejects.toThrow(
+      /held by an open transaction/,
+    )
+    await tx.query('CREATE TABLE kept (v int)')
+    await tx.commit()
+    expect((await pool.query('SELECT * FROM kept')).rows).toEqual([])
+    await pool.end()
+  })
   it('connect() holds the connection; a pool query waits and then times out with a clear error', async () => {
     const pool = track({ dataDir: 'memory://', acquireTimeoutMillis: 50 })
     const conn = await pool.connect()

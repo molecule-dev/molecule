@@ -162,6 +162,40 @@ describe('convertPlaceholders', () => {
 })
 
 describe('translateDdlToSqlite', () => {
+  it('only removes casts and translates defaults in executable migration SQL', () => {
+    const text = `'keep now() and ::jsonb''s'::text, "id::type", /* ::int */ -- ::bool
+      DEFAULT now()`
+    expect(translateDdlToSqlite(text)).toBe(
+      `'keep now() and ::jsonb''s', "id::type", /* ::int */ -- ::bool
+      DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))`,
+    )
+  })
+
+  it('leaves dollar-quoted function bodies unchanged including fake binds and casts', () => {
+    const protectedSql = `$tag$ ::jsonb now() '$1' ? $$ $tag$, $$ $1::int $$`
+    expect(translateDdlToSqlite(protectedSql)).toBe(protectedSql)
+    expect(convertPlaceholders(`SELECT ${protectedSql}, $1::int`, [7])).toEqual({
+      text: `SELECT ${protectedSql}, ?::int`,
+      values: [7],
+    })
+  })
+
+  it('uses native SQLite string, identifier, and block-comment boundaries', () => {
+    expect(convertPlaceholders("SELECT '\\', col$2, [na?me], /* /* $8 */ $1", [7])).toEqual({
+      text: "SELECT '\\', col$2, [na?me], /* /* $8 */ ?",
+      values: [7],
+    })
+    expect(convertPlaceholders("SELECT 'it''s $4?' /* ? */", [7])).toEqual({
+      text: "SELECT 'it''s $4?' /* ? */",
+      values: [],
+    })
+    expect(() => convertPlaceholders('SELECT ?, $1', [7])).toThrow(/either/)
+    const escaped = String.raw`E'it\'s $9?'`
+    expect(convertPlaceholders(`SELECT ${escaped}, $1`, [7])).toEqual({
+      text: `SELECT ${escaped}, ?`,
+      values: [7],
+    })
+  })
   it('drops IF NOT EXISTS from ADD COLUMN, which SQLite does not parse (flash-m28)', () => {
     expect(translateDdlToSqlite('ALTER TABLE "users" ADD COLUMN IF NOT EXISTS "bio" TEXT;')).toBe(
       'ALTER TABLE "users" ADD COLUMN "bio" TEXT;',
@@ -224,6 +258,9 @@ describe('translateDdlToSqlite', () => {
   })
 
   it('strips ::type casts', () => {
+    expect(translateDdlToSqlite("VALUES (7::int4, 'x'::varchar(3), '{}'::pg_catalog.text[])")).toBe(
+      "VALUES (7, 'x', '{}')",
+    )
     expect(translateDdlToSqlite(`"data" JSONB DEFAULT '{}'::jsonb`)).toBe(
       `"data" JSONB DEFAULT '{}'`,
     )

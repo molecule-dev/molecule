@@ -50,7 +50,7 @@ export function openDatabase(path: string, fromEnvironment: boolean): OpenedData
       release: () => {},
       closeDatabase: () => {
         if (inMemory === db) inMemory = null
-        db.close()
+        if (db.open) db.close()
       },
     }
   }

@@ -121,6 +121,16 @@ describe('applyMigrations', () => {
     await pool.end()
   })
 
+  it('rejects a missing table even when its SQL contains already exists', async () => {
+    const p = createMigratablePool({ path: dbPath })
+    try {
+      await writeFile(join(migrations, 'missing.sql'), 'SELECT * FROM absent /* already exists */;')
+      await expect(applyMigrations(p, migrations)).rejects.toThrow(/missing.sql/)
+    } finally {
+      await p.end()
+    }
+  })
+
   it('namespaces keep two directories with the same basename independent', async () => {
     const other = join(dir, 'other-migrations')
     await mkdir(other, { recursive: true })
@@ -136,7 +146,7 @@ describe('applyMigrations', () => {
     await pool.end()
   })
 
-  it('a file managing its own BEGIN/COMMIT runs outside the wrapping transaction', async () => {
+  it('accepts a migration wrapped in an explicit BEGIN and COMMIT', async () => {
     await writeFile(
       join(migrations, '0001_selfmanaged.sql'),
       'BEGIN; CREATE TABLE self (x INT); COMMIT;',
@@ -151,6 +161,51 @@ describe('applyMigrations', () => {
       ).rows[0]!.n,
     ).toBe(1)
     await pool.end()
+  })
+
+  it('rolls back a wrapped migration when recording its ledger entry fails', async () => {
+    const p = createMigratablePool({ path: dbPath })
+    try {
+      await p.query(
+        `CREATE TABLE "${MIGRATION_LEDGER}" (file VARCHAR PRIMARY KEY, namespace VARCHAR CHECK (namespace <> 'bad'))`,
+      )
+      await writeFile(
+        join(migrations, 'wrapped.sql'),
+        '/* comment */ BEGIN; CREATE TABLE partial (v INT); COMMIT;',
+      )
+      await expect(applyMigrations(p, migrations, { namespace: 'bad' })).rejects.toThrow(
+        /wrapped.sql/,
+      )
+      expect(
+        (
+          await p.query(
+            "SELECT table_name FROM information_schema.tables WHERE table_name = 'partial'",
+          )
+        ).rows,
+      ).toEqual([])
+    } finally {
+      await p.end()
+    }
+  })
+
+  it('refuses an internal commit before running the first statement', async () => {
+    const p = createMigratablePool({ path: dbPath })
+    try {
+      await writeFile(
+        join(migrations, 'broken.sql'),
+        'BEGIN; CREATE TABLE partial (v INT); COMMIT; SELECT missing;',
+      )
+      await expect(applyMigrations(p, migrations)).rejects.toThrow(/commit atomically/)
+      expect(
+        (
+          await p.query(
+            "SELECT table_name FROM information_schema.tables WHERE table_name = 'partial'",
+          )
+        ).rows,
+      ).toEqual([])
+    } finally {
+      await p.end()
+    }
   })
 
   it('an empty or missing directory is a no-op, not an error', async () => {

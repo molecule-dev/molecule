@@ -9,11 +9,12 @@ const { mockPoolClass, mockClientClass, mockQuery, mockEnd, mockRelease, mockOn 
   () => {
     const mockQuery = vi.fn()
     const mockConnect = vi.fn()
-    const mockEnd = vi.fn()
+    const mockEnd = vi.fn().mockResolvedValue(undefined)
     const mockRelease = vi.fn()
     const mockOn = vi.fn()
 
     const mockClient = {
+      getTransactionStatus: vi.fn(() => 'I'),
       query: mockQuery,
       connect: mockConnect,
       end: mockEnd,

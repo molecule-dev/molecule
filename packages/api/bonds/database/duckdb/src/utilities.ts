@@ -10,6 +10,7 @@ import type { SqlCompatibilityIssue, SqlFeature } from '@molecule/api-database/s
 
 import { sqlCapabilities } from './capabilities.js'
 import {
+  maskSql,
   parseCreateIndexStatement,
   referentialActionsIn,
   splitSqlColumns,
@@ -141,7 +142,14 @@ export const translateDdlToDuckdb = (sql: string, options: TranslateDdlOptions =
     cursor = statement.end
   }
   chunks.push(sql.slice(cursor))
-  return chunks.join('').replace(/\bjsonb\b/gi, 'json')
+  const ddl = chunks.join('')
+  const rewritten: string[] = []
+  let start = 0
+  for (const match of maskSql(ddl).matchAll(/(?<![\w$])jsonb(?![\w$])/gi)) {
+    rewritten.push(ddl.slice(start, match.index), 'json')
+    start = match.index + match[0].length
+  }
+  return rewritten.join('') + ddl.slice(start)
 }
 
 /**

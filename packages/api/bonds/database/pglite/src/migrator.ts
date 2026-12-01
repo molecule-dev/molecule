@@ -31,10 +31,6 @@ const IDEMPOTENT_PG_CODES = new Set([
   '42P06', // duplicate_schema
   '42P04', // duplicate_database
   '42723', // duplicate_function
-  // invalid_table_definition: "multiple primary keys for table X are not
-  // allowed" when an unguarded ADD CONSTRAINT … PRIMARY KEY re-runs — the
-  // statement's end state already holds (same reasoning as the postgresql bond).
-  '42P16',
 ])
 
 /**
@@ -47,8 +43,11 @@ const IDEMPOTENT_PG_CODES = new Set([
  */
 export function isIdempotencyError(err: unknown): boolean {
   const code = (err as { code?: string } | undefined)?.code
-  if (code && IDEMPOTENT_PG_CODES.has(code)) return true
   const msg = err instanceof Error ? err.message : String(err)
+  // 42P16 covers several invalid definitions. Only the duplicate primary-key
+  // diagnostic is expected when a pg_dump-style migration is reapplied.
+  if (code === '42P16') return /^multiple primary keys for table /i.test(msg)
+  if (code) return IDEMPOTENT_PG_CODES.has(code)
   return (
     /already exists/i.test(msg) ||
     /duplicate (column|key|object) name/i.test(msg) ||
@@ -118,7 +117,7 @@ export async function applyMigrations(
     console.log('No migration files found.')
     return
   }
-  const failures: { file: string; message: string }[] = []
+  const failures: { file: string; message: string; error: unknown }[] = []
   const query: Query = (text, params) => pool.query<Record<string, unknown>>(text, params)
   const { applied, adopting } = await openLedger(query)
   let skipped = 0
@@ -154,13 +153,14 @@ export async function applyMigrations(
         // that surfaces later as "relation does not exist". Keep going so one
         // run reports every broken file.
         console.error(`✗ ${migration.name}: ${msg}`)
-        failures.push({ file: migration.name, message: msg })
+        failures.push({ file: migration.name, message: msg, error: err })
       }
     }
   }
   if (skipped > 0) console.log(`· ${skipped} migration file(s) already applied`)
   if (failures.length > 0) {
-    throw new Error(
+    throw new AggregateError(
+      failures.map((failure) => failure.error),
       `Migrations failed — ${failures.length} file(s) had non-idempotency errors; ` +
         `the app would boot with a missing/partial schema:\n` +
         failures.map((f) => `  - ${f.file}: ${f.message}`).join('\n'),

@@ -24,6 +24,8 @@ export interface PgliteInstance {
   db: PGlite
   /** FIFO lock over the instance's one connection. */
   lock: ConnectionLock
+  /** A transaction boundary failed; clean the session before handing it to another caller. */
+  needsRollback?: boolean
   /** The resolved data directory (absolute path for Node filesystem paths). */
   dataDir: string
   /** Pools currently using this instance. */

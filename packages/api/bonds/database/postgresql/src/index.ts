@@ -27,7 +27,7 @@
  *   whose `query()` runs on that client and whose `commit()`/`rollback()` run
  *   the matching SQL and release the client back to the pool. Call `commit()`
  *   on success and `rollback()` on a thrown error; either one (or a bare
- *   `release()`) returns the client exactly once, so wrap in try/catch/finally
+ *   `release()`, which discards the uncommitted client) frees it exactly once, so wrap in try/catch/finally
  *   and never leak it. The CRUD helpers do NOT run on that client — they commit
  *   on their own — so prefer the form below.
  * - **All-or-nothing writes: `withTransaction(async () => { … })` from
@@ -67,14 +67,7 @@
 
 import pg from 'pg'
 
-import { getLogger } from '@molecule/api-bond'
-import type {
-  DatabaseConfig,
-  DatabaseConnection,
-  DatabasePool,
-  DatabaseTransaction,
-} from '@molecule/api-database'
-import { getActiveTransaction } from '@molecule/api-database'
+import type { DatabaseConfig, DatabasePool } from '@molecule/api-database'
 import { configNotConfiguredError } from '@molecule/api-secrets'
 
 export * from './browser-guard.js'
@@ -84,177 +77,8 @@ export * from './secrets.js'
 export * as setup from './setup/index.js'
 export * from './ssl.js'
 
+import { wrapPool } from './pool.js'
 import { deriveSsl } from './ssl.js'
-
-/**
- * Wraps a pg `PoolClient` that has already issued `BEGIN` as a
- * `DatabaseTransaction`. Its `query()` runs on the dedicated client (so every
- * statement lands in the same transaction), and `commit()`/`rollback()` issue
- * the matching SQL and then release the client back to the pool. A bare
- * `release()` returns the client without ending the transaction. Releasing is
- * guarded so a double call (e.g. `commit()` followed by a stray `release()`)
- * cannot trip pg's "client already released" error — the client is returned
- * exactly once. Mirrors the mysql bond's `wrapTransaction`.
- *
- * @param client - A pg pool client with an open transaction.
- * @returns A `DatabaseTransaction` bound to that client.
- */
-function wrapTransaction(client: pg.PoolClient): DatabaseTransaction {
-  let released = false
-  const releaseOnce = (): void => {
-    if (!released) {
-      released = true
-      client.release()
-    }
-  }
-
-  return {
-    async query<T = Record<string, unknown>>(text: string, values?: unknown[]) {
-      const result = await client.query<T & pg.QueryResultRow>(text, values)
-      return {
-        rows: result.rows as T[],
-        rowCount: result.rowCount,
-        fields: result.fields?.map((f) => ({ name: f.name, dataTypeID: f.dataTypeID })),
-      }
-    },
-    release() {
-      releaseOnce()
-    },
-    async commit() {
-      try {
-        await client.query('COMMIT')
-      } finally {
-        releaseOnce()
-      }
-    },
-    async rollback() {
-      try {
-        await client.query('ROLLBACK')
-      } finally {
-        releaseOnce()
-      }
-    },
-  }
-}
-
-/**
- * Wraps a `pg.Pool` instance into a `DatabasePool`-compatible interface,
- * adapting query results and connection management.
- *
- * @param pgPool - The underlying `pg.Pool` to wrap.
- * @returns A `DatabasePool` that delegates to the provided pg pool.
- */
-function wrapPool(pgPool: pg.Pool): DatabasePool {
-  // Set statement_timeout on each new connection to prevent runaway queries
-  pgPool.on('connect', (client: pg.PoolClient) => {
-    client
-      .query("SET statement_timeout = '30s'; SET idle_in_transaction_session_timeout = '60s';")
-      .catch((error: Error) => {
-        // Best-effort, but never silent: without these session settings the
-        // runaway-query / idle-transaction protection is quietly absent.
-        getLogger().warn('Failed to set statement timeouts on new database connection', { error })
-      })
-  })
-
-  // Handle errors from idle clients in the pool to prevent unhandled exceptions
-  // that would crash the process (e.g., network interruption, server restart).
-  pgPool.on('error', (err: Error) => {
-    getLogger().error('Unexpected error on idle database client', err.message)
-  })
-
-  // Transactions this pool opened: a `query()` made inside `withTransaction()`
-  // runs on the active one when it is ours.
-  const ownTransactions = new WeakSet<DatabaseTransaction>()
-
-  return {
-    async query<T = Record<string, unknown>>(text: string, values?: unknown[]) {
-      const active = getActiveTransaction()
-      if (active && ownTransactions.has(active)) return active.query<T>(text, values)
-      const result = await pgPool.query<T & pg.QueryResultRow>(text, values)
-      return {
-        rows: result.rows as T[],
-        rowCount: result.rowCount,
-        fields: result.fields?.map((f) => ({ name: f.name, dataTypeID: f.dataTypeID })),
-      }
-    },
-
-    async connect(): Promise<DatabaseConnection> {
-      const client = await pgPool.connect()
-      const listeners = new Set<(error: Error) => void>()
-      let connectionLoss: Error | undefined
-      let released = false
-      // A checked-out pg client is outside the pool's idle-client error handler.
-      // Install OUR handler before returning it, so an error between queries is
-      // delivered to the holder instead of becoming an unhandled EventEmitter
-      // `error` (and therefore a process-level fatal exception).
-      const onError = (error: Error): void => {
-        connectionLoss ??= error
-        for (const listener of [...listeners]) listener(error)
-      }
-      const onEnd = (): void => onError(new Error('PostgreSQL connection ended'))
-      client.on('error', onError)
-      client.on('end', onEnd)
-      return {
-        async query<T = Record<string, unknown>>(text: string, values?: unknown[]) {
-          const result = await client.query<T & pg.QueryResultRow>(text, values)
-          return {
-            rows: result.rows as T[],
-            rowCount: result.rowCount,
-            fields: result.fields?.map((f) => ({ name: f.name, dataTypeID: f.dataTypeID })),
-          }
-        },
-        onConnectionLoss(listener) {
-          // Do not lose an event emitted after checkout but before the holder
-          // subscribed. Normal events keep their one-call-per-event semantics.
-          if (connectionLoss) listener(connectionLoss)
-          else listeners.add(listener)
-          return () => {
-            listeners.delete(listener)
-          }
-        },
-        release() {
-          if (released) return
-          released = true
-          listeners.clear()
-          client.removeListener?.('error', onError)
-          client.removeListener?.('end', onEnd)
-          // A broken checked-out session must be destroyed, not returned to
-          // the pool for the next lock holder or query.
-          client.release(connectionLoss)
-        },
-      }
-    },
-
-    async transaction(): Promise<DatabaseTransaction> {
-      // Parity with the sqlite/mysql bonds: acquire a dedicated client, open
-      // the transaction with BEGIN, and return a DatabaseTransaction whose
-      // commit()/rollback() release the client. Release on a failed BEGIN so a
-      // client never leaks back to the pool with a half-started transaction.
-      const client = await pgPool.connect()
-      try {
-        await client.query('BEGIN')
-      } catch (error) {
-        client.release()
-        throw error
-      }
-      const tx = wrapTransaction(client)
-      ownTransactions.add(tx)
-      return tx
-    },
-
-    async end() {
-      await pgPool.end()
-    },
-
-    stats() {
-      return {
-        total: pgPool.totalCount,
-        idle: pgPool.idleCount,
-        waiting: pgPool.waitingCount,
-      }
-    },
-  }
-}
 
 /**
  * Lazily-initialized default pool. Created on first property access so that
@@ -356,6 +180,7 @@ export const defaultPoolCreated = (): boolean => _pool !== null
 export const closeDefaultPool = async (): Promise<void> => {
   const current = _pool
   _pool = null
+  _store = null
   if (current) await current.end()
 }
 

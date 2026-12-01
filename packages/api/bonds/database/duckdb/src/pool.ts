@@ -8,10 +8,10 @@
 // runtime registry is populated even when pool.js is imported directly
 // (not through the package barrel).
 import './secrets.js'
-import type { DuckDBConnection, DuckDBValue } from '@duckdb/node-api'
+import type { DuckDBConnection, DuckDBInstance, DuckDBValue } from '@duckdb/node-api'
 import { ResultReturnType } from '@duckdb/node-api'
 
-import { getLogger } from '@molecule/api-bond'
+import { trackBondFailure } from '@molecule/api-analytics'
 import type {
   DatabaseConnection,
   DatabasePool,
@@ -20,7 +20,8 @@ import type {
 } from '@molecule/api-database'
 import { getActiveTransaction } from '@molecule/api-database'
 
-import { acquireInstance, type DuckdbInstanceHandle, releaseInstance } from './instances.js'
+import { acquireInstance, releaseInstance } from './instances.js'
+import type { ConnectionLock } from './queue.js'
 import type { DuckdbConfig } from './types.js'
 import { coerceDuckdbParam, normalizeDuckdbRows } from './utilities.js'
 
@@ -47,10 +48,11 @@ async function withStatementContext<R>(sql: string, run: () => Promise<R>): Prom
   try {
     return await run()
   } catch (error) {
-    if (error instanceof Error && !(error as { sql?: unknown }).sql) {
+    if (error instanceof Error && !('sql' in error)) {
       const oneLine = sql.replace(/\s+/g, ' ').trim().slice(0, STATEMENT_IN_MESSAGE_CAP)
-      ;(error as { sql?: string }).sql = sql
-      error.message = `${error.message} — in: ${oneLine}`
+      if (Reflect.set(error, 'sql', sql)) {
+        Reflect.set(error, 'message', `${error.message} — in: ${oneLine}`)
+      }
     }
     throw error
   }
@@ -80,213 +82,316 @@ export async function runDuckdbQuery<T = Record<string, unknown>>(
   values?: DuckDBValue[],
 ): Promise<QueryResult<T>> {
   return withStatementContext(text, async (): Promise<QueryResult<T>> => {
-    const result =
-      values && values.length > 0 ? await connection.run(text, values) : await connection.run(text)
+    // run(text, values) executes preceding statements before binding the last
+    // one. Native prepare rejects a multi-statement input before any write.
+    const prepared = values?.length ? await connection.prepare(text) : undefined
     try {
-      if (result.returnType !== ResultReturnType.QUERY_RESULT) {
-        // Plain INSERT/UPDATE/DELETE/DDL: no rows to read; rowsChanged is the
-        // affected count (0 for DDL).
-        return { rows: [] as T[], rowCount: result.rowsChanged }
+      if (prepared && values) prepared.bind(values)
+      const result = prepared ? await prepared.run() : await connection.run(text)
+      try {
+        if (result.returnType !== ResultReturnType.QUERY_RESULT) {
+          return { rows: [] as T[], rowCount: result.rowsChanged }
+        }
+        const rows = normalizeDuckdbRows<T>(await result.getRowObjectsJS())
+        return { rows, rowCount: rows.length }
+      } finally {
+        result.closeSync()
       }
-      const rows = normalizeDuckdbRows<T>(await result.getRowObjectsJS())
-      return { rows, rowCount: rows.length }
     } finally {
-      // On DuckDB 2.0 an unread streaming result blocks its connection from
-      // starting another statement until closed; a materialized result we have
-      // fully read can be released eagerly to hand the buffers back.
-      result.closeSync()
+      prepared?.destroySync()
     }
   })
 }
 
-/**
- * Runs one query with caller values, coercing them on the way in.
- *
- * @param connection - The connection to run on.
- * @param text - SQL with `$1, $2, …` or `?` placeholders.
- * @param values - Parameter values as the caller passed them.
- * @returns The normalized result.
- */
-async function runWithValues<T = Record<string, unknown>>(
-  connection: DuckDBConnection,
-  text: string,
-  values?: unknown[],
-): Promise<QueryResult<T>> {
-  return runDuckdbQuery<T>(connection, text, values?.map(coerceDuckdbParam))
+/** An instance with its database-wide lock and optional ownership cleanup. */
+interface PoolInstance {
+  instance: DuckDBInstance
+  lock: ConnectionLock
+  close?: () => void
 }
 
 /**
- * Creates a `DatabasePool` backed by DuckDB.
+ * Shares the native binding, transaction and connection lifecycle between
+ * embedded DuckDB and MotherDuck. An uncertain transaction outcome retires
+ * the connection while retaining the instance (including in-memory data).
  *
- * The database opens on first use, not here, so creating a pool is free and
- * synchronous. See {@link DuckdbConfig} for where the file lives and the
- * resource defaults the instance gets.
- *
- * @param config - Database path, resource limits and wait timeout.
- * @returns A pool over one DuckDB connection.
+ * @param name - Driver name for errors and telemetry.
+ * @param open - Lazily acquires the owned or cached instance for this pool.
+ * @param timeout - Maximum wait for exclusive use of the connection.
+ * @returns The serialized pool.
  */
-export const createPool = (config?: DuckdbConfig): DatabasePool => {
-  const timeout = config?.acquireTimeoutMillis ?? DEFAULT_ACQUIRE_TIMEOUT_MS
-  let opening: Promise<{ handle: DuckdbInstanceHandle; connection: DuckDBConnection }> | null = null
+export function createDuckdbConnectionPool(
+  name: 'DuckDB' | 'MotherDuck',
+  open: () => Promise<PoolInstance>,
+  timeout = DEFAULT_ACQUIRE_TIMEOUT_MS,
+): DatabasePool {
+  const bond = name === 'DuckDB' ? 'database-duckdb' : 'database-motherduck'
+  const ownTransactions = new WeakSet<DatabaseTransaction>()
+  let opening: Promise<PoolInstance> | undefined
+  let current: PoolInstance | undefined
+  let connection: DuckDBConnection | undefined
   let ended = false
+  let closing: Promise<void> | undefined
 
-  /**
-   * Opens the instance and its pooled connection once, on first use.
-   *
-   * @returns The instance handle and its connection.
-   */
-  const open = (): Promise<{ handle: DuckdbInstanceHandle; connection: DuckDBConnection }> => {
-    if (!opening) {
-      opening = (async () => {
-        const handle = await acquireInstance(config)
-        const connection = await handle.instance.connect()
-        getLogger().debug('DuckDB database opened', { path: handle.path })
-        return { handle, connection }
-      })()
-      // A failed open can be retried by the next call.
-      opening.catch((_error) => {
-        // The same rejection reaches the caller awaiting `opening`; resetting
-        // here only lets a later call try again.
-        opening = null
-      })
-    }
-    return opening
+  const reportFailure = (operation: string, error: unknown): void => {
+    // Driver messages may include SQL, values or a remote connection string.
+    trackBondFailure({
+      bond,
+      operation,
+      error: { name: error instanceof Error ? error.name : 'unknown' },
+    })
   }
 
   /**
-   * Rejects after `end()` — the connection is gone.
-   *
-   * @returns A rejected promise.
+   * Report a driver rejection and propagate it to the caller.
+   * @param operation - Operation name recorded in analytics.
+   * @param run - The driver call.
+   * @returns The driver's result.
    */
-  const refuseEnded = (): Promise<never> =>
-    Promise.reject(new Error('DuckDB: this pool has been ended'))
+  async function tracked<T>(operation: string, run: () => Promise<T>): Promise<T> {
+    try {
+      return await run()
+    } catch (error) {
+      reportFailure(operation, error)
+      throw error
+    }
+  }
 
-  // Transactions this pool opened: a `query()` made inside `withTransaction()`
-  // runs on the active one when it is ours.
-  const ownTransactions = new WeakSet<DatabaseTransaction>()
+  /** Remove the pooled connection before attempting its native teardown. */
+  function disconnect(): void {
+    const retiring = connection
+    connection = undefined
+    try {
+      retiring?.disconnectSync()
+    } catch (error) {
+      reportFailure('disconnect', error)
+      throw error
+    }
+  }
 
-  const pool: DatabasePool = {
-    async query<T = Record<string, unknown>>(
-      text: string,
-      values?: unknown[],
-    ): Promise<QueryResult<T>> {
-      if (ended) return refuseEnded()
+  /** Retire the connection without obscuring an earlier failure. */
+  function discard(): void {
+    try {
+      disconnect()
+    } catch (_error) {
+      // disconnect already reported the driver failure and cleared the handle.
+    }
+  }
+
+  /**
+   * Reserve this pool's connection, opening it under the instance lock.
+   * @param purpose - Reason for acquiring the lock.
+   * @returns The connection and its release function.
+   */
+  async function hold(purpose: string): Promise<{ conn: DuckDBConnection; release: () => void }> {
+    if (ended || closing) throw new Error(`${name}: this pool has been ended`)
+    opening ??= tracked('connect', open).then(
+      (instance) => (current = instance),
+      (error: unknown) => {
+        opening = undefined
+        throw error
+      },
+    )
+    const { instance, lock } = await opening
+    const release = await lock.acquire(purpose, timeout)
+    try {
+      connection ??= await tracked('connect', () => instance.connect())
+      return { conn: connection, release }
+    } catch (error) {
+      release()
+      throw error
+    }
+  }
+
+  const query = <T>(
+    conn: DuckDBConnection,
+    text: string,
+    values?: unknown[],
+  ): Promise<QueryResult<T>> => {
+    const params = values?.map(coerceDuckdbParam)
+    return tracked('query', () => runDuckdbQuery<T>(conn, text, params))
+  }
+  const control = (
+    conn: DuckDBConnection,
+    command: 'BEGIN' | 'COMMIT' | 'ROLLBACK',
+  ): Promise<QueryResult> => tracked(command.toLowerCase(), () => runDuckdbQuery(conn, command))
+
+  /**
+   * Order prepare, bind and run calls on a checkout so cleanup waits for all its statements.
+   * @param conn - Checked-out connection.
+   * @returns Its query method and a way to await pending statements.
+   */
+  function leasedQueries(
+    conn: DuckDBConnection,
+  ): Pick<DatabaseConnection, 'query'> & { settled: () => Promise<unknown> } {
+    let tail: Promise<unknown> = Promise.resolve()
+    return {
+      query<T>(text: string, values?: unknown[]) {
+        const result = tail.then(() => query<T>(conn, text, values))
+        tail = result.catch((_error) => {
+          // The caller receives the original rejection; cleanup can still run.
+        })
+        return result
+      },
+      settled: () => tail,
+    }
+  }
+
+  /**
+   * Close this connection and release its instance while holding the database lock.
+   * @returns Resolves after releasing all owned resources.
+   */
+  async function closePool(): Promise<void> {
+    if (!opening) {
+      ended = true
+      return
+    }
+    const { lock, close } = await opening
+    // On timeout the owner keeps its live connection and end() can be retried.
+    const release = await tracked('end', () => lock.acquire('end()', timeout))
+    ended = true
+    const failures: unknown[] = []
+    try {
+      try {
+        disconnect()
+      } catch (error) {
+        failures.push(error)
+      }
+      try {
+        close?.()
+      } catch (error) {
+        reportFailure('end', error)
+        failures.push(error)
+      }
+    } finally {
+      release()
+    }
+    if (failures.length > 1)
+      throw new AggregateError(failures, 'Connection and instance teardown both failed', {
+        cause: failures[0],
+      })
+    if (failures.length === 1) throw failures[0]
+  }
+
+  return {
+    async query<T>(text: string, values?: unknown[]) {
       const active = getActiveTransaction()
       if (active && ownTransactions.has(active)) return active.query<T>(text, values)
-      const { handle, connection } = await open()
-      const release = await handle.lock.acquire('query', timeout)
+      const held = await hold('query')
       try {
-        return await runWithValues<T>(connection, text, values)
+        return await query<T>(held.conn, text, values)
       } finally {
-        release()
+        held.release()
       }
     },
-
     async connect(): Promise<DatabaseConnection> {
-      if (ended) return refuseEnded()
-      const { handle, connection } = await open()
-      const release = await handle.lock.acquire('connect()', timeout)
+      const active = getActiveTransaction()
+      if (active && ownTransactions.has(active)) {
+        throw new Error(
+          `${name}: use the active transaction for queries before acquiring another connection`,
+        )
+      }
+      const { conn, release } = await hold('connect()')
+      const lease = leasedQueries(conn)
       let released = false
       return {
-        async query<T = Record<string, unknown>>(text: string, values?: unknown[]) {
-          if (released) throw new Error('DuckDB: query on a released connection')
-          return runWithValues<T>(connection, text, values)
+        async query<T>(text: string, values?: unknown[]) {
+          if (released) throw new Error(`${name}: query on a released connection`)
+          return lease.query<T>(text, values)
         },
         release() {
+          if (released) return
           released = true
-          release()
+          // The borrower may have issued a raw BEGIN. Disconnect rolls back
+          // unfinished work and clears any connection-local session state.
+          void lease.settled().then(() => {
+            discard()
+            release()
+          })
         },
       }
     },
-
     async transaction(): Promise<DatabaseTransaction> {
-      if (ended) return refuseEnded()
-      const { handle, connection } = await open()
-      // Hold the lock for the WHOLE transaction lifetime (BEGIN → … →
-      // COMMIT/ROLLBACK) — a concurrent transaction() or plain query() call
-      // queues behind this one instead of racing BEGIN or conflicting with it.
-      const release = await handle.lock.acquire('transaction()', timeout)
-      let done = false
-      const finish = (): void => {
-        done = true
-        release()
+      const active = getActiveTransaction()
+      if (active && ownTransactions.has(active)) {
+        throw new Error(`${name}: use withTransaction() to join an active transaction`)
       }
+      const { conn, release } = await hold('transaction()')
       try {
-        await runDuckdbQuery(connection, 'BEGIN')
+        await control(conn, 'BEGIN')
       } catch (error) {
-        finish()
+        discard()
+        release()
         throw error
       }
+
+      const lease = leasedQueries(conn)
+      let finishing: Promise<void> | undefined
+      let terminalCommand: 'COMMIT' | 'ROLLBACK' | undefined
+      const finish = (command: 'COMMIT' | 'ROLLBACK'): Promise<void> => {
+        if (terminalCommand && terminalCommand !== command) {
+          return Promise.reject(
+            new Error(`${name}: cannot ${command} a transaction closed by ${terminalCommand}`),
+          )
+        }
+        terminalCommand = command
+        finishing ??= lease.settled().then(async () => {
+          try {
+            await control(conn, command)
+          } catch (error) {
+            // Closing the native session rolls back any uncommitted changes,
+            // even when an explicit ROLLBACK itself failed. The next waiter
+            // gets a fresh connection to the same instance.
+            discard()
+            throw error
+          } finally {
+            release()
+          }
+        })
+        return finishing
+      }
       const tx: DatabaseTransaction = {
-        async query<T = Record<string, unknown>>(text: string, values?: unknown[]) {
-          if (done) throw new Error('DuckDB: query on a finished transaction')
-          // Already holds the lock — run directly, do NOT re-acquire.
-          return runWithValues<T>(connection, text, values)
+        async query<T>(text: string, values?: unknown[]) {
+          if (finishing) throw new Error(`${name}: query on a finished transaction`)
+          return lease.query<T>(text, values)
         },
+        commit: () => finish('COMMIT'),
+        rollback: () => finish('ROLLBACK'),
         release() {
-          // Matches the pglite bond: returns the connection WITHOUT ending the
-          // transaction. Roll back first so the connection is clean for the
-          // next caller.
-          if (done) return
-          done = true
-          runDuckdbQuery(connection, 'ROLLBACK')
-            .catch((error: unknown) => {
-              // Nothing awaits release(); surface the failure instead of hiding it.
-              getLogger().error('DuckDB: rollback on transaction release() failed', { error })
-            })
-            .finally(release)
-        },
-        async commit() {
-          if (done) return
-          try {
-            await runDuckdbQuery(connection, 'COMMIT')
-          } finally {
-            finish()
-          }
-        },
-        async rollback() {
-          if (done) return
-          try {
-            await runDuckdbQuery(connection, 'ROLLBACK')
-          } finally {
-            finish()
-          }
+          if (finishing) return
+          void finish('ROLLBACK').catch((_error) => {
+            // release() is synchronous. control() reported the rollback and
+            // finish() discarded its connection before releasing the lock.
+          })
         },
       }
       ownTransactions.add(tx)
       return tx
     },
-
-    async end() {
-      if (ended) return
-      ended = true
-      if (!opening) return
-      const { handle, connection } = await opening
-      // Let queued and open work finish before closing — but do not hang
-      // shutdown forever on a connection somebody never released.
-      let release: (() => void) | undefined
-      try {
-        release = await handle.lock.acquire('end()', timeout)
-      } catch (error) {
-        getLogger().warn('DuckDB: closing the pool while its connection is still held', { error })
-      }
-      try {
-        connection.disconnectSync()
-        releaseInstance(handle)
-      } finally {
-        release?.()
-      }
-      getLogger().debug('DuckDB database closed', { path: handle.path })
+    end() {
+      closing ??= closePool().finally(() => {
+        if (!ended) closing = undefined
+      })
+      return closing
     },
-
     stats() {
-      // This pool owns exactly one connection. Before first use the lock does
-      // not exist yet, and forcing a connection just to answer stats() would
-      // be wrong — report the idle pool; once open, waiting queries surface
-      // through the lock's timeout error instead.
-      return { total: 1, idle: 1, waiting: 0 }
+      return { total: 1, idle: current?.lock.isLocked ? 0 : 1, waiting: current?.lock.waiting ?? 0 }
     },
   }
-
-  return pool
 }
+
+/**
+ * Creates a pool over an embedded DuckDB instance, opened on first use.
+ *
+ * @param config - Database path, resource limits and acquisition timeout.
+ * @returns A serialized database pool.
+ */
+export const createPool = (config?: DuckdbConfig): DatabasePool =>
+  createDuckdbConnectionPool(
+    'DuckDB',
+    async () => {
+      const handle = await acquireInstance(config)
+      return { instance: handle.instance, lock: handle.lock, close: () => releaseInstance(handle) }
+    },
+    config?.acquireTimeoutMillis,
+  )

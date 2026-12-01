@@ -19,6 +19,7 @@ import type {
 import { getActiveTransaction } from '@molecule/api-database'
 
 import { configuredDatabasePath, openDatabase } from './connection.js'
+import { sqliteOperation } from './telemetry.js'
 import type { SqliteConfig } from './types.js'
 import { coerceSqliteParam, convertPlaceholders, normalizeSqliteRows } from './utilities.js'
 
@@ -47,12 +48,12 @@ const STATEMENT_IN_MESSAGE_CAP = 200
  */
 function withStatementContext<T>(sql: string, run: () => T): T {
   try {
-    return run()
+    return sqliteOperation('query', run)
   } catch (error) {
     if (error instanceof Error && !(error as { sql?: unknown }).sql) {
       const oneLine = sql.replace(/\s+/g, ' ').trim().slice(0, STATEMENT_IN_MESSAGE_CAP)
-      ;(error as { sql?: string }).sql = sql
-      error.message = `${error.message} — in: ${oneLine}`
+      Reflect.set(error, 'sql', sql)
+      Reflect.set(error, 'message', `${error.message} — in: ${oneLine}`)
     }
     throw error
   }
@@ -74,6 +75,8 @@ function withStatementContext<T>(sql: string, run: () => T): T {
  * connection until it releases.
  */
 class OperationQueue {
+  readonly transactions = new WeakSet<DatabaseTransaction>()
+  pools = 0
   private locked = false
   private waiters: Array<() => void> = []
 
@@ -110,18 +113,25 @@ class OperationQueue {
       // A query issued INSIDE a transaction through the pool (not through the
       // transaction) waits for that transaction, which waits for it: a
       // deadlock with no error. Fail with the fix instead of hanging.
-      const timer = setTimeout(() => {
-        this.waiters = this.waiters.filter((w) => w !== waiter)
-        reject(
-          new Error(
-            `SQLite: waited ${waitLimitMs / 1000}s behind an open transaction. If this call is part of that transaction, run the work in withTransaction() from @molecule/api-database (the CRUD helpers and query() join it), or use the transaction's own query().`,
-          ),
-        )
-      }, waitLimitMs)
+      const timer =
+        waitLimitMs > 0
+          ? setTimeout(() => {
+              this.waiters = this.waiters.filter((w) => w !== waiter)
+              reject(
+                new Error(
+                  `SQLite: waited ${waitLimitMs / 1000}s behind an open transaction. If this call is part of that transaction, run the work in withTransaction() from @molecule/api-database (the CRUD helpers and query() join it), or use the transaction's own query().`,
+                ),
+              )
+            }, waitLimitMs)
+          : undefined
       this.waiters.push(waiter)
     })
   }
 }
+
+// Two configured in-memory pools can share one native handle, so they also
+// share the lock and the transaction context for that handle.
+const queues = new WeakMap<ReturnType<typeof openDatabase>['db'], OperationQueue>()
 
 /**
  * Creates a SQLite DatabasePool backed by better-sqlite3.
@@ -130,28 +140,59 @@ class OperationQueue {
  * @returns A DatabasePool wrapping a synchronous better-sqlite3 connection.
  */
 export const createPool = (config?: SqliteConfig): DatabasePool => {
-  const walMode = config?.walMode ?? true
-  const foreignKeys = config?.foreignKeys ?? true
   const logger = getLogger()
 
   // The configured database (no `path`) is the one the migrator opened: with SQLITE_PATH=:memory:
   // it is the same connection, or the pool would start on an empty database.
-  const opened = openDatabase(config?.path ?? configuredDatabasePath(), config?.path === undefined)
+  const opened = sqliteOperation('connect', () =>
+    openDatabase(config?.path ?? configuredDatabasePath(), config?.path === undefined),
+  )
   const db = opened.db
-
-  if (walMode) {
-    db.pragma('journal_mode = WAL')
-  }
-  if (foreignKeys) {
-    db.pragma('foreign_keys = ON')
+  try {
+    sqliteOperation('configure', () => {
+      db.pragma('busy_timeout = 5000')
+      if (config?.walMode !== false) db.pragma('journal_mode = WAL')
+      db.pragma(config?.foreignKeys === false ? 'foreign_keys = OFF' : 'foreign_keys = ON')
+    })
+  } catch (error) {
+    opened.release()
+    throw error
   }
 
   logger.debug('SQLite database opened')
 
-  const queue = new OperationQueue()
-  // Transactions this pool opened: a `query()` made inside `withTransaction()`
-  // runs on the active one when it is ours.
-  const ownTransactions = new WeakSet<DatabaseTransaction>()
+  const queue = queues.get(db) ?? new OperationQueue()
+  queues.set(db, queue)
+  queue.pools++
+  let ending: Promise<void> | undefined
+  const acquire = (): Promise<() => void> => {
+    if (ending) throw new Error('SQLite pool has been ended.')
+    return queue.acquire()
+  }
+  const assertOutsideTransaction = (): void => {
+    const active = getActiveTransaction()
+    if (active && queue.transactions.has(active)) {
+      throw new Error('Already inside a SQLite transaction. Use withTransaction() to join it.')
+    }
+  }
+
+  /** Clear any open native transaction before releasing its connection to the next caller. */
+  function rollbackOpenTransaction(): void {
+    try {
+      if (db.inTransaction) sqliteOperation('rollback', () => db.exec('ROLLBACK'))
+    } catch (error) {
+      // Discard a native handle that cannot be reset. Every pool sharing the
+      // handle must stop using it, even if another pool still holds a reference.
+      try {
+        sqliteOperation('close', opened.closeDatabase)
+      } catch (closeError) {
+        throw new AggregateError([error, closeError], 'SQLite rollback and close failed.', {
+          cause: closeError,
+        })
+      }
+      throw error
+    }
+  }
 
   /**
    * Runs one statement against the shared connection. Does NOT acquire the
@@ -215,52 +256,75 @@ export const createPool = (config?: SqliteConfig): DatabasePool => {
       values?: unknown[],
     ): Promise<QueryResult<T>> {
       const active = getActiveTransaction()
-      if (active && ownTransactions.has(active)) return active.query<T>(text, values)
+      if (active && queue.transactions.has(active)) return active.query<T>(text, values)
       // Acquire the queue for this ONE statement — if a transaction is
       // currently open, this waits until it commits/rolls back instead of
       // running INSIDE it (see `OperationQueue`).
-      const release = await queue.acquire()
+      const release = await acquire()
       try {
-        return runStatement<T>(text, values)
+        const result = runStatement<T>(text, values)
+        if (db.inTransaction) {
+          rollbackOpenTransaction()
+          throw new Error('Use pool.connect() or withTransaction() to open a SQLite transaction.')
+        }
+        return result
       } finally {
         release()
       }
     },
 
     async connect(): Promise<DatabaseConnection> {
-      // SQLite is single-connection — return a wrapper around the same db
+      assertOutsideTransaction()
+      const unlock = await acquire()
+      let released = false
       return {
         async query<T = Record<string, unknown>>(
           text: string,
           values?: unknown[],
         ): Promise<QueryResult<T>> {
-          return pool.query<T>(text, values)
+          if (released) throw new Error('SQLite connection has been released.')
+          return runStatement<T>(text, values)
         },
         release() {
-          // No-op for SQLite — no pool to release to
+          if (released) return
+          released = true
+          try {
+            rollbackOpenTransaction()
+          } finally {
+            unlock()
+          }
         },
       }
     },
 
     async transaction(): Promise<DatabaseTransaction> {
+      assertOutsideTransaction()
       // Hold the queue for the WHOLE transaction lifetime (BEGIN → … →
       // COMMIT/ROLLBACK) — a concurrent transaction() or plain query() call
       // queues behind this one instead of racing BEGIN or running inside it.
-      const release = await queue.acquire()
-      let released = false
-      const releaseOnce = (): void => {
-        if (!released) {
-          released = true
-          release()
-        }
-      }
+      const release = await acquire()
       try {
-        db.exec('BEGIN')
+        sqliteOperation('begin', () => db.exec('BEGIN'))
       } catch (error) {
-        releaseOnce()
+        release()
         throw error
       }
 
+      let finished = false
+      const assertActive = (): void => {
+        if (finished || !db.inTransaction)
+          throw new Error('SQLite transaction is no longer active.')
+      }
+      const rollback = (): void => {
+        if (finished) return
+        finished = true
+        try {
+          // A constraint's ON CONFLICT ROLLBACK can already have ended it.
+          rollbackOpenTransaction()
+        } finally {
+          release()
+        }
+      }
       const conn: DatabaseTransaction = {
         async query<T = Record<string, unknown>>(
           text: string,
@@ -268,33 +332,53 @@ export const createPool = (config?: SqliteConfig): DatabasePool => {
         ): Promise<QueryResult<T>> {
           // Already holds the queue slot acquired above — call the shared
           // executor directly, do NOT re-acquire (that would deadlock).
+          assertActive()
           return runStatement<T>(text, values)
         },
-        release() {
-          // No-op
-        },
+        release: rollback,
         async commit() {
+          if (finished) throw new Error('SQLite transaction is no longer active.')
           try {
-            db.exec('COMMIT')
-          } finally {
-            releaseOnce()
+            assertActive()
+            sqliteOperation('commit', () => db.exec('COMMIT'))
+          } catch (error) {
+            // A deferred FK constraint can fail COMMIT and leave the
+            // transaction open. Roll it back before unblocking the pool.
+            try {
+              rollback()
+            } catch (cleanupError) {
+              throw new AggregateError(
+                [error, cleanupError],
+                'SQLite commit and rollback failed.',
+                {
+                  cause: cleanupError,
+                },
+              )
+            }
+            throw error
           }
+          finished = true
+          release()
         },
         async rollback() {
-          try {
-            db.exec('ROLLBACK')
-          } finally {
-            releaseOnce()
-          }
+          rollback()
         },
       }
-      ownTransactions.add(conn)
+      queue.transactions.add(conn)
       return conn
     },
 
     async end() {
-      opened.closeDatabase()
-      logger.debug('SQLite database closed')
+      assertOutsideTransaction()
+      ending ??= queue.acquire(0).then((release) => {
+        try {
+          if (--queue.pools === 0 && db.open) sqliteOperation('close', opened.closeDatabase)
+          logger.debug('SQLite pool ended')
+        } finally {
+          release()
+        }
+      })
+      return ending
     },
 
     stats() {

@@ -59,7 +59,8 @@
     "node": ">=22"
   },
   "dependencies": {
-    "@duckdb/node-api": "2.0.0-r.1"
+    "@duckdb/node-api": "2.0.0-r.1",
+    "@molecule/api-analytics": "1.1.2"
   },
   "devDependencies": {
     "@molecule/api-bond": "1.0.5",

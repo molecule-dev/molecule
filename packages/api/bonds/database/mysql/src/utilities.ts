@@ -7,7 +7,7 @@
 import type { SqlCompatibilityIssue, SqlFeature } from '@molecule/api-database/sql-compatibility.js'
 
 import { sqlCapabilities } from './capabilities.js'
-import { findUniquePartialIndex } from './sql-dialect.js'
+import { findUniquePartialIndex, mapSql, maskSql, type MysqlSyntax } from './sql-dialect.js'
 
 /**
  * The error this bond's translator throws when a migration needs a construct
@@ -40,9 +40,8 @@ export class UnsupportedSqlFeatureError extends Error {
   }
 }
 
-/** The `$N` placeholders a statement names, as numbers, in the order they appear. */
-const namedPlaceholderIndexes = (text: string): number[] =>
-  [...text.matchAll(/\$(\d+)/g)].map((match) => parseInt(match[1], 10))
+/** Active numbered placeholders, excluding the dollar sign inside an identifier. */
+const namedPlaceholder = /(?<![\p{L}\p{N}_$])\$(\d+)/gu
 
 /**
  * Convert PostgreSQL-style positional placeholders ($1, $2, ...) to MySQL-style (?) placeholders.
@@ -68,18 +67,39 @@ const namedPlaceholderIndexes = (text: string): number[] =>
  */
 export const convertPlaceholders = (
   text: string,
-  values?: unknown[],
+  values: unknown[] = [],
+  escapeIdentifier?: (identifier: string) => string,
+  syntax?: MysqlSyntax,
 ): { text: string; values: unknown[] } => {
-  if (!values || values.length === 0) {
-    return { text: text.replace(/\$(\d+)/g, '?'), values: [] }
-  }
-
+  const mask = maskSql(text, true, syntax)
+  const matches = [...mask.matchAll(namedPlaceholder)]
   // SQL that already uses `?` placeholders (the store builds queries that way)
   // maps values 1:1 — pass them through. SQL with neither placeholder style
   // drops the (unused) values to avoid "too many parameters".
-  if (!/\$\d+/.test(text)) {
-    return { text, values: text.includes('?') ? values : [] }
+  if (!matches.length) {
+    // mysql2's text protocol also accepts ?? identifier markers. Quote these
+    // with its own escaper before handing value markers to the prepared statement.
+    if (escapeIdentifier && mask.includes('??')) {
+      let converted = ''
+      let offset = 0
+      let position = 0
+      const params: unknown[] = []
+      for (const match of mask.matchAll(/\?\??/g)) {
+        const value = values[position++]
+        if (position > values.length) throw new Error('Missing MySQL placeholder value')
+        converted += text.slice(offset, match.index)
+        if (match[0] === '??') converted += escapeIdentifier(String(coerceMysqlParam(value)))
+        else {
+          converted += '?'
+          params.push(value)
+        }
+        offset = match.index + match[0].length
+      }
+      return { text: converted + text.slice(offset), values: params }
+    }
+    return { text, values: mask.includes('?') ? values : [] }
   }
+  if (mask.includes('?')) throw new Error('Use either $N or ? placeholders in one SQL statement')
 
   // The bound list was built from the placeholders the SQL NAMES and never checked
   // against the values it was GIVEN, so a value with no `$N` was dropped in silence
@@ -88,7 +108,7 @@ export const convertPlaceholders = (
   // A `$N` no value can fill: `N > values.length` (no such entry was supplied)
   // or `N < 1` (placeholders are $1-based, so `values[-1]` is undefined). Both
   // used to bind NULL — `undefined` — in silence.
-  const named = namedPlaceholderIndexes(text)
+  const named = matches.map((match) => Number(match[1]))
   const unbound = [...new Set(named.filter((index) => index < 1 || index > values.length))].sort(
     (a, b) => a - b,
   )
@@ -114,14 +134,13 @@ export const convertPlaceholders = (
     )
   }
 
-  const reorderedValues: unknown[] = []
-  const convertedText = text.replace(/\$(\d+)/g, (_, num) => {
-    const index = parseInt(num, 10) - 1
-    reorderedValues.push(values[index])
-    return '?'
-  })
-
-  return { text: convertedText, values: reorderedValues }
+  let converted = ''
+  let offset = 0
+  for (const match of matches) {
+    converted += text.slice(offset, match.index) + '?'
+    offset = match.index + match[0].length
+  }
+  return { text: converted + text.slice(offset), values: named.map((index) => values[index - 1]) }
 }
 
 /** Safe index-prefix length for utf8mb4 (191*4=764 bytes; ≤4 cols stay < the 3072-byte key limit). */
@@ -214,30 +233,47 @@ export const translateDdlToMysql = (sql: string, options: TranslateDdlOptions = 
     }
   }
 
-  let s = sql
-    .replace(/::[a-z_]+/gi, '')
-    .replace(/\bADD\s+COLUMN\s+IF\s+NOT\s+EXISTS\b/gi, 'ADD COLUMN')
-    .replace(
-      /\bCREATE\s+(UNIQUE\s+)?INDEX\s+IF\s+NOT\s+EXISTS\b/gi,
-      (_m, u) => `CREATE ${u ? 'UNIQUE ' : ''}INDEX`,
-    )
-    .replace(/\s+USING\s+(gin|btree|hash|gist)\b/gi, '')
-    .replace(/\bUUID\b/gi, 'CHAR(36)')
-    // gen_random_uuid() → (UUID()) AFTER the UUID→CHAR(36) pass, so the introduced
-    // UUID() isn't itself rewritten to CHAR(36)(). MySQL 8.0.13+ allows (UUID()) as
-    // an expression default. Must TRANSLATE, not strip: a custom handler using the
-    // bare create('t', {…}) (no explicit id — the documented pattern) relies on the
-    // column default; stripping left `id … NOT NULL` with no default → every such
-    // insert hit `Field 'id' doesn't have a default value` / NOT NULL. Resource
-    // handlers pass an explicit id that overrides it, so they were unaffected.
-    .replace(/DEFAULT\s+gen_random_uuid\(\)/gi, 'DEFAULT (UUID())')
-    .replace(/\bTIMESTAMPTZ\b/gi, 'TIMESTAMP')
-    .replace(/\bJSONB\b/gi, 'JSON')
-    .replace(/\bDEFAULT\s+(CURRENT_DATE|CURRENT_TIME)\b/gi, 'DEFAULT ($1)')
-    .replace(
-      /(\b(?:JSON|TEXT|BLOB|LONGTEXT|MEDIUMTEXT)\b[^,\n]*?\bDEFAULT\s+)('(?:[^']|'')*')/gi,
-      '$1($2)',
-    )
+  const translateCode = (code: string): string =>
+    code
+      .replace(
+        /::\s*(?:[\p{L}_][\p{L}\p{N}_$]*\.)*[\p{L}_][\p{L}\p{N}_$]*(?:\s*\(\s*\d+(?:\s*,\s*\d+)?\s*\))?(?:\s*\[\s*\])*/gu,
+        '',
+      )
+      .replace(/\bADD\s+COLUMN\s+IF\s+NOT\s+EXISTS\b/gi, 'ADD COLUMN')
+      .replace(
+        /\bCREATE\s+(UNIQUE\s+)?INDEX\s+IF\s+NOT\s+EXISTS\b/gi,
+        (_m, u) => `CREATE ${u ? 'UNIQUE ' : ''}INDEX`,
+      )
+      .replace(/\s+USING\s+(gin|btree|hash|gist)\b/gi, '')
+      .replace(/\bUUID\b/gi, 'CHAR(36)')
+      // gen_random_uuid() → (UUID()) AFTER the UUID→CHAR(36) pass, so the introduced
+      // UUID() isn't itself rewritten to CHAR(36)(). MySQL 8.0.13+ allows (UUID()) as
+      // an expression default. Must TRANSLATE, not strip: a custom handler using the
+      // bare create('t', {…}) (no explicit id — the documented pattern) relies on the
+      // column default; stripping left `id … NOT NULL` with no default → every such
+      // insert hit `Field 'id' doesn't have a default value` / NOT NULL. Resource
+      // handlers pass an explicit id that overrides it, so they were unaffected.
+      .replace(/DEFAULT\s+gen_random_uuid\(\)/gi, 'DEFAULT (UUID())')
+      .replace(/\bTIMESTAMPTZ\b/gi, 'TIMESTAMP')
+      .replace(/\bJSONB\b/gi, 'JSON')
+      .replace(/\bDEFAULT\s+(CURRENT_DATE|CURRENT_TIME)\b/gi, 'DEFAULT ($1)')
+
+  // Keep the structural pass away from literal/comment contents. Retain the
+  // quotes so a TEXT DEFAULT still receives MySQL's required parentheses.
+  let marker = '__mol_ddl_'
+  while (sql.includes(marker)) marker += '_'
+  const spans: string[] = []
+  let s = mapSql(sql, translateCode, (span) => {
+    if (/^"[-\w]+"$/.test(span) || /^`[-\w]+`$/.test(span)) return span
+    const quote = span[0]
+    if ((quote === "'" || quote === '"' || quote === '`') && span.endsWith(quote)) {
+      return quote + marker + (spans.push(span.slice(1, -1)) - 1) + '_' + quote
+    }
+    return marker + (spans.push(span) - 1) + '_'
+  }).replace(
+    /(\b(?:JSON|TEXT|BLOB|LONGTEXT|MEDIUMTEXT)\b[^,\n]*?\bDEFAULT\s+)('(?:[^']|'')*')/gi,
+    '$1($2)',
+  )
 
   const tableTypes: Record<string, Record<string, string>> = {}
   s = s.replace(
@@ -303,7 +339,10 @@ export const translateDdlToMysql = (sql: string, options: TranslateDdlOptions = 
       return `CREATE ${uniq ? 'UNIQUE ' : ''}INDEX "${idx}" ON "${tbl}" (${fixed});`
     },
   )
-  return s
+  return s.replace(
+    new RegExp(marker + '(\\d+)_', 'g'),
+    (_match, index: string) => spans[Number(index)],
+  )
 }
 
 /**
@@ -315,10 +354,21 @@ export const translateDdlToMysql = (sql: string, options: TranslateDdlOptions = 
  * @param value - The value to bind.
  * @returns A mysql2-bindable value.
  */
-export const coerceMysqlParam = (value: unknown): unknown => {
-  if (value === undefined) return null
-  if (value === null || typeof value !== 'object') return value
-  if (value instanceof Date || value instanceof Uint8Array) return value
+export const coerceMysqlParam = (
+  value: unknown,
+): string | number | boolean | bigint | Date | Buffer | null => {
+  if (value == null) return null
+  if (
+    typeof value === 'string' ||
+    typeof value === 'number' ||
+    typeof value === 'boolean' ||
+    typeof value === 'bigint' ||
+    value instanceof Date
+  )
+    return value
+  if (value instanceof Uint8Array)
+    return Buffer.from(value.buffer, value.byteOffset, value.byteLength)
+  if (typeof value !== 'object') throw new TypeError('Unsupported MySQL parameter type')
   return JSON.stringify(value)
 }
 

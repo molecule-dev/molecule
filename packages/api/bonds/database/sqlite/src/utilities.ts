@@ -4,9 +4,7 @@
  * @module
  */
 
-/** The `$N` placeholders a statement names, as numbers, in the order they appear. */
-const namedPlaceholderIndexes = (text: string): number[] =>
-  [...text.matchAll(/\$(\d+)/g)].map((match) => parseInt(match[1], 10))
+import { rewriteSqlCode } from './sql-code.js'
 
 /**
  * Convert PostgreSQL-style positional placeholders ($1, $2, ...) to SQLite-style (?) placeholders.
@@ -31,17 +29,27 @@ export const convertPlaceholders = (
   text: string,
   values?: unknown[],
 ): { text: string; values: unknown[] } => {
-  if (!values || values.length === 0) {
-    return { text: text.replace(/\$(\d+)/g, '?'), values: [] }
-  }
+  const named: number[] = []
+  let hasQuestionMark = false
+  const convertedText = rewriteSqlCode(text, (code) => {
+    hasQuestionMark ||= code.includes('?')
+    return code.replace(/(?<![\w$\u0080-\uFFFF])\$(\d+)/g, (_, num: string) => {
+      named.push(Number(num))
+      return '?'
+    })
+  })
+
+  if (named.length && hasQuestionMark)
+    throw new Error('Use either $N or ? placeholders in one statement.')
+  if (!values?.length) return { text: convertedText, values: [] }
 
   // SQL that has no $N but uses `?` placeholders (the store builds queries that
   // way) maps values 1:1 — pass them through. Without this, `?`-style queries
   // with values lost every value (the $N replace never fired), so `stmt.run()`
   // got zero params → "Too few parameter values were provided". SQL with neither
   // placeholder style drops the (unused) values to avoid "too many parameters".
-  if (!/\$\d+/.test(text)) {
-    return { text, values: text.includes('?') ? values : [] }
+  if (named.length === 0) {
+    return { text, values: hasQuestionMark ? values : [] }
   }
 
   // The bound list used to be built from the placeholders the SQL NAMES and never
@@ -55,7 +63,6 @@ export const convertPlaceholders = (
   // A `$N` no value can fill: `N > values.length` (no such entry was supplied)
   // or `N < 1` (placeholders are $1-based, so `values[-1]` is undefined). Both
   // used to bind NULL — `undefined` — in silence.
-  const named = namedPlaceholderIndexes(text)
   const unbound = [...new Set(named.filter((index) => index < 1 || index > values.length))].sort(
     (a, b) => a - b,
   )
@@ -72,7 +79,7 @@ export const convertPlaceholders = (
   // Values the SQL names no placeholder for: they used to be dropped in silence.
   // `maxIndex` is the number of values the statement needs, which is what the
   // Postgres bind error reports as `requires`.
-  const maxIndex = Math.max(...named)
+  const maxIndex = named.reduce((max, index) => Math.max(max, index), 0)
   if (values.length > maxIndex) {
     const unused = Array.from({ length: values.length - maxIndex }, (_, i) => maxIndex + i + 1)
     const list = unused.map((position) => `value ${position}`).join(', ')
@@ -81,14 +88,7 @@ export const convertPlaceholders = (
     )
   }
 
-  const reorderedValues: unknown[] = []
-  const convertedText = text.replace(/\$(\d+)/g, (_, num) => {
-    const index = parseInt(num, 10) - 1
-    reorderedValues.push(values[index])
-    return '?'
-  })
-
-  return { text: convertedText, values: reorderedValues }
+  return { text: convertedText, values: named.map((index) => values[index - 1]) }
 }
 
 /**
@@ -153,14 +153,19 @@ const SQLITE_ISO_NOW = `(strftime('%Y-%m-%dT%H:%M:%fZ','now'))`
  * @returns SQLite-compatible SQL.
  */
 export const translateDdlToSqlite = (sql: string): string =>
-  sql
-    .replace(/DEFAULT\s+gen_random_uuid\(\)/gi, 'DEFAULT (lower(hex(randomblob(16))))')
-    .replace(/\bnow\(\)/gi, SQLITE_ISO_NOW)
-    .replace(/DEFAULT\s+current_timestamp\b/gi, `DEFAULT ${SQLITE_ISO_NOW}`)
-    .replace(/::[a-z_]+/gi, '')
-    .replace(/\s+USING\s+(gin|btree|hash|gist)\b/gi, '')
-    .replace(/\bADD\s+COLUMN\s+IF\s+NOT\s+EXISTS\b/gi, 'ADD COLUMN')
-    .replace(/\bDROP\s+COLUMN\s+IF\s+EXISTS\b/gi, 'DROP COLUMN')
+  rewriteSqlCode(sql, (code) =>
+    code
+      .replace(/DEFAULT\s+gen_random_uuid\(\)/gi, 'DEFAULT (lower(hex(randomblob(16))))')
+      .replace(/\bnow\(\)/gi, SQLITE_ISO_NOW)
+      .replace(/DEFAULT\s+current_timestamp\b/gi, `DEFAULT ${SQLITE_ISO_NOW}`)
+      .replace(
+        /::\s*(?:[a-z_][\w$]*\.)*[a-z_][\w$]*(?:\s+(?:precision|varying)\b)?(?:\s*\(\s*\d+(?:\s*,\s*\d+)?\s*\))?(?:\s+(?:with|without)\s+time\s+zone\b)?(?:\s*\[\])*/gi,
+        '',
+      )
+      .replace(/\s+USING\s+(gin|btree|hash|gist)\b/gi, '')
+      .replace(/\bADD\s+COLUMN\s+IF\s+NOT\s+EXISTS\b/gi, 'ADD COLUMN')
+      .replace(/\bDROP\s+COLUMN\s+IF\s+EXISTS\b/gi, 'DROP COLUMN'),
+  )
 
 /**
  * Coerce a JS value into something better-sqlite3 can bind. better-sqlite3 only

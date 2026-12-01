@@ -44,6 +44,7 @@
     "@molecule/api-database-duckdb": "1.1.4"
   },
   "devDependencies": {
+    "@molecule/api-analytics": "1.1.2",
     "@molecule/api-bond": "1.0.5",
     "@molecule/api-database": "1.2.2",
     "@molecule/api-database-duckdb": "1.1.4",

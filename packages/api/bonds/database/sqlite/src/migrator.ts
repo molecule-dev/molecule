@@ -22,6 +22,8 @@ import './secrets.js'
 import type Database from 'better-sqlite3'
 
 import { configuredDatabasePath, openDatabase } from './connection.js'
+import { maskSql, rewriteSqlCode } from './sql-code.js'
+import { reportSqliteFailure, sqliteOperation } from './telemetry.js'
 import { translateDdlToSqlite } from './utilities.js'
 
 /**
@@ -37,7 +39,10 @@ import { translateDdlToSqlite } from './utilities.js'
  */
 function isIdempotencyError(err: unknown): boolean {
   const msg = err instanceof Error ? err.message : String(err)
-  return /already exists/i.test(msg) || /duplicate column name/i.test(msg)
+  return (
+    /^(?:table|index|trigger|view) .+ already exists$/i.test(msg) ||
+    /^duplicate column name: /i.test(msg)
+  )
 }
 
 /**
@@ -52,32 +57,35 @@ function declaredTables(
 ): { table: string; columns: { name: string; definition: string }[] }[] {
   const out: { table: string; columns: { name: string; definition: string }[] }[] = []
   const head = /CREATE\s+TABLE\s+IF\s+NOT\s+EXISTS\s+["`]?([A-Za-z_][A-Za-z0-9_]*)["`]?\s*\(/gi
-  for (let m = head.exec(sql); m; m = head.exec(sql)) {
+  const mask = maskSql(sql, true)
+  for (let m = head.exec(mask); m; m = head.exec(mask)) {
     // The body runs to the parenthesis that closes the one after the name.
     let depth = 1
     let i = head.lastIndex
     const start = i
     for (; i < sql.length && depth > 0; i++) {
-      if (sql[i] === '(') depth++
-      else if (sql[i] === ')') depth--
+      if (mask[i] === '(') depth++
+      else if (mask[i] === ')') depth--
     }
     // Comments out first: a comma inside `-- …` made a phantom column (flash-m39 `articles.and`).
-    const body = sql
-      .slice(start, i - 1)
-      .replace(/--[^\n]*/g, '')
-      .replace(/\/\*[\s\S]*?\*\//g, '')
+    const body = rewriteSqlCode(
+      sql.slice(start, i - 1),
+      (code) => code,
+      (span) => (span.startsWith('--') || span.startsWith('/*') ? ' '.repeat(span.length) : span),
+    )
     const parts: string[] = []
     let level = 0
-    let current = ''
-    for (const ch of body) {
+    let partStart = 0
+    for (let offset = 0; offset < body.length; offset++) {
+      const ch = mask[start + offset]
       if (ch === '(') level++
       if (ch === ')') level--
       if (ch === ',' && level === 0) {
-        parts.push(current)
-        current = ''
-      } else current += ch
+        parts.push(body.slice(partStart, offset))
+        partStart = offset + 1
+      }
     }
-    parts.push(current)
+    parts.push(body.slice(partStart))
     const columns = parts
       .map((p) => p.trim())
       .filter((p) => p && !/^(CONSTRAINT|PRIMARY\s+KEY|UNIQUE|FOREIGN\s+KEY|CHECK)\b/i.test(p))
@@ -97,33 +105,21 @@ const ADD_COLUMN_IF_NOT_EXISTS =
  * with the span each occupies in the text.
  *
  * @param sql - The migration file as written (Postgres dialect).
+ * @param pattern - The conditional ALTER statement to locate.
  * @returns One entry per statement.
  */
-function addColumnSpans(
+function conditionalColumnSpans(
   sql: string,
+  pattern: RegExp,
 ): { table: string; column: string; from: number; to: number }[] {
   const out: { table: string; column: string; from: number; to: number }[] = []
-  ADD_COLUMN_IF_NOT_EXISTS.lastIndex = 0
-  for (let m = ADD_COLUMN_IF_NOT_EXISTS.exec(sql); m; m = ADD_COLUMN_IF_NOT_EXISTS.exec(sql)) {
-    // The statement runs to its first `;` outside a string and outside parens
-    // (a `DEFAULT (…)` may hold one). No terminator means the file's end.
-    let depth = 0
-    let quote = ''
-    let i = m.index + m[0].length
-    for (; i < sql.length; i++) {
-      const ch = sql[i]
-      if (quote) {
-        if (ch === quote) quote = ''
-        continue
-      }
-      if (ch === "'" || ch === '"' || ch === '`') quote = ch
-      else if (ch === '(') depth++
-      else if (ch === ')') depth--
-      else if (ch === ';' && depth === 0) break
-    }
-    const to = i < sql.length ? i + 1 : sql.length
+  const mask = maskSql(sql, true)
+  pattern.lastIndex = 0
+  for (let m = pattern.exec(mask); m; m = pattern.exec(mask)) {
+    const semicolon = mask.indexOf(';', pattern.lastIndex)
+    const to = semicolon < 0 ? sql.length : semicolon + 1
     out.push({ table: m[1], column: m[2], from: m.index, to })
-    ADD_COLUMN_IF_NOT_EXISTS.lastIndex = to
+    pattern.lastIndex = to
   }
   return out
 }
@@ -152,7 +148,7 @@ function dropSatisfiedAddColumns(db: Database.Database, sql: string): string {
     declaredTables(sql).flatMap((t) => t.columns.map((c) => `${t.table}.${c.name}`.toLowerCase())),
   )
   let out = sql
-  for (const span of addColumnSpans(sql).reverse()) {
+  for (const span of conditionalColumnSpans(sql, ADD_COLUMN_IF_NOT_EXISTS).reverse()) {
     const key = `${span.table}.${span.column}`.toLowerCase()
     const existing = db.prepare('SELECT name FROM pragma_table_info(?)').all(span.table) as {
       name: string
@@ -168,43 +164,6 @@ function dropSatisfiedAddColumns(db: Database.Database, sql: string): string {
 /** The head of an `ALTER TABLE … DROP COLUMN IF EXISTS …` statement. */
 const DROP_COLUMN_IF_EXISTS =
   /ALTER\s+TABLE\s+["`]?([A-Za-z_][A-Za-z0-9_]*)["`]?\s+DROP\s+COLUMN\s+IF\s+EXISTS\s+["`]?([A-Za-z_][A-Za-z0-9_]*)["`]?/gi
-
-/**
- * The `ALTER TABLE … DROP COLUMN IF EXISTS …;` statements in a setup file, with
- * the span each occupies in the text — the same span reader as
- * {@link addColumnSpans}, so both honor one quoting/terminator grammar.
- *
- * @param sql - The migration file as written (Postgres dialect).
- * @returns One entry per statement.
- */
-function dropColumnSpans(
-  sql: string,
-): { table: string; column: string; from: number; to: number }[] {
-  const out: { table: string; column: string; from: number; to: number }[] = []
-  DROP_COLUMN_IF_EXISTS.lastIndex = 0
-  for (let m = DROP_COLUMN_IF_EXISTS.exec(sql); m; m = DROP_COLUMN_IF_EXISTS.exec(sql)) {
-    // The statement runs to its first `;` outside a string and outside parens.
-    // No terminator means the file's end.
-    let depth = 0
-    let quote = ''
-    let i = m.index + m[0].length
-    for (; i < sql.length; i++) {
-      const ch = sql[i]
-      if (quote) {
-        if (ch === quote) quote = ''
-        continue
-      }
-      if (ch === "'" || ch === '"' || ch === '`') quote = ch
-      else if (ch === '(') depth++
-      else if (ch === ')') depth--
-      else if (ch === ';' && depth === 0) break
-    }
-    const to = i < sql.length ? i + 1 : sql.length
-    out.push({ table: m[1], column: m[2], from: m.index, to })
-    DROP_COLUMN_IF_EXISTS.lastIndex = to
-  }
-  return out
-}
 
 /**
  * Remove the `DROP COLUMN IF EXISTS` statements the database already satisfies —
@@ -239,7 +198,7 @@ function dropSatisfiedDropColumns(db: Database.Database, sql: string): string {
     ]),
   )
   let out = sql
-  for (const span of dropColumnSpans(sql).reverse()) {
+  for (const span of conditionalColumnSpans(sql, DROP_COLUMN_IF_EXISTS).reverse()) {
     const existing = db.prepare('SELECT name FROM pragma_table_info(?)').all(span.table) as {
       name: string
     }[]
@@ -354,6 +313,7 @@ function addMissingColumns(
         db.exec(`ALTER TABLE "${table}" ADD COLUMN ${column.definition}`)
         console.log(`+ ${file}: added column ${table}.${column.name}`)
       } catch (err) {
+        reportSqliteFailure('reconcileColumn', err)
         const msg = err instanceof Error ? err.message : String(err)
         console.warn(
           `⚠ ${file}: ${table}.${column.name} is in the migration but not in the database, and SQLite cannot add it in place (${msg}); ` +
@@ -366,6 +326,47 @@ function addMissingColumns(
 
 /** The table that records which migration files have run. */
 export const MIGRATION_LEDGER = '_molecule_migrations'
+
+/** Separate one explicit BEGIN/COMMIT wrapper so the ledger is committed with its file. */
+function migrationTransaction(sql: string): { begin: string; body: string } {
+  const mask = maskSql(sql)
+  let inTrigger = false
+  let sawStatement = false
+  let begin = 'BEGIN'
+  let from = 0
+  let to = sql.length
+  for (const match of mask.matchAll(/[^;]+;?/g)) {
+    const command = match[0].replace(/;$/, '').trim()
+    if (!command) continue
+    // A trigger program contains semicolon-delimited statements, then its
+    // own END. SQLite's CASE ... END never starts a statement with END.
+    if (inTrigger) {
+      if (/^END$/i.test(command)) inTrigger = false
+      continue
+    }
+    if (to < sql.length) throw new Error('A migration must commit only at the end of the file.')
+    if (/^CREATE\s+(?:(?:TEMP|TEMPORARY)\s+)?TRIGGER\b/i.test(command)) {
+      inTrigger = true
+    } else if (/^BEGIN\b/i.test(command)) {
+      if (
+        sawStatement ||
+        !/^BEGIN(?:\s+(?:DEFERRED|IMMEDIATE|EXCLUSIVE))?(?:\s+TRANSACTION)?$/i.test(command)
+      ) {
+        throw new Error('A migration may use one outer BEGIN/COMMIT transaction.')
+      }
+      begin = command
+      from = match.index + match[0].length
+    } else if (/^(?:COMMIT|END|ROLLBACK(?!\s+(?:TRANSACTION\s+)?TO\b))\b/i.test(command)) {
+      if (!from || !/^(?:COMMIT|END)(?:\s+TRANSACTION)?$/i.test(command)) {
+        throw new Error('A migration may use one outer BEGIN/COMMIT transaction.')
+      }
+      to = match.index
+    }
+    sawStatement = true
+  }
+  if (from && to === sql.length) throw new Error('Migration ended with an open SQLite transaction.')
+  return { begin, body: sql.slice(from, to) }
+}
 
 /**
  * Opens the ledger: the files already applied, and whether the table is new on a
@@ -492,9 +493,10 @@ export function createMigrator(
   const namespace = options.namespace ?? ''
   return async function runMigrations(): Promise<void> {
     // SQLite creates the file on open; an in-memory SQLITE_PATH is the pool's own connection.
-    const opened = openDatabase(configuredDatabasePath(), true)
+    const opened = sqliteOperation('connect', () => openDatabase(configuredDatabasePath(), true))
     const db = opened.db
     try {
+      if (db.inTransaction) throw new Error('Run SQLite migrations outside an open transaction.')
       const sqlFiles = existsSync(migrationsDir)
         ? readdirSync(migrationsDir)
             .filter((file) => file.endsWith('.sql'))
@@ -506,7 +508,7 @@ export function createMigrator(
         return
       }
 
-      const failures: { file: string; message: string }[] = []
+      const failures: { file: string; message: string; error: unknown }[] = []
       const { applied, adopting } = openLedger(db)
       // Read once: column reconciliation is limited to the file that CREATES a table,
       // so every file's declarations are needed before the first one is applied.
@@ -539,20 +541,18 @@ export function createMigrator(
           addMissingColumns(db, sql, file, owners)
           continue
         }
-        // In a transaction, so a file that fails applies none of its statements: a
-        // half-applied file made its fixed version fail on its own first statement
-        // (X1 flash-m40). A file that manages its own transaction runs as written.
-        const wrap = !db.inTransaction && !/^\s*(?:BEGIN|COMMIT|END|ROLLBACK)\b/im.test(sql)
         try {
-          if (wrap) db.exec('BEGIN')
+          const transaction = migrationTransaction(sql)
+          db.exec(transaction.begin)
           // exec() (not prepare/run) so a file with multiple statements applies.
-          db.exec(sql)
+          db.exec(transaction.body)
           record(db, key, namespace)
-          if (wrap) db.exec('COMMIT')
+          db.exec('COMMIT')
           console.log(`✓ ${file}`)
           addMissingColumns(db, sql, file, owners)
         } catch (err) {
-          if (wrap && db.inTransaction) db.exec('ROLLBACK')
+          reportSqliteFailure('migrate', err)
+          if (db.inTransaction) sqliteOperation('rollback', () => db.exec('ROLLBACK'))
           const msg = err instanceof Error ? err.message : String(err)
           if (isIdempotencyError(err)) {
             if (adopting) {
@@ -574,13 +574,14 @@ export function createMigrator(
             // the failure resurfaces later, far from the real cause. Collect it
             // and keep going so ONE boot log reports every broken file at once.
             console.error(`✗ ${file}: ${msg}`)
-            failures.push({ file, message: msg })
+            failures.push({ file, message: msg, error: err })
           }
         }
       }
 
       if (failures.length > 0) {
-        throw new Error(
+        throw new AggregateError(
+          failures.map((failure) => failure.error),
           `Migrations failed — ${failures.length} file(s) had non-idempotency errors; ` +
             `the app would boot with a missing/partial schema:\n` +
             failures.map((f) => `  - ${f.file}: ${f.message}`).join('\n'),
@@ -589,8 +590,11 @@ export function createMigrator(
 
       if (skipped > 0) console.log(`· ${skipped} migration file(s) already applied`)
       console.log('Migrations complete.')
+    } catch (error) {
+      if (!(error instanceof AggregateError)) reportSqliteFailure('migrate', error)
+      throw error
     } finally {
-      opened.release()
+      sqliteOperation('close', opened.release)
     }
   }
 }

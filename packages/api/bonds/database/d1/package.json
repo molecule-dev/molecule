@@ -43,6 +43,7 @@
     "@molecule/api-database": "^1.2.0"
   },
   "dependencies": {
+    "@molecule/api-analytics": "1.1.2",
     "@molecule/api-database-sqlite": "1.4.4"
   }
 }

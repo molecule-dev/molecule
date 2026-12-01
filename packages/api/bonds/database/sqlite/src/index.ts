@@ -17,7 +17,7 @@
  * @remarks
  * Configure via the SQLITE_PATH environment variable (default: ./data/app.db).
  * `SQLITE_PATH=:memory:` is one database for the whole process: the boot migrations and the pool
- * share it, and it is gone when the pool closes.
+ * share it, and it is gone when the last pool closes.
  * WAL mode and foreign key constraints are enabled by default.
  * - **Schema changes are `*.sql` files in the app's `api/migrations/`.** A
  *   scaffolded API applies new files in lexical order each time it starts
@@ -47,13 +47,15 @@
  * - **`pool.query(text, values)` takes Postgres-style `$1, $2` placeholders**
  *   (converted to `?` and reordered) or plain `?` placeholders.
  * - **`pool.transaction()` calls and plain `pool.query()` calls are serialized**
- *   behind an internal FIFO queue (better-sqlite3 has only ONE shared connection
+ *   along with checked-out connections behind an internal FIFO queue (better-sqlite3 has only ONE shared connection
  *   — there is no per-transaction isolation). A `transaction()` holds the queue
  *   for its whole `BEGIN` → … → `COMMIT`/`ROLLBACK` lifetime, so a concurrent
  *   `transaction()` or `query()` call waits its turn instead of racing `BEGIN`
  *   or silently running inside — and being discarded by — someone else's
  *   rollback. Don't hold a transaction open across an `await` on unrelated
  *   work; every other query on this pool queues behind it until it resolves.
+ *   Release a checked-out connection when done. Any unfinished transaction on
+ *   it rolls back before the next caller acquires the connection.
  * - **All-or-nothing writes: `withTransaction(async () => { … })` from
  *   `@molecule/api-database`.** Every call inside it — the CRUD helpers
  *   (`create`, `findMany`, `updateById`, …) and `query()` — joins the one
@@ -133,8 +135,12 @@ export const defaultPoolCreated = (): boolean => _pool !== null
  */
 export const closeDefaultPool = async (): Promise<void> => {
   const current = _pool
-  _pool = null
-  if (current) await current.end()
+  if (!current) return
+  await current.end()
+  if (_pool === current) {
+    _pool = null
+    _store = null
+  }
 }
 
 /**

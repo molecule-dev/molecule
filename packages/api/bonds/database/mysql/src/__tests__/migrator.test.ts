@@ -9,14 +9,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 // multi-statement connection; the driver itself is mocked.
 const { createConnectionMock, adminQuery, adminEnd, migrationQuery, migrationEnd } = vi.hoisted(
   () => {
-    const adminQuery = vi.fn()
-    const adminEnd = vi.fn()
-    const migrationQuery = vi.fn()
-    const migrationEnd = vi.fn()
+    const adminQuery = vi.fn().mockResolvedValue([[], []])
+    const adminEnd = vi.fn().mockResolvedValue(undefined)
+    const migrationQuery = vi.fn().mockResolvedValue([[], []])
+    const migrationEnd = vi.fn().mockResolvedValue(undefined)
     // Stateless (no call counter to reset between tests): the migration
     // connection is the one opened with multipleStatements; the admin/createdb
     // connection is not.
-    const createConnectionMock = vi.fn((cfg?: { multipleStatements?: boolean }) =>
+    const createConnectionMock = vi.fn(async (cfg?: { multipleStatements?: boolean }) =>
       cfg?.multipleStatements
         ? {
             // The ledger's own queries are kept out of migrationQuery, so it sees only
@@ -39,6 +39,12 @@ vi.mock('mysql2/promise', () => ({
   default: { createConnection: createConnectionMock },
   createConnection: createConnectionMock,
 }))
+
+vi.mock(import('@molecule/api-analytics'), async (importOriginal) => ({
+  ...(await importOriginal()),
+  trackBondFailure: vi.fn(),
+}))
+import { trackBondFailure } from '@molecule/api-analytics'
 
 import { createMigrator } from '../migrator.js'
 
@@ -72,7 +78,7 @@ describe('createMigrator (mysql)', () => {
     await createMigrator(migrationsDir)()
 
     // Admin connection (no database) issues CREATE DATABASE IF NOT EXISTS.
-    expect(adminQuery).toHaveBeenCalledWith('CREATE DATABASE IF NOT EXISTS `recipes`')
+    expect(adminQuery).toHaveBeenCalledWith('CREATE DATABASE IF NOT EXISTS ??', ['recipes'])
     expect(adminEnd).toHaveBeenCalled()
     // Migration connection selects the db and enables multi-statement.
     expect(createConnectionMock).toHaveBeenLastCalledWith(
@@ -92,10 +98,32 @@ describe('createMigrator (mysql)', () => {
 
     await createMigrator(migrationsDir)()
 
-    expect(adminQuery).toHaveBeenCalledWith('CREATE DATABASE IF NOT EXISTS `shop`')
+    expect(adminQuery).toHaveBeenCalledWith('CREATE DATABASE IF NOT EXISTS ??', ['shop'])
     expect(createConnectionMock).toHaveBeenCalledWith(
       expect.objectContaining({ host: 'dbhost', port: 3307, user: 'root', database: 'shop' }),
     )
+  })
+
+  it('closes the admin client and reports a handled provisioning failure', async () => {
+    adminQuery.mockRejectedValueOnce(
+      Object.assign(new Error('private value'), { code: 'ER_DBACCESS_DENIED_ERROR' }),
+    )
+    await createMigrator(migrationsDir)()
+    expect(adminEnd).toHaveBeenCalledTimes(1)
+    expect(migrationEnd).toHaveBeenCalledTimes(1)
+    expect(trackBondFailure).toHaveBeenCalledWith({
+      bond: 'database-mysql',
+      operation: 'migrate',
+      error: expect.objectContaining({ name: 'ER_DBACCESS_DENIED_ERROR', message: '' }),
+    })
+  })
+
+  it('preserves the migration error when closing the connection also fails', async () => {
+    const failure = new Error('failed to configure session')
+    migrationQuery.mockRejectedValueOnce(failure)
+    migrationEnd.mockRejectedValueOnce(new Error('socket closed'))
+    await expect(createMigrator(migrationsDir)()).rejects.toBe(failure)
+    expect(trackBondFailure).toHaveBeenCalledWith(expect.objectContaining({ operation: 'end' }))
   })
 
   it('applies migration files in lexical order', async () => {
@@ -108,6 +136,25 @@ describe('createMigrator (mysql)', () => {
     expect(fileCalls).toHaveLength(2)
     expect(fileCalls[0][0]).toContain('CREATE TABLE a')
     expect(fileCalls[1][0]).toContain('CREATE TABLE b')
+  })
+
+  it('keeps ALTER-looking string data in its original statement', async () => {
+    const sql =
+      "INSERT INTO labels VALUES ('ALTER TABLE ghost ADD COLUMN IF NOT EXISTS id INTEGER; ::text');"
+    writeFileSync(join(migrationsDir, 'labels.sql'), sql)
+    await createMigrator(migrationsDir)()
+    expect(migrationQuery).toHaveBeenCalledWith(sql)
+  })
+
+  it('rejects a driver failure even when its message quotes the words already exists', async () => {
+    writeFileSync(join(migrationsDir, 'broken.sql'), 'SELECT 1;')
+    migrationQuery
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([])
+      .mockRejectedValueOnce(
+        Object.assign(new Error("Unknown column 'already exists'"), { code: 'ER_BAD_FIELD_ERROR' }),
+      )
+    await expect(createMigrator(migrationsDir)()).rejects.toThrow(/broken\.sql/)
   })
 
   it('is a no-op (no migration query, no throw) when there are no .sql files', async () => {

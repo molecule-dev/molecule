@@ -7,51 +7,64 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 // Mock pg (the same pattern index.test.ts uses). Real file I/O is kept — the
 // migrator reads .sql files in order and feeds each whole file to
 // client.query(); the driver itself is mocked.
-const { mockClientClass, adminQuery, adminConnect, migrateQuery, migrateConnect, migrateEnd } =
-  vi.hoisted(() => {
-    const adminQuery = vi.fn().mockResolvedValue({ rows: [] })
-    const adminConnect = vi.fn().mockResolvedValue(undefined)
-    const adminEnd = vi.fn().mockResolvedValue(undefined)
-    const migrateQuery = vi.fn().mockResolvedValue({ rows: [] })
-    const migrateConnect = vi.fn().mockResolvedValue(undefined)
-    const migrateEnd = vi.fn().mockResolvedValue(undefined)
+const {
+  mockClientClass,
+  adminQuery,
+  adminConnect,
+  adminEnd,
+  migrateQuery,
+  migrateConnect,
+  migrateEnd,
+} = vi.hoisted(() => {
+  const adminQuery = vi.fn().mockResolvedValue({ rows: [] })
+  const adminConnect = vi.fn().mockResolvedValue(undefined)
+  const adminEnd = vi.fn().mockResolvedValue(undefined)
+  const migrateQuery = vi.fn().mockResolvedValue({ rows: [] })
+  const migrateConnect = vi.fn().mockResolvedValue(undefined)
+  const migrateEnd = vi.fn().mockResolvedValue(undefined)
 
-    // Two connection strings are opened per run: the admin client (against
-    // the 'postgres' maintenance db) and the migration client (against the
-    // target db). Distinguish by the connectionString's pathname.
-    const mockClientClass = vi.fn(function (opts?: { connectionString?: string }) {
-      const isAdmin = opts?.connectionString?.endsWith('/postgres')
-      return isAdmin
-        ? { query: adminQuery, connect: adminConnect, end: adminEnd }
-        : {
-            // The ledger's own queries are kept out of migrateQuery, so it sees only
-            // migration files (the ledger runs against a real engine in the pglite bond's tests).
-            query: (sql: string, params?: unknown[]) =>
-              /_molecule_migrations|information_schema\.tables|to_regclass/.test(sql)
-                ? Promise.resolve({ rows: [] })
-                : params === undefined
-                  ? migrateQuery(sql)
-                  : migrateQuery(sql, params),
-            connect: migrateConnect,
-            end: migrateEnd,
-          }
-    })
-
-    return {
-      mockClientClass,
-      adminQuery,
-      adminConnect,
-      adminEnd,
-      migrateQuery,
-      migrateConnect,
-      migrateEnd,
-    }
+  // Two connection strings are opened per run: the admin client (against
+  // the 'postgres' maintenance db) and the migration client (against the
+  // target db). Distinguish by the connectionString's pathname.
+  const mockClientClass = vi.fn(function (opts?: { connectionString?: string }) {
+    const isAdmin = opts?.connectionString?.endsWith('/postgres')
+    return isAdmin
+      ? { query: adminQuery, connect: adminConnect, end: adminEnd }
+      : {
+          // The ledger's own queries are kept out of migrateQuery, so it sees only
+          // migration files (the ledger runs against a real engine in the pglite bond's tests).
+          query: (sql: string, params?: unknown[]) =>
+            /_molecule_migrations|information_schema\.tables|to_regclass/.test(sql)
+              ? Promise.resolve({ rows: [] })
+              : params === undefined
+                ? migrateQuery(sql)
+                : migrateQuery(sql, params),
+          connect: migrateConnect,
+          end: migrateEnd,
+        }
   })
+
+  return {
+    mockClientClass,
+    adminQuery,
+    adminConnect,
+    adminEnd,
+    migrateQuery,
+    migrateConnect,
+    migrateEnd,
+  }
+})
 
 vi.mock('pg', () => ({
   default: { Client: mockClientClass },
   Client: mockClientClass,
 }))
+
+vi.mock(import('@molecule/api-analytics'), async (importOriginal) => ({
+  ...(await importOriginal()),
+  trackBondFailure: vi.fn(),
+}))
+import { trackBondFailure } from '@molecule/api-analytics'
 
 import { createMigrator } from '../migrator.js'
 
@@ -76,6 +89,26 @@ describe('createMigrator (postgresql)', () => {
     rmSync(workDir, { recursive: true, force: true })
   })
 
+  it('closes the admin client and reports a handled provisioning failure', async () => {
+    adminQuery.mockRejectedValueOnce(Object.assign(new Error('private value'), { code: '42501' }))
+    await createMigrator(migrationsDir)()
+    expect(adminEnd).toHaveBeenCalledTimes(1)
+    expect(migrateEnd).toHaveBeenCalledTimes(1)
+    expect(trackBondFailure).toHaveBeenCalledWith({
+      bond: 'database-postgresql',
+      operation: 'migrate',
+      error: expect.objectContaining({ name: '42501', message: '' }),
+    })
+  })
+
+  it('closes a failed connection and retains its original error if shutdown also fails', async () => {
+    const failure = new Error('connect failed')
+    migrateConnect.mockRejectedValueOnce(failure)
+    migrateEnd.mockRejectedValueOnce(new Error('socket closed'))
+    await expect(createMigrator(migrationsDir)()).rejects.toBe(failure)
+    expect(trackBondFailure).toHaveBeenCalledWith(expect.objectContaining({ operation: 'end' }))
+  })
+
   it('applies migration files in lexical order', async () => {
     writeFileSync(join(migrationsDir, '0002_b.sql'), 'CREATE TABLE b (id TEXT);')
     writeFileSync(join(migrationsDir, '0001_a.sql'), 'CREATE TABLE a (id TEXT);')
@@ -86,6 +119,15 @@ describe('createMigrator (postgresql)', () => {
     expect(migrateQuery.mock.calls[0][0]).toContain('CREATE TABLE a')
     expect(migrateQuery.mock.calls[1][0]).toContain('CREATE TABLE b')
     expect(migrateEnd).toHaveBeenCalled()
+  })
+
+  it('retains the SQLSTATE when a genuinely broken statement mentions an existing object', async () => {
+    const error = Object.assign(new Error('column "already exists" does not exist'), {
+      code: '42703',
+    })
+    writeFileSync(join(migrationsDir, 'broken.sql'), 'SELECT "already exists"')
+    migrateQuery.mockRejectedValueOnce(error)
+    await expect(createMigrator(migrationsDir)()).rejects.toMatchObject({ errors: [error] })
   })
 
   it('continues past an idempotent "already exists" error (IF NOT EXISTS re-runs must not abort)', async () => {

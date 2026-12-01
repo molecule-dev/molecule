@@ -24,74 +24,97 @@ export interface UniquePartialIndex {
 const CREATE_INDEX =
   /CREATE\s+(UNIQUE\s+)?INDEX\s+(?:IF\s+NOT\s+EXISTS\s+)?"?([\w-]+)"?\s+ON\s+"?([\w-]+)"?\s*([^;]*);/gi
 
-/**
- * Replace comment and string-literal CONTENT with spaces, keeping every offset
- * (and every double-quoted identifier) in place.
- *
- * Keyword scanning then cannot be fooled by text inside a comment or a literal,
- * while a slice taken from the mask still addresses the same characters in the
- * original.
- *
- * @param text - The SQL text to mask.
- * @returns A same-length string safe for keyword scanning.
- */
-const maskSql = (text: string): string => {
-  let masked = ''
-  let index = 0
-  const length = text.length
-  while (index < length) {
-    const char = text[index]
-    if (char === '-' && text[index + 1] === '-') {
-      while (index < length && text[index] !== '\n') {
-        masked += ' '
-        index++
-      }
-      continue
-    }
-    if (char === '/' && text[index + 1] === '*') {
-      const close = text.indexOf('*/', index + 2)
-      const end = close < 0 ? length : close + 2
-      masked += ' '.repeat(end - index)
-      index = end
-      continue
-    }
-    if (char === "'") {
-      masked += ' '
-      index++
-      while (index < length) {
-        if (text[index] === '\\') {
-          masked += '  '
-          index += 2
-          continue
-        }
-        if (text[index] === "'" && text[index + 1] === "'") {
-          masked += '  '
-          index += 2
-          continue
-        }
-        if (text[index] === "'") {
-          masked += ' '
-          index++
-          break
-        }
-        masked += ' '
-        index++
-      }
-      continue
-    }
-    if (char === '#' && text[index + 1] !== undefined) {
-      // MySQL's other line-comment form.
-      while (index < length && text[index] !== '\n') {
-        masked += ' '
-        index++
-      }
-      continue
-    }
-    masked += char
-    index++
-  }
-  return masked
+/** Server settings that affect the positions of executable parameter markers. */
+export interface MysqlSyntax {
+  backslashEscapes: boolean
+  ansiQuotes: boolean
+  version: number
+  maria: boolean
 }
+
+/**
+ * Transform SQL code and quoted/comment spans separately.
+ */
+export function mapSql(
+  text: string,
+  code: (span: string) => string,
+  protectedSpan: (span: string) => string,
+  syntax?: MysqlSyntax,
+): string {
+  let result = ''
+  let last = 0
+  let index = 0
+  const tag = /\$(?:[\p{L}_][\p{L}\p{N}_]*)?\$/uy
+  while (index < text.length) {
+    const start = index
+    const char = text[index++]
+    if (char === '#' || (text.startsWith('--', start) && /\s/.test(text[start + 2] ?? ' '))) {
+      while (index < text.length && !/[\r\n]/.test(text[index])) index++
+    } else if (text.startsWith('/*', start)) {
+      const close = text.indexOf('*/', index + 1)
+      index = close < 0 ? text.length : close + 2
+      if (syntax && close >= 0) {
+        const header = /^\/\*(M?)!(\d{5,6})?/.exec(text.slice(start, start + 11))
+        if (header) {
+          const version = Number(header[2] ?? 0)
+          const applies = header[1]
+            ? syntax.maria
+            : !(syntax.maria && version >= 50700 && version <= 99999)
+          if (applies && syntax.version >= version) {
+            // These comments contain SQL that the server executes. Only mask
+            // the delimiters; quoted text inside follows the session's rules.
+            result += code(text.slice(last, start)) + protectedSpan(header[0])
+            result += mapSql(
+              text.slice(start + header[0].length, close),
+              code,
+              protectedSpan,
+              syntax,
+            )
+            result += protectedSpan('*/')
+            last = index
+            continue
+          }
+        }
+      }
+    } else if (char === "'" || char === '"' || char === '`') {
+      while (index < text.length) {
+        const next = text[index++]
+        if (
+          next === '\\' &&
+          char !== '`' &&
+          syntax?.backslashEscapes !== false &&
+          !(syntax?.ansiQuotes && char === '"')
+        )
+          index = Math.min(index + 1, text.length)
+        else if (next === char) {
+          if (text[index] !== char) break
+          index++
+        }
+      }
+    } else if (char === '$' && !/[\p{L}\p{N}_$]/u.test(text[start - 1] ?? '')) {
+      tag.lastIndex = start
+      const delimiter = tag.exec(text)?.[0]
+      if (!delimiter) continue
+      const close = text.indexOf(delimiter, tag.lastIndex)
+      index = close < 0 ? text.length : close + delimiter.length
+    } else {
+      continue
+    }
+    result += code(text.slice(last, start)) + protectedSpan(text.slice(start, index))
+    last = index
+  }
+  return result + code(text.slice(last))
+}
+
+/** Mask protected spans while retaining the original offsets for keyword and parameter scanning. */
+export const maskSql = (text: string, protectIdentifiers = false, syntax?: MysqlSyntax): string =>
+  mapSql(
+    text,
+    (span) => span,
+    (span) =>
+      !protectIdentifiers && (span[0] === '"' || span[0] === '`') ? span : ' '.repeat(span.length),
+    syntax,
+  )
 
 /**
  * Find the first UNIQUE index with a `WHERE` clause.

@@ -6,7 +6,13 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { DatabasePool, DatabaseTransaction } from '@molecule/api-database'
+import { resetBondFailureThrottleForTests, setProvider } from '@molecule/api-analytics'
+import {
+  type DatabasePool,
+  type DatabaseTransaction,
+  setPool,
+  withTransaction,
+} from '@molecule/api-database'
 
 const fromCacheMock = vi.hoisted(() => vi.fn())
 const connectMock = vi.hoisted(() => vi.fn())
@@ -64,7 +70,20 @@ beforeEach(() => {
   runMock.mockImplementation(async () => fakeResult([{ one: 1 }]))
   disconnectMock.mockReset()
   connectMock.mockReset()
-  connectMock.mockResolvedValue({ run: runMock, disconnectSync: disconnectMock })
+  connectMock.mockResolvedValue({
+    run: runMock,
+    disconnectSync: disconnectMock,
+    prepare: async (sql: string) => {
+      let params: unknown[]
+      return {
+        bind: (values: unknown[]) => {
+          params = values
+        },
+        run: () => runMock(sql, params),
+        destroySync: () => {},
+      }
+    },
+  })
   fromCacheMock.mockResolvedValue(instance)
 })
 afterEach(async () => {
@@ -174,6 +193,98 @@ describe('queries and transactions', () => {
     const r = await p.query('UPDATE t SET a = 1')
     expect(r.rowCount).toBe(3)
     await p.end()
+  })
+
+  it('uses native parameters and one rollback for a nested throwing callback', async () => {
+    const p = createPool()
+    setPool(p)
+    const sql = `SELECT $2::INTEGER AS "$7", '$1''?' AS a, $$? $8$$ AS b /* $8 */, $1 -- ?`
+    const failure = new Error('cancel')
+    try {
+      await expect(
+        withTransaction(async () => {
+          await p.query(sql, [4, 8])
+          await withTransaction(async () => {
+            await p.query('SELECT ?::INTEGER', [1])
+            throw failure
+          })
+        }),
+      ).rejects.toBe(failure)
+      expect(runMock.mock.calls).toEqual([
+        ['BEGIN'],
+        [sql, [4, 8]],
+        ['SELECT ?::INTEGER', [1]],
+        ['ROLLBACK'],
+      ])
+    } finally {
+      await p.end()
+    }
+  })
+
+  it.each(['begin', 'commit', 'rollback', 'release'] as const)(
+    'reports a failed %s once and retires the connection before reuse',
+    async (operation) => {
+      const p = createPool()
+      const failure = Object.assign(new Error('private vendor detail'), { code: 'E_DRIVER' })
+      const track = vi.fn(async () => {})
+      setProvider({ track, identify: vi.fn(), page: vi.fn() })
+      resetBondFailureThrottleForTests()
+      try {
+        if (operation === 'begin') {
+          runMock.mockRejectedValueOnce(failure)
+          await expect(openTransaction(p)).rejects.toBe(failure)
+        } else {
+          const tx = await openTransaction(p)
+          runMock.mockRejectedValueOnce(failure)
+          if (operation === 'release') tx.release()
+          else await expect(tx[operation]()).rejects.toBe(failure)
+        }
+        await p.query('SELECT 1')
+        expect(connectMock).toHaveBeenCalledTimes(2)
+        expect(disconnectMock).toHaveBeenCalledTimes(1)
+        expect(track).toHaveBeenCalledTimes(1)
+        expect(track).toHaveBeenCalledWith(
+          expect.objectContaining({
+            name: 'bond.failure',
+            properties: expect.objectContaining({
+              bond: 'database-motherduck',
+              operation: operation === 'release' ? 'rollback' : operation,
+            }),
+          }),
+        )
+        expect(JSON.stringify(track.mock.calls)).not.toContain('private vendor detail')
+        expect(failure.code).toBe('E_DRIVER')
+      } finally {
+        await p.end()
+      }
+    },
+  )
+
+  it('tracks connect, query and disconnect failures, with the original error reaching callers', async () => {
+    const p = createPool()
+    const failure = Object.defineProperty(new Error('private SQL and credentials'), 'message', {
+      writable: false,
+    })
+    const track = vi.fn(async () => {})
+    setProvider({ track, identify: vi.fn(), page: vi.fn() })
+    resetBondFailureThrottleForTests()
+    connectMock.mockRejectedValueOnce(failure)
+    await expect(p.query('SELECT 1')).rejects.toBe(failure)
+    runMock.mockRejectedValueOnce(failure)
+    await expect(p.query('SELECT 2')).rejects.toBe(failure)
+    disconnectMock.mockImplementationOnce(() => {
+      throw failure
+    })
+    await expect(p.end()).rejects.toBe(failure)
+    expect(track).toHaveBeenCalledTimes(3)
+    for (const operation of ['connect', 'query', 'disconnect']) {
+      expect(track).toHaveBeenCalledWith(
+        expect.objectContaining({
+          properties: expect.objectContaining({ bond: 'database-motherduck', operation }),
+        }),
+      )
+    }
+    expect(JSON.stringify(track.mock.calls)).not.toContain('private SQL')
   })
 
   it('a transaction sends BEGIN, runs statements and COMMITs on the same connection', async () => {

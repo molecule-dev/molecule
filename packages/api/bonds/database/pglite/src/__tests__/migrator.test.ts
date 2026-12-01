@@ -130,6 +130,14 @@ describe('createMigrator', () => {
 describe('isIdempotencyError', () => {
   it('matches duplicate-object SQLSTATEs and messages, nothing else', () => {
     expect(isIdempotencyError({ code: '42P07' })).toBe(true)
+    expect(
+      isIdempotencyError(
+        Object.assign(new Error('column "already exists" does not exist'), { code: '42703' }),
+      ),
+    ).toBe(false)
+    expect(
+      isIdempotencyError(Object.assign(new Error('invalid partition key'), { code: '42P16' })),
+    ).toBe(false)
     expect(isIdempotencyError(new Error('relation "x" already exists'))).toBe(true)
     expect(isIdempotencyError(Object.assign(new Error('syntax error'), { code: '42601' }))).toBe(
       false,

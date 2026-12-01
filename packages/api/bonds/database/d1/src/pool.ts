@@ -11,6 +11,7 @@
  * @module
  */
 
+import { trackBondFailure } from '@molecule/api-analytics'
 import type { DatabaseConnection, DatabasePool, QueryResult } from '@molecule/api-database'
 import { coerceSqliteParam, convertPlaceholders } from '@molecule/api-database-sqlite/utilities.js'
 
@@ -40,10 +41,13 @@ async function withStatementContext<T>(sql: string, run: () => Promise<T>): Prom
   try {
     return await run()
   } catch (error) {
+    const code = error instanceof Error && 'code' in error ? error.code : undefined
+    const name = typeof code === 'string' && /^SQLITE_[A-Z0-9_]+$/.test(code) ? code : 'D1Error'
+    trackBondFailure({ bond: 'database-d1', operation: 'query', error: { name } })
     if (error instanceof Error && !(error as { sql?: unknown }).sql) {
       const oneLine = sql.replace(/\s+/g, ' ').trim().slice(0, STATEMENT_IN_MESSAGE_CAP)
-      ;(error as { sql?: string }).sql = sql
-      error.message = `${error.message} — in: ${oneLine}`
+      Reflect.set(error, 'sql', sql)
+      Reflect.set(error, 'message', `${error.message} — in: ${oneLine}`)
     }
     throw error
   }
@@ -72,9 +76,9 @@ async function runQuery<T>(
     const rows = result.results ?? []
     return {
       rows,
-      // D1 reports `changes` only for writes. Falling back to the row count keeps
-      // `rowCount` meaningful for reads, matching what the other pools return.
-      rowCount: result.meta?.changes ?? rows.length,
+      // D1 can report zero changes even for a SELECT that returns many rows.
+      // For RETURNING, count the rows returned by this statement too.
+      rowCount: rows.length || (result.meta?.changes ?? 0),
     }
   })
 }

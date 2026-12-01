@@ -10,6 +10,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import type { DatabasePool, DatabaseTransaction } from '@molecule/api-database'
+import { setPool, withTransaction } from '@molecule/api-database'
 
 import { closeDefaultPool, defaultPoolCreated, pool, store } from '../index.js'
 import { createPool } from '../pool.js'
@@ -57,6 +58,34 @@ afterEach(async () => {
 })
 
 describe('createPool — placeholders', () => {
+  it('lets DuckDB distinguish casts and repeated parameters from quoted and commented text', async () => {
+    const p = createPool({ path: ':memory:' })
+    try {
+      const r = await p.query(
+        `SELECT $2::INTEGER AS "$1?", '$1''?' AS literal, $tag$$8::INT ?$tag$ AS body,
+           $1::VARCHAR AS first, /* $5 ? */ $2::INTEGER AS repeated -- $9 ?`,
+        ['text', 42],
+      )
+      expect(r.rows).toEqual([
+        { '$1?': 42, literal: "$1'?", body: '$8::INT ?', first: 'text', repeated: 42 },
+      ])
+    } finally {
+      await p.end()
+    }
+  })
+
+  it('rejects a bound multi-statement query before applying its first write', async () => {
+    const p = createPool({ path: ':memory:' })
+    try {
+      await p.query('CREATE TABLE counters (v INT)')
+      await expect(p.query('INSERT INTO counters VALUES (1); SELECT $1::INT', [2])).rejects.toThrow(
+        /multiple statements/i,
+      )
+      expect((await p.query('SELECT * FROM counters')).rows).toEqual([])
+    } finally {
+      await p.end()
+    }
+  })
   it('runs $N placeholders untranslated and ? placeholders positionally', async () => {
     const p = createPool({ path: ':memory:' })
     const a = await p.query<{ a: string; b: number }>('SELECT $1 AS a, $2 AS b', ['duck', 42])
@@ -159,6 +188,48 @@ describe('errors', () => {
 })
 
 describe('transactions', () => {
+  it('rolls back both levels of a nested callback and preserves its thrown error', async () => {
+    const p = createTransactionalPool({ path: ':memory:', acquireTimeoutMillis: 250 })
+    setPool(p)
+    const failure = new Error('cancel')
+    try {
+      await p.query('CREATE TABLE nested (v INT)')
+      await expect(
+        withTransaction(async () => {
+          await p.query('INSERT INTO nested VALUES ($1)', [1])
+          await withTransaction(async () => {
+            await p.query('INSERT INTO nested VALUES (?)', [2])
+            expect((await p.query('SELECT v FROM nested ORDER BY v')).rows).toEqual([
+              { v: 1 },
+              { v: 2 },
+            ])
+            throw failure
+          })
+        }),
+      ).rejects.toBe(failure)
+      expect((await p.query('SELECT v FROM nested')).rows).toEqual([])
+    } finally {
+      await p.end()
+    }
+  })
+
+  it('finishes outstanding statements before one terminal operation and rejects late queries', async () => {
+    const p = createTransactionalPool({ path: ':memory:' })
+    try {
+      await p.query('CREATE TABLE writes (v INT)')
+      const tx = await p.transaction()
+      const write = tx.query('INSERT INTO writes VALUES (?)', [1])
+      const committed = tx.commit()
+      const again = tx.commit()
+      tx.release()
+      await expect(tx.rollback()).rejects.toThrow(/closed by COMMIT/)
+      await expect(tx.query('INSERT INTO writes VALUES (2)')).rejects.toThrow(/finished/)
+      await Promise.all([write, committed, again])
+      expect((await p.query('SELECT * FROM writes')).rows).toEqual([{ v: 1 }])
+    } finally {
+      await p.end()
+    }
+  })
   it('commits work and rolls back on rollback()', async () => {
     const p = createTransactionalPool({ path: ':memory:' })
     await p.query('CREATE TABLE tx (a INT)')
@@ -213,13 +284,40 @@ describe('transactions', () => {
     const tx = await p.transaction()
     await tx.query('INSERT INTO tx VALUES (1)')
     tx.release()
-    await new Promise((resolve) => setTimeout(resolve, 50))
+    await expect(tx.commit()).rejects.toThrow(/closed by ROLLBACK/)
     expect((await p.query<{ n: number }>('SELECT count(*) AS n FROM tx')).rows[0]!.n).toBe(0)
     await p.end()
   })
 })
 
 describe('connect()', () => {
+  it('lets a checked-out connection finish after shutdown times out, then retries shutdown', async () => {
+    const p = createPool({ path: ':memory:', acquireTimeoutMillis: 20 })
+    const conn = await p.connect()
+    try {
+      const first = p.end()
+      const second = p.end()
+      await expect(Promise.all([first, second])).rejects.toThrow(/waited 20 ms/)
+      expect((await conn.query('SELECT 42 AS value')).rows).toEqual([{ value: 42 }])
+    } finally {
+      conn.release()
+      await p.end()
+    }
+    await expect(p.query('SELECT 1')).rejects.toThrow(/ended/)
+  })
+  it('discards an unfinished raw transaction before returning the connection to the pool', async () => {
+    const p = createPool({ path: ':memory:' })
+    try {
+      await p.query('CREATE TABLE writes (v INT)')
+      const conn = await p.connect()
+      await conn.query('BEGIN')
+      await conn.query('INSERT INTO writes VALUES (1)')
+      conn.release()
+      expect((await p.query('SELECT * FROM writes')).rows).toEqual([])
+    } finally {
+      await p.end()
+    }
+  })
   it('holds the single connection until release(); the pool queues behind it', async () => {
     const p = createPool({ path: ':memory:' })
     const conn = await p.connect()
@@ -280,12 +378,15 @@ describe('files and lifecycle', () => {
     try {
       const r = await pool.query<{ one: number }>('SELECT 1 AS one')
       expect(r.rows[0]!.one).toBe(1)
+      await pool.query('CREATE TABLE lookup (id INT PRIMARY KEY)')
+      expect(await store.count('lookup')).toBe(0)
       expect(defaultPoolCreated()).toBe(true)
       await closeDefaultPool()
       expect(defaultPoolCreated()).toBe(false)
       // A fresh lazy pool can open again after a close.
       const again = await pool.query<{ one: number }>('SELECT 1 AS one')
       expect(again.rows[0]!.one).toBe(1)
+      expect(await store.count('lookup')).toBe(0)
       await closeDefaultPool()
       // The store proxy shares the default pool.
       expect(store).toBeDefined()

@@ -1,8 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { trackBondFailure } from '@molecule/api-analytics'
+import { setPool, withTransaction } from '@molecule/api-database'
+
 import { createPool } from '../pool.js'
 import { createProvider } from '../provider.js'
 import type { D1DatabaseLike, D1PreparedStatementLike } from '../types.js'
+
+vi.mock('@molecule/api-analytics', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  trackBondFailure: vi.fn(),
+}))
 
 // D1 differs from better-sqlite3 in exactly two ways that matter: it is async,
 // and it uses `?` placeholders with a bind()/all() shape. These cover that
@@ -46,6 +54,54 @@ beforeEach(() => {
 })
 
 describe('createPool', () => {
+  it('preserves SQL literals, quoted identifiers and comments when binding RETURNING', async () => {
+    const { database, calls } = fakeD1([{ answer: 42 }], { changes: 1 })
+    const query = "INSERT INTO t VALUES ('$2?', $1) /* $9 */ RETURNING id AS [name$1]"
+    expect(await createPool({ database }).query(query, [42])).toEqual({
+      rows: [{ answer: 42 }],
+      rowCount: 1,
+    })
+    expect(calls).toEqual([{ sql: query.replace(', $1)', ', ?)'), values: [42] }])
+  })
+
+  it('counts SELECT result rows when D1 reports zero changes', async () => {
+    const { database } = fakeD1([{ n: 1 }, { n: 2 }], { changes: 0 })
+    expect((await createPool({ database }).query('SELECT n FROM t')).rowCount).toBe(2)
+  })
+
+  it('refuses interactive transactions before any callback work runs', async () => {
+    const { database, calls } = fakeD1()
+    const pool = createPool({ database })
+    setPool(pool)
+    const callback = vi.fn(async () => pool.query('INSERT INTO t VALUES (1)'))
+    await expect(withTransaction(callback)).rejects.toThrow(/no interactive transactions/)
+    expect(callback).not.toHaveBeenCalled()
+    expect(calls).toEqual([])
+  })
+
+  it('keeps the original error, code and cause and reports a safe query failure', async () => {
+    const cause = new Error('row data')
+    const failure = Object.freeze(
+      Object.assign(new Error('driver message', { cause }), {
+        code: 'SQLITE_CONSTRAINT_UNIQUE',
+      }),
+    )
+    const database: D1DatabaseLike = {
+      prepare() {
+        throw failure
+      },
+    }
+    const connection = await createPool({ database }).connect()
+    await expect(connection.query('SELECT $1', ['private'])).rejects.toBe(failure)
+    expect(trackBondFailure).toHaveBeenCalledWith({
+      bond: 'database-d1',
+      operation: 'query',
+      error: expect.objectContaining({ name: 'SQLITE_CONSTRAINT_UNIQUE' }),
+    })
+    expect(JSON.stringify(vi.mocked(trackBondFailure).mock.calls)).not.toMatch(
+      /row data|driver message|private|SELECT/,
+    )
+  })
   it('converts $1 placeholders to SQLite ? before binding', async () => {
     const { database, calls } = fakeD1([{ id: 'a' }])
     const pool = createPool({ database })

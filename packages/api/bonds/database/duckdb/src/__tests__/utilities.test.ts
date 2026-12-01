@@ -13,6 +13,11 @@ import {
 } from '../utilities.js'
 
 describe('translateDdlToDuckdb', () => {
+  it('keeps jsonb, delimiters and placeholder spellings in identifiers, comments and quoted data', () => {
+    const sql = `SELECT '$1 ''::jsonb'' ;' AS "jsonb", $body$? ::jsonb; $2$body$,
+        /* ::jsonb /* nested */ ::jsonb */ '$1'::JSONB -- $2 ::jsonb`
+    expect(translateDdlToDuckdb(sql)).toBe(sql.replace("'$1'::JSONB", "'$1'::json"))
+  })
   it('rewrites jsonb as a column type and inside :: casts', () => {
     expect(translateDdlToDuckdb('CREATE TABLE t (meta JSONB NOT NULL)')).toBe(
       'CREATE TABLE t (meta json NOT NULL)',

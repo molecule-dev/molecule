@@ -23,6 +23,8 @@ import { join } from 'node:path'
 import './secrets.js'
 import pg from 'pg'
 
+import { onFailure } from './failures.js'
+import { usingClient } from './setup/using-client.js'
 import { deriveSsl } from './ssl.js'
 
 const DEFAULT_DB_NAME = 'myapp'
@@ -51,21 +53,6 @@ const IDEMPOTENT_PG_CODES = new Set([
   '42P06', // duplicate_schema
   '42P04', // duplicate_database
   '42723', // duplicate_function
-  // invalid_table_definition — raised as "multiple primary keys for table X are
-  // not allowed" when `ALTER TABLE ... ADD CONSTRAINT ... PRIMARY KEY` re-runs
-  // against a table that already has its primary key. Postgres checks "does this
-  // table already have a PK" BEFORE it checks the constraint name, so a re-run
-  // raises this and NOT 42710/"already exists" — verified against pg directly.
-  // That makes it an idempotency signal in every case that reaches here: the
-  // statement's desired end state (this table has a primary key) already holds.
-  //
-  // It matters because `CREATE TABLE IF NOT EXISTS` + a separate unguarded
-  // `ADD CONSTRAINT ... PRIMARY KEY` is precisely the shape `pg_dump` emits, so
-  // it is what users paste into their own migrations — and every fleet template
-  // is built that way. Without this the app boots once, then REFUSES to boot
-  // ever again against a persistent database (fail-closed on a partial schema),
-  // which is exactly how inventory-management lost 92 of 113 tests to a dead API.
-  '42P16',
 ])
 
 /**
@@ -81,8 +68,11 @@ const IDEMPOTENT_PG_CODES = new Set([
  */
 function isIdempotencyError(err: unknown): boolean {
   const code = (err as { code?: string } | undefined)?.code
-  if (code && IDEMPOTENT_PG_CODES.has(code)) return true
   const msg = err instanceof Error ? err.message : String(err)
+  // 42P16 covers several invalid definitions. Only the duplicate primary-key
+  // diagnostic is expected when a pg_dump-style migration is reapplied.
+  if (code === '42P16') return /^multiple primary keys for table /i.test(msg)
+  if (code) return IDEMPOTENT_PG_CODES.has(code)
   return (
     /already exists/i.test(msg) ||
     /duplicate (column|key|object) name/i.test(msg) ||
@@ -157,19 +147,20 @@ export function createMigrator(migrationsDir: string): () => Promise<void> {
         connectionString: adminUrl.toString(),
         ssl: sslConfig,
       })
-      await adminClient.connect()
-
-      const { rows } = await adminClient.query('SELECT 1 FROM pg_database WHERE datname = $1', [
-        dbName,
-      ])
-      if (rows.length === 0) {
-        await adminClient.query(`CREATE DATABASE "${dbName}"`)
-        console.log(`✓ Created database '${dbName}'`)
-      } else {
-        console.log(`✓ Database '${dbName}' already exists`)
-      }
-
-      await adminClient.end()
+      await usingClient(adminClient, async () => {
+        await adminClient.connect().catch(onFailure('connect'))
+        const { rows } = await adminClient
+          .query('SELECT 1 FROM pg_database WHERE datname = $1', [dbName])
+          .catch(onFailure('migrate'))
+        if (rows.length === 0) {
+          await adminClient
+            .query(`CREATE DATABASE "${dbName.replaceAll('"', '""')}"`)
+            .catch(onFailure('migrate'))
+          console.log(`✓ Created database '${dbName}'`)
+        } else {
+          console.log(`✓ Database '${dbName}' already exists`)
+        }
+      })
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err)
       console.warn(`⚠ Could not auto-create database: ${msg}`)
@@ -182,88 +173,90 @@ export function createMigrator(migrationsDir: string): () => Promise<void> {
       ssl: sslConfig,
     })
 
-    try {
-      await client.connect()
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err)
-      console.error(`✗ Could not connect to database: ${msg}`)
-      // Never the URL itself: it carries the database password (and this output lands in CI and
-      // deploy logs). Host and database name are enough to find the setting.
-      let target = 'DATABASE_URL'
+    await usingClient(client, async () => {
       try {
-        const u = new URL(databaseUrl)
-        target = `DATABASE_URL (${u.host}${u.pathname})`
-      } catch (_error) {
-        // not a parseable URL: keep the generic name
-      }
-      console.error(`  Check ${target} in .env`)
-      throw err
-    }
-
-    const sqlFiles = readdirSync(migrationsDir)
-      .filter((f) => f.endsWith('.sql'))
-      .sort()
-
-    const failures: { file: string; message: string }[] = []
-
-    if (sqlFiles.length === 0) {
-      console.log('No migration files found.')
-    } else {
-      const query: Query = (text, params) => client.query<Record<string, unknown>>(text, params)
-      const { applied, adopting } = await openLedger(query)
-      let skipped = 0
-      for (const file of sqlFiles) {
-        // A recorded file never runs again: a DROP or a backfill in it would repeat on
-        // every boot (X1 flash-m39).
-        if (applied.has(file)) {
-          skipped++
-          continue
-        }
-        const sql = readFileSync(join(migrationsDir, file), 'utf-8')
+        await client.connect().catch(onFailure('connect'))
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err)
+        console.error(`✗ Could not connect to database: ${msg}`)
+        // Never the URL itself: it carries the database password (and this output lands in CI and
+        // deploy logs). Host and database name are enough to find the setting.
+        let target = 'DATABASE_URL'
         try {
-          // A multi-statement query runs as one implicit transaction: all or nothing.
-          await client.query(sql)
-          await record(query, file)
-          console.log(`✓ ${file}`)
-        } catch (err) {
-          const msg = err instanceof Error ? err.message : String(err)
-          if (isIdempotencyError(err)) {
-            if (adopting) {
-              // Ran on an earlier boot, before this database kept a record.
-              await record(query, file)
-              console.warn(`⚠ ${file}: ${msg} (applied before; now recorded)`)
+          const u = new URL(databaseUrl)
+          target = `DATABASE_URL (${u.host}${u.pathname})`
+        } catch (_error) {
+          // not a parseable URL: keep the generic name
+        }
+        console.error(`  Check ${target} in .env`)
+        throw err
+      }
+
+      const sqlFiles = readdirSync(migrationsDir)
+        .filter((f) => f.endsWith('.sql'))
+        .sort()
+
+      const failures: { file: string; message: string; error: unknown }[] = []
+
+      if (sqlFiles.length === 0) {
+        console.log('No migration files found.')
+      } else {
+        const query: Query = (text, params) =>
+          client.query<Record<string, unknown>>(text, params).catch(onFailure('migrate'))
+        const { applied, adopting } = await openLedger(query)
+        let skipped = 0
+        for (const file of sqlFiles) {
+          // A recorded file never runs again: a DROP or a backfill in it would repeat on
+          // every boot (X1 flash-m39).
+          if (applied.has(file)) {
+            skipped++
+            continue
+          }
+          const sql = readFileSync(join(migrationsDir, file), 'utf-8')
+          try {
+            // A multi-statement query runs as one implicit transaction: all or nothing.
+            await query(sql)
+            await record(query, file)
+            console.log(`✓ ${file}`)
+          } catch (err) {
+            const msg = err instanceof Error ? err.message : String(err)
+            if (isIdempotencyError(err)) {
+              if (adopting) {
+                // Ran on an earlier boot, before this database kept a record.
+                await record(query, file)
+                console.warn(`⚠ ${file}: ${msg} (applied before; now recorded)`)
+              } else {
+                // The whole file rolled back with the failing statement. Not recorded,
+                // so it is retried, and the log says what did not happen.
+                console.warn(
+                  `⚠ ${file}: ${msg} — nothing in this file was applied; an object it creates ` +
+                    'already exists, so remove that statement or move the rest to a new migration file',
+                )
+              }
             } else {
-              // The whole file rolled back with the failing statement. Not recorded,
-              // so it is retried, and the log says what did not happen.
-              console.warn(
-                `⚠ ${file}: ${msg} — nothing in this file was applied; an object it creates ` +
-                  'already exists, so remove that statement or move the rest to a new migration file',
-              )
+              // A genuinely broken migration (syntax error, bad column, failed ALTER)
+              // must NOT be swallowed as if it were idempotent — that boots the app
+              // with a missing/partial schema and the failure resurfaces later as an
+              // unrelated "relation does not exist" far from the real cause. Collect
+              // it and keep going so ONE boot log reports every broken file at once.
+              console.error(`✗ ${file}: ${msg}`)
+              failures.push({ file, message: msg, error: err })
             }
-          } else {
-            // A genuinely broken migration (syntax error, bad column, failed ALTER)
-            // must NOT be swallowed as if it were idempotent — that boots the app
-            // with a missing/partial schema and the failure resurfaces later as an
-            // unrelated "relation does not exist" far from the real cause. Collect
-            // it and keep going so ONE boot log reports every broken file at once.
-            console.error(`✗ ${file}: ${msg}`)
-            failures.push({ file, message: msg })
           }
         }
+        if (skipped > 0) console.log(`· ${skipped} migration file(s) already applied`)
       }
-      if (skipped > 0) console.log(`· ${skipped} migration file(s) already applied`)
-    }
 
-    await client.end()
+      if (failures.length > 0) {
+        throw new AggregateError(
+          failures.map((failure) => failure.error),
+          `Migrations failed — ${failures.length} file(s) had non-idempotency errors; ` +
+            `the app would boot with a missing/partial schema:\n` +
+            failures.map((f) => `  - ${f.file}: ${f.message}`).join('\n'),
+        )
+      }
 
-    if (failures.length > 0) {
-      throw new Error(
-        `Migrations failed — ${failures.length} file(s) had non-idempotency errors; ` +
-          `the app would boot with a missing/partial schema:\n` +
-          failures.map((f) => `  - ${f.file}: ${f.message}`).join('\n'),
-      )
-    }
-
-    console.log('Migrations complete.')
+      console.log('Migrations complete.')
+    })
   }
 }

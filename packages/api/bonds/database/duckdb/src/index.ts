@@ -142,8 +142,13 @@ export const defaultPoolCreated = (): boolean => _pool !== null
  */
 export const closeDefaultPool = async (): Promise<void> => {
   const current = _pool
-  _pool = null
-  if (current) await current.end()
+  if (current) {
+    await current.end()
+    if (_pool === current) {
+      _pool = null
+      _store = null
+    }
+  }
 }
 
 /**

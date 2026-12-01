@@ -18,6 +18,7 @@ import type {
   MutationResult,
   WhereCondition,
 } from '@molecule/api-database'
+import { getActiveTransaction } from '@molecule/api-database'
 import {
   assertFindManyOptions,
   assertOptionalWhereConditions,
@@ -197,7 +198,10 @@ export function createStore(pool: DatabasePool): DataStore {
    * @returns Its JSON-typed column names, lower-cased.
    */
   function jsonColumnsFor(table: string): Promise<Set<string>> {
-    const cached = jsonColumnsCache.get(table)
+    // A transaction can see schema changes that never commit. It also must
+    // not wait on metadata queries queued behind its own connection lock.
+    const cacheable = !getActiveTransaction()
+    const cached = cacheable ? jsonColumnsCache.get(table) : undefined
     if (cached) return cached
     const query = pool
       .query<{ column_name: string }>(
@@ -206,6 +210,7 @@ export function createStore(pool: DatabasePool): DataStore {
       )
       .then((result) => new Set(result.rows.map((row) => String(row.column_name).toLowerCase())))
       .catch((error: unknown) => {
+        if (cacheable) jsonColumnsCache.delete(table)
         // A missing table has no JSON columns either; the caller's own query
         // against it will name the real problem, so only log here.
         getLogger().warn('DuckDB: could not list JSON columns', {
@@ -214,7 +219,7 @@ export function createStore(pool: DatabasePool): DataStore {
         })
         return new Set<string>()
       })
-    jsonColumnsCache.set(table, query)
+    if (cacheable) jsonColumnsCache.set(table, query)
     return query
   }
 
@@ -242,7 +247,7 @@ export function createStore(pool: DatabasePool): DataStore {
         /does not exist|referenced table .* not found|no matching entry/i.test(error.message) &&
         !error.message.includes(`(table "${table}")`)
       ) {
-        error.message = `${error.message} (table "${table}")`
+        Reflect.set(error, 'message', `${error.message} (table "${table}")`)
       }
       throw error
     }

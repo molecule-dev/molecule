@@ -13,11 +13,15 @@ import { getLogger } from '@molecule/api-bond'
 import type { DatabaseConnection, DatabaseTransaction, QueryResult } from '@molecule/api-database'
 import { getActiveTransaction } from '@molecule/api-database'
 
+import { onFailure, reportFailure } from './failures.js'
 import { acquireInstance, type PgliteInstance, releaseInstance } from './instances.js'
 import type { PgliteConfig, PglitePool } from './types.js'
 
 /** Default wait for the single connection, matching the postgresql bond's connectionTimeoutMillis. */
 const DEFAULT_ACQUIRE_TIMEOUT_MS = 10_000
+
+// Persistent pools can share one physical session and therefore the same lock.
+const transactionInstances = new WeakMap<DatabaseTransaction, PgliteInstance>()
 
 /**
  * Converts a PGlite result into the core `QueryResult` shape. `rowCount`
@@ -55,9 +59,9 @@ async function run<T>(
   values?: unknown[],
 ): Promise<QueryResult<T>> {
   if (values && values.length > 0) {
-    return toQueryResult(await instance.db.query<T>(text, values))
+    return toQueryResult(await instance.db.query<T>(text, values).catch(onFailure('query')))
   }
-  const results = await instance.db.exec(text)
+  const results = await instance.db.exec(text).catch(onFailure('query'))
   return toQueryResult(results[results.length - 1] as Results<T> | undefined)
 }
 
@@ -75,6 +79,7 @@ export const createPool = (config?: PgliteConfig): PglitePool => {
   let opening: Promise<PgliteInstance> | null = null
   let opened: PgliteInstance | null = null
   let ended = false
+  let closing: Promise<void> | undefined
 
   /**
    * Opens the instance once, on first use.
@@ -84,10 +89,12 @@ export const createPool = (config?: PgliteConfig): PglitePool => {
   const instance = (): Promise<PgliteInstance> => {
     if (ended) return Promise.reject(new Error('PGlite: this pool has been ended'))
     if (!opening) {
-      opening = acquireInstance(config).then((inst) => {
-        opened = inst
-        return inst
-      })
+      opening = acquireInstance(config)
+        .catch(onFailure('connect'))
+        .then((inst) => {
+          opened = inst
+          return inst
+        })
       // A failed open can be retried by the next call.
       opening.catch((_error) => {
         // The same rejection reaches the caller awaiting `opening`; resetting
@@ -107,13 +114,46 @@ export const createPool = (config?: PgliteConfig): PglitePool => {
    */
   const hold = async (purpose: string): Promise<{ inst: PgliteInstance; release: () => void }> => {
     const inst = await instance()
-    const release = await inst.lock.acquire(purpose, timeout)
+    ensureIndependentCheckout(inst)
+    const release = await inst.lock.acquire(purpose, timeout).catch(onFailure('acquire'))
+    if (inst.needsRollback) {
+      try {
+        await inst.db.exec('ROLLBACK')
+        inst.needsRollback = false
+      } catch (error) {
+        release()
+        reportFailure('rollback', error)
+        throw error
+      }
+    }
     return { inst, release }
   }
 
-  // Transactions this pool opened: a `query()` made inside `withTransaction()`
-  // runs on the active one when it is ours.
-  const ownTransactions = new WeakSet<DatabaseTransaction>()
+  const ensureIndependentCheckout = (inst: PgliteInstance): void => {
+    const active = getActiveTransaction()
+    if (active && transactionInstances.get(active) === inst) {
+      throw new Error(
+        'PGlite: use pool.query() inside withTransaction(); nested checkouts would leave the transaction',
+      )
+    }
+  }
+
+  /** A pool operation releases the single connection after its own statement. */
+  const standalone = async <T>(
+    purpose: string,
+    operation: (inst: PgliteInstance) => Promise<T>,
+  ): Promise<T> => {
+    const { inst, release } = await hold(purpose)
+    try {
+      const result = await operation(inst)
+      if (inst.db.isInTransaction())
+        throw new Error('Use pool.connect() or withTransaction() for a PGlite transaction')
+      return result
+    } finally {
+      inst.needsRollback = inst.db.isInTransaction()
+      release()
+    }
+  }
 
   const pool: PglitePool = {
     get dataDir() {
@@ -125,22 +165,26 @@ export const createPool = (config?: PgliteConfig): PglitePool => {
       values?: unknown[],
     ): Promise<QueryResult<T>> {
       const active = getActiveTransaction()
-      if (active && ownTransactions.has(active)) return active.query<T>(text, values)
-      const { inst, release } = await hold('query')
-      try {
-        return await run<T>(inst, text, values)
-      } finally {
-        release()
-      }
+      if (
+        active &&
+        (!ended || closing) &&
+        transactionInstances.get(active) === (opened ?? (await instance()))
+      )
+        return active.query<T>(text, values)
+      return standalone('query', (inst) => run<T>(inst, text, values))
     },
 
     async exec(sql: string): Promise<void> {
-      const { inst, release } = await hold('exec')
-      try {
-        await inst.db.exec(sql)
-      } finally {
-        release()
+      const active = getActiveTransaction()
+      if (
+        active &&
+        (!ended || closing) &&
+        transactionInstances.get(active) === (opened ?? (await instance()))
+      ) {
+        await active.query(sql)
+        return
       }
+      await standalone('exec', (inst) => inst.db.exec(sql).catch(onFailure('exec')))
     },
 
     async connect(): Promise<DatabaseConnection> {
@@ -148,13 +192,22 @@ export const createPool = (config?: PgliteConfig): PglitePool => {
       // release(), so `BEGIN … COMMIT` on it cannot interleave with other work.
       const { inst, release } = await hold('connect()')
       let released = false
+      let pending = 0
       return {
         async query<T = Record<string, unknown>>(text: string, values?: unknown[]) {
           if (released) throw new Error('PGlite: query on a released connection')
-          return run<T>(inst, text, values)
+          pending++
+          try {
+            return await run<T>(inst, text, values)
+          } finally {
+            pending--
+          }
         },
         release() {
+          if (released) return
           released = true
+          // A raw BEGIN on this checkout must not enclose the next borrower's work.
+          inst.needsRollback = pending > 0 || inst.db.isInTransaction()
           release()
         },
       }
@@ -162,76 +215,88 @@ export const createPool = (config?: PgliteConfig): PglitePool => {
 
     async transaction(): Promise<DatabaseTransaction> {
       const { inst, release } = await hold('transaction()')
-      let done = false
-      const finish = (): void => {
-        done = true
-        release()
-      }
+      let outcome: 'COMMIT' | 'ROLLBACK' | undefined
+      let completion: Promise<void> = Promise.resolve()
       try {
         await inst.db.exec('BEGIN')
       } catch (error) {
-        finish()
+        inst.needsRollback = true
+        release()
+        reportFailure('begin', error)
         throw error
+      }
+      const send = async (command: 'COMMIT' | 'ROLLBACK'): Promise<void> => {
+        try {
+          const [result] = await inst.db.exec(command)
+          if (command === 'COMMIT' && result?.command === 'ROLLBACK') {
+            throw new Error('PGlite rolled back an aborted transaction during commit')
+          }
+        } catch (error) {
+          inst.needsRollback = true
+          reportFailure(command.toLowerCase(), error)
+          throw error
+        } finally {
+          release()
+        }
+      }
+      const finish = (command: 'COMMIT' | 'ROLLBACK'): Promise<void> => {
+        if (outcome === command) return completion
+        if (outcome && command === 'COMMIT')
+          return Promise.reject(new Error('PGlite: transaction was rolled back'))
+        if (outcome)
+          return completion.catch((_error) => {
+            // A cleanup rollback after commit waits for the already-reported commit outcome.
+          })
+        outcome = command
+        completion = send(command)
+        return completion
       }
       const tx: DatabaseTransaction = {
         async query<T = Record<string, unknown>>(text: string, values?: unknown[]) {
-          if (done) throw new Error('PGlite: query on a finished transaction')
+          if (outcome) throw new Error('PGlite: query on a finished transaction')
           return run<T>(inst, text, values)
         },
         release() {
-          // Matches the postgresql bond: returns the connection WITHOUT ending
-          // the transaction. Roll back first so the session is clean for the
-          // next caller (on Postgres the pool would hand back a dirty client).
-          if (done) return
-          done = true
-          inst.db
-            .exec('ROLLBACK')
-            .catch((error: unknown) => {
-              // Nothing awaits release(); surface the failure instead of hiding it.
-              getLogger().error('PGlite: rollback on transaction release() failed', { error })
-            })
-            .finally(release)
+          if (outcome) return
+          void finish('ROLLBACK').catch((error: unknown) => {
+            getLogger().error('PGlite: rollback on transaction release() failed', { error })
+          })
         },
-        async commit() {
-          if (done) return
-          try {
-            await inst.db.exec('COMMIT')
-          } finally {
-            finish()
-          }
-        },
-        async rollback() {
-          if (done) return
-          try {
-            await inst.db.exec('ROLLBACK')
-          } finally {
-            finish()
-          }
-        },
+        commit: () => finish('COMMIT'),
+        rollback: () => finish('ROLLBACK'),
       }
-      ownTransactions.add(tx)
+      transactionInstances.set(tx, inst)
       return tx
     },
 
     async end() {
-      if (ended) return
+      if (opened) ensureIndependentCheckout(opened)
+      if (ended) return closing
       ended = true
       if (!opening) return
-      const inst = await opening
-      // Let queued and open work finish before closing — but do not hang
-      // shutdown forever on a connection somebody never released.
-      let release: (() => void) | undefined
+      const current = opening
+      closing = (async () => {
+        const inst = await current
+        let release: () => void
+        try {
+          ensureIndependentCheckout(inst)
+          release = await inst.lock.acquire('end()', timeout)
+        } catch (error) {
+          // A timeout leaves the instance owned by this pool and safe to retry.
+          ended = false
+          reportFailure('acquire', error)
+          throw error
+        }
+        try {
+          await releaseInstance(inst).catch(onFailure('end'))
+        } finally {
+          release()
+        }
+      })()
       try {
-        release = await inst.lock.acquire('end()', timeout)
-      } catch (error) {
-        getLogger().warn('PGlite: closing the database while a connection is still held', {
-          error,
-        })
-      }
-      try {
-        await releaseInstance(inst)
+        await closing
       } finally {
-        release?.()
+        closing = undefined
       }
     },
 

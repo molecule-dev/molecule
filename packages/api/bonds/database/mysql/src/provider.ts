@@ -30,160 +30,193 @@ import type {
 import { getActiveTransaction } from '@molecule/api-database'
 import { configNotConfiguredError } from '@molecule/api-secrets'
 
+import { onFailure, reportFailure } from './failures.js'
 import { registerLifecycleIntegration } from './lifecycle.js'
-import type { MysqlFieldMeta } from './utilities.js'
+import type { MysqlSyntax } from './sql-dialect.js'
 import { coerceMysqlParam, convertPlaceholders, normalizeMysqlRows } from './utilities.js'
 
-/**
- * Wraps a MySQL `PoolConnection` to match the `DatabaseConnection` interface,
- * converting `$N` placeholders and adapting query results.
- *
- * @param connection - The MySQL pool connection to wrap.
- * @returns A `DatabaseConnection` adapter.
- */
-const wrapConnection = (connection: PoolConnection): DatabaseConnection => ({
-  async query<T = Record<string, unknown>>(
-    text: string,
-    values?: unknown[],
-  ): Promise<QueryResult<T>> {
-    const { text: mysqlQuery, values: params } = convertPlaceholders(text, values)
-    const [rows, fields] = await connection.query<RowDataPacket[]>(
-      mysqlQuery,
-      params.map(coerceMysqlParam),
-    )
-
-    return {
-      rows: normalizeMysqlRows<T>(rows as Record<string, unknown>[], fields as MysqlFieldMeta[]),
-      rowCount: Array.isArray(rows)
-        ? rows.length
-        : ((rows as ResultSetHeader).affectedRows ?? null),
-      fields: fields?.map((f) => ({
-        name: f.name,
-        dataTypeID: f.type,
-      })),
+/** Send bound values separately so MySQL recognizes the parameter markers itself. */
+async function query<T>(
+  driver: PoolConnection,
+  sql: string,
+  values?: unknown[],
+  standalone = false,
+): Promise<QueryResult<T>> {
+  let syntax: MysqlSyntax | undefined
+  if ((sql.includes('\\') || /\/\*M?!/.test(sql)) && /[?$]/.test(sql)) {
+    // The same SQL text can have different marker offsets on different sessions.
+    const [[settings]] = await driver
+      .query<RowDataPacket[]>('SELECT @@SESSION.sql_mode AS mode, VERSION() AS version')
+      .catch(onFailure('configure'))
+    const modes = String(settings.mode).split(',')
+    const version = String(settings.version)
+    const [major, minor, patch] = version.split(/[.-]/, 3).map(Number)
+    syntax = {
+      backslashEscapes: !modes.includes('NO_BACKSLASH_ESCAPES'),
+      ansiQuotes: modes.includes('ANSI_QUOTES'),
+      version: major * 10000 + minor * 100 + patch,
+      maria: version.includes('MariaDB'),
     }
-  },
-
-  release(): void {
-    connection.release()
-  },
-})
-
-/**
- * Wraps a MySQL `PoolConnection` as a `DatabaseTransaction` with
- * `commit()` and `rollback()` methods that auto-release the connection.
- *
- * @param connection - The MySQL pool connection with an active transaction.
- * @returns A `DatabaseTransaction` adapter.
- */
-const wrapTransaction = (connection: PoolConnection): DatabaseTransaction => ({
-  async query<T = Record<string, unknown>>(
-    text: string,
-    values?: unknown[],
-  ): Promise<QueryResult<T>> {
-    const { text: mysqlQuery, values: params } = convertPlaceholders(text, values)
-    const [rows, fields] = await connection.query<RowDataPacket[]>(
-      mysqlQuery,
-      params.map(coerceMysqlParam),
-    )
-
-    return {
-      rows: normalizeMysqlRows<T>(rows as Record<string, unknown>[], fields as MysqlFieldMeta[]),
-      rowCount: Array.isArray(rows)
-        ? rows.length
-        : ((rows as ResultSetHeader).affectedRows ?? null),
-      fields: fields?.map((f) => ({
-        name: f.name,
-        dataTypeID: f.type,
-      })),
-    }
-  },
-
-  release(): void {
-    connection.release()
-  },
-
-  async commit(): Promise<void> {
-    try {
-      await connection.commit()
-    } finally {
-      connection.release()
-    }
-  },
-
-  async rollback(): Promise<void> {
-    try {
-      await connection.rollback()
-    } finally {
-      connection.release()
-    }
-  },
-})
-
-/**
- * Wraps a mysql2 `Pool` into a `DatabasePool`-compatible interface
- * with query adaptation, connection management, and transaction support.
- *
- * @param mysqlPool - The mysql2 promise pool to wrap.
- * @returns A `DatabasePool` adapter.
- */
-const createMySQLPool = (mysqlPool: Pool): DatabasePool => {
-  // Transactions this pool opened: a `query()` made inside `withTransaction()`
-  // runs on the active one when it is ours.
-  const ownTransactions = new WeakSet<DatabaseTransaction>()
+  }
+  const { text, values: params } = convertPlaceholders(sql, values, mysql.escapeId, syntax)
+  const [rows, fields] = await (
+    params.length
+      ? driver.execute<RowDataPacket[] | ResultSetHeader>(text, params.map(coerceMysqlParam))
+      : driver.query<RowDataPacket[] | ResultSetHeader>(text, [])
+  ).catch(onFailure('query'))
+  // The MySQL OK packet's IN_TRANS and AUTOCOMMIT flags describe the actual
+  // server state after BEGIN, SET autocommit, and other session commands.
+  if (
+    standalone &&
+    !Array.isArray(rows) &&
+    rows.serverStatus !== undefined &&
+    ((rows.serverStatus & 1) !== 0 || (rows.serverStatus & 2) === 0)
+  ) {
+    throw new Error('Use pool.connect() or withTransaction() for a MySQL transaction')
+  }
   return {
-    async query<T = Record<string, unknown>>(
-      text: string,
-      values?: unknown[],
-    ): Promise<QueryResult<T>> {
+    rows: Array.isArray(rows) ? normalizeMysqlRows<T>(rows, fields) : [],
+    rowCount: Array.isArray(rows) ? rows.length : rows.affectedRows,
+    fields: fields?.map((field) => ({ name: field.name, dataTypeID: field.type })),
+  }
+}
+
+/** Serialize mode lookup, execution and release on a dedicated checkout. */
+function lease(driver: PoolConnection): {
+  query: DatabaseConnection['query']
+  settled: () => Promise<void>
+} {
+  let tail = Promise.resolve()
+  return {
+    query<T>(text: string, values?: unknown[]) {
+      const result = tail.then(() => query<T>(driver, text, values))
+      tail = result.then(
+        () => {},
+        (_error: unknown) => {
+          // The rejected query belongs to its caller; cleanup still has to run.
+        },
+      )
+      return result
+    },
+    settled: () => tail,
+  }
+}
+
+/** Adapt the mysql2 pool. Only the handle that owns a checkout may use or return it. */
+const createMySQLPool = (mysqlPool: Pool): DatabasePool => {
+  const ownTransactions = new WeakSet<DatabaseTransaction>()
+  const ensureIndependentCheckout = (): void => {
+    const active = getActiveTransaction()
+    if (active && ownTransactions.has(active)) {
+      throw new Error(
+        'MySQL: use pool.query() inside withTransaction(); nested checkouts would leave the transaction',
+      )
+    }
+  }
+  const checkout = (): Promise<PoolConnection> =>
+    mysqlPool.getConnection().catch(onFailure('connect'))
+  return {
+    async query<T>(text: string, values?: unknown[]) {
       const active = getActiveTransaction()
       if (active && ownTransactions.has(active)) return active.query<T>(text, values)
-      const { text: mysqlQuery, values: params } = convertPlaceholders(text, values)
-      const [rows, fields] = await mysqlPool.query<RowDataPacket[]>(
-        mysqlQuery,
-        params.map(coerceMysqlParam),
-      )
-
-      return {
-        rows: normalizeMysqlRows<T>(rows as Record<string, unknown>[], fields as MysqlFieldMeta[]),
-        rowCount: Array.isArray(rows)
-          ? rows.length
-          : ((rows as ResultSetHeader).affectedRows ?? null),
-        fields: fields?.map((f) => ({
-          name: f.name,
-          dataTypeID: f.type,
-        })),
+      const driver = await checkout()
+      try {
+        const result = await query<T>(driver, text, values, true)
+        driver.release()
+        return result
+      } catch (error) {
+        driver.destroy()
+        throw error
       }
     },
-
     async connect(): Promise<DatabaseConnection> {
-      const connection = await mysqlPool.getConnection()
-      return wrapConnection(connection)
+      ensureIndependentCheckout()
+      const connection = await checkout()
+      const leased = lease(connection)
+      let released = false
+      let used = false
+      return {
+        async query<T>(text: string, values?: unknown[]) {
+          if (released) throw new Error('MySQL: query on a released connection')
+          used = true
+          return leased.query<T>(text, values)
+        },
+        release() {
+          if (released) return
+          released = true
+          // A raw BEGIN or SET autocommit=0 must not survive the checkout.
+          if (!used) connection.release()
+          else
+            void leased
+              .settled()
+              .then(() => connection.reset())
+              .then(
+                () => connection.release(),
+                (error: unknown) => {
+                  reportFailure('reset', error)
+                  connection.destroy()
+                },
+              )
+        },
+      }
     },
-
-    async transaction(): Promise<DatabaseTransaction> {
-      const connection = await mysqlPool.getConnection()
-      await connection.beginTransaction()
-      const tx = wrapTransaction(connection)
+    async transaction() {
+      ensureIndependentCheckout()
+      const connection = await checkout()
+      try {
+        await connection.beginTransaction()
+      } catch (error) {
+        connection.destroy()
+        reportFailure('begin', error)
+        throw error
+      }
+      let outcome: 'commit' | 'rollback' | undefined
+      const leased = lease(connection)
+      let completion: Promise<void> = Promise.resolve()
+      const send = async (operation: 'commit' | 'rollback'): Promise<void> => {
+        try {
+          await leased.settled()
+          await connection[operation]()
+        } catch (error) {
+          connection.destroy()
+          reportFailure(operation, error)
+          throw error
+        }
+        connection.release()
+      }
+      const finish = (operation: 'commit' | 'rollback'): Promise<void> => {
+        if (outcome === operation) return completion
+        if (outcome && operation === 'commit')
+          return Promise.reject(new Error('MySQL: transaction was rolled back'))
+        if (outcome)
+          return completion.catch((_error) => {
+            // A cleanup rollback after commit waits for the already-reported commit outcome.
+          })
+        outcome = operation
+        completion = send(operation)
+        return completion
+      }
+      const tx: DatabaseTransaction = {
+        async query<T>(text: string, values?: unknown[]) {
+          if (outcome) throw new Error('MySQL: query on a finished transaction')
+          return leased.query<T>(text, values)
+        },
+        release() {
+          if (outcome) return
+          outcome = 'rollback'
+          connection.destroy()
+        },
+        commit: () => finish('commit'),
+        rollback: () => finish('rollback'),
+      }
       ownTransactions.add(tx)
       return tx
     },
-
-    async end(): Promise<void> {
-      await mysqlPool.end()
+    async end() {
+      ensureIndependentCheckout()
+      await mysqlPool.end().catch(onFailure('end'))
     },
-
-    // `stats` is intentionally OMITTED (the `DatabasePool.stats` method is optional)
-    // rather than fabricated: mysql2's pool exposes NO public stats API, and a prior
-    // version returned hardcoded `{ total: 0, idle: 0, waiting: 0 }` — a health/
-    // monitoring page reading those zeros could not tell "MySQL bond, stats
-    // unsupported" from "pool down, zero connections" (the postgres bond DOES
-    // return real counts). Callers already use the optional-call form
-    // (`pool.stats?.()`, e.g. `molecule-dev/api/src/db/pool-monitor.ts`), which
-    // correctly reads `undefined` as "unavailable" instead of a misleading healthy
-    // zero. Reaching into mysql2's private `_allConnections`/`_freeConnections`
-    // internals (unexported, no public types) to fake real numbers would be a
-    // second undocumented-internals coupling on top of the first misleading one.
+    // mysql2 has no public pool statistics.
   }
 }
 
