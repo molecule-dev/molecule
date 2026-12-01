@@ -303,17 +303,17 @@ const CHINA_PUBLIC_HOLIDAYS = [
  *   developers.openai.com/api/docs/models/gpt-5.6-sol prints the same card and
  *   calls it "a 20% reduction in input pricing and a 33% reduction in output
  *   pricing", i.e. off $5/$30 — the list the catalog carries — and the
- *   changelog's newest entry is Nov 24. So the page prints a rate its own
- *   footnote dates as expired and still names no successor: nothing to fold.
- *   The four gpt-5.6-sol rows stay open and check-model-freshness.mjs
- *   KNOWN_DIVERGENCES stays LAPSED, so the drift against models.dev's promo
- *   card keeps firing. $4/$20 becomes the catalog rate ONLY once the page
- *   stops calling it promotional (footnote removed; an end date that moved is
- *   an extension and re-dates the divergence entry instead) — a stale table
- *   under the unchanged end-dated footnote is not a permanent card. OpenAI's
- *   /v1/organization/usage answers 404 to the workspace's only OpenAI key
- *   (checked the same day), so the billed rate cannot be read any other way;
- *   the page is the whole evidence.
+ *   changelog's newest entry is Nov 24. So the page printed a rate its own
+ *   footnote dated as expired and named no successor: nothing to fold.
+ *   The four gpt-5.6-sol rows stayed open and check-model-freshness.mjs
+ *   KNOWN_DIVERGENCES stayed LAPSED at that read, so the drift against
+ *   models.dev's promo card kept firing. $4/$20 would have become the catalog
+ *   rate only once the page stopped calling it promotional (footnote removed;
+ *   an end date that moved is an extension and re-dates the divergence entry
+ *   instead) — a stale table under the unchanged end-dated footnote is not a
+ *   permanent card. OpenAI's /v1/organization/usage answers 404 to the
+ *   workspace's only OpenAI key (checked the same day), so the billed rate
+ *   cannot be read any other way; the page is the whole evidence.
  *   First-party facts this read DID settle: the three GPT-5.6 model pages
  *   (gpt-5.6-sol, gpt-5.6-terra, gpt-5.6-luna) each publish "Feb 16, 2026
  *   knowledge cutoff" — the catalog's three "not published — best-effort
@@ -322,6 +322,20 @@ const CHINA_PUBLIC_HOLIDAYS = [
  *   gpt-6.1-sol, gpt-6-astra, gpt-6.1-terra, gpt-6-luna, gpt-6-sol,
  *   gpt-5.6-terra, gpt-5.6-luna, gpt-5.5, gpt-5.4, gpt-5.4-mini), as is web
  *   search at $10/1k.)
+ *   (re-read 2026-12-01 12:37Z — the page was rebuilt at 10:25Z and now
+ *   publishes the post-promo card: the Standard table prints gpt-5.6-sol at
+ *   LIST again ($5.00 / $30.00, cached input $0.50, 30m write $6.25), the
+ *   footnote no longer names GPT-5.6 Sol (it covers the Law, Rosalind and
+ *   Healthcare configurations through December 31, 2026), and the model page
+ *   prints the same card ($5 / $0.5 / $6.25 / $30). That is exactly what the
+ *   catalog carries, so no rate changes: the promo lapsed back to list, and
+ *   models.dev is the stale side — it still carries $4/$20, which fires as
+ *   drift. check-model-freshness.mjs carries that as a dated
+ *   KNOWN_DIVERGENCES entry (through 2026-12-14), not as catalog error. Every
+ *   other cataloged OpenAI entry on the page is unchanged (gpt-6.2-astra,
+ *   gpt-6.2-sol, gpt-6.1-sol, gpt-6-astra, gpt-6.1-terra, gpt-6-luna,
+ *   gpt-6-sol, gpt-5.6-terra, gpt-5.6-luna, gpt-5.5, gpt-5.4, gpt-5.4-mini),
+ *   as is web search at $10/1k.)
  * - Google: https://ai.google.dev/gemini-api/docs/pricing (gemini-3.6-flash GA
  *   2026-07-21 $1.50/$7.50 supersedes 3.5-flash as the agentic flagship;
  *   gemini-3.1-pro-preview still the pro tier — "3.5 Pro" has NOT shipped as
@@ -1545,16 +1559,16 @@ export const MODELS: readonly ModelDefinition[] = [
     webSearchPricePer1k: 10,
     codeExecutionToolType: 'code_interpreter',
     // LIST price. OpenAI ran a >20% PROMO from 2026-08-22 ($4/$20, cache read
-    // $0.40, cache write $5) — "GPT-5.6 Sol's promotional pricing is available
-    // until November 30, 2026" per the pricing page's own footnote (re-read
-    // 2026-11-18; it previously said "at least through November 21, 2026").
-    // Billed here at list so metering never under-charges; same policy as the
-    // gemini-flash promos. The promo ended 2026-11-30 (Pacific) and the page
-    // had printed no successor rate as of 2026-12-01 08:45Z (see the OpenAI
-    // Sources note) — list stays until it does. The KNOWN_DIVERGENCES entry
-    // that suppressed the promo drift in check-model-freshness.mjs lapsed with
-    // the promo, so the drift against models.dev's $4/$20 fires meanwhile, on
-    // purpose.
+    // $0.40, cache write $5) until 2026-11-30 — "GPT-5.6 Sol's promotional
+    // pricing is available until November 30, 2026" per the pricing page's own
+    // footnote (re-read 2026-11-18; it previously said "at least through
+    // November 21, 2026"). Billed here at list throughout so metering never
+    // under-charges; same policy as the gemini-flash promos. The promo has
+    // ended and the page prints this list card again (re-read 2026-12-01
+    // 12:37Z — see the OpenAI Sources note), so these are the live rates.
+    // models.dev still carries the promo rate; check-model-freshness.mjs
+    // carries that as a dated KNOWN_DIVERGENCES entry (through 2026-12-14)
+    // rather than as drift.
     inputPricePerMTok: 5,
     outputPricePerMTok: 30,
     // Cached input 0.1× input, cache write 1.25× input (see section note).
