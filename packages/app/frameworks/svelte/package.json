@@ -83,7 +83,13 @@
     "@molecule/app-ai-models": {
       "optional": true
     },
+    "@molecule/app-auth": {
+      "optional": true
+    },
     "@molecule/app-code-editor": {
+      "optional": true
+    },
+    "@molecule/app-http": {
       "optional": true
     },
     "@molecule/app-ide": {
@@ -96,6 +102,15 @@
       "optional": true
     },
     "@molecule/app-routing-sveltekit": {
+      "optional": true
+    },
+    "@molecule/app-theme": {
+      "optional": true
+    },
+    "@molecule/app-ui": {
+      "optional": true
+    },
+    "@molecule/app-utilities": {
       "optional": true
     }
   },
