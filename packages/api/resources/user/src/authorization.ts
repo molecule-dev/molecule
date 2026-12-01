@@ -9,8 +9,9 @@
 // Side-effect import: registers this resource's secret definitions so the
 // runtime registry is populated even when authorization.js is imported directly
 // (not through the package barrel).
-import './secrets.js'
 import { randomUUID } from 'node:crypto'
+
+import './secrets.js'
 
 import { get, getLogger } from '@molecule/api-bond'
 import { get as getConfig } from '@molecule/api-config'

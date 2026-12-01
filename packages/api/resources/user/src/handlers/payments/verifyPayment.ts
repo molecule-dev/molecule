@@ -19,8 +19,9 @@ const logger = getLogger()
  * - Default (Apple/Google-style): Calls `verifyReceipt()` or `verifyPurchase()` with a receipt
  *   string and the plan's platform product ID.
  *
- * On successful verification, updates the user's plan (planKey, planExpiresAt, planAutoRenews)
- * and stores the payment record via the bonded PaymentRecordService.
+ * On successful verification, binds the transaction to the user through the bonded
+ * PaymentRecordService before updating their plan. Without the record service this
+ * endpoint returns 503, since it cannot enforce transaction ownership.
  *
  * `@molecule/api-payments` is an OPTIONAL peer: the config-error helper is loaded lazily in
  * the catch, so importing this package never requires the payments core to be installed.
@@ -158,6 +159,20 @@ export const verifyPayment = ({ name, tableName, schema: _schema }: types.Handle
         }
       }
 
+      const records = get<PaymentRecordService>('paymentRecords')
+      if (!records) {
+        logger.error('Cannot verify payment ownership without the paymentRecords bond', {
+          provider: providerName,
+        })
+        return {
+          statusCode: 503,
+          body: {
+            error: t('user.payment.verificationNotConfigured', { provider: providerName }),
+            errorKey: 'user.payment.verificationNotConfigured',
+          },
+        }
+      }
+
       // Subscription-flow ownership binding. The resolved subscription must
       // belong to THIS user, so a caller cannot upgrade themselves by submitting
       // a subscription id they merely learned (leaked log / shared success_url /
@@ -172,8 +187,7 @@ export const verifyPayment = ({ name, tableName, schema: _schema }: types.Handle
         const ownerId = req.params.id as string
         const data = (verified.data ?? {}) as { customerId?: string; viaCheckoutSession?: boolean }
         const verifiedCustomerId = data.customerId
-        const records = get<PaymentRecordService>('paymentRecords')
-        const existing = records ? await records.findByUserId(ownerId, providerName) : null
+        const existing = await records.findByUserId(ownerId, providerName)
         const storedCustomerId = (existing?.data as { customerId?: string } | undefined)?.customerId
 
         const ownsByStoredCustomer =
@@ -241,9 +255,10 @@ export const verifyPayment = ({ name, tableName, schema: _schema }: types.Handle
           }
         }
 
-        const existingTransaction = records
-          ? await records.findByTransaction(providerName, verified.transactionId)
-          : null
+        const existingTransaction = await records.findByTransaction(
+          providerName,
+          verified.transactionId,
+        )
         if (existingTransaction && existingTransaction.userId !== ownerId) {
           analytics
             .track({
@@ -303,10 +318,7 @@ export const verifyPayment = ({ name, tableName, schema: _schema }: types.Handle
           }
         }
 
-        const records = get<PaymentRecordService>('paymentRecords')
-        const existing = records
-          ? await records.findByTransaction(providerName, verified.transactionId)
-          : null
+        const existing = await records.findByTransaction(providerName, verified.transactionId)
         if (existing && existing.userId !== ownerId) {
           analytics
             .track({
@@ -352,7 +364,6 @@ export const verifyPayment = ({ name, tableName, schema: _schema }: types.Handle
       }
 
       const id = req.params.id as string
-      const records = get<PaymentRecordService>('paymentRecords')
 
       // Bind the transaction to THIS user BEFORE granting the plan —
       // fail-closed, first-claim-wins — for BOTH the receipt (Apple/Google, R2-1)
@@ -362,7 +373,7 @@ export const verifyPayment = ({ name, tableName, schema: _schema }: types.Handle
       // OR a replayed checkout-session id is rejected here instead of being
       // granted. Never grant the plan before the transaction is bound, and never
       // swallow the store conflict in a path that has already granted.
-      if (records && verified.transactionId) {
+      if (verified.transactionId) {
         try {
           await records.store({
             userId: id,

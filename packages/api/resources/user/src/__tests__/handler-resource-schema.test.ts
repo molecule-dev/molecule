@@ -96,7 +96,7 @@ vi.mock('@molecule/api-config', async (importOriginal) => ({
 }))
 
 vi.mock('node:crypto', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('node:crypto')>()),
+  ...(await importOriginal<Record<string, unknown>>()),
   randomUUID: () => '550e8400-e29b-41d4-a716-446655440000',
 }))
 

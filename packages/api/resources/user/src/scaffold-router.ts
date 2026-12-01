@@ -8,10 +8,8 @@ const create = handlers.create(resource)
 const logIn = handlers.logIn(resource)
 const auth = authorizers.auth()
 const authSelf = authorizers.authSelf()
-const rateLimitAuth = authorizers.rateLimit({
-  scope: 'auth',
-  accountFrom: [authorizers.loginAccountKey, authorizers.emailAccountKey],
-})
+const rateLimitAuth = authorizers.rateLimitAuth
+const rateLimitEmailChange = authorizers.rateLimitEmailChange
 const rateLimitTwoFactor = authorizers.rateLimit({
   scope: '2fa',
   max: 5,
@@ -35,11 +33,17 @@ router.post('/users/logout', auth, createRequestHandler(handlers.logout()))
 // Keep current-user lookup before the parameterized route.
 router.get('/users/me', auth, createRequestHandler(handlers.readSelf(resource)))
 router.get('/users/:id', authSelf, createRequestHandler(handlers.read(resource)))
-router.patch('/users/:id', authSelf, createRequestHandler(handlers.update(resource)))
+router.patch(
+  '/users/:id',
+  authSelf,
+  rateLimitEmailChange,
+  createRequestHandler(handlers.update(resource)),
+)
 router.delete('/users/:id', authSelf, createRequestHandler(handlers.del(resource)))
 router.patch(
   '/users/:id/password',
   authSelf,
+  rateLimitAuth,
   createRequestHandler(handlers.updatePassword(resource)),
 )
 
@@ -88,17 +92,25 @@ twoFactorRouter.post(
  * provider.
  */
 export const paymentsRouter = Router()
+const rateLimitBilling = authorizers.rateLimitBilling
 paymentsRouter.patch(
   '/users/:id/plan',
   authSelf,
+  rateLimitBilling,
   createRequestHandler(handlers.updatePlan(resource)),
 )
 const verifyPayment = createRequestHandler(handlers.verifyPayment(resource))
-paymentsRouter.get('/users/:id/verify-payment/:provider', authSelf, verifyPayment)
-paymentsRouter.post('/users/:id/verify-payment/:provider', authSelf, verifyPayment)
+paymentsRouter.get('/users/:id/verify-payment/:provider', authSelf, rateLimitBilling, verifyPayment)
+paymentsRouter.post(
+  '/users/:id/verify-payment/:provider',
+  authSelf,
+  rateLimitBilling,
+  verifyPayment,
+)
 paymentsRouter.post(
   '/users/:id/billing-portal/:provider',
   authSelf,
+  rateLimitBilling,
   createRequestHandler(handlers.billingPortal()),
 )
 paymentsRouter.post(

@@ -68,14 +68,19 @@ export const routes = [
 
   // User CRUD (requires auth)
   { method: 'get' as const, path: '/users/:id', middlewares: ['authSelf'], handler: 'read' },
-  { method: 'patch' as const, path: '/users/:id', middlewares: ['authSelf'], handler: 'update' },
+  {
+    method: 'patch' as const,
+    path: '/users/:id',
+    middlewares: ['authSelf', 'rateLimitEmailChange'],
+    handler: 'update',
+  },
   { method: 'delete' as const, path: '/users/:id', middlewares: ['authSelf'], handler: 'del' },
 
   // Password & 2FA
   {
     method: 'patch' as const,
     path: '/users/:id/password',
-    middlewares: ['authSelf'],
+    middlewares: ['authSelf', 'rateLimitAuth'],
     handler: 'updatePassword',
   },
   {
@@ -91,7 +96,7 @@ export const routes = [
   {
     method: 'patch' as const,
     path: '/users/:id/plan',
-    middlewares: ['authSelf'],
+    middlewares: ['authSelf', 'rateLimitBilling'],
     handler: 'updatePlan',
     optional: 'payments',
   },
@@ -104,7 +109,7 @@ export const routes = [
   {
     method: 'get' as const,
     path: '/users/:id/verify-payment/:provider',
-    middlewares: ['authSelf'],
+    middlewares: ['authSelf', 'rateLimitBilling'],
     handler: 'verifyPayment',
     optional: 'payments',
   },
@@ -114,7 +119,7 @@ export const routes = [
   {
     method: 'post' as const,
     path: '/users/:id/verify-payment/:provider',
-    middlewares: ['authSelf'],
+    middlewares: ['authSelf', 'rateLimitBilling'],
     handler: 'verifyPayment',
     optional: 'payments',
   },
@@ -125,7 +130,7 @@ export const routes = [
   {
     method: 'post' as const,
     path: '/users/:id/billing-portal/:provider',
-    middlewares: ['authSelf'],
+    middlewares: ['authSelf', 'rateLimitBilling'],
     handler: 'billingPortal',
     optional: 'payments',
   },

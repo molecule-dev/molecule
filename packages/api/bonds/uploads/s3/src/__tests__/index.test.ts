@@ -46,7 +46,7 @@ const { mockRandomUUID, storedFileId } = vi.hoisted(() => {
 })
 
 vi.mock('node:crypto', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('node:crypto')>()),
+  ...(await importOriginal<Record<string, unknown>>()),
   randomUUID: mockRandomUUID,
 }))
 

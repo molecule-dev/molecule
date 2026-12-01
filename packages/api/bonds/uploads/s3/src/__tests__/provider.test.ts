@@ -47,7 +47,7 @@ vi.mock('@aws-sdk/lib-storage', () => ({
 }))
 
 vi.mock('node:crypto', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('node:crypto')>()),
+  ...(await importOriginal<Record<string, unknown>>()),
   randomUUID: vi.fn().mockReturnValue(storedFileId),
 }))
 

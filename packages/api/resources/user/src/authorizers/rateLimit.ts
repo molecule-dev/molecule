@@ -4,6 +4,8 @@ import type { RateLimitResult } from '@molecule/api-rate-limit'
 import { configure, consume, hasProvider } from '@molecule/api-rate-limit'
 import type { MoleculeRequest, MoleculeRequestHandler } from '@molecule/api-resource'
 
+import { normalizeEmail } from '../utilities/normalizeEmail.js'
+
 const logger = getLogger()
 
 /** Default sliding window for auth endpoints: 15 minutes. */
@@ -173,8 +175,8 @@ export const rateLimit = (options: RateLimitAuthOptions): MoleculeRequestHandler
  */
 export const loginAccountKey = (req: MoleculeRequest): string | undefined => {
   const body = (req.body ?? {}) as { username?: unknown; email?: unknown }
-  const username = typeof body.username === 'string' ? body.username : undefined
-  const email = typeof body.email === 'string' ? body.email : undefined
+  const username = typeof body.username === 'string' ? body.username.trim() : undefined
+  const email = typeof body.email === 'string' ? normalizeEmail(body.email) : undefined
   return username || email
 }
 
@@ -187,7 +189,7 @@ export const loginAccountKey = (req: MoleculeRequest): string | undefined => {
  */
 export const emailAccountKey = (req: MoleculeRequest): string | undefined => {
   const body = (req.body ?? {}) as { email?: unknown }
-  return typeof body.email === 'string' ? body.email : undefined
+  return typeof body.email === 'string' ? normalizeEmail(body.email) : undefined
 }
 
 /**
@@ -202,3 +204,44 @@ export const paramIdAccountKey = (req: MoleculeRequest): string | undefined => {
   const id = req.params?.id
   return typeof id === 'string' ? id : undefined
 }
+
+const limitPublicAuth = rateLimit({
+  scope: 'auth',
+  accountFrom: [loginAccountKey, emailAccountKey],
+})
+const limitCredentialChange = rateLimit({
+  scope: 'credential-change',
+  accountFrom: [paramIdAccountKey],
+})
+
+/**
+ * Limits public auth attempts by submitted identity and password changes by the
+ * authenticated account. Mount this after `authSelf` on credential-change routes.
+ * @param req - Incoming request.
+ * @param res - Response carrying the established session.
+ * @param next - Continuation for requests under the limit.
+ * @returns The selected limiter's result.
+ */
+export const rateLimitAuth: MoleculeRequestHandler = (req, res, next) => {
+  const id = paramIdAccountKey(req)
+  return id && res.locals.session?.userId === id
+    ? limitCredentialChange(req, res, next)
+    : limitPublicAuth(req, res, next)
+}
+
+/**
+ * Shares the password-change limit when a profile update can verify the current
+ * password to set or clear an email address. Mount after `authSelf`.
+ * @param req - Incoming profile update.
+ * @param res - Response carrying the established session.
+ * @param next - Continuation for requests under the limit and ordinary profile edits.
+ * @returns The selected limiter's result.
+ */
+export const rateLimitEmailChange: MoleculeRequestHandler = (req, res, next) =>
+  req.body?.email === undefined ? next() : limitCredentialChange(req, res, next)
+
+/** Rate limit provider-facing billing operations for the authenticated account. */
+export const rateLimitBilling = rateLimit({
+  scope: 'billing',
+  accountFrom: [paramIdAccountKey],
+})

@@ -160,6 +160,36 @@ const wireReceipt = (opts: { transactionId?: string | undefined } = {}) => {
   return { provider, plans, records }
 }
 
+describe('verifyPayment with no payment-record service', () => {
+  it.each([
+    {
+      name: 'subscription',
+      setup: () => wire({ verifiedCustomerId: 'cus_me', viaCheckoutSession: true }),
+      request: {
+        params: { id: 'me', provider: 'stripe' },
+        query: { subscriptionId: 'cs_session' },
+      },
+    },
+    {
+      name: 'receipt',
+      setup: () => wireReceipt(),
+      request: {
+        params: { id: 'me', provider: 'apple' },
+        body: { receipt: 'valid', planKey: 'pro' },
+      },
+    },
+  ])('refuses to grant an entitlement for an unbound $name', async ({ setup, request }) => {
+    setup()
+    mockGet.mockReturnValue(undefined)
+
+    expect(await handler(makeReq(request))).toMatchObject({
+      statusCode: 503,
+      body: { errorKey: 'user.payment.verificationNotConfigured' },
+    })
+    expect(mockUpdateFn).not.toHaveBeenCalled()
+  })
+})
+
 describe('verifyPayment — Apple/Google receipt ownership binding (R2-1)', () => {
   it('REGRESSION: rejects a second account replaying a receipt already bound to another user', async () => {
     const { records } = wireReceipt()

@@ -3,6 +3,7 @@ import type { Server } from 'node:http'
 import express, { type ErrorRequestHandler, Router } from 'express'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
+import { consume, hasProvider } from '@molecule/api-rate-limit'
 import { createRequestHandler, type MoleculeRequestHandler } from '@molecule/api-resource'
 
 import { createRequestHandlerMap, routes } from '../index.js'
@@ -14,12 +15,24 @@ vi.mock('@molecule/api-resource-user', async (importOriginal) => ({
   ...(await import('../index.js')),
 }))
 
+vi.mock('@molecule/api-rate-limit', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  hasProvider: vi.fn(() => false),
+  configure: vi.fn(),
+  consume: vi.fn(),
+}))
+
 let server: Server
 let origin: string
 
 beforeAll(async () => {
   const app = express()
   app.use(express.json())
+  app.use((req, res, next) => {
+    const userId = req.get('X-Test-User')
+    if (userId) res.locals.session = { userId }
+    next()
+  })
   const factoryRouter = Router()
   const map: Record<string, MoleculeRequestHandler | undefined> = {
     ...createRequestHandlerMap(createRequestHandler),
@@ -96,6 +109,62 @@ describe('editable user router', () => {
     // Middleware + handler = at least 2 handlers in the route stack.
     expect(layer?.route?.stack.length).toBeGreaterThanOrEqual(2)
   })
+
+  it.each(['factory', 'editable'])(
+    'throttles credential changes on the %s router',
+    async (mount) => {
+      const limiter = vi.mocked(consume)
+      vi.mocked(hasProvider).mockReturnValue(true)
+      limiter.mockResolvedValue({
+        allowed: false,
+        remaining: 0,
+        total: 10,
+        resetAt: new Date(),
+        retryAfter: 30,
+      })
+      const patch = (path: string, body: unknown) =>
+        fetch(`${origin}/${mount}/users/${path}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json', 'X-Test-User': 'owner' },
+          body: JSON.stringify(body),
+        })
+
+      try {
+        expect((await patch('someone-else/password', {})).status).toBe(401)
+        expect(limiter).not.toHaveBeenCalled()
+        expect((await patch('me', {})).status).toBe(400)
+        expect(limiter).not.toHaveBeenCalled()
+
+        const password = await patch('me/password', { email: 'untrusted@example.test' })
+        expect(password.status).toBe(429)
+        expect(password.headers.get('Retry-After')).toBe('30')
+        expect(limiter).toHaveBeenCalledWith('auth:credential-change:acct:owner')
+        expect(limiter).not.toHaveBeenCalledWith(expect.stringContaining('untrusted'))
+
+        limiter.mockClear()
+        expect((await patch('owner', { email: null })).status).toBe(429)
+        expect(limiter).toHaveBeenCalledWith('auth:credential-change:acct:owner')
+
+        for (const [method, path] of [
+          ['PATCH', 'plan'],
+          ['GET', 'verify-payment/stripe'],
+          ['POST', 'verify-payment/stripe'],
+          ['POST', 'billing-portal/stripe'],
+        ]) {
+          limiter.mockClear()
+          const response = await fetch(`${origin}/${mount}/users/owner/${path}`, {
+            method,
+            headers: { 'X-Test-User': 'owner' },
+          })
+          expect(response.status).toBe(429)
+          expect(limiter).toHaveBeenCalledWith('auth:billing:acct:owner')
+        }
+      } finally {
+        vi.mocked(hasProvider).mockReturnValue(false)
+        limiter.mockReset()
+      }
+    },
+  )
 
   it('keeps provider routes out of the base router', async () => {
     const response = await fetch(`${origin}/core/users/example/verify-payment/stripe`)

@@ -175,7 +175,7 @@ describe('rateLimit authorizer (default auth brute-force protection)', () => {
     for (let i = 0; i < 10; i += 1) {
       const { next } = await run(handler, {
         ip: `10.0.0.${i}`,
-        body: { email: 'target@example.com', password: 'x' },
+        body: { email: `${' '.repeat(i)}Target@example.com `, password: 'x' },
       })
       expect(passed(next)).toBe(true)
     }
