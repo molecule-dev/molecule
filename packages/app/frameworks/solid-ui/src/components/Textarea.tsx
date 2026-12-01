@@ -6,9 +6,9 @@
 
 import { createEffect, createUniqueId, onCleanup, Show, splitProps } from 'solid-js'
 
-import type { TextareaProps } from '@molecule/app-ui'
 import { fieldLayout, getClassMap } from '@molecule/app-ui'
 
+import type { TextareaProps } from '../types.js'
 import { reactDomProps, toStyleProps, type WithRef } from '../utilities/dom.js'
 import { withDisplayName } from './displayName.js'
 
@@ -58,7 +58,7 @@ export const Textarea = withDisplayName<WithRef<TextareaProps, HTMLTextAreaEleme
   // React's text-input onChange fires on the `input` event; a controlled
   // textarea restores the prop value after the event when the caller does
   // not adopt the typed one.
-  const handleInput = (event: Event & { target: HTMLTextAreaElement }): void => {
+  const handleInput: NonNullable<TextareaProps['onChange']> = (event) => {
     local.onChange?.(event)
     local.onValueChange?.(event.target.value)
     if (local.value !== undefined) event.target.value = String(local.value)

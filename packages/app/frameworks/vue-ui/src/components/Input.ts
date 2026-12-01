@@ -6,8 +6,8 @@
 
 import { defineComponent, h, type PropType, type VNodeChild } from 'vue'
 
-import type { InputProps } from '@molecule/app-ui'
-import { fieldLayout, getClassMap } from '@molecule/app-ui'
+import type { InputProps, KitFieldChangeEvent } from '@molecule/app-ui'
+import { fieldLayout, getClassMap, isFieldChangeEvent } from '@molecule/app-ui'
 import { toChildArray, useTranslation } from '@molecule/app-vue'
 
 import { classOf, restAttrs, styleOf } from '../utilities/attrs.js'
@@ -70,7 +70,7 @@ export const Input = defineComponent({
     id: String,
   },
   emits: {
-    change: null,
+    change: (_event: Event & KitFieldChangeEvent) => true,
     clear: null,
     focus: null,
     blur: null,
@@ -126,12 +126,10 @@ export const Input = defineComponent({
         // and it restores a controlled input's value right after the change
         // handler returns.
         onInput: (event: Event) => {
+          if (!isFieldChangeEvent(event)) return
           emit('change', event)
-          const input = event.target as HTMLInputElement | null
-          if (input) {
-            emit('valueChange', input.value)
-            if (props.value !== undefined) input.value = String(props.value)
-          }
+          emit('valueChange', event.target.value)
+          if (props.value !== undefined) event.target.value = String(props.value)
         },
         // React's onFocus/onBlur use the bubbling focus events.
         onFocusin: (event: FocusEvent) => emit('focus', event),

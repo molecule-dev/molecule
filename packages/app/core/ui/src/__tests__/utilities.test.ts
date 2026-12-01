@@ -1,7 +1,30 @@
 import { describe, expect, it } from 'vitest'
 
+import { isFieldChangeEvent } from '../field-change.js'
 import type { UIClassMap } from '../types.js'
 import { extendClassMap } from '../utilities.js'
+
+describe('isFieldChangeEvent', () => {
+  it('recognizes a field dispatch, including an empty field', () => {
+    const field = Object.assign(new EventTarget(), { value: '' })
+    const observed: string[] = []
+    field.addEventListener('input', (event) => {
+      if (isFieldChangeEvent(event)) observed.push(event.target.value)
+    })
+    field.dispatchEvent(new Event('input'))
+    expect(observed).toEqual([''])
+  })
+
+  it('rejects missing targets, other controls and events bubbling from a child', () => {
+    const event = new Event('change')
+    const field = Object.assign(new EventTarget(), { value: 'blue' })
+    const other = Object.assign(new EventTarget(), { value: 42 })
+    expect(isFieldChangeEvent(event)).toBe(false)
+    const change = { preventDefault() {}, stopPropagation() {}, defaultPrevented: false }
+    expect(isFieldChangeEvent({ ...change, target: other, currentTarget: other })).toBe(false)
+    expect(isFieldChangeEvent({ ...change, target: field, currentTarget: other })).toBe(false)
+  })
+})
 
 function fakeBase(): UIClassMap {
   return {

@@ -16,9 +16,10 @@ import {
 } from 'solid-js'
 
 import { useTranslation } from '@molecule/app-solid'
-import type { SelectOption, SelectProps } from '@molecule/app-ui'
+import type { SelectOption } from '@molecule/app-ui'
 import { fieldLayout, getClassMap } from '@molecule/app-ui'
 
+import type { SelectProps } from '../types.js'
 import { reactDomProps, toStyleProps, type WithRef } from '../utilities/dom.js'
 import { createKeyedList } from '../utilities/keyedList.js'
 import { renderIcon } from '../utilities/renderIcon.jsx'
@@ -151,7 +152,7 @@ export const Select = withDisplayName<WithRef<SolidSelectProps<string>, HTMLSele
     // placeholder already serves as the clear target.
     const showClearOption = (): boolean => !!(local.clearable && !local.placeholder)
 
-    const handleChange = (event: Event & { target: HTMLSelectElement }): void => {
+    const handleChange: NonNullable<SelectProps['onChange']> = (event) => {
       local.onChange?.(event)
       local.onValueChange?.(event.target.value)
       // A controlled select restores the prop value after the event when the

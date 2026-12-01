@@ -24,6 +24,19 @@ function eventNames(events: readonly string[] | object | undefined): readonly st
   return Array.isArray(events) ? events : Object.keys(events ?? {})
 }
 
+/** Drive the vnode's listener during dispatch, while both event targets are available. */
+function dispatchFieldChange(
+  type: 'input' | 'change',
+  value: string,
+  handler: (event: Event) => void,
+) {
+  const field = Object.assign(new EventTarget(), { value })
+  const event = new Event(type)
+  field.addEventListener(type, handler)
+  field.dispatchEvent(event)
+  return { field, event }
+}
+
 // ============================================================================
 // Mock Vue
 // ============================================================================
@@ -883,8 +896,7 @@ describe('Input component', () => {
     const { renderFn, mockEmit } = await setupInput({})
     renderFn()
     const inputCall = mockH.mock.calls.find((call) => call[0] === 'input')!
-    const event = { type: 'input', target: { value: 'typed' } }
-    inputCall[1].onInput!(event)
+    const { event } = dispatchFieldChange('input', 'typed', inputCall[1].onInput!)
     expect(mockEmit).toHaveBeenCalledWith('change', event)
     expect(mockEmit).toHaveBeenCalledWith('valueChange', 'typed')
   })
@@ -893,9 +905,8 @@ describe('Input component', () => {
     const { renderFn } = await setupInput({ value: 'locked', name: 'notes' })
     renderFn()
     const inputCall = mockH.mock.calls.find((call) => call[0] === 'input')!
-    const target = { value: 'attempt' }
-    inputCall[1].onInput!({ type: 'input', target })
-    expect(target.value).toBe('locked')
+    const { field } = dispatchFieldChange('input', 'attempt', inputCall[1].onInput!)
+    expect(field.value).toBe('locked')
   })
 
   it('renders a clear button that emits clear with its click event', async () => {
@@ -997,8 +1008,7 @@ describe('Textarea component', () => {
     const { renderFn, mockEmit } = await setupTextarea({})
     renderFn()
     const textareaCall = mockH.mock.calls.find((call) => call[0] === 'textarea')!
-    const event = { type: 'input', target: { value: 'edited' } }
-    textareaCall[1].onInput!(event)
+    const { event } = dispatchFieldChange('input', 'edited', textareaCall[1].onInput!)
     expect(mockEmit).toHaveBeenCalledWith('change', event)
     expect(mockEmit).toHaveBeenCalledWith('valueChange', 'edited')
   })
@@ -1064,8 +1074,8 @@ describe('Select component', () => {
 
   it('should emit change and valueChange', async () => {
     const { Select } = await import('../components/Select.js')
-    expect(Select.emits).toContain('change')
-    expect(Select.emits).toContain('valueChange')
+    expect(eventNames(Select.emits)).toContain('change')
+    expect(eventNames(Select.emits)).toContain('valueChange')
   })
 
   it('should have correct default size', async () => {
@@ -1200,12 +1210,11 @@ describe('Select component', () => {
     const selectCall = mockH.mock.calls.find((call) => call[0] === 'select')
     const handleChange = selectCall![1].onChange as (event: unknown) => void
 
-    const event = { target: { value: 'pro' } }
-    handleChange(event)
+    const { event, field } = dispatchFieldChange('change', 'pro', handleChange)
     expect(mockEmit).toHaveBeenNthCalledWith(1, 'change', event)
     expect(mockEmit).toHaveBeenNthCalledWith(2, 'valueChange', 'pro')
     // Controlled restore: the DOM goes back to the rendered `value` prop.
-    expect((event.target as { value: string }).value).toBe('free')
+    expect(field.value).toBe('free')
   })
 
   it('uncontrolled change keeps the user selection', async () => {
@@ -1220,10 +1229,9 @@ describe('Select component', () => {
     const selectCall = mockH.mock.calls.find((call) => call[0] === 'select')
     const handleChange = selectCall![1].onChange as (event: unknown) => void
 
-    const event = { target: { value: 'enterprise' } }
-    handleChange(event)
+    const { field } = dispatchFieldChange('change', 'enterprise', handleChange)
     expect(mockEmit).toHaveBeenCalledWith('valueChange', 'enterprise')
-    expect((event.target as { value: string }).value).toBe('enterprise')
+    expect(field.value).toBe('enterprise')
     // The rest spread must not carry a defaultValue attribute.
     expect(selectCall![1].defaultValue).toBeUndefined()
   })

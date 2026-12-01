@@ -5,7 +5,7 @@
 -->
 <script lang="ts">
   import { useTranslation } from '@molecule/app-svelte'
-  import { fieldLayout, getClassMap } from '@molecule/app-ui'
+  import { fieldLayout, getClassMap, isFieldChangeEvent } from '@molecule/app-ui'
 
   import { reactAttrs, withoutEvents } from '../attrs.js'
   import { spreadEvents, useGeneratedId } from '../dom.js'
@@ -93,8 +93,9 @@
   })
 
   const handleChange = (e: Event): void => {
+    if (!isFieldChangeEvent(e)) return
     onChange?.(e)
-    onValueChange?.((e.currentTarget as HTMLSelectElement).value)
+    onValueChange?.(e.target.value)
     // A controlled select without a state update keeps its prop value, exactly
     // like react-dom's controlled-select restore after the change event.
     if (value !== undefined && value !== null) applyReactSelection()

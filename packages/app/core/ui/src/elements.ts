@@ -20,6 +20,7 @@
 
 import type { PickedFile } from '@molecule/app-filesystem'
 
+import type { KitFieldChangeEvent } from './field-change.js'
 import type {
   ChangeEventHandler,
   CSSProperties,
@@ -891,10 +892,9 @@ export interface TextFieldBaseProps extends ElementProps, Omit<InteractionProps,
   /** Field name. */
   name?: string
   /**
-   * The text changed; read `(event.target as HTMLInputElement).value` on the web. Prefer
-   * {@link TextFieldProps.onValueChange}, which native can supply too.
+   * The text changed. Read `event.target.value` or use {@link TextFieldProps.onValueChange}.
    */
-  onChange?: ChangeEventHandler
+  onChange?: EventHandler<KitFieldChangeEvent>
   /** The text changed, with the new text. */
   onValueChange?: (value: string) => void
   /** Browser key-down with composition state, or a key delivered by the device's TextInput. */
@@ -1042,7 +1042,7 @@ interface SelectFieldCommonProps extends ElementProps, InteractionProps {
   /** CSS applied last on the browser select. The device applies the subset it can draw. */
   webStyle?: WebStyle
   /** Fires before the value handler with the browser change event or device selection snapshot. */
-  onChange?: ChangeEventHandler
+  onChange?: EventHandler<KitFieldChangeEvent>
 }
 
 type SelectFieldValue<Value> =

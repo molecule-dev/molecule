@@ -25,6 +25,7 @@ import type {
   ElementProps,
   InputProps as KitInputProps,
   KeyboardEventHandler,
+  KitFieldChangeEvent,
   OverlayTarget,
   Size,
   SwitchProps as KitSwitchProps,
@@ -55,6 +56,7 @@ export type {
   InputType,
   KeyboardEventHandler,
   KitEvent,
+  KitFieldChangeEvent,
   KitFocusEvent,
   KitKeyboardEvent,
   KitModifierKeys,
@@ -761,7 +763,7 @@ export interface InputProps
   /** Explicit id. */
   id?: string
   /** Change handler (fires on input events, like React onChange). */
-  onChange?: (event: Event) => void
+  onChange?: (event: Event & KitFieldChangeEvent) => void
   /** Focus handler. */
   onFocus?: (event: FocusEvent) => void
   /** Blur handler. */
@@ -1249,7 +1251,7 @@ export interface SelectProps extends WithElementRef<object, HTMLSelectElement> {
   /** Explicit id. */
   id?: string
   /** Change handler (native change event). */
-  onChange?: (event: Event) => void
+  onChange?: (event: Event & KitFieldChangeEvent) => void
   /** Any extra attributes forwarded to the select. */
   [key: string]: unknown
 }
@@ -1555,7 +1557,7 @@ export interface TextareaProps
   /** Explicit rows. */
   rows?: number
   /** Change handler (fires on input events, like React onChange). */
-  onChange?: (event: Event) => void
+  onChange?: (event: Event & KitFieldChangeEvent) => void
   /** Focus handler. */
   onFocus?: (event: FocusEvent) => void
   /** Blur handler. */

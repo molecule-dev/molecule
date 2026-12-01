@@ -19,6 +19,9 @@
  * governs molecule's own utilities, not a supplied stylesheet's contract; never wrap,
  * re-generate or rename its classes.
  *
+ * - **Read a field's text with `onChange={(e) => setVal(e.target.value)}`.** Input, Textarea
+ *   and Select expose a string value. Use `onValueChange={setVal}` to receive the value directly.
+ *   To annotate a shared handler, import `KitFieldChangeEvent` from `@molecule/app-ui`.
  * - **`Button` defaults to `type="button"`.** A form's primary action needs
  *   `type="submit"`, or Enter does nothing and tests that select `button[type="submit"]`
  *   miss it (X1 RealWorld runs failed 15 browser tests on one Settings button).
@@ -53,6 +56,7 @@
 export * from './automation.js'
 export * from './components.js'
 export * from './elements.js'
+export * from './field-change.js'
 export * from './field-layout.js'
 export type * from './overlay.js'
 export * from './overlay-position.js'

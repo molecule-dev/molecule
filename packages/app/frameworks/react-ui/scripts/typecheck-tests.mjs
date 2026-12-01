@@ -27,6 +27,7 @@ for (const [react, options] of [
 ]) {
   for (const [renderer, configFile] of [
     ['web', 'tsconfig.tests.json'],
+    ['field changes', 'tsconfig.tests.fields.json'],
     ['native', 'tsconfig.tests.native.json'],
   ]) {
     const diagnostics = []

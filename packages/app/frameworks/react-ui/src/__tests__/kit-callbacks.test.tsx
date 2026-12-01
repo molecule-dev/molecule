@@ -5,15 +5,16 @@ import React from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { setIconSet } from '@molecule/app-icons'
-import type { UIClassMap } from '@molecule/app-ui'
+import type { InputProps, UIClassMap } from '@molecule/app-ui'
 import { setClassMap } from '@molecule/app-ui'
 
 import { Checkbox } from '../components/Checkbox.js'
 import { Input } from '../components/Input.js'
+import { Select } from '../components/Select.js'
 import { Switch } from '../components/Switch.js'
 import { Textarea } from '../components/Textarea.js'
 
-const functions = new Set(['input', 'textarea', 'checkbox', 'switchBase', 'switchThumb'])
+const functions = new Set(['input', 'textarea', 'select', 'checkbox', 'switchBase', 'switchThumb'])
 
 beforeEach(() => {
   setIconSet({ 'x-mark': { name: 'x-mark', viewBox: '0 0 16 16', paths: [] } })
@@ -34,7 +35,19 @@ describe('web kit callbacks', () => {
   it.each([
     { field: Input, name: 'Input' },
     { field: Textarea, name: 'Textarea' },
-  ])('$name delivers text alongside a genuine web change event', ({ field }) => {
+    {
+      field: (props: Pick<InputProps, 'testId' | 'onChange' | 'onValueChange'>) => (
+        <Select
+          options={[
+            { value: '', label: 'Choose' },
+            { value: 'typed', label: 'Typed' },
+          ]}
+          {...props}
+        />
+      ),
+      name: 'Select',
+    },
+  ])('$name delivers text alongside a genuine web change event', ({ field, name }) => {
     const Field = field
     const onValueChange = vi.fn<(value: string) => void>()
     const changed = vi.fn()
@@ -44,15 +57,16 @@ describe('web kit callbacks', () => {
         onValueChange={onValueChange}
         onChange={(event) => {
           event.preventDefault()
-          changed(event.currentTarget)
+          changed(event.target.value, event.currentTarget)
         }}
       />,
     )
     const control = screen.getByTestId('field')
 
-    fireEvent.input(control, { target: { value: 'typed' } })
+    const edit = name === 'Select' ? fireEvent.change : fireEvent.input
+    edit(control, { target: { value: 'typed' } })
 
-    expect(changed).toHaveBeenCalledExactlyOnceWith(control)
+    expect(changed).toHaveBeenCalledExactlyOnceWith('typed', control)
     expect(onValueChange).toHaveBeenCalledExactlyOnceWith('typed')
   })
 

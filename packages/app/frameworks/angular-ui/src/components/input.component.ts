@@ -24,8 +24,14 @@ import {
   usePlacement,
   useTranslation,
 } from '@molecule/app-angular'
-import type { FocusEventHandler, KeyboardEventHandler, Size, UIClassMap } from '@molecule/app-ui'
-import { fieldLayout, getClassMap } from '@molecule/app-ui'
+import type {
+  FocusEventHandler,
+  KeyboardEventHandler,
+  KitFieldChangeEvent,
+  Size,
+  UIClassMap,
+} from '@molecule/app-ui'
+import { fieldLayout, getClassMap, isFieldChangeEvent } from '@molecule/app-ui'
 
 import type { HasElement } from '../utilities/element.js'
 import type { FormFieldContext } from '../utilities/form-field-context.js'
@@ -207,7 +213,7 @@ export class Input implements AfterViewChecked, HasElement<HTMLInputElement> {
   onKeyDown?: KeyboardEventHandler
 
   /** Fires the raw `input` event (React's text-input onChange). */
-  @Output() readonly change = new EventEmitter<Event>()
+  @Output() readonly change = new EventEmitter<Event & KitFieldChangeEvent>()
   /** Fires with the edited text or an empty string when the clear button is clicked. */
   @Output() readonly valueChange = new EventEmitter<string>()
   /** Fires the clear button's click event. */
@@ -370,6 +376,7 @@ export class Input implements AfterViewChecked, HasElement<HTMLInputElement> {
    * @param event - The native input event.
    */
   handleInput(event: Event): void {
+    if (!isFieldChangeEvent(event)) return
     event.stopPropagation()
     this.change.emit(event)
     const input = this.inputEl?.nativeElement

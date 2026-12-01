@@ -14,8 +14,8 @@ import {
   watch,
 } from 'vue'
 
-import type { SelectOption, SelectProps, Size } from '@molecule/app-ui'
-import { fieldLayout, getClassMap } from '@molecule/app-ui'
+import type { KitFieldChangeEvent, SelectOption, SelectProps, Size } from '@molecule/app-ui'
+import { fieldLayout, getClassMap, isFieldChangeEvent } from '@molecule/app-ui'
 import { useTranslation } from '@molecule/app-vue'
 
 import { classOf, restAttrs, styleOf } from '../utilities/attrs.js'
@@ -72,7 +72,10 @@ export const Select = defineComponent({
     name: String,
     id: String,
   },
-  emits: ['change', 'valueChange'],
+  emits: {
+    change: (_event: Event & KitFieldChangeEvent) => true,
+    valueChange: (_value: string) => true,
+  },
   setup(props, { attrs, emit, expose }) {
     const cm = getClassMap()
     // A column around the label, the control's row and the message, so the control's margin
@@ -110,14 +113,13 @@ export const Select = defineComponent({
     watch([() => props.value, () => props.options], syncSelected, { flush: 'post' })
 
     const handleChange = (event: Event): void => {
+      if (!isFieldChangeEvent(event)) return
       emit('change', event)
-      emit('valueChange', (event.target as HTMLSelectElement).value)
+      emit('valueChange', event.target.value)
       // Controlled restore: React re-applies the rendered `value` prop right
       // after the change event, so the selection only moves when a re-render
       // moves the prop.
-      if (props.value !== undefined) {
-        ;(event.target as HTMLSelectElement).value = props.value
-      }
+      if (props.value !== undefined) event.target.value = props.value
     }
 
     return () => {

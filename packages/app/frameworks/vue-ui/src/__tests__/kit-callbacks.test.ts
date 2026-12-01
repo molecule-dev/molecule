@@ -13,18 +13,36 @@ const adapter = createVueAdapter({ exports: VueUI, binding: AppVue })
 it.each([
   { name: 'Input', selector: 'input' },
   { name: 'Textarea', selector: 'textarea' },
+  { name: 'Select', selector: 'select' },
 ])('$name delivers text alongside a genuine web change event', async ({ name, selector }) => {
   const { calls } = await adapter.run(name, {
     name: 'text change',
-    props: { label: 'Name', value: 'previous' },
+    props: {
+      label: 'Name',
+      value: 'previous',
+      ...(name === 'Select' && {
+        options: [
+          { value: 'previous', label: 'Previous' },
+          { value: 'typed', label: 'Typed' },
+        ],
+      }),
+    },
     callbacks: ['onChange', 'onValueChange'],
-    callbackResults: { onChange: { effects: ['preventDefault'], read: ['currentTarget'] } },
+    callbackResults: {
+      onChange: { effects: ['preventDefault'], read: ['currentTarget', 'target.value'] },
+    },
     interactions: [{ type: 'input', selector, value: 'typed' }],
   })
 
   expect(calls).toEqual([
-    { name: 'onChange', args: [{ event: 'input', target: selector }] },
-    { name: 'onChange read', args: [{ currentTarget: `[node ${selector}]` }] },
+    {
+      name: 'onChange',
+      args: [{ event: name === 'Select' ? 'change' : 'input', target: selector }],
+    },
+    {
+      name: 'onChange read',
+      args: [{ currentTarget: `[node ${selector}]`, 'target.value': 'typed' }],
+    },
     { name: 'onValueChange', args: ['typed'] },
   ])
 })

@@ -20,6 +20,7 @@ import type {
   TextFieldProps,
   UIClassMapNativeSplit,
 } from './elements.js'
+import type { KitFieldChangeEvent } from './field-change.js'
 import type { OverlayTarget } from './overlay.js'
 
 // ============================================================================
@@ -50,7 +51,7 @@ export type Children = unknown
  * `onChange` is React's `'change'` and the DOM's `'input'`).
  */
 export interface KitEvent {
-  /** The element the event started on (`(event.target as HTMLInputElement).value` reads a field). */
+  /** The element the event started on. */
   readonly target: EventTarget | null
   /** The element of the component the handler was passed to. */
   readonly currentTarget: EventTarget | null
@@ -277,7 +278,7 @@ export interface TextareaElementProps extends HTMLElementProps {
   minLength?: number
   wrap?: 'hard' | 'soft' | 'off'
   /** Web change event. {@link TextareaProps.onValueChange} also works on native. */
-  onChange?: ChangeEventHandler
+  onChange?: EventHandler<KitFieldChangeEvent>
   onInput?: FormEventHandler
 }
 
@@ -290,7 +291,7 @@ export interface SelectElementProps extends HTMLElementProps {
   autoFocus?: boolean
   multiple?: boolean
   /** Web change event. {@link SelectProps.onValueChange} also works on native. */
-  onChange?: ChangeEventHandler
+  onChange?: EventHandler<KitFieldChangeEvent>
 }
 
 /**
@@ -406,6 +407,9 @@ export type InputType =
  * Ref element: the native `<input>`.
  */
 export interface InputProps extends InputElementProps, Pick<TextFieldProps, 'onValueChange'> {
+  /** The edited field's text is available as `event.target.value`. */
+  onChange?: EventHandler<KitFieldChangeEvent>
+
   /**
    * Input type.
    */

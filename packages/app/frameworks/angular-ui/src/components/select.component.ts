@@ -17,8 +17,14 @@ import {
 } from '@angular/core'
 
 import { useTranslation } from '@molecule/app-angular'
-import type { FocusEventHandler, KeyboardEventHandler, Size, UIClassMap } from '@molecule/app-ui'
-import { fieldLayout, getClassMap } from '@molecule/app-ui'
+import type {
+  FocusEventHandler,
+  KeyboardEventHandler,
+  KitFieldChangeEvent,
+  Size,
+  UIClassMap,
+} from '@molecule/app-ui'
+import { fieldLayout, getClassMap, isFieldChangeEvent } from '@molecule/app-ui'
 
 import type { HasElement } from '../utilities/element.js'
 import type { FormFieldContext } from '../utilities/form-field-context.js'
@@ -189,7 +195,7 @@ export class Select implements AfterViewInit, AfterViewChecked, HasElement<HTMLS
   onKeyDown?: KeyboardEventHandler
 
   /** Fires the raw `change` event (React's onChange). */
-  @Output() readonly change = new EventEmitter<Event>()
+  @Output() readonly change = new EventEmitter<Event & KitFieldChangeEvent>()
   /** Fires the selected option's value. */
   @Output() readonly valueChange = new EventEmitter<string>()
 
@@ -348,9 +354,10 @@ export class Select implements AfterViewInit, AfterViewChecked, HasElement<HTMLS
    * @param event - The native change event.
    */
   handleChange(event: Event): void {
+    if (!isFieldChangeEvent(event)) return
     event.stopPropagation()
     this.change.emit(event)
-    this.valueChange.emit((event.target as HTMLSelectElement).value)
+    this.valueChange.emit(event.target.value)
     this.applyValue(false)
   }
 

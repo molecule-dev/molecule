@@ -47,6 +47,7 @@ export type {
   InputType,
   KeyboardEventHandler,
   KitEvent,
+  KitFieldChangeEvent,
   KitFocusEvent,
   KitKeyboardEvent,
   KitModifierKeys,

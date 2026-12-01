@@ -36,16 +36,13 @@
  *   standalone: true,
  *   imports: [Button, Input],
  *   template: `
- *     <input mol-input placeholder="Name" [value]="name" (change)="onName($event)" />
+ *     <div mol-input placeholder="Name" [value]="name" (change)="name = $event.target.value"></div>
  *     <button mol-button color="primary" [loading]="saving" (click)="save()">Save</button>
  *   `,
  * })
  * class SavePanel {
  *   name = ''
  *   saving = false
- *   onName(event: Event): void {
- *     this.name = (event.target as HTMLInputElement).value
- *   }
  *   save(): void {}
  * }
  * ```

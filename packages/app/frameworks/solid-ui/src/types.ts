@@ -33,11 +33,13 @@ import type {
   ModalProps as CoreModalProps,
   RadioGroupProps as CoreRadioGroupProps,
   RadioOption as CoreRadioOption,
+  SelectProps as CoreSelectProps,
   SwitchProps as CoreSwitchProps,
   TabItem as CoreTabItem,
   TableColumn as CoreTableColumn,
   TableProps as CoreTableProps,
   TabsProps as CoreTabsProps,
+  TextareaProps as CoreTextareaProps,
   ToastProps as CoreToastProps,
   TooltipProps as CoreTooltipProps,
 } from '@molecule/app-ui'
@@ -62,6 +64,7 @@ export type {
   InputType,
   KeyboardEventHandler,
   KitEvent,
+  KitFieldChangeEvent,
   KitFocusEvent,
   KitKeyboardEvent,
   KitModifierKeys,
@@ -74,7 +77,6 @@ export type {
   SelectElementProps,
   // Select
   SelectOption,
-  SelectProps,
   // Separator
   SeparatorProps,
   Size,
@@ -84,8 +86,6 @@ export type {
   // Spinner
   SpinnerProps,
   TextareaElementProps,
-  // Textarea
-  TextareaProps,
   // Tooltip
   TooltipPlacement,
 } from '@molecule/app-ui'
@@ -147,8 +147,20 @@ export type FormProps = WithNodes<CoreFormProps, 'children'>
 /** Grid props, with its children typed as Solid nodes. */
 export type GridProps = WithNodes<CoreGridProps, 'children'>
 
+/** Solid passes the original DOM event to a field's change listener. */
+type WithFieldChange<P, T> = Omit<P, 'onChange'> & { onChange?: JSX.ChangeEventHandler<T, Event> }
+
 /** Input props, with its left and right elements typed as Solid nodes. */
-export type InputProps = WithNodes<CoreInputProps, 'leftElement' | 'rightElement'>
+export type InputProps = WithFieldChange<
+  WithNodes<CoreInputProps, 'leftElement' | 'rightElement'>,
+  HTMLInputElement
+>
+
+/** Textarea props with the native textarea change event. */
+export type TextareaProps = WithFieldChange<CoreTextareaProps, HTMLTextAreaElement>
+
+/** Select props with the native select change event. */
+export type SelectProps<T = string> = WithFieldChange<CoreSelectProps<T>, HTMLSelectElement>
 
 /** Modal props, with its children and footer typed as Solid nodes. */
 export type ModalProps = WithNodes<CoreModalProps, 'children' | 'footer'>

@@ -3,7 +3,7 @@
   autoResize listens to real input events on the element).
 -->
 <script lang="ts">
-  import { fieldLayout, getClassMap } from '@molecule/app-ui'
+  import { fieldLayout, getClassMap, isFieldChangeEvent } from '@molecule/app-ui'
 
   import { reactAttrs, withoutEvents } from '../attrs.js'
   import { spreadEvents, useGeneratedId } from '../dom.js'
@@ -77,6 +77,7 @@
   const shownValue = $derived(value !== undefined ? value : (defaultValue ?? undefined))
 
   const handleChange = (e: Event & { currentTarget: HTMLTextAreaElement }): void => {
+    if (!isFieldChangeEvent(e)) return
     onChange?.(e)
     onValueChange?.(e.currentTarget.value)
     // Controlled value without a caller update keeps its prop value.

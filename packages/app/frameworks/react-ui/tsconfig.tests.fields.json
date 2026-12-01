@@ -1,0 +1,5 @@
+{
+  "extends": "./tsconfig.tests.json",
+  "compilerOptions": { "noUncheckedIndexedAccess": true },
+  "include": ["src/__tests__/web-field-change.types.tsx"]
+}

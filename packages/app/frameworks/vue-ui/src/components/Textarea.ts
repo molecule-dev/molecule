@@ -6,8 +6,8 @@
 
 import { defineComponent, h, onMounted, type PropType, watch } from 'vue'
 
-import type { TextareaProps } from '@molecule/app-ui'
-import { fieldLayout, getClassMap } from '@molecule/app-ui'
+import type { KitFieldChangeEvent, TextareaProps } from '@molecule/app-ui'
+import { fieldLayout, getClassMap, isFieldChangeEvent } from '@molecule/app-ui'
 
 import { classOf, restAttrs, styleOf } from '../utilities/attrs.js'
 import { useElementRef } from '../utilities/elementRef.js'
@@ -65,7 +65,12 @@ export const Textarea = defineComponent({
     id: String,
     rows: Number,
   },
-  emits: { change: null, focus: null, blur: null, valueChange: (_value: string) => true },
+  emits: {
+    change: (_event: Event & KitFieldChangeEvent) => true,
+    focus: null,
+    blur: null,
+    valueChange: (_value: string) => true,
+  },
   setup(props, { attrs, emit, expose }) {
     const cm = getClassMap()
     // A column around the label, the control and the message, so the control's margin moves
@@ -164,12 +169,10 @@ export const Textarea = defineComponent({
         // it restores a controlled textarea's value right after the change
         // handler returns.
         onInput: (event: Event) => {
+          if (!isFieldChangeEvent(event)) return
           emit('change', event)
-          const textarea = event.target as HTMLTextAreaElement | null
-          if (textarea) {
-            emit('valueChange', textarea.value)
-            if (props.value !== undefined) textarea.value = String(props.value)
-          }
+          emit('valueChange', event.target.value)
+          if (props.value !== undefined) event.target.value = String(props.value)
         },
         onFocusin: (event: FocusEvent) => emit('focus', event),
         onFocusout: (event: FocusEvent) => emit('blur', event),

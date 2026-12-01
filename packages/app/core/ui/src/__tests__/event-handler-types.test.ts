@@ -6,19 +6,42 @@
  */
 import { describe, expect, expectTypeOf, it } from 'vitest'
 
+import type { KitFieldChangeEvent } from '../field-change.js'
 import type {
   ChangeEventHandler,
   FocusEventHandler,
   FormEventHandler,
+  InputProps,
   KeyboardEventHandler,
   KitEvent,
   KitFocusEvent,
   KitKeyboardEvent,
   KitMouseEvent,
   MouseEventHandler,
+  SelectProps,
+  TextareaProps,
 } from '../types.js'
 
 describe('kit event handler types', () => {
+  it('gives each editable field a string-valued target and keeps its value callback', () => {
+    expectTypeOf<NonNullable<InputProps['onChange']>>()
+      .parameter(0)
+      .toEqualTypeOf<KitFieldChangeEvent>()
+    expectTypeOf<NonNullable<TextareaProps['onChange']>>()
+      .parameter(0)
+      .toEqualTypeOf<KitFieldChangeEvent>()
+    expectTypeOf<NonNullable<SelectProps<number>['onChange']>>()
+      .parameter(0)
+      .toEqualTypeOf<KitFieldChangeEvent>()
+    expectTypeOf<KitFieldChangeEvent['target']['value']>().toEqualTypeOf<string>()
+    expectTypeOf<KitFieldChangeEvent['currentTarget']['value']>().toEqualTypeOf<string>()
+    expectTypeOf<NonNullable<SelectProps<number>['onValueChange']>>().toEqualTypeOf<
+      (value: number) => void
+    >()
+    expectTypeOf<ChangeEventHandler>().toExtend<NonNullable<InputProps['onChange']>>()
+    expectTypeOf<KitEvent>().not.toExtend<KitFieldChangeEvent>()
+  })
+
   it('gives an unannotated handler the kit event', () => {
     const onChange: ChangeEventHandler = (event) => {
       expectTypeOf(event).toEqualTypeOf<KitEvent>()

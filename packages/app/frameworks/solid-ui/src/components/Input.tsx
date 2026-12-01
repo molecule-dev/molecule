@@ -63,7 +63,7 @@ export const Input = withDisplayName<WithRef<InputProps, HTMLInputElement>>((pro
   // React's text-input onChange fires on the `input` event, and a
   // controlled input restores the prop value after each event when the
   // caller does not adopt the typed one.
-  const handleInput = (event: Event & { target: HTMLInputElement }): void => {
+  const handleInput: NonNullable<InputProps['onChange']> = (event) => {
     local.onChange?.(event)
     local.onValueChange?.(event.target.value)
     if (local.value !== undefined) event.target.value = String(local.value)

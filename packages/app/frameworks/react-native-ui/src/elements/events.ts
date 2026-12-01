@@ -4,23 +4,25 @@
  * @module
  */
 
-import type { KitEvent, KitFocusEvent, KitKeyboardEvent, KitMouseEvent } from '@molecule/app-ui'
+import type {
+  KitEvent,
+  KitFieldChangeEvent,
+  KitFocusEvent,
+  KitKeyboardEvent,
+  KitMouseEvent,
+} from '@molecule/app-ui'
 
 /**
  * The members every kit event has, over a native event.
  *
  * @param stop - Stops the native event's propagation.
- * @param target - The field whose value changed.
  * @returns The event members.
  */
-export function kitEvent(
-  stop: () => void = () => undefined,
-  target: EventTarget | null = null,
-): KitEvent {
+export function kitEvent(stop: () => void = () => undefined): KitEvent {
   let prevented = false
   return {
-    target,
-    currentTarget: target,
+    target: null,
+    currentTarget: null,
     get defaultPrevented(): boolean {
       return prevented
     },
@@ -32,7 +34,7 @@ export function kitEvent(
 }
 
 /** A change event whose target carries the input's current properties. */
-export function fieldEvent(properties: object): KitEvent {
+export function fieldEvent<T extends { value: string }>(properties: T): KitFieldChangeEvent {
   const target = Object.assign(
     {
       addEventListener(): void {},
@@ -41,7 +43,7 @@ export function fieldEvent(properties: object): KitEvent {
     },
     properties,
   )
-  return kitEvent(undefined, target)
+  return Object.assign(kitEvent(), { target, currentTarget: target })
 }
 
 /**

@@ -6,7 +6,7 @@
 <script lang="ts">
   import { PresentWhileContent, useTranslation } from '@molecule/app-svelte'
   import type { MouseEventHandler } from '@molecule/app-ui'
-  import { fieldLayout, getClassMap } from '@molecule/app-ui'
+  import { fieldLayout, getClassMap, isFieldChangeEvent } from '@molecule/app-ui'
 
   import { reactAttrs, withoutEvents } from '../attrs.js'
   import { contentPresence } from '../content-presence.js'
@@ -88,6 +88,7 @@
   })
 
   const handleInput = (e: Event & { currentTarget: HTMLInputElement }): void => {
+    if (!isFieldChangeEvent(e)) return
     onChange?.(e)
     onValueChange?.(e.currentTarget.value)
     // A controlled value without a caller update keeps its prop value, exactly

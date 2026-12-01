@@ -17,8 +17,14 @@ import {
 } from '@angular/core'
 
 import { useTranslation } from '@molecule/app-angular'
-import type { FocusEventHandler, KeyboardEventHandler, Size, UIClassMap } from '@molecule/app-ui'
-import { fieldLayout, getClassMap } from '@molecule/app-ui'
+import type {
+  FocusEventHandler,
+  KeyboardEventHandler,
+  KitFieldChangeEvent,
+  Size,
+  UIClassMap,
+} from '@molecule/app-ui'
+import { fieldLayout, getClassMap, isFieldChangeEvent } from '@molecule/app-ui'
 
 import type { HasElement } from '../utilities/element.js'
 import type { FormFieldContext } from '../utilities/form-field-context.js'
@@ -156,7 +162,7 @@ export class Textarea implements AfterViewInit, AfterViewChecked, HasElement<HTM
   onKeyDown?: KeyboardEventHandler
 
   /** Fires the raw `input` event (React's textarea onChange). */
-  @Output() readonly change = new EventEmitter<Event>()
+  @Output() readonly change = new EventEmitter<Event & KitFieldChangeEvent>()
   /** Fires with the edited text. */
   @Output() readonly valueChange = new EventEmitter<string>()
 
@@ -291,6 +297,7 @@ export class Textarea implements AfterViewInit, AfterViewChecked, HasElement<HTM
    * @param event - The native input event.
    */
   handleInput(event: Event): void {
+    if (!isFieldChangeEvent(event)) return
     event.stopPropagation()
     this.change.emit(event)
     const textarea = this.textareaEl?.nativeElement
