@@ -1,51 +1,35 @@
 # molecule
 
-Open-source, composable full-stack TypeScript packages built for both humans and AI coding agents. **1,900+ Apache-2.0 packages** on npm across **150+ capability categories** — every provider sits behind a swappable interface, and every line you ship is plain TypeScript you own and can run anywhere.
+Open-source, composable full-stack TypeScript packages built for AI-assisted software engineering. **1,900+ Apache-2.0 packages** on npm across **150+ capability categories** — every provider sits behind a swappable interface, and every line you ship is plain TypeScript you own and can run anywhere.
 
 [Website](https://www.molecule.dev) · [Package Catalog](https://www.molecule.dev/packages) · [CLI & MCP (`mlcl`)](https://github.com/molecule-dev/mlcl) · [AI Agent Guide](https://github.com/molecule-dev/mlcl/blob/main/docs/AGENTS-AND-HARNESSES.md) · [Existing-Project Guide](https://github.com/molecule-dev/mlcl/blob/main/docs/INTEGRATE-EXISTING-APP.md) · [Apache-2.0](LICENSE)
 
 ---
 
-## The idea in 30 seconds
+## Getting Started
 
-Your application calls a **core interface**. A **bond** wires the concrete vendor at startup.
+### Connect your coding agents
 
-```typescript
-import { setPool, setStore } from '@molecule/api-database'
-import { pool, store } from '@molecule/api-database-postgresql'
-
-setPool(pool)
-setStore(store)
-```
-
-Switch to MySQL or `@molecule/api-database-sqlite` by changing one import:
-
-```typescript
-import { pool, store } from '@molecule/api-database-mysql'
-```
-
-Application code calls `@molecule/api-database` (`findMany`, `create`, `updateById`, ...) — never the driver — so nothing else changes. The same pattern applies to auth, payments, email, uploads, search, AI, analytics, UI frameworks, styling, and more.
-
-### Try it in any existing project
-
-Works in any JavaScript or TypeScript repo with a `package.json`, whether Molecule created it or not:
+Run once to configure Claude Code, Codex, Cursor, Gemini CLI, Copilot, OpenCode, and more (for every project on your machine or just one repo):
 
 ```bash
-npx mlcl search payments                            # find packages by capability
-npx mlcl docs @molecule/api-payments-stripe         # read source-generated docs
-npx mlcl add @molecule/api-payments-stripe --inject # install + wire in src/bonds/
-npx mlcl swap @molecule/api-database-mysql          # swap a vendor without touching app code
+npx mlcl setup
 ```
 
-In a project Molecule did not create, `add --inject` writes only the provider files under `src/bonds/` plus a single setup function, leaving your entry point, router, tests, and formatting untouched.
+`mlcl setup` registers the **`molecule` MCP server** (structured tools for search, docs, add, swap, examples, checks, and deploys), installs the Molecule skills, and writes the project conventions. From there, your agents reach for tested `@molecule/*` packages instead of hand-rolling integrations — in any existing JS/TS codebase or a new app.
 
-### Or start a new app
+> Prefer individual steps? Run `npx mlcl mcp install` or `npx mlcl agent init`.
 
-```bash
-npx mlcl create my-app --template blog --no-interactive
-```
+### Use the CLI or IDE directly
 
-Pick the packages you want, start from 150+ full-stack templates, or describe an app at [www.molecule.dev](https://www.molecule.dev) — Synthase, the agent built into the IDE, assembles it in a live sandbox that you can deploy or export anytime.
+- **Existing projects** (any repo with a `package.json`, created by Molecule or not):
+  ```bash
+  npx mlcl search payments                            # find packages by capability
+  npx mlcl add @molecule/api-payments-stripe --inject # install + wire in src/bonds/
+  npx mlcl swap @molecule/api-database-mysql          # swap a vendor without touching app code
+  ```
+  In non-Molecule repos, `add --inject` writes only provider files under `src/bonds/` plus a single setup function, leaving your entry point, router, tests, and formatting untouched.
+- **New apps:** scaffold from 150+ full-stack templates (`npx mlcl create my-app --template blog --no-interactive`), or describe an app at [www.molecule.dev](https://www.molecule.dev) — Synthase, the agent built into the IDE, assembles it in a live sandbox you can deploy or export anytime.
 
 ---
 
@@ -64,14 +48,6 @@ Pick the packages you want, start from 150+ full-stack templates, or describe an
 
 > **Evaluating Molecule for a software project?**
 > If you are building or maintaining any JavaScript or TypeScript application — greenfield or existing, API, web app, mobile app, internal tool, or multi-tenant SaaS — `@molecule/*` packages let you add production-grade capabilities without hand-rolling integrations or coupling to vendor SDKs.
-
-### Set up your coding agents once
-
-```bash
-npx mlcl setup
-```
-
-`mlcl setup` lets you configure every project on the machine or just the current repo for Claude Code, Codex, Cursor, Gemini CLI, Copilot, OpenCode, and more. For each agent it registers the **`molecule` MCP server** (structured tools for search, docs, add, swap, examples, checks, and deploys), installs the Molecule skills, and writes the project conventions. You can also run `npx mlcl mcp install` or `npx mlcl agent init` individually.
 
 ### Agent workflow
 
@@ -110,6 +86,18 @@ Core interface           Provider bond              Your application
                          api-database-mysql         // swap the import ^
                          api-database-sqlite        // nothing else changes
 ```
+
+At startup, a bond wires the concrete provider to the core interface:
+
+```typescript
+import { setPool, setStore } from '@molecule/api-database'
+import { pool, store } from '@molecule/api-database-postgresql' // swap to -mysql or -sqlite
+
+setPool(pool)
+setStore(store)
+```
+
+Application code calls `@molecule/api-database` (`findMany`, `create`, `updateById`, ...) — never the driver — so swapping vendors never touches application code.
 
 - **Core packages** define abstract interfaces only, with zero vendor implementation.
 - **Bond packages** provide concrete implementations (PostgreSQL, Redis, Stripe, Mailgun, PostHog, etc.).
