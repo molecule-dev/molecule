@@ -4,17 +4,25 @@
 
 [Website](https://www.molecule.dev) · [Package Catalog](https://www.molecule.dev/packages) · [CLI & MCP (`mlcl`)](https://github.com/molecule-dev/mlcl) · [AI Agent Guide](https://github.com/molecule-dev/mlcl/blob/main/docs/AGENTS-AND-HARNESSES.md) · [Existing-Project Guide](https://github.com/molecule-dev/mlcl/blob/main/docs/INTEGRATE-EXISTING-APP.md) · [Apache-2.0](LICENSE)
 
+## The idea in 30 seconds
+
+When you ask a coding agent to add auth, payments, email, uploads, search, analytics, or i18n, it usually burns tokens writing glue code tied directly to one vendor SDK. Later, swapping providers means rewriting it all over again.
+
+Molecule replaces that boilerplate with 1,900+ tested, Apache-2.0 TypeScript packages split into **core interfaces** (`@molecule/api-database`, `@molecule/api-emails`, `@molecule/app-ui`, ...) and **swappable provider bonds** (PostgreSQL, MySQL, Stripe, Mailgun, SES, PostHog, React, Vue, Svelte, Solid, Angular, React Native, and hundreds more).
+
+1. **Connect your agents once:** run `npx mlcl setup` to give Claude Code, Codex, Cursor, Gemini CLI, Copilot, OpenCode, and others the `molecule` MCP server, skills, and conventions.
+2. **Prompt as usual:** ask your agent to _"add Stripe subscriptions"_ or _"switch email from Mailgun to SES"_. It searches the catalog, reads the source-generated docs, installs and wires the bond in `src/bonds/`, calls only the core interface, and runs `mlcl check` until typecheck, lint, build, and tests pass.
+3. **Keep everything portable:** works in any existing JS/TS repo (writing only `src/bonds/` and a setup function, leaving your router, entry point, and tests alone), in a new app (`npx mlcl create`), or in the [molecule.dev](https://www.molecule.dev) IDE, where Synthase builds in a live sandbox you can deploy or export anytime.
+
 ## Getting Started
 
 ### Connect your coding agents
 
-Run once to configure Claude Code, Codex, Cursor, Gemini CLI, Copilot, OpenCode, and others (machine-wide or for a single repo):
+Run once (machine-wide or for a single repo):
 
 ```bash
 npx mlcl setup
 ```
-
-This registers the `molecule` MCP server (tools for search, docs, add, swap, examples, checks, and deploys), installs the Molecule skills, and writes the conventions where each agent reads them. After that, your agents pull in tested `@molecule/*` packages instead of writing integrations from scratch, in existing codebases or new apps.
 
 If you only want one piece, run `npx mlcl mcp install` or `npx mlcl agent init`.
 
@@ -28,9 +36,7 @@ npx mlcl add @molecule/api-payments-stripe --inject # install + wire in src/bond
 npx mlcl swap @molecule/api-database-mysql          # switch providers without touching app code
 ```
 
-In a project Molecule did not create, `add --inject` writes only the provider files under `src/bonds/` and a setup function, leaving your entry point, router, tests, and formatting as they are.
-
-To start a new app, scaffold from 150+ templates with `npx mlcl create my-app --template blog --no-interactive`, or describe what you want at [www.molecule.dev](https://www.molecule.dev) and let Synthase build it in a live sandbox you can deploy or export anytime.
+To start from scratch, scaffold from 150+ templates with `npx mlcl create my-app --template blog --no-interactive`, or describe what you want at [www.molecule.dev](https://www.molecule.dev).
 
 ## Why Molecule
 
