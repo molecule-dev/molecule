@@ -22,7 +22,8 @@
  *   actually-SENT email into an apparent failure, causing callers to retry
  *   and recipients to get duplicates.
  * - Captured events go to the bonded activity sink (`@molecule/api-activity`).
- *   Without a sink bonded, `record()` is a silent no-op.
+ *   A failed delivery records a generic error. The caller receives the original
+ *   transport error. Without a sink bonded, activity recording is a no-op.
  *
  * @example
  * ```typescript

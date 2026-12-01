@@ -6,6 +6,13 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { trackBondFailure } from '@molecule/api-analytics'
+
+vi.mock('@molecule/api-analytics', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  trackBondFailure: vi.fn(),
+}))
+
 // Mock @sendgrid/mail before importing the module
 const mockSend = vi.fn()
 const mockSetApiKey = vi.fn()
@@ -94,7 +101,10 @@ describe('SendGrid Email Provider', () => {
     })
 
     it('should handle send failure', async () => {
-      const error = new Error('SendGrid API error')
+      const error = Object.assign(new Error('SendGrid API error'), {
+        code: 429,
+        config: { data: 'private' },
+      })
       mockSend.mockRejectedValue(error)
 
       const { sendMail } = await import('../sendMail.js')
@@ -107,6 +117,11 @@ describe('SendGrid Email Provider', () => {
       }
 
       await expect(sendMail(message)).rejects.toThrow('SendGrid API error')
+      expect(trackBondFailure).toHaveBeenCalledExactlyOnceWith({
+        bond: 'emails-sendgrid',
+        operation: 'send',
+        error: { name: 'SendGridHttp429' },
+      })
     })
 
     it('should handle multiple recipients', async () => {
@@ -185,6 +200,18 @@ describe('SendGrid Email Provider', () => {
   })
 
   describe('transport', () => {
+    it('rejects line breaks in header fields before handing the message to SendGrid', async () => {
+      const { sendMail } = await import('../sendMail.js')
+      const message = { from: 'a@x', to: 'b@x', subject: 'hi', text: 'sample' }
+      for (const fields of [
+        { to: 'a\rb' },
+        { cc: { address: 'b@x', name: 'a\nb' } },
+        { subject: 'a\r\nb' },
+      ]) {
+        await expect(sendMail({ ...message, ...fields })).rejects.toThrow('one line')
+      }
+      expect(mockSend).not.toHaveBeenCalled()
+    })
     it('should export getClient', async () => {
       const { getClient } = await import('../transport.js')
 
@@ -291,6 +318,11 @@ describe('SendGrid Email Provider', () => {
       expect((caught as { message?: string }).message).toContain('SENDGRID_API_KEY is not set')
       expect((caught as { statusCode?: number }).statusCode).toBe(503)
       expect((caught as { errorKey?: string }).errorKey).toBe('config.notConfigured')
+      expect(trackBondFailure).toHaveBeenCalledExactlyOnceWith({
+        bond: 'emails-sendgrid',
+        operation: 'send',
+        error: { name: 'SendGridError' },
+      })
       expect(mockSend).not.toHaveBeenCalled()
     })
 
@@ -315,7 +347,21 @@ describe('SendGrid Email Provider', () => {
       const { getClient } = await import('../transport.js')
       getClient()
 
-      expect(mockSetDefaultRequest).not.toHaveBeenCalled()
+      expect(mockSetDefaultRequest).toHaveBeenCalledExactlyOnceWith('maxRedirects', 0)
+    })
+
+    it('reapplies the broker URL after a late key resets the SDK host', async () => {
+      delete process.env.SENDGRID_API_KEY
+      process.env.SENDGRID_BASE_URL = 'https://broker.example.com'
+      const { getClient } = await import('../transport.js')
+      getClient()
+      mockSetDefaultRequest.mockClear()
+      process.env.SENDGRID_API_KEY = 'late'
+      getClient()
+      expect(mockSetDefaultRequest).toHaveBeenCalledExactlyOnceWith(
+        'baseUrl',
+        'https://broker.example.com',
+      )
     })
   })
 

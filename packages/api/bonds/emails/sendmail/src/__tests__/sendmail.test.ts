@@ -206,6 +206,8 @@ describe('Sendmail Email Provider', () => {
         sendmail: true,
         newline: 'unix',
         path: '/usr/sbin/sendmail',
+        disableFileAccess: true,
+        disableUrlAccess: true,
       })
     })
   })

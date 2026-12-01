@@ -4,7 +4,12 @@
  * @module
  */
 
-import nodemailer from 'nodemailer'
+import { callbackify } from 'node:util'
+
+import nodemailer, { type SendMailOptions, type SendmailSentMessageInfo } from 'nodemailer'
+import type { SendMailCallback } from 'nodemailer/lib/mailer'
+
+import { trackBondFailure } from '@molecule/api-analytics'
 
 /**
  * The underlying nodemailer transport.
@@ -18,11 +23,45 @@ import nodemailer from 'nodemailer'
  *
  * @see https://www.npmjs.com/package/nodemailer
  */
-export const nodemailerTransport = nodemailer.createTransport({
+const mailer = nodemailer.createTransport({
   sendmail: true,
   newline: `unix`,
   path: process.env.SENDMAIL_PATH || `/usr/sbin/sendmail`,
+  disableFileAccess: true,
+  disableUrlAccess: true,
 })
+
+const send = mailer.sendMail.bind(mailer)
+/** Observe Nodemailer's complete send, including compilation before the local binary starts. */
+async function deliver(message: SendMailOptions): Promise<SendmailSentMessageInfo> {
+  try {
+    return await send(message)
+  } catch (error) {
+    trackBondFailure({
+      bond: 'emails-sendmail',
+      operation: 'send',
+      error: { name: 'SendmailError' },
+    })
+    throw error
+  }
+}
+
+const deliverWithCallback = callbackify(deliver)
+/** Preserve both public sendMail signatures on this transport instance. */
+function trackedSend(message: SendMailOptions): Promise<SendmailSentMessageInfo>
+function trackedSend(
+  message: SendMailOptions,
+  callback: SendMailCallback<SendmailSentMessageInfo>,
+): void
+function trackedSend(
+  message: SendMailOptions,
+  callback?: SendMailCallback<SendmailSentMessageInfo>,
+): Promise<SendmailSentMessageInfo> | void {
+  return callback ? deliverWithCallback(message, callback) : deliver(message)
+}
+
+/** Nodemailer transport with delivery telemetry for callback and promise sends. */
+export const nodemailerTransport = Object.assign(mailer, { sendMail: trackedSend })
 
 /**
  * Legacy export - the raw nodemailer transport.

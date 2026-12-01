@@ -3,7 +3,7 @@
  * `@molecule/api-activity` core (real bond registry) and the actual
  * `@molecule/api-emails` core delegation.
  *
- * The unit suite (`provider.test.ts`) mocks `record()`, so it can only
+ * The unit suite (`provider.test.ts`) mocks the activity sink, so it can only
  * validate OUR assumptions about the activity core — not the core itself.
  * These tests wire the capture transport into the real `email` bond exactly
  * the way a scaffolded app does (`setTransport(provider)`), and exercise the
@@ -105,7 +105,7 @@ describe('@molecule/api-emails-capture × REAL api-activity + api-emails', () =>
       expect(recorded[0]!.result).toBe(realResult)
     })
 
-    it('FAILURE DISAMBIGUATION: a failing real transport rethrows the ORIGINAL error and the trail says `failed` with the cause', async () => {
+    it('returns the original failure to the caller and keeps vendor details out of the activity trail', async () => {
       const realTransport: EmailTransport = {
         async sendMail(): Promise<EmailSendResult> {
           throw new Error('SMTP 451 temporary failure')
@@ -116,11 +116,10 @@ describe('@molecule/api-emails-capture × REAL api-activity + api-emails', () =>
       // The caller sees the real ESP error (not a swallowed generic one)...
       await expect(sendMail(message)).rejects.toThrow('SMTP 451 temporary failure')
 
-      // ...and the activity trail disambiguates it from an intercepted or
-      // successful send: status `failed`, with the cause preserved.
+      // The activity trail distinguishes the failure without copying the vendor response.
       expect(recorded).toHaveLength(1)
       expect(recorded[0]!.status).toBe('failed')
-      expect(recorded[0]!.result).toEqual({ error: 'SMTP 451 temporary failure' })
+      expect(recorded[0]!.result).toEqual({ error: 'Email delivery failed' })
     })
 
     it('FAILURE DISAMBIGUATION: a throwing REAL ActivitySink never turns an actually-sent email into a rejected sendMail() (no duplicate-send risk)', async () => {

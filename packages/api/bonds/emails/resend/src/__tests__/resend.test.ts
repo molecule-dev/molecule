@@ -8,6 +8,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // Mock the global fetch the transport uses (no SDK — the bond is dependency-free).
 const mockFetch = vi.fn<(input: string | URL | Request, init?: RequestInit) => Promise<Response>>()
+vi.mock('@molecule/api-analytics', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  trackBondFailure: vi.fn(),
+}))
 
 vi.mock('@molecule/api-emails', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
@@ -100,6 +104,7 @@ describe('Resend Email Provider', () => {
       const { url, headers, body } = lastRequest()
       expect(url).toBe('https://api.resend.com/emails')
       expect(init?.method).toBe('POST')
+      expect(init?.redirect).toBe('error')
       expect(headers.get('authorization')).toBe('Bearer test-resend-api-key')
       expect(headers.get('content-type')).toBe('application/json')
       expect(body).toEqual({
@@ -474,6 +479,50 @@ describe('Resend Email Provider', () => {
   })
 
   describe('transport', () => {
+    it('reports a direct client failure once and preserves the vendor error', async () => {
+      const { trackBondFailure } = await import('@molecule/api-analytics')
+      vi.mocked(trackBondFailure).mockClear()
+      const { getClient } = await import('../transport.js')
+      const error = new Error('test delivery failed')
+      mockFetch.mockRejectedValueOnce(error)
+      await expect(getClient().send({ from: 'a@x', to: ['b@x'], subject: 'hello' })).rejects.toBe(
+        error,
+      )
+      expect(trackBondFailure).toHaveBeenCalledExactlyOnceWith({
+        bond: 'emails-resend',
+        operation: 'send',
+        error: { name: 'ResendError' },
+      })
+    })
+
+    it('rejects CR and LF in addresses and subjects before contacting the vendor', async () => {
+      const { sendMail } = await import('../sendMail.js')
+      const message = { from: 'one@example.com', to: 'two@example.com', subject: 'hi' }
+      for (const fields of [
+        { to: 'a\rb' },
+        { replyTo: { address: 'a\nb' } },
+        { subject: 'a\r\nb' },
+      ]) {
+        await expect(sendMail({ ...message, ...fields })).rejects.toThrow('one line')
+      }
+      expect(mockFetch).not.toHaveBeenCalled()
+    })
+
+    it('records a missing key without forwarding the email in telemetry', async () => {
+      delete process.env.RESEND_API_KEY
+      const { trackBondFailure } = await import('@molecule/api-analytics')
+      vi.mocked(trackBondFailure).mockClear()
+      const { sendMail } = await import('../sendMail.js')
+      await expect(sendMail({ from: 'a@x', to: 'b@x', subject: 'private' })).rejects.toThrow(
+        'RESEND_API_KEY',
+      )
+      expect(trackBondFailure).toHaveBeenCalledExactlyOnceWith({
+        bond: 'emails-resend',
+        operation: 'prepare',
+        error: { name: 'EmailConfigurationOrMessageError' },
+      })
+    })
+
     it('should export getClient', async () => {
       const { getClient } = await import('../transport.js')
 

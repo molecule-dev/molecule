@@ -5,7 +5,6 @@
  */
 
 import { trackBondFailure } from '@molecule/api-analytics'
-import { getLogger } from '@molecule/api-bond'
 import type {
   EmailAddress,
   EmailAttachment,
@@ -16,8 +15,6 @@ import { configNotConfiguredError } from '@molecule/api-secrets'
 
 import { getClient } from './transport.js'
 import type { ResendAttachment, ResendSendRequest } from './types.js'
-
-const logger = getLogger()
 
 /** A single address or a list of addresses, as the core's message fields allow. */
 type AddressField = string | EmailAddress | (string | EmailAddress)[]
@@ -114,19 +111,18 @@ function toResendAttachments(attachments: EmailAttachment[]): ResendAttachment[]
  * @returns Send result with accepted addresses, message ID, and status code.
  */
 export const sendMail = async (message: EmailMessage): Promise<EmailSendResult> => {
-  if (!process.env.RESEND_API_KEY) {
-    // Tagged config-missing error → the API middleware returns a clean 503 +
-    // 'config.notConfigured', and the message carries the registered
-    // definition's description + setup URL. Without this guard the request
-    // would go out unauthenticated and the caller would get an opaque Resend
-    // 401 that reads like a bad key rather than a missing one.
-    throw configNotConfiguredError('RESEND_API_KEY', 'email sending')
-  }
-  // Also outside the try: a missing sender is a config condition to surface
-  // as-is, not an error to log.
-  const from = resolveFrom(message.from)
+  let request: ResendSendRequest
   try {
-    const request: ResendSendRequest = {
+    if (!process.env.RESEND_API_KEY) {
+      // Tagged config-missing error → the API middleware returns a clean 503 +
+      // 'config.notConfigured', and the message carries the registered
+      // definition's description + setup URL. Without this guard the request
+      // would go out unauthenticated and the caller would get an opaque Resend
+      // 401 that reads like a bad key rather than a missing one.
+      throw configNotConfiguredError('RESEND_API_KEY', 'email sending')
+    }
+    const from = resolveFrom(message.from)
+    request = {
       from,
       to: toList(message.to),
       subject: message.subject,
@@ -140,20 +136,22 @@ export const sendMail = async (message: EmailMessage): Promise<EmailSendResult> 
     if (bcc.length) request.bcc = bcc
     if (message.replyTo) request.reply_to = formatAddress(message.replyTo)
     if (message.attachments?.length) request.attachments = toResendAttachments(message.attachments)
-
-    // The client reads the API key / base URL from the environment on each
-    // send (honors late-resolved secrets).
-    const { status, id } = await getClient().send(request)
-
-    return {
-      accepted: extractEmails(message.to),
-      rejected: [],
-      messageId: id,
-      response: String(status),
-    }
   } catch (error) {
-    trackBondFailure({ bond: 'emails-resend', operation: 'send', error })
-    logger.error('Resend sendMail error:', error)
+    trackBondFailure({
+      bond: 'emails-resend',
+      operation: 'prepare',
+      error: { name: 'EmailConfigurationOrMessageError' },
+    })
     throw error
+  }
+  // The client reads the API key / base URL from the environment on each
+  // send (honors late-resolved secrets).
+  const { status, id } = await getClient().send(request)
+
+  return {
+    accepted: extractEmails(message.to),
+    rejected: [],
+    messageId: id,
+    response: String(status),
   }
 }

@@ -9,6 +9,7 @@
 // (not through the package barrel).
 import './secrets.js'
 
+import { trackBondFailure } from '@molecule/api-analytics'
 import { configNotConfiguredError } from '@molecule/api-secrets'
 
 import type {
@@ -108,34 +109,56 @@ const resolveBaseUrl = (): string =>
  * after this module is imported (a secrets bond resolving at startup) is the
  * value used on the next send.
  */
+async function sendRequest(request: ResendSendRequest): Promise<ResendSendResponse> {
+  const apiKey = process.env.RESEND_API_KEY
+  if (!apiKey) {
+    // Tagged config-missing error → clean 503 + 'config.notConfigured'
+    // instead of an opaque Resend 401 from an unauthenticated request.
+    throw configNotConfiguredError('RESEND_API_KEY', 'email sending')
+  }
+
+  const headerValues = [
+    request.from,
+    ...request.to,
+    ...(request.cc ?? []),
+    ...(request.bcc ?? []),
+    request.reply_to,
+    request.subject,
+  ]
+  if (headerValues.some((value) => value && /[\r\n]/.test(value))) {
+    throw new TypeError('Email addresses and subjects must fit on one line')
+  }
+  const response = await fetch(`${resolveBaseUrl()}/emails`, {
+    method: 'POST',
+    redirect: 'error',
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(request),
+  })
+
+  const text = await response.text()
+  const parsed = parseJson(text)
+
+  if (!response.ok) {
+    throw new ResendApiError(response.status, toErrorBody(parsed), text)
+  }
+
+  return {
+    status: response.status,
+    id: isRecord(parsed) && typeof parsed.id === 'string' ? parsed.id : undefined,
+  }
+}
+
 const client: ResendClient = {
-  async send(request: ResendSendRequest): Promise<ResendSendResponse> {
-    const apiKey = process.env.RESEND_API_KEY
-    if (!apiKey) {
-      // Tagged config-missing error → clean 503 + 'config.notConfigured'
-      // instead of an opaque Resend 401 from an unauthenticated request.
-      throw configNotConfiguredError('RESEND_API_KEY', 'email sending')
-    }
-
-    const response = await fetch(`${resolveBaseUrl()}/emails`, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(request),
-    })
-
-    const text = await response.text()
-    const parsed = parseJson(text)
-
-    if (!response.ok) {
-      throw new ResendApiError(response.status, toErrorBody(parsed), text)
-    }
-
-    return {
-      status: response.status,
-      id: isRecord(parsed) && typeof parsed.id === 'string' ? parsed.id : undefined,
+  async send(request) {
+    try {
+      return await sendRequest(request)
+    } catch (error) {
+      const name = error instanceof ResendApiError ? `ResendHttp${error.status}` : 'ResendError'
+      trackBondFailure({ bond: 'emails-resend', operation: 'send', error: { name } })
+      throw error
     }
   },
 }

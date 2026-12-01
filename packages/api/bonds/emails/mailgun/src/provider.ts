@@ -13,11 +13,17 @@
 import './secrets.js'
 import type * as nodemailerTypes from 'nodemailer'
 import nodemailer from 'nodemailer'
+import MimeNode from 'nodemailer/lib/mime-node'
 import mailgun from 'nodemailer-mailgun-transport'
 
 import { trackBondFailure } from '@molecule/api-analytics'
 import { getLogger } from '@molecule/api-bond'
-import type { EmailMessage, EmailSendResult, EmailTransport } from '@molecule/api-emails'
+import type {
+  EmailAddress,
+  EmailMessage,
+  EmailSendResult,
+  EmailTransport,
+} from '@molecule/api-emails'
 import { configNotConfiguredError } from '@molecule/api-secrets'
 
 const logger = getLogger()
@@ -125,7 +131,7 @@ const collectRecipients = (sendOptions: {
       for (const item of raw) collect(item)
       return
     }
-    if (typeof raw === 'object' && 'address' in (raw as Record<string, unknown>)) {
+    if (typeof raw === 'object' && Object.hasOwn(raw, 'address')) {
       recipients.push(String((raw as { address: string }).address))
     }
   }
@@ -135,6 +141,21 @@ const collectRecipients = (sendOptions: {
   return recipients
 }
 
+/** Encode the mailbox before the adapter concatenates recipient addresses. */
+function formatAddress(address: string | EmailAddress): string {
+  if (typeof address === 'string') {
+    if (/[\r\n]/.test(address)) throw new TypeError('Email addresses must fit on one line')
+    return address
+  }
+  if (!Object.hasOwn(address, 'address')) throw new TypeError('Missing email address')
+  return MimeNode.encodeHeaderValue('To', { address: address.address, name: address.name })
+}
+
+/** Preserve recipient lists while encoding each mailbox separately. */
+function formatRecipients(field: EmailMessage['to']): string | string[] {
+  return Array.isArray(field) ? field.map(formatAddress) : formatAddress(field)
+}
+
 /**
  * Sends an email message via the Mailgun API, with automatic test-mode handling for sandbox domains.
  *
@@ -142,17 +163,41 @@ const collectRecipients = (sendOptions: {
  * @returns Send result with accepted/rejected addresses and message ID.
  */
 export const sendMail = async (message: EmailMessage): Promise<EmailSendResult> => {
-  const sendOptions = message as nodemailerTypes.SendMailOptions & Record<string, unknown>
   const testMode = isTestMode()
-  if (testMode && !('o:testmode' in sendOptions)) {
-    // The `o:testmode` flag is consumed by nodemailer-mailgun-transport
-    // and forwarded as a Mailgun "sending option". See:
-    // https://documentation.mailgun.com/en/latest/api-sending.html#sending
-    sendOptions['o:testmode'] = 'yes'
-  }
-
+  let sendOptions: nodemailerTypes.SendMailOptions
   try {
-    const result = await getTransport().sendMail(sendOptions)
+    if (/[\r\n]/.test(message.subject)) throw new TypeError('Email subjects must fit on one line')
+    // Only the raw transport accepts vendor-specific options (including template engines).
+    sendOptions = {
+      from: formatAddress(message.from),
+      to: formatRecipients(message.to),
+      cc: message.cc && formatRecipients(message.cc),
+      bcc: message.bcc && formatRecipients(message.bcc),
+      replyTo: message.replyTo && formatAddress(message.replyTo),
+      subject: message.subject,
+      text: message.text,
+      html: message.html,
+      attachments: message.attachments?.map(
+        ({ filename, content, contentType, encoding, cid }) => ({
+          filename,
+          content,
+          contentType,
+          encoding,
+          cid,
+        }),
+      ),
+      ...(testMode && { 'o:testmode': 'yes' }),
+    } as nodemailerTypes.SendMailOptions
+  } catch (error) {
+    trackBondFailure({
+      bond: 'emails-mailgun',
+      operation: 'prepare',
+      error: { name: 'EmailMessageError' },
+    })
+    throw error
+  }
+  try {
+    const result = await transport.sendMail(sendOptions)
 
     return {
       // nodemailer-mailgun-transport resolves with the raw mailgun.js response
@@ -163,7 +208,7 @@ export const sendMail = async (message: EmailMessage): Promise<EmailSendResult> 
       // callers gating on "was my recipient accepted?" concluded delivery
       // failed. `response` falls back to Mailgun's status line
       // (e.g. "Queued. Thank you.").
-      accepted: (result.accepted ?? collectRecipients(sendOptions)) as string[],
+      accepted: (result.accepted ?? collectRecipients(message)) as string[],
       rejected: (result.rejected ?? []) as string[],
       messageId: result.messageId,
       response:
@@ -190,10 +235,9 @@ export const sendMail = async (message: EmailMessage): Promise<EmailSendResult> 
     if (isSandboxAuthError) {
       logger.warn(
         'Mailgun sandbox domain rejected unauthorised recipient; reporting synthetic success because MAILGUN_TEST_MODE is active.',
-        err.details,
       )
       return {
-        accepted: collectRecipients(sendOptions),
+        accepted: collectRecipients(message),
         rejected: [],
         messageId: `<sandbox-${Date.now()}-${Math.random().toString(36).slice(2, 10)}@${
           process.env.MAILGUN_DOMAIN ?? 'mailgun.test'
@@ -201,8 +245,6 @@ export const sendMail = async (message: EmailMessage): Promise<EmailSendResult> 
         response: 'sandbox-test-mode',
       }
     }
-    trackBondFailure({ bond: 'emails-mailgun', operation: 'send', error })
-    logger.error('Mailgun sendMail error:', error)
     throw error
   }
 }
@@ -219,7 +261,19 @@ export const provider: EmailTransport = {
  * @deprecated Use `sendMail()` or `provider` instead.
  */
 export const transport = {
-  sendMail: (msg: nodemailerTypes.SendMailOptions) => getTransport().sendMail(msg),
+  async sendMail(msg: nodemailerTypes.SendMailOptions) {
+    try {
+      return await getTransport().sendMail(msg)
+    } catch (error) {
+      const status = (error as { status?: unknown } | null)?.status
+      const name =
+        typeof status === 'number' && Number.isInteger(status) && status >= 300 && status < 600
+          ? `MailgunHttp${status}`
+          : 'MailgunError'
+      trackBondFailure({ bond: 'emails-mailgun', operation: 'send', error: { name } })
+      throw error
+    }
+  },
 }
 
 /**

@@ -6,6 +6,13 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { trackBondFailure } from '@molecule/api-analytics'
+
+vi.mock('@molecule/api-analytics', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  trackBondFailure: vi.fn(),
+}))
+
 // Mock nodemailer before importing the module
 const mockSendMail = vi.fn()
 const mockCreateTransport = vi.fn(() => ({
@@ -322,6 +329,20 @@ describe('AWS SES Email Provider', () => {
   })
 
   describe('transport', () => {
+    it('blocks implicit file and URL reads, and tracks raw delivery failures', async () => {
+      const error = new Error('test delivery failed')
+      mockSendMail.mockRejectedValueOnce(error)
+      const { transport } = await import('../provider.js')
+      await expect(transport.sendMail({})).rejects.toBe(error)
+      expect(mockCreateTransport).toHaveBeenCalledWith(
+        expect.objectContaining({ disableFileAccess: true, disableUrlAccess: true }),
+      )
+      expect(trackBondFailure).toHaveBeenCalledExactlyOnceWith({
+        bond: 'emails-ses',
+        operation: 'send',
+        error: { name: 'SesError' },
+      })
+    })
     it('should export transport and email', async () => {
       const { transport, email } = await import('../provider.js')
 

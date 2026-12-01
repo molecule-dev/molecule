@@ -6,6 +6,13 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { trackBondFailure } from '@molecule/api-analytics'
+
+vi.mock('@molecule/api-analytics', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  trackBondFailure: vi.fn(),
+}))
+
 // Mock nodemailer before importing the module
 const mockSendMail = vi.fn()
 const mockCreateTransport = vi.fn(() => ({
@@ -43,6 +50,46 @@ describe('Mailgun Email Provider', () => {
   })
 
   describe('sendMail', () => {
+    it('records a sandbox refusal once while keeping the synthetic send result', async () => {
+      process.env.MAILGUN_TEST_MODE = 'true'
+      const error = { status: 403, details: 'Sandbox recipient is not authorized' }
+      mockSendMail.mockRejectedValueOnce(error)
+      const { sendMail } = await import('../provider.js')
+      const message = Object.freeze({ from: 'a@x', to: 'b@x', subject: 'Hi', 'o:testmode': 'no' })
+      await expect(sendMail(message)).resolves.toMatchObject({ response: 'sandbox-test-mode' })
+      expect(mockSendMail).toHaveBeenCalledWith(expect.objectContaining({ 'o:testmode': 'yes' }))
+      expect(trackBondFailure).toHaveBeenCalledExactlyOnceWith({
+        bond: 'emails-mailgun',
+        operation: 'send',
+        error: { name: 'MailgunHttp403' },
+      })
+    })
+
+    it('quotes structured recipient names and passes only supported message options', async () => {
+      mockSendMail.mockResolvedValueOnce({ messageId: 'ok' })
+      const { sendMail } = await import('../provider.js')
+      const message = {
+        from: 'a@x',
+        to: { name: 'Doe, Jane', address: 'b@x' },
+        subject: 'Hi',
+        template: {},
+        attachments: [{ filename: 'x', content: 'data', path: 'example' }],
+      }
+      await sendMail(message)
+      const [options] = mockSendMail.mock.lastCall!
+      expect(options.to).toBe('"Doe, Jane" <b@x>')
+      expect(options).not.toHaveProperty('template')
+      expect(options.attachments[0]).not.toHaveProperty('path')
+      for (const fields of [{ to: 'a\rb' }, { subject: 'a\nb' }]) {
+        await expect(sendMail({ ...message, ...fields })).rejects.toThrow('one line')
+      }
+      expect(mockSendMail).toHaveBeenCalledOnce()
+      expect(trackBondFailure).toHaveBeenCalledWith({
+        bond: 'emails-mailgun',
+        operation: 'prepare',
+        error: { name: 'EmailMessageError' },
+      })
+    })
     it('should send an email successfully', async () => {
       const mockResult = {
         accepted: ['recipient@example.com'],
@@ -178,6 +225,17 @@ describe('Mailgun Email Provider', () => {
   })
 
   describe('transport', () => {
+    it('tracks a failure through the raw transport and preserves the vendor error', async () => {
+      const error = new Error('test delivery failed')
+      mockSendMail.mockRejectedValueOnce(error)
+      const { transport } = await import('../provider.js')
+      await expect(transport.sendMail({})).rejects.toBe(error)
+      expect(trackBondFailure).toHaveBeenCalledExactlyOnceWith({
+        bond: 'emails-mailgun',
+        operation: 'send',
+        error: { name: 'MailgunError' },
+      })
+    })
     it('should export transport and email', async () => {
       const { transport, email } = await import('../provider.js')
 

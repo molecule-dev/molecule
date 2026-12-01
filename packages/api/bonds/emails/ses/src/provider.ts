@@ -17,11 +17,8 @@ import type * as nodemailerTypes from 'nodemailer'
 import nodemailer from 'nodemailer'
 
 import { trackBondFailure } from '@molecule/api-analytics'
-import { getLogger } from '@molecule/api-bond'
 import type { EmailMessage, EmailSendResult, EmailTransport } from '@molecule/api-emails'
 import { getProxyAgents } from '@molecule/api-proxy-agent'
-
-const logger = getLogger()
 
 /**
  * The lazily-constructed AWS SESv2 client and nodemailer transport. Both are
@@ -84,6 +81,8 @@ const getTransport = (): nodemailerTypes.Transporter => {
   if (!_nodemailerTransport) {
     _nodemailerTransport = nodemailer.createTransport({
       SES: { sesClient: getSesClient(), SendEmailCommand },
+      disableFileAccess: true,
+      disableUrlAccess: true,
     } as Parameters<typeof nodemailer.createTransport>[0])
   }
   return _nodemailerTransport
@@ -98,27 +97,21 @@ const getTransport = (): nodemailerTypes.Transporter => {
  * @returns Send result with accepted/rejected addresses and message ID.
  */
 export const sendMail = async (message: EmailMessage): Promise<EmailSendResult> => {
-  try {
-    const result = await getTransport().sendMail(message as nodemailerTypes.SendMailOptions)
+  const result = await transport.sendMail(message as nodemailerTypes.SendMailOptions)
 
-    return {
-      // nodemailer's SES transport resolves with `{ envelope, messageId,
-      // response, raw }` — it NEVER sets `accepted`/`rejected` (only the SMTP
-      // transports do; the @types/nodemailer SentMessageInfo claiming otherwise
-      // is type-level drift). A resolved SendEmail call means SES accepted the
-      // message for every envelope recipient, so map `envelope.to` to
-      // `accepted` — without this, every successful send reported
-      // `accepted: []` and callers gating on "was my recipient accepted?"
-      // concluded delivery failed.
-      accepted: (result.accepted ?? result.envelope?.to ?? []) as string[],
-      rejected: (result.rejected ?? []) as string[],
-      messageId: result.messageId,
-      response: result.response,
-    }
-  } catch (error) {
-    trackBondFailure({ bond: 'emails-ses', operation: 'send', error })
-    logger.error('SES sendMail error:', error)
-    throw error
+  return {
+    // nodemailer's SES transport resolves with `{ envelope, messageId,
+    // response, raw }` — it NEVER sets `accepted`/`rejected` (only the SMTP
+    // transports do; the @types/nodemailer SentMessageInfo claiming otherwise
+    // is type-level drift). A resolved SendEmail call means SES accepted the
+    // message for every envelope recipient, so map `envelope.to` to
+    // `accepted` — without this, every successful send reported
+    // `accepted: []` and callers gating on "was my recipient accepted?"
+    // concluded delivery failed.
+    accepted: (result.accepted ?? result.envelope?.to ?? []) as string[],
+    rejected: (result.rejected ?? []) as string[],
+    messageId: result.messageId,
+    response: result.response,
   }
 }
 
@@ -134,7 +127,20 @@ export const provider: EmailTransport = {
  * @deprecated Use `sendMail()` or `provider` instead.
  */
 export const transport = {
-  sendMail: (msg: nodemailerTypes.SendMailOptions) => getTransport().sendMail(msg),
+  async sendMail(msg: nodemailerTypes.SendMailOptions) {
+    try {
+      return await getTransport().sendMail(msg)
+    } catch (error) {
+      const status = (error as { $metadata?: { httpStatusCode?: number } } | null)?.$metadata
+        ?.httpStatusCode
+      const name =
+        typeof status === 'number' && Number.isInteger(status) && status >= 300 && status < 600
+          ? `SesHttp${status}`
+          : 'SesError'
+      trackBondFailure({ bond: 'emails-ses', operation: 'send', error: { name } })
+      throw error
+    }
+  },
 }
 
 /**

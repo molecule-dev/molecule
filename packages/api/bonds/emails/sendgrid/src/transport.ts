@@ -17,6 +17,7 @@ import sgMail from '@sendgrid/mail'
  */
 let apiKeyConfigured = false
 let baseUrlConfigured = false
+let redirectsDisabled = false
 
 /**
  * Returns the SendGrid mail client, applying configuration from the environment
@@ -38,6 +39,8 @@ export const getClient = (): typeof sgMail => {
   if (apiKey && !apiKeyConfigured) {
     sgMail.setApiKey(apiKey)
     apiKeyConfigured = true
+    // The SDK restores its default host when it applies a key.
+    baseUrlConfigured = false
   }
 
   // Optional base URL override for proxying through a credential broker or a
@@ -46,7 +49,7 @@ export const getClient = (): typeof sgMail => {
   // merges defaults into every outgoing request. When `SENDGRID_BASE_URL` is unset
   // the client keeps its built-in default base URL, so behaviour is unchanged.
   const baseUrl = process.env.SENDGRID_BASE_URL
-  if (baseUrl && !baseUrlConfigured) {
+  if (!redirectsDisabled || (baseUrl && !baseUrlConfigured)) {
     const client = 'client' in sgMail ? sgMail.client : undefined
     if (
       !client ||
@@ -54,10 +57,17 @@ export const getClient = (): typeof sgMail => {
       !('setDefaultRequest' in client) ||
       typeof client.setDefaultRequest !== 'function'
     ) {
-      throw new Error('SendGrid client cannot configure SENDGRID_BASE_URL')
+      throw new Error('SendGrid client cannot configure request defaults')
     }
-    client.setDefaultRequest('baseUrl', baseUrl)
-    baseUrlConfigured = true
+    // A redirect must never forward the message body to another destination.
+    if (!redirectsDisabled) {
+      client.setDefaultRequest('maxRedirects', 0)
+      redirectsDisabled = true
+    }
+    if (baseUrl && !baseUrlConfigured) {
+      client.setDefaultRequest('baseUrl', baseUrl)
+      baseUrlConfigured = true
+    }
   }
 
   return sgMail

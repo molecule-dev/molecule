@@ -1,13 +1,19 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { ActivityEvent } from '@molecule/api-activity'
+import { trackBondFailure } from '@molecule/api-analytics'
 import type { EmailMessage, EmailSendResult, EmailTransport } from '@molecule/api-emails'
 
 const record = vi.fn<(event: ActivityEvent) => Promise<void>>()
 
 vi.mock('@molecule/api-activity', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
-  record: (event: ActivityEvent) => record(event),
+  getSink: () => ({ record }),
+}))
+
+vi.mock('@molecule/api-analytics', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  trackBondFailure: vi.fn(),
 }))
 
 import { createEmailCaptureProvider, provider } from '../provider.js'
@@ -86,6 +92,11 @@ describe('email capture provider', () => {
       await expect(transport.sendMail(message)).rejects.toThrow('smtp down')
       expect(record).toHaveBeenCalledTimes(1)
       expect(record.mock.calls[0]![0].status).toBe('failed')
+      expect(trackBondFailure).toHaveBeenCalledWith({
+        bond: 'emails-capture',
+        operation: 'send',
+        error: { name: 'EmailDeliveryError' },
+      })
     })
 
     it('FAILURE DISAMBIGUATION: a throwing ActivitySink does NOT turn a successful real send into a rejection', async () => {
@@ -102,6 +113,11 @@ describe('email capture provider', () => {
       // success, not the sink's failure (which would cause a retry and a
       // duplicate email to the recipient).
       await expect(transport.sendMail(message)).resolves.toBe(realResult)
+      expect(trackBondFailure).toHaveBeenCalledWith({
+        bond: 'emails-capture',
+        operation: 'record',
+        error: { name: 'ActivitySinkError' },
+      })
     })
 
     it('FAILURE DISAMBIGUATION: a throwing ActivitySink does NOT mask the real transport error with the sink error', async () => {

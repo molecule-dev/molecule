@@ -17,6 +17,7 @@
   ],
   "scripts": {
     "build": "tsc",
+    "test": "vitest run",
     "clean": "rm -rf dist",
     "prepublishOnly": "npm run build"
   },
@@ -28,6 +29,9 @@
   ],
   "author": "Molecule Dev, Inc. (https://molecule.dev)",
   "license": "Apache-2.0",
+  "dependencies": {
+    "@molecule/api-analytics": "1.1.2"
+  },
   "peerDependencies": {
     "@molecule/api-activity": "^1.0.1",
     "@molecule/api-emails": "^1.0.1"
@@ -40,7 +44,8 @@
   "devDependencies": {
     "@molecule/api-activity": "1.0.2",
     "@molecule/api-emails": "1.0.4",
-    "typescript": "6.0.3"
+    "typescript": "6.0.3",
+    "vitest": "4.1.12"
   },
   "repository": {
     "type": "git",

@@ -14,7 +14,8 @@
  */
 
 import type { ActivityEvent } from '@molecule/api-activity'
-import { record } from '@molecule/api-activity'
+import { getSink } from '@molecule/api-activity'
+import { trackBondFailure } from '@molecule/api-analytics'
 import type {
   EmailAddress,
   EmailMessage,
@@ -23,27 +24,21 @@ import type {
 } from '@molecule/api-emails'
 
 /**
- * Calls {@link record}, but never lets a throwing {@link ActivitySink}
- * escape to the caller. `ActivitySink` implementations are documented as
- * best-effort; without this guard, a sink that throws AFTER a real
- * transport already succeeded turns an actually-SENT email into what looks
- * like a rejected `sendMail()` — the caller retries and the recipient gets
- * a duplicate. The proper long-term fix is enforcing best-effort centrally
- * in `@molecule/api-activity`'s `record()` (outside this package's owned
- * files); until then every call site here goes through this wrapper. See
- * integration-audit-findings.md → [email] "api-emails-capture —
- * ambiguous-failure".
+ * Records a capture failure separately so that retrying an activity write
+ * never causes a second email delivery.
  *
  * @param event - The activity event to record.
  */
 async function recordBestEffort(event: ActivityEvent): Promise<void> {
   try {
-    await record(event)
+    await getSink()?.record(event)
   } catch (_error) {
-    // Intentional noop — see the doc comment above. This package has no
-    // logging channel available (no logger peer dependency), and adding one
-    // is out of scope for this fix; a thrown/logged failure here would
-    // either break the caller's send outcome or require a new dependency.
+    // Sink exceptions can contain the event payload, including one-time links.
+    trackBondFailure({
+      bond: 'emails-capture',
+      operation: 'record',
+      error: { name: 'ActivitySinkError' },
+    })
   }
 }
 
@@ -93,6 +88,11 @@ export function createEmailCaptureProvider(realTransport?: EmailTransport): Emai
           })
           return result
         } catch (error) {
+          trackBondFailure({
+            bond: 'emails-capture',
+            operation: 'send',
+            error: { name: 'EmailDeliveryError' },
+          })
           // Best-effort: a throwing sink here must not replace the REAL
           // transport error with a sink error — the caller needs to see why
           // the send actually failed.
@@ -103,7 +103,7 @@ export function createEmailCaptureProvider(realTransport?: EmailTransport): Emai
             recipient: accepted[0],
             summary: message.subject,
             payload: message,
-            result: { error: error instanceof Error ? error.message : String(error) },
+            result: { error: 'Email delivery failed' },
             timestamp: new Date().toISOString(),
           })
           throw error

@@ -5,7 +5,6 @@
  */
 
 import { trackBondFailure } from '@molecule/api-analytics'
-import { getLogger } from '@molecule/api-bond'
 import type {
   EmailAddress,
   EmailAttachment,
@@ -16,14 +15,16 @@ import { configNotConfiguredError } from '@molecule/api-secrets'
 
 import { getClient } from './transport.js'
 
-const logger = getLogger()
-
 /**
  * Normalize an address field to the format SendGrid expects.
  * @param addr - A string email address or an `EmailAddress` object with name and address.
  * @returns A SendGrid-compatible address object.
  */
 function toSgAddress(addr: string | EmailAddress): { email: string; name?: string } {
+  const fields = typeof addr === 'string' ? [addr] : [addr.address, addr.name]
+  if (fields.some((value) => value && /[\r\n]/.test(value))) {
+    throw new TypeError('Email addresses must fit on one line')
+  }
   if (typeof addr === 'string') return { email: addr }
   return { email: addr.address, name: addr.name }
 }
@@ -101,16 +102,17 @@ const isTestMode = (): boolean => process.env.SENDGRID_TEST_MODE === 'true'
  * @returns Send result with accepted addresses, message ID, and status code.
  */
 export const sendMail = async (message: EmailMessage): Promise<EmailSendResult> => {
-  if (!process.env.SENDGRID_API_KEY) {
-    // Tagged config-missing error → the API middleware returns a clean 503 +
-    // 'config.notConfigured', and the message carries the registered
-    // definition's description + setup URL. Without this guard, @sendgrid/mail
-    // sends the request with no Authorization header and the caller gets an
-    // opaque SendGrid 401 ("The provided authorization grant is invalid...")
-    // that reads like a bad key rather than a missing one.
-    throw configNotConfiguredError('SENDGRID_API_KEY', 'email sending')
-  }
   try {
+    if (!process.env.SENDGRID_API_KEY) {
+      // Tagged config-missing error → the API middleware returns a clean 503 +
+      // 'config.notConfigured', and the message carries the registered
+      // definition's description + setup URL. Without this guard, @sendgrid/mail
+      // sends the request with no Authorization header and the caller gets an
+      // opaque SendGrid 401 ("The provided authorization grant is invalid...")
+      // that reads like a bad key rather than a missing one.
+      throw configNotConfiguredError('SENDGRID_API_KEY', 'email sending')
+    }
+    if (/[\r\n]/.test(message.subject)) throw new TypeError('Email subjects must fit on one line')
     const { text, html } = message
     const content = text ? { text, ...(html ? { html } : {}) } : html ? { html } : undefined
     if (!content) throw new Error('SendGrid messages require text or HTML content')
@@ -139,8 +141,13 @@ export const sendMail = async (message: EmailMessage): Promise<EmailSendResult> 
       response: String(response.statusCode),
     }
   } catch (error) {
-    trackBondFailure({ bond: 'emails-sendgrid', operation: 'send', error })
-    logger.error('SendGrid sendMail error:', error)
+    // An SDK error can carry its authenticated request, including the message.
+    const status = (error as { code?: unknown } | null)?.code
+    const name =
+      typeof status === 'number' && Number.isInteger(status) && status >= 300 && status < 600
+        ? `SendGridHttp${status}`
+        : 'SendGridError'
+    trackBondFailure({ bond: 'emails-sendgrid', operation: 'send', error: { name } })
     throw error
   }
 }
