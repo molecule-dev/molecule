@@ -4,7 +4,7 @@
 
 [Website](https://www.molecule.dev) · [Package Catalog](https://www.molecule.dev/packages) · [CLI & MCP (`mlcl`)](https://github.com/molecule-dev/mlcl) · [AI Agent Guide](https://github.com/molecule-dev/mlcl/blob/main/docs/AGENTS-AND-HARNESSES.md) · [Existing-Project Guide](https://github.com/molecule-dev/mlcl/blob/main/docs/INTEGRATE-EXISTING-APP.md) · [Apache-2.0](LICENSE)
 
-## The idea in 30 seconds
+## How It Works
 
 When you ask a coding agent to add auth, payments, email, uploads, search, analytics, or i18n, it usually burns tokens writing glue code tied directly to one vendor SDK. Later, swapping providers means rewriting it all over again.
 
