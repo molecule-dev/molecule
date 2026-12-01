@@ -1,5 +1,11 @@
 # @molecule/api-resource-user
 
+## 1.11.8
+
+### Patch Changes
+
+- Clarify that `JWT_PRIVATE_KEY` is required in production (fails fast when unset) and auto-generates only in development.
+
 ## 1.11.7
 
 ### Patch Changes

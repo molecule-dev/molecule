@@ -1,5 +1,11 @@
 # @molecule/api-resource-article
 
+## 1.8.2
+
+### Patch Changes
+
+- Reject unauthenticated and cross-author `status=draft`/`status=all` list requests explicitly in the editable article router.
+
 ## 1.8.1
 
 ### Patch Changes

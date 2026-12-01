@@ -149,6 +149,32 @@ describe('configured article HTTP handlers with SQLite', () => {
     expect((await call(article)).status).toBe(404)
   })
 
+  it('rejects unauthenticated and cross-author draft or all article listing at the router boundary', async () => {
+    const articles = '/editable/articles'
+    const draft = await call(articles, 'POST', 'alice', {
+      title: 'Private notes',
+      body: 'Not yet published',
+      status: 'draft',
+    })
+    expect(draft.status).toBe(201)
+    expect((await call(`${articles}?status=draft`)).status).toBe(401)
+    expect((await call(`${articles}?status=all`)).status).toBe(401)
+    expect((await call(`${articles}?status=draft&authorId=alice`, 'GET', 'bob')).status).toBe(403)
+    expect((await call(`${articles}?status=all&authorId=alice`, 'GET', 'bob')).status).toBe(403)
+    expect((await call(`${articles}?status=draft`, 'GET', 'bob')).body).toMatchObject({
+      total: 0,
+      data: [],
+    })
+    expect((await call(`${articles}?status=draft`, 'GET', 'alice')).body).toMatchObject({
+      total: 1,
+      data: [{ slug: draft.body.slug, status: 'draft' }],
+    })
+    expect((await call(`${articles}?status=all`, 'GET', 'alice')).body.data).toContainEqual(
+      expect.objectContaining({ slug: draft.body.slug, status: 'draft' }),
+    )
+    expect((await call(`${articles}/${draft.body.slug}`, 'DELETE', 'alice')).status).toBe(204)
+  })
+
   it('persists an enveloped publish, viewer favorite, paged read, edit and delete', async () => {
     const created = await call('/archive', 'POST', 'editor', {
       entry: { title: 'Release notes', body: 'First edition', tagList: ['news'] },

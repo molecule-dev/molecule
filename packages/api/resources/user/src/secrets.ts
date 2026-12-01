@@ -19,7 +19,7 @@ export const resourceUserSecretDefinitions: SecretDefinition[] = [
   {
     key: 'JWT_PRIVATE_KEY',
     description:
-      'JWT signing key (RSA private) — RSA private key (PEM) for signing JWTs; @molecule/api-jwt also self-generates key files on first boot if unset. Auto-generated at scaffold — no manual setup needed.',
+      'JWT signing key (RSA private) — RSA private key (PEM) for signing JWTs. Required when NODE_ENV=production (fails fast if unset); in development, @molecule/api-jwt self-generates key files on first boot. Auto-generated at scaffold — no manual setup needed.',
     required: true,
   },
   {

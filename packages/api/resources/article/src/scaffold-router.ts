@@ -61,17 +61,32 @@ router.get('/articles', async (req, res): Promise<void> => {
     }
     status = parsedStatus.data
   }
+  const viewerId = getUserId(res)
+  const requestedAuthorId = queryString(req.query.authorId) ?? queryString(req.query.author)
+  // Drafts are private to their author: reject unauthenticated or cross-author
+  // draft/all listing explicitly at the route boundary (listArticles enforces the same rule).
+  if (status === 'draft' || status === 'all') {
+    if (!viewerId) return sendUnauthorized(res)
+    if (requestedAuthorId && requestedAuthorId !== viewerId) {
+      return sendForbidden(
+        res,
+        'article.error.notAuthor',
+        'Only the author can view draft articles',
+      )
+    }
+  }
   const q = queryString(req.query.q)
   try {
     const page = await listArticles({
       tag: queryString(req.query.tag),
-      authorId: queryString(req.query.authorId) ?? queryString(req.query.author),
+      authorId:
+        status === 'draft' || status === 'all' ? (viewerId ?? undefined) : requestedAuthorId,
       favoritedBy: queryString(req.query.favoritedBy),
       ...(status !== undefined ? { status } : {}),
       ...(q !== undefined ? { q } : {}),
       limit: queryLimit(req.query.limit),
       offset: queryOffset(req.query.offset),
-      viewerId: getUserId(res) ?? undefined,
+      viewerId: viewerId ?? undefined,
     })
     res.json(page)
   } catch (error) {
@@ -127,6 +142,8 @@ router.delete('/articles/:slug', async (req, res): Promise<void> => {
   const userId = getUserId(res)
   if (!userId) return sendUnauthorized(res)
   try {
+    // deleteArticle enforces authorship (404 on another user's draft, 403 on published)
+    // and cascades article_tags, comments, and reactions before removing the row.
     const result = await deleteArticle(req.params.slug, userId)
     if (result.status === 'not_found') {
       return sendNotFound(res, 'article.error.notFound', 'Article not found')
