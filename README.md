@@ -8,14 +8,17 @@ Drop polished features and infrastructure into your existing app in minutes, or 
 
 ## Why Molecule
 
-- **Drops into existing apps**
-  - Built for B2B products, internal tools, and customer apps without touching your router, entry point, or tests.
-  - Works out of the box for brand-new apps too.
-- **Zero lock-in:** every backend service, frontend framework, styling library, and integration sits behind a swappable interface.
-- **Covers the full stack:** 1,900+ tested packages across 150+ categories (backend, rich UI, native mobile, translations, testing, CI/CD), growing daily.
-- **Faster and cheaper with AI:** agents install tested packages instead of burning tokens rebuilding common features from scratch.
-- **Plain TypeScript you own:** Apache-2.0, standard Node.js tools, exportable from [molecule.dev](https://www.molecule.dev) anytime.
-- **Built to keep improving:** analytics, error tracking, and user feedback are packages too, so AI on molecule.dev can read real usage and help iterate.
+**Drops into existing apps.** Built for B2B products, internal tools, and customer apps without touching your router, entry point, or tests. Works out of the box for brand-new apps too.
+
+**Zero lock-in.** Every backend service, frontend framework, styling library, and integration sits behind a swappable interface.
+
+**Covers the full stack.** 1,900+ tested packages across 150+ categories (backend, rich UI, native mobile, translations, testing, CI/CD), growing daily.
+
+**Faster and cheaper with AI.** Agents install tested packages instead of burning tokens rebuilding common features from scratch.
+
+**Plain TypeScript you own.** Apache-2.0, standard Node.js tools, exportable from [molecule.dev](https://www.molecule.dev) anytime.
+
+**Built to keep improving.** Analytics, error tracking, and user feedback are packages too, so AI on molecule.dev can read real usage and help iterate.
 
 ## Quick Start
 
@@ -79,15 +82,19 @@ Your app only calls the core (`findMany`, `create`, `updateById`). Swap the bond
 
 ### Frontend, styling, and translations
 
-- **Swappable frontends:** React, Vue, Svelte, Solid, Angular, and React Native share the same core interfaces.
-- **Swappable styling:** `UIClassMap` lets any styling library work across every framework.
-- **Built-in translations:** UI packages ship with pure-data locale packs in dozens of languages.
+**Swappable frontends.** React, Vue, Svelte, Solid, Angular, and React Native share the same core interfaces.
+
+**Swappable styling.** `UIClassMap` lets any styling library work across every framework.
+
+**Built-in translations.** UI packages ship with pure-data locale packs in dozens of languages.
 
 ## Add Your Service
 
-- **Service providers:** open a GitHub issue with your API and auth flow; we build, document, and publish the bond under `@molecule/*`.
-- **Developers:** open an issue or PR against any public core interface.
-- **Companies:** build private bonds for internal services using the same contracts.
+**Service providers.** Open a GitHub issue with your API and auth flow; we build, document, and publish the bond under `@molecule/*`.
+
+**Developers.** Open an issue or PR against any public core interface.
+
+**Companies.** Build private bonds for internal services using the same contracts.
 
 ## Roadmap
 
