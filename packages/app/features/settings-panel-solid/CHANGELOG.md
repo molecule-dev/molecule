@@ -1,5 +1,11 @@
 # @molecule/app-settings-panel-solid
 
+## 2.0.5
+
+### Patch Changes
+
+- Keep `aria-invalid="false"` on valid email inputs in `AccountSection` to match the UI kit.
+
 ## 2.0.4
 
 ### Patch Changes
