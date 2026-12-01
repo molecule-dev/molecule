@@ -280,6 +280,21 @@ const CHINA_PUBLIC_HOLIDAYS = [
  *   / 5.6-sol / 5.5 / 5.4 repointed one hop to it. No GPT-6.2 terra or luna id
  *   exists on either page. The 5.6-sol promo footnote ("until November 30,
  *   2026") and web-search price are unchanged.)
+ *   (re-read 2026-12-01 04:42Z on the pricing page and its .md twin,
+ *   developers.openai.com/api/docs/pricing.md: the Standard table still
+ *   prints gpt-5.6-sol on the PROMO card ($4/$20, cached $0.40, 30m write
+ *   $5) and the footnote still reads "GPT-5.6 Sol's promotional pricing is
+ *   available until November 30, 2026". 04:42Z is 2026-11-30 20:42 Pacific —
+ *   November 30 had not ended in the provider's own timezone — so no
+ *   post-promo rate is published yet. The catalog keeps LIST $5/$30, the
+ *   never-under-charge value for when the promo lapses, and the entry's
+ *   KNOWN_DIVERGENCES row in check-model-freshness.mjs stays LAPSED on
+ *   purpose: its drift against models.dev's promo card keeps firing until
+ *   the page names what follows the promo. Re-read it after 2026-12-01
+ *   08:00Z. Every other cataloged OpenAI entry on the page is unchanged
+ *   (gpt-6.2-astra, gpt-6.2-sol, gpt-6.1-sol, gpt-6-astra, gpt-6.1-terra,
+ *   gpt-6-luna, gpt-6-sol, gpt-5.6-terra, gpt-5.6-luna, gpt-5.5, gpt-5.4,
+ *   gpt-5.4-mini), as is web search at $10/1k.)
  * - Google: https://ai.google.dev/gemini-api/docs/pricing (gemini-3.6-flash GA
  *   2026-07-21 $1.50/$7.50 supersedes 3.5-flash as the agentic flagship;
  *   gemini-3.1-pro-preview still the pro tier — "3.5 Pro" has NOT shipped as
@@ -353,6 +368,27 @@ const CHINA_PUBLIC_HOLIDAYS = [
  *   rejectsTemperature flag. Knowledge cutoff published by neither Google
  *   nor models.dev for this id — carried from the argon/hydrogen 2026-03
  *   lead.)
+ *   (re-verified 2026-12-01 on https://ai.google.dev/gemini-api/docs/pricing
+ *   — it now redirects to https://aistudio.google.com/docs/pricing — and on
+ *   /docs/deprecations: the Gemini 4 launch promo ENDED 2026-11-30. The page
+ *   still prints both sentences — "$2.00 through November 30, 2026. $4.00
+ *   starting December 1, 2026." for argon input, "$10.00 … $20.00" for
+ *   output, "$0.10 … $0.20" for implicit caching — so the list rates the
+ *   catalog carries are the ones in effect from 2026-12-01. models.dev still
+ *   has the promo, which is why argon keeps a (now dated) KNOWN_DIVERGENCES
+ *   row. Every other cataloged Google rate is unchanged: neon $3/$15,
+ *   implicit cache read $0.15; hydrogen $1.50/$7.50, $0.075; 3.8-flash and
+ *   3.6-flash "$0.75 through December 31, 2026. $1.50 starting January 1,
+ *   2027." with their $0.075 → $0.15 cache reads; 3.1-pro-preview $2/$12,
+ *   $0.20 up to 200K prompts, "No shutdown date announced"; search grounding
+ *   $14/1k after the shared 5,000/month. 3.7-flash and 3.5-flash have NO
+ *   price section any more: /docs/deprecations lists each with shutdown
+ *   "N/A" because the "endpoint is not shutting down and automatically
+ *   routes API requests to" 3.8-flash / 3.6-flash. Synthase never sends to
+ *   either id — like 3.8- and 3.6-flash they are superseded and resolve to
+ *   gemini-4-hydrogen — so their entries keep their last published rates
+ *   for historical usage. Argon: released October 13, 2026, "No shutdown
+ *   date announced".)
  * - xAI: https://docs.x.ai/developers/models + /developers/grok-4-7 +
  *   /developers/model-capabilities/text/reasoning (re-read 2026-09-30:
  *   grok-4.7 flagship: $2/$6, cached $0.50, 500K ctx, ≥200K prompts bill 2× —
@@ -1830,11 +1866,16 @@ export const MODELS: readonly ModelDefinition[] = [
     codeExecutionToolType: 'code_execution',
     webFetchToolType: 'url_context',
     // "New Stable" 2026-10-13 — the first Gemini 4 id. LIST price $4/$20 with
-    // implicit-cache reads at $0.20; a launch promo ($2/$10, cache read $0.10)
-    // runs through 2026-11-30 — billed here at standard list so metering never
-    // under-charges (see the matching KNOWN_DIVERGENCES entry in
-    // scripts/check-model-freshness.mjs). Explicit caching is UNSUPPORTED
-    // (implicit only); no write premium and no hourly storage fee.
+    // implicit-cache reads at $0.20. A launch promo ($2/$10, cache read $0.10)
+    // ran through 2026-11-30 while this entry stayed at standard list so
+    // metering never under-charged. From 2026-12-01 the list rates ARE the
+    // provider's rates: "$2.00 through November 30, 2026. $4.00 starting
+    // December 1, 2026." (output $10 → $20, implicit cache read $0.10 →
+    // $0.20), re-read on the pricing page 2026-12-01. models.dev still carries
+    // the promo, so the KNOWN_DIVERGENCES entry in
+    // scripts/check-model-freshness.mjs is now a dated one that records that.
+    // Explicit caching is UNSUPPORTED (implicit only); no write premium and
+    // no hourly storage fee.
     inputPricePerMTok: 4,
     outputPricePerMTok: 20,
     cacheReadPricePerMTok: 0.2,
