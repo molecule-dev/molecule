@@ -25,6 +25,7 @@ export default defineConfig({
             tsconfig: './tsconfig.tests.json',
             include: [
               'src/__tests__/form-props-types.test.ts',
+              'src/__tests__/kit-callbacks.test.ts',
               'src/__tests__/toast-types.test.ts',
             ],
           },

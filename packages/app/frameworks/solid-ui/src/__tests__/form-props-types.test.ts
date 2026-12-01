@@ -27,7 +27,8 @@ import type { AlertProps, ContainerProps, FormProps, InputProps, ModalProps } fr
 import type { WithRef } from '../utilities/dom.js'
 
 it('accepts the widths supported by the ClassMap container recipe', () => {
-  expectTypeOf<ContainerProps['maxWidth']>().toEqualTypeOf<ContainerClassOptions['size']>()
+  expectTypeOf<ContainerClassOptions['size']>().toExtend<ContainerProps['maxWidth']>()
+  expectTypeOf<'1200px'>().toExtend<ContainerProps['maxWidth']>()
 })
 
 describe('DOM callback payloads', () => {
