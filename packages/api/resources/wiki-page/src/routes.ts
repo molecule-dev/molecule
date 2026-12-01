@@ -46,8 +46,8 @@ import {
 function rejectInvalidParent(error: unknown, res: Response): void {
   if (!(error instanceof InvalidWikiParentError)) throw error
   res.status(400).json({
-    error: t('wiki.invalidParent', undefined, {
-      defaultValue: 'Choose a valid parent page in this space',
+    error: t('resource.error.badRequest', undefined, {
+      defaultValue: 'Bad request.',
     }),
   })
 }
