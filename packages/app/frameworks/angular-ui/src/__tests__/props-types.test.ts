@@ -13,7 +13,12 @@
 import type { EventEmitter } from '@angular/core'
 import { describe, expectTypeOf, it } from 'vitest'
 
-import type { ContainerClassOptions, FlexProps, KitFieldChangeEvent } from '@molecule/app-ui'
+import type {
+  ContainerClassOptions,
+  ContainerProps,
+  FlexProps,
+  KitFieldChangeEvent,
+} from '@molecule/app-ui'
 
 import type { AuthGuard, AuthGuardProps } from '../components/auth-guard.component.js'
 import type { ConfirmButton, ConfirmButtonProps } from '../components/confirm-button.component.js'
@@ -76,9 +81,8 @@ type Prop<T, K extends keyof T> = NonNullable<T[K]>
 
 describe('Layout inputs', () => {
   it('accepts the sizes and flex options understood by the ClassMap', () => {
-    expectTypeOf<Container['maxWidth']>().toEqualTypeOf<
-      NonNullable<ContainerClassOptions['size']>
-    >()
+    expectTypeOf<Container['maxWidth']>().toEqualTypeOf<NonNullable<ContainerProps['maxWidth']>>()
+    expectTypeOf<NonNullable<ContainerClassOptions['size']>>().toExtend<Container['maxWidth']>()
     expectTypeOf<Flex['align']>().toEqualTypeOf<FlexProps['align']>()
     expectTypeOf<Flex['justify']>().toEqualTypeOf<FlexProps['justify']>()
     expectTypeOf<Flex['wrap']>().toEqualTypeOf<FlexProps['wrap']>()

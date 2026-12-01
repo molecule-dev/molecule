@@ -4532,7 +4532,7 @@ describe('Layout components', () => {
       expect(divCall[1].class).toContain('center-horizontal')
     })
 
-    it('should resolve an arbitrary maxWidth through the ClassMap, not an inline style', async () => {
+    it('should fall back to an inline maxWidth style for arbitrary CSS lengths', async () => {
       const { Container } = await import('../components/Layout.js')
       const mockSlots = { default: () => 'content' }
 
@@ -4550,8 +4550,8 @@ describe('Layout components', () => {
 
       renderFn()
       const divCall = mockH.mock.calls[mockH.mock.calls.length - 1]
-      expect(divCall[1].class).toContain('size-800px')
-      expect(divCall[1].style).toBeUndefined()
+      expect(divCall[1].class).toContain('size-lg')
+      expect(divCall[1].style).toEqual([{ maxWidth: '800px' }, undefined])
     })
 
     it('should apply className, testId and rest attrs', async () => {
