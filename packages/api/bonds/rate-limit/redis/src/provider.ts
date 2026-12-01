@@ -79,6 +79,9 @@ const DEFAULT_WINDOW_MS = 60_000
 /** Default max requests per window. */
 const DEFAULT_MAX = 100
 
+/** EVAL blocks other Redis clients while inserting one sorted-set member per token. */
+const MAX_ATOMIC_COST = 1_000
+
 /** Default key prefix for rate-limit sorted sets. */
 const DEFAULT_KEY_PREFIX = 'rl:'
 
@@ -256,6 +259,11 @@ export const createProvider = (redisOptions?: RedisRateLimitOptions): RateLimitP
     async consume(key: string, cost = 1): Promise<RateLimitResult> {
       if (!Number.isSafeInteger(cost) || cost <= 0) {
         throw new RangeError('Rate limit cost must be a positive safe integer')
+      }
+      if (cost > MAX_ATOMIC_COST && cost <= config.max) {
+        throw new RangeError(
+          `A Redis rate limit operation can consume at most ${MAX_ATOMIC_COST} tokens`,
+        )
       }
       const fullKey = resolveKey(key)
       const now = Date.now()

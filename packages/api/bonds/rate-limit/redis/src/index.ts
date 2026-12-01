@@ -33,6 +33,8 @@
  *   set the `failMode` option or `REDIS_RATE_LIMIT_FAIL_MODE` environment variable to `'open'`.
  * - `consume()` is atomic (single server-side Lua script) — concurrent requests cannot
  *   overshoot the limit. `check()`/`getRemaining()` are non-mutating estimates.
+ *   A single operation can spend up to 1,000 tokens. Larger affordable costs throw a
+ *   RangeError before contacting Redis, keeping server-side work bounded even for large budgets.
  *
  * @module
  */

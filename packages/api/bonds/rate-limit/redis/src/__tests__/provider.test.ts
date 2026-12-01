@@ -213,6 +213,17 @@ describe('@molecule/api-rate-limit-redis', () => {
   })
 
   describe('consume()', () => {
+    it('bounds admitted work per script even for large budgets', async () => {
+      const { createProvider } = await import('../provider.js')
+      const provider = createProvider()
+      provider.configure({ windowMs: 60_000, max: 1_500 })
+      await expect(provider.consume('key', 1_001)).rejects.toThrow(RangeError)
+      expect(mockEval).not.toHaveBeenCalled()
+      mockEval.mockResolvedValueOnce([1, 1_000])
+      expect((await provider.consume('key', 1_000)).remaining).toBe(500)
+      mockEval.mockResolvedValueOnce([0, 1_000])
+      expect((await provider.consume('key', 1_501)).allowed).toBe(false)
+    })
     it('adds entries and returns allowed=true when under limit', async () => {
       const { createProvider } = await import('../provider.js')
       const provider = createProvider()
