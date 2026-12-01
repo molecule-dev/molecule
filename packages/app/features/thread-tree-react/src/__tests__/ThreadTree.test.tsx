@@ -1,6 +1,9 @@
 // @vitest-environment jsdom
 
-import { act, render, screen } from '@testing-library/react'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import React from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -11,6 +14,7 @@ import { setClassMap, type UIClassMap } from '@molecule/app-ui'
 
 import { ThreadTree } from '../ThreadTree.js'
 import type { Comment } from '../types.js'
+import { CommentsSection } from './readme-example.js'
 
 /**
  * Build a UIClassMap stub via Proxy: `cn(...)` joins truthy strings,
@@ -183,7 +187,7 @@ describe('<ThreadTree>', () => {
     const onReply = vi.fn()
     render(
       <Wrap>
-        <ThreadTree comments={SAMPLE} onReply={onReply} />
+        <CommentsSection initialComments={SAMPLE} onReply={onReply} />
       </Wrap>,
     )
     const replyEl = document.querySelector(
@@ -209,6 +213,25 @@ describe('<ThreadTree>', () => {
       upvoteEl.click()
     })
     expect(onUpvote).toHaveBeenCalledWith('c1', true)
+
+    // The documented parent handles the same callback for nested comments.
+    const example = readFileSync(join(__dirname, 'readme-example.tsx'), 'utf8').trimEnd()
+    const source = readFileSync(join(__dirname, '../index.ts'), 'utf8').replace(/^ \* ?/gm, '')
+    expect(source).toContain(['@example', '```tsx', example, '```'].join('\n'))
+    const view = render(
+      <Wrap>
+        <CommentsSection initialComments={SAMPLE} onReply={vi.fn()} />
+      </Wrap>,
+    )
+    const comment = within(view.container).getByText('first reply').closest('article')
+    if (!comment) throw new Error('Expected the nested comment')
+    const vote = within(comment).getByRole('button', { name: 'Upvote' })
+    fireEvent.click(vote)
+    expect(vote.getAttribute('aria-pressed')).toBe('true')
+    expect(within(comment).getByText('5 points')).toBeTruthy()
+    fireEvent.click(vote)
+    expect(vote.getAttribute('aria-pressed')).toBe('false')
+    expect(within(comment).getByText('4 points')).toBeTruthy()
   })
 
   it('renders a depth attribute that increments with nesting', () => {

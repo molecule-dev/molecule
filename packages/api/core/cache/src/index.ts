@@ -44,15 +44,28 @@
  *
  * @example
  * ```typescript
- * import { setProvider, get, set, getOrSet } from '@molecule/api-cache'
+ * import { del, get, getOrSet, set, setProvider } from '@molecule/api-cache'
  * // Pick the bond by what's provisioned — in-memory needs nothing (safe default); swap to
  * // `@molecule/api-cache-redis` ONLY when a managed Redis exists (REDIS_URL is in the env).
  * import { createProvider } from '@molecule/api-cache-memory'
  *
+ * interface Profile {
+ *   id: string
+ *   name: string
+ * }
+ *
  * setProvider(createProvider())
- * await set('user:123', userData, { ttl: 3600 })
- * const cached = await get<UserData>('user:123')
- * const fresh = await getOrSet('user:456', () => fetchUser('456'), { ttl: 600 })
+ *
+ * // Give each user's profile its own key.
+ * await set<Profile>('user:123:profile', { id: '123', name: 'Ada' }, { ttl: 3600 })
+ * const cached = await get<Profile>('user:123:profile') // { id: '123', name: 'Ada' }
+ *
+ * // The loader runs on a cache miss.
+ * const loadProfile = async (id: string): Promise<Profile> => ({ id, name: 'Grace' })
+ * const fresh = await getOrSet('user:456:profile', () => loadProfile('456'), { ttl: 600 })
+ *
+ * // Invalidate a profile after updating the underlying record.
+ * await del('user:123:profile')
  * ```
  *
  * @e2e
