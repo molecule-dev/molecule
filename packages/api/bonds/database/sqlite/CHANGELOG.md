@@ -1,5 +1,11 @@
 # @molecule/api-database-sqlite
 
+## 1.4.5
+
+### Patch Changes
+
+- Preserve parameter bindings, transaction isolation, and driver error codes across database providers.
+
 ## 1.4.4
 
 ### Patch Changes

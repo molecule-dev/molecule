@@ -1,5 +1,11 @@
 # @molecule/app-styling
 
+## 1.0.8
+
+### Patch Changes
+
+- Pass a typed Molecule theme to themeToCSS while keeping custom token values checked.
+
 ## 1.0.7
 
 ### Patch Changes

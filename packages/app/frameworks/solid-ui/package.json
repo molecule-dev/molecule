@@ -1,6 +1,6 @@
 {
   "name": "@molecule/app-ui-solid",
-  "version": "1.12.3",
+  "version": "1.12.4",
   "description": "Solid UI components for molecule.dev",
   "type": "module",
   "sideEffects": false,

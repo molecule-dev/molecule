@@ -1,5 +1,12 @@
 # @molecule/api-rate-limit
 
+## 1.0.5
+
+### Patch Changes
+
+- Harden request parsing, credential validation, rate limiting, OAuth identity checks, and email delivery with sanitized failure telemetry.
+- Mount entitlement and rate-limit middleware directly on an Express router without casting the handler.
+
 ## 1.0.3
 
 ### Patch Changes

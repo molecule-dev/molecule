@@ -1,5 +1,11 @@
 # @molecule/app-ui-react
 
+## 4.15.2
+
+### Patch Changes
+
+- Type UI adapter component props, align prop exports across frameworks, and preserve accessible field and tab associations.
+
 ## 4.15.1
 
 ### Patch Changes

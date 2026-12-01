@@ -1,5 +1,11 @@
 # @molecule/api-staging-docker-compose
 
+## 1.1.3
+
+### Patch Changes
+
+- Describe the Node deployment artifact generator in the package listing.
+
 ## 1.1.2
 
 ### Patch Changes

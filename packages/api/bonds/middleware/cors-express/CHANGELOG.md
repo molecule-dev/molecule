@@ -1,5 +1,11 @@
 # @molecule/api-middleware-cors-express
 
+## 1.0.4
+
+### Patch Changes
+
+- Harden request parsing, credential validation, rate limiting, OAuth identity checks, and email delivery with sanitized failure telemetry.
+
 ## 1.0.1
 
 ### Patch Changes

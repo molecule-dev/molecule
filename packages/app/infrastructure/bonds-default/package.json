@@ -172,7 +172,7 @@
     "@molecule/app-video": "2.0.0",
     "@molecule/app-video-hls": "1.0.4",
     "@molecule/app-virtual-scroll": "1.0.4",
-    "@molecule/app-virtual-scroll-tanstack": "1.0.3",
+    "@molecule/app-virtual-scroll-tanstack": "1.0.4",
     "@types/node": "26.6.5",
     "happy-dom": "21.0.4",
     "typescript": "6.0.3",

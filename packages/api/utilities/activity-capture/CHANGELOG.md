@@ -1,5 +1,12 @@
 # @molecule/api-activity-capture
 
+## 1.1.1
+
+### Patch Changes
+
+- Updated dependencies
+  - @molecule/api-emails-capture@1.0.5
+
 ## 1.1.0
 
 ### Minor Changes

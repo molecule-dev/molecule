@@ -1,5 +1,11 @@
 # @molecule/api-database-pglite
 
+## 1.3.3
+
+### Patch Changes
+
+- Preserve parameter bindings, transaction isolation, and driver error codes across database providers.
+
 ## 1.3.2
 
 ### Patch Changes

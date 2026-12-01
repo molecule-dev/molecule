@@ -1,5 +1,11 @@
 # @molecule/api-cache
 
+## 1.1.3
+
+### Patch Changes
+
+- Show how to cache and invalidate user profiles with the in-memory provider.
+
 ## 1.1.2
 
 ### Patch Changes

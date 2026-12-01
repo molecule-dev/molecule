@@ -1,5 +1,11 @@
 # @molecule/app-danger-zone-vue
 
+## 1.1.2
+
+### Patch Changes
+
+- Update package documentation for the SQLite search provider and UI adapter props.
+
 ## 1.1.1
 
 ### Patch Changes

@@ -1,5 +1,11 @@
 # @molecule/app-danger-zone-angular
 
+## 1.1.4
+
+### Patch Changes
+
+- Update package documentation for the SQLite search provider and UI adapter props.
+
 ## 1.1.3
 
 ### Patch Changes

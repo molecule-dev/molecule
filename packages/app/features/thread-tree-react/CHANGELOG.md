@@ -1,5 +1,11 @@
 # @molecule/app-feature-thread-tree-react
 
+## 4.1.2
+
+### Patch Changes
+
+- Show how to update a nested comment's vote and open the reply form in React.
+
 ## 4.1.1
 
 ### Patch Changes

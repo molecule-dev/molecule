@@ -1,5 +1,11 @@
 # @molecule/app-ui-angular
 
+## 1.13.5
+
+### Patch Changes
+
+- Type UI adapter component props, align prop exports across frameworks, and preserve accessible field and tab associations.
+
 ## 1.13.4
 
 ### Patch Changes

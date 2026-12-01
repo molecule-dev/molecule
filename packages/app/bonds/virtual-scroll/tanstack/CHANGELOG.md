@@ -1,5 +1,11 @@
 # @molecule/app-virtual-scroll-tanstack
 
+## 1.0.4
+
+### Patch Changes
+
+- Deliver the first viewport change after the virtualizer is ready for use.
+
 ## 1.0.1
 
 ### Patch Changes

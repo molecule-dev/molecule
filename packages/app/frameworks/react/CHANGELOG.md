@@ -1,5 +1,11 @@
 # @molecule/app-react
 
+## 5.0.2
+
+### Patch Changes
+
+- Pass the app's translation function directly to getErrorMessage.
+
 ## 5.0.1
 
 ### Patch Changes

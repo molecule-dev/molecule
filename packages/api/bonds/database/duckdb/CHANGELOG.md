@@ -1,5 +1,11 @@
 # @molecule/api-database-duckdb
 
+## 1.2.0
+
+### Minor Changes
+
+- Preserve parameter bindings, transaction isolation, and driver error codes across database providers.
+
 ## 1.1.4
 
 ### Patch Changes

@@ -1,5 +1,11 @@
 # @molecule/api-middleware-body-parser-express
 
+## 2.1.2
+
+### Patch Changes
+
+- Harden request parsing, credential validation, rate limiting, OAuth identity checks, and email delivery with sanitized failure telemetry.
+
 ## 2.1.1
 
 ### Patch Changes

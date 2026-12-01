@@ -1,5 +1,11 @@
 # @molecule/app-ui-vue
 
+## 1.11.4
+
+### Patch Changes
+
+- Type UI adapter component props, align prop exports across frameworks, and preserve accessible field and tab associations.
+
 ## 1.11.3
 
 ### Patch Changes

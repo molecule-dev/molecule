@@ -1,5 +1,11 @@
 # @molecule/app-svelte
 
+## 4.0.2
+
+### Patch Changes
+
+- Refresh Svelte theme stores on subscription and support toggling providers that expose no theme list.
+
 ## 4.0.1
 
 ### Patch Changes

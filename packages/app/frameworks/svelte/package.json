@@ -1,6 +1,6 @@
 {
   "name": "@molecule/app-svelte",
-  "version": "4.0.1",
+  "version": "4.0.2",
   "description": "Svelte framework bindings for molecule.dev",
   "type": "module",
   "main": "dist/index.js",
@@ -119,7 +119,7 @@
     "@molecule/app-ai-models": "1.4.4",
     "@molecule/app-framework-conformance": "0.0.0",
     "@molecule/app-push": "1.2.3",
-    "@molecule/app-utilities": "1.1.0",
+    "@molecule/app-utilities": "1.1.1",
     "@sveltejs/package": "3.0.2",
     "@sveltejs/vite-plugin-svelte": "7.1.2",
     "@types/node": "26.6.5",

@@ -1,5 +1,11 @@
 # @molecule/api-emails-ses
 
+## 1.0.11
+
+### Patch Changes
+
+- Harden request parsing, credential validation, rate limiting, OAuth identity checks, and email delivery with sanitized failure telemetry.
+
 ## 1.0.10
 
 ### Patch Changes

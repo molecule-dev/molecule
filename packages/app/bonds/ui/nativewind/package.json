@@ -44,7 +44,7 @@
     "directory": "packages/app/bonds/ui/nativewind"
   },
   "devDependencies": {
-    "@molecule/app-styling": "1.0.7",
+    "@molecule/app-styling": "1.0.8",
     "@molecule/app-ui": "1.18.0",
     "@molecule/app-ui-tailwind": "1.6.0",
     "@types/node": "26.6.5",

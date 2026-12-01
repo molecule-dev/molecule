@@ -1,5 +1,11 @@
 # @molecule/api-video-rooms-livekit
 
+## 1.0.5
+
+### Patch Changes
+
+- Sign room owner and guest tokens with unique participant identities when no name is supplied.
+
 ## 1.0.4
 
 ### Patch Changes

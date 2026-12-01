@@ -1,5 +1,11 @@
 # @molecule/api-entitlements
 
+## 1.1.5
+
+### Patch Changes
+
+- Mount entitlement and rate-limit middleware directly on an Express router without casting the handler.
+
 ## 1.1.4
 
 ### Patch Changes

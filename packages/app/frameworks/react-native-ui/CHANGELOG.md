@@ -1,5 +1,11 @@
 # @molecule/app-ui-react-native
 
+## 2.4.2
+
+### Patch Changes
+
+- Type UI adapter component props, align prop exports across frameworks, and preserve accessible field and tab associations.
+
 ## 2.4.1
 
 ### Patch Changes

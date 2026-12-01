@@ -1,5 +1,11 @@
 # @molecule/api-image-jimp
 
+## 1.0.4
+
+### Patch Changes
+
+- Preserve the image's aspect ratio when resizing by width or height alone.
+
 ## 1.0.1
 
 ### Patch Changes

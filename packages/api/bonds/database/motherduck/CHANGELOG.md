@@ -1,5 +1,13 @@
 # @molecule/api-database-motherduck
 
+## 1.1.5
+
+### Patch Changes
+
+- Preserve parameter bindings, transaction isolation, and driver error codes across database providers.
+- Updated dependencies
+  - @molecule/api-database-duckdb@1.2.0
+
 ## 1.1.4
 
 ### Patch Changes

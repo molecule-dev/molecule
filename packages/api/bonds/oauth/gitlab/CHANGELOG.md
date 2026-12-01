@@ -1,5 +1,11 @@
 # @molecule/api-oauth-gitlab
 
+## 1.2.3
+
+### Patch Changes
+
+- Harden request parsing, credential validation, rate limiting, OAuth identity checks, and email delivery with sanitized failure telemetry.
+
 ## 1.2.2
 
 ### Patch Changes

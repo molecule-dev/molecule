@@ -1,5 +1,11 @@
 # @molecule/api-search
 
+## 1.0.5
+
+### Patch Changes
+
+- Update package documentation for the SQLite search provider and UI adapter props.
+
 ## 1.0.3
 
 ### Patch Changes
