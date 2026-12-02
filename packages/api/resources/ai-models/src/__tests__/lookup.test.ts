@@ -1204,6 +1204,20 @@ const INTENTIONAL_FAMILY_OVERLAPS: { older: string; newer: string; why: string }
       'M3.1-Flash is the cheaper always-thinking tier ($0.15/$0.60) that retired M2.x ' +
       'plan traffic routes to — not an M3 successor.',
   },
+  {
+    older: 'glm-5.3-flash',
+    newer: 'glm-5.4',
+    why:
+      "Zhipu's cheap general-purpose tier ($0.15/$0.50); GLM-5.4 is the flagship " +
+      '($1.40/$4.40), not a flash successor — hiding flash would leave no cheap Zhipu tier.',
+  },
+  {
+    older: 'glm-5.3-flashx',
+    newer: 'glm-5.4',
+    why:
+      "Zhipu's high-speed cheap tier ($0.37/$1.25); GLM-5.4 is the flagship " +
+      '($1.40/$4.40), not a flashx successor.',
+  },
 ]
 
 describe('model families', () => {
@@ -1324,8 +1338,9 @@ describe('supersededBy', () => {
       'minimax-m2.5': 'minimax-m3.1-flash',
       'qwen3.7-max': 'qwen4-max',
       'qwen3.8-max': 'qwen4-max',
-      'glm-5.2': 'glm-5.3',
-      'glm-5': 'glm-5.3',
+      'glm-5.3': 'glm-5.4',
+      'glm-5.2': 'glm-5.4',
+      'glm-5': 'glm-5.4',
     }
     expect(Object.fromEntries(superseded.map((m) => [m.id, m.supersededBy]))).toEqual(expected)
     for (const [older, newer] of Object.entries(expected)) {

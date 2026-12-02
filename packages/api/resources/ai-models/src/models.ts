@@ -676,8 +676,22 @@ const CHINA_PUBLIC_HOLIDAYS = [
  *   same relation holds for every other GLM entry) — and check-model-freshness
  *   compared this card against it. The zhipu bond bills z.ai
  *   (https://api.z.ai/api/paas), whose models.dev mirror is `zai` and carries
- *   this card exactly; PROVIDER_MAP in check-model-freshness.mjs now points
+ *   the same card exactly; PROVIDER_MAP in check-model-freshness.mjs now points
  *   there. No catalog price changed.)
+ *   (verified 2026-12-02: glm-5.4 ADDED — verified on
+ *   https://docs.z.ai/guides/overview/pricing,
+ *   https://docs.z.ai/guides/llm/glm-5.4, and
+ *   https://docs.z.ai/api-reference/llm/chat-completion: $1.40/$4.40, cached
+ *   input $0.26, cache storage "Limited-time Free" (same rate card as glm-5.3;
+ *   glm-5.3, glm-5.3-flash, and glm-5.3-flashx rates unchanged). 1M ctx, 128K
+ *   max output, natively multimodal input (video/image/text/file —
+ *   supportsVision: true), function tools, reasoning_effort low|high|max
+ *   (default max; we default to high, matching glm-5.3) with thinking always
+ *   enabled (`thinking.type` only supports `enabled`). Supersedes glm-5.3
+ *   (same flagship tier and rate card); glm-5.2 and glm-5 repoint one hop to
+ *   glm-5.4; glm-5.3-flash and glm-5.3-flashx remain selectable as Zhipu's
+ *   cheaper tiers. Not on DeepInfra (checked api.deepinfra.com/models/list
+ *   2026-12-02), so cn-region-only.)
  *
  * Knowledge-cutoff dates on non-Anthropic entries are best-effort estimates
  * where the provider doesn't publish one; the provider sources above verify
@@ -3521,15 +3535,50 @@ export const MODELS: readonly ModelDefinition[] = [
   // ---------------------------------------------------------------------------
   // Zhipu (GLM)
   // Verified: https://docs.z.ai/guides/overview/pricing
+  //           https://docs.z.ai/guides/llm/glm-5.4
   //           https://docs.z.ai/api-reference/llm/chat-completion
-  // glm-5.3 (2026-08-14) is the flagship — same base weights as glm-5.2, all
-  // gains from post-training, same rate card ($1.40/$4.40, cached $0.26).
+  // glm-5.4 (2026-11-23) is the flagship — same rate card ($1.40/$4.40, cached
+  // $0.26) and reasoning_effort surface (low|high|max, thinking always enabled)
+  // as glm-5.3, adding native multimodal input (image/video/file).
   // glm-5.2 took reasoning_effort minimal|none|low|medium|high|xhigh|max
   // (low/medium coerce to high, xhigh to max; minimal/none skip thinking).
-  // glm-5.3 NARROWS that: low|high|max only, default max, and disabling
-  // reasoning is no longer supported — so no minimal/none tier.
+  // glm-5.3 narrowed that to low|high|max only, default max, and disabling
+  // reasoning is no longer supported — so no minimal/none tier on 5.3+.
   // glm-5 has thinking on/off only and was REPRICED (was $0.72/$2.30).
   // ---------------------------------------------------------------------------
+  {
+    id: 'glm-5.4',
+    provider: 'zhipu',
+    label: 'GLM-5.4',
+    description: 'Native multimodal frontier agentic — 1M context',
+    contextWindow: 1_048_576,
+    maxOutputTokens: 131_072,
+    supportsThinking: true,
+    thinkingBudgetTokens: 8_000,
+    thinkingConfigurable: true,
+    supportedEffortLevels: ['low', 'high', 'max'],
+    defaultEffortLevel: 'high',
+    // Z.ai's own default is max; high is the balanced tier we default to,
+    // matching glm-5.3. Thinking can NOT be turned off (`thinking.type` only
+    // supports `enabled`).
+    supportsVision: true,
+    supportsPromptCaching: true,
+    supportsTools: true,
+    // NO webSearchToolType: Zhipu's web_search never runs alongside function
+    // tools or on a stream (see @molecule/api-ai-zhipu), so it cannot serve
+    // Synthase — sending it only told the model it had a tool that never ran.
+    inputPricePerMTok: 1.4,
+    outputPricePerMTok: 4.4,
+    // GLM context cache: read ≈0.19× input, no write premium (storage free).
+    cacheReadPricePerMTok: 0.26,
+    cacheWritePricePerMTok: 1.4,
+    // Native host only: DeepInfra does not serve GLM-5.4 yet (checked
+    // 2026-12-02 against api.deepinfra.com/models/list), so this is pinned to
+    // the native host and bills the list card above.
+    regions: ['cn'],
+    // Not published by Z.ai — best-effort estimate for the 5.4 generation.
+    knowledgeCutoff: '2025-06-01',
+  },
   {
     id: 'glm-5.3',
     provider: 'zhipu',
@@ -3569,6 +3618,10 @@ export const MODELS: readonly ModelDefinition[] = [
     // Same base weights as glm-5.2, so the same best-effort estimate — Z.ai
     // publishes no cutoff.
     knowledgeCutoff: '2025-06-01',
+    // Superseded by glm-5.4 (same flagship tier and rate card, adding native
+    // multimodal input) — kept priceable.
+    deprecatedAt: '2026-12-02',
+    supersededBy: 'glm-5.4',
   },
   {
     // The high-speed serving tier of the GLM-5.3-Flash series (~200 tokens/s
@@ -3700,12 +3753,11 @@ export const MODELS: readonly ModelDefinition[] = [
     },
     // Not published by Z.ai — best-effort estimate.
     knowledgeCutoff: '2025-06-01',
-    // Superseded by glm-5.3 (same tier, same base weights, same rate card) —
-    // kept priceable. Its DeepInfra US re-host was the cheaper way to run this
-    // tier ($0.75/$2.40); glm-5.3 is not on that host yet, so the zhipu slot is
-    // native-only until it is.
+    // Superseded by glm-5.4 (same tier and rate card) — kept priceable. Points
+    // past glm-5.3, which is itself superseded: supersededBy must name a
+    // SELECTABLE model so a saved selection resolves in one hop.
     deprecatedAt: '2026-08-26',
-    supersededBy: 'glm-5.3',
+    supersededBy: 'glm-5.4',
   },
   {
     id: 'glm-5',
@@ -3742,10 +3794,11 @@ export const MODELS: readonly ModelDefinition[] = [
       us: { inputPricePerMTok: 0.6, outputPricePerMTok: 2.08, cacheReadPricePerMTok: 0.12 },
     },
     knowledgeCutoff: '2025-01-01',
-    // Superseded by glm-5.3 (same line, bigger window, reasoning_effort) — kept
-    // priceable. Points past glm-5.2, which is itself superseded: supersededBy
-    // must name a SELECTABLE model so a saved selection resolves in one hop.
+    // Superseded by glm-5.4 (same line, bigger window, reasoning_effort) — kept
+    // priceable. Points past glm-5.2/glm-5.3, which are themselves superseded:
+    // supersededBy must name a SELECTABLE model so a saved selection resolves
+    // in one hop.
     deprecatedAt: '2026-07-28',
-    supersededBy: 'glm-5.3',
+    supersededBy: 'glm-5.4',
   },
 ] as const

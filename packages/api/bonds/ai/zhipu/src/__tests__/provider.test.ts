@@ -147,7 +147,7 @@ describe('chat()', () => {
     }
   })
 
-  it('defaults model to glm-5.3', async () => {
+  it('defaults model to glm-5.4', async () => {
     const fetch = globalThis.fetch as ReturnType<typeof vi.fn>
     fetch.mockResolvedValue(
       jsonResponse(200, { choices: [{ message: { content: 'h' } }], usage: {} }),
@@ -160,7 +160,7 @@ describe('chat()', () => {
       // drain
     }
     const body = JSON.parse((fetch.mock.calls[0][1] as RequestInit).body as string)
-    expect(body.model).toBe('glm-5.3')
+    expect(body.model).toBe('glm-5.4')
   })
 
   it("maps toolChoice 'required' and named-tool forms to tool_choice", async () => {
