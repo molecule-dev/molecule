@@ -1,5 +1,11 @@
 # @molecule/api-fx-rates-ecb
 
+## 1.0.5
+
+### Patch Changes
+
+- Update `fast-xml-parser` to `5.12.1` to address GHSA-7cfw-w2rf-f3jc.
+
 ## 1.0.4
 
 ### Patch Changes

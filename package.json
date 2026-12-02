@@ -107,7 +107,9 @@
     "zod": "4.6.7"
   },
   "overrides": {
-    "ws": "8.22.0",
+    "ws": "8.23.1",
+    "terser": "5.51.4",
+    "fast-xml-parser": "5.12.1",
     "adm-zip": "0.6.1",
     "sharp": "0.35.5",
     "dompurify": "3.4.17",

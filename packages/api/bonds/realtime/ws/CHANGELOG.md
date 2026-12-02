@@ -1,5 +1,11 @@
 # @molecule/api-realtime-ws
 
+## 1.0.4
+
+### Patch Changes
+
+- Update `ws` to `8.23.1` to address GHSA-37g9-w4hg-h9qr.
+
 ## 1.0.1
 
 ### Patch Changes

@@ -112,7 +112,7 @@
     "@molecule/api-realtime": "1.0.4",
     "@molecule/api-realtime-socketio": "1.0.5",
     "@molecule/api-realtime-sse": "1.0.3",
-    "@molecule/api-realtime-ws": "1.0.3",
+    "@molecule/api-realtime-ws": "1.0.4",
     "@molecule/api-reporting": "1.0.4",
     "@molecule/api-reporting-database": "1.0.5",
     "@molecule/api-resource": "1.5.1",

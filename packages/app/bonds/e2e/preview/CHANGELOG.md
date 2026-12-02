@@ -1,5 +1,11 @@
 # @molecule/app-e2e-preview
 
+## 1.1.1
+
+### Patch Changes
+
+- Update `ws` to `8.23.1` to address GHSA-37g9-w4hg-h9qr.
+
 ## 1.1.0
 
 ### Minor Changes

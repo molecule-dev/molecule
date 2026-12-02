@@ -26,8 +26,8 @@ import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-/** First non-vulnerable `ws` release (GHSA-96hv-2xvq-fx4p fixed here). */
-const WS_FLOOR = '8.21.0'
+/** First non-vulnerable `ws` release (GHSA-96hv-2xvq-fx4p fixed in 8.21.0; GHSA-37g9-w4hg-h9qr fixed in 8.23.0). */
+const WS_FLOOR = '8.23.0'
 
 /**
  * Compare two dotted numeric semver cores (`a` vs `b`), ignoring any
