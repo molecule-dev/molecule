@@ -1,5 +1,11 @@
 # @molecule/api-resource-device
 
+## 1.2.4
+
+### Patch Changes
+
+- Memoize SQLite search `createIndex()` per active database pool (invalidating on `deleteIndex()` and pool swaps), rate-limit article write routes in `scaffold-router.ts`, and clarify session-revocation purpose in `devices.sql`.
+
 ## 1.2.3
 
 ### Patch Changes

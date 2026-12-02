@@ -1,5 +1,11 @@
 # @molecule/api-resource-ai-models
 
+## 1.24.0
+
+### Minor Changes
+
+- Add Zhipu GLM-5.4 to the model catalog and mark GLM-5.3 as superseded by it.
+
 ## 1.23.2
 
 ### Patch Changes

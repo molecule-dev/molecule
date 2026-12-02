@@ -1,5 +1,11 @@
 # @molecule/api-ai-zhipu
 
+## 1.3.3
+
+### Patch Changes
+
+- Update the default Zhipu model to `glm-5.4`.
+
 ## 1.3.2
 
 ### Patch Changes
