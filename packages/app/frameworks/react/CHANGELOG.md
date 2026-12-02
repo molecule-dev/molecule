@@ -1,5 +1,11 @@
 # @molecule/app-react
 
+## 5.0.3
+
+### Patch Changes
+
+- Default `useAuth`, `useAuthClient`, `useUser`, and `UseAuthResult` user type parameter `T` to `UserProfile` instead of `unknown`, matching `@molecule/app-auth`.
+
 ## 5.0.2
 
 ### Patch Changes

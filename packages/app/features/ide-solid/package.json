@@ -86,7 +86,7 @@
     "@molecule/app-live-preview": "1.0.3",
     "@molecule/app-locales-ide": "1.13.0",
     "@molecule/app-logger": "1.1.0",
-    "@molecule/app-solid": "4.0.1",
+    "@molecule/app-solid": "4.0.2",
     "@molecule/app-storage": "1.1.1",
     "@molecule/app-ui": "1.18.0",
     "@molecule/app-ui-solid": "1.12.4",

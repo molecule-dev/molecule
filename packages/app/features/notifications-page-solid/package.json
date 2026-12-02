@@ -55,7 +55,7 @@
     "@molecule/app-i18n": "1.4.0",
     "@molecule/app-icons": "1.0.4",
     "@molecule/app-notification-feed-solid": "1.1.2",
-    "@molecule/app-solid": "4.0.1",
+    "@molecule/app-solid": "4.0.2",
     "@molecule/app-ui": "1.18.0",
     "@molecule/app-ui-solid": "1.12.4",
     "@types/node": "26.6.5",

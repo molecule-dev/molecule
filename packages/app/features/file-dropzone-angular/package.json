@@ -56,7 +56,7 @@
     "@angular/compiler-cli": "22.2.3",
     "@angular/core": "22.2.3",
     "@angular/platform-browser": "22.2.3",
-    "@molecule/app-angular": "4.0.1",
+    "@molecule/app-angular": "4.0.2",
     "@molecule/app-filesystem": "1.1.1",
     "@molecule/app-framework-conformance": "0.0.0",
     "@molecule/app-i18n": "1.4.0",

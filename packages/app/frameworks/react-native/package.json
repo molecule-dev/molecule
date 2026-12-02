@@ -45,7 +45,7 @@
     "directory": "packages/app/frameworks/react-native"
   },
   "devDependencies": {
-    "@molecule/app-react": "5.0.2",
+    "@molecule/app-react": "5.0.3",
     "@types/node": "26.6.5",
     "react": "19.3.1",
     "typescript": "6.0.3",

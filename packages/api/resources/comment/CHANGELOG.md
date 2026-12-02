@@ -1,5 +1,11 @@
 # @molecule/api-resource-comment
 
+## 1.7.0
+
+### Minor Changes
+
+- Index and search articles through the bonded `@molecule/api-search` provider when configured, and let parent-resource access policies authorize comment moderation (`action: 'moderate'`) so resource owners can delete guest or unwanted comments.
+
 ## 1.6.1
 
 ### Patch Changes

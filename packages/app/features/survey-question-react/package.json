@@ -45,7 +45,7 @@
     "@molecule/app-file-dropzone-react": "5.1.1",
     "@molecule/app-filesystem": "1.1.1",
     "@molecule/app-i18n": "1.4.0",
-    "@molecule/app-react": "5.0.2",
+    "@molecule/app-react": "5.0.3",
     "@molecule/app-ui": "1.18.0",
     "@molecule/app-ui-react": "4.15.2",
     "@testing-library/react": "16.3.3",

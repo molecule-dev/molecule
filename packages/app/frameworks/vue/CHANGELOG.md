@@ -1,5 +1,11 @@
 # @molecule/app-vue
 
+## 4.0.2
+
+### Patch Changes
+
+- Default `useAuth`, `useAuthClient`, `useUser`, and `UseAuthResult` user type parameter `T` to `UserProfile` instead of `unknown`, matching `@molecule/app-auth`.
+
 ## 4.0.1
 
 ### Patch Changes

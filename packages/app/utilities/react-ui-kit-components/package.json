@@ -77,7 +77,7 @@
   },
   "devDependencies": {
     "@molecule/app-icons": "1.0.4",
-    "@molecule/app-react": "5.0.2",
+    "@molecule/app-react": "5.0.3",
     "@molecule/app-ui": "1.18.0",
     "@testing-library/react": "16.3.3",
     "@types/react": "19.3.0",

@@ -94,7 +94,7 @@
     "@molecule/app-filesystem": "1.1.1",
     "@molecule/app-i18n": "1.4.0",
     "@molecule/app-icons": "1.0.4",
-    "@molecule/app-react": "5.0.2",
+    "@molecule/app-react": "5.0.3",
     "@molecule/app-routing": "1.5.3",
     "@molecule/app-ui-react-native": "2.4.2",
     "@testing-library/react": "16.3.3",

@@ -58,7 +58,7 @@
     "@molecule/app-framework-conformance": "0.0.0",
     "@molecule/app-i18n": "1.4.0",
     "@molecule/app-icons": "1.0.4",
-    "@molecule/app-svelte": "4.0.2",
+    "@molecule/app-svelte": "4.0.3",
     "@molecule/app-ui": "1.18.0",
     "@molecule/app-ui-svelte": "1.12.4",
     "@molecule/app-video": "2.0.0",
