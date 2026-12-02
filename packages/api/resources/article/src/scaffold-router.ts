@@ -5,6 +5,7 @@ import {
   queryLimit,
   queryOffset,
   queryString,
+  rateLimitResourceRoute,
   sendForbidden,
   sendNotFound,
   sendServerError,
@@ -35,8 +36,9 @@ registerArticleResourceAccess()
 // Edit paths, request fields and JSON here. Article services own slugs, authorship,
 // tags, and pagination. The app's auth middleware supplies the session.
 const router = Router()
+const rateLimitArticleWrite = rateLimitResourceRoute('article:write', getUserId)
 
-router.post('/articles', async (req, res): Promise<void> => {
+router.post('/articles', rateLimitArticleWrite, async (req, res): Promise<void> => {
   const authorId = getUserId(res)
   if (!authorId) return sendUnauthorized(res)
   const input = createArticleSchema.safeParse(req.body)
@@ -94,6 +96,8 @@ router.get('/articles', async (req, res): Promise<void> => {
   }
 })
 
+// Static route registered before :slug; uniqueArticleSlug() reserves 'feed' and 'tags'
+// so no article slug can collide with this path.
 router.get('/articles/tags', async (req, res): Promise<void> => {
   try {
     const limit = queryLimit(req.query.limit)
@@ -113,7 +117,7 @@ router.get('/articles/:slug', async (req, res): Promise<void> => {
   }
 })
 
-router.put('/articles/:slug', async (req, res): Promise<void> => {
+router.put('/articles/:slug', rateLimitArticleWrite, async (req, res): Promise<void> => {
   const userId = getUserId(res)
   if (!userId) return sendUnauthorized(res)
   const input = updateArticleSchema.safeParse(req.body)
@@ -138,7 +142,7 @@ router.put('/articles/:slug', async (req, res): Promise<void> => {
   }
 })
 
-router.delete('/articles/:slug', async (req, res): Promise<void> => {
+router.delete('/articles/:slug', rateLimitArticleWrite, async (req, res): Promise<void> => {
   const userId = getUserId(res)
   if (!userId) return sendUnauthorized(res)
   try {

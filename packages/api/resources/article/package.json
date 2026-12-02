@@ -52,7 +52,7 @@
     "@molecule/api-database": "^1.0.1",
     "@molecule/api-i18n": "^1.0.1",
     "@molecule/api-logger": "^1.0.1",
-    "@molecule/api-resource": "^1.4.0",
+    "@molecule/api-resource": "^1.5.1",
     "@molecule/api-resource-follow": "^1.0.5",
     "@molecule/api-resource-reaction": "^1.0.3",
     "@molecule/api-search": "^1.0.0",

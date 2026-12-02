@@ -1,4 +1,4 @@
-import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from 'node:fs'
+import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -124,5 +124,14 @@ describe('@molecule/api-resource-article bonded search & comment moderation', ()
         viewerId: null,
       }),
     ).toBe(false)
+  })
+
+  it('applies rate limiting to article write routes and documents reserved slugs in scaffold-router.ts', () => {
+    const routerSrc = readFileSync(new URL('../scaffold-router.ts', import.meta.url), 'utf-8')
+    expect(routerSrc).toContain("rateLimitResourceRoute('article:write'")
+    expect(routerSrc).toMatch(/router\.post\('\/articles',\s*rateLimitArticleWrite,/)
+    expect(routerSrc).toMatch(/router\.put\('\/articles\/:slug',\s*rateLimitArticleWrite,/)
+    expect(routerSrc).toMatch(/router\.delete\('\/articles\/:slug',\s*rateLimitArticleWrite,/)
+    expect(routerSrc).toContain("uniqueArticleSlug() reserves 'feed' and 'tags'")
   })
 })

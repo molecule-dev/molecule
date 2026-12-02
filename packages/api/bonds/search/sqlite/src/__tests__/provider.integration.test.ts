@@ -1,7 +1,7 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { type DatabasePool, query, setPool, withTransaction } from '@molecule/api-database'
-import { createPool } from '@molecule/api-database-sqlite'
+import { closeDefaultPool, createPool, pool as defaultPool } from '@molecule/api-database-sqlite'
 import * as core from '@molecule/api-search'
 
 import { createProvider, provider } from '../index.js'
@@ -224,5 +224,46 @@ describe('SQLite FTS5 search through the bonded pool', () => {
     const before = await objects()
     await expect(provider.createIndex('scratch')).rejects.toThrow(/already an index/)
     expect(await objects()).toEqual(before)
+  })
+
+  it('memoizes createIndex per active pool, invalidates on deleteIndex and closeDefaultPool, and never caches rolled-back DDL', async () => {
+    // 1. Repeat createIndex on the same pool skips DDL transactions.
+    const txSpy = vi.spyOn(pool, 'transaction')
+    await core.createIndex(indexName)
+    expect(txSpy).not.toHaveBeenCalled()
+    txSpy.mockRestore()
+
+    // 2. Rolled-back outer withTransaction does not poison the cache.
+    await expect(
+      withTransaction(async () => {
+        await core.createIndex('rolled-back')
+        throw new Error('abort')
+      }),
+    ).rejects.toThrow('abort')
+    await core.createIndex('rolled-back')
+    await core.index('rolled-back', '1', { title: 'survived' })
+    expect(await core.search('rolled-back', { text: 'survived' })).toMatchObject({ total: 1 })
+
+    // 3. Reopening the default SQLite pool proxy invalidates the WeakMap cache automatically.
+    const prevPath = process.env.SQLITE_PATH
+    try {
+      process.env.SQLITE_PATH = ':memory:'
+      setPool(defaultPool)
+      await core.createIndex('tools')
+      await core.index('tools', 't1', { name: 'Hammer' })
+      expect(await core.search('tools', { text: 'ham' })).toMatchObject({ total: 1 })
+
+      await closeDefaultPool()
+
+      await core.createIndex('tools')
+      expect(await core.search('tools', { text: 'ham' })).toMatchObject({ total: 0 })
+      await core.index('tools', 't2', { name: 'Wrench' })
+      expect(await core.search('tools', { text: 'wre' })).toMatchObject({ total: 1 })
+    } finally {
+      await closeDefaultPool()
+      if (prevPath === undefined) delete process.env.SQLITE_PATH
+      else process.env.SQLITE_PATH = prevPath
+      setPool(pool)
+    }
   })
 })

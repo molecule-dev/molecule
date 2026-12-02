@@ -17,7 +17,10 @@
  * Each index stores the original JSON document and an FTS5 index in the same database.
  * At creation, `searchableFields` selects which top-level strings and string array elements
  * to index. Omitting it includes every top-level text field. Recreating an existing index
- * preserves its documents and configuration.
+ * preserves its documents and configuration. `createIndex()` is memoized per active database
+ * pool instance (automatically invalidating on `deleteIndex()`, `closeDefaultPool()`, or
+ * `setPool()`), so callers can invoke `await createIndex(...)` directly without keeping
+ * module-global `indexReady` flags or reset helpers.
  *
  * Search matches every word as a literal prefix. Blank input browses the index.
  * BM25 scores increase with relevance, and equal scores sort by document ID.

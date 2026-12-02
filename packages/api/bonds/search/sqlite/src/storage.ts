@@ -1,5 +1,26 @@
-import { query, withTransaction } from '@molecule/api-database'
+import {
+  getActiveTransaction,
+  getPool,
+  hasPool,
+  query,
+  withTransaction,
+} from '@molecule/api-database'
 import type { IndexSchema } from '@molecule/api-search'
+
+/**
+ * Indexes already ensured on a concrete database pool, WeakMap-keyed on `pool.query`.
+ * Because `@molecule/api-database-sqlite`'s default `pool` proxy delegates `get('query')`
+ * to the active underlying `createPool()` instance, `closeDefaultPool()` or `setPool(newPool)`
+ * yields a fresh function reference and automatically invalidates cached entries with zero leaks.
+ */
+const ensuredIndexes = new WeakMap<object, Set<string>>()
+const pendingCreations = new WeakMap<object, Map<string, Promise<void>>>()
+
+/** Returns the cache key for the active concrete pool, or null inside a transaction / unbonded mock. */
+function poolCacheKey(): object | null {
+  if (!hasPool() || getActiveTransaction()) return null
+  return getPool().query
+}
 
 /** Encodes all UTF-16 code units so case, punctuation, and FTS shadow-table suffixes stay distinct. */
 export function tables(name: string): { docs: string; fts: string } {
@@ -9,6 +30,13 @@ export function tables(name: string): { docs: string; fts: string } {
 
 /** Creates one pair of tables and their synchronization triggers in the same transaction. */
 export async function createIndex(name: string, schema?: IndexSchema): Promise<void> {
+  const cacheKey = poolCacheKey()
+  if (cacheKey) {
+    if (ensuredIndexes.get(cacheKey)?.has(name)) return
+    const inFlight = pendingCreations.get(cacheKey)?.get(name)
+    if (inFlight) return inFlight
+  }
+
   const { docs, fts } = tables(name)
   // SQLite disallows bound parameters in trigger DDL. Embed only hex digits in this literal.
   const allowedFields = schema?.searchableFields
@@ -20,7 +48,7 @@ export async function createIndex(name: string, schema?: IndexSchema): Promise<v
          json_each(CASE WHEN field.type = 'array' THEN field.value ELSE json_array(field.atom) END) AS part
     WHERE field.type IN ('text', 'array') AND part.type = 'text' ${filter})`
 
-  await withTransaction(async () => {
+  const run = withTransaction(async () => {
     await query(`CREATE TABLE IF NOT EXISTS ${docs} (
       rowid INTEGER PRIMARY KEY, id TEXT NOT NULL UNIQUE,
       document TEXT NOT NULL CHECK(json_type(document) = 'object'))`)
@@ -32,10 +60,42 @@ export async function createIndex(name: string, schema?: IndexSchema): Promise<v
     await query(`CREATE TRIGGER IF NOT EXISTS ${docs}_delete AFTER DELETE ON ${docs} BEGIN
       DELETE FROM ${fts} WHERE rowid = old.rowid; END`)
   })
+
+  if (!cacheKey) return run
+
+  let pending = pendingCreations.get(cacheKey)
+  if (!pending) {
+    pending = new Map()
+    pendingCreations.set(cacheKey, pending)
+  }
+  const tracked = run.then(
+    () => {
+      let ready = ensuredIndexes.get(cacheKey)
+      if (!ready) {
+        ready = new Set()
+        ensuredIndexes.set(cacheKey, ready)
+      }
+      ready.add(name)
+    },
+    (error) => {
+      throw error
+    },
+  )
+  pending.set(name, tracked)
+  try {
+    await tracked
+  } finally {
+    if (pending.get(name) === tracked) pending.delete(name)
+  }
 }
 
 /** Drops the source table (including its triggers) and the FTS table with its shadow tables. */
 export async function deleteIndex(name: string): Promise<void> {
+  const cacheKey = hasPool() ? getPool().query : null
+  if (cacheKey) {
+    ensuredIndexes.get(cacheKey)?.delete(name)
+    pendingCreations.get(cacheKey)?.delete(name)
+  }
   const { docs, fts } = tables(name)
   await withTransaction(async () => {
     await query(`DROP TABLE IF EXISTS ${docs}`)
