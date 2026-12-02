@@ -96,7 +96,7 @@ export interface UseOAuthConfig {
  * @throws {Error} When no `MoleculeProvider` above configures `auth`.
  */
 export function useOAuth(config?: MaybeAccessor<UseOAuthConfig>): UseOAuthReturn {
-  const authClient = useAuthClient()
+  const authClient = useAuthClient<unknown>()
   const readConfig = (): UseOAuthConfig | undefined => access(config)
 
   // Whether the component is mounted, read when a flow settles.

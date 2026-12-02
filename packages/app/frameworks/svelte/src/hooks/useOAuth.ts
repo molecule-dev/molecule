@@ -151,7 +151,7 @@ export interface UseOAuthConfig {
  * ```
  */
 export function useOAuth(config?: MaybeReadable<UseOAuthConfig | undefined>): UseOAuthReturn {
-  const authClient = useAuthClient()
+  const authClient = useAuthClient<unknown>()
   const configStore = toReadable(config)
   const current = (): UseOAuthConfig | undefined => get(configStore)
 

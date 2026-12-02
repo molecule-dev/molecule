@@ -375,7 +375,7 @@ export interface UseOAuthConfig {
  * @returns OAuth helpers: providers, getOAuthUrl, redirect, and loginViaPopup.
  */
 export function useOAuth(config?: MaybeSignal<UseOAuthConfig>): UseOAuthReturn {
-  const authClient = useAuthClient()
+  const authClient = useAuthClient<unknown>()
 
   // Whether the host is mounted, read when a flow settles (an Angular
   // instantiation is never re-run, so one DestroyRef flag mirrors React's

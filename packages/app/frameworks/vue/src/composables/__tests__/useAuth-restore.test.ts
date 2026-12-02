@@ -184,4 +184,11 @@ describe('useAuth restore guidance', () => {
       expect(doc).not.toContain('if (!isAuthenticated)')
     }
   })
+
+  it('defaults useAuth() user type to UserProfile so bare useAuth() reads id and name without a cast', () => {
+    type DefaultUser = ReturnType<typeof useAuth>['user']['value']
+    const checkDefault = (u: DefaultUser): string | undefined => u?.id ?? u?.name
+    expect(checkDefault({ id: 'u1', name: 'Ada' })).toBe('u1')
+    expect(checkDefault(null)).toBeUndefined()
+  })
 })

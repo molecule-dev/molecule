@@ -20,6 +20,7 @@ import { createJWTAuthClient } from '@molecule/app-auth'
 import Host from '@molecule/app-framework-conformance/adapters/svelte-bindings/Host.svelte'
 
 import { setMoleculeContext } from '../context.js'
+import type { useAuth } from '../hooks/useAuth.js'
 import LibraryPage from './auth/LibraryPage.svelte'
 
 /**
@@ -193,5 +194,13 @@ describe('useAuth restore guidance', () => {
       expect(doc).not.toContain('if (isAuthenticated)')
       expect(doc).not.toContain('if (!isAuthenticated)')
     }
+  })
+
+  it('defaults useAuth() user type to UserProfile so bare useAuth() reads id and name without a cast', () => {
+    type StoreValue<S> = S extends { subscribe: (run: (v: infer V) => void) => unknown } ? V : never
+    type DefaultUser = StoreValue<ReturnType<typeof useAuth>['user']>
+    const checkDefault = (u: DefaultUser): string | undefined => u?.id ?? u?.name
+    expect(checkDefault({ id: 'u1', name: 'Ada' })).toBe('u1')
+    expect(checkDefault(null)).toBeUndefined()
   })
 })

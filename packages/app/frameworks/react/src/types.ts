@@ -6,7 +6,7 @@
 
 import type { ComponentType, ReactNode } from 'react'
 
-import type { AuthClient, AuthState, RegisterExtraShape } from '@molecule/app-auth'
+import type { AuthClient, AuthState, RegisterExtraShape, UserProfile } from '@molecule/app-auth'
 import type {
   DiffFile,
   EditorFile,
@@ -220,7 +220,7 @@ export interface UseAuthOptions {
  *   typed exactly like the client call.
  */
 export interface UseAuthResult<
-  T = unknown,
+  T = UserProfile,
   TRegister extends RegisterExtraShape<TRegister> = Record<never, never>,
 > {
   /**

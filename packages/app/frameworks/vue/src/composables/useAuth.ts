@@ -16,7 +16,7 @@ import {
   watch,
 } from 'vue'
 
-import type { AuthClient, AuthState, RegisterExtraShape } from '@molecule/app-auth'
+import type { AuthClient, AuthState, RegisterExtraShape, UserProfile } from '@molecule/app-auth'
 import { t } from '@molecule/app-i18n'
 
 import { AuthKey } from '../injection-keys.js'
@@ -33,7 +33,7 @@ import type { UseAuthOptions, UseAuthResult } from '../types.js'
  * @throws {Error} Error if used without providing auth
  */
 export function useAuthClient<
-  T = unknown,
+  T = UserProfile,
   TRegister extends RegisterExtraShape<TRegister> = Record<never, never>,
 >(): AuthClient<T, TRegister> {
   const client = inject(AuthKey)
@@ -92,7 +92,7 @@ export function useAuthClient<
  * ```
  */
 export function useAuth<
-  T = unknown,
+  T = UserProfile,
   TRegister extends RegisterExtraShape<TRegister> = Record<never, never>,
 >(options?: MaybeRefOrGetter<UseAuthOptions | undefined>): UseAuthResult<T, TRegister> {
   const client = useAuthClient<T, TRegister>()
@@ -173,7 +173,7 @@ export function useAuth<
  *
  * @returns Computed user reference
  */
-export function useUser<T = unknown>(): ComputedRef<T | null> {
+export function useUser<T = UserProfile>(): ComputedRef<T | null> {
   const { user } = useAuth<T>()
   return user
 }

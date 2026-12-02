@@ -13,6 +13,7 @@ import type {
   LoginCredentials,
   RegisterData,
   RegisterExtraShape,
+  UserProfile,
 } from '@molecule/app-auth'
 import { t } from '@molecule/app-i18n'
 
@@ -30,7 +31,7 @@ import type { UseAuthOptions, UseAuthResult } from '../types.js'
  * @throws {Error} Error if used outside of AuthProvider
  */
 export function useAuthClient<
-  T = unknown,
+  T = UserProfile,
   TRegister extends RegisterExtraShape<TRegister> = Record<never, never>,
 >(): AuthClient<T, TRegister> {
   const client = useContext(AuthContext)
@@ -94,7 +95,7 @@ export function useAuthClient<
  * ```
  */
 export function useAuth<
-  T = unknown,
+  T = UserProfile,
   TRegister extends RegisterExtraShape<TRegister> = Record<never, never>,
 >(options?: UseAuthOptions): UseAuthResult<T, TRegister> {
   const client = useAuthClient<T, TRegister>()
@@ -181,7 +182,7 @@ export function useAuth<
  *
  * @returns The authenticated user or null
  */
-export function useUser<T = unknown>(): T | null {
+export function useUser<T = UserProfile>(): T | null {
   const { user } = useAuth<T>()
   return user
 }

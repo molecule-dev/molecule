@@ -8,7 +8,7 @@ import type { Component } from 'svelte'
 import { getContext, onDestroy, setContext } from 'svelte'
 import { get, type Readable, writable } from 'svelte/store'
 
-import type { AuthClient, RegisterExtraShape } from '@molecule/app-auth'
+import type { AuthClient, RegisterExtraShape, UserProfile } from '@molecule/app-auth'
 import type { EditorProvider } from '@molecule/app-code-editor'
 import type { HttpClient } from '@molecule/app-http'
 import type { I18nProvider } from '@molecule/app-i18n'
@@ -372,7 +372,7 @@ export function usePreviewProvider(): PreviewProvider {
  * @throws {Error} If no auth client has been set in context.
  */
 export function useAuthClient<
-  T = unknown,
+  T = UserProfile,
   TRegister extends RegisterExtraShape<TRegister> = Record<never, never>,
 >(): AuthClient<T, TRegister> {
   const client = getContext<AuthClient<T, TRegister> | undefined>(AUTH_KEY)

@@ -137,7 +137,7 @@ export interface UseOAuthConfig {
  * @returns OAuth helpers: providers, getOAuthUrl, redirect, and loginViaPopup.
  */
 export function useOAuth(config?: UseOAuthConfig): UseOAuthReturn {
-  const authClient = useAuthClient()
+  const authClient = useAuthClient<unknown>()
 
   // Whether the component is mounted, read when a flow settles. A ref set by an
   // effect, not a flag per call, so StrictMode's effect re-run on mount is not

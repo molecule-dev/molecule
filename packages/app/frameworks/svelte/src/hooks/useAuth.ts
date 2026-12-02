@@ -16,6 +16,7 @@ import type {
   LoginCredentials,
   RegisterData,
   RegisterExtraShape,
+  UserProfile,
 } from '@molecule/app-auth'
 
 import { useAuthClient } from '../context.js'
@@ -39,7 +40,7 @@ export interface UseAuthOptions {
  * @template TRegister - The app's own registration fields.
  */
 export interface UseAuthResult<
-  T = unknown,
+  T = UserProfile,
   TRegister extends RegisterExtraShape<TRegister> = Record<never, never>,
 > {
   /**
@@ -106,7 +107,7 @@ export interface UseAuthResult<
  * ```
  */
 export function useAuth<
-  T = unknown,
+  T = UserProfile,
   TRegister extends RegisterExtraShape<TRegister> = Record<never, never>,
 >(options?: MaybeReadable<UseAuthOptions | undefined>): UseAuthResult<T, TRegister> {
   const client = useAuthClient<T, TRegister>()
@@ -175,7 +176,7 @@ export function useAuth<
  * @param T - The user profile the API returns.
  * @returns A readable store of the authenticated user or null.
  */
-export function useUser<T = unknown>(): Readable<T | null> {
+export function useUser<T = UserProfile>(): Readable<T | null> {
   const { user } = useAuth<T>()
   return user
 }

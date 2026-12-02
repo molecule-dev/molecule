@@ -16,6 +16,7 @@ import type {
   LoginCredentials,
   RegisterData,
   RegisterExtraShape,
+  UserProfile,
 } from '@molecule/app-auth'
 
 import { injectProvider } from '../inject.js'
@@ -30,7 +31,7 @@ import { AUTH_CLIENT } from '../tokens.js'
  * @throws {Error} When no auth client is registered.
  */
 export function useAuthClient<
-  T = unknown,
+  T = UserProfile,
   TRegister extends RegisterExtraShape<TRegister> = Record<never, never>,
 >(): AuthClient<T, TRegister> {
   return injectProvider(AUTH_CLIENT, 'useAuthOutsideProvider') as AuthClient<T, TRegister>
@@ -51,7 +52,7 @@ export interface UseAuthOptions {
  * action as a plain function.
  */
 export interface UseAuthResult<
-  T = unknown,
+  T = UserProfile,
   TRegister extends RegisterExtraShape<TRegister> = Record<never, never>,
 > {
   /** `'loading'` until the client decides the session, then its status. */
@@ -98,7 +99,7 @@ export interface UseAuthResult<
  * @returns Auth state as signals and the auth actions.
  */
 export function useAuth<
-  T = unknown,
+  T = UserProfile,
   TRegister extends RegisterExtraShape<TRegister> = Record<never, never>,
 >(options?: MaybeSignal<UseAuthOptions>): UseAuthResult<T, TRegister> {
   const client = useAuthClient<T, TRegister>()
@@ -158,7 +159,7 @@ export function useAuth<
  *
  * @returns A signal of the authenticated user or `null`.
  */
-export function useUser<T = unknown>(): Signal<T | null> {
+export function useUser<T = UserProfile>(): Signal<T | null> {
   return useAuth<T>().user
 }
 

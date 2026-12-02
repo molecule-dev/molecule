@@ -14,6 +14,7 @@ import type {
   LoginCredentials,
   RegisterData,
   RegisterExtraShape,
+  UserProfile,
 } from '@molecule/app-auth'
 import { t } from '@molecule/app-i18n'
 
@@ -39,7 +40,7 @@ export interface UseAuthOptions {
  *   client's.
  */
 export interface UseAuthResult<
-  T = unknown,
+  T = UserProfile,
   TRegister extends RegisterExtraShape<TRegister> = Record<never, never>,
 > {
   /** The session status as an accessor. */
@@ -75,7 +76,7 @@ export interface UseAuthResult<
  * @throws {Error} When no `MoleculeProvider` above configures `auth`.
  */
 export function useAuthClient<
-  T = unknown,
+  T = UserProfile,
   TRegister extends RegisterExtraShape<TRegister> = Record<never, never>,
 >(): AuthClient<T, TRegister> {
   const client = useContext(AuthContext)
@@ -113,7 +114,7 @@ export function useAuthClient<
  * ```
  */
 export function useAuth<
-  T = unknown,
+  T = UserProfile,
   TRegister extends RegisterExtraShape<TRegister> = Record<never, never>,
 >(options?: MaybeAccessor<UseAuthOptions>): UseAuthResult<T, TRegister> {
   const client = useAuthClient<T, TRegister>()
@@ -162,7 +163,7 @@ export function useAuth<
  * @returns Accessor for the user or null.
  * @throws {Error} When no `MoleculeProvider` above configures `auth`.
  */
-export function useUser<T = unknown>(): Accessor<T | null> {
+export function useUser<T = UserProfile>(): Accessor<T | null> {
   const { user } = useAuth<T>()
   return user
 }
@@ -209,7 +210,7 @@ export function useIsAuthenticated(): Accessor<boolean> {
  * ```
  */
 export function createAuth<
-  T = unknown,
+  T = UserProfile,
   TRegister extends RegisterExtraShape<TRegister> = Record<never, never>,
 >(): AuthPrimitives<T, TRegister> {
   const client = getAuthClient<T, TRegister>()

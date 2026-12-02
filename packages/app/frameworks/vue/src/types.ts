@@ -6,7 +6,7 @@
 
 import type { Component, ComputedRef, Ref, VNode } from 'vue'
 
-import type { AuthClient, AuthState, RegisterExtraShape } from '@molecule/app-auth'
+import type { AuthClient, AuthState, RegisterExtraShape, UserProfile } from '@molecule/app-auth'
 import type {
   DiffFile,
   EditorFile,
@@ -218,7 +218,7 @@ export interface MoleculeProviderProps extends ProviderProps {
  *   client's.
  */
 export interface UseAuthResult<
-  T = unknown,
+  T = UserProfile,
   TRegister extends RegisterExtraShape<TRegister> = Record<never, never>,
 > {
   /**
@@ -260,7 +260,7 @@ export interface UseAuthResult<
  * @deprecated Renamed to {@link UseAuthResult}, `@molecule/app-react`'s name for it.
  */
 export type UseAuthReturn<
-  T = unknown,
+  T = UserProfile,
   TRegister extends RegisterExtraShape<TRegister> = Record<never, never>,
 > = UseAuthResult<T, TRegister>
 
