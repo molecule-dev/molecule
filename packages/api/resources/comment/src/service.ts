@@ -270,17 +270,32 @@ export async function updateComment(
 }
 
 /**
- * Deletes a comment. Only the comment owner can delete.
+ * Deletes a comment. Allowed for the comment owner, or for a parent-resource
+ * moderator permitted by a registered resource access policy (`action: 'moderate'`),
+ * which lets resource owners remove guest or unwanted comments on their own content.
  *
  * @param commentId - The comment's UUID. To delete by the integer number an
  *   API exposes, look the row up with
  *   `getCommentByNumber(number)` and pass its `id`.
- * @param userId - The requesting user's ID (must match comment owner).
+ * @param userId - The requesting user's ID (comment owner or parent-resource moderator).
  * @returns `true` if deleted, `false` if not found or unauthorized.
  */
 export async function deleteComment(commentId: string, userId: string): Promise<boolean> {
   const existing = await findById<Comment>(TABLE, commentId)
-  if (!existing || !existing.userId || existing.userId !== userId) return false
+  if (!existing) return false
+
+  const isOwner = Boolean(existing.userId && existing.userId === userId)
+  if (!isOwner) {
+    const policy = getResourceAccessPolicy(existing.resourceType)
+    if (!policy) return false
+    const allowed = await policy({
+      resourceType: existing.resourceType,
+      resourceId: existing.resourceId,
+      action: 'moderate',
+      viewerId: userId,
+    })
+    if (!allowed) return false
+  }
 
   await deleteById(TABLE, commentId)
   return true

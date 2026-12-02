@@ -38,6 +38,8 @@
     "@molecule/api-database-sqlite": "1.4.5",
     "@molecule/api-resource-follow": "1.1.4",
     "@molecule/api-resource-reaction": "1.1.2",
+    "@molecule/api-search": "1.0.5",
+    "@molecule/api-search-sqlite": "1.0.0",
     "@molecule/api-slug": "1.0.4",
     "@types/express": "5.0.6",
     "@types/node": "26.6.5",
@@ -53,6 +55,7 @@
     "@molecule/api-resource": "^1.4.0",
     "@molecule/api-resource-follow": "^1.0.5",
     "@molecule/api-resource-reaction": "^1.0.3",
+    "@molecule/api-search": "^1.0.0",
     "@molecule/api-slug": "^1.0.0",
     "express": "^5.0.0",
     "zod": "^4.0.0"
@@ -62,6 +65,9 @@
       "optional": true
     },
     "@molecule/api-resource-reaction": {
+      "optional": true
+    },
+    "@molecule/api-search": {
       "optional": true
     }
   },

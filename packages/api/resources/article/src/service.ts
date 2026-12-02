@@ -24,6 +24,7 @@ import {
   findOne,
   updateById,
 } from '@molecule/api-database'
+import type * as ApiSearch from '@molecule/api-search'
 import { uniqueSlug } from '@molecule/api-slug'
 
 import type {
@@ -44,6 +45,71 @@ const ARTICLE_TAGS = 'article_tags'
 const REACTIONS = 'reactions'
 const FOLLOWS = 'follows'
 const PUBLIC_PROFILES_KEY = Symbol.for('@molecule/api-resource/public-profiles')
+const ARTICLE_SEARCH_INDEX = 'articles'
+const ARTICLE_SEARCH_SCHEMA = {
+  fields: {
+    title: 'text' as const,
+    description: 'text' as const,
+    body: 'text' as const,
+    tagList: 'text' as const,
+  },
+  searchableFields: ['title', 'description', 'body', 'tagList'],
+}
+const HAS_SEARCH_TOKEN = /[\p{L}\p{N}]/u
+
+type OptionalSearchModule = typeof ApiSearch
+
+let cachedSearchModule: Promise<OptionalSearchModule | null> | null = null
+
+/** Load optional `@molecule/api-search` once when installed. */
+async function getOptionalSearch(): Promise<OptionalSearchModule | null> {
+  if (!cachedSearchModule) {
+    cachedSearchModule = import('@molecule/api-search').catch((_error) => {
+      // Optional peer: fall back to database ilike search when `@molecule/api-search` is not installed.
+      return null
+    })
+  }
+  const mod = await cachedSearchModule
+  if (!mod || !mod.hasProvider()) return null
+  return mod
+}
+
+/** Upsert an article into the bonded search provider when one is configured. */
+async function syncArticleSearch(row: ArticleRow, tags: string[]): Promise<void> {
+  const mod = await getOptionalSearch()
+  if (!mod) return
+  await mod.createIndex(ARTICLE_SEARCH_INDEX, ARTICLE_SEARCH_SCHEMA)
+  await mod.index(ARTICLE_SEARCH_INDEX, row.id, {
+    title: row.title,
+    description: row.description ?? '',
+    body: row.body,
+    tagList: tags,
+  })
+}
+
+/** Remove an article from the bonded search provider when one is configured. */
+async function removeArticleSearch(id: string): Promise<void> {
+  const mod = await getOptionalSearch()
+  if (!mod) return
+  try {
+    await mod.deleteDocument(ARTICLE_SEARCH_INDEX, id)
+  } catch (_error) {
+    // Ignore when the index has not been created yet (e.g. article inserted before search was bonded).
+  }
+}
+
+/** Collect matching article IDs from the bonded search provider across bounded pages. */
+async function searchArticleIds(mod: OptionalSearchModule, text: string): Promise<string[]> {
+  await mod.createIndex(ARTICLE_SEARCH_INDEX, ARTICLE_SEARCH_SCHEMA)
+  const ids: string[] = []
+  const perPage = 1_000
+  for (let page = 1; ; page++) {
+    const result = await mod.search(ARTICLE_SEARCH_INDEX, { text, page, perPage })
+    for (const hit of result.hits) ids.push(hit.id)
+    if (ids.length >= result.total || result.hits.length < perPage) break
+  }
+  return ids
+}
 
 // Service callers can import tags in bulk. The HTTP schemas cap a single request.
 const serviceTags = z.array(z.string()).optional()
@@ -286,6 +352,7 @@ export async function createArticle(authorId: string, input: CreateArticleInput)
   })
   const row = result.data!
   await writeTags(row.id, tags)
+  await syncArticleSearch(row, tags)
   const [article] = await hydrateArticles([row], authorId)
   return article
 }
@@ -405,16 +472,22 @@ async function filteredIds(
   }
   const search = options.q?.trim()
   if (search) {
-    const perField = await Promise.all(
-      SEARCH_FIELDS.map((field) =>
-        findAllArticleIds([...baseWhere, { field, operator: 'ilike', value: search }]),
-      ),
-    )
-    const matched = new Set<string>()
-    for (const fieldIds of perField) {
-      for (const id of fieldIds) matched.add(id)
+    const searchMod = HAS_SEARCH_TOKEN.test(search) ? await getOptionalSearch() : null
+    if (searchMod) {
+      const matched = new Set(await searchArticleIds(searchMod, search))
+      ids = (ids ?? [...matched]).filter((id) => matched.has(id))
+    } else {
+      const perField = await Promise.all(
+        SEARCH_FIELDS.map((field) =>
+          findAllArticleIds([...baseWhere, { field, operator: 'ilike', value: search }]),
+        ),
+      )
+      const matched = new Set<string>()
+      for (const fieldIds of perField) {
+        for (const id of fieldIds) matched.add(id)
+      }
+      ids = (ids ?? [...matched]).filter((id) => matched.has(id))
     }
-    ids = (ids ?? [...matched]).filter((id) => matched.has(id))
   }
   return ids
 }
@@ -572,8 +645,9 @@ export async function updateArticle(
   if (tags) patch.tagList = JSON.stringify(tags)
   const result = await updateById<ArticleRow>(ARTICLES, row.id, patch)
   if (tags) await writeTags(row.id, tags)
-  const updated = result.data ?? { ...row, ...patch }
-  const [article] = await hydrateArticles([updated as ArticleRow], userId)
+  const updated = (result.data ?? { ...row, ...patch }) as ArticleRow
+  await syncArticleSearch(updated, tags ?? parseTags(updated.tagList))
+  const [article] = await hydrateArticles([updated], userId)
   return { status: 'ok', article }
 }
 
@@ -609,6 +683,7 @@ export async function deleteArticle(slug: string, userId: string): Promise<Autho
     // Reactions table is optional when `@molecule/api-resource-reaction` is not installed.
   }
   await deleteById(ARTICLES, row.id)
+  await removeArticleSearch(row.id)
   return { status: 'ok', article: true }
 }
 
@@ -704,7 +779,7 @@ const RESOURCE_ACCESS_POLICIES_KEY = Symbol.for('@molecule/api-resource/access-p
 type ResourceAccessCheck = (context: {
   resourceType: string
   resourceId: string
-  action: 'read' | 'create'
+  action: 'read' | 'create' | 'moderate'
   viewerId?: string | null
 }) => boolean | Promise<boolean>
 
@@ -714,18 +789,19 @@ type ResourceAccessCheck = (context: {
  *
  * - Missing articles are never accessible (`false`).
  * - `'create'` (e.g. posting a comment) is permitted only on published articles.
+ * - `'moderate'` (e.g. deleting guest or unwanted comments) is permitted only for the article's author.
  * - `'read'` is permitted on published articles for any viewer, and on drafts only for their author.
  *
  * @param context - Resource access request context.
  * @param context.resourceId - Article UUID or slug.
- * @param context.action - `'read'` or `'create'`.
+ * @param context.action - `'read'`, `'create'`, or `'moderate'`.
  * @param context.viewerId - Signed-in viewer ID, or `null`/`undefined` for anonymous callers.
  * @returns `true` when the viewer may perform `action` on the article's attachments.
  */
 export async function checkArticleResourceAccess(context: {
   resourceType?: string
   resourceId: string
-  action: 'read' | 'create'
+  action: 'read' | 'create' | 'moderate'
   viewerId?: string | null
 }): Promise<boolean> {
   const row =
@@ -734,6 +810,9 @@ export async function checkArticleResourceAccess(context: {
   if (!row) return false
   if (context.action === 'create') {
     return row.status !== 'draft'
+  }
+  if (context.action === 'moderate') {
+    return Boolean(context.viewerId) && row.authorId === context.viewerId
   }
   return row.status !== 'draft' || (Boolean(context.viewerId) && row.authorId === context.viewerId)
 }

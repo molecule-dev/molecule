@@ -18,7 +18,7 @@
 /**
  * The kind of comment operation requesting access to the parent resource.
  */
-export type CommentResourceAction = 'read' | 'create'
+export type CommentResourceAction = 'read' | 'create' | 'moderate'
 
 /**
  * Context passed to a registered parent-resource access policy.
@@ -28,7 +28,10 @@ export interface CommentResourceAccessContext {
   resourceType: string
   /** The polymorphic parent resource identifier. */
   resourceId: string
-  /** Whether the caller is reading comments (`'read'`) or posting a new comment (`'create'`). */
+  /**
+   * Whether the caller is reading comments (`'read'`), posting a new comment (`'create'`),
+   * or moderating/deleting another user's or guest's comment (`'moderate'`).
+   */
   action: CommentResourceAction
   /** The signed-in user ID, or `null`/`undefined` for anonymous callers. */
   viewerId?: string | null
