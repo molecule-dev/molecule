@@ -38,15 +38,6 @@
       "reason": "Two moderate minimatch advisories in transitive minimatch 9/10 consumers: GHSA-g3hv-75wg-m249 (globparts DoS, fixed in 11.0.1+) and GHSA-c859-jr93-m5j4 (minimatch.escape() output mismatch, range 7.0.0–11.0.7, fixed in 11.0.8+). Every minimatch 11 entry in package-lock.json already resolves to 11.0.8 or 11.0.10 (patched). Checked 2026-12-02: remaining transitive consumers still have no npm release accepting minimatch 11 (a breaking major that removes makeRe(), Minimatch#regexp, the AST class, matchOne(), and slashSplit()) — casbin 5.51.1 (^10.2.1), mjml-cli 5.4.1 (^10.2.6), filelist 2.0.2 (^10.2.1), js-beautify 2.0.3 (editorconfig ^3.0.2), and @expo/* (^9/^10). MITIGATED BY REACHABILITY: for GHSA-g3hv-75wg-m249 the attacker must control the glob pattern (casbin default model never calls globMatch; editorconfig/mjml-cli/glob/dev patterns are developer-supplied). For GHSA-c859-jr93-m5j4 neither casbin nor mjml-cli calls minimatch.escape(); only dev/CLI editorconfig calls escape() on local .editorconfig paths. Residual risk: a custom casbin model using globMatch over untrusted patterns. Re-check at expiry for consumer releases on minimatch 11.0.8+, bump, and drop this entry."
     },
     {
-      "package": "tar 7.5.22 (via e2b 2.64.0 and dev-only @expo/cli 0.24.24)",
-      "advisories": [
-        "GHSA-25mm-r35j-6hgm"
-      ],
-      "severity": "high",
-      "expires": "2026-12-14",
-      "reason": "node-tar UnpackSync never completes sync-stream extraction after any failing entry (range >=7.5.22 <8.0.0, fixed only in breaking major tar 8.0.0+). Checked 2026-12-02: neither e2b (latest 2.67.1 still pins tar ^7.5.23) nor @expo/cli (via expo 53.0.27) has a release accepting tar 8. UNREACHABLE AS USED: verified in installed dist/build code that e2b never calls UnpackSync (it only creates/cleans up template tarballs) and @expo/cli is dev-only mobile tooling that uses only async tar.extract() (extractAsync / extractNpmTarballAsync), never synchronous UnpackSync. Residual risk: an upstream e2b release switching to synchronous tar extraction on untrusted archives. Re-check at expiry for e2b / expo releases on tar 8+, bump, and drop this entry."
-    },
-    {
       "package": "picomatch <=4.0.7 (dev only: changesets, @manypkg/get-packages, rollup plugins, @ts-morph/common, typescript-eslint, vite, vitest, unplugin, @vue/language-core, @vue-macros/common, fast-glob, globby, micromatch, tinyglobby)",
       "advisories": [
         "GHSA-fc5q-39xc-vjpf"
