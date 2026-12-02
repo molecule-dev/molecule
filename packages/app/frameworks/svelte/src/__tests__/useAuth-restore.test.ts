@@ -197,8 +197,10 @@ describe('useAuth restore guidance', () => {
   })
 
   it('defaults useAuth() user type to UserProfile so bare useAuth() reads id and name without a cast', () => {
+    const callDefault = () => useAuth()
+    void callDefault
     type StoreValue<S> = S extends { subscribe: (run: (v: infer V) => void) => unknown } ? V : never
-    type DefaultUser = StoreValue<ReturnType<typeof useAuth>['user']>
+    type DefaultUser = StoreValue<ReturnType<typeof callDefault>['user']>
     const checkDefault = (u: DefaultUser): string | undefined => u?.id ?? u?.name
     expect(checkDefault({ id: 'u1', name: 'Ada' })).toBe('u1')
     expect(checkDefault(null)).toBeUndefined()
