@@ -1,5 +1,11 @@
 # @molecule/app-vite-config-default
 
+## 1.10.1
+
+### Patch Changes
+
+- Preserve the browser `Host` header (`changeOrigin: false`) on local `/api` and `/health` Vite proxy targets so cookie-authenticated writes match `Origin` vs `Host` after page reloads in development.
+
 ## 1.10.0
 
 ### Minor Changes
