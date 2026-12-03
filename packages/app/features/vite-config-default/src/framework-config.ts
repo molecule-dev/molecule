@@ -575,9 +575,14 @@ export function createFrameworkViteConfig(
   const apiTarget =
     process.env.VITE_API_URL?.replace(/\/api$/, '') ||
     `http://localhost:${process.env.PORT || 4000}`
+  // Keep the browser's Host header for local targets so cookie-authenticated
+  // writes after a page reload match Origin vs Host in the API's CSRF check.
+  const isLocalApiTarget = /^https?:\/\/(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?(?:\/|$)/i.test(
+    apiTarget,
+  )
   const apiProxy = {
-    '/api': { target: apiTarget, changeOrigin: true },
-    '/health': { target: apiTarget, changeOrigin: true },
+    '/api': { target: apiTarget, changeOrigin: !isLocalApiTarget },
+    '/health': { target: apiTarget, changeOrigin: !isLocalApiTarget },
     // Realtime shares the API port at /socket.io — the API attaches its
     // socket.io server to the same HTTP server (see
     // @molecule/api-realtime-socketio deferAttach). ws: true proxies the

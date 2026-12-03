@@ -84,6 +84,35 @@ describe('@molecule/app-vite-config-default', () => {
     >
     expect(proxy['/socket.io']).toMatchObject({ ws: true, changeOrigin: true })
     expect(proxy['/socket.io'].target).toBe(proxy['/api'].target)
+    expect(proxy['/api']).toMatchObject({ changeOrigin: false })
+    expect(proxy['/health']).toMatchObject({ changeOrigin: false })
+  })
+
+  it('enables changeOrigin on /api and /health when VITE_API_URL points to a remote host', () => {
+    const prev = process.env.VITE_API_URL
+    try {
+      process.env.VITE_API_URL = 'https://staging.example.com/api'
+      const cfg = createDefaultViteConfig({
+        APP_NAME: 'TestApp',
+        APP_DESCRIPTION: 'A test app',
+        BRAND_COLOR: '#ff0000',
+      })
+      const proxy = cfg.server?.proxy as Record<
+        string,
+        { target?: unknown; changeOrigin?: boolean }
+      >
+      expect(proxy['/api']).toMatchObject({
+        target: 'https://staging.example.com',
+        changeOrigin: true,
+      })
+      expect(proxy['/health']).toMatchObject({
+        target: 'https://staging.example.com',
+        changeOrigin: true,
+      })
+    } finally {
+      if (prev === undefined) delete process.env.VITE_API_URL
+      else process.env.VITE_API_URL = prev
+    }
   })
 
   it('origin-isolates the dev server so a stuck/looping build cannot freeze the IDE that previews it', () => {
