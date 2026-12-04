@@ -430,6 +430,30 @@ const CHINA_PUBLIC_HOLIDAYS = [
  *   gemini-4-hydrogen — so their entries keep their last published rates
  *   for historical usage. Argon: released October 13, 2026, "No shutdown
  *   date announced".)
+ *   (verified 2026-12-04 on the provider's own /docs/deprecations,
+ *   /docs/changelog and /docs/pricing (aistudio.google.com): gemini-4-argon
+ *   is DEPRECATED. The changelog entry "Gemini 4 Argon deprecation" is dated
+ *   December 1, 2026, and all three pages say the same thing — "Effective
+ *   December 15, 2026, it will no longer be available to select in Google AI
+ *   Studio. API requests to `gemini-4-argon` will automatically route to
+ *   `gemini-4-carbon` at Gemini 4 Carbon rates"; the deprecations table gives
+ *   shutdown December 15, 2026, recommended replacement `gemini-4-carbon`.
+ *   So argon now carries `deprecatedAt` and KEEPS its rates and request
+ *   shape: carbon's card is identical ($4.00 / $20.00, implicit cache read
+ *   $0.20), the changelog adds that "Standard, Batch, Flex, and Priority
+ *   rates also match" and "Both models share the same API schema and rate
+ *   limits", and its migration guide says "Upgrading requires no request
+ *   schema changes" (thinking levels low|medium|high, default medium — same
+ *   as argon). Carbon only "can spend more thinking tokens on complex tasks",
+ *   which bills at the same output rate. NOT `supersededBy`: the catalog does
+ *   not carry gemini-4-carbon, which still awaits its own owner ✅. The
+ *   2026-12-01 read above predates the announcement — it ran at ~04:40Z,
+ *   more than three hours before December 1 began in Pacific. Every other
+ *   cataloged Google rate re-read unchanged that day: neon $3/$15, $0.15;
+ *   hydrogen $1.50/$7.50, $0.075; 3.8-flash and 3.6-flash "$0.75 through
+ *   December 31, 2026. $1.50 starting January 1, 2027." with $0.075 → $0.15
+ *   cache reads; 3.1-pro-preview $2/$12, $0.20 up to 200K prompts; search
+ *   grounding $14/1k after the shared 5,000/month.)
  * - xAI: https://docs.x.ai/developers/models + /developers/grok-4-7 +
  *   /developers/model-capabilities/text/reasoning (re-read 2026-09-30:
  *   grok-4.7 flagship: $2/$6, cached $0.50, 500K ctx, ≥200K prompts bill 2× —
@@ -1910,7 +1934,9 @@ export const MODELS: readonly ModelDefinition[] = [
     provider: 'google',
     label: 'Gemini 4 Argon',
     description: 'Google flagship reasoning model — deep math, science & long-horizon agents',
-    // Verified against /docs/models/gemini-4-argon + /docs/thinking (2026-10-14).
+    // Verified against /docs/models/gemini-4-argon + /docs/thinking (2026-10-14);
+    // its deprecation against /docs/deprecations + /docs/changelog +
+    // /docs/pricing (2026-12-04).
     contextWindow: 1_048_576,
     // "65,536 (default synchronous) / up to 1,048,576" via the long-decode
     // feature Synthase never requests — the synchronous default is what a
@@ -1936,9 +1962,10 @@ export const MODELS: readonly ModelDefinition[] = [
     // metering never under-charged. From 2026-12-01 the list rates ARE the
     // provider's rates: "$2.00 through November 30, 2026. $4.00 starting
     // December 1, 2026." (output $10 → $20, implicit cache read $0.10 →
-    // $0.20), re-read on the pricing page 2026-12-01. models.dev still carries
-    // the promo, so the KNOWN_DIVERGENCES entry in
-    // scripts/check-model-freshness.mjs is now a dated one that records that.
+    // $0.20), re-read on the pricing page 2026-12-01 and again 2026-12-04.
+    // While models.dev lagged on the promo, a dated KNOWN_DIVERGENCES row in
+    // scripts/check-model-freshness.mjs carried that gap; models.dev prints
+    // $4/$20/$0.20 since 2026-12-04, so the row is gone.
     // Explicit caching is UNSUPPORTED (implicit only); no write premium and
     // no hourly storage fee.
     inputPricePerMTok: 4,
@@ -1954,6 +1981,21 @@ export const MODELS: readonly ModelDefinition[] = [
     // gemini-4-hydrogen — same version 4, different tier, no family conflict;
     // hydrogen supersedes 3.8-flash. See INTENTIONAL_FAMILY_OVERLAPS in
     // lookup.test.ts for the surviving pro-tier exception (same-tier rule).
+    // DEPRECATED by Google 2026-12-01 — the changelog entry "Gemini 4 Argon
+    // deprecation"; /docs/deprecations gives shutdown December 15, 2026 and
+    // `gemini-4-carbon` as the recommended replacement. "Effective December
+    // 15, 2026, … API requests to `gemini-4-argon` will automatically route to
+    // `gemini-4-carbon` at Gemini 4 Carbon rates." That is THIS entry's card
+    // ($4/$20, implicit cache read $0.20 — "Standard, Batch, Flex, and
+    // Priority rates also match"), and "Both models share the same API schema
+    // and rate limits" (thinking low|medium|high, default medium, as here), so
+    // a turn meters and dispatches the same on either side of the routing;
+    // carbon only "can spend more thinking tokens on complex tasks" — more
+    // output tokens at the same output rate. So argon stays SELECTABLE (the
+    // picker tucks it under "Older models") rather than `supersededBy`: that
+    // must name a cataloged successor, and gemini-4-carbon is not in the
+    // catalog — it awaits its own owner ✅.
+    deprecatedAt: '2026-12-01',
   },
   {
     id: 'gemini-3.8-flash',
