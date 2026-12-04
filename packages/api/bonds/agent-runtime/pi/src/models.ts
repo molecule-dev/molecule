@@ -34,6 +34,12 @@ export const PI_PROVIDERS: Readonly<Record<string, PiProviderAccess>> = {
  * 1.0.0 serves on the provider's own pay-as-you-go API. Catalog models absent
  * here (e.g. Qwen, GLM — Pi reaches those only through coding/token plans)
  * must be passed as a fully qualified Pi id or added via `modelMap`.
+ *
+ * The workspace gate `verify-model-defaults.mjs` (Pi map check) keeps this
+ * complete: every offered catalog model whose provider is in
+ * {@link PI_PROVIDERS} has a row here. Before that gate existed four were
+ * missing — gemini-4-neon, deepseek-v4-flash, deepseek-v4-flash-vision-exp
+ * and kimi-k3.1-pro — and each of them could not run on Pi.
  */
 export const DEFAULT_MODEL_MAP: Readonly<Record<string, string>> = {
   'claude-fable-5-1': 'anthropic/claude-fable-5-1',
@@ -73,6 +79,7 @@ export const DEFAULT_MODEL_MAP: Readonly<Record<string, string>> = {
   // a passthrough row — same google provider/host as the rows below.
   'gemini-4-hydrogen': 'google/gemini-4-hydrogen',
   'gemini-4-argon': 'google/gemini-4-argon',
+  'gemini-4-neon': 'google/gemini-4-neon',
   'gemini-3.8-flash': 'google/gemini-3.8-flash',
   'gemini-3.7-flash': 'google/gemini-3.7-flash',
   'gemini-3.6-flash': 'google/gemini-3.6-flash',
@@ -84,11 +91,14 @@ export const DEFAULT_MODEL_MAP: Readonly<Record<string, string>> = {
   'grok-4.3': 'xai/grok-4.3',
   'deepseek-v4-pro': 'deepseek/deepseek-v4-pro',
   'deepseek-flash': 'deepseek/deepseek-flash',
+  'deepseek-v4-flash': 'deepseek/deepseek-v4-flash',
+  'deepseek-v4-flash-vision-exp': 'deepseek/deepseek-v4-flash-vision-exp',
   'kimi-k3': 'moonshotai/kimi-k3',
   // Released after pi 1.0.0's bundled catalog; a passthrough row — the
   // moonshotai provider resolves on api.moonshot.ai, where this native id
   // is served (verified on Moonshot's own models page 2026-10-23).
   'kimi-k3.1-pro-highspeed': 'moonshotai/kimi-k3.1-pro-highspeed',
+  'kimi-k3.1-pro': 'moonshotai/kimi-k3.1-pro',
   'kimi-k2.7-code': 'moonshotai/kimi-k2.7-code',
   'kimi-k2.6': 'moonshotai/kimi-k2.6',
   'minimax-m3': 'minimax/MiniMax-M3',

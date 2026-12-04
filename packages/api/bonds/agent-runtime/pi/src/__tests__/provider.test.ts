@@ -438,4 +438,22 @@ describe('resolvePiModel', () => {
       })
     }
   })
+
+  it('maps the catalog models the Pi map had missed (Gemini 4 Neon, DeepSeek V4 Flash, Kimi K3.1 Pro)', () => {
+    // Catalog ids that are also the native id on the provider's own API — the
+    // API each Pi provider calls — so each row passes the id through unchanged.
+    const expected = [
+      ['gemini-4-neon', 'google', 'GEMINI_API_KEY'],
+      ['deepseek-v4-flash', 'deepseek', 'DEEPSEEK_API_KEY'],
+      ['deepseek-v4-flash-vision-exp', 'deepseek', 'DEEPSEEK_API_KEY'],
+      ['kimi-k3.1-pro', 'moonshotai', 'MOONSHOT_API_KEY'],
+    ]
+    for (const [id, provider, keyEnv] of expected) {
+      expect(resolvePiModel(id, DEFAULT_MODEL_MAP, PI_PROVIDERS), id).toMatchObject({
+        provider,
+        model: id,
+        access: { keyEnv },
+      })
+    }
+  })
 })
