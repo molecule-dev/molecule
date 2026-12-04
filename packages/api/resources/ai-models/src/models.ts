@@ -576,6 +576,31 @@ const CHINA_PUBLIC_HOLIDAYS = [
  *   are new input + cache hit + output only). M2.5/M2.7 closed to new users
  *   2026-10-19 and retire 2026-11-18, with M2.x plan traffic auto-routed to
  *   M3.1-Flash.)
+ *   (re-verified 2026-12-04 across platform.minimax.io — pricing-paygo,
+ *   models-intro, the text-generation guide, the text-chat-openai and
+ *   text-anthropic-api references, the prompt-caching page, faq/models and
+ *   the model release notes — plus minimax.io/blog/m4: MiniMax-M4 (released
+ *   2026-12-03) ADDED at $0.80/$3.10/cache-read $0.05, 1M ctx, multimodal
+ *   (text+image+video in), ALWAYS thinks (`thinking.type: "disabled"` → 400
+ *   'model "MiniMax-M4" requires adaptive thinking'; `reasoning_effort`
+ *   "none" → 400) with depth via reasoning_effort low|medium|high|xhigh|max
+ *   (API default max), max_completion_tokens recommended 131072 / maximum
+ *   262144. Billing is still new input + cache hit + output only, so cache
+ *   writes bill at the input rate. Live the same day on
+ *   api.minimax.io/v1/chat/completions: all five effort levels 200 with
+ *   tools, a forced tool_choice enforced (finish_reason "tool_calls"),
+ *   temperature 0 and an image part accepted, thinking disabled → 400
+ *   "requires adaptive thinking" — so the entry carries no pins. M3.1-Flash
+ *   rates unchanged at
+ *   $0.15/$0.60/$0.015 and it stays a CURRENT model — the cheap tier. M3
+ *   moved to "Legacy Models" the day M4 shipped, so M4 supersedes it (same
+ *   flagship tier). MiniMax publishes no knowledge cutoff for M4 and its
+ *   weights are not released yet ("we will continue to open-source the model
+ *   weights"), so there is no chat template to read one from — the entry
+ *   carries the line's last published cutoff (M3.1-Flash's HF chat template:
+ *   "Knowledge cutoff: January 2026"). DeepInfra lists no M4 re-host
+ *   (api.deepinfra.com/models/list, 2026-12-04), so M4 is native-only.
+ *   faq/models now lists M2.7 and M2.5 under "Retired Models".)
  * - Alibaba: https://www.alibabacloud.com/help/en/model-studio/deep-thinking
  *   (qwen3.8-max GA'd 2026-08-03 on the pay-as-you-go international API and is
  *   IN the catalog — verified 2026-08-04: flat $2/$6 per MTok on
@@ -3153,16 +3178,68 @@ export const MODELS: readonly ModelDefinition[] = [
   // MiniMax
   // Verified: https://platform.minimax.io/docs/guides/models-intro
   //           https://platform.minimax.io/docs/guides/pricing-paygo.md
+  //           https://platform.minimax.io/docs/guides/text-generation.md
   //           https://platform.minimax.io/docs/api-reference/text-chat-openai.md
-  // minimax-m3 (2026-06-01) is the flagship: 1M context (≥512K guaranteed),
-  // multimodal (text+image+video in), thinking adaptive|disabled (no budget /
-  // effort levels). Run non-thinking like the DeepSeek executors — with
-  // thinking on, reasoning must be carried through tool loops. m2.7 thinking
-  // CANNOT be disabled upstream. m3.1-flash (2026-10-19) also cannot disable
-  // thinking, but TUNES depth via reasoning_effort (low…max) — it is the
-  // successor of the M2.x line (MiniMax routes retired M2.x plan traffic to
-  // it), not of M3, which MiniMax still lists as current.
+  // minimax-m4 (2026-12-03) is the flagship: 1M context, multimodal
+  // (text+image+video in), ALWAYS thinks and tunes depth via
+  // reasoning_effort (low…max). m3.1-flash (2026-10-19) behaves the same way
+  // and is the cheap tier — the successor of the M2.x line (MiniMax routes
+  // retired M2.x plan traffic to it). minimax-m3 (2026-06-01) is a legacy
+  // model since M4 shipped: 1M context (≥512K guaranteed), multimodal,
+  // thinking adaptive|disabled (no budget / effort levels) — Synthase ran it
+  // non-thinking like the DeepSeek executors; with thinking on, reasoning
+  // must be carried through tool loops. m2.7 thinking CANNOT be disabled
+  // upstream.
   // ---------------------------------------------------------------------------
+  {
+    id: 'minimax-m4',
+    provider: 'minimax',
+    label: 'MiniMax M4',
+    description: 'Flagship — 1M context, multimodal, tunable effort',
+    contextWindow: 1_000_000,
+    // Upstream recommends 128K max_completion_tokens; the hard max is 256K
+    // (half of M3's and M3.1-Flash's 512K — text-chat-openai reference).
+    maxOutputTokens: 131_072,
+    // ALWAYS thinks — live 2026-12-04 on api.minimax.io: thinking {type:
+    // "disabled"} → 400 'model "MiniMax-M4" requires adaptive thinking;
+    // thinking.type="disabled" (including reasoning.effort=none) is not
+    // allowed (2013)', and reasoning_effort "none" → 400 too. Depth is tuned
+    // with reasoning_effort low|medium|high|xhigh|max — all five returned 200
+    // with tools on the same probe. The bond sends adaptive + the resolved
+    // level and never a disabled flag.
+    supportsThinking: true,
+    thinkingBudgetTokens: 16_000,
+    thinkingConfigurable: true,
+    supportedEffortLevels: ['low', 'medium', 'high', 'xhigh', 'max'],
+    // API default is max (MiniMax's own Claude Code guide sets it too). Same
+    // balanced choice as M3.1-Flash: MiniMax's guidance is to LOWER the effort
+    // level rather than wish thinking off — high is the default, xhigh/max
+    // for capability-sensitive turns.
+    defaultEffortLevel: 'high',
+    supportsVision: true,
+    supportsPromptCaching: true,
+    supportsTools: true,
+    // No pins. Probed live 2026-12-04 on the native endpoint: a forced
+    // tool_choice is ENFORCED ('required' and a named function both ended in
+    // finish_reason "tool_calls"), temperature 0 is accepted, and an
+    // image_url part is accepted.
+    inputPricePerMTok: 0.8,
+    outputPricePerMTok: 3.1,
+    cacheReadPricePerMTok: 0.05,
+    // No cache-write line item exists for any MiniMax model (billing is new
+    // input + cache hit + output only — prompt-caching page, 2026-12-04), so
+    // cache writes bill at the input rate.
+    cacheWritePricePerMTok: 0.8,
+    // No US re-host exists yet (not on DeepInfra at verification time) —
+    // pinned to the native host like m3.1-flash.
+    regions: ['cn'],
+    // Not published by MiniMax, and there is no chat template to read it
+    // from — the weights are not released yet ("we will continue to
+    // open-source the model weights", minimax.io/blog/m4). Carried forward
+    // from the line's last published cutoff: M3.1-Flash's official HF chat
+    // template still says "Knowledge cutoff: January 2026".
+    knowledgeCutoff: '2026-01-01',
+  },
   {
     id: 'minimax-m3.1-flash',
     provider: 'minimax',
@@ -3243,6 +3320,12 @@ export const MODELS: readonly ModelDefinition[] = [
     },
     // From the official HF chat template ("Knowledge cutoff: January 2026").
     knowledgeCutoff: '2026-01-01',
+    // Superseded by minimax-m4 — the same flagship tier. MiniMax moved M3 to
+    // "Legacy Models" on its models page the day M4 shipped (2026-12-03).
+    // Still served on both hosts and priceable — just not offered in the
+    // picker.
+    deprecatedAt: '2026-12-03',
+    supersededBy: 'minimax-m4',
   },
   {
     id: 'minimax-m2.7',

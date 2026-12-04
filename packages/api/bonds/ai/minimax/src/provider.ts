@@ -49,17 +49,51 @@ interface MiniMaxStreamState {
 }
 
 /**
- * Whether a model id is a MiniMax M3-family model. Only M3 accepts the
- * `thinking: {type: "adaptive" | "disabled"}` control — M2.x thinking is
- * always on and cannot be configured, and sending the param there is invalid.
- * M3.1-Flash is also M3-family for multimodal gating, but see
- * {@link isM31FlashFamily}: it REJECTS `disabled`.
+ * How a MiniMax model line behaves on this endpoint — the one place a new
+ * generation is added.
  *
- * @param model - The model id (catalog `minimax-m3` or native `MiniMax-M3`).
- * @returns `true` for M3-family model ids.
+ * - `m2`: text-only. Thinking is always on upstream and takes no param.
+ * - `m3`: multimodal. `thinking: {type: "adaptive" | "disabled"}` is its only
+ *   control — it has no depth levels and ignores `reasoning_effort`.
+ * - `effort`: multimodal. ALWAYS thinks (`disabled` is a 400) and tunes depth
+ *   with `reasoning_effort` (`low|medium|high|xhigh|max`, API default `max`).
  */
-function isM3Family(model: string): boolean {
-  return /^minimax-m3/i.test(model)
+type MiniMaxModelLine = 'm2' | 'm3' | 'effort'
+
+/**
+ * The line a model belongs to, read from the CANONICAL (catalog) id — a
+ * re-host's `modelMap` translates to the upstream id for the outbound body
+ * only, so the mapped id (`MiniMaxAI/MiniMax-M3`) never matches these.
+ *
+ * An M-series id that matches no line here REFUSES rather than guesses: the
+ * guess would be the M2 shape, which drops every image and ignores the effort
+ * level — the model answers blind to attachments with no error anywhere. The
+ * catalog's live dispatch probe sends every added entry through here, so the
+ * refusal names the fix before that entry can ship.
+ *
+ * The `m3` and `effort` lines were re-verified 2026-12-04 on
+ * platform.minimax.io (text-chat-openai reference + text-generation guide).
+ * `m2` is as verified 2026-08-28: M2.x is retired upstream since 2026-11-18
+ * and no longer documented.
+ *
+ * @param model - The model id (catalog `minimax-m4` or native `MiniMax-M4`).
+ * @returns The line the id belongs to.
+ * @throws {Error} For an M-series id that matches no line here.
+ */
+function modelLine(model: string): MiniMaxModelLine {
+  if (/^minimax-m4/i.test(model)) return 'effort'
+  if (/^minimax-m3\.1/i.test(model)) return 'effort'
+  if (/^minimax-m3/i.test(model)) return 'm3'
+  if (/^minimax-m2/i.test(model)) return 'm2'
+  if (/^minimax-m\d/i.test(model)) {
+    throw new Error(
+      `MiniMax model "${model}" is not mapped in @molecule/api-ai-minimax yet — add its line to ` +
+        'modelLine() in provider.ts. The bond cannot know whether it takes images or a ' +
+        'reasoning_effort, and will not guess.',
+    )
+  }
+  // Any other id (not an M-series model) has always gone out as M2 does.
+  return 'm2'
 }
 
 /**
@@ -90,25 +124,6 @@ function parseUpstreamError(text: string): { type?: string; message?: string } |
 }
 
 /**
- * Whether a model id is a MiniMax M3.1-Flash-family model. M3.1-Flash ALWAYS
- * thinks: `thinking: {type: "disabled"}` is answered with a 400 ("requires
- * adaptive thinking") and `reasoning_effort: "none"` is rejected too. Depth is
- * tuned with `reasoning_effort` (`low|medium|high|xhigh|max`, API default
- * `max`) — the only model family on this endpoint where that field does
- * anything (others ignore it).
- *
- * Verified 2026-10-19 on platform.minimax.io (text-chat-openai reference +
- * text-generation guide).
- *
- * @param model - The model id (catalog `minimax-m3.1-flash` or native
- *   `MiniMax-M3.1-Flash`).
- * @returns `true` for M3.1-Flash-family model ids.
- */
-function isM31FlashFamily(model: string): boolean {
-  return /^minimax-m3\.1/i.test(model)
-}
-
-/**
  * MiniMax AI provider that implements the `AIProvider` interface
  * using MiniMax's OpenAI-compatible Chat Completions API with support
  * for streaming, tool use, and reasoning.
@@ -125,7 +140,7 @@ class MiniMaxAIProvider implements AIProvider {
 
   constructor(config: MiniMaxConfig = {}) {
     this.apiKey = config.apiKey ?? process.env.MINIMAX_API_KEY ?? ''
-    this.defaultModel = config.defaultModel ?? 'minimax-m3'
+    this.defaultModel = config.defaultModel ?? 'minimax-m4'
     this.maxTokens = config.maxTokens ?? 4096
     this.completionsPath =
       config.completionsPath ?? process.env.MINIMAX_COMPLETIONS_PATH ?? '/v1/chat/completions'
@@ -160,6 +175,9 @@ class MiniMaxAIProvider implements AIProvider {
     // Canonical catalog id (used everywhere else); translate to the upstream's
     // id only for the outbound request body via `modelMap`.
     const canonicalModel = params.model ?? this.defaultModel
+    // Resolved BEFORE anything is sent: an unmapped generation throws here
+    // (see modelLine), not after a request has gone out.
+    const line = modelLine(canonicalModel)
     const model = this.modelMap[canonicalModel] ?? canonicalModel
     const maxTokens = params.maxTokens ?? this.maxTokens
 
@@ -167,11 +185,11 @@ class MiniMaxAIProvider implements AIProvider {
       params.messages,
       params.system,
       params.cacheControl,
-      // M3 is natively multimodal (M2.x is text-only) — forward image blocks
-      // for it; both the native host and the DeepInfra re-host accept the
-      // OpenAI image_url data-URI form. Gate on the CANONICAL id: the mapped
-      // upstream id never matches the family anchor.
-      isM3Family(canonicalModel),
+      // M3 and newer are natively multimodal (M2.x is text-only) — forward
+      // image blocks for them; both the native host and the DeepInfra re-host
+      // accept the OpenAI image_url data-URI form. Gate on the CANONICAL id:
+      // the mapped upstream id never matches the family anchors.
+      line !== 'm2',
     )
 
     const body: Record<string, unknown> = {
@@ -203,35 +221,35 @@ class MiniMaxAIProvider implements AIProvider {
       }
     }
 
-    // MiniMax's native API has no thinking budget. M3 takes
-    // `thinking: {type: "adaptive" | "disabled"}` (the OpenAI-compatible
-    // endpoint defaults to adaptive when omitted); M2.x thinking is always on
-    // and takes no param. Synthase runs M3 as a non-thinking executor (like
-    // DeepSeek), so explicitly disable unless thinking was requested.
-    // Family-gate on the CANONICAL id: `model` is the mapped upstream id on
-    // re-hosts (`MiniMaxAI/MiniMax-M3`), which the `minimax-m3` anchor never
-    // matches — that omission left thinking defaulted ON for every US turn.
-    if (isM3Family(canonicalModel)) {
-      if (isM31FlashFamily(canonicalModel)) {
-        // M3.1-Flash ALWAYS thinks — `disabled` is a 400, so never send it
-        // (not even for tool-less calls that omit the thinking block). Depth
-        // via reasoning_effort when the caller resolved a level; omitted, the
-        // upstream default is `max`.
-        body.thinking = { type: 'adaptive' }
-        if (params.thinking?.effort) {
-          body.reasoning_effort = params.thinking.effort
-        }
-      } else {
-        body.thinking = { type: params.thinking ? 'adaptive' : 'disabled' }
-        if (!params.thinking) {
-          // Open-weights re-hosts (DeepInfra) IGNORE the native `thinking` param
-          // and default reasoning ON — only `chat_template_kwargs.enable_thinking`
-          // reaches the template there. The native host accepts both together
-          // (verified live 2026-08-28), so send both and each host honors its own.
-          body.chat_template_kwargs = { enable_thinking: false }
-        }
+    // MiniMax's native API has no thinking budget. What a request may send
+    // depends on the model's line (see modelLine) — gate on the CANONICAL id:
+    // `model` is the mapped upstream id on re-hosts (`MiniMaxAI/MiniMax-M3`),
+    // which the `minimax-m3` anchors never match — that omission left thinking
+    // defaulted ON for every US turn.
+    if (line === 'effort') {
+      // ALWAYS thinks — `disabled` is a 400, so never send it (not even for
+      // tool-less calls that omit the thinking block). Depth via
+      // reasoning_effort when the caller resolved a level; omitted, the
+      // upstream default is `max`.
+      body.thinking = { type: 'adaptive' }
+      if (params.thinking?.effort) {
+        body.reasoning_effort = params.thinking.effort
+      }
+    } else if (line === 'm3') {
+      // M3 takes `thinking: {type: "adaptive" | "disabled"}` (the
+      // OpenAI-compatible endpoint defaults to adaptive when omitted).
+      // Synthase runs M3 as a non-thinking executor (like DeepSeek), so
+      // explicitly disable unless thinking was requested.
+      body.thinking = { type: params.thinking ? 'adaptive' : 'disabled' }
+      if (!params.thinking) {
+        // Open-weights re-hosts (DeepInfra) IGNORE the native `thinking` param
+        // and default reasoning ON — only `chat_template_kwargs.enable_thinking`
+        // reaches the template there. The native host accepts both together
+        // (verified live 2026-08-28), so send both and each host honors its own.
+        body.chat_template_kwargs = { enable_thinking: false }
       }
     }
+    // `m2` (and any other id): thinking is always on upstream and takes no param.
     // Keep thinking out of the visible message: with reasoning_split, thinking
     // arrives in `reasoning_content` (parsed below) instead of inline
     // <think>…</think> text inside `content`.
@@ -389,8 +407,8 @@ class MiniMaxAIProvider implements AIProvider {
   /**
    * Converts internal `ChatMessage` objects to the OpenAI-compatible message format.
    * System prompt is prepended as a system role message.
-   * Image blocks are forwarded only for vision-capable models (M3 family);
-   * text-only M2.x models get them skipped.
+   * Image blocks are forwarded only for vision-capable models (the `m3` and
+   * `effort` lines); text-only `m2` models get them skipped.
    *
    * @param messages - The chat messages to format.
    * @param system - Optional system prompt to prepend.
@@ -438,7 +456,7 @@ class MiniMaxAIProvider implements AIProvider {
             parts.push({ type: 'text', text: block.text })
             break
           case 'image':
-            // M3 family is natively multimodal; M2.x is text-only. Dropping an
+            // M3 and newer are natively multimodal; M2.x is text-only. Dropping an
             // image SILENTLY (the pre-M3 behavior for every model) made the
             // model answer blind to attachments with no error anywhere.
             if (supportsImages) {

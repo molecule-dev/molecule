@@ -92,6 +92,13 @@ export const DEFAULT_MODEL_MAP: Readonly<Record<string, string>> = {
   'kimi-k2.7-code': 'moonshotai/kimi-k2.7-code',
   'kimi-k2.6': 'moonshotai/kimi-k2.6',
   'minimax-m3': 'minimax/MiniMax-M3',
+  // Released after pi 1.0.0's bundled catalog; passthrough rows (see the
+  // claude-haiku-5-5 note above) — the minimax provider resolves on
+  // api.minimax.io, where these native ids are served (MiniMax's
+  // text-generation guide, 2026-12-04). minimax-m3.1-flash had been missing
+  // from its catalog add on 2026-10-19.
+  'minimax-m3.1-flash': 'minimax/MiniMax-M3.1-Flash',
+  'minimax-m4': 'minimax/MiniMax-M4',
   'minimax-m2.7': 'minimax/MiniMax-M2.7',
 }
 

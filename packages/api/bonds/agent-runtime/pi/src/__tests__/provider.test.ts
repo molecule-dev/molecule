@@ -425,4 +425,17 @@ describe('resolvePiModel', () => {
       })
     }
   })
+
+  it('maps the MiniMax M3.1-Flash and M4 catalog models to the MiniMax provider', () => {
+    // The runtime refuses an id it cannot map, so neither model could run on Pi
+    // before these rows (M3.1-Flash from its catalog add on 2026-10-19).
+    const nativeIds = { 'minimax-m3.1-flash': 'MiniMax-M3.1-Flash', 'minimax-m4': 'MiniMax-M4' }
+    for (const [id, model] of Object.entries(nativeIds)) {
+      expect(resolvePiModel(id, DEFAULT_MODEL_MAP, PI_PROVIDERS)).toMatchObject({
+        provider: 'minimax',
+        model,
+        access: { keyEnv: 'MINIMAX_API_KEY', host: 'api.minimax.io' },
+      })
+    }
+  })
 })

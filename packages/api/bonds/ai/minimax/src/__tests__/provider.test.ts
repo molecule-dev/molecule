@@ -152,7 +152,7 @@ describe('chat()', () => {
     })
   })
 
-  it('forwards image blocks for M3 (multimodal) and still drops them for M2.x', async () => {
+  it('forwards image blocks for the multimodal lines (M3, M3.1-Flash, M4) and still drops them for M2.x', async () => {
     const fetch = globalThis.fetch as ReturnType<typeof vi.fn>
     fetch.mockImplementation(() =>
       Promise.resolve(jsonResponse(200, { choices: [{ message: { content: 'hi' } }], usage: {} })),
@@ -165,19 +165,24 @@ describe('chat()', () => {
         { type: 'text' as const, text: 'what is this?' },
       ],
     }
-    for await (const _ of provider.chat({
-      messages: [imageMessage],
-      model: 'minimax-m3',
-      stream: false,
-    })) {
-      // drain
+    const multimodal = ['minimax-m3', 'minimax-m3.1-flash', 'minimax-m4']
+    for (const model of multimodal) {
+      for await (const _ of provider.chat({
+        messages: [imageMessage],
+        model,
+        stream: false,
+      })) {
+        // drain
+      }
     }
-    const m3Body = JSON.parse((fetch.mock.calls[0][1] as RequestInit).body as string)
     // Silently dropping the image made the model answer blind to attachments.
-    expect(m3Body.messages[0].content).toEqual([
-      { type: 'image_url', image_url: { url: 'data:image/png;base64,aWJt' } },
-      { type: 'text', text: 'what is this?' },
-    ])
+    for (const [i, model] of multimodal.entries()) {
+      const body = JSON.parse((fetch.mock.calls[i][1] as RequestInit).body as string)
+      expect(body.messages[0].content, model).toEqual([
+        { type: 'image_url', image_url: { url: 'data:image/png;base64,aWJt' } },
+        { type: 'text', text: 'what is this?' },
+      ])
+    }
     for await (const _ of provider.chat({
       messages: [imageMessage],
       model: 'minimax-m2.7',
@@ -185,7 +190,9 @@ describe('chat()', () => {
     })) {
       // drain
     }
-    const m2Body = JSON.parse((fetch.mock.calls[1][1] as RequestInit).body as string)
+    const m2Body = JSON.parse(
+      (fetch.mock.calls[multimodal.length][1] as RequestInit).body as string,
+    )
     expect(m2Body.messages[0].content).toBe('what is this?')
   })
 
@@ -253,7 +260,7 @@ describe('chat()', () => {
     }
   })
 
-  it('defaults model to minimax-m3', async () => {
+  it('defaults model to minimax-m4', async () => {
     const fetch = globalThis.fetch as ReturnType<typeof vi.fn>
     fetch.mockResolvedValue(
       jsonResponse(200, { choices: [{ message: { content: 'h' } }], usage: {} }),
@@ -266,7 +273,10 @@ describe('chat()', () => {
       // drain
     }
     const body = JSON.parse((fetch.mock.calls[0][1] as RequestInit).body as string)
-    expect(body.model).toBe('minimax-m3')
+    expect(body.model).toBe('minimax-m4')
+    // The default model must be a line the bond KNOWS: an unmapped id throws
+    // (see below), so a stale default would fail every model-less call.
+    expect(body.thinking).toEqual({ type: 'adaptive' })
   })
 
   it('uses max_completion_tokens (not max_tokens)', async () => {
@@ -667,45 +677,91 @@ describe('chat()', () => {
     expect(body.reasoning_split).toBe(true)
   })
 
-  it('M3.1-Flash: thinking requested → adaptive + reasoning_effort; omitted → adaptive, never disabled', async () => {
+  // The `effort` line: M3.1-Flash (2026-10-19) and M4 (2026-12-03) — both
+  // documented as always-thinking with depth via reasoning_effort.
+  const EFFORT_LINE_MODELS = ['minimax-m3.1-flash', 'minimax-m4', 'MiniMax-M4']
+
+  for (const model of EFFORT_LINE_MODELS) {
+    it(`${model}: thinking requested → adaptive + reasoning_effort; omitted → adaptive, never disabled`, async () => {
+      const fetch = globalThis.fetch as ReturnType<typeof vi.fn>
+      // Fresh Response per call — a Body can only be consumed once.
+      fetch.mockImplementation(() =>
+        jsonResponse(200, { choices: [{ message: { content: 'h' } }], usage: {} }),
+      )
+      const provider = createProvider({ apiKey: 'k' })
+      for await (const _ of provider.chat({
+        model,
+        messages: [{ role: 'user', content: 'h' }],
+        stream: false,
+        thinking: { type: 'enabled', budgetTokens: 16_000, effort: 'high' },
+      })) {
+        // drain
+      }
+      let body = JSON.parse((fetch.mock.calls[0][1] as RequestInit).body as string)
+      // Always thinks; depth arrives via reasoning_effort, and the budgetTokens
+      // half of the thinking block is NOT a MiniMax param.
+      expect(body.model).toBe(model)
+      expect(body.thinking).toEqual({ type: 'adaptive' })
+      expect(body.reasoning_effort).toBe('high')
+      expect(body.reasoning_split).toBe(true)
+      // Never the re-host disable kwarg — enable_thinking:false would contradict
+      // a model whose thinking cannot be turned off.
+      expect(body.chat_template_kwargs).toBeUndefined()
+
+      // Thinking omitted (discovery/commit-message shapes): `disabled` is a 400
+      // on these models ("requires adaptive thinking"), so adaptive is sent even
+      // without a request, and the upstream effort default (max) applies.
+      for await (const _ of provider.chat({
+        model,
+        messages: [{ role: 'user', content: 'h' }],
+        stream: false,
+      })) {
+        // drain
+      }
+      body = JSON.parse((fetch.mock.calls[1][1] as RequestInit).body as string)
+      expect(body.thinking).toEqual({ type: 'adaptive' })
+      expect(body.reasoning_effort).toBeUndefined()
+      expect(body.chat_template_kwargs).toBeUndefined()
+    })
+  }
+
+  it('refuses an M-series id no line knows, before any request goes out', async () => {
     const fetch = globalThis.fetch as ReturnType<typeof vi.fn>
-    // Fresh Response per call — a Body can only be consumed once.
-    fetch.mockImplementation(() =>
+    const provider = createProvider({ apiKey: 'k' })
+    // Guessing the M2 shape here would drop every image and ignore the effort
+    // level with no error anywhere — the defect class `modelLine` exists to end.
+    let thrown: unknown
+    try {
+      for await (const _ of provider.chat({
+        model: 'minimax-m5',
+        messages: [{ role: 'user', content: 'h' }],
+        stream: false,
+      })) {
+        // drain
+      }
+    } catch (error) {
+      thrown = error
+    }
+    expect(thrown).toBeInstanceOf(Error)
+    expect((thrown as Error).message).toContain('minimax-m5')
+    expect((thrown as Error).message).toContain('modelLine() in provider.ts')
+    expect(fetch).not.toHaveBeenCalled()
+
+    // A non-M-series id is not a generation this table could know — it keeps
+    // the pre-table behaviour (goes out as M2 does) instead of refusing.
+    fetch.mockResolvedValue(
       jsonResponse(200, { choices: [{ message: { content: 'h' } }], usage: {} }),
     )
-    const provider = createProvider({ apiKey: 'k' })
     for await (const _ of provider.chat({
-      model: 'minimax-m3.1-flash',
-      messages: [{ role: 'user', content: 'h' }],
-      stream: false,
-      thinking: { type: 'enabled', budgetTokens: 16_000, effort: 'high' },
-    })) {
-      // drain
-    }
-    let body = JSON.parse((fetch.mock.calls[0][1] as RequestInit).body as string)
-    // M3.1-Flash always thinks; depth arrives via reasoning_effort, and the
-    // budgetTokens half of the thinking block is NOT a MiniMax param.
-    expect(body.thinking).toEqual({ type: 'adaptive' })
-    expect(body.reasoning_effort).toBe('high')
-    expect(body.reasoning_split).toBe(true)
-    // Never the re-host disable kwarg — enable_thinking:false would contradict
-    // a model whose thinking cannot be turned off.
-    expect(body.chat_template_kwargs).toBeUndefined()
-
-    // Thinking omitted (discovery/commit-message shapes): `disabled` is a 400
-    // on this model ("requires adaptive thinking"), so adaptive is sent even
-    // without a request, and the upstream effort default (max) applies.
-    for await (const _ of provider.chat({
-      model: 'minimax-m3.1-flash',
+      model: 'MiniMax-Text-01',
       messages: [{ role: 'user', content: 'h' }],
       stream: false,
     })) {
       // drain
     }
-    body = JSON.parse((fetch.mock.calls[1][1] as RequestInit).body as string)
-    expect(body.thinking).toEqual({ type: 'adaptive' })
-    expect(body.reasoning_effort).toBeUndefined()
-    expect(body.chat_template_kwargs).toBeUndefined()
+    const body = JSON.parse((fetch.mock.calls[0][1] as RequestInit).body as string)
+    expect(body.model).toBe('MiniMax-Text-01')
+    expect(body.thinking).toBeUndefined()
   })
 })
 

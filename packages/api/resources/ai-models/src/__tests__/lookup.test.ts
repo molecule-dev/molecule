@@ -1197,12 +1197,12 @@ const INTENTIONAL_FAMILY_OVERLAPS: { older: string; newer: string; why: string }
       'terra is the balanced tier ($1/$5).',
   },
   {
-    older: 'minimax-m3',
-    newer: 'minimax-m3.1-flash',
+    older: 'minimax-m3.1-flash',
+    newer: 'minimax-m4',
     why:
-      'MiniMax keeps M3 current as the flagship ($0.30/$1.20, thinking can be disabled); ' +
-      'M3.1-Flash is the cheaper always-thinking tier ($0.15/$0.60) that retired M2.x ' +
-      'plan traffic routes to — not an M3 successor.',
+      "MiniMax's cheap always-thinking tier ($0.15/$0.60) that retired M2.x " +
+      'plan traffic routes to; M4 is the flagship ($0.80/$3.10), not a flash ' +
+      'successor — hiding flash would leave no cheap MiniMax tier.',
   },
   {
     older: 'glm-5.3-flash',
@@ -1334,6 +1334,7 @@ describe('supersededBy', () => {
       'kimi-k3': 'kimi-k3.1-pro',
       'kimi-k2.6': 'kimi-k3.1-pro',
       'kimi-k2.5': 'kimi-k3.1-pro',
+      'minimax-m3': 'minimax-m4',
       'minimax-m2.7': 'minimax-m3.1-flash',
       'minimax-m2.5': 'minimax-m3.1-flash',
       'qwen3.7-max': 'qwen4-max',
