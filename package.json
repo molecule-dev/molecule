@@ -113,7 +113,7 @@
     "fast-xml-parser": "5.12.1",
     "adm-zip": "0.6.1",
     "sharp": "0.35.5",
-    "dompurify": "3.4.17",
+    "dompurify": "3.5.1",
     "ip-address": "10.7.4",
     "vite": "8.3.5",
     "follow-redirects": "1.16.2",
