@@ -1,5 +1,12 @@
 # @molecule/api-server-default-express
 
+## 1.2.11
+
+### Patch Changes
+
+- Updated dependencies
+  - @molecule/api-process-lifecycle-express@1.3.5
+
 ## 1.2.10
 
 ### Patch Changes

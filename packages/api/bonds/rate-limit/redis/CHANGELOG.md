@@ -1,5 +1,11 @@
 # @molecule/api-rate-limit-redis
 
+## 1.1.0
+
+### Minor Changes
+
+- Support optional per-call windowMs and max overrides in rate-limit consume() and use them in auth rate limiting without mutating global provider configuration.
+
 ## 1.0.5
 
 ### Patch Changes

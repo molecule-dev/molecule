@@ -1,5 +1,16 @@
 # @molecule/api-resource-ai-models
 
+## 1.25.0
+
+### Minor Changes
+
+- Adds MiniMax M4 ($0.80/$3.10, 1M context, always-on thinking with tunable effort levels) and marks MiniMax M3 as superseded by it.
+
+### Patch Changes
+
+- Set defaultEffortLevel to high for deepseek-flash.
+- Marks Google's Gemini 4 Argon as deprecated (December 1, 2026); it stays selectable at $4/$20, and Google routes its requests to Gemini 4 Carbon from December 15.
+
 ## 1.24.0
 
 ### Minor Changes

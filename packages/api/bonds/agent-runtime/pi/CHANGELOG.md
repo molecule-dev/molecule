@@ -1,5 +1,12 @@
 # @molecule/api-agent-runtime-pi
 
+## 1.0.11
+
+### Patch Changes
+
+- Maps MiniMax M3.1 Flash and M4 so they can run on the Pi runtime.
+- Maps Gemini 4 Neon, Kimi K3.1 Pro, DeepSeek V4 Flash and DeepSeek V4 Flash Vision Exp so they can run on the Pi runtime.
+
 ## 1.0.10
 
 ### Patch Changes

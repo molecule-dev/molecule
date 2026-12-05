@@ -1,6 +1,6 @@
 {
   "name": "@molecule/app-settings-panel-vue",
-  "version": "2.0.4",
+  "version": "3.0.0",
   "description": "Composable settings panel — a SettingsContainer + family of section sub-components (Account, Auth, Notifications, Billing, Devices, ThisDevice, LogOutDelete). Apps compose via the default slot, picking which sections to include and what order.",
   "homepage": "https://www.molecule.dev/packages/app-settings-panel-vue",
   "type": "module",
@@ -68,8 +68,8 @@
     "@molecule/app-i18n": "1.4.0",
     "@molecule/app-icons": "1.0.4",
     "@molecule/app-push": "1.2.3",
-    "@molecule/app-ui": "1.18.0",
-    "@molecule/app-ui-vue": "1.11.4",
+    "@molecule/app-ui": "1.18.1",
+    "@molecule/app-ui-vue": "1.11.5",
     "@molecule/app-utilities": "1.1.1",
     "@molecule/app-vue": "4.0.2",
     "@types/node": "26.6.5",

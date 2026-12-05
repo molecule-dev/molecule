@@ -1,5 +1,11 @@
 # @molecule/api-ai-minimax
 
+## 1.3.0
+
+### Minor Changes
+
+- Supports MiniMax M4: forwards image input and sends the reasoning effort for it, and refuses a MiniMax M-series model it does not know instead of sending a request built for the wrong one.
+
 ## 1.2.4
 
 ### Patch Changes

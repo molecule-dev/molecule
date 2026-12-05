@@ -1,6 +1,6 @@
 {
   "name": "@molecule/app-settings-panel-react",
-  "version": "5.1.2",
+  "version": "6.0.0",
   "description": "Composable settings panel — a SettingsContainer + family of section sub-components (Account, Auth, Notifications, Billing, Devices, ThisDevice, LogOutDelete). Apps compose via JSX children, picking which sections to include and what order.",
   "homepage": "https://www.molecule.dev/packages/app-settings-panel-react",
   "type": "module",
@@ -43,8 +43,8 @@
     "@molecule/app-i18n": "1.4.0",
     "@molecule/app-push": "1.2.3",
     "@molecule/app-react": "5.0.3",
-    "@molecule/app-ui": "1.18.0",
-    "@molecule/app-ui-react": "4.15.2",
+    "@molecule/app-ui": "1.18.1",
+    "@molecule/app-ui-react": "4.15.3",
     "@molecule/app-utilities": "1.1.1",
     "@types/node": "26.6.5",
     "@types/react": "19.3.0",

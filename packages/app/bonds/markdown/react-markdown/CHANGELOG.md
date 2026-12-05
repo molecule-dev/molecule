@@ -1,5 +1,11 @@
 # @molecule/app-markdown-react-markdown
 
+## 2.1.0
+
+### Minor Changes
+
+- Export MarkdownContent React component for safe Markdown rendering without raw HTML injection.
+
 ## 2.0.0
 
 ### Major Changes

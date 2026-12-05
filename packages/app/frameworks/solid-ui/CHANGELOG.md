@@ -1,5 +1,11 @@
 # @molecule/app-ui-solid
 
+## 1.12.5
+
+### Patch Changes
+
+- Decouple optional peer dependencies across API resources and app packages, add the database migrator bond slot, enforce SQLite pragmas on migration connections, improve CORS origin normalization, and update ConfirmButton accessible labels across armed and pending states.
+
 ## 1.12.4
 
 ### Patch Changes

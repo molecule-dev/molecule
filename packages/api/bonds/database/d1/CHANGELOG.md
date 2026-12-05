@@ -1,5 +1,12 @@
 # @molecule/api-database-d1
 
+## 1.1.6
+
+### Patch Changes
+
+- Updated dependencies
+  - @molecule/api-database-sqlite@1.4.6
+
 ## 1.1.5
 
 ### Patch Changes

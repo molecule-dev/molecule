@@ -1,5 +1,11 @@
 # @molecule/app-settings-panel-svelte
 
+## 3.0.0
+
+### Major Changes
+
+- Move `NotificationsSection` and push-toggle helpers to the `./notifications` subpath export and mark `@molecule/app-push` as an optional peer dependency so apps using the settings panel without web push do not require `@molecule/app-push`.
+
 ## 2.0.3
 
 ### Patch Changes

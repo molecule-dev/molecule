@@ -1,5 +1,11 @@
 # @molecule/app-settings-panel-react
 
+## 6.0.0
+
+### Major Changes
+
+- Move `NotificationsSection` and push-toggle helpers to the `./notifications` subpath export and mark `@molecule/app-push` as an optional peer dependency so apps using the settings panel without web push do not require `@molecule/app-push`.
+
 ## 5.1.2
 
 ### Patch Changes

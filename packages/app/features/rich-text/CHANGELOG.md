@@ -1,5 +1,11 @@
 # @molecule/app-rich-text
 
+## 1.0.8
+
+### Patch Changes
+
+- Upgrade dompurify to 3.5.1.
+
 ## 1.0.5
 
 ### Patch Changes

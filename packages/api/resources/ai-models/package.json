@@ -1,6 +1,6 @@
 {
   "name": "@molecule/api-resource-ai-models",
-  "version": "1.24.0",
+  "version": "1.25.0",
   "description": "Server-side AI model catalog plus GET /ai/models endpoint",
   "type": "module",
   "main": "dist/index.js",
@@ -29,7 +29,7 @@
   "devDependencies": {
     "@molecule/api-bond": "1.0.5",
     "@molecule/api-i18n": "1.0.6",
-    "@molecule/api-resource": "1.5.1",
+    "@molecule/api-resource": "1.5.2",
     "@types/node": "26.6.5",
     "typescript": "6.0.3",
     "vitest": "4.1.12"

@@ -1,5 +1,12 @@
 # @molecule/api-resource-comment
 
+## 1.7.1
+
+### Patch Changes
+
+- Add write rate limiting and resource read-access enforcement to scaffolded PUT and DELETE /comments/:commentId routes, and strip client-supplied authorName when creating authenticated comments.
+- Decouple optional peer dependencies across API resources and app packages, add the database migrator bond slot, enforce SQLite pragmas on migration connections, improve CORS origin normalization, and update ConfirmButton accessible labels across armed and pending states.
+
 ## 1.7.0
 
 ### Minor Changes

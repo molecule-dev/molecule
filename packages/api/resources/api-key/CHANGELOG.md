@@ -1,5 +1,11 @@
 # @molecule/api-resource-api-key
 
+## 1.0.6
+
+### Patch Changes
+
+- Decouple optional peer dependencies across API resources and app packages, add the database migrator bond slot, enforce SQLite pragmas on migration connections, improve CORS origin normalization, and update ConfirmButton accessible labels across armed and pending states.
+
 ## 1.0.5
 
 ### Patch Changes

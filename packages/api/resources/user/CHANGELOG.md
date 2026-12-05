@@ -1,5 +1,12 @@
 # @molecule/api-resource-user
 
+## 1.11.10
+
+### Patch Changes
+
+- Decouple optional peer dependencies across API resources and app packages, add the database migrator bond slot, enforce SQLite pragmas on migration connections, improve CORS origin normalization, and update ConfirmButton accessible labels across armed and pending states.
+- Support optional per-call windowMs and max overrides in rate-limit consume() and use them in auth rate limiting without mutating global provider configuration.
+
 ## 1.11.9
 
 ### Patch Changes

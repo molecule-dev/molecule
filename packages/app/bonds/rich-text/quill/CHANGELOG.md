@@ -1,5 +1,11 @@
 # @molecule/app-rich-text-quill
 
+## 1.0.9
+
+### Patch Changes
+
+- Upgrade dompurify to 3.5.1.
+
 ## 1.0.8
 
 ### Patch Changes

@@ -1,6 +1,6 @@
 {
   "name": "@molecule/app-rich-text",
-  "version": "1.0.7",
+  "version": "1.0.8",
   "description": "Rich text editing and formatting",
   "type": "module",
   "main": "dist/index.js",

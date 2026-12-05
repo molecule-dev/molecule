@@ -1,6 +1,6 @@
 {
   "name": "@molecule/app-bonds-default",
-  "version": "1.2.1",
+  "version": "1.2.2",
   "description": "Framework-neutral default app-side bond wirings (auth/http factories, state, fonts, storage, styling, theme, ClassMap, icons, clipboard, optional providers) shared by the per-framework @molecule/app-bonds-default-* packages.",
   "homepage": "https://www.molecule.dev/packages/app-bonds-default",
   "type": "module",
@@ -166,7 +166,7 @@
     "@molecule/app-storage-localstorage": "1.1.2",
     "@molecule/app-theme": "1.0.4",
     "@molecule/app-theme-css-variables": "1.0.7",
-    "@molecule/app-ui": "1.18.0",
+    "@molecule/app-ui": "1.18.1",
     "@molecule/app-ui-tailwind": "1.6.0",
     "@molecule/app-video": "2.0.0",
     "@molecule/app-video-hls": "1.0.4",

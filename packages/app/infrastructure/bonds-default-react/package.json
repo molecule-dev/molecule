@@ -1,6 +1,6 @@
 {
   "name": "@molecule/app-bonds-default-react",
-  "version": "3.1.1",
+  "version": "3.1.2",
   "description": "Default app-side bond wirings for React + Tailwind ClassMap + react-router + localStorage + fonts + icons. Per-concern setup functions plus setupAllDefaultBonds, consolidating the byte-identical per-app bond wiring across the fleet.",
   "homepage": "https://www.molecule.dev/packages/app-bonds-default-react",
   "type": "module",
@@ -67,7 +67,7 @@
     "@molecule/app-storage-localstorage": "1.1.2",
     "@molecule/app-theme": "1.0.4",
     "@molecule/app-theme-css-variables": "1.0.7",
-    "@molecule/app-ui": "1.18.0",
+    "@molecule/app-ui": "1.18.1",
     "@molecule/app-ui-tailwind": "1.6.0",
     "@molecule/app-video": "2.0.0",
     "@molecule/app-video-hls": "1.0.4",
@@ -171,6 +171,6 @@
     }
   },
   "dependencies": {
-    "@molecule/app-bonds-default": "1.2.1"
+    "@molecule/app-bonds-default": "1.2.2"
   }
 }

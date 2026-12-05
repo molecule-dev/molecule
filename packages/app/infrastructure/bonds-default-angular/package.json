@@ -137,7 +137,7 @@
     "@angular/platform-browser": "22.2.3",
     "@angular/router": "22.2.3",
     "@molecule/app-angular": "4.0.2",
-    "@molecule/app-bonds-default": "1.2.1",
+    "@molecule/app-bonds-default": "1.2.2",
     "@molecule/app-clipboard": "1.0.5",
     "@molecule/app-routing": "1.5.3",
     "@molecule/app-routing-angular-router": "1.4.2",
