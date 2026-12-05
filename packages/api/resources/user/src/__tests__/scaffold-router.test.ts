@@ -138,12 +138,24 @@ describe('editable user router', () => {
         const password = await patch('me/password', { email: 'untrusted@example.test' })
         expect(password.status).toBe(429)
         expect(password.headers.get('Retry-After')).toBe('30')
-        expect(limiter).toHaveBeenCalledWith('auth:credential-change:acct:owner')
-        expect(limiter).not.toHaveBeenCalledWith(expect.stringContaining('untrusted'))
+        expect(limiter).toHaveBeenCalledWith(
+          'auth:credential-change:acct:owner',
+          1,
+          expect.objectContaining({ windowMs: expect.any(Number), max: expect.any(Number) }),
+        )
+        expect(limiter).not.toHaveBeenCalledWith(
+          expect.stringContaining('untrusted'),
+          expect.anything(),
+          expect.anything(),
+        )
 
         limiter.mockClear()
         expect((await patch('owner', { email: null })).status).toBe(429)
-        expect(limiter).toHaveBeenCalledWith('auth:credential-change:acct:owner')
+        expect(limiter).toHaveBeenCalledWith(
+          'auth:credential-change:acct:owner',
+          1,
+          expect.objectContaining({ windowMs: expect.any(Number), max: expect.any(Number) }),
+        )
 
         for (const [method, path] of [
           ['PATCH', 'plan'],
@@ -157,7 +169,11 @@ describe('editable user router', () => {
             headers: { 'X-Test-User': 'owner' },
           })
           expect(response.status).toBe(429)
-          expect(limiter).toHaveBeenCalledWith('auth:billing:acct:owner')
+          expect(limiter).toHaveBeenCalledWith(
+            'auth:billing:acct:owner',
+            1,
+            expect.objectContaining({ windowMs: expect.any(Number), max: expect.any(Number) }),
+          )
         }
       } finally {
         vi.mocked(hasProvider).mockReturnValue(false)
