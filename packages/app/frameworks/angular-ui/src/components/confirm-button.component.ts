@@ -54,6 +54,12 @@ export interface ConfirmButtonProps {
   confirmLabel?: string | number | TemplateRef<unknown>
   /** Visible label while {@link ConfirmButtonProps.onConfirm} is pending. */
   pendingLabel?: string | number | TemplateRef<unknown>
+  /** Accessible label in the armed state. */
+  confirmAriaLabel?: string
+  /** Accessible label while {@link ConfirmButtonProps.onConfirm} is pending. */
+  pendingAriaLabel?: string
+  /** Accessible label in the idle state. */
+  ariaLabel?: string
   /** Seconds before the armed state auto-disarms (`0` disables auto-disarm). */
   disarmSeconds?: number
   /** Disables the control entirely (idle and confirming states). */
@@ -99,6 +105,9 @@ export interface ConfirmButtonProps {
     'label',
     'confirmLabel',
     'pendingLabel',
+    'confirmAriaLabel',
+    'pendingAriaLabel',
+    'ariaLabel: aria-label',
     'disarmSeconds',
     'disabled',
     'testId',
@@ -112,6 +121,7 @@ export interface ConfirmButtonProps {
     '(click)': 'handleClick()',
     '[disabled]': 'disabled || phase() === "pending"',
     '[attr.aria-live]': '"polite"',
+    '[attr.aria-label]': 'effectiveAriaLabel()',
     '[attr.data-state]': 'phase()',
     '[attr.data-testid]': 'testId',
     '[attr.data-mol-id]': 'molId()',
@@ -158,6 +168,12 @@ export class ConfirmButton implements OnDestroy, HasElement<HTMLButtonElement> {
   confirmLabel?: ConfirmButtonProps['confirmLabel']
   /** Visible label while the confirm callback is pending. */
   pendingLabel?: ConfirmButtonProps['pendingLabel']
+  /** Accessible label in the armed state. */
+  confirmAriaLabel?: ConfirmButtonProps['confirmAriaLabel']
+  /** Accessible label while the confirm callback is pending. */
+  pendingAriaLabel?: ConfirmButtonProps['pendingAriaLabel']
+  /** Accessible label in the idle state (`aria-label`). */
+  ariaLabel?: ConfirmButtonProps['ariaLabel']
   /** Seconds before the armed state auto-disarms (`0` disables auto-disarm). */
   disarmSeconds?: ConfirmButtonProps['disarmSeconds'] = 4
   /** Disables the control entirely (idle and confirming states). */
@@ -261,6 +277,28 @@ export class ConfirmButton implements OnDestroy, HasElement<HTMLButtonElement> {
    */
   hostStyle(): string | null {
     return styleText(this.style)
+  }
+
+  /**
+   * Computes the accessible label across idle, armed, and pending phases.
+   * @returns The `aria-label` attribute value, or undefined when none is supplied.
+   */
+  effectiveAriaLabel(): string | undefined {
+    const phase = this.phase()
+    const idleLabel = this.ariaLabel
+    if (phase === 'pending') {
+      if (this.pendingAriaLabel !== undefined) return this.pendingAriaLabel
+      if (!idleLabel) return undefined
+      const prefix = typeof this.pendingLabel === 'string' ? this.pendingLabel : 'Working…'
+      return `${prefix} — ${idleLabel}`
+    }
+    if (phase === 'armed') {
+      if (this.confirmAriaLabel !== undefined) return this.confirmAriaLabel
+      if (!idleLabel) return undefined
+      const prefix = typeof this.confirmLabel === 'string' ? this.confirmLabel : 'Confirm?'
+      return `${prefix} — ${idleLabel}`
+    }
+    return idleLabel
   }
 
   /**

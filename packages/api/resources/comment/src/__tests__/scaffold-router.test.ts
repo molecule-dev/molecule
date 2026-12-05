@@ -24,10 +24,14 @@ describe('comment scaffold-router.ts', () => {
     expect(create?.middlewares).toContain('rateLimitComments')
     expect(requestHandlerMap.rateLimitComments).toBeTypeOf('function')
     expect(source).toContain("rateLimitResourceRoute('comment:create', getUserId)")
+    expect(source).toContain("rateLimitResourceRoute('comment:mutate', getUserId)")
     expect(source).toContain(
       "router.post('/:resourceType/:resourceId/comments', rateLimitComments,",
     )
+    expect(source).toContain("router.put('/comments/:commentId', rateLimitCommentMutate,")
+    expect(source).toContain("router.delete('/comments/:commentId', rateLimitCommentMutate,")
     expect(source).toContain('canAccessCommentResource(')
     expect(source).toContain('CommentResourceAccessError')
+    expect(source).toContain('userId ? { ...parsed.data, authorName: undefined } : parsed.data')
   })
 })

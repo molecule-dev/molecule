@@ -465,4 +465,29 @@ describe('@molecule/app-markdown-react-markdown', () => {
       expect(result.html).toContain('<a class="x">raw</a>')
     })
   })
+
+  describe('MarkdownContent component', () => {
+    it('renders safe React elements without executing raw HTML or javascript: links', async () => {
+      const { createElement } = await import('react')
+      const { renderToStaticMarkup } = await import('react-dom/server')
+      const { MarkdownContent } = await import('../index.js')
+      const html = renderToStaticMarkup(
+        createElement(MarkdownContent, {
+          markdown:
+            'Hello **world** <script>alert(1)</script> [bad](javascript:alert(1)) [ok](https://example.com)',
+          className: 'prose',
+          linkTarget: '_blank',
+        }),
+      )
+      expect(html).toContain('class="prose dark:prose-invert"')
+      expect(html).toContain('<strong>world</strong>')
+      expect(html).not.toContain('<script>')
+      expect(html).not.toContain('javascript:')
+      expect(html).toContain('href="https://example.com"')
+      expect(html).toContain('rel="noopener noreferrer"')
+
+      const defaultHtml = renderToStaticMarkup(createElement(MarkdownContent, { markdown: 'Hi' }))
+      expect(defaultHtml).toContain('class="prose dark:prose-invert max-w-none"')
+    })
+  })
 })

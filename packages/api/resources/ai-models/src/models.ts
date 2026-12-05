@@ -2714,7 +2714,9 @@ export const MODELS: readonly ModelDefinition[] = [
     description: 'Newest ultra-cheap & fast flash — vision-capable agentic coding',
     contextWindow: 1_000_000,
     maxOutputTokens: 384_000,
-    // Low is the default configurable effort. The explicit `off` selection is
+    // High is the default configurable effort (measured across blind full-stack
+    // builds: high jumps quality cleanly over low at ~$0.23-$0.25/app while
+    // often finishing faster). The explicit `off` selection is
     // a LOCAL toggle, never sent to the vendor as a reasoning_effort value. A
     // project using `low`/`high`/`max` sends that native effort and the
     // bond replays every retained assistant reasoning_content through the tool
@@ -2735,13 +2737,13 @@ export const MODELS: readonly ModelDefinition[] = [
     thinkingBudgetTokens: 8_000,
     thinkingConfigurable: true,
     supportedEffortLevels: ['off', 'low', 'high', 'max'],
-    defaultEffortLevel: 'low',
+    defaultEffortLevel: 'high',
     supportsVision: true,
     supportsPromptCaching: true,
     supportsTools: true,
     // Free-tier default (moved from deepseek-v4-flash 2026-09-10): the
     // cheapest capable executor on the go-forward id — fast, tool-calling,
-    // vision-capable, with low default effort for configurable chat. Serving cost
+    // vision-capable, with high default effort for configurable chat. Serving cost
     // is ~2× the retired US leg on output-heavy turns (CN 0.6/1.2 output vs
     // DeepInfra's flat 0.18) — tiers.ts's free-turn budget math derives from
     // this entry. Exactly one model in this catalog may carry freeTier

@@ -103,9 +103,30 @@ function readGitleaksAllowlist() {
   const allow = { paths: [], regexes: [], stopwords: [] }
   let inAllowlist = false
   let key = null
+  let multiline = null
   for (const line of readFileSync(file, 'utf8').split('\n')) {
+    if (multiline !== null) {
+      const close = line.indexOf("'''")
+      if (close === -1) {
+        multiline.push(line)
+        continue
+      }
+      multiline.push(line.slice(0, close))
+      if (inAllowlist && key) {
+        allow[key].push(multiline.join('\n').replace(/^\r?\n/, ''))
+      }
+      const rest = line.slice(close + 3)
+      multiline = null
+      if (!rest.trim() || rest.trim().startsWith('#')) continue
+      // Process any remaining strings on the closing line (before an unquoted `#`).
+      const stripped = stripInlineTomlComment(rest)
+      for (const value of extractTomlStrings(stripped)) {
+        if (inAllowlist && key) allow[key].push(value)
+      }
+      continue
+    }
     if (line.trim().startsWith('#')) continue
-    const header = line.match(/^\s*\[\[?\s*([^\]]+?)\s*\]\]?\s*$/)
+    const header = line.match(/^\s*\[\[?\s*([^\]]+?)\s*\]\]?\s*(?:#.*)?$/)
     if (header) {
       inAllowlist = header[1] === 'allowlist' || header[1] === 'allowlists'
       key = null
@@ -115,10 +136,35 @@ function readGitleaksAllowlist() {
     const assignment = line.match(/^\s*([A-Za-z_]+)\s*=/)
     if (assignment) key = assignment[1] in allow ? assignment[1] : null
     if (!key) continue
-    for (const [, triple, basic, literal] of line.matchAll(
-      /'''(.*?)'''|"((?:[^"\\]|\\.)*)"|'([^']*)'/g,
-    )) {
-      allow[key].push(triple ?? (basic === undefined ? literal : JSON.parse(`"${basic}"`)))
+    const stripped = stripInlineTomlComment(line)
+    let cursor = 0
+    while (cursor < stripped.length) {
+      const tripleStart = stripped.indexOf("'''", cursor)
+      const nextQuote = stripped.slice(cursor).search(/'''|"|'/)
+      if (nextQuote === -1) break
+      const idx = cursor + nextQuote
+      if (idx === tripleStart) {
+        const end = stripped.indexOf("'''", idx + 3)
+        if (end === -1) {
+          multiline = [stripped.slice(idx + 3)]
+          break
+        }
+        allow[key].push(stripped.slice(idx + 3, end))
+        cursor = end + 3
+        continue
+      }
+      const ch = stripped[idx]
+      if (ch === '"') {
+        const m = stripped.slice(idx).match(/^"((?:[^"\\]|\\.)*)"/)
+        if (!m) break
+        allow[key].push(JSON.parse(`"${m[1]}"`))
+        cursor = idx + m[0].length
+      } else {
+        const end = stripped.indexOf("'", idx + 1)
+        if (end === -1) break
+        allow[key].push(stripped.slice(idx + 1, end))
+        cursor = end + 1
+      }
     }
   }
   return {
@@ -126,6 +172,60 @@ function readGitleaksAllowlist() {
     regexes: allow.regexes.map(compileGitleaksPattern).filter(Boolean),
     stopwords: allow.stopwords.map((word) => word.toLowerCase()),
   }
+}
+
+/**
+ * Strip a TOML `# ...` comment outside of single/double/triple-quoted strings.
+ *
+ * @param line - One TOML line.
+ * @returns The line up to any unquoted `#`.
+ */
+function stripInlineTomlComment(line) {
+  let quote = null
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i]
+    if (quote === "'''") {
+      if (line.startsWith("'''", i)) {
+        quote = null
+        i += 2
+      }
+      continue
+    }
+    if (quote === '"') {
+      if (ch === '\\') i++
+      else if (ch === '"') quote = null
+      continue
+    }
+    if (quote === "'") {
+      if (ch === "'") quote = null
+      continue
+    }
+    if (line.startsWith("'''", i)) {
+      quote = "'''"
+      i += 2
+    } else if (ch === '"' || ch === "'") {
+      quote = ch
+    } else if (ch === '#') {
+      return line.slice(0, i)
+    }
+  }
+  return line
+}
+
+/**
+ * Extract single-line TOML string values from a comment-stripped slice.
+ *
+ * @param text - Comment-stripped TOML slice.
+ * @returns Extracted string values.
+ */
+function extractTomlStrings(text) {
+  const out = []
+  for (const [, triple, basic, literal] of text.matchAll(
+    /'''(.*?)'''|"((?:[^"\\]|\\.)*)"|'([^']*)'/g,
+  )) {
+    out.push(triple ?? (basic === undefined ? literal : JSON.parse(`"${basic}"`)))
+  }
+  return out
 }
 
 let staged

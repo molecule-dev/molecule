@@ -194,4 +194,57 @@ describe('ConfirmButton with a rejecting onConfirm', () => {
       process.off('unhandledRejection', onUnhandled)
     }
   })
+
+  it('updates aria-label across armed and pending states when aria-label is provided', async () => {
+    let resolveConfirm!: () => void
+    const onConfirm = vi.fn<OnConfirm>(
+      () =>
+        new Promise<void>((resolve) => {
+          resolveConfirm = resolve
+        }),
+    )
+    const Host: Type<unknown> = Component({
+      changeDetection: ChangeDetectionStrategy.Eager,
+      selector: 'div[data-test-aria-host]',
+      standalone: true,
+      imports: [ConfirmButton],
+      template: `<button
+        mol-confirm-button
+        label="Delete"
+        confirmLabel="Confirm delete?"
+        pendingLabel="Deleting…"
+        aria-label="Delete Hello World"
+        [onConfirm]="onConfirm"
+      ></button>`,
+    })(
+      class ConfirmButtonAriaHostComponent {
+        onConfirm = onConfirm
+      },
+    )
+    appRef = await createApplication({
+      providers: [provideZonelessChangeDetection(), provideDomPlacement()],
+    })
+    const ref = createComponent(Host, { environmentInjector: appRef.injector })
+    document.body.appendChild(ref.location.nativeElement as HTMLElement)
+    appRef.attachView(ref.hostView)
+    appRef.tick()
+    const button = document.querySelector('button[mol-confirm-button]') as HTMLButtonElement
+    expect(button.getAttribute('aria-label')).toBe('Delete Hello World')
+
+    button.click()
+    appRef.tick()
+    expect(button.getAttribute('data-state')).toBe('armed')
+    expect(button.getAttribute('aria-label')).toBe('Confirm delete? — Delete Hello World')
+
+    button.click()
+    appRef.tick()
+    expect(button.getAttribute('data-state')).toBe('pending')
+    expect(button.getAttribute('aria-label')).toBe('Deleting… — Delete Hello World')
+
+    resolveConfirm()
+    await flush(0)
+    appRef.tick()
+    expect(button.getAttribute('data-state')).toBe('idle')
+    expect(button.getAttribute('aria-label')).toBe('Delete Hello World')
+  })
 })

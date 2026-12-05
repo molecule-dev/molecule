@@ -11,9 +11,10 @@
  * - `<AppearanceSection>` — dark-mode toggle (`useTheme()`).
  * - `<AuthSection>` — password change + TOTP two-factor
  *   (`POST /api/users/:id/verify-two-factor`).
- * - `<NotificationsSection>` — web-push toggle (see the exported
- *   `enablePushOnCurrentDevice` / `disablePushOnCurrentDevice` helpers and
- *   their documented device-row contract).
+ * - `<NotificationsSection>` — opt-in web-push toggle, exported from
+ *   `@molecule/app-settings-panel-vue/notifications` (alongside the
+ *   `enablePushOnCurrentDevice` / `disablePushOnCurrentDevice` helpers) so
+ *   apps without web push do not install `@molecule/app-push`.
  * - `<BillingSection>` — read-only plan display (`GET /api/billing/status`),
  *   or `<TiersUpgradeSection>` — full Stripe upgrade/cancel flow
  *   (`/api/billing/tiers|checkout|cancel`). Use one or the other, not both.
@@ -32,11 +33,11 @@
  *   BillingSection,
  *   DevicesSection,
  *   LogOutDeleteSection,
- *   NotificationsSection,
  *   SettingsContainer,
  *   ThisDeviceSection,
  *   TiersUpgradeSection,
  * } from '@molecule/app-settings-panel-vue'
+ * import { NotificationsSection } from '@molecule/app-settings-panel-vue/notifications'
  *
  * const SettingsPanel = defineComponent({
  *   props: { onClose: { type: Function, required: true } },
@@ -87,8 +88,6 @@ export * from './BillingSection.js'
 export * from './context.js'
 export * from './DevicesSection.js'
 export * from './LogOutDeleteSection.js'
-export * from './NotificationsSection.js'
-export * from './pushToggle.js'
 export * from './SettingsContainer.js'
 export * from './ThisDeviceSection.js'
 export * from './TiersUpgradeSection.js'

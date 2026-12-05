@@ -260,4 +260,33 @@ describe('createMigrator (mysql)', () => {
 
     await expect(createMigrator(migrationsDir)()).rejects.toThrow(/0001_bad\.sql/)
   })
+
+  it('prefixes ledger keys with namespace so setup and app migrations do not collide', async () => {
+    writeFileSync(join(migrationsDir, '0001_init.sql'), 'CREATE TABLE "users" ("id" TEXT);\n')
+    const recorded: unknown[][] = []
+    createConnectionMock.mockImplementation(async (cfg?: { multipleStatements?: boolean }) =>
+      cfg?.multipleStatements
+        ? {
+            query: (sql: string, params?: unknown[]) => {
+              if (/SELECT "file" FROM "_molecule_migrations"/i.test(sql)) {
+                return Promise.resolve([[{ file: '0001_init.sql' }]])
+              }
+              if (/INSERT IGNORE INTO "_molecule_migrations"/i.test(sql) && params) {
+                recorded.push(params)
+                return Promise.resolve([[]])
+              }
+              if (/information_schema\.tables/i.test(sql)) {
+                return Promise.resolve([[{ n: 1 }]])
+              }
+              return Promise.resolve([[]])
+            },
+            end: migrationEnd,
+          }
+        : { query: adminQuery, end: adminEnd },
+    )
+    vi.spyOn(console, 'log').mockImplementation(() => {})
+
+    await createMigrator(migrationsDir, { namespace: '__setup__' })()
+    expect(recorded.some((p) => p[0] === '__setup__/0001_init.sql')).toBe(true)
+  })
 })

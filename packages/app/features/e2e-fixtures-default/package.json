@@ -32,12 +32,10 @@
     "console-errors"
   ],
   "license": "Apache-2.0",
-  "dependencies": {
-    "@molecule/app-e2e-playwright": "1.1.1"
-  },
   "devDependencies": {
     "@molecule/app-bond": "1.1.0",
     "@molecule/app-e2e": "1.3.1",
+    "@molecule/app-e2e-playwright": "1.1.1",
     "@playwright/test": "1.64.1",
     "jsdom": "31.0.1",
     "@types/node": "26.6.5",
@@ -45,9 +43,14 @@
     "vitest": "4.1.12"
   },
   "peerDependencies": {
-    "@molecule/app-bond": "^1.0.1",
     "@molecule/app-e2e": "^1.0.0",
+    "@molecule/app-e2e-playwright": "^1.1.0",
     "@playwright/test": "^1.50.0"
+  },
+  "peerDependenciesMeta": {
+    "@molecule/app-e2e-playwright": {
+      "optional": true
+    }
   },
   "repository": {
     "type": "git",

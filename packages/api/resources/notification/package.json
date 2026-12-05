@@ -34,12 +34,19 @@
     "directory": "packages/api/resources/notification"
   },
   "peerDependencies": {
-    "@molecule/api-notification-center": "^1.0.1"
+    "@molecule/api-notification-center": "^1.0.1",
+    "express": "^5.0.0"
+  },
+  "peerDependenciesMeta": {
+    "express": {
+      "optional": true
+    }
   },
   "devDependencies": {
     "@molecule/api-notification-center": "1.0.4",
     "@types/express": "5.0.6",
     "@types/node": "26.6.5",
+    "express": "5.3.0",
     "typescript": "6.0.3",
     "vitest": "4.1.12"
   }

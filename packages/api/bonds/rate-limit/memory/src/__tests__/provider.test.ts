@@ -213,6 +213,19 @@ describe('@molecule/api-rate-limit-memory', () => {
       provider.configure({ windowMs: 60_000, max: 10, keyPrefix: undefined })
       expect(await provider.getRemaining('test-key')).toBe(10)
     })
+
+    it('applies per-call consume() overrides without mutating global config', async () => {
+      provider.configure({ windowMs: 60_000, max: 100 })
+      const strict = await provider.consume('auth:acct:a', 1, { windowMs: 900_000, max: 2 })
+      expect(strict.allowed).toBe(true)
+      expect(strict.total).toBe(2)
+      expect(strict.remaining).toBe(1)
+
+      const other = await provider.consume('resource:comment:1')
+      expect(other.allowed).toBe(true)
+      expect(other.total).toBe(100)
+      expect(other.remaining).toBe(99)
+    })
   })
 
   describe('window expiry', () => {

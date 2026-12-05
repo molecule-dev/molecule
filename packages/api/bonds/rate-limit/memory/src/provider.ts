@@ -9,7 +9,12 @@
  * @module
  */
 
-import type { RateLimitOptions, RateLimitProvider, RateLimitResult } from '@molecule/api-rate-limit'
+import type {
+  RateLimitConsumeOptions,
+  RateLimitOptions,
+  RateLimitProvider,
+  RateLimitResult,
+} from '@molecule/api-rate-limit'
 
 import type { MemoryBucket } from './types.js'
 
@@ -85,11 +90,15 @@ const resolveKey = (key: string): string => {
  * @param fullKey - The prefixed bucket key.
  * @returns The current bucket.
  */
-const getBucket = (fullKey: string): MemoryBucket => {
+const getBucket = (
+  fullKey: string,
+  windowMs: number = config.windowMs,
+  max: number = config.max,
+): MemoryBucket => {
   const now = Date.now()
   const existing = store.get(fullKey)
 
-  if (existing && now - existing.windowStart < config.windowMs) {
+  if (existing && now - existing.windowStart < windowMs) {
     return existing
   }
 
@@ -98,8 +107,8 @@ const getBucket = (fullKey: string): MemoryBucket => {
     // New buckets are inserted in window-start order. Reclaim expired space
     // even if the periodic cleanup callback has not had a chance to run.
     for (const [key, oldest] of store) {
-      if (now - oldest.windowStart < config.windowMs) {
-        return { consumed: config.max, windowStart: oldest.windowStart }
+      if (now - oldest.windowStart < windowMs) {
+        return { consumed: max, windowStart: oldest.windowStart }
       }
       store.delete(key)
       break
@@ -113,15 +122,22 @@ const getBucket = (fullKey: string): MemoryBucket => {
  *
  * @param bucket - The bucket to build the result from.
  * @param allowed - Whether the request is allowed.
+ * @param windowMs - Effective window in milliseconds.
+ * @param max - Effective maximum requests per window.
  * @returns The rate limit result.
  */
-const buildResult = (bucket: MemoryBucket, allowed: boolean): RateLimitResult => {
-  const remaining = Math.max(0, config.max - bucket.consumed)
-  const resetAt = new Date(bucket.windowStart + config.windowMs)
+const buildResult = (
+  bucket: MemoryBucket,
+  allowed: boolean,
+  windowMs: number = config.windowMs,
+  max: number = config.max,
+): RateLimitResult => {
+  const remaining = Math.max(0, max - bucket.consumed)
+  const resetAt = new Date(bucket.windowStart + windowMs)
   const result: RateLimitResult = {
     allowed,
     remaining,
-    total: config.max,
+    total: max,
     resetAt,
   }
 
@@ -146,21 +162,32 @@ export const provider: RateLimitProvider = {
     return buildResult(bucket, allowed)
   },
 
-  async consume(key: string, cost = 1): Promise<RateLimitResult> {
+  async consume(
+    key: string,
+    cost = 1,
+    options?: RateLimitConsumeOptions,
+  ): Promise<RateLimitResult> {
     if (!Number.isSafeInteger(cost) || cost <= 0) {
       throw new RangeError('Rate limit cost must be a positive safe integer')
     }
+    const windowMs = options?.windowMs ?? config.windowMs
+    const max = options?.max ?? config.max
+    if (!Number.isSafeInteger(windowMs) || windowMs <= 0 || !Number.isSafeInteger(max) || max < 0) {
+      throw new RangeError(
+        'Rate limit windowMs must be a positive safe integer and max a nonnegative safe integer',
+      )
+    }
     const fullKey = resolveKey(key)
-    const bucket = getBucket(fullKey)
+    const bucket = getBucket(fullKey, windowMs, max)
 
-    const wouldExceed = bucket.consumed + cost > config.max
+    const wouldExceed = bucket.consumed + cost > max
     if (wouldExceed) {
-      return buildResult(bucket, false)
+      return buildResult(bucket, false, windowMs, max)
     }
 
     bucket.consumed += cost
     store.set(fullKey, bucket)
-    return buildResult(bucket, true)
+    return buildResult(bucket, true, windowMs, max)
   },
 
   async reset(key: string): Promise<void> {

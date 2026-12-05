@@ -108,7 +108,8 @@
 export * from './browser-guard.js'
 export * from './types.js'
 
-// Provider exports (raw query access)
+// Provider exports (raw query access + migrator bond)
+export * from './migrator-provider.js'
 export * from './provider.js'
 
 // SQL-feature compatibility contract (database providers + app generators)

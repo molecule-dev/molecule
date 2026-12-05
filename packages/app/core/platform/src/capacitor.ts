@@ -8,6 +8,7 @@
  */
 
 import { get as getBondedProvider } from '@molecule/app-bond'
+import type { LifecycleProvider } from '@molecule/app-lifecycle'
 import { warn } from '@molecule/app-logger'
 import type { PushProvider } from '@molecule/app-push'
 
@@ -242,8 +243,10 @@ export function createCapacitorApp(options: CapacitorAppOptions = {}): Capacitor
     if (!options.deepLinks || !options.onDeepLink) return
 
     try {
-      const lifecycle = await import('@molecule/app-lifecycle')
-      const provider = lifecycle.getProvider()
+      const provider = getBondedProvider<LifecycleProvider>('lifecycle')
+      if (!provider) {
+        throw new Error('Bond a lifecycle provider before enabling Capacitor deep links')
+      }
 
       // Handle deep links
       const unsubscribe = provider.onUrlOpen(options.onDeepLink)

@@ -22,12 +22,14 @@ import * as Binding from '@molecule/app-solid'
 import * as UI from '@molecule/app-ui-solid'
 
 import * as Feature from '../index.js'
+import * as Notifications from '../notifications.js'
 import knownGaps from './conformance/known-gaps.json' with { type: 'json' }
 
-const adapter = createSolidAdapter({ exports: { ...UI, ...Feature }, binding: Binding })
+const Surface = { ...Feature, ...Notifications }
+const adapter = createSolidAdapter({ exports: { ...UI, ...Surface }, binding: Binding })
 
 runFeatureConformance('@molecule/app-settings-panel-react', adapter, {
-  module: Feature,
+  module: Surface,
   cases: settingsPanelFeature,
   knownGaps: knownGaps as UIKnownGaps,
   sharedModules: { '@molecule/app-push': Push },

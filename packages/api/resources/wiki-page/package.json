@@ -53,5 +53,10 @@
     "@molecule/api-slug": "^1.0.0",
     "express": "^5.0.0",
     "zod": "^4.0.0"
+  },
+  "peerDependenciesMeta": {
+    "@molecule/api-search": {
+      "optional": true
+    }
   }
 }

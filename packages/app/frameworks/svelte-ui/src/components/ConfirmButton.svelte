@@ -21,6 +21,9 @@
     label,
     confirmLabel,
     pendingLabel,
+    confirmAriaLabel,
+    pendingAriaLabel,
+    'aria-label': ariaLabel,
     disarmSeconds = 4,
     disabled,
     testId,
@@ -90,6 +93,24 @@
       }
     })()
   }
+  const defaultConfirmText = $derived(t('confirmButton.confirm', {}, { defaultValue: 'Confirm?' }))
+  const defaultPendingText = $derived(t('confirmButton.pending', {}, { defaultValue: 'Working…' }))
+  const effectiveAriaLabel = $derived.by((): string | undefined => {
+    const idleLabel = typeof ariaLabel === 'string' ? ariaLabel : undefined
+    if (phase === 'pending') {
+      if (pendingAriaLabel !== undefined) return pendingAriaLabel
+      if (!idleLabel) return undefined
+      const prefix = typeof pendingLabel === 'string' ? pendingLabel : defaultPendingText
+      return `${prefix} — ${idleLabel}`
+    }
+    if (phase === 'armed') {
+      if (confirmAriaLabel !== undefined) return confirmAriaLabel
+      if (!idleLabel) return undefined
+      const prefix = typeof confirmLabel === 'string' ? confirmLabel : defaultConfirmText
+      return `${prefix} — ${idleLabel}`
+    }
+    return idleLabel
+  })
 </script>
 
 <button
@@ -98,6 +119,7 @@
   onclick={handleClick}
   disabled={disabled || phase === 'pending'}
   aria-live="polite"
+  aria-label={effectiveAriaLabel}
   data-state={phase}
   data-testid={testId}
   class={cm.cn(

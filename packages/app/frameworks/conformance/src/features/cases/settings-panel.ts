@@ -1116,6 +1116,7 @@ const logOutDelete: FeatureCases['families'][number] = {
 /** `@molecule/app-settings-panel-react`. */
 export const settingsPanelFeature: FeatureCases = {
   package: '@molecule/app-settings-panel-react',
+  subpaths: ['./notifications'],
   composition: 'app',
   families: [
     container,

@@ -48,6 +48,11 @@ export interface FeatureComponentCases extends UIComponentCases {
 export interface FeatureCases {
   /** The React reference package (`@molecule/app-oauth-buttons-react`). */
   package: string
+  /**
+   * Additional package subpaths (e.g. `'./notifications'`) whose runtime exports
+   * are part of the feature's conformance surface alongside the root entry.
+   */
+  subpaths?: string[]
   /** Component cases, keyed by export name. */
   families: FeatureComponentCases[]
   /**

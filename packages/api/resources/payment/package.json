@@ -38,9 +38,13 @@
     "@molecule/api-database": "^1.0.1",
     "@molecule/api-i18n": "^1.0.1",
     "@molecule/api-locales-payment": "^1.0.1",
-    "@molecule/api-logger": "^1.0.1",
     "@molecule/api-payments": "^1.0.1",
     "@molecule/api-resource": "^1.0.1"
+  },
+  "peerDependenciesMeta": {
+    "@molecule/api-locales-payment": {
+      "optional": true
+    }
   },
   "repository": {
     "type": "git",

@@ -45,6 +45,11 @@
     "@molecule/api-resource": "^1.0.1",
     "@molecule/api-database": "^1.0.1"
   },
+  "peerDependenciesMeta": {
+    "@molecule/api-locales-device": {
+      "optional": true
+    }
+  },
   "repository": {
     "type": "git",
     "url": "https://github.com/molecule-dev/molecule.git",

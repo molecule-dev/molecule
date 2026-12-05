@@ -58,6 +58,7 @@ function resourceParams(
 }
 
 const rateLimitComments = rateLimitResourceRoute('comment:create', getUserId)
+const rateLimitCommentMutate = rateLimitResourceRoute('comment:mutate', getUserId)
 
 router.post('/:resourceType/:resourceId/comments', rateLimitComments, async (req, res) => {
   const userId = getUserId(res)
@@ -76,7 +77,8 @@ router.post('/:resourceType/:resourceId/comments', rateLimitComments, async (req
   }
 
   try {
-    const comment = await createComment(params.resourceType, params.resourceId, userId, parsed.data)
+    const payload = userId ? { ...parsed.data, authorName: undefined } : parsed.data
+    const comment = await createComment(params.resourceType, params.resourceId, userId, payload)
     res.status(201).json(comment)
   } catch (error) {
     if (error instanceof CommentResourceAccessError) return sendNotFound(res)
@@ -156,7 +158,7 @@ router.get('/comments/:commentId', async (req, res) => {
   }
 })
 
-router.put('/comments/:commentId', async (req, res) => {
+router.put('/comments/:commentId', rateLimitCommentMutate, async (req, res) => {
   const userId = getUserId(res)
   if (!userId) return sendUnauthorized(res)
   const commentId = queryString(req.params.commentId)
@@ -166,6 +168,13 @@ router.put('/comments/:commentId', async (req, res) => {
     return sendValidationError(res, 'comment.error.validationFailed', parsed.error.issues)
   }
   try {
+    const existing = await getCommentById(commentId)
+    if (
+      !existing ||
+      !(await canAccessCommentResource(existing.resourceType, existing.resourceId, 'read', userId))
+    ) {
+      return sendNotFound(res)
+    }
     const updated = await updateComment(commentId, userId, parsed.data)
     if (!updated) {
       return sendError(
@@ -184,12 +193,19 @@ router.put('/comments/:commentId', async (req, res) => {
   }
 })
 
-router.delete('/comments/:commentId', async (req, res) => {
+router.delete('/comments/:commentId', rateLimitCommentMutate, async (req, res) => {
   const userId = getUserId(res)
   if (!userId) return sendUnauthorized(res)
   const commentId = queryString(req.params.commentId)
   if (!commentId) return sendError(res, 400, 'comment.error.missingId', 'Comment ID is required')
   try {
+    const existing = await getCommentById(commentId)
+    if (
+      !existing ||
+      !(await canAccessCommentResource(existing.resourceType, existing.resourceId, 'read', userId))
+    ) {
+      return sendNotFound(res)
+    }
     const deleted = await deleteComment(commentId, userId)
     if (!deleted) {
       return sendError(

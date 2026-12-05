@@ -53,5 +53,10 @@
     "@molecule/api-resource": "^1.2.0",
     "express": "^5.0.0",
     "zod": "^4.0.0"
+  },
+  "peerDependenciesMeta": {
+    "@molecule/api-encryption": {
+      "optional": true
+    }
   }
 }

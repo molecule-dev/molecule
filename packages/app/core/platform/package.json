@@ -53,6 +53,9 @@
     "access": "public"
   },
   "peerDependenciesMeta": {
+    "@molecule/app-lifecycle": {
+      "optional": true
+    },
     "@molecule/app-push": {
       "optional": true
     }

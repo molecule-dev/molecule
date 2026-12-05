@@ -12,6 +12,11 @@
       "svelte": "./dist/index.js",
       "default": "./dist/index.js"
     },
+    "./notifications": {
+      "types": "./dist/notifications.d.ts",
+      "svelte": "./dist/notifications.js",
+      "default": "./dist/notifications.js"
+    },
     "./package.json": "./package.json"
   },
   "svelte": "./dist/index.js",
@@ -57,6 +62,11 @@
     "@molecule/app-ui-svelte": "^1.1.0",
     "@molecule/app-utilities": "^1.0.6",
     "svelte": "^5.0.0"
+  },
+  "peerDependenciesMeta": {
+    "@molecule/app-push": {
+      "optional": true
+    }
   },
   "devDependencies": {
     "@molecule/app-auth": "3.6.1",

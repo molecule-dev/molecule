@@ -62,7 +62,6 @@
     "@molecule/app-maps-leaflet": "^1.0.1",
     "@molecule/app-realtime": "^1.0.1",
     "@molecule/app-realtime-socketio": "^1.0.1",
-    "@molecule/app-routing": "^1.0.1",
     "@molecule/app-state": "^1.0.1",
     "@molecule/app-storage": "^1.0.1",
     "@molecule/app-storage-localstorage": "^1.0.1",

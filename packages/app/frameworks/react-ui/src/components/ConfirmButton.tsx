@@ -52,6 +52,17 @@ export interface ConfirmButtonProps extends Omit<
    */
   pendingLabel?: React.ReactNode
   /**
+   * Accessible label in the armed state. When omitted and `aria-label` is set,
+   * prefixes the caller's `aria-label` with the armed label so screen readers
+   * announce the confirmation step instead of repeating the static idle label.
+   */
+  confirmAriaLabel?: string
+  /**
+   * Accessible label while {@link onConfirm} is pending. When omitted and
+   * `aria-label` is set, prefixes the caller's `aria-label` with the pending label.
+   */
+  pendingAriaLabel?: string
+  /**
    * Seconds before the armed state auto-disarms back to idle. Low-stakes
    * actions tolerate a long window; destructive ones should keep it short.
    * `0` disables auto-disarm (not recommended — a stray click then leaves
@@ -98,6 +109,8 @@ export const ConfirmButton: NamedExoticComponent<
       label,
       confirmLabel,
       pendingLabel,
+      confirmAriaLabel,
+      pendingAriaLabel,
       disarmSeconds = 4,
       disabled,
       testId,
@@ -106,6 +119,7 @@ export const ConfirmButton: NamedExoticComponent<
       size,
       variant,
       style,
+      'aria-label': ariaLabel,
       ...rest
     },
     ref,
@@ -166,12 +180,31 @@ export const ConfirmButton: NamedExoticComponent<
       }
     }
 
+    const defaultConfirmText = t('confirmButton.confirm', {}, { defaultValue: 'Confirm?' })
+    const defaultPendingText = t('confirmButton.pending', {}, { defaultValue: 'Working…' })
     const visibleLabel =
       phase === 'pending'
-        ? (pendingLabel ?? t('confirmButton.pending', {}, { defaultValue: 'Working…' }))
+        ? (pendingLabel ?? defaultPendingText)
         : phase === 'armed'
-          ? (confirmLabel ?? t('confirmButton.confirm', {}, { defaultValue: 'Confirm?' }))
+          ? (confirmLabel ?? defaultConfirmText)
           : label
+
+    const statePrefix =
+      phase === 'pending'
+        ? typeof visibleLabel === 'string'
+          ? visibleLabel
+          : defaultPendingText
+        : phase === 'armed'
+          ? typeof visibleLabel === 'string'
+            ? visibleLabel
+            : defaultConfirmText
+          : undefined
+    const effectiveAriaLabel =
+      phase === 'pending'
+        ? (pendingAriaLabel ?? (ariaLabel ? `${statePrefix} — ${ariaLabel}` : undefined))
+        : phase === 'armed'
+          ? (confirmAriaLabel ?? (ariaLabel ? `${statePrefix} — ${ariaLabel}` : undefined))
+          : ariaLabel
 
     return (
       <Pressable
@@ -181,6 +214,7 @@ export const ConfirmButton: NamedExoticComponent<
         onClick={() => void handleClick()}
         disabled={disabled || phase === 'pending'}
         aria-live="polite"
+        aria-label={effectiveAriaLabel}
         data-state={phase}
         data-testid={testId}
         className={cm.cn(

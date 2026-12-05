@@ -52,6 +52,10 @@ export interface ConfirmButtonProps extends Omit<
   confirmLabel?: VNodeChild
   /** Visible label while `onConfirm` is pending. */
   pendingLabel?: VNodeChild
+  /** Accessible label in the armed state. */
+  confirmAriaLabel?: string
+  /** Accessible label while `onConfirm` is pending. */
+  pendingAriaLabel?: string
   /**
    * Seconds before the armed state auto-disarms back to idle; `0` disables
    * auto-disarm.
@@ -94,6 +98,10 @@ export const ConfirmButton = defineComponent({
     confirmLabel: childProp,
     /** Visible label while `onConfirm` is pending. */
     pendingLabel: childProp,
+    /** Accessible label in the armed state. */
+    confirmAriaLabel: String as PropType<ConfirmButtonProps['confirmAriaLabel']>,
+    /** Accessible label while `onConfirm` is pending. */
+    pendingAriaLabel: String as PropType<ConfirmButtonProps['pendingAriaLabel']>,
     /**
      * Seconds before the armed state auto-disarms back to idle; `0` disables
      * auto-disarm.
@@ -186,16 +194,35 @@ export const ConfirmButton = defineComponent({
       const confirmLabel = props.confirmLabel ?? slots.confirmLabel?.()
       const pendingLabel = props.pendingLabel ?? slots.pendingLabel?.()
 
+      const defaultConfirmText = t('confirmButton.confirm', {}, { defaultValue: 'Confirm?' })
+      const defaultPendingText = t('confirmButton.pending', {}, { defaultValue: 'Working…' })
       const visibleLabel =
         phase.value === 'pending'
-          ? (pendingLabel ?? t('confirmButton.pending', {}, { defaultValue: 'Working…' }))
+          ? (pendingLabel ?? defaultPendingText)
           : phase.value === 'armed'
-            ? (confirmLabel ?? t('confirmButton.confirm', {}, { defaultValue: 'Confirm?' }))
+            ? (confirmLabel ?? defaultConfirmText)
             : label
+
+      const rawAttrs = restAttrs(attrs)
+      const idleAriaLabel =
+        typeof rawAttrs['aria-label'] === 'string' ? rawAttrs['aria-label'] : undefined
+      const effectiveAriaLabel =
+        phase.value === 'pending'
+          ? (props.pendingAriaLabel ??
+            (idleAriaLabel
+              ? `${typeof pendingLabel === 'string' ? pendingLabel : defaultPendingText} — ${idleAriaLabel}`
+              : undefined))
+          : phase.value === 'armed'
+            ? (props.confirmAriaLabel ??
+              (idleAriaLabel
+                ? `${typeof confirmLabel === 'string' ? confirmLabel : defaultConfirmText} — ${idleAriaLabel}`
+                : undefined))
+            : idleAriaLabel
 
       return h(
         'button',
         {
+          ...rawAttrs,
           ref: element,
           type: 'button',
           onClick: () => {
@@ -203,6 +230,7 @@ export const ConfirmButton = defineComponent({
           },
           disabled: props.disabled || phase.value === 'pending',
           'aria-live': 'polite',
+          ...(effectiveAriaLabel !== undefined ? { 'aria-label': effectiveAriaLabel } : {}),
           'data-state': phase.value,
           'data-testid': props.testId,
           class: cm.cn(
@@ -214,7 +242,6 @@ export const ConfirmButton = defineComponent({
             ...classOf(props.className, attrs),
           ),
           style: styleOf(props.style, attrs),
-          ...restAttrs(attrs),
         },
         [visibleLabel],
       )

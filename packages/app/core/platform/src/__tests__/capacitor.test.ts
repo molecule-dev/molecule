@@ -11,6 +11,7 @@ describe('createCapacitorApp', () => {
 
   afterEach(() => {
     unbond('push')
+    unbond('lifecycle')
   })
 
   it('starts with ready=false', () => {
@@ -158,6 +159,33 @@ describe('createCapacitorApp', () => {
 
     expect(subscriber).not.toHaveBeenCalled()
     expect(readyCallback).not.toHaveBeenCalled()
+  })
+
+  it('registers deep links using the bonded lifecycle provider without dynamic package imports', async () => {
+    const unsubscribe = vi.fn()
+    const onUrlOpen = vi.fn().mockReturnValue(unsubscribe)
+    const getLaunchInfo = vi.fn().mockResolvedValue({ url: 'myapp://post/42' })
+    bond('lifecycle', { onUrlOpen, getLaunchInfo })
+
+    const onDeepLink = vi.fn()
+    const app = createCapacitorApp({ deepLinks: true, onDeepLink })
+
+    await app.initialize()
+
+    expect(onUrlOpen).toHaveBeenCalledWith(onDeepLink)
+    expect(onDeepLink).toHaveBeenCalledWith('myapp://post/42')
+    app.destroy()
+    expect(unsubscribe).toHaveBeenCalledOnce()
+  })
+
+  it('becomes ready with deepLinks enabled and no bonded lifecycle provider', async () => {
+    const onDeepLink = vi.fn()
+    const app = createCapacitorApp({ deepLinks: true, onDeepLink })
+
+    await app.initialize()
+
+    expect(app.getState()).toMatchObject({ ready: true, error: null })
+    expect(onDeepLink).not.toHaveBeenCalled()
   })
 
   it('does not signal ready twice', async () => {

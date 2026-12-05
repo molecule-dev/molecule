@@ -43,24 +43,15 @@
     "@molecule/api-bond": "^1.0.1",
     "@molecule/api-database": "^1.0.1",
     "@molecule/api-i18n": "^1.0.1",
-    "@molecule/api-monitoring": "^1.0.1",
-    "@molecule/api-notifications": "^1.0.1",
+    "@molecule/api-locales-status-page": "^1.0.1",
     "@molecule/api-permissions": "^1.0.1",
-    "@molecule/api-resource": "^1.0.1",
-    "@molecule/api-scheduler": "^1.0.1",
-    "@molecule/api-locales-status-page": "^1.0.1"
+    "@molecule/api-resource": "^1.0.1"
   },
   "peerDependenciesMeta": {
-    "@molecule/api-monitoring": {
-      "optional": true
-    },
-    "@molecule/api-notifications": {
+    "@molecule/api-locales-status-page": {
       "optional": true
     },
     "@molecule/api-permissions": {
-      "optional": true
-    },
-    "@molecule/api-scheduler": {
       "optional": true
     }
   },

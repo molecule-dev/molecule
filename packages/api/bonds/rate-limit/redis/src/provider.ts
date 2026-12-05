@@ -21,7 +21,12 @@ import { Redis } from 'ioredis'
 
 import { trackBondFailure } from '@molecule/api-analytics'
 import { getLogger } from '@molecule/api-bond'
-import type { RateLimitOptions, RateLimitProvider, RateLimitResult } from '@molecule/api-rate-limit'
+import type {
+  RateLimitConsumeOptions,
+  RateLimitOptions,
+  RateLimitProvider,
+  RateLimitResult,
+} from '@molecule/api-rate-limit'
 
 import type { RedisFailMode, RedisRateLimitOptions } from './types.js'
 
@@ -261,8 +266,24 @@ export const createProvider = (redisOptions?: RedisRateLimitOptions): RateLimitP
       }
     },
 
-    async consume(key: string, cost = 1): Promise<RateLimitResult> {
-      const limits = config
+    async consume(
+      key: string,
+      cost = 1,
+      options?: RateLimitConsumeOptions,
+    ): Promise<RateLimitResult> {
+      const windowMs = options?.windowMs ?? config.windowMs
+      const max = options?.max ?? config.max
+      if (
+        !Number.isSafeInteger(windowMs) ||
+        windowMs <= 0 ||
+        !Number.isSafeInteger(max) ||
+        max < 0
+      ) {
+        throw new RangeError(
+          'Rate limit windowMs must be a positive safe integer and max a nonnegative safe integer',
+        )
+      }
+      const limits: RateLimitOptions = options !== undefined ? { ...config, windowMs, max } : config
       if (!Number.isSafeInteger(cost) || cost <= 0) {
         throw new RangeError('Rate limit cost must be a positive safe integer')
       }
@@ -274,7 +295,6 @@ export const createProvider = (redisOptions?: RedisRateLimitOptions): RateLimitP
       const fullKey = resolveKey(key)
       const now = Date.now()
       const windowStart = now - limits.windowMs
-      const max = limits.max
 
       // Atomically prune → count → check → conditionally insert in a single
       // server-side Lua script. This eliminates the check-then-act race that a

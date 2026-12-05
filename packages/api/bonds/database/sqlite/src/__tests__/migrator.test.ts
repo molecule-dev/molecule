@@ -8,9 +8,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 // mysql2. Real file I/O is kept — the migrator's job is to read .sql files in order
 // and feed each WHOLE file to db.exec() (not prepare/run, which runs one statement).
 // vi.hoisted so the spies exist when the hoisted vi.mock factory runs.
-const { execSpy, closeSpy, DatabaseMock } = vi.hoisted(() => {
+const { execSpy, closeSpy, pragmaSpy, DatabaseMock } = vi.hoisted(() => {
   const execSpy = vi.fn()
   const closeSpy = vi.fn()
+  const pragmaSpy = vi.fn()
   // Regular function (not arrow) so it works with `new Database(...)`.
   const DatabaseMock = vi.fn(function MockDatabase() {
     // The ledger's own statements are kept out of execSpy, so it sees only migration files
@@ -21,10 +22,11 @@ const { execSpy, closeSpy, DatabaseMock } = vi.hoisted(() => {
           ? undefined
           : execSpy(sql),
       prepare: () => ({ get: () => undefined, all: () => [], run: () => undefined }),
+      pragma: pragmaSpy,
       close: closeSpy,
     }
   })
-  return { execSpy, closeSpy, DatabaseMock }
+  return { execSpy, closeSpy, pragmaSpy, DatabaseMock }
 })
 vi.mock('better-sqlite3', () => ({ default: DatabaseMock }))
 
@@ -113,5 +115,12 @@ describe('createMigrator (sqlite)', () => {
     await expect(createMigrator(migrationsDir)()).resolves.toBeUndefined()
     expect(execSpy).not.toHaveBeenCalled()
     expect(closeSpy).toHaveBeenCalled()
+  })
+
+  it('applies busy_timeout, WAL, and foreign_keys=ON pragmas when opening the database', async () => {
+    await createMigrator(migrationsDir)()
+    expect(pragmaSpy).toHaveBeenCalledWith('busy_timeout = 5000')
+    expect(pragmaSpy).toHaveBeenCalledWith('journal_mode = WAL')
+    expect(pragmaSpy).toHaveBeenCalledWith('foreign_keys = ON')
   })
 })

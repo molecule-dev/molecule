@@ -27,7 +27,7 @@ export interface ReactMarkdownConfig {
    * `isRefusedMarkdownUrl` refuses renders as its text, and raw HTML in the
    * source is escaped to inert text. When `false` every URL is kept except a
    * `javascript:` or `vbscript:` one on a markdown link or image, and raw HTML
-   * in the source is rendered as elements (`rehype-raw`) — reserve it for
+   * in the source passes through untouched — reserve it for
    * trusted, app-authored content. Defaults to `true`.
    */
   sanitize?: boolean
@@ -49,7 +49,7 @@ export interface ReactMarkdownConfig {
    * Rehype plugins to run on the HTML AST (after `remark-rehype`), appended
    * after the built-in steps (heading ids and the table of contents, unsafe
    * URL replacement, task-list and footnote markup, `elementAttributes`, and
-   * `rehype-raw` when `sanitize` is off). This is where a real syntax
+   * raw HTML passthrough when `sanitize` is off). This is where a real syntax
    * highlighter (e.g. `rehype-highlight`) is wired in.
    */
   rehypePlugins?: MarkdownPluginList

@@ -15,6 +15,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./notifications": {
+      "types": "./dist/notifications.d.ts",
+      "import": "./dist/notifications.js"
     }
   },
   "files": [
@@ -57,5 +61,10 @@
     "@molecule/app-ui-react": "^4.7.0",
     "@molecule/app-utilities": "^1.0.6",
     "react": "^18.0.0 || ^19.0.0"
+  },
+  "peerDependenciesMeta": {
+    "@molecule/app-push": {
+      "optional": true
+    }
   }
 }

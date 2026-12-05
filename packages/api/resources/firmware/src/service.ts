@@ -6,7 +6,17 @@
  */
 
 import { create, findById, findMany, updateById } from '@molecule/api-database'
-import { broadcast } from '@molecule/api-realtime'
+import type * as ApiRealtime from '@molecule/api-realtime'
+
+let cachedRealtimeModule: Promise<typeof ApiRealtime | null> | null = null
+
+/** Load optional `@molecule/api-realtime` once when installed. */
+async function getOptionalRealtime(): Promise<typeof ApiRealtime | null> {
+  if (!cachedRealtimeModule) {
+    cachedRealtimeModule = import('@molecule/api-realtime').catch((_error) => null)
+  }
+  return cachedRealtimeModule
+}
 
 import type {
   FirmwareRolloutRow,
@@ -216,11 +226,14 @@ export async function createRolloutForOwner(
         updated_at: new Date(),
       })
       try {
-        await broadcast(`firmware:${deviceId}`, 'rollout', {
-          firmware,
-          rollout_id: rolloutRow.id,
-        })
-        await broadcast(`commands:${deviceId}`, 'command', { command: cmd.data })
+        const realtime = await getOptionalRealtime()
+        if (realtime) {
+          await realtime.broadcast(`firmware:${deviceId}`, 'rollout', {
+            firmware,
+            rollout_id: rolloutRow.id,
+          })
+          await realtime.broadcast(`commands:${deviceId}`, 'command', { command: cmd.data })
+        }
       } catch (_error) {
         /* realtime is best-effort — a failed broadcast does not block the rollout */
       }

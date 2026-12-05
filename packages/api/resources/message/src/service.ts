@@ -17,7 +17,19 @@ import {
   findOne,
   updateById,
 } from '@molecule/api-database'
-import { broadcast, hasProvider as hasRealtimeProvider } from '@molecule/api-realtime'
+import type * as ApiRealtime from '@molecule/api-realtime'
+
+let cachedRealtimeModule: Promise<typeof ApiRealtime | null> | null = null
+
+/** Load optional `@molecule/api-realtime` once when installed and bonded. */
+async function getOptionalRealtime(): Promise<typeof ApiRealtime | null> {
+  if (!cachedRealtimeModule) {
+    cachedRealtimeModule = import('@molecule/api-realtime').catch((_error) => null)
+  }
+  const mod = await cachedRealtimeModule
+  if (!mod || !mod.hasProvider()) return null
+  return mod
+}
 
 import {
   type ListMessagesOptions,
@@ -191,9 +203,14 @@ export async function sendMessage(
   })
 
   // Optional realtime broadcast — silently no-ops without a bonded provider.
-  if (hasRealtimeProvider()) {
+  const realtime = await getOptionalRealtime()
+  if (realtime) {
     try {
-      await broadcast(threadRoomId(threadId), MESSAGE_REALTIME_EVENTS.messageSent, result.data)
+      await realtime.broadcast(
+        threadRoomId(threadId),
+        MESSAGE_REALTIME_EVENTS.messageSent,
+        result.data,
+      )
     } catch (_error) {
       // Realtime delivery is best-effort; persistence already succeeded.
     }
@@ -228,9 +245,10 @@ export async function markRead(threadId: string, readerId: string): Promise<void
     updatedAt: now,
   })
 
-  if (hasRealtimeProvider()) {
+  const realtime = await getOptionalRealtime()
+  if (realtime) {
     try {
-      await broadcast(threadRoomId(threadId), MESSAGE_REALTIME_EVENTS.messageRead, {
+      await realtime.broadcast(threadRoomId(threadId), MESSAGE_REALTIME_EVENTS.messageRead, {
         threadId,
         readerId,
         readAt: now,

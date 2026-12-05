@@ -31,20 +31,60 @@ import type { CorsOptions, Middleware } from '@molecule/api-middleware-cors'
 let _cors: ReturnType<typeof createCors> | null = null
 
 /**
+ * Parse a comma-separated origin env var into normalized origin strings.
+ * Strips trailing slashes/paths from valid http(s) URLs so `APP_URL=https://app.example.com/`
+ * matches the browser's `Origin: https://app.example.com` header.
+ */
+function parseEnvOrigins(raw: string | undefined): string[] {
+  if (!raw) return []
+  const out: string[] = []
+  for (const part of raw.split(',')) {
+    const trimmed = part.trim()
+    if (!trimmed) continue
+    try {
+      const parsed = new URL(trimmed)
+      if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+        out.push(parsed.origin)
+        continue
+      }
+    } catch (_error) {
+      // Non-URL custom scheme or exact origin string — preserve as trimmed.
+    }
+    out.push(trimmed)
+  }
+  return out
+}
+
+/**
  * Returns the lazily-initialized CORS middleware. On first call, reads `APP_ORIGIN`,
- * `SITE_ORIGIN`, and `APP_URL_SCHEME` from env and configures the allowed origins list.
+ * `SITE_ORIGIN`, `CORS_ORIGIN`, `APP_URL`, and `APP_URL_SCHEME` from env and configures
+ * the allowed origins list.
  * @returns The configured `cors` middleware handler.
  */
 function getLazyCors(): ReturnType<typeof createCors> {
   if (!_cors) {
     const origins: (string | RegExp)[] = [`capacitor://localhost`, `capacitor-electron://-`]
     if (process.env.NODE_ENV === 'development' || process.env.NODE_ENV === 'test') {
-      origins.push(/^https?:\/\/localhost(:\d+)?$/)
+      origins.push(/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/)
     }
-    // Only add configured origins when they are actually set
-    if (process.env.APP_ORIGIN) origins.push(process.env.APP_ORIGIN)
-    if (process.env.SITE_ORIGIN) origins.push(process.env.SITE_ORIGIN)
-    if (process.env.APP_URL_SCHEME) origins.push(`${process.env.APP_URL_SCHEME}://-`)
+    const seen = new Set<string>(origins.filter((o): o is string => typeof o === 'string'))
+    for (const raw of [
+      process.env.APP_ORIGIN,
+      process.env.SITE_ORIGIN,
+      process.env.CORS_ORIGIN,
+      process.env.APP_URL,
+    ]) {
+      for (const origin of parseEnvOrigins(raw)) {
+        if (!seen.has(origin)) {
+          seen.add(origin)
+          origins.push(origin)
+        }
+      }
+    }
+    if (process.env.APP_URL_SCHEME) {
+      const custom = `${process.env.APP_URL_SCHEME}://-`
+      if (!seen.has(custom)) origins.push(custom)
+    }
 
     _cors = createCors({
       origin: origins,

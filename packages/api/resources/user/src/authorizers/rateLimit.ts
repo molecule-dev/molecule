@@ -1,12 +1,22 @@
 import { getLogger } from '@molecule/api-bond'
 import { t } from '@molecule/api-i18n'
+import type * as ApiRateLimit from '@molecule/api-rate-limit'
 import type { RateLimitResult } from '@molecule/api-rate-limit'
-import { configure, consume, hasProvider } from '@molecule/api-rate-limit'
 import type { MoleculeRequest, MoleculeRequestHandler } from '@molecule/api-resource'
 
 import { normalizeEmail } from '../utilities/normalizeEmail.js'
 
 const logger = getLogger()
+
+let cachedRateLimitModule: Promise<typeof ApiRateLimit | null> | null = null
+
+/** Load optional `@molecule/api-rate-limit` once when installed. */
+async function getOptionalRateLimit(): Promise<typeof ApiRateLimit | null> {
+  if (!cachedRateLimitModule) {
+    cachedRateLimitModule = import('@molecule/api-rate-limit').catch((_error) => null)
+  }
+  return cachedRateLimitModule
+}
 
 /** Default sliding window for auth endpoints: 15 minutes. */
 const DEFAULT_WINDOW_MS = 15 * 60_000
@@ -103,7 +113,8 @@ export const rateLimit = (options: RateLimitAuthOptions): MoleculeRequestHandler
   const accountFrom = options.accountFrom ?? []
 
   return async (req, res, next) => {
-    if (!hasProvider()) {
+    const rateLimitMod = await getOptionalRateLimit()
+    if (!rateLimitMod || !rateLimitMod.hasProvider()) {
       logger.warn(
         `Rate-limit provider not bonded; auth endpoint "${scope}" is running unthrottled. ` +
           'Wire @molecule/api-rate-limit-memory (or -redis) to enable brute-force protection.',
@@ -114,8 +125,8 @@ export const rateLimit = (options: RateLimitAuthOptions): MoleculeRequestHandler
     try {
       // Each bucket carries its own ceiling: the per-IP bucket is generous (so
       // shared public IPs aren't locked out) while each per-account bucket is
-      // tight (the real brute-force gate). `configure` is applied right before
-      // each `consume` so the bucket-specific limit is in effect for it.
+      // tight (the real brute-force gate). Per-call options keep auth ceilings
+      // isolated without mutating the provider's global config for other routes.
       const buckets: ReadonlyArray<{ key: string; max: number }> = [
         { key: `auth:${scope}:ip:${resolveIp(req)}`, max: ipMax },
         ...[...new Set(accountFrom.map((extract) => extract(req)).filter(Boolean) as string[])].map(
@@ -126,8 +137,7 @@ export const rateLimit = (options: RateLimitAuthOptions): MoleculeRequestHandler
       let tightest: RateLimitResult | undefined
       let limited: RateLimitResult | undefined
       for (const bucket of buckets) {
-        configure({ windowMs, max: bucket.max })
-        const result = await consume(bucket.key)
+        const result = await rateLimitMod.consume(bucket.key, 1, { windowMs, max: bucket.max })
         if (!tightest || result.remaining < tightest.remaining) {
           tightest = result
         }

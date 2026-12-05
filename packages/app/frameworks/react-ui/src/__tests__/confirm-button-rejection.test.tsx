@@ -60,4 +60,40 @@ describe('ConfirmButton with a rejecting onConfirm', () => {
       process.off('unhandledRejection', onUnhandled)
     }
   })
+
+  it('updates aria-label across armed and pending states when aria-label is provided', async () => {
+    let resolveConfirm!: () => void
+    const onConfirm = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          resolveConfirm = resolve
+        }),
+    )
+    const { getByRole } = render(
+      <ConfirmButton
+        label="Delete"
+        confirmLabel="Confirm delete?"
+        pendingLabel="Deleting…"
+        aria-label="Delete Hello World"
+        onConfirm={onConfirm}
+      />,
+    )
+    const button = getByRole('button')
+    expect(button.getAttribute('aria-label')).toBe('Delete Hello World')
+
+    fireEvent.click(button)
+    expect(button.getAttribute('data-state')).toBe('armed')
+    expect(button.getAttribute('aria-label')).toBe('Confirm delete? — Delete Hello World')
+
+    fireEvent.click(button)
+    expect(button.getAttribute('data-state')).toBe('pending')
+    expect(button.getAttribute('aria-label')).toBe('Deleting… — Delete Hello World')
+
+    await act(async () => {
+      resolveConfirm()
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+    expect(button.getAttribute('data-state')).toBe('idle')
+    expect(button.getAttribute('aria-label')).toBe('Delete Hello World')
+  })
 })

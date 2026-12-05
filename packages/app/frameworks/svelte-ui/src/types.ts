@@ -420,6 +420,10 @@ export interface ConfirmButtonProps extends WithElementRef<object, HTMLButtonEle
   confirmLabel?: Snippet | string
   /** Visible label while onConfirm is pending. */
   pendingLabel?: Snippet | string
+  /** Accessible label in the armed state. */
+  confirmAriaLabel?: string
+  /** Accessible label while onConfirm is pending. */
+  pendingAriaLabel?: string
   /** Seconds before the armed state auto-disarms; 0 disables. */
   disarmSeconds?: number
   /** Disable the control entirely. */

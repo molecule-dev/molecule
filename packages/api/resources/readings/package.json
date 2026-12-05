@@ -46,7 +46,6 @@
   },
   "peerDependencies": {
     "@molecule/api-database": "^1.0.1",
-    "@molecule/api-i18n": "^1.0.1",
     "@molecule/api-middleware-validation": "^1.0.1",
     "@molecule/api-resource": "^1.2.0",
     "express": "^5.0.0",

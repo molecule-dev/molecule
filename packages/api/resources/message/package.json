@@ -47,6 +47,12 @@
     "zod": "^4.0.0"
   },
   "peerDependenciesMeta": {
+    "@molecule/api-locales-resource-message": {
+      "optional": true
+    },
+    "@molecule/api-realtime": {
+      "optional": true
+    },
     "@molecule/api-resource": {
       "optional": true
     }

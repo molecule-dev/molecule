@@ -33,6 +33,19 @@ export interface OpenedDatabase {
 }
 
 /**
+ * Apply safe connection defaults so migrations and pools enforce identical SQLite semantics.
+ *
+ * @param db - The opened better-sqlite3 database handle.
+ * @param isPrivate - Whether the database is `:memory:` or private temporary storage.
+ */
+function applyDefaultPragmas(db: Database.Database, isPrivate: boolean): void {
+  if (typeof db.pragma !== 'function') return
+  db.pragma('busy_timeout = 5000')
+  if (!isPrivate) db.pragma('journal_mode = WAL')
+  db.pragma('foreign_keys = ON')
+}
+
+/**
  * Opens the database at `path`, creating a file's parent directory. An in-memory `path` read from
  * `SQLITE_PATH` is one database for the whole process, shared by every caller, until one of them
  * calls `closeDatabase()`; any other path gets its own connection.
@@ -44,7 +57,9 @@ export interface OpenedDatabase {
  */
 export function openDatabase(path: string, fromEnvironment: boolean): OpenedDatabase {
   if (fromEnvironment && isPrivateDatabasePath(path)) {
+    const existed = inMemory !== null
     const db = (inMemory ??= new Database(path))
+    if (!existed) applyDefaultPragmas(db, true)
     return {
       db,
       release: () => {},
@@ -54,11 +69,13 @@ export function openDatabase(path: string, fromEnvironment: boolean): OpenedData
       },
     }
   }
-  if (!isPrivateDatabasePath(path)) {
+  const isPrivate = isPrivateDatabasePath(path)
+  if (!isPrivate) {
     const dir = dirname(path)
     if (!existsSync(dir)) mkdirSync(dir, { recursive: true })
   }
   const db = new Database(path)
+  applyDefaultPragmas(db, isPrivate)
   const close = (): void => {
     db.close()
   }

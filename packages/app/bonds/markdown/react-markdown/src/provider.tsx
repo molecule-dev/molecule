@@ -14,7 +14,6 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import type { Components } from 'react-markdown'
 import Markdown from 'react-markdown'
-import rehypeRaw from 'rehype-raw'
 import remarkGfm from 'remark-gfm'
 
 import { I18nError } from '@molecule/app-i18n'
@@ -150,6 +149,32 @@ function isReactMarkdownComponents(value: Record<string, unknown>): value is Com
 }
 
 /**
+ * rehype plugin used only when `sanitize: false` in `renderMarkdown()`: replaces
+ * HAST `raw` HTML nodes with unique sentinel text nodes so `renderToStaticMarkup`
+ * passes trusted raw HTML through untouched without depending on `rehype-raw` /
+ * `parse5`.
+ *
+ * @param rawSlots - Array collecting raw HTML fragments in traversal order.
+ * @param sentinel - Unique token prefix not present in the source markdown.
+ * @returns A rehype transformer.
+ */
+function rehypePreserveRawHtml(rawSlots: string[], sentinel: string): (tree: TreeNode) => void {
+  const walk = (node: TreeNode): void => {
+    if (!Array.isArray(node.children)) return
+    for (let i = 0; i < node.children.length; i++) {
+      const child = node.children[i]
+      if (child.type === 'raw' && typeof child.value === 'string') {
+        const index = rawSlots.push(child.value) - 1
+        node.children[i] = { type: 'text', value: `${sentinel}${index}${sentinel}` }
+      } else {
+        walk(child)
+      }
+    }
+  }
+  return (tree) => walk(tree)
+}
+
+/**
  * Renders markdown to a sanitized HTML string via react-markdown + remark-gfm,
  * honoring both the provider config defaults and the per-call options.
  *
@@ -196,11 +221,16 @@ function renderMarkdown(
   const slug = createHeadingSlugger()
   const footnoteLabel = footnoteSectionLabel()
 
-  // Order: this bond's own steps, then `rehype-raw` (only for trusted content,
-  // `sanitize: false`), then a config's own steps. Raw HTML therefore becomes
-  // elements only after this bond's steps have run, so it gets none of them —
-  // no heading id or `toc` entry, no `elementAttributes`, no URL filtering —
-  // exactly as the marked provider passes raw HTML through untouched.
+  // Order: this bond's own steps, then raw HTML passthrough (only for trusted
+  // content, `sanitize: false`), then a config's own steps. Raw HTML therefore
+  // passes through only after this bond's steps have run, so it gets none of
+  // them — no heading id or `toc` entry, no `elementAttributes`, no URL
+  // filtering — matching the marked provider without pulling in `rehype-raw`.
+  const rawSlots: string[] = []
+  let sentinel = '__MOL_RAW_HTML_'
+  while (markdown.includes(sentinel)) sentinel += '_'
+  sentinel += '__'
+
   const rehypePlugins: MarkdownPluginList = [
     () => rehypeNormalizeTaskLists(),
     () => rehypeNormalizeFootnotes(footnoteLabel),
@@ -209,7 +239,7 @@ function renderMarkdown(
     () => rehypeElementAttributes(elementAttributes),
   ]
   if (!sanitize) {
-    rehypePlugins.push(rehypeRaw)
+    rehypePlugins.push(() => rehypePreserveRawHtml(rawSlots, sentinel))
   }
   if (config.rehypePlugins) {
     rehypePlugins.push(...config.rehypePlugins)
@@ -236,7 +266,14 @@ function renderMarkdown(
     </Markdown>,
   )
 
-  const html = rendered.replace(PRELOAD_LINK_REGEX, '')
+  let html = rendered.replace(PRELOAD_LINK_REGEX, '')
+  if (rawSlots.length > 0) {
+    const escapedSentinel = sentinel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    html = html.replace(
+      new RegExp(`${escapedSentinel}(\\d+)${escapedSentinel}`, 'g'),
+      (_, idx: string) => rawSlots[Number(idx)] ?? '',
+    )
+  }
 
   return {
     html,
@@ -266,3 +303,60 @@ export function createProvider(config: ReactMarkdownConfig = {}): MarkdownProvid
 
 /** Default react-markdown provider instance (GFM + URL sanitization on). */
 export const provider: MarkdownProvider = createProvider()
+
+/** Props for {@link MarkdownContent}, a safe React component that renders Markdown without `dangerouslySetInnerHTML`. */
+export interface MarkdownContentProps {
+  /** Raw Markdown source to render safely as React elements. */
+  markdown: string
+  /** Optional container class name. */
+  className?: string
+  /** Enable GitHub Flavored Markdown (tables, task lists, strikethrough). Defaults to `true`. */
+  gfm?: boolean
+  /** Convert soft line breaks into `<br>`. Defaults to `false`. */
+  breaks?: boolean
+  /** Target attribute for rendered links (`_blank` adds `rel="noopener noreferrer"`). Defaults to `'_self'`. */
+  linkTarget?: '_blank' | '_self'
+}
+
+/**
+ * Renders Markdown directly to safe React elements via `react-markdown` + `remark-gfm`
+ * with strict URL sanitization and zero raw HTML execution (`rehype-raw` is never used).
+ *
+ * Prefer `<MarkdownContent markdown={body} />` in React apps over `render()` + `dangerouslySetInnerHTML`.
+ *
+ * @param props - Component props.
+ * @returns A React element rendering the sanitized Markdown tree.
+ */
+export function MarkdownContent({
+  markdown,
+  className,
+  gfm = true,
+  breaks = false,
+  linkTarget = '_self',
+}: MarkdownContentProps): React.JSX.Element {
+  const remarkPlugins: MarkdownPluginList = []
+  if (gfm) {
+    remarkPlugins.push(remarkGfm)
+  }
+  if (breaks) {
+    remarkPlugins.push(remarkHardBreaks)
+  }
+  const components = buildComponents(linkTarget, undefined, undefined)
+  const resolvedClassName =
+    className === undefined
+      ? 'prose dark:prose-invert max-w-none'
+      : /\bprose\b/.test(className) && !/\bdark:prose-invert\b/.test(className)
+        ? `${className} dark:prose-invert`
+        : className
+  return (
+    <div className={resolvedClassName}>
+      <Markdown
+        remarkPlugins={remarkPlugins}
+        urlTransform={createUrlTransform(true)}
+        components={components}
+      >
+        {markdown}
+      </Markdown>
+    </div>
+  )
+}

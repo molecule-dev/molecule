@@ -47,6 +47,10 @@ export interface ConfirmButtonProps extends Omit<
    * Defaults to a localized "Working…".
    */
   pendingLabel?: JSX.Element
+  /** Accessible label in the armed state. */
+  confirmAriaLabel?: string
+  /** Accessible label while {@link ConfirmButtonProps.onConfirm} is pending. */
+  pendingAriaLabel?: string
   /**
    * Seconds before the armed state auto-disarms back to idle. `0` disables
    * auto-disarm.
@@ -71,6 +75,9 @@ export const ConfirmButton: Component<WithRef<ConfirmButtonProps, HTMLButtonElem
     'label',
     'confirmLabel',
     'pendingLabel',
+    'confirmAriaLabel',
+    'pendingAriaLabel',
+    'aria-label',
     'disarmSeconds',
     'disabled',
     'testId',
@@ -143,12 +150,36 @@ export const ConfirmButton: Component<WithRef<ConfirmButtonProps, HTMLButtonElem
     }
   }
 
+  const defaultConfirmText = (): string =>
+    t('confirmButton.confirm', {}, { defaultValue: 'Confirm?' })
+  const defaultPendingText = (): string =>
+    t('confirmButton.pending', {}, { defaultValue: 'Working…' })
+
   const visibleLabel = (): JSX.Element =>
     phase() === 'pending'
-      ? (local.pendingLabel ?? t('confirmButton.pending', {}, { defaultValue: 'Working…' }))
+      ? (local.pendingLabel ?? defaultPendingText())
       : phase() === 'armed'
-        ? (local.confirmLabel ?? t('confirmButton.confirm', {}, { defaultValue: 'Confirm?' }))
+        ? (local.confirmLabel ?? defaultConfirmText())
         : local.label
+
+  const effectiveAriaLabel = (): string | undefined => {
+    const idleLabel = local['aria-label']
+    if (phase() === 'pending') {
+      if (local.pendingAriaLabel !== undefined) return local.pendingAriaLabel
+      if (!idleLabel) return undefined
+      const prefix =
+        typeof local.pendingLabel === 'string' ? local.pendingLabel : defaultPendingText()
+      return `${prefix} — ${idleLabel}`
+    }
+    if (phase() === 'armed') {
+      if (local.confirmAriaLabel !== undefined) return local.confirmAriaLabel
+      if (!idleLabel) return undefined
+      const prefix =
+        typeof local.confirmLabel === 'string' ? local.confirmLabel : defaultConfirmText()
+      return `${prefix} — ${idleLabel}`
+    }
+    return idleLabel
+  }
 
   return (
     <button
@@ -160,6 +191,7 @@ export const ConfirmButton: Component<WithRef<ConfirmButtonProps, HTMLButtonElem
       onClick={() => void handleClick()}
       disabled={local.disabled || phase() === 'pending'}
       aria-live="polite"
+      aria-label={effectiveAriaLabel()}
       data-state={phase()}
       data-testid={local.testId}
       class={cm.cn(

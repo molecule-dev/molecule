@@ -68,6 +68,8 @@ describe('CORS origin list configuration', () => {
     // Reset relevant env vars to a clean state
     delete process.env.APP_ORIGIN
     delete process.env.SITE_ORIGIN
+    delete process.env.CORS_ORIGIN
+    delete process.env.APP_URL
     delete process.env.APP_URL_SCHEME
   })
 
@@ -259,10 +261,31 @@ describe('CORS origin list configuration', () => {
       process.env.NODE_ENV = 'production'
       delete process.env.APP_ORIGIN
       delete process.env.SITE_ORIGIN
+      delete process.env.CORS_ORIGIN
+      delete process.env.APP_URL
       delete process.env.APP_URL_SCHEME
       const origins = await getOrigins()
 
       expect(origins).toEqual(['capacitor://localhost', 'capacitor-electron://-'])
+    })
+
+    it('supports comma-separated CORS_ORIGIN and APP_URL with trailing-slash normalization', async () => {
+      process.env.NODE_ENV = 'production'
+      process.env.CORS_ORIGIN = 'https://a.example.com/, https://b.example.com/app'
+      process.env.APP_URL = 'https://a.example.com/'
+      const origins = await getOrigins()
+
+      expect(origins).toContain('https://a.example.com')
+      expect(origins).toContain('https://b.example.com')
+      expect(origins.filter((o) => o === 'https://a.example.com')).toHaveLength(1)
+    })
+
+    it('matches 127.0.0.1 alongside localhost in development mode', async () => {
+      process.env.NODE_ENV = 'development'
+      const origins = await getOrigins()
+      const localRegex = origins.find((o): o is RegExp => o instanceof RegExp)
+      expect(localRegex?.test('http://127.0.0.1:5173')).toBe(true)
+      expect(localRegex?.test('http://localhost:5173')).toBe(true)
     })
   })
 })

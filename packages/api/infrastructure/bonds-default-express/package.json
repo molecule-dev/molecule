@@ -18,6 +18,14 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./billing": {
+      "types": "./dist/billing.d.ts",
+      "import": "./dist/billing.js"
+    },
+    "./resources": {
+      "types": "./dist/resources.d.ts",
+      "import": "./dist/resources.js"
     }
   },
   "files": [
@@ -395,6 +403,24 @@
       "optional": true
     },
     "@molecule/api-payments-capture": {
+      "optional": true
+    },
+    "@molecule/api-cache-memory": {
+      "optional": true
+    },
+    "@molecule/api-geolocation-nominatim": {
+      "optional": true
+    },
+    "@molecule/api-push-capture": {
+      "optional": true
+    },
+    "@molecule/api-queue": {
+      "optional": true
+    },
+    "@molecule/api-queue-memory": {
+      "optional": true
+    },
+    "@molecule/api-server-default-express": {
       "optional": true
     }
   }

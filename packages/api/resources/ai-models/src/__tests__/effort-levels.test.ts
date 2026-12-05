@@ -100,9 +100,9 @@ describe('supportedEffortLevels catalog data', () => {
       expect(model.supportsThinking, model.id).toBe(true)
       expect(model.thinkingConfigurable, model.id).toBe(true)
     }
-    // DeepSeek offers an explicit off switch while defaulting to low.
+    // DeepSeek offers an explicit off switch while defaulting to high.
     const flash = MODELS.find((m) => m.id === 'deepseek-flash')
     expect(flash?.supportedEffortLevels).toEqual(['off', 'low', 'high', 'max'])
-    expect(flash?.defaultEffortLevel).toBe('low')
+    expect(flash?.defaultEffortLevel).toBe('high')
   })
 })

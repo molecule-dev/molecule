@@ -9,7 +9,18 @@
  * (tables, strikethrough, task lists, autolinks, footnotes) via `remark-gfm`.
  *
  * @example
+ * ```tsx
+ * // In React components, prefer <MarkdownContent /> (safe React elements, zero dangerouslySetInnerHTML):
+ * import { MarkdownContent } from '@molecule/app-markdown-react-markdown'
+ *
+ * export function ArticleBody({ body }: { body: string }) {
+ *   return <MarkdownContent markdown={body} />
+ * }
+ * ```
+ *
+ * @example
  * ```typescript
+ * // Or use the string-returning provider contract via @molecule/app-markdown:
  * import { provider } from '@molecule/app-markdown-react-markdown'
  * import { requireProvider, setProvider } from '@molecule/app-markdown'
  *
@@ -37,7 +48,7 @@
  *   `vbscript:` one on a markdown link or image, which no provider ever emits.
  * - **Raw HTML.** With `sanitize` on (the default) raw HTML in the source
  *   (`<script>`, `<b>`, an `onerror` attribute) is escaped to inert text. With
- *   `sanitize: false` it renders as elements via `rehype-raw` — trusted,
+ *   `sanitize: false` it passes through untouched — trusted,
  *   app-authored markup that gets none of this bond's shaping: a raw heading
  *   gets no id and no `toc` entry, a raw element gets no `elementAttributes`,
  *   and a raw URL is kept as written.

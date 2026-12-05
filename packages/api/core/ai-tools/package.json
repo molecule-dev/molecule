@@ -47,8 +47,5 @@
   "bugs": "https://github.com/molecule-dev/molecule/issues",
   "publishConfig": {
     "access": "public"
-  },
-  "dependencies": {
-    "typescript": "6.0.3"
   }
 }

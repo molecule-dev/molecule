@@ -92,30 +92,28 @@ const passed = (next: ReturnType<typeof vi.fn>): boolean =>
 
 /**
  * Installs a fake fixed-window provider that actually counts per key and honors
- * the per-bucket ceiling set via `configure()` immediately before each
- * `consume()` — so the test exercises the real per-IP vs per-account limit
- * split rather than a single canned response.
+ * the per-bucket ceiling passed directly to `consume(key, cost, { windowMs, max })`
+ * without mutating global `configure()` — so the test exercises the real per-IP vs
+ * per-account limit split and verifies global config is never clobbered.
  */
 const installFakeProvider = (): Map<string, number> => {
   const counts = new Map<string, number>()
-  let currentMax = 0
   mockHasProvider.mockReturnValue(true)
-  mockConfigure.mockImplementation((opts: { max: number }) => {
-    currentMax = opts.max
-  })
-  mockConsume.mockImplementation(async (key: string) => {
-    const max = currentMax
-    const used = (counts.get(key) ?? 0) + 1
-    counts.set(key, used)
-    const allowed = used <= max
-    return {
-      allowed,
-      remaining: Math.max(0, max - used),
-      total: max,
-      resetAt: new Date('2026-01-01T00:15:00Z'),
-      ...(allowed ? {} : { retryAfter: 42 }),
-    }
-  })
+  mockConsume.mockImplementation(
+    async (key: string, cost = 1, options?: { windowMs?: number; max?: number }) => {
+      const max = options?.max ?? 100
+      const used = (counts.get(key) ?? 0) + cost
+      counts.set(key, used)
+      const allowed = used <= max
+      return {
+        allowed,
+        remaining: Math.max(0, max - used),
+        total: max,
+        resetAt: new Date('2026-01-01T00:15:00Z'),
+        ...(allowed ? {} : { retryAfter: 42 }),
+      }
+    },
+  )
   return counts
 }
 
@@ -240,5 +238,25 @@ describe('rateLimit authorizer (default auth brute-force protection)', () => {
     expect(passed(next)).toBe(true)
     expect(res.status).not.toHaveBeenCalled()
     expect(mockError).toHaveBeenCalledOnce()
+  })
+
+  it('never mutates global configure() when enforcing per-bucket auth limits', async () => {
+    installFakeProvider()
+    const handler = rateLimit({ scope: 'auth', accountFrom: [loginAccountKey] })
+    await run(handler, {
+      ip: '203.0.113.11',
+      body: { email: 'alice@example.com', password: 'secret' },
+    })
+    expect(mockConfigure).not.toHaveBeenCalled()
+    expect(mockConsume).toHaveBeenCalledWith(
+      'auth:auth:ip:203.0.113.11',
+      1,
+      expect.objectContaining({ max: 60 }),
+    )
+    expect(mockConsume).toHaveBeenCalledWith(
+      'auth:auth:acct:alice@example.com',
+      1,
+      expect.objectContaining({ max: 10 }),
+    )
   })
 })

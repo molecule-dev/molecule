@@ -2,14 +2,14 @@ import '@molecule/app-framework-conformance/ui/setup'
 import { describe, expect, it } from 'vitest'
 
 import * as panel from '../index.js'
+import * as notifications from '../notifications.js'
 
 describe('@molecule/app-settings-panel-svelte', () => {
-  it('exports container + 7 section sub-components', () => {
+  it('exports container + core section sub-components without push exports on the root entry', () => {
     const expected = [
       'SettingsContainer',
       'AccountSection',
       'AuthSection',
-      'NotificationsSection',
       'BillingSection',
       'DevicesSection',
       'ThisDeviceSection',
@@ -18,14 +18,17 @@ describe('@molecule/app-settings-panel-svelte', () => {
     for (const name of expected) {
       expect(typeof (panel as Record<string, unknown>)[name], name).toBe('function')
     }
+    expect(panel).not.toHaveProperty('NotificationsSection')
+    expect(panel).not.toHaveProperty('enablePushOnCurrentDevice')
   })
 
   it('exports useSettingsPanelContext for sections that need onClose', () => {
     expect(typeof panel.useSettingsPanelContext).toBe('function')
   })
 
-  it('exports the SettingsPanelContext and the shared push helpers', () => {
+  it('exports SettingsPanelContext on root and push notification exports on ./notifications', () => {
     expect(panel.SettingsPanelContext).toBeDefined()
+    expect(typeof notifications.NotificationsSection).toBe('function')
     for (const name of [
       'disablePushOnCurrentDevice',
       'enablePushOnCurrentDevice',
@@ -33,7 +36,7 @@ describe('@molecule/app-settings-panel-svelte', () => {
       'readCurrentDevicePushEnabled',
       'subscriptionFromToken',
     ]) {
-      expect(panel, name).toHaveProperty(name, expect.any(Function))
+      expect(notifications, name).toHaveProperty(name, expect.any(Function))
     }
   })
 })

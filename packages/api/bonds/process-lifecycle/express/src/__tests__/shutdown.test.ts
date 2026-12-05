@@ -1,10 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { bond, unbond } from '@molecule/api-bond'
 import type { ProcessLifecycleProvider } from '@molecule/api-process-lifecycle'
 
 import {
   checkHealthcheckConsistency,
   installGracefulShutdown,
+  readLifecycleNumber,
   resolveFlipWaitMs,
   resolveHealthcheckDeclaration,
 } from '../index.js'
@@ -80,6 +82,17 @@ describe('health-check consistency', () => {
         flipWaitMs: 13_000,
       }),
     ).toBeNull()
+  })
+
+  it('reads numeric lifecycle settings from a bonded config provider without importing api-config', () => {
+    bond('config', {
+      get: (key: string) => (key === 'SHUTDOWN_TIMEOUT_MS' ? '12345' : undefined),
+    })
+    try {
+      expect(readLifecycleNumber('SHUTDOWN_TIMEOUT_MS')).toBe(12345)
+    } finally {
+      unbond('config')
+    }
   })
 })
 

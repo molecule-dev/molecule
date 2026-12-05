@@ -9,10 +9,15 @@
  * @module
  */
 
-import { getNumber, hasProvider as hasConfigProvider } from '@molecule/api-config'
+import { get as getBond } from '@molecule/api-bond'
 import type { ProcessLifecycleProvider } from '@molecule/api-process-lifecycle'
 
 import type { GracefulShutdownHandle, GracefulShutdownOptions, LifecycleLogger } from './types.js'
+
+/** Minimal shape of a bonded `@molecule/api-config` provider, read without coupling to it. */
+interface BondedConfigProvider {
+  get<T = string>(key: string): T | undefined
+}
 
 /** Default logger used when the caller passes none. */
 const consoleLogger: LifecycleLogger = {
@@ -49,9 +54,13 @@ export function resolveLifecycleNumber(key: string, fallback: number): number {
  */
 export function readLifecycleNumber(key: string): number | undefined {
   try {
-    if (hasConfigProvider()) {
-      const configured = getNumber(key)
-      if (configured !== undefined && Number.isFinite(configured)) return configured
+    const configProvider = getBond<BondedConfigProvider>('config')
+    if (configProvider) {
+      const value = configProvider.get<string | number>(key)
+      if (value !== undefined && String(value).trim() !== '') {
+        const configured = Number(value)
+        if (Number.isFinite(configured)) return configured
+      }
     }
   } catch (_error) {
     // A provider that cannot answer this key is not a shutdown failure — fall

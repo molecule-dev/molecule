@@ -18,7 +18,24 @@
  * @module
  */
 
-import type { PickedFile } from '@molecule/app-filesystem'
+/** A file chosen from the user's device. Structurally compatible with `@molecule/app-filesystem`'s `PickedFile`. */
+export interface PickedFile {
+  /** Display name of the original file. */
+  readonly name: string
+  /** File size in bytes. */
+  readonly size: number
+  /** MIME type, or an empty string when unknown. */
+  readonly type: string
+  /** Reads the original bytes. */
+  arrayBuffer(): Promise<ArrayBuffer>
+  /**
+   * Appends the original file to a multipart request.
+   *
+   * @param form - The form data to add the file to.
+   * @param field - The multipart field name.
+   */
+  appendTo(form: FormData, field: string): void
+}
 
 import type { KitFieldChangeEvent } from './field-change.js'
 import type {

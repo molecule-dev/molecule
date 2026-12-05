@@ -56,6 +56,12 @@ export interface RateLimitResult {
 }
 
 /**
+ * Per-call limit overrides for {@link RateLimitProvider.consume}, applied only
+ * to the single bucket consumption without mutating the provider's global config.
+ */
+export type RateLimitConsumeOptions = Partial<Pick<RateLimitOptions, 'windowMs' | 'max'>>
+
+/**
  * Rate limit provider interface.
  *
  * All rate limit providers must implement this interface.
@@ -75,9 +81,10 @@ export interface RateLimitProvider {
    *
    * @param key - Unique identifier for the rate limit bucket.
    * @param cost - Number of tokens to consume (defaults to 1).
+   * @param options - Optional per-call `windowMs`/`max` overrides (never mutates global config).
    * @returns The updated rate limit state after consumption.
    */
-  consume(key: string, cost?: number): Promise<RateLimitResult>
+  consume(key: string, cost?: number, options?: RateLimitConsumeOptions): Promise<RateLimitResult>
 
   /**
    * Resets the rate limit state for a given key.

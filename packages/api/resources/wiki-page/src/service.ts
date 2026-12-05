@@ -20,7 +20,19 @@ import {
   type WhereCondition,
   withTransaction,
 } from '@molecule/api-database'
-import { hasProvider as hasSearch, index as indexDoc } from '@molecule/api-search'
+import type * as ApiSearch from '@molecule/api-search'
+
+let cachedSearchModule: Promise<typeof ApiSearch | null> | null = null
+
+/** Load optional `@molecule/api-search` once when installed and bonded. */
+async function getOptionalSearch(): Promise<typeof ApiSearch | null> {
+  if (!cachedSearchModule) {
+    cachedSearchModule = import('@molecule/api-search').catch((_error) => null)
+  }
+  const mod = await cachedSearchModule
+  if (!mod || !mod.hasProvider()) return null
+  return mod
+}
 
 import type { WikiPageBreadcrumb, WikiPageRow, WikiSpaceRow } from './types.js'
 
@@ -156,9 +168,10 @@ export async function getBreadcrumbs(pageId: string, maxDepth = 10): Promise<Wik
 
 /** Index a wiki page into the search bond if a search provider is active. */
 async function indexPage(page: WikiPageRow): Promise<void> {
-  if (!hasSearch()) return
+  const search = await getOptionalSearch()
+  if (!search) return
   try {
-    await indexDoc('wiki_pages', page.id, {
+    await search.index('wiki_pages', page.id, {
       title: page.title,
       body: page.body,
       space_id: page.space_id,

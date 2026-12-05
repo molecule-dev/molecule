@@ -117,9 +117,20 @@ assertBuiltFromSource(
   dirname(fileURLToPath(import.meta.url)),
 )
 
-/** Each React feature package, by name. */
+/** Each React feature package (plus any declared conformance subpaths), by name. */
 const MODULES: Record<string, Record<string, unknown>> = Object.fromEntries(
-  await Promise.all(Object.keys(featureCases).map(async (name) => [name, await import(name)])),
+  await Promise.all(
+    Object.entries(featureCases).map(async ([name, feature]) => {
+      const rootMod = (await import(name)) as Record<string, unknown>
+      const subMods = await Promise.all(
+        (feature.subpaths ?? []).map(
+          (sub) =>
+            import(`${name}/${sub.replace(/^\.\//, '')}`) as Promise<Record<string, unknown>>,
+        ),
+      )
+      return [name, Object.assign({}, rootMod, ...subMods)]
+    }),
+  ),
 )
 
 /** Each React feature package's parts module (`dist/parts.js`), for features whose cases list parts. */

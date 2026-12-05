@@ -10,7 +10,12 @@
 import { bond, expectBond, isBonded, require as bondRequire } from '@molecule/api-bond'
 import { t } from '@molecule/api-i18n'
 
-import type { RateLimitOptions, RateLimitProvider, RateLimitResult } from './types.js'
+import type {
+  RateLimitConsumeOptions,
+  RateLimitOptions,
+  RateLimitProvider,
+  RateLimitResult,
+} from './types.js'
 
 const BOND_TYPE = 'rate-limit'
 expectBond(BOND_TYPE)
@@ -71,11 +76,18 @@ export const check = async (key: string): Promise<RateLimitResult> => {
  *
  * @param key - Unique identifier for the rate limit bucket.
  * @param cost - Number of tokens to consume (defaults to 1).
+ * @param options - Optional per-call `windowMs`/`max` overrides (never mutates global config).
  * @returns The updated rate limit state after consumption.
  * @throws {Error} If no rate-limit provider has been bonded.
  */
-export const consume = async (key: string, cost?: number): Promise<RateLimitResult> => {
-  return getProvider().consume(key, cost)
+export const consume = async (
+  key: string,
+  cost?: number,
+  options?: RateLimitConsumeOptions,
+): Promise<RateLimitResult> => {
+  return options !== undefined
+    ? getProvider().consume(key, cost, options)
+    : getProvider().consume(key, cost)
 }
 
 /**

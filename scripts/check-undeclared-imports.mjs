@@ -337,6 +337,15 @@ const optionalBindingFeatures = {
   },
 }
 
+/** Optional push-notifications entry on each framework's settings panel package. */
+const optionalSettingsPanelNotifications = {
+  '@molecule/app-push': {
+    files: ['src/notifications.ts'],
+    reason:
+      'Applications opting into push notifications import the settings panel’s ./notifications entry.',
+  },
+}
+
 /**
  * Optional peers a package may load from named files only, by package name and peer. Each file is
  * an entry of its own (an `exports` subpath or condition) that only a consumer who has the peer loads. The
@@ -350,6 +359,11 @@ export const OPTIONAL_PEER_ENTRY_FILES = {
   '@molecule/app-solid': optionalBindingFeatures,
   '@molecule/app-svelte': optionalBindingFeatures,
   '@molecule/app-angular': optionalBindingFeatures,
+  '@molecule/app-settings-panel-react': optionalSettingsPanelNotifications,
+  '@molecule/app-settings-panel-vue': optionalSettingsPanelNotifications,
+  '@molecule/app-settings-panel-svelte': optionalSettingsPanelNotifications,
+  '@molecule/app-settings-panel-solid': optionalSettingsPanelNotifications,
+  '@molecule/app-settings-panel-angular': optionalSettingsPanelNotifications,
   '@molecule/app-http': {
     expo: {
       condition: 'react-native',

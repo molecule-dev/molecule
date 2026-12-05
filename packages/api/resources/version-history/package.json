@@ -46,6 +46,9 @@
     "zod": "^4.0.0"
   },
   "peerDependenciesMeta": {
+    "@molecule/api-locales-resource-version-history": {
+      "optional": true
+    },
     "@molecule/api-resource": {
       "optional": true
     }

@@ -22,12 +22,14 @@ import * as Binding from '@molecule/app-svelte'
 import * as UI from '@molecule/app-ui-svelte'
 
 import * as Feature from '../index.js'
+import * as Notifications from '../notifications.js'
 import knownGaps from './conformance/known-gaps.json' with { type: 'json' }
 
-const adapter = createSvelteAdapter({ exports: { ...UI, ...Feature }, binding: Binding })
+const Surface = { ...Feature, ...Notifications }
+const adapter = createSvelteAdapter({ exports: { ...UI, ...Surface }, binding: Binding })
 
 runFeatureConformance('@molecule/app-settings-panel-react', adapter, {
-  module: Feature,
+  module: Surface,
   cases: settingsPanelFeature,
   knownGaps: knownGaps as UIKnownGaps,
   sharedModules: { '@molecule/app-push': Push },

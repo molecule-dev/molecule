@@ -194,17 +194,33 @@ async function usingConnection(
 }
 
 /**
+ * Options for {@link createMigrator}.
+ */
+export interface MysqlMigratorOptions {
+  /**
+   * Ledger namespace prefixed onto recorded filenames (e.g. `'__setup__'`) so
+   * separate migration directories with matching filenames do not collide.
+   */
+  namespace?: string
+}
+
+/**
  * Returns a `runMigrations()` bound to a migrations directory.
  *
  * @param migrationsDir - Absolute path to the directory of ordered `*.sql`
  *   migration files. Resolve via
  *   `join(new URL('.', import.meta.url).pathname, '../../migrations')` from the
  *   app's `scripts/migrate.ts`.
+ * @param options - Optional ledger namespace settings.
  * @returns A no-arg `runMigrations()` that creates the database (if missing) and
  *   applies every migration file in lexical order using a multi-statement
  *   connection.
  */
-export function createMigrator(migrationsDir: string): () => Promise<void> {
+export function createMigrator(
+  migrationsDir: string,
+  options?: MysqlMigratorOptions,
+): () => Promise<void> {
+  const namespace = options?.namespace
   return async function runMigrations(): Promise<void> {
     const config = deriveConfig()
 
@@ -265,9 +281,10 @@ export function createMigrator(migrationsDir: string): () => Promise<void> {
         let skipped = 0
 
         for (const file of sqlFiles) {
+          const key = namespace ? `${namespace}/${file}` : file
           // A recorded file never runs again: a DROP or a backfill in it would repeat on
           // every boot (X1 flash-m39).
-          if (applied.has(file)) {
+          if (applied.has(key)) {
             skipped++
             continue
           }
@@ -294,14 +311,14 @@ export function createMigrator(migrationsDir: string): () => Promise<void> {
                 if (!isIdempotencyError(err)) throw err
               }
             }
-            await record(connection, file).catch(onFailure('migrate'))
+            await record(connection, key).catch(onFailure('migrate'))
             console.log(`✓ ${file}`)
           } catch (err) {
             const msg = err instanceof Error ? err.message : String(err)
             if (isIdempotencyError(err)) {
               if (adopting) {
                 // Ran on an earlier boot, before this database kept a record.
-                await record(connection, file).catch(onFailure('migrate'))
+                await record(connection, key).catch(onFailure('migrate'))
                 console.warn(`⚠ ${file}: ${msg} (applied before; now recorded)`)
               } else {
                 // A multi-statement query stops at the failing statement. Not recorded,

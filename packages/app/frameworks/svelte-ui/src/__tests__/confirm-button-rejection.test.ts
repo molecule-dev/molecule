@@ -74,4 +74,44 @@ describe('ConfirmButton with a rejecting onConfirm', () => {
       process.off('unhandledRejection', onUnhandled)
     }
   })
+
+  it('updates aria-label across armed and pending states when aria-label is provided', async () => {
+    let resolveConfirm!: () => void
+    const onConfirm = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          resolveConfirm = resolve
+        }),
+    )
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    hosts.push(host)
+    mounted.push(
+      mount(ConfirmButton, {
+        target: host,
+        props: {
+          label: 'Delete',
+          confirmLabel: 'Confirm delete?',
+          pendingLabel: 'Deleting…',
+          'aria-label': 'Delete Hello World',
+          onConfirm,
+        },
+      }),
+    )
+    const button = host.querySelector('button') as HTMLButtonElement
+    expect(button.getAttribute('aria-label')).toBe('Delete Hello World')
+
+    flushSync(() => button.click())
+    expect(button.getAttribute('data-state')).toBe('armed')
+    expect(button.getAttribute('aria-label')).toBe('Confirm delete? — Delete Hello World')
+
+    flushSync(() => button.click())
+    expect(button.getAttribute('data-state')).toBe('pending')
+    expect(button.getAttribute('aria-label')).toBe('Deleting… — Delete Hello World')
+
+    resolveConfirm()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(button.getAttribute('data-state')).toBe('idle')
+    expect(button.getAttribute('aria-label')).toBe('Delete Hello World')
+  })
 })

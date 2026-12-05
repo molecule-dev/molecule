@@ -6,7 +6,19 @@
  */
 
 import { create, deleteById, findById, findMany, updateById } from '@molecule/api-database'
-import { decrypt, encrypt, hasProvider as hasEncryption } from '@molecule/api-encryption'
+import type * as ApiEncryption from '@molecule/api-encryption'
+
+let cachedEncryptionModule: Promise<typeof ApiEncryption | null> | null = null
+
+/** Load optional `@molecule/api-encryption` once when installed and bonded. */
+async function getOptionalEncryption(): Promise<typeof ApiEncryption | null> {
+  if (!cachedEncryptionModule) {
+    cachedEncryptionModule = import('@molecule/api-encryption').catch((_error) => null)
+  }
+  const mod = await cachedEncryptionModule
+  if (!mod || !mod.hasProvider()) return null
+  return mod
+}
 
 import {
   type JournalEntryRow,
@@ -51,11 +63,14 @@ function previewText(body: string): string {
 
 /** Decrypt the entry body if encryption is bonded; otherwise return plaintext. */
 export async function decryptIfNeeded(row: JournalEntryRow): Promise<string> {
-  if (row.body_encrypted && hasEncryption()) {
-    try {
-      return await decrypt(row.body_encrypted, row.user_id)
-    } catch (_error) {
-      // Decryption failed — fall back to the plaintext column so the entry remains readable
+  if (row.body_encrypted) {
+    const encryption = await getOptionalEncryption()
+    if (encryption) {
+      try {
+        return await encryption.decrypt(row.body_encrypted, row.user_id)
+      } catch (_error) {
+        // Decryption failed — fall back to the plaintext column so the entry remains readable
+      }
     }
   }
   return row.body ?? ''
@@ -168,8 +183,9 @@ export async function createEntryForOwner(
   const wordCount = input.body.split(/\s+/).filter(Boolean).length
 
   let bodyEncrypted: string | null = null
-  if (hasEncryption()) {
-    bodyEncrypted = await encrypt(input.body, userId)
+  const encryption = await getOptionalEncryption()
+  if (encryption) {
+    bodyEncrypted = await encryption.encrypt(input.body, userId)
   }
 
   const result = await create<JournalEntryRow>(TABLE, {
@@ -220,7 +236,8 @@ export async function updateEntryForOwner(
   if (input.body !== undefined) {
     patch.body = input.body
     patch.word_count = input.body.split(/\s+/).filter(Boolean).length
-    if (hasEncryption()) patch.body_encrypted = await encrypt(input.body, userId)
+    const encryption = await getOptionalEncryption()
+    if (encryption) patch.body_encrypted = await encryption.encrypt(input.body, userId)
   }
   if (input.tags !== undefined) patch.tags = JSON.stringify(input.tags)
   if (input.mood) {
