@@ -17,6 +17,7 @@ from molecule_api.bonds.native_http import (
     sanitize_request,
 )
 from molecule_api.http_client import HttpError, HttpRequest
+from molecule_api.secrets import SecretDefinition
 
 RELAY_URL_ENV = "MOLECULE_EGRESS_RELAY_URL"
 RELAY_CREDENTIAL_ENV = "MOLECULE_EGRESS_CREDENTIAL"
@@ -104,6 +105,19 @@ def _refusal(
 
 class RelayHttp(FetchHttp):
     """Send HTTP requests through a configured Molecule relay."""
+
+    secret_definitions = (
+        SecretDefinition(
+            RELAY_URL_ENV,
+            "Molecule egress relay endpoint for outbound HTTP from a sandbox.",
+            help_url="https://www.molecule.dev/packages/api-http-relay",
+        ),
+        SecretDefinition(
+            RELAY_CREDENTIAL_ENV,
+            "Project egress credential used by the relay to apply the project's egress policy.",
+            help_url="https://www.molecule.dev/packages/api-http-relay",
+        ),
+    )
 
     def __init__(
         self,

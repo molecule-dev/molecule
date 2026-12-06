@@ -1799,6 +1799,50 @@
       }
     ]
   },
+  "@molecule/api-secrets": {
+    "status": "verified",
+    "implementation": ["python/src/molecule_api/secrets.py"],
+    "checks": [
+      {
+        "path": "python/tests/test_secrets.py",
+        "case": "registry isolation, environment fallback, validation with masked values, configuration reports, and actionable 503 errors",
+        "mode": "contract"
+      }
+    ]
+  },
+  "@molecule/api-secrets-env": {
+    "status": "verified",
+    "implementation": ["python/src/molecule_api/bonds/env_secrets.py"],
+    "checks": [
+      {
+        "path": "python/tests/test_secrets.py",
+        "case": "dotenv layers, precedence, quoting, environment sync, concurrent writes, symlink preservation, and mode 0600",
+        "mode": "contract"
+      }
+    ]
+  },
+  "@molecule/api-secrets-doppler": {
+    "status": "partial",
+    "implementation": ["python/src/molecule_api/bonds/remote_secrets.py"],
+    "checks": [
+      {
+        "path": "python/tests/test_secrets.py",
+        "case": "authenticated download, scoped writes, cache invalidation, environment sync and fallback, and revocation without secret leakage",
+        "mode": "stub-server"
+      }
+    ]
+  },
+  "@molecule/api-secrets-molecule": {
+    "status": "partial",
+    "implementation": ["python/src/molecule_api/bonds/remote_secrets.py"],
+    "checks": [
+      {
+        "path": "python/tests/test_secrets.py",
+        "case": "authenticated app scope, per-key cache and known misses, mutations, stale cache fallback, and rejection of in-flight reads after an access denial",
+        "mode": "stub-server"
+      }
+    ]
+  },
   "@molecule/api-uploads-filesystem": {
     "status": "partial",
     "implementation": ["python/src/molecule_api/bonds/filesystem_uploads.py"],

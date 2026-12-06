@@ -13,6 +13,7 @@ from molecule_api.cache import CacheAware, CacheProvider
 from molecule_api.cors import from_environment as cors_from_environment
 from molecule_api.cors import parse_origins
 from molecule_api.database import Database
+from molecule_api.secrets import Secrets
 from molecule_api.server import SESSION_RESOURCES, USER, create_app
 from molecule_api.session import AuthOptions
 
@@ -28,8 +29,10 @@ def from_environment(
     registry = BondRegistry()
     registry.bond("database", database)
     registry.bond("cors", cors_from_environment())
+    secrets = Secrets(registry)
     for role, provider in (providers or {}).items():
         registry.bond(role, provider)
+        secrets.register_provider_definitions(provider)
     cache = registry.get("cache")
     if isinstance(cache, CacheProvider):
         for provider in (providers or {}).values():

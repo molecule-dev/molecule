@@ -6088,7 +6088,17 @@
       "dependencies": [
         "@molecule/api-bond"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_secrets.py",
+          "case": "registry isolation, environment fallback, validation with masked values, configuration reports, and actionable 503 errors",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/secrets.py"
+      ]
     },
     "@molecule/api-secrets-doppler": {
       "group": "bonds",
@@ -6100,7 +6110,17 @@
         "@molecule/api-i18n",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_secrets.py",
+          "case": "authenticated download, scoped writes, cache invalidation, environment sync and fallback, and revocation without secret leakage",
+          "mode": "stub-server"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/remote_secrets.py"
+      ]
     },
     "@molecule/api-secrets-env": {
       "group": "bonds",
@@ -6109,7 +6129,17 @@
       "dependencies": [
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_secrets.py",
+          "case": "dotenv layers, precedence, quoting, environment sync, concurrent writes, symlink preservation, and mode 0600",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/env_secrets.py"
+      ]
     },
     "@molecule/api-secrets-molecule": {
       "group": "bonds",
@@ -6121,7 +6151,17 @@
         "@molecule/api-i18n",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_secrets.py",
+          "case": "authenticated app scope, per-key cache and known misses, mutations, stale cache fallback, and rejection of in-flight reads after an access denial",
+          "mode": "stub-server"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/remote_secrets.py"
+      ]
     },
     "@molecule/api-semantic-search": {
       "group": "utilities",
