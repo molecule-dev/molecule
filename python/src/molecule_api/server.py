@@ -21,6 +21,7 @@ from molecule_api.cors import CorsOptions, MoleculeCORSMiddleware
 from molecule_api.database import Database, DataStore
 from molecule_api.emails import EmailTransport
 from molecule_api.http import ApiError, json_response
+from molecule_api.logger import Logs
 from molecule_api.notification_center import NotificationCenter
 from molecule_api.process_lifecycle import LifecycleCheck, ProcessLifecycle
 from molecule_api.rate_limit import RateLimitProvider
@@ -103,6 +104,7 @@ def create_app(
 ) -> FastAPI:
     """Mount selected resources, manage the database lifecycle and provide health routes."""
     database = bonds.require("database", as_type=Database)
+    app_logs = Logs(bonds)
     process = ProcessLifecycle(bonds)
     lifecycle = process.get_provider() if process.has_provider() else None
     store = DataStore(database)
@@ -209,7 +211,19 @@ def create_app(
         try:
             response = await call_next(request)
         except Exception as error:  # noqa: BLE001 - sanitize every unhandled resource exception
-            logger.error("Unhandled API error (%s)", type(error).__name__)
+            if app_logs.has_logger():
+                try:
+                    app_logs.error(
+                        "Unhandled API error", {"errorType": type(error).__name__}
+                    )
+                except Exception as sink_error:  # noqa: BLE001 - a log sink cannot mask the response
+                    logger.error(
+                        "Unhandled API error (%s), bonded logger failed (%s)",
+                        type(error).__name__,
+                        type(sink_error).__name__,
+                    )
+            else:
+                logger.error("Unhandled API error (%s)", type(error).__name__)
             response = ApiError(
                 500, "resource.error.internal", "Internal server error."
             ).response()

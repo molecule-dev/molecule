@@ -4104,7 +4104,18 @@
       "dependencies": [
         "@molecule/api-bond"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_logger.py",
+          "case": "app-scoped provider selection and reset, lazy environment level gate, fallback logging, and sanitized FastAPI failures",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/logger.py",
+        "python/src/molecule_api/server.py"
+      ]
     },
     "@molecule/api-logger-axiom": {
       "group": "bonds",
@@ -4123,7 +4134,18 @@
       "dependencies": [
         "@molecule/api-logger"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_logger.py",
+          "case": "variadic console output and pass-through level handling through the bonded logger",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/console_logger.py",
+        "python/src/molecule_api/bonds/structured_logging.py"
+      ]
     },
     "@molecule/api-logger-loglevel": {
       "group": "bonds",
@@ -4132,7 +4154,18 @@
       "dependencies": [
         "@molecule/api-logger"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_logger.py",
+          "case": "named console logger output and explicit per-instance minimum level",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/loglevel_logger.py",
+        "python/src/molecule_api/bonds/structured_logging.py"
+      ]
     },
     "@molecule/api-logger-pino": {
       "group": "bonds",
@@ -4141,7 +4174,18 @@
       "dependencies": [
         "@molecule/api-logger"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_logger.py",
+          "case": "numeric levels, JSON record shape, destination precedence, child bindings, and private field and exception serialization",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/pino_logger.py",
+        "python/src/molecule_api/bonds/structured_logging.py"
+      ]
     },
     "@molecule/api-logger-winston": {
       "group": "bonds",
@@ -4150,7 +4194,18 @@
       "dependencies": [
         "@molecule/api-logger"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_logger.py",
+          "case": "structured output and inherited or per-transport levels across file, in-memory stream, and HTTP delivery with teardown",
+          "mode": "stub-server"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/winston_logger.py",
+        "python/src/molecule_api/bonds/structured_logging.py"
+      ]
     },
     "@molecule/api-media-streaming": {
       "group": "core",
