@@ -12,6 +12,7 @@ from fastapi.exceptions import RequestValidationError
 
 from molecule_api.body_parser import BodyParserProvider
 from molecule_api.bond import BondRegistry
+from molecule_api.bonds.asgi_lifecycle import LifecycleMiddleware
 from molecule_api.bonds.database_audit import DatabaseAudit
 from molecule_api.bonds.database_feature_flags import DatabaseFeatureFlags
 from molecule_api.cookie_parser import CookieParser, CookieParserMiddleware
@@ -19,6 +20,7 @@ from molecule_api.cors import CorsOptions, MoleculeCORSMiddleware
 from molecule_api.database import Database, DataStore
 from molecule_api.emails import EmailTransport
 from molecule_api.http import ApiError, json_response
+from molecule_api.process_lifecycle import LifecycleCheck, ProcessLifecycle
 from molecule_api.rate_limit import RateLimitProvider
 from molecule_api.request_logging import RequestLoggingMiddleware, RequestLogOptions
 from molecule_api.resources.access import ResourceAccessPolicies
@@ -90,6 +92,8 @@ def create_app(
 ) -> FastAPI:
     """Mount selected resources, manage the database lifecycle and provide health routes."""
     database = bonds.require("database", as_type=Database)
+    process = ProcessLifecycle(bonds)
+    lifecycle = process.get_provider() if process.has_provider() else None
     store = DataStore(database)
     selected = set(resources)
     unknown = selected - SESSION_RESOURCES - {DEVICE_TOKEN, API_KEY}
@@ -136,14 +140,29 @@ def create_app(
         schemas.append("api_keys.sql")
         bonds.bond("api-key", ApiKeys(store))
 
+    async def check_database() -> None:
+        await database.query("SELECT 1")
+
+    if lifecycle is not None:
+        lifecycle.register_readiness_check(LifecycleCheck("database", check_database))
+        if callable(ping := getattr(bonds.get("queue"), "ping", None)):
+            lifecycle.register_readiness_check(
+                LifecycleCheck("queue", ping, timeout_ms=1000, critical=False)
+            )
+
     @asynccontextmanager
     async def lifespan(_: FastAPI):
         async with AsyncExitStack() as stack:
+            if lifecycle is not None:
+                stack.push_async_callback(database.close)
             for provider in close_providers:
                 if callable(close := getattr(provider, "close", None)):
                     stack.push_async_callback(close_bond, close)
+            if lifecycle is not None:
+                stack.push_async_callback(lifecycle.run_shutdown_hooks)
             await database.open()
-            stack.push_async_callback(database.close)
+            if lifecycle is None:
+                stack.push_async_callback(database.close)
             if migrate and schemas:
                 root = files("molecule_api").joinpath("schemas")
                 await database.migrate(
@@ -152,7 +171,14 @@ def create_app(
                         for name in schemas
                     ]
                 )
-            yield
+            if lifecycle is not None:
+                lifecycle.mark_ready()
+            try:
+                yield
+            finally:
+                if lifecycle is not None:
+                    lifecycle.start_draining()
+                    await lifecycle.run_drain_hooks()
 
     app = FastAPI(title="Molecule API", lifespan=lifespan)
     app.state.bonds = bonds
@@ -192,6 +218,8 @@ def create_app(
         if not isinstance(request_logging, RequestLogOptions):
             raise TypeError("The request-logging bond must contain RequestLogOptions")
         app.add_middleware(RequestLoggingMiddleware, options=request_logging)
+    if lifecycle is not None:
+        app.add_middleware(LifecycleMiddleware, provider=lifecycle)
 
     @app.exception_handler(ApiError)
     async def resource_error(_request: Request, error: ApiError) -> Response:
@@ -209,12 +237,41 @@ def create_app(
 
     @app.get("/health/live")
     async def live() -> Response:
-        return json_response({"status": "ok"})
+        if lifecycle is None:
+            return json_response({"status": "ok"})
+        report = await lifecycle.is_live()
+        response = json_response(
+            {
+                "status": "live" if report["live"] else "not_live",
+                "uptimeMs": report["uptimeMs"],
+                "checks": report["checks"],
+            },
+            200 if report["live"] else 503,
+        )
+        response.headers["Cache-Control"] = "no-store"
+        return response
 
     @app.get("/health/ready")
     async def ready() -> Response:
+        if lifecycle is not None:
+            report = await lifecycle.is_ready()
+            status = "ready" if report["ready"] else "not_ready"
+            if report["draining"]:
+                status = "draining"
+            response = json_response(
+                {
+                    "status": status,
+                    "state": report["state"],
+                    "warm": report["warm"],
+                    "inFlightRequests": report["inFlightRequests"],
+                    "checks": report["checks"],
+                },
+                200 if report["ready"] else 503,
+            )
+            response.headers["Cache-Control"] = "no-store"
+            return response
         try:
-            await database.query("SELECT 1")
+            await check_database()
         except Exception as error:  # noqa: BLE001 - any failed driver round trip means unavailable
             logger.warning("Database readiness check failed (%s)", type(error).__name__)
             return json_response({"status": "unavailable"}, 503)

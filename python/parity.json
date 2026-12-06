@@ -4865,7 +4865,17 @@
       "dependencies": [
         "@molecule/api-bond"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_process_lifecycle.py",
+          "case": "app-scoped deferred registration, provider replacement and registration removal, and state and report contracts",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/process_lifecycle.py"
+      ]
     },
     "@molecule/api-process-lifecycle-express": {
       "group": "bonds",
@@ -4875,7 +4885,18 @@
         "@molecule/api-bond",
         "@molecule/api-process-lifecycle"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_process_lifecycle.py",
+          "case": "bounded warm-up and probes, consecutive readiness, critical and optional checks, streamed request tracking, drain headers, ordered and idempotent teardown",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/asgi_lifecycle.py",
+        "python/src/molecule_api/server.py"
+      ]
     },
     "@molecule/api-project-archive": {
       "group": "core",

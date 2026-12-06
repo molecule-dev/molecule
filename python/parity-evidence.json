@@ -2205,6 +2205,31 @@
       }
     ]
   },
+  "@molecule/api-process-lifecycle": {
+    "status": "verified",
+    "implementation": ["python/src/molecule_api/process_lifecycle.py"],
+    "checks": [
+      {
+        "path": "python/tests/test_process_lifecycle.py",
+        "case": "app-scoped deferred registration, provider replacement and registration removal, and state and report contracts",
+        "mode": "contract"
+      }
+    ]
+  },
+  "@molecule/api-process-lifecycle-express": {
+    "status": "partial",
+    "implementation": [
+      "python/src/molecule_api/bonds/asgi_lifecycle.py",
+      "python/src/molecule_api/server.py"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_process_lifecycle.py",
+        "case": "bounded warm-up and probes, consecutive readiness, critical and optional checks, streamed request tracking, drain headers, ordered and idempotent teardown",
+        "mode": "contract"
+      }
+    ]
+  },
   "@molecule/api-uploads-filesystem": {
     "status": "partial",
     "implementation": ["python/src/molecule_api/bonds/filesystem_uploads.py"],
