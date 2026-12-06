@@ -2230,6 +2230,63 @@
       }
     ]
   },
+  "@molecule/api-webhook": {
+    "status": "verified",
+    "implementation": ["python/src/molecule_api/webhook.py"],
+    "checks": [
+      {
+        "path": "python/tests/test_webhook.py",
+        "case": "registry resolution and webhook registration, dispatch, retry, and log contracts",
+        "mode": "contract"
+      }
+    ]
+  },
+  "@molecule/api-webhook-capture": {
+    "status": "verified",
+    "implementation": ["python/src/molecule_api/bonds/capture_webhook.py"],
+    "checks": [
+      {
+        "path": "python/tests/test_webhook.py",
+        "case": "intercept-only activity, forwarding, failure propagation, and best-effort recording",
+        "mode": "contract"
+      }
+    ]
+  },
+  "@molecule/api-webhook-http": {
+    "status": "partial",
+    "implementation": [
+      "python/src/molecule_api/bonds/http_webhook.py",
+      "python/src/molecule_api/bonds/webhook_delivery.py",
+      "python/src/molecule_api/bonds/webhook_transport.py"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_webhook.py",
+        "case": "signed JSON, stable retry keys, attempt logs, and manual replay against a real local receiver",
+        "mode": "stub-server"
+      },
+      {
+        "path": "python/tests/test_webhook.py",
+        "case": "non-public origin rejection, DNS pinning, original Host header, and redirects returned without replay",
+        "mode": "contract"
+      }
+    ]
+  },
+  "@molecule/api-webhook-queue": {
+    "status": "partial",
+    "implementation": [
+      "python/src/molecule_api/bonds/queue_webhook.py",
+      "python/src/molecule_api/bonds/webhook_delivery.py",
+      "python/src/molecule_api/bonds/webhook_transport.py"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_webhook.py",
+        "case": "asynchronous acceptance, signed delivery, per-registration retry caps, true final response, and manual requeue against a local receiver",
+        "mode": "stub-server"
+      }
+    ]
+  },
   "@molecule/api-uploads-filesystem": {
     "status": "partial",
     "implementation": ["python/src/molecule_api/bonds/filesystem_uploads.py"],

@@ -591,6 +591,9 @@ two-factor = [
 uploads = [
     { name = "python-multipart" },
 ]
+webhooks = [
+    { name = "httpcore" },
+]
 
 [package.dev-dependencies]
 dev = [
@@ -612,6 +615,7 @@ requires-dist = [
     { name = "casbin", marker = "extra == 'casbin'", specifier = "==1.43.0" },
     { name = "cryptography", specifier = "==51.0.1" },
     { name = "fastapi", specifier = "==0.165.2" },
+    { name = "httpcore", marker = "extra == 'webhooks'", specifier = "==1.0.9" },
     { name = "httpx", specifier = "==0.29.0" },
     { name = "httpx", marker = "extra == 'kandinsky'", specifier = "==0.29.0" },
     { name = "pyjwt", specifier = "==2.15.1" },
@@ -623,7 +627,7 @@ requires-dist = [
     { name = "ruamel-yaml", marker = "extra == 'markdown'", specifier = "==0.19.1" },
     { name = "uvicorn", specifier = "==0.55.0" },
 ]
-provides-extras = ["postgresql", "redis", "redis-queue", "rabbitmq", "aws", "two-factor", "i18n", "memcached", "kandinsky", "uploads", "markdown", "casbin"]
+provides-extras = ["postgresql", "redis", "redis-queue", "rabbitmq", "aws", "webhooks", "two-factor", "i18n", "memcached", "kandinsky", "uploads", "markdown", "casbin"]
 
 [package.metadata.requires-dev]
 dev = [

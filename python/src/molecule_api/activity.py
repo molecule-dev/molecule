@@ -27,6 +27,11 @@ class ActivitySink(Protocol):
     async def record(self, event: ActivityEvent) -> None: ...
 
 
+@runtime_checkable
+class ActivityAware(Protocol):
+    def set_default_activity(self, activity: "Activity") -> None: ...
+
+
 class Activity:
     """Record a side effect when a sink is configured."""
 
@@ -50,5 +55,5 @@ class Activity:
             sink = self.get_sink()
             if sink is not None:
                 await sink.record(event)
-        except Exception as error:
+        except Exception as error:  # noqa: BLE001 - optional activity sinks are best-effort
             logger.warning("Activity sink failed (%s).", type(error).__name__)

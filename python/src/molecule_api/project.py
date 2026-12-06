@@ -5,10 +5,9 @@ from collections.abc import Iterable, Mapping
 
 from fastapi import FastAPI
 
-from molecule_api.activity import Activity
+from molecule_api.activity import Activity, ActivityAware
 from molecule_api.bond import BondRegistry
 from molecule_api.bonds.credentials import BcryptPassword, JwtSessionTokens
-from molecule_api.bonds.email_capture import EmailCapture
 from molecule_api.cache import CacheAware, CacheProvider
 from molecule_api.cors import from_environment as cors_from_environment
 from molecule_api.cors import parse_origins
@@ -38,8 +37,10 @@ def from_environment(
         for provider in (providers or {}).values():
             if isinstance(provider, CacheAware):
                 provider.set_default_cache(cache)
-    if isinstance(transport := registry.get("email"), EmailCapture):
-        transport.set_default_activity(Activity(registry))
+    activity = Activity(registry)
+    for provider in (providers or {}).values():
+        if isinstance(provider, ActivityAware):
+            provider.set_default_activity(activity)
     if set(selected) & SESSION_RESOURCES:
         private_key = os.environ.get("JWT_PRIVATE_KEY")
         public_key = os.environ.get("JWT_PUBLIC_KEY")

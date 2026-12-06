@@ -20,6 +20,7 @@ redis = ["redis==8.2.0"]
 redis-queue = ["bullmq==3.5.0", "redis==8.2.0"]
 rabbitmq = ["aio-pika==10.2.3"]
 aws = ["boto3==1.44.19"]
+webhooks = ["httpcore==1.0.9"]
 two-factor = ["pyotp==2.9.0", "qrcode==8.2"]
 i18n = ["Babel==2.19.0"]
 memcached = [
