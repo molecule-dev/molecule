@@ -43,9 +43,13 @@ export const apnPushSubscriptionSchema = z.object({
 
 /**
  * Combined push subscription schema (union of all types).
+ *
+ * The kinds that name their own fields come first. Every field of the Web Push
+ * schema is optional, so tried first it read an FCM or an APN subscription as
+ * an empty object.
  */
 export const pushSubscriptionSchema = z
-  .union([webPushSubscriptionSchema, fcmPushSubscriptionSchema, apnPushSubscriptionSchema])
+  .union([fcmPushSubscriptionSchema, apnPushSubscriptionSchema, webPushSubscriptionSchema])
   .nullable()
   .optional()
 
