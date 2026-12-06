@@ -16,6 +16,7 @@ from molecule_api.database import Database, DataStore
 from molecule_api.emails import EmailTransport
 from molecule_api.http import ApiError, json_response
 from molecule_api.rate_limit import RateLimitProvider
+from molecule_api.request_logging import RequestLoggingMiddleware, RequestLogOptions
 from molecule_api.resources.api_keys import ApiKeys
 from molecule_api.resources.articles import ArticleRoutes
 from molecule_api.resources.device_tokens import DeviceTokens
@@ -111,6 +112,11 @@ def create_app(
             allow_headers=["*"],
             expose_headers=["Authorization"],
         )
+    request_logging = bonds.get("request-logging")
+    if request_logging is not None:
+        if not isinstance(request_logging, RequestLogOptions):
+            raise TypeError("The request-logging bond must contain RequestLogOptions")
+        app.add_middleware(RequestLoggingMiddleware, options=request_logging)
 
     @app.exception_handler(ApiError)
     async def resource_error(_request: Request, error: ApiError) -> Response:

@@ -1305,5 +1305,19 @@
         "mode": "contract"
       }
     ]
+  },
+  "@molecule/api-middleware-request-logging": {
+    "status": "partial",
+    "implementation": [
+      "python/src/molecule_api/request_logging.py",
+      "python/src/molecule_api/server.py"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_request_logging.py",
+        "case": "FastAPI streaming completion, status-based severity, exact exclusions, field resolution, and route templates with private request data omitted",
+        "mode": "contract"
+      }
+    ]
   }
 }

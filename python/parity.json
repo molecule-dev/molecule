@@ -3840,7 +3840,18 @@
       "dependencies": [
         "@molecule/api-logger"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_request_logging.py",
+          "case": "FastAPI streaming completion, status-based severity, exact exclusions, field resolution, and route templates with private request data omitted",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/request_logging.py",
+        "python/src/molecule_api/server.py"
+      ]
     },
     "@molecule/api-middleware-validation": {
       "group": "middleware",
