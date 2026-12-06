@@ -78,6 +78,13 @@ function parseUpstreamError(text: string): { type?: string; message?: string } |
   return { ...(type ? { type } : {}), ...(message ? { message } : {}) }
 }
 
+/** Format a rejected-body read failure for bounded server-side diagnostics. */
+function formatBodyReadError(error: unknown): string {
+  const name = error instanceof Error ? error.name : 'Error'
+  const message = error instanceof Error ? error.message : String(error)
+  return `${name}: ${message}`.slice(0, 500)
+}
+
 // DashScope's native reasoning control is `enable_thinking` + `thinking_budget`
 // (a token cap) — there is no `reasoning_effort` param on Alibaba's
 // compatible-mode endpoint, so the abstract budget maps directly.
@@ -136,6 +143,9 @@ class AlibabaAIProvider implements AIProvider {
     const messages = this.formatMessages(params.messages, params.system, params.cacheControl)
 
     const body: Record<string, unknown> = {
+      // BYO / provider-native tunables (top_p, frequency_penalty, …). Spread
+      // FIRST so the structural fields below always win and cannot be broken.
+      ...(params.extraBody ?? {}),
       // Abuse attribution (see ChatParams.endUserId): OpenAI-compatible APIs
       // scope enforcement by `user`, so an abusive tenant can be actioned
       // individually instead of the org key that serves everyone. The value is
@@ -216,15 +226,42 @@ class AlibabaAIProvider implements AIProvider {
     // Retry with exponential backoff for rate limits (429) and overloaded (503)
     const MAX_RETRIES = 3
     let response: Response | null = null
+    // The rejected body already read by the retry loop, when this attempt ended
+    // on a 429/503: a body reads only once, so the error path below must
+    // reuse it instead of calling `text()` a second time (which throws).
     let rejectedBody: string | undefined
+    // The bounded name/message when that single body read was interrupted.
+    let rejectedBodyReadError: string | undefined
     for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
       rejectedBody = undefined
-      response = await fetch(`${this.baseUrl}${this.completionsPath}`, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify(body),
-        signal,
-      })
+      rejectedBodyReadError = undefined
+      try {
+        response = await fetch(`${this.baseUrl}${this.completionsPath}`, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify(body),
+          signal,
+        })
+      } catch (error) {
+        // The CALLER's own abort is theirs to see — the same exception the
+        // mid-stream path deliberately keeps. Everything else reaching here is
+        // a transport failure BEFORE any response arrived: DNS, TLS, a
+        // connection reset, or this bond's own 5-minute default timeout firing
+        // while awaiting the headers (the identical provider-owned timeout the
+        // mid-stream path answers with a sanitized event). A raw `TypeError:
+        // fetch failed` / `TimeoutError` escaping this generator carries no
+        // `errorKey`, so the caller's error classification never fires for that
+        // whole phase — answer with the sanitized event every other failure of
+        // this method yields.
+        if (params.signal?.aborted) throw error
+        logger.error('Alibaba request failed before a response arrived', { error })
+        yield {
+          type: 'error',
+          message: 'AI service error. Please try again.',
+          errorKey: 'ai.error.apiError',
+        }
+        return
+      }
 
       if (response.status === 429 || response.status === 503) {
         // Read the body once: an unread body pins its connection, and only the
@@ -232,12 +269,18 @@ class AlibabaAIProvider implements AIProvider {
         try {
           rejectedBody = await response.text()
         } catch (error) {
-          // Caller cancellation still ends the request; any other read failure
-          // only loses the reason, so the body counts as read and the retry
-          // policy goes on (the same guard the moonshot bond applies).
-          signal.throwIfAborted()
-          logger.debug('Alibaba rejected response body could not be read', { error })
+          // The CALLER's own abort still ends the request; the bond's own
+          // deadline aborting mid-read is not a cancellation — any other read
+          // failure only loses the reason, so the body counts as read and the
+          // retry policy goes on (the same guard the moonshot bond applies).
+          if (params.signal?.aborted) throw params.signal.reason
+          // A native body is disturbed even when its pending read rejects.
+          // Cache an empty detail before the deadline exit so the terminal
+          // error path cannot call text() a second time.
           rejectedBody = ''
+          rejectedBodyReadError = formatBodyReadError(error)
+          if (signal.aborted) break
+          logger.warn('Alibaba rejected response body could not be read', { error })
         }
         const upstreamError = parseUpstreamError(rejectedBody)
         // https://help.aliyun.com/zh/model-studio/error-code documents this
@@ -282,16 +325,43 @@ class AlibabaAIProvider implements AIProvider {
             ...(upstreamError ? { upstreamError } : {}),
           })
           await new Promise<void>((resolve) => {
-            const timer = setTimeout(resolve, delayMs)
-            signal.addEventListener(
-              'abort',
-              () => {
-                clearTimeout(timer)
-                resolve()
-              },
-              { once: true },
-            )
+            // A signal that aborted BEFORE this wait began never fires another
+            // `abort` event — the DOM dispatches it once — so a listener
+            // registered now would never run and the caller would sit out the
+            // whole backoff (up to the 60 s Retry-After cap) before the
+            // `signal.aborted` check below notices.
+            if (signal.aborted) {
+              resolve()
+              return
+            }
+            const timer = setTimeout(() => {
+              // The window elapsed normally: drop the abort listener. `{ once:
+              // true }` only removes it when abort FIRES, so a caller signal
+              // that outlives the request (one controller reused across turns
+              // — the shape `params.signal` invites) would otherwise
+              // accumulate a dead listener per rate-limited retry, all of them
+              // firing on the signal's eventual abort.
+              signal.removeEventListener('abort', onAbort)
+              resolve()
+            }, delayMs)
+            const onAbort = (): void => {
+              clearTimeout(timer)
+              resolve()
+            }
+            // If aborted while waiting, resolve immediately
+            signal.addEventListener('abort', onAbort, { once: true })
           })
+          // The CALLER's own abort ends the retry and stays the caller's to
+          // see, exactly as it is in this method's other two phases (the
+          // pre-response catch rethrows it, and so does the mid-stream path).
+          // Fall through to the error path below instead and a CANCELLED
+          // request is answered with the DISCARDED response's message — "AI
+          // rate limit exceeded. Please try again shortly." — so a user who
+          // pressed Stop saw a rate-limit error and the caller's abort/retry
+          // handling never fired. Only the caller's signal is rethrown: this
+          // bond's own 5-minute default timeout is a deadline, not a
+          // cancellation, and keeps answering with the error event.
+          if (params.signal?.aborted) throw params.signal.reason
           if (signal.aborted) break
           continue
         }
@@ -309,6 +379,9 @@ class AlibabaAIProvider implements AIProvider {
       } catch (_error) {
         // JSON.parse failed — use raw text as detail if it is short enough to be readable
         if (errorBody.length > 0 && errorBody.length < 200) detail = errorBody
+      }
+      if (rejectedBodyReadError) {
+        detail = `${detail}; response body read failed: ${rejectedBodyReadError}`
       }
       logger.error('Alibaba DashScope API error', { status: response!.status, detail, errorBody })
       const clientMessage =
@@ -333,7 +406,25 @@ class AlibabaAIProvider implements AIProvider {
     }
 
     if (params.stream === false) {
-      const data = (await response!.json()) as Record<string, unknown>
+      // A 2xx body that is not JSON (a proxy/WAF interstitial, a captive
+      // portal) must yield the error event like every other failure — a raw
+      // SyntaxError thrown out of this generator carries no errorKey and
+      // surfaces as a crash, not an API error the caller can classify.
+      let data: Record<string, unknown>
+      try {
+        data = (await response!.json()) as Record<string, unknown>
+      } catch (error) {
+        logger.error('Alibaba API returned a non-JSON success body', {
+          status: response!.status,
+          error,
+        })
+        yield {
+          type: 'error',
+          message: 'AI service error. Please try again.',
+          errorKey: 'ai.error.apiError',
+        }
+        return
+      }
       yield* this.parseNonStreamingResponse(data)
       return
     }
@@ -347,7 +438,25 @@ class AlibabaAIProvider implements AIProvider {
       undefined
     if (traceId) call.meta.traceId = traceId
 
-    yield* this.parseStreamingResponse(response!, call)
+    // A body that dies MID-STREAM (a connection reset, a proxy cut, the
+    // transport's own timeout firing) rejects `reader.read()` and the raw
+    // TypeError/DOMException would escape this generator — no `errorKey`, so
+    // i18n and the caller's error classification never fire, and the consumer
+    // sees a crash where every other failure of this method yields the
+    // sanitized error event. The CALLER's own abort is the one exception: it
+    // is the caller's act, and rethrowing its reason is what every abort-aware
+    // consumer expects.
+    try {
+      yield* this.parseStreamingResponse(response!, call)
+    } catch (error) {
+      if (params.signal?.aborted) throw error
+      logger.error('Alibaba stream body died mid-response', { error })
+      yield {
+        type: 'error',
+        message: 'AI service error. Please try again.',
+        errorKey: 'ai.error.apiError',
+      }
+    }
   }
 
   /**
@@ -419,9 +528,21 @@ class AlibabaAIProvider implements AIProvider {
                 typeof block.content === 'string' ? block.content : JSON.stringify(block.content),
             })
             break
-          default:
-            // document, audio, video — unsupported, skip
+          default: {
+            // document, audio, video — DashScope's chat endpoint takes none of
+            // them natively. Drop the block SILENTLY and the model answers as
+            // if the attachment never existed (the user's question "what does
+            // this recording say" gets a confident hallucination); a visible
+            // text placeholder in the message the model sees (the same wording
+            // the Anthropic bond uses) keeps the turn honest.
+            const mediaType = (block as { mediaType?: string }).mediaType ?? 'unknown'
+            const kind = block.type.charAt(0).toUpperCase() + block.type.slice(1)
+            parts.push({
+              type: 'text',
+              text: `[${kind} attachment (${mediaType}) — not supported by this provider]`,
+            })
             break
+          }
         }
       }
 
@@ -560,8 +681,10 @@ class AlibabaAIProvider implements AIProvider {
     let buffer = ''
     const state: AlibabaStreamState = { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0 }
 
-    // Track pending tool calls (accumulated across deltas)
-    const pendingTools: Map<number, { id: string; name: string; args: string }> = new Map()
+    // Track pending tool calls (accumulated across deltas). `started` guards
+    // the one-shot tool_use_start emission once the id + name are first known.
+    const pendingTools: Map<number, { id: string; name: string; args: string; started: boolean }> =
+      new Map()
 
     try {
       while (true) {
@@ -615,6 +738,20 @@ class AlibabaAIProvider implements AIProvider {
         pendingTools.clear()
       }
     } finally {
+      // Cancel the body whenever this generator stops before the stream is
+      // exhausted — a mid-stream SSE `error` event (overload/rate-limit) or a
+      // consumer that stops iterating. A live-but-unread body holds its
+      // connection out of the pool until GC reclaims it — the same release the
+      // retry loop applies to rejected bodies it reads. Cancel is a no-op on
+      // an exhausted stream, and best-effort overall: a body already
+      // destroyed by a caller abort or a connection reset must not turn
+      // cleanup into a secondary failure.
+      try {
+        await reader.cancel()
+      } catch (_error) {
+        // Best-effort release only — the body may already be destroyed, or the
+        // transport may not expose cancel; the lock release below still runs.
+      }
       reader.releaseLock()
     }
 
@@ -645,7 +782,7 @@ class AlibabaAIProvider implements AIProvider {
    */
   private *processSSELines(
     lines: string[],
-    pendingTools: Map<number, { id: string; name: string; args: string }>,
+    pendingTools: Map<number, { id: string; name: string; args: string; started: boolean }>,
     state: AlibabaStreamState,
     call: AlibabaCallContext,
   ): Iterable<ChatEvent> {
@@ -757,13 +894,31 @@ class AlibabaAIProvider implements AIProvider {
                 id: (tc.id as string) ?? '',
                 name: fn?.name ? (fn.name as string) : '',
                 args: '',
+                started: false,
               })
             }
 
             const pending = pendingTools.get(idx)!
             if (tc.id) pending.id = tc.id as string
             if (fn?.name) pending.name = fn.name as string
-            if (fn?.arguments) pending.args += fn.arguments as string
+            // Surface the tool start once id + name are known, before the
+            // arguments finish streaming, so the client shows activity
+            // immediately (the same progress the xAI bond reports).
+            if (!pending.started && pending.id && pending.name) {
+              pending.started = true
+              yield { type: 'tool_use_start', id: pending.id, name: pending.name }
+            }
+            if (fn?.arguments) {
+              const chunk = fn.arguments as string
+              pending.args += chunk
+              // Emit the chunk's char count as real progress (re-arms the
+              // consumer's stream timeout and drives the live token counter)
+              // instead of letting it fall through to a silent keep_alive —
+              // the root cause of the dead loading indicator while a large
+              // tool input streams in. Just the count, not the content (the
+              // consumer coalesces these and only needs the magnitude).
+              yield { type: 'tool_input_delta', id: pending.id, chars: chunk.length, text: chunk }
+            }
           }
         }
 
