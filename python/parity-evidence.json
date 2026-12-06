@@ -1,1 +1,145 @@
-{}
+{
+  "@molecule/api-bond": {
+    "status": "partial",
+    "implementation": [
+      "python/src/molecule_api/bond.py"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_server.py",
+        "case": "named and singleton application-scoped registry",
+        "mode": "contract"
+      }
+    ]
+  },
+  "@molecule/api-database": {
+    "status": "partial",
+    "implementation": [
+      "python/src/molecule_api/database.py"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_database_conformance.py",
+        "case": "parameterized queries, store mutations, scoped transactions and rollback",
+        "mode": "contract"
+      }
+    ]
+  },
+  "@molecule/api-database-postgresql": {
+    "status": "partial",
+    "implementation": [
+      "python/src/molecule_api/bonds/postgresql.py"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_database_conformance.py",
+        "case": "PostgreSQL database conformance including live rollback and field metadata",
+        "mode": "local-live"
+      }
+    ]
+  },
+  "@molecule/api-database-sqlite": {
+    "status": "partial",
+    "implementation": [
+      "python/src/molecule_api/bonds/sqlite.py"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_database_conformance.py",
+        "case": "SQLite database conformance including pragmas, rollback and error codes",
+        "mode": "local-live"
+      }
+    ]
+  },
+  "@molecule/api-jwt": {
+    "status": "partial",
+    "implementation": [
+      "python/src/molecule_api/security.py"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_server.py",
+        "case": "device-bound JWT authentication",
+        "mode": "contract"
+      }
+    ]
+  },
+  "@molecule/api-jwt-jsonwebtoken": {
+    "status": "partial",
+    "implementation": [
+      "python/src/molecule_api/bonds/credentials.py"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_server.py",
+        "case": "JWT HS256 session compatibility",
+        "mode": "contract"
+      }
+    ]
+  },
+  "@molecule/api-password": {
+    "status": "partial",
+    "implementation": [
+      "python/src/molecule_api/security.py"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_server.py",
+        "case": "password abstraction used by signup and sign-in",
+        "mode": "contract"
+      }
+    ]
+  },
+  "@molecule/api-password-bcrypt": {
+    "status": "partial",
+    "implementation": [
+      "python/src/molecule_api/bonds/credentials.py"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_server.py",
+        "case": "bcrypt hashing, password checks and password changes",
+        "mode": "contract"
+      }
+    ]
+  },
+  "@molecule/api-resource-device": {
+    "status": "partial",
+    "implementation": [
+      "python/src/molecule_api/resources/devices.py"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_server.py",
+        "case": "device creation, active device listing, update and revocation",
+        "mode": "contract"
+      }
+    ]
+  },
+  "@molecule/api-resource-user": {
+    "status": "partial",
+    "implementation": [
+      "python/src/molecule_api/resources/users.py"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_server.py",
+        "case": "signup, password login, current user, logout, and account mutation routes",
+        "mode": "contract"
+      }
+    ]
+  },
+  "@molecule/api-server-default-express": {
+    "status": "partial",
+    "implementation": [
+      "python/src/molecule_api/server.py"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_server.py",
+        "case": "equivalent ASGI mount, resource envelopes and database readiness",
+        "mode": "contract"
+      }
+    ]
+  }
+}

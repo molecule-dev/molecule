@@ -1,0 +1,32 @@
+[project]
+name = "molecule-api"
+version = "0.1.0"
+description = "Composable Molecule backend packages for Python"
+requires-python = ">=3.12"
+license = "Apache-2.0"
+dependencies = [
+  "aiosqlite==0.22.1",
+  "bcrypt==5.1.0",
+  "cryptography==51.0.1",
+  "fastapi==0.165.2",
+  "pyjwt==2.15.1",
+  "uvicorn==0.55.0",
+]
+
+[project.optional-dependencies]
+postgresql = ["asyncpg==0.32.0"]
+
+[dependency-groups]
+dev = ["httpx==0.29.0", "pytest==9.2.0", "pytest-asyncio==1.5.0"]
+
+[build-system]
+requires = ["hatchling==1.33.0"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/molecule_api"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]

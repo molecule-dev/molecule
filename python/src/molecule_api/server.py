@@ -1,0 +1,103 @@
+"""Compose a FastAPI ASGI app from an application-scoped Molecule bond registry."""
+
+import logging
+from collections.abc import Callable, Iterable
+from contextlib import asynccontextmanager
+from datetime import UTC, datetime
+from importlib.resources import files
+
+from fastapi import FastAPI, Request, Response
+from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
+
+from molecule_api.bond import BondRegistry
+from molecule_api.database import Database, DataStore
+from molecule_api.http import ApiError, json_response
+from molecule_api.resources.devices import DeviceRoutes
+from molecule_api.resources.users import UserRoutes
+from molecule_api.security import PasswordProvider, TokenProvider
+from molecule_api.session import AuthOptions, Sessions
+
+logger = logging.getLogger(__name__)
+USER = "@molecule/api-resource-user"
+DEVICE = "@molecule/api-resource-device"
+
+
+def create_app(bonds: BondRegistry, resources: Iterable[str] = (), *, auth: AuthOptions = AuthOptions(),
+               migrate: bool = True) -> FastAPI:
+    """Mount selected resources, manage the database lifecycle and provide health routes."""
+    database = bonds.require("database", as_type=Database)
+    store = DataStore(database)
+    selected = set(resources)
+    unknown = selected - {USER, DEVICE}
+    if unknown:
+        raise ValueError(f"Unsupported Python resources: {', '.join(sorted(unknown))}")
+
+    schemas = []
+    if selected & {USER, DEVICE}:
+        schemas.append("devices.sql")
+    if USER in selected:
+        schemas.extend(("users.sql", "usersSecrets.sql"))
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI):
+        await database.open()
+        try:
+            if migrate and schemas:
+                root = files("molecule_api").joinpath("schemas")
+                await database.migrate([root.joinpath(name).read_text(encoding="utf-8") for name in schemas])
+            yield
+        finally:
+            await database.close()
+
+    app = FastAPI(title="Molecule API", lifespan=lifespan)
+    app.state.bonds = bonds
+    app.state.store = store
+
+    @app.middleware("http")
+    async def keep_errors_private(request: Request, call_next: Callable) -> Response:
+        try:
+            response = await call_next(request)
+        except Exception as error:
+            logger.error("Unhandled API error (%s)", type(error).__name__)
+            response = ApiError(500, "resource.error.internal", "Internal server error.").response()
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        return response
+
+    if auth.trusted_origins:
+        app.add_middleware(CORSMiddleware, allow_origins=list(auth.trusted_origins), allow_credentials=True,
+                           allow_methods=["*"], allow_headers=["*"], expose_headers=["Authorization"])
+
+    @app.exception_handler(ApiError)
+    async def resource_error(_request: Request, error: ApiError) -> Response:
+        return error.response()
+
+    @app.exception_handler(RequestValidationError)
+    async def invalid_request(_request: Request, _error: RequestValidationError) -> Response:
+        return ApiError(400, "resource.error.badRequest", "Invalid request.").response()
+
+    @app.get("/health")
+    async def health() -> Response:
+        return json_response({"status": "ok", "timestamp": datetime.now(UTC)})
+
+    @app.get("/health/live")
+    async def live() -> Response:
+        return json_response({"status": "ok"})
+
+    @app.get("/health/ready")
+    async def ready() -> Response:
+        try:
+            await database.query("SELECT 1")
+        except Exception as error:
+            logger.warning("Database readiness check failed (%s)", type(error).__name__)
+            return json_response({"status": "unavailable"}, 503)
+        return json_response({"status": "ok"})
+
+    if selected:
+        sessions = Sessions(store, bonds.require("jwt", as_type=TokenProvider), auth)
+        if USER in selected:
+            passwords = bonds.require("password", as_type=PasswordProvider)
+            app.include_router(UserRoutes(store, sessions, passwords).router(), prefix="/api")
+        if DEVICE in selected:
+            app.include_router(DeviceRoutes(store, sessions).router(), prefix="/api")
+    return app

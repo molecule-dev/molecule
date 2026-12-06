@@ -9,6 +9,7 @@ ROOT = Path(__file__).resolve().parents[2]
 PYTHON = ROOT / "python"
 STATUSES = ("unported", "partial", "verified")
 MODES = {"contract", "stub-server", "local-live", "vendor-live", "client-e2e"}
+RESOURCE_SCHEMAS = {"device": ["devices"], "user": ["users", "usersSecrets"]}
 
 
 def load_json(path: Path):
@@ -116,12 +117,17 @@ def main() -> None:
         PYTHON / "parity.json": json.dumps({"schemaVersion": 1, "packages": packages}, indent=2) + "\n",
         PYTHON / "PARITY.md": scorecard(packages),
     }
+    for resource, tables in RESOURCE_SCHEMAS.items():
+        for table in tables:
+            source = ROOT / "packages/api/resources" / resource / "src/__setup__" / f"{table}.sql"
+            outputs[PYTHON / "src/molecule_api/schemas" / source.name] = source.read_text(encoding="utf-8")
     if args.check:
         stale = [p.name for p, expected in outputs.items() if not p.exists() or p.read_text() != expected]
         if stale:
             parser.exit(1, f"Stale Python API parity files: {', '.join(stale)}. Regenerate without --check.\n")
     else:
         for path, content in outputs.items():
+            path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(content, encoding="utf-8")
     print(f"Python parity inventory covers {len(packages)} Molecule API packages.")
 

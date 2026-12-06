@@ -1,0 +1,146 @@
+"""Database contracts and provider-independent data access."""
+
+import re
+from collections.abc import Mapping, Sequence
+from contextlib import AbstractAsyncContextManager
+from dataclasses import dataclass
+from typing import Any, Protocol, runtime_checkable
+
+Row = dict[str, Any]
+Values = Sequence[Any]
+
+
+@dataclass(frozen=True)
+class Field:
+    """A returned column and optional provider type identifier."""
+
+    name: str
+    data_type_id: int | None = None
+
+
+@dataclass(frozen=True)
+class QueryResult:
+    """Normalized rows, affected row count, and optional column metadata."""
+
+    rows: list[Row]
+    row_count: int | None
+    fields: tuple[Field, ...] = ()
+
+
+class Connection(Protocol):
+    """Queries over a single leased connection."""
+
+    async def query(self, text: str, values: Values = ()) -> QueryResult: ...
+
+
+@runtime_checkable
+class Database(Protocol):
+    """Swappable pool contract using Molecule's numbered SQL placeholders."""
+
+    async def open(self) -> None: ...
+    async def close(self) -> None: ...
+    async def query(self, text: str, values: Values = ()) -> QueryResult: ...
+    def connect(self) -> AbstractAsyncContextManager[Connection]: ...
+    def transaction(self) -> AbstractAsyncContextManager[Connection]: ...
+    async def migrate(self, scripts: Sequence[str]) -> None: ...
+
+
+def identifier(name: str) -> str:
+    """Quote a resource identifier after validating the supported identifier shape."""
+    if not re.fullmatch(r"[A-Za-z_][A-Za-z_0-9]*", name):
+        raise ValueError(f"Invalid database identifier {name!r}")
+    return f'"{name}"'
+
+
+class DataStore:
+    """Read and mutate resource rows without coupling callers to a SQL driver."""
+
+    def __init__(self, database: Database) -> None:
+        self.database = database
+
+    def transaction(self) -> AbstractAsyncContextManager[Connection]:
+        """Group store operations atomically on one bonded connection."""
+        return self.database.transaction()
+
+    async def find_one(self, table: str, **filters: object) -> Row | None:
+        """Return the first resource that satisfies the equality filters."""
+        result = await self._find(table, filters, limit=1)
+        return result.rows[0] if result.rows else None
+
+    async def find_many(self, table: str, *, order_by: str | None = None, descending: bool = False,
+                        limit: int = 100, offset: int = 0, before: Mapping[str, object] | None = None,
+                        after: Mapping[str, object] | None = None, **filters: object) -> list[Row]:
+        """List resources using bounded, parameterized pagination."""
+        result = await self._find(table, filters, order_by=order_by, descending=descending,
+                                  limit=limit, offset=offset, before=before, after=after)
+        return result.rows
+
+    async def _find(self, table: str, filters: Mapping[str, object], *, limit: int,
+                    offset: int = 0, order_by: str | None = None, descending: bool = False,
+                    before: Mapping[str, object] | None = None,
+                    after: Mapping[str, object] | None = None) -> QueryResult:
+        where, values = self._where(filters)
+        for operator, boundaries in (("<", before), (">", after)):
+            for name, value in (boundaries or {}).items():
+                values = (*values, value)
+                where += f"{' AND' if where else ' WHERE'} {identifier(name)} {operator} ${len(values)}"
+        order = f" ORDER BY {identifier(order_by)}{' DESC' if descending else ''}" if order_by else ""
+        pagination = f" LIMIT ${len(values) + 1} OFFSET ${len(values) + 2}"
+        return await self.database.query(f"SELECT * FROM {identifier(table)}{where}{order}{pagination}",
+                                         (*values, limit, offset))
+
+    async def create(self, table: str, fields: Mapping[str, object]) -> Row:
+        """Insert a resource and return its database representation."""
+        columns = ", ".join(map(identifier, fields))
+        parameters = ", ".join(f"${index}" for index in range(1, len(fields) + 1))
+        result = await self.database.query(
+            f"INSERT INTO {identifier(table)} ({columns}) VALUES ({parameters}) RETURNING *",
+            tuple(fields.values()),
+        )
+        return result.rows[0]
+
+    async def update(self, table: str, fields: Mapping[str, object], **filters: object) -> Row | None:
+        """Update a resource using explicit equality filters."""
+        if not filters:
+            raise ValueError("An update requires filters")
+        if not fields:
+            return await self.find_one(table, **filters)
+        where, values = self._where(filters, start=len(fields))
+        assignments = ", ".join(f"{identifier(field)} = ${index}" for index, field in enumerate(fields, 1))
+        result = await self.database.query(
+            f"UPDATE {identifier(table)} SET {assignments}{where} RETURNING *",
+            (*fields.values(), *values),
+        )
+        return result.rows[0] if result.rows else None
+
+    async def delete(self, table: str, **filters: object) -> int:
+        """Delete matching resources and return the affected count."""
+        if not filters:
+            raise ValueError("A delete requires filters")
+        where, values = self._where(filters)
+        result = await self.database.query(f"DELETE FROM {identifier(table)}{where}", values)
+        return result.row_count or 0
+
+    async def delete_others(self, table: str, field: str, excluded: object, **filters: object) -> int:
+        """Delete matching resources except the resource with the given field value."""
+        if not filters:
+            raise ValueError("A delete requires filters")
+        where, values = self._where(filters)
+        result = await self.database.query(
+            f"DELETE FROM {identifier(table)}{where} AND {identifier(field)} <> ${len(values) + 1}",
+            (*values, excluded),
+        )
+        return result.row_count or 0
+
+    @staticmethod
+    def _where(filters: Mapping[str, object], *, start: int = 0) -> tuple[str, tuple[object, ...]]:
+        terms = []
+        values = []
+        for field, value in filters.items():
+            column = identifier(field)
+            if value is None:
+                terms.append(f"{column} IS NULL")
+            else:
+                values.append(value)
+                terms.append(f"{column} = ${start + len(values)}")
+        return (f" WHERE {' AND '.join(terms)}" if terms else "", tuple(values))

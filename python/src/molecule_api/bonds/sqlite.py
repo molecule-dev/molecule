@@ -1,0 +1,174 @@
+"""SQLite database provider and PostgreSQL placeholder translation."""
+
+import asyncio
+import json
+import re
+import sqlite3
+from collections.abc import AsyncIterator, Callable, Sequence
+from contextlib import asynccontextmanager
+from datetime import datetime
+from pathlib import Path
+from uuid import uuid4
+
+import aiosqlite
+
+from molecule_api.bonds.sql_pool import DriverConnection, FailureSink, SqlPool
+from molecule_api.database import Field, QueryResult, Values
+
+_PROTECTED = re.compile(
+    r"(?<![\w$])[Ee]'(?:\\[\s\S]|''|[^'\\])*(?:'|$)"
+    r"|'(?:''|[^'])*(?:'|$)|\"(?:\"\"|[^\"])*(?:\"|$)|`(?:``|[^`])*(?:`|$)"
+    r"|\[[^\]]+\]|--[^\r\n]*|/\*(?:[\s\S]*?\*/|[\s\S]*$)"
+    r"|(?<![\w$])(?P<tag>\$(?:[^\W\d]\w*)?\$)(?:[\s\S]*?(?P=tag)|[\s\S]*$)"
+)
+_PARAMETER = re.compile(r"(?<![\w$])\$([0-9]+)")
+
+
+def rewrite_sql_code(sql: str, rewrite: Callable[[str], str]) -> str:
+    """Rewrite executable spans while preserving comments and quoted values."""
+    parts = []
+    start = 0
+    for protected in _PROTECTED.finditer(sql):
+        parts.extend((rewrite(sql[start:protected.start()]), protected[0]))
+        start = protected.end()
+    parts.append(rewrite(sql[start:]))
+    return "".join(parts)
+
+
+def convert_placeholders(sql: str, values: Values) -> tuple[str, tuple]:
+    """Convert Molecule's numbered placeholders to SQLite bind order."""
+    positions: list[int] = []
+    has_question = False
+
+    def parameter(match: re.Match[str]) -> str:
+        positions.append(int(match[1]))
+        return "?"
+
+    def rewrite(span: str) -> str:
+        nonlocal has_question
+        has_question = has_question or "?" in span
+        return _PARAMETER.sub(parameter, span)
+
+    converted = rewrite_sql_code(sql, rewrite)
+    if not positions:
+        return sql, tuple(values) if has_question else ()
+    if has_question:
+        raise ValueError("Use either $N or ? placeholders in one statement")
+    if min(positions) < 1 or max(positions) != len(values):
+        raise ValueError("Numbered SQL placeholders do not match the supplied parameters")
+    return converted, tuple(values[position - 1] for position in positions)
+
+
+def translate_ddl(sql: str) -> str:
+    """Translate the PostgreSQL DDL used by the initial resource migrations."""
+    def rewrite(span: str) -> str:
+        span = re.sub(r"\bDEFAULT\s+current_timestamp\b|\bnow\(\)",
+                      lambda match: ("DEFAULT " if match[0].lower().startswith("default") else "")
+                      + "(strftime('%Y-%m-%dT%H:%M:%fZ','now'))", span, flags=re.IGNORECASE)
+        span = re.sub(r"\bDEFAULT\s+gen_random_uuid\(\)", "DEFAULT (molecule_uuid())", span,
+                      flags=re.IGNORECASE)
+        return re.sub(r"::[a-zA-Z_][\w]*(?:\[\])?", "", span)
+
+    return rewrite_sql_code(sql, rewrite)
+
+
+def _value(value):
+    if isinstance(value, datetime):
+        return value.isoformat(timespec="milliseconds").replace("+00:00", "Z")
+    if isinstance(value, (dict, list)):
+        return json.dumps(value, separators=(",", ":"))
+    return value
+
+
+class _SQLiteConnection(DriverConnection):
+    def __init__(self, driver: aiosqlite.Connection) -> None:
+        self.driver = driver
+
+    async def query(self, text: str, values: Values) -> QueryResult:
+        text, bound = convert_placeholders(text, values)
+        async with self.driver.execute(text, tuple(map(_value, bound))) as cursor:
+            rows = [dict(row) for row in await cursor.fetchall()] if cursor.description else []
+            fields = tuple(Field(column[0]) for column in cursor.description or ())
+            row_count = cursor.rowcount if cursor.rowcount >= 0 else None
+            return QueryResult(rows, row_count, fields)
+
+    async def _execute(self, sql: str) -> None:
+        async with self.driver.execute(sql):
+            pass
+
+    @asynccontextmanager
+    async def transaction(self) -> AsyncIterator[None]:
+        nested = self.driver.in_transaction
+        savepoint = f"molecule_{uuid4().hex}" if nested else None
+        await self._execute(f"SAVEPOINT {savepoint}" if nested else "BEGIN IMMEDIATE")
+        try:
+            yield
+            await self._execute(f"RELEASE SAVEPOINT {savepoint}" if nested else "COMMIT")
+        except BaseException:
+            if self.driver.in_transaction:
+                if nested:
+                    await self._execute(f"ROLLBACK TO SAVEPOINT {savepoint}")
+                    await self._execute(f"RELEASE SAVEPOINT {savepoint}")
+                else:
+                    await self.driver.rollback()
+            raise
+
+    async def migrate(self, scripts: Sequence[str]) -> None:
+        for script in scripts:
+            script = translate_ddl(script)
+            start = 0
+            for end in (match.end() for match in re.finditer(";", script)):
+                statement = script[start:end]
+                if sqlite3.complete_statement(statement):
+                    await self._execute(statement)
+                    start = end
+            if script[start:].strip():
+                await self._execute(script[start:])
+
+
+class SQLitePool(SqlPool):
+    """Serialize use of one SQLite connection, including in-memory databases."""
+
+    provider = "sqlite"
+
+    def __init__(self, path: str = "./data/app.db", *, on_failure: FailureSink | None = None) -> None:
+        super().__init__(on_failure)
+        self.path = path
+        self._lock = asyncio.Lock()
+        self._driver: aiosqlite.Connection | None = None
+
+    async def open(self) -> None:
+        """Open the configured file and apply the database bond pragmas."""
+        async with self._lock:
+            if self._driver is not None:
+                return
+            file_database = self.path not in (":memory:", "")
+            if file_database:
+                Path(self.path).parent.mkdir(parents=True, exist_ok=True)
+            driver = await aiosqlite.connect(self.path, isolation_level=None)
+            driver.row_factory = sqlite3.Row
+            connection = _SQLiteConnection(driver)
+            try:
+                for pragma in ("busy_timeout = 5000", "foreign_keys = ON"):
+                    await connection.query(f"PRAGMA {pragma}", ())
+                if file_database:
+                    await connection.query("PRAGMA journal_mode = WAL", ())
+                await driver.create_function("molecule_uuid", 0, lambda: str(uuid4()))
+            except BaseException:
+                await driver.close()
+                raise
+            self._driver = driver
+
+    async def close(self) -> None:
+        """Close the SQLite connection after any current lease finishes."""
+        async with self._lock:
+            if self._driver is not None:
+                await self._driver.close()
+                self._driver = None
+
+    @asynccontextmanager
+    async def _acquire(self) -> AsyncIterator[DriverConnection]:
+        async with self._lock:
+            if self._driver is None:
+                raise RuntimeError("The SQLite pool is closed")
+            yield _SQLiteConnection(self._driver)

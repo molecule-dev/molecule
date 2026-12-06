@@ -1,0 +1,147 @@
+"""Python cases for the shared database bond CONFORMANCE.md contract."""
+
+import os
+import sqlite3
+from uuid import uuid4
+
+import pytest
+
+from molecule_api.bonds.sqlite import SQLitePool, convert_placeholders
+
+
+@pytest.fixture(params=["sqlite", "postgresql"])
+async def database(request, tmp_path):
+    events = []
+    if request.param == "sqlite":
+        pool = SQLitePool(str(tmp_path / "database.sqlite"), on_failure=events.append)
+    else:
+        url = os.getenv("MOLECULE_TEST_POSTGRESQL_URL")
+        if not url:
+            pytest.skip("MOLECULE_TEST_POSTGRESQL_URL is required for the live PostgreSQL bond")
+        from molecule_api.bonds.postgresql import PostgreSQLPool
+
+        pool = PostgreSQLPool(url, max_size=1, on_failure=events.append)
+    await pool.open()
+    try:
+        yield pool, events
+    finally:
+        await pool.close()
+
+
+def test_sqlite_placeholder_lexing():
+    sql = "SELECT $2, '$1', \"$4\", `$5`, [$6], $$ $7 $$, $tag$$8$tag$, $1::text, $2 -- $9\n/* $3 */"
+    text, values = convert_placeholders(sql, ("first", "second"))
+    assert text == sql.replace("SELECT $2", "SELECT ?").replace("$1::text, $2", "?::text, ?")
+    assert values == ("second", "first", "second")
+    assert convert_placeholders("SELECT ?", (True,)) == ("SELECT ?", (True,))
+    for sql, values in (("SELECT $1, ?", (1,)), ("SELECT $1", (1, 2)), ("SELECT $2", (1,))):
+        with pytest.raises(ValueError):
+            convert_placeholders(sql, values)
+
+
+async def test_native_binding_and_returning(database):
+    pool, _ = database
+    table = f"test_{uuid4().hex}"
+    expression = "$2::text, '$4', $$ $5 $$, $1::text, $2::text" if pool.provider == "postgresql" else "$2, '$4', $1, $2"
+    result = await pool.query(f"SELECT {expression}", ("first", "second"))
+    assert list(result.rows[0].values())[0] == "second" or pool.provider == "postgresql"
+    await pool.query(f"CREATE TABLE {table} (id INTEGER PRIMARY KEY, label TEXT UNIQUE)")
+    try:
+        mutations = (
+            ("INSERT INTO {} (id, label) VALUES ($1, $2) RETURNING label", (1, "first"), "first"),
+            ("UPDATE {} SET label = $2 WHERE id = $1 RETURNING label", (1, "changed"), "changed"),
+            ("DELETE FROM {} WHERE id = $1 RETURNING label", (1,), "changed"),
+        )
+        for statement, values, label in mutations:
+            result = await pool.query(statement.format(table), values)
+            assert result.rows == [{"label": label}]
+            assert result.row_count == 1
+            assert result.fields[0].name == "label"
+    finally:
+        await pool.query(f"DROP TABLE {table}")
+
+
+async def test_transaction_scope_and_connection_release(database):
+    pool, _ = database
+    table = f"test_{uuid4().hex}"
+    await pool.query(f"CREATE TABLE {table} (id INTEGER PRIMARY KEY)")
+    try:
+        async with pool.transaction() as outer:
+            await pool.query(f"INSERT INTO {table} VALUES ($1)", (1,))
+            with pytest.raises(ValueError, match="rollback nested"):
+                async with pool.transaction() as nested:
+                    await nested.query(f"INSERT INTO {table} VALUES ($1)", (2,))
+                    raise ValueError("rollback nested")
+            with pytest.raises(RuntimeError):
+                await nested.query("SELECT 1")
+        with pytest.raises(RuntimeError):
+            await outer.query("SELECT 1")
+        with pytest.raises(ValueError, match="rollback outer"):
+            async with pool.transaction() as abandoned:
+                await abandoned.query(f"INSERT INTO {table} VALUES ($1)", (3,))
+                raise ValueError("rollback outer")
+        async with pool.connect() as dedicated:
+            assert (await dedicated.query(f"SELECT id FROM {table}")).rows == [{"id": 1}]
+        with pytest.raises(RuntimeError):
+            await dedicated.query("SELECT 1")
+    finally:
+        await pool.query(f"DROP TABLE {table}")
+
+
+async def test_commit_failure_driver_error_and_redacted_telemetry(database):
+    pool, events = database
+    parent, child = (f"test_{uuid4().hex}" for _ in range(2))
+    await pool.query(f"CREATE TABLE {parent} (id TEXT PRIMARY KEY)")
+    await pool.query(f"CREATE TABLE {child} (id TEXT REFERENCES {parent}(id) DEFERRABLE INITIALLY DEFERRED)")
+    value = "private-bound-value"
+    try:
+        with pytest.raises(Exception) as failed_commit:
+            async with pool.transaction() as connection:
+                await connection.query(f"INSERT INTO {child} VALUES ($1)", (value,))
+        expected = "SQLITE_CONSTRAINT_FOREIGNKEY" if pool.provider == "sqlite" else "23503"
+        error = failed_commit.value
+        assert (getattr(error, "sqlite_errorname", None) or getattr(error, "sqlstate", None)) == expected
+        assert (await pool.query(f"SELECT id FROM {child}")).rows == []
+        assert events[-1]["operation"] == "transaction"
+        assert events[-1]["code"] == expected
+        await pool.query(f"INSERT INTO {parent} VALUES ($1)", (value,))
+        with pytest.raises(Exception) as duplicate:
+            await pool.query(f"INSERT INTO {parent} VALUES ($1)", (value,))
+        if pool.provider == "sqlite":
+            assert isinstance(duplicate.value, sqlite3.IntegrityError)
+            assert duplicate.value.sqlite_errorcode == sqlite3.SQLITE_CONSTRAINT_PRIMARYKEY
+        else:
+            assert duplicate.value.sqlstate == "23505"
+        assert events[-1]["operation"] == "query"
+        assert value not in str(events) and child not in str(events)
+    finally:
+        await pool.query(f"DROP TABLE {child}")
+        await pool.query(f"DROP TABLE {parent}")
+
+
+async def test_sqlite_uses_safe_pragmas(tmp_path):
+    pool = SQLitePool(str(tmp_path / "pragmas.sqlite"))
+    await pool.open()
+    try:
+        for key, value in (("foreign_keys", 1), ("journal_mode", "wal"), ("busy_timeout", 5000)):
+            assert (await pool.query(f"PRAGMA {key}")).rows == [{key if key != "busy_timeout" else "timeout": value}]
+    finally:
+        await pool.close()
+
+
+async def test_postgresql_fields_after_schema_rollback(database):
+    pool, _ = database
+    if pool.provider == "sqlite":
+        return
+    table = f"test_{uuid4().hex}"
+    await pool.query(f"CREATE TABLE {table} (id INTEGER)")
+    try:
+        with pytest.raises(ValueError, match="abandon schema change"):
+            async with pool.transaction() as connection:
+                await connection.query(f"ALTER TABLE {table} ADD COLUMN labels TEXT")
+                assert [field.name for field in (await connection.query(f"SELECT * FROM {table}")).fields] == ["id", "labels"]
+                raise ValueError("abandon schema change")
+        fields = (await pool.query(f"SELECT * FROM {table}")).fields
+        assert [(field.name, field.data_type_id) for field in fields] == [("id", 23)]
+    finally:
+        await pool.query(f"DROP TABLE {table}")

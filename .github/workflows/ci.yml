@@ -44,9 +44,25 @@ env:
 jobs:
   python-parity:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_DB: molecule_parity
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd 'pg_isready -U postgres -d molecule_parity'
+          --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
       - uses: actions/checkout@v7
       - run: python3 python/scripts/parity.py --check
+      - uses: astral-sh/setup-uv@v8
+      - run: uv run --python 3.12 --locked --extra postgresql pytest -q
+        working-directory: python
+        env:
+          MOLECULE_TEST_POSTGRESQL_URL: postgresql://postgres@127.0.0.1:${{ job.services.postgres.ports[5432] }}/molecule_parity
 
   build:
     runs-on: ubuntu-latest
