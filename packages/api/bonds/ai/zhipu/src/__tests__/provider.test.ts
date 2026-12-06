@@ -246,8 +246,59 @@ describe('chat()', () => {
     // Zhipu searches only with `web_search: { enable: true }` (its own
     // documented switch), so a config without `enable` reads as search-OFF:
     // the vendor "succeeds" without ever searching and the caller's request
-    // is silently ignored.
-    expect(body.tools).toEqual([{ type: 'web_search', web_search: { enable: true } }])
+    // is silently ignored. `search_result: true` is the vendor switch that
+    // returns the results array this bond meters from (see the dedicated
+    // test below).
+    expect(body.tools).toEqual([
+      { type: 'web_search', web_search: { enable: true, search_result: true } },
+    ])
+  })
+
+  it('defaults search_result: true so the vendor returns the results array metering reads', async () => {
+    // Verified live 2026-12-06 (glm-5.3-flash on api.z.ai): with only
+    // `enable: true` the vendor SEARCHES (the answer cites injected
+    // references, prompt_tokens ~3.7k for a one-line prompt) but the response
+    // carries NO `web_search` array — so `carriesSearchResults` never fires
+    // and the billed search goes unmetered. The vendor documents
+    // `search_result: true` as the switch that returns the array; without it
+    // the platform pays for searches it cannot see.
+    const fetch = globalThis.fetch as ReturnType<typeof vi.fn>
+    fetch.mockResolvedValue(
+      jsonResponse(200, { choices: [{ message: { content: 'h' } }], usage: {} }),
+    )
+    const provider = createProvider({ apiKey: 'k' })
+    for await (const _ of provider.chat({
+      messages: [{ role: 'user', content: 'h' }],
+      serverTools: [{ type: 'web_search', name: 'web_search' }],
+      stream: false,
+    })) {
+      // drain
+    }
+    const body = JSON.parse((fetch.mock.calls[0][1] as RequestInit).body as string)
+    expect(body.tools).toEqual([
+      { type: 'web_search', web_search: { enable: true, search_result: true } },
+    ])
+  })
+
+  it('honours an explicit search_result: false from the caller', async () => {
+    const fetch = globalThis.fetch as ReturnType<typeof vi.fn>
+    fetch.mockResolvedValue(
+      jsonResponse(200, { choices: [{ message: { content: 'h' } }], usage: {} }),
+    )
+    const provider = createProvider({ apiKey: 'k' })
+    for await (const _ of provider.chat({
+      messages: [{ role: 'user', content: 'h' }],
+      serverTools: [{ type: 'web_search', name: 'web_search', search_result: false }],
+      stream: false,
+    })) {
+      // drain
+    }
+    const body = JSON.parse((fetch.mock.calls[0][1] as RequestInit).body as string)
+    // A caller that explicitly asked for no returned results is honoured —
+    // the default only fills an ABSENT search_result.
+    expect(body.tools).toEqual([
+      { type: 'web_search', web_search: { enable: true, search_result: false } },
+    ])
   })
 
   it('honours an explicit enable: false from the caller (search requested off stays off)', async () => {
@@ -264,9 +315,13 @@ describe('chat()', () => {
       // drain
     }
     const body = JSON.parse((fetch.mock.calls[0][1] as RequestInit).body as string)
-    // A caller that explicitly asked for search-off is honoured — the default
-    // only fills an ABSENT enable.
-    expect(body.tools).toEqual([{ type: 'web_search', web_search: { enable: false } }])
+    // A caller that explicitly asked for search-off is honoured — the
+    // `enable` default only fills an ABSENT enable. (`search_result: true`
+    // rides along harmlessly: with search off the vendor runs no query and
+    // returns no results to report.)
+    expect(body.tools).toEqual([
+      { type: 'web_search', web_search: { enable: false, search_result: true } },
+    ])
   })
 
   it('forwards extra server-tool fields as the nested native config', async () => {
@@ -284,9 +339,13 @@ describe('chat()', () => {
     }
     const body = JSON.parse((fetch.mock.calls[0][1] as RequestInit).body as string)
     // Extra fields still become the nested config, alongside the defaulted
-    // `enable: true` that actually switches the search on.
+    // `enable: true` / `search_result: true` that switch the search on and
+    // make the vendor return the results array.
     expect(body.tools).toEqual([
-      { type: 'web_search', web_search: { search_recency_filter: 'oneYear', enable: true } },
+      {
+        type: 'web_search',
+        web_search: { search_recency_filter: 'oneYear', enable: true, search_result: true },
+      },
     ])
   })
 

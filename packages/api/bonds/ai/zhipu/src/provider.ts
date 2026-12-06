@@ -13,9 +13,13 @@
  * Zhipu's `web_search` is retrieval before generation, not a tool the model
  * calls: it searches only with `web_search: { enable: true }`, on a
  * NON-streaming request, with NO function tools present (verified live
- * 2026-09-25 — otherwise the request succeeds without searching). When it does
- * search, the response carries a `web_search` results array, and each such
- * response is reported as one billed search (`TokenUsage.webSearchRequests`).
+ * 2026-09-25 and again 2026-12-06 — otherwise the request succeeds without
+ * searching). When it does search, the response carries a `web_search`
+ * results array — but only with `search_result: true` in the tool config
+ * (verified live 2026-12-06: without it the search still runs and the answer
+ * cites injected references, yet the response carries no array to report), and
+ * each such response is reported as one billed search
+ * (`TokenUsage.webSearchRequests`).
  *
  * @module
  */
@@ -613,18 +617,24 @@ class ZhipuAIProvider implements AIProvider {
    * fields on the marker (search_engine, search_recency_filter, …) become the
    * nested config.
    *
-   * Zhipu only searches when its own switch is on — `web_search: { enable:
-   * true }` — and a config without `enable` reads as search-off: the request
-   * then "succeeds" without ever searching, silently ignoring the caller's
-   * request. An absent `enable` therefore defaults to `true`; a caller that
-   * passed its own `enable` (on or off) is honoured verbatim.
+   * Two switches default ON, because the vendor silently does nothing without
+   * them: Zhipu only searches when its own switch is on — `web_search: {
+   * enable: true }` (a config without `enable` reads as search-off, the
+   * request "succeeds" without ever searching) — and, verified live
+   * 2026-12-06 on glm-5.3-flash, it only RETURNS the results array this bond
+   * meters from with `search_result: true` (without it the search still runs
+   * — the answer cites injected references, prompt_tokens ~3.7k for a one-line
+   * prompt — but the response carries no `web_search` array, so every billed
+   * search would go unmetered; the array comes back exactly as the vendor's
+   * web-search doc describes with the switch on). A caller that passed its own
+   * `enable` or `search_result` (on or off) is honoured verbatim.
    *
    * @param st - The abstract server tool marker from ChatParams.
    * @returns The Zhipu-native tool object.
    */
   private formatServerTool(st: ServerTool): Record<string, unknown> {
     const { type, name: _name, ...rest } = st
-    const config = rest.enable === undefined ? { enable: true, ...rest } : rest
+    const config = { enable: true, search_result: true, ...rest }
     return { type, [type]: config }
   }
 
