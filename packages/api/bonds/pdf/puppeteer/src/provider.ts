@@ -19,6 +19,7 @@ import type {
   WatermarkOptions,
 } from '@molecule/api-pdf'
 
+import { guardPage } from './egress.js'
 import type { PuppeteerPDFConfig } from './types.js'
 
 /**
@@ -175,6 +176,7 @@ const parseColor = (color: string): { r: number; g: number; b: number; opacity: 
 export const createProvider = (config?: PuppeteerPDFConfig): PDFProvider => {
   const timeout = config?.timeout ?? 30_000
   const reuseBrowser = config?.reuseBrowser ?? true
+  const allowPrivate = config?.allowPrivateNetworks === true
   const openDelimiter = config?.templateOpenDelimiter ?? '{{'
   const closeDelimiter = config?.templateCloseDelimiter ?? '}}'
 
@@ -205,13 +207,16 @@ export const createProvider = (config?: PuppeteerPDFConfig): PDFProvider => {
   const generatePDF = async (html: string, options?: PDFOptions): Promise<Buffer> => {
     const browser = await getBrowser()
     const page = await browser.newPage()
+    let unguard: (() => void) | undefined
 
     try {
       page.setDefaultTimeout(timeout)
+      if (!allowPrivate) unguard = await guardPage(page)
       await page.setContent(html, { waitUntil: 'load', timeout })
       const pdfUint8Array = await page.pdf(toPuppeteerOptions(options))
       return Buffer.from(pdfUint8Array)
     } finally {
+      unguard?.()
       await page.close()
       if (!reuseBrowser) {
         await browser.close()

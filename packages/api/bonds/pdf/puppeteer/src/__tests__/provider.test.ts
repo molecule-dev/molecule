@@ -12,6 +12,9 @@ const createMockPage = (
   pdfBytes?: Uint8Array,
 ): {
   setDefaultTimeout: ReturnType<typeof vi.fn>
+  setRequestInterception: ReturnType<typeof vi.fn>
+  on: ReturnType<typeof vi.fn>
+  off: ReturnType<typeof vi.fn>
   setContent: ReturnType<typeof vi.fn>
   pdf: ReturnType<typeof vi.fn>
   close: ReturnType<typeof vi.fn>
@@ -19,6 +22,9 @@ const createMockPage = (
   screenshot: ReturnType<typeof vi.fn>
 } => ({
   setDefaultTimeout: vi.fn(),
+  setRequestInterception: vi.fn().mockResolvedValue(undefined),
+  on: vi.fn(),
+  off: vi.fn(),
   setContent: vi.fn().mockResolvedValue(undefined),
   pdf: vi.fn().mockResolvedValue(pdfBytes ?? new Uint8Array([37, 80, 68, 70])),
   close: vi.fn().mockResolvedValue(undefined),
@@ -60,6 +66,12 @@ vi.mock('puppeteer', () => {
     __mockBrowser: mockBrowser,
   }
 })
+
+// Every host is public here: these tests are about the PDF, not the guard.
+vi.mock('@molecule/api-uptime', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  resolvePublicAddress: async () => ({ address: '93.184.216.34', family: 4 }),
+}))
 
 /** Helper to get the mock browser from the puppeteer module. */
 const getMockBrowserAndPage = async (): Promise<{
