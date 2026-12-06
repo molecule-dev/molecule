@@ -49,6 +49,17 @@ interface MiniMaxStreamState {
 }
 
 /**
+ * A tool call being accumulated from streaming deltas. `started` guards the
+ * one-shot `tool_use_start` emission once the id + name are first known.
+ */
+interface PendingToolCall {
+  id: string
+  name: string
+  args: string
+  started: boolean
+}
+
+/**
  * How a MiniMax model line behaves on this endpoint — the one place a new
  * generation is added.
  *
@@ -193,6 +204,9 @@ class MiniMaxAIProvider implements AIProvider {
     )
 
     const body: Record<string, unknown> = {
+      // BYO / provider-native tunables (top_k, top_p, …). Spread FIRST so the
+      // structural fields below always win and cannot be broken.
+      ...(params.extraBody ?? {}),
       // Abuse attribution (see ChatParams.endUserId): OpenAI-compatible APIs
       // scope enforcement by `user`, so an abusive tenant can be actioned
       // individually instead of the org key that serves everyone. The value is
@@ -281,12 +295,33 @@ class MiniMaxAIProvider implements AIProvider {
     let rejectedBody: string | undefined
     for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
       rejectedBody = undefined
-      response = await fetch(`${this.baseUrl}${this.completionsPath}`, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify(body),
-        signal,
-      })
+      try {
+        response = await fetch(`${this.baseUrl}${this.completionsPath}`, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify(body),
+          signal,
+        })
+      } catch (error) {
+        // The CALLER's own abort is theirs to see — the same exception the
+        // mid-stream path deliberately keeps. Everything else reaching here is
+        // a transport failure BEFORE any response arrived: DNS, TLS, a
+        // connection reset, or this bond's own 5-minute default timeout firing
+        // while awaiting the headers (the identical provider-owned timeout the
+        // mid-stream path answers with a sanitized event). A raw
+        // `TypeError: fetch failed` / `TimeoutError` escaping this generator
+        // carries no `errorKey`, so the caller's error classification never
+        // fires for that whole phase — answer with the sanitized event every
+        // other failure of this method yields.
+        if (params.signal?.aborted) throw error
+        logger.error('MiniMax request failed before a response arrived', { error })
+        yield {
+          type: 'error',
+          message: 'AI service error. Please try again.',
+          errorKey: 'ai.error.apiError',
+        }
+        return
+      }
 
       if (response.status === 429 || response.status === 503) {
         // Read the body once: an unread body pins its connection, and only the
@@ -297,7 +332,7 @@ class MiniMaxAIProvider implements AIProvider {
           // Caller cancellation still ends the request; any other read failure
           // only loses the reason, so the body counts as read and the retry
           // policy goes on (the same guard the moonshot bond applies).
-          signal.throwIfAborted()
+          if (params.signal?.aborted) throw params.signal.reason
           logger.debug('MiniMax rejected response body could not be read', { error })
           rejectedBody = ''
         }
@@ -340,16 +375,46 @@ class MiniMaxAIProvider implements AIProvider {
             ...(upstreamError ? { upstreamError } : {}),
           })
           await new Promise<void>((resolve) => {
-            const timer = setTimeout(resolve, delayMs)
-            signal.addEventListener(
-              'abort',
-              () => {
-                clearTimeout(timer)
-                resolve()
-              },
-              { once: true },
-            )
+            // A signal that aborted BEFORE this wait began never fires another
+            // `abort` event — the DOM dispatches it once — so a listener
+            // registered now would never run and the caller would sit out the
+            // whole backoff (up to the 60 s Retry-After cap) before the
+            // `signal.aborted` check below notices. The window is real: the
+            // body read above is an await point between the 429 arriving and
+            // this sleep.
+            if (signal.aborted) {
+              resolve()
+              return
+            }
+            const timer = setTimeout(() => {
+              // The window elapsed normally: drop the abort listener. `{ once:
+              // true }` only removes it when abort FIRES, so a caller signal
+              // that outlives the request (one controller reused across turns
+              // — the shape `params.signal` invites) would otherwise
+              // accumulate a dead listener per rate-limited retry, all of them
+              // firing on the signal's eventual abort.
+              signal.removeEventListener('abort', onAbort)
+              resolve()
+            }, delayMs)
+            const onAbort = (): void => {
+              clearTimeout(timer)
+              resolve()
+            }
+            // If aborted while waiting, resolve immediately
+            signal.addEventListener('abort', onAbort, { once: true })
           })
+          // The CALLER's own abort ends the retry and stays the caller's to
+          // see, exactly as it is in this method's other two phases (the
+          // pre-response catch rethrows it, and so does the mid-stream path:
+          // "rethrowing its reason is what every abort-aware consumer
+          // expects"). Fall through to the error path below instead and a
+          // CANCELLED request is answered with the DISCARDED response's
+          // message — "AI rate limit exceeded. Please try again shortly." — so
+          // a user who pressed Stop saw a rate-limit error and the caller's
+          // abort/retry handling never fired. Only the caller's signal is
+          // rethrown: this bond's own 5-minute default timeout is a deadline,
+          // not a cancellation, and keeps answering with the error event.
+          if (params.signal?.aborted) throw params.signal.reason
           if (signal.aborted) break
           continue
         }
@@ -358,8 +423,25 @@ class MiniMaxAIProvider implements AIProvider {
     }
 
     if (!response!.ok) {
-      // A 429/503 body was already read by the retry loop; a body reads only once.
-      const errorBody = rejectedBody ?? (await response!.text())
+      // A 429/503 body was already read by the retry loop; a body reads only
+      // once, so the error path reuses that text instead of asking the response
+      // again (a second read throws "Body is unusable").
+      let errorBody = rejectedBody ?? ''
+      if (rejectedBody === undefined) {
+        try {
+          errorBody = await response!.text()
+        } catch (error) {
+          // Caller cancellation still ends the request; any other read failure
+          // only loses the detail — the status is already known, and an
+          // unreadable error body must never escape this generator as a raw
+          // `TypeError: terminated` that reads as a crash, not an API answer.
+          if (params.signal?.aborted) throw params.signal.reason
+          logger.warn('MiniMax API error body could not be read', {
+            status: response!.status,
+            error,
+          })
+        }
+      }
       let detail = `HTTP ${response!.status}`
       try {
         const parsed = JSON.parse(errorBody) as { error?: { message?: string } }
@@ -396,12 +478,48 @@ class MiniMaxAIProvider implements AIProvider {
     if (traceId) call.meta.traceId = traceId
 
     if (params.stream === false) {
-      const data = (await response!.json()) as Record<string, unknown>
+      // A 2xx body that is not JSON (a proxy/WAF interstitial, a captive
+      // portal) must yield the error event like every other failure — a raw
+      // SyntaxError thrown out of this generator carries no errorKey and
+      // surfaces as a crash, not an API error the caller can classify.
+      let data: Record<string, unknown>
+      try {
+        data = (await response!.json()) as Record<string, unknown>
+      } catch (error) {
+        logger.error('MiniMax API returned a non-JSON success body', {
+          status: response!.status,
+          error,
+        })
+        yield {
+          type: 'error',
+          message: 'AI service error. Please try again.',
+          errorKey: 'ai.error.apiError',
+        }
+        return
+      }
       yield* this.parseNonStreamingResponse(data)
       return
     }
 
-    yield* this.parseStreamingResponse(response!, call)
+    // Streaming: parse SSE events. A body that dies MID-STREAM (a connection
+    // reset, a proxy cut, the transport's own timeout firing) rejects
+    // `reader.read()` and the raw TypeError/DOMException would escape this
+    // generator — no `errorKey`, so i18n and the caller's error classification
+    // never fire, and the consumer sees a crash where every other failure of
+    // this method yields the sanitized error event. The CALLER's own abort is
+    // the one exception: it is the caller's act, and rethrowing its reason is
+    // what every abort-aware consumer expects.
+    try {
+      yield* this.parseStreamingResponse(response!, call)
+    } catch (error) {
+      if (params.signal?.aborted) throw error
+      logger.error('MiniMax stream body died mid-response', { error })
+      yield {
+        type: 'error',
+        message: 'AI service error. Please try again.',
+        errorKey: 'ai.error.apiError',
+      }
+    }
   }
 
   /**
@@ -481,8 +599,30 @@ class MiniMaxAIProvider implements AIProvider {
                 typeof block.content === 'string' ? block.content : JSON.stringify(block.content),
             })
             break
+          case 'document':
+            // Not sendable natively. Skipping the block SILENTLY would leave
+            // the model answering blind to the attachment with no error
+            // anywhere — surface it as a text placeholder instead, the same
+            // contract the Anthropic bond applies to its unsupported blocks.
+            parts.push({
+              type: 'text',
+              text: `[Document attachment (${block.mediaType}) — not supported by this provider]`,
+            })
+            break
+          case 'audio':
+            parts.push({
+              type: 'text',
+              text: `[Audio attachment (${block.mediaType}) — not supported by this provider]`,
+            })
+            break
+          case 'video':
+            parts.push({
+              type: 'text',
+              text: `[Video attachment (${block.mediaType}) — not supported by this provider]`,
+            })
+            break
           default:
-            // document, audio, video — unsupported, skip
+            // Every ContentBlock variant above is mapped; nothing to drop.
             break
         }
       }
@@ -622,7 +762,7 @@ class MiniMaxAIProvider implements AIProvider {
     const state: MiniMaxStreamState = { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0 }
 
     // Track pending tool calls (accumulated across deltas)
-    const pendingTools: Map<number, { id: string; name: string; args: string }> = new Map()
+    const pendingTools: Map<number, PendingToolCall> = new Map()
 
     try {
       while (true) {
@@ -675,6 +815,19 @@ class MiniMaxAIProvider implements AIProvider {
         pendingTools.clear()
       }
     } finally {
+      // Cancel the body whenever this generator stops before the stream is
+      // exhausted — a mid-stream SSE `error` event (rate-limit/overload) or a
+      // consumer that stops iterating. A live-but-unread body holds its
+      // connection out of the pool until GC reclaims it. Cancel is a no-op on
+      // an exhausted stream, and best-effort overall: a body already destroyed
+      // by a caller abort or a connection reset must not turn cleanup into a
+      // secondary failure.
+      try {
+        await reader.cancel()
+      } catch (_error) {
+        // Best-effort release only — the body may already be destroyed, or the
+        // transport may not expose cancel; the lock release below still runs.
+      }
       reader.releaseLock()
     }
 
@@ -707,7 +860,7 @@ class MiniMaxAIProvider implements AIProvider {
    */
   private *processSSELines(
     lines: string[],
-    pendingTools: Map<number, { id: string; name: string; args: string }>,
+    pendingTools: Map<number, PendingToolCall>,
     state: MiniMaxStreamState,
     call: MiniMaxCallContext,
   ): Iterable<ChatEvent> {
@@ -819,13 +972,31 @@ class MiniMaxAIProvider implements AIProvider {
                 id: (tc.id as string) ?? '',
                 name: fn?.name ? (fn.name as string) : '',
                 args: '',
+                started: false,
               })
             }
 
             const pending = pendingTools.get(idx)!
             if (tc.id) pending.id = tc.id as string
             if (fn?.name) pending.name = fn.name as string
-            if (fn?.arguments) pending.args += fn.arguments as string
+            // Surface the tool start once id + name are known, before the
+            // arguments finish streaming, so the client shows activity
+            // immediately.
+            if (!pending.started && pending.id && pending.name) {
+              pending.started = true
+              yield { type: 'tool_use_start', id: pending.id, name: pending.name }
+            }
+            if (fn?.arguments) {
+              const chunk = fn.arguments as string
+              pending.args += chunk
+              // Emit the chunk's char count as real progress (re-arms the
+              // consumer's stream timeout and drives the live token counter)
+              // instead of letting it fall through to a silent keep_alive —
+              // the root cause of the dead loading indicator while a large
+              // tool input streams in. Just the count, not the content (the
+              // consumer coalesces these and only needs the magnitude).
+              yield { type: 'tool_input_delta', id: pending.id, chars: chunk.length, text: chunk }
+            }
           }
         }
 
