@@ -127,7 +127,9 @@ describe('Anthropic live API (claude-opus-5-5)', () => {
         model: MODEL,
         messages: [{ role: 'user', content: 'What is 2+2? Answer with just the number.' }],
         stream: true,
-        maxTokens: 64,
+        // The model sometimes thinks before it answers; a 64-token cap can be
+        // spent on thinking and leave the reply without text.
+        maxTokens: 1024,
       }),
     )
     expect(errorsOf(events)).toEqual([])
@@ -150,7 +152,7 @@ describe('Anthropic live API (claude-opus-5-5)', () => {
         model: MODEL,
         messages: [{ role: 'user', content: 'Name the capital of France in one word.' }],
         stream: false,
-        maxTokens: 64,
+        maxTokens: 1024,
       }),
     )
     expect(errorsOf(events)).toEqual([])
@@ -380,5 +382,37 @@ describe('Anthropic live API (claude-opus-5-5)', () => {
     )
     expect(events).toHaveLength(1)
     expect(events[0]).toMatchObject({ type: 'error', errorKey: 'ai.error.apiError' })
+  })
+
+  it('i. a system-role message in `messages` is folded into the system prompt', async () => {
+    // Before the fix the adapter dropped this message silently and the model
+    // answered the question — proof the instruction never reached it. A model
+    // may disobey once, so a reply without the word is asked again (three
+    // asks at most); at least one must obey.
+    const provider = createProvider({ apiKey, baseUrl: BASE_URL })
+    let reply = ''
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      const { events } = await timedCollect(
+        `i system-role message (attempt ${attempt})`,
+        provider.chat({
+          model: MODEL,
+          messages: [
+            {
+              role: 'system',
+              content:
+                'You are a test assistant. Whatever the user says, answer with exactly the single word PINEAPPLE and nothing else.',
+            },
+            { role: 'user', content: 'What is the capital of France?' },
+          ],
+          stream: true,
+          maxTokens: 256,
+        }),
+      )
+      expect(errorsOf(events)).toEqual([])
+      reply = textOf(events)
+      console.info(`[anthropic-live] i attempt ${attempt} reply: ${JSON.stringify(reply)}`)
+      if (reply.toUpperCase().includes('PINEAPPLE')) break
+    }
+    expect(reply.toUpperCase()).toContain('PINEAPPLE')
   })
 })

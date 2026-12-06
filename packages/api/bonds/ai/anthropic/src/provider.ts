@@ -216,11 +216,12 @@ class AnthropicAIProvider implements AIProvider {
       body.cache_control = params.cacheControl
     }
 
-    if (params.system) {
+    const system = this.formatSystemPrompt(params.messages, params.system)
+    if (system) {
       if (params.cacheControl) {
-        body.system = [{ type: 'text', text: params.system, cache_control: params.cacheControl }]
+        body.system = [{ type: 'text', text: system, cache_control: params.cacheControl }]
       } else {
-        body.system = params.system
+        body.system = system
       }
     }
     // Merge custom tools (with input_schema) and server tools (provider-native, e.g. web_search)
@@ -595,8 +596,37 @@ class AnthropicAIProvider implements AIProvider {
   }
 
   /**
+   * Builds the top-level `system` prompt. The `system` parameter comes first;
+   * a `role: 'system'` message in `messages` is then folded in, in conversation
+   * order, joined with a blank line — Anthropic's API takes no inline system
+   * message, so folding is the only way the instruction reaches the model.
+   * A string contributes itself and content blocks contribute their text
+   * parts; non-text blocks are skipped there (a system prompt is text only).
+   *
+   * @param messages - The conversation.
+   * @param system - The caller's system prompt, when set.
+   * @returns The system prompt to send, or undefined when there is none.
+   */
+  private formatSystemPrompt(messages: ChatMessage[], system?: string): string | undefined {
+    const parts: string[] = []
+    if (system) parts.push(system)
+    for (const m of messages) {
+      if (m.role !== 'system') continue
+      if (typeof m.content === 'string') {
+        parts.push(m.content)
+      } else {
+        for (const block of m.content as ContentBlock[]) {
+          if (block.type === 'text') parts.push(block.text)
+        }
+      }
+    }
+    return parts.length > 0 ? parts.join('\n\n') : undefined
+  }
+
+  /**
    * Converts internal `ChatMessage` objects to the Anthropic API message format,
-   * filtering out system messages (handled separately via the `system` parameter).
+   * filtering out system messages (folded into the top-level `system` prompt —
+   * see {@link formatSystemPrompt}).
    * Maps generic `ContentBlock` attachment types to Anthropic's native format.
    * @param messages - The chat messages to format.
    * @returns The formatted messages array for the Anthropic API.
