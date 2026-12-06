@@ -3194,7 +3194,17 @@
       "dependencies": [
         "@molecule/api-bond"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_leadership.py",
+          "case": "app-scoped provider selection, unconfigured follower state, background acquisition retries, phase transitions, and release from an acquisition hook",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/leadership.py"
+      ]
     },
     "@molecule/api-instance-leadership-postgresql": {
       "group": "bonds",
@@ -3204,7 +3214,17 @@
         "@molecule/api-bond",
         "@molecule/api-instance-leadership"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_leadership.py",
+          "case": "exclusive dedicated advisory locks with server idle timeout and idempotent release, live failover after session loss, ordered demotion and reacquisition, and ASGI shutdown cleanup",
+          "mode": "local-live"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/postgres_leadership.py"
+      ]
     },
     "@molecule/api-jwt": {
       "group": "core",

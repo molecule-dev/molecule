@@ -49,3 +49,5 @@ Select the AES encryption bond for authenticated fields through `Encryption(app.
 Select the console error tracker to write structured diagnostic events through the application logger, or the Sentry tracker with `SENTRY_DSN` to deliver buffered error events. Use `ErrorTracking(app.state.bonds)` for explicit reports. The FastAPI adapter also reports unhandled requests with their route template and exception type.
 
 Select the default monitoring bond and register database, cache, HTTP, bond, or custom health checks on `Monitoring(app.state.bonds).get_provider()`. `run_all()` runs checks in parallel and returns the aggregate status, check timings, and the latest result for each check.
+
+Select PostgreSQL instance leadership to run singleton work through `InstanceLeadership(app.state.bonds)`. Each contender uses a dedicated PostgreSQL session from `DATABASE_URL`. Register `on_acquired` and `on_lost` hooks to start and stop leader-only work, and use an application shutdown hook to stop it before intentionally releasing leadership. Configure a separate advisory lock ID for each group of contenders that shares a database.

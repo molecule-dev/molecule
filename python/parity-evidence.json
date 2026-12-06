@@ -2734,6 +2734,28 @@
       }
     ]
   },
+  "@molecule/api-instance-leadership": {
+    "status": "verified",
+    "implementation": ["python/src/molecule_api/leadership.py"],
+    "checks": [
+      {
+        "path": "python/tests/test_leadership.py",
+        "case": "app-scoped provider selection, unconfigured follower state, background acquisition retries, phase transitions, and release from an acquisition hook",
+        "mode": "contract"
+      }
+    ]
+  },
+  "@molecule/api-instance-leadership-postgresql": {
+    "status": "verified",
+    "implementation": ["python/src/molecule_api/bonds/postgres_leadership.py"],
+    "checks": [
+      {
+        "path": "python/tests/test_leadership.py",
+        "case": "exclusive dedicated advisory locks with server idle timeout and idempotent release, live failover after session loss, ordered demotion and reacquisition, and ASGI shutdown cleanup",
+        "mode": "local-live"
+      }
+    ]
+  },
   "@molecule/api-uploads-filesystem": {
     "status": "partial",
     "implementation": ["python/src/molecule_api/bonds/filesystem_uploads.py"],
