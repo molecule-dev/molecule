@@ -2525,7 +2525,18 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_error_tracking.py",
+          "case": "app-scoped provider registry, optional user and flush operations, no-op behavior, isolated reporting failures, and automatic sanitized ASGI reports",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/error_tracking.py",
+        "python/src/molecule_api/server.py"
+      ]
     },
     "@molecule/api-error-tracking-console": {
       "group": "bonds",
@@ -2535,7 +2546,18 @@
         "@molecule/api-bond",
         "@molecule/api-error-tracking"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_error_tracking.py",
+          "case": "structured events with ids, severity mapping, application logger routing, independent concurrent user scopes, and credential redaction",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/console_error_tracking.py",
+        "python/src/molecule_api/bonds/error_tracking_context.py"
+      ]
     },
     "@molecule/api-error-tracking-sentry": {
       "group": "bonds",
@@ -2546,7 +2568,19 @@
         "@molecule/api-error-tracking",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_error_tracking.py",
+          "case": "authenticated envelope ingestion with ids, environment, severity, user and exceptions, redacted request context, missing configuration, bounded flushing, and shutdown delivery. Sentry SDK tracing is outside this implementation.",
+          "mode": "stub-server"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/sentry_error_tracking.py",
+        "python/src/molecule_api/bonds/error_tracking_context.py",
+        "python/src/molecule_api/bonds/private_endpoint.py"
+      ]
     },
     "@molecule/api-esign": {
       "group": "core",

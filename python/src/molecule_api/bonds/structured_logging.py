@@ -19,6 +19,8 @@ _PRIVATE = {
     "clientsecret",
     "privatekey",
     "token",
+    "xapikey",
+    "xauthtoken",
 }
 
 

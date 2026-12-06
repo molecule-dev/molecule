@@ -12,6 +12,7 @@ from molecule_api.cache import CacheAware, CacheProvider
 from molecule_api.cors import from_environment as cors_from_environment
 from molecule_api.cors import parse_origins
 from molecule_api.database import Database
+from molecule_api.logger import LoggerAware, Logs
 from molecule_api.secrets import Secrets
 from molecule_api.server import SESSION_RESOURCES, USER, create_app
 from molecule_api.session import AuthOptions
@@ -46,9 +47,12 @@ def from_environment(
             if isinstance(provider, CacheAware):
                 provider.set_default_cache(cache)
     activity = Activity(registry)
+    logs = Logs(registry)
     for provider in instances:
         if isinstance(provider, ActivityAware):
             provider.set_default_activity(activity)
+        if isinstance(provider, LoggerAware):
+            provider.set_default_logger(logs)
     if set(selected) & SESSION_RESOURCES:
         private_key = os.environ.get("JWT_PRIVATE_KEY")
         public_key = os.environ.get("JWT_PUBLIC_KEY")

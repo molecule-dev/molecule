@@ -2674,6 +2674,39 @@
       }
     ]
   },
+  "@molecule/api-error-tracking": {
+    "status": "verified",
+    "implementation": ["python/src/molecule_api/error_tracking.py", "python/src/molecule_api/server.py"],
+    "checks": [
+      {
+        "path": "python/tests/test_error_tracking.py",
+        "case": "app-scoped provider registry, optional user and flush operations, no-op behavior, isolated reporting failures, and automatic sanitized ASGI reports",
+        "mode": "contract"
+      }
+    ]
+  },
+  "@molecule/api-error-tracking-console": {
+    "status": "verified",
+    "implementation": ["python/src/molecule_api/bonds/console_error_tracking.py", "python/src/molecule_api/bonds/error_tracking_context.py"],
+    "checks": [
+      {
+        "path": "python/tests/test_error_tracking.py",
+        "case": "structured events with ids, severity mapping, application logger routing, independent concurrent user scopes, and credential redaction",
+        "mode": "contract"
+      }
+    ]
+  },
+  "@molecule/api-error-tracking-sentry": {
+    "status": "partial",
+    "implementation": ["python/src/molecule_api/bonds/sentry_error_tracking.py", "python/src/molecule_api/bonds/error_tracking_context.py", "python/src/molecule_api/bonds/private_endpoint.py"],
+    "checks": [
+      {
+        "path": "python/tests/test_error_tracking.py",
+        "case": "authenticated envelope ingestion with ids, environment, severity, user and exceptions, redacted request context, missing configuration, bounded flushing, and shutdown delivery. Sentry SDK tracing is outside this implementation.",
+        "mode": "stub-server"
+      }
+    ]
+  },
   "@molecule/api-uploads-filesystem": {
     "status": "partial",
     "implementation": ["python/src/molecule_api/bonds/filesystem_uploads.py"],

@@ -29,6 +29,11 @@ class Logger(Protocol):
     def error(self, *args: object) -> None: ...
 
 
+@runtime_checkable
+class LoggerAware(Protocol):
+    def set_default_logger(self, logger: "Logs") -> None: ...
+
+
 class _FallbackLogger:
     """Use Python's standard application log when no bond is selected."""
 

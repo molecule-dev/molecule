@@ -20,6 +20,7 @@ from molecule_api.cookie_parser import CookieParser, CookieParserMiddleware
 from molecule_api.cors import CorsOptions, MoleculeCORSMiddleware
 from molecule_api.database import Database, DataStore
 from molecule_api.emails import EmailTransport
+from molecule_api.error_tracking import ErrorRequest, ErrorTracking
 from molecule_api.http import ApiError, json_response
 from molecule_api.logger import Logs
 from molecule_api.notification_center import NotificationCenter
@@ -105,6 +106,7 @@ def create_app(
     """Mount selected resources, manage the database lifecycle and provide health routes."""
     database = bonds.require("database", as_type=Database)
     app_logs = Logs(bonds)
+    app_errors = ErrorTracking(bonds)
     process = ProcessLifecycle(bonds)
     lifecycle = process.get_provider() if process.has_provider() else None
     store = DataStore(database)
@@ -216,6 +218,13 @@ def create_app(
         try:
             response = await call_next(request)
         except Exception as error:  # noqa: BLE001 - sanitize every unhandled resource exception
+            route = getattr(request.scope.get("route"), "path", None)
+            context: ErrorRequest = {"method": request.method}
+            if isinstance(route, str):
+                context["url"] = route
+            app_errors.capture_exception(
+                error, {"tags": {"source": "fastapi"}, "request": context}
+            )
             if app_logs.has_logger():
                 try:
                     app_logs.error(
