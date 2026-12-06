@@ -4866,7 +4866,18 @@
       "source": "packages/api/core/oauth",
       "version": "1.1.2",
       "dependencies": [],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_user_oauth.py",
+          "case": "normalized authorization and verification interfaces, independent named provider selection, authorization code exchange with protected state and PKCE, and verified mailbox handling",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/oauth.py",
+        "python/src/molecule_api/resources/user_oauth.py"
+      ]
     },
     "@molecule/api-oauth-apple": {
       "group": "bonds",
@@ -4911,7 +4922,19 @@
         "@molecule/api-oauth",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_user_oauth.py",
+          "case": "local authorization and form exchange, authenticated profile and primary verified email lookups, rejected codes, and private vendor diagnostics",
+          "mode": "stub-server"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/github_oauth.py",
+        "python/src/molecule_api/bonds/oauth_http.py",
+        "python/src/molecule_api/bonds/private_endpoint.py"
+      ]
     },
     "@molecule/api-oauth-gitlab": {
       "group": "bonds",
@@ -6550,6 +6573,11 @@
           "mode": "contract"
         },
         {
+          "path": "python/tests/test_user_oauth.py",
+          "case": "OAuth initiation, protected session state, PKCE with the original redirect URI, named provider routing, repeated identity, verified account linking, prior credential revocation, and two-factor checks on SQLite and PostgreSQL",
+          "mode": "local-live"
+        },
+        {
           "mode": "client-e2e",
           "case": "published Molecule auth client against an mlcl-generated Python API",
           "url": "https://github.com/molecule-dev/mlcl/actions/runs/47676892095/job/146168661153"
@@ -6558,7 +6586,8 @@
       "implementation": [
         "python/src/molecule_api/resources/users.py",
         "python/src/molecule_api/resources/password_reset.py",
-        "python/src/molecule_api/resources/two_factor.py"
+        "python/src/molecule_api/resources/two_factor.py",
+        "python/src/molecule_api/resources/user_oauth.py"
       ]
     },
     "@molecule/api-resource-version-history": {

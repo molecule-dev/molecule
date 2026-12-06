@@ -86,6 +86,7 @@ def from_environment(
         )
         .split(",")[0]
         .strip(),
+        oauth_origin=os.environ.get("APP_ORIGIN", "").split(",")[0].strip(),
         email_from=os.environ.get("EMAIL_FROM"),
         allow_guest_comments=os.environ.get("MOLECULE_ALLOW_GUEST_COMMENTS") == "1",
     )

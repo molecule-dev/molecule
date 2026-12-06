@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field
 from molecule_api.bonds.memory_rate_limit import MemoryRateLimit
 from molecule_api.database import DataStore, Row
 from molecule_api.http import ApiError, json_response
+from molecule_api.oauth import OAuth
 from molecule_api.rate_limit import RateLimitProvider
 from molecule_api.resources.password_reset import (
     ForgotPassword,
@@ -19,6 +20,7 @@ from molecule_api.resources.password_reset import (
     validate_password,
 )
 from molecule_api.resources.two_factor import TwoFactorAction, UserTwoFactor
+from molecule_api.resources.user_oauth import UserOAuth
 from molecule_api.security import PasswordProvider
 from molecule_api.session import Session, Sessions, unauthorized
 from molecule_api.validation import is_email
@@ -144,6 +146,9 @@ class UserRoutes:
         two_factor: UserTwoFactor | None = None,
         password_reset: UserPasswordReset | None = None,
         rate_limit: RateLimitProvider | None = None,
+        *,
+        oauth: OAuth | None = None,
+        oauth_origin: str = "",
     ) -> None:
         self.store = store
         self.sessions = sessions
@@ -151,6 +156,11 @@ class UserRoutes:
         self.two_factor = two_factor
         self.password_reset = password_reset
         self.rate_limit = rate_limit if rate_limit is not None else MemoryRateLimit()
+        self.oauth = (
+            UserOAuth(store, sessions, oauth, self._sign_in, self._limit, oauth_origin)
+            if oauth is not None
+            else None
+        )
 
     async def _limit(self, request: Request) -> None:
         address = request.client.host if request.client else "unknown"
@@ -170,6 +180,13 @@ class UserRoutes:
         router = APIRouter()
         router.add_api_route("/users", self.signup, methods=["POST"], status_code=201)
         router.add_api_route("/users/log-in", self.login, methods=["POST"])
+        if self.oauth is not None:
+            router.add_api_route(
+                "/users/oauth/{provider}", self.oauth.authorize, methods=["GET"]
+            )
+            router.add_api_route(
+                "/users/log-in/oauth", self.oauth.login, methods=["POST"]
+            )
         router.add_api_route("/users/logout", self.logout, methods=["POST"])
         if self.password_reset is not None:
             router.add_api_route(
@@ -260,6 +277,23 @@ class UserRoutes:
         if not user or not (valid or recovered):
             raise _error(403, "invalidCredentials", "Invalid credentials.")
         async with self.store.transaction():
+            current = await self.store.find_one_for_update("users", id=user["id"])
+            current_private = await self.store.find_one("usersSecrets", id=user["id"])
+            valid = bool(
+                valid
+                and private
+                and current_private
+                and private["passwordHash"] == current_private["passwordHash"]
+            )
+            recovered = bool(
+                recovered
+                and current_private
+                and body.passwordResetToken
+                and valid_reset_token(current_private, body.passwordResetToken)
+            )
+            if current is None or not (valid or recovered):
+                raise _error(403, "invalidCredentials", "Invalid credentials.")
+            user, private = current, current_private
             if user["twoFactorEnabled"]:
                 if not private or not private["twoFactorSecret"]:
                     raise _error(

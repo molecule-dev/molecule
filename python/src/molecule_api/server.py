@@ -24,6 +24,7 @@ from molecule_api.error_tracking import ErrorRequest, ErrorTracking
 from molecule_api.http import ApiError, json_response
 from molecule_api.logger import Logs
 from molecule_api.notification_center import NotificationCenter
+from molecule_api.oauth import OAuth
 from molecule_api.process_lifecycle import LifecycleCheck, ProcessLifecycle
 from molecule_api.rate_limit import RateLimitProvider
 from molecule_api.request_logging import RequestLoggingMiddleware, RequestLogOptions
@@ -100,6 +101,7 @@ def create_app(
     close_providers: Iterable[object] = (),
     app_name: str = "App",
     site_origin: str = "",
+    oauth_origin: str = "",
     email_from: str | None = None,
     allow_guest_comments: bool = False,
 ) -> FastAPI:
@@ -367,9 +369,17 @@ def create_app(
                 if transport is not None
                 else None
             )
+            oauth = OAuth(bonds)
             app.include_router(
                 UserRoutes(
-                    store, sessions, passwords, two_factor, password_reset, rate_limit
+                    store,
+                    sessions,
+                    passwords,
+                    two_factor,
+                    password_reset,
+                    rate_limit,
+                    oauth=oauth if oauth.has_providers() else None,
+                    oauth_origin=oauth_origin,
                 ).router(),
                 prefix="/api",
             )

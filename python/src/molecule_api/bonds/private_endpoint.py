@@ -46,8 +46,14 @@ class PrivateEndpoint:
             read_body,
         )
 
-    async def get(self, url: str, *, read_body: bool = True) -> httpx.Response:
-        return await self._request("GET", url, None, {}, read_body)
+    async def get(
+        self,
+        url: str,
+        headers: Mapping[str, str] | None = None,
+        *,
+        read_body: bool = True,
+    ) -> httpx.Response:
+        return await self._request("GET", url, None, headers or {}, read_body)
 
     async def _request(
         self,
