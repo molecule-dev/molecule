@@ -17,9 +17,12 @@
  * ```
  *
  * @remarks
- * - **No egress guard.** A `url:` fetch runs from your machine and follows
- *   redirects wherever they point — never pass a raw user-supplied URL
- *   straight through; prefer the hosted bond there.
+ * - **A `url:` fetch reaches public addresses only.** It runs from your
+ *   machine, and the URL and every redirect it follows is checked: a target
+ *   that is, or resolves to, a private, loopback or link-local address is
+ *   refused before any request is made, so a URL a person supplies cannot read
+ *   inside your network. To read pages inside your own network, create the
+ *   provider with `allowPrivateNetworks: true`.
  * - **Page JavaScript never runs here** (the extraction DOM has no
  *   `runScripts`), so `mode: 'browser'` is refused — use the hosted provider
  *   for script-rendered pages.

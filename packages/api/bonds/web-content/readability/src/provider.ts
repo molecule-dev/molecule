@@ -6,14 +6,13 @@
  * the caller already has — no browser, no JS execution, no vendor account.
  *
  * @remarks
- * **A `url:` fetch runs from YOUR machine's network with NO egress guard.**
- * The fetch follows redirects wherever they point — a user-supplied URL can
- * reach `169.254.169.254`, `localhost`, or your private network from inside
- * your server, and `http://` URLs cross the internet in cleartext. Only
- * fetch URLs you control (or allowlist the host yourself). The hosted
- * molecule.dev provider (`@molecule/api-web-content-molecule`) runs the same
- * read behind an egress guard that dials public addresses only — prefer it
- * when the URL is untrusted.
+ * **A `url:` fetch runs from YOUR machine's network, and reaches public
+ * addresses only.** The URL, and every redirect it follows, is checked: a
+ * target that is (or resolves to) a private, loopback or link-local address —
+ * `169.254.169.254`, `localhost`, your own network — is refused before a
+ * request is made, so a URL a person supplies cannot read inside your network.
+ * To read pages inside your own network, pass `allowPrivateNetworks: true` to
+ * `createProvider`. `http://` URLs still cross the internet in cleartext.
  *
  * `mode: 'browser'` is REFUSED here on purpose: this provider never executes
  * page JavaScript (the extraction DOM has no `runScripts`), so claiming a
@@ -23,9 +22,17 @@
  * @module
  */
 
+import type { Agent } from 'undici'
+
 import type { WebContentOptions, WebContentProvider } from '@molecule/api-web-content'
 
 import { extractReadable, WEB_CONTENT_LIMITS } from './extract.js'
+import {
+  assertPublicLiteral,
+  createPublicOnlyAgent,
+  isRefusal,
+  PRIVATE_TARGET,
+} from './public-only.js'
 import type { ReadabilityWebContentConfig } from './types.js'
 
 /** Per-fetch limits, enforced before any network work. */
@@ -35,6 +42,9 @@ export const FETCH_LIMITS = {
   maxFetchBytes: 3 * 1024 * 1024,
   maxRedirects: 20,
 } as const
+
+/** Every guarded request's connection is opened through this agent. */
+const publicOnly = createPublicOnlyAgent()
 
 /**
  * Validates one read the way the hosted service does — before any work — and
@@ -138,18 +148,12 @@ export const createProvider = (config?: ReadabilityWebContentConfig): WebContent
   const maxFetchBytes = config?.maxFetchBytes ?? FETCH_LIMITS.maxFetchBytes
   const userAgent = config?.userAgent ?? 'molecule-web-content/1.0 (+https://www.molecule.dev)'
 
-  /** One bounded fetch: the body is read incrementally and refused past the cap. */
-  const fetchBounded = async (url: string): Promise<{ body: Buffer; response: Response }> => {
-    const response = await fetch(url, {
-      redirect: 'follow',
-      headers: {
-        'user-agent': userAgent,
-        accept: 'text/html,application/xhtml+xml,text/*;q=0.9,*/*;q=0.1',
-      },
-      signal: AbortSignal.timeout(timeoutMs),
-    })
+  const allowPrivate = config?.allowPrivateNetworks === true
+
+  /** The body of a response, read incrementally and refused past the cap. */
+  const readBounded = async (response: Response): Promise<Buffer> => {
     const reader = response.body?.getReader()
-    if (!reader) return { body: Buffer.alloc(0), response }
+    if (!reader) return Buffer.alloc(0)
     const chunks: Buffer[] = []
     let size = 0
     for (;;) {
@@ -166,22 +170,73 @@ export const createProvider = (config?: ReadabilityWebContentConfig): WebContent
       }
       chunks.push(Buffer.from(value))
     }
-    return { body: Buffer.concat(chunks), response }
+    return Buffer.concat(chunks)
+  }
+
+  /** One request, with no redirect followed on its own. */
+  const request = async (url: string, signal: AbortSignal): Promise<Response> => {
+    try {
+      return await fetch(url, {
+        redirect: 'manual',
+        headers: {
+          'user-agent': userAgent,
+          accept: 'text/html,application/xhtml+xml,text/*;q=0.9,*/*;q=0.1',
+        },
+        signal,
+        ...(allowPrivate ? {} : { dispatcher: publicOnly }),
+      } as RequestInit & { dispatcher?: Agent })
+    } catch (error) {
+      // The agent refuses while opening the connection; fetch reports that as "fetch failed".
+      if (isRefusal(error)) throw new Error(PRIVATE_TARGET, { cause: error })
+      throw error
+    }
+  }
+
+  /**
+   * One bounded page read. Redirects are followed here, one hop at a time, so
+   * every hop's target gets the same check as the first: an address written in
+   * the URL is refused up front, and a name is judged when the connection is
+   * opened. With automatic redirect following, a redirect to a bare private
+   * address would be dialled with no check at all.
+   */
+  const fetchBounded = async (
+    start: string,
+  ): Promise<{ body: Buffer; response: Response; finalUrl: string }> => {
+    const signal = AbortSignal.timeout(timeoutMs)
+    let url = start
+    for (let hop = 0; ; hop++) {
+      if (!allowPrivate) assertPublicLiteral(new URL(url))
+      const response = await request(url, signal)
+      const redirecting = response.status >= 300 && response.status < 400
+      const location = redirecting ? response.headers.get('location') : null
+      if (location === null) {
+        return { body: await readBounded(response), response, finalUrl: url }
+      }
+      await response.body?.cancel()
+      if (hop >= FETCH_LIMITS.maxRedirects) {
+        throw new Error(`The page redirects more than ${FETCH_LIMITS.maxRedirects} times.`)
+      }
+      const next = new URL(location, url)
+      if (next.protocol !== 'http:' && next.protocol !== 'https:') {
+        throw new Error('"url" must be an absolute http(s) URL.')
+      }
+      url = next.toString()
+    }
   }
 
   const provider: WebContentProvider = {
     async fetch(source, options) {
       const plan = planRead(source as { url?: string; html?: string; baseUrl?: string }, options)
       if (plan.url === undefined) throw new Error('Pass exactly one of "url" or "html".')
-      const { body, response } = await fetchBounded(plan.url)
+      const { body, response, finalUrl } = await fetchBounded(plan.url)
       const extracted = extractReadable(body.toString('utf8'), {
-        baseUrl: response.url || plan.url,
+        baseUrl: finalUrl || plan.url,
         format: plan.format,
         includeLinks: plan.includeLinks,
       })
       return {
         url: plan.url,
-        finalUrl: response.url,
+        finalUrl,
         statusCode: response.status,
         ...(response.headers.get('content-type')
           ? { contentType: response.headers.get('content-type') as string }
