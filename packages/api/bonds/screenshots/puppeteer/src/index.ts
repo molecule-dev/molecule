@@ -17,14 +17,21 @@
  * ```
  *
  * @remarks
- * - Config is in code (`executablePath`, `launchArgs`, `timeout`), not env
- *   vars. Chrome is downloaded by the `puppeteer` dependency on install
- *   (egress `storage.googleapis.com`); set `executablePath` to skip the
- *   download and use a system Chrome (`/usr/bin/chromium`).
- * - **This process is the SSRF boundary, and it has no guard**: a `url:`
- *   capture navigates from YOUR network, an `html:` capture fetches whatever
- *   the markup names. Only capture URLs you control. The hosted bond runs the
- *   same capture behind an egress guard — prefer it for user-supplied targets.
+ * - Config is in code (`executablePath`, `launchArgs`, `timeout`,
+ *   `allowPrivateNetworks`), not env vars. Chrome is downloaded by the
+ *   `puppeteer` dependency on install (egress `storage.googleapis.com`); set
+ *   `executablePath` to skip the download and use a system Chrome
+ *   (`/usr/bin/chromium`).
+ * - **The page loads public addresses only.** The capture's own URL, every
+ *   redirect it follows, and every resource the markup names (in an `html:`
+ *   capture too) is let through only when the target is, or resolves to, a
+ *   public address. A private, loopback or link-local target is refused, so a
+ *   URL a person supplies cannot reach inside your network. To capture pages
+ *   inside your own network, create the provider with
+ *   `allowPrivateNetworks: true`. A browser also opens connections that are
+ *   not requests (a WebSocket, a speculative preconnect), which this guard
+ *   does not see: for a page you do not trust, use the hosted bond or your
+ *   own network isolation.
  * - Caps enforced before Chrome is asked for anything (the same numbers the
  *   hosted service uses, so the two bonds behave identically): viewport
  *   16–3840 px per side, device scale 1–3, `delayMs` 0–5000, 2,000,000

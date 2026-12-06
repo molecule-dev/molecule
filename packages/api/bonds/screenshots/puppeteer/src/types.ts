@@ -23,4 +23,14 @@ export interface PuppeteerScreenshotsConfig {
    * capture. Defaults to `true`.
    */
   reuseBrowser?: boolean
+
+  /**
+   * Let the page load private, loopback and link-local addresses. Off by
+   * default: the capture's own URL, every redirect, and every resource the
+   * page names is let through only when the target resolves to public
+   * addresses. Turn it on to capture pages inside your own network (an
+   * intranet page, a service on this host), and only for pages you trust: a
+   * page a person supplies could then reach anything this machine can.
+   */
+  allowPrivateNetworks?: boolean
 }
