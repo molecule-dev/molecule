@@ -2,7 +2,10 @@
 
 import asyncio
 import json
+import math
 from collections.abc import Mapping
+from datetime import UTC, datetime
+from email.utils import parsedate_to_datetime
 from types import MappingProxyType
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode, urlsplit
@@ -12,10 +15,34 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 class VendorError(Exception):
     """A normalized failure that excludes raw credentials and response bodies."""
 
-    def __init__(self, code: str, message: str, status: int | None = None):
+    def __init__(
+        self,
+        code: str,
+        message: str,
+        status: int | None = None,
+        *,
+        retry_after_seconds: int | None = None,
+    ):
         super().__init__(message)
         self.code = code
         self.status = status
+        self.retry_after_seconds = retry_after_seconds
+
+
+def _retry_after(value: str | None) -> int | None:
+    if not value or not value.strip():
+        return None
+    try:
+        seconds = float(value)
+    except ValueError:
+        try:
+            date = parsedate_to_datetime(value)
+            if date.tzinfo is None:
+                date = date.replace(tzinfo=UTC)
+            return max(0, math.ceil((date - datetime.now(UTC)).total_seconds()))
+        except (ValueError, TypeError, OverflowError):
+            return None
+    return math.floor(seconds) if math.isfinite(seconds) and seconds >= 0 else None
 
 
 class _NoRedirect(HTTPRedirectHandler):
@@ -52,9 +79,15 @@ class JsonHttpClient:
         self._max_bytes = max_bytes
         self._transport = build_opener(_NoRedirect())
 
-    async def get(self, path: str, query: Mapping[str, str] = MappingProxyType({})):
+    async def get(
+        self,
+        path: str,
+        query: Mapping[str, str] = MappingProxyType({}),
+        *,
+        headers: Mapping[str, str] = MappingProxyType({}),
+    ):
         """Fetch JSON from a path on the configured service."""
-        _, payload = await self._request("GET", path, query)
+        _, payload = await self._request("GET", path, query, headers=headers)
         return payload
 
     async def post(
@@ -101,10 +134,14 @@ class JsonHttpClient:
                 content = response.read(self._max_bytes + 1)
         except HTTPError as error:
             status = error.code
+            retry_after = error.headers.get("Retry-After")
             error.close()
             if status in self._rate_limits:
                 raise VendorError(
-                    "RATE_LIMITED", f"Vendor rate limit (HTTP {status}).", status
+                    "RATE_LIMITED",
+                    f"Vendor rate limit (HTTP {status}).",
+                    status,
+                    retry_after_seconds=_retry_after(retry_after),
                 ) from None
             raise VendorError(
                 "UPSTREAM_ERROR", f"Vendor request failed (HTTP {status}).", status

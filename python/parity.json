@@ -1617,7 +1617,17 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_coingecko.py",
+          "case": "bonded registration and delegation of all five market-data operations",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/crypto_prices.py"
+      ]
     },
     "@molecule/api-crypto-prices-coingecko": {
       "group": "bonds",
@@ -1626,7 +1636,17 @@
       "dependencies": [
         "@molecule/api-crypto-prices"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_coingecko.py",
+          "case": "five CoinGecko endpoints plus authenticated and public requests, Retry-After handling, and sanitized failures",
+          "mode": "stub-server"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/coingecko.py"
+      ]
     },
     "@molecule/api-crypto-prices-coinmarketcap": {
       "group": "bonds",

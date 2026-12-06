@@ -1181,5 +1181,31 @@
         "mode": "contract"
       }
     ]
+  },
+  "@molecule/api-crypto-prices": {
+    "status": "verified",
+    "implementation": [
+      "python/src/molecule_api/crypto_prices.py"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_coingecko.py",
+        "case": "bonded registration and delegation of all five market-data operations",
+        "mode": "contract"
+      }
+    ]
+  },
+  "@molecule/api-crypto-prices-coingecko": {
+    "status": "verified",
+    "implementation": [
+      "python/src/molecule_api/bonds/coingecko.py"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_coingecko.py",
+        "case": "five CoinGecko endpoints plus authenticated and public requests, Retry-After handling, and sanitized failures",
+        "mode": "stub-server"
+      }
+    ]
   }
 }
