@@ -2342,7 +2342,17 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_feature_flags.py",
+          "case": "registry accessors and all six provider operations",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/feature_flags.py"
+      ]
     },
     "@molecule/api-feature-flags-database": {
       "group": "bonds",
@@ -2352,7 +2362,18 @@
         "@molecule/api-database",
         "@molecule/api-feature-flags"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_feature_flags.py",
+          "case": "default and custom tables, concurrent atomic updates, targeting operators, TypeScript-compatible rollouts, and bulk evaluation on SQLite and live PostgreSQL",
+          "mode": "local-live"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/database_feature_flags.py",
+        "python/src/molecule_api/schemas/molecule_feature_flags.sql"
+      ]
     },
     "@molecule/api-feed-podcast": {
       "group": "utilities",
@@ -5317,7 +5338,18 @@
         "@molecule/api-middleware-validation",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_feature_flags.py",
+          "case": "all flag and rule HTTP routes, owner isolation, JSON values, filtered pages, and rule cascade on SQLite and live PostgreSQL",
+          "mode": "local-live"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/resources/feature_flags.py",
+        "python/src/molecule_api/schemas/feature_flags.sql"
+      ]
     },
     "@molecule/api-resource-firmware": {
       "group": "resources",

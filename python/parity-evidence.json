@@ -1465,6 +1465,20 @@
       }
     ]
   },
+  "@molecule/api-resource-feature-flag": {
+    "status": "partial",
+    "implementation": [
+      "python/src/molecule_api/resources/feature_flags.py",
+      "python/src/molecule_api/schemas/feature_flags.sql"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_feature_flags.py",
+        "case": "all flag and rule HTTP routes, owner isolation, JSON values, filtered pages, and rule cascade on SQLite and live PostgreSQL",
+        "mode": "local-live"
+      }
+    ]
+  },
   "@molecule/api-resource-follow": {
     "status": "partial",
     "implementation": [
@@ -1604,6 +1618,31 @@
         "path": "python/tests/test_elasticsearch.py",
         "case": "API-key precedence, basic authentication and sanitized unauthorized errors against a loopback stub",
         "mode": "stub-server"
+      }
+    ]
+  },
+  "@molecule/api-feature-flags": {
+    "status": "verified",
+    "implementation": ["python/src/molecule_api/feature_flags.py"],
+    "checks": [
+      {
+        "path": "python/tests/test_feature_flags.py",
+        "case": "registry accessors and all six provider operations",
+        "mode": "contract"
+      }
+    ]
+  },
+  "@molecule/api-feature-flags-database": {
+    "status": "verified",
+    "implementation": [
+      "python/src/molecule_api/bonds/database_feature_flags.py",
+      "python/src/molecule_api/schemas/molecule_feature_flags.sql"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_feature_flags.py",
+        "case": "default and custom tables, concurrent atomic updates, targeting operators, TypeScript-compatible rollouts, and bulk evaluation on SQLite and live PostgreSQL",
+        "mode": "local-live"
       }
     ]
   },

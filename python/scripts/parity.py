@@ -17,6 +17,7 @@ RESOURCE_SCHEMAS = {
     "comment": ["comments", "comment_numbers"],
     "device": ["devices"],
     "device-auth-token": ["device_auth_tokens"],
+    "feature-flag": ["feature_flags"],
     "follow": ["follows"],
     "reaction": ["reactions"],
     "user": ["users", "usersSecrets"],

@@ -12,6 +12,7 @@ from fastapi.exceptions import RequestValidationError
 
 from molecule_api.body_parser import BodyParserProvider
 from molecule_api.bond import BondRegistry
+from molecule_api.bonds.database_feature_flags import DatabaseFeatureFlags
 from molecule_api.cookie_parser import CookieParser, CookieParserMiddleware
 from molecule_api.cors import CorsOptions, MoleculeCORSMiddleware
 from molecule_api.database import Database, DataStore
@@ -28,6 +29,7 @@ from molecule_api.resources.comment_service import Comments
 from molecule_api.resources.comments import CommentRoutes
 from molecule_api.resources.device_tokens import DeviceTokens
 from molecule_api.resources.devices import DeviceRoutes
+from molecule_api.resources.feature_flags import FeatureFlagRoutes, UserFeatureFlags
 from molecule_api.resources.follows import FollowRoutes, Follows
 from molecule_api.resources.password_reset import UserPasswordReset
 from molecule_api.resources.reactions import ReactionRoutes, Reactions
@@ -48,7 +50,17 @@ FOLLOW = "@molecule/api-resource-follow"
 REACTION = "@molecule/api-resource-reaction"
 COMMENT = "@molecule/api-resource-comment"
 BOOKMARK = "@molecule/api-resource-bookmark"
-SESSION_RESOURCES = {USER, DEVICE, ARTICLE, FOLLOW, REACTION, COMMENT, BOOKMARK}
+FEATURE_FLAG = "@molecule/api-resource-feature-flag"
+SESSION_RESOURCES = {
+    USER,
+    DEVICE,
+    ARTICLE,
+    FOLLOW,
+    REACTION,
+    COMMENT,
+    BOOKMARK,
+    FEATURE_FLAG,
+}
 
 
 def create_app(
@@ -80,6 +92,11 @@ def create_app(
         schemas.append("articles.sql")
     if BOOKMARK in selected:
         schemas.append("bookmarks.sql")
+    if FEATURE_FLAG in selected:
+        schemas.append("feature_flags.sql")
+    flag_provider = bonds.get("feature-flags")
+    if isinstance(flag_provider, DatabaseFeatureFlags) and flag_provider.migration:
+        schemas.append(flag_provider.migration)
     if FOLLOW in selected:
         schemas.append("follows.sql")
     if REACTION in selected:
@@ -220,6 +237,12 @@ def create_app(
             bonds.bond("bookmark", bookmarks)
             app.include_router(
                 BookmarkRoutes(bookmarks, sessions).router(), prefix="/api"
+            )
+        if FEATURE_FLAG in selected:
+            flags = UserFeatureFlags(store)
+            bonds.bond("feature-flag-resource", flags)
+            app.include_router(
+                FeatureFlagRoutes(flags, sessions).router(), prefix="/api"
             )
         access = None
         if selected & {COMMENT, REACTION}:

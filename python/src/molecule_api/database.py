@@ -76,7 +76,7 @@ class DataStore:
         self,
         table: str,
         *,
-        order_by: str | None = None,
+        order_by: str | Sequence[str] | None = None,
         descending: bool = False,
         limit: int | None = 100,
         offset: int = 0,
@@ -104,7 +104,7 @@ class DataStore:
         *,
         limit: int | None,
         offset: int = 0,
-        order_by: str | None = None,
+        order_by: str | Sequence[str] | None = None,
         descending: bool = False,
         before: Mapping[str, object] | None = None,
         after: Mapping[str, object] | None = None,
@@ -115,11 +115,13 @@ class DataStore:
             for name, value in (boundaries or {}).items():
                 values = (*values, value)
                 where += f"{' AND' if where else ' WHERE'} {identifier(name)} {operator} ${len(values)}"
-        order = (
-            f" ORDER BY {identifier(order_by)}{' DESC' if descending else ''}"
-            if order_by
-            else ""
-        )
+        order = ""
+        if order_by:
+            names = (order_by,) if isinstance(order_by, str) else order_by
+            direction = " DESC" if descending else ""
+            order = " ORDER BY " + ", ".join(
+                f"{identifier(name)}{direction}" for name in names
+            )
         pagination = ""
         if limit is not None:
             pagination = f" LIMIT ${len(values) + 1} OFFSET ${len(values) + 2}"
