@@ -35,3 +35,5 @@ Use `SMS(app.state.bonds)` to send messages, submit batches, and look up deliver
 Select the notification inbox resource and database notification-center bond for owner-scoped reads, preferences, and unread counts. Create inbox records through `NotificationCenter(app.state.bonds)`. The per-event preferences resource also exposes `/api/me/notification-preferences` for applications that gate email, push, SMS, or inbox delivery by event type.
 
 Use `Notifications(app.state.bonds).notify_all(...)` to send through named outbound channels. The Slack and webhook bonds may be active together. Configure their destination URLs through `NOTIFICATIONS_SLACK_WEBHOOK_URL` and `NOTIFICATIONS_WEBHOOK_URL`. Set `NOTIFICATIONS_WEBHOOK_SECRET` to sign webhook notifications.
+
+Use `Channels(app.state.bonds)` for Slack, Telegram, Discord, Messenger, and WhatsApp messaging. Choose a provider by name to send or normalize incoming messages, and verify webhook authenticity against the raw body before parsing it. The capture bond records local development sends through the activity sink.

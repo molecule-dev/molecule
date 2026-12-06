@@ -1441,7 +1441,17 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_channels.py",
+          "case": "named and default registrations, message, attachment and capability contracts, and inbound normalization",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/channel.py"
+      ]
     },
     "@molecule/api-channel-capture": {
       "group": "bonds",
@@ -1451,7 +1461,17 @@
         "@molecule/api-activity",
         "@molecule/api-channel"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_channels.py",
+          "case": "capture receipts, byte attachment recording, inbound defaults, and forwarding error isolation",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/capture_channel.py"
+      ]
     },
     "@molecule/api-channel-discord": {
       "group": "bonds",
@@ -1461,7 +1481,19 @@
         "@molecule/api-channel",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_channels.py",
+          "case": "Bot authentication, channel and component payloads, Ed25519 validation, and interaction normalization",
+          "mode": "stub-server"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/discord_channel.py",
+        "python/src/molecule_api/bonds/channel_http.py",
+        "python/src/molecule_api/bonds/private_endpoint.py"
+      ]
     },
     "@molecule/api-channel-messenger": {
       "group": "bonds",
@@ -1471,7 +1503,20 @@
         "@molecule/api-channel",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_channels.py",
+          "case": "Graph API path and token authentication, quick reply rendering, signed event normalization, and redacted diagnostic output",
+          "mode": "stub-server"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/messenger_channel.py",
+        "python/src/molecule_api/bonds/meta_channel.py",
+        "python/src/molecule_api/bonds/channel_http.py",
+        "python/src/molecule_api/bonds/private_endpoint.py"
+      ]
     },
     "@molecule/api-channel-slack": {
       "group": "bonds",
@@ -1481,7 +1526,19 @@
         "@molecule/api-channel",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_channels.py",
+          "case": "Bearer authentication, Block Kit, threads and images, HMAC with timestamp tolerance, and slash command and event normalization",
+          "mode": "stub-server"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/slack_channel.py",
+        "python/src/molecule_api/bonds/channel_http.py",
+        "python/src/molecule_api/bonds/private_endpoint.py"
+      ]
     },
     "@molecule/api-channel-telegram": {
       "group": "bonds",
@@ -1491,7 +1548,19 @@
         "@molecule/api-channel",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_channels.py",
+          "case": "credential-bearing Bot API path, photo and document delivery, thread and button rendering, token verification, and callback normalization",
+          "mode": "stub-server"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/telegram_channel.py",
+        "python/src/molecule_api/bonds/channel_http.py",
+        "python/src/molecule_api/bonds/private_endpoint.py"
+      ]
     },
     "@molecule/api-channel-whatsapp": {
       "group": "bonds",
@@ -1501,7 +1570,20 @@
         "@molecule/api-channel",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_channels.py",
+          "case": "Cloud API Bearer authentication, templates, button limits, media payloads, signed replies, and redacted diagnostic output",
+          "mode": "stub-server"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/whatsapp_channel.py",
+        "python/src/molecule_api/bonds/meta_channel.py",
+        "python/src/molecule_api/bonds/channel_http.py",
+        "python/src/molecule_api/bonds/private_endpoint.py"
+      ]
     },
     "@molecule/api-ci-github-actions": {
       "group": "ci",
@@ -4492,7 +4574,8 @@
       ],
       "implementation": [
         "python/src/molecule_api/bonds/slack_notifications.py",
-        "python/src/molecule_api/bonds/notification_http.py"
+        "python/src/molecule_api/bonds/notification_http.py",
+        "python/src/molecule_api/bonds/private_endpoint.py"
       ]
     },
     "@molecule/api-notifications-webhook": {
@@ -4513,7 +4596,8 @@
       ],
       "implementation": [
         "python/src/molecule_api/bonds/webhook_notifications.py",
-        "python/src/molecule_api/bonds/notification_http.py"
+        "python/src/molecule_api/bonds/notification_http.py",
+        "python/src/molecule_api/bonds/private_endpoint.py"
       ]
     },
     "@molecule/api-nutrition-database": {

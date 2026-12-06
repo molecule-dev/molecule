@@ -2,7 +2,8 @@
 
 import os
 
-from molecule_api.bonds.notification_http import NotificationHttp, encode_payload
+from molecule_api.bonds.notification_http import NotificationHttp
+from molecule_api.bonds.private_endpoint import encode_payload
 from molecule_api.notifications import Notification, NotificationResult
 from molecule_api.secrets import SecretDefinition
 

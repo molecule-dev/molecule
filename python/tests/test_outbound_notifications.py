@@ -124,7 +124,10 @@ async def test_configured_webhook_and_slack_wire_and_provider_lifetime(
             "timestamp"
         ].endswith("Z")
         assert json.loads(records["slack"][1]) == {"text": "*Molecule*\nRelease"}
-    assert webhook._http._transport is None and slack._http._transport is None
+    assert (
+        not webhook._http._endpoint._transports
+        and not slack._http._endpoint._transports
+    )
     assert test_token not in caplog.text and signed_secret not in caplog.text
 
 

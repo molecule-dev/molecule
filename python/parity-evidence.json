@@ -2434,7 +2434,7 @@
   },
   "@molecule/api-notifications-webhook": {
     "status": "partial",
-    "implementation": ["python/src/molecule_api/bonds/webhook_notifications.py", "python/src/molecule_api/bonds/notification_http.py"],
+    "implementation": ["python/src/molecule_api/bonds/webhook_notifications.py", "python/src/molecule_api/bonds/notification_http.py", "python/src/molecule_api/bonds/private_endpoint.py"],
     "checks": [
       {
         "path": "python/tests/test_outbound_notifications.py",
@@ -2445,11 +2445,88 @@
   },
   "@molecule/api-notifications-slack": {
     "status": "partial",
-    "implementation": ["python/src/molecule_api/bonds/slack_notifications.py", "python/src/molecule_api/bonds/notification_http.py"],
+    "implementation": ["python/src/molecule_api/bonds/slack_notifications.py", "python/src/molecule_api/bonds/notification_http.py", "python/src/molecule_api/bonds/private_endpoint.py"],
     "checks": [
       {
         "path": "python/tests/test_outbound_notifications.py",
         "case": "Slack text rendering, HTTP status, private endpoint path, and deferred configuration against a local receiver",
+        "mode": "stub-server"
+      }
+    ]
+  },
+  "@molecule/api-channel": {
+    "status": "verified",
+    "implementation": ["python/src/molecule_api/channel.py"],
+    "checks": [
+      {
+        "path": "python/tests/test_channels.py",
+        "case": "named and default registrations, message, attachment and capability contracts, and inbound normalization",
+        "mode": "contract"
+      }
+    ]
+  },
+  "@molecule/api-channel-capture": {
+    "status": "verified",
+    "implementation": ["python/src/molecule_api/bonds/capture_channel.py"],
+    "checks": [
+      {
+        "path": "python/tests/test_channels.py",
+        "case": "capture receipts, byte attachment recording, inbound defaults, and forwarding error isolation",
+        "mode": "contract"
+      }
+    ]
+  },
+  "@molecule/api-channel-slack": {
+    "status": "partial",
+    "implementation": ["python/src/molecule_api/bonds/slack_channel.py", "python/src/molecule_api/bonds/channel_http.py", "python/src/molecule_api/bonds/private_endpoint.py"],
+    "checks": [
+      {
+        "path": "python/tests/test_channels.py",
+        "case": "Bearer authentication, Block Kit, threads and images, HMAC with timestamp tolerance, and slash command and event normalization",
+        "mode": "stub-server"
+      }
+    ]
+  },
+  "@molecule/api-channel-telegram": {
+    "status": "partial",
+    "implementation": ["python/src/molecule_api/bonds/telegram_channel.py", "python/src/molecule_api/bonds/channel_http.py", "python/src/molecule_api/bonds/private_endpoint.py"],
+    "checks": [
+      {
+        "path": "python/tests/test_channels.py",
+        "case": "credential-bearing Bot API path, photo and document delivery, thread and button rendering, token verification, and callback normalization",
+        "mode": "stub-server"
+      }
+    ]
+  },
+  "@molecule/api-channel-discord": {
+    "status": "partial",
+    "implementation": ["python/src/molecule_api/bonds/discord_channel.py", "python/src/molecule_api/bonds/channel_http.py", "python/src/molecule_api/bonds/private_endpoint.py"],
+    "checks": [
+      {
+        "path": "python/tests/test_channels.py",
+        "case": "Bot authentication, channel and component payloads, Ed25519 validation, and interaction normalization",
+        "mode": "stub-server"
+      }
+    ]
+  },
+  "@molecule/api-channel-messenger": {
+    "status": "partial",
+    "implementation": ["python/src/molecule_api/bonds/messenger_channel.py", "python/src/molecule_api/bonds/meta_channel.py", "python/src/molecule_api/bonds/channel_http.py", "python/src/molecule_api/bonds/private_endpoint.py"],
+    "checks": [
+      {
+        "path": "python/tests/test_channels.py",
+        "case": "Graph API path and token authentication, quick reply rendering, signed event normalization, and redacted diagnostic output",
+        "mode": "stub-server"
+      }
+    ]
+  },
+  "@molecule/api-channel-whatsapp": {
+    "status": "partial",
+    "implementation": ["python/src/molecule_api/bonds/whatsapp_channel.py", "python/src/molecule_api/bonds/meta_channel.py", "python/src/molecule_api/bonds/channel_http.py", "python/src/molecule_api/bonds/private_endpoint.py"],
+    "checks": [
+      {
+        "path": "python/tests/test_channels.py",
+        "case": "Cloud API Bearer authentication, templates, button limits, media payloads, signed replies, and redacted diagnostic output",
         "mode": "stub-server"
       }
     ]
