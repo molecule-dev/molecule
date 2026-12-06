@@ -16,7 +16,7 @@ import { crc32, deflateSync } from 'node:zlib'
 
 import { beforeAll, describe, expect, it } from 'vitest'
 
-import type { ChatEvent } from '@molecule/api-ai'
+import type { ChatEvent, ChatParams } from '@molecule/api-ai'
 
 import { createProvider } from '../provider.js'
 
@@ -610,5 +610,94 @@ describe('xAI live integration (real API)', () => {
     }
     expect([410, 422]).toContain(await probe([{ type: 'web_search' }]))
     expect([410, 422]).toContain(await probe([{ type: 'live_search', sources: [{ type: 'web' }] }]))
+  })
+
+  const INSTRUCTION =
+    'You are a test assistant. Whatever the user says, answer with exactly the single word PINEAPPLE and nothing else.'
+  const FRANCE_QUESTION = 'What is the capital of France?'
+
+  /**
+   * Send one request under a system-role message, up to `attempts` times, and
+   * report the request body the adapter sent plus whether the model followed
+   * the message at least once.
+   *
+   * grok-4.7 follows an instruction like this only about half the time,
+   * however the system message is shaped (raw API, 2026-12-06: 12 of 24 asks),
+   * so a single ask proves nothing about delivery. The request body is what the
+   * adapter guarantees; a follow within five asks is what the vendor honours.
+   */
+  async function askUnderSystemRole(
+    params: Omit<ChatParams, 'model' | 'maxTokens' | 'thinking'>,
+    attempts: number,
+  ): Promise<{ body: Record<string, unknown>; obeyed: boolean }> {
+    const bodies: Array<Record<string, unknown>> = []
+    const original = globalThis.fetch
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (typeof init?.body === 'string')
+        bodies.push(JSON.parse(init.body) as Record<string, unknown>)
+      return original(input, init)
+    }) as typeof fetch
+    let obeyed = false
+    try {
+      for (let attempt = 1; attempt <= attempts && !obeyed; attempt++) {
+        const events = await drain(
+          provider.chat({
+            model: MODEL,
+            maxTokens: 1024,
+            thinking: THINK_LOW,
+            ...params,
+          }),
+        )
+        expectNoError(events)
+        obeyed = textOf(events).toUpperCase().includes('PINEAPPLE')
+      }
+    } finally {
+      globalThis.fetch = original
+    }
+    return { body: bodies[0] ?? {}, obeyed }
+  }
+
+  it('delivers a system-role message in `messages` without a system parameter', async () => {
+    // Before the fix the adapter dropped this message silently and the model
+    // answered the question.
+    const { body, obeyed } = await askUnderSystemRole(
+      {
+        messages: [
+          { role: 'system', content: INSTRUCTION },
+          { role: 'user', content: FRANCE_QUESTION },
+        ],
+        stream: true,
+      },
+      5,
+    )
+    expect(body.messages).toEqual([
+      { role: 'system', content: INSTRUCTION },
+      { role: 'user', content: FRANCE_QUESTION },
+    ])
+    expect(body.stream).toBe(true)
+    expect(obeyed, 'the model never followed the system message in five asks').toBe(true)
+  })
+
+  it('delivers a system-role message carrying content blocks on the Responses path', async () => {
+    // A server tool routes this request to /v1/responses, where a system
+    // message with blocks is a system input item whose parts are input_text.
+    const { body, obeyed } = await askUnderSystemRole(
+      {
+        messages: [
+          { role: 'system', content: [{ type: 'text', text: INSTRUCTION }] },
+          { role: 'user', content: FRANCE_QUESTION },
+        ],
+        serverTools: [{ type: 'web_search', name: 'web_search' }],
+        stream: false,
+      },
+      5,
+    )
+    expect(body.input).toEqual([
+      { role: 'system', content: [{ type: 'input_text', text: INSTRUCTION }] },
+      { role: 'user', content: FRANCE_QUESTION },
+    ])
+    // A non-streaming request sends no `stream` field (the vendor default).
+    expect(body).not.toHaveProperty('stream')
+    expect(obeyed, 'the model never followed the system message in five asks').toBe(true)
   })
 })

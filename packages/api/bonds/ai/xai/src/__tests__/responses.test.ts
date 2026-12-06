@@ -226,6 +226,22 @@ describe('Responses request shape', () => {
     expect(body).not.toHaveProperty('previous_response_id')
   })
 
+  it('delivers a system message that carries content blocks as its text parts', async () => {
+    // A system-role message in `messages` is not special-cased into an empty
+    // item: its blocks ride as the parts of a system item, in place.
+    await run({
+      stream: false,
+      messages: [
+        { role: 'system', content: [{ type: 'text', text: 'answer briefly' }] },
+        { role: 'user', content: 'hi' },
+      ],
+    })
+    expect(sentBody().input).toEqual([
+      { role: 'system', content: [{ type: 'input_text', text: 'answer briefly' }] },
+      { role: 'user', content: 'hi' },
+    ])
+  })
+
   it('extraBody is the base of the body; structural fields win', async () => {
     await run({
       stream: false,

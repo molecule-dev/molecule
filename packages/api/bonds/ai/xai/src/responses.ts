@@ -207,10 +207,8 @@ export function formatResponsesInput(
 ): Array<Record<string, unknown>> {
   const out: Array<Record<string, unknown>> = []
   for (const m of messages) {
-    if (m.role === 'system') {
-      out.push({ role: 'system', content: typeof m.content === 'string' ? m.content : '' })
-      continue
-    }
+    // A `role: 'system'` message takes the same paths as every other role, so
+    // a string is a system item and content blocks become its text parts.
     if (typeof m.content === 'string') {
       out.push({ role: m.role, content: m.content })
       continue
