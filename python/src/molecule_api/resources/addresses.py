@@ -82,7 +82,7 @@ class Addresses:
 
     async def create(self, user_id: str, fields: Row) -> Row:
         async with self.store.transaction():
-            await self._lock_defaults(user_id)
+            await self.store.lock_key(f"molecule-addresses:{user_id}")
             await self._clear_defaults(user_id, fields)
             row = await self.store.create(
                 _TABLE, {**_normalized(fields), "userId": user_id}
@@ -105,7 +105,7 @@ class Addresses:
 
     async def update(self, user_id: str, address_id: str, patch: Row) -> Row | None:
         async with self.store.transaction():
-            await self._lock_defaults(user_id)
+            await self.store.lock_key(f"molecule-addresses:{user_id}")
             if not await self.store.find_one_for_update(
                 _TABLE, id=address_id, userId=user_id
             ):
@@ -135,15 +135,6 @@ class Addresses:
         return (
             await self.update(user_id, address_id, {_DEFAULTS[kind]: True}) is not None
         )
-
-    async def _lock_defaults(self, user_id: str) -> None:
-        # SQLite's write transaction already serializes changes. PostgreSQL needs
-        # a per-owner lock even when the owner has no address rows yet.
-        if getattr(self.store.database, "provider", None) == "postgresql":
-            await self.store.database.query(
-                "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))",
-                (f"molecule-addresses:{user_id}",),
-            )
 
     async def _clear_defaults(self, user_id: str, fields: Row) -> None:
         for field in _DEFAULTS.values():

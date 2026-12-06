@@ -5446,7 +5446,18 @@
         "@molecule/api-middleware-validation",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_event_types.py",
+          "case": "host catalog, public active slug and buffered UTC slots, owner-scoped rules, and replacement under concurrent writes on SQLite and live PostgreSQL",
+          "mode": "local-live"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/resources/event_types.py",
+        "python/src/molecule_api/schemas/event_types.sql"
+      ]
     },
     "@molecule/api-resource-feature-flag": {
       "group": "resources",
@@ -5689,7 +5700,18 @@
         "@molecule/api-resource",
         "@molecule/api-slug"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_projects.py",
+          "case": "all project CRUD routes, private resource access, concurrent unique slugs and independent settings merges on SQLite and live PostgreSQL",
+          "mode": "local-live"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/resources/projects.py",
+        "python/src/molecule_api/schemas/projects.sql"
+      ]
     },
     "@molecule/api-resource-property": {
       "group": "resources",

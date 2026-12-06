@@ -30,9 +30,11 @@ from molecule_api.resources.comment_service import Comments
 from molecule_api.resources.comments import CommentRoutes
 from molecule_api.resources.device_tokens import DeviceTokens
 from molecule_api.resources.devices import DeviceRoutes
+from molecule_api.resources.event_types import EventTypeRoutes, EventTypes
 from molecule_api.resources.feature_flags import FeatureFlagRoutes, UserFeatureFlags
 from molecule_api.resources.follows import FollowRoutes, Follows
 from molecule_api.resources.password_reset import UserPasswordReset
+from molecule_api.resources.projects import ProjectRoutes, Projects
 from molecule_api.resources.reactions import ReactionRoutes, Reactions
 from molecule_api.resources.tasks import TaskRoutes, Tasks
 from molecule_api.resources.two_factor import UserTwoFactor
@@ -55,6 +57,8 @@ BOOKMARK = "@molecule/api-resource-bookmark"
 FEATURE_FLAG = "@molecule/api-resource-feature-flag"
 ADDRESS = "@molecule/api-resource-address"
 TASK = "@molecule/api-resource-task"
+PROJECT = "@molecule/api-resource-project"
+EVENT_TYPE = "@molecule/api-resource-event-type"
 SESSION_RESOURCES = {
     USER,
     DEVICE,
@@ -66,6 +70,8 @@ SESSION_RESOURCES = {
     FEATURE_FLAG,
     ADDRESS,
     TASK,
+    PROJECT,
+    EVENT_TYPE,
 }
 
 
@@ -104,6 +110,12 @@ def create_app(
         schemas.append("addresses.sql")
     if TASK in selected:
         schemas.append("tasks.sql")
+    if PROJECT in selected:
+        if USER not in selected:
+            schemas.append("users.sql")
+        schemas.append("projects.sql")
+    if EVENT_TYPE in selected:
+        schemas.append("event_types.sql")
     flag_provider = bonds.get("feature-flags")
     if isinstance(flag_provider, DatabaseFeatureFlags) and flag_provider.migration:
         schemas.append(flag_provider.migration)
@@ -264,6 +276,18 @@ def create_app(
             tasks = Tasks(store)
             bonds.bond("task", tasks)
             app.include_router(TaskRoutes(tasks, sessions).router(), prefix="/api")
+        if PROJECT in selected:
+            projects = Projects(store)
+            bonds.bond("project", projects)
+            app.include_router(
+                ProjectRoutes(projects, sessions).router(), prefix="/api"
+            )
+        if EVENT_TYPE in selected:
+            events = EventTypes(store)
+            bonds.bond("event-type", events)
+            app.include_router(
+                EventTypeRoutes(events, sessions).router(), prefix="/api"
+            )
         access = None
         if selected & {COMMENT, REACTION}:
             if not bonds.is_bonded("resource-access"):

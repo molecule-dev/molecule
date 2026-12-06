@@ -63,6 +63,14 @@ class DataStore:
         """Group store operations atomically on one bonded connection."""
         return self.database.transaction()
 
+    async def lock_key(self, key: str) -> None:
+        """Serialize a logical write inside a transaction before matching rows exist."""
+        if getattr(self.database, "provider", None) == "postgresql":
+            await self.database.query(
+                "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", (key,)
+            )
+        # SQLite's write transaction already holds the required lock.
+
     async def find_one(self, table: str, **filters: object) -> Row | None:
         """Return the first resource that satisfies the equality filters."""
         result = await self._find(table, filters, limit=1)

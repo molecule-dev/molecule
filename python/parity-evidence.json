@@ -1465,6 +1465,34 @@
       }
     ]
   },
+  "@molecule/api-resource-event-type": {
+    "status": "partial",
+    "implementation": [
+      "python/src/molecule_api/resources/event_types.py",
+      "python/src/molecule_api/schemas/event_types.sql"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_event_types.py",
+        "case": "host catalog, public active slug and buffered UTC slots, owner-scoped rules, and replacement under concurrent writes on SQLite and live PostgreSQL",
+        "mode": "local-live"
+      }
+    ]
+  },
+  "@molecule/api-resource-project": {
+    "status": "partial",
+    "implementation": [
+      "python/src/molecule_api/resources/projects.py",
+      "python/src/molecule_api/schemas/projects.sql"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_projects.py",
+        "case": "all project CRUD routes, private resource access, concurrent unique slugs and independent settings merges on SQLite and live PostgreSQL",
+        "mode": "local-live"
+      }
+    ]
+  },
   "@molecule/api-resource-task": {
     "status": "partial",
     "implementation": [
