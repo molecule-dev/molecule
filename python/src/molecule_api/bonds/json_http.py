@@ -44,7 +44,7 @@ def _retry_after(value: str | None) -> int | None:
             return max(0, math.ceil((date - datetime.now(UTC)).total_seconds()))
         except (ValueError, TypeError, OverflowError):
             return None
-    return math.floor(seconds) if math.isfinite(seconds) and seconds >= 0 else None
+    return math.ceil(seconds) if math.isfinite(seconds) and seconds >= 0 else None
 
 
 class _NoRedirect(HTTPRedirectHandler):

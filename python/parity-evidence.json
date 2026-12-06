@@ -171,7 +171,7 @@
     ]
   },
   "@molecule/api-equity-prices": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "python/src/molecule_api/equity_prices.py"
     ],
@@ -179,6 +179,11 @@
       {
         "path": "python/tests/test_iex.py",
         "case": "quote, historical chart, fundamentals, search and exchange provider contract",
+        "mode": "contract"
+      },
+      {
+        "path": "python/tests/test_equity_providers.py",
+        "case": "complete registry resolution and dispatch for quotes, history, fundamentals, symbol search and supported exchanges",
         "mode": "contract"
       }
     ]
@@ -192,6 +197,28 @@
       {
         "path": "python/tests/test_iex.py",
         "case": "retired IEX Cloud paths, response normalization, quota mapping and redaction",
+        "mode": "stub-server"
+      }
+    ]
+  },
+  "@molecule/api-equity-prices-alpha-vantage": {
+    "status": "partial",
+    "implementation": ["python/src/molecule_api/bonds/alpha_vantage.py"],
+    "checks": [
+      {
+        "path": "python/tests/test_equity_providers.py",
+        "case": "authentication, daily and intraday requests, ascending bounded bars, fundamentals, search, HTTP 200 rate-limit body and redacted errors",
+        "mode": "stub-server"
+      }
+    ]
+  },
+  "@molecule/api-equity-prices-polygon": {
+    "status": "partial",
+    "implementation": ["python/src/molecule_api/bonds/polygon.py"],
+    "checks": [
+      {
+        "path": "python/tests/test_equity_providers.py",
+        "case": "authentication, quote units and timestamps, aggregation windows, reference data, optional quote in fundamentals, rounded retry-after and redacted errors",
         "mode": "stub-server"
       }
     ]
