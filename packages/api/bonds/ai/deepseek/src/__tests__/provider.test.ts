@@ -19,7 +19,7 @@ import { createServer, type ServerResponse } from 'node:http'
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { ChatEvent } from '@molecule/api-ai'
+import type { ChatEvent, ChatParams } from '@molecule/api-ai'
 
 import { createProvider } from '../provider.js'
 
@@ -374,6 +374,78 @@ describe('chat() — request shape', () => {
     const body = await toolChoiceBody('required')
     expect(body.tool_choice).toBe('required')
     expect(body.thinking).toEqual({ type: 'disabled' })
+  })
+})
+
+describe('chat() — system-role message delivery', () => {
+  async function messagesBody(params: {
+    messages: ChatParams['messages']
+    system?: string
+  }): Promise<Array<Record<string, unknown>>> {
+    const fetch = globalThis.fetch as ReturnType<typeof vi.fn>
+    fetch.mockResolvedValue(
+      jsonResponse(200, { choices: [{ message: { content: 'x' }, finish_reason: 'stop' }] }),
+    )
+    await drain(createProvider({ apiKey: 'k' }).chat({ ...params, stream: false }))
+    return JSON.parse((fetch.mock.calls[0][1] as RequestInit).body as string).messages
+  }
+
+  it('delivers a system-role message when no system parameter is given', async () => {
+    const messages = await messagesBody({
+      messages: [
+        { role: 'system', content: 'Answer with one word.' },
+        { role: 'user', content: 'hello' },
+      ],
+    })
+    expect(messages).toEqual([
+      { role: 'system', content: 'Answer with one word.' },
+      { role: 'user', content: 'hello' },
+    ])
+  })
+
+  it('sends the system parameter first and the system-role message in its place', async () => {
+    const messages = await messagesBody({
+      system: 'Be brief.',
+      messages: [
+        { role: 'user', content: 'pick a color' },
+        { role: 'system', content: 'Answer only in French.' },
+        { role: 'user', content: 'hello' },
+      ],
+    })
+    expect(messages).toEqual([
+      { role: 'system', content: 'Be brief.' },
+      { role: 'user', content: 'pick a color' },
+      { role: 'system', content: 'Answer only in French.' },
+      { role: 'user', content: 'hello' },
+    ])
+  })
+
+  it('delivers a system-role message carrying content blocks (text + unsupported attachment placeholder)', async () => {
+    const messages = await messagesBody({
+      messages: [
+        {
+          role: 'system',
+          content: [
+            { type: 'text', text: 'Rules apply.' },
+            { type: 'document', mediaType: 'application/pdf', data: 'x' },
+          ],
+        },
+        { role: 'user', content: 'hello' },
+      ],
+    })
+    expect(messages).toEqual([
+      {
+        role: 'system',
+        content: [
+          { type: 'text', text: 'Rules apply.' },
+          {
+            type: 'text',
+            text: '[Document attachment (application/pdf) — not supported by this provider]',
+          },
+        ],
+      },
+      { role: 'user', content: 'hello' },
+    ])
   })
 })
 

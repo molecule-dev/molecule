@@ -1107,7 +1107,8 @@ class DeepseekAIProviderImpl implements AIProvider {
 
   /**
    * Converts internal `ChatMessage` objects to the OpenAI-compatible message format.
-   * System prompt is prepended as a system role message.
+   * System prompt is prepended as a system role message; a `role: 'system'`
+   * message inside `messages` is delivered in its place in the conversation.
    *
    * Thinking mode has one wire obligation that non-thinking mode does not:
    * DeepSeek's thinking-mode guide requires the `reasoning_content` of every
@@ -1137,7 +1138,8 @@ class DeepseekAIProviderImpl implements AIProvider {
     }
 
     for (const m of messages) {
-      if (m.role === 'system') continue // handled above
+      // A `role: 'system'` message in `messages` is delivered in place (after
+      // the `system` parameter, when set) — never dropped or deduplicated.
 
       // Only assistant turns have a reasoning channel. `reasoning_content: ''`
       // is deliberate for a retained turn with no recorded reasoning (a

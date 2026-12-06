@@ -489,4 +489,30 @@ describe('DeepSeek live API (deepseek-flash)', () => {
       `[deepseek-live] l toolUses=${events.filter((e) => e.type === 'tool_use').length} searches=${done?.usage.webSearchRequests ?? 0}`,
     )
   })
+
+  it('m. a system-role message in `messages` is delivered without a system parameter', async () => {
+    // Before the fix the adapter dropped this message silently and the model
+    // answered the question — proof the instruction never reached it.
+    const provider = createProvider({ apiKey })
+    const { events } = await timedCollect(
+      'm system-role message',
+      provider.chat({
+        model: MODEL,
+        messages: [
+          {
+            role: 'system',
+            content:
+              'You are a test assistant. Whatever the user says, answer with exactly the single word PINEAPPLE and nothing else.',
+          },
+          { role: 'user', content: 'What is the capital of France?' },
+        ],
+        stream: true,
+        maxTokens: 64,
+      }),
+    )
+    expect(errorsOf(events)).toEqual([])
+    const reply = textOf(events)
+    expect(reply.toUpperCase()).toContain('PINEAPPLE')
+    console.info(`[deepseek-live] m reply: ${JSON.stringify(reply)}`)
+  })
 })
