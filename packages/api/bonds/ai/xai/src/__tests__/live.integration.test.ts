@@ -1,0 +1,453 @@
+/**
+ * LIVE integration tests — real calls against the real xAI API, no fetch mocks.
+ *
+ * These NEVER run in the plain unit suite (`vitest.config.ts` excludes this
+ * file). They run only through `vitest.live.config.ts`:
+ *
+ *     npm run test:live          # requires XAI_API_KEY in the environment
+ *
+ * Every assertion targets what the ADAPTER guarantees, never the content of a
+ * model's answer (nondeterministic). Model replies are only logged.
+ *
+ * @module
+ */
+
+import { crc32, deflateSync } from 'node:zlib'
+
+import { beforeAll, describe, expect, it } from 'vitest'
+
+import type { ChatEvent } from '@molecule/api-ai'
+
+import { createProvider } from '../provider.js'
+
+const KEY_VAR = 'XAI_API_KEY'
+const MODEL = 'grok-4.7'
+// grok-4.7 reasons by default (effort `high`) — pin `low` so short checks stay
+// fast and cheap instead of burning the cap on reasoning.
+const THINK_LOW = { type: 'enabled', budgetTokens: 1_000, effort: 'low' } as const
+
+const WEATHER_TOOL = {
+  name: 'get_weather',
+  description: 'Get the current weather for a city',
+  parameters: {
+    type: 'object',
+    properties: { city: { type: 'string' } },
+    required: ['city'],
+  },
+} as const
+
+// xAI rejects images below 8px per side / 512 total pixels, so the attachment
+// check uses a 64x64 PNG — the smallest real image that clears the vendor's
+// documented floor (a 1x1 image would test that vendor limit, not the adapter).
+const PNG_SIZE = 64
+
+beforeAll(() => {
+  if (!process.env[KEY_VAR]) {
+    throw new Error(
+      `Live integration tests call the real xAI API and require ${KEY_VAR} to be set in the environment. Set it (e.g. via the key runner) and re-run: npm run test:live`,
+    )
+  }
+})
+
+/**
+ * Minimal valid truecolor PNG of `width` x `height` pixels, every pixel the
+ * same shade — real image bytes without any dependency.
+ *
+ * @param width - Image width in pixels.
+ * @param height - Image height in pixels.
+ * @returns The PNG file bytes.
+ */
+function makePng(width: number, height: number): Buffer {
+  const chunk = (type: string, data: Buffer): Buffer => {
+    const head = Buffer.alloc(4)
+    head.writeUInt32BE(data.length)
+    const name = Buffer.from(type, 'ascii')
+    const crc = Buffer.alloc(4)
+    crc.writeUInt32BE(crc32(Buffer.concat([name, data])))
+    return Buffer.concat([head, name, data, crc])
+  }
+  const ihdr = Buffer.alloc(13)
+  ihdr.writeUInt32BE(width, 0)
+  ihdr.writeUInt32BE(height, 4)
+  ihdr[8] = 8 // bit depth
+  ihdr[9] = 2 // color type: truecolor
+  const row = Buffer.concat([Buffer.from([0]), Buffer.alloc(width * 3, 180)])
+  const raw = Buffer.alloc(height * row.length)
+  for (let y = 0; y < height; y++) row.copy(raw, y * row.length)
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk('IHDR', ihdr),
+    chunk('IDAT', deflateSync(raw)),
+    chunk('IEND', Buffer.alloc(0)),
+  ])
+}
+
+/** Drain a chat stream into an event array, keeping order. */
+async function drain(stream: AsyncIterable<ChatEvent>): Promise<ChatEvent[]> {
+  const events: ChatEvent[] = []
+  for await (const event of stream) events.push(event)
+  return events
+}
+
+/**
+ * Fail loudly if the stream carried an error event (with its message, which is
+ * the adapter's client-facing text).
+ *
+ * @param events - The collected events.
+ */
+function expectNoError(events: ChatEvent[]): void {
+  const error = events.find((event) => event.type === 'error')
+  expect(error).toBeUndefined()
+}
+
+/**
+ * Time a call and report the round trip.
+ *
+ * @param label - Name to log.
+ * @param run - The call to time.
+ * @returns Whatever the call returned.
+ */
+async function timed<T>(label: string, run: () => Promise<T>): Promise<T> {
+  const startedAt = Date.now()
+  const value = await run()
+  console.log(`${label}: ${Date.now() - startedAt}ms`)
+  return value
+}
+
+/** All text of a stream, joined (for logging excerpts only). */
+function textOf(events: ChatEvent[]): string {
+  return events
+    .filter((event) => event.type === 'text')
+    .map((event) => (event.type === 'text' ? event.content : ''))
+    .join('')
+}
+
+const provider = createProvider({ apiKey: process.env[KEY_VAR] })
+
+describe('xAI live integration (real API)', () => {
+  it('streams text, then done, with token usage (check a)', async () => {
+    const events = await timed('check a round-trip', () =>
+      drain(
+        provider.chat({
+          model: MODEL,
+          messages: [{ role: 'user', content: 'Reply with exactly one word: ready' }],
+          stream: true,
+          maxTokens: 64,
+          thinking: THINK_LOW,
+        }),
+      ),
+    )
+    expectNoError(events)
+    expect(events.filter((event) => event.type === 'text').length).toBeGreaterThan(0)
+    const last = events[events.length - 1]!
+    expect(last.type).toBe('done')
+    if (last.type !== 'done') return
+    console.log('check a usage:', JSON.stringify(last.usage))
+    expect(last.usage.inputTokens).toBeGreaterThan(0)
+    expect(last.usage.outputTokens).toBeGreaterThan(0)
+  })
+
+  it('answers a non-streaming call with text and done (check b)', async () => {
+    const events = await timed('check b round-trip', () =>
+      drain(
+        provider.chat({
+          model: MODEL,
+          messages: [{ role: 'user', content: 'Reply with exactly one word: ok' }],
+          stream: false,
+          maxTokens: 64,
+          thinking: THINK_LOW,
+        }),
+      ),
+    )
+    expectNoError(events)
+    expect(events.some((event) => event.type === 'text')).toBe(true)
+    expect(events.some((event) => event.type === 'done')).toBe(true)
+    const done = events.find((event) => event.type === 'done')
+    if (done?.type === 'done') console.log('check b usage:', JSON.stringify(done.usage))
+  })
+
+  it('emits tool_use_start before tool_use with parsed input (check c)', async () => {
+    const events = await timed('check c round-trip', () =>
+      drain(
+        provider.chat({
+          model: MODEL,
+          messages: [
+            {
+              role: 'user',
+              content: "What's the weather in Tokyo right now? Use the get_weather tool.",
+            },
+          ],
+          tools: [
+            {
+              name: 'get_weather',
+              description: 'Get the current weather for a city',
+              parameters: {
+                type: 'object',
+                properties: { city: { type: 'string' } },
+                required: ['city'],
+              },
+            },
+          ],
+          stream: true,
+          maxTokens: 128,
+          thinking: THINK_LOW,
+        }),
+      ),
+    )
+    expectNoError(events)
+    const startIndex = events.findIndex((event) => event.type === 'tool_use_start')
+    const useIndex = events.findIndex((event) => event.type === 'tool_use')
+    expect(startIndex).toBeGreaterThanOrEqual(0)
+    expect(useIndex).toBeGreaterThan(startIndex)
+    const use = events[useIndex]
+    if (use?.type !== 'tool_use') return
+    expect(use.name).toBe('get_weather')
+    expect(typeof use.input).toBe('object')
+    expect((use.input as { city?: unknown }).city).toBeTruthy()
+    console.log('check c tool input:', JSON.stringify(use.input))
+  })
+
+  it('accepts a document attachment plus a real image and replies with text (check d)', async () => {
+    const events = await timed('check d round-trip', () =>
+      drain(
+        provider.chat({
+          model: MODEL,
+          messages: [
+            {
+              role: 'user',
+              content: [
+                {
+                  type: 'text',
+                  text: 'I attached a document and an image. In one short sentence, say what you received.',
+                },
+                {
+                  type: 'document',
+                  mediaType: 'application/pdf',
+                  filename: 'tiny.pdf',
+                  data: Buffer.from(
+                    '%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 100 100]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF',
+                  ).toString('base64'),
+                },
+                {
+                  type: 'image',
+                  mediaType: 'image/png',
+                  data: makePng(PNG_SIZE, PNG_SIZE).toString('base64'),
+                },
+              ],
+            },
+          ],
+          stream: true,
+          maxTokens: 128,
+          thinking: THINK_LOW,
+        }),
+      ),
+    )
+    expectNoError(events)
+    expect(events.some((event) => event.type === 'text')).toBe(true)
+    const reply = textOf(events)
+    // Record (never assert): whether the model says it cannot open the attachment.
+    const declined = /not supported|cannot open|can't open|unable to (open|read)|couldn't/i.test(
+      reply,
+    )
+    console.log('check d reply excerpt:', JSON.stringify(reply.slice(0, 200)))
+    console.log('check d reply acknowledges an unopenable attachment:', declined)
+  })
+
+  it('accepts extraBody with a documented tunable (top_p) (check e)', async () => {
+    const events = await timed('check e round-trip', () =>
+      drain(
+        provider.chat({
+          model: MODEL,
+          messages: [{ role: 'user', content: 'Reply with exactly one word: sure' }],
+          stream: true,
+          maxTokens: 64,
+          thinking: THINK_LOW,
+          extraBody: { top_p: 0.9 },
+        }),
+      ),
+    )
+    expectNoError(events)
+    expect(events.some((event) => event.type === 'done')).toBe(true)
+  })
+
+  it('answers a transport failure with exactly one apiError event, no throw (check f)', async () => {
+    const dead = createProvider({
+      apiKey: process.env[KEY_VAR],
+      baseUrl: 'https://nonexistent-host.invalid/v1',
+    })
+    const events = await timed('check f round-trip', () =>
+      drain(
+        dead.chat({
+          model: MODEL,
+          messages: [{ role: 'user', content: 'hello' }],
+          stream: true,
+          maxTokens: 16,
+        }),
+      ),
+    )
+    expect(events).toHaveLength(1)
+    expect(events[0]).toMatchObject({ type: 'error', errorKey: 'ai.error.apiError' })
+  })
+
+  it('throws the caller abort reason when aborted mid-stream and settles afterwards (check g)', async () => {
+    const controller = new AbortController()
+    const reason = new Error('caller gave up')
+    const stream = provider.chat({
+      model: MODEL,
+      messages: [{ role: 'user', content: 'Count from 1 to 60, one number per line.' }],
+      stream: true,
+      maxTokens: 300,
+      thinking: THINK_LOW,
+      signal: controller.signal,
+    })
+    const iterator = stream[Symbol.asyncIterator]()
+    // One manual iteration throughout: breaking a `for await` would call
+    // `return()` on the generator and close it, ending the stream politely
+    // instead of aborting it.
+    const first = await iterator.next()
+    expect(first.done).toBe(false)
+    const firstEvent = first.value
+    console.log('check g first event:', JSON.stringify(firstEvent))
+    controller.abort(reason)
+    let thrown: unknown
+    const rest: ChatEvent[] = []
+    try {
+      while (true) {
+        const { done, value } = await iterator.next()
+        if (done) break
+        rest.push(value)
+      }
+    } catch (error) {
+      thrown = error
+    }
+    expect(thrown).toBe(reason)
+    console.log('check g: aborted after first event,', rest.length, 'further events consumed')
+    // The process must not hang: the generator settled above and timers still run.
+    await new Promise((resolve) => setTimeout(resolve, 100))
+  })
+
+  it('records how a web_search marker with a function tool is answered (check h, with tool — record only)', async () => {
+    // OBSERVED (2026-12-06, see the diagnostic below): chat completions
+    // rejects the `web_search` tool type outright (422, "unknown variant
+    // `web_search`, expected `function` or `live_search`") and the retired
+    // `live_search` shape with 410 ("Live search is deprecated. Please switch
+    // to the Agent Tools API") — the vendor's search now lives on the Responses
+    // API (/v1/responses), which this bond does not speak. The "no search"
+    // escalation path (stronger prompts x3) does not apply: the request is
+    // rejected, not answered without searching. This check records what the
+    // ADAPTER guarantees on that path: no throw, one sanitized error event,
+    // terminal stream.
+    const events = await timed('check h-with-tool round-trip', () =>
+      drain(
+        provider.chat({
+          model: MODEL,
+          messages: [
+            {
+              role: 'user',
+              content:
+                'Today is December 6, 2026. Name one notable AI or technology news story from the past few days and the publication that reported it. One sentence.',
+            },
+          ],
+          tools: [WEATHER_TOOL],
+          serverTools: [{ type: 'web_search', name: 'web_search' }],
+          stream: true,
+          maxTokens: 400,
+          thinking: THINK_LOW,
+        }),
+      ),
+    )
+    const error = events.find((event) => event.type === 'error')
+    const done = events.find((event) => event.type === 'done')
+    console.log(
+      `check h-with-tool events=[${events.map((event) => event.type).join(',')}] errorMessage=`,
+      error?.type === 'error' ? JSON.stringify(error.message) : undefined,
+    )
+    if (done?.type === 'done') console.log('check h-with-tool usage:', JSON.stringify(done.usage))
+    console.log(
+      'check h-with-tool: webSearchRequests=',
+      done?.type === 'done' ? done.usage.webSearchRequests : '(request was rejected)',
+    )
+    // The adapter contract on a rejected request: exactly one error event,
+    // no throw, terminal stream.
+    expect(events).toHaveLength(1)
+    expect(events[0]).toMatchObject({ type: 'error', errorKey: 'ai.error.apiError' })
+  })
+
+  it('records how a bare web_search marker (no function tool) is answered (check h, no tool — record only)', async () => {
+    // Same vendor rejection as the with-tool shape; recorded for the report.
+    const events = await timed('check h-no-tool round-trip', () =>
+      drain(
+        provider.chat({
+          model: MODEL,
+          messages: [
+            {
+              role: 'user',
+              content:
+                'Today is December 6, 2026. Name one notable AI or technology news story from the past few days and the publication that reported it. One sentence.',
+            },
+          ],
+          serverTools: [{ type: 'web_search', name: 'web_search' }],
+          stream: true,
+          maxTokens: 400,
+          thinking: THINK_LOW,
+        }),
+      ),
+    )
+    const error = events.find((event) => event.type === 'error')
+    const done = events.find((event) => event.type === 'done')
+    console.log(
+      `check h-no-tool events=[${events.map((event) => event.type).join(',')}] errorMessage=`,
+      error?.type === 'error' ? JSON.stringify(error.message) : undefined,
+    )
+    if (done?.type === 'done') console.log('check h-no-tool usage:', JSON.stringify(done.usage))
+    expect(events).toHaveLength(1)
+    expect(events[0]).toMatchObject({ type: 'error', errorKey: 'ai.error.apiError' })
+  })
+
+  it('change-detector: chat completions still rejects the web_search marker (diagnostic)', async () => {
+    // Vendor behavior recorded 2026-12-06 (exact sentences, short excerpts
+    // only — never headers or key material):
+    //   tools [{ type: 'web_search' }]
+    //     -> 422 "Failed to deserialize the JSON body into the target type:
+    //        tools[0].type: unknown variant `web_search`, expected `function`
+    //        or `live_search`"
+    //   tools [{ type: 'live_search' }]
+    //     -> 422 "…tools[0]: missing field `sources`"
+    //   tools [{ type: 'live_search', sources: [{ type: 'web' }] }]
+    //     -> 410 "Live search is deprecated. Please switch to the Agent Tools
+    //        API: https://docs.x.ai/docs/guides/tools/overview"
+    //   top-level search_parameters { mode: 'on' }
+    //     -> 410 (same deprecation sentence)
+    //   no tool at all, news prompt
+    //     -> 200, usage.num_sources_used: 0, no citations (no implicit search)
+    // xAI serves web search only on the Responses API (/v1/responses, tools
+    // [{ "type": "web_search" }], automatic citations) — a different wire
+    // protocol than this bond implements. If this probe ever returns 200, the
+    // vendor re-enabled search on chat completions and the metering mapping
+    // (usage.num_server_side_tools_used -> webSearchRequests) can be re-probed.
+    const probe = async (tools: Array<Record<string, unknown>>): Promise<number> => {
+      const response = await fetch('https://api.x.ai/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${process.env[KEY_VAR]}`,
+        },
+        body: JSON.stringify({
+          model: MODEL,
+          max_completion_tokens: 64,
+          messages: [{ role: 'user', content: 'Name one technology news story from this week.' }],
+          tools,
+          stream: false,
+        }),
+      })
+      console.log('diagnostic tools=' + JSON.stringify(tools), 'status:', response.status)
+      const body = (await response.json()) as { error?: { message?: string } }
+      if (body.error) {
+        console.log('diagnostic error excerpt:', JSON.stringify(body.error).slice(0, 300))
+      }
+      return response.status
+    }
+    expect([410, 422]).toContain(await probe([{ type: 'web_search' }]))
+    expect([410, 422]).toContain(await probe([{ type: 'live_search', sources: [{ type: 'web' }] }]))
+  })
+})

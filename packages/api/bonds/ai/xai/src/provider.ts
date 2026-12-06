@@ -184,11 +184,20 @@ class XaiAIProvider implements AIProvider {
     // Tools: merge custom tools (function format) and server tools
     const functions = params.tools?.length ? this.formatTools(params.tools) : []
     // Server-side tools go in `tools` as `{ type, ...vendorSpecificFields }`:
-    // xAI's docs put a bare type there (`"tools": [{"type": "web_search"}]` on
-    // grok-4.7, https://docs.grok.com/developers/cost-tracking), so the
-    // caller-facing marker's `name` (an @molecule/api-ai field, not an xAI
-    // one) is stripped exactly the way the openai Responses path strips it,
-    // and any extra fields on the marker pass through.
+    // the caller-facing marker's `name` (an @molecule/api-ai field, not an xAI
+    // one) is stripped exactly the way the openai Responses path strips it, and
+    // any extra fields on the marker pass through. NOTE (verified live
+    // 2026-12-06): chat completions accepts only `function` and `live_search`
+    // tool types — a `web_search` entry is answered with 422 "Failed to
+    // deserialize the JSON body into the target type: tools[0].type: unknown
+    // variant `web_search`, expected `function` or `live_search`", and the
+    // retired `live_search` shape (with its required `sources`) is answered
+    // with 410 "Live search is deprecated. Please switch to the Agent Tools
+    // API" — web search moved to the Responses API (`/v1/responses`, tools
+    // `[{ "type": "web_search" }]`). The marker still forwards verbatim, so a
+    // requested search fails with the vendor's own documented sentence instead
+    // of being silently dropped; surfacing search on xAI means speaking that
+    // second endpoint, not renaming this field.
     const serverTools = (params.serverTools ?? []).map(({ name: _name, ...config }) => config)
     const allTools = [...functions, ...serverTools]
     if (allTools.length > 0) {
