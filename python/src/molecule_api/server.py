@@ -21,6 +21,7 @@ from molecule_api.http import ApiError, json_response
 from molecule_api.rate_limit import RateLimitProvider
 from molecule_api.request_logging import RequestLoggingMiddleware, RequestLogOptions
 from molecule_api.resources.access import ResourceAccessPolicies
+from molecule_api.resources.addresses import Addresses, AddressRoutes
 from molecule_api.resources.api_keys import ApiKeys
 from molecule_api.resources.article_search import ArticleSearch
 from molecule_api.resources.articles import ARTICLE_RESOURCE_TYPE, ArticleRoutes
@@ -33,6 +34,7 @@ from molecule_api.resources.feature_flags import FeatureFlagRoutes, UserFeatureF
 from molecule_api.resources.follows import FollowRoutes, Follows
 from molecule_api.resources.password_reset import UserPasswordReset
 from molecule_api.resources.reactions import ReactionRoutes, Reactions
+from molecule_api.resources.tasks import TaskRoutes, Tasks
 from molecule_api.resources.two_factor import UserTwoFactor
 from molecule_api.resources.users import UserRoutes
 from molecule_api.search import Search
@@ -51,6 +53,8 @@ REACTION = "@molecule/api-resource-reaction"
 COMMENT = "@molecule/api-resource-comment"
 BOOKMARK = "@molecule/api-resource-bookmark"
 FEATURE_FLAG = "@molecule/api-resource-feature-flag"
+ADDRESS = "@molecule/api-resource-address"
+TASK = "@molecule/api-resource-task"
 SESSION_RESOURCES = {
     USER,
     DEVICE,
@@ -60,6 +64,8 @@ SESSION_RESOURCES = {
     COMMENT,
     BOOKMARK,
     FEATURE_FLAG,
+    ADDRESS,
+    TASK,
 }
 
 
@@ -94,6 +100,10 @@ def create_app(
         schemas.append("bookmarks.sql")
     if FEATURE_FLAG in selected:
         schemas.append("feature_flags.sql")
+    if ADDRESS in selected:
+        schemas.append("addresses.sql")
+    if TASK in selected:
+        schemas.append("tasks.sql")
     flag_provider = bonds.get("feature-flags")
     if isinstance(flag_provider, DatabaseFeatureFlags) and flag_provider.migration:
         schemas.append(flag_provider.migration)
@@ -244,6 +254,16 @@ def create_app(
             app.include_router(
                 FeatureFlagRoutes(flags, sessions).router(), prefix="/api"
             )
+        if ADDRESS in selected:
+            addresses = Addresses(store)
+            bonds.bond("address", addresses)
+            app.include_router(
+                AddressRoutes(addresses, sessions).router(), prefix="/api"
+            )
+        if TASK in selected:
+            tasks = Tasks(store)
+            bonds.bond("task", tasks)
+            app.include_router(TaskRoutes(tasks, sessions).router(), prefix="/api")
         access = None
         if selected & {COMMENT, REACTION}:
             if not bonds.is_bonded("resource-access"):

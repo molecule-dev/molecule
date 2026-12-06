@@ -5160,7 +5160,18 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_addresses_and_tasks.py",
+          "case": "all six authenticated address routes, country normalization, owner isolation, and one default per kind under concurrent writes on SQLite and live PostgreSQL",
+          "mode": "local-live"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/resources/addresses.py",
+        "python/src/molecule_api/schemas/addresses.sql"
+      ]
     },
     "@molecule/api-resource-ai-conversation": {
       "group": "resources",
@@ -5792,7 +5803,18 @@
         "@molecule/api-middleware-validation",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_addresses_and_tasks.py",
+          "case": "all six task routes, date and parent filters, completion timestamps, priorities, and owner-scoped bulk reorder on SQLite and live PostgreSQL",
+          "mode": "local-live"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/resources/tasks.py",
+        "python/src/molecule_api/schemas/tasks.sql"
+      ]
     },
     "@molecule/api-resource-template": {
       "group": "resources",

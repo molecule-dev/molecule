@@ -8,6 +8,7 @@ from typing import Any, Protocol, runtime_checkable
 
 Row = dict[str, Any]
 Values = Sequence[Any]
+type Ordering = str | Sequence[str | tuple[str, bool]]
 
 
 @dataclass(frozen=True)
@@ -76,12 +77,13 @@ class DataStore:
         self,
         table: str,
         *,
-        order_by: str | Sequence[str] | None = None,
+        order_by: Ordering | None = None,
         descending: bool = False,
         limit: int | None = 100,
         offset: int = 0,
         before: Mapping[str, object] | None = None,
         after: Mapping[str, object] | None = None,
+        present: Sequence[str] = (),
         **filters: object,
     ) -> list[Row]:
         """List resources with parameterized filters and optional pagination."""
@@ -94,6 +96,7 @@ class DataStore:
             offset=offset,
             before=before,
             after=after,
+            present=present,
         )
         return result.rows
 
@@ -104,24 +107,28 @@ class DataStore:
         *,
         limit: int | None,
         offset: int = 0,
-        order_by: str | Sequence[str] | None = None,
+        order_by: Ordering | None = None,
         descending: bool = False,
         before: Mapping[str, object] | None = None,
         after: Mapping[str, object] | None = None,
+        present: Sequence[str] = (),
         for_update: bool = False,
     ) -> QueryResult:
         where, values = self._where(filters)
+        for field in present:
+            where += f"{' AND' if where else ' WHERE'} {identifier(field)} IS NOT NULL"
         for operator, boundaries in (("<", before), (">", after)):
             for name, value in (boundaries or {}).items():
                 values = (*values, value)
                 where += f"{' AND' if where else ' WHERE'} {identifier(name)} {operator} ${len(values)}"
         order = ""
         if order_by:
-            names = (order_by,) if isinstance(order_by, str) else order_by
-            direction = " DESC" if descending else ""
-            order = " ORDER BY " + ", ".join(
-                f"{identifier(name)}{direction}" for name in names
-            )
+            terms = (order_by,) if isinstance(order_by, str) else order_by
+            columns = []
+            for term in terms:
+                name, reverse = (term, descending) if isinstance(term, str) else term
+                columns.append(f"{identifier(name)}{' DESC' if reverse else ''}")
+            order = " ORDER BY " + ", ".join(columns)
         pagination = ""
         if limit is not None:
             pagination = f" LIMIT ${len(values) + 1} OFFSET ${len(values) + 2}"
