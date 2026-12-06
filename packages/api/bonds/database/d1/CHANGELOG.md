@@ -1,5 +1,13 @@
 # @molecule/api-database-d1
 
+## 1.1.7
+
+### Patch Changes
+
+- Raise `@molecule/api-database` peer dependency floor to `^1.3.0` to match `@molecule/api-database-sqlite`.
+- Updated dependencies
+  - @molecule/api-database-sqlite@1.5.0
+
 ## 1.1.6
 
 ### Patch Changes

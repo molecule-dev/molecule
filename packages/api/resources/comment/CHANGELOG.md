@@ -1,5 +1,11 @@
 # @molecule/api-resource-comment
 
+## 1.7.2
+
+### Patch Changes
+
+- Check parent-resource moderation explicitly in the scaffold router and return HTTP 403 for unauthorized comment edits and deletes.
+
 ## 1.7.1
 
 ### Patch Changes

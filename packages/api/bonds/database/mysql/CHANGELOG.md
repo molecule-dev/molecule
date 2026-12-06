@@ -1,5 +1,11 @@
 # @molecule/api-database-mysql
 
+## 1.6.0
+
+### Minor Changes
+
+- Export `migrator` factory for bonding via `@molecule/api-database` `setMigrator()`.
+
 ## 1.5.0
 
 ### Minor Changes

@@ -1,5 +1,11 @@
 # @molecule/app-markdown-react-markdown
 
+## 2.1.1
+
+### Patch Changes
+
+- Document importing `MarkdownContent` through the app bond barrel to keep concrete provider imports isolated.
+
 ## 2.1.0
 
 ### Minor Changes

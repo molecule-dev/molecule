@@ -1,5 +1,11 @@
 # @molecule/api-database
 
+## 1.4.0
+
+### Minor Changes
+
+- Add optional `legacyDirectories` option to `DatabaseMigrationOptions`.
+
 ## 1.3.0
 
 ### Minor Changes
