@@ -60,6 +60,9 @@ function freshState(): PoolState {
   }
 }
 
+/** Every host is public here: these tests are about the client, not the target. */
+const publicHost = async () => [{ address: '93.184.216.34', family: 4 }]
+
 describe('pg RemoteDb — listSchemas / listTables', () => {
   it('lists schemas via pg_namespace', async () => {
     const state = freshState()
@@ -68,8 +71,8 @@ describe('pg RemoteDb — listSchemas / listTables', () => {
       rowCount: 2,
     })
     const db = await connectRemote(
-      { url: 'postgresql://x', type: 'postgresql' },
-      { pgPoolFactory: () => makePool(state) },
+      { url: 'postgresql://x@h', type: 'postgresql' },
+      { pgPoolFactory: () => makePool(state), resolve: publicHost },
     )
     const schemas = await db.listSchemas()
     expect(schemas).toEqual([{ name: 'public' }, { name: 'analytics' }])
@@ -86,8 +89,8 @@ describe('pg RemoteDb — listSchemas / listTables', () => {
       rowCount: 2,
     })
     const db = await connectRemote(
-      { url: 'postgresql://x', type: 'postgresql' },
-      { pgPoolFactory: () => makePool(state) },
+      { url: 'postgresql://x@h', type: 'postgresql' },
+      { pgPoolFactory: () => makePool(state), resolve: publicHost },
     )
     const tables = await db.listTables()
     expect(tables).toEqual([
@@ -149,8 +152,8 @@ describe('pg RemoteDb — describeTable', () => {
     })
 
     const db = await connectRemote(
-      { url: 'postgresql://x', type: 'postgresql' },
-      { pgPoolFactory: () => makePool(state) },
+      { url: 'postgresql://x@h', type: 'postgresql' },
+      { pgPoolFactory: () => makePool(state), resolve: publicHost },
     )
     const schema = await db.describeTable('public', 'users')
     expect(schema.name).toBe('users')
@@ -185,8 +188,8 @@ describe('pg RemoteDb — describeTable', () => {
     const state = freshState()
     state.poolResults.push({ rows: [{ count: '0' }], rowCount: 1 })
     const db = await connectRemote(
-      { url: 'postgresql://x', type: 'postgresql' },
-      { pgPoolFactory: () => makePool(state) },
+      { url: 'postgresql://x@h', type: 'postgresql' },
+      { pgPoolFactory: () => makePool(state), resolve: publicHost },
     )
     await expect(db.describeTable('public', 'nope')).rejects.toMatchObject({
       code: 'table-not-found',
@@ -212,8 +215,8 @@ describe('pg RemoteDb — runQuery', () => {
       ],
     })
     const db = await connectRemote(
-      { url: 'postgresql://x', type: 'postgresql' },
-      { pgPoolFactory: () => makePool(state) },
+      { url: 'postgresql://x@h', type: 'postgresql' },
+      { pgPoolFactory: () => makePool(state), resolve: publicHost },
     )
     const result = await db.runQuery('SELECT * FROM users WHERE id > $1', [0])
     expect(result.rows.length).toBe(2)
@@ -236,8 +239,8 @@ describe('pg RemoteDb — runQuery', () => {
       fields: [{ name: 'x' }],
     })
     const db = await connectRemote(
-      { url: 'postgresql://x', type: 'postgresql' },
-      { pgPoolFactory: () => makePool(state) },
+      { url: 'postgresql://x@h', type: 'postgresql' },
+      { pgPoolFactory: () => makePool(state), resolve: publicHost },
     )
     const result = await db.runQuery('SELECT x FROM t', [], { maxRows: 2 })
     expect(result.rows).toEqual([{ x: 1 }, { x: 2 }])
@@ -247,8 +250,8 @@ describe('pg RemoteDb — runQuery', () => {
   it('rejects mutating SQL when readonly:true', async () => {
     const state = freshState()
     const db = await connectRemote(
-      { url: 'postgresql://x', type: 'postgresql', readonly: true },
-      { pgPoolFactory: () => makePool(state) },
+      { url: 'postgresql://x@h', type: 'postgresql', readonly: true },
+      { pgPoolFactory: () => makePool(state), resolve: publicHost },
     )
     await expect(db.runQuery('DELETE FROM users')).rejects.toMatchObject({
       code: 'readonly-violation',
@@ -291,8 +294,8 @@ describe('pg RemoteDb — runQuery', () => {
     }
 
     const db = await connectRemote(
-      { url: 'postgresql://x', type: 'postgresql' },
-      { pgPoolFactory: () => pool },
+      { url: 'postgresql://x@h', type: 'postgresql' },
+      { pgPoolFactory: () => pool, resolve: publicHost },
     )
     await expect(db.runQuery('SELECT pg_sleep(60)', [], { timeoutMs: 25 })).rejects.toMatchObject({
       code: 'timeout',
@@ -303,8 +306,8 @@ describe('pg RemoteDb — runQuery', () => {
   it('rejects calls after disconnect with not-connected', async () => {
     const state = freshState()
     const db = await connectRemote(
-      { url: 'postgresql://x', type: 'postgresql' },
-      { pgPoolFactory: () => makePool(state) },
+      { url: 'postgresql://x@h', type: 'postgresql' },
+      { pgPoolFactory: () => makePool(state), resolve: publicHost },
     )
     await db.disconnect()
     expect(state.endCalls).toBe(1)

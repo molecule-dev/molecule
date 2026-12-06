@@ -9,6 +9,7 @@ import type { MysqlPoolFactory, PgPoolFactory, SqliteDbFactory } from './driverT
 import { createMysqlRemoteDb, defaultMysqlPoolFactory, parseMysqlDatabase } from './mysql-client.js'
 import { createPgRemoteDb, DEFAULT_POOL_SIZE, defaultPgPoolFactory } from './pg-client.js'
 import { createSqliteRemoteDb, defaultSqliteFactory } from './sqlite-client.js'
+import { type Resolve, serverTarget, sqliteFileWithin } from './target.js'
 import { type RemoteDb, type RemoteDbConnection, RemoteDbError } from './types.js'
 
 /**
@@ -23,6 +24,28 @@ export interface ConnectRemoteHooks {
   mysqlPoolFactory?: MysqlPoolFactory
   /** Factory for `better-sqlite3`. Defaults to `new BetterSqlite3(...)`. */
   sqliteFactory?: SqliteDbFactory
+  /** How a server's host name is resolved. Defaults to the system resolver. */
+  resolve?: Resolve
+}
+
+/**
+ * What this process may do for a registered database. Set by the app, never
+ * read from the connection a person registered.
+ */
+export interface ConnectRemoteOptions {
+  /**
+   * Let a server be at a private, loopback or link-local address. Off by
+   * default: a server is connected only when its host resolves to public
+   * addresses. Turn it on for a tool whose users may browse databases inside
+   * your own network, and only when every user is trusted: any of them could
+   * then reach every database this process can.
+   */
+  allowPrivateNetworks?: boolean
+  /**
+   * The directories a SQLite file may live in. A file outside every one of
+   * them is refused, and so is every file until a directory is named.
+   */
+  sqliteRoots?: readonly string[]
 }
 
 /**
@@ -32,6 +55,10 @@ export interface ConnectRemoteHooks {
  * flagship app and similar features where end-users register databases
  * to browse.
  *
+ * A connection URL is read as a server address and nothing else (see
+ * {@link serverTarget}): the host is judged, the dial is pinned to the checked
+ * address, and any other setting in the URL is refused.
+ *
  * Drivers are loaded lazily — only the engine the caller actually uses
  * will be `import()`ed, so missing optional peer deps (`pg`, `mysql2`,
  * `better-sqlite3`) only trip a `driver-not-installed` error when that
@@ -40,13 +67,19 @@ export interface ConnectRemoteHooks {
  * @param connection - Engine type, URL / path, optional read-only flag,
  *   optional pool size.
  * @param hooks - Optional driver-factory overrides for testing.
+ * @param options - Whether private networks may be reached, and where SQLite
+ *   files may live.
  * @returns A connected {@link RemoteDb}.
- * @throws {RemoteDbError} `code === 'invalid-config'` for empty `url`.
+ * @throws {RemoteDbError} `code === 'invalid-config'` for an empty `url`, for
+ *   anything in a server URL that is not a server address, and for a SQLite
+ *   file outside `sqliteRoots`.
  * @throws {RemoteDbError} `code === 'unsupported-type'` for unknown `type`.
  * @throws {RemoteDbError} `code === 'driver-not-installed'` if the matching
  *   peer driver is not installed in the host project.
- * @throws {RemoteDbError} `code === 'connection-failed'` for transport /
- *   handshake failures.
+ * @throws {RemoteDbError} `code === 'refused-target'` for a private, loopback
+ *   or link-local address.
+ * @throws {RemoteDbError} `code === 'connection-failed'` for a name that does
+ *   not resolve, and for transport / handshake failures.
  *
  * @example
  * ```ts
@@ -74,6 +107,7 @@ export interface ConnectRemoteHooks {
 export async function connectRemote(
   connection: RemoteDbConnection,
   hooks: ConnectRemoteHooks = {},
+  options: ConnectRemoteOptions = {},
 ): Promise<RemoteDb> {
   if (!connection.url || typeof connection.url !== 'string') {
     throw new RemoteDbError('invalid-config', 'connection.url is required')
@@ -83,10 +117,19 @@ export async function connectRemote(
 
   switch (connection.type) {
     case 'postgresql': {
+      // Judged before the driver is loaded, so a refused target dials nothing.
+      const target = await serverTarget(connection.url, 'postgresql', {
+        allowPrivateNetworks: options.allowPrivateNetworks,
+        resolve: hooks.resolve,
+      })
       const factory = hooks.pgPoolFactory ?? (await defaultPgPoolFactory())
       let pool
       try {
-        pool = factory({ connectionString: connection.url, max: poolSize })
+        pool = factory({
+          connectionString: target.connectionString,
+          max: poolSize,
+          ...(target.ssl ? { ssl: target.ssl } : {}),
+        })
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error)
         throw new RemoteDbError('connection-failed', `Postgres connect failed: ${message}`, {
@@ -119,11 +162,15 @@ export async function connectRemote(
     }
 
     case 'mysql': {
+      const target = await serverTarget(connection.url, 'mysql', {
+        allowPrivateNetworks: options.allowPrivateNetworks,
+        resolve: hooks.resolve,
+      })
       const factory = hooks.mysqlPoolFactory ?? (await defaultMysqlPoolFactory())
       let pool
       try {
         pool = factory({
-          uri: connection.url,
+          uri: target.connectionString,
           connectionLimit: poolSize,
           multipleStatements: false,
         })
@@ -148,14 +195,15 @@ export async function connectRemote(
           cause: error,
         })
       }
-      const defaultDb = parseMysqlDatabase(connection.url)
+      const defaultDb = parseMysqlDatabase(target.connectionString)
       return createMysqlRemoteDb(pool, defaultDb, readonly)
     }
 
     case 'sqlite': {
+      const file = sqliteFileWithin(connection.url, options.sqliteRoots ?? [])
       const factory = hooks.sqliteFactory ?? (await defaultSqliteFactory())
       try {
-        const db = factory(connection.url, { readonly })
+        const db = factory(file, { readonly })
         return createSqliteRemoteDb(db, readonly)
       } catch (error) {
         if (error instanceof RemoteDbError) throw error

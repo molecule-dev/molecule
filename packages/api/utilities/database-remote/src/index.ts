@@ -20,6 +20,19 @@
  *   (`listSchemas`, `listTables`, `describeTable`, raw `runQuery`).
  *
  * Security:
+ * - **A server URL is read as a server address and nothing else.** The host
+ *   is judged, the driver dials the checked address, and any other setting in
+ *   the URL is refused (`invalid-config`): a `host=` setting would move the
+ *   target, an `sslkey=` would make the driver read a file on this machine,
+ *   and a path for a host would open a Unix socket.
+ * - **A server is connected only when its host resolves to public
+ *   addresses.** A private, loopback or link-local address is refused
+ *   (`refused-target`), so a person registering a database cannot reach this
+ *   machine or your network. For a tool whose users may browse databases
+ *   inside your own network, pass `allowPrivateNetworks: true` to
+ *   {@link connectRemote}.
+ * - **A SQLite file is opened only inside a directory the app named**
+ *   (`sqliteRoots`), and never before one is named.
  * - `runQuery(sql, params)` requires parameterized SQL — never interpolate
  *   user input into the SQL string.
  * - `readonly: true` adds a defence-in-depth keyword sniff (rejects
@@ -78,4 +91,5 @@ export * from './keywords.js'
 export * from './mysql-client.js'
 export * from './pg-client.js'
 export * from './sqlite-client.js'
+export * from './target.js'
 export * from './types.js'
