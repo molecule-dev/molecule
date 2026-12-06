@@ -358,6 +358,38 @@ describe('OpenAI Responses API path (live)', () => {
     }
     expect(read).toBeGreaterThan(0)
   })
+
+  it('j. a system message in the conversation that carries content blocks is honoured', async () => {
+    // A system-role ChatMessage with blocks becomes a system input item whose
+    // parts are input_text; the vendor must accept it and follow it.
+    const events = await collect(
+      'responses system message blocks',
+      responsesProvider.chat({
+        model: MODEL,
+        messages: [
+          {
+            role: 'system',
+            content: [
+              {
+                type: 'text',
+                text: 'You are a test assistant. Whatever the user asks, answer with exactly the single word PINEAPPLE and nothing else.',
+              },
+            ],
+          },
+          { role: 'user', content: 'What is the capital of France?' },
+        ],
+        stream: false,
+        maxTokens: 2000,
+      }),
+    )
+    expect(events.some((e) => e.type === 'error')).toBe(false)
+    const text = events
+      .filter((e) => e.type === 'text')
+      .map((e) => (e as { content: string }).content)
+      .join('')
+    console.log(`[live] responses system message blocks reply: ${JSON.stringify(text)}`)
+    expect(text.toUpperCase()).toContain('PINEAPPLE')
+  })
 })
 
 // ---------------------------------------------------------------------------
