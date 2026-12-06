@@ -1997,6 +1997,11 @@
           "path": "python/tests/test_password_reset.py",
           "case": "local capture of password-recovery links without publishing them",
           "mode": "contract"
+        },
+        {
+          "path": "python/tests/test_activity.py",
+          "case": "synthetic receipt and best-effort capture of successful or failed forwarding in generated application wiring",
+          "mode": "contract"
         }
       ],
       "implementation": [
@@ -6170,7 +6175,17 @@
       "source": "packages/api/utilities/validation",
       "version": "1.0.4",
       "dependencies": [],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_validation.py",
+          "case": "strict and basic email checks, UUID validation, schema parsing, and field-path diagnostics with Pydantic",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/validation.py"
+      ]
     },
     "@molecule/api-video-meetings": {
       "group": "core",

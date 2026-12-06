@@ -21,8 +21,8 @@ from molecule_api.resources.password_reset import (
 from molecule_api.resources.two_factor import TwoFactorAction, UserTwoFactor
 from molecule_api.security import PasswordProvider
 from molecule_api.session import Session, Sessions, unauthorized
+from molecule_api.validation import is_email
 
-_EMAIL = re.compile(r"[^\s@]+@[^\s@]+\.[^\s@]+")
 _USERNAME = re.compile(r"[A-Za-z0-9._-]+")
 _PUBLIC_COLUMNS = (
     "id",
@@ -48,7 +48,7 @@ def _error(status: int, code: str, message: str) -> ApiError:
 
 def _normalize_email(value: str | None) -> str | None:
     normalized = value.strip().lower()[:1023] if value else ""
-    if normalized and not _EMAIL.fullmatch(normalized):
+    if normalized and not is_email(normalized):
         raise _error(400, "emailInvalid", "Invalid email address.")
     return normalized or None
 

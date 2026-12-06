@@ -6,10 +6,16 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Thread
 from uuid import uuid4
 
+import pytest
+
 from molecule_api.activity import Activity, ActivityEvent
 from molecule_api.bond import BondRegistry
 from molecule_api.bonds.console_activity import ConsoleActivity
+from molecule_api.bonds.email_capture import EmailCapture
 from molecule_api.bonds.http_activity import HttpActivity
+from molecule_api.bonds.sqlite import SQLitePool
+from molecule_api.emails import Address, Attachment, EmailMessage, EmailSendResult
+from molecule_api.project import from_environment
 
 
 async def test_activity_is_optional_and_keeps_captured_contents_out_of_logs(caplog):
@@ -97,3 +103,55 @@ async def test_http_activity_forwards_only_to_configured_endpoint(monkeypatch, c
     assert "Activity HTTP delivery failed (503)" in caplog.text
     if credential in caplog.text:
         raise AssertionError("The activity HTTP sink exposed a credential")
+
+
+async def test_email_capture_tees_at_the_project_bond_boundary(caplog):
+    observed = []
+    delivery = EmailSendResult(("person@example.test",), message_id="provider-message")
+    transport_failure = RuntimeError(uuid4().hex)
+
+    class CollectingSink:
+        async def record(self, event):
+            observed.append(event)
+
+    class ForwardingTransport:
+        async def send_mail(self, message):
+            if message.subject == "reject":
+                raise transport_failure
+            return delivery
+
+    message = EmailMessage(
+        "sender@example.test",
+        [Address("person@example.test", "Person"), "second@example.test"],
+        "demo",
+        attachments=(Attachment("demo.txt", b"Hi", "text/plain"),),
+    )
+    capture = EmailCapture()
+    app = from_environment(
+        SQLitePool(":memory:"),
+        [],
+        providers={"activity-sink": CollectingSink(), "email": capture},
+    )
+    result = await capture.send_mail(message)
+    assert app.state.bonds.require("email") is capture
+    assert observed[-1]["status"] == "captured"
+    assert observed[-1]["recipient"] == "person@example.test"
+    assert observed[-1]["payload"]["attachments"][0]["content"] == {
+        "type": "Buffer",
+        "data": [72, 105],
+    }
+    assert result.message_id == f"captured-{observed[-1]['id']}"
+    assert result.accepted == ("person@example.test", "second@example.test")
+    assert capture.messages == (message,)
+
+    tee = EmailCapture(ForwardingTransport(), activity=Activity(app.state.bonds))
+    assert await tee.send_mail(message) is delivery
+    assert observed[-1]["status"] == "sent"
+    assert observed[-1]["result"]["messageId"] == "provider-message"
+    with pytest.raises(RuntimeError) as failed:
+        await tee.send_mail(EmailMessage(message.sender, message.to, "reject"))
+    assert failed.value is transport_failure
+    assert observed[-1]["status"] == "failed"
+    assert observed[-1]["result"] == {"error": "Email delivery failed"}
+    if str(transport_failure) in caplog.text:
+        pytest.fail("A failed delivery exposed its error contents")
