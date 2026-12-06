@@ -65,6 +65,7 @@ class JsonHttpClient:
         rate_limits: frozenset[int] = frozenset({429}),
         max_bytes: int = 8_388_608,
         known_error_codes: frozenset[str] = frozenset(),
+        error_code_fields: tuple[str, ...] = ("code",),
     ) -> None:
         parsed = urlsplit(base_url)
         if (
@@ -82,6 +83,7 @@ class JsonHttpClient:
         self._rate_limits = rate_limits
         self._max_bytes = max_bytes
         self._known_error_codes = known_error_codes
+        self._error_code_fields = error_code_fields
         self._transport = build_opener(_NoRedirect())
 
     async def get(
@@ -229,7 +231,16 @@ class JsonHttpClient:
             payload = json.loads(error.read(8192))
         except (OSError, ValueError):
             return None
-        code = payload.get("code") if isinstance(payload, dict) else None
+        code = None
+        if isinstance(payload, dict):
+            code = next(
+                (
+                    payload[field]
+                    for field in self._error_code_fields
+                    if field in payload
+                ),
+                None,
+            )
         if (
             code is None
             and isinstance(payload, dict)

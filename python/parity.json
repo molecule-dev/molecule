@@ -2540,7 +2540,17 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_geolocation.py",
+          "case": "registry accessors, distance in metric and imperial units, address lookup, and capability-specific timezone and autocomplete delegation",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/geolocation.py"
+      ]
     },
     "@molecule/api-geolocation-google": {
       "group": "bonds",
@@ -2550,7 +2560,17 @@
         "@molecule/api-geolocation",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_geolocation.py",
+          "case": "authenticated forward and reverse geocoding, Places autocomplete, timezone offsets, and sanitized Google status errors",
+          "mode": "stub-server"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/google_geolocation.py"
+      ]
     },
     "@molecule/api-geolocation-mapbox": {
       "group": "bonds",
@@ -2560,7 +2580,17 @@
         "@molecule/api-geolocation",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_geolocation.py",
+          "case": "authenticated Geocoding v6 lookup, Search Box suggestions, bounding boxes, locale bias and rate limit errors",
+          "mode": "stub-server"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/mapbox_geolocation.py"
+      ]
     },
     "@molecule/api-geolocation-molecule": {
       "group": "bonds",
@@ -2570,7 +2600,17 @@
         "@molecule/api-geolocation",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_geolocation.py",
+          "case": "project Bearer authentication, address and coordinate limits, private HTTP configuration, and credential-free broker refusals",
+          "mode": "stub-server"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/molecule_geolocation.py"
+      ]
     },
     "@molecule/api-geolocation-nominatim": {
       "group": "bonds",
@@ -2579,7 +2619,23 @@
       "dependencies": [
         "@molecule/api-geolocation"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_geolocation.py",
+          "case": "OpenStreetMap address components, bounding boxes, locality fallback, and self-hosted autocomplete parameters",
+          "mode": "stub-server"
+        },
+        {
+          "path": "python/tests/test_geolocation.py",
+          "case": "keyless public geocoding and reverse geocoding with an identifying user agent and request rate limit",
+          "mode": "vendor-live"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/nominatim.py",
+        "python/src/molecule_api/bonds/geo_data.py"
+      ]
     },
     "@molecule/api-geolocation-photon": {
       "group": "bonds",
@@ -2588,7 +2644,23 @@
       "dependencies": [
         "@molecule/api-geolocation"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_geolocation.py",
+          "case": "GeoJSON normalization, country or language selection, malformed coordinate filtering and location-biased suggestions",
+          "mode": "stub-server"
+        },
+        {
+          "path": "python/tests/test_geolocation.py",
+          "case": "keyless public Photon address and reverse geocoding",
+          "mode": "vendor-live"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/photon.py",
+        "python/src/molecule_api/bonds/geo_data.py"
+      ]
     },
     "@molecule/api-git-provider": {
       "group": "core",

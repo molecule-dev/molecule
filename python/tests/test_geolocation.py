@@ -1,0 +1,373 @@
+"""Verify five geolocation bonds against upstream-compatible HTTP fixtures."""
+
+import json
+import os
+import secrets
+from dataclasses import dataclass, field
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from threading import Thread
+from urllib.parse import parse_qs, urlsplit
+
+import pytest
+
+from molecule_api.bond import BondRegistry
+from molecule_api.bonds.google_geolocation import GoogleGeolocation
+from molecule_api.bonds.json_http import VendorError
+from molecule_api.bonds.mapbox_geolocation import MapboxGeolocation
+from molecule_api.bonds.molecule_geolocation import (
+    MoleculeGeolocation,
+    MoleculeServiceError,
+)
+from molecule_api.bonds.nominatim import Nominatim
+from molecule_api.bonds.photon import Photon
+from molecule_api.geolocation import Geolocation
+
+_POINT = {"lat": 59.437, "lng": 24.7536}
+_RESULT = {
+    **_POINT,
+    "formattedAddress": "Tallinn, Estonia",
+    "components": {"city": "Tallinn", "countryCode": "EE"},
+}
+
+
+@dataclass(frozen=True)
+class _GeocodingStub:
+    endpoint: str
+    credential: str = field(repr=False)
+    state: dict
+
+
+@pytest.fixture
+def geo_stub():
+    credential = secrets.token_urlsafe(16)
+    state = {"requests": [], "status": 200, "google_status": "OK"}
+    osm = {
+        "lat": "59.437",
+        "lon": "24.7536",
+        "name": "Town Hall",
+        "display_name": "Tallinn, Estonia",
+        "place_id": 42,
+        "boundingbox": ["59.4", "59.5", "24.7", "24.8"],
+        "address": {
+            "town": "Tallinn",
+            "country": "Estonia",
+            "country_code": "ee",
+            "ISO3166-2-lvl4": "EE-37",
+        },
+    }
+    photon = {
+        "geometry": {"type": "Point", "coordinates": [24.7536, 59.437]},
+        "properties": {
+            "name": ["", "Town Hall"],
+            "city": "Tallinn",
+            "country": "Estonia",
+            "countrycode": "ee",
+            "osm_type": "N",
+            "osm_id": 42,
+            "extent": [24.7, 59.5, 24.8, 59.4],
+        },
+    }
+    google = {
+        "place_id": "google-demo",
+        "formatted_address": "Tallinn, Estonia",
+        "geometry": {
+            "location": _POINT,
+            "viewport": {
+                "northeast": {"lat": 59.5, "lng": 24.8},
+                "southwest": {"lat": 59.4, "lng": 24.7},
+            },
+        },
+        "address_components": [
+            {"types": ["locality"], "long_name": "Tallinn", "short_name": "Tallinn"},
+            {"types": ["country"], "long_name": "Estonia", "short_name": "EE"},
+        ],
+    }
+    mapbox = {
+        "geometry": {"coordinates": [24.7536, 59.437]},
+        "bbox": [24.7, 59.4, 24.8, 59.5],
+        "properties": {
+            "mapbox_id": "mapbox-demo",
+            "full_address": "Tallinn, Estonia",
+            "context": {
+                "place": {"name": "Tallinn"},
+                "country": {"name": "Estonia", "country_code": "ee"},
+            },
+        },
+    }
+
+    class Handler(BaseHTTPRequestHandler):
+        def log_message(self, _format, *args):
+            pass
+
+        def reply(self, body, status=200):
+            payload = json.dumps(body).encode()
+            self.send_response(status)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(payload)))
+            if status == 429:
+                self.send_header("Retry-After", "3")
+            self.end_headers()
+            self.wfile.write(payload)
+
+        def do_GET(self):
+            url = urlsplit(self.path)
+            query = parse_qs(url.query)
+            if url.path.startswith("/maps/"):
+                authenticated = query.pop("key", []) == [credential]
+            elif url.path.startswith("/search/"):
+                authenticated = query.pop("access_token", []) == [credential]
+            else:
+                authenticated = bool(self.headers.get("User-Agent"))
+            state["requests"].append((url.path, query, authenticated))
+            if not authenticated or state["status"] != 200:
+                self.reply(
+                    {"error": credential}, state["status"] if authenticated else 403
+                )
+                return
+
+            match url.path:
+                case "/osm/search":
+                    response = [osm]
+                case "/osm/reverse":
+                    response = osm
+                case "/photon/api" | "/photon/reverse":
+                    response = {
+                        "features": [
+                            photon,
+                            {
+                                **photon,
+                                "properties": {"name": "Other", "countrycode": "FI"},
+                            },
+                            {"geometry": {"coordinates": [None, 59.437]}},
+                        ]
+                    }
+                case "/maps/api/geocode/json":
+                    response = {
+                        "status": state["google_status"],
+                        "results": [google],
+                        "error_message": credential,
+                    }
+                case "/maps/api/place/autocomplete/json":
+                    response = {
+                        "status": "OK",
+                        "predictions": [
+                            {
+                                "place_id": "google-demo",
+                                "description": "Tallinn, Estonia",
+                                "structured_formatting": {
+                                    "main_text": "Tallinn",
+                                    "secondary_text": "Estonia",
+                                },
+                            },
+                            {"place_id": "google-other", "description": "Other"},
+                        ],
+                    }
+                case "/maps/api/timezone/json":
+                    response = {
+                        "status": "OK",
+                        "timeZoneId": "Europe/Tallinn",
+                        "timeZoneName": "Eastern European Standard Time",
+                        "rawOffset": 7200,
+                        "dstOffset": 0,
+                    }
+                case "/search/geocode/v6/forward" | "/search/geocode/v6/reverse":
+                    response = {"features": [mapbox]}
+                case _:
+                    response = {
+                        "suggestions": [
+                            {
+                                "mapbox_id": "mapbox-demo",
+                                "name": "Tallinn",
+                                "full_address": "Tallinn, Estonia",
+                            },
+                        ]
+                    }
+            self.reply(response)
+
+        def do_POST(self):
+            authorized = self.headers.get("Authorization") == f"Bearer {credential}"
+            data = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+            state["requests"].append((self.path, data, authorized))
+            if not authorized or state["status"] != 200:
+                status = state["status"] if authorized else 401
+                self.reply(
+                    {"error": credential, "errorKey": "broker.error.budgetExceeded"},
+                    status,
+                )
+                return
+            self.reply([_RESULT])
+
+    with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
+        worker = Thread(
+            target=server.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True
+        )
+        worker.start()
+        try:
+            yield _GeocodingStub(
+                f"http://127.0.0.1:{server.server_port}", credential, state
+            )
+        finally:
+            server.shutdown()
+            worker.join()
+
+
+async def test_openstreetmap_geocoding_and_autocomplete(geo_stub):
+    endpoint, state = geo_stub.endpoint, geo_stub.state
+    geolocation = Geolocation(BondRegistry())
+    assert not geolocation.has_provider()
+    with pytest.raises(LookupError):
+        geolocation.get_provider()
+    providers = [
+        (
+            Nominatim(base_url=f"{endpoint}/osm", language="en", country_codes=["EE"]),
+            "Tallinn, 37, Estonia",
+        ),
+        (
+            Photon(base_url=f"{endpoint}/photon", language="en", country_codes=["EE"]),
+            "Tallinn, Estonia",
+        ),
+    ]
+    for provider, secondary in providers:
+        geolocation.set_provider(provider)
+        assert geolocation.has_provider()
+        hits = await geolocation.geocode("Town Hall")
+        assert len(hits) == 1
+        result = hits[0]
+        assert result["components"]["countryCode"] == "EE"
+        assert result["bounds"]["northeast"] == {"lat": 59.5, "lng": 24.8}
+        assert result["bounds"]["southwest"] == {"lat": 59.4, "lng": 24.7}
+        assert (await geolocation.reverse_geocode(**_POINT))[0] == result
+        suggestions = await geolocation.autocomplete(
+            "Town",
+            {
+                "location": _POINT,
+                "countries": ["EE"],
+                "radius": 50000,
+                "language": "et",
+            },
+        )
+        assert len(suggestions) == 1
+        assert suggestions[0]["mainText"] == "Town Hall"
+        assert suggestions[0]["secondaryText"] == secondary
+        assert suggestions[0]["location"] == _POINT
+        assert geolocation.distance(
+            {"lat": 0, "lng": 0}, {"lat": 0, "lng": 1}
+        ) == pytest.approx(111.1949)
+        assert geolocation.distance(
+            {"lat": 0, "lng": 0}, {"lat": 0, "lng": 1}, "mi"
+        ) == pytest.approx(69.0933)
+        with pytest.raises(NotImplementedError, match="timezone"):
+            await geolocation.get_timezone(**_POINT)
+    assert state["requests"][2][1]["countrycodes"] == ["ee"]
+    assert state["requests"][2][1]["bounded"] == ["0"]
+    assert state["requests"][-1][1]["zoom"] == ["10"]
+    with pytest.raises(NotImplementedError, match="self-hosted"):
+        await Nominatim().autocomplete("Town")
+
+
+async def test_google_and_mapbox_vendor_contracts(geo_stub):
+    endpoint, credential, state = geo_stub.endpoint, geo_stub.credential, geo_stub.state
+    for client in (
+        GoogleGeolocation(
+            base_url=endpoint, api_key=credential, language="en", region="ee"
+        ),
+        MapboxGeolocation(
+            base_url=endpoint, access_token=credential, language="en", country="ee"
+        ),
+    ):
+        response = await client.geocode("Tallinn")
+        assert response[0]["formattedAddress"] == "Tallinn, Estonia"
+        assert response[0]["components"]["countryCode"] == "EE"
+        assert (await client.reverse_geocode(**_POINT))[0] == response[0]
+        matches = await client.autocomplete(
+            "Tal",
+            {
+                "countries": ["EE"],
+                "location": _POINT,
+                "language": "et",
+                "limit": 1,
+                "sessionToken": "parity-session",
+            },
+        )
+        assert len(matches) == 1
+        assert matches[0]["mainText"] == "Tallinn"
+    assert state["requests"][2][1]["components"] == ["country:EE"]
+    assert state["requests"][5][1]["session_token"] == ["parity-session"]
+    assert all(verified for _, _, verified in state["requests"])
+
+    google = GoogleGeolocation(base_url=endpoint, api_key=credential)
+    assert (await google.get_timezone(**_POINT))["rawOffset"] == 7200
+    state["google_status"] = "REQUEST_DENIED"
+    with pytest.raises(VendorError) as denied:
+        await google.geocode("Tallinn")
+    assert denied.value.vendor_code == "REQUEST_DENIED" and credential not in str(
+        denied.value
+    )
+    state["status"] = 429
+    with pytest.raises(VendorError) as busy:
+        await MapboxGeolocation(base_url=endpoint, access_token=credential).geocode(
+            "Tallinn"
+        )
+    assert busy.value.retry_after_seconds == 3 and credential not in str(busy.value)
+
+
+async def test_molecule_geolocation_request_refusals_and_cleartext_rules(geo_stub):
+    endpoint, credential, state = geo_stub.endpoint, geo_stub.credential, geo_stub.state
+    hosted = MoleculeGeolocation(
+        services_url=f"{endpoint}/services", api_key=credential
+    )
+    assert await hosted.geocode("Tallinn") == [_RESULT]
+    assert await hosted.reverse_geocode(**_POINT) == [_RESULT]
+    assert state["requests"] == [
+        ("/services/geocoding/geocode", {"address": "Tallinn"}, True),
+        ("/services/geocoding/reverse", _POINT, True),
+    ]
+    for address, status in (("", 400), ("x" * 301, 413)):
+        with pytest.raises(MoleculeServiceError) as invalid:
+            await hosted.geocode(address)
+        assert invalid.value.status == status
+    with pytest.raises(MoleculeServiceError) as invalid_coordinate:
+        await hosted.reverse_geocode(91, 24)
+    assert invalid_coordinate.value.error_key == "hostedServices.error.invalidInput"
+
+    state["status"] = 402
+    with pytest.raises(MoleculeServiceError) as exhausted:
+        await hosted.geocode("Tallinn")
+    assert (
+        exhausted.value.status == 402
+        and exhausted.value.error_key == "broker.error.budgetExceeded"
+    )
+    assert credential not in str(exhausted.value)
+    for url in ("http://8.8.8.8", "http://127.example.test"):
+        with pytest.raises(ValueError, match="HTTPS"):
+            MoleculeGeolocation(services_url=url, api_key=credential)
+
+
+@pytest.mark.skipif(
+    os.getenv("MOLECULE_TEST_GEOCODING_LIVE") != "1",
+    reason="Enable public geocoding verification",
+)
+@pytest.mark.parametrize("provider_type", [Nominatim, Photon])
+async def test_openstreetmap_live(provider_type):
+    provider = provider_type.from_environment()
+    assert await provider.geocode("Tallinn, Estonia")
+    assert await provider.reverse_geocode(**_POINT)
+
+
+@pytest.mark.parametrize(
+    ("key", "provider_type"),
+    [
+        ("GOOGLE_MAPS_API_KEY", GoogleGeolocation),
+        ("MAPBOX_ACCESS_TOKEN", MapboxGeolocation),
+        ("MOLECULE_API_KEY", MoleculeGeolocation),
+    ],
+)
+async def test_credentialed_geolocation_live(key, provider_type):
+    if not os.getenv(key):
+        pytest.skip(f"{key} is required for live geocoding verification")
+    provider = (
+        provider_type()
+        if provider_type is MoleculeGeolocation
+        else provider_type.from_environment()
+    )
+    assert await provider.geocode("Tallinn, Estonia")

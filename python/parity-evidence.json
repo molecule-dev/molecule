@@ -2023,6 +2023,88 @@
       }
     ]
   },
+  "@molecule/api-geolocation": {
+    "status": "verified",
+    "implementation": ["python/src/molecule_api/geolocation.py"],
+    "checks": [
+      {
+        "path": "python/tests/test_geolocation.py",
+        "case": "registry accessors, distance in metric and imperial units, address lookup, and capability-specific timezone and autocomplete delegation",
+        "mode": "contract"
+      }
+    ]
+  },
+  "@molecule/api-geolocation-nominatim": {
+    "status": "partial",
+    "implementation": [
+      "python/src/molecule_api/bonds/nominatim.py",
+      "python/src/molecule_api/bonds/geo_data.py"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_geolocation.py",
+        "case": "OpenStreetMap address components, bounding boxes, locality fallback, and self-hosted autocomplete parameters",
+        "mode": "stub-server"
+      },
+      {
+        "path": "python/tests/test_geolocation.py",
+        "case": "keyless public geocoding and reverse geocoding with an identifying user agent and request rate limit",
+        "mode": "vendor-live"
+      }
+    ]
+  },
+  "@molecule/api-geolocation-photon": {
+    "status": "partial",
+    "implementation": [
+      "python/src/molecule_api/bonds/photon.py",
+      "python/src/molecule_api/bonds/geo_data.py"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_geolocation.py",
+        "case": "GeoJSON normalization, country or language selection, malformed coordinate filtering and location-biased suggestions",
+        "mode": "stub-server"
+      },
+      {
+        "path": "python/tests/test_geolocation.py",
+        "case": "keyless public Photon address and reverse geocoding",
+        "mode": "vendor-live"
+      }
+    ]
+  },
+  "@molecule/api-geolocation-google": {
+    "status": "partial",
+    "implementation": ["python/src/molecule_api/bonds/google_geolocation.py"],
+    "checks": [
+      {
+        "path": "python/tests/test_geolocation.py",
+        "case": "authenticated forward and reverse geocoding, Places autocomplete, timezone offsets, and sanitized Google status errors",
+        "mode": "stub-server"
+      }
+    ]
+  },
+  "@molecule/api-geolocation-mapbox": {
+    "status": "partial",
+    "implementation": ["python/src/molecule_api/bonds/mapbox_geolocation.py"],
+    "checks": [
+      {
+        "path": "python/tests/test_geolocation.py",
+        "case": "authenticated Geocoding v6 lookup, Search Box suggestions, bounding boxes, locale bias and rate limit errors",
+        "mode": "stub-server"
+      }
+    ]
+  },
+  "@molecule/api-geolocation-molecule": {
+    "status": "partial",
+    "implementation": ["python/src/molecule_api/bonds/molecule_geolocation.py"],
+    "checks": [
+      {
+        "path": "python/tests/test_geolocation.py",
+        "case": "project Bearer authentication, address and coordinate limits, private HTTP configuration, and credential-free broker refusals",
+        "mode": "stub-server"
+      }
+    ]
+  },
   "@molecule/api-uploads-filesystem": {
     "status": "partial",
     "implementation": ["python/src/molecule_api/bonds/filesystem_uploads.py"],
