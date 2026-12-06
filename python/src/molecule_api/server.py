@@ -15,11 +15,13 @@ from molecule_api.bond import BondRegistry
 from molecule_api.bonds.asgi_lifecycle import LifecycleMiddleware
 from molecule_api.bonds.database_audit import DatabaseAudit
 from molecule_api.bonds.database_feature_flags import DatabaseFeatureFlags
+from molecule_api.bonds.database_notifications import DatabaseNotificationCenter
 from molecule_api.cookie_parser import CookieParser, CookieParserMiddleware
 from molecule_api.cors import CorsOptions, MoleculeCORSMiddleware
 from molecule_api.database import Database, DataStore
 from molecule_api.emails import EmailTransport
 from molecule_api.http import ApiError, json_response
+from molecule_api.notification_center import NotificationCenter
 from molecule_api.process_lifecycle import LifecycleCheck, ProcessLifecycle
 from molecule_api.rate_limit import RateLimitProvider
 from molecule_api.request_logging import RequestLoggingMiddleware, RequestLogOptions
@@ -36,6 +38,11 @@ from molecule_api.resources.devices import DeviceRoutes
 from molecule_api.resources.event_types import EventTypeRoutes, EventTypes
 from molecule_api.resources.feature_flags import FeatureFlagRoutes, UserFeatureFlags
 from molecule_api.resources.follows import FollowRoutes, Follows
+from molecule_api.resources.notification_preferences import (
+    NotificationPreferenceRoutes,
+    NotificationPreferences,
+)
+from molecule_api.resources.notifications import NotificationRoutes
 from molecule_api.resources.password_reset import UserPasswordReset
 from molecule_api.resources.projects import ProjectRoutes, Projects
 from molecule_api.resources.reactions import ReactionRoutes, Reactions
@@ -62,6 +69,8 @@ ADDRESS = "@molecule/api-resource-address"
 TASK = "@molecule/api-resource-task"
 PROJECT = "@molecule/api-resource-project"
 EVENT_TYPE = "@molecule/api-resource-event-type"
+NOTIFICATION = "@molecule/api-resource-notification"
+NOTIFICATION_PREFERENCES = "@molecule/api-notifications-preferences"
 SESSION_RESOURCES = {
     USER,
     DEVICE,
@@ -75,6 +84,8 @@ SESSION_RESOURCES = {
     TASK,
     PROJECT,
     EVENT_TYPE,
+    NOTIFICATION,
+    NOTIFICATION_PREFERENCES,
 }
 
 
@@ -121,6 +132,15 @@ def create_app(
         schemas.append("projects.sql")
     if EVENT_TYPE in selected:
         schemas.append("event_types.sql")
+    center = NotificationCenter(bonds)
+    notification_provider = center.get_provider() if center.has_provider() else None
+    if NOTIFICATION in selected or (
+        isinstance(notification_provider, DatabaseNotificationCenter)
+        and notification_provider.migration
+    ):
+        schemas.append("notifications.sql")
+    if NOTIFICATION_PREFERENCES in selected:
+        schemas.append("notifications_preferences.sql")
     flag_provider = bonds.get("feature-flags")
     if isinstance(flag_provider, DatabaseFeatureFlags) and flag_provider.migration:
         schemas.append(flag_provider.migration)
@@ -279,6 +299,18 @@ def create_app(
 
     if selected & SESSION_RESOURCES:
         sessions = Sessions(store, bonds.require("jwt", as_type=TokenProvider), auth)
+        if NOTIFICATION in selected:
+            app.include_router(
+                NotificationRoutes(center.get_provider(), sessions).router(),
+                prefix="/api",
+            )
+        if NOTIFICATION_PREFERENCES in selected:
+            app.include_router(
+                NotificationPreferenceRoutes(
+                    NotificationPreferences(store), sessions
+                ).router(),
+                prefix="/api",
+            )
         rate_limit = bonds.get("rate-limit") if selected & {USER, COMMENT} else None
         if rate_limit is not None and not isinstance(rate_limit, RateLimitProvider):
             raise TypeError("The rate-limit bond must implement RateLimitProvider")

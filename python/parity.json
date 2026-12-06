@@ -4397,7 +4397,17 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_notifications.py",
+          "case": "registry, bulk delivery, inbox paging and ownership, read state, deletion, and preference contracts",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/notification_center.py"
+      ]
     },
     "@molecule/api-notification-center-database": {
       "group": "bonds",
@@ -4407,7 +4417,18 @@
         "@molecule/api-database",
         "@molecule/api-notification-center"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_notifications.py",
+          "case": "live authenticated inbox, date and JSON column normalization, owner-scoped writes, and concurrent partial preferences on SQLite and PostgreSQL",
+          "mode": "local-live"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/database_notifications.py",
+        "python/src/molecule_api/schemas/notifications.sql"
+      ]
     },
     "@molecule/api-notifications": {
       "group": "core",
@@ -4429,7 +4450,18 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_notifications.py",
+          "case": "per-event channel overrides, default-on policy, input validation, user isolation, and concurrent deep merge on SQLite and PostgreSQL",
+          "mode": "local-live"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/resources/notification_preferences.py",
+        "python/src/molecule_api/schemas/notifications_preferences.sql"
+      ]
     },
     "@molecule/api-notifications-slack": {
       "group": "bonds",
@@ -5843,7 +5875,18 @@
       "dependencies": [
         "@molecule/api-notification-center"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_notifications.py",
+          "case": "all seven HTTP routes including unauthorized and cross-user responses, pagination, unread count, mark-read, delete, and account preferences",
+          "mode": "local-live"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/resources/notifications.py",
+        "python/src/molecule_api/schemas/notifications.sql"
+      ]
     },
     "@molecule/api-resource-order": {
       "group": "resources",

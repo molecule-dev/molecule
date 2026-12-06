@@ -80,6 +80,8 @@ def translate_ddl(sql: str) -> str:
             span,
             flags=re.IGNORECASE,
         )
+        # A plain index on the translated column uses SQLite's default index method.
+        span = re.sub(r"\bUSING\s+GIN\s*(?=\()", "", span, flags=re.IGNORECASE)
         return re.sub(r"::[a-zA-Z_][\w]*(?:\[\])?", "", span)
 
     return rewrite_sql_code(sql, rewrite)

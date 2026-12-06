@@ -1,5 +1,6 @@
 """Database contracts and provider-independent data access."""
 
+import json
 import re
 from collections.abc import Mapping, Sequence
 from contextlib import AbstractAsyncContextManager
@@ -51,6 +52,16 @@ def identifier(name: str) -> str:
     if not re.fullmatch(r"[A-Za-z_][A-Za-z_0-9]*", name):
         raise ValueError(f"Invalid database identifier {name!r}")
     return f'"{name}"'
+
+
+def json_object(value: object) -> dict:
+    """Normalize JSON object columns across database drivers and old text schemas."""
+    if isinstance(value, str):
+        try:
+            value = json.loads(value)
+        except ValueError:
+            return {}
+    return value if isinstance(value, dict) else {}
 
 
 class DataStore:

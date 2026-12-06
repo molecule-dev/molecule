@@ -1,0 +1,195 @@
+"""Notification inbox ownership and both preference contracts in each database."""
+
+import asyncio
+import secrets
+
+from fastapi.testclient import TestClient
+
+from molecule_api.bond import BondRegistry
+from molecule_api.bonds.credentials import BcryptPassword, JwtSessionTokens
+from molecule_api.bonds.database_notifications import DatabaseNotificationCenter
+from molecule_api.database import DataStore
+from molecule_api.notification_center import NotificationCenter
+from molecule_api.resources.notification_preferences import NotificationPreferences
+from molecule_api.server import NOTIFICATION, NOTIFICATION_PREFERENCES, USER, create_app
+
+
+def _bonds(database):
+    key = secrets.token_hex(32)
+    bonds = BondRegistry()
+    bonds.bond("database", database)
+    bonds.bond("jwt", JwtSessionTokens(key, key, "HS256"))
+    bonds.bond("password", BcryptPassword(4))
+    provider = DatabaseNotificationCenter.for_application(database)
+    center = NotificationCenter(bonds)
+    assert not center.has_provider()
+    center.set_provider(provider)
+    assert center.has_provider() and center.get_provider() is provider
+    return bonds, center
+
+
+def _accounts(client):
+    accounts = []
+    for username in ["notice-owner", "notice-reader"]:
+        response = client.post(
+            "/api/users", json={"username": username, "password": "valid-password"}
+        )
+        assert response.status_code == 201
+        accounts.append(
+            (
+                response.json()["user"]["id"],
+                {"Authorization": response.headers["authorization"]},
+            )
+        )
+    client.cookies.clear()
+    return accounts
+
+
+def test_notification_routes_and_inbox_preferences(resource_database):
+    bonds, center = _bonds(resource_database)
+    with TestClient(create_app(bonds, [USER, NOTIFICATION])) as client:
+        (owner_id, owner), (reader_id, reader) = _accounts(client)
+        assert client.get("/api/notifications").json() == {"error": "Unauthorized"}
+        assert client.portal is not None
+
+        async def seed():
+            return await center.send_bulk(
+                [
+                    {
+                        "userId": owner_id,
+                        "notification": {
+                            "type": "release",
+                            "title": "Deploy",
+                            "body": "Done",
+                            "data": {"live": True},
+                            "channels": ["inApp", "email"],
+                        },
+                    },
+                    {
+                        "userId": owner_id,
+                        "notification": {
+                            "type": "task",
+                            "title": "Review",
+                            "body": "Ready",
+                        },
+                    },
+                    {
+                        "userId": reader_id,
+                        "notification": {
+                            "type": "release",
+                            "title": "Private",
+                            "body": "Reader only",
+                        },
+                    },
+                ]
+            )
+
+        deploy, review, other = client.portal.call(seed)
+        url = "/api/notifications"
+        results = client.get(
+            url, headers=owner, params={"read": "false", "type": "release", "limit": 1}
+        )
+        page = results.json()
+        assert page["total"] == 1 and page["limit"] == 1 and page["offset"] == 0
+        [notice] = page["items"]
+        assert notice["id"] == deploy["id"] and notice["userId"] == owner_id
+        assert notice["data"] == {"live": True} and notice["createdAt"].endswith("Z")
+        assert client.get(f"{url}/unread-count", headers=owner).json() == {"count": 2}
+        assert client.get(url, headers=reader).json()["items"][0]["id"] == other["id"]
+        assert (
+            client.post(f"{url}/{deploy['id']}/read", headers=reader).status_code == 404
+        )
+        assert client.delete(f"{url}/{deploy['id']}", headers=reader).status_code == 404
+        assert client.delete(f"{url}/invalid", headers=owner).status_code == 404
+        assert (
+            client.post(f"{url}/{deploy['id']}/read", headers=owner).status_code == 204
+        )
+        assert client.get(f"{url}/unread-count", headers=owner).json() == {"count": 1}
+        assert client.post(f"{url}/read-all", headers=owner).status_code == 204
+        assert client.get(f"{url}/unread-count", headers=owner).json() == {"count": 0}
+        assert client.delete(f"{url}/{review['id']}", headers=owner).status_code == 204
+        assert client.get(url, headers=owner).json()["total"] == 1
+
+        path = f"{url}/preferences"
+        defaults = {"email": True, "push": True, "sms": False, "channels": {}}
+        assert client.get(path, headers=owner).json() == defaults
+        assert (
+            client.put(path, headers=owner, json={"push": "false"}).status_code == 400
+        )
+        assert (
+            client.put(
+                path,
+                headers=owner,
+                json={"email": False, "channels": {"release": True}},
+            ).status_code
+            == 204
+        )
+
+        async def concurrent_patch():
+            await asyncio.gather(
+                center.set_preferences(owner_id, {"push": False}),
+                center.set_preferences(owner_id, {"sms": True}),
+            )
+
+        client.portal.call(concurrent_patch)
+        assert client.get(path, headers=owner).json() == {
+            "email": False,
+            "push": False,
+            "sms": True,
+            "channels": {"release": True},
+        }
+        assert client.get(path, headers=reader).json() == defaults
+
+
+def test_per_event_preferences_validate_patch_and_merge_concurrent_changes(
+    resource_database,
+):
+    bonds, _ = _bonds(resource_database)
+    service = NotificationPreferences(DataStore(resource_database))
+    with TestClient(create_app(bonds, [USER, NOTIFICATION_PREFERENCES])) as client:
+        (owner_id, owner), (_, reader) = _accounts(client)
+        url = "/api/me/notification-preferences"
+        assert client.get(url).status_code == 401
+        assert client.get(url, headers=owner).json() == {"preferences": {}}
+        assert client.portal is not None
+        assert client.portal.call(service.is_enabled, owner_id, "release.ready", "sms")
+        for invalid in [
+            [],
+            {"": {"push": False}},
+            {"release.ready": {"push": "off"}},
+            {"release.ready": {"fax": True}},
+        ]:
+            assert (
+                client.put(url, headers=owner, json=invalid).json()["errorKey"]
+                == "notificationsPreferences.error.validationFailed"
+            )
+
+        async def concurrent_patch():
+            await asyncio.gather(
+                service.update_preferences(
+                    owner_id, {"release.ready": {"push": False}}
+                ),
+                service.update_preferences(
+                    owner_id,
+                    {"release.ready": {"sms": False}, "task.done": {"email": False}},
+                ),
+            )
+
+        client.portal.call(concurrent_patch)
+        result = client.put(
+            url, headers=owner, json={"release.ready": {"email": False}}
+        )
+        saved = result.json()["preferences"]
+        assert saved == {
+            "release.ready": {
+                "email": False,
+                "push": False,
+                "sms": False,
+                "inApp": True,
+            },
+            "task.done": {"email": False, "push": True, "sms": True, "inApp": True},
+        }
+        assert not client.portal.call(
+            service.is_enabled, owner_id, "release.ready", "sms"
+        )
+        assert client.get(url, headers=reader).json() == {"preferences": {}}

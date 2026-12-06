@@ -31,3 +31,5 @@ Use `Webhooks(app.state.bonds)` for webhook registration and delivery. The captu
 Use `Cron(app.state.bonds)` to schedule async handlers. The local provider supports five or six cron fields and uses UTC by default. The BullMQ provider reads the Redis settings used by the queue bond, persists schedules by job name, and shares pause state between workers. Register each handler during application startup so workers can execute its persisted schedule after a restart.
 
 Use `SMS(app.state.bonds)` to send messages, submit batches, and look up delivery status where supported. The capture bond records development sends through the activity sink. The Twilio and Vonage bonds read their account, credential, and sender settings from the environment, and Vonage delivery tracking uses `callbackUrl` receipts.
+
+Select the notification inbox resource and database notification-center bond for owner-scoped reads, preferences, and unread counts. Create inbox records through `NotificationCenter(app.state.bonds)`. The per-event preferences resource also exposes `/api/me/notification-preferences` for applications that gate email, push, SMS, or inbox delivery by event type.

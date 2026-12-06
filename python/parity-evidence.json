@@ -2368,6 +2368,59 @@
       }
     ]
   },
+  "@molecule/api-notification-center": {
+    "status": "verified",
+    "implementation": ["python/src/molecule_api/notification_center.py"],
+    "checks": [
+      {
+        "path": "python/tests/test_notifications.py",
+        "case": "registry, bulk delivery, inbox paging and ownership, read state, deletion, and preference contracts",
+        "mode": "contract"
+      }
+    ]
+  },
+  "@molecule/api-notification-center-database": {
+    "status": "partial",
+    "implementation": [
+      "python/src/molecule_api/bonds/database_notifications.py",
+      "python/src/molecule_api/schemas/notifications.sql"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_notifications.py",
+        "case": "live authenticated inbox, date and JSON column normalization, owner-scoped writes, and concurrent partial preferences on SQLite and PostgreSQL",
+        "mode": "local-live"
+      }
+    ]
+  },
+  "@molecule/api-resource-notification": {
+    "status": "partial",
+    "implementation": [
+      "python/src/molecule_api/resources/notifications.py",
+      "python/src/molecule_api/schemas/notifications.sql"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_notifications.py",
+        "case": "all seven HTTP routes including unauthorized and cross-user responses, pagination, unread count, mark-read, delete, and account preferences",
+        "mode": "local-live"
+      }
+    ]
+  },
+  "@molecule/api-notifications-preferences": {
+    "status": "partial",
+    "implementation": [
+      "python/src/molecule_api/resources/notification_preferences.py",
+      "python/src/molecule_api/schemas/notifications_preferences.sql"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_notifications.py",
+        "case": "per-event channel overrides, default-on policy, input validation, user isolation, and concurrent deep merge on SQLite and PostgreSQL",
+        "mode": "local-live"
+      }
+    ]
+  },
   "@molecule/api-uploads-filesystem": {
     "status": "partial",
     "implementation": ["python/src/molecule_api/bonds/filesystem_uploads.py"],
