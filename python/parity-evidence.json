@@ -1056,6 +1056,19 @@
       }
     ]
   },
+  "@molecule/api-resource-device-auth-token": {
+    "status": "partial",
+    "implementation": [
+      "python/src/molecule_api/resources/device_tokens.py"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_device_tokens.py",
+        "case": "hashed token issuance and scope, use tracking, expiry, revocation and atomic rotation",
+        "mode": "contract"
+      }
+    ]
+  },
   "@molecule/api-resource-user": {
     "status": "partial",
     "implementation": [

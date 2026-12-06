@@ -17,6 +17,7 @@ from molecule_api.emails import EmailTransport
 from molecule_api.http import ApiError, json_response
 from molecule_api.rate_limit import RateLimitProvider
 from molecule_api.resources.articles import ArticleRoutes
+from molecule_api.resources.device_tokens import DeviceTokens
 from molecule_api.resources.devices import DeviceRoutes
 from molecule_api.resources.password_reset import UserPasswordReset
 from molecule_api.resources.two_factor import UserTwoFactor
@@ -29,6 +30,7 @@ logger = logging.getLogger(__name__)
 USER = "@molecule/api-resource-user"
 DEVICE = "@molecule/api-resource-device"
 ARTICLE = "@molecule/api-resource-article"
+DEVICE_TOKEN = "@molecule/api-resource-device-auth-token"
 
 
 def create_app(
@@ -46,17 +48,20 @@ def create_app(
     database = bonds.require("database", as_type=Database)
     store = DataStore(database)
     selected = set(resources)
-    unknown = selected - {USER, DEVICE, ARTICLE}
+    unknown = selected - {USER, DEVICE, ARTICLE, DEVICE_TOKEN}
     if unknown:
         raise ValueError(f"Unsupported Python resources: {', '.join(sorted(unknown))}")
 
     schemas = []
-    if selected:
+    if selected & {USER, DEVICE, ARTICLE}:
         schemas.append("devices.sql")
     if USER in selected:
         schemas.extend(("users.sql", "usersSecrets.sql"))
     if ARTICLE in selected:
         schemas.append("articles.sql")
+    if DEVICE_TOKEN in selected:
+        schemas.append("device_auth_tokens.sql")
+        bonds.bond("device-auth-token", DeviceTokens(store))
 
     @asynccontextmanager
     async def lifespan(_: FastAPI):
@@ -129,7 +134,7 @@ def create_app(
             return json_response({"status": "unavailable"}, 503)
         return json_response({"status": "ok"})
 
-    if selected:
+    if selected & {USER, DEVICE, ARTICLE}:
         sessions = Sessions(store, bonds.require("jwt", as_type=TokenProvider), auth)
         if USER in selected:
             passwords = bonds.require("password", as_type=PasswordProvider)

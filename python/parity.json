@@ -4955,7 +4955,17 @@
         "@molecule/api-database",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_device_tokens.py",
+          "case": "hashed token issuance and scope, use tracking, expiry, revocation and atomic rotation",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/resources/device_tokens.py"
+      ]
     },
     "@molecule/api-resource-event-type": {
       "group": "resources",

@@ -8,7 +8,7 @@ from fastapi import FastAPI
 from molecule_api.bond import BondRegistry
 from molecule_api.bonds.credentials import BcryptPassword, JwtSessionTokens
 from molecule_api.database import Database
-from molecule_api.server import USER, create_app
+from molecule_api.server import ARTICLE, DEVICE, USER, create_app
 from molecule_api.session import AuthOptions
 
 
@@ -24,7 +24,7 @@ def from_environment(
     registry.bond("database", database)
     for role, provider in (providers or {}).items():
         registry.bond(role, provider)
-    if selected:
+    if set(selected) & {USER, DEVICE, ARTICLE}:
         private_key = os.environ.get("JWT_PRIVATE_KEY")
         public_key = os.environ.get("JWT_PUBLIC_KEY")
         if not private_key or not public_key:
