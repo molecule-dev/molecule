@@ -123,6 +123,7 @@ class JsonHttpClient:
         headers: Mapping[str, str] = MappingProxyType({}),
         read_response: bool = True,
         ndjson: bool = False,
+        ndjson_response: bool | None = None,
     ):
         """Send a JSON request and return the upstream status and optional response object."""
         try:
@@ -136,6 +137,7 @@ class JsonHttpClient:
                     headers,
                     read_response,
                     ndjson,
+                    ndjson if ndjson_response is None else ndjson_response,
                 ),
                 self._timeout,
             )
@@ -151,6 +153,7 @@ class JsonHttpClient:
         headers: Mapping[str, str],
         read_response: bool,
         ndjson: bool,
+        ndjson_response: bool,
     ):
         url = f"{self._base_url}/{path.lstrip('/')}"
         if query:
@@ -159,12 +162,16 @@ class JsonHttpClient:
         if ndjson:
             if not isinstance(body, list):
                 raise TypeError("A newline-delimited JSON request requires a list")
-            data = "\n".join(json.dumps(item) for item in body).encode()
+            data = "".join(json.dumps(item) + "\n" for item in body).encode()
         elif body is not None:
             data = json.dumps(body).encode()
         outgoing = {"Accept": "application/json", **headers}
         if data is not None:
-            outgoing["Content-Type"] = "text/plain" if ndjson else "application/json"
+            outgoing["Content-Type"] = (
+                ("text/plain" if ndjson_response else "application/x-ndjson")
+                if ndjson
+                else "application/json"
+            )
         request = Request(url, data=data, headers=outgoing, method=method)
         try:
             with self._transport.open(request, timeout=self._timeout) as response:
@@ -198,7 +205,7 @@ class JsonHttpClient:
                 "UPSTREAM_ERROR", "Vendor JSON response exceeded the size limit."
             )
         try:
-            if ndjson:
+            if ndjson_response:
                 return status, [
                     json.loads(line) for line in content.splitlines() if line.strip()
                 ]
@@ -216,6 +223,12 @@ class JsonHttpClient:
         except (OSError, ValueError):
             return None
         code = payload.get("code") if isinstance(payload, dict) else None
+        if (
+            code is None
+            and isinstance(payload, dict)
+            and isinstance(payload.get("error"), dict)
+        ):
+            code = payload["error"].get("type")
         return (
             code if isinstance(code, str) and code in self._known_error_codes else None
         )

@@ -8,6 +8,8 @@ Set `MOLECULE_TEST_MEILISEARCH_URL` to a disposable Meilisearch service to run t
 
 Set `MOLECULE_TEST_TYPESENSE_URL` and `MOLECULE_TEST_TYPESENSE_KEY` for the authenticated Typesense contract. Application configuration uses `TYPESENSE_HOST`, `TYPESENSE_PORT`, `TYPESENSE_PROTOCOL`, and `TYPESENSE_API_KEY`.
 
+Set `MOLECULE_TEST_ELASTICSEARCH_URL` for the live Elasticsearch contract. Application configuration uses `ELASTICSEARCH_URL` and either `ELASTICSEARCH_API_KEY` or `ELASTICSEARCH_USERNAME` and `ELASTICSEARCH_PASSWORD` when the service requires authentication.
+
 Run `python3 scripts/parity.py --check` from this directory to verify that the generated scorecard, package inventory, and bundled resource DDL match the source checkout. Run it without `--check` after updating the evidence or source inventory.
 
 Run `node scripts/sync-locales.mjs --check` to compare every bundled locale dictionary with its public TypeScript export. The `molecule_api.locales` module reads these bundles by Molecule capability ID and language tag.

@@ -1546,5 +1546,24 @@
         "mode": "stub-server"
       }
     ]
+  },
+  "@molecule/api-search-elasticsearch": {
+    "status": "partial",
+    "implementation": [
+      "python/src/molecule_api/bonds/elasticsearch.py",
+      "python/src/molecule_api/bonds/json_http.py"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_elasticsearch.py",
+        "case": "Docker Elasticsearch index lifecycle and prefix, mapping constraints, NDJSON bulk outcomes, facets, filtering, sorting, browse mode, highlights, typeahead and missing documents",
+        "mode": "local-live"
+      },
+      {
+        "path": "python/tests/test_elasticsearch.py",
+        "case": "API-key precedence, basic authentication and sanitized unauthorized errors against a loopback stub",
+        "mode": "stub-server"
+      }
+    ]
   }
 }
