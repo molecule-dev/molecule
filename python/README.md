@@ -6,6 +6,8 @@ Run the contract suite with `uv run --locked --all-extras pytest` from this dire
 
 Set `MOLECULE_TEST_MEILISEARCH_URL` to a disposable Meilisearch service to run the live search contract. Set `MEILISEARCH_URL` and, for authenticated deployments, `MEILISEARCH_API_KEY` when using the bond in a project.
 
+Set `MOLECULE_TEST_TYPESENSE_URL` and `MOLECULE_TEST_TYPESENSE_KEY` for the authenticated Typesense contract. Application configuration uses `TYPESENSE_HOST`, `TYPESENSE_PORT`, `TYPESENSE_PROTOCOL`, and `TYPESENSE_API_KEY`.
+
 Run `python3 scripts/parity.py --check` from this directory to verify that the generated scorecard, package inventory, and bundled resource DDL match the source checkout. Run it without `--check` after updating the evidence or source inventory.
 
 Run `node scripts/sync-locales.mjs --check` to compare every bundled locale dictionary with its public TypeScript export. The `molecule_api.locales` module reads these bundles by Molecule capability ID and language tag.

@@ -122,12 +122,20 @@ class JsonHttpClient:
         body: object | None = None,
         headers: Mapping[str, str] = MappingProxyType({}),
         read_response: bool = True,
+        ndjson: bool = False,
     ):
         """Send a JSON request and return the upstream status and optional response object."""
         try:
             return await asyncio.wait_for(
                 asyncio.to_thread(
-                    self._send, method, path, query, body, headers, read_response
+                    self._send,
+                    method,
+                    path,
+                    query,
+                    body,
+                    headers,
+                    read_response,
+                    ndjson,
                 ),
                 self._timeout,
             )
@@ -142,14 +150,21 @@ class JsonHttpClient:
         body: object | None,
         headers: Mapping[str, str],
         read_response: bool,
+        ndjson: bool,
     ):
         url = f"{self._base_url}/{path.lstrip('/')}"
         if query:
             url += f"?{urlencode(query)}"
-        data = json.dumps(body).encode() if body is not None else None
+        data = None
+        if ndjson:
+            if not isinstance(body, list):
+                raise TypeError("A newline-delimited JSON request requires a list")
+            data = "\n".join(json.dumps(item) for item in body).encode()
+        elif body is not None:
+            data = json.dumps(body).encode()
         outgoing = {"Accept": "application/json", **headers}
         if data is not None:
-            outgoing["Content-Type"] = "application/json"
+            outgoing["Content-Type"] = "text/plain" if ndjson else "application/json"
         request = Request(url, data=data, headers=outgoing, method=method)
         try:
             with self._transport.open(request, timeout=self._timeout) as response:
@@ -183,6 +198,10 @@ class JsonHttpClient:
                 "UPSTREAM_ERROR", "Vendor JSON response exceeded the size limit."
             )
         try:
+            if ndjson:
+                return status, [
+                    json.loads(line) for line in content.splitlines() if line.strip()
+                ]
             return status, json.loads(content) if content or method == "GET" else None
         except (UnicodeError, ValueError):
             raise VendorError(

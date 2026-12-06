@@ -5855,7 +5855,23 @@
         "@molecule/api-search",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_typesense.py",
+          "case": "authenticated Docker Typesense lifecycle, NDJSON bulk outcomes, field and numeric filters, facets, suggestions, article tag arrays and wide search pages",
+          "mode": "local-live"
+        },
+        {
+          "path": "python/tests/test_typesense.py",
+          "case": "authenticated NDJSON requests and transient retry against a loopback stub",
+          "mode": "stub-server"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/typesense.py",
+        "python/src/molecule_api/bonds/json_http.py"
+      ]
     },
     "@molecule/api-secrets": {
       "group": "core",
