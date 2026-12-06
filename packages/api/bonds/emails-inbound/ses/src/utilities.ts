@@ -17,8 +17,6 @@ import { simpleParser } from 'mailparser'
 
 import type { InboundEmail, InboundEmailAttachment } from '@molecule/api-emails-inbound'
 
-import { SNS_SIGNING_CERT_HOSTNAME_SUFFIXES } from './types.js'
-
 /**
  * Coerces an HTTP header value (which may be `string`, `string[]`, or
  * `undefined`) to a single string. Multi-value headers are joined with
@@ -79,27 +77,26 @@ export const parseJsonBody = (body: Buffer | string | Record<string, unknown>): 
 }
 
 /**
- * Returns the configured allowlist of hostname suffixes for the SNS
- * `SigningCertURL`. Defaults to {@link SNS_SIGNING_CERT_HOSTNAME_SUFFIXES}
- * when the env override is unset.
+ * The hosts Amazon SNS publishes its signing certificates from:
+ * `sns.<region>.amazonaws.com`, and the `.com.cn` form in the China regions.
  *
- * @returns The allowlist of hostname suffixes.
+ * The region label is spelled like every AWS region name — a two-letter area,
+ * an optional `-gov`, a direction word, a number. That is what tells an SNS
+ * host apart from a bucket on S3's older `s3-<region>` endpoints, whose labels
+ * (`s3-us-west-2`) are what a bucket named `sns` would put there.
  */
-export const getSigningCertHostnameSuffixes = (): readonly string[] => {
-  const raw = process.env.AWS_SNS_SIGNING_CERT_HOSTNAME_SUFFIXES
-  if (!raw) return SNS_SIGNING_CERT_HOSTNAME_SUFFIXES
-  const parts = raw
-    .split(',')
-    .map((part) => part.trim())
-    .filter((part) => part.length > 0)
-  return parts.length > 0 ? parts : SNS_SIGNING_CERT_HOSTNAME_SUFFIXES
-}
+const SNS_SIGNING_CERT_HOST = /^sns\.[a-z]{2}(?:-gov)?-[a-z]+-\d\.amazonaws\.com(?:\.cn)?$/u
 
 /**
- * Validates that an SNS `SigningCertURL` is HTTPS and its hostname matches
- * an entry in the allowlist. Defends against SSRF and certificate
- * substitution attacks where an attacker tricks the verifier into fetching
- * a cert from a host they control.
+ * Validates that an SNS `SigningCertURL` is HTTPS on an Amazon SNS host and
+ * names a `.pem` file.
+ *
+ * The URL is chosen by whoever sends the notification, and the certificate it
+ * returns is what the signature is checked against. So a host that serves
+ * content its users upload would let a sender sign with their own key: S3
+ * buckets, API Gateway stages and other AWS endpoints all live under
+ * `amazonaws.com`. Only a certificate from SNS's own host proves the message
+ * was published through Amazon SNS.
  *
  * @param url - The candidate URL string.
  * @returns `true` when the URL is acceptable.
@@ -113,15 +110,11 @@ export const isAllowedSigningCertUrl = (url: string): boolean => {
     // validation signal; returning false is the correct, safe response.
     return false
   }
-  if (parsed.protocol !== 'https:') return false
-  const host = parsed.hostname.toLowerCase()
-  for (const suffix of getSigningCertHostnameSuffixes()) {
-    const normalized = suffix.startsWith('.') ? suffix : `.${suffix}`
-    if (host === normalized.slice(1) || host.endsWith(normalized)) {
-      return true
-    }
-  }
-  return false
+  return (
+    parsed.protocol === 'https:' &&
+    SNS_SIGNING_CERT_HOST.test(parsed.hostname) &&
+    parsed.pathname.toLowerCase().endsWith('.pem')
+  )
 }
 
 /**

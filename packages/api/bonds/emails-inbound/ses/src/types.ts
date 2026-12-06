@@ -13,16 +13,6 @@ export type {
 } from '@molecule/api-emails-inbound'
 
 /**
- * Allowed hostname suffixes for the SNS `SigningCertURL`. AWS SNS only
- * publishes signing certificates from `*.amazonaws.com`; any URL outside
- * this allowlist MUST be rejected to defend against SSRF and certificate
- * substitution attacks.
- *
- * Exposed for unit-testing; not part of the public bond surface.
- */
-export const SNS_SIGNING_CERT_HOSTNAME_SUFFIXES: readonly string[] = ['.amazonaws.com']
-
-/**
  * Shape of an Amazon SNS notification (or SubscriptionConfirmation /
  * UnsubscribeConfirmation) payload, as POSTed to a subscribed HTTPS
  * endpoint. Only the fields used by this bond are typed here.
@@ -41,8 +31,10 @@ export interface SnsNotificationPayload {
 
   /**
    * The notification topic ARN. Its account-id field is part of the
-   * SNS-signed canonical string, so after signature verification it is an
-   * attested publisher identity — the source used for
+   * SNS-signed canonical string, and the signature is only trusted when it
+   * was made with a certificate from an Amazon SNS host — so once
+   * `verifySignature` accepts a message, the account id here is Amazon's own
+   * statement of which account owns the topic. It is the source for
    * `AWS_SES_INBOUND_ACCOUNT_ID` pinning.
    */
   TopicArn?: string
@@ -65,9 +57,11 @@ export interface SnsNotificationPayload {
   Signature: string
 
   /**
-   * URL of the X.509 PEM cert used to sign the message. Must be HTTPS on an
-   * allowlisted `*.amazonaws.com` host; a 12-digit account-id path segment,
-   * when present, participates in `AWS_SES_INBOUND_ACCOUNT_ID` pinning.
+   * URL of the X.509 PEM cert used to sign the message. Accepted only when it
+   * is HTTPS on an Amazon SNS host (`sns.<region>.amazonaws.com`, or the
+   * `.com.cn` form in China) and names a `.pem` file. The sender chooses this
+   * URL, and the rest of `amazonaws.com` includes hosts that serve their
+   * users' own uploads, where a sender could host a certificate of their own.
    */
   SigningCertURL: string
 
@@ -137,12 +131,6 @@ declare global {
      */
     export interface ProcessEnv {
       /**
-       * Allowlist of hostname suffixes (comma-separated) accepted for the
-       * SNS `SigningCertURL`. Defaults to `.amazonaws.com` when unset.
-       */
-      AWS_SNS_SIGNING_CERT_HOSTNAME_SUFFIXES?: string
-
-      /**
        * Optional explicit SNS topic ARN. When set, notifications whose
        * `TopicArn` does not match are rejected.
        */
@@ -150,15 +138,24 @@ declare global {
 
       /**
        * Optional AWS account id (12 digits). When set, notifications are
-       * accepted only when the publisher account matches — sourced from the
-       * 12-digit segment of the `SigningCertURL` path or the account field
-       * of the SNS-signed `TopicArn`. Together with
+       * accepted only when the publisher account matches — the account field
+       * of the signed `TopicArn`. Together with
        * `AWS_SES_INBOUND_TOPIC_ARN` this is the fail-closed origin pin: when
        * NEITHER is configured, `verifySignature` throws a tagged
        * configuration error instead of accepting any validly-signed SNS
        * message (which would admit cross-account forgery).
        */
       AWS_SES_INBOUND_ACCOUNT_ID?: string
+
+      /**
+       * Not read. It used to replace the hosts the SNS signing certificate is
+       * accepted from, and the old default (`.amazonaws.com`) included AWS
+       * endpoints that serve their users' own uploads. The allowed hosts are
+       * fixed now; a deployment that still sets this gets the fixed rule.
+       *
+       * @deprecated
+       */
+      AWS_SNS_SIGNING_CERT_HOSTNAME_SUFFIXES?: string
     }
   }
 }

@@ -54,14 +54,6 @@ export const emailsInboundSesSecretDefinitions: SecretDefinition[] = [
     required: false,
     example: '123456789012',
   },
-  {
-    key: 'AWS_SNS_SIGNING_CERT_HOSTNAME_SUFFIXES',
-    description:
-      'SNS signing-cert hostname allowlist — Comma-separated hostname suffixes allowed for SNS signature certificates; the default (.amazonaws.com) is fine.',
-    required: false,
-    example: '.amazonaws.com',
-    default: '.amazonaws.com',
-  },
 ]
 
 registerSecrets(emailsInboundSesSecretDefinitions)

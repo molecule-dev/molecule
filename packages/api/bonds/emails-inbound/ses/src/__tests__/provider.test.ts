@@ -233,6 +233,48 @@ describe('verifySignature', () => {
     expect(fetchSpy).not.toHaveBeenCalled()
   })
 
+  it('EXPLOIT BLOCKED: a notification signed with its sender’s own certificate, served from an AWS host anyone can write to, is refused', async () => {
+    // S3 buckets, API Gateway stages and other AWS endpoints serve whatever their
+    // owner uploads, on an `amazonaws.com` host. A sender who signs with their own
+    // key and points `SigningCertURL` there used to pass both pins: the account id
+    // in the URL path satisfied the account pin, and a `TopicArn` they chose
+    // themselves satisfied the topic pin. The certificate must come from Amazon
+    // SNS's own host, or the signature proves nothing.
+    const attackerCertUrls = [
+      'https://attacker-bucket.s3.us-east-1.amazonaws.com/SimpleNotificationService-evil.pem',
+      'https://attacker-bucket.s3-us-west-2.amazonaws.com/123456789012/evil.pem',
+      'https://sns.s3-us-west-2.amazonaws.com/evil.pem',
+      'https://abc123.execute-api.us-east-1.amazonaws.com/prod/cert.pem',
+    ]
+
+    // Account pin, with the pinned account id placed in the attacker's URL path.
+    delete process.env.AWS_SES_INBOUND_TOPIC_ARN
+    process.env.AWS_SES_INBOUND_ACCOUNT_ID = DEFAULT_ACCOUNT_ID
+    for (const certUrl of attackerCertUrls) {
+      const fetchSpy = vi.fn(() => okCertResponse())
+      vi.stubGlobal('fetch', fetchSpy)
+      const { verifySignature } = await import('../provider.js')
+      const { body } = buildSignedNotification({
+        certUrl,
+        TopicArn: 'arn:aws:sns:us-east-1:0:any-topic',
+      })
+      expect(await verifySignature({}, body), certUrl).toBe(false)
+      expect(fetchSpy, certUrl).not.toHaveBeenCalled()
+    }
+
+    // Topic pin, with the pinned topic named in the forged notification itself.
+    delete process.env.AWS_SES_INBOUND_ACCOUNT_ID
+    process.env.AWS_SES_INBOUND_TOPIC_ARN = DEFAULT_TOPIC_ARN
+    for (const certUrl of attackerCertUrls) {
+      const fetchSpy = vi.fn(() => okCertResponse())
+      vi.stubGlobal('fetch', fetchSpy)
+      const { verifySignature } = await import('../provider.js')
+      const { body } = buildSignedNotification({ certUrl })
+      expect(await verifySignature({}, body), certUrl).toBe(false)
+      expect(fetchSpy, certUrl).not.toHaveBeenCalled()
+    }
+  })
+
   it('returns false when the cert fetch fails', async () => {
     installFetchMock(() => new Response('', { status: 500 }))
     const { verifySignature } = await import('../provider.js')
@@ -375,18 +417,22 @@ describe('verifySignature', () => {
     expect(await verifySignature({}, body)).toBe(true)
   })
 
-  it('account-pinning: accepts via the account-id segment of the SigningCertURL path', async () => {
+  it('account-pinning: the account id in the certificate URL path is not a source for the pin', async () => {
     delete process.env.AWS_SES_INBOUND_TOPIC_ARN
     process.env.AWS_SES_INBOUND_ACCOUNT_ID = DEFAULT_ACCOUNT_ID
-    // Account-bearing cert URL shape (no account in the TopicArn).
+    // The pinned account id in the URL path, where the sender chooses every
+    // segment — and no such segment in the `TopicArn`. Used to be accepted:
+    // the path was read as the publisher's account before anything verified.
     const certUrl = `https://sns.us-east-1.amazonaws.com/${DEFAULT_ACCOUNT_ID}/SimpleNotificationService-x.pem`
-    installFetchMock(() => okCertResponse())
+    const fetchSpy = vi.fn(() => okCertResponse())
+    vi.stubGlobal('fetch', fetchSpy)
     const { verifySignature } = await import('../provider.js')
     const { body } = buildSignedNotification({
       certUrl,
       TopicArn: 'arn:aws:sns:us-east-1:0:ses-inbound',
     })
-    expect(await verifySignature({}, body)).toBe(true)
+    expect(await verifySignature({}, body)).toBe(false)
+    expect(fetchSpy).not.toHaveBeenCalled()
   })
 
   it('account-pinning: rejects a notification from a foreign AWS account', async () => {
@@ -395,8 +441,8 @@ describe('verifySignature', () => {
     const fetchSpy = vi.fn(() => okCertResponse())
     vi.stubGlobal('fetch', fetchSpy)
     const { verifySignature } = await import('../provider.js')
-    // Both account sources (cert URL path and TopicArn) belong to another
-    // account — must be rejected before any cert fetch.
+    // The `TopicArn` belongs to another account — rejected before any cert
+    // fetch, whatever the certificate URL path carries.
     const { body } = buildSignedNotification({
       TopicArn: 'arn:aws:sns:us-east-1:999999999999:attacker-topic',
       certUrl: 'https://sns.us-east-1.amazonaws.com/999999999999/SimpleNotificationService-x.pem',
