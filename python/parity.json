@@ -5023,7 +5023,17 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_queue.py",
+          "case": "registry resolution and shared message delivery and settlement contracts",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/queue.py"
+      ]
     },
     "@molecule/api-queue-memory": {
       "group": "bonds",
@@ -5033,7 +5043,17 @@
         "@molecule/api-bond",
         "@molecule/api-queue"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_queue.py",
+          "case": "group ordering, deduplication, delayed and retained deliveries, stale receipts, retries, dead-lettering, and long-poll shutdown",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/memory_queue.py"
+      ]
     },
     "@molecule/api-queue-rabbitmq": {
       "group": "bonds",
@@ -5056,7 +5076,22 @@
         "@molecule/api-queue",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_queue.py",
+          "case": "live BullMQ batch, envelope round-trips, deduplication, delayed delivery and retry, wait-list peeking, and queue management",
+          "mode": "local-live"
+        },
+        {
+          "path": "python/tests/test_queue.py",
+          "case": "fail-fast error on Redis outage without exposing connection details",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/redis_queue.py"
+      ]
     },
     "@molecule/api-queue-sqs": {
       "group": "bonds",

@@ -2145,6 +2145,44 @@
       }
     ]
   },
+  "@molecule/api-queue": {
+    "status": "verified",
+    "implementation": ["python/src/molecule_api/queue.py"],
+    "checks": [
+      {
+        "path": "python/tests/test_queue.py",
+        "case": "registry resolution and shared message delivery and settlement contracts",
+        "mode": "contract"
+      }
+    ]
+  },
+  "@molecule/api-queue-memory": {
+    "status": "verified",
+    "implementation": ["python/src/molecule_api/bonds/memory_queue.py"],
+    "checks": [
+      {
+        "path": "python/tests/test_queue.py",
+        "case": "group ordering, deduplication, delayed and retained deliveries, stale receipts, retries, dead-lettering, and long-poll shutdown",
+        "mode": "contract"
+      }
+    ]
+  },
+  "@molecule/api-queue-redis": {
+    "status": "partial",
+    "implementation": ["python/src/molecule_api/bonds/redis_queue.py"],
+    "checks": [
+      {
+        "path": "python/tests/test_queue.py",
+        "case": "live BullMQ batch, envelope round-trips, deduplication, delayed delivery and retry, wait-list peeking, and queue management",
+        "mode": "local-live"
+      },
+      {
+        "path": "python/tests/test_queue.py",
+        "case": "fail-fast error on Redis outage without exposing connection details",
+        "mode": "contract"
+      }
+    ]
+  },
   "@molecule/api-uploads-filesystem": {
     "status": "partial",
     "implementation": ["python/src/molecule_api/bonds/filesystem_uploads.py"],

@@ -19,3 +19,5 @@ The [mlcl draft](https://github.com/molecule-dev/mlcl/pull/1) exercises the inst
 Comment routes require an authenticated author by default. Set `MOLECULE_ALLOW_GUEST_COMMENTS=1` to accept a guest display name on comment creation. When Article is selected, its policy allows reactions and comments on published articles and limits draft attachments to the article author. The rate-limit bond applies separate budgets to comment creation and editing or deletion.
 
 Select the body parser and filesystem upload bonds to receive multipart files in a custom route. Use `receive_uploads` as a FastAPI dependency and `send_upload` for download responses. Filesystem uploads use `FILE_UPLOAD_PATH` when configured and store files by their generated IDs.
+
+Use `Queues(app.state.bonds)` for application queues. The Redis bond reads `REDIS_URL` or the individual `REDIS_HOST`, `REDIS_PORT`, and `REDIS_PASSWORD` settings. It uses the TypeScript bond's BullMQ prefix and message envelope, including support for older jobs with a raw payload. For leased delivery in Redis, use `subscribe`; `receive` peeks at waiting jobs. Queue readiness is available through the provider's `ping` method.

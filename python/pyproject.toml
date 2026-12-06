@@ -17,6 +17,7 @@ dependencies = [
 [project.optional-dependencies]
 postgresql = ["asyncpg==0.32.0"]
 redis = ["redis==8.2.0"]
+redis-queue = ["bullmq==3.5.0", "redis==8.2.0"]
 two-factor = ["pyotp==2.9.0", "qrcode==8.2"]
 i18n = ["Babel==2.19.0"]
 memcached = [
