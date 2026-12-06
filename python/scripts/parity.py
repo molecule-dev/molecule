@@ -10,7 +10,11 @@ ROOT = Path(__file__).resolve().parents[2]
 PYTHON = ROOT / "python"
 STATUSES = ("unported", "partial", "verified")
 MODES = {"contract", "stub-server", "local-live", "vendor-live", "client-e2e"}
-RESOURCE_SCHEMAS = {"device": ["devices"], "user": ["users", "usersSecrets"]}
+RESOURCE_SCHEMAS = {
+    "article": ["articles"],
+    "device": ["devices"],
+    "user": ["users", "usersSecrets"],
+}
 
 
 def load_json(path: Path):

@@ -1997,7 +1997,17 @@
         "@molecule/api-emails",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_resend.py",
+          "case": "Resend JSON delivery, formatting, attachments, quota and redaction",
+          "mode": "stub-server"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/resend.py"
+      ]
     },
     "@molecule/api-emails-sendgrid": {
       "group": "bonds",
@@ -4557,7 +4567,17 @@
       "source": "packages/api/utilities/rank-score",
       "version": "1.0.4",
       "dependencies": [],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_utilities.py",
+          "case": "all six ranking algorithms and deterministic timestamps",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/rank_score.py"
+      ]
     },
     "@molecule/api-rate-limit": {
       "group": "core",
@@ -4776,7 +4796,18 @@
         "@molecule/api-search",
         "@molecule/api-slug"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_articles.py",
+          "case": "article CRUD, search, tags and draft privacy with both SQLite and live PostgreSQL",
+          "mode": "local-live"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/resources/articles.py",
+        "python/src/molecule_api/resources/article_store.py"
+      ]
     },
     "@molecule/api-resource-booking": {
       "group": "resources",
@@ -5624,7 +5655,17 @@
       "dependencies": [
         "@molecule/api-database"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_utilities.py",
+          "case": "Unicode normalization, bounded collision retries and store lookups",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/slug.py"
+      ]
     },
     "@molecule/api-sms": {
       "group": "core",
@@ -5679,7 +5720,17 @@
       "source": "packages/api/utilities/spaced-repetition",
       "version": "1.0.3",
       "dependencies": [],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_utilities.py",
+          "case": "SM-2 transitions, ease floor and absolute UTC scheduling",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/spaced_repetition.py"
+      ]
     },
     "@molecule/api-stack-fingerprint": {
       "group": "utilities",

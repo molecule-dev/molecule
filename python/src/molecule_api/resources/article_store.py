@@ -1,0 +1,76 @@
+"""Article persistence queries shared by the Python database bonds."""
+
+from molecule_api.database import DataStore, Row
+
+
+class ArticleStore:
+    """Store and page articles with publication, author, search and tag filters."""
+
+    def __init__(self, store: DataStore) -> None:
+        self.store = store
+
+    async def replace_tags(self, article_id: str, tags: list[str]) -> None:
+        """Maintain the tag join table in submission order."""
+        await self.store.delete("article_tags", articleId=article_id)
+        for position, tag in enumerate(tags):
+            await self.store.create(
+                "article_tags",
+                {"articleId": article_id, "tag": tag, "position": position},
+            )
+
+    async def page(
+        self,
+        *,
+        status: str | None,
+        author: str | None,
+        tag: str | None,
+        search: str | None,
+        limit: int,
+        offset: int,
+    ) -> tuple[list[Row], int]:
+        """Return ordered article rows and a total using identical predicates."""
+        clauses = []
+        values = []
+
+        def bind(value: str) -> str:
+            values.append(value)
+            return f"${len(values)}"
+
+        if status:
+            clauses.append(f'a."status" = {bind(status)}')
+        if author:
+            clauses.append(f'a."authorId" = {bind(author)}')
+        if tag:
+            clauses.append(
+                f'EXISTS (SELECT 1 FROM "article_tags" t WHERE t."articleId" = a."id" AND t."tag" = {bind(tag)})'
+            )
+        if search:
+            escaped = search.replace("!", "!!").replace("%", "!%").replace("_", "!_")
+            marker = bind(f"%{escaped.lower()}%")
+            terms = [
+                f"LOWER(a.\"{field}\") LIKE {marker} ESCAPE '!'"
+                for field in ("title", "description", "body")
+            ]
+            clauses.append(f"({' OR '.join(terms)})")
+        where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
+        count = await self.store.database.query(
+            f'SELECT COUNT(*) AS count FROM "articles" a{where}', values
+        )
+        rows = await self.store.database.query(
+            f'SELECT a.* FROM "articles" a{where} ORDER BY a."createdAt" DESC LIMIT ${len(values) + 1} OFFSET ${len(values) + 2}',
+            (*values, limit, offset),
+        )
+        return rows.rows, int(count.rows[0]["count"])
+
+    async def tags(self, limit: int | None) -> list[Row]:
+        """Count only tags on published posts."""
+        sql = (
+            'SELECT t."tag", COUNT(*) AS "count" FROM "article_tags" t '
+            'JOIN "articles" a ON a."id" = t."articleId" WHERE a."status" = $1 '
+            'GROUP BY t."tag" ORDER BY "count" DESC, t."tag" ASC'
+        )
+        if limit is None:
+            return (await self.store.database.query(sql, ("published",))).rows
+        return (
+            await self.store.database.query(sql + " LIMIT $2", ("published", limit))
+        ).rows

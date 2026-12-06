@@ -152,6 +152,19 @@
       }
     ]
   },
+  "@molecule/api-emails-resend": {
+    "status": "partial",
+    "implementation": [
+      "python/src/molecule_api/bonds/resend.py"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_resend.py",
+        "case": "Resend JSON delivery, formatting, attachments, quota and redaction",
+        "mode": "stub-server"
+      }
+    ]
+  },
   "@molecule/api-equity-prices": {
     "status": "partial",
     "implementation": [
@@ -933,6 +946,33 @@
       }
     ]
   },
+  "@molecule/api-rank-score": {
+    "status": "verified",
+    "implementation": [
+      "python/src/molecule_api/rank_score.py"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_utilities.py",
+        "case": "all six ranking algorithms and deterministic timestamps",
+        "mode": "contract"
+      }
+    ]
+  },
+  "@molecule/api-resource-article": {
+    "status": "partial",
+    "implementation": [
+      "python/src/molecule_api/resources/articles.py",
+      "python/src/molecule_api/resources/article_store.py"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_articles.py",
+        "case": "article CRUD, search, tags and draft privacy with both SQLite and live PostgreSQL",
+        "mode": "local-live"
+      }
+    ]
+  },
   "@molecule/api-resource-device": {
     "status": "partial",
     "implementation": [
@@ -996,6 +1036,32 @@
         "mode": "client-e2e",
         "case": "published Molecule auth client against an mlcl-generated Python API",
         "url": "https://github.com/molecule-dev/mlcl/actions/runs/47676892095/job/146168661153"
+      }
+    ]
+  },
+  "@molecule/api-slug": {
+    "status": "verified",
+    "implementation": [
+      "python/src/molecule_api/slug.py"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_utilities.py",
+        "case": "Unicode normalization, bounded collision retries and store lookups",
+        "mode": "contract"
+      }
+    ]
+  },
+  "@molecule/api-spaced-repetition": {
+    "status": "verified",
+    "implementation": [
+      "python/src/molecule_api/spaced_repetition.py"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_utilities.py",
+        "case": "SM-2 transitions, ease floor and absolute UTC scheduling",
+        "mode": "contract"
       }
     ]
   },

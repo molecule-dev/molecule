@@ -27,13 +27,20 @@ for (const name of packageDirectories) {
   for (const language of languages) {
     const url = new URL(`${name}/src/${language}.ts`, source)
     const exports = Object.entries(await import(url.href))
-    if (exports.length !== 1) throw new Error(`Expected a single translation dictionary in ${url.pathname}`)
+    if (exports.length !== 1)
+      throw new Error(`Expected a single translation dictionary in ${url.pathname}`)
     const [identifier, dictionary] = exports[0]
-    if (typeof dictionary !== 'object' || dictionary === null || Array.isArray(dictionary) ||
-        !Object.values(dictionary).every((value) => typeof value === 'string')) {
+    if (
+      typeof dictionary !== 'object' ||
+      dictionary === null ||
+      Array.isArray(dictionary) ||
+      !Object.values(dictionary).every((value) => typeof value === 'string')
+    ) {
       throw new Error(`Expected a dictionary of translation strings in ${url.pathname}`)
     }
-    entries.push(`  ${JSON.stringify(language)}: ${JSON.stringify({ export: identifier, messages: dictionary })}`)
+    entries.push(
+      `  ${JSON.stringify(language)}: ${JSON.stringify({ export: identifier, messages: dictionary })}`,
+    )
     messages += Object.keys(dictionary).length
   }
   const content = `{\n${entries.join(',\n')}\n}\n`
@@ -41,11 +48,15 @@ for (const name of packageDirectories) {
   const url = new URL(filename, target)
   unexpected.delete(filename)
   if (check) {
-    if (await readFile(url, 'utf8') !== content) throw new Error(`Stale Python locale catalog: ${filename}`)
+    if ((await readFile(url, 'utf8')) !== content)
+      throw new Error(`Stale Python locale catalog: ${filename}`)
   } else {
     await writeFile(url, content, 'utf8')
   }
   bundles += languages.length
 }
-if (unexpected.size) throw new Error(`Obsolete Python locale catalogs: ${[...unexpected].join(', ')}`)
-console.log(`Checked ${packageDirectories.length} locale packages, ${bundles} dictionaries, and ${messages} messages.`)
+if (unexpected.size)
+  throw new Error(`Obsolete Python locale catalogs: ${[...unexpected].join(', ')}`)
+console.log(
+  `Checked ${packageDirectories.length} locale packages, ${bundles} dictionaries, and ${messages} messages.`,
+)

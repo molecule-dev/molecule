@@ -1,0 +1,282 @@
+"""Article CRUD with publication visibility, author ownership, and ordered tags."""
+
+import json
+from datetime import UTC, datetime, timedelta
+from typing import Annotated, Literal
+
+from fastapi import APIRouter, Request, Response
+from pydantic import BaseModel, Field, StringConstraints, field_validator
+
+from molecule_api.database import DataStore, Row
+from molecule_api.http import ApiError, json_response
+from molecule_api.resources.article_store import ArticleStore
+from molecule_api.session import Sessions, resource_id
+from molecule_api.slug import unique_slug
+
+_RESERVED_SLUGS = {"feed", "tags"}
+Title = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)
+]
+Body = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200000)
+]
+Tag = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=50)
+]
+
+
+class ArticleUpdate(BaseModel):
+    """Fields allowed in an article update."""
+
+    title: Title | None = None
+    description: str | None = Field(default=None, max_length=1000)
+    body: Body | None = None
+    tagList: list[Tag] | None = Field(default=None, max_length=20)
+    status: Literal["draft", "published"] | None = None
+    preserveSlug: bool = False
+    metadata: dict | None = None
+
+    @field_validator("metadata")
+    @classmethod
+    def limit_metadata(cls, value: dict | None) -> dict | None:
+        """Limit serialized metadata to the upstream size budget."""
+        if (
+            value is not None
+            and len(json.dumps(value, ensure_ascii=False, separators=(",", ":")))
+            > 16384
+        ):
+            raise ValueError("metadata must be at most 16 KB serialized")
+        return value
+
+
+class ArticleCreate(ArticleUpdate):
+    """Inputs for creating an article."""
+
+    title: Title
+    body: Body
+
+
+def _wire(row: Row, author: Row | None = None) -> Row:
+    result = {
+        **row,
+        "tagList": json.loads(row["tagList"]),
+        "favoritesCount": 0,
+        "favorited": False,
+    }
+    result["publishedAt"] = (
+        (row["publishedAt"] or row["createdAt"])
+        if row["status"] == "published"
+        else None
+    )
+    metadata = json.loads(row["metadata"])
+    if metadata:
+        result["metadata"] = metadata
+    else:
+        result.pop("metadata", None)
+    if author is not None:
+        result["author"] = {
+            key: author.get(key) for key in ("id", "username", "name", "avatar", "bio")
+        }
+    return result
+
+
+def _article_error(status: int, code: str, message: str) -> ApiError:
+    return ApiError(status, f"article.error.{code}", message)
+
+
+def _int(value: str | None, fallback: int, minimum: int, maximum: int) -> int:
+    try:
+        return min(maximum, max(minimum, int(value))) if value is not None else fallback
+    except ValueError:
+        return fallback
+
+
+class ArticleRoutes:
+    """Mount the article endpoints through an injected database and session service."""
+
+    def __init__(
+        self, store: DataStore, sessions: Sessions, *, author_profiles: bool
+    ) -> None:
+        self.store = store
+        self.articles = ArticleStore(store)
+        self.sessions = sessions
+        self.author_profiles = author_profiles
+        self._last_created = datetime.min.replace(tzinfo=UTC)
+
+    def router(self) -> APIRouter:
+        """Expose the standalone article routes in their upstream order."""
+        router = APIRouter()
+        router.add_api_route(
+            "/articles", self.create, methods=["POST"], status_code=201
+        )
+        router.add_api_route("/articles", self.list, methods=["GET"])
+        router.add_api_route("/articles/tags", self.tags, methods=["GET"])
+        router.add_api_route("/articles/{slug}", self.read, methods=["GET"])
+        router.add_api_route("/articles/{slug}", self.update, methods=["PUT"])
+        router.add_api_route(
+            "/articles/{slug}", self.delete, methods=["DELETE"], status_code=204
+        )
+        return router
+
+    async def _viewer(self, request: Request) -> str | None:
+        try:
+            return (await self.sessions.authenticate(request)).user_id
+        except ApiError as error:
+            if error.status == 401:
+                return None
+            raise
+
+    async def _profile(self, row: Row) -> Row:
+        author = (
+            await self.store.find_one("users", id=row["authorId"])
+            if self.author_profiles
+            else None
+        )
+        return _wire(row, author)
+
+    async def _slug(self, title: str, *, exclude_id: str | None = None) -> str:
+        async def taken(candidate: str) -> bool:
+            if candidate in _RESERVED_SLUGS:
+                return True
+            row = await self.store.find_one("articles", slug=candidate)
+            return row is not None and row["id"] != exclude_id
+
+        return await unique_slug(title, taken, fallback="article")
+
+    def _time(self, previous: datetime | str | None = None) -> datetime:
+        now = datetime.now(UTC)
+        prior = (
+            datetime.fromisoformat(previous) if isinstance(previous, str) else previous
+        )
+        floor = max(self._last_created, prior) if prior else self._last_created
+        self._last_created = max(now, floor + timedelta(milliseconds=1))
+        return self._last_created
+
+    async def create(self, request: Request, body: ArticleCreate) -> Response:
+        """Create a post and persist its tags in the same transaction."""
+        session = await self.sessions.authenticate(request)
+        tags = list(dict.fromkeys(body.tagList or []))
+        status = body.status or "published"
+        now = self._time()
+        async with self.store.transaction():
+            slug = await self._slug(body.title)
+            row = await self.store.create(
+                "articles",
+                {
+                    "slug": slug,
+                    "title": body.title,
+                    "description": body.description or "",
+                    "body": body.body,
+                    "tagList": json.dumps(tags),
+                    "authorId": session.user_id,
+                    "status": status,
+                    "publishedAt": now if status == "published" else None,
+                    "metadata": json.dumps(body.metadata or {}),
+                    "createdAt": now,
+                    "updatedAt": now,
+                },
+            )
+            await self.articles.replace_tags(row["id"], tags)
+        return json_response(await self._profile(row), 201)
+
+    async def list(self, request: Request) -> Response:
+        """List public or author-owned drafts with pagination and filters."""
+        viewer = await self._viewer(request)
+        params = request.query_params
+        limit = _int(params.get("limit"), 20, 1, 100)
+        offset = _int(params.get("offset"), 0, 0, 2**31 - 1)
+        author = params.get("authorId") or params.get("author")
+        requested = params.get("status", "published")
+        if requested not in {"draft", "published", "all"}:
+            raise _article_error(400, "validationFailed", "Invalid publication status.")
+        status = "published"
+        if (author and resource_id(author) is None) or (
+            requested == "draft" and (not viewer or author not in (None, viewer))
+        ):
+            return json_response(
+                {"data": [], "total": 0, "limit": limit, "offset": offset}
+            )
+        if requested == "draft":
+            status, author = "draft", viewer
+        elif requested == "all" and viewer and author in (None, viewer):
+            status, author = None, viewer
+        rows, total = await self.articles.page(
+            status=status,
+            author=author,
+            tag=params.get("tag"),
+            search=params.get("q"),
+            limit=limit,
+            offset=offset,
+        )
+        return json_response(
+            {
+                "data": [await self._profile(row) for row in rows],
+                "total": total,
+                "limit": limit,
+                "offset": offset,
+            }
+        )
+
+    async def tags(self, request: Request) -> Response:
+        """List the tags on published articles."""
+        limit = request.query_params.get("limit")
+        return json_response(
+            await self.articles.tags(_int(limit, 20, 1, 100) if limit else None)
+        )
+
+    async def _row(self, slug: str, viewer: str | None, *, owner: bool = False) -> Row:
+        row = await self.store.find_one("articles", slug=slug)
+        if row is None or (row["status"] == "draft" and row["authorId"] != viewer):
+            raise _article_error(404, "notFound", "Article not found.")
+        if owner and row["authorId"] != viewer:
+            raise _article_error(
+                403, "forbidden", "Only the author may change this article."
+            )
+        return row
+
+    async def read(self, request: Request, slug: str) -> Response:
+        """Read a published article or the caller's own draft."""
+        return json_response(
+            await self._profile(await self._row(slug, await self._viewer(request)))
+        )
+
+    async def update(
+        self, request: Request, slug: str, body: ArticleUpdate
+    ) -> Response:
+        """Update an owned article's content, publication state and tags."""
+        session = await self.sessions.authenticate(request)
+        async with self.store.transaction():
+            row = await self._row(slug, session.user_id, owner=True)
+            now = self._time(row["updatedAt"])
+            changes = body.model_dump(
+                include={"title", "body", "description", "status"}, exclude_none=True
+            )
+            changes["updatedAt"] = now
+            if (
+                body.title is not None
+                and body.title != row["title"]
+                and not body.preserveSlug
+            ):
+                changes["slug"] = await self._slug(body.title, exclude_id=row["id"])
+            if body.status is not None and body.status != row["status"]:
+                changes["publishedAt"] = now if body.status == "published" else None
+            if body.metadata is not None:
+                changes["metadata"] = json.dumps(body.metadata)
+            if body.tagList is not None:
+                tags = list(dict.fromkeys(body.tagList))
+                changes["tagList"] = json.dumps(tags)
+                await self.articles.replace_tags(row["id"], tags)
+            updated = await self.store.update(
+                "articles", changes, id=row["id"], authorId=session.user_id
+            )
+            if updated is None:
+                raise _article_error(404, "notFound", "Article not found.")
+        return json_response(await self._profile(updated))
+
+    async def delete(self, request: Request, slug: str) -> Response:
+        """Delete an owned article and its dependent tag rows."""
+        session = await self.sessions.authenticate(request)
+        async with self.store.transaction():
+            row = await self._row(slug, session.user_id, owner=True)
+            await self.store.delete("articles", id=row["id"], authorId=session.user_id)
+        return Response(status_code=204)

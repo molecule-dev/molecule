@@ -54,20 +54,50 @@ class JsonHttpClient:
 
     async def get(self, path: str, query: Mapping[str, str] = MappingProxyType({})):
         """Fetch JSON from a path on the configured service."""
+        _, payload = await self._request("GET", path, query)
+        return payload
+
+    async def post(
+        self, path: str, body: Mapping[str, object], headers: Mapping[str, str]
+    ):
+        """Send a JSON payload and return its response status and body."""
+        return await self._request("POST", path, {}, body, headers)
+
+    async def _request(
+        self,
+        method: str,
+        path: str,
+        query: Mapping[str, str],
+        body: Mapping[str, object] | None = None,
+        headers: Mapping[str, str] = MappingProxyType({}),
+    ):
         try:
             return await asyncio.wait_for(
-                asyncio.to_thread(self._get, path, query), self._timeout
+                asyncio.to_thread(self._send, method, path, query, body, headers),
+                self._timeout,
             )
         except TimeoutError:
             raise VendorError("UPSTREAM_ERROR", "Vendor request timed out.") from None
 
-    def _get(self, path: str, query: Mapping[str, str]):
+    def _send(
+        self,
+        method: str,
+        path: str,
+        query: Mapping[str, str],
+        body: Mapping[str, object] | None,
+        headers: Mapping[str, str],
+    ):
         url = f"{self._base_url}/{path.lstrip('/')}"
         if query:
             url += f"?{urlencode(query)}"
-        request = Request(url, headers={"Accept": "application/json"})
+        data = json.dumps(body).encode() if body is not None else None
+        outgoing = {"Accept": "application/json", **headers}
+        if data is not None:
+            outgoing["Content-Type"] = "application/json"
+        request = Request(url, data=data, headers=outgoing, method=method)
         try:
             with self._transport.open(request, timeout=self._timeout) as response:
+                status = response.status
                 content = response.read(self._max_bytes + 1)
         except HTTPError as error:
             status = error.code
@@ -86,7 +116,7 @@ class JsonHttpClient:
                 "UPSTREAM_ERROR", "Vendor JSON response exceeded the size limit."
             )
         try:
-            return json.loads(content)
+            return status, json.loads(content) if content or method == "GET" else None
         except (UnicodeError, ValueError):
             raise VendorError(
                 "UPSTREAM_ERROR", "Vendor returned invalid JSON."

@@ -15,6 +15,7 @@ from molecule_api.bond import BondRegistry
 from molecule_api.database import Database, DataStore
 from molecule_api.emails import EmailTransport
 from molecule_api.http import ApiError, json_response
+from molecule_api.resources.articles import ArticleRoutes
 from molecule_api.resources.devices import DeviceRoutes
 from molecule_api.resources.password_reset import UserPasswordReset
 from molecule_api.resources.two_factor import UserTwoFactor
@@ -26,6 +27,7 @@ from molecule_api.two_factor import TwoFactorProvider
 logger = logging.getLogger(__name__)
 USER = "@molecule/api-resource-user"
 DEVICE = "@molecule/api-resource-device"
+ARTICLE = "@molecule/api-resource-article"
 
 
 def create_app(
@@ -43,15 +45,17 @@ def create_app(
     database = bonds.require("database", as_type=Database)
     store = DataStore(database)
     selected = set(resources)
-    unknown = selected - {USER, DEVICE}
+    unknown = selected - {USER, DEVICE, ARTICLE}
     if unknown:
         raise ValueError(f"Unsupported Python resources: {', '.join(sorted(unknown))}")
 
     schemas = []
-    if selected & {USER, DEVICE}:
+    if selected:
         schemas.append("devices.sql")
     if USER in selected:
         schemas.extend(("users.sql", "usersSecrets.sql"))
+    if ARTICLE in selected:
+        schemas.append("articles.sql")
 
     @asynccontextmanager
     async def lifespan(_: FastAPI):
@@ -159,6 +163,13 @@ def create_app(
             )
         if DEVICE in selected:
             app.include_router(DeviceRoutes(store, sessions).router(), prefix="/api")
+        if ARTICLE in selected:
+            app.include_router(
+                ArticleRoutes(
+                    store, sessions, author_profiles=USER in selected
+                ).router(),
+                prefix="/api",
+            )
     return app
 
 
