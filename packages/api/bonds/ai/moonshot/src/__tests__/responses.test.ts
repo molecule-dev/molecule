@@ -29,7 +29,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ChatEvent, ChatParams } from '@molecule/api-ai'
 
 import { createProvider } from '../provider.js'
-import { parseResponsesNonStreaming } from '../responses.js'
+import { formatResponsesInput, parseResponsesNonStreaming } from '../responses.js'
 
 function jsonResponse(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), {
@@ -213,6 +213,74 @@ describe('Responses request shape', () => {
     expect(body).not.toHaveProperty('reasoning_effort')
     // Temperature: kimi-k3 models fix it upstream (catalog rejectsTemperature).
     expect(body).not.toHaveProperty('temperature')
+  })
+
+  describe('system-role input delivery', () => {
+    it('delivers a system-role message as a system input item in place when no system parameter is given', async () => {
+      await run({
+        stream: false,
+        messages: [
+          { role: 'system', content: 'Answer with one word.' },
+          { role: 'user', content: 'hello' },
+        ],
+        serverTools: [SEARCH_TOOL_MARKER],
+      })
+      const body = sentBody()
+      expect(body.instructions).toBeUndefined()
+      expect(body.input).toEqual([
+        { role: 'system', content: 'Answer with one word.' },
+        { role: 'user', content: 'hello' },
+      ])
+    })
+
+    it('sends the system parameter as instructions and the system-role message in its place in input', async () => {
+      await run({
+        stream: false,
+        system: 'Be brief.',
+        messages: [
+          { role: 'user', content: 'pick a color' },
+          { role: 'system', content: 'Answer only in French.' },
+          { role: 'user', content: 'hello' },
+        ],
+        serverTools: [SEARCH_TOOL_MARKER],
+      })
+      const body = sentBody()
+      expect(body.instructions).toBe('Be brief.')
+      expect(body.input).toEqual([
+        { role: 'user', content: 'pick a color' },
+        { role: 'system', content: 'Answer only in French.' },
+        { role: 'user', content: 'hello' },
+      ])
+    })
+
+    it('delivers a system-role message carrying content blocks (text + attachment placeholder) in place', () => {
+      const input = formatResponsesInput(
+        [
+          {
+            role: 'system',
+            content: [
+              { type: 'text', text: 'Rules apply.' },
+              { type: 'document', mediaType: 'application/pdf', data: 'x' },
+            ],
+          },
+          { role: 'user', content: 'hello' },
+        ],
+        'kimi-k3.1-pro',
+      )
+      expect(input).toEqual([
+        {
+          role: 'system',
+          content: [
+            { type: 'input_text', text: 'Rules apply.' },
+            {
+              type: 'input_text',
+              text: '[Document attachment (application/pdf) — not supported by this provider]',
+            },
+          ],
+        },
+        { role: 'user', content: 'hello' },
+      ])
+    })
   })
 
   it('omits tool_choice entirely even when the caller forces one (both forms 400 live)', async () => {

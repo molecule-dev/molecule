@@ -586,4 +586,57 @@ describe('Moonshot live API — Responses path (server-side web search)', () => 
     }
     expect(urls[0]).toBe('https://api.moonshot.ai/v1/chat/completions')
   })
+
+  it('m1. a system-role message in `messages` is delivered on the chat-completions path', async () => {
+    // Before the fix the adapter dropped this message silently and the model
+    // answered the question — proof the instruction never reached it.
+    const provider = createProvider({ apiKey })
+    const { events } = await timedCollect(
+      'm1 system-role message (chat completions)',
+      provider.chat({
+        model: MODEL,
+        messages: [
+          {
+            role: 'system',
+            content:
+              'You are a test assistant. Whatever the user says, answer with exactly the single word PINEAPPLE and nothing else.',
+          },
+          { role: 'user', content: 'What is the capital of France?' },
+        ],
+        stream: true,
+        maxTokens: 256,
+        thinking: LOW_THINKING,
+      }),
+    )
+    expect(errorsOf(events)).toEqual([])
+    const reply = textOf(events)
+    expect(reply.toUpperCase()).toContain('PINEAPPLE')
+    console.info(`[moonshot-live] m1 reply: ${JSON.stringify(reply)}`)
+  })
+
+  it('m2. a system-role message in `messages` is delivered on the Responses path (web search tool routes it there)', async () => {
+    const provider = createProvider({ apiKey })
+    const { events } = await timedCollect(
+      'm2 system-role message (responses)',
+      provider.chat({
+        model: MODEL,
+        messages: [
+          {
+            role: 'system',
+            content:
+              'You are a test assistant. Whatever the user says, answer with exactly the single word PINEAPPLE and nothing else.',
+          },
+          { role: 'user', content: 'What is the capital of France?' },
+        ],
+        serverTools: SEARCH_SERVER_TOOL,
+        stream: true,
+        maxTokens: 512,
+        thinking: LOW_THINKING,
+      }),
+    )
+    expect(errorsOf(events)).toEqual([])
+    const reply = textOf(events)
+    expect(reply.toUpperCase()).toContain('PINEAPPLE')
+    console.info(`[moonshot-live] m2 reply: ${JSON.stringify(reply)}`)
+  })
 })
