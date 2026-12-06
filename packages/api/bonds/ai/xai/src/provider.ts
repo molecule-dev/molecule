@@ -1,7 +1,10 @@
 /**
  * xAI Grok implementation of AIProvider.
  *
- * Uses the xAI API (OpenAI-compatible) for streaming chat completions with tool use.
+ * Calls xAI's Responses API (`/v1/responses`, see `responses.ts`) when the
+ * request carries server tools (e.g. web search — served ONLY there) and the
+ * base URL is xAI's own host, and `/v1/chat/completions` for everything else
+ * (xAI's OpenAI-compatible endpoint, plus any compatible proxy base URL).
  *
  * @module
  */
@@ -24,7 +27,57 @@ import { t } from '@molecule/api-i18n'
 
 const logger = getLogger()
 
+import {
+  buildResponsesBody,
+  parseResponsesNonStreaming,
+  parseResponsesStream,
+} from './responses.js'
 import type { XaiConfig } from './types.js'
+
+/** xAI's own API host — the only one assumed to serve `/v1/responses`. */
+const XAI_API_HOST = 'api.x.ai'
+
+/** The URL's normalized hostname, without a port or a trailing DNS root dot. */
+function normalizedHostname(baseUrl: string): string | undefined {
+  try {
+    return new URL(baseUrl).hostname.replace(/\.$/, '')
+  } catch (_error) {
+    return undefined
+  }
+}
+
+/** Whether a base URL addresses xAI's own API rather than a compatible service. */
+function isXaiEndpoint(baseUrl: string): boolean {
+  return normalizedHostname(baseUrl) === XAI_API_HOST
+}
+
+/**
+ * Decide whether a request takes the Responses transport.
+ *
+ * The request goes to `{baseUrl}/v1/responses` ONLY when BOTH hold:
+ *
+ * 1. it carries server tools (`params.serverTools` with at least one entry),
+ *    and
+ * 2. the base URL is xAI's official API host (`api.x.ai`).
+ *
+ * Web search exists ONLY on the Responses API — chat completions rejects every
+ * server-tool marker with the vendor's own 4xx (verified live 2026-12-06), so
+ * a marker on the official host is routed there rather than known to fail. A
+ * compatible proxy base URL makes no such guarantee: this bond only assumes
+ * `/v1/responses` exists on xAI's own host, so a server tool on any other host
+ * CANNOT be served — the caller's request stays on chat completions and the
+ * server tools are dropped with one `logger.warn` (the same rule the openai
+ * bond applies on custom hosts), instead of forwarding a request documented to
+ * be rejected. Every request WITHOUT server tools keeps the chat-completions
+ * path unchanged, whatever the host.
+ *
+ * @param params - The caller's chat parameters.
+ * @param baseUrl - The configured base URL.
+ * @returns Whether to use the Responses transport.
+ */
+function useResponsesPath(params: ChatParams, baseUrl: string): boolean {
+  return (params.serverTools?.length ?? 0) > 0 && isXaiEndpoint(baseUrl)
+}
 
 /**
  * The call as the wire saw it, so a reply can be checked against the request
@@ -126,9 +179,11 @@ function parseUpstreamError(text: string): { type?: string; message?: string } |
 }
 
 /**
- * xAI Grok AI provider that implements the `AIProvider` interface
- * using xAI's OpenAI-compatible Chat Completions API with support
- * for streaming, tool use, and reasoning.
+ * xAI Grok AI provider that implements the `AIProvider` interface: xAI's
+ * Responses API (`/v1/responses`) for server-tool requests on xAI's own host
+ * (web search lives only there — see `useResponsesPath` and `responses.ts`),
+ * and the OpenAI-compatible Chat Completions API for everything else, with
+ * support for streaming, tool use, and reasoning.
  */
 class XaiAIProvider implements AIProvider {
   readonly name = 'xai'
@@ -165,63 +220,33 @@ class XaiAIProvider implements AIProvider {
   async *chat(params: ChatParams): AsyncIterable<ChatEvent> {
     const model = params.model ?? this.defaultModel
     const maxTokens = params.maxTokens ?? this.maxTokens
+    const useStream = params.stream !== false
+    const isResponses = useResponsesPath(params, this.baseUrl)
 
-    const messages = this.formatMessages(params.messages, params.system)
-
-    const body: Record<string, unknown> = {
-      // Abuse attribution (see ChatParams.endUserId): OpenAI-compatible APIs
-      // scope enforcement by `user`, so an abusive tenant can be actioned
-      // individually instead of the org key that serves everyone. The value is
-      // the caller's opaque hash — never derived or logged here.
-      ...(params.endUserId ? { user: params.endUserId } : {}),
-      model,
-      max_completion_tokens: maxTokens,
-      messages,
-      stream: params.stream !== false,
-      ...(params.stream !== false ? { stream_options: { include_usage: true } } : {}),
+    // A server tool on a host other than xAI's own API cannot be served (see
+    // useResponsesPath): keep the chat-completions request and drop the tools
+    // with one warning instead of forwarding a request the vendor documents to
+    // reject with its own 4xx.
+    let effectiveParams = params
+    if (!isResponses && (params.serverTools?.length ?? 0) > 0) {
+      const { serverTools: _dropped, ...rest } = params
+      effectiveParams = rest
+      logger.warn(
+        'xAI server tools dropped: web search is only served on api.x.ai and this base URL is not xAI’s own host',
+        { baseUrl: this.baseUrl, droppedTools: params.serverTools?.map((tool) => tool.type) },
+      )
     }
 
-    // Tools: merge custom tools (function format) and server tools
-    const functions = params.tools?.length ? this.formatTools(params.tools) : []
-    // Server-side tools go in `tools` as `{ type, ...vendorSpecificFields }`:
-    // the caller-facing marker's `name` (an @molecule/api-ai field, not an xAI
-    // one) is stripped exactly the way the openai Responses path strips it, and
-    // any extra fields on the marker pass through. NOTE (verified live
-    // 2026-12-06): chat completions accepts only `function` and `live_search`
-    // tool types — a `web_search` entry is answered with 422 "Failed to
-    // deserialize the JSON body into the target type: tools[0].type: unknown
-    // variant `web_search`, expected `function` or `live_search`", and the
-    // retired `live_search` shape (with its required `sources`) is answered
-    // with 410 "Live search is deprecated. Please switch to the Agent Tools
-    // API" — web search moved to the Responses API (`/v1/responses`, tools
-    // `[{ "type": "web_search" }]`). The marker still forwards verbatim, so a
-    // requested search fails with the vendor's own documented sentence instead
-    // of being silently dropped; surfacing search on xAI means speaking that
-    // second endpoint, not renaming this field.
-    const serverTools = (params.serverTools ?? []).map(({ name: _name, ...config }) => config)
-    const allTools = [...functions, ...serverTools]
-    if (allTools.length > 0) {
-      body.tools = allTools
-      if (params.toolChoice === 'required') {
-        body.tool_choice = 'required'
-      } else if (typeof params.toolChoice === 'object' && params.toolChoice?.type === 'tool') {
-        body.tool_choice = { type: 'function', function: { name: params.toolChoice.name } }
-      }
-    }
-
-    if (params.thinking) {
-      // Prefer the caller-resolved native value (from the model catalog, e.g.
-      // low | medium | high | xhigh on grok-4.7); fall back to the budget threshold.
-      body.reasoning_effort = params.thinking.effort ?? budgetToEffort(params.thinking.budgetTokens)
-    } else if (params.temperature !== undefined) {
-      body.temperature = params.temperature
-    }
+    const body = isResponses
+      ? buildResponsesBody(params, model, maxTokens, useStream)
+      : this.buildChatCompletionsBody(effectiveParams, model, maxTokens, useStream)
+    const path = isResponses ? '/v1/responses' : '/v1/chat/completions'
 
     // Per-call correlation (see ChatParams.requestId): a header rather than the
     // body's `user`, which is the stable per-account abuse-attribution value.
     const requestId = params.requestId ?? randomUUID()
     const call: XaiCallContext = {
-      meta: { requestId, endpoint: `${this.baseUrl}/v1/chat/completions` },
+      meta: { requestId, endpoint: `${this.baseUrl}${path}` },
       endUserId: params.endUserId,
     }
 
@@ -235,8 +260,11 @@ class XaiAIProvider implements AIProvider {
     const signal = params.signal ?? AbortSignal.timeout(DEFAULT_TIMEOUT_MS)
 
     // The response's combined server-side tool count is only metered when the
-    // caller actually asked for a server tool.
-    const hasServerTools = (params.serverTools?.length ?? 0) > 0
+    // request actually carried a server tool. On this bond a server tool rides
+    // the Responses transport only, where metering comes from the vendor's
+    // per-tool usage report; the chat-completions path receives the stripped
+    // params above (no tools), so there is nothing to meter.
+    const hasServerTools = (effectiveParams.serverTools?.length ?? 0) > 0
 
     // Retry with exponential backoff for rate limits (429) and overloaded (503)
     const MAX_RETRIES = 3
@@ -245,7 +273,7 @@ class XaiAIProvider implements AIProvider {
     for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
       rejectedBody = undefined
       try {
-        response = await fetch(`${this.baseUrl}/v1/chat/completions`, {
+        response = await fetch(`${this.baseUrl}${path}`, {
           method: 'POST',
           headers,
           body: JSON.stringify(body),
@@ -453,7 +481,9 @@ class XaiAIProvider implements AIProvider {
         }
         return
       }
-      yield* this.parseNonStreamingResponse(data, hasServerTools)
+      yield* isResponses
+        ? parseResponsesNonStreaming(data, model)
+        : this.parseNonStreamingResponse(data, hasServerTools)
       return
     }
 
@@ -473,7 +503,9 @@ class XaiAIProvider implements AIProvider {
     // abort is the one exception: it is the caller's act, and rethrowing its
     // reason is what every abort-aware consumer expects.
     try {
-      yield* this.parseStreamingResponse(response!, call, params.signal, hasServerTools)
+      yield* isResponses
+        ? parseResponsesStream(response!, model, call.meta, params.endUserId)
+        : this.parseStreamingResponse(response!, call, params.signal, hasServerTools)
     } catch (error) {
       if (params.signal?.aborted) throw error
       logger.error('xAI stream body died mid-response', { error })
@@ -483,6 +515,66 @@ class XaiAIProvider implements AIProvider {
         errorKey: 'ai.error.apiError',
       }
     }
+  }
+
+  /**
+   * Build the request body for `POST /v1/chat/completions`.
+   *
+   * This endpoint takes NO server tools: xAI's chat completions rejects every
+   * server-tool marker type with its own 4xx (verified live 2026-12-06 —
+   * `web_search` -> 422 "unknown variant `web_search`, expected `function` or
+   * `live_search`"; the retired `live_search` shape -> 410 "Live search is
+   * deprecated. Please switch to the Agent Tools API"). Server tools ride the
+   * Responses transport only (see `useResponsesPath` and `responses.ts`), so
+   * this builder maps function tools only — a marker can never reach the wire
+   * here, not even on a compatible proxy that might tolerate one.
+   *
+   * @param params - The caller's chat parameters (server tools already stripped).
+   * @param model - The resolved model id.
+   * @param maxTokens - The resolved output-token limit.
+   * @param useStream - Whether to request an SSE stream.
+   * @returns The JSON request body.
+   */
+  private buildChatCompletionsBody(
+    params: ChatParams,
+    model: string,
+    maxTokens: number,
+    useStream: boolean,
+  ): Record<string, unknown> {
+    const messages = this.formatMessages(params.messages, params.system)
+
+    const body: Record<string, unknown> = {
+      // Abuse attribution (see ChatParams.endUserId): OpenAI-compatible APIs
+      // scope enforcement by `user`, so an abusive tenant can be actioned
+      // individually instead of the org key that serves everyone. The value is
+      // the caller's opaque hash — never derived or logged here.
+      ...(params.endUserId ? { user: params.endUserId } : {}),
+      model,
+      max_completion_tokens: maxTokens,
+      messages,
+      stream: useStream,
+      ...(useStream ? { stream_options: { include_usage: true } } : {}),
+    }
+
+    const functions = params.tools?.length ? this.formatTools(params.tools) : []
+    if (functions.length > 0) {
+      body.tools = functions
+      if (params.toolChoice === 'required') {
+        body.tool_choice = 'required'
+      } else if (typeof params.toolChoice === 'object' && params.toolChoice?.type === 'tool') {
+        body.tool_choice = { type: 'function', function: { name: params.toolChoice.name } }
+      }
+    }
+
+    if (params.thinking) {
+      // Prefer the caller-resolved native value (from the model catalog, e.g.
+      // low | medium | high | xhigh on grok-4.7); fall back to the budget threshold.
+      body.reasoning_effort = params.thinking.effort ?? budgetToEffort(params.thinking.budgetTokens)
+    } else if (params.temperature !== undefined) {
+      body.temperature = params.temperature
+    }
+
+    return body
   }
 
   /**

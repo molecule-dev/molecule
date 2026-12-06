@@ -326,18 +326,13 @@ describe('xAI live integration (real API)', () => {
     await new Promise((resolve) => setTimeout(resolve, 100))
   })
 
-  it('records how a web_search marker with a function tool is answered (check h, with tool — record only)', async () => {
-    // OBSERVED (2026-12-06, see the diagnostic below): chat completions
-    // rejects the `web_search` tool type outright (422, "unknown variant
-    // `web_search`, expected `function` or `live_search`") and the retired
-    // `live_search` shape with 410 ("Live search is deprecated. Please switch
-    // to the Agent Tools API") — the vendor's search now lives on the Responses
-    // API (/v1/responses), which this bond does not speak. The "no search"
-    // escalation path (stronger prompts x3) does not apply: the request is
-    // rejected, not answered without searching. This check records what the
-    // ADAPTER guarantees on that path: no throw, one sanitized error event,
-    // terminal stream.
-    const events = await timed('check h-with-tool round-trip', () =>
+  it('streams a function tool + web_search through /v1/responses with no error and a metered search (check h1)', async () => {
+    // Verified live 2026-12-06: the Responses endpoint serves web search next
+    // to function tools and streaming. The adapter must surface it: no error
+    // event, a `done`, and the vendor's own search count (its
+    // `usage.server_side_tool_usage_details.web_search_calls`) on
+    // `usage.webSearchRequests`.
+    const events = await timed('check h1 round-trip', () =>
       drain(
         provider.chat({
           model: MODEL,
@@ -351,31 +346,26 @@ describe('xAI live integration (real API)', () => {
           tools: [WEATHER_TOOL],
           serverTools: [{ type: 'web_search', name: 'web_search' }],
           stream: true,
-          maxTokens: 400,
+          maxTokens: 500,
           thinking: THINK_LOW,
         }),
       ),
     )
-    const error = events.find((event) => event.type === 'error')
+    expectNoError(events)
     const done = events.find((event) => event.type === 'done')
-    console.log(
-      `check h-with-tool events=[${events.map((event) => event.type).join(',')}] errorMessage=`,
-      error?.type === 'error' ? JSON.stringify(error.message) : undefined,
-    )
-    if (done?.type === 'done') console.log('check h-with-tool usage:', JSON.stringify(done.usage))
-    console.log(
-      'check h-with-tool: webSearchRequests=',
-      done?.type === 'done' ? done.usage.webSearchRequests : '(request was rejected)',
-    )
-    // The adapter contract on a rejected request: exactly one error event,
-    // no throw, terminal stream.
-    expect(events).toHaveLength(1)
-    expect(events[0]).toMatchObject({ type: 'error', errorKey: 'ai.error.apiError' })
+    expect(done).toBeDefined()
+    if (done?.type !== 'done') return
+    console.log('check h1 usage:', JSON.stringify(done.usage))
+    console.log('check h1 endpoint:', done.provider?.endpoint)
+    expect(done.provider?.endpoint).toBe('https://api.x.ai/v1/responses')
+    expect(done.usage.webSearchRequests).toBeGreaterThanOrEqual(1)
+    // A search starting mid-stream emits a usage snapshot so a cut turn still
+    // meters the billed search.
+    expect(events.some((event) => event.type === 'usage')).toBe(true)
   })
 
-  it('records how a bare web_search marker (no function tool) is answered (check h, no tool — record only)', async () => {
-    // Same vendor rejection as the with-tool shape; recorded for the report.
-    const events = await timed('check h-no-tool round-trip', () =>
+  it('answers a NON-streaming function tool + web_search request with usage and no error (check h2)', async () => {
+    const events = await timed('check h2 round-trip', () =>
       drain(
         provider.chat({
           model: MODEL,
@@ -386,6 +376,84 @@ describe('xAI live integration (real API)', () => {
                 'Today is December 6, 2026. Name one notable AI or technology news story from the past few days and the publication that reported it. One sentence.',
             },
           ],
+          tools: [WEATHER_TOOL],
+          serverTools: [{ type: 'web_search', name: 'web_search' }],
+          stream: false,
+          maxTokens: 500,
+          thinking: THINK_LOW,
+        }),
+      ),
+    )
+    expectNoError(events)
+    const done = events.find((event) => event.type === 'done')
+    expect(done).toBeDefined()
+    if (done?.type !== 'done') return
+    console.log('check h2 usage:', JSON.stringify(done.usage))
+    expect(done.usage.webSearchRequests).toBeGreaterThanOrEqual(1)
+  })
+
+  it('runs a two-turn tool conversation on the Responses path without a repeated-call loop (check h3)', async () => {
+    // Stateless statefulness: the whole conversation is replayed each turn as
+    // `input`. The prior tool call rides a `function_call` item (with its
+    // replay signature carrying the reasoning + search items that preceded it),
+    // the result a `function_call_output`. Verified live 2026-12-06: without
+    // the replayed items the model re-runs the search on the follow-up (an
+    // extra billed call); with them it does not, and no turn re-issues an
+    // identical tool call.
+    const NEWS_PROMPT =
+      'Two things, briefly: use the get_weather tool for Tokyo and report it, and name one notable AI news story from the past few days with the publication that reported it.'
+    const turn1 = await timed('check h3 turn 1', () =>
+      drain(
+        provider.chat({
+          model: MODEL,
+          messages: [{ role: 'user', content: NEWS_PROMPT }],
+          tools: [WEATHER_TOOL],
+          serverTools: [{ type: 'web_search', name: 'web_search' }],
+          stream: true,
+          maxTokens: 600,
+          thinking: THINK_LOW,
+        }),
+      ),
+    )
+    expectNoError(turn1)
+    const use = turn1.find((event) => event.type === 'tool_use')
+    expect(use?.type).toBe('tool_use')
+    if (use?.type !== 'tool_use') return
+    console.log('check h3 turn-1 tool call:', JSON.stringify({ id: use.id, name: use.name }))
+
+    const toolHistory = [
+      {
+        role: 'assistant' as const,
+        content: [
+          {
+            type: 'tool_use' as const,
+            id: use.id,
+            name: use.name,
+            input: use.input,
+            // The provider-opaque replay token (reasoning + search items).
+            ...(use.signature ? { signature: use.signature } : {}),
+          },
+        ],
+      },
+      {
+        role: 'user' as const,
+        content: [
+          {
+            type: 'tool_result' as const,
+            tool_use_id: use.id,
+            content: JSON.stringify({ temperature_c: 18, condition: 'Partly cloudy' }),
+          },
+        ],
+      },
+    ]
+
+    // Follow-up 1: the tool result, expecting a final answer that uses it.
+    const turn2 = await timed('check h3 turn 2', () =>
+      drain(
+        provider.chat({
+          model: MODEL,
+          messages: [{ role: 'user', content: NEWS_PROMPT }, ...toolHistory],
+          tools: [WEATHER_TOOL],
           serverTools: [{ type: 'web_search', name: 'web_search' }],
           stream: true,
           maxTokens: 400,
@@ -393,15 +461,105 @@ describe('xAI live integration (real API)', () => {
         }),
       ),
     )
-    const error = events.find((event) => event.type === 'error')
-    const done = events.find((event) => event.type === 'done')
-    console.log(
-      `check h-no-tool events=[${events.map((event) => event.type).join(',')}] errorMessage=`,
-      error?.type === 'error' ? JSON.stringify(error.message) : undefined,
+    expectNoError(turn2)
+    const finalText = textOf(turn2)
+    console.log('check h3 turn-2 text excerpt:', JSON.stringify(finalText.slice(0, 160)))
+    expect(finalText.length).toBeGreaterThan(0)
+    // No repeated identical tool call: the follow-up must not re-issue the
+    // same call the model already made.
+    for (const event of turn2) {
+      if (event.type === 'tool_use') expect(event.id).not.toBe(use.id)
+    }
+
+    // Follow-up 2: the final answer joins the history and a new question —
+    // still no error and still no identical re-call.
+    const turn2Use = turn2.find((event) => event.type === 'tool_use')
+    const turn3 = await timed('check h3 turn 3', () =>
+      drain(
+        provider.chat({
+          model: MODEL,
+          messages: [
+            { role: 'user', content: NEWS_PROMPT },
+            ...toolHistory,
+            ...(turn2Use?.type === 'tool_use'
+              ? [
+                  {
+                    role: 'assistant' as const,
+                    content: [
+                      {
+                        type: 'tool_use' as const,
+                        id: turn2Use.id,
+                        name: turn2Use.name,
+                        input: turn2Use.input,
+                        ...(turn2Use.signature ? { signature: turn2Use.signature } : {}),
+                      },
+                    ],
+                  },
+                  {
+                    role: 'user' as const,
+                    content: [
+                      {
+                        type: 'tool_result' as const,
+                        tool_use_id: turn2Use.id,
+                        content: JSON.stringify({ temperature_c: 12, condition: 'Light rain' }),
+                      },
+                    ],
+                  },
+                ]
+              : []),
+            { role: 'user', content: 'Now the same for Paris, one short line.' },
+          ],
+          tools: [WEATHER_TOOL],
+          serverTools: [{ type: 'web_search', name: 'web_search' }],
+          stream: true,
+          maxTokens: 400,
+          thinking: THINK_LOW,
+        }),
+      ),
     )
-    if (done?.type === 'done') console.log('check h-no-tool usage:', JSON.stringify(done.usage))
-    expect(events).toHaveLength(1)
-    expect(events[0]).toMatchObject({ type: 'error', errorKey: 'ai.error.apiError' })
+    expectNoError(turn3)
+    for (const event of turn3) {
+      if (event.type === 'tool_use') {
+        expect(event.id).not.toBe(use.id)
+        if (turn2Use?.type === 'tool_use') expect(event.id).not.toBe(turn2Use.id)
+      }
+    }
+    const turn3Done = turn3.find((event) => event.type === 'done')
+    if (turn3Done?.type === 'done') {
+      console.log('check h3 turn-3 usage:', JSON.stringify(turn3Done.usage))
+    }
+  })
+
+  it('still streams a request WITHOUT server tools through /v1/chat/completions (check h4)', async () => {
+    // The Responses path is reserved for server tools: everything else keeps
+    // the legacy chat-completions request, byte for byte. Assert the URL the
+    // adapter actually called (via a recording wrapper around real fetch).
+    const urls: string[] = []
+    const original = globalThis.fetch
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      urls.push(
+        typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url,
+      )
+      return original(input, init)
+    }) as typeof fetch
+    try {
+      const events = await timed('check h4 round-trip', () =>
+        drain(
+          provider.chat({
+            model: MODEL,
+            messages: [{ role: 'user', content: 'Reply with exactly one word: ready' }],
+            stream: true,
+            maxTokens: 64,
+            thinking: THINK_LOW,
+          }),
+        ),
+      )
+      expectNoError(events)
+      expect(urls).toHaveLength(1)
+      expect(urls[0]).toBe('https://api.x.ai/v1/chat/completions')
+    } finally {
+      globalThis.fetch = original
+    }
   })
 
   it('change-detector: chat completions still rejects the web_search marker (diagnostic)', async () => {
@@ -421,9 +579,12 @@ describe('xAI live integration (real API)', () => {
     //   no tool at all, news prompt
     //     -> 200, usage.num_sources_used: 0, no citations (no implicit search)
     // xAI serves web search only on the Responses API (/v1/responses, tools
-    // [{ "type": "web_search" }], automatic citations) — a different wire
-    // protocol than this bond implements. If this probe ever returns 200, the
-    // vendor re-enabled search on chat completions and the metering mapping
+    // [{ "type": "web_search" }]), which this bond now speaks for server-tool
+    // requests on the official host. These raw probes hit chat completions
+    // DIRECTLY (not through the adapter): the bond no longer forwards a marker
+    // to this endpoint at all — it routes those requests to /v1/responses. If
+    // this probe ever returns 200, the vendor re-enabled search on chat
+    // completions and the metering mapping
     // (usage.num_server_side_tools_used -> webSearchRequests) can be re-probed.
     const probe = async (tools: Array<Record<string, unknown>>): Promise<number> => {
       const response = await fetch('https://api.x.ai/v1/chat/completions', {

@@ -1647,8 +1647,13 @@ describe('chat() — unsupported attachment blocks become visible placeholders',
 })
 
 // ---------------------------------------------------------------------------
-// Server-side tools: a requested web search is a correct request and is
-// metered from the response's combined tool count.
+// Server-side tools: a server tool rides ONLY the Responses path on xAI's own
+// host — chat completions rejects every server-tool marker with the vendor's
+// own 4xx (verified live 2026-12-06: `web_search` -> 422 "unknown variant
+// `web_search`, expected `function` or `live_search`", the retired
+// `live_search` shape -> 410 "Live search is deprecated. Please switch to the
+// Agent Tools API"). The wire shapes, metering, and custom-host dropping of
+// the Responses transport are covered in responses.test.ts.
 // ---------------------------------------------------------------------------
 
 describe('chat() — server-side tools (web_search)', () => {
@@ -1669,93 +1674,18 @@ describe('chat() — server-side tools (web_search)', () => {
     return { events }
   }
 
-  const bodyTools = (): Array<Record<string, unknown>> =>
-    JSON.parse(
-      ((globalThis.fetch as ReturnType<typeof vi.fn>).mock.calls[0][1] as RequestInit)
-        .body as string,
-    ).tools
-
   function fetchMock(): ReturnType<typeof vi.fn> {
     return globalThis.fetch as ReturnType<typeof vi.fn>
   }
 
-  it('sends a requested web_search marker as { type: "web_search" } with no name', async () => {
+  it('routes a streaming request with a server tool on the official host to /v1/responses', async () => {
     const fetch = fetchMock()
     fetch.mockResolvedValue(sseResponse(['data: [DONE]']))
     await drain({ serverTools: [{ type: 'web_search', name: 'web_search' }] })
-    // xAI's docs put a bare type in `tools` ({"type": "web_search"} on
-    // grok-4.7, https://docs.grok.com/developers/cost-tracking); the marker's
-    // `name` is an @molecule/api-ai field, not an xAI one.
-    expect(bodyTools()).toEqual([{ type: 'web_search' }])
+    // Web search lives on /v1/responses only; chat completions never sees a
+    // server tool on the official host any more.
+    expect(fetch.mock.calls[0][0]).toBe('https://api.x.ai/v1/responses')
   })
-
-  it('keeps extra marker fields on the translated tool entry', async () => {
-    const fetch = fetchMock()
-    fetch.mockResolvedValue(sseResponse(['data: [DONE]']))
-    await drain({
-      serverTools: [{ type: 'web_search', name: 'web_search', exclude_domains: ['x.test'] }],
-    })
-    expect(bodyTools()).toEqual([{ type: 'web_search', exclude_domains: ['x.test'] }])
-  })
-
-  it.each([true, false])(
-    'reports num_server_side_tools_used as webSearchRequests when the request carried server tools (stream=%s)',
-    async (stream) => {
-      const fetch = fetchMock()
-      const usage = {
-        prompt_tokens: 5,
-        completion_tokens: 2,
-        num_server_side_tools_used: 2,
-      }
-      fetch.mockResolvedValue(
-        stream
-          ? sseResponse([
-              'data: ' + JSON.stringify({ choices: [{ delta: { content: 'hi' } }] }),
-              'data: ' + JSON.stringify({ choices: [], usage }),
-              'data: [DONE]',
-            ])
-          : jsonResponse(200, {
-              choices: [{ message: { content: 'hi' } }],
-              usage,
-            }),
-      )
-
-      const { events } = await drain({
-        stream,
-        serverTools: [{ type: 'web_search', name: 'web_search' }],
-      })
-
-      const done = events.at(-1) as { type: string; usage: Record<string, unknown> }
-      expect(done.type).toBe('done')
-      expect(done.usage).toMatchObject({ inputTokens: 5, outputTokens: 2, webSearchRequests: 2 })
-    },
-  )
-
-  it.each([true, false])(
-    'reports no webSearchRequests when the response carries no tool count (stream=%s)',
-    async (stream) => {
-      const fetch = fetchMock()
-      const usage = { prompt_tokens: 5, completion_tokens: 2 }
-      fetch.mockResolvedValue(
-        stream
-          ? sseResponse([
-              'data: ' + JSON.stringify({ choices: [{ delta: { content: 'hi' } }] }),
-              'data: ' + JSON.stringify({ choices: [], usage }),
-              'data: [DONE]',
-            ])
-          : jsonResponse(200, { choices: [{ message: { content: 'hi' } }], usage }),
-      )
-
-      const { events } = await drain({
-        stream,
-        serverTools: [{ type: 'web_search', name: 'web_search' }],
-      })
-
-      const done = events.at(-1) as { type: string; usage: Record<string, unknown> }
-      expect(done.type).toBe('done')
-      expect(done.usage).not.toHaveProperty('webSearchRequests')
-    },
-  )
 
   it.each([true, false])(
     'ignores a tool count on a request that asked for no server tool (stream=%s)',
