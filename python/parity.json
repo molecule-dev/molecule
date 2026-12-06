@@ -4870,7 +4870,19 @@
         "@molecule/api-locales-resource-api-key",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_api_keys.py",
+          "case": "hashing, masked metadata, scopes, expiry, revocation, use recording, and atomic active-key rotation on SQLite and PostgreSQL",
+          "mode": "local-live"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/resources/api_keys.py",
+        "python/src/molecule_api/resources/_secret_tokens.py",
+        "python/src/molecule_api/schemas/api_keys.sql"
+      ]
     },
     "@molecule/api-resource-article": {
       "group": "resources",

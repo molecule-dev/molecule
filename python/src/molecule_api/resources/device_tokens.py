@@ -1,20 +1,34 @@
 """Issue, verify, revoke, and rotate scoped device credentials."""
 
-import hmac
-import json
-import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from hashlib import sha256
 from secrets import token_urlsafe
 from uuid import uuid4
 
 from molecule_api.database import DataStore, Row
+from molecule_api.resources._secret_tokens import (
+    MASKED_TAIL_LENGTH,
+    PLAINTEXT_BYTES,
+    constant_time_equal,
+    hash_plaintext_token,
+    mask_token,
+    normalize_token_record,
+)
+
+__all__ = [
+    "DEFAULT_PREFIX",
+    "MASKED_TAIL_LENGTH",
+    "PLAINTEXT_BYTES",
+    "DeviceTokens",
+    "IssuedDeviceToken",
+    "constant_time_equal",
+    "generate_plaintext_token",
+    "hash_plaintext_token",
+    "mask_plaintext_token",
+]
 
 DEFAULT_PREFIX = "dvt_"
-PLAINTEXT_BYTES = 32
-MASKED_TAIL_LENGTH = 4
 _TABLE = "device_auth_tokens"
 
 
@@ -31,44 +45,9 @@ def generate_plaintext_token(prefix: str = DEFAULT_PREFIX) -> str:
     return prefix + token_urlsafe(PLAINTEXT_BYTES)
 
 
-def hash_plaintext_token(plaintext: str) -> str:
-    """Derive the SHA-256 digest that is stored in the database."""
-    return sha256(plaintext.encode()).hexdigest()
-
-
 def mask_plaintext_token(plaintext: str, prefix: str | None = None) -> str:
     """Return the prefix and final four characters for safe display."""
-    match = re.match(r"^([a-z]+(?:_[a-z]+)*_)", plaintext)
-    inferred = match[1] if match else DEFAULT_PREFIX
-    return (
-        (inferred if prefix is None else prefix) + "…" + plaintext[-MASKED_TAIL_LENGTH:]
-    )
-
-
-def constant_time_equal(left: str, right: str) -> bool:
-    """Compare values after padding both byte arrays to the same length."""
-    first, second = left.encode(), right.encode()
-    size = max(len(first), len(second))
-    equal = hmac.compare_digest(first.ljust(size, b"\x00"), second.ljust(size, b"\x00"))
-    return equal and len(first) == len(second)
-
-
-def _normalize(row: Row) -> Row:
-    record = dict(row)
-    scopes = record.get("scopes")
-    if isinstance(scopes, str):
-        try:
-            scopes = json.loads(scopes)
-        except ValueError:
-            # A corrupted permission list must grant no scopes.
-            scopes = []
-    record["scopes"] = (
-        [str(scope) for scope in scopes] if isinstance(scopes, list) else []
-    )
-    for key in ("created_at", "expires_at", "last_used_at", "revoked_at"):
-        if isinstance(record[key], str):
-            record[key] = datetime.fromisoformat(record[key])
-    return record
+    return mask_token(plaintext, prefix, DEFAULT_PREFIX)
 
 
 class DeviceTokens:
@@ -98,7 +77,7 @@ class DeviceTokens:
                 "expires_at": expires_at,
             },
         )
-        return IssuedDeviceToken(_normalize(record), plaintext)
+        return IssuedDeviceToken(normalize_token_record(record), plaintext)
 
     async def verify(self, plaintext: str) -> Row | None:
         """Return a matching live credential or no token."""
@@ -110,7 +89,7 @@ class DeviceTokens:
             or row["version"] != 1
         ):
             return None
-        record = _normalize(row)
+        record = normalize_token_record(row)
         if record["revoked_at"] is not None or (
             record["expires_at"] is not None
             and record["expires_at"] <= datetime.now(UTC)
@@ -140,7 +119,7 @@ class DeviceTokens:
             descending=True,
             limit=1000,
         )
-        return [_normalize(row) for row in rows]
+        return [normalize_token_record(row) for row in rows]
 
     async def rotate(self, token_id: str) -> IssuedDeviceToken:
         """Revoke the old credential and issue a replacement in one transaction."""
@@ -150,7 +129,7 @@ class DeviceTokens:
             )
             if previous is None:
                 raise LookupError("Active device auth token not found")
-            record = _normalize(previous)
+            record = normalize_token_record(previous)
             return await self.issue(
                 record["device_id"],
                 scopes=record["scopes"],

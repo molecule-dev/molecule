@@ -16,6 +16,7 @@ from molecule_api.database import Database, DataStore
 from molecule_api.emails import EmailTransport
 from molecule_api.http import ApiError, json_response
 from molecule_api.rate_limit import RateLimitProvider
+from molecule_api.resources.api_keys import ApiKeys
 from molecule_api.resources.articles import ArticleRoutes
 from molecule_api.resources.device_tokens import DeviceTokens
 from molecule_api.resources.devices import DeviceRoutes
@@ -31,6 +32,7 @@ USER = "@molecule/api-resource-user"
 DEVICE = "@molecule/api-resource-device"
 ARTICLE = "@molecule/api-resource-article"
 DEVICE_TOKEN = "@molecule/api-resource-device-auth-token"
+API_KEY = "@molecule/api-resource-api-key"
 
 
 def create_app(
@@ -48,7 +50,7 @@ def create_app(
     database = bonds.require("database", as_type=Database)
     store = DataStore(database)
     selected = set(resources)
-    unknown = selected - {USER, DEVICE, ARTICLE, DEVICE_TOKEN}
+    unknown = selected - {USER, DEVICE, ARTICLE, DEVICE_TOKEN, API_KEY}
     if unknown:
         raise ValueError(f"Unsupported Python resources: {', '.join(sorted(unknown))}")
 
@@ -62,6 +64,9 @@ def create_app(
     if DEVICE_TOKEN in selected:
         schemas.append("device_auth_tokens.sql")
         bonds.bond("device-auth-token", DeviceTokens(store))
+    if API_KEY in selected:
+        schemas.append("api_keys.sql")
+        bonds.bond("api-key", ApiKeys(store))
 
     @asynccontextmanager
     async def lifespan(_: FastAPI):
