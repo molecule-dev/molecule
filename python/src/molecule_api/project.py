@@ -9,6 +9,8 @@ from molecule_api.activity import Activity
 from molecule_api.bond import BondRegistry
 from molecule_api.bonds.credentials import BcryptPassword, JwtSessionTokens
 from molecule_api.bonds.email_capture import EmailCapture
+from molecule_api.cors import from_environment as cors_from_environment
+from molecule_api.cors import parse_origins
 from molecule_api.database import Database
 from molecule_api.server import ARTICLE, DEVICE, USER, create_app
 from molecule_api.session import AuthOptions
@@ -24,6 +26,7 @@ def from_environment(
     selected = tuple(resources)
     registry = BondRegistry()
     registry.bond("database", database)
+    registry.bond("cors", cors_from_environment())
     for role, provider in (providers or {}).items():
         registry.bond(role, provider)
     if isinstance(transport := registry.get("email"), EmailCapture):
@@ -52,9 +55,7 @@ def from_environment(
             allow_cookie_session=None
             if cookie_policy is None
             else cookie_policy == "1",
-            trusted_origins=tuple(
-                origin.strip() for origin in configured.split(",") if origin.strip()
-            ),
+            trusted_origins=parse_origins(configured),
         ),
         close_providers=tuple((providers or {}).values()),
         app_name=os.environ.get("APP_NAME", "App"),

@@ -1319,5 +1319,35 @@
         "mode": "contract"
       }
     ]
+  },
+  "@molecule/api-middleware-cors": {
+    "status": "partial",
+    "implementation": [
+      "python/src/molecule_api/cors.py",
+      "python/src/molecule_api/project.py",
+      "python/src/molecule_api/server.py"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_cors.py",
+        "case": "ASGI configuration, origin matching, credential headers, method filtering and preflight status",
+        "mode": "contract"
+      }
+    ]
+  },
+  "@molecule/api-middleware-cors-express": {
+    "status": "partial",
+    "implementation": [
+      "python/src/molecule_api/cors.py",
+      "python/src/molecule_api/project.py",
+      "python/src/molecule_api/server.py"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_cors.py",
+        "case": "configured origin normalization, mobile defaults, development loopback handling, and auth response headers via the native ASGI provider",
+        "mode": "contract"
+      }
+    ]
   }
 }

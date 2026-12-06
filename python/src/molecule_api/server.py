@@ -9,9 +9,9 @@ from inspect import isawaitable
 
 from fastapi import FastAPI, Request, Response
 from fastapi.exceptions import RequestValidationError
-from fastapi.middleware.cors import CORSMiddleware
 
 from molecule_api.bond import BondRegistry
+from molecule_api.cors import CorsOptions, MoleculeCORSMiddleware
 from molecule_api.database import Database, DataStore
 from molecule_api.emails import EmailTransport
 from molecule_api.http import ApiError, json_response
@@ -103,15 +103,13 @@ def create_app(
         response.headers["X-Content-Type-Options"] = "nosniff"
         return response
 
-    if auth.trusted_origins:
-        app.add_middleware(
-            CORSMiddleware,
-            allow_origins=list(auth.trusted_origins),
-            allow_credentials=True,
-            allow_methods=["*"],
-            allow_headers=["*"],
-            expose_headers=["Authorization"],
-        )
+    cors = bonds.get("cors")
+    if cors is None and auth.trusted_origins:
+        cors = CorsOptions(origins=auth.trusted_origins, methods=("*",))
+    if cors is not None:
+        if not isinstance(cors, CorsOptions):
+            raise TypeError("The cors bond must provide CorsOptions")
+        app.add_middleware(MoleculeCORSMiddleware, options=cors)
     request_logging = bonds.get("request-logging")
     if request_logging is not None:
         if not isinstance(request_logging, RequestLogOptions):
