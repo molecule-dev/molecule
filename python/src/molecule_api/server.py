@@ -18,12 +18,14 @@ from molecule_api.emails import EmailTransport
 from molecule_api.http import ApiError, json_response
 from molecule_api.rate_limit import RateLimitProvider
 from molecule_api.request_logging import RequestLoggingMiddleware, RequestLogOptions
+from molecule_api.resources.access import ResourceAccessPolicies
 from molecule_api.resources.api_keys import ApiKeys
-from molecule_api.resources.articles import ArticleRoutes
+from molecule_api.resources.articles import ARTICLE_RESOURCE_TYPE, ArticleRoutes
 from molecule_api.resources.device_tokens import DeviceTokens
 from molecule_api.resources.devices import DeviceRoutes
 from molecule_api.resources.follows import FollowRoutes, Follows
 from molecule_api.resources.password_reset import UserPasswordReset
+from molecule_api.resources.reactions import ReactionRoutes, Reactions
 from molecule_api.resources.two_factor import UserTwoFactor
 from molecule_api.resources.users import UserRoutes
 from molecule_api.security import PasswordProvider, TokenProvider
@@ -37,7 +39,8 @@ ARTICLE = "@molecule/api-resource-article"
 DEVICE_TOKEN = "@molecule/api-resource-device-auth-token"
 API_KEY = "@molecule/api-resource-api-key"
 FOLLOW = "@molecule/api-resource-follow"
-SESSION_RESOURCES = {USER, DEVICE, ARTICLE, FOLLOW}
+REACTION = "@molecule/api-resource-reaction"
+SESSION_RESOURCES = {USER, DEVICE, ARTICLE, FOLLOW, REACTION}
 
 
 def create_app(
@@ -68,6 +71,8 @@ def create_app(
         schemas.append("articles.sql")
     if FOLLOW in selected:
         schemas.append("follows.sql")
+    if REACTION in selected:
+        schemas.append("reactions.sql")
     if DEVICE_TOKEN in selected:
         schemas.append("device_auth_tokens.sql")
         bonds.bond("device-auth-token", DeviceTokens(store))
@@ -192,20 +197,35 @@ def create_app(
             )
         if DEVICE in selected:
             app.include_router(DeviceRoutes(store, sessions).router(), prefix="/api")
+        reactions = None
+        if REACTION in selected:
+            if not bonds.is_bonded("resource-access"):
+                bonds.bond("resource-access", ResourceAccessPolicies())
+            access = bonds.require("resource-access", as_type=ResourceAccessPolicies)
+            reactions = Reactions(store, access)
+            bonds.bond("reaction", reactions)
         if ARTICLE in selected:
-            app.include_router(
-                ArticleRoutes(
-                    store,
-                    sessions,
-                    author_profiles=USER in selected,
-                    follows=FOLLOW in selected,
-                ).router(),
-                prefix="/api",
+            articles = ArticleRoutes(
+                store,
+                sessions,
+                author_profiles=USER in selected,
+                follows=FOLLOW in selected,
+                reactions=reactions,
             )
+            if reactions is not None:
+                for resource_type in (ARTICLE_RESOURCE_TYPE, "articles"):
+                    reactions.policies.register(
+                        resource_type, articles.check_parent_access, replace=False
+                    )
+            app.include_router(articles.router(), prefix="/api")
         if FOLLOW in selected:
             follows = Follows(store)
             bonds.bond("follow", follows)
             app.include_router(FollowRoutes(follows, sessions).router(), prefix="/api")
+        if reactions is not None:
+            app.include_router(
+                ReactionRoutes(reactions, sessions).router(), prefix="/api"
+            )
     return app
 
 

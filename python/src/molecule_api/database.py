@@ -67,19 +67,24 @@ class DataStore:
         result = await self._find(table, filters, limit=1)
         return result.rows[0] if result.rows else None
 
+    async def find_one_for_update(self, table: str, **filters: object) -> Row | None:
+        """Lock a parent row until the surrounding transaction finishes."""
+        result = await self._find(table, filters, limit=1, for_update=True)
+        return result.rows[0] if result.rows else None
+
     async def find_many(
         self,
         table: str,
         *,
         order_by: str | None = None,
         descending: bool = False,
-        limit: int = 100,
+        limit: int | None = 100,
         offset: int = 0,
         before: Mapping[str, object] | None = None,
         after: Mapping[str, object] | None = None,
         **filters: object,
     ) -> list[Row]:
-        """List resources using bounded, parameterized pagination."""
+        """List resources with parameterized filters and optional pagination."""
         result = await self._find(
             table,
             filters,
@@ -97,12 +102,13 @@ class DataStore:
         table: str,
         filters: Mapping[str, object],
         *,
-        limit: int,
+        limit: int | None,
         offset: int = 0,
         order_by: str | None = None,
         descending: bool = False,
         before: Mapping[str, object] | None = None,
         after: Mapping[str, object] | None = None,
+        for_update: bool = False,
     ) -> QueryResult:
         where, values = self._where(filters)
         for operator, boundaries in (("<", before), (">", after)):
@@ -114,10 +120,16 @@ class DataStore:
             if order_by
             else ""
         )
-        pagination = f" LIMIT ${len(values) + 1} OFFSET ${len(values) + 2}"
+        pagination = ""
+        if limit is not None:
+            pagination = f" LIMIT ${len(values) + 1} OFFSET ${len(values) + 2}"
+            values = (*values, limit, offset)
+        elif offset:
+            raise ValueError("An offset requires a limit")
+        lock = " FOR UPDATE" if for_update else ""
         return await self.database.query(
-            f"SELECT * FROM {identifier(table)}{where}{order}{pagination}",
-            (*values, limit, offset),
+            f"SELECT * FROM {identifier(table)}{where}{order}{pagination}{lock}",
+            values,
         )
 
     async def create(

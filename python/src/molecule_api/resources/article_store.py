@@ -9,6 +9,17 @@ class ArticleStore:
     def __init__(self, store: DataStore) -> None:
         self.store = store
 
+    async def find_parent(
+        self, reference: str, canonical_id: str | None, *, lock: bool = False
+    ) -> Row | None:
+        """Resolve an attachment parent by its UUID, falling back to the slug."""
+        find = self.store.find_one_for_update if lock else self.store.find_one
+        if canonical_id is not None:
+            row = await find("articles", id=canonical_id)
+            if row is not None:
+                return row
+        return await find("articles", slug=reference)
+
     async def replace_tags(self, article_id: str, tags: list[str]) -> None:
         """Maintain the tag join table in submission order."""
         await self.store.delete("article_tags", articleId=article_id)
@@ -28,6 +39,7 @@ class ArticleStore:
         limit: int,
         offset: int,
         followed_by: str | None = None,
+        favorited_by: str | None = None,
     ) -> tuple[list[Row], int]:
         """Return ordered article rows and a total using identical predicates."""
         clauses = []
@@ -46,6 +58,13 @@ class ArticleStore:
                 'EXISTS (SELECT 1 FROM "follows" f WHERE f."targetType" = \'user\' '
                 f'AND f."followerId" = {bind(followed_by)} '
                 'AND f."targetId" = CAST(a."authorId" AS TEXT))'
+            )
+        if favorited_by:
+            clauses.append(
+                'EXISTS (SELECT 1 FROM "reactions" r WHERE r."resourceType" = \'article\' '
+                "AND r.\"type\" = 'favorite' "
+                f'AND r."userId" = {bind(favorited_by)} '
+                'AND r."resourceId" = CAST(a."id" AS TEXT))'
             )
         if tag:
             clauses.append(

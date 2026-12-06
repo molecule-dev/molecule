@@ -98,6 +98,9 @@ class _SQLiteConnection(DriverConnection):
         self.driver = driver
 
     async def query(self, text: str, values: Values) -> QueryResult:
+        if text.startswith("SELECT ") and text.endswith(" FOR UPDATE"):
+            # BEGIN IMMEDIATE already holds the write lock for this transaction.
+            text = text.removesuffix(" FOR UPDATE")
         text, bound = convert_placeholders(text, values)
         async with self.driver.execute(text, tuple(map(_value, bound))) as cursor:
             rows = (

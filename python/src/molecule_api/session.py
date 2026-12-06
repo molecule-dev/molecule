@@ -105,6 +105,15 @@ class Sessions:
             raise unauthorized()
         return Session(user_id, device_id, header_token)
 
+    async def viewer(self, request: Request) -> str | None:
+        """Return the optional session user for a public route."""
+        try:
+            return (await self.authenticate(request)).user_id
+        except ApiError as error:
+            if error.status == 401:
+                return None
+            raise
+
     def _allows_cookie(self, request: Request) -> bool:
         if request.method in {"GET", "HEAD", "OPTIONS"}:
             return True

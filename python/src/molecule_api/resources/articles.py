@@ -1,6 +1,7 @@
 """Article CRUD with publication visibility, author ownership, and ordered tags."""
 
 import json
+from collections import Counter
 from datetime import UTC, datetime, timedelta
 from typing import Annotated, Literal
 
@@ -9,11 +10,15 @@ from pydantic import BaseModel, Field, StringConstraints, field_validator
 
 from molecule_api.database import DataStore, Row
 from molecule_api.http import ApiError, json_response
+from molecule_api.resources.access import ResourceAccess
 from molecule_api.resources.article_store import ArticleStore
+from molecule_api.resources.reactions import ReactionAccessError, Reactions
 from molecule_api.session import Sessions, resource_id
 from molecule_api.slug import unique_slug
 
 _RESERVED_SLUGS = {"feed", "tags"}
+ARTICLE_RESOURCE_TYPE = "article"
+FAVORITE_REACTION = "favorite"
 Title = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)
 ]
@@ -56,12 +61,12 @@ class ArticleCreate(ArticleUpdate):
     body: Body
 
 
-def _wire(row: Row, author: Row | None = None) -> Row:
+def _wire(row: Row, author: Row | None, favorites: int, favorited: bool) -> Row:
     result = {
         **row,
         "tagList": json.loads(row["tagList"]),
-        "favoritesCount": 0,
-        "favorited": False,
+        "favoritesCount": favorites,
+        "favorited": favorited,
     }
     result["publishedAt"] = (
         (row["publishedAt"] or row["createdAt"])
@@ -101,12 +106,14 @@ class ArticleRoutes:
         *,
         author_profiles: bool,
         follows: bool = False,
+        reactions: Reactions | None = None,
     ) -> None:
         self.store = store
         self.articles = ArticleStore(store)
         self.sessions = sessions
         self.author_profiles = author_profiles
         self.follows = follows
+        self.reactions = reactions
         self._last_created = datetime.min.replace(tzinfo=UTC)
 
     def router(self) -> APIRouter:
@@ -118,6 +125,13 @@ class ArticleRoutes:
         router.add_api_route("/articles", self.list, methods=["GET"])
         router.add_api_route("/articles/feed", self.feed, methods=["GET"])
         router.add_api_route("/articles/tags", self.tags, methods=["GET"])
+        if self.reactions is not None:
+            router.add_api_route(
+                "/articles/{slug}/favorite", self.favorite, methods=["POST"]
+            )
+            router.add_api_route(
+                "/articles/{slug}/favorite", self.unfavorite, methods=["DELETE"]
+            )
         router.add_api_route("/articles/{slug}", self.read, methods=["GET"])
         router.add_api_route("/articles/{slug}", self.update, methods=["PUT"])
         router.add_api_route(
@@ -125,21 +139,44 @@ class ArticleRoutes:
         )
         return router
 
-    async def _viewer(self, request: Request) -> str | None:
-        try:
-            return (await self.sessions.authenticate(request)).user_id
-        except ApiError as error:
-            if error.status == 401:
-                return None
-            raise
-
-    async def _profile(self, row: Row) -> Row:
-        author = (
-            await self.store.find_one("users", id=row["authorId"])
-            if self.author_profiles
-            else None
+    async def check_parent_access(self, access: ResourceAccess) -> bool:
+        """Apply article visibility rules to comments and reactions on the parent."""
+        row = await self.articles.find_parent(
+            access.resource_id,
+            resource_id(access.resource_id),
+            lock=access.action == "create",
         )
-        return _wire(row, author)
+        if row is None:
+            return False
+        if access.action == "moderate":
+            return row["authorId"] == access.viewer_id
+        if access.action == "create":
+            return row["status"] == "published"
+        return row["status"] == "published" or row["authorId"] == access.viewer_id
+
+    async def _profile(self, row: Row, viewer: str | None) -> Row:
+        return (await self._hydrate([row], viewer))[0]
+
+    async def _hydrate(self, rows: list[Row], viewer: str | None) -> list[Row]:
+        favorites = (
+            await self.reactions.of_type_on_parents(
+                ARTICLE_RESOURCE_TYPE, [row["id"] for row in rows], FAVORITE_REACTION
+            )
+            if self.reactions is not None
+            else []
+        )
+        counts = Counter(row["resourceId"] for row in favorites)
+        mine = {row["resourceId"] for row in favorites if row["userId"] == viewer}
+        authors: dict[str, Row | None] = {}
+        if self.author_profiles:
+            for author_id in dict.fromkeys(row["authorId"] for row in rows):
+                authors[author_id] = await self.store.find_one("users", id=author_id)
+        return [
+            _wire(
+                row, authors.get(row["authorId"]), counts[row["id"]], row["id"] in mine
+            )
+            for row in rows
+        ]
 
     async def _slug(self, title: str, *, exclude_id: str | None = None) -> str:
         async def taken(candidate: str) -> bool:
@@ -184,21 +221,27 @@ class ArticleRoutes:
                 },
             )
             await self.articles.replace_tags(row["id"], tags)
-        return json_response(await self._profile(row), 201)
+        return json_response(await self._profile(row, session.user_id), 201)
 
     async def list(self, request: Request) -> Response:
         """List public or author-owned drafts with pagination and filters."""
-        viewer = await self._viewer(request)
+        viewer = await self.sessions.viewer(request)
         params = request.query_params
         limit = _int(params.get("limit"), 20, 1, 100)
         offset = _int(params.get("offset"), 0, 0, 2**31 - 1)
         author = params.get("authorId") or params.get("author")
+        favored_by = params.get("favoritedBy")
         requested = params.get("status", "published")
         if requested not in {"draft", "published", "all"}:
             raise _article_error(400, "validationFailed", "Invalid publication status.")
         status = "published"
-        if (author and resource_id(author) is None) or (
-            requested == "draft" and (not viewer or author not in (None, viewer))
+        if (
+            (author and resource_id(author) is None)
+            or (
+                favored_by
+                and (self.reactions is None or resource_id(favored_by) is None)
+            )
+            or (requested == "draft" and (not viewer or author not in (None, viewer)))
         ):
             return json_response(
                 {"data": [], "total": 0, "limit": limit, "offset": offset}
@@ -214,10 +257,11 @@ class ArticleRoutes:
             search=params.get("q"),
             limit=limit,
             offset=offset,
+            favorited_by=favored_by,
         )
         return json_response(
             {
-                "data": [await self._profile(row) for row in rows],
+                "data": await self._hydrate(rows, viewer),
                 "total": total,
                 "limit": limit,
                 "offset": offset,
@@ -249,15 +293,17 @@ class ArticleRoutes:
             )
         return json_response(
             {
-                "data": [await self._profile(row) for row in rows],
+                "data": await self._hydrate(rows, viewer),
                 "total": total,
                 "limit": limit,
                 "offset": offset,
             }
         )
 
-    async def _row(self, slug: str, viewer: str | None, *, owner: bool = False) -> Row:
-        row = await self.store.find_one("articles", slug=slug)
+    async def _row(
+        self, slug: str, viewer: str | None, *, owner: bool = False, lock: bool = False
+    ) -> Row:
+        row = await self.articles.find_parent(slug, None, lock=lock)
         if row is None or (row["status"] == "draft" and row["authorId"] != viewer):
             raise _article_error(404, "notFound", "Article not found.")
         if owner and row["authorId"] != viewer:
@@ -268,9 +314,8 @@ class ArticleRoutes:
 
     async def read(self, request: Request, slug: str) -> Response:
         """Read a published article or the caller's own draft."""
-        return json_response(
-            await self._profile(await self._row(slug, await self._viewer(request)))
-        )
+        viewer = await self.sessions.viewer(request)
+        return json_response(await self._profile(await self._row(slug, viewer), viewer))
 
     async def update(
         self, request: Request, slug: str, body: ArticleUpdate
@@ -278,7 +323,7 @@ class ArticleRoutes:
         """Update an owned article's content, publication state and tags."""
         session = await self.sessions.authenticate(request)
         async with self.store.transaction():
-            row = await self._row(slug, session.user_id, owner=True)
+            row = await self._row(slug, session.user_id, owner=True, lock=True)
             now = self._time(row["updatedAt"])
             changes = body.model_dump(
                 include={"title", "body", "description", "status"}, exclude_none=True
@@ -303,12 +348,47 @@ class ArticleRoutes:
             )
             if updated is None:
                 raise _article_error(404, "notFound", "Article not found.")
-        return json_response(await self._profile(updated))
+        return json_response(await self._profile(updated, session.user_id))
+
+    async def favorite(self, request: Request, slug: str) -> Response:
+        """Add the viewer's favorite to a published article."""
+        return await self._set_favorite(request, slug, True)
+
+    async def unfavorite(self, request: Request, slug: str) -> Response:
+        """Remove the viewer's favorite from a published article."""
+        return await self._set_favorite(request, slug, False)
+
+    async def _set_favorite(
+        self, request: Request, slug: str, favorite: bool
+    ) -> Response:
+        user = (await self.sessions.authenticate(request)).user_id
+        if self.reactions is None:
+            raise _article_error(404, "notFound", "Article not found.")
+        async with self.store.transaction():
+            row = await self._row(slug, user, lock=True)
+            if row["status"] != "published":
+                raise _article_error(404, "notFound", "Article not found.")
+            if favorite:
+                try:
+                    await self.reactions.add(
+                        ARTICLE_RESOURCE_TYPE, row["id"], user, FAVORITE_REACTION
+                    )
+                except ReactionAccessError as error:
+                    raise _article_error(
+                        404, "notFound", "Article not found."
+                    ) from error
+            else:
+                await self.reactions.remove(
+                    ARTICLE_RESOURCE_TYPE, row["id"], user, FAVORITE_REACTION
+                )
+            return json_response(await self._profile(row, user))
 
     async def delete(self, request: Request, slug: str) -> Response:
-        """Delete an owned article and its dependent tag rows."""
+        """Delete an owned article and its dependent tags and reactions."""
         session = await self.sessions.authenticate(request)
         async with self.store.transaction():
-            row = await self._row(slug, session.user_id, owner=True)
+            row = await self._row(slug, session.user_id, owner=True, lock=True)
+            if self.reactions is not None:
+                await self.reactions.remove_parent(ARTICLE_RESOURCE_TYPE, row["id"])
             await self.store.delete("articles", id=row["id"], authorId=session.user_id)
         return Response(status_code=204)

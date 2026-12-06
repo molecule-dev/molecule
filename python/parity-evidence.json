@@ -1045,6 +1045,11 @@
         "path": "python/tests/test_follows.py",
         "case": "authenticated feed pagination by canonical followed author ID with draft and unrelated target exclusion",
         "mode": "local-live"
+      },
+      {
+        "path": "python/tests/test_reactions.py",
+        "case": "published article favorites, stable favorites across slug changes, viewer-specific hydration and filtering, and deletion cleanup on SQLite and live PostgreSQL",
+        "mode": "local-live"
       }
     ]
   },
@@ -1420,6 +1425,26 @@
         "path": "python/tests/test_follows.py",
         "case": "concurrent idempotent writes, pagination, follow status and all five HTTP routes on SQLite and live PostgreSQL",
         "mode": "local-live"
+      }
+    ]
+  },
+  "@molecule/api-resource-reaction": {
+    "status": "partial",
+    "implementation": [
+      "python/src/molecule_api/resources/reactions.py",
+      "python/src/molecule_api/resources/access.py",
+      "python/src/molecule_api/schemas/reactions.sql"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_reactions.py",
+        "case": "idempotent concurrent reactions, complete summaries beyond one page, authenticated writes and parent draft visibility on SQLite and live PostgreSQL",
+        "mode": "local-live"
+      },
+      {
+        "path": "python/tests/test_reactions.py",
+        "case": "isolated policy registries with exact and wildcard lookups, custom async checks and default denial for uncovered resources",
+        "mode": "contract"
       }
     ]
   }
