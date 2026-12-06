@@ -559,6 +559,9 @@ aws = [
 casbin = [
     { name = "casbin" },
 ]
+cron = [
+    { name = "croniter" },
+]
 i18n = [
     { name = "babel" },
 ]
@@ -613,6 +616,7 @@ requires-dist = [
     { name = "boto3", marker = "extra == 'aws'", specifier = "==1.44.19" },
     { name = "bullmq", marker = "extra == 'redis-queue'", specifier = "==3.5.0" },
     { name = "casbin", marker = "extra == 'casbin'", specifier = "==1.43.0" },
+    { name = "croniter", marker = "extra == 'cron'", specifier = "==2.0.7" },
     { name = "cryptography", specifier = "==51.0.1" },
     { name = "fastapi", specifier = "==0.165.2" },
     { name = "httpcore", marker = "extra == 'webhooks'", specifier = "==1.0.9" },
@@ -627,7 +631,7 @@ requires-dist = [
     { name = "ruamel-yaml", marker = "extra == 'markdown'", specifier = "==0.19.1" },
     { name = "uvicorn", specifier = "==0.55.0" },
 ]
-provides-extras = ["postgresql", "redis", "redis-queue", "rabbitmq", "aws", "webhooks", "two-factor", "i18n", "memcached", "kandinsky", "uploads", "markdown", "casbin"]
+provides-extras = ["postgresql", "redis", "redis-queue", "cron", "rabbitmq", "aws", "webhooks", "two-factor", "i18n", "memcached", "kandinsky", "uploads", "markdown", "casbin"]
 
 [package.metadata.requires-dev]
 dev = [

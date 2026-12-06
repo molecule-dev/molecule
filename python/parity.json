@@ -1700,7 +1700,17 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_cron.py",
+          "case": "registry resolution and scheduling, inspection, pause, resume, manual execution, cancellation, and close contracts",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/cron.py"
+      ]
     },
     "@molecule/api-cron-bullmq": {
       "group": "bonds",
@@ -1710,7 +1720,19 @@
         "@molecule/api-bond",
         "@molecule/api-cron"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_cron.py",
+          "case": "live BullMQ repeating ticks, persisted schedule registration, Redis-shared pause flags, handler reattachment, and cancellation from a fresh process",
+          "mode": "local-live"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/bullmq_cron.py",
+        "python/src/molecule_api/bonds/cron_schedule.py",
+        "python/src/molecule_api/bonds/redis_connection.py"
+      ]
     },
     "@molecule/api-cron-node-cron": {
       "group": "bonds",
@@ -1720,7 +1742,18 @@
         "@molecule/api-cron",
         "@molecule/api-logger"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_cron.py",
+          "case": "five and six cron fields, timezone conversion through DST changes, start and end bounds, execution limits, overlap control, and continued scheduling after handler failure",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/local_cron.py",
+        "python/src/molecule_api/bonds/cron_schedule.py"
+      ]
     },
     "@molecule/api-crypto-prices": {
       "group": "core",

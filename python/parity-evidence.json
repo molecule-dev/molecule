@@ -2287,6 +2287,43 @@
       }
     ]
   },
+  "@molecule/api-cron": {
+    "status": "verified",
+    "implementation": ["python/src/molecule_api/cron.py"],
+    "checks": [
+      {
+        "path": "python/tests/test_cron.py",
+        "case": "registry resolution and scheduling, inspection, pause, resume, manual execution, cancellation, and close contracts",
+        "mode": "contract"
+      }
+    ]
+  },
+  "@molecule/api-cron-node-cron": {
+    "status": "partial",
+    "implementation": ["python/src/molecule_api/bonds/local_cron.py", "python/src/molecule_api/bonds/cron_schedule.py"],
+    "checks": [
+      {
+        "path": "python/tests/test_cron.py",
+        "case": "five and six cron fields, timezone conversion through DST changes, start and end bounds, execution limits, overlap control, and continued scheduling after handler failure",
+        "mode": "contract"
+      }
+    ]
+  },
+  "@molecule/api-cron-bullmq": {
+    "status": "partial",
+    "implementation": [
+      "python/src/molecule_api/bonds/bullmq_cron.py",
+      "python/src/molecule_api/bonds/cron_schedule.py",
+      "python/src/molecule_api/bonds/redis_connection.py"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_cron.py",
+        "case": "live BullMQ repeating ticks, persisted schedule registration, Redis-shared pause flags, handler reattachment, and cancellation from a fresh process",
+        "mode": "local-live"
+      }
+    ]
+  },
   "@molecule/api-uploads-filesystem": {
     "status": "partial",
     "implementation": ["python/src/molecule_api/bonds/filesystem_uploads.py"],

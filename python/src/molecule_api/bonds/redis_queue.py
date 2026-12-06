@@ -2,20 +2,16 @@
 
 import asyncio
 import logging
-import os
 from collections.abc import Awaitable, Callable, Sequence
 from datetime import UTC, datetime
 from typing import TypeVar
-from urllib.parse import quote
 from uuid import uuid4
 
 from bullmq import Job, Queue, Worker
-from redis.asyncio import Redis
-from redis.asyncio.retry import Retry
-from redis.backoff import NoBackoff
 from redis.exceptions import ConnectionError as RedisConnectionError
 from redis.exceptions import TimeoutError as RedisTimeoutError
 
+from molecule_api.bonds.redis_connection import fail_fast_redis, redis_url
 from molecule_api.queue import (
     MessageHandler,
     QueueCreateOptions,
@@ -85,13 +81,7 @@ class RedisQueue:
         self._prefix = prefix
         self._closed = False
         self._workers: dict[Worker, asyncio.Task[None] | None] = {}
-        client = Redis.from_url(
-            url,
-            decode_responses=True,
-            socket_timeout=timeout,
-            socket_connect_timeout=timeout,
-            retry=Retry(NoBackoff(), 0),
-        )
+        client = fail_fast_redis(url, timeout)
         self._queue = Queue(name, {"connection": client, "prefix": prefix})
 
     async def _run(self, operation: Callable[[], Awaitable[T]]) -> T:
@@ -232,16 +222,7 @@ class RedisQueues:
 
     @classmethod
     def from_environment(cls) -> "RedisQueues":
-        url = os.environ.get("REDIS_URL")
-        if url is None:
-            host = os.environ.get("REDIS_HOST", "localhost")
-            if ":" in host and not host.startswith("["):
-                host = f"[{host}]"
-            port = int(os.environ.get("REDIS_PORT", "6379"))
-            password = os.environ.get("REDIS_PASSWORD")
-            auth = f":{quote(password, safe='')}@" if password else ""
-            url = f"redis://{auth}{host}:{port}"
-        return cls(url)
+        return cls(redis_url())
 
     def _new_queue(self, name: str) -> RedisQueue:
         return RedisQueue(name, self._url, self._prefix, self._timeout)
