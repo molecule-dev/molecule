@@ -1055,6 +1055,11 @@
         "path": "python/tests/test_comments.py",
         "case": "article visibility and author moderation for comment threads, with comment cleanup on article deletion",
         "mode": "local-live"
+      },
+      {
+        "path": "python/tests/test_sqlite_search.py",
+        "case": "bonded full-text article indexing, tag prefix matching, punctuation fallback, draft filtering, updates and deletion with SQLite and live PostgreSQL",
+        "mode": "local-live"
       }
     ]
   },
@@ -1467,6 +1472,39 @@
       {
         "path": "python/tests/test_comments.py",
         "case": "all seven comment routes, guest and session authors, threaded moderation, rate limits, draft visibility, cascade cleanup and concurrent integer allocation on SQLite and live PostgreSQL",
+        "mode": "local-live"
+      }
+    ]
+  },
+  "@molecule/api-search": {
+    "status": "verified",
+    "implementation": ["python/src/molecule_api/search.py"],
+    "checks": [
+      {
+        "path": "python/tests/test_sqlite_search.py",
+        "case": "provider registration and lookup, complete facade delegation, browse mode and result types",
+        "mode": "contract"
+      }
+    ]
+  },
+  "@molecule/api-search-sqlite": {
+    "status": "partial",
+    "implementation": ["python/src/molecule_api/bonds/sqlite_search.py"],
+    "checks": [
+      {
+        "path": "python/tests/test_sqlite_search.py",
+        "case": "FTS5 index lifecycle, synchronized writes and deletes, per-document batch results, browse and prefix search, JSON filters, facets, suggestions and safe highlighting",
+        "mode": "local-live"
+      }
+    ]
+  },
+  "@molecule/api-search-postgres": {
+    "status": "partial",
+    "implementation": ["python/src/molecule_api/bonds/postgresql_search.py"],
+    "checks": [
+      {
+        "path": "python/tests/test_postgresql_search.py",
+        "case": "live PostgreSQL full-text lifecycle, migration of an existing index, concurrent setup, typed sorts, facets, punctuation-safe query text, highlights, suggestions and per-document batch outcomes",
         "mode": "local-live"
       }
     ]

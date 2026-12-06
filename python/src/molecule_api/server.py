@@ -20,6 +20,7 @@ from molecule_api.rate_limit import RateLimitProvider
 from molecule_api.request_logging import RequestLoggingMiddleware, RequestLogOptions
 from molecule_api.resources.access import ResourceAccessPolicies
 from molecule_api.resources.api_keys import ApiKeys
+from molecule_api.resources.article_search import ArticleSearch
 from molecule_api.resources.articles import ARTICLE_RESOURCE_TYPE, ArticleRoutes
 from molecule_api.resources.comment_service import Comments
 from molecule_api.resources.comments import CommentRoutes
@@ -30,6 +31,7 @@ from molecule_api.resources.password_reset import UserPasswordReset
 from molecule_api.resources.reactions import ReactionRoutes, Reactions
 from molecule_api.resources.two_factor import UserTwoFactor
 from molecule_api.resources.users import UserRoutes
+from molecule_api.search import Search
 from molecule_api.security import PasswordProvider, TokenProvider
 from molecule_api.session import DEFAULT_AUTH_OPTIONS, AuthOptions, Sessions
 from molecule_api.two_factor import TwoFactorProvider
@@ -223,6 +225,7 @@ def create_app(
         if comments is not None:
             bonds.bond("comment", comments)
         if ARTICLE in selected:
+            search = Search(bonds)
             articles = ArticleRoutes(
                 store,
                 sessions,
@@ -230,6 +233,9 @@ def create_app(
                 follows=FOLLOW in selected,
                 reactions=reactions,
                 comments=comments,
+                search=ArticleSearch(search.get_provider())
+                if search.has_provider()
+                else None,
             )
             if access is not None:
                 for resource_type in (ARTICLE_RESOURCE_TYPE, "articles"):

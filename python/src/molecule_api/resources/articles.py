@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field, StringConstraints, field_validator
 from molecule_api.database import DataStore, Row
 from molecule_api.http import ApiError, json_response
 from molecule_api.resources.access import ResourceAccess
+from molecule_api.resources.article_search import ArticleSearch
 from molecule_api.resources.article_store import ArticleStore
 from molecule_api.resources.comment_service import Comments
 from molecule_api.resources.reactions import ReactionAccessError, Reactions
@@ -109,6 +110,7 @@ class ArticleRoutes:
         follows: bool = False,
         reactions: Reactions | None = None,
         comments: Comments | None = None,
+        search: ArticleSearch | None = None,
     ) -> None:
         self.store = store
         self.articles = ArticleStore(store)
@@ -117,6 +119,7 @@ class ArticleRoutes:
         self.follows = follows
         self.reactions = reactions
         self.comments = comments
+        self.search = search
         self._last_created = datetime.min.replace(tzinfo=UTC)
 
     def router(self) -> APIRouter:
@@ -224,6 +227,8 @@ class ArticleRoutes:
                 },
             )
             await self.articles.replace_tags(row["id"], tags)
+            if self.search is not None:
+                await self.search.sync(row)
         return json_response(await self._profile(row, session.user_id), 201)
 
     async def list(self, request: Request) -> Response:
@@ -253,14 +258,19 @@ class ArticleRoutes:
             status, author = "draft", viewer
         elif requested == "all" and viewer and author in (None, viewer):
             status, author = None, viewer
+        search = (params.get("q") or "").strip()
+        matching_ids = None
+        if self.search is not None and any(character.isalnum() for character in search):
+            matching_ids = await self.search.matches(search)
         rows, total = await self.articles.page(
             status=status,
             author=author,
             tag=params.get("tag"),
-            search=params.get("q"),
+            search=search if matching_ids is None else None,
             limit=limit,
             offset=offset,
             favorited_by=favored_by,
+            matching_ids=matching_ids,
         )
         return json_response(
             {
@@ -351,6 +361,8 @@ class ArticleRoutes:
             )
             if updated is None:
                 raise _article_error(404, "notFound", "Article not found.")
+            if self.search is not None:
+                await self.search.sync(updated)
         return json_response(await self._profile(updated, session.user_id))
 
     async def favorite(self, request: Request, slug: str) -> Response:
@@ -396,4 +408,6 @@ class ArticleRoutes:
             if self.comments is not None:
                 await self.comments.remove_parent(ARTICLE_RESOURCE_TYPE, row["id"])
             await self.store.delete("articles", id=row["id"], authorId=session.user_id)
+        if self.search is not None:
+            await self.search.delete(row["id"])
         return Response(status_code=204)

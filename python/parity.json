@@ -5041,6 +5041,11 @@
           "path": "python/tests/test_comments.py",
           "case": "article visibility and author moderation for comment threads, with comment cleanup on article deletion",
           "mode": "local-live"
+        },
+        {
+          "path": "python/tests/test_sqlite_search.py",
+          "case": "bonded full-text article indexing, tag prefix matching, punctuation fallback, draft filtering, updates and deletion with SQLite and live PostgreSQL",
+          "mode": "local-live"
         }
       ],
       "implementation": [
@@ -5753,7 +5758,17 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_sqlite_search.py",
+          "case": "provider registration and lookup, complete facade delegation, browse mode and result types",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/search.py"
+      ]
     },
     "@molecule/api-search-elasticsearch": {
       "group": "bonds",
@@ -5783,7 +5798,17 @@
         "@molecule/api-database",
         "@molecule/api-search"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_postgresql_search.py",
+          "case": "live PostgreSQL full-text lifecycle, migration of an existing index, concurrent setup, typed sorts, facets, punctuation-safe query text, highlights, suggestions and per-document batch outcomes",
+          "mode": "local-live"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/postgresql_search.py"
+      ]
     },
     "@molecule/api-search-sqlite": {
       "group": "bonds",
@@ -5794,7 +5819,17 @@
         "@molecule/api-database",
         "@molecule/api-search"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_sqlite_search.py",
+          "case": "FTS5 index lifecycle, synchronized writes and deletes, per-document batch results, browse and prefix search, JSON filters, facets, suggestions and safe highlighting",
+          "mode": "local-live"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/sqlite_search.py"
+      ]
     },
     "@molecule/api-search-typesense": {
       "group": "bonds",

@@ -40,10 +40,14 @@ class ArticleStore:
         offset: int,
         followed_by: str | None = None,
         favorited_by: str | None = None,
+        matching_ids: set[str] | None = None,
     ) -> tuple[list[Row], int]:
         """Return ordered article rows and a total using identical predicates."""
         clauses = []
         values = []
+
+        if matching_ids is not None and not matching_ids:
+            return [], 0
 
         def bind(value: str) -> str:
             values.append(value)
@@ -78,6 +82,11 @@ class ArticleStore:
                 for field in ("title", "description", "body")
             ]
             clauses.append(f"({' OR '.join(terms)})")
+        if matching_ids is not None:
+            # Canonical UUIDs are safe delimiters and keep even large result sets
+            # within the drivers' bound-parameter limits.
+            candidates = bind(f",{','.join(sorted(matching_ids))},")
+            clauses.append(f"{candidates} LIKE '%,' || CAST(a.\"id\" AS TEXT) || ',%'")
         where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
         count = await self.store.database.query(
             f'SELECT COUNT(*) AS count FROM "articles" a{where}', values
