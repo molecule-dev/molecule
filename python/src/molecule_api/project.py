@@ -22,6 +22,7 @@ def from_environment(
     resources: Iterable[str],
     *,
     providers: Mapping[str, object] | None = None,
+    named_providers: Mapping[str, Mapping[str, object]] | None = None,
 ) -> FastAPI:
     """Wire the selected provider and optional auth resources at ASGI startup."""
     selected = tuple(resources)
@@ -29,16 +30,23 @@ def from_environment(
     registry.bond("database", database)
     registry.bond("cors", cors_from_environment())
     secrets = Secrets(registry)
+    instances = []
     for role, provider in (providers or {}).items():
         registry.bond(role, provider)
+        instances.append(provider)
+    for role, named in (named_providers or {}).items():
+        for name, provider in named.items():
+            registry.bond(role, name, provider)
+            instances.append(provider)
+    for provider in instances:
         secrets.register_provider_definitions(provider)
     cache = registry.get("cache")
     if isinstance(cache, CacheProvider):
-        for provider in (providers or {}).values():
+        for provider in instances:
             if isinstance(provider, CacheAware):
                 provider.set_default_cache(cache)
     activity = Activity(registry)
-    for provider in (providers or {}).values():
+    for provider in instances:
         if isinstance(provider, ActivityAware):
             provider.set_default_activity(activity)
     if set(selected) & SESSION_RESOURCES:
@@ -67,7 +75,7 @@ def from_environment(
             else cookie_policy == "1",
             trusted_origins=parse_origins(configured),
         ),
-        close_providers=tuple((providers or {}).values()),
+        close_providers=instances,
         app_name=os.environ.get("APP_NAME", "App"),
         site_origin=(
             os.environ.get("SITE_ORIGIN") or os.environ.get("APP_ORIGIN") or ""

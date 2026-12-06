@@ -4438,7 +4438,18 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_outbound_notifications.py",
+          "case": "named registration, concurrent independent dispatch in result order, no-channel behavior, and application startup and shutdown",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/notifications.py",
+        "python/src/molecule_api/project.py"
+      ]
     },
     "@molecule/api-notifications-preferences": {
       "group": "resources",
@@ -4471,7 +4482,18 @@
         "@molecule/api-notifications",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_outbound_notifications.py",
+          "case": "Slack text rendering, HTTP status, private endpoint path, and deferred configuration against a local receiver",
+          "mode": "stub-server"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/slack_notifications.py",
+        "python/src/molecule_api/bonds/notification_http.py"
+      ]
     },
     "@molecule/api-notifications-webhook": {
       "group": "bonds",
@@ -4481,7 +4503,18 @@
         "@molecule/api-notifications",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_outbound_notifications.py",
+          "case": "configured HTTP delivery, canonical nested metadata, signed bytes, error mapping, and private endpoint handling",
+          "mode": "stub-server"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/webhook_notifications.py",
+        "python/src/molecule_api/bonds/notification_http.py"
+      ]
     },
     "@molecule/api-nutrition-database": {
       "group": "core",

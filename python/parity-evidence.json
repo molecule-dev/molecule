@@ -2421,6 +2421,39 @@
       }
     ]
   },
+  "@molecule/api-notifications": {
+    "status": "verified",
+    "implementation": ["python/src/molecule_api/notifications.py", "python/src/molecule_api/project.py"],
+    "checks": [
+      {
+        "path": "python/tests/test_outbound_notifications.py",
+        "case": "named registration, concurrent independent dispatch in result order, no-channel behavior, and application startup and shutdown",
+        "mode": "contract"
+      }
+    ]
+  },
+  "@molecule/api-notifications-webhook": {
+    "status": "partial",
+    "implementation": ["python/src/molecule_api/bonds/webhook_notifications.py", "python/src/molecule_api/bonds/notification_http.py"],
+    "checks": [
+      {
+        "path": "python/tests/test_outbound_notifications.py",
+        "case": "configured HTTP delivery, canonical nested metadata, signed bytes, error mapping, and private endpoint handling",
+        "mode": "stub-server"
+      }
+    ]
+  },
+  "@molecule/api-notifications-slack": {
+    "status": "partial",
+    "implementation": ["python/src/molecule_api/bonds/slack_notifications.py", "python/src/molecule_api/bonds/notification_http.py"],
+    "checks": [
+      {
+        "path": "python/tests/test_outbound_notifications.py",
+        "case": "Slack text rendering, HTTP status, private endpoint path, and deferred configuration against a local receiver",
+        "mode": "stub-server"
+      }
+    ]
+  },
   "@molecule/api-uploads-filesystem": {
     "status": "partial",
     "implementation": ["python/src/molecule_api/bonds/filesystem_uploads.py"],
