@@ -2387,7 +2387,17 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_encryption.py",
+          "case": "app-scoped encryption selection, hashing and verification, authenticated fields, stream capability checks, and classified stream failures",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/encryption.py"
+      ]
     },
     "@molecule/api-encryption-aes": {
       "group": "bonds",
@@ -2397,7 +2407,18 @@
         "@molecule/api-encryption",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_encryption.py",
+          "case": "AES-256-GCM field and framed stream compatibility in both directions against the original TypeScript AES bond, rotation, historical keys and targeted pruning, truncated or modified streams, and classification of bad input",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/aes_encryption.py",
+        "python/src/molecule_api/bonds/aes_stream.py"
+      ]
     },
     "@molecule/api-entitlements": {
       "group": "core",

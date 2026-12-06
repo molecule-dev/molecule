@@ -2652,6 +2652,28 @@
       }
     ]
   },
+  "@molecule/api-encryption": {
+    "status": "verified",
+    "implementation": ["python/src/molecule_api/encryption.py"],
+    "checks": [
+      {
+        "path": "python/tests/test_encryption.py",
+        "case": "app-scoped encryption selection, hashing and verification, authenticated fields, stream capability checks, and classified stream failures",
+        "mode": "contract"
+      }
+    ]
+  },
+  "@molecule/api-encryption-aes": {
+    "status": "verified",
+    "implementation": ["python/src/molecule_api/bonds/aes_encryption.py", "python/src/molecule_api/bonds/aes_stream.py"],
+    "checks": [
+      {
+        "path": "python/tests/test_encryption.py",
+        "case": "AES-256-GCM field and framed stream compatibility in both directions against the original TypeScript AES bond, rotation, historical keys and targeted pruning, truncated or modified streams, and classification of bad input",
+        "mode": "contract"
+      }
+    ]
+  },
   "@molecule/api-uploads-filesystem": {
     "status": "partial",
     "implementation": ["python/src/molecule_api/bonds/filesystem_uploads.py"],
