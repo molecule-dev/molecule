@@ -1,9 +1,12 @@
 """Molecule HTTP error envelopes and common JSON normalization."""
 
+import re
 from datetime import datetime
 
+from fastapi import Request
 from fastapi.encoders import jsonable_encoder
 from fastapi.responses import JSONResponse
+from pydantic import BaseModel, ValidationError
 
 
 class ApiError(Exception):
@@ -44,3 +47,27 @@ def json_response(data: object, status: int = 200) -> JSONResponse:
         ),
         status_code=status,
     )
+
+
+async def parse_resource_input[T: BaseModel](
+    request: Request, model: type[T], *, validation_key: str, message: str
+) -> T:
+    """Validate input after authentication and return its resource error envelope."""
+    try:
+        return model.model_validate_json(await request.body())
+    except ValidationError as error:
+        raise ApiError(400, validation_key, message) from error
+
+
+def resource_pagination(request: Request) -> dict[str, int]:
+    """Resolve bounded page coordinates used by the polymorphic resource routes."""
+
+    def integer(name: str, fallback: int) -> int:
+        value = request.query_params.get(name, "").lstrip()
+        digits = re.match(r"[+-]?[0-9]+", value)
+        return (int(digits[0][:22]) or fallback) if digits is not None else fallback
+
+    return {
+        "limit": min(500, max(1, integer("limit", 20))),
+        "offset": min(2**31 - 1, max(0, integer("offset", 0))),
+    }

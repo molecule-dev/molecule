@@ -21,6 +21,8 @@ from molecule_api.request_logging import RequestLoggingMiddleware, RequestLogOpt
 from molecule_api.resources.access import ResourceAccessPolicies
 from molecule_api.resources.api_keys import ApiKeys
 from molecule_api.resources.articles import ARTICLE_RESOURCE_TYPE, ArticleRoutes
+from molecule_api.resources.comment_service import Comments
+from molecule_api.resources.comments import CommentRoutes
 from molecule_api.resources.device_tokens import DeviceTokens
 from molecule_api.resources.devices import DeviceRoutes
 from molecule_api.resources.follows import FollowRoutes, Follows
@@ -40,7 +42,8 @@ DEVICE_TOKEN = "@molecule/api-resource-device-auth-token"
 API_KEY = "@molecule/api-resource-api-key"
 FOLLOW = "@molecule/api-resource-follow"
 REACTION = "@molecule/api-resource-reaction"
-SESSION_RESOURCES = {USER, DEVICE, ARTICLE, FOLLOW, REACTION}
+COMMENT = "@molecule/api-resource-comment"
+SESSION_RESOURCES = {USER, DEVICE, ARTICLE, FOLLOW, REACTION, COMMENT}
 
 
 def create_app(
@@ -53,6 +56,7 @@ def create_app(
     app_name: str = "App",
     site_origin: str = "",
     email_from: str | None = None,
+    allow_guest_comments: bool = False,
 ) -> FastAPI:
     """Mount selected resources, manage the database lifecycle and provide health routes."""
     database = bonds.require("database", as_type=Database)
@@ -73,6 +77,8 @@ def create_app(
         schemas.append("follows.sql")
     if REACTION in selected:
         schemas.append("reactions.sql")
+    if COMMENT in selected:
+        schemas.extend(("comments.sql", "comment_numbers.sql"))
     if DEVICE_TOKEN in selected:
         schemas.append("device_auth_tokens.sql")
         bonds.bond("device-auth-token", DeviceTokens(store))
@@ -161,6 +167,9 @@ def create_app(
 
     if selected & SESSION_RESOURCES:
         sessions = Sessions(store, bonds.require("jwt", as_type=TokenProvider), auth)
+        rate_limit = bonds.get("rate-limit") if selected & {USER, COMMENT} else None
+        if rate_limit is not None and not isinstance(rate_limit, RateLimitProvider):
+            raise TypeError("The rate-limit bond must implement RateLimitProvider")
         if USER in selected:
             passwords = bonds.require("password", as_type=PasswordProvider)
             provider = bonds.get("two-factor")
@@ -186,9 +195,6 @@ def create_app(
                 if transport is not None
                 else None
             )
-            rate_limit = bonds.get("rate-limit")
-            if rate_limit is not None and not isinstance(rate_limit, RateLimitProvider):
-                raise TypeError("The rate-limit bond must implement RateLimitProvider")
             app.include_router(
                 UserRoutes(
                     store, sessions, passwords, two_factor, password_reset, rate_limit
@@ -197,13 +203,25 @@ def create_app(
             )
         if DEVICE in selected:
             app.include_router(DeviceRoutes(store, sessions).router(), prefix="/api")
-        reactions = None
-        if REACTION in selected:
+        access = None
+        if selected & {COMMENT, REACTION}:
             if not bonds.is_bonded("resource-access"):
                 bonds.bond("resource-access", ResourceAccessPolicies())
             access = bonds.require("resource-access", as_type=ResourceAccessPolicies)
-            reactions = Reactions(store, access)
+        reactions = (
+            Reactions(store, access)
+            if access is not None and REACTION in selected
+            else None
+        )
+        comments = (
+            Comments(store, access, author_profiles=USER in selected)
+            if access is not None and COMMENT in selected
+            else None
+        )
+        if reactions is not None:
             bonds.bond("reaction", reactions)
+        if comments is not None:
+            bonds.bond("comment", comments)
         if ARTICLE in selected:
             articles = ArticleRoutes(
                 store,
@@ -211,10 +229,11 @@ def create_app(
                 author_profiles=USER in selected,
                 follows=FOLLOW in selected,
                 reactions=reactions,
+                comments=comments,
             )
-            if reactions is not None:
+            if access is not None:
                 for resource_type in (ARTICLE_RESOURCE_TYPE, "articles"):
-                    reactions.policies.register(
+                    access.register(
                         resource_type, articles.check_parent_access, replace=False
                     )
             app.include_router(articles.router(), prefix="/api")
@@ -225,6 +244,13 @@ def create_app(
         if reactions is not None:
             app.include_router(
                 ReactionRoutes(reactions, sessions).router(), prefix="/api"
+            )
+        if comments is not None:
+            app.include_router(
+                CommentRoutes(
+                    comments, sessions, rate_limit, allow_guests=allow_guest_comments
+                ).router(),
+                prefix="/api",
             )
     return app
 

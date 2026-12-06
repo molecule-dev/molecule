@@ -42,6 +42,10 @@ class ResourceAccessPolicies:
         """Remove all policies for the current application."""
         self._checks.clear()
 
+    def __bool__(self) -> bool:
+        """Report whether the application has activated a resource access policy."""
+        return bool(self._checks)
+
     def get(self, resource_type: str) -> AccessPolicy | None:
         """Find the named policy before consulting the wildcard policy."""
         return self._checks.get(resource_type, self._checks.get("*"))

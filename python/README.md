@@ -9,3 +9,5 @@ Run `python3 scripts/parity.py --check` from this directory to verify that the g
 Run `node scripts/sync-locales.mjs --check` to compare every bundled locale dictionary with its public TypeScript export. The `molecule_api.locales` module reads these bundles by Molecule capability ID and language tag.
 
 The [mlcl draft](https://github.com/molecule-dev/mlcl/pull/1) exercises the installed Python runtime against the unchanged published Molecule auth client. Its verification covers `mlcl create`, `add --inject`, `swap`, and `check` on SQLite and live PostgreSQL.
+
+Comment routes require an authenticated author by default. Set `MOLECULE_ALLOW_GUEST_COMMENTS=1` to accept a guest display name on comment creation. When Article is selected, its policy allows reactions and comments on published articles and limits draft attachments to the article author. The rate-limit bond applies separate budgets to comment creation and editing or deletion.

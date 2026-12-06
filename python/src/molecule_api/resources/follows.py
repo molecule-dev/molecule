@@ -1,12 +1,11 @@
 """Polymorphic follow relationships and their HTTP routes."""
 
-import re
 from collections.abc import Iterable
 
 from fastapi import APIRouter, Request, Response
 
 from molecule_api.database import DataStore, Row
-from molecule_api.http import json_response
+from molecule_api.http import json_response, resource_pagination
 from molecule_api.session import Sessions
 
 _TABLE = "follows"
@@ -101,22 +100,6 @@ class Follows:
         return await self.store.count(_TABLE, followerId=follower_id)
 
 
-def _integer(value: str, fallback: int) -> int:
-    digits = re.match(r"[+-]?[0-9]+", value.lstrip())
-    if digits is None:
-        return fallback
-    return int(digits[0][:22]) or fallback
-
-
-def _pagination(request: Request) -> dict[str, int]:
-    return {
-        "limit": min(500, max(1, _integer(request.query_params.get("limit", ""), 20))),
-        "offset": min(
-            2**31 - 1, max(0, _integer(request.query_params.get("offset", ""), 0))
-        ),
-    }
-
-
 class FollowRoutes:
     """Expose the follow routes with the same authenticated and public operations."""
 
@@ -167,14 +150,16 @@ class FollowRoutes:
     ) -> Response:
         return json_response(
             await self.follows.get_followers(
-                target_type, target_id, **_pagination(request)
+                target_type, target_id, **resource_pagination(request)
             )
         )
 
     async def following(self, request: Request) -> Response:
         session = await self.sessions.authenticate(request)
         return json_response(
-            await self.follows.get_following(session.user_id, **_pagination(request))
+            await self.follows.get_following(
+                session.user_id, **resource_pagination(request)
+            )
         )
 
     async def check(

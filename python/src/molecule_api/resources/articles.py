@@ -12,6 +12,7 @@ from molecule_api.database import DataStore, Row
 from molecule_api.http import ApiError, json_response
 from molecule_api.resources.access import ResourceAccess
 from molecule_api.resources.article_store import ArticleStore
+from molecule_api.resources.comment_service import Comments
 from molecule_api.resources.reactions import ReactionAccessError, Reactions
 from molecule_api.session import Sessions, resource_id
 from molecule_api.slug import unique_slug
@@ -107,6 +108,7 @@ class ArticleRoutes:
         author_profiles: bool,
         follows: bool = False,
         reactions: Reactions | None = None,
+        comments: Comments | None = None,
     ) -> None:
         self.store = store
         self.articles = ArticleStore(store)
@@ -114,6 +116,7 @@ class ArticleRoutes:
         self.author_profiles = author_profiles
         self.follows = follows
         self.reactions = reactions
+        self.comments = comments
         self._last_created = datetime.min.replace(tzinfo=UTC)
 
     def router(self) -> APIRouter:
@@ -384,11 +387,13 @@ class ArticleRoutes:
             return json_response(await self._profile(row, user))
 
     async def delete(self, request: Request, slug: str) -> Response:
-        """Delete an owned article and its dependent tags and reactions."""
+        """Delete an owned article and its dependent tags and attachments."""
         session = await self.sessions.authenticate(request)
         async with self.store.transaction():
             row = await self._row(slug, session.user_id, owner=True, lock=True)
             if self.reactions is not None:
                 await self.reactions.remove_parent(ARTICLE_RESOURCE_TYPE, row["id"])
+            if self.comments is not None:
+                await self.comments.remove_parent(ARTICLE_RESOURCE_TYPE, row["id"])
             await self.store.delete("articles", id=row["id"], authorId=session.user_id)
         return Response(status_code=204)

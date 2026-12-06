@@ -4,10 +4,10 @@ from collections import Counter
 from collections.abc import Sequence
 
 from fastapi import APIRouter, Request, Response
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, Field
 
 from molecule_api.database import DataStore, Row
-from molecule_api.http import ApiError, json_response
+from molecule_api.http import ApiError, json_response, parse_resource_input
 from molecule_api.resources.access import ResourceAccess, ResourceAccessPolicies
 from molecule_api.session import Sessions
 
@@ -140,12 +140,12 @@ class ReactionRoutes:
         self, request: Request, resource_type: str, resource_id: str
     ) -> Response:
         user = (await self.sessions.authenticate(request)).user_id
-        try:
-            body = ReactionInput.model_validate_json(await request.body())
-        except ValidationError as error:
-            raise ApiError(
-                400, "reaction.error.validationFailed", "Invalid reaction type."
-            ) from error
+        body = await parse_resource_input(
+            request,
+            ReactionInput,
+            validation_key="reaction.error.validationFailed",
+            message="Invalid reaction type.",
+        )
         reaction = await self.reactions.add(resource_type, resource_id, user, body.type)
         return json_response(reaction, 201)
 

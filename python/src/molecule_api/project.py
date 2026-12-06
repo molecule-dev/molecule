@@ -65,4 +65,5 @@ def from_environment(
         .split(",")[0]
         .strip(),
         email_from=os.environ.get("EMAIL_FROM"),
+        allow_guest_comments=os.environ.get("MOLECULE_ALLOW_GUEST_COMMENTS") == "1",
     )

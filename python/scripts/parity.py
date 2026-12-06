@@ -13,6 +13,7 @@ MODES = {"contract", "stub-server", "local-live", "vendor-live", "client-e2e"}
 RESOURCE_SCHEMAS = {
     "api-key": ["api_keys"],
     "article": ["articles"],
+    "comment": ["comments", "comment_numbers"],
     "device": ["devices"],
     "device-auth-token": ["device_auth_tokens"],
     "follow": ["follows"],

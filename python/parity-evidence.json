@@ -1050,6 +1050,11 @@
         "path": "python/tests/test_reactions.py",
         "case": "published article favorites, stable favorites across slug changes, viewer-specific hydration and filtering, and deletion cleanup on SQLite and live PostgreSQL",
         "mode": "local-live"
+      },
+      {
+        "path": "python/tests/test_comments.py",
+        "case": "article visibility and author moderation for comment threads, with comment cleanup on article deletion",
+        "mode": "local-live"
       }
     ]
   },
@@ -1445,6 +1450,24 @@
         "path": "python/tests/test_reactions.py",
         "case": "isolated policy registries with exact and wildcard lookups, custom async checks and default denial for uncovered resources",
         "mode": "contract"
+      }
+    ]
+  },
+  "@molecule/api-resource-comment": {
+    "status": "partial",
+    "implementation": [
+      "python/src/molecule_api/resources/comments.py",
+      "python/src/molecule_api/resources/comment_service.py",
+      "python/src/molecule_api/resources/comment_numbers.py",
+      "python/src/molecule_api/resources/route_rate_limit.py",
+      "python/src/molecule_api/schemas/comments.sql",
+      "python/src/molecule_api/schemas/comment_numbers.sql"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_comments.py",
+        "case": "all seven comment routes, guest and session authors, threaded moderation, rate limits, draft visibility, cascade cleanup and concurrent integer allocation on SQLite and live PostgreSQL",
+        "mode": "local-live"
       }
     ]
   }
