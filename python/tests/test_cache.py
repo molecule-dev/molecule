@@ -1,0 +1,114 @@
+"""Shared cache expectations for memory and live Redis."""
+
+import asyncio
+import os
+from uuid import uuid4
+
+import pytest
+
+from molecule_api.bond import BondRegistry
+from molecule_api.bonds.memory_cache import MemoryCache
+from molecule_api.cache import Cache, CacheOptions
+
+
+@pytest.fixture(params=["memory", "redis"])
+async def cache(request):
+    if request.param == "memory":
+        provider = MemoryCache()
+    else:
+        url = os.getenv("MOLECULE_TEST_REDIS_URL")
+        if not url:
+            pytest.skip("MOLECULE_TEST_REDIS_URL is required for the Redis cache bond")
+        from molecule_api.bonds.redis_cache import RedisCache
+
+        provider = RedisCache.from_url(url, prefix=f"parity:{uuid4().hex}:")
+        await provider.ping()
+    try:
+        yield provider
+    finally:
+        await provider.clear()
+        await provider.close()
+
+
+async def test_cache_wire_operations_and_cache_aside(cache):
+    api = Cache(BondRegistry())
+    assert not api.has_provider()
+    with pytest.raises(LookupError):
+        api.get_provider()
+    api.set_provider(cache)
+    await cache.set_many([("ready", {"bool": False}), ("none", None)])
+    assert await cache.get_many(["ready", "missing", "none"]) == {"ready": {"bool": False}, "none": None}
+    assert await api.has("none")
+    calls = 0
+
+    async def factory():
+        nonlocal calls
+        calls += 1
+        return "computed"
+
+    assert await api.get_or_set("computed", factory) == "computed"
+    assert await api.get_or_set("computed", factory) == "computed"
+    assert await api.get_or_set("none", factory) is None
+    assert calls == 1
+    assert await cache.delete_many(["ready", "ready", "missing", "computed"]) == 2
+    assert await api.get("computed") is None
+
+
+async def test_replacing_entry_removes_old_tags_and_optimistic_indexes(cache):
+    await cache.set_many([("one", 1), ("two", 2)], CacheOptions(tags=("red", "blue")))
+    await cache.set("one", 10, CacheOptions(tags=("green",)))
+    await cache.invalidate_tag("red")
+    await cache.set("two", 20)
+    await cache.invalidate_tag("blue")
+    assert await cache.get_many(["one", "two"]) == {"one": 10, "two": 20}
+    await cache.invalidate_tag("green")
+    assert await cache.get_many(["one", "two"]) == {"two": 20}
+
+
+async def test_expired_tag_does_not_invalidate_reassigned_value(cache):
+    await cache.set("expires", "old", CacheOptions(ttl=0.01, tags=("old",)))
+    await asyncio.sleep(0.06)
+    assert not await cache.has("expires")
+    await cache.set("expires", "new", CacheOptions(tags=("new",)))
+    await cache.invalidate_tag("old")
+    assert await cache.get("expires") == "new"
+
+
+async def test_memory_lru_reassignment_keeps_other_entries():
+    cache = MemoryCache(max_size=2)
+    await cache.set_many([("one", 1), ("two", 2)])
+    await cache.set("one", 10)
+    assert await cache.has("two")
+    await cache.set("three", 3)
+    assert await cache.get_many(["one", "two", "three"]) == {"one": 10, "three": 3}
+
+
+async def test_redis_clear_is_prefix_scoped_and_ping_is_strict():
+    url = os.getenv("MOLECULE_TEST_REDIS_URL")
+    if not url:
+        pytest.skip("MOLECULE_TEST_REDIS_URL is required for prefix isolation")
+    from redis.exceptions import RedisError
+
+    from molecule_api.bonds.redis_cache import RedisCache
+
+    prefix = f"scope:{uuid4().hex}"
+    first = RedisCache.from_url(url, prefix=f"{prefix}[one]:")
+    other = RedisCache.from_url(url, prefix=f"{prefix}-other:")
+    try:
+        await first.set("key", 1, CacheOptions(tags=("tag",)))
+        await other.set("key", 2)
+        await first.clear()
+        assert not await first.has("key")
+        assert await other.get("key") == 2
+    finally:
+        for provider in (first, other):
+            await provider.clear()
+            await provider.close()
+    unavailable = RedisCache.from_url("redis://127.0.0.1:1", timeout=0.1)
+    try:
+        assert await unavailable.get("missing") is None
+        assert not await unavailable.has("missing")
+        with pytest.raises(RedisError):
+            await unavailable.ping()
+    finally:
+        await unavailable.close()

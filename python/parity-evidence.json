@@ -12,6 +12,71 @@
       }
     ]
   },
+  "@molecule/api-cache": {
+    "status": "verified",
+    "implementation": [
+      "python/src/molecule_api/cache.py"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_cache.py",
+        "case": "provider binding and cache-aside methods",
+        "mode": "contract"
+      }
+    ]
+  },
+  "@molecule/api-cache-memory": {
+    "status": "partial",
+    "implementation": [
+      "python/src/molecule_api/bonds/memory_cache.py"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_cache.py",
+        "case": "memory cache expiration, ordering, bulk methods and tag invalidation",
+        "mode": "contract"
+      }
+    ]
+  },
+  "@molecule/api-cache-redis": {
+    "status": "partial",
+    "implementation": [
+      "python/src/molecule_api/bonds/redis_cache.py"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_cache.py",
+        "case": "live Redis prefix isolation, expiry, failure handling and bulk tag operations",
+        "mode": "local-live"
+      }
+    ]
+  },
+  "@molecule/api-config": {
+    "status": "verified",
+    "implementation": [
+      "python/src/molecule_api/config.py"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_config.py",
+        "case": "typed access, active-provider checks and validation",
+        "mode": "contract"
+      }
+    ]
+  },
+  "@molecule/api-config-env": {
+    "status": "partial",
+    "implementation": [
+      "python/src/molecule_api/bonds/env_config.py"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_config.py",
+        "case": "environment configuration, validation and redaction",
+        "mode": "contract"
+      }
+    ]
+  },
   "@molecule/api-database": {
     "status": "partial",
     "implementation": [
@@ -48,6 +113,32 @@
         "path": "python/tests/test_database_conformance.py",
         "case": "SQLite database conformance including pragmas, rollback and error codes",
         "mode": "local-live"
+      }
+    ]
+  },
+  "@molecule/api-equity-prices": {
+    "status": "partial",
+    "implementation": [
+      "python/src/molecule_api/equity_prices.py"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_iex.py",
+        "case": "quote, historical chart, fundamentals, search and exchange provider contract",
+        "mode": "contract"
+      }
+    ]
+  },
+  "@molecule/api-equity-prices-iex": {
+    "status": "verified",
+    "implementation": [
+      "python/src/molecule_api/bonds/iex.py"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_iex.py",
+        "case": "retired IEX Cloud paths, response normalization, quota mapping and redaction",
+        "mode": "stub-server"
       }
     ]
   },

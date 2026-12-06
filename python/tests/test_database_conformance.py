@@ -42,9 +42,13 @@ def test_sqlite_placeholder_lexing():
 async def test_native_binding_and_returning(database):
     pool, _ = database
     table = f"test_{uuid4().hex}"
-    expression = "$2::text, '$4', $$ $5 $$, $1::text, $2::text" if pool.provider == "postgresql" else "$2, '$4', $1, $2"
+    expression = ("$2::text AS second, '$4' AS literal, $$ $5 $$ AS dollar, $1::text AS first, $2::text AS repeated"
+                  if pool.provider == "postgresql" else "$2 AS second, '$4' AS literal, $1 AS first, $2 AS repeated")
     result = await pool.query(f"SELECT {expression}", ("first", "second"))
-    assert list(result.rows[0].values())[0] == "second" or pool.provider == "postgresql"
+    expected = {"second": "second", "literal": "$4", "first": "first", "repeated": "second"}
+    if pool.provider == "postgresql":
+        expected["dollar"] = " $5 "
+    assert result.rows == [expected]
     await pool.query(f"CREATE TABLE {table} (id INTEGER PRIMARY KEY, label TEXT UNIQUE)")
     try:
         mutations = (

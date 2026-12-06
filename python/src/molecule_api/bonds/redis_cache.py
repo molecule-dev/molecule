@@ -1,0 +1,188 @@
+"""Redis cache provider with prefix isolation and atomic tag maintenance."""
+
+import json
+import logging
+import math
+from collections.abc import Awaitable, Callable, Iterable
+from typing import Any, TypeVar
+
+from redis.asyncio import Redis
+from redis.exceptions import RedisError
+
+from molecule_api.cache import CacheOptions
+
+logger = logging.getLogger(__name__)
+T = TypeVar("T")
+
+_DETACH = """
+local function detach(data, index, prefix)
+    local old = redis.call('GET', index)
+    if old then
+        for _, tag in ipairs(cjson.decode(old)) do
+            redis.call('SREM', prefix .. '_tag:' .. tag, data)
+        end
+    end
+    redis.call('DEL', index)
+end
+"""
+_SET = _DETACH + """
+local data, index = KEYS[1], KEYS[2]
+local prefix, value, ttl, tags = ARGV[1], ARGV[2], tonumber(ARGV[3]), ARGV[4]
+detach(data, index, prefix)
+if ttl > 0 then redis.call('PSETEX', data, ttl, value)
+else redis.call('SET', data, value) end
+local members = cjson.decode(tags)
+if #members > 0 then
+    for _, tag in ipairs(members) do redis.call('SADD', prefix .. '_tag:' .. tag, data) end
+    if ttl > 0 then redis.call('PSETEX', index, ttl, tags)
+    else redis.call('SET', index, tags) end
+end
+return 1
+"""
+_DELETE = _DETACH + """
+detach(KEYS[1], KEYS[2], ARGV[1])
+return redis.call('DEL', KEYS[1])
+"""
+_INVALIDATE = _DETACH + """
+local prefix, tag = ARGV[1], ARGV[2]
+for _, key in ipairs(redis.call('SMEMBERS', KEYS[1])) do
+    local index = prefix .. '_tags:' .. string.sub(key, #prefix + 1)
+    local old = redis.call('GET', index)
+    if old then
+        for _, member in ipairs(cjson.decode(old)) do
+            if member == tag then
+                detach(key, index, prefix)
+                redis.call('DEL', key)
+                break
+            end
+        end
+    end
+end
+return redis.call('DEL', KEYS[1])
+"""
+
+
+class RedisCache:
+    """Store JSON entries with TTL and scope all operations to one key prefix."""
+
+    def __init__(self, client: Redis, *, prefix: str = "molecule:") -> None:
+        if not prefix:
+            raise ValueError("A Redis cache needs a non-empty key prefix")
+        self._client = client
+        self._prefix = prefix
+
+    @classmethod
+    def from_url(cls, url: str, *, prefix: str = "molecule:", timeout: float = 5) -> "RedisCache":
+        """Create a Redis bond from an application-provided connection URL."""
+        return cls(Redis.from_url(url, socket_timeout=timeout, socket_connect_timeout=timeout), prefix=prefix)
+
+    def _keys(self, key: str) -> tuple[str, str]:
+        if key.startswith(("_tag:", "_tags:")):
+            raise ValueError("This Redis cache key is reserved for its tag index")
+        return self._prefix + key, self._prefix + "_tags:" + key
+
+    @staticmethod
+    def _decode(raw: bytes | str) -> Any:
+        try:
+            return json.loads(raw)
+        except ValueError:
+            # The TypeScript Redis bond leaves existing non-JSON values readable.
+            return raw.decode() if isinstance(raw, bytes) else raw
+
+    @staticmethod
+    def _log(operation: str, error: RedisError) -> None:
+        logger.warning("Redis %s failed (%s), treating the read as a cache miss", operation, type(error).__name__)
+
+    async def get(self, key: str) -> Any:
+        """Return a warmed cache entry or treat a failed read as a miss."""
+        data, _ = self._keys(key)
+        try:
+            raw = await self._client.get(data)
+        except RedisError as error:
+            self._log("get", error)
+            return None
+        return self._decode(raw) if raw is not None else None
+
+    def _set_args(self, key: str, value: Any, options: CacheOptions) -> tuple:
+        if options.ttl is not None and options.ttl < 0:
+            raise ValueError("Redis TTL must be non-negative")
+        ttl = math.ceil(options.ttl * 1000) if options.ttl else 0
+        return (*self._keys(key), self._prefix, json.dumps(value, allow_nan=False, separators=(",", ":")),
+                ttl, json.dumps(list(dict.fromkeys(options.tags))))
+
+    async def set(self, key: str, value: Any, options: CacheOptions = CacheOptions()) -> None:
+        """Atomically replace a value and its tag memberships."""
+        await self._client.eval(_SET, 2, *self._set_args(key, value, options))
+
+    async def delete(self, key: str) -> bool:
+        """Delete an entry and detach all its tag memberships."""
+        return bool(await self._client.eval(_DELETE, 2, *self._keys(key), self._prefix))
+
+    async def has(self, key: str) -> bool:
+        """Check whether an entry exists, treating outages as misses."""
+        data, _ = self._keys(key)
+        try:
+            return bool(await self._client.exists(data))
+        except RedisError as error:
+            self._log("has", error)
+            return False
+
+    async def get_many(self, keys: Iterable[str]) -> dict[str, Any]:
+        """Batch-read the existing entries."""
+        names = list(keys)
+        if not names:
+            return {}
+        try:
+            values = await self._client.mget([self._keys(key)[0] for key in names])
+        except RedisError as error:
+            self._log("get_many", error)
+            return {}
+        return {key: self._decode(raw) for key, raw in zip(names, values, strict=True) if raw is not None}
+
+    async def set_many(self, entries: Iterable[tuple[str, Any]], options: CacheOptions = CacheOptions()) -> None:
+        """Apply a batch of entries in one Redis transaction."""
+        async with self._client.pipeline() as transaction:
+            for key, value in entries:
+                transaction.eval(_SET, 2, *self._set_args(key, value, options))
+            await transaction.execute()
+
+    async def delete_many(self, keys: Iterable[str]) -> int:
+        """Batch-delete entries and count how many existed."""
+        async with self._client.pipeline() as transaction:
+            for key in keys:
+                transaction.eval(_DELETE, 2, *self._keys(key), self._prefix)
+            return sum(await transaction.execute())
+
+    async def invalidate_tag(self, tag: str) -> None:
+        """Remove only entries that currently carry this tag."""
+        await self._client.eval(_INVALIDATE, 1, self._prefix + "_tag:" + tag, self._prefix, tag)
+
+    async def clear(self) -> None:
+        """Clear this provider's prefix while preserving the other Redis data."""
+        escaped = "".join("\\" + char if char in "*?[]\\" else char for char in self._prefix)
+        batch = []
+        async for key in self._client.scan_iter(match=escaped + "*", count=200):
+            batch.append(key)
+            if len(batch) == 200:
+                await self._client.unlink(*batch)
+                batch.clear()
+        if batch:
+            await self._client.unlink(*batch)
+
+    async def close(self) -> None:
+        """Close the Redis client connection pool."""
+        await self._client.aclose()
+
+    async def ping(self) -> None:
+        """Check Redis availability and propagate connection errors."""
+        await self._client.ping()
+
+    async def get_or_set(self, key: str, factory: Callable[[], Awaitable[T]],
+                         options: CacheOptions = CacheOptions()) -> T:
+        """Load a cache-aside value on a miss."""
+        cached = await self.get_many([key])
+        if key in cached:
+            return cached[key]
+        value = await factory()
+        await self.set(key, value, options)
+        return value
