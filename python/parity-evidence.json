@@ -2105,6 +2105,46 @@
       }
     ]
   },
+  "@molecule/api-audit": {
+    "status": "verified",
+    "implementation": ["python/src/molecule_api/audit.py"],
+    "checks": [
+      {
+        "path": "python/tests/test_audit.py",
+        "case": "registry accessors and shared record, query, and export behavior through both audit providers",
+        "mode": "contract"
+      }
+    ]
+  },
+  "@molecule/api-audit-file": {
+    "status": "partial",
+    "implementation": [
+      "python/src/molecule_api/bonds/file_audit.py",
+      "python/src/molecule_api/bonds/audit_records.py"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_audit.py",
+        "case": "concurrent private NDJSON append, size rotation, corrupt-line recovery, inclusive filters, pagination, and CSV and JSON export",
+        "mode": "contract"
+      }
+    ]
+  },
+  "@molecule/api-audit-database": {
+    "status": "partial",
+    "implementation": [
+      "python/src/molecule_api/bonds/database_audit.py",
+      "python/src/molecule_api/bonds/audit_records.py",
+      "python/src/molecule_api/schemas/audit_log.sql"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_audit.py",
+        "case": "managed and pre-existing tables, text and SQL timestamps, filtered paginated reads and CSV and JSON export on SQLite and live PostgreSQL",
+        "mode": "local-live"
+      }
+    ]
+  },
   "@molecule/api-uploads-filesystem": {
     "status": "partial",
     "implementation": ["python/src/molecule_api/bonds/filesystem_uploads.py"],

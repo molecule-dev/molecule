@@ -1116,7 +1116,17 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_audit.py",
+          "case": "registry accessors and shared record, query, and export behavior through both audit providers",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/audit.py"
+      ]
     },
     "@molecule/api-audit-database": {
       "group": "bonds",
@@ -1126,7 +1136,19 @@
         "@molecule/api-audit",
         "@molecule/api-database"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_audit.py",
+          "case": "managed and pre-existing tables, text and SQL timestamps, filtered paginated reads and CSV and JSON export on SQLite and live PostgreSQL",
+          "mode": "local-live"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/database_audit.py",
+        "python/src/molecule_api/bonds/audit_records.py",
+        "python/src/molecule_api/schemas/audit_log.sql"
+      ]
     },
     "@molecule/api-audit-file": {
       "group": "bonds",
@@ -1135,7 +1157,18 @@
       "dependencies": [
         "@molecule/api-audit"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_audit.py",
+          "case": "concurrent private NDJSON append, size rotation, corrupt-line recovery, inclusive filters, pagination, and CSV and JSON export",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/file_audit.py",
+        "python/src/molecule_api/bonds/audit_records.py"
+      ]
     },
     "@molecule/api-billing-routes": {
       "group": "middleware",

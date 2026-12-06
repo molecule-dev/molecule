@@ -12,6 +12,7 @@ from fastapi.exceptions import RequestValidationError
 
 from molecule_api.body_parser import BodyParserProvider
 from molecule_api.bond import BondRegistry
+from molecule_api.bonds.database_audit import DatabaseAudit
 from molecule_api.bonds.database_feature_flags import DatabaseFeatureFlags
 from molecule_api.cookie_parser import CookieParser, CookieParserMiddleware
 from molecule_api.cors import CorsOptions, MoleculeCORSMiddleware
@@ -119,6 +120,9 @@ def create_app(
     flag_provider = bonds.get("feature-flags")
     if isinstance(flag_provider, DatabaseFeatureFlags) and flag_provider.migration:
         schemas.append(flag_provider.migration)
+    audit_provider = bonds.get("audit")
+    if isinstance(audit_provider, DatabaseAudit) and audit_provider.migration:
+        schemas.append(audit_provider.migration)
     if FOLLOW in selected:
         schemas.append("follows.sql")
     if REACTION in selected:
