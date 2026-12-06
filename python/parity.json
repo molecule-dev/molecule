@@ -6608,7 +6608,17 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_sms.py",
+          "case": "registry resolution and send, bulk aggregation, and status contracts",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/sms.py"
+      ]
     },
     "@molecule/api-sms-capture": {
       "group": "bonds",
@@ -6618,7 +6628,18 @@
         "@molecule/api-activity",
         "@molecule/api-sms"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_sms.py",
+          "case": "intercept-only status, captured activity, delegated delivery, failed results and exceptions in mixed batches, and sink failure isolation",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/capture_sms.py",
+        "python/src/molecule_api/bonds/sms_delivery.py"
+      ]
     },
     "@molecule/api-sms-twilio": {
       "group": "bonds",
@@ -6629,7 +6650,18 @@
         "@molecule/api-secrets",
         "@molecule/api-sms"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_sms.py",
+          "case": "Basic authentication, REST path, scheduled send and callback form fields, status normalization and delivery timestamps, and continued bulk sending after rejection",
+          "mode": "stub-server"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/twilio_sms.py",
+        "python/src/molecule_api/bonds/sms_delivery.py"
+      ]
     },
     "@molecule/api-sms-vonage": {
       "group": "bonds",
@@ -6639,7 +6671,18 @@
         "@molecule/api-secrets",
         "@molecule/api-sms"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_sms.py",
+          "case": "Basic authentication, legacy SMS form and receipt callbacks, rejection codes, and deferred configuration errors",
+          "mode": "stub-server"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/vonage_sms.py",
+        "python/src/molecule_api/bonds/sms_delivery.py"
+      ]
     },
     "@molecule/api-smtp": {
       "group": "utilities",

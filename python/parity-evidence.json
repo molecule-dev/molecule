@@ -2324,6 +2324,50 @@
       }
     ]
   },
+  "@molecule/api-sms": {
+    "status": "verified",
+    "implementation": ["python/src/molecule_api/sms.py"],
+    "checks": [
+      {
+        "path": "python/tests/test_sms.py",
+        "case": "registry resolution and send, bulk aggregation, and status contracts",
+        "mode": "contract"
+      }
+    ]
+  },
+  "@molecule/api-sms-capture": {
+    "status": "verified",
+    "implementation": ["python/src/molecule_api/bonds/capture_sms.py", "python/src/molecule_api/bonds/sms_delivery.py"],
+    "checks": [
+      {
+        "path": "python/tests/test_sms.py",
+        "case": "intercept-only status, captured activity, delegated delivery, failed results and exceptions in mixed batches, and sink failure isolation",
+        "mode": "contract"
+      }
+    ]
+  },
+  "@molecule/api-sms-twilio": {
+    "status": "partial",
+    "implementation": ["python/src/molecule_api/bonds/twilio_sms.py", "python/src/molecule_api/bonds/sms_delivery.py"],
+    "checks": [
+      {
+        "path": "python/tests/test_sms.py",
+        "case": "Basic authentication, REST path, scheduled send and callback form fields, status normalization and delivery timestamps, and continued bulk sending after rejection",
+        "mode": "stub-server"
+      }
+    ]
+  },
+  "@molecule/api-sms-vonage": {
+    "status": "partial",
+    "implementation": ["python/src/molecule_api/bonds/vonage_sms.py", "python/src/molecule_api/bonds/sms_delivery.py"],
+    "checks": [
+      {
+        "path": "python/tests/test_sms.py",
+        "case": "Basic authentication, legacy SMS form and receipt callbacks, rejection codes, and deferred configuration errors",
+        "mode": "stub-server"
+      }
+    ]
+  },
   "@molecule/api-uploads-filesystem": {
     "status": "partial",
     "implementation": ["python/src/molecule_api/bonds/filesystem_uploads.py"],
