@@ -154,6 +154,9 @@ async def sentry_stub(monkeypatch):
                 f"HTTP/1.1 {status} Stub\r\nContent-Length: 0\r\nX-Private-Diagnostic: {token}\r\nConnection: close\r\n\r\n".encode()
             )
             await writer.drain()
+        except asyncio.IncompleteReadError:
+            # The sender can cancel after opening the connection and before writing.
+            return
         finally:
             writer.close()
             await writer.wait_closed()
@@ -235,9 +238,11 @@ async def test_sentry_unconfigured_and_bounded_flush(sentry_stub):
     assert await asyncio.to_thread(
         provider.capture_message, "Will be retried on shutdown"
     )
-    assert not await asyncio.wait_for(provider.flush(20), timeout=0.5)
+    flush = asyncio.create_task(provider.flush(500))
+    first = (await asyncio.wait_for(sentry_stub.events.get(), timeout=1))[-2]
+    assert not await asyncio.wait_for(flush, timeout=1)
     await provider.close()
-    first, second = [sentry_stub.events.get_nowait()[-2] for _ in range(2)]
+    second = (await asyncio.wait_for(sentry_stub.events.get(), timeout=1))[-2]
     assert first["event_id"] == second["event_id"]
 
 
