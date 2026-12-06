@@ -10,6 +10,7 @@ from inspect import isawaitable
 from fastapi import FastAPI, Request, Response
 from fastapi.exceptions import RequestValidationError
 
+from molecule_api.body_parser import BodyParserProvider
 from molecule_api.bond import BondRegistry
 from molecule_api.cookie_parser import CookieParser, CookieParserMiddleware
 from molecule_api.cors import CorsOptions, MoleculeCORSMiddleware
@@ -122,6 +123,11 @@ def create_app(
         response.headers["X-Content-Type-Options"] = "nosniff"
         return response
 
+    body_parser = bonds.get("body-parser")
+    if body_parser is not None:
+        if not isinstance(body_parser, BodyParserProvider):
+            raise TypeError("The body-parser bond must implement BodyParserProvider")
+        app.add_middleware(body_parser.wrap)
     cors = bonds.get("cors")
     if cors is None and auth.trusted_origins:
         cors = CorsOptions(origins=auth.trusted_origins, methods=("*",))

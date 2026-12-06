@@ -3869,7 +3869,17 @@
       "dependencies": [
         "@molecule/api-bond"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_body_parser.py",
+          "case": "registry lookup and default and custom JSON parser factories on ASGI routes",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/body_parser.py"
+      ]
     },
     "@molecule/api-middleware-body-parser-express": {
       "group": "bonds",
@@ -3881,7 +3891,17 @@
         "@molecule/api-i18n",
         "@molecule/api-middleware-body-parser"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_body_parser.py",
+          "case": "JSON and form normalization, raw bytes, request body replay, compression, size limits and multipart pass-through",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/asgi_body_parser.py"
+      ]
     },
     "@molecule/api-middleware-cookie-parser": {
       "group": "middleware",
@@ -3993,7 +4013,17 @@
       "dependencies": [
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_request_validation.py",
+          "case": "body, path and query coercion, validation response overrides, form integration and pagination envelopes",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/request_validation.py"
+      ]
     },
     "@molecule/api-mock-server": {
       "group": "testing",

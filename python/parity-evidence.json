@@ -1641,5 +1641,38 @@
         "mode": "stub-server"
       }
     ]
+  },
+  "@molecule/api-middleware-body-parser": {
+    "status": "partial",
+    "implementation": ["python/src/molecule_api/body_parser.py"],
+    "checks": [
+      {
+        "path": "python/tests/test_body_parser.py",
+        "case": "registry lookup and default and custom JSON parser factories on ASGI routes",
+        "mode": "contract"
+      }
+    ]
+  },
+  "@molecule/api-middleware-body-parser-express": {
+    "status": "partial",
+    "implementation": ["python/src/molecule_api/bonds/asgi_body_parser.py"],
+    "checks": [
+      {
+        "path": "python/tests/test_body_parser.py",
+        "case": "JSON and form normalization, raw bytes, request body replay, compression, size limits and multipart pass-through",
+        "mode": "contract"
+      }
+    ]
+  },
+  "@molecule/api-middleware-validation": {
+    "status": "partial",
+    "implementation": ["python/src/molecule_api/request_validation.py"],
+    "checks": [
+      {
+        "path": "python/tests/test_request_validation.py",
+        "case": "body, path and query coercion, validation response overrides, form integration and pagination envelopes",
+        "mode": "contract"
+      }
+    ]
   }
 }
