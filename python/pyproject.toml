@@ -27,6 +27,7 @@ kandinsky = [
 ]
 uploads = ["python-multipart==0.0.34"]
 markdown = ["ruamel.yaml==0.19.1"]
+casbin = ["casbin==1.43.0"]
 
 [dependency-groups]
 dev = ["httpx==0.29.0", "pytest==9.2.0", "pytest-asyncio==1.5.0"]

@@ -1868,6 +1868,45 @@
       }
     ]
   },
+  "@molecule/api-permissions": {
+    "status": "verified",
+    "implementation": ["python/src/molecule_api/permissions.py"],
+    "checks": [
+      {
+        "path": "python/tests/test_permissions.py",
+        "case": "all nine permission operations through two interchangeable providers and an isolated registry",
+        "mode": "contract"
+      }
+    ]
+  },
+  "@molecule/api-permissions-custom": {
+    "status": "partial",
+    "implementation": [
+      "python/src/molecule_api/bonds/custom_permissions.py",
+      "python/src/molecule_api/bonds/permission_roles.py"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_permissions.py",
+        "case": "in-memory roles, wildcard settings, strict attribute conditions, and matching scope required for scoped assignments",
+        "mode": "contract"
+      }
+    ]
+  },
+  "@molecule/api-permissions-casbin": {
+    "status": "partial",
+    "implementation": [
+      "python/src/molecule_api/bonds/casbin_permissions.py",
+      "python/src/molecule_api/bonds/permission_roles.py"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_permissions.py",
+        "case": "native Casbin enforcement, configured model and policy file, with whole-role validation before grants are added",
+        "mode": "contract"
+      }
+    ]
+  },
   "@molecule/api-secrets": {
     "status": "verified",
     "implementation": ["python/src/molecule_api/secrets.py"],
