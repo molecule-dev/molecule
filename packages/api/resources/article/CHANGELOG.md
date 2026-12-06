@@ -1,5 +1,11 @@
 # @molecule/api-resource-article
 
+## 1.9.2
+
+### Patch Changes
+
+- Mark the optional `favoritedBy` query filter in the scaffold router for the `reactions` feature.
+
 ## 1.9.1
 
 ### Patch Changes

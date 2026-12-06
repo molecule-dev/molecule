@@ -22,6 +22,11 @@ export interface DatabaseMigrationOptions {
    * without filename collisions against `migrations/`.
    */
   namespace?: string
+  /**
+   * Optional companion directories whose existing filenames can be adopted in the
+   * migration ledger without replaying their SQL.
+   */
+  legacyDirectories?: string[]
 }
 
 /**

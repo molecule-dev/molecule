@@ -7,11 +7,12 @@
  *
  * @example
  * ```typescript
- * import { setPool, setStore } from '@molecule/api-database'
- * import { pool, store } from '@molecule/api-database-sqlite'
+ * import { setMigrator, setPool, setStore } from '@molecule/api-database'
+ * import { migrator, pool, store } from '@molecule/api-database-sqlite'
  *
  * setPool(pool)
  * setStore(store)
+ * setMigrator(migrator)
  * ```
  *
  * @remarks
@@ -84,11 +85,17 @@ export * from './store.js'
 export * from './types.js'
 export * from './utilities.js'
 
-import type { DatabasePool } from '@molecule/api-database'
+import type { DatabaseMigratorFactory, DatabasePool } from '@molecule/api-database'
 
 import { registerLifecycleIntegration } from './lifecycle.js'
+import { createMigrator } from './migrator.js'
 import { createPool } from './pool.js'
 import { createStore } from './store.js'
+
+/**
+ * Bondable SQLite migrator factory (`setMigrator(migrator)`).
+ */
+export const migrator: DatabaseMigratorFactory = createMigrator
 
 /**
  * Lazily-initialized default pool.

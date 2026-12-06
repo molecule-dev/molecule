@@ -32,15 +32,20 @@
  *
  * @example
  * ```typescript
- * import { setPool, setStore } from '@molecule/api-database'
- * import { pool, store } from '@molecule/api-database-mysql'
+ * import { setMigrator, setPool, setStore } from '@molecule/api-database'
+ * import { migrator, pool, store } from '@molecule/api-database-mysql'
  *
  * setPool(pool) // reads MYSQL_URL (or MYSQL_HOST/…) lazily on first use
  * setStore(store)
+ * setMigrator(migrator)
  * ```
  *
  * @module
  */
+
+import type { DatabaseMigratorFactory } from '@molecule/api-database'
+
+import { createMigrator } from './migrator.js'
 
 export * from './browser-guard.js'
 export * from './capabilities.js'
@@ -50,3 +55,8 @@ export * from './provider.js'
 export * from './secrets.js'
 export * from './store.js'
 export * from './types.js'
+
+/**
+ * Bondable MySQL migrator factory (`setMigrator(migrator)`).
+ */
+export const migrator: DatabaseMigratorFactory = createMigrator

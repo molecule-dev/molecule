@@ -83,6 +83,7 @@ router.get('/articles', async (req, res): Promise<void> => {
       tag: queryString(req.query.tag),
       authorId:
         status === 'draft' || status === 'all' ? (viewerId ?? undefined) : requestedAuthorId,
+      // optional: reactions
       favoritedBy: queryString(req.query.favoritedBy),
       ...(status !== undefined ? { status } : {}),
       ...(q !== undefined ? { q } : {}),
