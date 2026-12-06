@@ -2,7 +2,7 @@
 
 import asyncio
 from collections.abc import Mapping
-from datetime import datetime
+from datetime import UTC, datetime
 from time import monotonic
 from typing import Protocol, Required, TypedDict, runtime_checkable
 
@@ -10,6 +10,17 @@ from molecule_api.bond import BondRegistry
 
 BOND_TYPE = "analytics"
 _FAILURES_KEY = "analytics-failure-telemetry"
+
+
+def analytics_time(at: datetime | None = None) -> str:
+    timestamp = at or datetime.now(UTC)
+    if timestamp.tzinfo is None:
+        timestamp = timestamp.replace(tzinfo=UTC)
+    return (
+        timestamp.astimezone(UTC)
+        .isoformat(timespec="milliseconds")
+        .replace("+00:00", "Z")
+    )
 
 
 class AnalyticsUser(TypedDict, total=False):

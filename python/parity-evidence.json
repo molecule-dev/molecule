@@ -2608,6 +2608,39 @@
       }
     ]
   },
+  "@molecule/api-analytics-http": {
+    "status": "partial",
+    "implementation": ["python/src/molecule_api/bonds/http_analytics.py", "python/src/molecule_api/bonds/private_endpoint.py"],
+    "checks": [
+      {
+        "path": "python/tests/test_analytics_transports.py",
+        "case": "optional first-party POST receiver, identify, track, page and group wire shapes, redacted failure observer, and response cleanup",
+        "mode": "stub-server"
+      }
+    ]
+  },
+  "@molecule/api-analytics-mixpanel": {
+    "status": "partial",
+    "implementation": ["python/src/molecule_api/bonds/mixpanel_analytics.py", "python/src/molecule_api/bonds/private_endpoint.py"],
+    "checks": [
+      {
+        "path": "python/tests/test_analytics_transports.py",
+        "case": "authenticated SDK-compatible track, engagement and group requests, seconds timestamps, profile modifiers, no-op when unconfigured, and redacted vendor rejection",
+        "mode": "stub-server"
+      }
+    ]
+  },
+  "@molecule/api-analytics-posthog": {
+    "status": "partial",
+    "implementation": ["python/src/molecule_api/bonds/posthog_analytics.py", "python/src/molecule_api/bonds/private_endpoint.py"],
+    "checks": [
+      {
+        "path": "python/tests/test_analytics_transports.py",
+        "case": "authenticated batch shape, identity mapping and geography opt-out, count and interval flushing, stable retried event IDs, and ASGI shutdown delivery",
+        "mode": "stub-server"
+      }
+    ]
+  },
   "@molecule/api-logger-axiom": {
     "status": "partial",
     "implementation": ["python/src/molecule_api/bonds/axiom_logger.py", "python/src/molecule_api/bonds/axiom_ingest.py"],

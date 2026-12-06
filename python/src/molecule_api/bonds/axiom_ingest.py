@@ -14,6 +14,7 @@ from urllib.parse import quote
 
 import httpx
 
+from molecule_api.analytics import analytics_time
 from molecule_api.bonds.private_endpoint import PrivateEndpoint, encode_payload
 from molecule_api.bonds.structured_logging import safe_value
 from molecule_api.secrets import SecretDefinition
@@ -74,17 +75,6 @@ def retry_after_seconds(header: str | None) -> float | None:
         except (ValueError, TypeError, OverflowError):
             return None
     return min(60.0, max(0.0, delay))
-
-
-def axiom_time(at: datetime | None = None) -> str:
-    timestamp = at or datetime.now(UTC)
-    if timestamp.tzinfo is None:
-        timestamp = timestamp.replace(tzinfo=UTC)
-    return (
-        timestamp.astimezone(UTC)
-        .isoformat(timespec="milliseconds")
-        .replace("+00:00", "Z")
-    )
 
 
 def defined_fields(fields: Mapping[str, object]) -> dict[str, object]:
@@ -184,7 +174,7 @@ class AxiomIngester:
             return
         try:
             doc = {**self._stamp, **event}
-            doc.setdefault("_time", axiom_time())
+            doc.setdefault("_time", analytics_time())
             result = self._before_send(doc) if self._before_send else doc
             if result is None:
                 return

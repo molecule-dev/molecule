@@ -1,0 +1,295 @@
+"""Check generic, Mixpanel, and PostHog analytics against local HTTP receivers."""
+
+import asyncio
+import base64
+import json
+import os
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from urllib.parse import parse_qs, urlsplit
+from uuid import uuid4
+
+import pytest
+
+from molecule_api.analytics import Analytics
+from molecule_api.bonds.http_analytics import HttpAnalytics
+from molecule_api.bonds.mixpanel_analytics import MixpanelAnalytics
+from molecule_api.bonds.posthog_analytics import PostHogAnalytics
+from molecule_api.bonds.sqlite import SQLitePool
+from molecule_api.project import from_environment
+
+
+@dataclass
+class Receiver:
+    origin: str
+    port: int
+    token: str = field(repr=False)
+    events: asyncio.Queue = field(repr=False)
+    statuses: asyncio.Queue = field(repr=False)
+
+
+@pytest.fixture
+async def receiver(monkeypatch):
+    monkeypatch.setenv("NO_PROXY", "127.0.0.1")
+    token = uuid4().hex
+    events = asyncio.Queue()
+    statuses = asyncio.Queue()
+
+    async def accept(reader, writer):
+        try:
+            head = (await reader.readuntil(b"\r\n\r\n")).decode().split("\r\n")
+            method, uri, _ = head[0].split(" ", 2)
+            url = urlsplit(uri)
+            headers = dict(line.split(": ", 1) for line in head[1:] if line)
+            if method == "GET":
+                query = parse_qs(url.query)
+                content = json.loads(base64.b64decode(query["data"][0]))
+                credentials = (
+                    content["properties"].pop("token", None)
+                    if url.path == "/track"
+                    else content.pop("$token", None)
+                )
+                authenticated = (
+                    credentials == token
+                    and query["ip"] == ["0"]
+                    and query["verbose"] == ["0"]
+                )
+            else:
+                content = json.loads(
+                    await reader.readexactly(int(headers["Content-Length"]))
+                )
+                authenticated = content.pop("api_key", None) == token
+            events.put_nowait((method, url.path, authenticated, content))
+            status, body = (
+                statuses.get_nowait() if not statuses.empty() else (200, b"1")
+            )
+            writer.write(
+                f"HTTP/1.1 {status} Stub\r\nContent-Length: {len(body)}\r\nX-Private-Diagnostic: {token}\r\nConnection: close\r\n\r\n".encode()
+                + body
+            )
+            await writer.drain()
+        finally:
+            writer.close()
+            await writer.wait_closed()
+
+    listener = await asyncio.start_server(accept, "127.0.0.1", 0)
+    async with listener:
+        port = listener.sockets[0].getsockname()[1]
+        yield Receiver(f"http://127.0.0.1:{port}", port, token, events, statuses)
+
+
+async def test_http_analytics_wire_optional_configuration_and_failure_observer(
+    receiver, caplog
+):
+    caplog.set_level("DEBUG", logger="httpcore")
+    errors = []
+
+    def observe(error):
+        errors.append(str(error))
+        raise RuntimeError("Private observer failure")
+
+    client = HttpAnalytics(
+        receiver.origin + "/collect", source="parity", on_error=observe
+    )
+    disabled = HttpAnalytics("")
+    try:
+        await disabled.track({"name": "disabled"})
+        assert receiver.events.empty()
+        await client.identify(
+            {"userId": "user-1", "traits": {"accessToken": receiver.token}}
+        )
+        await client.track(
+            {"name": "conversion", "timestamp": datetime(2026, 12, 6, tzinfo=UTC)}
+        )
+        await client.page({"userId": "user-1", "path": "/activity"})
+        receiver.statuses.put_nowait((503, receiver.token.encode()))
+        await client.group("team", {"active": True})
+    finally:
+        await client.close()
+        await disabled.close()
+    records = [receiver.events.get_nowait() for _ in range(4)]
+    assert all(verb == "POST" and path == "/collect" for verb, path, _, _ in records)
+    events = [entry[-1] for entry in records]
+    assert [entry["kind"] for entry in events] == ["identify", "track", "page", "group"]
+    assert all(
+        entry["source"] == "parity" and entry["sentAt"].endswith("Z")
+        for entry in events
+    )
+    assert events[0]["event"] == {
+        "userId": "user-1",
+        "traits": {"accessToken": "[redacted]"},
+    }
+    assert events[1]["event"]["timestamp"] == "2026-12-06T00:00:00.000Z"
+    assert events[2]["event"]["path"] == "/activity"
+    assert events[3]["event"] == {"groupId": "team", "traits": {"active": True}}
+    assert errors == ["Analytics endpoint responded with HTTP 503."]
+    leaked = receiver.token in caplog.text
+    assert not leaked
+
+
+async def test_mixpanel_wire_profile_modifiers_and_rejection(receiver, caplog):
+    caplog.set_level("DEBUG", logger="httpcore")
+    client = MixpanelAnalytics(
+        receiver.token,
+        host=f"127.0.0.1:{receiver.port}",
+        protocol="http",
+        group_type="workspace",
+        debug=True,
+    )
+    try:
+        await client.track(
+            {
+                "name": "purchase",
+                "anonymousId": "visit",
+                "timestamp": datetime(2026, 12, 6, tzinfo=UTC),
+                "properties": {"amount": 4},
+            }
+        )
+        await client.identify(
+            {
+                "userId": "user-1",
+                "email": "u@example.test",
+                "traits": {"$ignore_time": True, "plan": "demo"},
+            }
+        )
+        await client.page({"userId": "user-1", "path": "/help"})
+        await client.group("team-1", {"plan": "demo"})
+        await client.flush()
+        receiver.statuses.put_nowait((200, receiver.token.encode()))
+        with pytest.raises(RuntimeError, match="Mixpanel Server Error"):
+            await client.track({"name": "rejected"})
+    finally:
+        await client.close()
+    requests = [receiver.events.get_nowait() for _ in range(5)]
+    assert [path for _, path, _, _ in requests] == [
+        "/track",
+        "/engage",
+        "/track",
+        "/groups",
+        "/track",
+    ]
+    assert all(verb == "GET" and auth for verb, _, auth, _ in requests)
+    track, person, page, group, _ = [entry[-1] for entry in requests]
+    assert track == {
+        "event": "purchase",
+        "properties": {"distinct_id": "visit", "time": 1796515200, "amount": 4},
+    }
+    assert person == {
+        "$distinct_id": "user-1",
+        "$set": {"$email": "u@example.test", "plan": "demo"},
+        "$ignore_time": True,
+    }
+    assert page == {
+        "event": "Page View",
+        "properties": {"distinct_id": "user-1", "page_path": "/help"},
+    }
+    assert group == {
+        "$group_key": "workspace",
+        "$group_id": "team-1",
+        "$set": {"plan": "demo"},
+    }
+    leaked = receiver.token in caplog.text
+    assert not leaked
+
+
+async def test_posthog_batches_and_keeps_stable_events_across_retry(receiver):
+    client = PostHogAnalytics(
+        receiver.token, host=receiver.origin, group_type="workspace"
+    )
+    app = from_environment(SQLitePool(":memory:"), [], providers={"analytics": client})
+    async with app.router.lifespan_context(app):
+        analytics = Analytics(app.state.bonds)
+        await analytics.track(
+            {"name": "purchase", "userId": "user-1", "properties": {"amount": 9}}
+        )
+        await analytics.identify(
+            {"userId": "user-1", "name": "User", "traits": {"api_key": receiver.token}}
+        )
+        await analytics.page({"path": "/landing"})
+        await analytics.group("team-1", {"plan": "demo"})
+        assert receiver.events.empty()
+        receiver.statuses.put_nowait((503, b"{}"))
+        with pytest.raises(RuntimeError, match="HTTP 503"):
+            await analytics.flush()
+        await analytics.flush()
+        await analytics.reset()
+        await analytics.track({"name": "shutdown", "anonymousId": "visit"})
+    first, second, last = [receiver.events.get_nowait() for _ in range(3)]
+    assert all(
+        request[:3] == ("POST", "/batch/", True) for request in [first, second, last]
+    )
+    assert first[3]["batch"] == second[3]["batch"]
+    assert first[3]["sent_at"].endswith("Z")
+    track, person, page, group = first[3]["batch"]
+    assert track["event"] == "purchase" and track["properties"]["amount"] == 9
+    assert person["event"] == "$identify" and person["properties"]["$set"] == {
+        "name": "User",
+        "api_key": "[redacted]",
+    }
+    assert (
+        page["event"] == "$pageview"
+        and page["distinct_id"] == "anonymous"
+        and page["properties"]["$pathname"] == "/landing"
+    )
+    assert (
+        group["distinct_id"] == "$workspace_team-1"
+        and group["properties"]["$group_key"] == "team-1"
+    )
+    assert all(
+        event["properties"]["$geoip_disable"] and event["uuid"]
+        for event in first[3]["batch"]
+    )
+    assert last[3]["batch"][0]["distinct_id"] == "visit"
+
+
+@pytest.mark.parametrize("threshold, interval", [(1, 0), (20, 50)])
+async def test_posthog_background_delivers_at_threshold_or_interval(
+    receiver, threshold, interval
+):
+    client = PostHogAnalytics(
+        receiver.token,
+        host=receiver.origin,
+        flush_at=threshold,
+        flush_interval_ms=interval,
+    )
+    try:
+        await client.track({"name": "background"})
+        _, _, authenticated, batch = await asyncio.wait_for(
+            receiver.events.get(), timeout=2
+        )
+        assert authenticated and batch["batch"][0]["event"] == "background"
+    finally:
+        await client.close()
+
+
+async def test_unconfigured_vendor_analytics_are_safe(receiver, caplog):
+    for client in (MixpanelAnalytics(""), PostHogAnalytics("", host=receiver.origin)):
+        await client.track({"name": "disabled"})
+        await client.flush()
+        await client.close()
+    assert receiver.events.empty()
+    assert (
+        caplog.text.count("MIXPANEL_TOKEN") == 1
+        and caplog.text.count("POSTHOG_API_KEY") == 1
+    )
+
+
+@pytest.mark.parametrize(
+    "key, factory",
+    [("MIXPANEL_TOKEN", MixpanelAnalytics), ("POSTHOG_API_KEY", PostHogAnalytics)],
+)
+async def test_vendor_analytics_live_when_configured(key, factory):
+    if not os.getenv(key):
+        pytest.skip(f"{key} is required for live analytics verification")
+    client = factory()
+    try:
+        await client.track(
+            {
+                "name": "python.parity.verify",
+                "userId": "molecule-python-conformance",
+                "properties": {"synthetic": True},
+            }
+        )
+        await client.flush()
+    finally:
+        await client.close()

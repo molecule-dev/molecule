@@ -2,6 +2,7 @@
 
 from collections.abc import Mapping, Sequence
 from datetime import datetime
+from math import isfinite
 
 from molecule_api.logger import LEVELS, LogLevel, MessageLevel
 
@@ -22,6 +23,8 @@ _PRIVATE = {
 
 
 def safe_value(value: object, depth: int = 0) -> object:
+    if isinstance(value, float) and not isfinite(value):
+        return None
     if isinstance(value, (str, int, float, bool)) or value is None:
         return value
     if isinstance(value, datetime):

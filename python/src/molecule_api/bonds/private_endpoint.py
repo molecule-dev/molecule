@@ -38,6 +38,25 @@ class PrivateEndpoint:
         *,
         read_body: bool = True,
     ) -> httpx.Response:
+        return await self._request(
+            "POST",
+            url,
+            body,
+            {"Content-Type": "application/json", **(headers or {})},
+            read_body,
+        )
+
+    async def get(self, url: str) -> httpx.Response:
+        return await self._request("GET", url, None, {}, True)
+
+    async def _request(
+        self,
+        method: str,
+        url: str,
+        body: bytes | None,
+        headers: Mapping[str, str],
+        read_body: bool,
+    ) -> httpx.Response:
         endpoint = httpx.URL(url)
         if endpoint.scheme not in {"http", "https"} or not endpoint.host:
             raise httpx.InvalidURL("Use an absolute HTTP or HTTPS URL.")
@@ -52,10 +71,10 @@ class PrivateEndpoint:
             transport = httpx.AsyncHTTPTransport(proxy=proxy)
             self._transports[proxy] = transport
         request = httpx.Request(
-            "POST",
+            method,
             endpoint,
             content=body,
-            headers={"Content-Type": "application/json", **(headers or {})},
+            headers=headers,
             extensions={"timeout": httpx.Timeout(self._timeout).as_dict()},
         )
         # A transport sends the request without HTTPX's URL-level INFO logging or redirects.

@@ -2,12 +2,16 @@
 
 from collections.abc import Mapping
 
-from molecule_api.analytics import AnalyticsEvent, AnalyticsPage, AnalyticsUser
+from molecule_api.analytics import (
+    AnalyticsEvent,
+    AnalyticsPage,
+    AnalyticsUser,
+    analytics_time,
+)
 from molecule_api.bonds.axiom_ingest import (
     AXIOM_SECRETS,
     AxiomIngester,
     AxiomOptions,
-    axiom_time,
     defined_fields,
     stamped_options,
 )
@@ -57,7 +61,7 @@ class AxiomAnalytics:
                     "userId": event.get("userId"),
                     "anonymousId": event.get("anonymousId"),
                     "properties": event.get("properties"),
-                    "_time": axiom_time(event.get("timestamp")),
+                    "_time": analytics_time(event.get("timestamp")),
                 }
             )
         )
