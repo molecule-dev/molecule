@@ -1349,5 +1349,33 @@
         "mode": "contract"
       }
     ]
+  },
+  "@molecule/api-middleware-cookie-parser": {
+    "status": "partial",
+    "implementation": [
+      "python/src/molecule_api/cookie_parser.py",
+      "python/src/molecule_api/server.py"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_cookie_parser.py",
+        "case": "application-scoped ASGI cookie parser registration and custom decoder",
+        "mode": "contract"
+      }
+    ]
+  },
+  "@molecule/api-middleware-cookie-parser-express": {
+    "status": "verified",
+    "implementation": [
+      "python/src/molecule_api/cookie_parser.py",
+      "python/src/molecule_api/server.py"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_cookie_parser.py",
+        "case": "differential Express verification of signed JSON, key rotation, duplicate precedence, tampering, malformed encoding, and reserved names",
+        "mode": "contract"
+      }
+    ]
   }
 }

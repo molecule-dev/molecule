@@ -3803,7 +3803,18 @@
       "dependencies": [
         "@molecule/api-bond"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_cookie_parser.py",
+          "case": "application-scoped ASGI cookie parser registration and custom decoder",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/cookie_parser.py",
+        "python/src/molecule_api/server.py"
+      ]
     },
     "@molecule/api-middleware-cookie-parser-express": {
       "group": "bonds",
@@ -3812,7 +3823,18 @@
       "dependencies": [
         "@molecule/api-middleware-cookie-parser"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_cookie_parser.py",
+          "case": "differential Express verification of signed JSON, key rotation, duplicate precedence, tampering, malformed encoding, and reserved names",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/cookie_parser.py",
+        "python/src/molecule_api/server.py"
+      ]
     },
     "@molecule/api-middleware-cors": {
       "group": "middleware",

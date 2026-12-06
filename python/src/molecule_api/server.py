@@ -11,6 +11,7 @@ from fastapi import FastAPI, Request, Response
 from fastapi.exceptions import RequestValidationError
 
 from molecule_api.bond import BondRegistry
+from molecule_api.cookie_parser import CookieParser, CookieParserMiddleware
 from molecule_api.cors import CorsOptions, MoleculeCORSMiddleware
 from molecule_api.database import Database, DataStore
 from molecule_api.emails import EmailTransport
@@ -110,6 +111,11 @@ def create_app(
         if not isinstance(cors, CorsOptions):
             raise TypeError("The cors bond must provide CorsOptions")
         app.add_middleware(MoleculeCORSMiddleware, options=cors)
+    cookie_parser = bonds.get("cookie-parser")
+    if cookie_parser is not None:
+        if not isinstance(cookie_parser, CookieParser):
+            raise TypeError("The cookie-parser bond must provide a CookieParser")
+        app.add_middleware(CookieParserMiddleware, parser=cookie_parser)
     request_logging = bonds.get("request-logging")
     if request_logging is not None:
         if not isinstance(request_logging, RequestLogOptions):
