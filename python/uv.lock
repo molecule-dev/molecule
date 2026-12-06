@@ -444,6 +444,7 @@ dependencies = [
     { name = "bcrypt" },
     { name = "cryptography" },
     { name = "fastapi" },
+    { name = "httpx" },
     { name = "pyjwt" },
     { name = "uvicorn" },
 ]
@@ -488,6 +489,7 @@ requires-dist = [
     { name = "bcrypt", specifier = "==5.1.0" },
     { name = "cryptography", specifier = "==51.0.1" },
     { name = "fastapi", specifier = "==0.165.2" },
+    { name = "httpx", specifier = "==0.29.0" },
     { name = "httpx", marker = "extra == 'kandinsky'", specifier = "==0.29.0" },
     { name = "pyjwt", specifier = "==2.15.1" },
     { name = "pyotp", marker = "extra == 'two-factor'", specifier = "==2.9.0" },

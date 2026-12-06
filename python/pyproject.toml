@@ -9,6 +9,7 @@ dependencies = [
   "bcrypt==5.1.0",
   "cryptography==51.0.1",
   "fastapi==0.165.2",
+  "httpx==0.29.0",
   "pyjwt==2.15.1",
   "uvicorn==0.55.0",
 ]

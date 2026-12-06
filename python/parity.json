@@ -2635,7 +2635,18 @@
       "dependencies": [
         "@molecule/api-bond"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_http_client.py",
+          "case": "default and bonded client operations, methods, headers, query encoding, and response normalization",
+          "mode": "stub-server"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/http_client.py",
+        "python/src/molecule_api/bonds/native_http.py"
+      ]
     },
     "@molecule/api-http-axios": {
       "group": "bonds",
@@ -2644,7 +2655,17 @@
       "dependencies": [
         "@molecule/api-http"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_http_client.py",
+          "case": "isolated defaults, case-insensitive headers, form encoding, removable interceptors, structured errors, and credential redaction",
+          "mode": "stub-server"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/axios_http.py"
+      ]
     },
     "@molecule/api-http-fetch": {
       "group": "bonds",
@@ -2653,7 +2674,17 @@
       "dependencies": [
         "@molecule/api-http"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_http_client.py",
+          "case": "JSON, text and binary responses, HTTP errors, request timeouts, and abort signals",
+          "mode": "stub-server"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/native_http.py"
+      ]
     },
     "@molecule/api-http-relay": {
       "group": "bonds",
@@ -2663,7 +2694,17 @@
         "@molecule/api-http",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_http_relay.py",
+          "case": "authenticated relay envelopes, binary payloads, redirect policy, cross-origin header stripping, refused requests, and upstream status handling",
+          "mode": "stub-server"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/relay_http.py"
+      ]
     },
     "@molecule/api-i18n": {
       "group": "core",
