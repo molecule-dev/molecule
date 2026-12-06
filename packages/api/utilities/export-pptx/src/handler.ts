@@ -72,6 +72,28 @@ export interface CreatePptxExportHandlerOptions {
    * Use this to enforce app-specific size/auth/quota rules.
    */
   validate?: (deck: Deck, options: ExportPptxOptions) => void | Promise<void>
+
+  /**
+   * How a request's image `src` becomes image bytes. The request body is the
+   * caller's, so an image that names a file or a URL is answered 400 until the
+   * app says, here, how to resolve it. See `ExportPptxOptions.resolveImage`.
+   */
+  resolveImage?: ExportPptxOptions['resolveImage']
+}
+
+/**
+ * The first image in the deck that names a `src` and nothing else, if any.
+ *
+ * @param deck - The parsed request deck.
+ * @returns The offending `src`, or `undefined` when every image carries bytes.
+ */
+function unresolvableImageSrc(deck: Deck): string | undefined {
+  for (const slide of deck.slides) {
+    for (const element of slide.elements) {
+      if (element.kind === 'image' && element.src !== undefined) return element.src
+    }
+  }
+  return undefined
 }
 
 /**
@@ -83,7 +105,11 @@ export interface CreatePptxExportHandlerOptions {
  *    `Content-Length` headers.
  * 4. Streams the buffer back as the response body.
  *
- * @param handlerOptions - Optional pre-flight validator.
+ * A request image that names a `src` (a file or a URL) is answered 400 unless
+ * the handler was given {@link CreatePptxExportHandlerOptions.resolveImage}.
+ * The handler never reads a path or fetches a URL at the request's direction.
+ *
+ * @param handlerOptions - Optional pre-flight validator and image resolver.
  * @returns An async handler accepting {@link PptxRequest} + {@link PptxResponse}.
  */
 export function createPptxExportHandler(
@@ -99,6 +125,19 @@ export function createPptxExportHandler(
 
     const { deck, options } = parsed
 
+    if (!handlerOptions.resolveImage) {
+      const src = unresolvableImageSrc(deck)
+      if (src !== undefined) {
+        res.setStatus(400)
+        res.sendJson({
+          error:
+            'Image elements must carry their bytes (`data`). This handler does not read a `src` ' +
+            'path or URL.',
+        })
+        return
+      }
+    }
+
     if (handlerOptions.validate) {
       try {
         await handlerOptions.validate(deck, options)
@@ -111,7 +150,10 @@ export function createPptxExportHandler(
       }
     }
 
-    const result = await exportPptx(deck, options)
+    const result = await exportPptx(deck, {
+      ...options,
+      resolveImage: handlerOptions.resolveImage,
+    })
 
     res.setHeader('Content-Type', result.contentType)
     res.setHeader(

@@ -6,8 +6,8 @@
  * plumbing (Content_Types, relationships, slide XML, chart XML, embedded
  * media). This module is the framework-neutral wrapper that:
  *
- * 1. Normalizes the `Deck` shape (defaults, layout selection, image source
- *    resolution).
+ * 1. Normalizes the `Deck` shape (defaults, layout selection, image sources
+ *    turned into bytes).
  * 2. Maps molecule's element types to pptxgenjs calls.
  * 3. Returns a Node `Buffer` regardless of platform — pptxgenjs in Node
  *    yields a `Buffer`, but in older builds it returned `string` for
@@ -18,7 +18,7 @@
 
 import * as PptxGenJS from 'pptxgenjs'
 
-import { assertSafeImageFormat } from './imageSafety.js'
+import { assertSafeImageFormat, sniffImageMime } from './imageSafety.js'
 import type {
   ChartElement,
   Deck,
@@ -36,6 +36,12 @@ import type {
 type PptxConstructor = (typeof PptxGenJS.default)['default']
 type PptxLayoutSettable = InstanceType<PptxConstructor>
 type PptxSlide = ReturnType<PptxLayoutSettable['addSlide']>
+
+/** How an image's `src` becomes image bytes — see `ExportPptxOptions.resolveImage`. */
+type ResolveImage = NonNullable<ExportPptxOptions['resolveImage']>
+
+/** What {@link ResolveImage} may return. */
+type ResolvedImage = Awaited<ReturnType<ResolveImage>>
 
 /** Recognize the constructor exposed by the SDK's ESM entry point. */
 function isPptxConstructor(value: unknown): value is PptxConstructor {
@@ -58,9 +64,12 @@ const PPTX_CONTENT_TYPE =
  * Serialize a {@link Deck} into a `.pptx` `Buffer`.
  *
  * @param deck - The deck description (slides + metadata).
- * @param options - Optional export tweaks (e.g. filename override).
+ * @param options - Optional export tweaks: a filename override, and
+ *   {@link ExportPptxOptions.resolveImage} for images that name a `src`.
  * @returns A {@link ExportPptxResult} with the buffer, suggested filename,
  *   and the canonical PPTX MIME type.
+ * @throws {Error} When an image names a `src` and no `resolveImage` was given, when an
+ *   image is in a refused format, or when the deck is malformed.
  */
 export async function exportPptx(
   deck: Deck,
@@ -87,7 +96,7 @@ export async function exportPptx(
   pptx.layout = layoutHint === 'standard' ? 'LAYOUT_4x3' : 'LAYOUT_WIDE'
 
   for (const slide of deck.slides) {
-    addSlide(pptx, slide)
+    await addSlide(pptx, slide, options.resolveImage)
   }
 
   const filename = sanitizeFilename(options.filename ?? deck.title ?? 'deck')
@@ -109,8 +118,13 @@ export async function exportPptx(
  * tests; not part of the public API surface.
  * @param pptx
  * @param slide
+ * @param resolveImage - The app's way of turning an image `src` into bytes.
  */
-function addSlide(pptx: PptxLayoutSettable, slide: Slide): void {
+async function addSlide(
+  pptx: PptxLayoutSettable,
+  slide: Slide,
+  resolveImage: ResolveImage | undefined,
+): Promise<void> {
   const s = pptx.addSlide()
 
   if (slide.background) {
@@ -121,7 +135,7 @@ function addSlide(pptx: PptxLayoutSettable, slide: Slide): void {
   }
 
   for (const element of slide.elements ?? []) {
-    addElement(s, element)
+    await addElement(s, element, resolveImage)
   }
 }
 
@@ -129,14 +143,19 @@ function addSlide(pptx: PptxLayoutSettable, slide: Slide): void {
  * Dispatch one element onto the slide.
  * @param slide
  * @param element
+ * @param resolveImage - The app's way of turning an image `src` into bytes.
  */
-function addElement(slide: PptxSlide, element: SlideElement): void {
+async function addElement(
+  slide: PptxSlide,
+  element: SlideElement,
+  resolveImage: ResolveImage | undefined,
+): Promise<void> {
   switch (element.kind) {
     case 'text':
       addText(slide, element)
       break
     case 'image':
-      addImage(slide, element)
+      await addImage(slide, element, resolveImage)
       break
     case 'shape':
       addShape(slide, element)
@@ -175,11 +194,24 @@ function addText(slide: PptxSlide, element: TextElement): void {
 }
 
 /**
- * Render an image element onto a slide, resolving src/data/buffer to a pptxgenjs image option.
+ * Render an image element onto a slide, as bytes in a `data:` URI.
+ *
+ * pptxgenjs is never handed a path. Given one it reads it from the filesystem,
+ * or fetches it over HTTPS, and embeds whatever comes back in the deck. A deck
+ * can come from a request body, so that handed the caller any file the server
+ * could read, and the response of any HTTPS endpoint it could reach, inside
+ * the `.pptx`. An image that names a `src` goes through the app's
+ * `resolveImage` instead, and what it returns is checked like any other image.
+ *
  * @param slide
  * @param element
+ * @param resolveImage - The app's way of turning an image `src` into bytes.
  */
-function addImage(slide: PptxSlide, element: ImageElement): void {
+async function addImage(
+  slide: PptxSlide,
+  element: ImageElement,
+  resolveImage: ResolveImage | undefined,
+): Promise<void> {
   const sources = [element.src, element.data, element.buffer].filter((v) => v !== undefined)
   if (sources.length === 0) {
     throw new Error('image element requires one of: src, data, buffer')
@@ -197,26 +229,75 @@ function addImage(slide: PptxSlide, element: ImageElement): void {
   }
 
   if (element.src !== undefined) {
-    // Extension only — we never see the bytes behind a URL/path. See imageSafety.
-    assertSafeImageFormat({ src: element.src, mimeType: element.mimeType })
-    // pptxgenjs accepts a URL or a local file path via `path`.
-    opts['path'] = element.src
+    if (!resolveImage) {
+      throw new Error(
+        'image element has only `src`, which names a file or a URL. Send the image as `data` ' +
+          'or `buffer`, or pass options.resolveImage to say how a src becomes image bytes: the ' +
+          'export does not read files or fetch URLs on its own.',
+      )
+    }
+    opts['data'] = resolveImageDataUri(element, await resolveImage(element.src, element))
   } else if (element.data !== undefined) {
-    const normalized = normalizeImageDataUri(element.data)
-    const base64 = normalized.slice(normalized.indexOf(',') + 1)
-    assertSafeImageFormat({
-      // Sniff the real bytes: a caller can declare `image/png` over HEIF.
-      bytes: Buffer.from(base64.slice(0, 128), 'base64'),
-      mimeType: /^data:([^;,]+)/.exec(normalized)?.[1],
-    })
-    opts['data'] = normalized
+    opts['data'] = checkedImageDataUri(normalizeImageDataUri(element.data))
   } else if (element.buffer !== undefined) {
     const mime = element.mimeType ?? 'image/png'
-    assertSafeImageFormat({ bytes: element.buffer.subarray(0, 64), mimeType: mime })
+    assertSafeImageFormat({
+      // Sniff the real bytes: a caller can declare `image/png` over HEIF.
+      bytes: element.buffer.subarray(0, 64),
+      mimeType: mime,
+    })
     opts['data'] = `data:${mime};base64,${element.buffer.toString('base64')}`
   }
 
   slide.addImage(opts)
+}
+
+/**
+ * Turn what a resolver returned for an image `src` into a checked `data:` URI.
+ *
+ * A `data:` URI is checked by its bytes. Raw bytes are labelled by the format
+ * those bytes show, or by the element's `mimeType` when they show none of the
+ * known ones, and refused when neither tells.
+ *
+ * @param element - The image element the `src` came from.
+ * @param resolved - What the resolver returned.
+ * @returns The `data:` URI to hand to pptxgenjs.
+ */
+function resolveImageDataUri(element: ImageElement, resolved: ResolvedImage): string {
+  if (typeof resolved === 'string') {
+    const normalized = normalizeImageDataUri(resolved)
+    if (!/^data:image\/[\w.+-]+;base64,/i.test(normalized)) {
+      throw new TypeError('resolveImage must return image bytes or an image data URI')
+    }
+    return checkedImageDataUri(normalized)
+  }
+  const head = resolved.subarray(0, 64)
+  assertSafeImageFormat({ bytes: head, mimeType: element.mimeType })
+  const mime = sniffImageMime(resolved.subarray(0, 256)) ?? element.mimeType
+  if (!mime) {
+    throw new Error(
+      'could not tell the image format of the resolved `src`: its bytes are not PNG, JPEG, GIF, ' +
+        'WebP, BMP or SVG. Return image bytes, or set the element’s mimeType.',
+    )
+  }
+  return `data:${mime};base64,${Buffer.from(resolved).toString('base64')}`
+}
+
+/**
+ * Check a `data:` URI by its bytes, as the format its own type declares, and
+ * refuse the formats `image-size` cannot measure safely.
+ *
+ * @param dataUri - A normalized `data:` URI carrying base64.
+ * @returns The same URI.
+ */
+function checkedImageDataUri(dataUri: string): string {
+  const base64 = dataUri.slice(dataUri.indexOf(',') + 1)
+  assertSafeImageFormat({
+    // Sniff the real bytes: a caller can declare `image/png` over HEIF.
+    bytes: Buffer.from(base64.slice(0, 128), 'base64'),
+    mimeType: /^data:([^;,]+)/.exec(dataUri)?.[1],
+  })
+  return dataUri
 }
 
 /**

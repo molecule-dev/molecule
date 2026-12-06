@@ -15,9 +15,9 @@
  * being merely documented.
  *
  * Declared type is not trusted on its own: a caller can label HEIF bytes
- * `image/png`. Buffers and data URIs are therefore sniffed by magic number, and
- * only `src` (a URL or path whose bytes we never see) falls back to its
- * extension — noted as a known limit rather than papered over.
+ * `image/png`. Every image is therefore checked by its leading bytes before it
+ * is embedded — an image that arrives as bytes, and one a resolver returned for
+ * a `src`. Nothing is handed to `image-size` unseen.
  *
  * @module
  */
@@ -98,4 +98,28 @@ export function assertSafeImageFormat(input: {
       `image measurement library has an unpatched denial-of-service flaw in that parser ` +
       `(GHSA-w3rx-r6r6-pgpr, GHSA-5p2g-fcmc-qvqq). Convert the image to PNG or JPEG.`,
   )
+}
+
+/**
+ * The image's format, from its leading bytes: one of the formats PowerPoint
+ * renders.
+ *
+ * `undefined` when the bytes are none of them, which is what anything that is
+ * not an image looks like.
+ *
+ * @param bytes - The start of the image (256 bytes is enough for every format).
+ * @returns The MIME type, or `undefined` when the bytes are not an image.
+ */
+export function sniffImageMime(bytes: Uint8Array): string | undefined {
+  const text = (offset: number, length: number): string =>
+    String.fromCharCode(...bytes.subarray(offset, offset + length))
+  if (bytes[0] === 0x89 && text(1, 3) === 'PNG') return 'image/png'
+  if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return 'image/jpeg'
+  if (text(0, 6) === 'GIF87a' || text(0, 6) === 'GIF89a') return 'image/gif'
+  if (text(0, 4) === 'RIFF' && text(8, 4) === 'WEBP') return 'image/webp'
+  if (text(0, 2) === 'BM') return 'image/bmp'
+  // SVG is text: markup whose first element is <svg.
+  const head = text(0, Math.min(bytes.length, 256)).trimStart()
+  if (head.startsWith('<') && /<svg[\s>]/.test(head)) return 'image/svg+xml'
+  return undefined
 }

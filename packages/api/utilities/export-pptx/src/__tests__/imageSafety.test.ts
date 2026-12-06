@@ -92,10 +92,24 @@ describe('exportPptx refuses the vulnerable formats end to end', () => {
     await expect(exportPptx(deckWith({ data: uri }) as never)).rejects.toThrow(/ICNS/i)
   })
 
-  it('rejects a .heic src by extension', async () => {
+  it('rejects HEIF a resolver returns for a src, by its bytes and by its label', async () => {
+    const src = { src: 'https://cdn.example.com/a.heic' }
     await expect(
-      exportPptx(deckWith({ src: 'https://cdn.example.com/a.heic' }) as never),
+      exportPptx(deckWith(src) as never, { resolveImage: () => ftypWith('heic') }),
     ).rejects.toThrow(/HEIF/i)
+    await expect(
+      exportPptx(deckWith(src) as never, {
+        resolveImage: () => `data:image/heic;base64,${png().toString('base64')}`,
+      }),
+    ).rejects.toThrow(/HEIF/i)
+  })
+
+  it('judges a src by what the resolver returns, not by the src’s extension', async () => {
+    // A `.heic` name over PNG bytes: the bytes are what gets embedded.
+    const result = await exportPptx(deckWith({ src: 'https://cdn.example.com/a.heic' }) as never, {
+      resolveImage: () => png(),
+    })
+    expect(result.buffer.length).toBeGreaterThan(0)
   })
 
   it('still exports a PNG buffer', async () => {
