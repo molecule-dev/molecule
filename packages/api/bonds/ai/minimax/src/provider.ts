@@ -1,7 +1,12 @@
 /**
  * MiniMax implementation of AIProvider.
  *
- * Uses the MiniMax API (OpenAI-compatible) for streaming chat completions with tool use.
+ * Two request paths, chosen per request: requests carrying server tools
+ * (`params.serverTools`, e.g. web search) go to the official MiniMax
+ * Responses API (`{baseUrl}/v1/responses`, see `responses.ts`) when the base
+ * URL is one of MiniMax's own hosts, and everything else — including every
+ * request on a custom baseUrl — uses the MiniMax API's OpenAI-compatible
+ * chat-completions transport, unchanged.
  *
  * @module
  */
@@ -28,7 +33,40 @@ const logger = getLogger()
 // (not through the package barrel).
 import './secrets.js'
 
+import {
+  buildResponsesBody,
+  parseResponsesNonStreaming,
+  parseResponsesStream,
+} from './responses.js'
 import type { MiniMaxConfig } from './types.js'
+
+/**
+ * MiniMax's own API hosts — the only ones assumed to serve the Responses API
+ * (`/v1/responses`, the exclusive home of the `web_search` server tool,
+ * https://platform.minimax.io/docs/guides/server-tools.md). `api.minimax.io`
+ * is the international platform the vendor's OpenAPI names as its server;
+ * `api.minimaxi.com` is the mainland-China platform (see the baseUrl comment
+ * in the constructor). Any other base URL is an OpenAI-compatible re-host,
+ * which serves neither `/v1/responses` nor server tools.
+ */
+const MINIMAX_API_HOSTS = new Set(['api.minimax.io', 'api.minimaxi.com'])
+
+/** The URL's normalized hostname, without a port or a trailing DNS root dot. */
+function normalizedHostname(baseUrl: string): string | undefined {
+  try {
+    return new URL(baseUrl).hostname.replace(/\.$/, '')
+  } catch (_error) {
+    return undefined
+  }
+}
+
+/** Whether a base URL addresses one of MiniMax's own API platforms. */
+function isOfficialMiniMaxHost(baseUrl: string): boolean {
+  return (
+    normalizedHostname(baseUrl) !== undefined &&
+    MINIMAX_API_HOSTS.has(normalizedHostname(baseUrl) ?? '')
+  )
+}
 
 /**
  * The call as the wire saw it, so a reply can be checked against the request
@@ -177,21 +215,28 @@ class MiniMaxAIProvider implements AIProvider {
   }
 
   /**
-   * Sends a chat request and yields streamed events (text chunks, tool use, done/error).
+   * Build the request body for `POST {baseUrl}{completionsPath}` — the
+   * OpenAI-compatible chat-completions wire this bond has always spoken.
    *
-   * @param params - Chat parameters including messages, model, system prompt, and tools.
-   * @yields {ChatEvent} Chat events including text chunks, tool use requests, done signals, and errors.
+   * Server tools are NOT merged here: they exist only on the official
+   * MiniMax Responses API, so a request that carries them either takes the
+   * Responses path (official host, see `chat()`) or has them dropped with a
+   * warning (custom host). A chat-completions body never carries one.
+   *
+   * @param params - The caller's chat parameters.
+   * @param model - The resolved model id (catalog id or modelMap translation).
+   * @param line - The model's line (see {@link modelLine}).
+   * @param maxTokens - The resolved output-token limit.
+   * @param useStream - Whether to request an SSE stream.
+   * @returns The JSON request body.
    */
-  async *chat(params: ChatParams): AsyncIterable<ChatEvent> {
-    // Canonical catalog id (used everywhere else); translate to the upstream's
-    // id only for the outbound request body via `modelMap`.
-    const canonicalModel = params.model ?? this.defaultModel
-    // Resolved BEFORE anything is sent: an unmapped generation throws here
-    // (see modelLine), not after a request has gone out.
-    const line = modelLine(canonicalModel)
-    const model = this.modelMap[canonicalModel] ?? canonicalModel
-    const maxTokens = params.maxTokens ?? this.maxTokens
-
+  private buildChatCompletionsBody(
+    params: ChatParams,
+    model: string,
+    line: MiniMaxModelLine,
+    maxTokens: number,
+    useStream: boolean,
+  ): Record<string, unknown> {
     const messages = this.formatMessages(
       params.messages,
       params.system,
@@ -215,14 +260,12 @@ class MiniMaxAIProvider implements AIProvider {
       model,
       max_completion_tokens: maxTokens,
       messages,
-      stream: params.stream !== false,
-      ...(params.stream !== false ? { stream_options: { include_usage: true } } : {}),
+      stream: useStream,
+      ...(useStream ? { stream_options: { include_usage: true } } : {}),
     }
 
-    // Tools: merge custom tools (function format) and server tools
-    const functions = params.tools?.length ? this.formatTools(params.tools) : []
-    const serverTools = (params.serverTools ?? []).map((st) => ({ ...st }))
-    const allTools = [...functions, ...serverTools]
+    // Custom (function) tools in OpenAI format.
+    const allTools = params.tools?.length ? this.formatTools(params.tools) : []
     if (allTools.length > 0) {
       body.tools = allTools
       // Honor forced tool choice (discovery mode relies on it — an unenforced
@@ -272,11 +315,60 @@ class MiniMaxAIProvider implements AIProvider {
       body.temperature = params.temperature
     }
 
+    return body
+  }
+
+  /**
+   * Sends a chat request and yields streamed events (text chunks, tool use, done/error).
+   *
+   * @param params - Chat parameters including messages, model, system prompt, and tools.
+   * @yields {ChatEvent} Chat events including text chunks, tool use requests, done signals, and errors.
+   */
+  async *chat(params: ChatParams): AsyncIterable<ChatEvent> {
+    // Canonical catalog id (used everywhere else); translate to the upstream's
+    // id only for the outbound request body via `modelMap`.
+    const canonicalModel = params.model ?? this.defaultModel
+    // Resolved BEFORE anything is sent: an unmapped generation throws here
+    // (see modelLine), not after a request has gone out.
+    const line = modelLine(canonicalModel)
+    const model = this.modelMap[canonicalModel] ?? canonicalModel
+    const maxTokens = params.maxTokens ?? this.maxTokens
+
+    // The request goes to `{baseUrl}/v1/responses` ONLY when it carries server
+    // tools AND the base URL is one of MiniMax's official hosts (see
+    // MINIMAX_API_HOSTS): the server-side `web_search` tool is served solely
+    // by the official Responses API, never by chat/completions. Every other
+    // request takes the existing chat-completions path unchanged.
+    const serverTools = params.serverTools ?? []
+    const useResponses = serverTools.length > 0 && isOfficialMiniMaxHost(this.baseUrl)
+    if (serverTools.length > 0 && !useResponses) {
+      // A custom baseUrl is an OpenAI-compatible re-host: it serves neither
+      // `/v1/responses` nor server tools. Silently merging a server-tool
+      // marker into a chat-completions `tools` array would send the host an
+      // unknown tool type it can only misinterpret, and dropping it silently
+      // would leave the model answering without the search the caller asked
+      // for — so the drop is announced (one warn), the same rule the OpenAI
+      // bond applies on custom hosts.
+      logger.warn(
+        'MiniMax server tools dropped — they are served only on the official MiniMax Responses API (/v1/responses on api.minimax.io); this request stays on /v1/chat/completions',
+        { host: normalizedHostname(this.baseUrl), serverTools: serverTools.map((st) => st.type) },
+      )
+    }
+
     // Per-call correlation (see ChatParams.requestId): a header rather than the
     // body's `user`, which is the stable per-account abuse-attribution value.
+    // Minted before the body is built: the Responses body carries it as
+    // `metadata.mol_request_id` so the vendor echoes it back on every event.
     const requestId = params.requestId ?? randomUUID()
+    const useStream = params.stream !== false
+
+    const body = useResponses
+      ? buildResponsesBody(params, model, maxTokens, useStream, requestId)
+      : this.buildChatCompletionsBody(params, model, line, maxTokens, useStream)
+    const path = useResponses ? '/v1/responses' : this.completionsPath
+
     const call: MiniMaxCallContext = {
-      meta: { requestId, endpoint: `${this.baseUrl}${this.completionsPath}` },
+      meta: { requestId, endpoint: `${this.baseUrl}${path}` },
       endUserId: params.endUserId,
     }
 
@@ -296,7 +388,7 @@ class MiniMaxAIProvider implements AIProvider {
     for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
       rejectedBody = undefined
       try {
-        response = await fetch(`${this.baseUrl}${this.completionsPath}`, {
+        response = await fetch(`${this.baseUrl}${path}`, {
           method: 'POST',
           headers,
           body: JSON.stringify(body),
@@ -497,7 +589,7 @@ class MiniMaxAIProvider implements AIProvider {
         }
         return
       }
-      yield* this.parseNonStreamingResponse(data)
+      yield* useResponses ? parseResponsesNonStreaming(data) : this.parseNonStreamingResponse(data)
       return
     }
 
@@ -510,7 +602,9 @@ class MiniMaxAIProvider implements AIProvider {
     // the one exception: it is the caller's act, and rethrowing its reason is
     // what every abort-aware consumer expects.
     try {
-      yield* this.parseStreamingResponse(response!, call)
+      yield* useResponses
+        ? parseResponsesStream(response!, call.meta, call.endUserId)
+        : this.parseStreamingResponse(response!, call)
     } catch (error) {
       if (params.signal?.aborted) throw error
       logger.error('MiniMax stream body died mid-response', { error })

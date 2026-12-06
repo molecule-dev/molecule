@@ -23,6 +23,13 @@
  * @remarks
  * Config: `MINIMAX_API_KEY` (SERVER-side only) plus an optional default model id/base URL.
  *
+ * **Two request paths**: ordinary requests go to `/v1/chat/completions`. A request carrying
+ * server tools (`ChatParams.serverTools`, e.g. web search) goes to MiniMax's Responses API at
+ * `/v1/responses`, the only endpoint that serves its `web_search` tool, and only when the base
+ * URL is one of MiniMax's official hosts; on any other base URL the server tools are dropped
+ * with a warning and the request stays on chat/completions. Every reply that searched reports
+ * the number of searches as `usage.webSearchRequests` on its `done` event.
+ *
  * **Missing `MINIMAX_API_KEY` fails fast**: the provider throws naming the exact env var on
  * first use (the exported `provider` is a lazy proxy, so this fires on the first `chat()` call,
  * not at bond/module-load time) — it never silently sends an empty key.
