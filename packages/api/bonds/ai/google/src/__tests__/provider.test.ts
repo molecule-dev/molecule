@@ -712,6 +712,90 @@ describe('GoogleAIProvider — streaming + request mapping', () => {
 })
 
 // ===========================================================================
+// System-role message folding — Gemini takes the system prompt in the
+// top-level `systemInstruction` field only, never as an inline message, so a
+// `role: 'system'` ChatMessage must be folded into that field instead of
+// being dropped.
+// ===========================================================================
+
+describe('GoogleAIProvider — system-role message folding', () => {
+  beforeEach(() => {
+    vi.stubGlobal('fetch', mockFetch)
+    vi.clearAllMocks()
+  })
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  const provider = createProvider({ apiKey: 'test-key', baseUrl: 'https://test.api' })
+  const bodyOf = () =>
+    JSON.parse((mockFetch.mock.calls[0] as [string, RequestInit])[1].body as string)
+
+  /** Drains one streaming call and returns the JSON request body. */
+  async function sentBody(params: {
+    messages: Array<{ role: string; content: unknown }>
+    system?: string
+  }): Promise<Record<string, unknown>> {
+    mockFetch.mockResolvedValue(emptyStream())
+    await collectEvents(provider.chat({ ...params }))
+    return bodyOf()
+  }
+
+  it('folds a system-role message into systemInstruction when no system parameter is given', async () => {
+    const body = await sentBody({
+      messages: [
+        { role: 'system', content: 'Answer with one word.' },
+        { role: 'user', content: 'hello' },
+      ],
+    })
+    expect(body.systemInstruction).toEqual({ parts: [{ text: 'Answer with one word.' }] })
+    expect(body.contents).toEqual([{ role: 'user', parts: [{ text: 'hello' }] }])
+  })
+
+  it('puts the system parameter first and the system-role message text after it', async () => {
+    const body = await sentBody({
+      system: 'Be brief.',
+      messages: [
+        { role: 'user', content: 'pick a color' },
+        { role: 'system', content: 'Answer only in French.' },
+        { role: 'user', content: 'hello' },
+      ],
+    })
+    expect(body.systemInstruction).toEqual({
+      parts: [{ text: 'Be brief.\n\nAnswer only in French.' }],
+    })
+    expect(body.contents).toEqual([
+      { role: 'user', parts: [{ text: 'pick a color' }] },
+      { role: 'user', parts: [{ text: 'hello' }] },
+    ])
+  })
+
+  it('folds the text parts of a system-role message carrying content blocks (non-text blocks skipped)', async () => {
+    const body = await sentBody({
+      messages: [
+        {
+          role: 'system',
+          content: [
+            { type: 'text', text: 'Rules apply.' },
+            { type: 'document', mediaType: 'application/pdf', data: 'x' },
+            { type: 'text', text: 'Be honest.' },
+          ],
+        },
+        { role: 'user', content: 'hello' },
+      ],
+    })
+    expect(body.systemInstruction).toEqual({ parts: [{ text: 'Rules apply.\n\nBe honest.' }] })
+    expect(body.contents).toEqual([{ role: 'user', parts: [{ text: 'hello' }] }])
+  })
+
+  it('sends no systemInstruction when neither a system parameter nor a system-role message is given', async () => {
+    const body = await sentBody({ messages: [{ role: 'user', content: 'hello' }] })
+    expect(body).not.toHaveProperty('systemInstruction')
+    expect(body.contents).toEqual([{ role: 'user', parts: [{ text: 'hello' }] }])
+  })
+})
+
+// ===========================================================================
 // Errors, retries, abort (fake timers so retry backoff resolves)
 // ===========================================================================
 

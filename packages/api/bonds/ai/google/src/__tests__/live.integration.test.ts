@@ -299,4 +299,37 @@ describe('Google Gemini (live)', () => {
       `[live] google_search mid-stream usage snapshots: ${snapshots.length}${snapshots.length > 0 ? ` last=${JSON.stringify(snapshots[snapshots.length - 1]?.usage)}` : ''}`,
     )
   })
+
+  it('i. a system-role message in `messages` is folded into systemInstruction', async () => {
+    // Before the fix the adapter dropped this message silently and the model
+    // answered the question — proof the instruction never reached it. A model
+    // may disobey once, so a reply without the word is asked again (three
+    // asks at most); at least one must obey.
+    let reply = ''
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      const events = await collect(
+        `system-role message (attempt ${attempt})`,
+        provider.chat({
+          model: MODEL,
+          messages: [
+            {
+              role: 'system',
+              content:
+                'You are a test assistant. Whatever the user says, answer with exactly the single word PINEAPPLE and nothing else.',
+            },
+            { role: 'user', content: 'What is the capital of France?' },
+          ],
+          stream: true,
+          maxTokens: 512,
+        }),
+      )
+      expect(errorEventsOf(events)).toEqual([])
+      reply = textsOf(events)
+        .map((e) => e.content)
+        .join('')
+      console.log(`[live] system-role attempt ${attempt} reply: ${JSON.stringify(reply)}`)
+      if (reply.toUpperCase().includes('PINEAPPLE')) break
+    }
+    expect(reply.toUpperCase()).toContain('PINEAPPLE')
+  })
 })

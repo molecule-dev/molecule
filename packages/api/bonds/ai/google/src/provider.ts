@@ -521,8 +521,9 @@ class GoogleAIProvider implements AIProvider {
       contents: this.formatMessages(params.messages, toolNameMap),
     }
 
-    if (params.system) {
-      body.systemInstruction = { parts: [{ text: params.system }] }
+    const system = this.formatSystemInstruction(params.messages, params.system)
+    if (system) {
+      body.systemInstruction = { parts: [{ text: system }] }
     }
 
     // Server tools: only Gemini-native built-ins the API actually defines are
@@ -622,9 +623,39 @@ class GoogleAIProvider implements AIProvider {
   }
 
   /**
+   * Builds the top-level `systemInstruction` prompt. The `system` parameter
+   * comes first; a `role: 'system'` message in `messages` is then folded in,
+   * in conversation order, joined with a blank line — Gemini's API takes no
+   * inline system message, so folding is the only way the instruction reaches
+   * the model. A string contributes itself and content blocks contribute
+   * their text parts; non-text blocks are skipped there (a system prompt is
+   * text only).
+   *
+   * @param messages - The conversation.
+   * @param system - The caller's system prompt, when set.
+   * @returns The system prompt to send, or undefined when there is none.
+   */
+  private formatSystemInstruction(messages: ChatMessage[], system?: string): string | undefined {
+    const parts: string[] = []
+    if (system) parts.push(system)
+    for (const m of messages) {
+      if (m.role !== 'system') continue
+      if (typeof m.content === 'string') {
+        parts.push(m.content)
+      } else {
+        for (const block of m.content as ContentBlock[]) {
+          if (block.type === 'text') parts.push(block.text)
+        }
+      }
+    }
+    return parts.length > 0 ? parts.join('\n\n') : undefined
+  }
+
+  /**
    * Converts internal `ChatMessage` objects to Gemini `contents`, filtering out
-   * system messages (handled separately via `systemInstruction`) and mapping
-   * roles (user→user, assistant→model).
+   * system messages (folded into the top-level `systemInstruction` —
+   * see {@link formatSystemInstruction}) and mapping roles (user→user,
+   * assistant→model).
    *
    * @param messages - The chat messages to format.
    * @param toolNameMap - Map of tool-use id → name for resolving tool results.
