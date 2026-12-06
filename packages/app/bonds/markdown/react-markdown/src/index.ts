@@ -10,8 +10,9 @@
  *
  * @example
  * ```tsx
- * // In React components, prefer <MarkdownContent /> (safe React elements, zero dangerouslySetInnerHTML):
- * import { MarkdownContent } from '@molecule/app-markdown-react-markdown'
+ * // In React components, prefer <MarkdownContent /> via your app's bond barrel
+ * // (safe React elements, zero dangerouslySetInnerHTML, zero concrete provider leak in pages):
+ * import { MarkdownContent } from '../bonds/index.js'
  *
  * export function ArticleBody({ body }: { body: string }) {
  *   return <MarkdownContent markdown={body} />

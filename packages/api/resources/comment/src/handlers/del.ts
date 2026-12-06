@@ -11,7 +11,8 @@ import type { MoleculeRequest, MoleculeResponse } from '@molecule/api-resource'
 import { deleteComment } from '../service.js'
 
 /**
- * Deletes a comment. Only the comment owner can delete.
+ * Deletes a comment. Allowed for the comment author or a parent-resource
+ * moderator authorized via `registerResourceAccessPolicy` (`action: 'moderate'`).
  *
  * @param req - The request with `commentId` param.
  * @param res - The response object.

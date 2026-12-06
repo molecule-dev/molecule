@@ -1,8 +1,10 @@
 /**
  * Comment parent-resource access policies and authorizers.
  *
- * Comment ownership (update/delete) is enforced in the service layer — only the
- * comment owner can update or delete their comments.
+ * Comment ownership and moderation are enforced in the service layer: only the
+ * comment author can update their comment, and either the comment author or a
+ * parent-resource moderator authorized via {@link registerResourceAccessPolicy}
+ * (`action: 'moderate'`) can delete a comment (including guest comments).
  *
  * For polymorphic attachment reads and creates (`/:resourceType/:resourceId/comments`,
  * `/comments/:commentId`, `/comments/:commentId/replies`), sibling resource packages

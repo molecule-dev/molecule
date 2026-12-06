@@ -7,6 +7,7 @@ import {
   queryString,
   rateLimitResourceRoute,
   sendError,
+  sendForbidden,
   sendNotFound,
   sendServerError,
   sendUnauthorized,
@@ -27,7 +28,10 @@ import {
 } from '@molecule/api-resource-comment'
 
 // Edit paths, allowlisted resource types, and JSON here. Comment services own
-// persistence, sequential numbering, author hydration, and ownership checks.
+// persistence, sequential numbering, author hydration, and authorization:
+// comment authors may edit or delete their own comments, and parent-resource
+// owners authorized via registerResourceAccessPolicy(..., action: 'moderate')
+// may delete any comment (including guest comments) on resources they own.
 // Fail-closed access: once any sibling resource registers a policy via
 // registerResourceAccessPolicy() (e.g. articles.ts), unregistered resourceTypes
 // and private/draft parents are refused with 404.
@@ -175,15 +179,15 @@ router.put('/comments/:commentId', rateLimitCommentMutate, async (req, res) => {
     ) {
       return sendNotFound(res)
     }
-    const updated = await updateComment(commentId, userId, parsed.data)
-    if (!updated) {
-      return sendError(
+    if (existing.userId !== userId) {
+      return sendForbidden(
         res,
-        404,
-        'comment.error.notFoundOrForbidden',
-        'Comment not found or not owned by user',
+        'comment.error.forbidden',
+        'Only the comment author can edit this comment',
       )
     }
+    const updated = await updateComment(commentId, userId, parsed.data)
+    if (!updated) return sendNotFound(res)
     res.json(updated)
   } catch (error) {
     sendServerError(res, 'comment.error.updateFailed', 'Failed to update comment', error, {
@@ -206,15 +210,24 @@ router.delete('/comments/:commentId', rateLimitCommentMutate, async (req, res) =
     ) {
       return sendNotFound(res)
     }
-    const deleted = await deleteComment(commentId, userId)
-    if (!deleted) {
-      return sendError(
+    const isCommentAuthor = existing.userId !== null && existing.userId === userId
+    const canModerate =
+      isCommentAuthor ||
+      (await canAccessCommentResource(
+        existing.resourceType,
+        existing.resourceId,
+        'moderate',
+        userId,
+      ))
+    if (!canModerate) {
+      return sendForbidden(
         res,
-        404,
-        'comment.error.notFoundOrForbidden',
-        'Comment not found or not owned by user',
+        'comment.error.forbidden',
+        'Only the comment author or resource owner can delete this comment',
       )
     }
+    const deleted = await deleteComment(commentId, userId)
+    if (!deleted) return sendNotFound(res)
     res.status(204).end()
   } catch (error) {
     sendServerError(res, 'comment.error.deleteFailed', 'Failed to delete comment', error, {

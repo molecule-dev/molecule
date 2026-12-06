@@ -58,10 +58,12 @@
  *   from non-authors). For your own private resources, call
  *   `registerResourceAccessPolicy('my-type', ({ resourceId, action, viewerId }) => …)`
  *   at startup. When no policy is registered for a type, reads remain public.
- * - **The author is always the session user.** Create/update/delete require
- *   `authenticate`; the create handler ignores any client-supplied author id,
- *   and update/delete verify ownership in the handler — keep those properties
- *   in any custom path.
+ * - **The author is always the session user; parent owners can moderate.**
+ *   Update/delete require `authenticate`; create ignores any client-supplied
+ *   author id for signed-in callers; update requires comment ownership, and
+ *   delete permits either the comment author or a parent-resource moderator
+ *   authorized by `registerResourceAccessPolicy` (`action: 'moderate'`, which
+ *   also covers deleting guest comments). Keep those properties in any custom path.
  * - **The parent is polymorphic and unverified** (no FK on
  *   `resourceType`/`resourceId`): validate that the target exists in your domain
  *   code if orphaned threads matter, and reuse the same canonical type slugs as
