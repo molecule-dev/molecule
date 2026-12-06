@@ -563,8 +563,16 @@ class DeepseekAIProviderImpl implements AIProvider {
     // where the same request can simply be asked again.
     for (let stalledAttempt = 0; ; stalledAttempt++) {
       const controller = new AbortController()
-      const forwardAbort = (): void => controller.abort()
-      if (params.signal?.aborted) controller.abort()
+      // The CALLER's abort reason rides the forward, not just the abort: fetch
+      // rejects the in-flight read with the signal's reason, and the rethrow
+      // paths below hand that value back — so a consumer that cancelled with
+      // `controller.abort(reason)` sees ITS reason, the same contract the
+      // moonshot and minimax bonds keep by passing the caller's signal
+      // straight to fetch. A reasonless abort here would surface as an
+      // anonymous AbortError and lose the caller's cancellation cause. The
+      // bond's own bounds abort with their own reasons and are unaffected.
+      const forwardAbort = (): void => controller.abort(params.signal?.reason)
+      if (params.signal?.aborted) controller.abort(params.signal?.reason)
       else params.signal?.addEventListener('abort', forwardAbort, { once: true })
       // The provider's own ceiling bounds each ATTEMPT; the caller's signal, when
       // present, still wins over it (both abort this one controller). It restarts

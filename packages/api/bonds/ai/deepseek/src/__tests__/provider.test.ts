@@ -1453,6 +1453,48 @@ describe('chat() — first-token stall', () => {
     }
   })
 
+  it('rethrows the CALLER abort reason when the caller cancels mid-stream', async () => {
+    // The bond must forward the caller's own abort reason to the transport and
+    // rethrow it untouched: an abort-aware consumer distinguishes its
+    // cancellations by the reason it passed (the contract the moonshot and
+    // minimax bonds keep by passing the caller's signal straight to fetch).
+    // A generic AbortError loses that reason and reads as an unknown abort.
+    const abort = new AbortController()
+    const fetch = globalThis.fetch as ReturnType<typeof vi.fn>
+    fetch.mockImplementation((_url: string, init: RequestInit) => {
+      const signal = init.signal as AbortSignal
+      const encoder = new TextEncoder()
+      const body = new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(encoder.encode(sseText('partial', false) + '\n'))
+          // Mirror real fetch: aborting the request's signal errors the body
+          // with the signal's own reason, which is what unblocks the
+          // provider's pending reader.read().
+          signal.addEventListener('abort', () => controller.error(signal.reason))
+        },
+      })
+      return Promise.resolve(
+        new Response(body, { status: 200, headers: { 'content-type': 'text/event-stream' } }),
+      )
+    })
+    const provider = createProvider({ apiKey: 'k' })
+    const iter = provider.chat({
+      messages: [{ role: 'user', content: 'hi' }],
+      signal: abort.signal,
+    })
+    const first = await iter.next()
+    expect(first.value).toMatchObject({ type: 'text' })
+    abort.abort('caller-stop')
+    let thrown: unknown
+    try {
+      await iter.next()
+    } catch (error) {
+      thrown = error
+    }
+    expect(thrown).toBe('caller-stop')
+    expect(fetch).toHaveBeenCalledTimes(1)
+  })
+
   it('gives up after one retry when the second attempt stalls too', async () => {
     vi.useFakeTimers()
     try {
