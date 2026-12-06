@@ -124,6 +124,8 @@ function passesFilters(
   for (const filter of filters) {
     if (!metadata || !(filter.field in metadata)) return false
     const value = metadata[filter.field]
+    // Read before the switch narrows the filter to the operator it matched.
+    const named: unknown = filter.operator
     switch (filter.operator) {
       case 'eq':
         if (value !== filter.value) return false
@@ -146,6 +148,11 @@ function passesFilters(
       case 'in':
         if (!filter.value.some((candidate) => candidate === value)) return false
         break
+      default:
+        // A filter that keeps every record is no filter: whatever it was meant to
+        // keep out comes back. The types name every operator; a caller that casts
+        // its own input can still send another.
+        throw new Error(`Unsupported filter operator: "${String(named)}"`)
     }
   }
   return true
