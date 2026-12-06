@@ -15,7 +15,7 @@
 
 import { describe, expect, it } from 'vitest'
 
-import type { AITool, ChatEvent, ChatMessage } from '@molecule/api-ai'
+import type { AITool, ChatEvent, ChatMessage, TokenUsage } from '@molecule/api-ai'
 
 import { createProvider } from '../provider.js'
 
@@ -313,6 +313,50 @@ describe('OpenAI Responses API path (live)', () => {
     console.log(
       `[live] responses web search mid-stream usage events: ${snapshots.length}${snapshots.length > 0 ? ` first=${JSON.stringify(snapshots[0]?.usage)}` : ''}`,
     )
+  })
+
+  it('i. a repeated system prompt is read from the cache on a GPT-6.2 model', async () => {
+    // Verified live 2026-12-06: GPT-6.2 models bill the top-level `instructions`
+    // field uncached on every request (an identical second request read 0
+    // cached tokens), while the same text as the first developer message in
+    // `input` is cached from the second request on. The adapter sends the
+    // system prompt the second way, so a repeated request must read the cache.
+    // A cache read is routed, not guaranteed, so one miss is asked again — the
+    // old placement never read the cache, in any attempt.
+    const system =
+      'You are a probe assistant. Rules that never change follow.\n' +
+      Array.from(
+        { length: 60 },
+        (_, i) =>
+          `Rule ${i + 1}: the prefix rule block ${i + 1} is filler to push the system prompt past the cacheable minimum; it must stay byte-identical across requests.`,
+      ).join('\n')
+    const messages = [{ role: 'user', content: 'Reply with exactly: OK' }]
+    const ask = async (): Promise<TokenUsage> => {
+      const events = await collect(
+        'responses cache read',
+        responsesProvider.chat({
+          model: 'gpt-6.2-sol',
+          system,
+          messages,
+          stream: false,
+          maxTokens: 4000,
+        }),
+      )
+      expect(events.some((e) => e.type === 'error')).toBe(false)
+      const done = doneOf(events)
+      expect(done).toBeDefined()
+      return done!.usage
+    }
+    await ask()
+    let read = 0
+    for (let attempt = 1; attempt <= 3 && read === 0; attempt++) {
+      const usage = await ask()
+      console.log(
+        `[live] responses cache read attempt ${attempt}: input=${usage.inputTokens} cacheRead=${usage.cacheReadInputTokens ?? 0} cacheWrite=${usage.cacheCreationInputTokens ?? 0}`,
+      )
+      read = usage.cacheReadInputTokens ?? 0
+    }
+    expect(read).toBeGreaterThan(0)
   })
 })
 

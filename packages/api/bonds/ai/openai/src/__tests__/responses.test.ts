@@ -104,7 +104,11 @@ describe('Responses request shape', () => {
     )
   })
 
-  it('sends system as instructions, max_output_tokens, store:false, reasoning.effort', async () => {
+  it('sends the system prompt as the first developer input item, max_output_tokens, store:false, reasoning.effort', async () => {
+    // Not the top-level `instructions` field: GPT-6.2 models bill that field
+    // uncached on every request (an identical second request read 0 cached
+    // tokens live, 2026-12-06), while the same text as the first developer
+    // message in `input` is cached from the second request on.
     await run({
       stream: false,
       system: 'be terse',
@@ -116,16 +120,25 @@ describe('Responses request shape', () => {
     const body = sentBody()
     expect(body).toMatchObject({
       model: 'gpt-6-astra',
-      instructions: 'be terse',
       max_output_tokens: 999,
       store: false,
       reasoning: { effort: 'high' },
       safety_identifier: 'hash-1',
-      input: [{ role: 'user', content: 'hi' }],
+      input: [
+        { role: 'developer', content: 'be terse' },
+        { role: 'user', content: 'hi' },
+      ],
     })
+    expect(body).not.toHaveProperty('instructions')
     expect(body).not.toHaveProperty('messages')
     expect(body).not.toHaveProperty('max_completion_tokens')
     expect(body).not.toHaveProperty('reasoning_effort')
+  })
+
+  it('sends no developer item when the request has no system prompt', async () => {
+    await run({ stream: false })
+    expect(sentBody().input).toEqual([{ role: 'user', content: 'hi' }])
+    expect(sentBody()).not.toHaveProperty('instructions')
   })
 
   it('replays tool_use / tool_result as function_call / function_call_output items WITHOUT item ids', async () => {

@@ -137,17 +137,16 @@ export function buildResponsesBody(
   const body: Record<string, unknown> = {
     // Provider-native tunables first, so the structural fields below win.
     // On OpenAI's own endpoint these are Responses-API params (e.g. `text`,
-    // `truncation`), not chat/completions ones.
+    // `truncation`), not chat-completions ones.
     ...(params.extraBody ?? {}),
     ...(params.endUserId ? { safety_identifier: params.endUserId } : {}),
     model,
-    input: formatResponsesInput(params.messages, model),
+    input: formatResponsesInput(params.messages, model, params.system),
     max_output_tokens: maxTokens,
     store: false,
     // Encrypted reasoning, so it can be replayed without server-side storage.
     include: ['reasoning.encrypted_content'],
   }
-  if (params.system) body.instructions = params.system
   if (params.temperature !== undefined) body.temperature = params.temperature
   if (params.thinking?.effort) body.reasoning = { effort: params.thinking.effort }
 
@@ -170,15 +169,27 @@ export function buildResponsesBody(
  * `tool_result` blocks `function_call_output` items, in block order. A tool
  * call's replay items (see the module docs) go immediately before it.
  *
+ * The system prompt is the first item, as a developer message — not the
+ * top-level `instructions` field. GPT-6.2 models append `instructions` after
+ * the input and bill it uncached on every request: verified live 2026-12-06,
+ * an identical second request read 0 cached tokens with the prompt in
+ * `instructions` and 1,986 of ~2,000 with it as the first developer message
+ * (gpt-6.2-sol, gpt-6.2-astra; gpt-6-luna caches both ways). The agent's
+ * system prompt is tens of thousands of tokens, so the placement decides
+ * whether each turn pays full input price for it.
+ *
  * @param messages - The conversation.
  * @param model - The model this request targets.
+ * @param system - The request's system prompt, when it has one.
  * @returns The `input` array.
  */
 export function formatResponsesInput(
   messages: ChatMessage[],
   model: string,
+  system?: string,
 ): Array<Record<string, unknown>> {
   const out: Array<Record<string, unknown>> = []
+  if (system) out.push({ role: 'developer', content: system })
   for (const m of messages) {
     if (m.role === 'system') {
       out.push({ role: 'system', content: typeof m.content === 'string' ? m.content : '' })
