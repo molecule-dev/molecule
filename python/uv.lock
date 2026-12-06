@@ -110,6 +110,15 @@ wheels = [
 ]
 
 [[package]]
+name = "babel"
+version = "2.19.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/32/44/744169ce3677a541439bc9506ef08bd85674e9d6e3895ebe5a87ff65fb7a/babel-2.19.0.tar.gz", hash = "sha256:fddd2cbbbac7c299af3c2880be23609c331bd94f0912baca6cb0abfe054dfc27", size = 10695455, upload-time = "2026-11-24T20:14:32.427Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/71/3b/ddf4b07be846bfa361683729b5948c9c61a87fbdf09e69540d8e586bb7c5/babel-2.19.0-py3-none-any.whl", hash = "sha256:6d49734aed1d595b2c065d012174df8c83964692f26fc461702281634dd7555b", size = 10983582, upload-time = "2026-11-24T20:14:30.163Z" },
+]
+
+[[package]]
 name = "bcrypt"
 version = "5.1.0"
 source = { registry = "https://pypi.org/simple" }
@@ -431,6 +440,9 @@ dependencies = [
 ]
 
 [package.optional-dependencies]
+i18n = [
+    { name = "babel" },
+]
 postgresql = [
     { name = "asyncpg" },
 ]
@@ -453,6 +465,7 @@ dev = [
 requires-dist = [
     { name = "aiosqlite", specifier = "==0.22.1" },
     { name = "asyncpg", marker = "extra == 'postgresql'", specifier = "==0.32.0" },
+    { name = "babel", marker = "extra == 'i18n'", specifier = "==2.19.0" },
     { name = "bcrypt", specifier = "==5.1.0" },
     { name = "cryptography", specifier = "==51.0.1" },
     { name = "fastapi", specifier = "==0.165.2" },
@@ -462,7 +475,7 @@ requires-dist = [
     { name = "redis", marker = "extra == 'redis'", specifier = "==8.2.0" },
     { name = "uvicorn", specifier = "==0.55.0" },
 ]
-provides-extras = ["postgresql", "redis", "two-factor"]
+provides-extras = ["postgresql", "redis", "two-factor", "i18n"]
 
 [package.metadata.requires-dev]
 dev = [

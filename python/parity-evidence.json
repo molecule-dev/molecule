@@ -191,6 +191,32 @@
       }
     ]
   },
+  "@molecule/api-i18n": {
+    "status": "partial",
+    "implementation": [
+      "python/src/molecule_api/i18n.py"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_i18n.py",
+        "case": "dotted translation lookup, interpolation and provider protocol",
+        "mode": "contract"
+      }
+    ]
+  },
+  "@molecule/api-i18n-simple": {
+    "status": "partial",
+    "implementation": [
+      "python/src/molecule_api/bonds/simple_i18n.py"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_i18n.py",
+        "case": "locale package loading, plural fallback, nested merges and representative CLDR formats",
+        "mode": "contract"
+      }
+    ]
+  },
   "@molecule/api-jwt": {
     "status": "partial",
     "implementation": [

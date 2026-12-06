@@ -2489,7 +2489,17 @@
       "dependencies": [
         "@molecule/api-bond"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_i18n.py",
+          "case": "dotted translation lookup, interpolation and provider protocol",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/i18n.py"
+      ]
     },
     "@molecule/api-i18n-simple": {
       "group": "bonds",
@@ -2498,7 +2508,17 @@
       "dependencies": [
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_i18n.py",
+          "case": "locale package loading, plural fallback, nested merges and representative CLDR formats",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/simple_i18n.py"
+      ]
     },
     "@molecule/api-image": {
       "group": "core",
