@@ -1799,6 +1799,47 @@
       }
     ]
   },
+  "@molecule/api-content": {
+    "status": "verified",
+    "implementation": ["python/src/molecule_api/content.py"],
+    "checks": [
+      {
+        "path": "python/tests/test_content.py",
+        "case": "registry accessors, content parsing, directory reads, and portable validation error shape",
+        "mode": "contract"
+      }
+    ]
+  },
+  "@molecule/api-content-markdown": {
+    "status": "partial",
+    "implementation": ["python/src/molecule_api/bonds/markdown_content.py"],
+    "checks": [
+      {
+        "path": "python/tests/test_content.py",
+        "case": "YAML front matter, UTF-8 BOM, ISO dates, configurable metadata, recursive ordering and duplicate validation including drafts",
+        "mode": "contract"
+      }
+    ]
+  },
+  "@molecule/api-email-templates": {
+    "status": "partial",
+    "implementation": [
+      "python/src/molecule_api/email_templates.py",
+      "python/src/molecule_api/default_email_templates.json"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_email_templates.py",
+        "case": "all six built-in templates, registered overrides, locale rendering, HTML escaping, and captured delivery",
+        "mode": "contract"
+      },
+      {
+        "path": "python/scripts/sync-email-templates.mjs",
+        "case": "upstream English defaults and translation keys checked against the packaged Python catalog",
+        "mode": "contract"
+      }
+    ]
+  },
   "@molecule/api-secrets": {
     "status": "verified",
     "implementation": ["python/src/molecule_api/secrets.py"],

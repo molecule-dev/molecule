@@ -456,6 +456,9 @@ i18n = [
 kandinsky = [
     { name = "httpx" },
 ]
+markdown = [
+    { name = "ruamel-yaml" },
+]
 memcached = [
     { name = "aiomcache" },
 ]
@@ -496,9 +499,10 @@ requires-dist = [
     { name = "python-multipart", marker = "extra == 'uploads'", specifier = "==0.0.34" },
     { name = "qrcode", marker = "extra == 'two-factor'", specifier = "==8.2" },
     { name = "redis", marker = "extra == 'redis'", specifier = "==8.2.0" },
+    { name = "ruamel-yaml", marker = "extra == 'markdown'", specifier = "==0.19.1" },
     { name = "uvicorn", specifier = "==0.55.0" },
 ]
-provides-extras = ["postgresql", "redis", "two-factor", "i18n", "memcached", "kandinsky", "uploads"]
+provides-extras = ["postgresql", "redis", "two-factor", "i18n", "memcached", "kandinsky", "uploads", "markdown"]
 
 [package.metadata.requires-dev]
 dev = [
@@ -754,6 +758,15 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/10/8a/408dd829367bb62972bd5d91bd8cc283c24c8344f80a880d4b3901ce43fd/redis-8.2.0.tar.gz", hash = "sha256:58b1493d83ba8f0e3ffe6bd781194ca5c01c91267ae03d29c1087b0b3c7d79c9", size = 5809579, upload-time = "2026-11-23T08:31:56.692Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/ea/8f/98458650cca985032598a59caca0641e7889cf4d536dc12dc032bef7df47/redis-8.2.0-py3-none-any.whl", hash = "sha256:4ff649f10fae5e7e97798fb2a84e84a0a66e98310d75cad2b5a572ce0f9f15a7", size = 732892, upload-time = "2026-11-23T08:31:55.011Z" },
+]
+
+[[package]]
+name = "ruamel-yaml"
+version = "0.19.1"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/c7/3b/ebda527b56beb90cb7652cb1c7e4f91f48649fbcd8d2eb2fb6e77cd3329b/ruamel_yaml-0.19.1.tar.gz", hash = "sha256:53eb66cd27849eff968ebf8f0bf61f46cdac2da1d1f3576dd4ccee9b25c31993", size = 142709, upload-time = "2026-01-02T16:50:31.84Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/b8/0c/51f6841f1d84f404f92463fc2b1ba0da357ca1e3db6b7fbda26956c3b82a/ruamel_yaml-0.19.1-py3-none-any.whl", hash = "sha256:27592957fedf6e0b62f281e96effd28043345e0e66001f97683aa9a40c667c93", size = 118102, upload-time = "2026-01-02T16:50:29.201Z" },
 ]
 
 [[package]]
