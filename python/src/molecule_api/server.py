@@ -172,12 +172,14 @@ def create_app(
                 LifecycleCheck("queue", ping, timeout_ms=1000, critical=False)
             )
 
+    managed_providers = tuple(close_providers)
+
     @asynccontextmanager
     async def lifespan(_: FastAPI):
         async with AsyncExitStack() as stack:
             if lifecycle is not None:
                 stack.push_async_callback(database.close)
-            for provider in close_providers:
+            for provider in managed_providers:
                 if callable(close := getattr(provider, "close", None)):
                     stack.push_async_callback(close_bond, close)
             if lifecycle is not None:
@@ -193,6 +195,9 @@ def create_app(
                         for name in schemas
                     ]
                 )
+            for provider in managed_providers:
+                if callable(start := getattr(provider, "start_application", None)):
+                    await start()
             if lifecycle is not None:
                 lifecycle.mark_ready()
             try:

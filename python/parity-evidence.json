@@ -2586,6 +2586,39 @@
       }
     ]
   },
+  "@molecule/api-analytics": {
+    "status": "partial",
+    "implementation": ["python/src/molecule_api/analytics.py"],
+    "checks": [
+      {
+        "path": "python/tests/test_axiom.py",
+        "case": "app-scoped provider selection, required and optional analytics operations, error propagation, and bounded best-effort bond failure telemetry that omits exception messages",
+        "mode": "contract"
+      }
+    ]
+  },
+  "@molecule/api-analytics-axiom": {
+    "status": "partial",
+    "implementation": ["python/src/molecule_api/bonds/axiom_analytics.py", "python/src/molecule_api/bonds/axiom_ingest.py", "python/src/molecule_api/bonds/private_endpoint.py"],
+    "checks": [
+      {
+        "path": "python/tests/test_axiom.py",
+        "case": "authenticated analytics records with identity and timestamps, byte and count caps, 429 retries, partially rejected batches, redaction, and bounded shutdown",
+        "mode": "stub-server"
+      }
+    ]
+  },
+  "@molecule/api-logger-axiom": {
+    "status": "partial",
+    "implementation": ["python/src/molecule_api/bonds/axiom_logger.py", "python/src/molecule_api/bonds/axiom_ingest.py"],
+    "checks": [
+      {
+        "path": "python/tests/test_axiom.py",
+        "case": "mirrored level gates, retained local output, sync-thread log dispatch and authenticated structured delivery with credential redaction",
+        "mode": "stub-server"
+      }
+    ]
+  },
   "@molecule/api-uploads-filesystem": {
     "status": "partial",
     "implementation": ["python/src/molecule_api/bonds/filesystem_uploads.py"],

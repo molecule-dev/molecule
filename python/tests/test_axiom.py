@@ -1,0 +1,315 @@
+"""Exercise Axiom ingest, analytics, and log mirroring over loopback HTTP."""
+
+import asyncio
+import json
+import os
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from io import StringIO
+from uuid import uuid4
+
+import pytest
+
+from molecule_api.analytics import Analytics
+from molecule_api.bond import BondRegistry
+from molecule_api.bonds.axiom_analytics import AxiomAnalytics
+from molecule_api.bonds.axiom_ingest import (
+    AxiomIngester,
+    AxiomOptions,
+    axiom_ingest_url,
+    retry_after_seconds,
+)
+from molecule_api.bonds.axiom_logger import AxiomLogger
+from molecule_api.bonds.console_logger import ConsoleLogger
+from molecule_api.bonds.sqlite import SQLitePool
+from molecule_api.logger import Logs
+from molecule_api.project import from_environment
+from molecule_api.secrets import Secrets
+
+
+@dataclass
+class Receiver:
+    token: str = field(repr=False)
+    origin: str
+    requests: asyncio.Queue = field(repr=False)
+    outcomes: asyncio.Queue = field(repr=False)
+
+
+@pytest.fixture
+async def axiom_receiver(monkeypatch):
+    monkeypatch.setenv("NO_PROXY", "127.0.0.1")
+    token = uuid4().hex
+    requests = asyncio.Queue()
+    outcomes = asyncio.Queue()
+
+    async def accept(reader, writer):
+        try:
+            head = (await reader.readuntil(b"\r\n\r\n")).decode().split("\r\n")
+            method, path, _ = head[0].split(" ", 2)
+            headers = {
+                name.lower(): value
+                for name, value in (line.split(": ", 1) for line in head[1:] if line)
+            }
+            body = await reader.readexactly(int(headers["content-length"]))
+            requests.put_nowait(
+                (
+                    method,
+                    path,
+                    headers.get("authorization") == f"Bearer {token}",
+                    headers.get("x-axiom-org-id"),
+                    headers.get("content-type"),
+                    [json.loads(line) for line in body.splitlines()],
+                )
+            )
+            outcome = (
+                outcomes.get_nowait()
+                if not outcomes.empty()
+                else (200, {}, {"failed": 0})
+            )
+            if outcome is None:
+                await reader.read()
+                return
+            status, extras, payload = outcome
+            encoded = json.dumps(payload).encode()
+            extra_headers = "".join(
+                f"{key}: {value}\r\n" for key, value in extras.items()
+            )
+            writer.write(
+                f"HTTP/1.1 {status} Stub\r\nContent-Length: {len(encoded)}\r\n{extra_headers}Connection: close\r\n\r\n".encode()
+                + encoded
+            )
+            await writer.drain()
+        finally:
+            writer.close()
+            await writer.wait_closed()
+
+    listener = await asyncio.start_server(accept, "127.0.0.1", 0)
+    async with listener:
+        port = listener.sockets[0].getsockname()[1]
+        yield Receiver(token, f"http://127.0.0.1:{port}", requests, outcomes)
+
+
+async def test_core_propagates_provider_failures_and_throttles_telemetry():
+    registry = BondRegistry()
+    analytics = Analytics(registry)
+    analytics.track_bond_failure("email", "send")
+    with pytest.raises(LookupError, match="analytics"):
+        await analytics.track({"name": "unbonded"})
+    events = []
+
+    class Recorder:
+        async def identify(self, user):
+            pass
+
+        async def page(self, page):
+            pass
+
+        async def track(self, event):
+            events.append(event)
+            raise RuntimeError("Private failure")
+
+    analytics.set_provider(Recorder())
+    await analytics.group("team")
+    await analytics.flush()
+    await analytics.reset()
+    with pytest.raises(RuntimeError):
+        await analytics.track({"name": "direct error"})
+    analytics.track_bond_failure(
+        "email", "send", RuntimeError("Private details"), detail="HTTP 503"
+    )
+    Analytics(registry).track_bond_failure(
+        "email", "send", RuntimeError("Private details")
+    )
+    await asyncio.sleep(0)
+    assert events == [
+        {"name": "direct error"},
+        {
+            "name": "bond.failure",
+            "properties": {
+                "bond": "email",
+                "operation": "send",
+                "errorName": "RuntimeError",
+                "detail": "HTTP 503",
+            },
+        },
+    ]
+
+
+async def test_axiom_analytics_events_credentials_and_retry(axiom_receiver, caplog):
+    token, origin = axiom_receiver.token, axiom_receiver.origin
+    requests, outcomes = axiom_receiver.requests, axiom_receiver.outcomes
+    caplog.set_level("DEBUG", logger="httpx")
+    caplog.set_level("DEBUG", logger="httpcore")
+    outcomes.put_nowait((429, {"Retry-After": "0"}, {}))
+    outcomes.put_nowait(
+        (
+            200,
+            {"X-Private-Diagnostic": token},
+            {"failed": 1, "failures": [{"error": token}]},
+        )
+    )
+    provider = AxiomAnalytics(
+        AxiomOptions(
+            token=token,
+            dataset="events/portable",
+            org_id="organization",
+            edge_url=origin,
+            stamp={"region": "test"},
+            max_batch_events=3,
+            retry_base_ms=1,
+        ),
+        identity={"service": "api", "env": "integration"},
+    )
+    app = from_environment(
+        SQLitePool(":memory:"), [], providers={"analytics": provider}
+    )
+    async with app.router.lifespan_context(app):
+        analytics = Analytics(app.state.bonds)
+        assert Secrets(app.state.bonds).get_secret_definition("AXIOM_TOKEN")
+        assert provider.enabled and provider.dataset == "events/portable"
+        await analytics.identify(
+            {"userId": "user-1", "name": "Sample User", "traits": {"plan": "demo"}}
+        )
+        await analytics.track(
+            {
+                "name": "purchase",
+                "anonymousId": "visit",
+                "timestamp": datetime(2026, 12, 6, tzinfo=UTC),
+                "properties": {"api_key": token},
+            }
+        )
+        await analytics.page(
+            {"userId": "user-1", "path": "/activity", "properties": {"source": "home"}}
+        )
+        await analytics.flush()
+        await analytics.group("organization", {"active": True})
+    method, path, authenticated, organization, content_type, first = (
+        requests.get_nowait()
+    )
+    assert (method, path, authenticated, organization, content_type) == (
+        "POST",
+        "/v1/ingest/events%2Fportable",
+        True,
+        "organization",
+        "application/x-ndjson",
+    )
+    assert first == requests.get_nowait()[-1]
+    assert [event["kind"] for event in first] == ["identify", "track", "page"]
+    assert first[0]["properties"] == {"plan": "demo", "name": "Sample User"}
+    assert (
+        first[1]["_time"] == "2026-12-06T00:00:00.000Z"
+        and first[1]["anonymousId"] == "visit"
+    )
+    assert first[1]["properties"] == {"api_key": "[redacted]"}
+    assert first[2]["properties"] == {"source": "home", "path": "/activity"}
+    assert all(
+        record["service"] == "api"
+        and record["env"] == "integration"
+        and record["region"] == "test"
+        for record in first
+    )
+    assert requests.get_nowait()[-1][0]["groupId"] == "organization"
+    assert provider.stats() == {"queued": 4, "sent": 3, "dropped": 1, "pending": 0}
+    leaked = token in caplog.text
+    assert not leaked
+
+
+async def test_axiom_mirrors_sync_logs_with_structure_and_inner_levels(axiom_receiver):
+    token, origin, requests = (
+        axiom_receiver.token,
+        axiom_receiver.origin,
+        axiom_receiver.requests,
+    )
+    stream = StringIO()
+    provider = AxiomLogger(
+        AxiomOptions(
+            token=token, dataset="logs", edge_url=origin, flush_interval_ms=50
+        ),
+        inner=ConsoleLogger(stream=stream),
+        level="warn",
+    )
+    app = from_environment(SQLitePool(":memory:"), [], providers={"logger": provider})
+    async with app.router.lifespan_context(app):
+        logs = Logs(app.state.bonds)
+        logs.set_level("debug")
+        await asyncio.to_thread(logs.debug, "Inner only")
+        await asyncio.to_thread(
+            logs.error, "Delivery", 42, False, {"password": token}, RuntimeError(token)
+        )
+        _, _, authenticated, _, _, [event] = await asyncio.wait_for(
+            requests.get(), timeout=2
+        )
+    assert authenticated and event["kind"] == "log" and event["level"] == "error"
+    assert event["message"] == "Delivery 42 false"
+    assert json.loads(event["fields"]) == {
+        "password": "[redacted]",
+        "error": {"type": "RuntimeError"},
+    }
+    assert "Inner only" in stream.getvalue() and token not in stream.getvalue()
+    assert requests.empty()
+
+
+async def test_axiom_bounds_and_interrupts_an_active_send(axiom_receiver):
+    token, origin = axiom_receiver.token, axiom_receiver.origin
+    requests, outcomes = axiom_receiver.requests, axiom_receiver.outcomes
+    outcomes.put_nowait(None)
+    ingester = AxiomIngester(
+        AxiomOptions(
+            token=token,
+            dataset="events",
+            edge_url=origin,
+            max_batch_events=1,
+            max_batch_bytes=1024,
+            max_queue_events=2,
+            max_queue_bytes=1400,
+            timeout_ms=8000,
+            before_send=lambda event: None if event.get("ignore") else event,
+        )
+    )
+    ingester.ingest({"ignore": True})
+    ingester.ingest({"i": 1, "data": "x" * 640})
+    ingester.ingest({"i": 2, "data": "x" * 640})
+    ingester.ingest({"i": 3, "data": "x" * 640})
+    ingester.ingest({"data": "x" * 1500})
+    assert ingester.stats() == {"queued": 2, "sent": 0, "dropped": 2, "pending": 2}
+    await asyncio.wait_for(requests.get(), timeout=2)
+    await asyncio.wait_for(ingester.shutdown(deadline_ms=5), timeout=0.5)
+    ingester.ingest({"after": "closed"})
+    assert ingester.stats() == {"queued": 2, "sent": 0, "dropped": 5, "pending": 0}
+    assert requests.empty()
+
+
+async def test_axiom_unconfigured_and_url_helpers(monkeypatch):
+    monkeypatch.delenv("AXIOM_TOKEN", raising=False)
+    monkeypatch.delenv("AXIOM_DATASET", raising=False)
+    provider = AxiomAnalytics()
+    await provider.track({"name": "ignored"})
+    await provider.flush()
+    await provider.close()
+    assert not provider.enabled and provider.dataset is None
+    assert provider.stats() == {"queued": 0, "sent": 0, "dropped": 0, "pending": 0}
+    assert (
+        axiom_ingest_url("sales/q4")
+        == "https://api.axiom.co/v1/datasets/sales%2Fq4/ingest"
+    )
+    assert retry_after_seconds("0.5") == 0.5 and retry_after_seconds("120") == 60
+    assert retry_after_seconds("Sun, 06 Nov 1994 08:49:37 GMT") == 0
+    assert retry_after_seconds("no delay") is None
+
+
+async def test_axiom_live_when_configured():
+    if not os.getenv("AXIOM_TOKEN") or not os.getenv("AXIOM_DATASET"):
+        pytest.skip(
+            "AXIOM_TOKEN and AXIOM_DATASET are required for live Axiom verification"
+        )
+    provider = AxiomAnalytics(
+        AxiomOptions(max_retries=1), identity={"service": "molecule-python-conformance"}
+    )
+    try:
+        await provider.track(
+            {"name": "python.parity.verify", "properties": {"synthetic": True}}
+        )
+        await provider.flush()
+        assert provider.stats()["sent"] == 1
+    finally:
+        await provider.close()

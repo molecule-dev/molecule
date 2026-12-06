@@ -2,10 +2,18 @@
 
 import asyncio
 import json
+import logging
 from collections.abc import Mapping
+from contextvars import ContextVar
 from urllib.request import getproxies, proxy_bypass
 
 import httpx
+
+_private_request = ContextVar("molecule_private_http_request", default=False)
+
+
+def _show_transport_log(record: logging.LogRecord) -> bool:
+    return not _private_request.get()
 
 
 def encode_payload(value: object) -> bytes:
@@ -18,6 +26,9 @@ class PrivateEndpoint:
     def __init__(self, timeout: float) -> None:
         self._timeout = timeout
         self._transports: dict[str | None, httpx.AsyncHTTPTransport] = {}
+        # HTTPcore can include response headers and connection details in trace logs.
+        for name in ("connection", "http11", "http2", "proxy", "socks"):
+            logging.getLogger(f"httpcore.{name}").addFilter(_show_transport_log)
 
     async def post(
         self,
@@ -48,14 +59,18 @@ class PrivateEndpoint:
             extensions={"timeout": httpx.Timeout(self._timeout).as_dict()},
         )
         # A transport sends the request without HTTPX's URL-level INFO logging or redirects.
-        async with asyncio.timeout(self._timeout):
-            response = await transport.handle_async_request(request)
-            try:
-                if read_body:
-                    await response.aread()
-                return response
-            finally:
-                await response.aclose()
+        context = _private_request.set(True)
+        try:
+            async with asyncio.timeout(self._timeout):
+                response = await transport.handle_async_request(request)
+                try:
+                    if read_body:
+                        await response.aread()
+                    return response
+                finally:
+                    await response.aclose()
+        finally:
+            _private_request.reset(context)
 
     async def close(self) -> None:
         transports = list(self._transports.values())

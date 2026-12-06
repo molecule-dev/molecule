@@ -1,0 +1,143 @@
+"""Application-scoped analytics with optional provider operations."""
+
+import asyncio
+from collections.abc import Mapping
+from datetime import datetime
+from time import monotonic
+from typing import Protocol, Required, TypedDict, runtime_checkable
+
+from molecule_api.bond import BondRegistry
+
+BOND_TYPE = "analytics"
+_FAILURES_KEY = "analytics-failure-telemetry"
+
+
+class AnalyticsUser(TypedDict, total=False):
+    userId: Required[str]
+    email: str
+    name: str
+    traits: Mapping[str, object]
+
+
+class AnalyticsEvent(TypedDict, total=False):
+    name: Required[str]
+    properties: Mapping[str, object]
+    timestamp: datetime
+    userId: str
+    anonymousId: str
+
+
+class AnalyticsPage(TypedDict, total=False):
+    userId: str
+    anonymousId: str
+    name: str
+    category: str
+    url: str
+    path: str
+    referrer: str
+    properties: Mapping[str, object]
+
+
+@runtime_checkable
+class AnalyticsProvider(Protocol):
+    async def identify(self, user: AnalyticsUser) -> None: ...
+    async def track(self, event: AnalyticsEvent) -> None: ...
+    async def page(self, page: AnalyticsPage) -> None: ...
+
+
+class _BondFailures:
+    def __init__(self) -> None:
+        self.recent: dict[tuple[str, ...], float] = {}
+        self.tasks: set[asyncio.Task[None]] = set()
+
+    def emit(
+        self, provider: AnalyticsProvider, properties: Mapping[str, object]
+    ) -> None:
+        signature = tuple(
+            str(properties[key]) for key in ("bond", "operation", "errorName")
+        )
+        loop = asyncio.get_running_loop()
+        now = monotonic()
+        if now - self.recent.get(signature, float("-inf")) < 30:
+            return
+        if len(self.recent) >= 5000:
+            self.recent = {key: at for key, at in self.recent.items() if now - at < 30}
+            if len(self.recent) >= 5000:
+                self.recent.pop(next(iter(self.recent)))
+        self.recent[signature] = now
+
+        async def send() -> None:
+            try:
+                await provider.track({"name": "bond.failure", "properties": properties})
+            except Exception:  # noqa: BLE001 - analytics cannot interrupt the failed operation
+                return
+
+        task = loop.create_task(send())
+        self.tasks.add(task)
+        task.add_done_callback(self.tasks.discard)
+
+
+class Analytics:
+    """Use the app's active provider and propagate failures to direct callers."""
+
+    def __init__(self, bonds: BondRegistry) -> None:
+        self.bonds = bonds
+
+    def set_provider(self, provider: AnalyticsProvider) -> None:
+        self.bonds.bond(BOND_TYPE, provider)
+
+    def get_provider(self) -> AnalyticsProvider:
+        return self.bonds.require(BOND_TYPE, as_type=AnalyticsProvider)
+
+    def has_provider(self) -> bool:
+        return self.bonds.is_bonded(BOND_TYPE)
+
+    async def identify(self, user: AnalyticsUser) -> None:
+        await self.get_provider().identify(user)
+
+    async def track(self, event: AnalyticsEvent) -> None:
+        await self.get_provider().track(event)
+
+    async def page(self, page: AnalyticsPage) -> None:
+        await self.get_provider().page(page)
+
+    async def group(
+        self, group_id: str, traits: Mapping[str, object] | None = None
+    ) -> None:
+        if callable(group := getattr(self.get_provider(), "group", None)):
+            await group(group_id, traits)
+
+    async def reset(self) -> None:
+        if callable(reset := getattr(self.get_provider(), "reset", None)):
+            await reset()
+
+    async def flush(self) -> None:
+        if callable(flush := getattr(self.get_provider(), "flush", None)):
+            await flush()
+
+    def track_bond_failure(
+        self,
+        bond: str,
+        operation: str,
+        error: BaseException | None = None,
+        *,
+        detail: str = "",
+    ) -> None:
+        if not self.has_provider():
+            return
+        try:
+            provider = self.get_provider()
+            failures = self.bonds.get(_FAILURES_KEY)
+            if not isinstance(failures, _BondFailures):
+                failures = _BondFailures()
+                self.bonds.bond(_FAILURES_KEY, failures)
+            properties = {
+                "bond": bond,
+                "operation": operation,
+                "errorName": type(error).__name__ if error is not None else "unknown",
+            }
+            if detail:
+                properties["detail"] = detail[:500]
+            failures.emit(provider, properties)
+        except Exception:  # noqa: BLE001 - failure telemetry is best-effort
+            return
