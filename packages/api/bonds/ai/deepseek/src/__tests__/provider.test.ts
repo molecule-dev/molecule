@@ -2312,3 +2312,232 @@ describe('chat() — native dispatch deadline', () => {
     },
   )
 })
+
+describe('chat() — server-side web search', () => {
+  // Wire shapes recorded live on 2026-12-06 against api.deepseek.com
+  // (deepseek-flash): the documented tool entry is
+  // `{"type": "deepseek_web_search"}`; the search counter arrives nested in
+  // `usage.server_tool_use.tool_search` and is absent when no search ran; a
+  // bare `{"type": "web_search"}` is answered 422 "unknown variant"; and
+  // function tools beside the search tool are answered 400 "client tools can
+  // only be used together with `deepseek_web_search` in thinking mode".
+  const NEWS_PROMPT = [{ role: 'user' as const, content: 'One technology news story?' }]
+  const WEATHER_TOOL = {
+    name: 'get_weather',
+    description: 'Get the current weather for a city.',
+    parameters: {
+      type: 'object' as const,
+      properties: { city: { type: 'string' } },
+      required: ['city'],
+    },
+    execute: async () => ({ temperatureC: 18, condition: 'sunny' }),
+  }
+  const SEARCH_MARKER = { type: 'web_search', name: 'web_search' }
+  const SEARCH_USAGE = { tool_search: 2, tool_fetch: 0, tool_image_search: 0 }
+  const searchedReply = {
+    id: 'chatcmpl-search',
+    object: 'chat.completion',
+    created: 1,
+    model: 'deepseek-flash',
+    choices: [
+      { index: 0, message: { role: 'assistant', content: 'A story.' }, finish_reason: 'stop' },
+    ],
+    usage: {
+      prompt_tokens: 7565,
+      completion_tokens: 174,
+      total_tokens: 7739,
+      server_tool_use: SEARCH_USAGE,
+    },
+  }
+  const unsearchedReply = {
+    ...searchedReply,
+    usage: { prompt_tokens: 10, completion_tokens: 2, total_tokens: 12 },
+  }
+
+  /** The JSON body of the nth request the mocked fetch received. */
+  const requestBody = (call = 0): Record<string, unknown> =>
+    JSON.parse((globalThis.fetch as ReturnType<typeof vi.fn>).mock.calls[call][1].body as string)
+
+  it('sends the web search marker in the form the vendor documents and reports the searches', async () => {
+    const fetch = globalThis.fetch as ReturnType<typeof vi.fn>
+    fetch.mockResolvedValue(jsonResponse(200, searchedReply))
+    const events = await drain(
+      createProvider({ apiKey: 'k' }).chat({
+        messages: NEWS_PROMPT,
+        stream: false,
+        serverTools: [SEARCH_MARKER],
+      }),
+    )
+    const body = requestBody()
+    // The abstract `name` is not a DeepSeek field: chat completions knows a
+    // server tool by its type alone, and the abstract marker verbatim is a 422.
+    expect(body.tools).toEqual([{ type: 'deepseek_web_search' }])
+    // A server tool cannot be forced (`tool_choice` naming it is a 400), and
+    // `required` beside only a server tool is meaningless.
+    expect(body.tool_choice).toBeUndefined()
+    expect(events.at(-1)).toMatchObject({ type: 'done', usage: { webSearchRequests: 2 } })
+  })
+
+  it('accepts the vendor type spelled out by the caller', async () => {
+    const fetch = globalThis.fetch as ReturnType<typeof vi.fn>
+    fetch.mockResolvedValue(jsonResponse(200, searchedReply))
+    await drain(
+      createProvider({ apiKey: 'k' }).chat({
+        messages: NEWS_PROMPT,
+        stream: false,
+        serverTools: [{ type: 'deepseek_web_search', name: 'web_search' }],
+      }),
+    )
+    expect(requestBody().tools).toEqual([{ type: 'deepseek_web_search' }])
+  })
+
+  it('keeps the search tool beside function tools when thinking is on', async () => {
+    const fetch = globalThis.fetch as ReturnType<typeof vi.fn>
+    fetch.mockResolvedValue(jsonResponse(200, unsearchedReply))
+    await drain(
+      createProvider({ apiKey: 'k' }).chat({
+        messages: NEWS_PROMPT,
+        stream: false,
+        tools: [WEATHER_TOOL],
+        serverTools: [SEARCH_MARKER],
+        thinking: { type: 'enabled', budgetTokens: 0, effort: 'low' },
+      }),
+    )
+    const body = requestBody()
+    expect(body.thinking).toEqual({ type: 'enabled' })
+    expect((body.tools as Array<Record<string, unknown>>).map((tool) => tool.type)).toEqual([
+      'function',
+      'deepseek_web_search',
+    ])
+  })
+
+  it('drops the search tool, and only it, when function tools ride without thinking', async () => {
+    // The vendor answers the combination with 400. The caller's function tools
+    // and its reasoning setting are kept exactly as asked, so the turn still
+    // runs as an ordinary tool call instead of failing outright.
+    const fetch = globalThis.fetch as ReturnType<typeof vi.fn>
+    fetch.mockResolvedValue(jsonResponse(200, unsearchedReply))
+    await drain(
+      createProvider({ apiKey: 'k' }).chat({
+        messages: NEWS_PROMPT,
+        stream: false,
+        tools: [WEATHER_TOOL],
+        serverTools: [SEARCH_MARKER],
+      }),
+    )
+    const body = requestBody()
+    expect(body.thinking).toEqual({ type: 'disabled' })
+    expect(body.tools).toEqual([
+      {
+        type: 'function',
+        function: {
+          name: 'get_weather',
+          description: WEATHER_TOOL.description,
+          parameters: WEATHER_TOOL.parameters,
+        },
+      },
+    ])
+  })
+
+  it('keeps the forced-choice relaxation when thinking is on and a search tool rides along', async () => {
+    // Thinking plus a forced choice is a 400 on this vendor, forced or not:
+    // with a server tool beside the functions the existing relaxation holds,
+    // and the caller's effort still goes out.
+    const fetch = globalThis.fetch as ReturnType<typeof vi.fn>
+    fetch.mockResolvedValue(jsonResponse(200, unsearchedReply))
+    await drain(
+      createProvider({ apiKey: 'k' }).chat({
+        messages: NEWS_PROMPT,
+        stream: false,
+        tools: [WEATHER_TOOL],
+        serverTools: [SEARCH_MARKER],
+        thinking: { type: 'enabled', budgetTokens: 0, effort: 'low' },
+        toolChoice: 'required',
+      }),
+    )
+    const body = requestBody()
+    expect(body.tool_choice).toBeUndefined()
+    expect(body.reasoning_effort).toBe('low')
+  })
+
+  it('reports no search count when the reply did not search', async () => {
+    const fetch = globalThis.fetch as ReturnType<typeof vi.fn>
+    fetch.mockResolvedValue(jsonResponse(200, unsearchedReply))
+    const events = await drain(
+      createProvider({ apiKey: 'k' }).chat({
+        messages: NEWS_PROMPT,
+        stream: false,
+        serverTools: [SEARCH_MARKER],
+      }),
+    )
+    const done = events.at(-1) as { type: string; usage: Record<string, unknown> }
+    expect(done.type).toBe('done')
+    expect('webSearchRequests' in done.usage).toBe(false)
+  })
+
+  it('reports the search count on a streaming reply from the final usage frame', async () => {
+    const fetch = globalThis.fetch as ReturnType<typeof vi.fn>
+    const chunkFrame = (delta: Record<string, unknown>, finishReason: string | null) =>
+      `data: ${JSON.stringify({
+        id: 'chatcmpl-search',
+        object: 'chat.completion.chunk',
+        created: 1,
+        model: 'deepseek-flash',
+        choices: [{ index: 0, delta, ...(finishReason ? { finish_reason: finishReason } : {}) }],
+      })}`
+    fetch.mockResolvedValue(
+      sseResponse([
+        chunkFrame({ role: 'assistant', content: 'A ' }, null),
+        // A search in progress announces itself next to the delta; the count
+        // the vendor bills by is the one in the final usage frame.
+        `data: ${JSON.stringify({
+          id: 'chatcmpl-search',
+          object: 'chat.completion.chunk',
+          created: 1,
+          model: 'deepseek-flash',
+          choices: [
+            {
+              index: 0,
+              delta: {},
+              server_tool_event: {
+                type: 'call_started',
+                step: 0,
+                call: { index: 0, id: 'srvtoolu_1', type: 'deepseek_web_search', kind: 'search' },
+              },
+            },
+          ],
+        })}`,
+        chunkFrame({ content: 'story.' }, null),
+        chunkFrame({}, 'stop'),
+        `data: ${JSON.stringify({
+          id: 'chatcmpl-search',
+          object: 'chat.completion.chunk',
+          created: 1,
+          model: 'deepseek-flash',
+          choices: [],
+          usage: {
+            prompt_tokens: 7565,
+            completion_tokens: 174,
+            total_tokens: 7739,
+            server_tool_use: SEARCH_USAGE,
+          },
+        })}`,
+        'data: [DONE]',
+      ]),
+    )
+    const events = await drain(
+      createProvider({ apiKey: 'k' }).chat({
+        messages: NEWS_PROMPT,
+        serverTools: [SEARCH_MARKER],
+      }),
+    )
+    const text = events
+      .filter((e) => e.type === 'text')
+      .map((e) => (e as { content: string }).content)
+      .join('')
+    expect(text).toBe('A story.')
+    const errors = events.filter((e) => e.type === 'error')
+    expect(errors).toEqual([])
+    expect(events.at(-1)).toMatchObject({ type: 'done', usage: { webSearchRequests: 2 } })
+  })
+})

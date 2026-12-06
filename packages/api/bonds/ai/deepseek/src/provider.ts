@@ -6,6 +6,14 @@
  * wire format (tool_calls, reasoning_content, native and nested cache usage),
  * so this provider shares its shape with the xAI provider.
  *
+ * Server-side web search is DeepSeek's own `deepseek_web_search` tool
+ * (https://api-docs.deepseek.com/guides/web_tools). It is not billed — only
+ * model token usage is — and each reply that searched reports the vendor's
+ * search count as `TokenUsage.webSearchRequests`. One rule of the vendor's
+ * limits what a request may carry: function tools can sit beside the search
+ * tool only in thinking mode, so a request that has both without thinking
+ * goes out without the search (see {@link DeepseekAIProviderImpl.formatServerTools}).
+ *
  * @module
  */
 
@@ -24,6 +32,7 @@ import type {
   ImageInputSize,
   ImageInputTokenEstimate,
   ProviderResponseMeta,
+  ServerTool,
   TokenUsage,
 } from '@molecule/api-ai'
 import { getLogger } from '@molecule/api-bond'
@@ -64,6 +73,14 @@ interface DeepseekUsage {
   prompt_cache_hit_tokens?: number
   prompt_cache_miss_tokens?: number
   prompt_tokens_details?: { cached_tokens?: number }
+  /**
+   * Server-side tool counters. The vendor's guide names `usage.tool_search`
+   * as the search count; on the wire it arrives nested here (verified live
+   * 2026-12-06), and the whole object is absent when nothing ran.
+   */
+  server_tool_use?: { tool_search?: number | null } | null
+  /** The search count in the position the vendor's guide documents it. */
+  tool_search?: number | null
 }
 
 /** Mutable state shared across SSE line-processing calls. */
@@ -474,7 +491,10 @@ class DeepseekAIProviderImpl implements AIProvider {
 
     // Tools: merge custom tools (function format) and server tools
     const functions = params.tools?.length ? this.formatTools(params.tools) : []
-    const serverTools = (params.serverTools ?? []).map((st) => ({ ...st }))
+    const serverTools = this.formatServerTools(params.serverTools ?? [], {
+      hasFunctionTools: functions.length > 0,
+      thinking: Boolean(params.thinking),
+    })
     const allTools = [...functions, ...serverTools]
     if (allTools.length > 0) {
       body.tools = allTools
@@ -490,19 +510,25 @@ class DeepseekAIProviderImpl implements AIProvider {
       // low/high/max gets thinking mode on a discovery turn, and the forced
       // nudge is degraded here instead of 400ing the first turn of the
       // conversation.
-      const forcedChoice =
-        params.toolChoice === 'required' ||
-        (typeof params.toolChoice === 'object' && params.toolChoice?.type === 'tool')
-      if (forcedChoice && params.thinking) {
-        console.warn(
-          '[ai-deepseek] thinking is enabled, so the forced tool choice was relaxed to ' +
-            '"auto" — DeepSeek rejects the combination (400: "Thinking mode does not ' +
-            'support this tool_choice").',
-        )
-      } else if (params.toolChoice === 'required') {
-        body.tool_choice = 'required'
-      } else if (typeof params.toolChoice === 'object' && params.toolChoice?.type === 'tool') {
-        body.tool_choice = { type: 'function', function: { name: params.toolChoice.name } }
+      //
+      // A server tool alone never gets a tool choice: it cannot be forced
+      // (`tool_choice` naming `deepseek_web_search` is a 400) and the model
+      // decides itself whether to search.
+      if (functions.length > 0) {
+        const forcedChoice =
+          params.toolChoice === 'required' ||
+          (typeof params.toolChoice === 'object' && params.toolChoice?.type === 'tool')
+        if (forcedChoice && params.thinking) {
+          console.warn(
+            '[ai-deepseek] thinking is enabled, so the forced tool choice was relaxed to ' +
+              '"auto" — DeepSeek rejects the combination (400: "Thinking mode does not ' +
+              'support this tool_choice").',
+          )
+        } else if (params.toolChoice === 'required') {
+          body.tool_choice = 'required'
+        } else if (typeof params.toolChoice === 'object' && params.toolChoice?.type === 'tool') {
+          body.tool_choice = { type: 'function', function: { name: params.toolChoice.name } }
+        }
       }
     }
 
@@ -1234,6 +1260,47 @@ class DeepseekAIProviderImpl implements AIProvider {
   }
 
   /**
+   * Server-side tools in DeepSeek's own wire form.
+   *
+   * The abstract web-search marker (`type: 'web_search'`) becomes DeepSeek's
+   * `deepseek_web_search`; the vendor's type spelled out by the caller is kept.
+   * Any other type is forwarded as given. The abstract `name` is dropped: chat
+   * completions knows a server tool by its `type` alone, and the marker sent
+   * verbatim is answered 422 "unknown variant `web_search`, expected `function`"
+   * (verified live 2026-12-06).
+   *
+   * Function tools can sit beside the search tool only in thinking mode. With
+   * thinking off the vendor answers the pair with 400 "tools: client tools can
+   * only be used together with `deepseek_web_search` in thinking mode" (same
+   * probe), so in that one combination the search tool is dropped, with one
+   * warning, and the request goes out as the ordinary tool call the caller's
+   * function tools describe. The function tools and the reasoning setting are
+   * never changed to make room for a search.
+   *
+   * @param serverTools - The provider-native server tools the caller asked for.
+   * @param request - Whether the request carries function tools, and whether
+   * thinking mode is on for it.
+   * @returns The tools to send after the function tools.
+   */
+  private formatServerTools(
+    serverTools: ServerTool[],
+    request: { hasFunctionTools: boolean; thinking: boolean },
+  ): Array<Record<string, unknown>> {
+    const out: Array<Record<string, unknown>> = []
+    for (const { type, name: _name, ...config } of serverTools) {
+      const isSearch = type === 'web_search' || type === 'deepseek_web_search'
+      if (isSearch && request.hasFunctionTools && !request.thinking) {
+        logger.warn(
+          'DeepSeek allows a server-side web search beside function tools only in thinking mode — the search tool was dropped from this request',
+        )
+        continue
+      }
+      out.push({ type: isSearch ? 'deepseek_web_search' : type, ...config })
+    }
+    return out
+  }
+
+  /**
    * Parses a non-streaming OpenAI-compatible response into `ChatEvent` objects.
    *
    * @param data - The raw API response data to parse.
@@ -1325,18 +1392,26 @@ class DeepseekAIProviderImpl implements AIProvider {
    * counters take precedence, including zero; other compatible hosts may expose
    * only the nested count. `inputTokens` excludes cache hits in the core contract.
    *
+   * A reply that searched reports the vendor's own search count (the search
+   * itself is not billed; the count is reported so metering matches the
+   * vendor's). It is the count in the FINAL usage frame, not the number of
+   * search calls whose start the stream announced: the two differ (three calls
+   * started, `tool_search: 2`, verified live 2026-12-06 on deepseek-flash).
+   *
    * @param usage - The latest upstream counters.
    * @returns Uncached input, output and cached input without double-counting.
    */
   private parseUsage(usage: DeepseekUsage): TokenUsage {
     const cached = usage.prompt_cache_hit_tokens ?? usage.prompt_tokens_details?.cached_tokens ?? 0
     const reasoning = usage.completion_tokens_details?.reasoning_tokens
+    const searches = usage.server_tool_use?.tool_search ?? usage.tool_search
     return {
       inputTokens:
         usage.prompt_cache_miss_tokens ?? Math.max(0, (usage.prompt_tokens ?? 0) - cached),
       outputTokens: usage.completion_tokens ?? 0,
       ...(typeof reasoning === 'number' ? { reasoningOutputTokens: reasoning } : {}),
       cacheReadInputTokens: cached,
+      ...(typeof searches === 'number' && searches > 0 ? { webSearchRequests: searches } : {}),
     }
   }
 

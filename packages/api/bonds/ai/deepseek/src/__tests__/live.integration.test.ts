@@ -102,6 +102,39 @@ function errorsOf(events: ChatEvent[]): ErrorEvent[] {
   return events.filter((event): event is ErrorEvent => event.type === 'error')
 }
 
+/**
+ * Drain one provider stream while a pass-through fetch reads the vendor's own
+ * response beside the adapter, and report the search count the VENDOR put in
+ * it. Nothing is mocked: every request still goes to the real
+ * API; the response is only read a second time from a clone.
+ *
+ * @param iter - The provider's chat stream.
+ * @returns The events the adapter yielded, and the vendor's last search count
+ * (the `tool_search` counter of the response's `server_tool_use` object; 0
+ * when the response carries none).
+ */
+async function collectWithVendorSearchCount(
+  iter: AsyncIterable<ChatEvent>,
+): Promise<{ events: ChatEvent[]; vendorSearches: number }> {
+  const realFetch = globalThis.fetch
+  let wire: Promise<string> = Promise.resolve('')
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const response = await realFetch(input, init)
+    wire = response.clone().text()
+    return response
+  }) as typeof globalThis.fetch
+  const events: ChatEvent[] = []
+  try {
+    for await (const event of iter) events.push(event)
+  } finally {
+    globalThis.fetch = realFetch
+  }
+  const counts = [...(await wire).matchAll(/"server_tool_use":\{[^}]*"tool_search":(\d+)/g)].map(
+    (match) => Number(match[1]),
+  )
+  return { events, vendorSearches: counts.at(-1) ?? 0 }
+}
+
 describe('DeepSeek live API (deepseek-flash)', () => {
   it('a. streaming text: text events, a final done, and usage with positive counts', async () => {
     const provider = createProvider({ apiKey })
@@ -299,5 +332,161 @@ describe('DeepSeek live API (deepseek-flash)', () => {
     expect(done).toBeDefined()
     expect(done?.usage.inputTokens).toBeGreaterThan(0)
     console.info(`[deepseek-live] h events=${JSON.stringify(events.map((e) => e.type))}`)
+  })
+
+  it('i. web search on a tool-less streaming request: the adapter reports exactly the searches the vendor ran', async () => {
+    // The vendor decides whether to search ("The model decides whether to
+    // search"), and sometimes it does not (seen once in five identical
+    // requests) — so the check compares the adapter's count with the count in
+    // the vendor's own response for the SAME request, and asks again until a
+    // request really searched, so the path is proven end to end.
+    const provider = createProvider({ apiKey })
+    let searched = 0
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      const startedAt = Date.now()
+      const { events, vendorSearches } = await collectWithVendorSearchCount(
+        provider.chat({
+          model: MODEL,
+          messages: [
+            {
+              role: 'user',
+              content: 'What is one technology news story from this week? One sentence.',
+            },
+          ],
+          stream: true,
+          maxTokens: 1024,
+          serverTools: [{ type: 'web_search', name: 'web_search' }],
+        }),
+      )
+      expect(errorsOf(events)).toEqual([])
+      expect(textOf(events).length).toBeGreaterThan(0)
+      const done = doneOf(events)
+      expect(done).toBeDefined()
+      expect(done?.usage.webSearchRequests ?? 0).toBe(vendorSearches)
+      searched += vendorSearches
+      console.info(
+        `[deepseek-live] i attempt ${attempt}: vendor searches=${vendorSearches} ${Date.now() - startedAt} ms`,
+      )
+      if (vendorSearches > 0) break
+    }
+    expect(searched, 'no request searched in three attempts').toBeGreaterThan(0)
+  })
+
+  it('j. web search on a tool-less non-streaming request: the adapter reports exactly the searches the vendor ran', async () => {
+    const provider = createProvider({ apiKey })
+    let searched = 0
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      const { events, vendorSearches } = await collectWithVendorSearchCount(
+        provider.chat({
+          model: MODEL,
+          messages: [
+            {
+              role: 'user',
+              content: 'What is one technology news story from this week? One sentence.',
+            },
+          ],
+          stream: false,
+          maxTokens: 1024,
+          serverTools: [{ type: 'web_search', name: 'web_search' }],
+        }),
+      )
+      expect(errorsOf(events)).toEqual([])
+      const done = doneOf(events)
+      expect(done).toBeDefined()
+      expect(done?.usage.webSearchRequests ?? 0).toBe(vendorSearches)
+      searched += vendorSearches
+      console.info(`[deepseek-live] j attempt ${attempt}: vendor searches=${vendorSearches}`)
+      if (vendorSearches > 0) break
+    }
+    expect(searched, 'no request searched in three attempts').toBeGreaterThan(0)
+  })
+
+  it('k. function tools without thinking: the search tool is dropped and the turn still runs', async () => {
+    // The vendor answers function tools + search + thinking off with 400; the
+    // adapter sends the function tools alone, so this turn completes.
+    const provider = createProvider({ apiKey })
+    const { events } = await timedCollect(
+      'k function tool, search dropped',
+      provider.chat({
+        model: MODEL,
+        messages: [
+          {
+            role: 'user',
+            content:
+              'Check the weather in Paris with the get_weather tool, then answer in one sentence.',
+          },
+        ],
+        tools: [
+          {
+            name: 'get_weather',
+            description: 'Get the current weather for a city.',
+            parameters: {
+              type: 'object',
+              properties: { city: { type: 'string', description: 'City name' } },
+              required: ['city'],
+            },
+            execute: async () => ({ temperatureC: 18, condition: 'sunny' }),
+          },
+        ],
+        serverTools: [{ type: 'web_search', name: 'web_search' }],
+        toolChoice: 'required',
+        stream: true,
+        maxTokens: 512,
+      }),
+    )
+    expect(errorsOf(events)).toEqual([])
+    const uses = events.filter(
+      (event): event is Extract<ChatEvent, { type: 'tool_use' }> => event.type === 'tool_use',
+    )
+    expect(uses.map((use) => use.name)).toEqual(['get_weather'])
+    const done = doneOf(events)
+    expect(done).toBeDefined()
+    // No search tool was sent, so nothing can have searched.
+    expect(done!.usage.webSearchRequests).toBeUndefined()
+  })
+
+  it('l. function tools with thinking on: the search tool rides along and the vendor accepts the request', async () => {
+    const provider = createProvider({ apiKey })
+    const { events } = await timedCollect(
+      'l function tool + search, thinking on',
+      provider.chat({
+        model: MODEL,
+        messages: [
+          {
+            role: 'user',
+            content:
+              'Check the weather in Paris with the get_weather tool, then answer in one sentence.',
+          },
+        ],
+        tools: [
+          {
+            name: 'get_weather',
+            description: 'Get the current weather for a city.',
+            parameters: {
+              type: 'object',
+              properties: { city: { type: 'string', description: 'City name' } },
+              required: ['city'],
+            },
+            execute: async () => ({ temperatureC: 18, condition: 'sunny' }),
+          },
+        ],
+        serverTools: [{ type: 'web_search', name: 'web_search' }],
+        thinking: { type: 'enabled', budgetTokens: 0, effort: 'low' },
+        stream: true,
+        maxTokens: 2048,
+      }),
+    )
+    // Before the adapter mapped the marker, the vendor answered this request
+    // 400 ("client tools can only be used together with `deepseek_web_search`
+    // in thinking mode" is the rule for thinking OFF; with thinking on the
+    // pair is accepted).
+    expect(errorsOf(events)).toEqual([])
+    const done = doneOf(events)
+    expect(done).toBeDefined()
+    // Recorded, not asserted: whether the model called the tool and searched
+    // for a weather question.
+    console.info(
+      `[deepseek-live] l toolUses=${events.filter((e) => e.type === 'tool_use').length} searches=${done?.usage.webSearchRequests ?? 0}`,
+    )
   })
 })
