@@ -247,6 +247,19 @@ describe('a server URL is judged before anything is dialed', () => {
     expect(config?.connectionString).toBe('postgresql://reader@10.0.0.5:5432/app')
     expect(h.resolve).not.toHaveBeenCalled()
   })
+
+  it('refuses a URL that names several servers, and says so', async () => {
+    // Each server would have to be judged on its own, and the driver dials one checked address.
+    for (const url of [
+      'postgresql://reader@a.example.com:5432,b.example.com:5432/app',
+      'postgresql://reader@a.example.com,b.example.com/app?target_session_attrs=read-write',
+    ]) {
+      const { outcome, h } = await postgres(url)
+      expect((outcome as RemoteDbError).code, url).toBe('invalid-config')
+      expect((outcome as RemoteDbError).message, url).toContain('names one server')
+      expect(h.resolve, url).not.toHaveBeenCalled()
+    }
+  })
 })
 
 describe('a SQLite file stays inside the directories the app named', () => {

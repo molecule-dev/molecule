@@ -125,7 +125,8 @@ export async function serverTarget(
     parsed = new URL(url)
   } catch (_error) {
     throw invalid(
-      'connection.url must be a URL such as postgresql://user:password@host:5432/database.',
+      'connection.url must be a URL that names one server, such as postgresql://user:password@host:5432/database. ' +
+        'A URL that names several servers is not accepted.',
     )
   }
   // The drivers decode the host, so a percent-encoded path must be judged as the path it is.
