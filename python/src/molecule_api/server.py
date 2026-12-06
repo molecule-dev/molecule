@@ -23,6 +23,7 @@ from molecule_api.resources.access import ResourceAccessPolicies
 from molecule_api.resources.api_keys import ApiKeys
 from molecule_api.resources.article_search import ArticleSearch
 from molecule_api.resources.articles import ARTICLE_RESOURCE_TYPE, ArticleRoutes
+from molecule_api.resources.bookmarks import BookmarkRoutes, Bookmarks
 from molecule_api.resources.comment_service import Comments
 from molecule_api.resources.comments import CommentRoutes
 from molecule_api.resources.device_tokens import DeviceTokens
@@ -46,7 +47,8 @@ API_KEY = "@molecule/api-resource-api-key"
 FOLLOW = "@molecule/api-resource-follow"
 REACTION = "@molecule/api-resource-reaction"
 COMMENT = "@molecule/api-resource-comment"
-SESSION_RESOURCES = {USER, DEVICE, ARTICLE, FOLLOW, REACTION, COMMENT}
+BOOKMARK = "@molecule/api-resource-bookmark"
+SESSION_RESOURCES = {USER, DEVICE, ARTICLE, FOLLOW, REACTION, COMMENT, BOOKMARK}
 
 
 def create_app(
@@ -76,6 +78,8 @@ def create_app(
         schemas.extend(("users.sql", "usersSecrets.sql"))
     if ARTICLE in selected:
         schemas.append("articles.sql")
+    if BOOKMARK in selected:
+        schemas.append("bookmarks.sql")
     if FOLLOW in selected:
         schemas.append("follows.sql")
     if REACTION in selected:
@@ -211,6 +215,12 @@ def create_app(
             )
         if DEVICE in selected:
             app.include_router(DeviceRoutes(store, sessions).router(), prefix="/api")
+        if BOOKMARK in selected:
+            bookmarks = Bookmarks(store)
+            bonds.bond("bookmark", bookmarks)
+            app.include_router(
+                BookmarkRoutes(bookmarks, sessions).router(), prefix="/api"
+            )
         access = None
         if selected & {COMMENT, REACTION}:
             if not bonds.is_bonded("resource-access"):

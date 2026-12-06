@@ -1451,6 +1451,20 @@
       }
     ]
   },
+  "@molecule/api-resource-bookmark": {
+    "status": "partial",
+    "implementation": [
+      "python/src/molecule_api/resources/bookmarks.py",
+      "python/src/molecule_api/schemas/bookmarks.sql"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_bookmarks.py",
+        "case": "all bookmark HTTP routes, private folders, pagination, and concurrent idempotent writes on SQLite and live PostgreSQL",
+        "mode": "local-live"
+      }
+    ]
+  },
   "@molecule/api-resource-follow": {
     "status": "partial",
     "implementation": [

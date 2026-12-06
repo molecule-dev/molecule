@@ -5183,7 +5183,18 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_bookmarks.py",
+          "case": "all bookmark HTTP routes, private folders, pagination, and concurrent idempotent writes on SQLite and live PostgreSQL",
+          "mode": "local-live"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/resources/bookmarks.py",
+        "python/src/molecule_api/schemas/bookmarks.sql"
+      ]
     },
     "@molecule/api-resource-cart": {
       "group": "resources",
