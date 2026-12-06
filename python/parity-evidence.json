@@ -1508,5 +1508,24 @@
         "mode": "local-live"
       }
     ]
+  },
+  "@molecule/api-search-meilisearch": {
+    "status": "partial",
+    "implementation": [
+      "python/src/molecule_api/bonds/meilisearch.py",
+      "python/src/molecule_api/bonds/json_http.py"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_meilisearch.py",
+        "case": "Docker Meilisearch lifecycle, settings, indexing tasks and batch failures, pagination, quoted filter values, sorting, facets, suggestions, highlighting and absent document handling",
+        "mode": "local-live"
+      },
+      {
+        "path": "python/tests/test_meilisearch.py",
+        "case": "authenticated requests and sanitized task and document errors from a loopback stub",
+        "mode": "stub-server"
+      }
+    ]
   }
 }

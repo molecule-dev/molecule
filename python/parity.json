@@ -5788,7 +5788,23 @@
         "@molecule/api-search",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_meilisearch.py",
+          "case": "Docker Meilisearch lifecycle, settings, indexing tasks and batch failures, pagination, quoted filter values, sorting, facets, suggestions, highlighting and absent document handling",
+          "mode": "local-live"
+        },
+        {
+          "path": "python/tests/test_meilisearch.py",
+          "case": "authenticated requests and sanitized task and document errors from a loopback stub",
+          "mode": "stub-server"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/meilisearch.py",
+        "python/src/molecule_api/bonds/json_http.py"
+      ]
     },
     "@molecule/api-search-postgres": {
       "group": "bonds",

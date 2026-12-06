@@ -4,6 +4,8 @@ The Python runtime composes ASGI applications from the same package IDs and reso
 
 Run the contract suite with `uv run --locked --all-extras pytest` from this directory. Set `MOLECULE_TEST_POSTGRESQL_URL` and `MOLECULE_TEST_REDIS_URL` to disposable services for the live provider cases. SQLite tests use temporary databases.
 
+Set `MOLECULE_TEST_MEILISEARCH_URL` to a disposable Meilisearch service to run the live search contract. Set `MEILISEARCH_URL` and, for authenticated deployments, `MEILISEARCH_API_KEY` when using the bond in a project.
+
 Run `python3 scripts/parity.py --check` from this directory to verify that the generated scorecard, package inventory, and bundled resource DDL match the source checkout. Run it without `--check` after updating the evidence or source inventory.
 
 Run `node scripts/sync-locales.mjs --check` to compare every bundled locale dictionary with its public TypeScript export. The `molecule_api.locales` module reads these bundles by Molecule capability ID and language tag.

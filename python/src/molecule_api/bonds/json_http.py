@@ -22,11 +22,13 @@ class VendorError(Exception):
         status: int | None = None,
         *,
         retry_after_seconds: int | None = None,
+        vendor_code: str | None = None,
     ):
         super().__init__(message)
         self.code = code
         self.status = status
         self.retry_after_seconds = retry_after_seconds
+        self.vendor_code = vendor_code
 
 
 def _retry_after(value: str | None) -> int | None:
@@ -52,7 +54,7 @@ class _NoRedirect(HTTPRedirectHandler):
 
 
 class JsonHttpClient:
-    """Make bounded JSON GET requests without emitting query or auth data in errors."""
+    """Make bounded JSON requests without emitting query or auth data in errors."""
 
     def __init__(
         self,
@@ -61,6 +63,7 @@ class JsonHttpClient:
         timeout: float = 10,
         rate_limits: frozenset[int] = frozenset({429}),
         max_bytes: int = 8_388_608,
+        known_error_codes: frozenset[str] = frozenset(),
     ) -> None:
         parsed = urlsplit(base_url)
         if (
@@ -77,6 +80,7 @@ class JsonHttpClient:
         self._timeout = timeout
         self._rate_limits = rate_limits
         self._max_bytes = max_bytes
+        self._known_error_codes = known_error_codes
         self._transport = build_opener(_NoRedirect())
 
     async def get(
@@ -87,7 +91,7 @@ class JsonHttpClient:
         headers: Mapping[str, str] = MappingProxyType({}),
     ):
         """Fetch JSON from a path on the configured service."""
-        _, payload = await self._request("GET", path, query, headers=headers)
+        _, payload = await self.request("GET", path, query=query, headers=headers)
         return payload
 
     async def post(
@@ -100,17 +104,26 @@ class JsonHttpClient:
         read_response: bool = True,
     ):
         """Send a JSON payload and return its response status and body."""
-        return await self._request("POST", path, query, body, headers, read_response)
+        return await self.request(
+            "POST",
+            path,
+            query=query,
+            body=body,
+            headers=headers,
+            read_response=read_response,
+        )
 
-    async def _request(
+    async def request(
         self,
         method: str,
         path: str,
-        query: Mapping[str, str],
-        body: Mapping[str, object] | None = None,
+        *,
+        query: Mapping[str, str] = MappingProxyType({}),
+        body: object | None = None,
         headers: Mapping[str, str] = MappingProxyType({}),
         read_response: bool = True,
     ):
+        """Send a JSON request and return the upstream status and optional response object."""
         try:
             return await asyncio.wait_for(
                 asyncio.to_thread(
@@ -126,7 +139,7 @@ class JsonHttpClient:
         method: str,
         path: str,
         query: Mapping[str, str],
-        body: Mapping[str, object] | None,
+        body: object | None,
         headers: Mapping[str, str],
         read_response: bool,
     ):
@@ -147,6 +160,7 @@ class JsonHttpClient:
         except HTTPError as error:
             status = error.code
             retry_after = error.headers.get("Retry-After")
+            vendor_code = self._vendor_error_code(error)
             error.close()
             if status in self._rate_limits:
                 raise VendorError(
@@ -154,9 +168,13 @@ class JsonHttpClient:
                     f"Vendor rate limit (HTTP {status}).",
                     status,
                     retry_after_seconds=_retry_after(retry_after),
+                    vendor_code=vendor_code,
                 ) from None
             raise VendorError(
-                "UPSTREAM_ERROR", f"Vendor request failed (HTTP {status}).", status
+                "UPSTREAM_ERROR",
+                f"Vendor request failed (HTTP {status}).",
+                status,
+                vendor_code=vendor_code,
             ) from None
         except (URLError, OSError):
             raise VendorError("UPSTREAM_ERROR", "Vendor connection failed.") from None
@@ -170,3 +188,15 @@ class JsonHttpClient:
             raise VendorError(
                 "UPSTREAM_ERROR", "Vendor returned invalid JSON."
             ) from None
+
+    def _vendor_error_code(self, error: HTTPError) -> str | None:
+        if not self._known_error_codes:
+            return None
+        try:
+            payload = json.loads(error.read(8192))
+        except (OSError, ValueError):
+            return None
+        code = payload.get("code") if isinstance(payload, dict) else None
+        return (
+            code if isinstance(code, str) and code in self._known_error_codes else None
+        )
