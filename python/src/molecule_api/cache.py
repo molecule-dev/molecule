@@ -32,6 +32,13 @@ class CacheProvider(Protocol):
     async def has(self, key: str) -> bool: ...
 
 
+@runtime_checkable
+class CacheAware(Protocol):
+    """An optional hook for a provider that can use the application's cache bond."""
+
+    def set_default_cache(self, provider: CacheProvider) -> None: ...
+
+
 class Cache:
     """Delegate application cache calls to the current bond."""
 

@@ -1592,5 +1592,54 @@
         "mode": "stub-server"
       }
     ]
+  },
+  "@molecule/api-fx-rates": {
+    "status": "verified",
+    "implementation": ["python/src/molecule_api/fx_rates.py"],
+    "checks": [
+      {
+        "path": "python/tests/test_fx_rates.py",
+        "case": "registry dispatch for daily snapshots, cross-rates, conversion and supported currencies",
+        "mode": "contract"
+      }
+    ]
+  },
+  "@molecule/api-fx-rates-ecb": {
+    "status": "partial",
+    "implementation": [
+      "python/src/molecule_api/bonds/ecb_fx.py",
+      "python/src/molecule_api/bonds/fx_snapshots.py"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_fx_rates.py",
+        "case": "daily and historical XML feeds, weekend lookup, currency conversion, concurrent fetch deduplication and XML validation",
+        "mode": "stub-server"
+      },
+      {
+        "path": "python/tests/test_fx_rates.py",
+        "case": "write-through and timestamp rehydration from the bonded Redis service",
+        "mode": "local-live"
+      },
+      {
+        "path": "python/tests/test_fx_rates.py",
+        "case": "public keyless ECB daily feed returning its published EUR-pivot currency snapshot",
+        "mode": "vendor-live"
+      }
+    ]
+  },
+  "@molecule/api-fx-rates-openexchange": {
+    "status": "partial",
+    "implementation": [
+      "python/src/molecule_api/bonds/openexchange_fx.py",
+      "python/src/molecule_api/bonds/fx_snapshots.py"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_fx_rates.py",
+        "case": "authenticated latest, historical and catalogue paths, pivot normalization, caching, rounding and sanitized error handling",
+        "mode": "stub-server"
+      }
+    ]
   }
 }

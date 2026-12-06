@@ -94,7 +94,7 @@ class Elasticsearch:
                     query=query or {},
                     headers=self._headers,
                     ndjson=bulk,
-                    ndjson_response=False,
+                    response_format="json",
                 )
                 return result
             except VendorError as error:

@@ -7,6 +7,7 @@ from collections.abc import Mapping
 from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
 from types import MappingProxyType
+from typing import Literal
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode, urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
@@ -123,7 +124,7 @@ class JsonHttpClient:
         headers: Mapping[str, str] = MappingProxyType({}),
         read_response: bool = True,
         ndjson: bool = False,
-        ndjson_response: bool | None = None,
+        response_format: Literal["json", "ndjson", "bytes"] | None = None,
     ):
         """Send a JSON request and return the upstream status and optional response object."""
         try:
@@ -137,7 +138,7 @@ class JsonHttpClient:
                     headers,
                     read_response,
                     ndjson,
-                    ndjson if ndjson_response is None else ndjson_response,
+                    response_format or ("ndjson" if ndjson else "json"),
                 ),
                 self._timeout,
             )
@@ -153,7 +154,7 @@ class JsonHttpClient:
         headers: Mapping[str, str],
         read_response: bool,
         ndjson: bool,
-        ndjson_response: bool,
+        response_format: Literal["json", "ndjson", "bytes"],
     ):
         url = f"{self._base_url}/{path.lstrip('/')}"
         if query:
@@ -168,7 +169,11 @@ class JsonHttpClient:
         outgoing = {"Accept": "application/json", **headers}
         if data is not None:
             outgoing["Content-Type"] = (
-                ("text/plain" if ndjson_response else "application/x-ndjson")
+                (
+                    "text/plain"
+                    if response_format == "ndjson"
+                    else "application/x-ndjson"
+                )
                 if ndjson
                 else "application/json"
             )
@@ -205,7 +210,9 @@ class JsonHttpClient:
                 "UPSTREAM_ERROR", "Vendor JSON response exceeded the size limit."
             )
         try:
-            if ndjson_response:
+            if response_format == "bytes":
+                return status, content
+            if response_format == "ndjson":
                 return status, [
                     json.loads(line) for line in content.splitlines() if line.strip()
                 ]
