@@ -4682,7 +4682,17 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_tenancy.py",
+          "case": "app-scoped provider selection, tenant creation, listing and deletion, scoped getters and setters, and ASGI middleware integration",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/multi_tenancy.py"
+      ]
     },
     "@molecule/api-multi-tenancy-schema": {
       "group": "bonds",
@@ -4691,7 +4701,17 @@
       "dependencies": [
         "@molecule/api-multi-tenancy"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_tenancy.py",
+          "case": "authorized tenant selection, fail-closed headers, active tenant checks, trusted defaults, nested scopes and concurrent streamed requests, plus in-memory tenant lifecycle",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/schema_tenancy.py"
+      ]
     },
     "@molecule/api-notification-center": {
       "group": "core",

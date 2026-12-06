@@ -2756,6 +2756,28 @@
       }
     ]
   },
+  "@molecule/api-multi-tenancy": {
+    "status": "verified",
+    "implementation": ["python/src/molecule_api/multi_tenancy.py"],
+    "checks": [
+      {
+        "path": "python/tests/test_tenancy.py",
+        "case": "app-scoped provider selection, tenant creation, listing and deletion, scoped getters and setters, and ASGI middleware integration",
+        "mode": "contract"
+      }
+    ]
+  },
+  "@molecule/api-multi-tenancy-schema": {
+    "status": "verified",
+    "implementation": ["python/src/molecule_api/bonds/schema_tenancy.py"],
+    "checks": [
+      {
+        "path": "python/tests/test_tenancy.py",
+        "case": "authorized tenant selection, fail-closed headers, active tenant checks, trusted defaults, nested scopes and concurrent streamed requests, plus in-memory tenant lifecycle",
+        "mode": "contract"
+      }
+    ]
+  },
   "@molecule/api-uploads-filesystem": {
     "status": "partial",
     "implementation": ["python/src/molecule_api/bonds/filesystem_uploads.py"],

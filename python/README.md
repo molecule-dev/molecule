@@ -51,3 +51,5 @@ Select the console error tracker to write structured diagnostic events through t
 Select the default monitoring bond and register database, cache, HTTP, bond, or custom health checks on `Monitoring(app.state.bonds).get_provider()`. `run_all()` runs checks in parallel and returns the aggregate status, check timings, and the latest result for each check.
 
 Select PostgreSQL instance leadership to run singleton work through `InstanceLeadership(app.state.bonds)`. Each contender uses a dedicated PostgreSQL session from `DATABASE_URL`. Register `on_acquired` and `on_lost` hooks to start and stop leader-only work, and use an application shutdown hook to stop it before intentionally releasing leadership. Configure a separate advisory lock ID for each group of contenders that shares a database.
+
+Select the schema tenancy bond for an in-memory tenant registry and request-local tenant context through `Tenancy(app.state.bonds)`. Mount the middleware with a resolver that authorizes the requested tenant against the authenticated principal. Apply the tenant ID from `get_tenant()` in the application's data queries.
