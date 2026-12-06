@@ -510,7 +510,8 @@ class ZhipuAIProvider implements AIProvider {
 
   /**
    * Converts internal `ChatMessage` objects to the OpenAI-compatible message format.
-   * System prompt is prepended as a system role message.
+   * System prompt is prepended as a system role message; a `role: 'system'`
+   * message inside `messages` is delivered in its place in the conversation.
    *
    * @param messages - The chat messages to format.
    * @param system - Optional system prompt to prepend.
@@ -524,7 +525,8 @@ class ZhipuAIProvider implements AIProvider {
     }
 
     for (const m of messages) {
-      if (m.role === 'system') continue // handled above
+      // A `role: 'system'` message in `messages` is delivered in place (after
+      // the `system` parameter, when set) — never dropped or deduplicated.
 
       if (typeof m.content === 'string') {
         formatted.push({ role: m.role, content: m.content })

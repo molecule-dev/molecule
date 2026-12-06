@@ -404,4 +404,31 @@ describe('Zhipu live integration (real API)', () => {
     // is informative. The request must not hang and the adapter must not throw.
     expect(events.length).toBeGreaterThan(0)
   })
+
+  it('delivers a system-role message in `messages` without a system parameter (check i)', async () => {
+    // Before the fix the adapter dropped this message silently and the model
+    // answered the question — proof the instruction never reached it.
+    const events = await timed('check i round-trip', () =>
+      drain(
+        provider.chat({
+          model: MODEL,
+          messages: [
+            {
+              role: 'system',
+              content:
+                'You are a test assistant. Whatever the user says, answer with exactly the single word PINEAPPLE and nothing else.',
+            },
+            { role: 'user', content: 'What is the capital of France?' },
+          ],
+          stream: true,
+          maxTokens: 256,
+          thinking: THINK_LOW,
+        }),
+      ),
+    )
+    expectNoError(events)
+    const reply = textOf(events)
+    expect(reply.toUpperCase()).toContain('PINEAPPLE')
+    console.log('check i reply:', JSON.stringify(reply))
+  })
 })
