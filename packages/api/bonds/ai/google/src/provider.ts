@@ -157,19 +157,6 @@ function applyGrounding(candidate: Record<string, unknown>, state: GoogleStreamS
 }
 
 /**
- * Whether an error is an abort/timeout (a deliberate client disconnect or the
- * request timeout firing) rather than a genuine provider failure. Aborts are
- * propagated as-is without emitting an `error` ChatEvent — the consumer books
- * the last usage snapshot per the metering contract.
- *
- * @param error - The caught error.
- * @returns True if the error is an `AbortError`/`TimeoutError`.
- */
-function isAbortError(error: unknown): boolean {
-  return error instanceof Error && (error.name === 'AbortError' || error.name === 'TimeoutError')
-}
-
-/**
  * Read the upstream's explanation from a rejected response body: its error
  * code and `message`, the message bounded to 500 characters.
  *
@@ -288,12 +275,32 @@ class GoogleAIProvider implements AIProvider {
     let rejectedBody: string | undefined
     for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
       rejectedBody = undefined
-      response = await fetch(url, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify(body),
-        signal,
-      })
+      try {
+        response = await fetch(url, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify(body),
+          signal,
+        })
+      } catch (error) {
+        // The CALLER's own abort is theirs to see — the same exception the
+        // mid-stream path deliberately keeps. Everything else reaching here is
+        // a transport failure BEFORE any response arrived: DNS, TLS, a
+        // connection reset, or this bond's own 5-minute default timeout firing
+        // while awaiting the headers. A raw `TypeError: fetch failed` /
+        // `TimeoutError` escaping this generator carries no `errorKey`, so the
+        // caller's error classification never fires for that whole phase —
+        // answer with the sanitized event every other failure of this method
+        // yields.
+        if (params.signal?.aborted) throw error
+        logger.error('Google request failed before a response arrived', { error })
+        yield {
+          type: 'error',
+          message: 'AI service error. Please try again.',
+          errorKey: 'ai.error.apiError',
+        }
+        return
+      }
 
       if (response.status === 429 || response.status === 500 || response.status === 503) {
         // Read the body once: an unread body pins its connection, and only the
@@ -301,12 +308,16 @@ class GoogleAIProvider implements AIProvider {
         try {
           rejectedBody = await response.text()
         } catch (error) {
-          // Caller cancellation still ends the request; any other read failure
-          // only loses the reason, so the body counts as read and the retry
-          // policy goes on (the same guard the moonshot bond applies).
-          signal.throwIfAborted()
-          logger.debug('Google rejected response body could not be read', { error })
+          // The CALLER's cancellation still ends the request with their own
+          // error; this bond's own default timeout is a deadline, not a
+          // cancellation, and only loses the reason — the body counts as read
+          // (a native body is disturbed even when its pending read rejects, so
+          // the terminal error path must not call text() a second time) and the
+          // retry policy goes on (the same guard the moonshot bond applies).
+          if (params.signal?.aborted) throw params.signal.reason
           rejectedBody = ''
+          if (signal.aborted) break
+          logger.debug('Google rejected response body could not be read', { error })
         }
         // Google's 429 carries `RESOURCE_EXHAUSTED` for BOTH an ordinary rate
         // limit and an exhausted quota (the Gemini docs tell them apart only
@@ -355,17 +366,42 @@ class GoogleAIProvider implements AIProvider {
             ...(upstreamError ? { upstreamError } : {}),
           })
           await new Promise<void>((resolve) => {
-            const timer = setTimeout(resolve, delayMs)
-            // If aborted while waiting, resolve immediately.
-            signal.addEventListener(
-              'abort',
-              () => {
-                clearTimeout(timer)
-                resolve()
-              },
-              { once: true },
-            )
+            // A signal that aborted BEFORE this wait began never fires another
+            // `abort` event — the DOM dispatches it once — so a listener
+            // registered now would never run and the caller would sit out the
+            // whole backoff (up to the 60 s Retry-After cap) before the
+            // `signal.aborted` check below notices.
+            if (signal.aborted) {
+              resolve()
+              return
+            }
+            const timer = setTimeout(() => {
+              // The window elapsed normally: drop the abort listener. `{ once:
+              // true }` only removes it when abort FIRES, so a caller signal
+              // that outlives the request (one controller reused across turns
+              // — the shape `params.signal` invites) would otherwise
+              // accumulate a dead listener per rate-limited retry, all of them
+              // firing on the signal's eventual abort.
+              signal.removeEventListener('abort', onAbort)
+              resolve()
+            }, delayMs)
+            const onAbort = (): void => {
+              clearTimeout(timer)
+              resolve()
+            }
+            // If aborted while waiting, resolve immediately
+            signal.addEventListener('abort', onAbort, { once: true })
           })
+          // The CALLER's own abort ends the retry and stays the caller's to
+          // see, exactly as it is in this method's other two phases (the
+          // pre-response catch rethrows it, and so does the mid-stream path).
+          // Falling through to the error path below instead would answer a
+          // CANCELLED request with the DISCARDED response's message — "AI rate
+          // limit exceeded. Please try again shortly." Only the caller's signal
+          // is rethrown: this bond's own 5-minute default timeout is a
+          // deadline, not a cancellation, and keeps answering with the error
+          // event.
+          if (params.signal?.aborted) throw params.signal.reason
           if (signal.aborted) break
           continue
         }
@@ -374,8 +410,27 @@ class GoogleAIProvider implements AIProvider {
     }
 
     if (!response!.ok) {
-      // A 429/500/503 body was already read by the retry loop; a body reads only once.
-      const errorBody = rejectedBody ?? (await response!.text())
+      // A 429/500/503 body was already read by the retry loop; a body reads
+      // only once, so reuse that text instead of asking the response again.
+      // Any other terminal error body is read here — guarded, because the
+      // status is already known and an unreadable detail (a connection reset
+      // while the error document streams) may only downgrade the message; it
+      // must never escape this generator as a raw `TypeError: terminated`,
+      // which carries no `errorKey` and so defeats the caller's error
+      // classification.
+      let errorBody = ''
+      if (rejectedBody !== undefined) {
+        errorBody = rejectedBody
+      } else {
+        try {
+          errorBody = await response!.text()
+        } catch (error) {
+          logger.warn('Google API error body could not be read', {
+            status: response!.status,
+            error,
+          })
+        }
+      }
       let detail = `HTTP ${response!.status}`
       try {
         const parsed = JSON.parse(errorBody) as { error?: { message?: string } }
@@ -412,7 +467,25 @@ class GoogleAIProvider implements AIProvider {
     }
 
     if (!streaming) {
-      const data = (await response!.json()) as Record<string, unknown>
+      // A 2xx body that is not JSON (a proxy/WAF interstitial, a captive
+      // portal) must yield the error event like every other failure — a raw
+      // SyntaxError thrown out of this generator carries no errorKey and
+      // surfaces as a crash, not an API error the caller can classify.
+      let data: Record<string, unknown>
+      try {
+        data = (await response!.json()) as Record<string, unknown>
+      } catch (error) {
+        logger.error('Google API returned a non-JSON success body', {
+          status: response!.status,
+          error,
+        })
+        yield {
+          type: 'error',
+          message: 'AI service error. Please try again.',
+          errorKey: 'ai.error.apiError',
+        }
+        return
+      }
       yield* this.parseNonStreamingResponse(data)
       return
     }
@@ -422,7 +495,7 @@ class GoogleAIProvider implements AIProvider {
       response!.headers.get('x-request-id') ?? response!.headers.get('request-id') ?? undefined
     if (traceId) call.meta.traceId = traceId
 
-    yield* this.parseStreamingResponse(response!, call)
+    yield* this.parseStreamingResponse(response!, call, params.signal)
   }
 
   /**
@@ -686,11 +759,16 @@ class GoogleAIProvider implements AIProvider {
    * yielding `ChatEvent`s as they arrive (text, thinking, tool use, usage).
    *
    * @param response - The fetch Response with an SSE body stream.
+   * @param call - The call context for identity checks and reporting.
+   * @param callerSignal - The CALLER's abort signal, when one was passed. Only
+   * its abort propagates as a throw; this bond's own default timeout is a
+   * deadline and answers with the sanitized error event instead.
    * @yields {ChatEvent} Chat events as they arrive from the SSE stream.
    */
   private async *parseStreamingResponse(
     response: Response,
     call: GoogleCallContext,
+    callerSignal?: AbortSignal,
   ): AsyncIterable<ChatEvent> {
     const reader = response.body?.getReader()
     if (!reader) {
@@ -750,10 +828,13 @@ class GoogleAIProvider implements AIProvider {
         }
       }
     } catch (error) {
-      // A deliberate client abort / request timeout is not a provider failure:
-      // propagate it as-is (throw) with NO `error` event — the consumer books
-      // the last usage snapshot per the metering contract.
-      if (isAbortError(error)) throw error
+      // The CALLER's own abort (a deliberate client disconnect) is not a
+      // provider failure: propagate it as-is (throw) with NO `error` event —
+      // the consumer books the last usage snapshot per the metering contract.
+      // It is keyed on the CALLER's signal, not the error's name: this bond's
+      // own 5-minute default timeout is a deadline, not a cancellation, and
+      // answers with the sanitized event like every other failure below.
+      if (callerSignal?.aborted) throw error
       // Any other stream/parse failure mirrors the sibling providers: emit a
       // sanitized `error` event and return (do NOT throw).
       logger.error('Google AI stream error', { error })
@@ -764,6 +845,19 @@ class GoogleAIProvider implements AIProvider {
       }
       return
     } finally {
+      // Cancel the body whenever this generator stops before the stream is
+      // exhausted — a mid-stream error event or a consumer that stops
+      // iterating. A live-but-unread body holds its connection out of the pool
+      // until GC reclaims it — the same strand the retry loop's body read
+      // fixes for discarded 429s. Cancel is a no-op on an exhausted stream,
+      // and best-effort overall: a body already destroyed by a caller abort or
+      // a connection reset must not turn cleanup into a secondary failure.
+      try {
+        await reader.cancel()
+      } catch (_error) {
+        // Best-effort release only — the body may already be destroyed, or the
+        // transport may not expose cancel; the lock release below still runs.
+      }
       reader.releaseLock()
     }
 

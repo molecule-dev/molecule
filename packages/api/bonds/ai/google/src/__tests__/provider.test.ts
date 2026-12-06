@@ -951,16 +951,381 @@ describe('GoogleAIProvider — errors, retries, abort', () => {
   })
 
   it('propagates an abort (fetch rejection) as a throw without an error event', async () => {
-    const abortErr = Object.assign(new Error('The operation was aborted'), { name: 'AbortError' })
+    // The CALLER's own abort stays the caller's to handle: a genuinely aborted
+    // caller signal rethrows as-is, with no error event on their behalf. (A
+    // request that dies while the caller's signal never aborted is a transport
+    // failure — covered below, and it answers with the sanitized event.)
+    const controller = new AbortController()
+    controller.abort()
+    const abortErr = new DOMException('This operation was aborted', 'AbortError')
     mockFetch.mockRejectedValue(abortErr)
 
     const { events, error } = await collectEventsCatch(
-      provider.chat({ ...minimalParams, signal: new AbortController().signal }),
+      provider.chat({ ...minimalParams, signal: controller.signal }),
     )
 
     // A deliberate abort is a clean disconnect — no error event, just propagation.
     expect(events).toHaveLength(0)
     expect(error).toBe(abortErr)
+  })
+})
+
+// ===========================================================================
+// Transport hardening — every failure phase answers with the sanitized error
+// event; only the CALLER's own abort propagates (the Anthropic contract).
+// ===========================================================================
+
+describe('GoogleAIProvider — transport hardening', () => {
+  beforeEach(() => {
+    vi.stubGlobal('fetch', mockFetch)
+    vi.useFakeTimers()
+    vi.clearAllMocks()
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+  })
+
+  const provider = createProvider({ apiKey: 'test-key', baseUrl: 'https://test.api' })
+
+  // -- Pre-response transport failure --
+
+  it('yields the sanitized error event when the request fails before any response arrives', async () => {
+    // A transport failure BEFORE the headers — DNS, TLS, ECONNREFUSED, a proxy
+    // cut — rejects `fetch` itself. Every other failure of chat() answers with
+    // this sanitized event; the raw `TypeError: fetch failed` must not escape
+    // the generator carrying no errorKey.
+    mockFetch.mockRejectedValue(new TypeError('fetch failed'))
+
+    const events = await collectEvents(provider.chat(minimalParams))
+
+    expect(events).toHaveLength(1)
+    expect(events[0]).toEqual({
+      type: 'error',
+      message: 'AI service error. Please try again.',
+      errorKey: 'ai.error.apiError',
+    })
+    // One attempt: a request that never reached the API is not a retryable
+    // rate-limit answer, and the retry loop never sees its status.
+    expect(mockFetch).toHaveBeenCalledTimes(1)
+  })
+
+  it('types the provider DEFAULT timeout firing before the response as the sanitized error event', async () => {
+    // The bond-owned 5-minute AbortSignal.timeout (no caller signal passed)
+    // firing while awaiting the response headers is a deadline, not a caller
+    // cancellation — it must answer with the error event, never a raw
+    // TimeoutError.
+    mockFetch.mockRejectedValue(
+      new DOMException('The operation was aborted due to timeout', 'TimeoutError'),
+    )
+
+    const events = await collectEvents(provider.chat(minimalParams))
+
+    expect(events.find((e) => e.type === 'error')).toMatchObject({
+      type: 'error',
+      errorKey: 'ai.error.apiError',
+    })
+  })
+
+  // -- Mid-stream body death --
+
+  it('a body that dies MID-STREAM yields the error event instead of a raw TypeError escaping the generator', async () => {
+    // A connection reset / proxy cut after the 200 OK rejects reader.read();
+    // the mid-stream catch answers with the sanitized event (pinned here).
+    mockFetch.mockResolvedValue({
+      ok: true,
+      status: 200,
+      headers: new Headers(),
+      body: {
+        getReader: () => ({
+          read: () => Promise.reject(new TypeError('terminated')),
+          releaseLock: () => {},
+        }),
+      },
+    })
+
+    const events = await collectEvents(provider.chat(minimalParams))
+
+    expect(events.find((e) => e.type === 'error')).toMatchObject({
+      type: 'error',
+      message: 'AI service error. Please try again.',
+      errorKey: 'ai.error.apiError',
+    })
+    expect(events.some((e) => e.type === 'done')).toBe(false)
+  })
+
+  it('the provider default timeout firing mid-stream yields the error event (the caller never aborted)', async () => {
+    // The bond's OWN 5-minute timeout (no caller signal passed) rejecting a
+    // mid-stream read is a deadline, not a cancellation: like every other
+    // failure it must answer with the sanitized error event, never escape as a
+    // raw TimeoutError.
+    mockFetch.mockResolvedValue({
+      ok: true,
+      status: 200,
+      headers: new Headers(),
+      body: {
+        getReader: () => ({
+          read: () =>
+            Promise.reject(
+              new DOMException('The operation was aborted due to timeout', 'TimeoutError'),
+            ),
+          releaseLock: () => {},
+        }),
+      },
+    })
+
+    const events = await collectEvents(provider.chat(minimalParams))
+
+    expect(events.find((e) => e.type === 'error')).toMatchObject({
+      type: 'error',
+      errorKey: 'ai.error.apiError',
+    })
+    expect(events.some((e) => e.type === 'done')).toBe(false)
+  })
+
+  it('rethrows when the CALLER signal aborted mid-stream (the caller owns that abort)', async () => {
+    const controller = new AbortController()
+    mockFetch.mockResolvedValue({
+      ok: true,
+      status: 200,
+      headers: new Headers(),
+      body: {
+        getReader: () => ({
+          read: () => {
+            controller.abort()
+            return Promise.reject(new DOMException('This operation was aborted', 'AbortError'))
+          },
+          releaseLock: () => {},
+        }),
+      },
+    })
+
+    const { error } = await collectEventsCatch(
+      provider.chat({ ...minimalParams, signal: controller.signal }),
+    )
+    expect(error).toBeInstanceOf(Error)
+    expect((error as Error).message).toMatch(/aborted/)
+  })
+
+  it('CANCELS the response body when a mid-stream error event stops the stream early', async () => {
+    // The generator returns at the error event while the body still has unread
+    // stream behind it. A live-but-unread body holds its connection out of the
+    // pool until GC reclaims it — the unread remainder must be released.
+    const cancel = vi.fn().mockResolvedValue(undefined)
+    const releaseLock = vi.fn()
+    const text =
+      sse({ candidates: [{ content: { role: 'model', parts: [{ text: 'partial' }] } }] }) +
+      sse({ error: { code: 429, message: 'exhausted', status: 'RESOURCE_EXHAUSTED' } })
+    let sent = false
+    mockFetch.mockResolvedValue({
+      ok: true,
+      status: 200,
+      headers: new Headers(),
+      body: {
+        getReader: () => ({
+          read: () => {
+            if (sent) return Promise.resolve({ done: true, value: undefined })
+            sent = true
+            return Promise.resolve({ done: false, value: new TextEncoder().encode(text) })
+          },
+          cancel,
+          releaseLock,
+        }),
+      },
+    })
+
+    const events = await collectEvents(provider.chat(minimalParams))
+
+    expect(events.find((e) => e.type === 'error')).toBeDefined()
+    // The unread remainder of the body was released, then the lock dropped.
+    expect(cancel).toHaveBeenCalledTimes(1)
+    expect(releaseLock).toHaveBeenCalledTimes(1)
+    expect(events.some((e) => e.type === 'done')).toBe(false)
+  })
+
+  // -- Terminal reads --
+
+  it('a 2xx body that is not JSON (stream:false) yields an error event, not a thrown SyntaxError', async () => {
+    // The non-streaming path parsed the success body with a bare json(): a
+    // proxy/WAF interstitial on a 200 must yield the error event like every
+    // other failure, not throw a raw SyntaxError out of the generator.
+    mockFetch.mockResolvedValue({
+      ok: true,
+      status: 200,
+      headers: new Headers(),
+      json: vi.fn().mockRejectedValue(new SyntaxError('Unexpected token < in JSON')),
+    })
+
+    const events = await collectEvents(provider.chat({ ...minimalParams, stream: false }))
+
+    expect(events).toHaveLength(1)
+    expect(events[0]).toEqual({
+      type: 'error',
+      message: 'AI service error. Please try again.',
+      errorKey: 'ai.error.apiError',
+    })
+  })
+
+  it('a non-2xx error body that dies mid-read yields an error event, not a thrown TypeError', async () => {
+    // The error path reads the body with a bare `text()`: a connection reset
+    // while the error document streams must not escape the generator as a raw
+    // `TypeError: terminated`. The status is already known; an unreadable
+    // detail may only downgrade the message. (A non-retried status, so the
+    // terminal error path reads the body itself.)
+    const response = errorResponse(401, '')
+    ;(response.text as ReturnType<typeof vi.fn>).mockRejectedValue(new TypeError('terminated'))
+    mockFetch.mockResolvedValue(response)
+
+    const events = await collectEvents(provider.chat(minimalParams))
+
+    expect(events).toHaveLength(1)
+    expect(events[0]).toMatchObject({
+      type: 'error',
+      message: 'AI service configuration error.',
+      errorKey: 'ai.error.apiError',
+    })
+  })
+
+  it.each([true, false])(
+    'reads a rejected body only once and yields the error event when the provider deadline fires mid-read (stream=%s)',
+    async (stream) => {
+      // The bond's OWN default timeout (not the caller's) aborting while the
+      // rejected 429 body streams is a deadline, not a cancellation: it must
+      // lose only the reason and still yield the error event — the body is
+      // disturbed, so the terminal path must not read it a second time.
+      const deadline = new AbortController()
+      const timeoutSpy = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(deadline.signal)
+      const body = new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode('{"error":'))
+          deadline.signal.addEventListener(
+            'abort',
+            () => controller.error(deadline.signal.reason),
+            { once: true },
+          )
+        },
+      })
+      const response = new Response(body, { status: 429 })
+      const nativeText = response.text.bind(response)
+      let notifyRead!: () => void
+      const readStarted = new Promise<void>((resolve) => {
+        notifyRead = resolve
+      })
+      const text = vi.spyOn(response, 'text').mockImplementation(() => {
+        notifyRead()
+        return nativeText()
+      })
+      mockFetch.mockResolvedValue(response)
+
+      try {
+        const eventsPromise = collectEvents(provider.chat({ ...minimalParams, stream }))
+        await readStarted
+        deadline.abort(new DOMException('deadline-review-marker', 'TimeoutError'))
+        const events = await eventsPromise
+
+        expect(mockFetch).toHaveBeenCalledTimes(1)
+        expect(text).toHaveBeenCalledTimes(1)
+        expect(events).toEqual([
+          expect.objectContaining({
+            type: 'error',
+            message: 'AI rate limit exceeded. Please try again shortly.',
+          }),
+        ])
+      } finally {
+        timeoutSpy.mockRestore()
+      }
+    },
+  )
+
+  // -- Abort during the retry backoff --
+
+  it("rethrows the CALLER's abort during the backoff sleep, without reading the released body", async () => {
+    // A caller who cancels while the bond sleeps out a 429 backoff must see
+    // THEIR abort, not the discarded response's message ("AI rate limit
+    // exceeded. Please try again shortly.") — the pre-response and mid-stream
+    // phases already rethrow the caller's abort; the backoff is the same act.
+    const controller = new AbortController()
+    // A REAL Response: its body genuinely reads, so the retry loop consumes it
+    // and the abort lands during the sleep, not during the read.
+    mockFetch.mockImplementationOnce(async () => new Response('rate limited', { status: 429 }))
+    mockFetch.mockImplementation(async () => {
+      throw new Error('no retry fetch may follow the abort')
+    })
+
+    const eventsPromise = collectEventsCatch(
+      provider.chat({ ...minimalParams, signal: controller.signal }),
+    )
+    // The assertion is attached BEFORE the abort: the rejection lands during
+    // the timer advance below.
+    await vi.advanceTimersByTimeAsync(0)
+    controller.abort()
+
+    const { events, error } = await eventsPromise
+    // The abort itself, not a rate-limit event and not a raw TypeError.
+    expect(events).toHaveLength(0)
+    expect((error as Error).message).toMatch(/aborted/i)
+    // One attempt: the abort ended the retry instead of issuing another fetch.
+    expect(mockFetch).toHaveBeenCalledTimes(1)
+  })
+
+  it('drops the backoff abort listener once the backoff timer fires, so a reused caller signal accumulates none', async () => {
+    // The backoff sleep must remove its abort listener when the timer wins: a
+    // caller that passes one long-lived controller's signal across turns would
+    // otherwise accumulate a dead listener per rate-limited retry, all of them
+    // firing on the controller's eventual abort.
+    const { getEventListeners } = await import('node:events')
+    const controller = new AbortController()
+    mockFetch
+      .mockImplementationOnce(async () => new Response('rate limited', { status: 429 }))
+      .mockResolvedValueOnce(emptyStream())
+
+    const eventsPromise = collectEvents(
+      provider.chat({ ...minimalParams, signal: controller.signal }),
+    )
+    // Run out the whole backoff (the timer path, not the abort path) and let
+    // the retried request finish.
+    await vi.advanceTimersByTimeAsync(60_000)
+    const events = await eventsPromise
+
+    expect(mockFetch).toHaveBeenCalledTimes(2)
+    expect(events.at(-1)?.type).toBe('done')
+    expect(getEventListeners(controller.signal, 'abort')).toHaveLength(0)
+  })
+
+  it('does not arm the backoff timer when the caller aborted before the sleep began', async () => {
+    // A signal that aborted BEFORE the sleep registers its listener never fires
+    // another `abort` event, so the sleep must check `signal.aborted` up front
+    // instead of sitting out the whole backoff waiting for an event that
+    // cannot come.
+    const controller = new AbortController()
+    mockFetch.mockImplementationOnce(async () => {
+      const response = new Response('rate limited', { status: 429 })
+      const text = response.text.bind(response)
+      response.text = async () => {
+        controller.abort()
+        await text()
+        return JSON.stringify({ error: { code: 429, status: 'RESOURCE_EXHAUSTED' } })
+      }
+      return response
+    })
+    mockFetch.mockImplementation(async () => {
+      throw new Error('no retry fetch may follow the abort')
+    })
+
+    const eventsPromise = collectEventsCatch(
+      provider.chat({ ...minimalParams, signal: controller.signal }),
+    )
+    // Let the provider take the 429, read its body (aborting) and reach the
+    // sleep — without advancing either fake timer.
+    await vi.advanceTimersByTimeAsync(0)
+    // Nothing may be counting down for a signal that has already aborted.
+    expect(vi.getTimerCount()).toBe(0)
+
+    const { events, error } = await eventsPromise
+    // The caller's abort, not the discarded 429's rate-limit message.
+    expect(events).toHaveLength(0)
+    expect((error as Error).message).toMatch(/aborted/i)
+    expect(mockFetch).toHaveBeenCalledTimes(1)
   })
 })
 
