@@ -454,6 +454,9 @@ class DeepseekAIProviderImpl implements AIProvider {
     }
 
     const body: Record<string, unknown> = {
+      // BYO / provider-native tunables (top_p, frequency_penalty, …). Spread
+      // FIRST so the structural fields below always win and cannot be broken.
+      ...(params.extraBody ?? {}),
       // Abuse attribution (see ChatParams.endUserId): OpenAI-compatible APIs
       // scope enforcement by `user`, so an abusive tenant can be actioned
       // individually instead of the org key that serves everyone. The value is
@@ -611,23 +614,41 @@ class DeepseekAIProviderImpl implements AIProvider {
           requestSentAt = dispatched.sentAt
           rejectedBody = dispatched.rejectedBody
         } catch (error) {
-          if (!(error instanceof FirstTokenHeaderTimeoutError) || params.signal?.aborted)
-            throw error
-          // Nothing reached the consumer, so the same once-only re-ask a
-          // post-header stall gets is safe here too — reported in the
-          // established `before_content` shape, so hosts and analytics see one
-          // kind of stall either way.
-          const willRetry = stalledAttempt < MAX_STALL_RETRIES
-          this.reportStreamStall(model, {
-            stallMs: error.boundMs,
-            attempt: stalledAttempt + 1,
-            willRetry,
-            streamedChars: 0,
-            keepAlives: 0,
-            phase: 'before_content',
-          })
-          if (willRetry) continue
-          yield { type: 'error', message: t('ai.error.apiError'), errorKey: 'ai.error.apiError' }
+          // The CALLER's own abort is theirs to see — the same exception the
+          // mid-stream path deliberately keeps. Everything else reaching here
+          // is a transport failure BEFORE any response arrived: DNS, TLS, a
+          // connection reset, or this bond's own five-minute attempt ceiling
+          // firing while awaiting the headers (the identical provider-owned
+          // deadline the mid-stream path answers with a sanitized event). A raw
+          // `TypeError: fetch failed` / `AbortError` escaping this generator
+          // carries no `errorKey`, so the caller's error classification never
+          // fires for that whole phase — answer with the sanitized event every
+          // other failure of this method yields.
+          if (params.signal?.aborted) throw error
+          if (error instanceof FirstTokenHeaderTimeoutError) {
+            // Nothing reached the consumer, so the same once-only re-ask a
+            // post-header stall gets is safe here too — reported in the
+            // established `before_content` shape, so hosts and analytics see one
+            // kind of stall either way.
+            const willRetry = stalledAttempt < MAX_STALL_RETRIES
+            this.reportStreamStall(model, {
+              stallMs: error.boundMs,
+              attempt: stalledAttempt + 1,
+              willRetry,
+              streamedChars: 0,
+              keepAlives: 0,
+              phase: 'before_content',
+            })
+            if (willRetry) continue
+            yield { type: 'error', message: t('ai.error.apiError'), errorKey: 'ai.error.apiError' }
+            return
+          }
+          logger.error('DeepSeek request failed before a response arrived', { error })
+          yield {
+            type: 'error',
+            message: 'AI service error. Please try again.',
+            errorKey: 'ai.error.apiError',
+          }
           return
         }
 
@@ -708,7 +729,25 @@ class DeepseekAIProviderImpl implements AIProvider {
         }
 
         if (params.stream === false) {
-          const data = (await response.json()) as Record<string, unknown>
+          // A 2xx body that is not JSON (a proxy/WAF interstitial, a captive
+          // portal) must yield the error event like every other failure — a raw
+          // SyntaxError thrown out of this generator carries no errorKey and
+          // surfaces as a crash, not an API error the caller can classify.
+          let data: Record<string, unknown>
+          try {
+            data = (await response.json()) as Record<string, unknown>
+          } catch (error) {
+            logger.error('DeepSeek API returned a non-JSON success body', {
+              status: response.status,
+              error,
+            })
+            yield {
+              type: 'error',
+              message: 'AI service error. Please try again.',
+              errorKey: 'ai.error.apiError',
+            }
+            return
+          }
           yield* this.parseNonStreamingResponse(data)
           return
         }
@@ -745,24 +784,43 @@ class DeepseekAIProviderImpl implements AIProvider {
             call,
           )
         } catch (error) {
-          // Only a bound expiry is this provider's to absorb — anything else
-          // (the caller aborting, a socket failure) belongs to the caller.
-          if (!bounds.expired || params.signal?.aborted) throw error
-          const stall = {
-            stallMs: Date.now() - bounds.windowStartedAt,
-            attempt: stalledAttempt + 1,
-            // Only a stream that never started may be asked again: a reply that
-            // already partly reached the consumer would be duplicated.
-            willRetry: bounds.expired === 'before_content' && stalledAttempt < MAX_STALL_RETRIES,
-            streamedChars: state.streamedChars,
-            keepAlives: state.keepAlives,
-            phase: bounds.expired,
+          // The CALLER's own abort is the caller's to see, exactly as it is in
+          // the pre-response phase — the bond never converts it into an
+          // API-error event on their behalf.
+          if (params.signal?.aborted) throw error
+          if (bounds.expired) {
+            // Only a bound expiry is this provider's to absorb.
+            const stall = {
+              stallMs: Date.now() - bounds.windowStartedAt,
+              attempt: stalledAttempt + 1,
+              // Only a stream that never started may be asked again: a reply that
+              // already partly reached the consumer would be duplicated.
+              willRetry: bounds.expired === 'before_content' && stalledAttempt < MAX_STALL_RETRIES,
+              streamedChars: state.streamedChars,
+              keepAlives: state.keepAlives,
+              phase: bounds.expired,
+            }
+            this.reportStreamStall(model, stall)
+            if (stall.willRetry) continue
+            // Out of retries, or the partial reply is already on the wire. Hand it
+            // to the caller's own error ladder, which keeps the partial.
+            yield { type: 'error', message: t('ai.error.apiError'), errorKey: 'ai.error.apiError' }
+            return
           }
-          this.reportStreamStall(model, stall)
-          if (stall.willRetry) continue
-          // Out of retries, or the partial reply is already on the wire. Hand it
-          // to the caller's own error ladder, which keeps the partial.
-          yield { type: 'error', message: t('ai.error.apiError'), errorKey: 'ai.error.apiError' }
+          // A body that died MID-STREAM (a connection reset, a proxy cut, this
+          // bond's own five-minute attempt ceiling firing) rejects
+          // `reader.read()` and the raw TypeError/DOMException would escape this
+          // generator — no `errorKey`, so i18n and the caller's error
+          // classification never fire, and the consumer sees a crash where every
+          // other failure of this method yields the sanitized error event (the
+          // same contract the HTTP-level path and the mid-stream SSE `error`
+          // path keep).
+          logger.error('DeepSeek stream body died mid-response', { error })
+          yield {
+            type: 'error',
+            message: 'AI service error. Please try again.',
+            errorKey: 'ai.error.apiError',
+          }
           return
         } finally {
           if (bounds.timer) clearTimeout(bounds.timer)
@@ -1077,6 +1135,29 @@ class DeepseekAIProviderImpl implements AIProvider {
               image_url: { url: `data:${block.mediaType};base64,${block.data}` },
             })
             break
+          case 'document':
+            // This adapter has no native wire form for document/audio/video
+            // blocks. Name the attachment in a visible text placeholder — the
+            // wording the Anthropic and OpenAI bonds use — so the model can
+            // tell the user what it could not receive, instead of answering a
+            // question whose subject was silently dropped.
+            parts.push({
+              type: 'text',
+              text: `[Document attachment (${block.mediaType}) — not supported by this provider]`,
+            })
+            break
+          case 'audio':
+            parts.push({
+              type: 'text',
+              text: `[Audio attachment (${block.mediaType}) — not supported by this provider]`,
+            })
+            break
+          case 'video':
+            parts.push({
+              type: 'text',
+              text: `[Video attachment (${block.mediaType}) — not supported by this provider]`,
+            })
+            break
           case 'tool_use':
             toolCalls.push({
               id: block.id,
@@ -1361,6 +1442,20 @@ class DeepseekAIProviderImpl implements AIProvider {
         return
       }
     } finally {
+      // Cancel the body whenever this generator stops before the stream is
+      // exhausted — a mid-stream SSE `error` event, a stall expiry the caller
+      // retries, or a consumer that stops iterating. A live-but-unread body
+      // holds its connection out of the pool until GC reclaims it — the same
+      // strand the retry loop's body release fixes for discarded 429s. Cancel
+      // is a no-op on an exhausted stream, and best-effort overall: a body
+      // already destroyed by a caller abort or a connection reset must not
+      // turn cleanup into a secondary failure.
+      try {
+        await reader.cancel()
+      } catch (_error) {
+        // Best-effort release only — the body may already be destroyed, or the
+        // transport may not expose cancel; the lock release below still runs.
+      }
       reader.releaseLock()
     }
 
@@ -1614,9 +1709,14 @@ class DeepseekAIProviderImpl implements AIProvider {
           yield* completedTools
         }
       } catch (error) {
-        logger.warn('DeepSeek returned malformed SSE JSON', { error })
-        yield { type: 'error', message: t('ai.error.apiError'), errorKey: 'ai.error.apiError' }
-        return
+        // One malformed SSE JSON line (a corrupt keep-alive, a gateway hiccup
+        // between frames) is skipped, the way the Anthropic, Moonshot, MiniMax,
+        // Alibaba, Zhipu and xAI bonds all do — ending an otherwise good reply
+        // over one bad line turns a recoverable glitch into a truncated turn.
+        // The rest of the stream still proves itself: an EOF without an
+        // explicit completion is still rejected below, so a line skipped here
+        // cannot mask a genuinely cut-off response.
+        logger.debug('Skipping malformed SSE JSON line', { json, error })
       }
     }
   }
