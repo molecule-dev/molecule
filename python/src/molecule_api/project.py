@@ -53,4 +53,11 @@ def from_environment(
             ),
         ),
         close_providers=tuple((providers or {}).values()),
+        app_name=os.environ.get("APP_NAME", "App"),
+        site_origin=(
+            os.environ.get("SITE_ORIGIN") or os.environ.get("APP_ORIGIN") or ""
+        )
+        .split(",")[0]
+        .strip(),
+        email_from=os.environ.get("EMAIL_FROM"),
     )

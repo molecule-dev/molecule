@@ -11,6 +11,14 @@ from pydantic import BaseModel, Field
 
 from molecule_api.database import DataStore, Row
 from molecule_api.http import ApiError, json_response
+from molecule_api.resources.password_reset import (
+    ForgotPassword,
+    ResetPassword,
+    UserPasswordReset,
+    valid_reset_token,
+    validate_password,
+)
+from molecule_api.resources.two_factor import TwoFactorAction, UserTwoFactor
 from molecule_api.security import PasswordProvider
 from molecule_api.session import Session, Sessions, unauthorized
 
@@ -43,22 +51,6 @@ def _normalize_email(value: str | None) -> str | None:
     if normalized and not _EMAIL.fullmatch(normalized):
         raise _error(400, "emailInvalid", "Invalid email address.")
     return normalized or None
-
-
-def _password(value: str | None, *, changing: bool = False) -> str:
-    if not value:
-        raise _error(
-            400,
-            "newPasswordRequired" if changing else "passwordRequired",
-            "Password is required.",
-        )
-    if len(value) < 8:
-        raise _error(400, "passwordTooShort", "Password must be at least 8 characters.")
-    if len(value) > 1024:
-        raise _error(
-            400, "passwordTooLong", "Password must be at most 1024 characters."
-        )
-    return value
 
 
 def _public_user(row: Row) -> Row:
@@ -121,6 +113,8 @@ class LogIn(BaseModel):
     username: str | None = None
     email: str | None = None
     password: str | None = None
+    passwordResetToken: str | None = None
+    twoFactorToken: str | None = None
     deviceName: str = Field(default="Unknown", max_length=255)
 
 
@@ -158,11 +152,18 @@ class UserRoutes:
     """Bind User resource handlers to a store and credential providers."""
 
     def __init__(
-        self, store: DataStore, sessions: Sessions, passwords: PasswordProvider
+        self,
+        store: DataStore,
+        sessions: Sessions,
+        passwords: PasswordProvider,
+        two_factor: UserTwoFactor | None = None,
+        password_reset: UserPasswordReset | None = None,
     ) -> None:
         self.store = store
         self.sessions = sessions
         self.passwords = passwords
+        self.two_factor = two_factor
+        self.password_reset = password_reset
         self.rate_limit = _AuthRateLimit()
 
     def router(self) -> APIRouter:
@@ -171,6 +172,13 @@ class UserRoutes:
         router.add_api_route("/users", self.signup, methods=["POST"], status_code=201)
         router.add_api_route("/users/log-in", self.login, methods=["POST"])
         router.add_api_route("/users/logout", self.logout, methods=["POST"])
+        if self.password_reset is not None:
+            router.add_api_route(
+                "/users/forgot-password", self.forgot_password, methods=["POST"]
+            )
+            router.add_api_route(
+                "/users/reset-password", self.reset_password, methods=["POST"]
+            )
         router.add_api_route("/users/me", self.current, methods=["GET"])
         router.add_api_route("/users/{id}", self.read, methods=["GET"])
         router.add_api_route("/users/{id}", self.update, methods=["PATCH"])
@@ -178,6 +186,12 @@ class UserRoutes:
         router.add_api_route(
             "/users/{id}/password", self.change_password, methods=["PATCH"]
         )
+        if self.two_factor is not None:
+            router.add_api_route(
+                "/users/{id}/verify-two-factor",
+                self.verify_two_factor,
+                methods=["POST"],
+            )
         return router
 
     async def _device(self, user_id: str, name: str) -> str:
@@ -207,7 +221,7 @@ class UserRoutes:
     async def signup(self, body: SignUp, request: Request) -> Response:
         """Create the user, password, and session in one transaction."""
         self.rate_limit.check(request)
-        digest = await self.passwords.hash(_password(body.password))
+        digest = await self.passwords.hash(validate_password(body.password))
         fields = {"id": str(uuid4()), **body.fields()}
         try:
             async with self.store.transaction():
@@ -237,12 +251,76 @@ class UserRoutes:
             (body.password or "")[:1024],
             private.get("passwordHash") if private else None,
         )
-        if not valid or not user or not body.password or len(body.password) > 1024:
+        valid = bool(valid and body.password and len(body.password) <= 1024)
+        recovered = bool(
+            not valid
+            and private
+            and body.passwordResetToken
+            and valid_reset_token(private, body.passwordResetToken)
+        )
+        if not user or not (valid or recovered):
             raise _error(403, "invalidCredentials", "Invalid credentials.")
-        if user["twoFactorEnabled"]:
-            return json_response({"twoFactorRequired": True}, 206)
         async with self.store.transaction():
+            if user["twoFactorEnabled"]:
+                if not private or not private["twoFactorSecret"]:
+                    raise _error(
+                        500,
+                        "twoFactorVerificationUnavailable",
+                        "Two-factor verification unavailable.",
+                    )
+                if not body.twoFactorToken:
+                    return json_response({"twoFactorRequired": True}, 206)
+                if self.two_factor is None:
+                    raise _error(
+                        500,
+                        "twoFactorVerificationUnavailable",
+                        "Two-factor verification unavailable.",
+                    )
+                await self.two_factor.consume(private, body.twoFactorToken, login=True)
+            if recovered and private:
+                consumed = await self.store.update(
+                    "usersSecrets",
+                    {"passwordResetToken": None, "passwordResetTokenAt": None},
+                    id=user["id"],
+                    passwordResetToken=private["passwordResetToken"],
+                )
+                if consumed is None:
+                    raise _error(403, "invalidCredentials", "Invalid credentials.")
             return await self._sign_in(user, body.deviceName, 200)
+
+    async def forgot_password(self, request: Request, body: ForgotPassword) -> Response:
+        """Send the account's recovery credential through the active email bond."""
+        self.rate_limit.check(request)
+        if self.password_reset is None:
+            raise _error(
+                501, "passwordResetUnavailable", "Password reset is not available."
+            )
+        await self.password_reset.forgot(body.email)
+        return json_response({"success": True})
+
+    async def reset_password(self, request: Request, body: ResetPassword) -> Response:
+        """Consume the recovery credential and rotate the password."""
+        self.rate_limit.check(request)
+        if self.password_reset is None:
+            raise _error(
+                501, "passwordResetUnavailable", "Password reset is not available."
+            )
+        await self.password_reset.reset(body.token, body.password)
+        return json_response({"success": True})
+
+    async def verify_two_factor(
+        self, request: Request, id: str, body: TwoFactorAction
+    ) -> Response:
+        """Run the enrollment action for the authenticated account."""
+        session = await self._self(request, id)
+        self.rate_limit.check(request)
+        if self.two_factor is None:
+            raise _error(
+                500,
+                "twoFactorNotAvailable",
+                "Two-factor authentication is not available.",
+            )
+        return json_response(await self.two_factor.change(session.user_id, body))
 
     async def current(self, request: Request) -> Response:
         """Restore a client session through a bearer header or browser cookie."""
@@ -324,7 +402,7 @@ class UserRoutes:
         """Change the password and revoke all other devices atomically."""
         session = await self._self(request, id)
         self.rate_limit.check(request)
-        password = _password(body.newPassword, changing=True)
+        password = validate_password(body.newPassword, changing=True)
         private = await self._require_password(session.user_id, body.currentPassword)
         digest = await self.passwords.hash(password)
         async with self.store.transaction():

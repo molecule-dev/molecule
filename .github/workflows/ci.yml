@@ -72,7 +72,7 @@ jobs:
       - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
         with:
           version: '0.13.9'
-      - run: uv run --python 3.12 --locked --extra postgresql --extra redis pytest -q
+      - run: uv run --python 3.12 --locked --all-extras pytest -q
         working-directory: python
         env:
           MOLECULE_TEST_POSTGRESQL_URL: postgresql://postgres@127.0.0.1:${{ job.services.postgres.ports[5432] }}/molecule_parity

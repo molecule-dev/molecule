@@ -100,6 +100,11 @@
         "path": "python/tests/test_database_conformance.py",
         "case": "PostgreSQL database conformance including live rollback and field metadata",
         "mode": "local-live"
+      },
+      {
+        "mode": "client-e2e",
+        "case": "published Molecule auth client against an mlcl-generated Python API",
+        "url": "https://github.com/molecule-dev/mlcl/actions/runs/47676892095/job/146168661153"
       }
     ]
   },
@@ -113,6 +118,37 @@
         "path": "python/tests/test_database_conformance.py",
         "case": "SQLite database conformance including pragmas, rollback and error codes",
         "mode": "local-live"
+      },
+      {
+        "mode": "client-e2e",
+        "case": "published Molecule auth client against an mlcl-generated Python API",
+        "url": "https://github.com/molecule-dev/mlcl/actions/runs/47676892095/job/146168661153"
+      }
+    ]
+  },
+  "@molecule/api-emails": {
+    "status": "partial",
+    "implementation": [
+      "python/src/molecule_api/emails.py"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_password_reset.py",
+        "case": "email transport binding and send contract",
+        "mode": "contract"
+      }
+    ]
+  },
+  "@molecule/api-emails-capture": {
+    "status": "partial",
+    "implementation": [
+      "python/src/molecule_api/bonds/email_capture.py"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_password_reset.py",
+        "case": "local capture of password-recovery links without publishing them",
+        "mode": "contract"
       }
     ]
   },
@@ -907,19 +943,41 @@
         "path": "python/tests/test_server.py",
         "case": "device creation, active device listing, update and revocation",
         "mode": "contract"
+      },
+      {
+        "mode": "client-e2e",
+        "case": "published Molecule auth client against an mlcl-generated Python API",
+        "url": "https://github.com/molecule-dev/mlcl/actions/runs/47676892095/job/146168661153"
       }
     ]
   },
   "@molecule/api-resource-user": {
     "status": "partial",
     "implementation": [
-      "python/src/molecule_api/resources/users.py"
+      "python/src/molecule_api/resources/users.py",
+      "python/src/molecule_api/resources/password_reset.py",
+      "python/src/molecule_api/resources/two_factor.py"
     ],
     "checks": [
       {
         "path": "python/tests/test_server.py",
         "case": "signup, password login, current user, logout, and account mutation routes",
         "mode": "contract"
+      },
+      {
+        "path": "python/tests/test_two_factor.py",
+        "case": "TOTP enrollment, login challenge and replay guard",
+        "mode": "contract"
+      },
+      {
+        "path": "python/tests/test_password_reset.py",
+        "case": "single-use account recovery, expiry and device revocation",
+        "mode": "contract"
+      },
+      {
+        "mode": "client-e2e",
+        "case": "published Molecule auth client against an mlcl-generated Python API",
+        "url": "https://github.com/molecule-dev/mlcl/actions/runs/47676892095/job/146168661153"
       }
     ]
   },
@@ -932,6 +990,37 @@
       {
         "path": "python/tests/test_server.py",
         "case": "equivalent ASGI mount, resource envelopes and database readiness",
+        "mode": "contract"
+      },
+      {
+        "mode": "client-e2e",
+        "case": "published Molecule auth client against an mlcl-generated Python API",
+        "url": "https://github.com/molecule-dev/mlcl/actions/runs/47676892095/job/146168661153"
+      }
+    ]
+  },
+  "@molecule/api-two-factor": {
+    "status": "verified",
+    "implementation": [
+      "python/src/molecule_api/two_factor.py"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_two_factor.py",
+        "case": "provider abstraction and replay-aware verification contract",
+        "mode": "contract"
+      }
+    ]
+  },
+  "@molecule/api-two-factor-otplib": {
+    "status": "partial",
+    "implementation": [
+      "python/src/molecule_api/bonds/totp.py"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_two_factor.py",
+        "case": "RFC 6238 enrollment and replay protection in the Python provider",
         "mode": "contract"
       }
     ]

@@ -13,11 +13,15 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from molecule_api.bond import BondRegistry
 from molecule_api.database import Database, DataStore
+from molecule_api.emails import EmailTransport
 from molecule_api.http import ApiError, json_response
 from molecule_api.resources.devices import DeviceRoutes
+from molecule_api.resources.password_reset import UserPasswordReset
+from molecule_api.resources.two_factor import UserTwoFactor
 from molecule_api.resources.users import UserRoutes
 from molecule_api.security import PasswordProvider, TokenProvider
 from molecule_api.session import DEFAULT_AUTH_OPTIONS, AuthOptions, Sessions
+from molecule_api.two_factor import TwoFactorProvider
 
 logger = logging.getLogger(__name__)
 USER = "@molecule/api-resource-user"
@@ -31,6 +35,9 @@ def create_app(
     auth: AuthOptions = DEFAULT_AUTH_OPTIONS,
     migrate: bool = True,
     close_providers: Iterable[object] = (),
+    app_name: str = "App",
+    site_origin: str = "",
+    email_from: str | None = None,
 ) -> FastAPI:
     """Mount selected resources, manage the database lifecycle and provide health routes."""
     database = bonds.require("database", as_type=Database)
@@ -121,8 +128,34 @@ def create_app(
         sessions = Sessions(store, bonds.require("jwt", as_type=TokenProvider), auth)
         if USER in selected:
             passwords = bonds.require("password", as_type=PasswordProvider)
+            provider = bonds.get("two-factor")
+            if provider is not None and not isinstance(provider, TwoFactorProvider):
+                raise TypeError("The two-factor bond must implement TwoFactorProvider")
+            two_factor = (
+                UserTwoFactor(store, provider, app_name)
+                if provider is not None
+                else None
+            )
+            transport = bonds.get("email")
+            if transport is not None and not isinstance(transport, EmailTransport):
+                raise TypeError("The email bond must implement EmailTransport")
+            password_reset = (
+                UserPasswordReset(
+                    store,
+                    passwords,
+                    transport,
+                    name=app_name,
+                    origin=site_origin,
+                    sender=email_from,
+                )
+                if transport is not None
+                else None
+            )
             app.include_router(
-                UserRoutes(store, sessions, passwords).router(), prefix="/api"
+                UserRoutes(
+                    store, sessions, passwords, two_factor, password_reset
+                ).router(),
+                prefix="/api",
             )
         if DEVICE in selected:
             app.include_router(DeviceRoutes(store, sessions).router(), prefix="/api")

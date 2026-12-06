@@ -4,6 +4,7 @@ import argparse
 import json
 from collections import Counter
 from pathlib import Path
+from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parents[2]
 PYTHON = ROOT / "python"
@@ -72,10 +73,22 @@ def validate_evidence(name: str, port: dict) -> None:
         or not port["implementation"]
     ):
         raise ValueError(f"Incomplete evidence for {name}")
+    paths = list(port["implementation"])
     for check in port["checks"]:
         if check["mode"] not in MODES or not check["case"].strip():
             raise ValueError(f"Invalid verification evidence for {name}")
-    paths = [*port["implementation"], *(check["path"] for check in port["checks"])]
+        if "path" in check:
+            paths.append(check["path"])
+        elif check["mode"] == "client-e2e" and "url" in check:
+            source = urlsplit(check["url"])
+            if (
+                source.scheme != "https"
+                or source.netloc != "github.com"
+                or not source.path.startswith("/molecule-dev/mlcl/")
+            ):
+                raise ValueError(f"Invalid external client verification URL for {name}")
+        else:
+            raise ValueError(f"A verification case needs a source for {name}")
     for relative in paths:
         path = (ROOT / relative).resolve()
         if not path.is_relative_to(ROOT) or not path.is_file():
