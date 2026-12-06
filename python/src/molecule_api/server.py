@@ -15,6 +15,7 @@ from molecule_api.bond import BondRegistry
 from molecule_api.database import Database, DataStore
 from molecule_api.emails import EmailTransport
 from molecule_api.http import ApiError, json_response
+from molecule_api.rate_limit import RateLimitProvider
 from molecule_api.resources.articles import ArticleRoutes
 from molecule_api.resources.devices import DeviceRoutes
 from molecule_api.resources.password_reset import UserPasswordReset
@@ -155,9 +156,12 @@ def create_app(
                 if transport is not None
                 else None
             )
+            rate_limit = bonds.get("rate-limit")
+            if rate_limit is not None and not isinstance(rate_limit, RateLimitProvider):
+                raise TypeError("The rate-limit bond must implement RateLimitProvider")
             app.include_router(
                 UserRoutes(
-                    store, sessions, passwords, two_factor, password_reset
+                    store, sessions, passwords, two_factor, password_reset, rate_limit
                 ).router(),
                 prefix="/api",
             )

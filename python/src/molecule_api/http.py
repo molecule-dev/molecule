@@ -9,15 +9,25 @@ from fastapi.responses import JSONResponse
 class ApiError(Exception):
     """An expected resource failure with a client-facing localization key."""
 
-    def __init__(self, status: int, key: str, message: str) -> None:
+    def __init__(
+        self,
+        status: int,
+        key: str,
+        message: str,
+        *,
+        headers: dict[str, str] | None = None,
+    ) -> None:
         super().__init__(message)
         self.status = status
         self.key = key
+        self.headers = headers
 
     def response(self) -> JSONResponse:
         """Serialize the resource error envelope."""
         return JSONResponse(
-            {"error": str(self), "errorKey": self.key}, status_code=self.status
+            {"error": str(self), "errorKey": self.key},
+            status_code=self.status,
+            headers=self.headers,
         )
 
 

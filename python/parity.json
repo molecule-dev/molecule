@@ -4587,7 +4587,17 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_rate_limit.py",
+          "case": "window configuration, bounded consumption and retry result contract",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/rate_limit.py"
+      ]
     },
     "@molecule/api-rate-limit-memory": {
       "group": "bonds",
@@ -4596,7 +4606,17 @@
       "dependencies": [
         "@molecule/api-rate-limit"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_rate_limit.py",
+          "case": "fixed-window expiry, capacity, per-call options and refunds",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/memory_rate_limit.py"
+      ]
     },
     "@molecule/api-rate-limit-redis": {
       "group": "bonds",
@@ -4607,7 +4627,17 @@
         "@molecule/api-bond",
         "@molecule/api-rate-limit"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_rate_limit.py",
+          "case": "concurrent admission across two Redis clients, refunds and outage policy",
+          "mode": "local-live"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/redis_rate_limit.py"
+      ]
     },
     "@molecule/api-realtime": {
       "group": "core",

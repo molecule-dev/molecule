@@ -959,6 +959,45 @@
       }
     ]
   },
+  "@molecule/api-rate-limit": {
+    "status": "partial",
+    "implementation": [
+      "python/src/molecule_api/rate_limit.py"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_rate_limit.py",
+        "case": "window configuration, bounded consumption and retry result contract",
+        "mode": "contract"
+      }
+    ]
+  },
+  "@molecule/api-rate-limit-memory": {
+    "status": "partial",
+    "implementation": [
+      "python/src/molecule_api/bonds/memory_rate_limit.py"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_rate_limit.py",
+        "case": "fixed-window expiry, capacity, per-call options and refunds",
+        "mode": "contract"
+      }
+    ]
+  },
+  "@molecule/api-rate-limit-redis": {
+    "status": "partial",
+    "implementation": [
+      "python/src/molecule_api/bonds/redis_rate_limit.py"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_rate_limit.py",
+        "case": "concurrent admission across two Redis clients, refunds and outage policy",
+        "mode": "local-live"
+      }
+    ]
+  },
   "@molecule/api-resource-article": {
     "status": "partial",
     "implementation": [

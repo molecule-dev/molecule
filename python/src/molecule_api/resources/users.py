@@ -1,16 +1,16 @@
 """User and session routes for password-based Molecule projects."""
 
 import re
-from collections import OrderedDict
 from datetime import UTC, datetime
-from time import monotonic
 from uuid import uuid4
 
 from fastapi import APIRouter, Request, Response
 from pydantic import BaseModel, Field
 
+from molecule_api.bonds.memory_rate_limit import MemoryRateLimit
 from molecule_api.database import DataStore, Row
 from molecule_api.http import ApiError, json_response
+from molecule_api.rate_limit import RateLimitProvider
 from molecule_api.resources.password_reset import (
     ForgotPassword,
     ResetPassword,
@@ -133,21 +133,6 @@ class PasswordUpdate(BaseModel):
     newPassword: str | None = None
 
 
-class _AuthRateLimit:
-    def __init__(self) -> None:
-        self._windows: OrderedDict[str, tuple[float, int]] = OrderedDict()
-
-    def check(self, request: Request) -> None:
-        now = monotonic()
-        while self._windows and next(iter(self._windows.values()))[0] <= now:
-            self._windows.popitem(last=False)
-        host = request.client.host if request.client else "unknown"
-        expires, count = self._windows.get(host, (now + 900, 0))
-        if count >= 60 or (host not in self._windows and len(self._windows) >= 10000):
-            raise _error(429, "rateLimitExceeded", "Too many requests.")
-        self._windows[host] = (expires, count + 1)
-
-
 class UserRoutes:
     """Bind User resource handlers to a store and credential providers."""
 
@@ -158,13 +143,27 @@ class UserRoutes:
         passwords: PasswordProvider,
         two_factor: UserTwoFactor | None = None,
         password_reset: UserPasswordReset | None = None,
+        rate_limit: RateLimitProvider | None = None,
     ) -> None:
         self.store = store
         self.sessions = sessions
         self.passwords = passwords
         self.two_factor = two_factor
         self.password_reset = password_reset
-        self.rate_limit = _AuthRateLimit()
+        self.rate_limit = rate_limit if rate_limit is not None else MemoryRateLimit()
+
+    async def _limit(self, request: Request) -> None:
+        address = request.client.host if request.client else "unknown"
+        result = await self.rate_limit.consume(
+            f"auth:{address}", window_ms=900_000, maximum=60
+        )
+        if not result.allowed:
+            raise ApiError(
+                429,
+                "user.error.tooManyRequests",
+                "Too many attempts. Please wait and try again.",
+                headers={"Retry-After": str(result.retry_after or 1)},
+            )
 
     def router(self) -> APIRouter:
         """Mount the current user, signup, login, logout, and account mutation routes."""
@@ -220,7 +219,7 @@ class UserRoutes:
 
     async def signup(self, body: SignUp, request: Request) -> Response:
         """Create the user, password, and session in one transaction."""
-        self.rate_limit.check(request)
+        await self._limit(request)
         digest = await self.passwords.hash(validate_password(body.password))
         fields = {"id": str(uuid4()), **body.fields()}
         try:
@@ -238,7 +237,7 @@ class UserRoutes:
 
     async def login(self, body: LogIn, request: Request) -> Response:
         """Validate the password before issuing a new device credential."""
-        self.rate_limit.check(request)
+        await self._limit(request)
         user = None
         if body.username:
             user = await self.store.find_one("users", username=body.username)
@@ -290,7 +289,7 @@ class UserRoutes:
 
     async def forgot_password(self, request: Request, body: ForgotPassword) -> Response:
         """Send the account's recovery credential through the active email bond."""
-        self.rate_limit.check(request)
+        await self._limit(request)
         if self.password_reset is None:
             raise _error(
                 501, "passwordResetUnavailable", "Password reset is not available."
@@ -300,7 +299,7 @@ class UserRoutes:
 
     async def reset_password(self, request: Request, body: ResetPassword) -> Response:
         """Consume the recovery credential and rotate the password."""
-        self.rate_limit.check(request)
+        await self._limit(request)
         if self.password_reset is None:
             raise _error(
                 501, "passwordResetUnavailable", "Password reset is not available."
@@ -313,7 +312,7 @@ class UserRoutes:
     ) -> Response:
         """Run the enrollment action for the authenticated account."""
         session = await self._self(request, id)
-        self.rate_limit.check(request)
+        await self._limit(request)
         if self.two_factor is None:
             raise _error(
                 500,
@@ -376,7 +375,7 @@ class UserRoutes:
             **body.model_dump(include={"avatar", "bio"}, exclude_unset=True),
         }
         if "email" in fields:
-            self.rate_limit.check(request)
+            await self._limit(request)
             current = await self.store.find_one("users", id=session.user_id)
             if current is None:
                 raise unauthorized()
@@ -401,7 +400,7 @@ class UserRoutes:
     ) -> Response:
         """Change the password and revoke all other devices atomically."""
         session = await self._self(request, id)
-        self.rate_limit.check(request)
+        await self._limit(request)
         password = validate_password(body.newPassword, changing=True)
         private = await self._require_password(session.user_id, body.currentPassword)
         digest = await self.passwords.hash(password)
