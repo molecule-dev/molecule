@@ -2707,6 +2707,33 @@
       }
     ]
   },
+  "@molecule/api-monitoring": {
+    "status": "partial",
+    "implementation": ["python/src/molecule_api/monitoring.py", "python/src/molecule_api/bonds/private_endpoint.py"],
+    "checks": [
+      {
+        "path": "python/tests/test_monitoring.py",
+        "case": "app-scoped provider selection and real SQLite, PostgreSQL, Redis and Memcached probes including isolated concurrent cache sentinels",
+        "mode": "local-live"
+      },
+      {
+        "path": "python/tests/test_monitoring.py",
+        "case": "HTTP GET probe status, degraded latency, timeouts, and private response headers. HTTP probes evaluate the configured origin's response without following redirects.",
+        "mode": "stub-server"
+      }
+    ]
+  },
+  "@molecule/api-monitoring-default": {
+    "status": "verified",
+    "implementation": ["python/src/molecule_api/bonds/default_monitoring.py"],
+    "checks": [
+      {
+        "path": "python/tests/test_monitoring.py",
+        "case": "parallel checks, replacement and removal, overall severity, per-check timing and cancellation, isolated snapshots, and logs on status transitions",
+        "mode": "contract"
+      }
+    ]
+  },
   "@molecule/api-uploads-filesystem": {
     "status": "partial",
     "implementation": ["python/src/molecule_api/bonds/filesystem_uploads.py"],

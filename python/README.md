@@ -47,3 +47,5 @@ Select the HTTP analytics bond with `MOLECULE_ANALYTICS_URL` for first-party JSO
 Select the AES encryption bond for authenticated fields through `Encryption(app.state.bonds)`. Configure `ENCRYPTION_KEY` as 64 hexadecimal characters. The same key and context can open fields and `mol-aead-chunked-v2` archives written by the TypeScript or Python bond. To decrypt older versions after a restart, construct the bond with the current `key_version` and the retained `prior_keys` from your secret store.
 
 Select the console error tracker to write structured diagnostic events through the application logger, or the Sentry tracker with `SENTRY_DSN` to deliver buffered error events. Use `ErrorTracking(app.state.bonds)` for explicit reports. The FastAPI adapter also reports unhandled requests with their route template and exception type.
+
+Select the default monitoring bond and register database, cache, HTTP, bond, or custom health checks on `Monitoring(app.state.bonds).get_provider()`. `run_all()` runs checks in parallel and returns the aggregate status, check timings, and the latest result for each check.

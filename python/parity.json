@@ -4615,7 +4615,23 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_monitoring.py",
+          "case": "app-scoped provider selection and real SQLite, PostgreSQL, Redis and Memcached probes including isolated concurrent cache sentinels",
+          "mode": "local-live"
+        },
+        {
+          "path": "python/tests/test_monitoring.py",
+          "case": "HTTP GET probe status, degraded latency, timeouts, and private response headers. HTTP probes evaluate the configured origin's response without following redirects.",
+          "mode": "stub-server"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/monitoring.py",
+        "python/src/molecule_api/bonds/private_endpoint.py"
+      ]
     },
     "@molecule/api-monitoring-default": {
       "group": "bonds",
@@ -4626,7 +4642,17 @@
         "@molecule/api-i18n",
         "@molecule/api-monitoring"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_monitoring.py",
+          "case": "parallel checks, replacement and removal, overall severity, per-check timing and cancellation, isolated snapshots, and logs on status transitions",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/default_monitoring.py"
+      ]
     },
     "@molecule/api-multi-tenancy": {
       "group": "core",
