@@ -1,4 +1,4 @@
-"""Shared cache expectations for memory and live Redis."""
+"""Shared cache expectations for memory, live Redis and live Memcached."""
 
 import asyncio
 import os
@@ -11,17 +11,27 @@ from molecule_api.bonds.memory_cache import MemoryCache
 from molecule_api.cache import Cache, CacheOptions
 
 
-@pytest.fixture(params=["memory", "redis"])
+@pytest.fixture(params=["memory", "redis", "memcached"])
 async def cache(request):
     if request.param == "memory":
         provider = MemoryCache()
-    else:
+    elif request.param == "redis":
         url = os.getenv("MOLECULE_TEST_REDIS_URL")
         if not url:
             pytest.skip("MOLECULE_TEST_REDIS_URL is required for the Redis cache bond")
         from molecule_api.bonds.redis_cache import RedisCache
 
         provider = RedisCache.from_url(url, prefix=f"parity:{uuid4().hex}:")
+        await provider.ping()
+    else:
+        servers = os.getenv("MOLECULE_TEST_MEMCACHED_SERVERS")
+        if not servers:
+            pytest.skip(
+                "MOLECULE_TEST_MEMCACHED_SERVERS is required for the Memcached bond"
+            )
+        from molecule_api.bonds.memcached_cache import MemcachedCache
+
+        provider = MemcachedCache(servers, prefix=f"parity:{uuid4().hex}:")
         await provider.ping()
     try:
         yield provider
@@ -84,6 +94,42 @@ async def test_memory_lru_reassignment_keeps_other_entries():
     assert await cache.has("two")
     await cache.set("three", 3)
     assert await cache.get_many(["one", "two", "three"]) == {"one": 10, "three": 3}
+
+
+async def test_memcached_shared_namespace_and_tag_invalidation():
+    servers = os.getenv("MOLECULE_TEST_MEMCACHED_SERVERS")
+    if not servers:
+        pytest.skip("MOLECULE_TEST_MEMCACHED_SERVERS is required for namespace checks")
+    from molecule_api.bonds.memcached_cache import MemcachedCache
+
+    prefix = f"parity:{uuid4().hex}:"
+    first = MemcachedCache(servers, prefix=prefix)
+    second = MemcachedCache(servers, prefix=prefix)
+    third = MemcachedCache(servers, prefix=prefix + "other")
+    try:
+        await first.set("tagged", "first", CacheOptions(ttl=3_000_000, tags=("group",)))
+        await third.set("tagged", "isolated", CacheOptions(tags=("group",)))
+        assert await second.get("tagged") == "first"
+        await second.invalidate_tag("group")
+        assert await first.get("tagged") is None
+        assert await third.get("tagged") == "isolated"
+        await first.set("next", 2)
+        assert await second.get("next") == 2
+        await second.clear()
+        assert not await first.has("next")
+        assert await third.get("tagged") == "isolated"
+    finally:
+        for provider in (first, second, third):
+            await provider.close()
+
+    unavailable = MemcachedCache("127.0.0.1:1", timeout=0.1)
+    try:
+        assert await unavailable.get("absent") is None
+        assert not await unavailable.delete("absent")
+        with pytest.raises(OSError):
+            await unavailable.ping()
+    finally:
+        await unavailable.close()
 
 
 async def test_redis_clear_is_prefix_scoped_and_ping_is_strict():

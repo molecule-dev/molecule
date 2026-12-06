@@ -45,6 +45,10 @@ jobs:
   python-parity:
     runs-on: ubuntu-latest
     services:
+      memcached:
+        image: memcached:1.6-alpine
+        ports:
+          - 11211/tcp
       redis:
         image: redis:7-alpine
         ports:
@@ -75,6 +79,7 @@ jobs:
       - run: uv run --python 3.12 --locked --all-extras pytest -q
         working-directory: python
         env:
+          MOLECULE_TEST_MEMCACHED_SERVERS: 127.0.0.1:${{ job.services.memcached.ports[11211] }}
           MOLECULE_TEST_POSTGRESQL_URL: postgresql://postgres@127.0.0.1:${{ job.services.postgres.ports[5432] }}/molecule_parity
           MOLECULE_TEST_REDIS_URL: redis://127.0.0.1:${{ job.services.redis.ports[6379] }}/0
 

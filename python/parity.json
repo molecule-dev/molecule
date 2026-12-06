@@ -1257,7 +1257,17 @@
         "@molecule/api-cache",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_cache.py",
+          "case": "live Memcached get, set, bulk operations, TTL, tagged writes, scoped clear across independent clients, outage handling and cache-aside",
+          "mode": "local-live"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/memcached_cache.py"
+      ]
     },
     "@molecule/api-cache-memory": {
       "group": "bonds",

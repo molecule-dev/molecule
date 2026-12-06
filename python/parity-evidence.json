@@ -1235,5 +1235,18 @@
         "mode": "local-live"
       }
     ]
+  },
+  "@molecule/api-cache-memcached": {
+    "status": "partial",
+    "implementation": [
+      "python/src/molecule_api/bonds/memcached_cache.py"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_cache.py",
+        "case": "live Memcached get, set, bulk operations, TTL, tagged writes, scoped clear across independent clients, outage handling and cache-aside",
+        "mode": "local-live"
+      }
+    ]
   }
 }
