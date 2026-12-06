@@ -1,7 +1,11 @@
 /**
  * Moonshot (Kimi) implementation of AIProvider.
  *
- * Uses the Moonshot API (OpenAI-compatible) for streaming chat completions with tool use.
+ * Two request paths: `/v1/chat/completions` (the OpenAI-compatible transport,
+ * used for every request without server tools and on any custom base URL) and
+ * `/v1/responses` (see `responses.ts`) — taken ONLY when a request carries
+ * server tools such as web search on an official Moonshot host
+ * (`api.moonshot.ai` / `api.moonshot.cn`).
  *
  * @module
  */
@@ -17,6 +21,7 @@ import type {
   ChatParams,
   ContentBlock,
   ProviderResponseMeta,
+  ServerTool,
 } from '@molecule/api-ai'
 import { getLogger } from '@molecule/api-bond'
 import { t } from '@molecule/api-i18n'
@@ -28,7 +33,60 @@ const logger = getLogger()
 // (not through the package barrel).
 import './secrets.js'
 
+import {
+  buildResponsesBody,
+  parseResponsesNonStreaming,
+  parseResponsesStream,
+} from './responses.js'
 import type { MoonshotConfig } from './types.js'
+
+/** The URL's normalized hostname, without a port or a trailing DNS root dot. */
+function normalizedHostname(baseUrl: string): string | undefined {
+  try {
+    return new URL(baseUrl).hostname.replace(/\.$/, '')
+  } catch (_error) {
+    return undefined
+  }
+}
+
+/**
+ * Moonshot's official API hosts — the only ones that serve the Responses API
+ * and its server-side `web_search` tool. `api.moonshot.ai` is the
+ * international host the bond defaults to; `api.moonshot.cn` is the China
+ * host the vendor's CN platform documents for the same Responses shape
+ * (https://platform.kimi.com/docs/api/responses).
+ */
+const MOONSHOT_API_HOSTS = new Set(['api.moonshot.ai', 'api.moonshot.cn'])
+
+/** Whether a base URL addresses one of Moonshot's own API hosts. */
+function isOfficialMoonshotHost(baseUrl: string): boolean {
+  return MOONSHOT_API_HOSTS.has(normalizedHostname(baseUrl) ?? '')
+}
+
+/**
+ * Decide whether THIS request takes the Responses transport
+ * (`{baseUrl}/v1/responses`) instead of chat completions.
+ *
+ * The rule, in full: the Responses path is taken ONLY when the request
+ * carries at least one server tool (`params.serverTools`) AND the base URL
+ * is one of Moonshot's official hosts (`api.moonshot.ai` / `api.moonshot.cn`)
+ * — server-side web search is a Moonshot-host capability and the Responses
+ * API is where it is served (see `responses.ts`). Every other request — no
+ * server tools, or a custom base URL (a re-host like DeepInfra, a proxy, a
+ * gateway) — takes the existing chat-completions path unchanged. On a custom
+ * host that arrived WITH server tools, the caller drops the server tools and
+ * logs one `logger.warn` (the same rule the OpenAI bond applies on custom
+ * hosts), because chat completions has no server tool support a re-host
+ * honors: forwarding the markers would either 400 the request or silently
+ * no-op it.
+ *
+ * @param baseUrl - The configured base URL.
+ * @param serverTools - The request's server tools, when any.
+ * @returns Whether the request goes to `/v1/responses`.
+ */
+function useResponsesPath(baseUrl: string, serverTools: ServerTool[] | undefined): boolean {
+  return Boolean(serverTools?.length) && isOfficialMoonshotHost(baseUrl)
+}
 
 /**
  * The call as the wire saw it, so a reply can be checked against the request
@@ -199,92 +257,31 @@ class MoonshotAIProvider implements AIProvider {
     const model = this.modelMap[canonicalModel] ?? canonicalModel
     const maxTokens = params.maxTokens ?? this.maxTokens
 
-    const messages = this.formatMessages(params.messages, params.system)
-
-    const body: Record<string, unknown> = {
-      // BYO / provider-native tunables (top_k, top_p, …). Spread FIRST so the
-      // structural fields below always win and cannot be broken.
-      ...(params.extraBody ?? {}),
-      // Abuse attribution (see ChatParams.endUserId): OpenAI-compatible APIs
-      // scope enforcement by `user`, so an abusive tenant can be actioned
-      // individually instead of the org key that serves everyone. The value is
-      // the caller's opaque hash — never derived or logged here.
-      ...(params.endUserId ? { user: params.endUserId } : {}),
-      model,
-      max_completion_tokens: maxTokens,
-      messages,
-      stream: params.stream !== false,
-      ...(params.stream !== false ? { stream_options: { include_usage: true } } : {}),
+    // The Responses transport is taken ONLY for a request that carries server
+    // tools on an official Moonshot host (see `useResponsesPath`); every other
+    // request keeps the chat-completions request below unchanged. On a custom
+    // host the server tools cannot be served (chat completions has no server
+    // tool support a re-host honors — the legacy `$web_search` built-in is
+    // deprecated and not recommended by the vendor), so they are dropped with
+    // one warning rather than forwarded into a body the host would 400 on.
+    const responses = useResponsesPath(this.baseUrl, params.serverTools)
+    if (!responses && params.serverTools?.length) {
+      logger.warn(
+        'Moonshot server tools are only served on Moonshot official API hosts; dropping them for this request',
+        { baseUrl: this.baseUrl, dropped: params.serverTools.map((st) => st.name) },
+      )
     }
 
-    // Tools: merge custom tools (function format) and server tools
-    const functions = params.tools?.length ? this.formatTools(params.tools) : []
-    const serverTools = (params.serverTools ?? []).map((st) => ({ ...st }))
-    const allTools = [...functions, ...serverTools]
-    if (allTools.length > 0) {
-      body.tools = allTools
-      // Honor forced tool choice (discovery mode relies on it — an unenforced
-      // 'required' lets the model narrate the call as text instead of emitting
-      // tool_use). OpenAI-compatible forms; 'auto' is the API default → omit.
-      if (params.toolChoice === 'required') {
-        body.tool_choice = 'required'
-      } else if (typeof params.toolChoice === 'object' && params.toolChoice.type === 'tool') {
-        body.tool_choice = { type: 'function', function: { name: params.toolChoice.name } }
-      }
-    }
-
-    // Model-family thinking rules (platform.kimi.ai docs, verified 2026-07-28):
-    // - kimi-k3: thinking is ALWAYS ON and the K2.x `thinking` param is
-    //   unsupported (sending {type:"disabled"} is explicitly rejected). Depth
-    //   rides the top-level reasoning_effort: low | high | max (default max).
-    // - kimi-k2.7-code: thinking always on, no reasoning_effort — send neither.
-    // - other kimi-k2.x: thinking on/off via `thinking: {type:"disabled"}`;
-    //   reasoning_effort (minimal..high) is accepted though undocumented.
-    // Family-gate on the CANONICAL id: `model` is the mapped upstream id on
-    // re-hosts (`moonshotai/Kimi-K3`), which these prefixes never match — so
-    // every US turn fell into the env-default branch and sent
-    // `thinking: {type:"disabled"}` to forced-thinking models, a param the
-    // native API explicitly rejects (DeepInfra merely ignores it today).
-    if (canonicalModel.startsWith('kimi-k3')) {
-      const effort = params.thinking?.effort
-      if (effort === 'low' || effort === 'high' || effort === 'max') {
-        body.reasoning_effort = effort
-      }
-      // No effort resolved → omit and let the upstream default (max) apply.
-    } else if (canonicalModel.startsWith('kimi-k2.7-code')) {
-      // Forced thinking, no depth knob — nothing to send.
-    } else if (params.thinking) {
-      // Prefer a caller-resolved native value from the model catalog; fall back
-      // to the budget threshold. NOTE: Moonshot's official docs expose only
-      // thinking on/off for K2.x — current k2.x catalog entries are
-      // fixed-effort and never set params.thinking, so this branch only fires
-      // for explicit callers.
-      body.reasoning_effort = params.thinking.effort ?? budgetToEffort(params.thinking.budgetTokens)
-    } else {
-      // Default: read from env so callers can tune kimi's reasoning level
-      // without touching code. Supported values:
-      //   - 'disabled' (default) — fully disables thinking via
-      //     `thinking: {type: "disabled"}`. Fastest, least accurate.
-      //   - 'minimal' | 'low' | 'medium' | 'high' — sets `reasoning_effort`.
-      //     Note: on kimi-k2.6, `minimal` still produces ~1000 chars of
-      //     reasoning_content per turn (~5x slower than disabled but more
-      //     reliable for complex multi-step tasks).
-      const effort = (process.env.KIMI_REASONING_EFFORT || 'disabled').toLowerCase()
-      if (effort === 'minimal' || effort === 'low' || effort === 'medium' || effort === 'high') {
-        body.reasoning_effort = effort
-      } else {
-        body.thinking = { type: 'disabled' }
-      }
-    }
-    if (params.temperature !== undefined) {
-      body.temperature = params.temperature
-    }
+    const body = responses
+      ? buildResponsesBody(params, model, maxTokens, params.stream !== false)
+      : this.buildChatCompletionsBody(params, canonicalModel, model, maxTokens)
 
     // Per-call correlation (see ChatParams.requestId): a header rather than the
     // body's `user`, which is the stable per-account abuse-attribution value.
+    const path = responses ? '/v1/responses' : this.completionsPath
     const requestId = params.requestId ?? randomUUID()
     const call: MoonshotCallContext = {
-      meta: { requestId, endpoint: `${this.baseUrl}${this.completionsPath}` },
+      meta: { requestId, endpoint: `${this.baseUrl}${path}` },
       endUserId: params.endUserId,
     }
 
@@ -318,7 +315,7 @@ class MoonshotAIProvider implements AIProvider {
       if (params.signal?.aborted) throw params.signal.reason
       rejectedBody = undefined
       try {
-        response = await fetch(`${this.baseUrl}${this.completionsPath}`, {
+        response = await fetch(`${this.baseUrl}${path}`, {
           method: 'POST',
           headers,
           body: serializedBody,
@@ -491,7 +488,12 @@ class MoonshotAIProvider implements AIProvider {
         }
         return
       }
-      yield* this.parseNonStreamingResponse(data)
+      // `countSearches: true` — the Responses path is only taken for requests
+      // carrying server tools, so this response's `web_search_call` items are
+      // always meterable here (see responses.ts for the billing basis).
+      yield* responses
+        ? parseResponsesNonStreaming(data, model, true)
+        : this.parseNonStreamingResponse(data)
       return
     }
 
@@ -513,7 +515,13 @@ class MoonshotAIProvider implements AIProvider {
     // the one exception: it is the caller's act, and rethrowing its reason is
     // what every abort-aware consumer expects.
     try {
-      yield* this.parseStreamingResponse(response!, call)
+      yield* responses
+        ? parseResponsesStream(response!, model, {
+            meta: call.meta,
+            endUserId: params.endUserId,
+            countSearches: true,
+          })
+        : this.parseStreamingResponse(response!, call)
     } catch (error) {
       if (params.signal?.aborted) throw error
       logger.error('Moonshot stream body died mid-response', { error })
@@ -523,6 +531,111 @@ class MoonshotAIProvider implements AIProvider {
         errorKey: 'ai.error.apiError',
       }
     }
+  }
+
+  /**
+   * Build the request body for `POST {baseUrl}{completionsPath}` — the
+   * OpenAI-compatible chat-completions transport, unchanged for requests
+   * without server tools.
+   *
+   * Server tools never ride this body: a request carrying them takes the
+   * Responses transport on an official Moonshot host (`useResponsesPath`), and
+   * on a custom host `chat()` drops them with a warning — chat completions has
+   * no server-tool support a re-host honors (the legacy `$web_search` built-in
+   * is deprecated and not recommended by the vendor).
+   *
+   * @param params - The caller's chat parameters.
+   * @param canonicalModel - The catalog model id (family gates below use it).
+   * @param model - The resolved upstream model id (after `modelMap`).
+   * @param maxTokens - The resolved output-token limit.
+   * @returns The JSON request body.
+   */
+  private buildChatCompletionsBody(
+    params: ChatParams,
+    canonicalModel: string,
+    model: string,
+    maxTokens: number,
+  ): Record<string, unknown> {
+    const messages = this.formatMessages(params.messages, params.system)
+
+    const body: Record<string, unknown> = {
+      // BYO / provider-native tunables (top_k, top_p, …). Spread FIRST so the
+      // structural fields below always win and cannot be broken.
+      ...(params.extraBody ?? {}),
+      // Abuse attribution (see ChatParams.endUserId): OpenAI-compatible APIs
+      // scope enforcement by `user`, so an abusive tenant can be actioned
+      // individually instead of the org key that serves everyone. The value is
+      // the caller's opaque hash — never derived or logged here.
+      ...(params.endUserId ? { user: params.endUserId } : {}),
+      model,
+      max_completion_tokens: maxTokens,
+      messages,
+      stream: params.stream !== false,
+      ...(params.stream !== false ? { stream_options: { include_usage: true } } : {}),
+    }
+
+    // Function tools executed by the caller.
+    const functions = params.tools?.length ? this.formatTools(params.tools) : []
+    if (functions.length > 0) {
+      body.tools = functions
+      // Honor forced tool choice (discovery mode relies on it — an unenforced
+      // 'required' lets the model narrate the call as text instead of emitting
+      // tool_use). OpenAI-compatible forms; 'auto' is the API default → omit.
+      if (params.toolChoice === 'required') {
+        body.tool_choice = 'required'
+      } else if (typeof params.toolChoice === 'object' && params.toolChoice.type === 'tool') {
+        body.tool_choice = { type: 'function', function: { name: params.toolChoice.name } }
+      }
+    }
+
+    // Model-family thinking rules (platform.kimi.ai docs, verified 2026-07-28):
+    // - kimi-k3: thinking is ALWAYS ON and the K2.x `thinking` param is
+    //   unsupported (sending {type:"disabled"} is explicitly rejected). Depth
+    //   rides the top-level reasoning_effort: low | high | max (default max).
+    // - kimi-k2.7-code: thinking always on, no reasoning_effort — send neither.
+    // - other kimi-k2.x: thinking on/off via `thinking: {type:"disabled"}`;
+    //   reasoning_effort (minimal..high) is accepted though undocumented.
+    // Family-gate on the CANONICAL id: `model` is the mapped upstream id on
+    // re-hosts (`moonshotai/Kimi-K3`), which these prefixes never match — so
+    // every US turn fell into the env-default branch and sent
+    // `thinking: {type:"disabled"}` to forced-thinking models, a param the
+    // native API explicitly rejects (DeepInfra merely ignores it today).
+    if (canonicalModel.startsWith('kimi-k3')) {
+      const effort = params.thinking?.effort
+      if (effort === 'low' || effort === 'high' || effort === 'max') {
+        body.reasoning_effort = effort
+      }
+      // No effort resolved → omit and let the upstream default (max) apply.
+    } else if (canonicalModel.startsWith('kimi-k2.7-code')) {
+      // Forced thinking, no depth knob — nothing to send.
+    } else if (params.thinking) {
+      // Prefer a caller-resolved native value from the model catalog; fall back
+      // to the budget threshold. NOTE: Moonshot's official docs expose only
+      // thinking on/off for K2.x — current k2.x catalog entries are
+      // fixed-effort and never set params.thinking, so this branch only fires
+      // for explicit callers.
+      body.reasoning_effort = params.thinking.effort ?? budgetToEffort(params.thinking.budgetTokens)
+    } else {
+      // Default: read from env so callers can tune kimi's reasoning level
+      // without touching code. Supported values:
+      //   - 'disabled' (default) — fully disables thinking via
+      //     `thinking: {type: "disabled"}`. Fastest, least accurate.
+      //   - 'minimal' | 'low' | 'medium' | 'high' — sets `reasoning_effort`.
+      //     Note: on kimi-k2.6, `minimal` still produces ~1000 chars of
+      //     reasoning_content per turn (~5x slower than disabled but more
+      //     reliable for complex multi-step tasks).
+      const effort = (process.env.KIMI_REASONING_EFFORT || 'disabled').toLowerCase()
+      if (effort === 'minimal' || effort === 'low' || effort === 'medium' || effort === 'high') {
+        body.reasoning_effort = effort
+      } else {
+        body.thinking = { type: 'disabled' }
+      }
+    }
+    if (params.temperature !== undefined) {
+      body.temperature = params.temperature
+    }
+
+    return body
   }
 
   /**

@@ -18,7 +18,7 @@
 
 import { describe, expect, it } from 'vitest'
 
-import type { ChatEvent } from '@molecule/api-ai'
+import type { ChatEvent, ChatMessage } from '@molecule/api-ai'
 
 import { createProvider } from '../provider.js'
 
@@ -309,5 +309,281 @@ describe('Moonshot live API (kimi-k3.1-pro)', () => {
     // The throw above already proves the generator ended; this proves the
     // event loop is free afterwards (no dangling stream keeping the process busy).
     await new Promise<void>((resolve) => setTimeout(resolve, 250))
+  })
+})
+
+// ---------------------------------------------------------------------------
+// Responses path (server-side web search). Server tools route the request to
+// `/v1/responses` on the official host — see src/responses.ts. The vendor
+// bills each executed search; whether the model searches stays the model's
+// choice, so the search count is recorded and asserted only when reported.
+// ---------------------------------------------------------------------------
+
+const SEARCH_SERVER_TOOL = [{ type: 'web_search', name: 'web_search' }]
+
+/** A function tool for the live checks (the test plays its executor). */
+const LIVE_WEATHER_TOOL = {
+  name: 'get_weather',
+  description: 'Get the current weather for a city.',
+  parameters: {
+    type: 'object',
+    properties: { city: { type: 'string', description: 'City name' } },
+    required: ['city'],
+  },
+  execute: async () => ({ temperatureC: 18, condition: 'sunny' }),
+}
+
+const NEWS_PROMPT =
+  'Use web search to find one top technology news headline from today (2026-12-06), then state it in one sentence.'
+
+describe('Moonshot live API — Responses path (server-side web search)', () => {
+  it('h1. streaming search + function tool: no error, a done, and the reported search count recorded', async () => {
+    const provider = createProvider({ apiKey })
+    const { events, ms } = await timedCollect(
+      'h1 responses streaming search',
+      provider.chat({
+        model: MODEL,
+        messages: [
+          {
+            role: 'user',
+            content: `${NEWS_PROMPT} Then call the get_weather tool for Paris.`,
+          },
+        ],
+        tools: [LIVE_WEATHER_TOOL],
+        serverTools: SEARCH_SERVER_TOOL,
+        stream: true,
+        maxTokens: 2048,
+        thinking: LOW_THINKING,
+      }),
+    )
+    expect(errorsOf(events)).toEqual([])
+    const done = doneOf(events)
+    expect(done).toBeDefined()
+    const searches = done?.usage.webSearchRequests
+    // The vendor reports searches as web_search_call items (its billing unit
+    // — the usage object itself carries no count field). Asserted only when
+    // the vendor actually ran one for this prompt.
+    if (searches !== undefined) {
+      expect(searches).toBeGreaterThanOrEqual(1)
+    }
+    console.info(
+      `[moonshot-live] h1 usage: ${JSON.stringify(done?.usage)} (${ms} ms, ` +
+        `${events.some((e) => e.type === 'tool_use') ? 'tool_use seen' : 'no tool_use'})`,
+    )
+  })
+
+  it('h2. non-streaming search + function tool: no error, a done, search count recorded', async () => {
+    const provider = createProvider({ apiKey })
+    const { events, ms } = await timedCollect(
+      'h2 responses non-streaming search',
+      provider.chat({
+        model: MODEL,
+        messages: [{ role: 'user', content: NEWS_PROMPT }],
+        tools: [LIVE_WEATHER_TOOL],
+        serverTools: SEARCH_SERVER_TOOL,
+        stream: false,
+        maxTokens: 2048,
+        thinking: LOW_THINKING,
+      }),
+    )
+    expect(errorsOf(events)).toEqual([])
+    const done = doneOf(events)
+    expect(done).toBeDefined()
+    if (done?.usage.webSearchRequests !== undefined) {
+      expect(done.usage.webSearchRequests).toBeGreaterThanOrEqual(1)
+    }
+    console.info(`[moonshot-live] h2 usage: ${JSON.stringify(done?.usage)} (${ms} ms)`)
+  })
+
+  it('h3. two-turn tool conversation on the Responses path: results land, final text, no identical-call loop', async () => {
+    const provider = createProvider({ apiKey })
+    /** The name+input pair of a tool_use event (the loop signature). */
+    const callKey = (event: ToolUseEvent): string => `${event.name}:${JSON.stringify(event.input)}`
+    const seenCalls: string[] = []
+    const turn2Messages = (calls: Array<{ use: ToolUseEvent; result: string }>): ChatMessage[] => [
+      {
+        role: 'user',
+        content:
+          'Use web search to find one top technology news headline from today (2026-12-06). Then call the get_weather tool for Paris. Stop after the tool call.',
+      },
+      ...calls.flatMap(({ use, result }) => [
+        {
+          role: 'assistant' as const,
+          content: [
+            {
+              type: 'tool_use' as const,
+              id: use.id,
+              name: use.name,
+              input: use.input,
+              ...(use.signature ? { signature: use.signature } : {}),
+            },
+          ],
+        },
+        {
+          role: 'user' as const,
+          content: [
+            {
+              type: 'tool_result' as const,
+              tool_use_id: use.id,
+              content: result,
+            },
+          ],
+        },
+      ]),
+    ]
+
+    // Turn 1: the model calls the tool.
+    const turn1 = await timedCollect(
+      'h3 t1',
+      provider.chat({
+        model: MODEL,
+        messages: [
+          {
+            role: 'user',
+            content:
+              'Use web search to find one top technology news headline from today (2026-12-06). Then call the get_weather tool for Paris. Stop after the tool call.',
+          },
+        ],
+        tools: [LIVE_WEATHER_TOOL],
+        serverTools: SEARCH_SERVER_TOOL,
+        stream: true,
+        maxTokens: 2048,
+        thinking: LOW_THINKING,
+      }),
+    )
+    expect(errorsOf(turn1.events)).toEqual([])
+    const firstUse = turn1.events.find((event): event is ToolUseEvent => event.type === 'tool_use')
+    expect(firstUse).toBeDefined()
+    expect(firstUse?.name).toBe('get_weather')
+    seenCalls.push(callKey(firstUse!))
+    console.info(
+      `[moonshot-live] h3 t1 call: ${callKey(firstUse!)} sig=${firstUse!.signature ? 'present' : 'MISSING'}`,
+    )
+
+    // Turn 2 (first follow-up): the tool result is replayed with the tool
+    // call's signature — the stateless replay that keeps the model from
+    // re-issuing the same call (verified live 2026-12-06: without it the
+    // model re-issued the call; with it the final answer came back). The
+    // result text asks for the answer so the model concludes instead of
+    // reaching for the tool again (which stays LEGAL here as long as the
+    // call is not an identical repeat — that one is the loop signature).
+    const RESULT_1 =
+      'Paris weather: Sunny, 18C. Answer now in one short sentence using this result.'
+    const turn2 = await timedCollect(
+      'h3 t2',
+      provider.chat({
+        model: MODEL,
+        messages: turn2Messages([{ use: firstUse!, result: RESULT_1 }]),
+        tools: [LIVE_WEATHER_TOOL],
+        serverTools: SEARCH_SERVER_TOOL,
+        stream: true,
+        maxTokens: 2048,
+        thinking: LOW_THINKING,
+      }),
+    )
+    expect(errorsOf(turn2.events)).toEqual([])
+    expect(doneOf(turn2.events)).toBeDefined()
+    let answerText = textOf(turn2.events)
+    const secondUse = turn2.events.find(
+      (event): event is ToolUseEvent =>
+        event.type === 'tool_use' && !seenCalls.includes(callKey(event)),
+    )
+    // The loop signature: a name+input IDENTICAL to an earlier call. A
+    // different call (e.g. a refined city) is model choice, not the loop.
+    const repeatIn2 = turn2.events.find(
+      (event): event is ToolUseEvent =>
+        event.type === 'tool_use' && seenCalls.includes(callKey(event)),
+    )
+    expect(repeatIn2).toBeUndefined()
+    if (secondUse) {
+      seenCalls.push(callKey(secondUse))
+      console.info(`[moonshot-live] h3 t2 made a NEW distinct call: ${callKey(secondUse)}`)
+    }
+
+    // Turn 3 (second follow-up): either a plain follow-up question (turn 2
+    // already answered) or the second result replayed; either way the model
+    // must answer with text and never re-issue an identical call.
+    const history: ChatMessage[] = secondUse
+      ? turn2Messages([
+          { use: firstUse!, result: RESULT_1 },
+          {
+            use: secondUse,
+            result:
+              'Paris weather: Sunny, 18C, light wind. Answer now in one short sentence using this result.',
+          },
+        ])
+      : [
+          ...turn2Messages([{ use: firstUse!, result: RESULT_1 }]),
+          { role: 'assistant', content: [{ type: 'text', text: answerText }] },
+          {
+            role: 'user',
+            content:
+              'Now answer in one short sentence combining the headline and the Paris weather.',
+          },
+        ]
+    const turn3 = await timedCollect(
+      'h3 t3',
+      provider.chat({
+        model: MODEL,
+        messages: history,
+        tools: [LIVE_WEATHER_TOOL],
+        serverTools: SEARCH_SERVER_TOOL,
+        stream: true,
+        maxTokens: 2048,
+        thinking: LOW_THINKING,
+      }),
+    )
+    expect(errorsOf(turn3.events)).toEqual([])
+    expect(doneOf(turn3.events)).toBeDefined()
+    // Recorded, not asserted: whether turn 3 re-issues the first call. Two
+    // turns after the tool result that is the model's choice, not the replay
+    // loop: measured live 2026-12-06 against the raw API, this same history
+    // drew an identical call in 1 of 5 runs with the adapter's replay shape,
+    // and in 2 of 5 and 3 of 5 with the vendor's own reasoning and message
+    // items replayed verbatim. The loop the signature replay exists for is the
+    // re-call on the turn right after the tool result (asserted above).
+    const repeatIn3 = turn3.events.some(
+      (event): event is ToolUseEvent =>
+        event.type === 'tool_use' && seenCalls.includes(callKey(event)),
+    )
+    if (!answerText) {
+      answerText = textOf(turn3.events)
+    }
+    // The two follow-ups must land on a final text answer.
+    expect(answerText.length).toBeGreaterThan(0)
+    console.info(`[moonshot-live] h3 turn 3 re-issued the first call: ${repeatIn3}`)
+    console.info(
+      `[moonshot-live] h3 final text: ${JSON.stringify(answerText).slice(0, 200)} | ` +
+        `t3 text: ${JSON.stringify(textOf(turn3.events)).slice(0, 200)}`,
+    )
+  })
+
+  it('h4. a request WITHOUT server tools still streams through /v1/chat/completions', async () => {
+    // The adapter must keep serving plain requests on the existing transport.
+    // The URL is captured by wrapping fetch (the real fetch still runs).
+    const realFetch = globalThis.fetch
+    const urls: string[] = []
+    globalThis.fetch = async (input, init) => {
+      urls.push(String(input))
+      return realFetch(input, init)
+    }
+    try {
+      const provider = createProvider({ apiKey })
+      const { events } = await timedCollect(
+        'h4 plain chat-completions streaming',
+        provider.chat({
+          model: MODEL,
+          messages: [{ role: 'user', content: 'What is 2+2? Answer with just the number.' }],
+          stream: true,
+          maxTokens: 256,
+          thinking: LOW_THINKING,
+        }),
+      )
+      expect(errorsOf(events)).toEqual([])
+      expect(doneOf(events)).toBeDefined()
+    } finally {
+      globalThis.fetch = realFetch
+    }
+    expect(urls[0]).toBe('https://api.moonshot.ai/v1/chat/completions')
   })
 })
