@@ -5026,6 +5026,11 @@
           "path": "python/tests/test_articles.py",
           "case": "article CRUD, search, tags and draft privacy with both SQLite and live PostgreSQL",
           "mode": "local-live"
+        },
+        {
+          "path": "python/tests/test_follows.py",
+          "case": "authenticated feed pagination by canonical followed author ID with draft and unrelated target exclusion",
+          "mode": "local-live"
         }
       ],
       "implementation": [
@@ -5189,7 +5194,18 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_follows.py",
+          "case": "concurrent idempotent writes, pagination, follow status and all five HTTP routes on SQLite and live PostgreSQL",
+          "mode": "local-live"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/resources/follows.py",
+        "python/src/molecule_api/schemas/follows.sql"
+      ]
     },
     "@molecule/api-resource-forum-thread": {
       "group": "resources",

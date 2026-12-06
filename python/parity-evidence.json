@@ -1040,6 +1040,11 @@
         "path": "python/tests/test_articles.py",
         "case": "article CRUD, search, tags and draft privacy with both SQLite and live PostgreSQL",
         "mode": "local-live"
+      },
+      {
+        "path": "python/tests/test_follows.py",
+        "case": "authenticated feed pagination by canonical followed author ID with draft and unrelated target exclusion",
+        "mode": "local-live"
       }
     ]
   },
@@ -1401,6 +1406,20 @@
         "path": "python/tests/test_kandinsky.py",
         "case": "self-hosted vLLM-Omni multipart submission, polling, first-frame input, public content URLs, authenticated cached downloads and sanitized failures",
         "mode": "stub-server"
+      }
+    ]
+  },
+  "@molecule/api-resource-follow": {
+    "status": "partial",
+    "implementation": [
+      "python/src/molecule_api/resources/follows.py",
+      "python/src/molecule_api/schemas/follows.sql"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_follows.py",
+        "case": "concurrent idempotent writes, pagination, follow status and all five HTTP routes on SQLite and live PostgreSQL",
+        "mode": "local-live"
       }
     ]
   }

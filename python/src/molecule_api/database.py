@@ -120,15 +120,33 @@ class DataStore:
             (*values, limit, offset),
         )
 
-    async def create(self, table: str, fields: Mapping[str, object]) -> Row:
+    async def create(
+        self, table: str, fields: Mapping[str, object], *, unique: Sequence[str] = ()
+    ) -> Row:
         """Insert a resource and return its database representation."""
         columns = ", ".join(map(identifier, fields))
         parameters = ", ".join(f"${index}" for index in range(1, len(fields) + 1))
+        conflict = ""
+        if unique:
+            target = ", ".join(map(identifier, unique))
+            first = identifier(unique[0])
+            # Keep the existing row and its identity on a concurrent insert.
+            conflict = (
+                f" ON CONFLICT ({target}) DO UPDATE SET {first} = excluded.{first}"
+            )
         result = await self.database.query(
-            f"INSERT INTO {identifier(table)} ({columns}) VALUES ({parameters}) RETURNING *",
+            f"INSERT INTO {identifier(table)} ({columns}) VALUES ({parameters}){conflict} RETURNING *",
             tuple(fields.values()),
         )
         return result.rows[0]
+
+    async def count(self, table: str, **filters: object) -> int:
+        """Return the number of rows matching the same equality filters as find_many."""
+        where, values = self._where(filters)
+        result = await self.database.query(
+            f"SELECT COUNT(*) AS count FROM {identifier(table)}{where}", values
+        )
+        return int(result.rows[0]["count"])
 
     async def update(
         self, table: str, fields: Mapping[str, object], **filters: object

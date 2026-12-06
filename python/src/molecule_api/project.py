@@ -12,7 +12,7 @@ from molecule_api.bonds.email_capture import EmailCapture
 from molecule_api.cors import from_environment as cors_from_environment
 from molecule_api.cors import parse_origins
 from molecule_api.database import Database
-from molecule_api.server import ARTICLE, DEVICE, USER, create_app
+from molecule_api.server import SESSION_RESOURCES, USER, create_app
 from molecule_api.session import AuthOptions
 
 
@@ -31,7 +31,7 @@ def from_environment(
         registry.bond(role, provider)
     if isinstance(transport := registry.get("email"), EmailCapture):
         transport.set_default_activity(Activity(registry))
-    if set(selected) & {USER, DEVICE, ARTICLE}:
+    if set(selected) & SESSION_RESOURCES:
         private_key = os.environ.get("JWT_PRIVATE_KEY")
         public_key = os.environ.get("JWT_PUBLIC_KEY")
         if not private_key or not public_key:

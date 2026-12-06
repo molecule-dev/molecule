@@ -22,6 +22,7 @@ from molecule_api.resources.api_keys import ApiKeys
 from molecule_api.resources.articles import ArticleRoutes
 from molecule_api.resources.device_tokens import DeviceTokens
 from molecule_api.resources.devices import DeviceRoutes
+from molecule_api.resources.follows import FollowRoutes, Follows
 from molecule_api.resources.password_reset import UserPasswordReset
 from molecule_api.resources.two_factor import UserTwoFactor
 from molecule_api.resources.users import UserRoutes
@@ -35,6 +36,8 @@ DEVICE = "@molecule/api-resource-device"
 ARTICLE = "@molecule/api-resource-article"
 DEVICE_TOKEN = "@molecule/api-resource-device-auth-token"
 API_KEY = "@molecule/api-resource-api-key"
+FOLLOW = "@molecule/api-resource-follow"
+SESSION_RESOURCES = {USER, DEVICE, ARTICLE, FOLLOW}
 
 
 def create_app(
@@ -52,17 +55,19 @@ def create_app(
     database = bonds.require("database", as_type=Database)
     store = DataStore(database)
     selected = set(resources)
-    unknown = selected - {USER, DEVICE, ARTICLE, DEVICE_TOKEN, API_KEY}
+    unknown = selected - SESSION_RESOURCES - {DEVICE_TOKEN, API_KEY}
     if unknown:
         raise ValueError(f"Unsupported Python resources: {', '.join(sorted(unknown))}")
 
     schemas = []
-    if selected & {USER, DEVICE, ARTICLE}:
+    if selected & SESSION_RESOURCES:
         schemas.append("devices.sql")
     if USER in selected:
         schemas.extend(("users.sql", "usersSecrets.sql"))
     if ARTICLE in selected:
         schemas.append("articles.sql")
+    if FOLLOW in selected:
+        schemas.append("follows.sql")
     if DEVICE_TOKEN in selected:
         schemas.append("device_auth_tokens.sql")
         bonds.bond("device-auth-token", DeviceTokens(store))
@@ -149,7 +154,7 @@ def create_app(
             return json_response({"status": "unavailable"}, 503)
         return json_response({"status": "ok"})
 
-    if selected & {USER, DEVICE, ARTICLE}:
+    if selected & SESSION_RESOURCES:
         sessions = Sessions(store, bonds.require("jwt", as_type=TokenProvider), auth)
         if USER in selected:
             passwords = bonds.require("password", as_type=PasswordProvider)
@@ -190,10 +195,17 @@ def create_app(
         if ARTICLE in selected:
             app.include_router(
                 ArticleRoutes(
-                    store, sessions, author_profiles=USER in selected
+                    store,
+                    sessions,
+                    author_profiles=USER in selected,
+                    follows=FOLLOW in selected,
                 ).router(),
                 prefix="/api",
             )
+        if FOLLOW in selected:
+            follows = Follows(store)
+            bonds.bond("follow", follows)
+            app.include_router(FollowRoutes(follows, sessions).router(), prefix="/api")
     return app
 
 

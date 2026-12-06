@@ -15,6 +15,7 @@ RESOURCE_SCHEMAS = {
     "article": ["articles"],
     "device": ["devices"],
     "device-auth-token": ["device_auth_tokens"],
+    "follow": ["follows"],
     "user": ["users", "usersSecrets"],
 }
 

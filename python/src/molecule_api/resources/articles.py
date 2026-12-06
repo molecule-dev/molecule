@@ -95,12 +95,18 @@ class ArticleRoutes:
     """Mount the article endpoints through an injected database and session service."""
 
     def __init__(
-        self, store: DataStore, sessions: Sessions, *, author_profiles: bool
+        self,
+        store: DataStore,
+        sessions: Sessions,
+        *,
+        author_profiles: bool,
+        follows: bool = False,
     ) -> None:
         self.store = store
         self.articles = ArticleStore(store)
         self.sessions = sessions
         self.author_profiles = author_profiles
+        self.follows = follows
         self._last_created = datetime.min.replace(tzinfo=UTC)
 
     def router(self) -> APIRouter:
@@ -110,6 +116,7 @@ class ArticleRoutes:
             "/articles", self.create, methods=["POST"], status_code=201
         )
         router.add_api_route("/articles", self.list, methods=["GET"])
+        router.add_api_route("/articles/feed", self.feed, methods=["GET"])
         router.add_api_route("/articles/tags", self.tags, methods=["GET"])
         router.add_api_route("/articles/{slug}", self.read, methods=["GET"])
         router.add_api_route("/articles/{slug}", self.update, methods=["PUT"])
@@ -222,6 +229,31 @@ class ArticleRoutes:
         limit = request.query_params.get("limit")
         return json_response(
             await self.articles.tags(_int(limit, 20, 1, 100) if limit else None)
+        )
+
+    async def feed(self, request: Request) -> Response:
+        """Page the published articles written by authors the caller follows."""
+        viewer = (await self.sessions.authenticate(request)).user_id
+        limit = _int(request.query_params.get("limit"), 20, 1, 100)
+        offset = _int(request.query_params.get("offset"), 0, 0, 2**31 - 1)
+        rows, total = [], 0
+        if self.follows:
+            rows, total = await self.articles.page(
+                status="published",
+                author=None,
+                tag=None,
+                search=None,
+                limit=limit,
+                offset=offset,
+                followed_by=viewer,
+            )
+        return json_response(
+            {
+                "data": [await self._profile(row) for row in rows],
+                "total": total,
+                "limit": limit,
+                "offset": offset,
+            }
         )
 
     async def _row(self, slug: str, viewer: str | None, *, owner: bool = False) -> Row:

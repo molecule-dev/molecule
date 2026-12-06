@@ -27,6 +27,7 @@ class ArticleStore:
         search: str | None,
         limit: int,
         offset: int,
+        followed_by: str | None = None,
     ) -> tuple[list[Row], int]:
         """Return ordered article rows and a total using identical predicates."""
         clauses = []
@@ -40,6 +41,12 @@ class ArticleStore:
             clauses.append(f'a."status" = {bind(status)}')
         if author:
             clauses.append(f'a."authorId" = {bind(author)}')
+        if followed_by:
+            clauses.append(
+                'EXISTS (SELECT 1 FROM "follows" f WHERE f."targetType" = \'user\' '
+                f'AND f."followerId" = {bind(followed_by)} '
+                'AND f."targetId" = CAST(a."authorId" AS TEXT))'
+            )
         if tag:
             clauses.append(
                 f'EXISTS (SELECT 1 FROM "article_tags" t WHERE t."articleId" = a."id" AND t."tag" = {bind(tag)})'
