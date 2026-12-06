@@ -217,6 +217,52 @@ describe('a server URL is judged before anything is dialed', () => {
     })
   })
 
+  it('reads a mariadb: URL for MySQL, as the driver does', async () => {
+    const h = harness(PUBLIC)
+    await connectRemote(
+      { url: 'mariadb://reader@db.example.com/analytics', type: 'mysql' },
+      h.hooks,
+    )
+    expect((h.hooks.mysqlPoolFactory.mock.calls[0]![0] as { uri: string }).uri).toBe(
+      'mariadb://reader@93.184.216.34/analytics',
+    )
+  })
+
+  it.each([
+    // The Postgres driver opens a socket on this machine for a `socket:` URL and reads no
+    // server address from it, so the address that was judged is never the one that is dialed.
+    'socket://postgres@93.184.216.34/var/run/postgresql',
+    'socket://postgres@db.example.com/var/run/postgresql',
+    'file:///var/run/postgresql',
+    'http://reader@db.example.com/analytics',
+    'mysql://reader@db.example.com/analytics',
+  ])(
+    'EXPLOIT BLOCKED: refuses a Postgres URL that starts with no Postgres scheme: %s',
+    async (url) => {
+      for (const options of [{}, { allowPrivateNetworks: true }] as const) {
+        const { outcome, h } = await postgres(url, options)
+        expect((outcome as RemoteDbError)?.code, url).toBe('invalid-config')
+        expect((outcome as RemoteDbError)?.message, url).toContain('postgresql://')
+        expect(h.hooks.pgPoolFactory, url).not.toHaveBeenCalled()
+        expect(h.resolve, url).not.toHaveBeenCalled()
+      }
+    },
+  )
+
+  it.each([
+    'socket://reader@93.184.216.34/analytics',
+    'postgresql://reader@93.184.216.34/analytics',
+  ])('EXPLOIT BLOCKED: refuses a MySQL URL that starts with no MySQL scheme: %s', async (url) => {
+    const h = harness(PUBLIC)
+    const outcome = await connectRemote({ url, type: 'mysql' }, h.hooks).then(
+      () => null,
+      (error: RemoteDbError) => error,
+    )
+    expect((outcome as RemoteDbError)?.code, url).toBe('invalid-config')
+    expect((outcome as RemoteDbError)?.message, url).toContain('mysql://')
+    expect(h.hooks.mysqlPoolFactory, url).not.toHaveBeenCalled()
+  })
+
   it('verifies the certificate against the host that was named, not the address dialed', async () => {
     const check = vi.spyOn(tls, 'checkServerIdentity').mockImplementation(() => undefined)
     const { config } = await postgres(`${DB}?sslmode=verify-full`)
@@ -252,12 +298,16 @@ describe('a server URL is judged before anything is dialed', () => {
     // Each server would have to be judged on its own, and the driver dials one checked address.
     for (const url of [
       'postgresql://reader@a.example.com:5432,b.example.com:5432/app',
+      'postgresql://reader@a.example.com,b.example.com/app',
       'postgresql://reader@a.example.com,b.example.com/app?target_session_attrs=read-write',
     ]) {
-      const { outcome, h } = await postgres(url)
-      expect((outcome as RemoteDbError).code, url).toBe('invalid-config')
-      expect((outcome as RemoteDbError).message, url).toContain('names one server')
-      expect(h.resolve, url).not.toHaveBeenCalled()
+      for (const options of [{}, { allowPrivateNetworks: true }] as const) {
+        const { outcome, h } = await postgres(url, options)
+        expect((outcome as RemoteDbError)?.code, url).toBe('invalid-config')
+        expect((outcome as RemoteDbError)?.message, url).toMatch(/one server|several servers/)
+        expect(h.hooks.pgPoolFactory, url).not.toHaveBeenCalled()
+        expect(h.resolve, url).not.toHaveBeenCalled()
+      }
     }
   })
 })

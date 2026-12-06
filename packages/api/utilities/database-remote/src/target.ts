@@ -2,11 +2,13 @@
  * What a registered database may make this process do.
  *
  * A connection URL a person supplies is read as a server address and nothing
- * else: a user name, a password, a host, a port, a database name, and one TLS
- * setting. Everything else a connection string can carry is refused, because
- * the drivers act on it: a `host=` setting moves the target away from the
- * URL's own host, an `sslkey=` makes the driver read a file on this machine,
- * and a path in place of a host opens a Unix socket.
+ * else: the scheme of its engine, a user name, a password, a host, a port, a
+ * database name, and one TLS setting. Everything else a connection string can
+ * carry is refused, because the drivers act on it: a `socket:` scheme makes the
+ * Postgres driver open a Unix socket from the path and read no address at all,
+ * a `host=` setting moves the target away from the URL's own host, an `sslkey=`
+ * makes the driver read a file on this machine, and a path in place of a host
+ * opens a Unix socket.
  *
  * The host is judged by the address rules the uptime probe dials by
  * (`isDialable` in `@molecule/api-uptime`), and the driver is handed the
@@ -54,6 +56,16 @@ const resolveAll: Resolve = (hostname) =>
 
 /** The Postgres TLS modes the URL itself carries. */
 const PG_TLS = new Set(['disable', 'prefer', 'require', 'verify-ca', 'verify-full'])
+
+/**
+ * The schemes each engine's URL may start with. A URL is read with its
+ * engine's own scheme and no other: the Postgres driver dials nothing a
+ * `socket:` URL names, it opens a Unix socket from the URL's path instead.
+ */
+const SCHEMES = {
+  postgresql: ['postgres:', 'postgresql:'],
+  mysql: ['mysql:', 'mariadb:'],
+} as const
 
 const invalid = (message: string): RemoteDbError => new RemoteDbError('invalid-config', message)
 
@@ -125,8 +137,17 @@ export async function serverTarget(
     parsed = new URL(url)
   } catch (_error) {
     throw invalid(
-      'connection.url must be a URL that names one server, such as postgresql://user:password@host:5432/database. ' +
-        'A URL that names several servers is not accepted.',
+      'connection.url must be a URL that names one server, such as postgresql://user:password@host:5432/database.',
+    )
+  }
+  // Judged before anything else: the driver reads the address only from a URL of its own scheme.
+  if (!(SCHEMES[engine] as readonly string[]).includes(parsed.protocol)) {
+    const shown = (SCHEMES[engine] as readonly string[]).map((s) => `"${s}//"`).join(' or ')
+    throw invalid(
+      `connection.url must start with ${shown}. ` +
+        (engine === 'postgresql'
+          ? 'The Postgres driver opens a socket on this machine for a "socket://" URL, so no other scheme is accepted.'
+          : 'No other scheme is accepted.'),
     )
   }
   // The drivers decode the host, so a percent-encoded path must be judged as the path it is.
@@ -135,6 +156,11 @@ export async function serverTarget(
     host = decodeURIComponent(parsed.hostname.replace(/^\[|\]$/g, ''))
   } catch (_error) {
     throw invalid('connection.url must name a server host.')
+  }
+  if (host.includes(',')) {
+    throw invalid(
+      'connection.url names several servers. This utility connects to one, so use a URL with a single server.',
+    )
   }
   if (host === '' || host.includes('/') || host.includes('\\')) {
     throw invalid(
