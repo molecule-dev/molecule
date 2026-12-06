@@ -5065,7 +5065,17 @@
         "@molecule/api-queue",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_queue.py",
+          "case": "durable AMQP declaration, delay-queue delivery, pull and push settlement, dead-lettering, and automatic recovery after connection loss",
+          "mode": "local-live"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/rabbitmq_queue.py"
+      ]
     },
     "@molecule/api-queue-redis": {
       "group": "bonds",
@@ -5103,7 +5113,17 @@
         "@molecule/api-queue",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_queue.py",
+          "case": "ElasticMQ HTTP protocol for signed SDK operations, visibility and idempotent settlement, batch chunking, FIFO deduplication, and dead-letter redrive",
+          "mode": "stub-server"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/sqs_queue.py"
+      ]
     },
     "@molecule/api-quiz-grading": {
       "group": "utilities",

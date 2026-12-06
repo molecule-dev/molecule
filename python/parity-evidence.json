@@ -2183,6 +2183,28 @@
       }
     ]
   },
+  "@molecule/api-queue-rabbitmq": {
+    "status": "partial",
+    "implementation": ["python/src/molecule_api/bonds/rabbitmq_queue.py"],
+    "checks": [
+      {
+        "path": "python/tests/test_queue.py",
+        "case": "durable AMQP declaration, delay-queue delivery, pull and push settlement, dead-lettering, and automatic recovery after connection loss",
+        "mode": "local-live"
+      }
+    ]
+  },
+  "@molecule/api-queue-sqs": {
+    "status": "partial",
+    "implementation": ["python/src/molecule_api/bonds/sqs_queue.py"],
+    "checks": [
+      {
+        "path": "python/tests/test_queue.py",
+        "case": "ElasticMQ HTTP protocol for signed SDK operations, visibility and idempotent settlement, batch chunking, FIFO deduplication, and dead-letter redrive",
+        "mode": "stub-server"
+      }
+    ]
+  },
   "@molecule/api-uploads-filesystem": {
     "status": "partial",
     "implementation": ["python/src/molecule_api/bonds/filesystem_uploads.py"],

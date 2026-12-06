@@ -45,6 +45,17 @@ jobs:
   python-parity:
     runs-on: ubuntu-latest
     services:
+      rabbitmq:
+        image: rabbitmq:4.2-alpine
+        ports:
+          - 5672/tcp
+        options: >-
+          --health-cmd "rabbitmq-diagnostics -q ping"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+      sqs:
+        image: softwaremill/elasticmq-native:1.6.15
+        ports:
+          - 9324/tcp
       meilisearch:
         image: getmeili/meilisearch:v1.15.2
         ports:
@@ -90,7 +101,9 @@ jobs:
           MOLECULE_TEST_MEILISEARCH_URL: http://127.0.0.1:${{ job.services.meilisearch.ports[7700] }}
           MOLECULE_TEST_MEMCACHED_SERVERS: 127.0.0.1:${{ job.services.memcached.ports[11211] }}
           MOLECULE_TEST_POSTGRESQL_URL: postgresql://postgres@127.0.0.1:${{ job.services.postgres.ports[5432] }}/molecule_parity
+          MOLECULE_TEST_RABBITMQ_URL: amqp://127.0.0.1:${{ job.services.rabbitmq.ports[5672] }}
           MOLECULE_TEST_REDIS_URL: redis://127.0.0.1:${{ job.services.redis.ports[6379] }}/0
+          MOLECULE_TEST_SQS_ENDPOINT: http://127.0.0.1:${{ job.services.sqs.ports[9324] }}
 
   build:
     runs-on: ubuntu-latest
