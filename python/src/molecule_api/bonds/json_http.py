@@ -91,10 +91,16 @@ class JsonHttpClient:
         return payload
 
     async def post(
-        self, path: str, body: Mapping[str, object], headers: Mapping[str, str]
+        self,
+        path: str,
+        body: Mapping[str, object],
+        headers: Mapping[str, str],
+        *,
+        query: Mapping[str, str] = MappingProxyType({}),
+        read_response: bool = True,
     ):
         """Send a JSON payload and return its response status and body."""
-        return await self._request("POST", path, {}, body, headers)
+        return await self._request("POST", path, query, body, headers, read_response)
 
     async def _request(
         self,
@@ -103,10 +109,13 @@ class JsonHttpClient:
         query: Mapping[str, str],
         body: Mapping[str, object] | None = None,
         headers: Mapping[str, str] = MappingProxyType({}),
+        read_response: bool = True,
     ):
         try:
             return await asyncio.wait_for(
-                asyncio.to_thread(self._send, method, path, query, body, headers),
+                asyncio.to_thread(
+                    self._send, method, path, query, body, headers, read_response
+                ),
                 self._timeout,
             )
         except TimeoutError:
@@ -119,6 +128,7 @@ class JsonHttpClient:
         query: Mapping[str, str],
         body: Mapping[str, object] | None,
         headers: Mapping[str, str],
+        read_response: bool,
     ):
         url = f"{self._base_url}/{path.lstrip('/')}"
         if query:
@@ -131,6 +141,8 @@ class JsonHttpClient:
         try:
             with self._transport.open(request, timeout=self._timeout) as response:
                 status = response.status
+                if not read_response:
+                    return status, None
                 content = response.read(self._max_bytes + 1)
         except HTTPError as error:
             status = error.code

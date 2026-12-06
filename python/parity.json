@@ -8,7 +8,17 @@
       "dependencies": [
         "@molecule/api-bond"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_activity.py",
+          "case": "optional registry-scoped activity sink and best-effort delivery",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/activity.py"
+      ]
     },
     "@molecule/api-activity-capture": {
       "group": "utilities",
@@ -36,7 +46,17 @@
         "@molecule/api-activity",
         "@molecule/api-logger"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_activity.py",
+          "case": "activity outcome logging with captured contents omitted",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/console_activity.py"
+      ]
     },
     "@molecule/api-activity-http": {
       "group": "bonds",
@@ -47,7 +67,17 @@
         "@molecule/api-logger",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_activity.py",
+          "case": "configured POST, bearer token and application ID, no-op when unconfigured, and sanitized failures",
+          "mode": "stub-server"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/http_activity.py"
+      ]
     },
     "@molecule/api-agent-run": {
       "group": "core",

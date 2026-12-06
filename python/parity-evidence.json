@@ -1248,5 +1248,44 @@
         "mode": "local-live"
       }
     ]
+  },
+  "@molecule/api-activity": {
+    "status": "verified",
+    "implementation": [
+      "python/src/molecule_api/activity.py"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_activity.py",
+        "case": "optional registry-scoped activity sink and best-effort delivery",
+        "mode": "contract"
+      }
+    ]
+  },
+  "@molecule/api-activity-console": {
+    "status": "partial",
+    "implementation": [
+      "python/src/molecule_api/bonds/console_activity.py"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_activity.py",
+        "case": "activity outcome logging with captured contents omitted",
+        "mode": "contract"
+      }
+    ]
+  },
+  "@molecule/api-activity-http": {
+    "status": "verified",
+    "implementation": [
+      "python/src/molecule_api/bonds/http_activity.py"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_activity.py",
+        "case": "configured POST, bearer token and application ID, no-op when unconfigured, and sanitized failures",
+        "mode": "stub-server"
+      }
+    ]
   }
 }
