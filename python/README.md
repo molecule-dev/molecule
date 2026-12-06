@@ -57,3 +57,5 @@ Select the schema tenancy bond for an in-memory tenant registry and request-loca
 Select a named OAuth provider with the User resource to enable `/api/users/oauth/{provider}` and `/api/users/log-in/oauth`. Configure `APP_ORIGIN` and register the site's callback paths with the OAuth vendor. The GitHub bond uses `OAUTH_GITHUB_CLIENT_ID` and `OAUTH_GITHUB_CLIENT_SECRET`. The API binds the provider, redirect URI, and PKCE verifier to the login flow and establishes a standard device-backed session after verification.
 
 Google, GitLab, Microsoft, and X use the same named OAuth registration. Set the corresponding `OAUTH_GOOGLE_*`, `OAUTH_GITLAB_*`, `OAUTH_MICROSOFT_*`, or `OAUTH_TWITTER_*` client ID and secret pair. For a Microsoft deployment restricted to one Entra tenant, also set `OAUTH_MICROSOFT_TENANT_ID`.
+
+Sign in with Apple uses `OAUTH_APPLE_CLIENT_ID`, `OAUTH_APPLE_TEAM_ID`, `OAUTH_APPLE_KEY_ID`, and `OAUTH_APPLE_PRIVATE_KEY`. Register a callback that accepts Apple's `form_post` response and forwards the authorization code and state to the User resource. The Apple and Microsoft bonds also provide token refresh and signed ID-token verification.

@@ -4890,7 +4890,19 @@
         "@molecule/api-oauth",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_oauth_id_tokens.py",
+          "case": "form-post authorization, ES256 client credentials, authorization and refresh grants, RS256 identity verification, audience and issuer checks, expiration, and JWKS rotation",
+          "mode": "stub-server"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/apple_oauth.py",
+        "python/src/molecule_api/bonds/oauth_signing_keys.py",
+        "python/src/molecule_api/bonds/oauth_http.py"
+      ]
     },
     "@molecule/api-oauth-client": {
       "group": "core",
@@ -4999,13 +5011,19 @@
       "evidence": [
         {
           "path": "python/tests/test_oauth_providers.py",
-          "case": "Entra authorization and PKCE exchange, Graph identity and mailbox mapping, invalid grant and malformed token handling. Token refresh and Microsoft ID-token helpers remain unported.",
+          "case": "Entra authorization and PKCE exchange, Graph identity and mailbox mapping, invalid grant and malformed token handling",
+          "mode": "stub-server"
+        },
+        {
+          "path": "python/tests/test_oauth_id_tokens.py",
+          "case": "refresh grants and signed ID-token directory, audience, issuer and signing-key issuer checks",
           "mode": "stub-server"
         }
       ],
       "implementation": [
         "python/src/molecule_api/bonds/microsoft_oauth.py",
-        "python/src/molecule_api/bonds/oauth_http.py"
+        "python/src/molecule_api/bonds/oauth_http.py",
+        "python/src/molecule_api/bonds/oauth_signing_keys.py"
       ]
     },
     "@molecule/api-oauth-twitter": {

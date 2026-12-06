@@ -1,11 +1,51 @@
 """Verify Microsoft authorization codes against the configured Entra tenant."""
 
 import os
+import re
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+from typing import cast
 from urllib.parse import quote
 
 from molecule_api.bonds.oauth_http import ProfileOAuth
-from molecule_api.oauth import OAuthProfile, OAuthTransportError
+from molecule_api.bonds.oauth_signing_keys import OAuthSigningKeys
+from molecule_api.oauth import (
+    OAuthConfigurationError,
+    OAuthProfile,
+    OAuthTransportError,
+)
 from molecule_api.secrets import SecretDefinition
+
+_TENANT_GUID = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}", re.IGNORECASE)
+_PERSONAL_TENANT = "9188040d-6c67-4c5b-b112-36a304b66dad"
+_MULTI_TENANT = {"common", "organizations", "consumers"}
+
+
+@dataclass(frozen=True)
+class MicrosoftTokens:
+    access_token: str = field(repr=False)
+    id_token: str | None = field(default=None, repr=False)
+    refresh_token: str | None = field(default=None, repr=False)
+    token_type: str = "Bearer"
+    expires_in: int | float | None = None
+    scope: str | None = None
+
+
+def _tokens(data: Mapping[str, object]) -> MicrosoftTokens:
+    return MicrosoftTokens(
+        access_token=cast(str, data["access_token"]),
+        id_token=data["id_token"] if isinstance(data.get("id_token"), str) else None,
+        refresh_token=data["refresh_token"]
+        if isinstance(data.get("refresh_token"), str)
+        else None,
+        token_type=data["token_type"]
+        if isinstance(data.get("token_type"), str)
+        else "Bearer",
+        expires_in=data["expires_in"]
+        if type(data.get("expires_in")) in {int, float}
+        else None,
+        scope=data["scope"] if isinstance(data.get("scope"), str) else None,
+    )
 
 
 class MicrosoftOAuth(ProfileOAuth):
@@ -43,12 +83,13 @@ class MicrosoftOAuth(ProfileOAuth):
         authorize_endpoint: str | None = None,
         token_endpoint: str | None = None,
         user_endpoint: str | None = None,
+        jwks_endpoint: str | None = None,
         timeout: float = 15,
     ) -> None:
-        tenant = quote(
-            tenant_id or os.environ.get("OAUTH_MICROSOFT_TENANT_ID") or "common",
-            safe="",
+        self._tenant = (
+            tenant_id or os.environ.get("OAUTH_MICROSOFT_TENANT_ID") or "common"
         )
+        tenant = quote(self._tenant, safe="")
         origin = f"https://login.microsoftonline.com/{tenant}/oauth2/v2.0"
         self.endpoints = (
             f"{origin}/authorize",
@@ -56,6 +97,10 @@ class MicrosoftOAuth(ProfileOAuth):
             "https://graph.microsoft.com/v1.0/me",
         )
         self.scope = scope or self.scope
+        self._keys = OAuthSigningKeys(
+            jwks_endpoint
+            or f"https://login.microsoftonline.com/{tenant}/discovery/v2.0/keys"
+        )
         super().__init__(
             client_id=client_id,
             client_secret=client_secret,
@@ -65,16 +110,31 @@ class MicrosoftOAuth(ProfileOAuth):
             timeout=timeout,
         )
 
-    async def verify(
+    async def exchange_code_for_tokens(
         self,
         code: str,
-        code_verifier: str | None = None,
         redirect_uri: str | None = None,
-    ) -> OAuthProfile | None:
-        result = await self._read_profile(code, code_verifier, redirect_uri)
-        if result is None:
-            return None
-        _, profile = result
+        code_verifier: str | None = None,
+    ) -> MicrosoftTokens | None:
+        data = await self._exchange_code(code, code_verifier, redirect_uri)
+        return _tokens(data) if data is not None else None
+
+    async def refresh_access_token(self, refresh_token: str) -> MicrosoftTokens:
+        data = await self._request_tokens(
+            {"refresh_token": refresh_token, "grant_type": "refresh_token"},
+            code_grant=False,
+        )
+        assert data is not None
+        return _tokens(data)
+
+    async def get_user_info(self, access_token: str) -> dict[str, str]:
+        profile = await self._http.get(
+            self._profile_url(), access_token, operation="profile lookup"
+        )
+        if not isinstance(profile, dict):
+            raise OAuthTransportError(
+                "Microsoft Graph profile returned an invalid object."
+            )
         identity = profile.get("id")
         if not isinstance(identity, str) or not identity.strip():
             raise OAuthTransportError("Microsoft Graph profile has no valid user ID.")
@@ -85,20 +145,80 @@ class MicrosoftOAuth(ProfileOAuth):
             name = " ".join(
                 part for part in parts if isinstance(part, str) and part
             ).strip()
-        public = {"id": identity}
+        properties = {"id": identity}
         if isinstance(email, str) and email:
-            public["email"] = email
+            properties["email"] = email
         if name:
-            public["name"] = name
+            properties["name"] = name
+        return properties
+
+    async def verify_id_token(self, token: str) -> dict[str, object]:
+        if not self._client_id:
+            raise OAuthConfigurationError(
+                "OAUTH_MICROSOFT_CLIENT_ID is required to verify ID tokens."
+            )
+        claims, key_issuer = await self._keys.verify(
+            token, self._client_id, strict_audience=True
+        )
+        directory = claims.get("tid")
+        issuer = claims.get("iss")
+        authority = self._tenant.lower()
+        multi = authority in _MULTI_TENANT
+        if not isinstance(directory, str) or not directory:
+            raise OAuthTransportError("Microsoft ID token omitted its tenant.")
+        if multi:
+            personal = directory.lower() == _PERSONAL_TENANT
+            if (
+                not _TENANT_GUID.fullmatch(directory)
+                or (authority == "organizations" and personal)
+                or (authority == "consumers" and not personal)
+            ):
+                raise OAuthTransportError(
+                    "Microsoft ID token tenant does not match the configured authority."
+                )
+        elif directory != self._tenant:
+            raise OAuthTransportError(
+                "Microsoft ID token tenant does not match the configured directory."
+            )
+        if issuer not in {
+            f"https://login.microsoftonline.com/{directory}/v2.0",
+            f"https://sts.windows.net/{directory}/",
+        }:
+            raise OAuthTransportError(
+                "Microsoft ID token issuer does not match its directory."
+            )
+        if (key_issuer is not None or multi) and (
+            not key_issuer or key_issuer.replace("{tenantid}", directory) != issuer
+        ):
+            raise OAuthTransportError(
+                "Microsoft ID token signing key issuer does not match its directory."
+            )
+        return claims
+
+    async def verify(
+        self,
+        code: str,
+        code_verifier: str | None = None,
+        redirect_uri: str | None = None,
+    ) -> OAuthProfile | None:
+        tokens = await self.exchange_code_for_tokens(code, redirect_uri, code_verifier)
+        if tokens is None:
+            return None
+        profile = await self.get_user_info(tokens.access_token)
+        identity = profile["id"]
         normalized: OAuthProfile = {
-            "username": f"{public.get('email', identity)}@microsoft",
+            "username": f"{profile.get('email', identity)}@microsoft",
             "oauthServer": self.server_name,
             "oauthId": identity,
-            "oauthData": public,
+            "oauthData": profile,
             "emailVerified": False,
         }
-        if "email" in public:
-            normalized["email"] = public["email"]
-        if name:
-            normalized["name"] = name
+        if "email" in profile:
+            normalized["email"] = profile["email"]
+        if "name" in profile:
+            normalized["name"] = profile["name"]
         return normalized
+
+    async def close(self) -> None:
+        await super().close()
+        await self._keys.close()

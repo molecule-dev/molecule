@@ -3,6 +3,7 @@
 import os
 from base64 import b64encode
 from collections.abc import Mapping
+from typing import cast
 from urllib.parse import urlencode
 
 import httpx
@@ -158,6 +159,33 @@ class ProfileOAuth:
     async def _read_profile(
         self, code: str, verifier: str | None, redirect_uri: str | None
     ) -> tuple[str, dict[str, object]] | None:
+        tokens = await self._exchange_code(code, verifier, redirect_uri)
+        if tokens is None:
+            return None
+        token = cast(str, tokens["access_token"])
+        profile = await self._http.get(
+            self._profile_url(), token, operation="profile lookup"
+        )
+        if not isinstance(profile, dict):
+            raise OAuthTransportError("OAuth profile returned an invalid object.")
+        return token, profile
+
+    async def _exchange_code(
+        self, code: str, verifier: str | None, redirect_uri: str | None
+    ) -> dict[str, object] | None:
+        return await self._request_tokens(
+            {
+                "code": code,
+                "code_verifier": verifier,
+                "grant_type": "authorization_code",
+                "redirect_uri": redirect_uri or os.environ.get("APP_ORIGIN"),
+            },
+            code_grant=True,
+        )
+
+    async def _request_tokens(
+        self, grant: Mapping[str, str | None], *, code_grant: bool
+    ) -> dict[str, object] | None:
         if not self._client_id or not self._secret:
             raise OAuthConfigurationError(
                 "The OAuth client ID and secret are required."
@@ -173,15 +201,12 @@ class ProfileOAuth:
             {
                 "client_id": self._client_id,
                 "client_secret": None if authorization else self._secret,
-                "code": code,
-                "code_verifier": verifier,
-                "grant_type": "authorization_code",
-                "redirect_uri": redirect_uri or os.environ.get("APP_ORIGIN"),
+                **grant,
             },
             authorization=authorization,
         )
         if not reply.is_success:
-            if self.reject_invalid_grant and reply.status_code == 400:
+            if code_grant and self.reject_invalid_grant and reply.status_code == 400:
                 result = oauth_data(reply, "code exchange")
                 if isinstance(result, dict) and self._code_rejected(result):
                     return None
@@ -193,7 +218,7 @@ class ProfileOAuth:
             raise OAuthTransportError("OAuth code exchange returned an invalid object.")
         token = data.get("access_token")
         if not token:
-            if self.require_access_token:
+            if self.require_access_token or not code_grant:
                 raise OAuthTransportError(
                     "OAuth code exchange omitted the access token."
                 )
@@ -204,12 +229,7 @@ class ProfileOAuth:
             raise OAuthTransportError(
                 "OAuth code exchange returned an invalid access token."
             )
-        profile = await self._http.get(
-            self._profile_url(), token, operation="profile lookup"
-        )
-        if not isinstance(profile, dict):
-            raise OAuthTransportError("OAuth profile returned an invalid object.")
-        return token, profile
+        return data
 
     def _code_rejected(self, data: Mapping[str, object]) -> bool:
         return data.get("error") == "invalid_grant"
