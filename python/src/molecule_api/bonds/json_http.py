@@ -27,11 +27,25 @@ class _NoRedirect(HTTPRedirectHandler):
 class JsonHttpClient:
     """Make bounded JSON GET requests without emitting query or auth data in errors."""
 
-    def __init__(self, base_url: str, *, timeout: float = 10,
-                 rate_limits: frozenset[int] = frozenset({429}), max_bytes: int = 8_388_608) -> None:
+    def __init__(
+        self,
+        base_url: str,
+        *,
+        timeout: float = 10,
+        rate_limits: frozenset[int] = frozenset({429}),
+        max_bytes: int = 8_388_608,
+    ) -> None:
         parsed = urlsplit(base_url)
-        if parsed.scheme not in {"http", "https"} or not parsed.hostname or parsed.query or parsed.fragment or parsed.username:
-            raise ValueError("An HTTP(S) base URL without credentials or a query is required")
+        if (
+            parsed.scheme not in {"http", "https"}
+            or not parsed.hostname
+            or parsed.query
+            or parsed.fragment
+            or parsed.username
+        ):
+            raise ValueError(
+                "An HTTP(S) base URL without credentials or a query is required"
+            )
         self._base_url = base_url.rstrip("/")
         self._timeout = timeout
         self._rate_limits = rate_limits
@@ -41,7 +55,9 @@ class JsonHttpClient:
     async def get(self, path: str, query: Mapping[str, str] = MappingProxyType({})):
         """Fetch JSON from a path on the configured service."""
         try:
-            return await asyncio.wait_for(asyncio.to_thread(self._get, path, query), self._timeout)
+            return await asyncio.wait_for(
+                asyncio.to_thread(self._get, path, query), self._timeout
+            )
         except TimeoutError:
             raise VendorError("UPSTREAM_ERROR", "Vendor request timed out.") from None
 
@@ -57,13 +73,21 @@ class JsonHttpClient:
             status = error.code
             error.close()
             if status in self._rate_limits:
-                raise VendorError("RATE_LIMITED", f"Vendor rate limit (HTTP {status}).", status) from None
-            raise VendorError("UPSTREAM_ERROR", f"Vendor request failed (HTTP {status}).", status) from None
+                raise VendorError(
+                    "RATE_LIMITED", f"Vendor rate limit (HTTP {status}).", status
+                ) from None
+            raise VendorError(
+                "UPSTREAM_ERROR", f"Vendor request failed (HTTP {status}).", status
+            ) from None
         except (URLError, OSError):
             raise VendorError("UPSTREAM_ERROR", "Vendor connection failed.") from None
         if len(content) > self._max_bytes:
-            raise VendorError("UPSTREAM_ERROR", "Vendor JSON response exceeded the size limit.")
+            raise VendorError(
+                "UPSTREAM_ERROR", "Vendor JSON response exceeded the size limit."
+            )
         try:
             return json.loads(content)
         except (UnicodeError, ValueError):
-            raise VendorError("UPSTREAM_ERROR", "Vendor returned invalid JSON.") from None
+            raise VendorError(
+                "UPSTREAM_ERROR", "Vendor returned invalid JSON."
+            ) from None

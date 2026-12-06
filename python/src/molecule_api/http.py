@@ -16,11 +16,21 @@ class ApiError(Exception):
 
     def response(self) -> JSONResponse:
         """Serialize the resource error envelope."""
-        return JSONResponse({"error": str(self), "errorKey": self.key}, status_code=self.status)
+        return JSONResponse(
+            {"error": str(self), "errorKey": self.key}, status_code=self.status
+        )
 
 
 def json_response(data: object, status: int = 200) -> JSONResponse:
     """Use the same UTC timestamp representation on every database provider."""
-    return JSONResponse(jsonable_encoder(data, custom_encoder={
-        datetime: lambda value: value.isoformat(timespec="milliseconds").replace("+00:00", "Z"),
-    }), status_code=status)
+    return JSONResponse(
+        jsonable_encoder(
+            data,
+            custom_encoder={
+                datetime: lambda value: value.isoformat(
+                    timespec="milliseconds"
+                ).replace("+00:00", "Z"),
+            },
+        ),
+        status_code=status,
+    )

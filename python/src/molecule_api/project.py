@@ -1,7 +1,7 @@
 """Default ASGI application composition for generated Python projects."""
 
 import os
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 
 from fastapi import FastAPI
 
@@ -12,25 +12,45 @@ from molecule_api.server import USER, create_app
 from molecule_api.session import AuthOptions
 
 
-def from_environment(database: Database, resources: Iterable[str]) -> FastAPI:
+def from_environment(
+    database: Database,
+    resources: Iterable[str],
+    *,
+    providers: Mapping[str, object] | None = None,
+) -> FastAPI:
     """Wire the selected provider and optional auth resources at ASGI startup."""
     selected = tuple(resources)
     registry = BondRegistry()
     registry.bond("database", database)
+    for role, provider in (providers or {}).items():
+        registry.bond(role, provider)
     if selected:
         private_key = os.environ.get("JWT_PRIVATE_KEY")
         public_key = os.environ.get("JWT_PUBLIC_KEY")
         if not private_key or not public_key:
-            raise RuntimeError("JWT_PRIVATE_KEY and JWT_PUBLIC_KEY are required for session routes")
+            raise RuntimeError(
+                "JWT_PRIVATE_KEY and JWT_PUBLIC_KEY are required for session routes"
+            )
         algorithm = os.environ.get("JWT_ALGORITHM", "RS256")
         registry.bond("jwt", JwtSessionTokens(private_key, public_key, algorithm))
     if USER in selected:
         registry.bond("password", BcryptPassword())
-    configured = ",".join(os.environ.get(key, "") for key in ("APP_ORIGIN", "SITE_ORIGIN"))
+    configured = ",".join(
+        os.environ.get(key, "") for key in ("APP_ORIGIN", "SITE_ORIGIN")
+    )
     cookie_policy = os.environ.get("MOLECULE_ALLOW_COOKIE_SESSION")
-    return create_app(registry, selected, auth=AuthOptions(
-        scheme=os.environ.get("AUTH_SCHEME", "Bearer"),
-        secure=os.environ.get("NODE_ENV") == "production",
-        allow_cookie_session=None if cookie_policy is None else cookie_policy == "1",
-        trusted_origins=tuple(origin.strip() for origin in configured.split(",") if origin.strip()),
-    ))
+    return create_app(
+        registry,
+        selected,
+        auth=AuthOptions(
+            scheme=os.environ.get("AUTH_SCHEME", "Bearer"),
+            secure=os.environ.get("NODE_ENV") == "production",
+            allow_cookie_session=None
+            if cookie_policy is None
+            else cookie_policy == "1",
+            trusted_origins=tuple(
+                origin.strip() for origin in configured.split(",") if origin.strip()
+            ),
+        ),
+        close_providers=tuple((providers or {}).values()),
+    )

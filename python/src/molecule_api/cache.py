@@ -17,12 +17,17 @@ class CacheOptions:
     tags: tuple[str, ...] = ()
 
 
+DEFAULT_CACHE_OPTIONS = CacheOptions()
+
+
 @runtime_checkable
 class CacheProvider(Protocol):
     """Minimum cache operations implemented by each provider."""
 
     async def get(self, key: str) -> Any: ...
-    async def set(self, key: str, value: Any, options: CacheOptions = CacheOptions()) -> None: ...
+    async def set(
+        self, key: str, value: Any, options: CacheOptions = DEFAULT_CACHE_OPTIONS
+    ) -> None: ...
     async def delete(self, key: str) -> bool: ...
     async def has(self, key: str) -> bool: ...
 
@@ -49,7 +54,9 @@ class Cache:
         """Retrieve a cached value."""
         return await self.get_provider().get(key)
 
-    async def set(self, key: str, value: Any, options: CacheOptions = CacheOptions()) -> None:
+    async def set(
+        self, key: str, value: Any, options: CacheOptions = DEFAULT_CACHE_OPTIONS
+    ) -> None:
         """Store a cached value."""
         await self.get_provider().set(key, value, options)
 
@@ -61,8 +68,12 @@ class Cache:
         """Determine whether a cache entry exists."""
         return await self.get_provider().has(key)
 
-    async def get_or_set(self, key: str, factory: Callable[[], Awaitable[T]],
-                         options: CacheOptions = CacheOptions()) -> T:
+    async def get_or_set(
+        self,
+        key: str,
+        factory: Callable[[], Awaitable[T]],
+        options: CacheOptions = DEFAULT_CACHE_OPTIONS,
+    ) -> T:
         """Retrieve or populate an entry with the provider's cache-aside semantics."""
         provider = self.get_provider()
         native = getattr(provider, "get_or_set", None)

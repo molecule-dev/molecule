@@ -67,27 +67,58 @@ class DataStore:
         result = await self._find(table, filters, limit=1)
         return result.rows[0] if result.rows else None
 
-    async def find_many(self, table: str, *, order_by: str | None = None, descending: bool = False,
-                        limit: int = 100, offset: int = 0, before: Mapping[str, object] | None = None,
-                        after: Mapping[str, object] | None = None, **filters: object) -> list[Row]:
+    async def find_many(
+        self,
+        table: str,
+        *,
+        order_by: str | None = None,
+        descending: bool = False,
+        limit: int = 100,
+        offset: int = 0,
+        before: Mapping[str, object] | None = None,
+        after: Mapping[str, object] | None = None,
+        **filters: object,
+    ) -> list[Row]:
         """List resources using bounded, parameterized pagination."""
-        result = await self._find(table, filters, order_by=order_by, descending=descending,
-                                  limit=limit, offset=offset, before=before, after=after)
+        result = await self._find(
+            table,
+            filters,
+            order_by=order_by,
+            descending=descending,
+            limit=limit,
+            offset=offset,
+            before=before,
+            after=after,
+        )
         return result.rows
 
-    async def _find(self, table: str, filters: Mapping[str, object], *, limit: int,
-                    offset: int = 0, order_by: str | None = None, descending: bool = False,
-                    before: Mapping[str, object] | None = None,
-                    after: Mapping[str, object] | None = None) -> QueryResult:
+    async def _find(
+        self,
+        table: str,
+        filters: Mapping[str, object],
+        *,
+        limit: int,
+        offset: int = 0,
+        order_by: str | None = None,
+        descending: bool = False,
+        before: Mapping[str, object] | None = None,
+        after: Mapping[str, object] | None = None,
+    ) -> QueryResult:
         where, values = self._where(filters)
         for operator, boundaries in (("<", before), (">", after)):
             for name, value in (boundaries or {}).items():
                 values = (*values, value)
                 where += f"{' AND' if where else ' WHERE'} {identifier(name)} {operator} ${len(values)}"
-        order = f" ORDER BY {identifier(order_by)}{' DESC' if descending else ''}" if order_by else ""
+        order = (
+            f" ORDER BY {identifier(order_by)}{' DESC' if descending else ''}"
+            if order_by
+            else ""
+        )
         pagination = f" LIMIT ${len(values) + 1} OFFSET ${len(values) + 2}"
-        return await self.database.query(f"SELECT * FROM {identifier(table)}{where}{order}{pagination}",
-                                         (*values, limit, offset))
+        return await self.database.query(
+            f"SELECT * FROM {identifier(table)}{where}{order}{pagination}",
+            (*values, limit, offset),
+        )
 
     async def create(self, table: str, fields: Mapping[str, object]) -> Row:
         """Insert a resource and return its database representation."""
@@ -99,14 +130,18 @@ class DataStore:
         )
         return result.rows[0]
 
-    async def update(self, table: str, fields: Mapping[str, object], **filters: object) -> Row | None:
+    async def update(
+        self, table: str, fields: Mapping[str, object], **filters: object
+    ) -> Row | None:
         """Update a resource using explicit equality filters."""
         if not filters:
             raise ValueError("An update requires filters")
         if not fields:
             return await self.find_one(table, **filters)
         where, values = self._where(filters, start=len(fields))
-        assignments = ", ".join(f"{identifier(field)} = ${index}" for index, field in enumerate(fields, 1))
+        assignments = ", ".join(
+            f"{identifier(field)} = ${index}" for index, field in enumerate(fields, 1)
+        )
         result = await self.database.query(
             f"UPDATE {identifier(table)} SET {assignments}{where} RETURNING *",
             (*fields.values(), *values),
@@ -118,10 +153,14 @@ class DataStore:
         if not filters:
             raise ValueError("A delete requires filters")
         where, values = self._where(filters)
-        result = await self.database.query(f"DELETE FROM {identifier(table)}{where}", values)
+        result = await self.database.query(
+            f"DELETE FROM {identifier(table)}{where}", values
+        )
         return result.row_count or 0
 
-    async def delete_others(self, table: str, field: str, excluded: object, **filters: object) -> int:
+    async def delete_others(
+        self, table: str, field: str, excluded: object, **filters: object
+    ) -> int:
         """Delete matching resources except the resource with the given field value."""
         if not filters:
             raise ValueError("A delete requires filters")
@@ -133,7 +172,9 @@ class DataStore:
         return result.row_count or 0
 
     @staticmethod
-    def _where(filters: Mapping[str, object], *, start: int = 0) -> tuple[str, tuple[object, ...]]:
+    def _where(
+        filters: Mapping[str, object], *, start: int = 0
+    ) -> tuple[str, tuple[object, ...]]:
         terms = []
         values = []
         for field, value in filters.items():

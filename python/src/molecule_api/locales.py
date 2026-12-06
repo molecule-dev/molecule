@@ -33,7 +33,9 @@ def translations(package_id: str, locale: str) -> Mapping[str, str]:
 
 def locale_module(package_id: str) -> Mapping[str, Mapping[str, str]]:
     """Return the dictionaries keyed by their exported TypeScript names, such as zhTW."""
-    return MappingProxyType({
-        entry["export"]: MappingProxyType(entry["messages"])
-        for entry in _catalog(package_id).values()
-    })
+    return MappingProxyType(
+        {
+            entry["export"]: MappingProxyType(entry["messages"])
+            for entry in _catalog(package_id).values()
+        }
+    )

@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from time import monotonic
 from typing import Any, TypeVar
 
-from molecule_api.cache import CacheOptions
+from molecule_api.cache import DEFAULT_CACHE_OPTIONS, CacheOptions
 
 T = TypeVar("T")
 
@@ -21,8 +21,13 @@ class _Entry:
 class MemoryCache:
     """Keep expiration and tag indexes consistent on replacement and eviction."""
 
-    def __init__(self, *, max_size: int = 1000, default_ttl: float | None = None,
-                 clock: Callable[[], float] = monotonic) -> None:
+    def __init__(
+        self,
+        *,
+        max_size: int = 1000,
+        default_ttl: float | None = None,
+        clock: Callable[[], float] = monotonic,
+    ) -> None:
         if max_size < 1:
             raise ValueError("max_size must be positive")
         self._entries: OrderedDict[str, _Entry] = OrderedDict()
@@ -57,14 +62,18 @@ class MemoryCache:
         entry = self._get(key)
         return entry.value if entry is not None else None
 
-    async def set(self, key: str, value: Any, options: CacheOptions = CacheOptions()) -> None:
+    async def set(
+        self, key: str, value: Any, options: CacheOptions = DEFAULT_CACHE_OPTIONS
+    ) -> None:
         """Replace an entry and the complete set of its tags."""
         self._remove(key)
         if len(self._entries) >= self._max_size:
             self._remove(next(iter(self._entries)))
         lifetime = self._default_ttl if options.ttl is None else options.ttl
         tags = tuple(dict.fromkeys(options.tags))
-        self._entries[key] = _Entry(value, self._clock() + lifetime if lifetime else None, tags)
+        self._entries[key] = _Entry(
+            value, self._clock() + lifetime if lifetime else None, tags
+        )
         for tag in tags:
             self._by_tag.setdefault(tag, set()).add(key)
 
@@ -78,9 +87,15 @@ class MemoryCache:
 
     async def get_many(self, keys: Iterable[str]) -> dict[str, Any]:
         """Read existing entries in the requested key order."""
-        return {key: entry.value for key in keys if (entry := self._get(key)) is not None}
+        return {
+            key: entry.value for key in keys if (entry := self._get(key)) is not None
+        }
 
-    async def set_many(self, entries: Iterable[tuple[str, Any]], options: CacheOptions = CacheOptions()) -> None:
+    async def set_many(
+        self,
+        entries: Iterable[tuple[str, Any]],
+        options: CacheOptions = DEFAULT_CACHE_OPTIONS,
+    ) -> None:
         """Store entries with shared options."""
         for key, value in entries:
             await self.set(key, value, options)
@@ -103,8 +118,12 @@ class MemoryCache:
         """Release all retained entries."""
         await self.clear()
 
-    async def get_or_set(self, key: str, factory: Callable[[], Awaitable[T]],
-                         options: CacheOptions = CacheOptions()) -> T:
+    async def get_or_set(
+        self,
+        key: str,
+        factory: Callable[[], Awaitable[T]],
+        options: CacheOptions = DEFAULT_CACHE_OPTIONS,
+    ) -> T:
         """Populate the cache only when its key has no unexpired entry."""
         entry = self._get(key)
         if entry is not None:

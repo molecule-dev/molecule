@@ -37,7 +37,10 @@ async def test_cache_wire_operations_and_cache_aside(cache):
         api.get_provider()
     api.set_provider(cache)
     await cache.set_many([("ready", {"bool": False}), ("none", None)])
-    assert await cache.get_many(["ready", "missing", "none"]) == {"ready": {"bool": False}, "none": None}
+    assert await cache.get_many(["ready", "missing", "none"]) == {
+        "ready": {"bool": False},
+        "none": None,
+    }
     assert await api.has("none")
     calls = 0
 

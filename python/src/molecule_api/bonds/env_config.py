@@ -5,7 +5,13 @@ import re
 from collections.abc import MutableMapping, Sequence
 from typing import Any
 
-from molecule_api.config import ConfigIssue, ConfigRule, ConfigValidation, parse_config_json, parse_config_number
+from molecule_api.config import (
+    ConfigIssue,
+    ConfigRule,
+    ConfigValidation,
+    parse_config_json,
+    parse_config_number,
+)
 from molecule_api.locales import translations
 
 
@@ -66,7 +72,12 @@ class EnvConfig:
                         errors.append(_issue(rule, "minValue", min=rule.minimum))
                     if rule.maximum is not None and numeric > rule.maximum:
                         errors.append(_issue(rule, "maxValue", max=rule.maximum))
-            if rule.type == "boolean" and value.lower() not in {"true", "false", "1", "0"}:
+            if rule.type == "boolean" and value.lower() not in {
+                "true",
+                "false",
+                "1",
+                "0",
+            }:
                 errors.append(_issue(rule, "mustBeBoolean"))
             if rule.type == "json":
                 try:
@@ -76,5 +87,9 @@ class EnvConfig:
             if rule.pattern and not re.search(rule.pattern, value):
                 errors.append(_issue(rule, "patternMismatch", pattern=rule.pattern))
             if rule.choices is not None and value not in rule.choices:
-                errors.append(_issue(rule, "invalidEnum", values=", ".join(map(str, rule.choices))))
+                errors.append(
+                    _issue(
+                        rule, "invalidEnum", values=", ".join(map(str, rule.choices))
+                    )
+                )
         return ConfigValidation(not errors, tuple(errors))

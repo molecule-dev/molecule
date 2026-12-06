@@ -48,11 +48,17 @@ def scan_packages() -> dict:
             "version": manifest["version"],
             "dependencies": sorted(dependencies),
             "status": port["status"] if port else "unported",
-            **({"evidence": port["checks"], "implementation": port["implementation"]} if port else {}),
+            **(
+                {"evidence": port["checks"], "implementation": port["implementation"]}
+                if port
+                else {}
+            ),
         }
     unknown = evidence.keys() - packages.keys()
     if unknown:
-        raise ValueError(f"Evidence refers to unknown packages: {', '.join(sorted(unknown))}")
+        raise ValueError(
+            f"Evidence refers to unknown packages: {', '.join(sorted(unknown))}"
+        )
     if not packages:
         raise ValueError("No API workspace manifests were found")
     return dict(sorted(packages.items()))
@@ -60,7 +66,11 @@ def scan_packages() -> dict:
 
 def validate_evidence(name: str, port: dict) -> None:
     """Require existing code and explicit test evidence for each recorded port."""
-    if port["status"] not in STATUSES[1:] or not port["checks"] or not port["implementation"]:
+    if (
+        port["status"] not in STATUSES[1:]
+        or not port["checks"]
+        or not port["implementation"]
+    ):
         raise ValueError(f"Incomplete evidence for {name}")
     for check in port["checks"]:
         if check["mode"] not in MODES or not check["case"].strip():
@@ -91,40 +101,64 @@ def scorecard(packages: dict) -> str:
         f"| {group} | {sum(counts.values())} | {counts['verified']} | {counts['partial']} | {counts['unported']} |"
         for group, counts in sorted(by_group.items())
     )
-    rows.extend([
-        f"| **All packages** | **{len(packages)}** | **{totals['verified']}** | "
-        f"**{totals['partial']}** | **{totals['unported']}** |",
-        "",
-        "A verified package has evidence for its public contract. A partial package covers a subset of that contract.",
-        "Evidence modes count packages and may overlap.",
-        "",
-        "| Verification mode | Packages with evidence |",
-        "| --- | ---: |",
-        *(f"| {mode} | {modes[mode]} |" for mode in sorted(MODES)),
-        "",
-        "Package-level implementation and test references are in [parity.json](parity.json).",
-        "",
-    ])
+    rows.extend(
+        [
+            (
+                f"| **All packages** | **{len(packages)}** | **{totals['verified']}** | "
+                f"**{totals['partial']}** | **{totals['unported']}** |"
+            ),
+            "",
+            "A verified package has evidence for its public contract. A partial package covers a subset of that contract.",
+            "Evidence modes count packages and may overlap.",
+            "",
+            "| Verification mode | Packages with evidence |",
+            "| --- | ---: |",
+            *(f"| {mode} | {modes[mode]} |" for mode in sorted(MODES)),
+            "",
+            "Package-level implementation and test references are in [parity.json](parity.json).",
+            "",
+        ]
+    )
     return "\n".join(rows)
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--check", action="store_true", help="fail if the generated files differ")
+    parser.add_argument(
+        "--check", action="store_true", help="fail if the generated files differ"
+    )
     args = parser.parse_args()
     packages = scan_packages()
     outputs = {
-        PYTHON / "parity.json": json.dumps({"schemaVersion": 1, "packages": packages}, indent=2) + "\n",
+        PYTHON / "parity.json": json.dumps(
+            {"schemaVersion": 1, "packages": packages}, indent=2
+        )
+        + "\n",
         PYTHON / "PARITY.md": scorecard(packages),
     }
     for resource, tables in RESOURCE_SCHEMAS.items():
         for table in tables:
-            source = ROOT / "packages/api/resources" / resource / "src/__setup__" / f"{table}.sql"
-            outputs[PYTHON / "src/molecule_api/schemas" / source.name] = source.read_text(encoding="utf-8")
+            source = (
+                ROOT
+                / "packages/api/resources"
+                / resource
+                / "src/__setup__"
+                / f"{table}.sql"
+            )
+            outputs[PYTHON / "src/molecule_api/schemas" / source.name] = (
+                source.read_text(encoding="utf-8")
+            )
     if args.check:
-        stale = [p.name for p, expected in outputs.items() if not p.exists() or p.read_text() != expected]
+        stale = [
+            p.name
+            for p, expected in outputs.items()
+            if not p.exists() or p.read_text() != expected
+        ]
         if stale:
-            parser.exit(1, f"Stale Python API parity files: {', '.join(stale)}. Regenerate without --check.\n")
+            parser.exit(
+                1,
+                f"Stale Python API parity files: {', '.join(stale)}. Regenerate without --check.\n",
+            )
     else:
         for path, content in outputs.items():
             path.parent.mkdir(parents=True, exist_ok=True)

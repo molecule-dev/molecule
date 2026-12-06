@@ -16,8 +16,22 @@ from molecule_api.session import Session, Sessions, unauthorized
 
 _EMAIL = re.compile(r"[^\s@]+@[^\s@]+\.[^\s@]+")
 _USERNAME = re.compile(r"[A-Za-z0-9._-]+")
-_PUBLIC_COLUMNS = ("id", "createdAt", "updatedAt", "username", "name", "email", "emailVerified", "avatar",
-                   "bio", "twoFactorEnabled", "oauthServer", "planKey", "planExpiresAt", "planAutoRenews")
+_PUBLIC_COLUMNS = (
+    "id",
+    "createdAt",
+    "updatedAt",
+    "username",
+    "name",
+    "email",
+    "emailVerified",
+    "avatar",
+    "bio",
+    "twoFactorEnabled",
+    "oauthServer",
+    "planKey",
+    "planExpiresAt",
+    "planAutoRenews",
+)
 
 
 def _error(status: int, code: str, message: str) -> ApiError:
@@ -33,11 +47,17 @@ def _normalize_email(value: str | None) -> str | None:
 
 def _password(value: str | None, *, changing: bool = False) -> str:
     if not value:
-        raise _error(400, "newPasswordRequired" if changing else "passwordRequired", "Password is required.")
+        raise _error(
+            400,
+            "newPasswordRequired" if changing else "passwordRequired",
+            "Password is required.",
+        )
     if len(value) < 8:
         raise _error(400, "passwordTooShort", "Password must be at least 8 characters.")
     if len(value) > 1024:
-        raise _error(400, "passwordTooLong", "Password must be at most 1024 characters.")
+        raise _error(
+            400, "passwordTooLong", "Password must be at most 1024 characters."
+        )
     return value
 
 
@@ -49,7 +69,10 @@ def _public_user(row: Row) -> Row:
 
 
 def _unique_error(error: Exception, fields: Row) -> ApiError | None:
-    if getattr(error, "sqlstate", None) != "23505" and getattr(error, "sqlite_errorname", None) != "SQLITE_CONSTRAINT_UNIQUE":
+    if (
+        getattr(error, "sqlstate", None) != "23505"
+        and getattr(error, "sqlite_errorname", None) != "SQLITE_CONSTRAINT_UNIQUE"
+    ):
         return None
     # Inspect the driver diagnostics in memory. Only the public error key leaves this function.
     is_username = "username" in (getattr(error, "constraint_name", None) or str(error))
@@ -66,11 +89,17 @@ class _Profile(BaseModel):
     email: str | None = None
 
     def fields(self) -> Row:
-        fields = self.model_dump(include={"username", "name", "email"}, exclude_unset=True)
+        fields = self.model_dump(
+            include={"username", "name", "email"}, exclude_unset=True
+        )
         if "username" in fields:
             name = (fields["username"] or "").strip()[:255]
             if not name or not _USERNAME.fullmatch(name):
-                raise _error(400, "usernameInvalid", "Username may use only letters, numbers, dots, hyphens and underscores.")
+                raise _error(
+                    400,
+                    "usernameInvalid",
+                    "Username may use only letters, numbers, dots, hyphens and underscores.",
+                )
             fields["username"] = name
         if fields.get("name") is not None:
             fields["name"] = fields["name"][:255]
@@ -128,7 +157,9 @@ class _AuthRateLimit:
 class UserRoutes:
     """Bind User resource handlers to a store and credential providers."""
 
-    def __init__(self, store: DataStore, sessions: Sessions, passwords: PasswordProvider) -> None:
+    def __init__(
+        self, store: DataStore, sessions: Sessions, passwords: PasswordProvider
+    ) -> None:
         self.store = store
         self.sessions = sessions
         self.passwords = passwords
@@ -144,16 +175,22 @@ class UserRoutes:
         router.add_api_route("/users/{id}", self.read, methods=["GET"])
         router.add_api_route("/users/{id}", self.update, methods=["PATCH"])
         router.add_api_route("/users/{id}", self.delete, methods=["DELETE"])
-        router.add_api_route("/users/{id}/password", self.change_password, methods=["PATCH"])
+        router.add_api_route(
+            "/users/{id}/password", self.change_password, methods=["PATCH"]
+        )
         return router
 
     async def _device(self, user_id: str, name: str) -> str:
         device = await self.store.find_one("devices", userId=user_id, name=name)
         if device is not None:
-            await self.store.update("devices", {"updatedAt": datetime.now(UTC)}, id=device["id"])
+            await self.store.update(
+                "devices", {"updatedAt": datetime.now(UTC)}, id=device["id"]
+            )
             return device["id"]
         device_id = str(uuid4())
-        await self.store.create("devices", {"id": device_id, "userId": user_id, "name": name})
+        await self.store.create(
+            "devices", {"id": device_id, "userId": user_id, "name": name}
+        )
         return device_id
 
     async def _sign_in(self, user: Row, device_name: str, status: int) -> Response:
@@ -161,7 +198,9 @@ class UserRoutes:
         claims = self.sessions.claims(user["id"], device_id)
         token = self.sessions.issue(claims)
         props = _public_user(user)
-        response = json_response({"props": props, "user": props, "accessToken": token}, status)
+        response = json_response(
+            {"props": props, "user": props, "accessToken": token}, status
+        )
         self.sessions.write(response, token, claims["id"])
         return response
 
@@ -173,7 +212,9 @@ class UserRoutes:
         try:
             async with self.store.transaction():
                 user = await self.store.create("users", fields)
-                await self.store.create("usersSecrets", {"id": user["id"], "passwordHash": digest})
+                await self.store.create(
+                    "usersSecrets", {"id": user["id"], "passwordHash": digest}
+                )
                 return await self._sign_in(user, body.deviceName, 201)
         except Exception as error:
             duplicate = _unique_error(error, fields)
@@ -189,8 +230,13 @@ class UserRoutes:
             user = await self.store.find_one("users", username=body.username)
         elif body.email:
             user = await self.store.find_one("users", email=body.email.strip().lower())
-        private = await self.store.find_one("usersSecrets", id=user["id"]) if user else None
-        valid = await self.passwords.verify((body.password or "")[:1024], private.get("passwordHash") if private else None)
+        private = (
+            await self.store.find_one("usersSecrets", id=user["id"]) if user else None
+        )
+        valid = await self.passwords.verify(
+            (body.password or "")[:1024],
+            private.get("passwordHash") if private else None,
+        )
         if not valid or not user or not body.password or len(body.password) > 1024:
             raise _error(403, "invalidCredentials", "Invalid credentials.")
         if user["twoFactorEnabled"]:
@@ -210,7 +256,9 @@ class UserRoutes:
             body["accessToken"] = session.header_token
         body["twoFactorEnabled"] = props["twoFactorEnabled"]
         secrets = await self.store.find_one("usersSecrets", id=session.user_id)
-        body["hasPendingTwoFactor"] = bool(secrets and secrets["pendingTwoFactorSecret"])
+        body["hasPendingTwoFactor"] = bool(
+            secrets and secrets["pendingTwoFactorSecret"]
+        )
         return json_response(body)
 
     async def _self(self, request: Request, id: str) -> Session:
@@ -231,15 +279,24 @@ class UserRoutes:
         private = await self.store.find_one("usersSecrets", id=user_id)
         if private and private.get("passwordHash"):
             if not supplied:
-                raise _error(400, "currentPasswordRequired", "Current password is required.")
-            if len(supplied) > 1024 or not await self.passwords.verify(supplied, private["passwordHash"]):
-                raise _error(403, "currentPasswordIncorrect", "Current password is incorrect.")
+                raise _error(
+                    400, "currentPasswordRequired", "Current password is required."
+                )
+            if len(supplied) > 1024 or not await self.passwords.verify(
+                supplied, private["passwordHash"]
+            ):
+                raise _error(
+                    403, "currentPasswordIncorrect", "Current password is incorrect."
+                )
         return private
 
     async def update(self, request: Request, id: str, body: ProfileUpdate) -> Response:
         """Update profile fields, requiring the current password for changed email."""
         session = await self._self(request, id)
-        fields = {**body.fields(), **body.model_dump(include={"avatar", "bio"}, exclude_unset=True)}
+        fields = {
+            **body.fields(),
+            **body.model_dump(include={"avatar", "bio"}, exclude_unset=True),
+        }
         if "email" in fields:
             self.rate_limit.check(request)
             current = await self.store.find_one("users", id=session.user_id)
@@ -249,7 +306,9 @@ class UserRoutes:
                 await self._require_password(session.user_id, body.currentPassword)
                 fields["emailVerified"] = False
         try:
-            user = await self.store.update("users", {**fields, "updatedAt": datetime.now(UTC)}, id=session.user_id)
+            user = await self.store.update(
+                "users", {**fields, "updatedAt": datetime.now(UTC)}, id=session.user_id
+            )
         except Exception as error:
             duplicate = _unique_error(error, fields)
             if duplicate is not None:
@@ -259,7 +318,9 @@ class UserRoutes:
             raise _error(404, "notFound", "User not found.")
         return json_response({"props": _public_user(user)})
 
-    async def change_password(self, request: Request, id: str, body: PasswordUpdate) -> Response:
+    async def change_password(
+        self, request: Request, id: str, body: PasswordUpdate
+    ) -> Response:
         """Change the password and revoke all other devices atomically."""
         session = await self._self(request, id)
         self.rate_limit.check(request)
@@ -268,15 +329,30 @@ class UserRoutes:
         digest = await self.passwords.hash(password)
         async with self.store.transaction():
             if private:
-                updated = await self.store.update("usersSecrets", {"passwordHash": digest, "passwordResetToken": None,
-                                                                   "passwordResetTokenAt": None},
-                                                  id=session.user_id, passwordHash=private["passwordHash"])
+                updated = await self.store.update(
+                    "usersSecrets",
+                    {
+                        "passwordHash": digest,
+                        "passwordResetToken": None,
+                        "passwordResetTokenAt": None,
+                    },
+                    id=session.user_id,
+                    passwordHash=private["passwordHash"],
+                )
                 if updated is None:
-                    raise _error(403, "currentPasswordIncorrect", "Current password is incorrect.")
+                    raise _error(
+                        403,
+                        "currentPasswordIncorrect",
+                        "Current password is incorrect.",
+                    )
             else:
-                await self.store.create("usersSecrets", {"id": session.user_id, "passwordHash": digest})
+                await self.store.create(
+                    "usersSecrets", {"id": session.user_id, "passwordHash": digest}
+                )
             # Use explicit exclusion so other sessions are revoked in one statement.
-            await self.store.delete_others("devices", "id", session.device_id, userId=session.user_id)
+            await self.store.delete_others(
+                "devices", "id", session.device_id, userId=session.user_id
+            )
         return json_response({"success": True})
 
     async def logout(self, request: Request) -> Response:

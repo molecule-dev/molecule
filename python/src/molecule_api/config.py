@@ -58,7 +58,11 @@ def parse_config_number(value: str) -> float | None:
     if not value:
         return 0
     try:
-        result = float(int(value, 0)) if value.lower().startswith(("0x", "0b", "0o")) else float(value)
+        result = (
+            float(int(value, 0))
+            if value.lower().startswith(("0x", "0b", "0o"))
+            else float(value)
+        )
         return None if math.isnan(result) else result
     except (ValueError, OverflowError):
         return None

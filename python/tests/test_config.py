@@ -8,7 +8,15 @@ from molecule_api.config import Config, ConfigRule
 
 
 def test_environment_config_facade_and_type_coercion():
-    provider = EnvConfig({"NUMBER": "0x20", "EMPTY": "", "BOOL": "yes", "DATA": '{"answer":42}', "BAD": "NaN"})
+    provider = EnvConfig(
+        {
+            "NUMBER": "0x20",
+            "EMPTY": "",
+            "BOOL": "yes",
+            "DATA": '{"answer":42}',
+            "BAD": "NaN",
+        }
+    )
     config = Config(BondRegistry())
     assert not config.has_provider()
     config.set_provider(provider)
@@ -31,14 +39,23 @@ def test_environment_config_facade_and_type_coercion():
 def test_config_validation_accumulates_errors_without_secret_values():
     private = "a-private-value"
     config = EnvConfig({"KEY": private, "NUMBER": "70", "BOOL": "yes", "JSON": "NaN"})
-    invalid = config.validate([
-        ConfigRule("KEY", secret=True, pattern="^allowed$", choices=("allowed",)),
-        ConfigRule("MISSING", required=True),
-        ConfigRule("NUMBER", type="number", maximum=50),
-        ConfigRule("BOOL", type="boolean"),
-        ConfigRule("JSON", type="json"),
-    ])
+    invalid = config.validate(
+        [
+            ConfigRule("KEY", secret=True, pattern="^allowed$", choices=("allowed",)),
+            ConfigRule("MISSING", required=True),
+            ConfigRule("NUMBER", type="number", maximum=50),
+            ConfigRule("BOOL", type="boolean"),
+            ConfigRule("JSON", type="json"),
+        ]
+    )
     assert not invalid.valid
-    assert [issue.key for issue in invalid.errors] == ["KEY", "KEY", "MISSING", "NUMBER", "BOOL", "JSON"]
+    assert [issue.key for issue in invalid.errors] == [
+        "KEY",
+        "KEY",
+        "MISSING",
+        "NUMBER",
+        "BOOL",
+        "JSON",
+    ]
     assert private not in repr(invalid)
     assert config.validate([ConfigRule("NUMBER", type="number", minimum=50)]).valid

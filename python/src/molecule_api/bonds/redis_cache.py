@@ -9,7 +9,7 @@ from typing import Any, TypeVar
 from redis.asyncio import Redis
 from redis.exceptions import RedisError
 
-from molecule_api.cache import CacheOptions
+from molecule_api.cache import DEFAULT_CACHE_OPTIONS, CacheOptions
 
 logger = logging.getLogger(__name__)
 T = TypeVar("T")
@@ -25,7 +25,9 @@ local function detach(data, index, prefix)
     redis.call('DEL', index)
 end
 """
-_SET = _DETACH + """
+_SET = (
+    _DETACH
+    + """
 local data, index = KEYS[1], KEYS[2]
 local prefix, value, ttl, tags = ARGV[1], ARGV[2], tonumber(ARGV[3]), ARGV[4]
 detach(data, index, prefix)
@@ -39,11 +41,17 @@ if #members > 0 then
 end
 return 1
 """
-_DELETE = _DETACH + """
+)
+_DELETE = (
+    _DETACH
+    + """
 detach(KEYS[1], KEYS[2], ARGV[1])
 return redis.call('DEL', KEYS[1])
 """
-_INVALIDATE = _DETACH + """
+)
+_INVALIDATE = (
+    _DETACH
+    + """
 local prefix, tag = ARGV[1], ARGV[2]
 for _, key in ipairs(redis.call('SMEMBERS', KEYS[1])) do
     local index = prefix .. '_tags:' .. string.sub(key, #prefix + 1)
@@ -60,6 +68,7 @@ for _, key in ipairs(redis.call('SMEMBERS', KEYS[1])) do
 end
 return redis.call('DEL', KEYS[1])
 """
+)
 
 
 class RedisCache:
@@ -72,9 +81,14 @@ class RedisCache:
         self._prefix = prefix
 
     @classmethod
-    def from_url(cls, url: str, *, prefix: str = "molecule:", timeout: float = 5) -> "RedisCache":
+    def from_url(
+        cls, url: str, *, prefix: str = "molecule:", timeout: float = 5
+    ) -> "RedisCache":
         """Create a Redis bond from an application-provided connection URL."""
-        return cls(Redis.from_url(url, socket_timeout=timeout, socket_connect_timeout=timeout), prefix=prefix)
+        return cls(
+            Redis.from_url(url, socket_timeout=timeout, socket_connect_timeout=timeout),
+            prefix=prefix,
+        )
 
     def _keys(self, key: str) -> tuple[str, str]:
         if key.startswith(("_tag:", "_tags:")):
@@ -91,7 +105,11 @@ class RedisCache:
 
     @staticmethod
     def _log(operation: str, error: RedisError) -> None:
-        logger.warning("Redis %s failed (%s), treating the read as a cache miss", operation, type(error).__name__)
+        logger.warning(
+            "Redis %s failed (%s), treating the read as a cache miss",
+            operation,
+            type(error).__name__,
+        )
 
     async def get(self, key: str) -> Any:
         """Return a warmed cache entry or treat a failed read as a miss."""
@@ -107,10 +125,17 @@ class RedisCache:
         if options.ttl is not None and options.ttl < 0:
             raise ValueError("Redis TTL must be non-negative")
         ttl = math.ceil(options.ttl * 1000) if options.ttl else 0
-        return (*self._keys(key), self._prefix, json.dumps(value, allow_nan=False, separators=(",", ":")),
-                ttl, json.dumps(list(dict.fromkeys(options.tags))))
+        return (
+            *self._keys(key),
+            self._prefix,
+            json.dumps(value, allow_nan=False, separators=(",", ":")),
+            ttl,
+            json.dumps(list(dict.fromkeys(options.tags))),
+        )
 
-    async def set(self, key: str, value: Any, options: CacheOptions = CacheOptions()) -> None:
+    async def set(
+        self, key: str, value: Any, options: CacheOptions = DEFAULT_CACHE_OPTIONS
+    ) -> None:
         """Atomically replace a value and its tag memberships."""
         await self._client.eval(_SET, 2, *self._set_args(key, value, options))
 
@@ -137,9 +162,17 @@ class RedisCache:
         except RedisError as error:
             self._log("get_many", error)
             return {}
-        return {key: self._decode(raw) for key, raw in zip(names, values, strict=True) if raw is not None}
+        return {
+            key: self._decode(raw)
+            for key, raw in zip(names, values, strict=True)
+            if raw is not None
+        }
 
-    async def set_many(self, entries: Iterable[tuple[str, Any]], options: CacheOptions = CacheOptions()) -> None:
+    async def set_many(
+        self,
+        entries: Iterable[tuple[str, Any]],
+        options: CacheOptions = DEFAULT_CACHE_OPTIONS,
+    ) -> None:
         """Apply a batch of entries in one Redis transaction."""
         async with self._client.pipeline() as transaction:
             for key, value in entries:
@@ -155,11 +188,15 @@ class RedisCache:
 
     async def invalidate_tag(self, tag: str) -> None:
         """Remove only entries that currently carry this tag."""
-        await self._client.eval(_INVALIDATE, 1, self._prefix + "_tag:" + tag, self._prefix, tag)
+        await self._client.eval(
+            _INVALIDATE, 1, self._prefix + "_tag:" + tag, self._prefix, tag
+        )
 
     async def clear(self) -> None:
         """Clear this provider's prefix while preserving the other Redis data."""
-        escaped = "".join("\\" + char if char in "*?[]\\" else char for char in self._prefix)
+        escaped = "".join(
+            "\\" + char if char in "*?[]\\" else char for char in self._prefix
+        )
         batch = []
         async for key in self._client.scan_iter(match=escaped + "*", count=200):
             batch.append(key)
@@ -177,8 +214,12 @@ class RedisCache:
         """Check Redis availability and propagate connection errors."""
         await self._client.ping()
 
-    async def get_or_set(self, key: str, factory: Callable[[], Awaitable[T]],
-                         options: CacheOptions = CacheOptions()) -> T:
+    async def get_or_set(
+        self,
+        key: str,
+        factory: Callable[[], Awaitable[T]],
+        options: CacheOptions = DEFAULT_CACHE_OPTIONS,
+    ) -> T:
         """Load a cache-aside value on a miss."""
         cached = await self.get_many([key])
         if key in cached:

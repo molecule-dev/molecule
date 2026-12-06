@@ -14,10 +14,13 @@ from molecule_api.database import Field, QueryResult, Values
 
 async def _configure(connection: asyncpg.Connection) -> None:
     # Resource identifiers use strings on the wire and the shared store accepts JSON values.
-    await connection.set_type_codec("uuid", schema="pg_catalog", encoder=str, decoder=str)
+    await connection.set_type_codec(
+        "uuid", schema="pg_catalog", encoder=str, decoder=str
+    )
     for type_name in ("json", "jsonb"):
-        await connection.set_type_codec(type_name, schema="pg_catalog", encoder=json.dumps,
-                                        decoder=json.loads)
+        await connection.set_type_codec(
+            type_name, schema="pg_catalog", encoder=json.dumps, decoder=json.loads
+        )
 
 
 class _PostgreSQLConnection(DriverConnection):
@@ -27,7 +30,10 @@ class _PostgreSQLConnection(DriverConnection):
     async def query(self, text: str, values: Values) -> QueryResult:
         statement = await self.driver.prepare(text)
         rows = [dict(row) for row in await statement.fetch(*values)]
-        fields = tuple(Field(attribute.name, attribute.type.oid) for attribute in statement.get_attributes())
+        fields = tuple(
+            Field(attribute.name, attribute.type.oid)
+            for attribute in statement.get_attributes()
+        )
         status = statement.get_statusmsg() or ""
         affected = re.fullmatch(r"(?:INSERT 0|UPDATE|DELETE|MERGE|COPY) (\d+)", status)
         return QueryResult(rows, int(affected[1]) if affected else None, fields)
@@ -47,8 +53,13 @@ class PostgreSQLPool(SqlPool):
 
     provider = "postgresql"
 
-    def __init__(self, dsn: str | None = None, *, max_size: int = 10,
-                 on_failure: FailureSink | None = None) -> None:
+    def __init__(
+        self,
+        dsn: str | None = None,
+        *,
+        max_size: int = 10,
+        on_failure: FailureSink | None = None,
+    ) -> None:
         super().__init__(on_failure)
         self._dsn = dsn
         self._max_size = max_size
@@ -59,8 +70,13 @@ class PostgreSQLPool(SqlPool):
         """Connect to PostgreSQL using explicit configuration or standard PG environment variables."""
         async with self._lock:
             if self._pool is None:
-                self._pool = await asyncpg.create_pool(self._dsn, min_size=1, max_size=self._max_size,
-                                                       init=_configure, statement_cache_size=0)
+                self._pool = await asyncpg.create_pool(
+                    self._dsn,
+                    min_size=1,
+                    max_size=self._max_size,
+                    init=_configure,
+                    statement_cache_size=0,
+                )
 
     async def close(self) -> None:
         """Close the pool after its leases finish."""

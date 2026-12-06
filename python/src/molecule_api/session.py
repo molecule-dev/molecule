@@ -36,6 +36,9 @@ class AuthOptions:
         return f"__Host-{base}" if self.secure else base
 
 
+DEFAULT_AUTH_OPTIONS = AuthOptions()
+
+
 @dataclass(frozen=True)
 class Session:
     """A verified user and the active device that owns the credential."""
@@ -63,7 +66,9 @@ def resource_id(value: object) -> str | None:
 class Sessions:
     """Resolve client sessions through the current device table state."""
 
-    def __init__(self, store: DataStore, tokens: TokenProvider, options: AuthOptions) -> None:
+    def __init__(
+        self, store: DataStore, tokens: TokenProvider, options: AuthOptions
+    ) -> None:
         self.store = store
         self.tokens = tokens
         self.options = options
@@ -81,7 +86,9 @@ class Sessions:
         """Resolve a header or an allowed cookie, and reject revoked sessions immediately."""
         match = _AUTH_HEADER.fullmatch(request.headers.get("authorization", "").strip())
         accepted = {"bearer", "token", self.options.scheme.lower()}
-        header_token = match[2].strip() if match and match[1].lower() in accepted else None
+        header_token = (
+            match[2].strip() if match and match[1].lower() in accepted else None
+        )
         token = header_token
         if token is None and self.options.cookies and self._allows_cookie(request):
             token = request.cookies.get(self.options.cookie_name("token"))
@@ -90,7 +97,11 @@ class Sessions:
         claims = self.tokens.verify(token)
         user_id = resource_id(claims.get("userId")) if claims else None
         device_id = resource_id(claims.get("deviceId")) if claims else None
-        if not user_id or not device_id or not await self.store.find_one("devices", id=device_id, userId=user_id):
+        if (
+            not user_id
+            or not device_id
+            or not await self.store.find_one("devices", id=device_id, userId=user_id)
+        ):
             raise unauthorized()
         return Session(user_id, device_id, header_token)
 
@@ -99,20 +110,40 @@ class Sessions:
             return True
         site = request.headers.get("sec-fetch-site", "").strip().lower()
         origin = request.headers.get("origin", "")
-        return site in {"", "none", "same-origin"} or bool(origin and origin in self.options.trusted_origins)
+        return site in {"", "none", "same-origin"} or bool(
+            origin and origin in self.options.trusted_origins
+        )
 
     def write(self, response: Response, token: str, session_id: str) -> None:
         """Return the authorization header and the configured browser credentials."""
         response.headers["Authorization"] = f"{self.options.scheme} {token}"
         if self.options.cookies:
-            for name, value, http_only in ((self.options.cookie_name("token"), token, True),
-                                          (self.options.cookie_name("sessionId"), session_id, True),
-                                          ("mol_auth", "1", False)):
-                response.set_cookie(name, value, max_age=self.options.lifetime, path="/", httponly=http_only,
-                                    secure=self.options.secure, samesite="lax")
+            for name, value, http_only in (
+                (self.options.cookie_name("token"), token, True),
+                (self.options.cookie_name("sessionId"), session_id, True),
+                ("mol_auth", "1", False),
+            ):
+                response.set_cookie(
+                    name,
+                    value,
+                    max_age=self.options.lifetime,
+                    path="/",
+                    httponly=http_only,
+                    secure=self.options.secure,
+                    samesite="lax",
+                )
 
     def clear(self, response: Response) -> None:
         """Clear the credential and presence cookies using matching attributes."""
-        for name, http_only in ((self.options.cookie_name("token"), True),
-                                (self.options.cookie_name("sessionId"), True), ("mol_auth", False)):
-            response.delete_cookie(name, path="/", secure=self.options.secure, httponly=http_only, samesite="lax")
+        for name, http_only in (
+            (self.options.cookie_name("token"), True),
+            (self.options.cookie_name("sessionId"), True),
+            ("mol_auth", False),
+        ):
+            response.delete_cookie(
+                name,
+                path="/",
+                secure=self.options.secure,
+                httponly=http_only,
+                samesite="lax",
+            )

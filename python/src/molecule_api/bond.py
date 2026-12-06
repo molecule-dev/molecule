@@ -20,7 +20,9 @@ class BondRegistry:
     @overload
     def bond(self, category: str, name: str, provider: object, /) -> None: ...
 
-    def bond(self, category: str, name_or_provider: object, provider: object = _MISSING, /) -> None:
+    def bond(
+        self, category: str, name_or_provider: object, provider: object = _MISSING, /
+    ) -> None:
         """Register a singleton or a named provider without coupling their lifetimes."""
         if provider is _MISSING:
             self._singletons[category] = name_or_provider
@@ -33,7 +35,9 @@ class BondRegistry:
         """Return the provider, if registered."""
         return self._providers(category, name).get(category if name is None else name)
 
-    def require(self, category: str, name: str | None = None, *, as_type: type[T] = object) -> T:
+    def require(
+        self, category: str, name: str | None = None, *, as_type: type[T] = object
+    ) -> T:
         """Retrieve a provider and check its optional runtime protocol."""
         providers = self._providers(category, name)
         key = category if name is None else name
@@ -41,7 +45,9 @@ class BondRegistry:
             raise LookupError(f"No provider bonded for {category!r} ({name!r})")
         provider = providers[key]
         if not isinstance(provider, as_type):
-            raise TypeError(f"Provider for {category!r} must implement {as_type.__name__}")
+            raise TypeError(
+                f"Provider for {category!r} must implement {as_type.__name__}"
+            )
         return cast(T, provider)
 
     def get_all(self, category: str) -> Mapping[str, object]:

@@ -7,9 +7,12 @@ from fastapi.testclient import TestClient
 
 from molecule_api.bond import BondRegistry
 from molecule_api.bonds.credentials import BcryptPassword, JwtSessionTokens
+from molecule_api.bonds.env_config import EnvConfig
+from molecule_api.bonds.memory_cache import MemoryCache
 from molecule_api.bonds.sqlite import SQLitePool
+from molecule_api.project import from_environment
 from molecule_api.server import DEVICE, USER, create_app
-from molecule_api.session import AuthOptions
+from molecule_api.session import DEFAULT_AUTH_OPTIONS, AuthOptions
 
 
 def test_registry_scopes_provider_names_and_applications():
@@ -33,7 +36,7 @@ def test_registry_scopes_provider_names_and_applications():
     assert not one.is_bonded("category")
 
 
-def app(options=AuthOptions()):
+def app(options=DEFAULT_AUTH_OPTIONS):
     key = secrets.token_hex(32)
     bonds = BondRegistry()
     bonds.bond("database", SQLitePool(":memory:"))
@@ -43,9 +46,16 @@ def app(options=AuthOptions()):
 
 
 def signup(client: TestClient, email: str = "demo@example.test"):
-    response = client.post("/api/users", json={"email": email, "username": email.split("@")[0],
-                                               "password": "valid-password", "twoFactorEnabled": True,
-                                               "planKey": "untrusted"})
+    response = client.post(
+        "/api/users",
+        json={
+            "email": email,
+            "username": email.split("@")[0],
+            "password": "valid-password",
+            "twoFactorEnabled": True,
+            "planKey": "untrusted",
+        },
+    )
     assert response.status_code == 201
     result = response.json()
     assert result["props"] == result["user"]
@@ -65,30 +75,56 @@ def test_cookie_restore_header_auth_device_revoke_and_health():
         assert len(created.headers.get_list("set-cookie")) == 3
         assert client.get("/api/users/me").json()["user"] == user
         assert "accessToken" not in client.get("/api/users/me").json()
-        assert client.get("/api/users/me", headers=bearer).json()["accessToken"] == token
-        response = client.post("/api/users/logout", headers={"sec-fetch-site": "same-site"})
+        assert (
+            client.get("/api/users/me", headers=bearer).json()["accessToken"] == token
+        )
+        response = client.post(
+            "/api/users/logout", headers={"sec-fetch-site": "same-site"}
+        )
         assert response.status_code == 401
         devices = client.get("/api/devices").json()
         device_id = devices[0]["id"]
         assert devices[0]["isCurrent"] is True
         updated = client.patch(f"/api/devices/{device_id}", json={"name": "New name"})
         assert updated.json()["props"]["name"] == "New name"
-        assert client.delete(f"/api/devices/{device_id}").json() == {"props": {"id": device_id}}
+        assert client.delete(f"/api/devices/{device_id}").json() == {
+            "props": {"id": device_id}
+        }
         assert client.get("/api/users/me", headers=bearer).status_code == 401
 
 
 def test_credentials_and_same_device_and_profile_reauthentication():
     with TestClient(app()) as client:
         signup(client)
-        assert client.post("/api/users/log-in", json={"email": "none@example.test", "password": "invalid"}).status_code == 403
-        assert client.post("/api/users/log-in", json={"email": " DE MO@example.test ", "password": "valid-password"}).status_code == 403
-        logged_in = client.post("/api/users/log-in", json={"email": " DEMO@example.test ", "password": "valid-password"})
+        assert (
+            client.post(
+                "/api/users/log-in",
+                json={"email": "none@example.test", "password": "invalid"},
+            ).status_code
+            == 403
+        )
+        assert (
+            client.post(
+                "/api/users/log-in",
+                json={"email": " DE MO@example.test ", "password": "valid-password"},
+            ).status_code
+            == 403
+        )
+        logged_in = client.post(
+            "/api/users/log-in",
+            json={"email": " DEMO@example.test ", "password": "valid-password"},
+        )
         assert logged_in.status_code == 200
         assert len(client.get("/api/devices").json()) == 1
-        attempted = client.patch("/api/users/me", json={"email": "changed@example.test"})
+        attempted = client.patch(
+            "/api/users/me", json={"email": "changed@example.test"}
+        )
         assert attempted.status_code == 400
         assert attempted.json()["errorKey"] == "user.error.currentPasswordRequired"
-        updated = client.patch("/api/users/me", json={"email": "changed@example.test", "currentPassword": "valid-password"})
+        updated = client.patch(
+            "/api/users/me",
+            json={"email": "changed@example.test", "currentPassword": "valid-password"},
+        )
         assert updated.json()["props"]["email"] == "changed@example.test"
         assert client.post("/api/users/logout").json() == {"success": True}
         assert client.get("/api/users/me").status_code == 401
@@ -99,10 +135,34 @@ def test_token_only_mount_and_other_devices_revoked_on_password_change():
         created = signup(client)
         assert "set-cookie" not in created.headers
         original = {"authorization": created.headers["authorization"]}
-        signed_in = client.post("/api/users/log-in", json={"username": "demo", "password": "valid-password", "deviceName": "Other"})
+        signed_in = client.post(
+            "/api/users/log-in",
+            json={
+                "username": "demo",
+                "password": "valid-password",
+                "deviceName": "Other",
+            },
+        )
         second = {"authorization": signed_in.headers["authorization"]}
-        assert client.patch("/api/users/me/password", headers=second, json={
-            "currentPassword": "valid-password", "newPassword": "new-password",
-        }).json() == {"success": True}
+        assert client.patch(
+            "/api/users/me/password",
+            headers=second,
+            json={
+                "currentPassword": "valid-password",
+                "newPassword": "new-password",
+            },
+        ).json() == {"success": True}
         assert client.get("/api/users/me", headers=original).status_code == 401
         assert client.get("/api/users/me", headers=second).status_code == 200
+
+
+def test_generated_projects_bond_optional_configuration_and_cache():
+    config = EnvConfig({"MOLECULE_TEST": "available"})
+    memory = MemoryCache()
+    app = from_environment(
+        SQLitePool(":memory:"), (), providers={"config": config, "cache": memory}
+    )
+    with TestClient(app) as client:
+        assert client.get("/health/ready").status_code == 200
+        assert app.state.bonds.require("config") is config
+        assert app.state.bonds.require("cache") is memory

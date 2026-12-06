@@ -29,7 +29,9 @@ class DriverConnection(ABC):
 class Lease:
     """Guard a connection against use after release or from another task."""
 
-    def __init__(self, driver: DriverConnection, failure: Callable[[str, Exception], None]) -> None:
+    def __init__(
+        self, driver: DriverConnection, failure: Callable[[str, Exception], None]
+    ) -> None:
         self.driver = driver
         self.failure = failure
         self.owner = current_task()
@@ -38,7 +40,9 @@ class Lease:
     def require_active(self) -> None:
         """Ensure the caller still owns this connection."""
         if not self.active or self.owner is not current_task():
-            raise RuntimeError("The database connection lease is no longer available to this task")
+            raise RuntimeError(
+                "The database connection lease is no longer available to this task"
+            )
 
     async def query(self, text: str, values: Values = ()) -> QueryResult:
         """Run a parameterized query on the leased connection."""
@@ -57,7 +61,9 @@ class SqlPool(ABC):
 
     def __init__(self, failure_sink: FailureSink | None) -> None:
         self._failure_sink = failure_sink
-        self._transaction: ContextVar[Lease | None] = ContextVar("transaction", default=None)
+        self._transaction: ContextVar[Lease | None] = ContextVar(
+            "transaction", default=None
+        )
 
     @abstractmethod
     def _acquire(self) -> AbstractAsyncContextManager[DriverConnection]: ...
@@ -89,12 +95,13 @@ class SqlPool(ABC):
             async with self._transaction_scope(active.driver) as nested:
                 yield nested
             return
-        async with self._acquire() as driver:
-            async with self._transaction_scope(driver) as lease:
-                yield lease
+        async with self._acquire() as driver, self._transaction_scope(driver) as lease:
+            yield lease
 
     @asynccontextmanager
-    async def _transaction_scope(self, driver: DriverConnection) -> AsyncIterator[Lease]:
+    async def _transaction_scope(
+        self, driver: DriverConnection
+    ) -> AsyncIterator[Lease]:
         lease = Lease(driver, self._record_failure)
         token = self._transaction.set(lease)
         try:
@@ -115,11 +122,19 @@ class SqlPool(ABC):
     def _record_failure(self, operation: str, error: Exception) -> None:
         if self._failure_sink is None:
             return
-        event = {"provider": self.provider, "operation": operation, "error": type(error).__name__}
-        code = getattr(error, "sqlstate", None) or getattr(error, "sqlite_errorname", None)
+        event = {
+            "provider": self.provider,
+            "operation": operation,
+            "error": type(error).__name__,
+        }
+        code = getattr(error, "sqlstate", None) or getattr(
+            error, "sqlite_errorname", None
+        )
         if code:
             event["code"] = code
         try:
             self._failure_sink(event)
-        except Exception as sink_error:
-            logger.warning("Database failure observer raised %s", type(sink_error).__name__)
+        except Exception as sink_error:  # noqa: BLE001 - observer errors must preserve the driver failure
+            logger.warning(
+                "Database failure observer raised %s", type(sink_error).__name__
+            )

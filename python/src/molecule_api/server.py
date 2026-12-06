@@ -2,9 +2,10 @@
 
 import logging
 from collections.abc import Callable, Iterable
-from contextlib import asynccontextmanager
+from contextlib import AsyncExitStack, asynccontextmanager
 from datetime import UTC, datetime
 from importlib.resources import files
+from inspect import isawaitable
 
 from fastapi import FastAPI, Request, Response
 from fastapi.exceptions import RequestValidationError
@@ -16,15 +17,21 @@ from molecule_api.http import ApiError, json_response
 from molecule_api.resources.devices import DeviceRoutes
 from molecule_api.resources.users import UserRoutes
 from molecule_api.security import PasswordProvider, TokenProvider
-from molecule_api.session import AuthOptions, Sessions
+from molecule_api.session import DEFAULT_AUTH_OPTIONS, AuthOptions, Sessions
 
 logger = logging.getLogger(__name__)
 USER = "@molecule/api-resource-user"
 DEVICE = "@molecule/api-resource-device"
 
 
-def create_app(bonds: BondRegistry, resources: Iterable[str] = (), *, auth: AuthOptions = AuthOptions(),
-               migrate: bool = True) -> FastAPI:
+def create_app(
+    bonds: BondRegistry,
+    resources: Iterable[str] = (),
+    *,
+    auth: AuthOptions = DEFAULT_AUTH_OPTIONS,
+    migrate: bool = True,
+    close_providers: Iterable[object] = (),
+) -> FastAPI:
     """Mount selected resources, manage the database lifecycle and provide health routes."""
     database = bonds.require("database", as_type=Database)
     store = DataStore(database)
@@ -41,14 +48,21 @@ def create_app(bonds: BondRegistry, resources: Iterable[str] = (), *, auth: Auth
 
     @asynccontextmanager
     async def lifespan(_: FastAPI):
-        await database.open()
-        try:
+        async with AsyncExitStack() as stack:
+            for provider in close_providers:
+                if callable(close := getattr(provider, "close", None)):
+                    stack.push_async_callback(close_bond, close)
+            await database.open()
+            stack.push_async_callback(database.close)
             if migrate and schemas:
                 root = files("molecule_api").joinpath("schemas")
-                await database.migrate([root.joinpath(name).read_text(encoding="utf-8") for name in schemas])
+                await database.migrate(
+                    [
+                        root.joinpath(name).read_text(encoding="utf-8")
+                        for name in schemas
+                    ]
+                )
             yield
-        finally:
-            await database.close()
 
     app = FastAPI(title="Molecule API", lifespan=lifespan)
     app.state.bonds = bonds
@@ -58,22 +72,32 @@ def create_app(bonds: BondRegistry, resources: Iterable[str] = (), *, auth: Auth
     async def keep_errors_private(request: Request, call_next: Callable) -> Response:
         try:
             response = await call_next(request)
-        except Exception as error:
+        except Exception as error:  # noqa: BLE001 - sanitize every unhandled resource exception
             logger.error("Unhandled API error (%s)", type(error).__name__)
-            response = ApiError(500, "resource.error.internal", "Internal server error.").response()
+            response = ApiError(
+                500, "resource.error.internal", "Internal server error."
+            ).response()
         response.headers["X-Content-Type-Options"] = "nosniff"
         return response
 
     if auth.trusted_origins:
-        app.add_middleware(CORSMiddleware, allow_origins=list(auth.trusted_origins), allow_credentials=True,
-                           allow_methods=["*"], allow_headers=["*"], expose_headers=["Authorization"])
+        app.add_middleware(
+            CORSMiddleware,
+            allow_origins=list(auth.trusted_origins),
+            allow_credentials=True,
+            allow_methods=["*"],
+            allow_headers=["*"],
+            expose_headers=["Authorization"],
+        )
 
     @app.exception_handler(ApiError)
     async def resource_error(_request: Request, error: ApiError) -> Response:
         return error.response()
 
     @app.exception_handler(RequestValidationError)
-    async def invalid_request(_request: Request, _error: RequestValidationError) -> Response:
+    async def invalid_request(
+        _request: Request, _error: RequestValidationError
+    ) -> Response:
         return ApiError(400, "resource.error.badRequest", "Invalid request.").response()
 
     @app.get("/health")
@@ -88,7 +112,7 @@ def create_app(bonds: BondRegistry, resources: Iterable[str] = (), *, auth: Auth
     async def ready() -> Response:
         try:
             await database.query("SELECT 1")
-        except Exception as error:
+        except Exception as error:  # noqa: BLE001 - any failed driver round trip means unavailable
             logger.warning("Database readiness check failed (%s)", type(error).__name__)
             return json_response({"status": "unavailable"}, 503)
         return json_response({"status": "ok"})
@@ -97,7 +121,16 @@ def create_app(bonds: BondRegistry, resources: Iterable[str] = (), *, auth: Auth
         sessions = Sessions(store, bonds.require("jwt", as_type=TokenProvider), auth)
         if USER in selected:
             passwords = bonds.require("password", as_type=PasswordProvider)
-            app.include_router(UserRoutes(store, sessions, passwords).router(), prefix="/api")
+            app.include_router(
+                UserRoutes(store, sessions, passwords).router(), prefix="/api"
+            )
         if DEVICE in selected:
             app.include_router(DeviceRoutes(store, sessions).router(), prefix="/api")
     return app
+
+
+async def close_bond(close: Callable) -> None:
+    """Close providers with either synchronous or asynchronous cleanup methods."""
+    result = close()
+    if isawaitable(result):
+        await result

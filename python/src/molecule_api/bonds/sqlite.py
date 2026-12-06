@@ -29,7 +29,7 @@ def rewrite_sql_code(sql: str, rewrite: Callable[[str], str]) -> str:
     parts = []
     start = 0
     for protected in _PROTECTED.finditer(sql):
-        parts.extend((rewrite(sql[start:protected.start()]), protected[0]))
+        parts.extend((rewrite(sql[start : protected.start()]), protected[0]))
         start = protected.end()
     parts.append(rewrite(sql[start:]))
     return "".join(parts)
@@ -55,18 +55,31 @@ def convert_placeholders(sql: str, values: Values) -> tuple[str, tuple]:
     if has_question:
         raise ValueError("Use either $N or ? placeholders in one statement")
     if min(positions) < 1 or max(positions) != len(values):
-        raise ValueError("Numbered SQL placeholders do not match the supplied parameters")
+        raise ValueError(
+            "Numbered SQL placeholders do not match the supplied parameters"
+        )
     return converted, tuple(values[position - 1] for position in positions)
 
 
 def translate_ddl(sql: str) -> str:
     """Translate the PostgreSQL DDL used by the initial resource migrations."""
+
     def rewrite(span: str) -> str:
-        span = re.sub(r"\bDEFAULT\s+current_timestamp\b|\bnow\(\)",
-                      lambda match: ("DEFAULT " if match[0].lower().startswith("default") else "")
-                      + "(strftime('%Y-%m-%dT%H:%M:%fZ','now'))", span, flags=re.IGNORECASE)
-        span = re.sub(r"\bDEFAULT\s+gen_random_uuid\(\)", "DEFAULT (molecule_uuid())", span,
-                      flags=re.IGNORECASE)
+        span = re.sub(
+            r"\bDEFAULT\s+current_timestamp\b|\bnow\(\)",
+            lambda match: (
+                ("DEFAULT " if match[0].lower().startswith("default") else "")
+                + "(strftime('%Y-%m-%dT%H:%M:%fZ','now'))"
+            ),
+            span,
+            flags=re.IGNORECASE,
+        )
+        span = re.sub(
+            r"\bDEFAULT\s+gen_random_uuid\(\)",
+            "DEFAULT (molecule_uuid())",
+            span,
+            flags=re.IGNORECASE,
+        )
         return re.sub(r"::[a-zA-Z_][\w]*(?:\[\])?", "", span)
 
     return rewrite_sql_code(sql, rewrite)
@@ -87,7 +100,11 @@ class _SQLiteConnection(DriverConnection):
     async def query(self, text: str, values: Values) -> QueryResult:
         text, bound = convert_placeholders(text, values)
         async with self.driver.execute(text, tuple(map(_value, bound))) as cursor:
-            rows = [dict(row) for row in await cursor.fetchall()] if cursor.description else []
+            rows = (
+                [dict(row) for row in await cursor.fetchall()]
+                if cursor.description
+                else []
+            )
             fields = tuple(Field(column[0]) for column in cursor.description or ())
             row_count = cursor.rowcount if cursor.rowcount >= 0 else None
             return QueryResult(rows, row_count, fields)
@@ -103,7 +120,9 @@ class _SQLiteConnection(DriverConnection):
         await self._execute(f"SAVEPOINT {savepoint}" if nested else "BEGIN IMMEDIATE")
         try:
             yield
-            await self._execute(f"RELEASE SAVEPOINT {savepoint}" if nested else "COMMIT")
+            await self._execute(
+                f"RELEASE SAVEPOINT {savepoint}" if nested else "COMMIT"
+            )
         except BaseException:
             if self.driver.in_transaction:
                 if nested:
@@ -131,7 +150,9 @@ class SQLitePool(SqlPool):
 
     provider = "sqlite"
 
-    def __init__(self, path: str = "./data/app.db", *, on_failure: FailureSink | None = None) -> None:
+    def __init__(
+        self, path: str = "./data/app.db", *, on_failure: FailureSink | None = None
+    ) -> None:
         super().__init__(on_failure)
         self.path = path
         self._lock = asyncio.Lock()

@@ -37,8 +37,12 @@ def _boundaries(request: Request, direction: str) -> dict:
             try:
                 bound = datetime.fromisoformat(value)
             except ValueError:
-                raise ApiError(400, "device.error.badRequest", "Invalid pagination cursor.") from None
-            result[field] = bound.astimezone(UTC) if bound.tzinfo else bound.replace(tzinfo=UTC)
+                raise ApiError(
+                    400, "device.error.badRequest", "Invalid pagination cursor."
+                ) from None
+            result[field] = (
+                bound.astimezone(UTC) if bound.tzinfo else bound.replace(tzinfo=UTC)
+            )
     return result
 
 
@@ -61,15 +65,25 @@ class DeviceRoutes:
     async def list(self, request: Request) -> Response:
         """Return the authenticated user's devices with the current one first."""
         session = await self.sessions.authenticate(request)
-        order = "createdAt" if request.query_params.get("orderBy") == "createdAt" else "updatedAt"
+        order = (
+            "createdAt"
+            if request.query_params.get("orderBy") == "createdAt"
+            else "updatedAt"
+        )
         raw_limit = request.query_params.get("limit", "100")
         try:
             limit = min(500, max(1, int(raw_limit) or 100))
         except ValueError:
             limit = 100
-        rows = await self.store.find_many("devices", userId=session.user_id, order_by=order, limit=limit,
-                                          descending=request.query_params.get("orderDirection") != "asc",
-                                          before=_boundaries(request, "before"), after=_boundaries(request, "after"))
+        rows = await self.store.find_many(
+            "devices",
+            userId=session.user_id,
+            order_by=order,
+            limit=limit,
+            descending=request.query_params.get("orderDirection") != "asc",
+            before=_boundaries(request, "before"),
+            after=_boundaries(request, "after"),
+        )
         devices = [_wire(row) for row in rows]
         for index, device in enumerate(devices):
             if device["id"] == session.device_id:
@@ -81,7 +95,11 @@ class DeviceRoutes:
     async def _owned(self, request: Request, id: str) -> tuple[Session, Row]:
         session = await self.sessions.authenticate(request)
         normalized = resource_id(id)
-        device = await self.store.find_one("devices", id=normalized, userId=session.user_id) if normalized else None
+        device = (
+            await self.store.find_one("devices", id=normalized, userId=session.user_id)
+            if normalized
+            else None
+        )
         if device is None:
             raise unauthorized()
         return session, device
@@ -94,8 +112,12 @@ class DeviceRoutes:
     async def update(self, request: Request, id: str, body: DeviceUpdate) -> Response:
         """Update the device's allowed fields."""
         session, device = await self._owned(request, id)
-        props = await self.store.update("devices", {**body.model_dump(exclude_unset=True), "updatedAt": datetime.now(UTC)},
-                                        id=device["id"], userId=session.user_id)
+        props = await self.store.update(
+            "devices",
+            {**body.model_dump(exclude_unset=True), "updatedAt": datetime.now(UTC)},
+            id=device["id"],
+            userId=session.user_id,
+        )
         if props is None:
             raise ApiError(404, "device.error.notFound", "Device not found.")
         return json_response({"props": _wire(props)})
@@ -103,7 +125,9 @@ class DeviceRoutes:
     async def delete(self, request: Request, id: str) -> Response:
         """Revoke a device and invalidate every token associated with it."""
         session, device = await self._owned(request, id)
-        if not await self.store.delete("devices", id=device["id"], userId=session.user_id):
+        if not await self.store.delete(
+            "devices", id=device["id"], userId=session.user_id
+        ):
             raise ApiError(404, "device.error.notFound", "Device not found.")
         response = json_response({"props": {"id": device["id"]}})
         if device["id"] == session.device_id:
