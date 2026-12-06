@@ -3875,6 +3875,11 @@
           "path": "python/tests/test_body_parser.py",
           "case": "registry lookup and default and custom JSON parser factories on ASGI routes",
           "mode": "contract"
+        },
+        {
+          "path": "python/tests/test_uploads.py",
+          "case": "bond-backed route multipart parsing and rejected-upload cleanup",
+          "mode": "contract"
         }
       ],
       "implementation": [
@@ -3897,10 +3902,16 @@
           "path": "python/tests/test_body_parser.py",
           "case": "JSON and form normalization, raw bytes, request body replay, compression, size limits and multipart pass-through",
           "mode": "contract"
+        },
+        {
+          "path": "python/tests/test_uploads.py",
+          "case": "multipart route limits, permitted fields and media types, required files, upload ownership and safe downloads",
+          "mode": "contract"
         }
       ],
       "implementation": [
-        "python/src/molecule_api/bonds/asgi_body_parser.py"
+        "python/src/molecule_api/bonds/asgi_body_parser.py",
+        "python/src/molecule_api/bonds/multipart_uploads.py"
       ]
     },
     "@molecule/api-middleware-cookie-parser": {
@@ -6390,7 +6401,17 @@
         "@molecule/api-i18n",
         "@molecule/api-middleware-body-parser"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_uploads.py",
+          "case": "registry resolution, multipart dependencies, declared media policy, failure cleanup and download response headers",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/uploads.py"
+      ]
     },
     "@molecule/api-uploads-encrypted": {
       "group": "bonds",
@@ -6412,7 +6433,17 @@
         "@molecule/api-i18n",
         "@molecule/api-uploads"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_uploads.py",
+          "case": "stream writes, opaque IDs, atomic publication, retrieval, asynchronous abort and deletion",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/filesystem_uploads.py"
+      ]
     },
     "@molecule/api-uploads-mirror": {
       "group": "bonds",

@@ -8,12 +8,18 @@ from email.message import Message
 from fnmatch import fnmatchcase
 from urllib.parse import parse_qsl
 
+from fastapi import Request
 from starlette.datastructures import Headers
 from starlette.types import ASGIApp, Receive, Scope, Send
 from starlette.types import Message as AsgiMessage
 
 from molecule_api.body_parser import JsonParserOptions, MiddlewareFactory
+from molecule_api.bonds.multipart_uploads import (
+    UploadLifecycleMiddleware,
+    receive_multipart,
+)
 from molecule_api.http import ApiError
+from molecule_api.uploads import ReceiveUploadsOptions, UploadedFile, UploadProvider
 
 _FORM_TYPE = "application/x-www-form-urlencoded"
 _FORM_LIMIT = 2 * 1024 * 1024
@@ -224,7 +230,15 @@ class AsgiBodyParser:
 
     def wrap(self, app: ASGIApp) -> ASGIApp:
         """Parse JSON up to 2 MiB and bounded URL-encoded forms by default."""
-        return _ParserMiddleware(app, JsonParserOptions(limit="2mb"), forms=True)
+        return _ParserMiddleware(
+            UploadLifecycleMiddleware(app), JsonParserOptions(limit="2mb"), forms=True
+        )
+
+    async def receive(
+        self, request: Request, options: ReceiveUploadsOptions, storage: UploadProvider
+    ) -> list[UploadedFile]:
+        """Store a multipart form for a route that explicitly receives files."""
+        return await receive_multipart(request, options, storage)
 
     def create_json_parser(
         self, options: JsonParserOptions | None = None

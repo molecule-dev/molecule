@@ -1,0 +1,191 @@
+"""Local file uploads with atomic publication and UUID-addressed reads."""
+
+import asyncio
+import errno
+import logging
+import os
+import re
+import stat
+import tempfile
+from collections.abc import AsyncIterable, AsyncIterator, Callable
+from contextlib import suppress
+from pathlib import Path
+from uuid import uuid4
+
+from molecule_api.uploads import (
+    FileInfo,
+    UploadAbortedError,
+    UploadedFile,
+    blocked_type_refusal,
+)
+
+_ID = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}")
+_MISSING = {errno.ENOENT, errno.ENOTDIR, errno.ENAMETOOLONG, errno.ELOOP}
+logger = logging.getLogger(__name__)
+
+
+async def _disk[T](call: Callable[[], T]) -> T:
+    task = asyncio.create_task(asyncio.to_thread(call))
+    try:
+        return await asyncio.shield(task)
+    except asyncio.CancelledError:
+        await task
+        raise
+
+
+class FilesystemUploads:
+    """Store uploaded bytes in a configured directory under generated identifiers."""
+
+    def __init__(self, directory: str | Path = "uploads") -> None:
+        self.directory = Path(directory).resolve()
+        self._pending: dict[str, asyncio.Task] = {}
+
+    @classmethod
+    def from_environment(cls) -> "FilesystemUploads":
+        """Read the production or local storage directory from FILE_UPLOAD_PATH."""
+        return cls(os.getenv("FILE_UPLOAD_PATH") or "uploads")
+
+    def _ensure_directory(self) -> None:
+        try:
+            self.directory.mkdir(mode=0o700, parents=True)
+        except FileExistsError:
+            if not self.directory.is_dir():
+                raise
+        else:
+            try:
+                (self.directory / ".gitignore").write_text("*\n", encoding="utf-8")
+            except OSError:
+                logger.warning(
+                    "Could not exclude the created upload directory from Git"
+                )
+
+    def upload(
+        self, fieldname: str, stream: AsyncIterable[bytes], info: FileInfo
+    ) -> UploadedFile:
+        """Start a file write and return its metadata and completion handle."""
+        if refusal := blocked_type_refusal(info):
+            raise refusal
+        loop = asyncio.get_running_loop()
+        file = UploadedFile(
+            str(uuid4()),
+            fieldname,
+            (info.filename or "")[:1023],
+            info.encoding[:1023],
+            info.mime_type[:255],
+            completion=loop.create_future(),
+        )
+        task = loop.create_task(self._store(file, stream))
+        self._pending[file.id] = task
+        task.add_done_callback(lambda _: self._pending.pop(file.id, None))
+        return file
+
+    async def _store(self, file: UploadedFile, stream: AsyncIterable[bytes]) -> None:
+        def publish() -> None:
+            temporary.replace(final)
+
+        temporary = self.directory / f".{file.id}.incomplete"
+        final = self.directory / file.id
+        completion = file.completion
+        assert completion is not None
+        try:
+            self._ensure_directory()
+            fd = os.open(temporary, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+            with os.fdopen(fd, "wb", buffering=0) as writer:
+                async for chunk in stream:
+
+                    def write_all(data=chunk) -> None:
+                        buffer = memoryview(data)
+                        while buffer:
+                            written = writer.write(buffer)
+                            if not written:
+                                raise OSError("Could not write an upload chunk")
+                            buffer = buffer[written:]
+
+                    await _disk(write_all)
+                    file.size += len(chunk)
+            await _disk(publish)
+        except asyncio.CancelledError:
+            self._remove_partial(final)
+            if not completion.done():
+                completion.set_exception(UploadAbortedError())
+        except Exception as error:  # noqa: BLE001 - propagate storage and stream errors through the upload handle
+            if not completion.done():
+                completion.set_exception(error)
+        else:
+            file.uploaded = True
+            if not completion.done():
+                completion.set_result(None)
+        finally:
+            self._remove_partial(temporary)
+
+    @staticmethod
+    def _remove_partial(path: Path) -> None:
+        try:
+            path.unlink(missing_ok=True)
+        except OSError:
+            logger.warning("Could not remove a staged upload")
+
+    async def abort_upload(self, file: UploadedFile) -> None:
+        """Abort an in-progress write and remove any data it staged."""
+        task = self._pending.get(file.id)
+        if task is None or task.done():
+            return
+        task.cancel()
+        with suppress(asyncio.CancelledError):
+            await task
+        if file.completion is not None and not file.completion.done():
+            file.completion.set_exception(UploadAbortedError())
+
+    async def delete_file(self, id: str) -> None:
+        """Remove an existing regular file with the provider's identifier format."""
+        if not _ID.fullmatch(id):
+            return
+        path = self.directory / id
+
+        def remove() -> None:
+            try:
+                if stat.S_ISREG(path.lstat().st_mode):
+                    path.unlink()
+            except OSError as error:
+                if error.errno not in _MISSING:
+                    raise
+
+        await asyncio.to_thread(remove)
+
+    async def get_file(self, id: str) -> AsyncIterator[bytes] | None:
+        """Return a regular file stream, ignoring absent and nonfile entries."""
+        if not _ID.fullmatch(id):
+            return None
+        path = self.directory / id
+        try:
+            if not stat.S_ISREG((await asyncio.to_thread(path.lstat)).st_mode):
+                return None
+        except OSError as error:
+            if error.errno in _MISSING:
+                return None
+            raise
+
+        async def chunks() -> AsyncIterator[bytes]:
+            try:
+                descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+            except OSError as error:
+                if error.errno in _MISSING:
+                    return
+                raise
+            with os.fdopen(descriptor, "rb") as stream:
+                if not stat.S_ISREG(os.fstat(descriptor).st_mode):
+                    return
+                while chunk := await _disk(lambda: stream.read(64 * 1024)):
+                    yield chunk
+
+        return chunks()
+
+    async def ping(self) -> None:
+        """Verify that the upload directory allows a temporary write."""
+
+        def verify() -> None:
+            self._ensure_directory()
+            with tempfile.TemporaryFile(dir=self.directory):
+                pass
+
+        await asyncio.to_thread(verify)

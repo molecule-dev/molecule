@@ -17,3 +17,5 @@ Run `node scripts/sync-locales.mjs --check` to compare every bundled locale dict
 The [mlcl draft](https://github.com/molecule-dev/mlcl/pull/1) exercises the installed Python runtime against the unchanged published Molecule auth client. Its verification covers `mlcl create`, `add --inject`, `swap`, and `check` on SQLite and live PostgreSQL.
 
 Comment routes require an authenticated author by default. Set `MOLECULE_ALLOW_GUEST_COMMENTS=1` to accept a guest display name on comment creation. When Article is selected, its policy allows reactions and comments on published articles and limits draft attachments to the article author. The rate-limit bond applies separate budgets to comment creation and editing or deletion.
+
+Select the body parser and filesystem upload bonds to receive multipart files in a custom route. Use `receive_uploads` as a FastAPI dependency and `send_upload` for download responses. Filesystem uploads use `FILE_UPLOAD_PATH` when configured and store files by their generated IDs.
