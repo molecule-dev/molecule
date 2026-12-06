@@ -5,3 +5,7 @@ The Python runtime composes ASGI applications from the same package IDs and reso
 Run the contract suite with `uv run --locked --extra postgresql pytest` from this directory. Set `MOLECULE_TEST_POSTGRESQL_URL` to a disposable database to exercise PostgreSQL. SQLite tests use temporary databases.
 
 Run `python3 scripts/parity.py --check` from this directory to verify that the generated scorecard, package inventory, and bundled resource DDL match the source checkout. Run it without `--check` after updating the evidence or source inventory.
+
+Run `node scripts/sync-locales.mjs --check` to compare every bundled locale dictionary with its public TypeScript export. The `molecule_api.locales` module reads these bundles by Molecule capability ID and language tag.
+
+The [mlcl draft](https://github.com/molecule-dev/mlcl/pull/1) exercises the installed Python runtime against the unchanged published Molecule auth client. Its verification covers `mlcl create`, `add --inject`, `swap`, and `check` on SQLite and live PostgreSQL.

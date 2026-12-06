@@ -2569,7 +2569,23 @@
       "dependencies": [
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/scripts/sync-locales.mjs",
+          "case": "public TypeScript exports match the generated catalog",
+          "mode": "contract"
+        },
+        {
+          "path": "python/tests/test_locales.py",
+          "case": "locale dictionaries and exported aliases loaded through the Python distribution",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/locales.py",
+        "python/src/molecule_api/locale_catalogs/ai.json"
+      ]
     },
     "@molecule/api-locales-ai-anthropic": {
       "group": "locales",
@@ -2578,7 +2594,23 @@
       "dependencies": [
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/scripts/sync-locales.mjs",
+          "case": "public TypeScript exports match the generated catalog",
+          "mode": "contract"
+        },
+        {
+          "path": "python/tests/test_locales.py",
+          "case": "locale dictionaries and exported aliases loaded through the Python distribution",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/locales.py",
+        "python/src/molecule_api/locale_catalogs/ai-anthropic.json"
+      ]
     },
     "@molecule/api-locales-ai-conversation": {
       "group": "locales",
@@ -2587,7 +2619,23 @@
       "dependencies": [
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/scripts/sync-locales.mjs",
+          "case": "public TypeScript exports match the generated catalog",
+          "mode": "contract"
+        },
+        {
+          "path": "python/tests/test_locales.py",
+          "case": "locale dictionaries and exported aliases loaded through the Python distribution",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/locales.py",
+        "python/src/molecule_api/locale_catalogs/ai-conversation.json"
+      ]
     },
     "@molecule/api-locales-analytics": {
       "group": "locales",
@@ -2596,7 +2644,23 @@
       "dependencies": [
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/scripts/sync-locales.mjs",
+          "case": "public TypeScript exports match the generated catalog",
+          "mode": "contract"
+        },
+        {
+          "path": "python/tests/test_locales.py",
+          "case": "locale dictionaries and exported aliases loaded through the Python distribution",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/locales.py",
+        "python/src/molecule_api/locale_catalogs/analytics.json"
+      ]
     },
     "@molecule/api-locales-body-parser": {
       "group": "locales",
@@ -2605,7 +2669,23 @@
       "dependencies": [
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/scripts/sync-locales.mjs",
+          "case": "public TypeScript exports match the generated catalog",
+          "mode": "contract"
+        },
+        {
+          "path": "python/tests/test_locales.py",
+          "case": "locale dictionaries and exported aliases loaded through the Python distribution",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/locales.py",
+        "python/src/molecule_api/locale_catalogs/body-parser.json"
+      ]
     },
     "@molecule/api-locales-cache": {
       "group": "locales",
@@ -2614,7 +2694,23 @@
       "dependencies": [
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/scripts/sync-locales.mjs",
+          "case": "public TypeScript exports match the generated catalog",
+          "mode": "contract"
+        },
+        {
+          "path": "python/tests/test_locales.py",
+          "case": "locale dictionaries and exported aliases loaded through the Python distribution",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/locales.py",
+        "python/src/molecule_api/locale_catalogs/cache.json"
+      ]
     },
     "@molecule/api-locales-code-sandbox": {
       "group": "locales",
@@ -2623,7 +2719,23 @@
       "dependencies": [
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/scripts/sync-locales.mjs",
+          "case": "public TypeScript exports match the generated catalog",
+          "mode": "contract"
+        },
+        {
+          "path": "python/tests/test_locales.py",
+          "case": "locale dictionaries and exported aliases loaded through the Python distribution",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/locales.py",
+        "python/src/molecule_api/locale_catalogs/code-sandbox.json"
+      ]
     },
     "@molecule/api-locales-code-sandbox-docker": {
       "group": "locales",
@@ -2632,7 +2744,23 @@
       "dependencies": [
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/scripts/sync-locales.mjs",
+          "case": "public TypeScript exports match the generated catalog",
+          "mode": "contract"
+        },
+        {
+          "path": "python/tests/test_locales.py",
+          "case": "locale dictionaries and exported aliases loaded through the Python distribution",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/locales.py",
+        "python/src/molecule_api/locale_catalogs/code-sandbox-docker.json"
+      ]
     },
     "@molecule/api-locales-config": {
       "group": "locales",
@@ -2641,7 +2769,23 @@
       "dependencies": [
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/scripts/sync-locales.mjs",
+          "case": "public TypeScript exports match the generated catalog",
+          "mode": "contract"
+        },
+        {
+          "path": "python/tests/test_locales.py",
+          "case": "locale dictionaries and exported aliases loaded through the Python distribution",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/locales.py",
+        "python/src/molecule_api/locale_catalogs/config.json"
+      ]
     },
     "@molecule/api-locales-database": {
       "group": "locales",
@@ -2650,7 +2794,23 @@
       "dependencies": [
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/scripts/sync-locales.mjs",
+          "case": "public TypeScript exports match the generated catalog",
+          "mode": "contract"
+        },
+        {
+          "path": "python/tests/test_locales.py",
+          "case": "locale dictionaries and exported aliases loaded through the Python distribution",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/locales.py",
+        "python/src/molecule_api/locale_catalogs/database.json"
+      ]
     },
     "@molecule/api-locales-device": {
       "group": "locales",
@@ -2659,7 +2819,23 @@
       "dependencies": [
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/scripts/sync-locales.mjs",
+          "case": "public TypeScript exports match the generated catalog",
+          "mode": "contract"
+        },
+        {
+          "path": "python/tests/test_locales.py",
+          "case": "locale dictionaries and exported aliases loaded through the Python distribution",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/locales.py",
+        "python/src/molecule_api/locale_catalogs/device.json"
+      ]
     },
     "@molecule/api-locales-emails": {
       "group": "locales",
@@ -2668,7 +2844,23 @@
       "dependencies": [
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/scripts/sync-locales.mjs",
+          "case": "public TypeScript exports match the generated catalog",
+          "mode": "contract"
+        },
+        {
+          "path": "python/tests/test_locales.py",
+          "case": "locale dictionaries and exported aliases loaded through the Python distribution",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/locales.py",
+        "python/src/molecule_api/locale_catalogs/emails.json"
+      ]
     },
     "@molecule/api-locales-monitoring": {
       "group": "locales",
@@ -2677,7 +2869,23 @@
       "dependencies": [
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/scripts/sync-locales.mjs",
+          "case": "public TypeScript exports match the generated catalog",
+          "mode": "contract"
+        },
+        {
+          "path": "python/tests/test_locales.py",
+          "case": "locale dictionaries and exported aliases loaded through the Python distribution",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/locales.py",
+        "python/src/molecule_api/locale_catalogs/monitoring.json"
+      ]
     },
     "@molecule/api-locales-notifications": {
       "group": "locales",
@@ -2686,7 +2894,23 @@
       "dependencies": [
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/scripts/sync-locales.mjs",
+          "case": "public TypeScript exports match the generated catalog",
+          "mode": "contract"
+        },
+        {
+          "path": "python/tests/test_locales.py",
+          "case": "locale dictionaries and exported aliases loaded through the Python distribution",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/locales.py",
+        "python/src/molecule_api/locale_catalogs/notifications.json"
+      ]
     },
     "@molecule/api-locales-payment": {
       "group": "locales",
@@ -2695,7 +2919,23 @@
       "dependencies": [
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/scripts/sync-locales.mjs",
+          "case": "public TypeScript exports match the generated catalog",
+          "mode": "contract"
+        },
+        {
+          "path": "python/tests/test_locales.py",
+          "case": "locale dictionaries and exported aliases loaded through the Python distribution",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/locales.py",
+        "python/src/molecule_api/locale_catalogs/payment.json"
+      ]
     },
     "@molecule/api-locales-payments-google": {
       "group": "locales",
@@ -2704,7 +2944,23 @@
       "dependencies": [
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/scripts/sync-locales.mjs",
+          "case": "public TypeScript exports match the generated catalog",
+          "mode": "contract"
+        },
+        {
+          "path": "python/tests/test_locales.py",
+          "case": "locale dictionaries and exported aliases loaded through the Python distribution",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/locales.py",
+        "python/src/molecule_api/locale_catalogs/payments-google.json"
+      ]
     },
     "@molecule/api-locales-payments-stripe": {
       "group": "locales",
@@ -2713,7 +2969,23 @@
       "dependencies": [
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/scripts/sync-locales.mjs",
+          "case": "public TypeScript exports match the generated catalog",
+          "mode": "contract"
+        },
+        {
+          "path": "python/tests/test_locales.py",
+          "case": "locale dictionaries and exported aliases loaded through the Python distribution",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/locales.py",
+        "python/src/molecule_api/locale_catalogs/payments-stripe.json"
+      ]
     },
     "@molecule/api-locales-product": {
       "group": "locales",
@@ -2722,7 +2994,23 @@
       "dependencies": [
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/scripts/sync-locales.mjs",
+          "case": "public TypeScript exports match the generated catalog",
+          "mode": "contract"
+        },
+        {
+          "path": "python/tests/test_locales.py",
+          "case": "locale dictionaries and exported aliases loaded through the Python distribution",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/locales.py",
+        "python/src/molecule_api/locale_catalogs/product.json"
+      ]
     },
     "@molecule/api-locales-project": {
       "group": "locales",
@@ -2731,7 +3019,23 @@
       "dependencies": [
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/scripts/sync-locales.mjs",
+          "case": "public TypeScript exports match the generated catalog",
+          "mode": "contract"
+        },
+        {
+          "path": "python/tests/test_locales.py",
+          "case": "locale dictionaries and exported aliases loaded through the Python distribution",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/locales.py",
+        "python/src/molecule_api/locale_catalogs/project.json"
+      ]
     },
     "@molecule/api-locales-property": {
       "group": "locales",
@@ -2740,7 +3044,23 @@
       "dependencies": [
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/scripts/sync-locales.mjs",
+          "case": "public TypeScript exports match the generated catalog",
+          "mode": "contract"
+        },
+        {
+          "path": "python/tests/test_locales.py",
+          "case": "locale dictionaries and exported aliases loaded through the Python distribution",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/locales.py",
+        "python/src/molecule_api/locale_catalogs/property.json"
+      ]
     },
     "@molecule/api-locales-queue": {
       "group": "locales",
@@ -2749,7 +3069,23 @@
       "dependencies": [
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/scripts/sync-locales.mjs",
+          "case": "public TypeScript exports match the generated catalog",
+          "mode": "contract"
+        },
+        {
+          "path": "python/tests/test_locales.py",
+          "case": "locale dictionaries and exported aliases loaded through the Python distribution",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/locales.py",
+        "python/src/molecule_api/locale_catalogs/queue.json"
+      ]
     },
     "@molecule/api-locales-queue-rabbitmq": {
       "group": "locales",
@@ -2758,7 +3094,23 @@
       "dependencies": [
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/scripts/sync-locales.mjs",
+          "case": "public TypeScript exports match the generated catalog",
+          "mode": "contract"
+        },
+        {
+          "path": "python/tests/test_locales.py",
+          "case": "locale dictionaries and exported aliases loaded through the Python distribution",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/locales.py",
+        "python/src/molecule_api/locale_catalogs/queue-rabbitmq.json"
+      ]
     },
     "@molecule/api-locales-resource": {
       "group": "locales",
@@ -2767,7 +3119,23 @@
       "dependencies": [
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/scripts/sync-locales.mjs",
+          "case": "public TypeScript exports match the generated catalog",
+          "mode": "contract"
+        },
+        {
+          "path": "python/tests/test_locales.py",
+          "case": "locale dictionaries and exported aliases loaded through the Python distribution",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/locales.py",
+        "python/src/molecule_api/locale_catalogs/resource.json"
+      ]
     },
     "@molecule/api-locales-resource-api-key": {
       "group": "locales",
@@ -2776,7 +3144,23 @@
       "dependencies": [
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/scripts/sync-locales.mjs",
+          "case": "public TypeScript exports match the generated catalog",
+          "mode": "contract"
+        },
+        {
+          "path": "python/tests/test_locales.py",
+          "case": "locale dictionaries and exported aliases loaded through the Python distribution",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/locales.py",
+        "python/src/molecule_api/locale_catalogs/resource-api-key.json"
+      ]
     },
     "@molecule/api-locales-resource-course": {
       "group": "locales",
@@ -2785,7 +3169,23 @@
       "dependencies": [
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/scripts/sync-locales.mjs",
+          "case": "public TypeScript exports match the generated catalog",
+          "mode": "contract"
+        },
+        {
+          "path": "python/tests/test_locales.py",
+          "case": "locale dictionaries and exported aliases loaded through the Python distribution",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/locales.py",
+        "python/src/molecule_api/locale_catalogs/resource-course.json"
+      ]
     },
     "@molecule/api-locales-resource-grade": {
       "group": "locales",
@@ -2794,7 +3194,23 @@
       "dependencies": [
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/scripts/sync-locales.mjs",
+          "case": "public TypeScript exports match the generated catalog",
+          "mode": "contract"
+        },
+        {
+          "path": "python/tests/test_locales.py",
+          "case": "locale dictionaries and exported aliases loaded through the Python distribution",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/locales.py",
+        "python/src/molecule_api/locale_catalogs/resource-grade.json"
+      ]
     },
     "@molecule/api-locales-resource-message": {
       "group": "locales",
@@ -2803,7 +3219,23 @@
       "dependencies": [
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/scripts/sync-locales.mjs",
+          "case": "public TypeScript exports match the generated catalog",
+          "mode": "contract"
+        },
+        {
+          "path": "python/tests/test_locales.py",
+          "case": "locale dictionaries and exported aliases loaded through the Python distribution",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/locales.py",
+        "python/src/molecule_api/locale_catalogs/resource-message.json"
+      ]
     },
     "@molecule/api-locales-resource-version-history": {
       "group": "locales",
@@ -2812,7 +3244,23 @@
       "dependencies": [
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/scripts/sync-locales.mjs",
+          "case": "public TypeScript exports match the generated catalog",
+          "mode": "contract"
+        },
+        {
+          "path": "python/tests/test_locales.py",
+          "case": "locale dictionaries and exported aliases loaded through the Python distribution",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/locales.py",
+        "python/src/molecule_api/locale_catalogs/resource-version-history.json"
+      ]
     },
     "@molecule/api-locales-scheduler": {
       "group": "locales",
@@ -2821,7 +3269,23 @@
       "dependencies": [
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/scripts/sync-locales.mjs",
+          "case": "public TypeScript exports match the generated catalog",
+          "mode": "contract"
+        },
+        {
+          "path": "python/tests/test_locales.py",
+          "case": "locale dictionaries and exported aliases loaded through the Python distribution",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/locales.py",
+        "python/src/molecule_api/locale_catalogs/scheduler.json"
+      ]
     },
     "@molecule/api-locales-secrets": {
       "group": "locales",
@@ -2830,7 +3294,23 @@
       "dependencies": [
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/scripts/sync-locales.mjs",
+          "case": "public TypeScript exports match the generated catalog",
+          "mode": "contract"
+        },
+        {
+          "path": "python/tests/test_locales.py",
+          "case": "locale dictionaries and exported aliases loaded through the Python distribution",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/locales.py",
+        "python/src/molecule_api/locale_catalogs/secrets.json"
+      ]
     },
     "@molecule/api-locales-secrets-doppler": {
       "group": "locales",
@@ -2839,7 +3319,23 @@
       "dependencies": [
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/scripts/sync-locales.mjs",
+          "case": "public TypeScript exports match the generated catalog",
+          "mode": "contract"
+        },
+        {
+          "path": "python/tests/test_locales.py",
+          "case": "locale dictionaries and exported aliases loaded through the Python distribution",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/locales.py",
+        "python/src/molecule_api/locale_catalogs/secrets-doppler.json"
+      ]
     },
     "@molecule/api-locales-status-page": {
       "group": "locales",
@@ -2848,7 +3344,23 @@
       "dependencies": [
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/scripts/sync-locales.mjs",
+          "case": "public TypeScript exports match the generated catalog",
+          "mode": "contract"
+        },
+        {
+          "path": "python/tests/test_locales.py",
+          "case": "locale dictionaries and exported aliases loaded through the Python distribution",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/locales.py",
+        "python/src/molecule_api/locale_catalogs/status-page.json"
+      ]
     },
     "@molecule/api-locales-tag": {
       "group": "locales",
@@ -2857,7 +3369,23 @@
       "dependencies": [
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/scripts/sync-locales.mjs",
+          "case": "public TypeScript exports match the generated catalog",
+          "mode": "contract"
+        },
+        {
+          "path": "python/tests/test_locales.py",
+          "case": "locale dictionaries and exported aliases loaded through the Python distribution",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/locales.py",
+        "python/src/molecule_api/locale_catalogs/tag.json"
+      ]
     },
     "@molecule/api-locales-trash": {
       "group": "locales",
@@ -2866,7 +3394,23 @@
       "dependencies": [
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/scripts/sync-locales.mjs",
+          "case": "public TypeScript exports match the generated catalog",
+          "mode": "contract"
+        },
+        {
+          "path": "python/tests/test_locales.py",
+          "case": "locale dictionaries and exported aliases loaded through the Python distribution",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/locales.py",
+        "python/src/molecule_api/locale_catalogs/trash.json"
+      ]
     },
     "@molecule/api-locales-uploads": {
       "group": "locales",
@@ -2875,7 +3419,23 @@
       "dependencies": [
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/scripts/sync-locales.mjs",
+          "case": "public TypeScript exports match the generated catalog",
+          "mode": "contract"
+        },
+        {
+          "path": "python/tests/test_locales.py",
+          "case": "locale dictionaries and exported aliases loaded through the Python distribution",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/locales.py",
+        "python/src/molecule_api/locale_catalogs/uploads.json"
+      ]
     },
     "@molecule/api-locales-user": {
       "group": "locales",
@@ -2884,7 +3444,23 @@
       "dependencies": [
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/scripts/sync-locales.mjs",
+          "case": "public TypeScript exports match the generated catalog",
+          "mode": "contract"
+        },
+        {
+          "path": "python/tests/test_locales.py",
+          "case": "locale dictionaries and exported aliases loaded through the Python distribution",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/locales.py",
+        "python/src/molecule_api/locale_catalogs/user.json"
+      ]
     },
     "@molecule/api-locales-user-payments": {
       "group": "locales",
@@ -2893,7 +3469,23 @@
       "dependencies": [
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/scripts/sync-locales.mjs",
+          "case": "public TypeScript exports match the generated catalog",
+          "mode": "contract"
+        },
+        {
+          "path": "python/tests/test_locales.py",
+          "case": "locale dictionaries and exported aliases loaded through the Python distribution",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/locales.py",
+        "python/src/molecule_api/locale_catalogs/user-payments.json"
+      ]
     },
     "@molecule/api-logger": {
       "group": "core",
