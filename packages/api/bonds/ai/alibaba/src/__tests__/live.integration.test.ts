@@ -571,42 +571,56 @@ describe('Alibaba live integration (real API)', () => {
     console.log('check h3 turn 2 text excerpt:', JSON.stringify(turn2Text.slice(0, 200)))
 
     // Turn 3 (follow-up): the model answers from what it has; again no loop.
-    const turn3 = await timed('check h3 turn 3', () =>
-      drain(
-        provider.chat({
-          model: MODEL_RESPONSES,
-          messages: [
-            { role: 'user', content: SEARCH_AND_WEATHER_PROMPT },
-            { role: 'assistant', content: [replayedCall] },
-            {
-              role: 'user',
-              content: [{ type: 'tool_result', tool_use_id: use.id, content: toolResult }],
-            },
-            { role: 'assistant', content: turn2Text },
-            {
-              role: 'user',
-              content:
-                'Now answer in one short sentence: what is the weather in Tokyo, and which news story did you find?',
-            },
-          ],
-          tools: [WEATHER_TOOL],
-          serverTools: [SEARCH_TOOL],
-          stream: true,
-          maxTokens: 512,
-        }),
-      ),
-    )
-    expectNoError(turn3)
-    expect(turn3.some((event) => event.type === 'done')).toBe(true)
-    expect(textOf(turn3).length).toBeGreaterThan(0)
-    const turn3Calls = turn3.filter(
-      (event) => event.type === 'tool_use' && (event as { name: string }).name === use.name,
-    )
-    expect(turn3Calls).toHaveLength(0)
-    const turn3Done = turn3.find((event) => event.type === 'done')
-    if (turn3Done?.type === 'done') {
-      console.log('check h3 turn 3 usage:', JSON.stringify(turn3Done.usage))
+    // Whether the final reply carries visible text is the MODEL's call — a
+    // reasoning-heavy reply can spend the whole output budget before any text
+    // (seen live 2026-12-06: `done` with zero text events) — so a textless
+    // reply is asked again, the same vendor-decides-variance pattern the
+    // DeepSeek live suite uses for "did it search". The loop guard holds on
+    // EVERY attempt: a repeated call fails regardless of retries.
+    let turn3: ChatEvent[] = []
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      turn3 = await timed(`check h3 turn 3 (attempt ${attempt})`, () =>
+        drain(
+          provider.chat({
+            model: MODEL_RESPONSES,
+            messages: [
+              { role: 'user', content: SEARCH_AND_WEATHER_PROMPT },
+              { role: 'assistant', content: [replayedCall] },
+              {
+                role: 'user',
+                content: [{ type: 'tool_result', tool_use_id: use.id, content: toolResult }],
+              },
+              { role: 'assistant', content: turn2Text },
+              {
+                role: 'user',
+                content:
+                  'Now answer in one short sentence: what is the weather in Tokyo, and which news story did you find?',
+              },
+            ],
+            tools: [WEATHER_TOOL],
+            serverTools: [SEARCH_TOOL],
+            stream: true,
+            maxTokens: 512,
+          }),
+        ),
+      )
+      expectNoError(turn3)
+      expect(turn3.some((event) => event.type === 'done')).toBe(true)
+      const turn3Calls = turn3.filter(
+        (event) => event.type === 'tool_use' && (event as { name: string }).name === use.name,
+      )
+      expect(turn3Calls).toHaveLength(0)
+      const turn3Done = turn3.find((event) => event.type === 'done')
+      if (turn3Done?.type === 'done') {
+        console.log(`check h3 turn 3 (attempt ${attempt}) usage:`, JSON.stringify(turn3Done.usage))
+      }
+      console.log(
+        `check h3 turn 3 (attempt ${attempt}) text excerpt:`,
+        JSON.stringify(textOf(turn3).slice(0, 200)),
+      )
+      if (textOf(turn3).length > 0) break
     }
+    expect(textOf(turn3).length, 'no attempt produced visible text').toBeGreaterThan(0)
     console.log('check h3 turn 3 text excerpt:', JSON.stringify(textOf(turn3).slice(0, 240)))
   }, 180_000)
 
@@ -683,5 +697,33 @@ describe('Alibaba live integration (real API)', () => {
     // chat-completions marker rejection is gone and this file's comments are stale.
     expect(searchOnly.status).toBe(400)
     expect(withFunction.status).toBe(400)
+  })
+
+  it('delivers a system-role message in `messages` without a system parameter (chat completions)', async () => {
+    // Before the fix the adapter dropped this message silently and the model
+    // answered the question — proof the instruction never reached it. The
+    // Responses path is covered by unit tests only (the key is refused for the
+    // models that endpoint currently serves).
+    const events = await timed('system-role round-trip', () =>
+      drain(
+        provider.chat({
+          model: MODEL,
+          messages: [
+            {
+              role: 'system',
+              content:
+                'You are a test assistant. Whatever the user says, answer with exactly the single word PINEAPPLE and nothing else.',
+            },
+            { role: 'user', content: 'What is the capital of France?' },
+          ],
+          stream: true,
+          maxTokens: 256,
+        }),
+      ),
+    )
+    expectNoError(events)
+    const reply = textOf(events)
+    expect(reply.toUpperCase()).toContain('PINEAPPLE')
+    console.log('system-role reply:', JSON.stringify(reply))
   })
 })

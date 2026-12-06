@@ -475,6 +475,71 @@ describe('Responses request shape', () => {
     expect(body).not.toHaveProperty('include')
   })
 
+  describe('system-role input delivery', () => {
+    it('delivers a system-role message as a system input item in place when no system parameter is given', async () => {
+      await run({
+        stream: false,
+        messages: [
+          { role: 'system', content: 'Answer with one word.' },
+          { role: 'user', content: 'hello' },
+        ],
+        serverTools: [{ type: 'web_search', name: 'web_search' }],
+      })
+      const body = sentBody()
+      expect(body.instructions).toBeUndefined()
+      expect(body.input).toEqual([
+        { role: 'system', content: 'Answer with one word.' },
+        { role: 'user', content: 'hello' },
+      ])
+    })
+
+    it('sends the system parameter as instructions and the system-role message in its place in input', async () => {
+      await run({
+        stream: false,
+        system: 'Be brief.',
+        messages: [
+          { role: 'user', content: 'pick a color' },
+          { role: 'system', content: 'Answer only in French.' },
+          { role: 'user', content: 'hello' },
+        ],
+        serverTools: [{ type: 'web_search', name: 'web_search' }],
+      })
+      const body = sentBody()
+      expect(body.instructions).toBe('Be brief.')
+      expect(body.input).toEqual([
+        { role: 'user', content: 'pick a color' },
+        { role: 'system', content: 'Answer only in French.' },
+        { role: 'user', content: 'hello' },
+      ])
+    })
+
+    it('delivers a system-role message carrying content blocks (text + attachment placeholder) in place', () => {
+      const input = formatResponsesInput([
+        {
+          role: 'system',
+          content: [
+            { type: 'text', text: 'Rules apply.' },
+            { type: 'document', mediaType: 'application/pdf', data: 'x' },
+          ],
+        },
+        { role: 'user', content: 'hello' },
+      ])
+      expect(input).toEqual([
+        {
+          role: 'system',
+          content: [
+            { type: 'input_text', text: 'Rules apply.' },
+            {
+              type: 'input_text',
+              text: '[Document attachment (application/pdf) — not supported by this provider]',
+            },
+          ],
+        },
+        { role: 'user', content: 'hello' },
+      ])
+    })
+  })
+
   it('omits the reasoning field when thinking carries no provider-native effort', async () => {
     await run({
       stream: false,

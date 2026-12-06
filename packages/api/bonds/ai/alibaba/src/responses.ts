@@ -289,10 +289,10 @@ export function formatResponsesInput(
 ): Array<Record<string, unknown>> {
   const out: Array<Record<string, unknown>> = []
   for (const m of messages) {
-    if (m.role === 'system') {
-      out.push({ role: 'system', content: typeof m.content === 'string' ? m.content : '' })
-      continue
-    }
+    // A `role: 'system'` message in `messages` takes the same paths as every
+    // other role below, so its content is delivered in place — never dropped
+    // or flattened to an empty message (the `system` parameter, when set,
+    // still rides as `instructions`).
     if (typeof m.content === 'string') {
       out.push({ role: m.role, content: m.content })
       continue
