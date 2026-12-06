@@ -20,6 +20,7 @@ from molecule_api.cookie_parser import CookieParser, CookieParserMiddleware
 from molecule_api.cors import CorsOptions, MoleculeCORSMiddleware
 from molecule_api.database import Database, DataStore
 from molecule_api.emails import EmailTransport
+from molecule_api.entitlements import EntitlementError
 from molecule_api.error_tracking import ErrorRequest, ErrorTracking
 from molecule_api.http import ApiError, json_response
 from molecule_api.logger import Logs
@@ -275,6 +276,10 @@ def create_app(
     async def resource_error(_request: Request, error: ApiError) -> Response:
         return error.response()
 
+    @app.exception_handler(EntitlementError)
+    async def entitlement_error(_request: Request, error: EntitlementError) -> Response:
+        return json_response(error.payload, error.status)
+
     @app.exception_handler(RequestValidationError)
     async def invalid_request(
         _request: Request, _error: RequestValidationError
@@ -329,6 +334,7 @@ def create_app(
 
     if selected & SESSION_RESOURCES:
         sessions = Sessions(store, bonds.require("jwt", as_type=TokenProvider), auth)
+        app.state.sessions = sessions
         if NOTIFICATION in selected:
             app.include_router(
                 NotificationRoutes(center.get_provider(), sessions).router(),
