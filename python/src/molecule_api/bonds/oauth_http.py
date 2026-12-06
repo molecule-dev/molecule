@@ -1,12 +1,18 @@
 """Keep OAuth HTTP diagnostics free of credentials, codes, and exchange bodies."""
 
+import os
+from base64 import b64encode
 from collections.abc import Mapping
 from urllib.parse import urlencode
 
 import httpx
 
 from molecule_api.bonds.private_endpoint import PrivateEndpoint
-from molecule_api.oauth import OAuthConfigurationError, OAuthTransportError
+from molecule_api.oauth import (
+    OAuthAuthorizeParams,
+    OAuthConfigurationError,
+    OAuthTransportError,
+)
 
 
 def authorize_url(url: str, params: Mapping[str, str | None]) -> str:
@@ -43,20 +49,23 @@ class OAuthHttp:
         self._http = PrivateEndpoint(timeout)
 
     async def exchange(
-        self, url: str, fields: Mapping[str, str | None]
+        self,
+        url: str,
+        fields: Mapping[str, str | None],
+        *,
+        authorization: str | None = None,
     ) -> httpx.Response:
         body = urlencode(
             {name: value for name, value in fields.items() if value}
         ).encode()
+        headers = {
+            "Accept": "application/json",
+            "Content-Type": "application/x-www-form-urlencoded",
+        }
+        if authorization:
+            headers["Authorization"] = authorization
         try:
-            return await self._http.post(
-                url,
-                body,
-                {
-                    "Accept": "application/json",
-                    "Content-Type": "application/x-www-form-urlencoded",
-                },
-            )
+            return await self._http.post(url, body, headers)
         except (httpx.HTTPError, httpx.InvalidURL, ValueError, TimeoutError) as error:
             raise OAuthTransportError(
                 f"OAuth code exchange failed ({type(error).__name__})."
@@ -79,3 +88,142 @@ class OAuthHttp:
 
     async def close(self) -> None:
         await self._http.close()
+
+
+class ProfileOAuth:
+    """Share the authorization-code request and Bearer profile lookup."""
+
+    environment_prefix: str
+    endpoints: tuple[str, str, str]
+    scope: str
+    response_type: str | None = "code"
+    response_mode: str | None = None
+    reject_invalid_grant = True
+    basic_client_auth = False
+    require_access_token = False
+
+    def __init__(
+        self,
+        *,
+        client_id: str | None = None,
+        client_secret: str | None = None,
+        authorize_endpoint: str | None = None,
+        token_endpoint: str | None = None,
+        user_endpoint: str | None = None,
+        timeout: float = 15,
+    ) -> None:
+        prefix = self.environment_prefix
+        self._client_id = (
+            os.environ.get(f"{prefix}_CLIENT_ID") if client_id is None else client_id
+        )
+        self._secret = (
+            os.environ.get(f"{prefix}_CLIENT_SECRET")
+            if client_secret is None
+            else client_secret
+        )
+        self._authorize = (
+            authorize_endpoint
+            or os.environ.get(f"{prefix}_AUTHORIZE_URL")
+            or self.endpoints[0]
+        )
+        self._tokens = (
+            token_endpoint or os.environ.get(f"{prefix}_TOKEN_URL") or self.endpoints[1]
+        )
+        self._user = (
+            user_endpoint or os.environ.get(f"{prefix}_USER_URL") or self.endpoints[2]
+        )
+        self._http = OAuthHttp(timeout)
+
+    def get_authorize_url(self, params: OAuthAuthorizeParams) -> str | None:
+        if not self._client_id:
+            return None
+        if not params.state.strip():
+            raise ValueError("OAuth state is required.")
+        return authorize_url(
+            self._authorize,
+            {
+                "client_id": self._client_id,
+                "redirect_uri": params.redirect_uri,
+                "state": params.state,
+                "scope": self.scope,
+                "response_type": self.response_type,
+                "response_mode": self.response_mode,
+                "code_challenge": params.code_challenge,
+                "code_challenge_method": params.code_challenge_method
+                if params.code_challenge
+                else None,
+            },
+        )
+
+    async def _read_profile(
+        self, code: str, verifier: str | None, redirect_uri: str | None
+    ) -> tuple[str, dict[str, object]] | None:
+        if not self._client_id or not self._secret:
+            raise OAuthConfigurationError(
+                "The OAuth client ID and secret are required."
+            )
+        authorization = None
+        if self.basic_client_auth:
+            credential = b64encode(f"{self._client_id}:{self._secret}".encode()).decode(
+                "ascii"
+            )
+            authorization = f"Basic {credential}"
+        reply = await self._http.exchange(
+            self._tokens,
+            {
+                "client_id": self._client_id,
+                "client_secret": None if authorization else self._secret,
+                "code": code,
+                "code_verifier": verifier,
+                "grant_type": "authorization_code",
+                "redirect_uri": redirect_uri or os.environ.get("APP_ORIGIN"),
+            },
+            authorization=authorization,
+        )
+        if not reply.is_success:
+            if self.reject_invalid_grant and reply.status_code == 400:
+                result = oauth_data(reply, "code exchange")
+                if isinstance(result, dict) and self._code_rejected(result):
+                    return None
+            raise OAuthTransportError(
+                f"OAuth code exchange returned HTTP {reply.status_code}."
+            )
+        data = oauth_data(reply, "code exchange")
+        if not isinstance(data, dict):
+            raise OAuthTransportError("OAuth code exchange returned an invalid object.")
+        token = data.get("access_token")
+        if not token:
+            if self.require_access_token:
+                raise OAuthTransportError(
+                    "OAuth code exchange omitted the access token."
+                )
+            return None
+        if not isinstance(token, str) or any(
+            not 33 <= ord(character) <= 126 for character in token
+        ):
+            raise OAuthTransportError(
+                "OAuth code exchange returned an invalid access token."
+            )
+        profile = await self._http.get(
+            self._profile_url(), token, operation="profile lookup"
+        )
+        if not isinstance(profile, dict):
+            raise OAuthTransportError("OAuth profile returned an invalid object.")
+        return token, profile
+
+    def _code_rejected(self, data: Mapping[str, object]) -> bool:
+        return data.get("error") == "invalid_grant"
+
+    def _profile_url(self) -> str:
+        return self._user
+
+    async def close(self) -> None:
+        await self._http.close()
+
+
+def numeric_or_text_id(value: object, vendor: str) -> str:
+    if (type(value) is int and 0 < value < 2**53) or (
+        isinstance(value, str) and value.strip()
+    ):
+        return str(value)
+    raise OAuthTransportError(f"{vendor} profile has no valid user ID.")

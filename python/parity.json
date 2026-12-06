@@ -4947,7 +4947,18 @@
         "@molecule/api-oauth",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_oauth_providers.py",
+          "case": "self-managed endpoint overrides, form exchange, authenticated profile, confirmation timestamp, and rejected-grant handling",
+          "mode": "stub-server"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/gitlab_oauth.py",
+        "python/src/molecule_api/bonds/oauth_http.py"
+      ]
     },
     "@molecule/api-oauth-google": {
       "group": "bonds",
@@ -4960,7 +4971,18 @@
         "@molecule/api-oauth",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_oauth_providers.py",
+          "case": "code authorization and S256 exchange, Bearer userinfo, explicit verified-email flags, rejected grants, and credential-safe diagnostics",
+          "mode": "stub-server"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/google_oauth.py",
+        "python/src/molecule_api/bonds/oauth_http.py"
+      ]
     },
     "@molecule/api-oauth-microsoft": {
       "group": "bonds",
@@ -4973,7 +4995,18 @@
         "@molecule/api-oauth",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_oauth_providers.py",
+          "case": "Entra authorization and PKCE exchange, Graph identity and mailbox mapping, invalid grant and malformed token handling. Token refresh and Microsoft ID-token helpers remain unported.",
+          "mode": "stub-server"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/microsoft_oauth.py",
+        "python/src/molecule_api/bonds/oauth_http.py"
+      ]
     },
     "@molecule/api-oauth-twitter": {
       "group": "bonds",
@@ -4986,7 +5019,18 @@
         "@molecule/api-oauth",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_oauth_providers.py",
+          "case": "Basic-authenticated form exchange, selected profile fields, avatar size normalization, unverified emails, and rejected code handling",
+          "mode": "stub-server"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/twitter_oauth.py",
+        "python/src/molecule_api/bonds/oauth_http.py"
+      ]
     },
     "@molecule/api-ocr": {
       "group": "core",

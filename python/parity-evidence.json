@@ -2806,6 +2806,26 @@
       }
     ]
   },
+  "@molecule/api-oauth-google": {
+    "status": "partial",
+    "implementation": ["python/src/molecule_api/bonds/google_oauth.py", "python/src/molecule_api/bonds/oauth_http.py"],
+    "checks": [{"path": "python/tests/test_oauth_providers.py", "case": "code authorization and S256 exchange, Bearer userinfo, explicit verified-email flags, rejected grants, and credential-safe diagnostics", "mode": "stub-server"}]
+  },
+  "@molecule/api-oauth-gitlab": {
+    "status": "partial",
+    "implementation": ["python/src/molecule_api/bonds/gitlab_oauth.py", "python/src/molecule_api/bonds/oauth_http.py"],
+    "checks": [{"path": "python/tests/test_oauth_providers.py", "case": "self-managed endpoint overrides, form exchange, authenticated profile, confirmation timestamp, and rejected-grant handling", "mode": "stub-server"}]
+  },
+  "@molecule/api-oauth-microsoft": {
+    "status": "partial",
+    "implementation": ["python/src/molecule_api/bonds/microsoft_oauth.py", "python/src/molecule_api/bonds/oauth_http.py"],
+    "checks": [{"path": "python/tests/test_oauth_providers.py", "case": "Entra authorization and PKCE exchange, Graph identity and mailbox mapping, invalid grant and malformed token handling. Token refresh and Microsoft ID-token helpers remain unported.", "mode": "stub-server"}]
+  },
+  "@molecule/api-oauth-twitter": {
+    "status": "partial",
+    "implementation": ["python/src/molecule_api/bonds/twitter_oauth.py", "python/src/molecule_api/bonds/oauth_http.py"],
+    "checks": [{"path": "python/tests/test_oauth_providers.py", "case": "Basic-authenticated form exchange, selected profile fields, avatar size normalization, unverified emails, and rejected code handling", "mode": "stub-server"}]
+  },
   "@molecule/api-uploads-filesystem": {
     "status": "partial",
     "implementation": ["python/src/molecule_api/bonds/filesystem_uploads.py"],

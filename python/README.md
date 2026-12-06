@@ -55,3 +55,5 @@ Select PostgreSQL instance leadership to run singleton work through `InstanceLea
 Select the schema tenancy bond for an in-memory tenant registry and request-local tenant context through `Tenancy(app.state.bonds)`. Mount the middleware with a resolver that authorizes the requested tenant against the authenticated principal. Apply the tenant ID from `get_tenant()` in the application's data queries.
 
 Select a named OAuth provider with the User resource to enable `/api/users/oauth/{provider}` and `/api/users/log-in/oauth`. Configure `APP_ORIGIN` and register the site's callback paths with the OAuth vendor. The GitHub bond uses `OAUTH_GITHUB_CLIENT_ID` and `OAUTH_GITHUB_CLIENT_SECRET`. The API binds the provider, redirect URI, and PKCE verifier to the login flow and establishes a standard device-backed session after verification.
+
+Google, GitLab, Microsoft, and X use the same named OAuth registration. Set the corresponding `OAUTH_GOOGLE_*`, `OAUTH_GITLAB_*`, `OAUTH_MICROSOFT_*`, or `OAUTH_TWITTER_*` client ID and secret pair. For a Microsoft deployment restricted to one Entra tenant, also set `OAUTH_MICROSOFT_TENANT_ID`.
