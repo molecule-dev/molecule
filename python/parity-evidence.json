@@ -1207,5 +1207,18 @@
         "mode": "stub-server"
       }
     ]
+  },
+  "@molecule/api-crypto-prices-coinmarketcap": {
+    "status": "verified",
+    "implementation": [
+      "python/src/molecule_api/bonds/coinmarketcap.py"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_coinmarketcap.py",
+        "case": "all market-data operations, numeric ID and ticker lookup, pagination, quoted markets, authenticated requests, and rate-limit errors",
+        "mode": "stub-server"
+      }
+    ]
   }
 }

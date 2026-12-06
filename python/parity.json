@@ -1656,7 +1656,17 @@
         "@molecule/api-crypto-prices",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_coinmarketcap.py",
+          "case": "all market-data operations, numeric ID and ticker lookup, pagination, quoted markets, authenticated requests, and rate-limit errors",
+          "mode": "stub-server"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/coinmarketcap.py"
+      ]
     },
     "@molecule/api-database": {
       "group": "core",
