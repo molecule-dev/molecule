@@ -1168,5 +1168,18 @@
         "mode": "contract"
       }
     ]
+  },
+  "@molecule/api-recurring-schedule": {
+    "status": "partial",
+    "implementation": [
+      "python/src/molecule_api/recurring_schedule.py"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_recurring_schedule.py",
+        "case": "differential UTC expansions for all four frequencies, filters, date limits and malformed rules within Python datetime range",
+        "mode": "contract"
+      }
+    ]
   }
 }
