@@ -126,10 +126,10 @@ export function buildResponsesBody(
 /**
  * Convert `ChatMessage`s to Responses API input items. Text and images become
  * message items; `tool_use` blocks become `function_call` items and
- * `tool_result` blocks `function_call_output` items, in block order. System
- * messages are skipped — the system prompt rides as `instructions` (see
- * {@link buildResponsesBody}), the same place the chat-completions path's
- * `formatMessages` puts it.
+ * `tool_result` blocks `function_call_output` items, in block order. The
+ * system prompt rides as `instructions` (see {@link buildResponsesBody}) when
+ * set; a `role: 'system'` message inside `messages` is delivered in its place
+ * in the conversation as a system input item — never dropped or deduplicated.
  *
  * @param messages - The conversation.
  * @returns The `input` array.
@@ -137,7 +137,6 @@ export function buildResponsesBody(
 export function formatResponsesInput(messages: ChatMessage[]): Array<Record<string, unknown>> {
   const out: Array<Record<string, unknown>> = []
   for (const m of messages) {
-    if (m.role === 'system') continue
     if (typeof m.content === 'string') {
       out.push({ role: m.role, content: m.content })
       continue
