@@ -32,6 +32,13 @@
  * already handled above gets its own non-retryable message distinct from the generic
  * "AI service error. Please try again." used for retryable failures.
  *
+ * **Two request paths**: ordinary requests go to `/v1/chat/completions`; a request carrying
+ * server tools (`ChatParams.serverTools`, e.g. web search) goes to `/v1/responses` — chat
+ * completions cannot serve them on current Qwen models — and only when the base URL is one of
+ * Alibaba's official Model Studio hosts. On any other base URL the server tools are dropped
+ * with a warning and the request stays on chat/completions (which rejects the raw tool marker
+ * with 400).
+ *
  * @module
  */
 

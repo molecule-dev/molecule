@@ -8,7 +8,9 @@
  *     npm run test:live          # requires DASHSCOPE_API_KEY in the environment
  *
  * Every assertion targets what the ADAPTER guarantees, never the content of a
- * model's answer (nondeterministic). Model replies are only logged.
+ * model's answer (nondeterministic). Model replies are only logged. The
+ * web-search checks (h1–h4) assert the recorded vendor behaviour of the
+ * Responses path — see the block comment above them.
  *
  * Qwen3.8 hybrid models think by default (`enable_thinking: true`), which
  * slows and lengthens every reply and is REJECTED outright on non-streaming
@@ -31,8 +33,13 @@ import { createProvider } from '../provider.js'
 const KEY_VAR = 'DASHSCOPE_API_KEY'
 const MODEL = 'qwen3.8-flash'
 const MODEL_FLAGSHIP = 'qwen4-max'
+// A model the vendor's Responses endpoint DOES serve for this account (the two
+// headline models are refused there today — see the search checks below).
+const MODEL_RESPONSES = 'qwen3.7-plus'
 // Hybrid thinking is the Qwen default; these checks pin it off for speed and
-// because the vendor rejects thinking on non-streaming requests.
+// because the vendor rejects thinking on non-streaming requests. The vendor
+// accepts `enable_thinking` on the Responses endpoint too (verified live
+// 2026-12-06) and documents `reasoning.effort` as taking precedence over it.
 const NO_THINKING = { enable_thinking: false }
 
 beforeAll(() => {
@@ -360,78 +367,283 @@ describe('Alibaba live integration (real API)', () => {
     await new Promise((resolve) => setTimeout(resolve, 100))
   })
 
-  it('records how the adapter answers a web_search server tool (check h, with tool — record only)', async () => {
-    // Record-only per the audit brief: NOT a search implementation — learn how
-    // the vendor answers the `{ type: 'web_search', name: 'web_search' }`
-    // marker (which this adapter forwards verbatim) when a function tool rides
-    // along.
-    const events = await timed('check h-with-tool round-trip', () =>
+  // ------------------------------------------------------------------
+  // Server tools (web search) — the Responses API path
+  // ------------------------------------------------------------------
+  // The vendor's chat-completions search (`enable_search` + `search_options`)
+  // is "Not supported" for Qwen4 / Qwen3.8 models
+  // (https://www.alibabacloud.com/help/en/model-studio/web-search), so a
+  // request carrying `serverTools` is routed to `/v1/responses` (the
+  // documented "Supported" path). Vendor behaviour per model, recorded live
+  // 2026-12-06 on dashscope-us.aliyuncs.com:
+  //  - qwen3.7-plus (and qwen-plus / qwen3.5-plus): served — real searches.
+  //  - qwen3.8-flash / qwen4-max: REFUSED with 403
+  //    `PERMISSION_DENIED "No API-key provided."` (non-streaming) or an
+  //    in-stream `response.failed` with `error: {message: "No API-key
+  //    provided.", code: "server_error"}` (streaming) — while the same two
+  //    models work fine on chat/completions. The adapter answers both shapes
+  //    with its sanitized error event. When Alibaba enables Responses for
+  //    these models, the refusal checks below FAIL — flip them to the
+  //    search-count assertions used for qwen3.7-plus.
+  const NEWS_PROMPT =
+    'Today is December 6, 2026. Name one notable AI or technology news story from the past few days and the publication that reported it. Answer in one or two sentences.'
+  const SEARCH_TOOL = { type: 'web_search', name: 'web_search' } as const
+
+  it('runs a real web search with a function tool on the Responses path (check h1, qwen3.7-plus, streaming)', async () => {
+    // NO `enable_thinking:false` here: verified live 2026-12-06, with thinking
+    // off qwen3.7-plus answers from memory and skips the search entirely
+    // (tool_usage: {}) — the agentic search is a thinking-mode behaviour.
+    const events = await timed('check h1 round-trip', () =>
       drain(
         provider.chat({
-          model: MODEL,
+          model: MODEL_RESPONSES,
+          messages: [{ role: 'user', content: NEWS_PROMPT }],
+          tools: [WEATHER_TOOL],
+          serverTools: [SEARCH_TOOL],
+          stream: true,
+          maxTokens: 512,
+        }),
+      ),
+    )
+    expectNoError(events)
+    const done = events.find((event) => event.type === 'done')
+    expect(done?.type).toBe('done')
+    if (done?.type !== 'done') return
+    // The vendor reported this request's search count on the wire
+    // (tool_usage.web_search.num_requests / usage.x_tools.web_search.count).
+    expect(done.usage.webSearchRequests).toBeGreaterThanOrEqual(1)
+    console.log('check h1 search count:', done.usage.webSearchRequests)
+    console.log('check h1 usage:', JSON.stringify(done.usage))
+    console.log('check h1 text excerpt:', JSON.stringify(textOf(events).slice(0, 200)))
+  })
+
+  it('runs a real web search on the Responses path (check h2, qwen3.7-plus, non-streaming)', async () => {
+    const events = await timed('check h2 round-trip', () =>
+      drain(
+        provider.chat({
+          model: MODEL_RESPONSES,
+          messages: [{ role: 'user', content: NEWS_PROMPT }],
+          tools: [WEATHER_TOOL],
+          serverTools: [SEARCH_TOOL],
+          stream: false,
+          maxTokens: 512,
+        }),
+      ),
+    )
+    expectNoError(events)
+    const done = events.find((event) => event.type === 'done')
+    expect(done?.type).toBe('done')
+    if (done?.type !== 'done') return
+    expect(done.usage.webSearchRequests).toBeGreaterThanOrEqual(1)
+    console.log('check h2 search count:', done.usage.webSearchRequests)
+    console.log('check h2 usage:', JSON.stringify(done.usage))
+  })
+
+  it.each([MODEL, MODEL_FLAGSHIP])(
+    'answers the vendor refusal of %s on the Responses path with the sanitized error, never a done (recorded vendor behaviour, streaming)',
+    async (model) => {
+      const events = await timed(`check h-refusal ${model} round-trip`, () =>
+        drain(
+          provider.chat({
+            model,
+            messages: [{ role: 'user', content: NEWS_PROMPT }],
+            tools: [WEATHER_TOOL],
+            serverTools: [SEARCH_TOOL],
+            stream: true,
+            maxTokens: 256,
+          }),
+        ),
+      )
+      // Recorded live 2026-12-06: the vendor refuses these models on
+      // /v1/responses (see the block comment above). The adapter must surface
+      // exactly one sanitized error event and never report a successful done.
+      const errors = events.filter((event) => event.type === 'error')
+      expect(errors).toHaveLength(1)
+      expect(errors[0]).toMatchObject({ errorKey: 'ai.error.apiError' })
+      expect(events.some((event) => event.type === 'done')).toBe(false)
+      expect(events.some((event) => event.type === 'text')).toBe(false)
+    },
+  )
+
+  it.each([MODEL, MODEL_FLAGSHIP])(
+    'answers the vendor refusal of %s on the Responses path with the sanitized error (recorded vendor behaviour, non-streaming)',
+    async (model) => {
+      const events = await timed(`check h-refusal-ns ${model} round-trip`, () =>
+        drain(
+          provider.chat({
+            model,
+            messages: [{ role: 'user', content: NEWS_PROMPT }],
+            tools: [WEATHER_TOOL],
+            serverTools: [SEARCH_TOOL],
+            stream: false,
+            maxTokens: 256,
+          }),
+        ),
+      )
+      // Recorded live 2026-12-06: HTTP 403 PERMISSION_DENIED for these models.
+      expect(events).toHaveLength(1)
+      expect(events[0]).toMatchObject({ type: 'error', errorKey: 'ai.error.apiError' })
+    },
+  )
+
+  it('completes a two-turn tool conversation on the Responses path with no tool-call loop (check h3, qwen3.7-plus)', async () => {
+    const SEARCH_AND_WEATHER_PROMPT =
+      'Do both of these, then stop without writing a final answer: (1) use web search to find one notable AI news story from the past few days, (2) call the get_weather function tool for Tokyo.'
+    const toolResult = JSON.stringify({
+      city: 'Tokyo',
+      temperature_c: 18,
+      condition: 'Cloudy, light rain',
+    })
+
+    // Turn 1: the model must call the function tool (search may also run).
+    // No `enable_thinking:false` — see check h1: thinking-off skips the
+    // search, and this check exercises the reasoning+search replay.
+    const turn1 = await timed('check h3 turn 1', () =>
+      drain(
+        provider.chat({
+          model: MODEL_RESPONSES,
+          messages: [{ role: 'user', content: SEARCH_AND_WEATHER_PROMPT }],
+          tools: [WEATHER_TOOL],
+          serverTools: [SEARCH_TOOL],
+          stream: true,
+          maxTokens: 768,
+        }),
+      ),
+    )
+    expectNoError(turn1)
+    const use = turn1.find((event) => event.type === 'tool_use')
+    if (use?.type !== 'tool_use') throw new Error('turn 1 produced no tool_use event')
+    console.log(
+      'check h3 turn 1: tool_use',
+      use.name,
+      JSON.stringify(use.input),
+      'signature:',
+      use.signature ? 'present' : 'absent',
+    )
+    const turn1Done = turn1.find((event) => event.type === 'done')
+    if (turn1Done?.type === 'done') {
+      console.log('check h3 turn 1 usage:', JSON.stringify(turn1Done.usage))
+    }
+
+    const replayedCall = {
+      type: 'tool_use' as const,
+      id: use.id,
+      name: use.name,
+      input: use.input,
+      ...(use.signature ? { signature: use.signature } : {}),
+    }
+
+    // Turn 2 (stateless): full conversation + the tool result. The replayed
+    // reasoning/search items ride in the call's signature.
+    const turn2 = await timed('check h3 turn 2', () =>
+      drain(
+        provider.chat({
+          model: MODEL_RESPONSES,
           messages: [
+            { role: 'user', content: SEARCH_AND_WEATHER_PROMPT },
+            { role: 'assistant', content: [replayedCall] },
             {
               role: 'user',
-              content:
-                'Today is December 6, 2026. Name one notable AI or technology news story from the past few days and the publication that reported it. Answer in one or two sentences.',
+              content: [{ type: 'tool_result', tool_use_id: use.id, content: toolResult }],
             },
           ],
           tools: [WEATHER_TOOL],
-          serverTools: [{ type: 'web_search', name: 'web_search' }],
+          serverTools: [SEARCH_TOOL],
           stream: true,
-          maxTokens: 256,
-          extraBody: NO_THINKING,
+          maxTokens: 512,
         }),
       ),
     )
-    const error = events.find((event) => event.type === 'error')
-    const done = events.find((event) => event.type === 'done')
-    console.log(
-      `check h-with-tool events=[${events.map((event) => event.type).join(',')}] errorMessage=`,
-      error?.type === 'error' ? JSON.stringify(error.message) : undefined,
+    expectNoError(turn2)
+    expect(turn2.some((event) => event.type === 'done')).toBe(true)
+    const turn2Text = textOf(turn2)
+    expect(turn2Text.length).toBeGreaterThan(0)
+    // Loop guard: the model must NOT re-issue the same tool call it already
+    // got a result for.
+    const turn2Calls = turn2.filter(
+      (event) => event.type === 'tool_use' && (event as { name: string }).name === use.name,
     )
-    if (done?.type === 'done') console.log('check h-with-tool usage:', JSON.stringify(done.usage))
-    // Whatever the vendor answers, the adapter must not throw and must end the
-    // stream with a terminal event (done or error), never a hang.
-    const last = events[events.length - 1]
-    expect(last?.type === 'done' || last?.type === 'error').toBe(true)
-  })
+    expect(turn2Calls).toHaveLength(0)
+    const turn2Done = turn2.find((event) => event.type === 'done')
+    if (turn2Done?.type === 'done') {
+      console.log('check h3 turn 2 usage:', JSON.stringify(turn2Done.usage))
+    }
+    console.log('check h3 turn 2 text excerpt:', JSON.stringify(turn2Text.slice(0, 200)))
 
-  it('records how the adapter answers a bare web_search server tool (check h, no tool — record only)', async () => {
-    const events = await timed('check h-no-tool round-trip', () =>
+    // Turn 3 (follow-up): the model answers from what it has; again no loop.
+    const turn3 = await timed('check h3 turn 3', () =>
       drain(
         provider.chat({
-          model: MODEL,
+          model: MODEL_RESPONSES,
           messages: [
+            { role: 'user', content: SEARCH_AND_WEATHER_PROMPT },
+            { role: 'assistant', content: [replayedCall] },
+            {
+              role: 'user',
+              content: [{ type: 'tool_result', tool_use_id: use.id, content: toolResult }],
+            },
+            { role: 'assistant', content: turn2Text },
             {
               role: 'user',
               content:
-                'Today is December 6, 2026. Name one notable AI or technology news story from the past few days and the publication that reported it. Answer in one or two sentences.',
+                'Now answer in one short sentence: what is the weather in Tokyo, and which news story did you find?',
             },
           ],
-          serverTools: [{ type: 'web_search', name: 'web_search' }],
+          tools: [WEATHER_TOOL],
+          serverTools: [SEARCH_TOOL],
           stream: true,
-          maxTokens: 256,
-          extraBody: NO_THINKING,
+          maxTokens: 512,
         }),
       ),
     )
-    const error = events.find((event) => event.type === 'error')
-    const done = events.find((event) => event.type === 'done')
-    console.log(
-      `check h-no-tool events=[${events.map((event) => event.type).join(',')}] errorMessage=`,
-      error?.type === 'error' ? JSON.stringify(error.message) : undefined,
+    expectNoError(turn3)
+    expect(turn3.some((event) => event.type === 'done')).toBe(true)
+    expect(textOf(turn3).length).toBeGreaterThan(0)
+    const turn3Calls = turn3.filter(
+      (event) => event.type === 'tool_use' && (event as { name: string }).name === use.name,
     )
-    if (done?.type === 'done') {
-      console.log('check h-no-tool usage:', JSON.stringify(done.usage))
-      console.log('check h-no-tool text excerpt:', JSON.stringify(textOf(events).slice(0, 240)))
+    expect(turn3Calls).toHaveLength(0)
+    const turn3Done = turn3.find((event) => event.type === 'done')
+    if (turn3Done?.type === 'done') {
+      console.log('check h3 turn 3 usage:', JSON.stringify(turn3Done.usage))
     }
-    const last = events[events.length - 1]
-    expect(last?.type === 'done' || last?.type === 'error').toBe(true)
+    console.log('check h3 turn 3 text excerpt:', JSON.stringify(textOf(turn3).slice(0, 240)))
+  }, 180_000)
+
+  it('keeps a request WITHOUT server tools on /v1/chat/completions (check h4 — the URL is asserted)', async () => {
+    const calledUrls: string[] = []
+    const realFetch = globalThis.fetch.bind(globalThis)
+    const fetchSpy = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+      calledUrls.push(String(input))
+      return realFetch(input, init)
+    }
+    globalThis.fetch = fetchSpy as typeof globalThis.fetch
+    let events: ChatEvent[]
+    try {
+      events = await drain(
+        provider.chat({
+          model: MODEL,
+          messages: [{ role: 'user', content: 'Reply with exactly one word: ok' }],
+          stream: true,
+          maxTokens: 64,
+          extraBody: NO_THINKING,
+        }),
+      )
+    } finally {
+      globalThis.fetch = realFetch
+    }
+    expectNoError(events)
+    expect(events.some((event) => event.type === 'done')).toBe(true)
+    expect(calledUrls).toHaveLength(1)
+    expect(calledUrls[0]).toBe(
+      'https://dashscope-us.aliyuncs.com/compatible-mode/v1/chat/completions',
+    )
   })
 
-  it('records the vendor raw HTTP status and error sentence for the web_search marker (diagnostic)', async () => {
-    // Names and numbers only: status + a short body excerpt. Never headers.
+  it('records the vendor raw HTTP status and error sentence for the web_search marker on chat/completions (diagnostic)', async () => {
+    // Pins WHY server tools must not ride on chat/completions: the vendor
+    // rejects the marker with 400 "'function' is a required property…". A raw
+    // probe (not through the adapter) — names and numbers only, never headers.
     const searchOnly = await rawChat({
       model: MODEL,
       max_tokens: 64,
@@ -467,9 +679,9 @@ describe('Alibaba live integration (real API)', () => {
       'diagnostic tools=[function, web_search] body excerpt:',
       JSON.stringify(withFunction.text),
     )
-    // Both answers are recorded either way; a 200 or a documented rejection is
-    // a finding, so only the transport itself is asserted.
-    expect(searchOnly.status).toBeGreaterThan(0)
-    expect(withFunction.status).toBeGreaterThan(0)
+    // The vendor's documented answer: 400 on both shapes. If this flips, the
+    // chat-completions marker rejection is gone and this file's comments are stale.
+    expect(searchOnly.status).toBe(400)
+    expect(withFunction.status).toBe(400)
   })
 })

@@ -1,7 +1,13 @@
 /**
  * Alibaba Qwen implementation of AIProvider.
  *
- * Uses the DashScope API (OpenAI-compatible) for streaming chat completions with tool use.
+ * Two request paths on Alibaba Model Studio's OpenAI-compatible surface:
+ * `/v1/chat/completions` for every ordinary request, and `/v1/responses` (see
+ * `responses.ts`) when the request carries server tools (`params.serverTools`,
+ * e.g. `{ type: 'web_search', name: 'web_search' }`) — those are only served
+ * there, and only on Alibaba's official hosts (see `useResponsesApi`); on any
+ * other base URL the server tools are dropped with a warning and the request
+ * stays on chat/completions.
  *
  * @module
  */
@@ -17,6 +23,7 @@ import type {
   ChatParams,
   ContentBlock,
   ProviderResponseMeta,
+  ServerTool,
 } from '@molecule/api-ai'
 import { getLogger } from '@molecule/api-bond'
 import { t } from '@molecule/api-i18n'
@@ -28,6 +35,11 @@ const logger = getLogger()
 // (not through the package barrel).
 import './secrets.js'
 
+import {
+  buildResponsesBody,
+  parseResponsesNonStreaming,
+  parseResponsesStream,
+} from './responses.js'
 import type { AlibabaConfig } from './types.js'
 
 /**
@@ -50,6 +62,68 @@ interface AlibabaStreamState {
 
 /** Alibaba's distinct exhausted-budget error on HTTP 429; TPS/TPM throttling codes remain retryable. */
 const QUOTA_EXHAUSTED_CODE = 'BudgetLimitExceeded'
+
+/**
+ * Alibaba Model Studio's own API hosts — the only ones assumed to serve the
+ * Responses API. Documented on https://help.aliyun.com/en/model-studio/base-url
+ * (legacy shared domains, one per region) and
+ * https://www.alibabacloud.com/help/en/model-studio/qwen-api-via-openai-responses
+ * (workspace-dedicated `{WorkspaceId}.{region}.maas.aliyuncs.com` domains,
+ * every region). Any other base URL is an OpenAI-compatible re-host that only
+ * implements chat/completions.
+ */
+const OFFICIAL_MODEL_STUDIO_HOSTS = new Set([
+  'dashscope.aliyuncs.com', // China (Beijing)
+  'cn-hongkong.dashscope.aliyuncs.com', // China (Hong Kong)
+  'dashscope-intl.aliyuncs.com', // Singapore (international)
+  'dashscope-us.aliyuncs.com', // US (Virginia) — this bond's default
+])
+
+/** The URL's normalized hostname, without a port or a trailing DNS root dot. */
+function normalizedHostname(baseUrl: string): string | undefined {
+  try {
+    return new URL(baseUrl).hostname.replace(/\.$/, '')
+  } catch (_error) {
+    return undefined
+  }
+}
+
+/** Whether a base URL addresses Alibaba Model Studio itself, not a compatible re-host. */
+function isOfficialModelStudioHost(baseUrl: string): boolean {
+  const hostname = normalizedHostname(baseUrl)
+  return (
+    hostname !== undefined &&
+    (OFFICIAL_MODEL_STUDIO_HOSTS.has(hostname) || hostname.endsWith('.maas.aliyuncs.com'))
+  )
+}
+
+/**
+ * Decide the transport for one request: `{baseUrl}/v1/responses` (see
+ * `responses.ts`) when the request carries server tools AND the base URL is
+ * one of Alibaba's official Model Studio hosts, chat/completions otherwise.
+ *
+ * Why server tools force the Responses API: on current Qwen models
+ * (Qwen4 / Qwen3.8) chat-completions search is "Not supported"
+ * (https://www.alibabacloud.com/help/en/model-studio/web-search) — the vendor
+ * documents the Responses built-in `web_search` tool as the supported path —
+ * and the `{type:'web_search'}` marker forwarded into the chat-completions
+ * `tools` array is rejected outright with 400 "'function' is a required
+ * property, expected an object - 'tools.0'" (verified live 2026-12-06), so no
+ * search ever happens there.
+ *
+ * On any other base URL the server tools are DROPPED with a warning: a
+ * re-host's chat/completions endpoint takes only `function`-typed tools, so
+ * forwarding the marker can only produce that 400 — dropping it (and telling
+ * the operator once per request) keeps the rest of the request working, the
+ * same rule the OpenAI bond applies to `serverTools` on custom hosts.
+ *
+ * @param baseUrl - The configured base URL.
+ * @param serverTools - The request's server tools.
+ * @returns The transport to use.
+ */
+function useResponsesApi(baseUrl: string, serverTools: ServerTool[]): boolean {
+  return serverTools.length > 0 && isOfficialModelStudioHost(baseUrl)
+}
 
 /**
  * Read the upstream's explanation from a rejected response body: its error
@@ -139,78 +213,97 @@ class AlibabaAIProvider implements AIProvider {
     const canonicalModel = params.model ?? this.defaultModel
     const model = this.modelMap[canonicalModel] ?? canonicalModel
     const maxTokens = params.maxTokens ?? this.maxTokens
+    const serverTools = params.serverTools ?? []
+    const isResponses = useResponsesApi(this.baseUrl, serverTools)
+    if (serverTools.length > 0 && !isResponses) {
+      // The same rule the OpenAI bond applies on custom hosts: keep the
+      // request on chat/completions, drop what that endpoint cannot serve,
+      // and say so once per request. See useResponsesApi for the why.
+      logger.warn('Alibaba server tools dropped: this base URL only serves chat/completions', {
+        host: normalizedHostname(this.baseUrl),
+        types: serverTools.map((st) => st.type),
+      })
+    }
 
     const messages = this.formatMessages(params.messages, params.system, params.cacheControl)
 
-    const body: Record<string, unknown> = {
-      // BYO / provider-native tunables (top_p, frequency_penalty, …). Spread
-      // FIRST so the structural fields below always win and cannot be broken.
-      ...(params.extraBody ?? {}),
-      // Abuse attribution (see ChatParams.endUserId): OpenAI-compatible APIs
-      // scope enforcement by `user`, so an abusive tenant can be actioned
-      // individually instead of the org key that serves everyone. The value is
-      // the caller's opaque hash — never derived or logged here.
-      ...(params.endUserId ? { user: params.endUserId } : {}),
-      model,
-      max_completion_tokens: maxTokens,
-      messages,
-      stream: params.stream !== false,
-      ...(params.stream !== false ? { stream_options: { include_usage: true } } : {}),
-    }
-
-    // Tools: merge custom tools (function format) and server tools
-    const functions = params.tools?.length ? this.formatTools(params.tools) : []
-    const serverTools = (params.serverTools ?? []).map((st) => ({ ...st }))
-    const allTools = [...functions, ...serverTools]
-    if (allTools.length > 0) {
-      body.tools = allTools
-      // Honor forced tool choice (discovery mode relies on it — an unenforced
-      // 'required' lets the model narrate the call as text instead of emitting
-      // tool_use). OpenAI-compatible forms; 'auto' is the API default → omit.
-      // DashScope rejects a forced tool_choice IN THINKING MODE ("<400>
-      // InternalError.Algo.InvalidParameter: The tool_choice parameter does
-      // not support being set to required or object in thinking mode",
-      // verified live 2026-08-28) — and hybrid qwen models default thinking ON
-      // when no thinking param rides along. Forced-tool turns are non-thinking
-      // by design (see molecule-dev request-shape.ts), so explicitly disable
-      // thinking whenever we force a tool. `enable_thinking: false` is only
-      // sent here alongside a forced choice; hybrid models accept it, and
-      // non-thinking models (qwen3-coder-*) ignore it.
-      const forced =
-        params.toolChoice === 'required' ||
-        (typeof params.toolChoice === 'object' && params.toolChoice.type === 'tool')
-      if (forced && !params.thinking) {
-        // BOTH forms, verified live 2026-08-28: native DashScope honors the
-        // top-level `enable_thinking` (and accepts the kwargs form), while the
-        // DeepInfra re-host STRIPS the top-level form (proxying the request
-        // through to DashScope, which then 400s on the forced choice) and
-        // honors only `chat_template_kwargs.enable_thinking`.
-        body.enable_thinking = false
-        body.chat_template_kwargs = { enable_thinking: false }
+    let body: Record<string, unknown>
+    if (isResponses) {
+      // Server tools are only served on `/v1/responses` (see useResponsesApi).
+      body = buildResponsesBody(params, model, maxTokens, params.stream !== false)
+    } else {
+      // Chat Completions. Server tools are NEVER forwarded here: the marker
+      // (`{type:'web_search'}`) is not a function tool and the endpoint
+      // rejects it with 400 — on a non-official host they were dropped above.
+      body = {
+        // BYO / provider-native tunables (top_p, frequency_penalty, …). Spread
+        // FIRST so the structural fields below always win and cannot be broken.
+        ...(params.extraBody ?? {}),
+        // Abuse attribution (see ChatParams.endUserId): OpenAI-compatible APIs
+        // scope enforcement by `user`, so an abusive tenant can be actioned
+        // individually instead of the org key that serves everyone. The value is
+        // the caller's opaque hash — never derived or logged here.
+        ...(params.endUserId ? { user: params.endUserId } : {}),
+        model,
+        max_completion_tokens: maxTokens,
+        messages,
+        stream: params.stream !== false,
+        ...(params.stream !== false ? { stream_options: { include_usage: true } } : {}),
       }
-      if (params.toolChoice === 'required') {
-        body.tool_choice = 'required'
-      } else if (typeof params.toolChoice === 'object' && params.toolChoice.type === 'tool') {
-        body.tool_choice = { type: 'function', function: { name: params.toolChoice.name } }
-      }
-    }
 
-    if (params.thinking) {
-      // Hybrid-thinking models (qwen3.7 series): enable thinking with a token
-      // cap scaled by the effort level. Non-thinking models (qwen3-coder-*)
-      // never receive a thinking param (their catalog entries are
-      // thinkingConfigurable: false, so callers don't set params.thinking).
-      body.enable_thinking = true
-      body.thinking_budget = params.thinking.budgetTokens
-    } else if (params.temperature !== undefined) {
-      body.temperature = params.temperature
+      // Tools: function tools only (executed by the caller).
+      const functions = params.tools?.length ? this.formatTools(params.tools) : []
+      if (functions.length > 0) {
+        body.tools = functions
+        // Honor forced tool choice (discovery mode relies on it — an unenforced
+        // 'required' lets the model narrate the call as text instead of emitting
+        // tool_use). OpenAI-compatible forms; 'auto' is the API default → omit.
+        // DashScope rejects a forced tool_choice IN THINKING MODE ("<400>
+        // InternalError.Algo.InvalidParameter: The tool_choice parameter does
+        // not support being set to required or object in thinking mode",
+        // verified live 2026-08-28) — and hybrid qwen models default thinking ON
+        // when no thinking param rides along. Forced-tool turns are non-thinking
+        // by design (see molecule-dev request-shape.ts), so explicitly disable
+        // thinking whenever we force a tool. `enable_thinking: false` is only
+        // sent here alongside a forced choice; hybrid models accept it, and
+        // non-thinking models (qwen3-coder-*) ignore it.
+        const forced =
+          params.toolChoice === 'required' ||
+          (typeof params.toolChoice === 'object' && params.toolChoice.type === 'tool')
+        if (forced && !params.thinking) {
+          // BOTH forms, verified live 2026-08-28: native DashScope honors the
+          // top-level `enable_thinking` (and accepts the kwargs form), while the
+          // DeepInfra re-host STRIPS the top-level form (proxying the request
+          // through to DashScope, which then 400s on the forced choice) and
+          // honors only `chat_template_kwargs.enable_thinking`.
+          body.enable_thinking = false
+          body.chat_template_kwargs = { enable_thinking: false }
+        }
+        if (params.toolChoice === 'required') {
+          body.tool_choice = 'required'
+        } else if (typeof params.toolChoice === 'object' && params.toolChoice.type === 'tool') {
+          body.tool_choice = { type: 'function', function: { name: params.toolChoice.name } }
+        }
+      }
+
+      if (params.thinking) {
+        // Hybrid-thinking models (qwen3.7 series): enable thinking with a token
+        // cap scaled by the effort level. Non-thinking models (qwen3-coder-*)
+        // never receive a thinking param (their catalog entries are
+        // thinkingConfigurable: false, so callers don't set params.thinking).
+        body.enable_thinking = true
+        body.thinking_budget = params.thinking.budgetTokens
+      } else if (params.temperature !== undefined) {
+        body.temperature = params.temperature
+      }
     }
 
     // Per-call correlation (see ChatParams.requestId): a header rather than the
     // body's `user`, which is the stable per-account abuse-attribution value.
     const requestId = params.requestId ?? randomUUID()
+    const path = isResponses ? '/v1/responses' : this.completionsPath
     const call: AlibabaCallContext = {
-      meta: { requestId, endpoint: `${this.baseUrl}${this.completionsPath}` },
+      meta: { requestId, endpoint: `${this.baseUrl}${path}` },
       endUserId: params.endUserId,
     }
 
@@ -236,7 +329,7 @@ class AlibabaAIProvider implements AIProvider {
       rejectedBody = undefined
       rejectedBodyReadError = undefined
       try {
-        response = await fetch(`${this.baseUrl}${this.completionsPath}`, {
+        response = await fetch(`${this.baseUrl}${path}`, {
           method: 'POST',
           headers,
           body: JSON.stringify(body),
@@ -425,7 +518,9 @@ class AlibabaAIProvider implements AIProvider {
         }
         return
       }
-      yield* this.parseNonStreamingResponse(data)
+      yield* isResponses
+        ? parseResponsesNonStreaming(data, model, serverTools.length > 0)
+        : this.parseNonStreamingResponse(data)
       return
     }
 
@@ -447,7 +542,15 @@ class AlibabaAIProvider implements AIProvider {
     // is the caller's act, and rethrowing its reason is what every abort-aware
     // consumer expects.
     try {
-      yield* this.parseStreamingResponse(response!, call)
+      yield* isResponses
+        ? parseResponsesStream(
+            response!,
+            model,
+            call.meta,
+            params.endUserId,
+            serverTools.length > 0,
+          )
+        : this.parseStreamingResponse(response!, call)
     } catch (error) {
       if (params.signal?.aborted) throw error
       logger.error('Alibaba stream body died mid-response', { error })
@@ -954,7 +1057,8 @@ class AlibabaAIProvider implements AIProvider {
  * Creates an Alibaba Qwen AI provider instance.
  *
  * @param config - Alibaba-specific configuration (API key, model, max tokens, base URL).
- * @returns An `AIProvider` backed by the DashScope Chat Completions API.
+ * @returns An `AIProvider` backed by DashScope's Chat Completions API, plus the
+ *   Responses API for requests carrying server tools (see `responses.ts`).
  */
 export function createProvider(config?: AlibabaConfig): AIProvider {
   return new AlibabaAIProvider(config)
