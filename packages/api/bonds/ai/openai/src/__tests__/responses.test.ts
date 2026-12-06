@@ -531,3 +531,146 @@ describe('replaying reasoning and web search items (no re-search loop)', () => {
     expect(input.map((i) => i.type)).toEqual([undefined, 'function_call', 'function_call_output'])
   })
 })
+
+// ---------------------------------------------------------------------------
+// Transport hardening on the Responses stream
+// ---------------------------------------------------------------------------
+
+describe('Responses stream — transport hardening', () => {
+  /**
+   * A mock streaming Response whose reader carries `cancel`/`releaseLock`
+   * spies, so early-exit cleanup can be asserted.
+   */
+  function rawReaderResponse(chunks: unknown[]): {
+    response: Record<string, unknown>
+    cancel: ReturnType<typeof vi.fn>
+    releaseLock: ReturnType<typeof vi.fn>
+  } {
+    const encoder = new TextEncoder()
+    const cancel = vi.fn().mockResolvedValue(undefined)
+    const releaseLock = vi.fn()
+    let i = 0
+    const response = {
+      ok: true,
+      status: 200,
+      headers: new Headers(),
+      body: {
+        getReader: () => ({
+          read: () => {
+            if (i >= chunks.length) return Promise.resolve({ done: true, value: undefined })
+            const chunk = chunks[i++] as { type: string }
+            return Promise.resolve({
+              done: false,
+              value: encoder.encode(`event: ${chunk.type}\ndata: ${JSON.stringify(chunk)}\n\n`),
+            })
+          },
+          cancel,
+          releaseLock,
+        }),
+      },
+    }
+    return { response, cancel, releaseLock }
+  }
+
+  it('cancels the response body when a mid-stream error event stops the stream early', async () => {
+    // The generator returns at the error event while the body still has unread
+    // stream behind it. A live-but-unread body holds its connection out of the
+    // pool until GC reclaims it — the unread remainder must be released.
+    const { response, cancel, releaseLock } = rawReaderResponse([
+      { type: 'response.output_text.delta', delta: 'x' },
+      { type: 'error', code: 'rate_limit_exceeded', message: 'Rate limit reached' },
+    ])
+    ;(globalThis.fetch as ReturnType<typeof vi.fn>).mockResolvedValue(response)
+
+    const events = await run({})
+
+    expect(events.find((e) => e.type === 'error')).toBeDefined()
+    // The unread remainder of the body was released, then the lock dropped.
+    expect(cancel).toHaveBeenCalledTimes(1)
+    expect(releaseLock).toHaveBeenCalledTimes(1)
+    expect(events.find((e) => e.type === 'done')).toBeUndefined()
+  })
+
+  it('refuses a reply whose echoed user identity is not ours, instead of streaming it on', async () => {
+    // 2026-10-16 a conversation was handed a complete foreign completion and
+    // nothing could tell. Every sibling transport checks whatever identity the
+    // host echoes back against the request's own; the Responses stream must
+    // too.
+    const { response } = rawReaderResponse([
+      {
+        type: 'response.created',
+        response: { status: 'in_progress', user: 'mol_someone_else' },
+      },
+      { type: 'response.output_text.delta', delta: 'theirs' },
+    ])
+    ;(globalThis.fetch as ReturnType<typeof vi.fn>).mockResolvedValue(response)
+
+    const events = await run({ requestId: 'req-abc', endUserId: 'mol_ours' })
+
+    expect(events.find((e) => e.type === 'error')).toMatchObject({
+      type: 'error',
+      errorKey: 'ai.error.apiError',
+    })
+    expect(events.some((e) => e.type === 'text')).toBe(false)
+    expect(events.some((e) => e.type === 'done')).toBe(false)
+  })
+
+  it('refuses a reply whose echoed request id is not ours', async () => {
+    const { response } = rawReaderResponse([
+      {
+        type: 'response.created',
+        response: { status: 'in_progress' },
+        request_id: 'someone-elses-request',
+      },
+      { type: 'response.output_text.delta', delta: 'theirs' },
+    ])
+    ;(globalThis.fetch as ReturnType<typeof vi.fn>).mockResolvedValue(response)
+
+    const events = await run({ requestId: 'req-abc' })
+
+    expect(events.find((e) => e.type === 'error')).toMatchObject({
+      type: 'error',
+      errorKey: 'ai.error.apiError',
+    })
+    expect(events.some((e) => e.type === 'text')).toBe(false)
+  })
+
+  it('accepts a reply whose echoed identity matches the request', async () => {
+    const { response } = rawReaderResponse([
+      {
+        type: 'response.created',
+        response: { status: 'in_progress', user: 'mol_ours' },
+        request_id: 'req-abc',
+      },
+      { type: 'response.output_text.delta', delta: 'ours' },
+      completed({ input_tokens: 1, output_tokens: 1 }),
+    ])
+    ;(globalThis.fetch as ReturnType<typeof vi.fn>).mockResolvedValue(response)
+
+    const events = await run({ requestId: 'req-abc', endUserId: 'mol_ours' })
+
+    expect(events.some((e) => e.type === 'text' && e.content === 'ours')).toBe(true)
+    expect(events.at(-1)).toMatchObject({ type: 'done' })
+  })
+
+  it('a search snapshot carries the real counts the stream already reported instead of zeroing them', async () => {
+    // The usage snapshot is the consumer's latest snapshot — booked as-is when
+    // a stream is cut. Once the stream has reported real token counts, a later
+    // search start must carry them forward, never overwrite them with zeros.
+    ;(globalThis.fetch as ReturnType<typeof vi.fn>).mockResolvedValue(
+      sseResponse([
+        completed({ input_tokens: 10, output_tokens: 2 }),
+        {
+          type: 'response.output_item.added',
+          item: { id: 'ws_1', type: 'web_search_call', status: 'in_progress' },
+        },
+      ]),
+    )
+
+    const events = await run({})
+
+    expect(events.find((e) => e.type === 'usage')).toMatchObject({
+      usage: { inputTokens: 10, outputTokens: 2, webSearchRequests: 1 },
+    })
+  })
+})
