@@ -1377,5 +1377,31 @@
         "mode": "contract"
       }
     ]
+  },
+  "@molecule/api-ai-video-generation": {
+    "status": "verified",
+    "implementation": [
+      "python/src/molecule_api/ai_video_generation.py"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_kandinsky.py",
+        "case": "typed job submission and status interface with registry wiring and optional upscale support",
+        "mode": "contract"
+      }
+    ]
+  },
+  "@molecule/api-ai-video-generation-kandinsky": {
+    "status": "partial",
+    "implementation": [
+      "python/src/molecule_api/bonds/kandinsky.py"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_kandinsky.py",
+        "case": "self-hosted vLLM-Omni multipart submission, polling, first-frame input, public content URLs, authenticated cached downloads and sanitized failures",
+        "mode": "stub-server"
+      }
+    ]
   }
 }

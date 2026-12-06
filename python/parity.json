@@ -956,7 +956,17 @@
       "dependencies": [
         "@molecule/api-bond"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_kandinsky.py",
+          "case": "typed job submission and status interface with registry wiring and optional upscale support",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/ai_video_generation.py"
+      ]
     },
     "@molecule/api-ai-video-generation-kandinsky": {
       "group": "bonds",
@@ -966,7 +976,17 @@
         "@molecule/api-ai-video-generation",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_kandinsky.py",
+          "case": "self-hosted vLLM-Omni multipart submission, polling, first-frame input, public content URLs, authenticated cached downloads and sanitized failures",
+          "mode": "stub-server"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/kandinsky.py"
+      ]
     },
     "@molecule/api-ai-video-generation-ltx": {
       "group": "bonds",

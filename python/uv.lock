@@ -452,6 +452,9 @@ dependencies = [
 i18n = [
     { name = "babel" },
 ]
+kandinsky = [
+    { name = "httpx" },
+]
 memcached = [
     { name = "aiomcache" },
 ]
@@ -482,13 +485,14 @@ requires-dist = [
     { name = "bcrypt", specifier = "==5.1.0" },
     { name = "cryptography", specifier = "==51.0.1" },
     { name = "fastapi", specifier = "==0.165.2" },
+    { name = "httpx", marker = "extra == 'kandinsky'", specifier = "==0.29.0" },
     { name = "pyjwt", specifier = "==2.15.1" },
     { name = "pyotp", marker = "extra == 'two-factor'", specifier = "==2.9.0" },
     { name = "qrcode", marker = "extra == 'two-factor'", specifier = "==8.2" },
     { name = "redis", marker = "extra == 'redis'", specifier = "==8.2.0" },
     { name = "uvicorn", specifier = "==0.55.0" },
 ]
-provides-extras = ["postgresql", "redis", "two-factor", "i18n", "memcached"]
+provides-extras = ["postgresql", "redis", "two-factor", "i18n", "memcached", "kandinsky"]
 
 [package.metadata.requires-dev]
 dev = [
