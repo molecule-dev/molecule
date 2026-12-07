@@ -2921,6 +2921,31 @@
     ],
     "status": "partial"
   },
+  "@molecule/api-streak": {
+    "checks": [
+      {
+        "case": "streak_rolling_windows_freezes_and_out_of_order_events_match_the_engine_contract",
+        "mode": "contract",
+        "path": "rust/crates/streak/tests/streak_contract.rs"
+      },
+      {
+        "case": "sqlite_streak_isolates_users_and_serializes_transitions",
+        "mode": "contract",
+        "path": "rust/crates/streak/tests/streak_contract.rs"
+      },
+      {
+        "case": "postgres_streak_isolates_users_and_serializes_transitions",
+        "mode": "local-live",
+        "path": "rust/crates/streak/tests/streak_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/streak/src/engine.rs",
+      "rust/crates/streak/src/routes.rs",
+      "rust/crates/streak/src/store.rs"
+    ],
+    "status": "verified"
+  },
   "@molecule/api-two-factor-otplib": {
     "checks": [
       {
