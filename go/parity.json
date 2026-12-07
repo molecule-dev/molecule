@@ -7471,9 +7471,17 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/nutritiondatabase/openfoodfacts/openfoodfacts_test.go",
+          "case": "TestOpenFoodFactsContractAndRegistry"
+        }
+      ],
+      "implementation": [
+        "go/core/nutritiondatabase/nutrition.go"
+      ]
     },
     "@molecule/api-nutrition-database-open-food-facts": {
       "group": "bonds",
@@ -7482,9 +7490,23 @@
       "dependencies": [
         "@molecule/api-nutrition-database"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/nutritiondatabase/openfoodfacts/openfoodfacts_test.go",
+          "case": "TestOpenFoodFactsContractAndRegistry"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/nutritiondatabase/openfoodfacts/openfoodfacts_test.go",
+          "case": "TestOpenFoodFactsRateLimitAndInvalidID"
+        }
+      ],
+      "implementation": [
+        "go/bonds/nutritiondatabase/openfoodfacts/openfoodfacts.go",
+        "go/bonds/nutritiondatabase/openfoodfacts/product.go"
+      ]
     },
     "@molecule/api-oauth": {
       "group": "core",

@@ -8545,5 +8545,37 @@
         "receipt": "go/evidence/vendor-live-osm-geocoding-35f9fcc.json"
       }
     ]
+  },
+  "@molecule/api-nutrition-database": {
+    "status": "verified",
+    "implementation": [
+      "go/core/nutritiondatabase/nutrition.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/nutritiondatabase/openfoodfacts/openfoodfacts_test.go",
+        "case": "TestOpenFoodFactsContractAndRegistry"
+      }
+    ]
+  },
+  "@molecule/api-nutrition-database-open-food-facts": {
+    "status": "verified",
+    "implementation": [
+      "go/bonds/nutritiondatabase/openfoodfacts/openfoodfacts.go",
+      "go/bonds/nutritiondatabase/openfoodfacts/product.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/nutritiondatabase/openfoodfacts/openfoodfacts_test.go",
+        "case": "TestOpenFoodFactsContractAndRegistry"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/nutritiondatabase/openfoodfacts/openfoodfacts_test.go",
+        "case": "TestOpenFoodFactsRateLimitAndInvalidID"
+      }
+    ]
   }
 }
