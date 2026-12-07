@@ -5158,6 +5158,12 @@
           "mode": "stub-server",
           "path": "go/bonds/geolocation/conformance/osm_test.go",
           "case": "TestNominatimSearchReverseAndAutocomplete"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/geolocation/conformance/osm_test.go",
+          "case": "TestOSMPublicGeocodingLive/Nominatim",
+          "receipt": "go/evidence/vendor-live-osm-geocoding-35f9fcc.json"
         }
       ],
       "implementation": [
@@ -5177,6 +5183,12 @@
           "mode": "stub-server",
           "path": "go/bonds/geolocation/conformance/osm_test.go",
           "case": "TestPhotonCountryFilteringAndGeoJSON"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/geolocation/conformance/osm_test.go",
+          "case": "TestOSMPublicGeocodingLive/Photon",
+          "receipt": "go/evidence/vendor-live-osm-geocoding-35f9fcc.json"
         }
       ],
       "implementation": [
