@@ -204,7 +204,10 @@ fn chat_usage(usage: &ChatUsage, vendor: Vendor) -> Usage {
         reasoning_output_tokens: reasoning,
         metered_output_tokens: (reasoning_extra > 0).then_some(completion),
         cache_read_input_tokens: (cached > 0
-            || !matches!(vendor, Vendor::Alibaba | Vendor::Moonshot | Vendor::Zhipu))
+            || !matches!(
+                vendor,
+                Vendor::Alibaba | Vendor::MiniMax | Vendor::Moonshot | Vendor::Zhipu
+            ))
         .then_some(cached),
         web_search_requests: searches,
         ..Usage::default()
@@ -234,6 +237,10 @@ fn response_usage(response: &Value, searches: u64, vendor: Vendor) -> Result<Usa
             .as_u64()
             .or_else(|| value["x_tools"]["web_search"]["count"].as_u64())
             .unwrap_or(searches),
+        Vendor::MiniMax => {
+            cache_write_tokens = 0;
+            searches
+        }
         _ => searches,
     };
     Ok(Usage {
@@ -299,9 +306,13 @@ impl State {
     }
 
     fn metadata(&mut self, data: &Value, envelope: &Value) -> Result<(), HttpError> {
-        let echoed_request = data["request_id"]
-            .as_str()
-            .or_else(|| data["requestId"].as_str());
+        let echoed_request = if self.vendor == Vendor::MiniMax {
+            envelope["metadata"]["mol_request_id"].as_str()
+        } else {
+            None
+        }
+        .or_else(|| data["request_id"].as_str())
+        .or_else(|| data["requestId"].as_str());
         let echoed_user = envelope["user"]
             .as_str()
             .or_else(|| envelope["safety_identifier"].as_str());
@@ -509,7 +520,9 @@ impl State {
             if full && item["type"] == "web_search_call" {
                 self.searches += 1;
             }
-            self.replay.push(item.clone());
+            if self.vendor != Vendor::MiniMax {
+                self.replay.push(item.clone());
+            }
         } else if item["type"] == "function_call" {
             let id = string(item, "call_id");
             let name = string(item, "name");

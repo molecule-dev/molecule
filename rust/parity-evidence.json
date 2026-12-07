@@ -267,6 +267,26 @@
     ],
     "status": "partial"
   },
+  "@molecule/api-ai-minimax": {
+    "checks": [
+      {
+        "case": "minimax_canonical_models_choose_reasoning_images_and_compatible_paths",
+        "mode": "stub-server",
+        "path": "rust/crates/ai-openai/tests/minimax_contract.rs"
+      },
+      {
+        "case": "minimax_responses_validates_request_metadata_and_counts_searches",
+        "mode": "stub-server",
+        "path": "rust/crates/ai-openai/src/minimax.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/ai-openai/src/minimax.rs",
+      "rust/crates/ai-openai/src/request.rs",
+      "rust/crates/ai-openai/src/wire.rs"
+    ],
+    "status": "partial"
+  },
   "@molecule/api-ai-moonshot": {
     "checks": [
       {

@@ -9,7 +9,7 @@ const MAX_REPLAY_BYTES: usize = 1024 * 1024;
 fn replay_prefix(vendor: Vendor) -> &'static str {
     match vendor {
         Vendor::Alibaba => "alibaba-responses-items:v1:",
-        Vendor::OpenAi | Vendor::DeepSeek | Vendor::Local | Vendor::Zhipu => {
+        Vendor::OpenAi | Vendor::DeepSeek | Vendor::Local | Vendor::MiniMax | Vendor::Zhipu => {
             "openai-responses-items:v1:"
         }
         Vendor::Xai => "xai-responses-items:v1:",
@@ -102,6 +102,7 @@ pub(crate) fn body(
             | Vendor::Xai
             | Vendor::DeepSeek
             | Vendor::Local
+            | Vendor::MiniMax
             | Vendor::Moonshot
             | Vendor::Zhipu => "user",
         };
@@ -167,7 +168,11 @@ pub(crate) fn body(
             body.insert(token_field.to_owned(), max_tokens.into());
             let effort = effort.or_else(|| {
                 params.thinking.as_ref().and_then(|value| match vendor {
-                    Vendor::Alibaba | Vendor::OpenAi | Vendor::Local | Vendor::Moonshot => None,
+                    Vendor::Alibaba
+                    | Vendor::MiniMax
+                    | Vendor::OpenAi
+                    | Vendor::Local
+                    | Vendor::Moonshot => None,
                     Vendor::Xai | Vendor::Zhipu => Some(if value.budget_tokens >= 8_000 {
                         "high"
                     } else {
@@ -260,7 +265,12 @@ pub(crate) fn body(
     if params.stream
         || matches!(
             vendor,
-            Vendor::Alibaba | Vendor::Xai | Vendor::DeepSeek | Vendor::Moonshot | Vendor::Zhipu
+            Vendor::Alibaba
+                | Vendor::MiniMax
+                | Vendor::Xai
+                | Vendor::DeepSeek
+                | Vendor::Moonshot
+                | Vendor::Zhipu
         ) && api == Api::ChatCompletions
     {
         body.insert("stream".to_owned(), params.stream.into());
@@ -293,7 +303,9 @@ fn responses_input(params: &Chat, model: &str, vendor: Vendor) -> Vec<Value> {
                     signature,
                 } => {
                     flush(role, &mut parts, &mut items);
-                    items.extend(replayed(signature.as_deref(), model, vendor));
+                    if vendor != Vendor::MiniMax {
+                        items.extend(replayed(signature.as_deref(), model, vendor));
+                    }
                     items.push(json!({"type":"function_call","call_id":id,"name":name,"arguments":arguments(input)}));
                 }
                 Block::ToolResult {
@@ -320,11 +332,12 @@ fn flush(role: Role, parts: &mut Vec<Value>, output: &mut Vec<Value>) {
 fn chat_messages(params: &Chat, vendor: Vendor) -> Vec<Value> {
     let mut messages = Vec::new();
     if let Some(system) = params.system.as_deref().filter(|value| !value.is_empty()) {
-        let content = if vendor == Vendor::Alibaba && params.cache_ttl.is_some() {
-            json!([{"type":"text","text":system,"cache_control":{"type":"ephemeral"}}])
-        } else {
-            system.into()
-        };
+        let content =
+            if matches!(vendor, Vendor::Alibaba | Vendor::MiniMax) && params.cache_ttl.is_some() {
+                json!([{"type":"text","text":system,"cache_control":{"type":"ephemeral"}}])
+            } else {
+                system.into()
+            };
         messages.push(json!({"role":"system","content":content}));
     }
     for message in &params.messages {
@@ -363,6 +376,7 @@ fn chat_messages(params: &Chat, vendor: Vendor) -> Vec<Value> {
                         | Vendor::OpenAi
                         | Vendor::DeepSeek
                         | Vendor::Local
+                        | Vendor::MiniMax
                         | Vendor::Moonshot
                         | Vendor::Zhipu => arguments(input),
                     };

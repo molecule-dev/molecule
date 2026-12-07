@@ -3,6 +3,7 @@
 mod alibaba;
 mod deepseek;
 mod local;
+mod minimax;
 mod moonshot;
 mod request;
 mod wire;
@@ -29,6 +30,7 @@ use uuid::Uuid;
 pub use alibaba::{Alibaba, AlibabaOptions};
 pub use deepseek::{DeepSeek, DeepSeekOptions};
 pub use local::{Local, LocalOptions};
+pub use minimax::{MiniMax, MiniMaxOptions};
 pub use moonshot::{Moonshot, MoonshotOptions};
 pub use xai::{Xai, XaiOptions};
 pub use zhipu::{Zhipu, ZhipuOptions};
@@ -54,6 +56,7 @@ enum Vendor {
     Xai,
     DeepSeek,
     Local,
+    MiniMax,
     Moonshot,
     Zhipu,
 }
@@ -66,6 +69,7 @@ impl Vendor {
             Self::Xai => "api.x.ai",
             Self::DeepSeek => "api.deepseek.com",
             Self::Local => "localhost",
+            Self::MiniMax => "api.minimax.io",
             Self::Moonshot => "api.moonshot.ai",
             Self::Zhipu => "api.z.ai",
         }
@@ -168,6 +172,7 @@ impl OpenAi {
         let host = host.trim_end_matches('.');
         let official = host == vendor.host()
             || vendor == Vendor::Moonshot && host == "api.moonshot.cn"
+            || vendor == Vendor::MiniMax && host == "api.minimaxi.com"
             || vendor == Vendor::Alibaba && alibaba::is_official_host(host);
         let key = key.filter(|value| !value.is_empty());
         if !secure_endpoint(&url)
@@ -176,7 +181,11 @@ impl OpenAi {
             || (official && vendor != Vendor::Local
                 || matches!(
                     vendor,
-                    Vendor::Alibaba | Vendor::DeepSeek | Vendor::Moonshot | Vendor::Zhipu
+                    Vendor::Alibaba
+                        | Vendor::DeepSeek
+                        | Vendor::MiniMax
+                        | Vendor::Moonshot
+                        | Vendor::Zhipu
                 ))
                 && key.is_none()
         {
@@ -248,6 +257,12 @@ impl OpenAi {
             params.server_tools.clear();
         }
         let api = self.api_for(&params);
+        let minimax_line = (self.vendor == Vendor::MiniMax)
+            .then(|| minimax::model_line(&model))
+            .transpose()?;
+        if minimax_line == Some(minimax::ModelLine::Legacy) && api == Api::ChatCompletions {
+            minimax::retain_legacy_content(&mut params);
+        }
         let transport = self.deepseek.as_ref();
         let completions = self
             .completions
@@ -278,6 +293,12 @@ impl OpenAi {
         }
         if self.vendor == Vendor::Alibaba && api == Api::ChatCompletions {
             alibaba::configure_chat(&mut body, &params);
+        }
+        if let Some(line) = minimax_line {
+            match api {
+                Api::ChatCompletions => minimax::configure_chat(&mut body, line, &params),
+                Api::Responses => minimax::configure_responses(&mut body, &request_id),
+            }
         }
         let endpoint = format!("{}/{}", self.origin, path.join("/"));
         let first = transport
@@ -342,7 +363,7 @@ impl OpenAi {
     fn api_for(&self, params: &Chat) -> Api {
         if matches!(
             self.vendor,
-            Vendor::Alibaba | Vendor::Xai | Vendor::Moonshot
+            Vendor::Alibaba | Vendor::MiniMax | Vendor::Xai | Vendor::Moonshot
         ) && self.official
             && !params.server_tools.is_empty()
         {
