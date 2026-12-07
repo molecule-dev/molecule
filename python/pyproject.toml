@@ -36,6 +36,9 @@ markdown = ["ruamel.yaml==0.19.1"]
 web-content = ["beautifulsoup4==4.15.0", "markdownify==1.2.4", "readability-lxml==0.9"]
 local-embeddings = ["huggingface-hub==2.6.0", "numpy==2.5.5", "onnxruntime==1.32.0", "pillow==13.0.0", "tokenizers==0.23.3"]
 casbin = ["casbin==1.43.0"]
+realtime-ws = [
+    "websockets==16.0",
+]
 
 [dependency-groups]
 dev = ["httpx==0.29.0", "pytest==9.2.0", "pytest-asyncio==1.5.0"]

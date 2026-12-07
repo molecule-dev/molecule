@@ -6762,7 +6762,18 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_realtime.py",
+          "case": "app-scoped provider binding, buffered handler and guard registration, managed rooms, direct delivery, presence and teardown",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/realtime.py",
+        "python/src/molecule_api/bonds/realtime_hub.py"
+      ]
     },
     "@molecule/api-realtime-rooms": {
       "group": "utilities",
@@ -6792,7 +6803,19 @@
         "@molecule/api-bond",
         "@molecule/api-realtime"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_realtime.py",
+          "case": "live ASGI SSE subscription, CORS, authenticated POST frames, room membership, broadcasts, and shutdown",
+          "mode": "local-live"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/sse_realtime.py",
+        "python/src/molecule_api/bonds/realtime_hub.py",
+        "python/src/molecule_api/server.py"
+      ]
     },
     "@molecule/api-realtime-ws": {
       "group": "bonds",
@@ -6802,7 +6825,19 @@
         "@molecule/api-bond",
         "@molecule/api-realtime"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_realtime.py",
+          "case": "live ASGI WebSocket frames, handshake auth and guards, two-client presence, scoped room sends and disconnect delivery on the HTTP server port",
+          "mode": "local-live"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/websocket_realtime.py",
+        "python/src/molecule_api/bonds/realtime_hub.py",
+        "python/src/molecule_api/server.py"
+      ]
     },
     "@molecule/api-realtime-yjs": {
       "group": "bonds",

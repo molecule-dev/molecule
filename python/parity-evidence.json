@@ -1463,6 +1463,50 @@
       }
     ]
   },
+  "@molecule/api-realtime": {
+    "status": "verified",
+    "implementation": [
+      "python/src/molecule_api/realtime.py",
+      "python/src/molecule_api/bonds/realtime_hub.py"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_realtime.py",
+        "case": "app-scoped provider binding, buffered handler and guard registration, managed rooms, direct delivery, presence and teardown",
+        "mode": "contract"
+      }
+    ]
+  },
+  "@molecule/api-realtime-ws": {
+    "status": "partial",
+    "implementation": [
+      "python/src/molecule_api/bonds/websocket_realtime.py",
+      "python/src/molecule_api/bonds/realtime_hub.py",
+      "python/src/molecule_api/server.py"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_realtime.py",
+        "case": "live ASGI WebSocket frames, handshake auth and guards, two-client presence, scoped room sends and disconnect delivery on the HTTP server port",
+        "mode": "local-live"
+      }
+    ]
+  },
+  "@molecule/api-realtime-sse": {
+    "status": "partial",
+    "implementation": [
+      "python/src/molecule_api/bonds/sse_realtime.py",
+      "python/src/molecule_api/bonds/realtime_hub.py",
+      "python/src/molecule_api/server.py"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_realtime.py",
+        "case": "live ASGI SSE subscription, CORS, authenticated POST frames, room membership, broadcasts, and shutdown",
+        "mode": "local-live"
+      }
+    ]
+  },
   "@molecule/api-resource-thread": {
     "status": "partial",
     "implementation": [

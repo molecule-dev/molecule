@@ -41,6 +41,7 @@ from molecule_api.payments import PaymentBondsAware, Payments
 from molecule_api.permissions import Permissions
 from molecule_api.process_lifecycle import LifecycleCheck, ProcessLifecycle
 from molecule_api.rate_limit import RateLimitProvider
+from molecule_api.realtime import ASGIRealtimeProvider, Realtime
 from molecule_api.request_logging import RequestLoggingMiddleware, RequestLogOptions
 from molecule_api.resources.access import OwnershipResolvers, ResourceAccessPolicies
 from molecule_api.resources.activity_feed import ActivityFeed, ActivityFeedRoutes
@@ -286,7 +287,13 @@ def create_app(
                 LifecycleCheck("queue", ping, timeout_ms=1000, critical=False)
             )
 
+    realtime = Realtime(bonds)
+    realtime_provider = realtime.get_provider() if realtime.has_provider() else None
     managed_providers = tuple(close_providers)
+    if realtime_provider is not None and all(
+        provider is not realtime_provider for provider in managed_providers
+    ):
+        managed_providers = (*managed_providers, realtime_provider)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI):
@@ -324,6 +331,8 @@ def create_app(
     app = FastAPI(title="Molecule API", lifespan=lifespan)
     app.state.bonds = bonds
     app.state.store = store
+    if isinstance(realtime_provider, ASGIRealtimeProvider):
+        realtime_provider.mount(app)
 
     @app.middleware("http")
     async def keep_errors_private(request: Request, call_next: Callable) -> Response:
