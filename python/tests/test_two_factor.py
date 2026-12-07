@@ -151,7 +151,7 @@ const uris = accounts.map(([issuer, label]) => generateURI({issuer, label, secre
 console.log(JSON.stringify({records, invalid: String(invalid), uris}));
 """
     # RFC 6238 public test vector, unrelated to any account.
-    secret = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"
+    secret = base64.b32encode(b"12345678901234567890").decode()
     now = 1_767_225_600
     accounts = [("Molecule Labs/é", "a+b@example.test"), ("a:b", "a:b"), ("", "label")]
     node = await asyncio.to_thread(
