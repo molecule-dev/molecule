@@ -50,7 +50,7 @@ export const EmptyState: Component<WithRef<EmptyStateProps, HTMLDivElement>> = (
       <PresentWhileNode node={local.icon}>
         {(icon) => <div class={cm.emptyStateIcon}>{icon()}</div>}
       </PresentWhileNode>
-      <h3 class={cm.emptyStateTitle}>{local.title}</h3>
+      <h2 class={cm.emptyStateTitle}>{local.title}</h2>
       <Show when={local.description}>
         <p class={cm.emptyStateDescription}>{local.description}</p>
       </Show>

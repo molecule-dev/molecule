@@ -78,7 +78,7 @@ export interface QueryContentProps<T> {
   children: (data: QueryContentContext<T>) => VNodeChild
   /** Initial idle/loading content. Render a status node, never a fake item or action. */
   pending?: VNodeChild
-  /** Content for a loaded null record. Null is distinct from an unfinished request. */
+  /** Content for a loaded null record or an HTTP 404 error. Distinct from an unfinished request. */
   missing?: VNodeChild
   /** A failed initial read. Cached data stays visible if its refresh fails. */
   error?: (error: QueryContentErrorContext) => VNodeChild

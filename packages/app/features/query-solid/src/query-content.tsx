@@ -10,8 +10,27 @@ import { createEffect, createMemo, createSignal, type JSX, Show } from 'solid-js
 import type { QueryContentProps, QueryRecordContentProps } from './types.js'
 
 /**
+ * Returns true when a failed query error carries an HTTP 404 status.
+ *
+ * @param error - The error reported by the query state.
+ * @returns Whether the error has a top-level or nested `response.status === 404`.
+ */
+function isNotFoundError(error: unknown): boolean {
+  if (typeof error !== 'object' || error === null) return false
+  if ('status' in error && (error as { status?: unknown }).status === 404) return true
+  if ('response' in error) {
+    const response = (error as { response?: unknown }).response
+    if (typeof response === 'object' && response !== null && 'status' in response) {
+      return (response as { status?: unknown }).status === 404
+    }
+  }
+  return false
+}
+
+/**
  * The loaded-data branch receives a non-null document. Pending, failed initial reads and
- * missing records never mount that branch, so its actions cannot swallow an early click.
+ * missing records (loaded `null` or HTTP 404 when `missing` is provided) never mount that
+ * branch, so its actions cannot swallow an early click.
  * Cached data remains mounted during refresh, including a failed refresh. Status fallbacks
  * belong outside the list or record container rendered by `children`, and so does a refresh
  * line; the default fallbacks render nothing.
@@ -87,9 +106,16 @@ export function QueryContent<T, Id extends string | number = string | number>(
       (query.isPreviousData &&
         (identified || props.recordKey !== undefined || data === null || props.empty?.when(data)))
     ) {
-      return query.status === 'error' && props.error
-        ? props.error(query.error ?? new Error('The query failed without an error.'))
-        : (props.pending ?? null)
+      if (query.status === 'error') {
+        if (isNotFoundError(query.error)) {
+          const missing = props.missing
+          if (missing !== undefined) return missing
+        }
+        if (props.error) {
+          return props.error(query.error ?? new Error('The query failed without an error.'))
+        }
+      }
+      return props.pending ?? null
     }
     if (data === null) return props.missing ?? null
     // A document without a verified identity keeps the record branch unmounted.

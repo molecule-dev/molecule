@@ -2,18 +2,18 @@
   QueryContent: the Svelte counterpart of `@molecule/app-query-react`'s
   `QueryContent` — renders the children snippet only for a loaded, non-null
   document. The loaded-data branch receives a non-null document; pending,
-  failed initial reads and missing records never mount that branch, so its
-  actions cannot swallow an early click. Cached data remains mounted during
-  refresh, including a failed refresh. Status fallbacks belong outside the
-  list or record container rendered by `children`, and so does a refresh
-  line; the default fallbacks render nothing. Headless: it owns no
-  translations and no styling. A previous key's empty or missing document
-  renders pending/error until the current key answers. Pass `recordKey` for an
-  edit form: the form mounts with the current record and resets when its
-  identity changes, including a switch to a record already in cache. Pass
-  `getRecordId` to bind actions to the loaded document's identity: the branch
-  stays pending without a nonempty ID and receives the ID as its second
-  argument.
+  failed initial reads and missing records (loaded `null` or HTTP 404 when
+  `missing` is provided) never mount that branch, so its actions cannot swallow
+  an early click. Cached data remains mounted during refresh, including a failed
+  refresh. Status fallbacks belong outside the list or record container rendered
+  by `children`, and so does a refresh line; the default fallbacks render
+  nothing. Headless: it owns no translations and no styling. A previous key's
+  empty or missing document renders pending/error until the current key answers.
+  Pass `recordKey` for an edit form: the form mounts with the current record and
+  resets when its identity changes, including a switch to a record already in
+  cache. Pass `getRecordId` to bind actions to the loaded document's identity:
+  the branch stays pending without a nonempty ID and receives the ID as its
+  second argument.
 -->
 <script lang="ts" generics="T">
   import type { Snippet } from 'svelte'
@@ -22,6 +22,19 @@
   import type { QueryState } from '@molecule/app-query'
 
   import type { QueryContentContext, QueryContentProps } from './types.js'
+
+  /** Returns true when a failed query error carries an HTTP 404 status. */
+  function isNotFoundError(error: unknown): boolean {
+    if (typeof error !== 'object' || error === null) return false
+    if ('status' in error && (error as { status?: unknown }).status === 404) return true
+    if ('response' in error) {
+      const response = (error as { response?: unknown }).response
+      if (typeof response === 'object' && response !== null && 'status' in response) {
+        return (response as { status?: unknown }).status === 404
+      }
+    }
+    return false
+  }
 
   /** The part of a query state this component renders from. */
   type QueryView = Pick<QueryState<T>, 'data' | 'status' | 'error' | 'isPreviousData'>
@@ -67,8 +80,14 @@
 </script>
 
 {#if $view.data === undefined || ($view.isPreviousData && (identified || props.recordKey !== undefined || $view.data === null || (props.empty?.when($view.data) ?? false)))}
-  {#if $view.status === 'error' && props.error}
-    {@render props.error?.($view.error ?? new Error('The query failed without an error.'))}
+  {#if $view.status === 'error'}
+    {#if props.missing !== undefined && isNotFoundError($view.error)}
+      {#if props.missing}{@render props.missing?.()}{/if}
+    {:else if props.error}
+      {@render props.error?.($view.error ?? new Error('The query failed without an error.'))}
+    {:else if props.pending}
+      {@render props.pending?.()}
+    {/if}
   {:else if props.pending}
     {@render props.pending?.()}
   {/if}

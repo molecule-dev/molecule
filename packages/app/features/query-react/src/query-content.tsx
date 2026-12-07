@@ -6,9 +6,23 @@ import { createElement, Fragment, type ReactNode } from 'react'
 
 import type { QueryContentProps, QueryRecordContentProps } from './types.js'
 
+/** Returns true when a failed query error carries an HTTP 404 status. */
+function isNotFoundError(error: unknown): boolean {
+  if (typeof error !== 'object' || error === null) return false
+  if ('status' in error && (error as { status?: unknown }).status === 404) return true
+  if ('response' in error) {
+    const response = (error as { response?: unknown }).response
+    if (typeof response === 'object' && response !== null && 'status' in response) {
+      return (response as { status?: unknown }).status === 404
+    }
+  }
+  return false
+}
+
 /**
  * The loaded-data branch receives a non-null document. Pending, failed initial reads and
- * missing records never mount that branch, so its actions cannot swallow an early click.
+ * missing records (loaded `null` or HTTP 404 when `missing` is provided) never mount that
+ * branch, so its actions cannot swallow an early click.
  * Cached data remains mounted during refresh, including a failed refresh. Status fallbacks
  * belong outside the list or record container rendered by `children`, and so does a refresh
  * line; the default fallbacks render nothing.
@@ -29,6 +43,7 @@ export function QueryContent<T, Id extends string | number>(
   props: QueryContentProps<T> | QueryRecordContentProps<T, Id>,
 ): ReactNode {
   const { query, recordKey, pending = null, missing = null, error, empty } = props
+  const hasMissingFallback = 'missing' in props && props.missing !== undefined
   const identified = 'getRecordId' in props
   const data = query.data
   if (
@@ -36,9 +51,11 @@ export function QueryContent<T, Id extends string | number>(
     (query.isPreviousData &&
       (identified || recordKey !== undefined || data === null || empty?.when(data)))
   ) {
-    return query.status === 'error' && error
-      ? error(query.error ?? new Error('The query failed without an error.'))
-      : pending
+    if (query.status === 'error') {
+      if (hasMissingFallback && isNotFoundError(query.error)) return missing
+      if (error) return error(query.error ?? new Error('The query failed without an error.'))
+    }
+    return pending
   }
   if (data === null) return missing
   let content: ReactNode

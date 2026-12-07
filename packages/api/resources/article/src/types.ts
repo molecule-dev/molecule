@@ -134,8 +134,15 @@ export interface UpdateArticleInput {
   tagList?: string[]
   /** New publication state (`'draft'` or `'published'`). */
   status?: ArticleStatus
-  /** When `true`, keep the current `slug` even if `title` changes. */
-  preserveSlug?: boolean
+  /**
+   * Controls whether a title edit keeps the current `slug`:
+   * - `true`: always keep the existing slug.
+   * - `'published'`: keep the existing slug once the article has been published
+   *   (`status === 'published'` or `publishedAt !== null`), while still updating
+   *   slugs on unpublished drafts.
+   * - `false` / omitted: regenerate the slug from the new title.
+   */
+  preserveSlug?: boolean | 'published'
   /** Optional custom JSON metadata replacement (max 16 KB serialized). */
   metadata?: Record<string, unknown>
 }

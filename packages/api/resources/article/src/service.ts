@@ -626,17 +626,20 @@ export async function updateArticle(
     return row.status === 'draft' ? { status: 'not_found' } : { status: 'forbidden' }
   }
   const updatedAt = nextUpdatedAt(row.updatedAt)
+  const currentStatus: ArticleStatus = row.status === 'draft' ? 'draft' : 'published'
+  const keepSlug =
+    preserveSlug === true ||
+    (preserveSlug === 'published' && (currentStatus === 'published' || row.publishedAt !== null))
   const patch: Record<string, unknown> = { updatedAt }
   if (title !== undefined && title !== row.title) {
     patch.title = title
-    if (!preserveSlug) {
+    if (!keepSlug) {
       patch.slug = await uniqueArticleSlug(title, row.id)
     }
   }
   if (description !== undefined) patch.description = description
   if (body !== undefined) patch.body = body
   if (metadata !== undefined) patch.metadata = JSON.stringify(metadata)
-  const currentStatus: ArticleStatus = row.status === 'draft' ? 'draft' : 'published'
   if (status !== undefined && status !== currentStatus) {
     patch.status = status
     patch.publishedAt = status === 'published' ? updatedAt : null

@@ -168,9 +168,10 @@
  *   re-stamps these columns itself.
  * - **Slugs are unique and stable.** The first "Hello World" is `hello-world`,
  *   the next `hello-world-2`; `feed` and `tags` are never used (they are routes).
- *   Changing the title updates the slug by default — pass `preserveSlug: true`
- *   to `updateArticle` (or `PUT /articles/:slug`) to keep published permalinks
- *   stable across title edits, or look up by immutable ID with `getArticleById`.
+ *   `updateArticle` updates the slug on title edits unless `preserveSlug` is `true`
+ *   or `'published'` (keeps published permalinks stable while re-slugging drafts).
+ *   The scaffolded `PUT /articles/:slug` route defaults `preserveSlug` to `'published'`
+ *   and omits unconstrained client `metadata` unless an app explicitly allowlists keys.
  * - **The author is the session user**, always: create ignores any client
  *   author, and update/delete answer 403 to anyone else.
  * - **Drafts and publishing**: `status` defaults to `'published'` on create (setting

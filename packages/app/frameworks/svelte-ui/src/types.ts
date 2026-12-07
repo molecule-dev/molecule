@@ -412,8 +412,17 @@ export interface CheckboxProps
 
 /** Props for {@link ConfirmButton}. */
 export interface ConfirmButtonProps extends WithElementRef<object, HTMLButtonElement> {
-  /** Fired ONLY on the confirming (second) click. */
+  /**
+   * Fired ONLY on the confirming (second) click. If the returned promise
+   * rejects, `onError` is called when provided; otherwise ConfirmButton renders
+   * an inline `role="alert"` message.
+   */
   onConfirm: () => void | Promise<void>
+  /**
+   * Optional error handler invoked if {@link onConfirm} rejects. When omitted,
+   * rejected confirmations display an inline accessible alert next to the button.
+   */
+  onError?: (error: unknown) => void
   /** Visible label in the idle state. */
   label?: Snippet | string
   /** Visible label in the armed state. */

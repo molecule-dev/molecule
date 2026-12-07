@@ -11,6 +11,7 @@ import {
   type JSX,
   on,
   onCleanup,
+  Show,
   splitProps,
 } from 'solid-js'
 
@@ -30,11 +31,18 @@ export interface ConfirmButtonProps extends Omit<
 > {
   /**
    * Fired ONLY on the confirming (second) click — i.e. when the action
-   * actually commits. Errors should be handled by the caller (render an
-   * inline banner); while the returned promise is pending the button stays
-   * in its confirming state and ignores further clicks.
+   * actually commits. While the returned promise is pending the button stays
+   * in its confirming state and ignores further clicks. If the promise rejects,
+   * `onError` is called when provided; otherwise ConfirmButton renders an
+   * inline `role="alert"` message so destructive failures never vanish silently.
    */
   onConfirm: () => void | Promise<void>
+  /**
+   * Optional error handler invoked if {@link ConfirmButtonProps.onConfirm} rejects.
+   * When omitted, rejected confirmations display an inline accessible alert next to
+   * the button.
+   */
+  onError?: (error: unknown) => void
   /** Visible label in the idle (armed-to-be-clicked) state. */
   label: JSX.Element
   /**
@@ -72,6 +80,7 @@ export interface ConfirmButtonProps extends Omit<
 export const ConfirmButton: Component<WithRef<ConfirmButtonProps, HTMLButtonElement>> = (props) => {
   const [local, rest] = splitProps(props, [
     'onConfirm',
+    'onError',
     'label',
     'confirmLabel',
     'pendingLabel',
@@ -92,6 +101,7 @@ export const ConfirmButton: Component<WithRef<ConfirmButtonProps, HTMLButtonElem
   const cm = getClassMap()
   const { t } = useTranslation()
   const [phase, setPhase] = createSignal<'idle' | 'armed' | 'pending'>('idle')
+  const [errorMessage, setErrorMessage] = createSignal<string | null>(null)
   const disarmSeconds = (): number => local.disarmSeconds ?? 4
 
   /**
@@ -133,18 +143,25 @@ export const ConfirmButton: Component<WithRef<ConfirmButtonProps, HTMLButtonElem
    */
   const handleClick = async (): Promise<void> => {
     if (phase() === 'idle') {
+      setErrorMessage(null)
       setPhase('armed')
       return
     }
     if (phase() === 'pending') return
+    setErrorMessage(null)
     setPhase('pending')
     try {
       await local.onConfirm()
-    } catch (_error) {
-      // A rejected confirm means the action failed: the caller owns that
-      // error and shows its own message, and the button returns to idle so
-      // the user can retry. Ignoring it here only stops it becoming an
-      // unhandled rejection.
+    } catch (error) {
+      if (local.onError) {
+        local.onError(error)
+      } else {
+        const message =
+          error instanceof Error && error.message.trim()
+            ? error.message.trim()
+            : t('ui.form.submitError', {}, { defaultValue: 'Unable to submit. Please try again.' })
+        setErrorMessage(message)
+      }
     } finally {
       setPhase('idle')
     }
@@ -182,30 +199,39 @@ export const ConfirmButton: Component<WithRef<ConfirmButtonProps, HTMLButtonElem
   }
 
   return (
-    <button
-      ref={(element) => {
-        button = element
-        if (typeof local.ref === 'function') local.ref(element)
-      }}
-      type="button"
-      onClick={() => void handleClick()}
-      disabled={local.disabled || phase() === 'pending'}
-      aria-live="polite"
-      aria-label={effectiveAriaLabel()}
-      data-state={phase()}
-      data-testid={local.testId}
-      class={cm.cn(
-        cm.button({
-          color: phase() === 'armed' ? 'error' : (local.color ?? 'primary'),
-          size: local.size,
-          variant: local.variant,
-        }),
-        local.className,
-      )}
-      style={toStyleProps(local.style)}
-      {...reactDomProps(rest)}
-    >
-      {visibleLabel()}
-    </button>
+    <>
+      <button
+        ref={(element) => {
+          button = element
+          if (typeof local.ref === 'function') local.ref(element)
+        }}
+        type="button"
+        onClick={() => void handleClick()}
+        disabled={local.disabled || phase() === 'pending'}
+        aria-live="polite"
+        aria-label={effectiveAriaLabel()}
+        data-state={phase()}
+        data-testid={local.testId}
+        class={cm.cn(
+          cm.button({
+            color: phase() === 'armed' ? 'error' : (local.color ?? 'primary'),
+            size: local.size,
+            variant: local.variant,
+          }),
+          local.className,
+        )}
+        style={toStyleProps(local.style)}
+        {...reactDomProps(rest)}
+      >
+        {visibleLabel()}
+      </button>
+      <Show when={errorMessage()}>
+        {(message) => (
+          <span role="alert" class={cm.formError}>
+            {message()}
+          </span>
+        )}
+      </Show>
+    </>
   )
 }

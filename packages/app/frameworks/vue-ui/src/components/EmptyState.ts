@@ -48,7 +48,7 @@ export const EmptyState = defineComponent({
 
       const children: VNode[] = []
       if (icon) children.push(h('div', { class: cm.emptyStateIcon }, [icon]))
-      children.push(h('h3', { class: cm.emptyStateTitle }, [title]))
+      children.push(h('h2', { class: cm.emptyStateTitle }, [title]))
       if (description) children.push(h('p', { class: cm.emptyStateDescription }, [description]))
       if (action) children.push(h('div', { class: cm.emptyStateAction }, [action]))
 

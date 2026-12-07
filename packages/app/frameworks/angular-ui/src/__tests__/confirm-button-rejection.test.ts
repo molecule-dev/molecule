@@ -57,6 +57,8 @@ const { ConfirmButton } = await import('../components/confirm-button.component.j
 
 /** The caller's confirm callback, standing in for the app's delete action. */
 type OnConfirm = () => Promise<void>
+/** The caller's optional rejection handler. */
+type OnError = (error: unknown) => void
 
 /** The mounted confirm control. */
 interface Mounted {
@@ -67,6 +69,7 @@ interface Mounted {
 }
 
 let appRef: ApplicationRef | null = null
+let hostSeq = 0
 
 afterEach(() => {
   appRef?.destroy()
@@ -75,24 +78,26 @@ afterEach(() => {
 })
 
 /**
- * Renders a `button[mol-confirm-button]` with the caller's confirm callback
- * and the idle label, as a product screen would.
+ * Renders a `button[mol-confirm-button]` with the caller's confirm callback,
+ * optional error handler, and idle label, as a product screen would.
  *
  * @param onConfirm - The app-supplied confirm callback.
+ * @param onError - Optional error handler when `onConfirm` rejects.
  * @returns The mounted control.
  */
-async function mountConfirm(onConfirm: OnConfirm): Promise<Mounted> {
+async function mountConfirm(onConfirm: OnConfirm, onError?: OnError): Promise<Mounted> {
   const Host: Type<unknown> = Component({
     changeDetection: ChangeDetectionStrategy.Eager,
-    selector: 'div[data-test-host]',
+    selector: `div[data-test-host-${++hostSeq}]`,
     standalone: true,
     imports: [ConfirmButton],
-    template: `<button mol-confirm-button [onConfirm]="onConfirm"
+    template: `<button mol-confirm-button [onConfirm]="onConfirm" [onError]="onError"
       ><span slot="label">Delete</span></button
     >`,
   })(
     class ConfirmButtonHostComponent {
       onConfirm = onConfirm
+      onError = onError
     },
   )
   appRef = await createApplication({
@@ -190,9 +195,47 @@ describe('ConfirmButton with a rejecting onConfirm', () => {
       expect(view.button.getAttribute('data-state')).toBe('idle')
       expect(view.button.disabled).toBe(false)
       expect(unhandled).toEqual([])
+      const alert = document.querySelector('[role="alert"]')
+      expect(alert?.textContent).toBe('network down')
+      expect(view.button.contains(alert)).toBe(false)
+      expect(view.button.nextElementSibling).toBe(alert)
+      // Re-arming clears the previous failure alert.
+      view.button.click()
+      view.tick()
+      expect(view.button.getAttribute('data-state')).toBe('armed')
+      expect(document.querySelector('[role="alert"]')).toBeNull()
     } finally {
       process.off('unhandledRejection', onUnhandled)
     }
+  })
+
+  it('routes rejected confirmations to onError without rendering a duplicate inline alert', async () => {
+    const err = new Error('Cannot delete while on loan')
+    const onConfirm = vi.fn<OnConfirm>().mockRejectedValue(err)
+    const onError = vi.fn<OnError>()
+    const view = await mountConfirm(onConfirm, onError)
+    view.button.click()
+    view.tick()
+    view.button.click()
+    view.tick()
+    await flush(0)
+    view.tick()
+    expect(onError).toHaveBeenCalledExactlyOnceWith(err)
+    expect(document.querySelector('[role="alert"]')).toBeNull()
+  })
+
+  it('falls back to ui.form.submitError copy when rejecting without a message', async () => {
+    const onConfirm = vi.fn<OnConfirm>().mockRejectedValue(new Error('   '))
+    const view = await mountConfirm(onConfirm)
+    view.button.click()
+    view.tick()
+    view.button.click()
+    view.tick()
+    await flush(0)
+    view.tick()
+    expect(document.querySelector('[role="alert"]')?.textContent).toBe(
+      'Unable to submit. Please try again.',
+    )
   })
 
   it('updates aria-label across armed and pending states when aria-label is provided', async () => {

@@ -33,7 +33,7 @@
 >
   {#if icon}<PresentWhileContent class={cm.emptyStateIcon}>{@render icon?.()}</PresentWhileContent
     >{/if}
-  <h3 class={cm.emptyStateTitle}>{title}</h3>
+  <h2 class={cm.emptyStateTitle}>{title}</h2>
   {#if description}<p class={cm.emptyStateDescription}>{description}</p>{/if}
   {#if action}<PresentWhileContent class={cm.emptyStateAction}
       >{@render action?.()}</PresentWhileContent

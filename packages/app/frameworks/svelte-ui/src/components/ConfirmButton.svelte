@@ -18,6 +18,7 @@
   let {
     ref = $bindable(null),
     onConfirm,
+    onError,
     label,
     confirmLabel,
     pendingLabel,
@@ -38,6 +39,7 @@
   const { t } = useTranslation()
   const cm = $derived(getClassMap())
   let phase = $state<'idle' | 'armed' | 'pending'>('idle')
+  let errorMessage = $state<string | null>(null)
   let disarmTimer: ReturnType<typeof setTimeout> | null = null
 
   const disarm = (): void => {
@@ -76,18 +78,30 @@
 
   const handleClick = (): void => {
     if (phase === 'idle') {
+      errorMessage = null
       phase = 'armed'
       return
     }
     if (phase === 'pending') return
+    errorMessage = null
     phase = 'pending'
     void (async () => {
       try {
         await onConfirm()
-      } catch (_error) {
-        // A rejected confirm means the action failed: the caller owns that
-        // error and shows its own message, and the button returns to idle so
-        // the user can retry.
+      } catch (error) {
+        if (onError) {
+          onError(error)
+        } else {
+          const message =
+            error instanceof Error && error.message.trim()
+              ? error.message.trim()
+              : t(
+                  'ui.form.submitError',
+                  {},
+                  { defaultValue: 'Unable to submit. Please try again.' },
+                )
+          errorMessage = message
+        }
       } finally {
         phase = 'idle'
       }
@@ -145,4 +159,4 @@
   {:else}
     <ReactNode node={label} />
   {/if}
-</button>
+</button>{#if errorMessage}<span role="alert" class={cm.formError}>{errorMessage}</span>{/if}

@@ -70,9 +70,50 @@ describe('ConfirmButton with a rejecting onConfirm', () => {
       expect(button.getAttribute('data-state')).toBe('idle')
       expect(button.disabled).toBe(false)
       expect(unhandled).toEqual([])
+      expect(host.querySelector('[role="alert"]')?.textContent).toBe('network down')
+      // Re-arming clears the previous failure alert.
+      flushSync(() => button.click())
+      expect(button.getAttribute('data-state')).toBe('armed')
+      expect(host.querySelector('[role="alert"]')).toBeNull()
     } finally {
       process.off('unhandledRejection', onUnhandled)
     }
+  })
+
+  it('routes rejected confirmations to onError without rendering a duplicate inline alert', async () => {
+    const err = new Error('Cannot delete while on loan')
+    const onConfirm = vi.fn<() => Promise<void>>().mockRejectedValue(err)
+    const onError = vi.fn()
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    hosts.push(host)
+    mounted.push(
+      mount(ConfirmButton, {
+        target: host,
+        props: { label: 'Delete', onConfirm, onError },
+      }),
+    )
+    const button = host.querySelector('button') as HTMLButtonElement
+    flushSync(() => button.click())
+    flushSync(() => button.click())
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(onError).toHaveBeenCalledExactlyOnceWith(err)
+    expect(host.querySelector('[role="alert"]')).toBeNull()
+  })
+
+  it('falls back to ui.form.submitError when a rejected confirmation has no error message', async () => {
+    const onConfirm = vi.fn<() => Promise<void>>().mockRejectedValue(new Error('   '))
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    hosts.push(host)
+    mounted.push(mount(ConfirmButton, { target: host, props: { label: 'Delete', onConfirm } }))
+    const button = host.querySelector('button') as HTMLButtonElement
+    flushSync(() => button.click())
+    flushSync(() => button.click())
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(host.querySelector('[role="alert"]')?.textContent).toBe(
+      'Unable to submit. Please try again.',
+    )
   })
 
   it('updates aria-label across armed and pending states when aria-label is provided', async () => {

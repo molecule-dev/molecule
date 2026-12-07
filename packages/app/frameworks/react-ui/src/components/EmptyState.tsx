@@ -50,7 +50,7 @@ export const EmptyState = forwardRef<HTMLDivElement, EmptyStateProps>(
             {icon}
           </Box>
         ) : null}
-        <Text as="h3" className={cm.emptyStateTitle}>
+        <Text as="h2" className={cm.emptyStateTitle}>
           {title}
         </Text>
         {description ? (

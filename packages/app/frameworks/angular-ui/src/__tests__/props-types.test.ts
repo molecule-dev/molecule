@@ -119,6 +119,7 @@ describe('ConfirmButton props', () => {
     expectTypeOf<ConfirmButton['color']>().toEqualTypeOf<ConfirmButtonProps['color']>()
     expectTypeOf<ConfirmButton['size']>().toEqualTypeOf<ConfirmButtonProps['size']>()
     expectTypeOf<ConfirmButton['onConfirm']>().toEqualTypeOf<ConfirmButtonProps['onConfirm']>()
+    expectTypeOf<ConfirmButton['onError']>().toEqualTypeOf<ConfirmButtonProps['onError']>()
     expectTypeOf<ConfirmButton['label']>().toEqualTypeOf<ConfirmButtonProps['label']>()
     expectTypeOf<ConfirmButton['confirmLabel']>().toEqualTypeOf<
       ConfirmButtonProps['confirmLabel']

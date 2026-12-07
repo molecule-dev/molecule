@@ -43,6 +43,6 @@ export const updateArticleSchema = z.object({
   body: z.string().trim().min(1).max(200_000).optional(),
   tagList: tagList.optional(),
   status: articleStatusSchema.optional(),
-  preserveSlug: z.boolean().optional(),
+  preserveSlug: z.union([z.boolean(), z.literal('published')]).optional(),
   metadata: articleMetadataSchema.optional(),
 })
