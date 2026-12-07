@@ -3140,7 +3140,7 @@
     "checks": [
       {
         "path": "python/tests/test_qr_code.py",
-        "case": "margin and size, JavaScript numeric query parsing, color formats, route decoding and validation, content headers, SVG including small decimal serialization, data URLs, and byte-mode matrix and PNG scanline equivalence against the published TypeScript package",
+        "case": "margin and size, JavaScript numeric query parsing, color formats, route decoding and validation, content headers, SVG including small decimal serialization, data URLs, and byte-mode matrix and PNG scanline equivalence including fractional dimensions and margins against the published TypeScript package",
         "mode": "contract"
       }
     ]

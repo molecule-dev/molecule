@@ -185,6 +185,56 @@ def _chunk(kind: bytes, data: bytes) -> bytes:
     )
 
 
+def _fractional_scanlines(
+    matrix: QrMatrix,
+    side: float,
+    module_size: int,
+    padding: int,
+    dark: bytes,
+    light: bytes,
+) -> bytes:
+    """Reproduce the published renderer's buffer offsets for fractional dimensions."""
+    stride = side * 3
+    rows = math.ceil(side)
+    raw = bytearray(int(side * stride))
+
+    def paint_pixel(start: float, color: bytes) -> None:
+        for channel, value in enumerate(color):
+            location = start + channel
+            offset = int(location)
+            if location == offset and offset < len(raw):
+                raw[offset] = value
+
+    for y in range(rows):
+        row = y * stride
+        for x in range(rows):
+            paint_pixel(row + x * 3, light)
+
+    for row, line in enumerate(matrix.modules):
+        for col, cell in enumerate(line):
+            if not cell:
+                continue
+            x_start = padding + (col + matrix.margin) * module_size
+            y_start = padding + (row + matrix.margin) * module_size
+            for dy in range(module_size):
+                row_offset = (y_start + dy) * stride
+                for dx in range(module_size):
+                    paint_pixel(row_offset + (x_start + dx) * 3, dark)
+
+    filtered = bytearray(int(side * (stride + 1)))
+    for y in range(rows):
+        row_offset = y * (stride + 1)
+        if row_offset == int(row_offset) and row_offset < len(filtered):
+            filtered[int(row_offset)] = 0
+        source = y * stride
+        start = int(row_offset + 1)
+        line = raw[int(source) : int(source + stride)]
+        length = min(len(line), len(filtered) - start)
+        if length > 0:
+            filtered[start : start + length] = line[:length]
+    return bytes(filtered)
+
+
 def render_png(matrix: QrMatrix, options: RenderOptions) -> bytes:
     size = options["size"]
     if size <= 0 or not math.isfinite(size):
@@ -192,11 +242,37 @@ def render_png(matrix: QrMatrix, options: RenderOptions) -> bytes:
     total_modules = matrix.module_count + matrix.margin * 2
     module_size = max(1, math.floor(size / total_modules))
     drawn = module_size * total_modules
-    final_size = int(max(size, drawn))
-    padding = math.floor((max(size, drawn) - drawn) / 2)
-    quiet = int(padding + matrix.margin * module_size)
+    side = max(size, drawn)
+    final_size = int(side)
+    padding = math.floor((side - drawn) / 2)
+    quiet_width = padding + matrix.margin * module_size
     dark = bytes(parse_color(options["fgColor"]))
     light = bytes(parse_color(options["bgColor"]))
+    if side != final_size or quiet_width != int(quiet_width):
+        compressed = zlib.compress(
+            _fractional_scanlines(matrix, side, module_size, padding, dark, light)
+        )
+    else:
+        compressed = _compress_scanlines(
+            matrix, module_size, final_size, int(quiet_width), dark, light
+        )
+    header = struct.pack(">IIBBBBB", final_size, final_size, 8, 2, 0, 0, 0)
+    return (
+        b"\x89PNG\r\n\x1a\n"
+        + _chunk(b"IHDR", header)
+        + _chunk(b"IDAT", compressed)
+        + _chunk(b"IEND", b"")
+    )
+
+
+def _compress_scanlines(
+    matrix: QrMatrix,
+    module_size: int,
+    final_size: int,
+    quiet: int,
+    dark: bytes,
+    light: bytes,
+) -> bytes:
     blank = b"\x00" + light * final_size
     colors = (light * module_size, dark * module_size)
     right = final_size - quiet - matrix.module_count * module_size
@@ -212,13 +288,7 @@ def render_png(matrix: QrMatrix, options: RenderOptions) -> bytes:
         compressed.extend(encoder.compress(pixels) for _ in range(module_size))
     compressed.extend(encoder.compress(blank) for _ in range(right))
     compressed.append(encoder.flush())
-    header = struct.pack(">IIBBBBB", final_size, final_size, 8, 2, 0, 0, 0)
-    return (
-        b"\x89PNG\r\n\x1a\n"
-        + _chunk(b"IHDR", header)
-        + _chunk(b"IDAT", b"".join(compressed))
-        + _chunk(b"IEND", b"")
-    )
+    return b"".join(compressed)
 
 
 async def generate_qr_code(

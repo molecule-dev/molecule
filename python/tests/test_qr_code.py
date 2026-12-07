@@ -153,6 +153,9 @@ async def test_qr_reproduces_published_typescript_matrix_svg_and_png_pixels():
         ),
         ("fractional size", {"size": 1e-7, "margin": 1e-7}),
         ("decimal size", {"size": 1e-6}),
+        ("fractional pixel dimensions", {"size": 65.5, "format": "png"}),
+        ("fractional quiet margin", {"size": 69, "margin": 1.1, "format": "png"}),
+        ("natural fractional size", {"size": 3.5, "margin": 1.3, "format": "png"}),
     ]
     script = """
 import {buildMatrix, generateQrCode} from '@molecule/api-qr-code'
@@ -192,6 +195,6 @@ console.log(JSON.stringify(fixtures));
             assert result[37:41] == other[37:41] == b"IDAT"
             assert zlib.decompress(result[41 : 41 + length]) == zlib.decompress(
                 other[41 : 41 + other_length]
-            )
+            ), (value, options)
         else:
             assert result == expected
