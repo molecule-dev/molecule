@@ -6722,6 +6722,53 @@
       }
     ]
   },
+  "@molecule/api-sitemap": {
+    "status": "verified",
+    "implementation": [
+      "go/core/sitemap/sitemap.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/sitemap/xml/xml_test.go",
+        "case": "TestXMLSitemapContract"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/sitemap/xml/xml_test.go",
+        "case": "TestXMLFeedContracts"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/sitemap/xml/xml_test.go",
+        "case": "TestParallelSitemapPublication"
+      }
+    ]
+  },
+  "@molecule/api-sitemap-xml": {
+    "status": "verified",
+    "implementation": [
+      "go/bonds/sitemap/xml/xml.go",
+      "go/bonds/sitemap/xml/feeds.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/sitemap/xml/xml_test.go",
+        "case": "TestXMLSitemapContract"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/sitemap/xml/xml_test.go",
+        "case": "TestXMLFeedContracts"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/sitemap/xml/xml_test.go",
+        "case": "TestParallelSitemapPublication"
+      }
+    ]
+  },
   "@molecule/api-slug": {
     "status": "partial",
     "implementation": [
@@ -7473,6 +7520,12 @@
         "mode": "contract",
         "path": "go/staging/dockercompose/driver_test.go",
         "case": "TestStagingComposeLifecycleContract"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/staging/dockercompose/driver_test.go",
+        "case": "TestLiveDockerComposeConfig",
+        "receipt": "go/evidence/local-live-staging-compose-016304e4b5.json"
       }
     ]
   },

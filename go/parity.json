@@ -10936,9 +10936,27 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/sitemap/xml/xml_test.go",
+          "case": "TestXMLSitemapContract"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/sitemap/xml/xml_test.go",
+          "case": "TestXMLFeedContracts"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/sitemap/xml/xml_test.go",
+          "case": "TestParallelSitemapPublication"
+        }
+      ],
+      "implementation": [
+        "go/core/sitemap/sitemap.go"
+      ]
     },
     "@molecule/api-sitemap-xml": {
       "group": "bonds",
@@ -10947,9 +10965,28 @@
       "dependencies": [
         "@molecule/api-sitemap"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/sitemap/xml/xml_test.go",
+          "case": "TestXMLSitemapContract"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/sitemap/xml/xml_test.go",
+          "case": "TestXMLFeedContracts"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/sitemap/xml/xml_test.go",
+          "case": "TestParallelSitemapPublication"
+        }
+      ],
+      "implementation": [
+        "go/bonds/sitemap/xml/xml.go",
+        "go/bonds/sitemap/xml/feeds.go"
+      ]
     },
     "@molecule/api-slug": {
       "group": "utilities",
@@ -11172,6 +11209,12 @@
           "mode": "contract",
           "path": "go/staging/dockercompose/driver_test.go",
           "case": "TestStagingComposeLifecycleContract"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/staging/dockercompose/driver_test.go",
+          "case": "TestLiveDockerComposeConfig",
+          "receipt": "go/evidence/local-live-staging-compose-016304e4b5.json"
         }
       ],
       "implementation": [
