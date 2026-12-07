@@ -2653,6 +2653,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "molecule-api-follow"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "chrono",
+ "molecule-api",
+ "molecule-api-auth",
+ "molecule-api-sqlx",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tower",
+ "url",
+ "uuid",
+]
+
+[[package]]
 name = "molecule-api-http"
 version = "0.1.0"
 dependencies = [
@@ -2721,6 +2738,24 @@ dependencies = [
  "molecule-api",
  "serde_json",
  "tokio",
+ "uuid",
+]
+
+[[package]]
+name = "molecule-api-reaction"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "axum",
+ "chrono",
+ "molecule-api",
+ "molecule-api-auth",
+ "molecule-api-sqlx",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tower",
+ "url",
  "uuid",
 ]
 

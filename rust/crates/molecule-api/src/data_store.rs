@@ -1,5 +1,6 @@
 //! Provider-independent row access with validated names and bound values.
 
+use std::collections::BTreeMap;
 use std::fmt::{self, Write};
 use std::num::NonZeroU32;
 use std::sync::Arc;
@@ -63,6 +64,43 @@ pub struct Order {
 pub struct Page {
     pub limit: NonZeroU32,
     pub offset: u32,
+}
+
+impl Page {
+    /// Parse legacy decimal query parameters with safe bounds on limit and offset.
+    pub fn from_query(
+        limit: Option<&str>,
+        offset: Option<&str>,
+        default: NonZeroU32,
+        maximum: NonZeroU32,
+    ) -> Self {
+        let limit = integer(limit)
+            .filter(|limit| *limit != 0)
+            .unwrap_or(i64::from(default.get()));
+        Self {
+            limit: NonZeroU32::new(limit.clamp(1, i64::from(maximum.get())) as u32)
+                .expect("bounded page size is positive"),
+            offset: integer(offset).unwrap_or(0).clamp(0, i64::from(u32::MAX)) as u32,
+        }
+    }
+}
+
+fn integer(value: Option<&str>) -> Option<i64> {
+    let value = value?.trim_start();
+    let sign = usize::from(value.starts_with(['+', '-']));
+    let length = value.as_bytes()[sign..]
+        .iter()
+        .take_while(|byte| byte.is_ascii_digit())
+        .count();
+    if length == 0 {
+        return None;
+    }
+    let end = sign + length;
+    Some(value[..end].parse().unwrap_or(if value.starts_with('-') {
+        i64::MIN
+    } else {
+        i64::MAX
+    }))
 }
 
 impl Default for Page {
@@ -171,6 +209,35 @@ impl<'a> DataStore<'a> {
             return Err(DatabaseError::new(ErrorKind::Decode, None, None));
         };
         u64::try_from(*count).map_err(|_| DatabaseError::new(ErrorKind::Decode, None, None))
+    }
+
+    /// Count matching rows grouped by a non-null text column.
+    pub async fn count_by(
+        &self,
+        table: &Identifier,
+        column: &Identifier,
+        filters: &[Filter<'_>],
+    ) -> Result<BTreeMap<String, u64>, DatabaseError> {
+        let mut query = Query::new(format!(
+            "SELECT {column} AS \"group_value\", COUNT(*) AS \"count\" FROM {table}"
+        ));
+        query.filters(filters);
+        write!(query.sql, " GROUP BY {column}").expect("writing SQL into a string cannot fail");
+        query
+            .execute(&self.access)
+            .await?
+            .rows
+            .into_iter()
+            .map(|mut row| {
+                let invalid = || DatabaseError::new(ErrorKind::Decode, None, None);
+                let (Some(Cell::Text(value)), Some(Cell::Integer(count))) =
+                    (row.remove("group_value"), row.remove("count"))
+                else {
+                    return Err(invalid());
+                };
+                Ok((value, u64::try_from(count).map_err(|_| invalid())?))
+            })
+            .collect()
     }
 
     /// Insert a record. If a conflict key was provided, an existing row yields `None`.

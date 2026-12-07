@@ -141,15 +141,12 @@ async fn list(
 ) -> Result<Response, Error> {
     let query: ListQuery = serde_urlencoded::from_str(query.as_deref().unwrap_or_default())
         .map_err(|_| invalid("Invalid bookmark query"))?;
-    let limit = integer(query.limit.as_deref())
-        .filter(|limit| *limit != 0)
-        .unwrap_or(20);
-    let page = Page {
-        limit: NonZeroU32::new(limit.clamp(1, 500) as u32).expect("positive page size"),
-        offset: integer(query.offset.as_deref())
-            .unwrap_or_default()
-            .clamp(0, i64::from(u32::MAX)) as u32,
-    };
+    let page = Page::from_query(
+        query.limit.as_deref(),
+        query.offset.as_deref(),
+        NonZeroU32::new(20).expect("fixed page size is positive"),
+        NonZeroU32::new(500).expect("fixed page size is positive"),
+    );
     let result = store
         .list(
             user,
@@ -163,26 +160,6 @@ async fn list(
         .await
         .map_err(|_| Error::failed("bookmark.error.listFailed", "Failed to list bookmarks"))?;
     Ok(Json(result).into_response())
-}
-
-fn integer(value: Option<&str>) -> Option<i64> {
-    let value = value?.trim_start();
-    let sign = usize::from(value.starts_with(['+', '-']));
-    let length = value.as_bytes()[sign..]
-        .iter()
-        .take_while(|byte| byte.is_ascii_digit())
-        .count();
-    if length == 0 {
-        return None;
-    }
-    let end = sign + length;
-    value[..end].parse().ok().or_else(|| {
-        if value.starts_with('-') {
-            Some(i64::MIN)
-        } else {
-            Some(i64::MAX)
-        }
-    })
 }
 
 async fn folders(

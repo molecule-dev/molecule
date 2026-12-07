@@ -75,6 +75,12 @@
         "case": "axiom_batches_analytics_and_logs_retries_and_reports_partial_ingest",
         "mode": "stub-server",
         "path": "rust/crates/analytics-axiom/tests/axiom_contract.rs"
+      },
+      {
+        "case": "axiom_live_rust_sandbox_event",
+        "mode": "vendor-live",
+        "path": "rust/crates/analytics-axiom/tests/axiom_contract.rs",
+        "receipt": "rust/evidence/axiom-live.json"
       }
     ],
     "implementation": [
@@ -130,6 +136,12 @@
         "case": "posthog_preserves_identity_event_and_group_payloads",
         "mode": "stub-server",
         "path": "rust/crates/analytics-posthog/tests/posthog_contract.rs"
+      },
+      {
+        "case": "posthog_live_rust_sandbox_event",
+        "mode": "vendor-live",
+        "path": "rust/crates/analytics-posthog/tests/posthog_contract.rs",
+        "receipt": "rust/evidence/posthog-live.json"
       }
     ],
     "implementation": [
@@ -1373,6 +1385,13 @@
         "case": "postgres_notification_http_and_provider_contract",
         "mode": "local-live",
         "path": "rust/crates/notification-resource/tests/notification_contract.rs"
+      },
+      {
+        "case": "Notification preferences persisted through the injected database bond in the four scaffold cases",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/47797929621/job/146556457382",
+        "runtimeCommit": "fbc9c971013036d8984efb2746f28902cb3b814f",
+        "url": "https://github.com/molecule-dev/mlcl/blob/4e2affa5c70a61bc51ccd62b5b897c16a3449520/scripts/verify-rust-backend.mjs"
       }
     ],
     "implementation": [
@@ -1391,6 +1410,13 @@
         "case": "postgres_preferences_default_on_and_merge_concurrently",
         "mode": "local-live",
         "path": "rust/crates/notification-preferences/tests/preferences_contract.rs"
+      },
+      {
+        "case": "Injected event preferences read and update in the four scaffold cases",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/47797929621/job/146556457382",
+        "runtimeCommit": "fbc9c971013036d8984efb2746f28902cb3b814f",
+        "url": "https://github.com/molecule-dev/mlcl/blob/4e2affa5c70a61bc51ccd62b5b897c16a3449520/scripts/verify-rust-backend.mjs"
       }
     ],
     "implementation": [
@@ -1527,6 +1553,11 @@
         "case": "sqlite_preferences_default_on_and_merge_concurrently",
         "mode": "contract",
         "path": "rust/crates/notification-preferences/tests/preferences_contract.rs"
+      },
+      {
+        "case": "sqlite_reaction_policy_counts_and_owner_contract",
+        "mode": "contract",
+        "path": "rust/crates/reaction/tests/reaction_contract.rs"
       }
     ],
     "implementation": [
@@ -1617,6 +1648,13 @@
         "case": "postgres_bookmark_lifecycle_and_owner_isolation",
         "mode": "local-live",
         "path": "rust/crates/bookmark/tests/bookmark_contract.rs"
+      },
+      {
+        "case": "Injected bookmark create, status and deletion in the four scaffold cases",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/47797929621/job/146556457382",
+        "runtimeCommit": "fbc9c971013036d8984efb2746f28902cb3b814f",
+        "url": "https://github.com/molecule-dev/mlcl/blob/4e2affa5c70a61bc51ccd62b5b897c16a3449520/scripts/verify-rust-backend.mjs"
       }
     ],
     "implementation": [
@@ -1652,6 +1690,25 @@
     ],
     "status": "partial"
   },
+  "@molecule/api-resource-follow": {
+    "checks": [
+      {
+        "case": "sqlite_follow_idempotence_pagination_and_viewer_scope",
+        "mode": "contract",
+        "path": "rust/crates/follow/tests/follow_contract.rs"
+      },
+      {
+        "case": "postgres_follow_idempotence_pagination_and_viewer_scope",
+        "mode": "local-live",
+        "path": "rust/crates/follow/tests/follow_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/follow/src/routes.rs",
+      "rust/crates/follow/src/store.rs"
+    ],
+    "status": "partial"
+  },
   "@molecule/api-resource-notification": {
     "checks": [
       {
@@ -1663,10 +1720,36 @@
         "case": "postgres_notification_http_and_provider_contract",
         "mode": "local-live",
         "path": "rust/crates/notification-resource/tests/notification_contract.rs"
+      },
+      {
+        "case": "Injected notification unread count and preferences in the four scaffold cases",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/47797929621/job/146556457382",
+        "runtimeCommit": "fbc9c971013036d8984efb2746f28902cb3b814f",
+        "url": "https://github.com/molecule-dev/mlcl/blob/4e2affa5c70a61bc51ccd62b5b897c16a3449520/scripts/verify-rust-backend.mjs"
       }
     ],
     "implementation": [
       "rust/crates/notification-resource/src/lib.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-resource-reaction": {
+    "checks": [
+      {
+        "case": "sqlite_reaction_policy_counts_and_owner_contract",
+        "mode": "contract",
+        "path": "rust/crates/reaction/tests/reaction_contract.rs"
+      },
+      {
+        "case": "postgres_reaction_policy_counts_and_owner_contract",
+        "mode": "local-live",
+        "path": "rust/crates/reaction/tests/reaction_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/reaction/src/routes.rs",
+      "rust/crates/reaction/src/store.rs"
     ],
     "status": "partial"
   },

@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "case": "axiom_live_rust_sandbox_event",
+  "mode": "vendor-live",
+  "result": "passed",
+  "runtimeCommit": "b6fab592e5a2595043213404284d9e28d4b05db9",
+  "sourceTree": "31d8d10cf085ea5861afdb0e9dbabda182130723",
+  "runDate": "2026-12-07",
+  "environment": "Codex Cloud",
+  "command": [
+    "cargo",
+    "test",
+    "-p",
+    "molecule-api-analytics-axiom",
+    "--locked",
+    "--test",
+    "axiom_contract",
+    "axiom_live_rust_sandbox_event",
+    "--",
+    "--ignored"
+  ],
+  "scope": {
+    "eventName": "rust-runtime-conformance",
+    "anonymousIdPrefix": "rust-",
+    "eventsAccepted": 1
+  },
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}
