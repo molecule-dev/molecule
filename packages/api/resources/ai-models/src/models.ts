@@ -744,7 +744,55 @@ const CHINA_PUBLIC_HOLIDAYS = [
  *   console. qwen3.7-max's cache_write row went with the other three — its
  *   premise was just as false — so that model's drift (a card held at the
  *   region-pinned rates against models.dev's explicit 1.25×) is left visible
- *   rather than suppressed.)
+ *   rather than suppressed. All three were found the same evening — the next
+ *   note says where, and they are carried.)
+ *   (re-verified 2026-12-07, late: those cache prices ARE published, on the
+ *   PER-MODEL pages, whose slugs use dashes — alibabacloud.com/help/en/
+ *   model-studio/qwen3-8-flash, qwen3-8-max, qwen3-7-max and qwen4-max (the
+ *   dotted spellings 404, which is why the afternoon pass read "console
+ *   only": the model-pricing page prints no cache prices, and the
+ *   context-cache and explicit-cache-qwen4 docs defer to the console). Each
+ *   page prints, per region and per service deployment scope, Input, Output,
+ *   Input(Implicit Cache) — the cache-hit input price —, Explicit Cache
+ *   Creation and Explicit Cache Read. The US (Virginia) rows, in the order
+ *   input / output / cache hit / explicit creation / explicit read:
+ *     Global scope (what a native turn bills under):
+ *       qwen3.8-max    $1.65 / $4.951 / $0.206 / $2.063 / $0.137
+ *       qwen3.8-flash  $0.113 / $0.382 / $0.014 / $0.177 / $0.014
+ *       qwen3.7-max    $1.65 / $4.951 / $0.33 / $2.063 / $0.165
+ *     US scope (the region-pinned card qwen3.7-max's entry still holds):
+ *       qwen3.7-max    $2.5 / $7.5 / $0.50 / $3.125 / $0.25
+ *   and Singapore International prints that same qwen3.7-max card. So carried:
+ *   - WRITE = Explicit Cache Creation of the card's scope. The bond's marker
+ *     bills a Synthase turn on the explicit cache (live again 2026-12-07 on
+ *     all four models: a 4.9K-token write on the first request, a read on
+ *     the repeat).
+ *     qwen3.8-flash $0.113 → $0.177, which had been 1× input for want of a
+ *     figure. qwen3.7-max $2.5 → $3.125, the creation price of the card it
+ *     holds — models.dev's figure, so that drift closes on the provider's
+ *     page, not on a default-region decision (still the owner's: the Global
+ *     card is cheaper than this one and than the US re-host on every line).
+ *   - READ = Input (Implicit Cache), the cache-hit input price, which is the
+ *     HIGHER of the page's two hit prices wherever they differ. A request
+ *     sent without the marker (a caller that passes no cacheControl) is
+ *     billed that price, a marker request the lower Explicit Cache Read, so
+ *     neither cache mode is ever under-metered. qwen3.8-max $0.25 → $0.206
+ *     and qwen3.8-flash $0.016 → $0.014; the old figures were the Singapore
+ *     International readings of 2026-08-28. models.dev still carries those,
+ *     so both are recorded divergences in check-model-freshness.mjs.
+ *   qwen4-max's page prints no cache figures (its "Cache unit price" label
+ *   links to explicit-cache-qwen4#billing, whose read row says "See Model
+ *   pricing"). Its Virginia figures are on the provider's own model-pricing
+ *   page as it stood on 2026-11-20 (web.archive.org/web/20261120221612/
+ *   https://www.alibabacloud.com/help/en/model-studio/model-pricing, "Last
+ *   Updated: Nov 20, 2026"), at the foot of the "United States (Virginia)"
+ *   table: "qwen4-max — Cache unit prices (per million tokens) | Cache
+ *   creation (5m) | Cache creation (1h) | Explicit/implicit cache hit |
+ *   $1.767 | $2.827 | $0.071". Every Global-scope region printed that card
+ *   and the 2026-11-17 note above read it live; the page dropped those tables
+ *   by 2026-11-27 and nothing since contradicts them. Its read is now $0.071
+ *   (was $0.075, the Singapore International hit) and its write $1.767 is the
+ *   printed figure, not only 125% of input. models.dev agrees on both.)
  * - Zhipu: https://docs.z.ai/guides/overview/pricing + docs.z.ai/guides/llm/
  *   glm-5.3 (verified 2026-08-26: glm-5.3 shipped 2026-08-14 and IS in the
  *   catalog — $1.40/$4.40, cached $0.26, i.e. glm-5.2's card unchanged, 1M ctx,
@@ -3523,7 +3571,20 @@ export const MODELS: readonly ModelDefinition[] = [
   //           https://www.alibabacloud.com/help/en/model-studio/qwen-coder
   //           https://www.alibabacloud.com/help/en/model-studio/model-pricing
   //           https://www.alibabacloud.com/help/en/model-studio/regions
+  //           https://www.alibabacloud.com/help/en/model-studio/context-cache
+  //           https://www.alibabacloud.com/help/en/model-studio/explicit-cache-qwen4
+  //           https://www.alibabacloud.com/help/en/model-studio/qwen4-max
+  //           https://www.alibabacloud.com/help/en/model-studio/qwen3-8-max
+  //           https://www.alibabacloud.com/help/en/model-studio/qwen3-8-flash
+  //           https://www.alibabacloud.com/help/en/model-studio/qwen3-7-max
   //           https://openrouter.ai/qwen/qwen3.7-max
+  // CACHE PRICES live on the per-model pages (slugs with DASHES — the dotted
+  // spelling 404s), which print Input, Input(Implicit Cache), Explicit Cache
+  // Creation and Explicit Cache Read per region and scope; the model-pricing
+  // page's tables carry no cache column. Each entry carries the WRITE price of
+  // the explicit cache (the bond's marker bills every turn there) and the
+  // READ price as the cache-hit input price, the higher of the page's two hit
+  // prices (the Sources block has the rule and the 2026-12-07 readings).
   // qwen4-max (2026-11-16) is the agentic flagship, succeeding qwen3.8-max —
   // multimodal (Text+Image+Video input) on BOTH hosts this generation. Hybrid
   // thinking uses enable_thinking (default ON) + thinking_budget (token cap) —
@@ -3599,26 +3660,23 @@ export const MODELS: readonly ModelDefinition[] = [
     // 2026-12-03, says so: the marker "works the same way as
     // prompt_cache_breakpoint". The 2026-11-24 probe that found the marker
     // staying in implicit mode no longer holds, so writes are NOT free.
-    //  - Write: the Qwen4 series' 5-minute entry is "approximately 125% of
-    //    the input token price" (explicit-cache-qwen4 Billing). Carried as
-    //    $1.767 — 125% of the Global input before the page rounds it: its yuan
-    //    list (10 → $1.413 and 30 → $4.24) pins the conversion at
-    //    0.14133–0.14135, so 12.5 yuan is $1.7667. models.dev carries the
-    //    same figure.
-    //  - Read: NOT published for any scope. The context-cache doc names
-    //    qwen4-max among the models whose cached_token price is "not 20% of
-    //    the unit price of input_token; for the specific prices, see the
-    //    Bailian console", and the pricing page prints no cache prices
-    //    (checked EN, ZH, a browser render and the 2026-11-27 archived copy).
-    //    $0.075 is left as the 2026-11-17 reading — 5% of the region-pinned
-    //    input. models.dev carries $0.071, 5% of the Global input. The gate
-    //    keeps that row open until the Virginia/Global figure is read off the
-    //    console; until then it over-states the read line, never under.
+    //  - Write: $1.767 — "Cache creation (5m)" on the provider's own
+    //    model-pricing page for US (Virginia), read off its 2026-11-20 edition
+    //    (the citation is in the Sources block). explicit-cache-qwen4 words it
+    //    as "approximately 125% of the input token price", which agrees before
+    //    the page rounds: the Global input is 10 yuan (printed $1.413), so
+    //    12.5 yuan is $1.7667. (1h creation is $2.827; the bond sends no TTL,
+    //    so every turn writes the 5-minute entry.)
+    //  - Read: $0.071 — the same table's "Explicit/implicit cache hit", one
+    //    price for both cache modes. Until 2026-12-07 this carried $0.075, the
+    //    Singapore International hit (5% of the region-pinned input); the live
+    //    page had dropped its cache tables, which kept the row open in the
+    //    gate until the archived one was read.
     // The alibaba bond reports the written tokens (cacheCreationInputTokens)
     // since 2026-12-07, so the write price is what a native turn is metered at.
     inputPricePerMTok: 1.413,
     outputPricePerMTok: 4.24,
-    cacheReadPricePerMTok: 0.075,
+    cacheReadPricePerMTok: 0.071,
     cacheWritePricePerMTok: 1.767,
     regions: ['us', 'cn'],
     // US = DeepInfra (Qwen/Qwen4-Max), verified 2026-11-17 against
@@ -3628,8 +3686,8 @@ export const MODELS: readonly ModelDefinition[] = [
     // snapshot sibling — and the entry is not deprecated.
     // Re-verified 2026-11-24: same card live ($1.413/$4.24, read $0.071, no
     // write premium, not deprecated, multimodal + input-video tags). The
-    // native card now shares its input/output rates; only the read differs
-    // (DeepInfra's is live-verified by the model-health gate every run).
+    // native card carries the same three rates since 2026-12-07; DeepInfra's
+    // are live-verified by the model-health gate every run.
     regionPricing: {
       us: { inputPricePerMTok: 1.413, outputPricePerMTok: 4.24, cacheReadPricePerMTok: 0.071 },
     },
@@ -3681,16 +3739,20 @@ export const MODELS: readonly ModelDefinition[] = [
     inputPricePerMTok: 1.65,
     outputPricePerMTok: 4.951,
     // Cache: the bond's system-block cache_control marker is billed on the
-    // EXPLICIT cache (live 2026-12-07, see qwen4-max).
-    //  - Write: "Cache creation is billed at 125% of the standard input unit
-    //    price" (context-cache doc) → 125% of $1.65 = $2.063.
-    //  - Read: "the cache hit price is not 10% of the standard input unit
-    //    price", and the figure is in the console only — no public page prints
-    //    it for this scope. $0.25 is left as the 2026-08-28 reading, the
-    //    Singapore International rate the model page published then (that
-    //    table is gone today). models.dev carries the same $0.25, so the gate
-    //    cannot see whether the Virginia/Global read differs.
-    cacheReadPricePerMTok: 0.25,
+    // EXPLICIT cache (live 2026-12-07, see qwen4-max). Both prices are printed
+    // for US (Virginia), Global scope on the model page (alibabacloud.com/help/
+    // en/model-studio/qwen3-8-max), the row this native card is:
+    //  - Write: Explicit Cache Creation $2.063 — the context-cache doc's
+    //    "125% of the standard input unit price".
+    //  - Read: $0.206 — "Input (cache hit)", the implicit-cache price. The
+    //    same table prints Explicit Cache Read $0.137, what a marker
+    //    request's hits are billed at; the cache-hit price is the higher of
+    //    the two and is the one carried, so a request on either cache mode is
+    //    never under-metered (the rule is in the Sources block). Until
+    //    2026-12-07 this carried $0.25, the Singapore International rate read
+    //    2026-08-28; models.dev still carries that one, so the field is a
+    //    recorded divergence in check-model-freshness.mjs.
+    cacheReadPricePerMTok: 0.206,
     cacheWritePricePerMTok: 2.063,
     regions: ['us', 'cn'],
     // US = DeepInfra (Qwen/Qwen3.8-Max), verified 2026-08-14 against
@@ -3741,21 +3803,25 @@ export const MODELS: readonly ModelDefinition[] = [
     inputPricePerMTok: 0.113,
     outputPricePerMTok: 0.382,
     // Cache: the bond's system-block cache_control marker is billed on the
-    // EXPLICIT cache (live 2026-12-07, see qwen4-max), and for this model the
-    // context-cache doc publishes NEITHER ratio: "The cache creation price is
+    // EXPLICIT cache (live 2026-12-07, see qwen4-max). The context-cache doc
+    // publishes NEITHER ratio for this model ("The cache creation price is
     // not 125% of the standard input unit price, and the cache hit price is
-    // not 10% of the standard input unit price either; the ratios also vary by
-    // region" — the figures are in the console only.
-    //  - Write: no published price for this scope, so it stays at 1× input,
-    //    the catalog's no-premium default. models.dev carries $0.20, the
-    //    Singapore International creation price. The gate keeps that row open
-    //    until the Virginia/Global figure is read off the console; until then
-    //    it under-states the write line by the creation premium.
-    //  - Read: $0.016 is left as the 2026-08-28 reading (Singapore
-    //    International). models.dev carries the same figure, so the gate
-    //    cannot see whether the Virginia/Global read differs.
-    cacheReadPricePerMTok: 0.016,
-    cacheWritePricePerMTok: 0.113,
+    // not 10% ... either; the ratios also vary by region"); the model page
+    // prints the prices per region and scope (alibabacloud.com/help/en/
+    // model-studio/qwen3-8-flash). US (Virginia), Global scope — the row
+    // every turn of this native-only model bills under:
+    //  - Write: Explicit Cache Creation $0.177. Until 2026-12-07 this stayed
+    //    at 1× input ($0.113) for want of a published figure, under-stating
+    //    every native write. models.dev carries $0.20, the Singapore
+    //    International creation price, so the field is a recorded divergence
+    //    in check-model-freshness.mjs.
+    //  - Read: $0.014 — "Input(Implicit Cache)"; the same table's Explicit
+    //    Cache Read is also $0.014, so the cache mode makes no difference.
+    //    Until 2026-12-07 this carried $0.016, the Singapore International
+    //    rate read 2026-08-28 — models.dev's figure too, so it is a recorded
+    //    divergence as well.
+    cacheReadPricePerMTok: 0.014,
+    cacheWritePricePerMTok: 0.177,
     // No US re-host exists — DeepInfra serves Qwen3.8-Max, Qwen3.8-27B and
     // Qwen3.8-2.4T-A95B but returns "model not found" for Qwen/Qwen3.8-Flash
     // (checked 2026-08-28), so this is pinned to the native host and bills the
@@ -3784,15 +3850,16 @@ export const MODELS: readonly ModelDefinition[] = [
     supportsPromptCaching: true,
     supportsTools: true,
     // NOT corrected on 2026-12-07, deliberately. Verified that day on the
-    // model-pricing page: the Global-scope row a `cn` turn actually bills
-    // under is $1.65 / $4.951, with explicit cache hit $0.165 (10% of input)
-    // and creation $2.063 (125%) — below this card on every axis, and below
-    // the US re-host's too (api.deepinfra.com/models/Qwen/Qwen3.7-Max, read
-    // the same day: $2.5 / $7.5 / $0.5). The catalog's rule is that the
-    // cheapest region leads (`regions[0]`), so carrying those rates means
-    // moving `cn` ahead of `us`, which changes where the model dispatches by
-    // default — an owner decision (every default-region change in this file's
-    // history was made on its own rationale), not a price fix's side effect.
+    // model-pricing page (the rates) and the model page (the cache prices):
+    // the Global-scope row a `cn` turn actually bills under is $1.65 / $4.951,
+    // with explicit cache read $0.165 (10% of input) and creation $2.063
+    // (125%) — below this card on every axis, and below the US re-host's too
+    // (api.deepinfra.com/models/Qwen/Qwen3.7-Max, read the same day: $2.5 /
+    // $7.5 / $0.5). The catalog's rule is that the cheapest region leads
+    // (`regions[0]`), so carrying those rates means moving `cn` ahead of `us`,
+    // which changes where the model dispatches by default — an owner decision
+    // (every default-region change in this file's history was made on its own
+    // rationale), not a price fix's side effect.
     // Until it is made this stays the region-pinned card ($2.5 / $7.5, read
     // 2026-08-01 as "Singapore international"). Every column of it is above
     // what a native turn is billed: the entry is deprecated and not offered,
@@ -3801,10 +3868,20 @@ export const MODELS: readonly ModelDefinition[] = [
     // of the Global input.
     inputPricePerMTok: 2.5,
     outputPricePerMTok: 7.5,
-    // The region-pinned card's implicit read (20% of input), as carried since
-    // 2026-08-01. The explicit hit a native turn is billed at is $0.165.
+    // Cache prices of the card held, printed for its scope on the model page
+    // (alibabacloud.com/help/en/model-studio/qwen3-7-max: US (Virginia),
+    // "Scope: US"; Singapore International prints the same card):
+    //  - Read: Input (Implicit Cache) $0.50 — 20% of input, as carried since
+    //    2026-08-01. The same table's Explicit Cache Read is $0.25; the higher
+    //    cache-hit price is the one carried, so a request on either cache mode
+    //    is never under-metered (the rule is in the Sources block).
+    //  - Write: Explicit Cache Creation $3.125 — 125% of input, the general
+    //    ratio the context-cache doc gives (this model is not on its exception
+    //    list). Until 2026-12-07 this was 1× input, what a write costs on the
+    //    implicit cache; the bond's marker bills it on the explicit one, so
+    //    every native write was under-priced.
     cacheReadPricePerMTok: 0.5,
-    cacheWritePricePerMTok: 2.5,
+    cacheWritePricePerMTok: 3.125,
     // US default; `regionPricing.us` below is that host's card.
     regions: ['us', 'cn'],
     // US = DeepInfra, verified 2026-08-14 (cache read = 0.2 x input). Superseded,

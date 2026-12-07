@@ -193,7 +193,10 @@ describe('Alibaba live integration (real API)', () => {
     if (done?.type === 'done') console.log('qwen4-max usage:', JSON.stringify(done.usage))
   })
 
-  it.each([MODEL, MODEL_FLAGSHIP])(
+  // The four catalog models the explicit cache was first verified on
+  // (2026-12-07). The two older ones are deprecated but still served, and the
+  // catalog bills their native cache writes at the explicit creation price.
+  it.each([MODEL, MODEL_FLAGSHIP, 'qwen3.8-max', 'qwen3.7-max'])(
     'bills a system-block cache_control marker as an explicit cache write, then a read (%s)',
     async (model) => {
       // The system-block marker puts the request on Alibaba's EXPLICIT cache: the
