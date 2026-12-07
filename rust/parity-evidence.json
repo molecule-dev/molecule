@@ -4842,5 +4842,31 @@
       "rust/crates/image-generation/src/lib.rs"
     ],
     "status": "partial"
+  },
+  "@molecule/api-ai-video-generation": {
+    "checks": [
+      {
+        "case": "minimax_video_validates_inputs_and_normalizes_async_task_lifecycle",
+        "mode": "stub-server",
+        "path": "rust/crates/video-generation/tests/minimax_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/molecule-api/src/ai_video_generation.rs"
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-ai-video-generation-minimax": {
+    "checks": [
+      {
+        "case": "minimax_video_validates_inputs_and_normalizes_async_task_lifecycle",
+        "mode": "stub-server",
+        "path": "rust/crates/video-generation/tests/minimax_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/video-generation/src/minimax.rs"
+    ],
+    "status": "partial"
   }
 }

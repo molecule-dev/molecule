@@ -7,6 +7,7 @@ pub mod ai;
 pub mod ai_image_generation;
 pub mod ai_speech;
 pub mod ai_translation;
+pub mod ai_video_generation;
 pub mod analytics;
 pub mod bond;
 pub mod cache;

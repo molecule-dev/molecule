@@ -1509,7 +1509,17 @@
       "dependencies": [
         "@molecule/api-bond"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "minimax_video_validates_inputs_and_normalizes_async_task_lifecycle",
+          "mode": "stub-server",
+          "path": "rust/crates/video-generation/tests/minimax_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/molecule-api/src/ai_video_generation.rs"
+      ]
     },
     "@molecule/api-ai-video-generation-kandinsky": {
       "group": "bonds",
@@ -1539,7 +1549,17 @@
         "@molecule/api-ai-video-generation",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "minimax_video_validates_inputs_and_normalizes_async_task_lifecycle",
+          "mode": "stub-server",
+          "path": "rust/crates/video-generation/tests/minimax_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/video-generation/src/minimax.rs"
+      ]
     },
     "@molecule/api-ai-workflow-engine": {
       "group": "ai",
