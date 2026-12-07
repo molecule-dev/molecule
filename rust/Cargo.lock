@@ -2496,6 +2496,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "molecule-api-analytics-axiom"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "axum",
+ "chrono",
+ "http",
+ "molecule-api",
+ "molecule-api-http",
+ "serde",
+ "serde_json",
+ "tokio",
+ "url",
+ "uuid",
+]
+
+[[package]]
 name = "molecule-api-analytics-http"
 version = "0.1.0"
 dependencies = [
@@ -2518,6 +2535,22 @@ dependencies = [
  "async-trait",
  "axum",
  "chrono",
+ "http",
+ "molecule-api",
+ "molecule-api-http",
+ "serde",
+ "serde_json",
+ "tokio",
+ "url",
+ "uuid",
+]
+
+[[package]]
+name = "molecule-api-analytics-posthog"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "axum",
  "http",
  "molecule-api",
  "molecule-api-http",

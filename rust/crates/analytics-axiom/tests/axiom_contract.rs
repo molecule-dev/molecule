@@ -1,0 +1,188 @@
+use std::num::NonZeroUsize;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::time::Duration;
+
+use axum::extract::State;
+use axum::http::{HeaderMap, StatusCode, header};
+use axum::{Json, Router, routing::post};
+use molecule_api::analytics::{Analytics, AnalyticsError, Event, PageView, Properties, User};
+use molecule_api::http::HttpError;
+use molecule_api::logger::{Entry, Level, Logger};
+use molecule_api_analytics_axiom::{Axiom, AxiomLogger, Options};
+use serde_json::{Value, json};
+use tokio::net::TcpListener;
+use tokio::sync::mpsc;
+use uuid::Uuid;
+
+#[derive(Clone)]
+struct Fixture {
+    observed: mpsc::UnboundedSender<Vec<Value>>,
+    calls: Arc<AtomicUsize>,
+}
+
+#[tokio::test]
+async fn axiom_batches_analytics_and_logs_retries_and_reports_partial_ingest() {
+    let (observed, mut batches) = mpsc::unbounded_channel();
+    let calls = Arc::new(AtomicUsize::new(0));
+    let app = Router::new()
+        .route("/v1/datasets/rust-dataset/ingest", post(ingest))
+        .with_state(Fixture {
+            observed,
+            calls: calls.clone(),
+        });
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let endpoint = format!("http://{}", listener.local_addr().unwrap());
+    let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    let (provider, worker) = Axiom::start(Options {
+        token: "rust-fixture-token".to_owned(),
+        dataset: "rust-dataset".to_owned(),
+        organization: Some("rust-organization".to_owned()),
+        api_endpoint: endpoint,
+        flush_interval: Duration::from_secs(60),
+        batch_size: NonZeroUsize::new(8).unwrap(),
+        stamp: [("service".to_owned(), json!("rust-fixture"))]
+            .into_iter()
+            .collect(),
+        ..Options::default()
+    })
+    .unwrap();
+    assert!(provider.is_enabled());
+    let provider = Arc::new(provider);
+    let logger = AxiomLogger(provider.clone());
+    provider
+        .identify(User {
+            user_id: "rust-user".to_owned(),
+            email: None,
+            name: Some("Fixture".to_owned()),
+            traits: None,
+        })
+        .await
+        .unwrap();
+    provider
+        .track(Event {
+            name: "rust-signup".to_owned(),
+            user_id: Some("rust-user".to_owned()),
+            timestamp: Some("2026-03-20T13:45:00.000Z".to_owned()),
+            ..Event::default()
+        })
+        .await
+        .unwrap();
+    provider
+        .page(PageView {
+            anonymous_id: Some("rust-visitor".to_owned()),
+            path: Some("/rust-home".to_owned()),
+            ..PageView::default()
+        })
+        .await
+        .unwrap();
+    provider.group("rust-group", None).await.unwrap();
+    logger.emit(Entry {
+        level: Level::Warn,
+        message: "rust-log",
+        fields: &Properties::new(),
+    });
+    provider.flush().await.unwrap();
+    let docs = batches.try_recv().unwrap();
+    assert_eq!(calls.load(Ordering::Relaxed), 2);
+    assert_eq!(docs.len(), 5);
+    assert!(docs.iter().all(|doc| doc["service"] == "rust-fixture"));
+    assert_eq!(docs[0]["event"], "user.identified");
+    assert_eq!(docs[0]["properties"], json!({"name":"Fixture"}));
+    assert_eq!(docs[1]["_time"], "2026-03-20T13:45:00.000Z");
+    assert_eq!(docs[1]["kind"], "track");
+    assert_eq!(docs[2]["anonymousId"], "rust-visitor");
+    assert_eq!(docs[2]["properties"], json!({"path":"/rust-home"}));
+    assert_eq!(docs[3]["groupId"], "rust-group");
+    assert_eq!(docs[4]["message"], "rust-log");
+    assert_eq!(docs[4]["level"], "warn");
+
+    provider
+        .track(Event {
+            name: "rust-partial".to_owned(),
+            ..Event::default()
+        })
+        .await
+        .unwrap();
+    assert_eq!(
+        provider.flush().await,
+        Err(AnalyticsError::Transport(HttpError::InvalidResponse))
+    );
+    assert_eq!(batches.try_recv().unwrap().len(), 1);
+    provider
+        .track(Event {
+            name: "rust-drain".to_owned(),
+            ..Event::default()
+        })
+        .await
+        .unwrap();
+    drop(logger);
+    drop(provider);
+    worker.unwrap().await.unwrap().unwrap();
+    assert_eq!(batches.try_recv().unwrap()[0]["event"], "rust-drain");
+    assert!(batches.try_recv().is_err());
+    server.abort();
+}
+
+async fn ingest(
+    State(state): State<Fixture>,
+    headers: HeaderMap,
+    payload: String,
+) -> (StatusCode, Json<Value>) {
+    assert_eq!(headers[header::AUTHORIZATION], "Bearer rust-fixture-token");
+    assert_eq!(headers["x-axiom-org-id"], "rust-organization");
+    assert_eq!(headers[header::CONTENT_TYPE], "application/x-ndjson");
+    if state.calls.fetch_add(1, Ordering::Relaxed) == 0 {
+        return (StatusCode::SERVICE_UNAVAILABLE, Json(json!({})));
+    }
+    let docs = payload
+        .lines()
+        .map(|line| serde_json::from_str::<Value>(line).unwrap())
+        .collect::<Vec<_>>();
+    let failures = docs
+        .iter()
+        .filter(|doc| doc["event"] == "rust-partial")
+        .count();
+    let count = docs.len();
+    state.observed.send(docs).unwrap();
+    (
+        StatusCode::OK,
+        Json(json!({"ingested":count-failures,"failed":failures})),
+    )
+}
+
+#[tokio::test]
+async fn axiom_without_credentials_does_not_create_a_worker() {
+    let (provider, worker) = Axiom::start(Options::default()).unwrap();
+    assert!(!provider.is_enabled());
+    assert!(worker.is_none());
+    provider
+        .track(Event {
+            name: "rust-disabled".to_owned(),
+            ..Event::default()
+        })
+        .await
+        .unwrap();
+    provider.flush().await.unwrap();
+}
+
+#[tokio::test]
+#[ignore = "requires configured Axiom sandbox credentials and writes one rust-* event"]
+async fn axiom_live_rust_sandbox_event() {
+    let (provider, worker) = Axiom::start(Options::from_env()).unwrap();
+    assert!(
+        provider.is_enabled(),
+        "Axiom sandbox credentials are missing"
+    );
+    provider
+        .track(Event {
+            name: "rust-runtime-conformance".to_owned(),
+            anonymous_id: Some(format!("rust-{}", Uuid::new_v4())),
+            ..Event::default()
+        })
+        .await
+        .unwrap();
+    provider.flush().await.unwrap();
+    drop(provider);
+    worker.unwrap().await.unwrap().unwrap();
+}

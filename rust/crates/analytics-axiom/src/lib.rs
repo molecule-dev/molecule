@@ -1,0 +1,304 @@
+//! Buffered Axiom analytics and structured log ingestion.
+
+use std::num::NonZeroUsize;
+use std::sync::Arc;
+use std::time::Duration;
+
+use async_trait::async_trait;
+use chrono::{SecondsFormat, Utc};
+use molecule_api::analytics::{Analytics, AnalyticsError, Event, PageView, Properties, User};
+use molecule_api::http::HttpError;
+use molecule_api::logger::{Entry, Level, Logger};
+use serde_json::Value;
+use tokio::sync::{mpsc, oneshot};
+use tokio::task::JoinHandle;
+
+use crate::ingest::Ingest;
+
+mod ingest;
+
+const MAX_EVENT_BYTES: usize = 32 * 1024;
+const MAX_QUEUE_EVENTS: usize = 1024;
+const MAX_BATCH_EVENTS: usize = 200;
+
+/// Axiom credentials, target, request settings, and common event attributes.
+pub struct Options {
+    pub token: String,
+    pub dataset: String,
+    pub organization: Option<String>,
+    pub api_endpoint: String,
+    pub edge_endpoint: Option<String>,
+    pub timeout: Duration,
+    pub flush_interval: Duration,
+    pub queue_size: NonZeroUsize,
+    pub batch_size: NonZeroUsize,
+    pub stamp: Properties,
+}
+
+impl Default for Options {
+    fn default() -> Self {
+        Self {
+            token: String::new(),
+            dataset: String::new(),
+            organization: None,
+            api_endpoint: "https://api.axiom.co".to_owned(),
+            edge_endpoint: None,
+            timeout: Duration::from_secs(5),
+            flush_interval: Duration::from_secs(2),
+            queue_size: NonZeroUsize::new(MAX_QUEUE_EVENTS).expect("fixed capacity is nonzero"),
+            batch_size: NonZeroUsize::new(MAX_BATCH_EVENTS).expect("fixed batch size is nonzero"),
+            stamp: Properties::new(),
+        }
+    }
+}
+
+impl Options {
+    /// Read the configured Axiom credentials and optional edge URL.
+    pub fn from_env() -> Self {
+        let mut stamp = Properties::new();
+        if let Ok(env) = std::env::var("NODE_ENV") {
+            if !env.is_empty() {
+                stamp.insert("env".to_owned(), env.into());
+            }
+        }
+        Self {
+            token: std::env::var("AXIOM_TOKEN").unwrap_or_default(),
+            dataset: std::env::var("AXIOM_DATASET").unwrap_or_default(),
+            organization: std::env::var("AXIOM_ORG_ID").ok(),
+            edge_endpoint: std::env::var("AXIOM_EDGE_URL").ok(),
+            stamp,
+            ..Self::default()
+        }
+    }
+}
+
+/// Analytics ingestion handle. Disabled instances never make network requests.
+pub struct Axiom {
+    records: Option<mpsc::Sender<Command>>,
+    stamp: Properties,
+}
+
+enum Command {
+    Event(String),
+    Flush(oneshot::Sender<Result<(), HttpError>>),
+}
+
+/// Worker handle that resolves after queued events are delivered and the provider closes.
+pub type Worker = JoinHandle<Result<(), HttpError>>;
+
+impl Axiom {
+    /// Start a bounded ingestion worker. Check its return value after dropping all handles.
+    /// A missing token or dataset leaves ingestion disabled.
+    pub fn start(options: Options) -> Result<(Self, Option<Worker>), HttpError> {
+        if options.token.trim().is_empty() || options.dataset.trim().is_empty() {
+            return Ok((
+                Self {
+                    records: None,
+                    stamp: options.stamp,
+                },
+                None,
+            ));
+        }
+        if options.flush_interval.is_zero()
+            || options.queue_size.get() > MAX_QUEUE_EVENTS
+            || options.batch_size.get() > MAX_BATCH_EVENTS
+        {
+            return Err(HttpError::InvalidConfiguration);
+        }
+        let ingest = Ingest::new(&options)?;
+        let (records, receiver) = mpsc::channel(options.queue_size.get());
+        let worker = tokio::spawn(run(
+            ingest,
+            receiver,
+            options.batch_size,
+            options.flush_interval,
+        ));
+        Ok((
+            Self {
+                records: Some(records),
+                stamp: options.stamp,
+            },
+            Some(worker),
+        ))
+    }
+
+    /// Return whether this provider is configured to ingest events.
+    pub fn is_enabled(&self) -> bool {
+        self.records.is_some()
+    }
+
+    fn emit(&self, fields: Properties) -> Result<(), AnalyticsError> {
+        let Some(records) = &self.records else {
+            return Ok(());
+        };
+        let mut record = self.stamp.clone();
+        record.extend(
+            fields
+                .into_iter()
+                .filter(|(_, field)| !field.as_str().is_some_and(str::is_empty)),
+        );
+        let event = serde_json::to_string(&record)
+            .map_err(|_| AnalyticsError::Transport(HttpError::InvalidRequest))?;
+        if event.len() > MAX_EVENT_BYTES {
+            return Err(AnalyticsError::Transport(HttpError::InvalidRequest));
+        }
+        records
+            .try_send(Command::Event(event))
+            .map_err(|_| AnalyticsError::Transport(HttpError::Unavailable))
+    }
+
+    fn event(
+        &self,
+        kind: &str,
+        name: String,
+        timestamp: Option<String>,
+        fields: Properties,
+    ) -> Result<(), AnalyticsError> {
+        let timestamp = timestamp.unwrap_or_else(now);
+        let mut record = Properties::from_iter([
+            ("kind".to_owned(), kind.into()),
+            ("event".to_owned(), name.into()),
+            ("_time".to_owned(), timestamp.into()),
+        ]);
+        record.extend(fields);
+        self.emit(record)
+    }
+}
+
+async fn run(
+    ingest: Ingest,
+    mut commands: mpsc::Receiver<Command>,
+    size: NonZeroUsize,
+    interval: Duration,
+) -> Result<(), HttpError> {
+    let mut timer = tokio::time::interval(interval);
+    timer.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+    timer.tick().await;
+    let mut batch = Vec::with_capacity(size.get());
+    let mut failure = None;
+    loop {
+        tokio::select! {
+            command = commands.recv() => match command {
+                Some(Command::Event(event)) => {
+                    batch.push(event);
+                    if batch.len() >= size.get() {
+                        deliver(&ingest, &mut batch, &mut failure).await;
+                    }
+                }
+                Some(Command::Flush(reply)) => {
+                    deliver(&ingest, &mut batch, &mut failure).await;
+                    let _ = reply.send(failure.take().map_or(Ok(()), Err));
+                }
+                None => break,
+            },
+            _ = timer.tick() => deliver(&ingest, &mut batch, &mut failure).await,
+        }
+    }
+    deliver(&ingest, &mut batch, &mut failure).await;
+    failure.map_or(Ok(()), Err)
+}
+
+async fn deliver(ingest: &Ingest, batch: &mut Vec<String>, failure: &mut Option<HttpError>) {
+    if batch.is_empty() {
+        return;
+    }
+    if let Err(error) = ingest.send(batch).await {
+        *failure = Some(error);
+    }
+    batch.clear();
+}
+
+fn now() -> String {
+    Utc::now().to_rfc3339_opts(SecondsFormat::Millis, true)
+}
+
+fn fields<const N: usize>(values: [(&str, Option<String>); N]) -> Properties {
+    values
+        .into_iter()
+        .filter_map(|(name, value)| {
+            value
+                .filter(|value| !value.is_empty())
+                .map(|value| (name.to_owned(), Value::String(value)))
+        })
+        .collect()
+}
+
+fn add_properties(record: &mut Properties, attributes: Option<Properties>) {
+    if let Some(attributes) = attributes {
+        record.insert("properties".to_owned(), Value::Object(attributes));
+    }
+}
+
+#[async_trait]
+impl Analytics for Axiom {
+    async fn identify(&self, user: User) -> Result<(), AnalyticsError> {
+        let mut record = fields([("userId", Some(user.user_id))]);
+        let mut properties = user.traits.unwrap_or_default();
+        properties.extend(fields([("email", user.email), ("name", user.name)]));
+        add_properties(&mut record, Some(properties));
+        self.event("identify", "user.identified".to_owned(), None, record)
+    }
+
+    async fn track(&self, event: Event) -> Result<(), AnalyticsError> {
+        let mut record = fields([
+            ("userId", event.user_id),
+            ("anonymousId", event.anonymous_id),
+        ]);
+        add_properties(&mut record, event.properties);
+        self.event("track", event.name, event.timestamp, record)
+    }
+
+    async fn page(&self, page: PageView) -> Result<(), AnalyticsError> {
+        let mut record = fields([("userId", page.user_id), ("anonymousId", page.anonymous_id)]);
+        let mut properties = page.properties.unwrap_or_default();
+        properties.extend(fields([
+            ("name", page.name),
+            ("category", page.category),
+            ("url", page.url),
+            ("path", page.path),
+            ("referrer", page.referrer),
+        ]));
+        add_properties(&mut record, Some(properties));
+        self.event("page", "page.view".to_owned(), None, record)
+    }
+
+    async fn group(&self, id: &str, traits: Option<Properties>) -> Result<(), AnalyticsError> {
+        let mut record = fields([("groupId", Some(id.to_owned()))]);
+        add_properties(&mut record, traits);
+        self.event("group", "group".to_owned(), None, record)
+    }
+
+    async fn flush(&self) -> Result<(), AnalyticsError> {
+        let Some(records) = &self.records else {
+            return Ok(());
+        };
+        let (reply, result) = oneshot::channel();
+        records
+            .send(Command::Flush(reply))
+            .await
+            .map_err(|_| AnalyticsError::Transport(HttpError::Unavailable))?;
+        result
+            .await
+            .map_err(|_| AnalyticsError::Transport(HttpError::Unavailable))?
+            .map_err(AnalyticsError::Transport)
+    }
+}
+
+/// A logger bond that queues structured records on an Axiom ingestion handle.
+pub struct AxiomLogger(pub Arc<Axiom>);
+
+impl Logger for AxiomLogger {
+    fn emit(&self, entry: Entry<'_>) {
+        if entry.level == Level::Silent {
+            return;
+        }
+        let mut fields = entry.fields.clone();
+        fields.insert("_time".to_owned(), now().into());
+        fields.insert(
+            "level".to_owned(),
+            serde_json::to_value(entry.level).unwrap_or(Value::Null),
+        );
+        fields.insert("message".to_owned(), entry.message.into());
+        let _ = self.0.emit(fields);
+    }
+}

@@ -69,6 +69,19 @@
     ],
     "status": "partial"
   },
+  "@molecule/api-analytics-axiom": {
+    "checks": [
+      {
+        "case": "axiom_batches_analytics_and_logs_retries_and_reports_partial_ingest",
+        "mode": "stub-server",
+        "path": "rust/crates/analytics-axiom/tests/axiom_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/analytics-axiom/src/lib.rs"
+    ],
+    "status": "partial"
+  },
   "@molecule/api-analytics-http": {
     "checks": [
       {
@@ -98,10 +111,29 @@
         "case": "mixpanel_normalizes_events_profiles_and_groups",
         "mode": "stub-server",
         "path": "rust/crates/analytics-mixpanel/tests/mixpanel_contract.rs"
+      },
+      {
+        "case": "mixpanel_live_rust_sandbox_event",
+        "mode": "vendor-live",
+        "path": "rust/crates/analytics-mixpanel/tests/mixpanel_contract.rs",
+        "receipt": "rust/evidence/mixpanel-live.json"
       }
     ],
     "implementation": [
       "rust/crates/analytics-mixpanel/src/lib.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-analytics-posthog": {
+    "checks": [
+      {
+        "case": "posthog_preserves_identity_event_and_group_payloads",
+        "mode": "stub-server",
+        "path": "rust/crates/analytics-posthog/tests/posthog_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/analytics-posthog/src/lib.rs"
     ],
     "status": "partial"
   },
@@ -1144,6 +1176,19 @@
     ],
     "implementation": [
       "rust/crates/molecule-api/src/logger.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-logger-axiom": {
+    "checks": [
+      {
+        "case": "axiom_batches_analytics_and_logs_retries_and_reports_partial_ingest",
+        "mode": "stub-server",
+        "path": "rust/crates/analytics-axiom/tests/axiom_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/analytics-axiom/src/lib.rs"
     ],
     "status": "partial"
   },

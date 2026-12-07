@@ -1066,7 +1066,17 @@
       "dependencies": [
         "@molecule/api-analytics"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "axiom_batches_analytics_and_logs_retries_and_reports_partial_ingest",
+          "mode": "stub-server",
+          "path": "rust/crates/analytics-axiom/tests/axiom_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/analytics-axiom/src/lib.rs"
+      ]
     },
     "@molecule/api-analytics-http": {
       "group": "bonds",
@@ -1111,6 +1121,12 @@
           "case": "mixpanel_normalizes_events_profiles_and_groups",
           "mode": "stub-server",
           "path": "rust/crates/analytics-mixpanel/tests/mixpanel_contract.rs"
+        },
+        {
+          "case": "mixpanel_live_rust_sandbox_event",
+          "mode": "vendor-live",
+          "path": "rust/crates/analytics-mixpanel/tests/mixpanel_contract.rs",
+          "receipt": "rust/evidence/mixpanel-live.json"
         }
       ],
       "implementation": [
@@ -1125,7 +1141,17 @@
         "@molecule/api-analytics",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "posthog_preserves_identity_event_and_group_payloads",
+          "mode": "stub-server",
+          "path": "rust/crates/analytics-posthog/tests/posthog_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/analytics-posthog/src/lib.rs"
+      ]
     },
     "@molecule/api-animation-renderer": {
       "group": "utilities",
@@ -3808,7 +3834,17 @@
         "@molecule/api-analytics-axiom",
         "@molecule/api-logger"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "axiom_batches_analytics_and_logs_retries_and_reports_partial_ingest",
+          "mode": "stub-server",
+          "path": "rust/crates/analytics-axiom/tests/axiom_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/analytics-axiom/src/lib.rs"
+      ]
     },
     "@molecule/api-logger-console": {
       "group": "bonds",
