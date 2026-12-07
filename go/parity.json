@@ -8619,9 +8619,27 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/shipping/shippo/shippo_test.go",
+          "case": "TestShippoProtocol"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/shipping/shippo/shippo_test.go",
+          "case": "TestShippoCredentialLive"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/shipping/shippo/shippo_test.go",
+          "case": "TestShippoSyntheticTrackingLive"
+        }
+      ],
+      "implementation": [
+        "go/core/shipping/shipping.go"
+      ]
     },
     "@molecule/api-shipping-easypost": {
       "group": "bonds",
@@ -8645,9 +8663,28 @@
         "@molecule/api-secrets",
         "@molecule/api-shipping"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/shipping/shippo/shippo_test.go",
+          "case": "TestShippoProtocol"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/shipping/shippo/shippo_test.go",
+          "case": "TestShippoCredentialLive"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/shipping/shippo/shippo_test.go",
+          "case": "TestShippoSyntheticTrackingLive"
+        }
+      ],
+      "implementation": [
+        "go/bonds/shipping/shippo/shippo.go",
+        "go/bonds/shipping/shippo/tracking.go"
+      ]
     },
     "@molecule/api-sitemap": {
       "group": "core",
@@ -9333,7 +9370,8 @@
         {
           "mode": "vendor-live",
           "path": "go/bonds/videorooms/livekit/livekit_test.go",
-          "case": "TestLiveKitSandboxLive"
+          "case": "TestLiveKitSandboxLive",
+          "receipt": "go/evidence/vendor-live-livekit-19a58fcea5.json"
         }
       ],
       "implementation": [
@@ -9384,7 +9422,8 @@
         {
           "mode": "vendor-live",
           "path": "go/bonds/videorooms/livekit/livekit_test.go",
-          "case": "TestLiveKitSandboxLive"
+          "case": "TestLiveKitSandboxLive",
+          "receipt": "go/evidence/vendor-live-livekit-19a58fcea5.json"
         }
       ],
       "implementation": [
