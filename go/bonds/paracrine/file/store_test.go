@@ -18,6 +18,15 @@ import (
 	"github.com/molecule-dev/molecule/go/infrastructure/bond"
 )
 
+func privateTestDir(t *testing.T) string {
+	t.Helper()
+	root, err := os.MkdirTemp(t.TempDir(), "go-mailbox-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return root
+}
+
 func openTestStore(t *testing.T, root string, clock func() time.Time) *Store {
 	t.Helper()
 	store, err := Open(t.Context(), Config{RootDir: root, Clock: clock})
@@ -58,7 +67,7 @@ func TestParacrineRegistryAndMailboxContract(t *testing.T) {
 		}
 	}
 	now := time.Date(2026, time.December, 7, 22, 0, 0, 0, time.UTC)
-	store := openTestStore(t, t.TempDir(), func() time.Time { return now })
+	store := openTestStore(t, privateTestDir(t), func() time.Time { return now })
 	if err := paracrine.SetProvider(registry, store); err != nil {
 		t.Fatal(err)
 	}
@@ -122,7 +131,7 @@ func TestParacrineRegistryAndMailboxContract(t *testing.T) {
 
 func TestParacrineConcurrentClaimsAndLeaseOwnership(t *testing.T) {
 	ctx := t.Context()
-	root := t.TempDir()
+	root := privateTestDir(t)
 	var milliseconds atomic.Int64
 	milliseconds.Store(1796652000000)
 	now := func() time.Time { return time.UnixMilli(milliseconds.Load()) }
@@ -216,7 +225,7 @@ func TestParacrinePublishedTypeScriptInteroperability(t *testing.T) {
 	if dependencies == "" {
 		t.Skip("test requires the pinned TypeScript provider in MOLECULE_TEST_PARACRINE_NODE_DIR")
 	}
-	root := t.TempDir()
+	root := privateTestDir(t)
 	store := openTestStore(t, root, nil)
 	item := mustSend(t, store, paracrine.SendInput{From: "go-writer", To: "go-reader", Body: "go-portable"})
 	const script = `
@@ -286,7 +295,7 @@ func TestParacrineRefusesUnsafeRootAndWireShape(t *testing.T) {
 	}
 	cancelled, cancel := context.WithCancel(ctx)
 	cancel()
-	store := openTestStore(t, t.TempDir(), nil)
+	store := openTestStore(t, privateTestDir(t), nil)
 	if _, err := store.Send(cancelled, paracrine.SendInput{From: "go-a", To: "go-b"}); !errors.Is(err, context.Canceled) {
 		t.Fatalf("cancelled message was accepted: %v", err)
 	}
