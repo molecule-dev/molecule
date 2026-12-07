@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "case": "stripe_configured_webhook_secrets_sign_and_validate_isolated_fixtures",
+  "mode": "credential-live",
+  "result": "passed",
+  "verifiedAt": "2026-12-07T21:07:12Z",
+  "runtimeCommit": "3face03c3ed4acde780f1b5068fabcc3a1bfe27b",
+  "sourceTree": "caf199f5030dfb2f66e8b8b36e8941b001620d1a",
+  "environment": "Codex Cloud",
+  "command": [
+    "cargo",
+    "test",
+    "--manifest-path",
+    "rust/Cargo.toml",
+    "--locked",
+    "-p",
+    "molecule-api-payments-stripe",
+    "--test",
+    "stripe_contract",
+    "stripe_configured_webhook_secrets_sign_and_validate_isolated_fixtures",
+    "--",
+    "--exact",
+    "--ignored"
+  ],
+  "scope": {
+    "operation": "locally signed and verified a prefixed synthetic webhook fixture for each configured Stripe signing slot",
+    "configuredSlotsChecked": 2,
+    "fixturePrefix": "rust-",
+    "remoteRequests": 0,
+    "tamperingRejected": true,
+    "expiredSignatureRejected": true
+  },
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

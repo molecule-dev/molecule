@@ -2452,6 +2452,12 @@
         "case": "stripe_billing_changes_only_owned_paid_subscriptions_and_uses_same_origin_links",
         "mode": "stub-server",
         "path": "rust/crates/payments-stripe/tests/stripe_contract.rs"
+      },
+      {
+        "case": "stripe_configured_webhook_secrets_sign_and_validate_isolated_fixtures",
+        "mode": "credential-live",
+        "path": "rust/crates/payments-stripe/tests/stripe_contract.rs",
+        "receipt": "rust/evidence/stripe-configured-webhook-signing.json"
       }
     ],
     "implementation": [
