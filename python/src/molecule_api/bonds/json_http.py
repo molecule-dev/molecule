@@ -203,6 +203,7 @@ class JsonHttpClient:
                 "UPSTREAM_ERROR",
                 f"Vendor request failed (HTTP {status}).",
                 status,
+                retry_after_seconds=_retry_after(retry_after),
                 vendor_code=vendor_code,
             ) from None
         except (URLError, OSError):
@@ -246,7 +247,15 @@ class JsonHttpClient:
             and isinstance(payload, dict)
             and isinstance(payload.get("error"), dict)
         ):
-            code = payload["error"].get("type")
+            nested = payload["error"]
+            code = next(
+                (
+                    nested[field]
+                    for field in (*self._error_code_fields, "type")
+                    if field in nested
+                ),
+                None,
+            )
         return (
             code if isinstance(code, str) and code in self._known_error_codes else None
         )

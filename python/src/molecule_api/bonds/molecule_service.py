@@ -87,6 +87,7 @@ class HostedMoleculeClient:
         timeout_ms: float,
         hints: Mapping[int, str],
         error_keys: Iterable[str] = (),
+        max_bytes: int = 8_388_608,
     ) -> None:
         self._service = service
         self._api_key = (
@@ -101,6 +102,7 @@ class HostedMoleculeClient:
         self._http = JsonHttpClient(
             validate_services_url(endpoint),
             timeout=timeout_ms / 1000,
+            max_bytes=max_bytes,
             known_error_codes=SERVICE_ERROR_KEYS.union(error_keys),
             error_code_fields=("errorKey", "code"),
         )
