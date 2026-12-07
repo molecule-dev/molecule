@@ -2935,7 +2935,18 @@
         "@molecule/api-database",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_database_duckdb.py",
+          "case": "real embedded database, binding and RETURNING, rollback and lease ownership, file-ledger and conditional index migrations, read-only files, and authenticated ASGI sessions",
+          "mode": "local-live"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/duckdb.py",
+        "python/src/molecule_api/bonds/sqlite.py"
+      ]
     },
     "@molecule/api-database-motherduck": {
       "group": "bonds",
@@ -2947,7 +2958,18 @@
         "@molecule/api-database-duckdb",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_database_duckdb.py",
+          "case": "hosted connection string and lazy token resolution at the native driver boundary, shared query contract, and errors that omit connection parameters",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/motherduck.py",
+        "python/src/molecule_api/bonds/duckdb.py"
+      ]
     },
     "@molecule/api-database-mysql": {
       "group": "bonds",

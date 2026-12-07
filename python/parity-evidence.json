@@ -2350,6 +2350,22 @@
       }
     ]
   },
+  "@molecule/api-database-duckdb": {
+    "status": "partial",
+    "implementation": [
+      "python/src/molecule_api/bonds/duckdb.py",
+      "python/src/molecule_api/bonds/sqlite.py"
+    ],
+    "checks": [{"path": "python/tests/test_database_duckdb.py", "case": "real embedded database, binding and RETURNING, rollback and lease ownership, file-ledger and conditional index migrations, read-only files, and authenticated ASGI sessions", "mode": "local-live"}]
+  },
+  "@molecule/api-database-motherduck": {
+    "status": "partial",
+    "implementation": [
+      "python/src/molecule_api/bonds/motherduck.py",
+      "python/src/molecule_api/bonds/duckdb.py"
+    ],
+    "checks": [{"path": "python/tests/test_database_duckdb.py", "case": "hosted connection string and lazy token resolution at the native driver boundary, shared query contract, and errors that omit connection parameters", "mode": "contract"}]
+  },
   "@molecule/api-workflow": {
     "status": "verified",
     "implementation": ["python/src/molecule_api/workflow.py"],

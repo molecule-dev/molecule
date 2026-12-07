@@ -42,6 +42,11 @@ def rewrite_sql_code(sql: str, rewrite: Callable[[str], str]) -> str:
     return "".join(parts)
 
 
+def sql_code_mask(sql: str) -> str:
+    """Keep SQL code positions and blank out quoted values, names, and comments."""
+    return _PROTECTED.sub(lambda match: " " * len(match[0]), sql)
+
+
 def convert_placeholders(sql: str, values: Values) -> tuple[str, tuple]:
     """Convert Molecule's numbered placeholders to SQLite bind order."""
     positions: list[int] = []
