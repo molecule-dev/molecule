@@ -6209,7 +6209,17 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_model_hosting.py",
+          "case": "singleton and named provider selection, missing provider detection, application isolation, and pre-provisioning validation for hardware, scaling, and endpoint authentication",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/model_hosting.py"
+      ]
     },
     "@molecule/api-model-hosting-cloud-run": {
       "group": "bonds",
@@ -6233,7 +6243,22 @@
         "@molecule/api-model-hosting",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_model_hosting.py",
+          "case": "live CPU container deployment and replacement, health probing, managed-container listing, scaling, and idempotent cleanup",
+          "mode": "local-live"
+        },
+        {
+          "path": "python/tests/test_model_hosting.py",
+          "case": "GPU device request and authenticated-environment isolation in the Docker Engine fixture",
+          "mode": "stub-server"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/docker_model_hosting.py"
+      ]
     },
     "@molecule/api-model-hosting-koyeb": {
       "group": "bonds",
@@ -7545,7 +7570,17 @@
       "source": "packages/api/utilities/proxy-agent",
       "version": "1.1.2",
       "dependencies": [],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_proxy_agent.py",
+          "case": "proxy configuration precedence and exclusions, cached transports, live HTTP forwarding, and a verified TLS service reached through CONNECT",
+          "mode": "local-live"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/proxy_agent.py"
+      ]
     },
     "@molecule/api-push-capture": {
       "group": "bonds",

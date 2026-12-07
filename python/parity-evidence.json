@@ -74,6 +74,21 @@
     "implementation": ["python/src/molecule_api/reporting.py"],
     "checks": [{"path": "python/tests/test_reporting.py", "case": "application-scoped provider registration, missing provider detection, and aggregate, time-series, export, schedule, and cancellation forwarding", "mode": "contract"}]
   },
+  "@molecule/api-proxy-agent": {
+    "status": "verified",
+    "implementation": ["python/src/molecule_api/proxy_agent.py"],
+    "checks": [{"path": "python/tests/test_proxy_agent.py", "case": "proxy configuration precedence and exclusions, cached transports, live HTTP forwarding, and a verified TLS service reached through CONNECT", "mode": "local-live"}]
+  },
+  "@molecule/api-model-hosting": {
+    "status": "verified",
+    "implementation": ["python/src/molecule_api/model_hosting.py"],
+    "checks": [{"path": "python/tests/test_model_hosting.py", "case": "singleton and named provider selection, missing provider detection, application isolation, and pre-provisioning validation for hardware, scaling, and endpoint authentication", "mode": "contract"}]
+  },
+  "@molecule/api-model-hosting-docker": {
+    "status": "partial",
+    "implementation": ["python/src/molecule_api/bonds/docker_model_hosting.py"],
+    "checks": [{"path": "python/tests/test_model_hosting.py", "case": "live CPU container deployment and replacement, health probing, managed-container listing, scaling, and idempotent cleanup", "mode": "local-live"}, {"path": "python/tests/test_model_hosting.py", "case": "GPU device request and authenticated-environment isolation in the Docker Engine fixture", "mode": "stub-server"}]
+  },
   "@molecule/api-formula-engine": {
     "status": "verified",
     "implementation": ["python/src/molecule_api/formula_engine.py", "python/src/molecule_api/formula_syntax.py", "python/src/molecule_api/formula_values.py", "python/src/molecule_api/formula_functions.py"],
