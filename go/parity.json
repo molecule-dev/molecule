@@ -2713,9 +2713,32 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/encryption/aes/provider_test.go",
+          "case": "TestTypeScriptCiphertext"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/encryption/aes/provider_test.go",
+          "case": "TestKeyRotation"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/encryption/aes/provider_test.go",
+          "case": "TestAuthenticatedStreamFailures"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/encryption/aes/provider_test.go",
+          "case": "TestMissingKeyFailsClosed"
+        }
+      ],
+      "implementation": [
+        "go/core/encryption/encryption.go"
+      ]
     },
     "@molecule/api-encryption-aes": {
       "group": "bonds",
@@ -2725,9 +2748,33 @@
         "@molecule/api-encryption",
         "@molecule/api-secrets"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/encryption/aes/provider_test.go",
+          "case": "TestTypeScriptCiphertext"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/encryption/aes/provider_test.go",
+          "case": "TestKeyRotation"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/encryption/aes/provider_test.go",
+          "case": "TestAuthenticatedStreamFailures"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/encryption/aes/provider_test.go",
+          "case": "TestMissingKeyFailsClosed"
+        }
+      ],
+      "implementation": [
+        "go/bonds/encryption/aes/provider.go",
+        "go/bonds/encryption/aes/stream.go"
+      ]
     },
     "@molecule/api-entitlements": {
       "group": "core",
@@ -5571,9 +5618,17 @@
       "source": "packages/api/utilities/rank-score",
       "version": "1.0.4",
       "dependencies": [],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/utilities/rankscore/rank_test.go",
+          "case": "TestRankingContract"
+        }
+      ],
+      "implementation": [
+        "go/utilities/rankscore/rank.go"
+      ]
     },
     "@molecule/api-rate-limit": {
       "group": "core",
@@ -5687,9 +5742,17 @@
       "source": "packages/api/utilities/recurring-schedule",
       "version": "1.0.3",
       "dependencies": [],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/utilities/recurringschedule/recurrence_test.go",
+          "case": "TestRecurrenceContract"
+        }
+      ],
+      "implementation": [
+        "go/utilities/recurringschedule/recurrence.go"
+      ]
     },
     "@molecule/api-reporting": {
       "group": "core",
@@ -6908,9 +6971,17 @@
       "dependencies": [
         "@molecule/api-database"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/utilities/slug/slug_test.go",
+          "case": "TestSlugContract"
+        }
+      ],
+      "implementation": [
+        "go/utilities/slug/slug.go"
+      ]
     },
     "@molecule/api-sms": {
       "group": "core",
@@ -6989,9 +7060,17 @@
       "source": "packages/api/utilities/spaced-repetition",
       "version": "1.0.3",
       "dependencies": [],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/utilities/spacedrepetition/sm2_test.go",
+          "case": "TestSM2Contract"
+        }
+      ],
+      "implementation": [
+        "go/utilities/spacedrepetition/sm2.go"
+      ]
     },
     "@molecule/api-stack-fingerprint": {
       "group": "utilities",
