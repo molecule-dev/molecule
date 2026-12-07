@@ -75,6 +75,14 @@ database-remote = [
 pglite = [
     "psycopg[binary]==3.3.2",
 ]
+image-sharp = [
+    "pillow==13.0.0",
+    "pyvips==3.2.0",
+    "pyvips-binary==8.18.8",
+]
+image-jimp = [
+    "pillow==13.0.0",
+]
 
 [dependency-groups]
 dev = ["httpx==0.29.0", "pytest==9.2.0", "pytest-asyncio==1.5.0"]

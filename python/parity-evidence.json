@@ -1,4 +1,24 @@
 {
+  "@molecule/api-image": {
+    "status": "verified",
+    "implementation": ["python/src/molecule_api/image.py"],
+    "checks": [{"path": "python/tests/test_image.py", "case": "application-local provider lookup and dispatch, optional operations, and provider swaps", "mode": "contract"}]
+  },
+  "@molecule/api-image-sharp": {
+    "status": "partial",
+    "implementation": ["python/src/molecule_api/bonds/sharp_image.py"],
+    "checks": [{"path": "python/tests/test_image.py", "case": "real libvips codecs and resize modes, EXIF auto-orientation, default metadata stripping, and lossless pixel output for crop, rotate, flip, and flop compared with Sharp", "mode": "contract"}]
+  },
+  "@molecule/api-image-jimp": {
+    "status": "partial",
+    "implementation": ["python/src/molecule_api/bonds/jimp_image.py"],
+    "checks": [{"path": "python/tests/test_image.py", "case": "Jimp codec capabilities and format refusals, fit option handling, and lossless pixel output for crop, rotate, flip, and flop compared with Jimp", "mode": "contract"}]
+  },
+  "@molecule/api-image-molecule": {
+    "status": "partial",
+    "implementation": ["python/src/molecule_api/bonds/molecule_image.py", "python/src/molecule_api/bonds/molecule_service.py"],
+    "checks": [{"path": "python/tests/test_image.py", "case": "project bearer authentication, exact base64 and operation pipeline request, returned dimensions and format, operation limits, and redacted refusals", "mode": "stub-server"}]
+  },
   "@molecule/api-bond": {
     "status": "partial",
     "implementation": [

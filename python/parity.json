@@ -4400,7 +4400,17 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_image.py",
+          "case": "application-local provider lookup and dispatch, optional operations, and provider swaps",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/image.py"
+      ]
     },
     "@molecule/api-image-compositor": {
       "group": "utilities",
@@ -4421,7 +4431,17 @@
       "dependencies": [
         "@molecule/api-image"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_image.py",
+          "case": "Jimp codec capabilities and format refusals, fit option handling, and lossless pixel output for crop, rotate, flip, and flop compared with Jimp",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/jimp_image.py"
+      ]
     },
     "@molecule/api-image-molecule": {
       "group": "bonds",
@@ -4431,7 +4451,18 @@
         "@molecule/api-image",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_image.py",
+          "case": "project bearer authentication, exact base64 and operation pipeline request, returned dimensions and format, operation limits, and redacted refusals",
+          "mode": "stub-server"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/molecule_image.py",
+        "python/src/molecule_api/bonds/molecule_service.py"
+      ]
     },
     "@molecule/api-image-sharp": {
       "group": "bonds",
@@ -4440,7 +4471,17 @@
       "dependencies": [
         "@molecule/api-image"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_image.py",
+          "case": "real libvips codecs and resize modes, EXIF auto-orientation, default metadata stripping, and lossless pixel output for crop, rotate, flip, and flop compared with Sharp",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/sharp_image.py"
+      ]
     },
     "@molecule/api-imap": {
       "group": "utilities",

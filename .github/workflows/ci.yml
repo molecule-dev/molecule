@@ -109,6 +109,7 @@ jobs:
       - run: node python/scripts/sync-ai-models.mjs --check
       - run: npm install --prefix "$RUNNER_TEMP/molecule-python-test" --package-lock=false --ignore-scripts --no-audit --no-fund socket.io-client@4.8.4 yjs@13.6.33 y-protocols@1.0.7 unpdf@2.2.2 @molecule/api-qr-code@1.0.4
       - run: npm install --prefix "$RUNNER_TEMP/molecule-pglite-test" --package-lock=false --ignore-scripts --no-audit --no-fund --legacy-peer-deps @electric-sql/pglite@0.5.11 @electric-sql/pglite-socket@0.2.14
+      - run: npm install --prefix "$RUNNER_TEMP/molecule-image-test" --package-lock=false --ignore-scripts --no-audit --no-fund --legacy-peer-deps @molecule/api-image-sharp@1.0.5 @molecule/api-image-jimp@1.0.4 sharp@0.35.5 jimp@1.6.1
       - name: Install Tesseract OCR and English traineddata
         run: |
           if ! command -v tesseract >/dev/null || ! tesseract --list-langs | rg -qx eng; then
@@ -134,6 +135,7 @@ jobs:
           MOLECULE_TEST_YJS_JS_DIR: ${{ runner.temp }}/molecule-python-test
           MOLECULE_TEST_PDFJS_JS_DIR: ${{ runner.temp }}/molecule-python-test
           MOLECULE_TEST_QR_JS_DIR: ${{ runner.temp }}/molecule-python-test
+          MOLECULE_TEST_IMAGE_JS_DIR: ${{ runner.temp }}/molecule-image-test
           PGLITE_NODE_PACKAGES: ${{ runner.temp }}/molecule-pglite-test
 
   build:
