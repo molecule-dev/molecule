@@ -1248,6 +1248,58 @@
       }
     ]
   },
+  "@molecule/api-calendar": {
+    "status": "partial",
+    "implementation": [
+      "go/core/calendar/calendar.go",
+      "go/internal/calendarwire/time.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/calendar/conformance/calendar_test.go",
+        "case": "TestCalendarProviderLifecycle"
+      }
+    ]
+  },
+  "@molecule/api-calendar-google": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/calendar/google/google.go",
+      "go/internal/calendarwire/auth.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/calendar/conformance/calendar_test.go",
+        "case": "TestCalendarProviderLifecycle/google"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/calendar/conformance/calendar_test.go",
+        "case": "TestCalendarProactiveRefreshRetainsRotationOnFailure/google"
+      }
+    ]
+  },
+  "@molecule/api-calendar-microsoft": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/calendar/microsoft/microsoft.go",
+      "go/internal/calendarwire/auth.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/calendar/conformance/calendar_test.go",
+        "case": "TestCalendarProviderLifecycle/microsoft"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/calendar/conformance/calendar_test.go",
+        "case": "TestCalendarProactiveRefreshRetainsRotationOnFailure/microsoft"
+      }
+    ]
+  },
   "@molecule/api-channel": {
     "status": "partial",
     "implementation": [

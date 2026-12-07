@@ -2460,9 +2460,18 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/calendar/conformance/calendar_test.go",
+          "case": "TestCalendarProviderLifecycle"
+        }
+      ],
+      "implementation": [
+        "go/core/calendar/calendar.go",
+        "go/internal/calendarwire/time.go"
+      ]
     },
     "@molecule/api-calendar-google": {
       "group": "bonds",
@@ -2474,9 +2483,23 @@
         "@molecule/api-http",
         "@molecule/api-secrets"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/calendar/conformance/calendar_test.go",
+          "case": "TestCalendarProviderLifecycle/google"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/calendar/conformance/calendar_test.go",
+          "case": "TestCalendarProactiveRefreshRetainsRotationOnFailure/google"
+        }
+      ],
+      "implementation": [
+        "go/bonds/calendar/google/google.go",
+        "go/internal/calendarwire/auth.go"
+      ]
     },
     "@molecule/api-calendar-microsoft": {
       "group": "bonds",
@@ -2488,9 +2511,23 @@
         "@molecule/api-http",
         "@molecule/api-secrets"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/calendar/conformance/calendar_test.go",
+          "case": "TestCalendarProviderLifecycle/microsoft"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/calendar/conformance/calendar_test.go",
+          "case": "TestCalendarProactiveRefreshRetainsRotationOnFailure/microsoft"
+        }
+      ],
+      "implementation": [
+        "go/bonds/calendar/microsoft/microsoft.go",
+        "go/internal/calendarwire/auth.go"
+      ]
     },
     "@molecule/api-canvas-render": {
       "group": "utilities",
