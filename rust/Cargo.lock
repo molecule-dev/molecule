@@ -4014,6 +4014,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "molecule-api-upstream-balancer-default"
+version = "0.1.0"
+dependencies = [
+ "molecule-api",
+]
+
+[[package]]
 name = "molecule-api-utilities"
 version = "0.1.0"
 dependencies = [

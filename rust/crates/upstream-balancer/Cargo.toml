@@ -1,0 +1,12 @@
+[package]
+name = "molecule-api-upstream-balancer-default"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+molecule-api = { path = "../molecule-api", version = "=0.1.0" }
+
+[lints]
+workspace = true

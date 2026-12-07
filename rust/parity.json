@@ -9690,7 +9690,17 @@
       "dependencies": [
         "@molecule/api-bond"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "upstream_bond_rotates_each_host_and_preserves_single_member_identity",
+          "mode": "contract",
+          "path": "rust/crates/upstream-balancer/tests/balancer_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/molecule-api/src/upstream_balancer.rs"
+      ]
     },
     "@molecule/api-upstream-balancer-default": {
       "group": "bonds",
@@ -9699,7 +9709,32 @@
       "dependencies": [
         "@molecule/api-upstream-balancer"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "upstream_bond_rotates_each_host_and_preserves_single_member_identity",
+          "mode": "contract",
+          "path": "rust/crates/upstream-balancer/tests/balancer_contract.rs"
+        },
+        {
+          "case": "cooldown_expires_at_the_boundary_and_all_marked_members_still_rotate",
+          "mode": "contract",
+          "path": "rust/crates/upstream-balancer/tests/balancer_contract.rs"
+        },
+        {
+          "case": "retries_avoid_the_failed_address_and_prefer_healthy_non_draining_members",
+          "mode": "contract",
+          "path": "rust/crates/upstream-balancer/tests/balancer_contract.rs"
+        },
+        {
+          "case": "simultaneous_requests_share_one_round_robin_cursor",
+          "mode": "contract",
+          "path": "rust/crates/upstream-balancer/tests/balancer_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/upstream-balancer/src/lib.rs"
+      ]
     },
     "@molecule/api-uptime": {
       "group": "core",
