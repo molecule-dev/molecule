@@ -469,3 +469,56 @@ async fn stripe_live_rust_setup_intent_idempotence_and_cleanup() {
         Err(PaymentError::Transport(HttpError::InvalidConfiguration))
     ));
 }
+
+#[test]
+#[ignore = "requires configured Stripe webhook signing credentials"]
+fn stripe_configured_webhook_secrets_sign_and_validate_isolated_fixtures() {
+    let configured: Vec<_> = std::env::vars()
+        .filter(|(name, value)| {
+            name.contains("STRIPE")
+                && name.contains("WEBHOOK")
+                && name.contains("SECRET")
+                && !value.is_empty()
+        })
+        .map(|(_, value)| value)
+        .collect();
+    assert!(
+        !configured.is_empty(),
+        "configure Stripe webhook signing credentials"
+    );
+    let now = Utc::now().timestamp();
+    let tolerance = Duration::from_secs(300);
+    let payload = br#"{"id":"rust-configured-webhook-fixture","type":"customer.subscription.updated","data":{"object":{"id":"rust-webhook-subscription","metadata":{"rust-conformance":"rust-signature-fixture"}}}}"#;
+
+    for key in configured {
+        assert!(
+            key.starts_with("whsec_"),
+            "expected a webhook signing credential"
+        );
+        let mut mac = Hmac::<Sha256>::new_from_slice(key.as_bytes()).unwrap();
+        mac.update(format!("{now}.").as_bytes());
+        mac.update(payload);
+        let signed = format!("t={now},v1={}", hex::encode(mac.finalize().into_bytes()));
+        let result = verify_webhook(key.as_bytes(), payload, &signed, now, tolerance)
+            .expect("configured webhook credential could not verify the isolated event");
+        assert_eq!(result.kind, "customer.subscription.updated");
+        assert_eq!(
+            result.data.object["metadata"]["rust-conformance"],
+            "rust-signature-fixture"
+        );
+        assert!(matches!(
+            verify_webhook(
+                key.as_bytes(),
+                b"rust-tampered-event",
+                &signed,
+                now,
+                tolerance
+            ),
+            Err(PaymentError::InvalidSignature)
+        ));
+        assert!(matches!(
+            verify_webhook(key.as_bytes(), payload, &signed, now + 301, tolerance),
+            Err(PaymentError::ExpiredSignature)
+        ));
+    }
+}
