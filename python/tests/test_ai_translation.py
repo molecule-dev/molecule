@@ -8,6 +8,7 @@ import subprocess
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import Thread
+from time import sleep
 from urllib.parse import parse_qs, urlsplit
 from uuid import uuid4
 
@@ -167,6 +168,16 @@ def translation_receiver():
                 )
             elif path == "/services/translation/translate":
                 assert self.headers.get("Authorization") == f"Bearer {key}"
+                if payload["text"] == "service over quota":
+                    self.respond(
+                        429,
+                        {"error": key, "errorKey": "broker.error.rateLimited"},
+                        **{"Retry-After": "2"},
+                    )
+                    return
+                if payload["text"] == "service delayed":
+                    sleep(0.5)
+                    return
                 batch = (
                     [payload["text"]]
                     if isinstance(payload["text"], str)
@@ -508,6 +519,94 @@ async def test_molecule_translation_wire(translation_receiver):
             {"text": "Fixture", "targetLang": "et"}
         )
     assert missing.value.error_key == "aiTranslationMolecule.error.missingKey"
+
+
+async def test_molecule_matches_the_pinned_typescript_provider(translation_receiver):
+    node, oracle = (
+        shutil.which("node"),
+        os.getenv("MOLECULE_TEST_MOLECULE_TRANSLATION_JS_DIR"),
+    )
+    if node is None or not oracle:
+        pytest.skip("The pinned Molecule translation adapter is unavailable")
+    origin, key, calls = translation_receiver
+    package = Path(oracle) / "node_modules/@molecule/api-ai-translation-molecule"
+    services_url = f"{origin}/services/"
+    fixtures = [
+        {
+            "text": ["Keep {{name}} 🙂", "Second"],
+            "targetLang": "et",
+            "sourceLang": "en",
+            "context": "Account labels",
+            "protect": ["{{name}}"],
+            "formality": "less",
+            "glossaryId": "unused",
+            "modelType": "quality_optimized",
+        },
+        {"text": "Hello", "targetLang": "pt-BR", "protect": []},
+    ]
+    result = await asyncio.to_thread(
+        subprocess.run,
+        [
+            node,
+            "--input-type=module",
+            "-e",
+            """
+import { readFileSync } from 'node:fs';
+const { servicesUrl, apiKey, fixtures } = JSON.parse(readFileSync(0, 'utf8'));
+const { createProvider } = await import(`${process.argv[1]}/dist/index.js`);
+const provider = createProvider({ servicesUrl, apiKey });
+const results = [];
+for (const params of fixtures) results.push(await provider.translate(params));
+const languages = await provider.getSupportedLanguages('target');
+const usage = await provider.getUsage();
+try {
+  await provider.translate({ text: 'service over quota', targetLang: 'et' });
+  throw new Error('Expected refusal');
+} catch (error) {
+  if (error.status !== 429) throw error;
+  console.log(JSON.stringify({ results, languages, count: usage.characterCount, limit: String(usage.characterLimit), refusal: [error.status, error.errorKey] }));
+}
+""",
+            package.as_uri(),
+        ],
+        input=json.dumps(
+            {"servicesUrl": services_url, "apiKey": key, "fixtures": fixtures}
+        ),
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=15,
+    )
+    expected = json.loads(result.stdout)
+    expected_calls = calls.copy()
+    calls.clear()
+    provider = MoleculeTranslation(api_key=key, services_url=services_url)
+    assert [await provider.translate(params) for params in fixtures] == expected[
+        "results"
+    ]
+    assert await provider.get_supported_languages("target") == expected["languages"]
+    assert await provider.get_supported_languages("source") == expected["languages"]
+    assert len(expected["languages"]) == 80
+    with pytest.raises(MoleculeServiceError) as refused:
+        await provider.translate({"text": "service over quota", "targetLang": "et"})
+    assert [refused.value.status, refused.value.error_key] == expected["refusal"]
+    assert refused.value.retry_after_seconds == 2 and key not in str(refused.value)
+    assert await provider.get_usage() == {
+        "characterCount": expected["count"],
+        "characterLimit": float(expected["limit"]),
+    }
+    assert calls == expected_calls
+
+
+async def test_molecule_translation_times_out(translation_receiver):
+    origin, key, _ = translation_receiver
+    provider = MoleculeTranslation(
+        api_key=key, services_url=f"{origin}/services", timeout_ms=100
+    )
+    with pytest.raises(MoleculeServiceError, match="timed out") as expired:
+        await provider.translate({"text": "service delayed", "targetLang": "et"})
+    assert expired.value.status == 504
+    assert (await provider.get_usage())["characterCount"] == 0
 
 
 async def test_amazon_matches_the_pinned_typescript_provider(translation_receiver):

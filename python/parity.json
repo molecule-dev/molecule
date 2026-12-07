@@ -1827,17 +1827,18 @@
         "@molecule/api-ai-translation",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_ai_translation.py",
-          "case": "authenticated hosted translation request, field allowlist, protected phrases, language picker metadata, usage and missing-key error",
+          "case": "Pinned hosted translation wire and result equivalence for bearer authentication, exact payload allowlist, protected phrases, all 80 language picker entries, metering, refusal metadata, missing keys and request deadlines",
           "mode": "stub-server"
         }
       ],
       "implementation": [
         "python/src/molecule_api/bonds/molecule_translation.py",
-        "python/src/molecule_api/bonds/molecule_service.py"
+        "python/src/molecule_api/bonds/molecule_service.py",
+        "python/src/molecule_api/bonds/translation_languages.py"
       ]
     },
     "@molecule/api-ai-vector-store": {

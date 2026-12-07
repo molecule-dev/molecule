@@ -1,5 +1,6 @@
 """Molecule hosted translation and language metadata."""
 
+import asyncio
 import os
 from collections.abc import Mapping
 
@@ -33,12 +34,14 @@ class MoleculeTranslation:
     ) -> None:
         self._key = api_key if api_key is not None else os.getenv("MOLECULE_API_KEY")
         self._characters = 0
+        self._timeout_seconds = timeout_ms / 1000
         self._hosted = HostedMoleculeClient(
             "translation",
             api_key=self._key,
             services_url=services_url,
             timeout_ms=timeout_ms,
             hints={429: "The project exceeded its translation request rate limit."},
+            error_keys=("hostedServices.error.upstreamFailed",),
         )
 
     async def translate(self, params: TranslateParams) -> TranslationResult:
@@ -57,7 +60,13 @@ class MoleculeTranslation:
         for key in ("sourceLang", "protect", "context"):
             if fields.get(key):
                 payload[key] = fields[key]
-        data = await self._hosted.post("translate", payload)
+        try:
+            async with asyncio.timeout(self._timeout_seconds):
+                data = await self._hosted.post("translate", payload)
+        except TimeoutError:
+            raise MoleculeServiceError(
+                "The hosted translation request timed out.", 504
+            ) from None
         self._characters += sum(map(char_count, texts))
         items = data.get("translations")
         if not isinstance(items, list) or len(items) != len(texts):
