@@ -2,7 +2,8 @@
 
 import re
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from types import MappingProxyType
 from uuid import UUID, uuid4
 
 from fastapi import Request, Response
@@ -46,6 +47,9 @@ class Session:
     user_id: str
     device_id: str
     header_token: str | None
+    claims: Mapping[str, object] = field(
+        default_factory=dict, repr=False, compare=False
+    )
 
 
 def unauthorized() -> ApiError:
@@ -95,15 +99,17 @@ class Sessions:
         if not token:
             raise unauthorized()
         claims = self.tokens.verify(token)
-        user_id = resource_id(claims.get("userId")) if claims else None
-        device_id = resource_id(claims.get("deviceId")) if claims else None
+        if not claims:
+            raise unauthorized()
+        user_id = resource_id(claims.get("userId"))
+        device_id = resource_id(claims.get("deviceId"))
         if (
             not user_id
             or not device_id
             or not await self.store.find_one("devices", id=device_id, userId=user_id)
         ):
             raise unauthorized()
-        return Session(user_id, device_id, header_token)
+        return Session(user_id, device_id, header_token, MappingProxyType(dict(claims)))
 
     async def viewer(self, request: Request) -> str | None:
         """Return the optional session user for a public route."""

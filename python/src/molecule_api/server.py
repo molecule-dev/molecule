@@ -37,6 +37,7 @@ from molecule_api.moderation_pipeline import ModerationPipeline
 from molecule_api.notification_center import NotificationCenter
 from molecule_api.oauth import OAuth
 from molecule_api.payments import PaymentBondsAware, Payments
+from molecule_api.permissions import Permissions
 from molecule_api.process_lifecycle import LifecycleCheck, ProcessLifecycle
 from molecule_api.rate_limit import RateLimitProvider
 from molecule_api.request_logging import RequestLoggingMiddleware, RequestLogOptions
@@ -63,6 +64,7 @@ from molecule_api.resources.payment_methods import PaymentMethodRoutes, PaymentM
 from molecule_api.resources.payment_records import PaymentPlans, PaymentRecords
 from molecule_api.resources.projects import ProjectRoutes, Projects
 from molecule_api.resources.reactions import ReactionRoutes, Reactions
+from molecule_api.resources.tags import TagOwnershipResolvers, TagRoutes, Tags
 from molecule_api.resources.tasks import TaskRoutes, Tasks
 from molecule_api.resources.templates import TemplateRoutes, Templates
 from molecule_api.resources.two_factor import UserTwoFactor
@@ -85,6 +87,7 @@ BOOKMARK = "@molecule/api-resource-bookmark"
 FEATURE_FLAG = "@molecule/api-resource-feature-flag"
 ADDRESS = "@molecule/api-resource-address"
 TASK = "@molecule/api-resource-task"
+TAG = "@molecule/api-resource-tag"
 TEMPLATE = "@molecule/api-resource-template"
 PROJECT = "@molecule/api-resource-project"
 EVENT_TYPE = "@molecule/api-resource-event-type"
@@ -103,6 +106,7 @@ SESSION_RESOURCES = {
     FEATURE_FLAG,
     ADDRESS,
     TASK,
+    TAG,
     TEMPLATE,
     PROJECT,
     EVENT_TYPE,
@@ -176,6 +180,8 @@ def create_app(
         schemas.append("addresses.sql")
     if TASK in selected:
         schemas.append("tasks.sql")
+    if TAG in selected:
+        schemas.append("tags.sql")
     if TEMPLATE in selected:
         schemas.append("resource-templates.sql")
     if PROJECT in selected:
@@ -491,6 +497,16 @@ def create_app(
             tasks = Tasks(store)
             bonds.bond("task", tasks)
             app.include_router(TaskRoutes(tasks, sessions).router(), prefix="/api")
+        if TAG in selected:
+            if not bonds.is_bonded("tag-ownership"):
+                bonds.bond("tag-ownership", TagOwnershipResolvers())
+            tag_owners = bonds.require("tag-ownership", as_type=TagOwnershipResolvers)
+            tags = Tags(store)
+            bonds.bond("tag", tags)
+            app.include_router(
+                TagRoutes(tags, sessions, tag_owners, Permissions(bonds)).router(),
+                prefix="/api",
+            )
         if TEMPLATE in selected:
             templates = Templates(database)
             bonds.bond("template", templates)

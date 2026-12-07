@@ -7590,7 +7590,19 @@
         "@molecule/api-resource",
         "@molecule/api-slug"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_tags.py",
+          "case": "all nine tag routes, signed admin claims and permission grants, parent ownership checks, unique slugs, idempotent attachment, and cascading deletion on SQLite and PostgreSQL",
+          "mode": "local-live"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/resources/tags.py",
+        "python/src/molecule_api/schemas/tags.sql",
+        "python/src/molecule_api/server.py"
+      ]
     },
     "@molecule/api-resource-task": {
       "group": "resources",
