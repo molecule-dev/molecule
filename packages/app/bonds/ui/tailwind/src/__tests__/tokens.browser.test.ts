@@ -1,8 +1,8 @@
 /**
- * `resolveColorTokens` against the browser: Chromium evaluates `base.css`'s own
+ * `resolveColorTokens` against the browser: Chromium evaluates `theme.css`'s own
  * `@theme` declarations (verbatim, `color-mix()` included) and every token must
  * come out as the same 8-bit colour the resolver computes. A new value form in
- * `base.css` that the resolver gets wrong fails here.
+ * `theme.css` that the resolver gets wrong fails here.
  *
  * @module
  */
@@ -18,11 +18,11 @@ import { classMap } from '../classMap.js'
 import { checkMarkPaths, colorTokens } from '../tokens.generated.js'
 import { resolveColorTokens, type ThemeColorInput } from '../tokens.js'
 
-const css = readFileSync(fileURLToPath(new URL('../../base.css', import.meta.url)), 'utf8')
+const css = readFileSync(fileURLToPath(new URL('../../theme.css', import.meta.url)), 'utf8')
 const start = css.indexOf('@theme {')
 const themeBlock = css.slice(start + '@theme {'.length, css.indexOf('\n}', start))
 
-/** Palettes to compare: base.css defaults, a dark palette, and a brand with a translucent surface. */
+/** Palettes to compare: theme.css defaults, a dark palette, and a brand with a translucent surface. */
 const PALETTES: Record<string, ThemeColorInput> = {
   defaults: {},
   dark: {
@@ -143,7 +143,7 @@ function molDeclarations(palette: ThemeColorInput): string {
     .join('\n')
 }
 
-describe('resolveColorTokens matches Chromium on base.css', () => {
+describe('resolveColorTokens matches Chromium on theme.css', () => {
   for (const [name, palette] of Object.entries(PALETTES)) {
     it(`computes every token of the ${name} palette as the browser does`, async () => {
       const page = await browser.newPage()

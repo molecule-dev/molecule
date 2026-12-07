@@ -548,6 +548,7 @@ describe('reading a class back', () => {
       'border-[color:var(--color-border)]',
       'p-3.7',
       'gap-px',
+      'grid-cols-13',
       'peer-hover:underline',
       'sm:xl:p-2',
     ]) {
@@ -648,11 +649,15 @@ describe('an argument a member does not take', () => {
     expect(emitPrimitive(PRIMITIVE_SPECS.borderColor, ['primary', 'middle'])).toBeNull()
     expect(emitPrimitive(PRIMITIVE_SPECS.dropShadow, ['inner'])).toBeNull()
     expect(emitPrimitive(PRIMITIVE_SPECS.gridColumns, [0])).toBeNull()
+    expect(emitPrimitive(PRIMITIVE_SPECS.gridColumns, [13])).toBeNull()
   })
 
   it('stops a development build, naming the member, the value and what it takes', () => {
     expect(() => untyped('gap')(3.7)).toThrowError(
       /^cm\.gap\(3\.7\): 3\.7 is not a value it takes\. It takes a step of the spacing scale: 0, 0\.5, 1, /,
+    )
+    expect(() => untyped('gridColumns')(13)).toThrowError(
+      'cm.gridColumns(13): 13 is not a value it takes. It takes a whole number from 1 to 12.',
     )
     expect(() => untyped('textColor')('blue-500')).toThrowError(
       "cm.textColor('blue-500'): 'blue-500' is not a value it takes. It takes a theme colour such as 'primary', 'on-primary', 'surface' or 'outline'.",
@@ -690,8 +695,8 @@ describe('the Tailwind build', () => {
   const bond = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
   const require = createRequire(import.meta.url)
   const tailwind = dirname(require.resolve('tailwindcss/package.json'))
-  /** `base.css` without its safelist: only the classes under test make rules. */
-  const theme = readFileSync(join(bond, 'base.css'), 'utf8').replace(/^@source .*$/gm, '')
+  /** `theme.css` without its safelist: only the classes under test make rules. */
+  const theme = readFileSync(join(bond, 'theme.css'), 'utf8').replace(/^@source .*$/gm, '')
 
   const stylesheet = async (): Promise<(candidates: string[]) => string> => {
     const compiler = await compile(`@import "tailwindcss";\n${theme}\n`, {

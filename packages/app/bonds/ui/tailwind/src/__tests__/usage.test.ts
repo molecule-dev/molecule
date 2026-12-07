@@ -1,0 +1,489 @@
+/**
+ * Tests for reading the classes of a file's class-map calls out of its source: what is read in
+ * each framework's file and in a compiled package, what a value the file does not write out
+ * stands for, what is reported, and that every class read is one the Tailwind build knows.
+ *
+ * @module
+ */
+
+import { readFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+import { compile } from 'tailwindcss'
+import * as ts from 'typescript'
+import { describe, expect, it } from 'vitest'
+
+import { classMap } from '../classMap.js'
+import type { UsedClasses } from '../usage.js'
+import { classesUsedIn } from '../usage.js'
+
+/** Every class every read gave, for the last test: the Tailwind build knows each of them. */
+const all = new Set<string>()
+
+/** Reads a file as the build does, and keeps its classes. */
+const read = (file: string, text: string, declarations?: string): UsedClasses => {
+  const used = classesUsedIn(file, text, { typescript: ts, classMap, declarations })
+  for (const className of used.classes) all.add(className)
+  return used
+}
+
+/** The same classes, whatever order they came in. */
+const same = (found: readonly string[], expected: readonly string[]): void => {
+  expect([...found].sort()).toEqual([...expected].sort())
+}
+
+/** The classes a file's calls give, sorted, and nothing else reported. */
+const classes = (file: string, text: string, declarations?: string): string[] => {
+  const used = read(file, text, declarations)
+  expect(used.unseen).toEqual([])
+  return [...used.classes].sort()
+}
+
+const SETUP = "import { getClassMap } from '@molecule/app-ui'\nconst cm = getClassMap()\n"
+
+describe('the class-map calls of a file', () => {
+  it('gives the classes of each call written out, and where each call is', () => {
+    const used = read(
+      'Card.tsx',
+      `${SETUP}export const card = () => (
+  <aside className={cm.cn(cm.surface, cm.sp('p', 4), cm.cornerRadius('lg'), cm.flex)}>
+    <a className={cm.when({ on: 'hover' }).textColor('primary')}>x</a>
+    <a className={cm.sp('mt', -2)}>y</a>
+  </aside>
+)
+`,
+    )
+    expect(used.classes.sort()).toEqual([
+      '-mt-2',
+      'bg-surface',
+      'flex',
+      'flex-nowrap',
+      'flex-row',
+      'hover:text-primary',
+      'items-stretch',
+      'justify-start',
+      'p-4',
+      'rounded-lg',
+    ])
+    expect(used.calls).toEqual([
+      { line: 4, column: 27, member: 'surface', written: 'cm.surface' },
+      { line: 4, column: 39, member: 'sp', written: "cm.sp('p', 4)" },
+      { line: 4, column: 54, member: 'cornerRadius', written: "cm.cornerRadius('lg')" },
+      { line: 4, column: 77, member: 'flex', written: 'cm.flex' },
+      {
+        line: 5,
+        column: 19,
+        member: 'textColor',
+        written: "cm.when({ on: 'hover' }).textColor('primary')",
+      },
+      { line: 6, column: 19, member: 'sp', written: "cm.sp('mt', -2)" },
+    ])
+    expect(used.unseen).toEqual([])
+  })
+
+  it('follows the map under another name, through a getter, a namespace import and a member taken out', () => {
+    expect(
+      classes(
+        'a.ts',
+        `import * as ui from '@molecule/app-ui'
+import { classMap as map, getClassMap } from '@molecule/app-ui'
+const first = map
+const second = first
+const { srOnly, card: panel } = getClassMap()
+const solid = (cm: UIClassMap) => cm.flex
+const page = () => ui.getClassMap().srOnly
+export const a = () => [second.displayBlock, page(), panel(), srOnly, solid(map)]
+`,
+      ),
+    ).toEqual([
+      'bg-surface',
+      'block',
+      'border',
+      'border-border',
+      'flex',
+      'flex-nowrap',
+      'flex-row',
+      'items-stretch',
+      'justify-start',
+      'rounded-lg',
+      'shadow-sm',
+      'sr-only',
+      'text-foreground',
+    ])
+  })
+
+  it('reads what a constant, an enum member and a written object give it', () => {
+    expect(
+      classes(
+        'a.ts',
+        `${SETUP}const SIZE = 'lg'
+enum Weight {
+  Strong = 'semibold',
+}
+const SIZES = { small: 'sm', large: 'lg' } as const
+const STEPS = [1, 2]
+export const a = () => [
+  cm.textSize(SIZE),
+  cm.fontWeight(Weight.Strong),
+  cm.textSize(SIZES.large),
+  cm.sp('p', STEPS[1]),
+  cm.textSize('md' as const),
+]
+`,
+      ),
+    ).toEqual(['font-semibold', 'p-2', 'text-lg'])
+  })
+
+  it('takes both sides of a choice written in the call', () => {
+    expect(
+      classes('a.ts', `${SETUP}cm.textSize(dense ? 'sm' : 'lg')\ncm.sp('p', tight ? 1 : 2)\n`),
+    ).toEqual(['p-1', 'p-2', 'text-lg', 'text-sm'])
+    // A side that is not written out stands for every value, and the written side is among them.
+    expect(classes('a.ts', `${SETUP}cm.gap(gap ?? 2)\n`)).toHaveLength(34)
+  })
+
+  it('reads a compiled package through the declarations beside it', () => {
+    const padding = classes(
+      'dist/row.js',
+      `import * as app_ui from "@molecule/app-ui";
+function useRow(cm, level) {
+  return app_ui.getClassMap().cn(cm.flex, cm.sp('p', level), cm.textSize('sm'));
+}
+`,
+      `import { UIClassMap } from "@molecule/app-ui";
+export declare function useRow(cm: UIClassMap, level: number): string;
+`,
+    )
+    // `level` is not written out: the padding takes every step, and never a negative one.
+    expect(padding.filter((name) => name.startsWith('p-'))).toHaveLength(34)
+    expect(padding).toContain('p-0.5')
+    expect(padding.filter((name) => !name.startsWith('p-'))).toEqual([
+      'flex',
+      'flex-nowrap',
+      'flex-row',
+      'items-stretch',
+      'justify-start',
+      'text-sm',
+    ])
+    expect(
+      classes(
+        'dist/row.js',
+        `import * as app_ui from "@molecule/app-ui";\nconst cm = app_ui.getClassMap();\nexport const row = () => cm.when({ from: 'md' }).gridColumns(2);\n`,
+      ),
+    ).toEqual(['md:grid-cols-2'])
+  })
+})
+
+describe('a Svelte, Vue or Angular file', () => {
+  it('reads a Svelte 5 component: its runes and the expressions of its template', () => {
+    expect(
+      classes(
+        'Row.svelte',
+        `<script lang="ts">
+  import { getClassMap } from '@molecule/app-ui'
+  const cm = $derived(getClassMap())
+</script>
+
+<div class={cm.cn(cm.surface, cm.sp('p', 4))}>
+  <span class={cm.formError}>{cm.textSize('sm')}</span>
+  {@const inner = cm.cn(cm.flex, cm.gap(1))}
+</div>
+`,
+      ),
+    ).toEqual([
+      'bg-surface',
+      'flex',
+      'flex-nowrap',
+      'flex-row',
+      'gap-1',
+      'items-stretch',
+      'justify-start',
+      'mt-1',
+      'p-4',
+      'text-error',
+      'text-sm',
+    ])
+  })
+
+  it('reads a Vue component: its script and its class bindings', () => {
+    expect(
+      classes(
+        'Row.vue',
+        `<script setup lang="ts">
+import { getClassMap } from '@molecule/app-ui'
+const cm = getClassMap()
+</script>
+
+<template>
+  <div :class="cm.cn(cm.page, cm.flex({ direction: 'col' }))">
+    <h1 :class="cm.srOnly">t</h1>
+    <span :title="cm.textSize('lg')">x</span>
+  </div>
+</template>
+`,
+      ),
+    ).toEqual([
+      'bg-background',
+      'flex',
+      'flex-col',
+      'flex-nowrap',
+      'items-stretch',
+      'justify-start',
+      'min-h-screen',
+      'sr-only',
+      'text-foreground',
+      'text-lg',
+    ])
+  })
+
+  it('reads an Angular component with an inline template, and an external one', () => {
+    expect(
+      classes(
+        'row.component.ts',
+        `import { Component } from '@angular/core'
+import { getClassMap, type UIClassMap } from '@molecule/app-ui'
+@Component({
+  selector: 'mol-row',
+  template: \`
+    <div [class]="cm.cn(cm.page, cm.flex({ direction: 'col' }))">
+      <h1 [class]="cm().srOnly">t</h1>
+      <span [className]="cm().sp('p', 2)">x</span>
+    </div>
+  \`,
+})
+export class RowComponent {
+  cm(): UIClassMap {
+    return getClassMap()
+  }
+}
+`,
+      ),
+    ).toEqual([
+      'bg-background',
+      'flex',
+      'flex-col',
+      'flex-nowrap',
+      'items-stretch',
+      'justify-start',
+      'min-h-screen',
+      'p-2',
+      'sr-only',
+      'text-foreground',
+    ])
+    // A template in its own file has no script: the class binding's attribute names the member.
+    expect(
+      classes(
+        'row.component.html',
+        `<div [class]="cm.cn(cm().page, cm().flex({ direction: 'col' }))"></div>\n`,
+      ),
+    ).toEqual([
+      'bg-background',
+      'flex',
+      'flex-col',
+      'flex-nowrap',
+      'items-stretch',
+      'justify-start',
+      'min-h-screen',
+      'text-foreground',
+    ])
+  })
+
+  it('names a member of a class binding by its name alone, whatever holds it', () => {
+    expect(classes('row.component.html', `<div [class]="styles.card"></div>\n`)).toEqual([
+      'bg-surface',
+      'border',
+      'border-border',
+      'rounded-lg',
+      'shadow-sm',
+      'text-foreground',
+    ])
+  })
+
+  it('reads the uses a broken template expression has whole', () => {
+    // The closing parenthesis is missing: what stands before it is still read.
+    expect(
+      classes(
+        'Row.vue',
+        `<script setup lang="ts">\nimport { getClassMap } from '@molecule/app-ui'\nconst cm = getClassMap()\n</script>\n\n<template>\n  <div :class="cm.cn(cm.flex, cm.sp('p', 4)">x</div>\n</template>\n`,
+      ),
+    ).toEqual(['flex', 'flex-nowrap', 'flex-row', 'items-stretch', 'justify-start', 'p-4'])
+  })
+
+  it('does not take the name of the map in a comment or a string of a template expression for a use', () => {
+    expect(
+      classes(
+        'Row.vue',
+        `<script setup lang="ts">\nimport { getClassMap } from '@molecule/app-ui'\nconst cm = getClassMap()\n</script>\n\n<template>\n  <div :class="cm.cn(cm.flex /* cm.gap(1) is next */, 'text cm.sp(2)')">x</div>\n</template>\n`,
+      ),
+    ).toEqual(['flex', 'flex-nowrap', 'flex-row', 'items-stretch', 'justify-start'])
+  })
+})
+
+describe('a value the file does not write out', () => {
+  it('stands for every value the member takes, when those can be listed', () => {
+    same(classes('a.ts', `${SETUP}cm.textSize(size)\n`), [
+      'text-xs',
+      'text-sm',
+      'text-base',
+      'text-lg',
+      'text-xl',
+      'text-2xl',
+      'text-3xl',
+      'text-4xl',
+      'text-5xl',
+      'text-6xl',
+      'text-7xl',
+      'text-8xl',
+      'text-9xl',
+    ])
+    const padding = classes('a.ts', `${SETUP}cm.sp('p', level)\n`)
+    expect(padding).toHaveLength(34)
+    expect(padding).not.toContain('-p-4')
+    const margin = classes('a.ts', `${SETUP}cm.sp('m', level)\n`)
+    expect(margin).toContain('-m-96')
+    expect(margin).toContain('m-auto')
+    same(
+      classes('a.ts', `${SETUP}cm.gridColumns(count)\n`),
+      Array.from({ length: 12 }, (_, index) => `grid-cols-${index + 1}`),
+    )
+    same(
+      classes('a.ts', `${SETUP}cm.when({ on: state }).textColor('primary')\n`),
+      [
+        'hover',
+        'focus',
+        'focus-visible',
+        'focus-within',
+        'active',
+        'disabled',
+        'enabled',
+        'open',
+      ].map((state) => `${state}:text-primary`),
+    )
+    same(classes('a.ts', `${SETUP}cm.when({ from: breakpoint }).gridColumns(2)\n`), [
+      'sm:grid-cols-2',
+      'md:grid-cols-2',
+      'lg:grid-cols-2',
+      'xl:grid-cols-2',
+    ])
+    // Chained conditions come one after the other, in the order they were given.
+    same(
+      classes('a.ts', `${SETUP}cm.when({ on: 'hover' }).when({ dark: true }).bgColor('surface')\n`),
+      ['hover:dark:bg-surface'],
+    )
+    expect(classes('a.ts', `${SETUP}cm.textColor(colour, 20)\n`)).toHaveLength(94)
+  })
+
+  it('is reported when the member has no list to give, with where the call is and what to write', () => {
+    const used = read(
+      'a.ts',
+      `${SETUP}cm.opacity(value)\ncm.w({ px: width })\ncm.ring(thickness)\ncm.gridRows(rows)\n`,
+    )
+    same(used.classes, [
+      'grid-rows-1',
+      'grid-rows-2',
+      'grid-rows-3',
+      'grid-rows-4',
+      'grid-rows-5',
+      'grid-rows-6',
+      'grid-rows-7',
+      'grid-rows-8',
+      'grid-rows-9',
+      'grid-rows-10',
+      'grid-rows-11',
+      'grid-rows-12',
+    ])
+    expect(used.unseen.map(({ line }) => line)).toEqual([3, 4, 5])
+    expect(used.unseen).toEqual([
+      {
+        line: 3,
+        column: 1,
+        written: 'cm.opacity(value)',
+        fix: 'Write the value in the call, for example cm.opacity(50), or choose between a few values in the call. A value known only when the app runs is an inline style.',
+      },
+      {
+        line: 4,
+        column: 1,
+        written: 'cm.w({ px: width })',
+        fix: "Write the value in the call, for example cm.w('full'), or choose between a few values in the call. A value known only when the app runs is an inline style.",
+      },
+      {
+        line: 5,
+        column: 1,
+        written: 'cm.ring(thickness)',
+        fix: 'Write the value in the call, for example cm.ring(2), or choose between a few values in the call. A value known only when the app runs is an inline style.',
+      },
+    ])
+  })
+
+  it('is reported when the condition is not written in the call', () => {
+    const used = read('a.ts', `${SETUP}cm.when(cond).bgColor('surface-container')\n`)
+    expect(used.unseen).toEqual([
+      {
+        line: 3,
+        column: 1,
+        written: "cm.when(cond).bgColor('surface-container')",
+        fix: "Write the condition in the call, for example cm.when({ on: 'hover' }).bgColor(…).",
+      },
+    ])
+  })
+
+  it('is not reported for a component helper, whose options the bond covers itself', () => {
+    expect(
+      classes(
+        'a.ts',
+        `${SETUP}cm.button({ size: size })\ncm.flex({ direction: dir })\ncm.grid({ cols: n })\n`,
+      ),
+    ).toEqual([])
+  })
+
+  it('is reported when the call would stand for too many values', () => {
+    const used = read('a.ts', `${SETUP}cm.when({ on: state, group: group }).textColor(colour)\n`)
+    expect(used.classes).toEqual([])
+    expect(used.unseen.map(({ written }) => written)).toEqual([
+      'cm.when({ on: state, group: group }).textColor(colour)',
+    ])
+    expect(used.unseen[0]?.fix).toBe(
+      "This call would stand for more than 2048 classes. Narrow it, for example cm.textColor('primary').",
+    )
+    // The same call with one condition written out fits.
+    expect(classes('a.ts', `${SETUP}cm.when({ on: state }).textColor(colour)\n`)).toHaveLength(
+      8 * 94,
+    )
+  })
+
+  it('is not followed into a constant of a name the file also gives a parameter', () => {
+    // `size` is 'lg' in `one` and a parameter in `two`: neither is read as the other.
+    expect(
+      classes(
+        'a.ts',
+        `${SETUP}function one() {\n  const size = 'lg'\n  return cm.textSize(size)\n}\nfunction two(size: number) {\n  return cm.textSize(size)\n}\n`,
+      ),
+    ).toHaveLength(13)
+  })
+})
+
+describe('the Tailwind build', () => {
+  const bond = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
+  const require = createRequire(import.meta.url)
+  const tailwind = dirname(require.resolve('tailwindcss/package.json'))
+  /** `theme.css` without its safelist: only the classes under test make rules. */
+  const theme = readFileSync(join(bond, 'theme.css'), 'utf8').replace(/^@source .*$/gm, '')
+
+  it('knows every class the reading gave', async () => {
+    const compiler = await compile(`@import "tailwindcss";\n${theme}\n`, {
+      loadStylesheet: async (id: string, base: string) => {
+        const path = id.startsWith('.') ? join(base, id) : join(tailwind, 'index.css')
+        return { path, base: dirname(path), content: readFileSync(path, 'utf8') }
+      },
+    })
+    const withRule = new Set(
+      [...compiler.build([...all]).matchAll(/\.((?:[\w-]|\\.)+)/g)].map((match) =>
+        match[1].replace(/\\(.)/g, '$1'),
+      ),
+    )
+    expect(all.size).toBeGreaterThan(100)
+    expect([...all].filter((className) => !withRule.has(className))).toEqual([])
+  })
+})

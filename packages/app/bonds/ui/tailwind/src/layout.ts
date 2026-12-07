@@ -119,7 +119,7 @@ export const grid = cva('grid', {
  * Each value is a COMPLETE, literal Tailwind class string (never built by
  * template interpolation) so Tailwind's scanner picks it up from this
  * package's compiled `dist` (see the `@source` note in `index.ts`), and
- * `base.css` safelists the same set. A multi-column grid starts at one
+ * `theme.css` safelists the same set. A multi-column grid starts at one
  * column on phones and steps up to the requested `cols` at `sm`/`lg`/`xl`,
  * so KPI / listing / card grids COLLAPSE on mobile instead of overflowing.
  * `cols: 1` stays single-column. The ClassMap `grid` resolver uses this as

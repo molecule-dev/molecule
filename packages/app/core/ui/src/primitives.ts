@@ -485,15 +485,15 @@ export interface UIClassMapPrimitives {
   /** The room between stacked children, added as a margin on each child after the first. Default is vertical. */
   spaceBetween(scale: SpacingScale, axis?: 'vertical' | 'horizontal'): string
   /**
-   * The number of equal columns of a grid. Web only; a platform without a grid lays the
-   * children out as wrapping rows.
+   * The number of equal columns of a grid, from 1 to 12. Web only; a platform without a grid
+   * lays the children out as wrapping rows.
    */
   gridColumns(columns: number): string
-  /** The number of equal rows of a grid. Web only; as {@link gridColumns}. */
+  /** The number of equal rows of a grid, from 1 to 12. Web only; as {@link gridColumns}. */
   gridRows(rows: number): string
-  /** How many grid columns an element spans. `full` spans them all. Web only. */
+  /** How many grid columns an element spans, from 1 to 12. `full` spans them all. Web only. */
   columnSpan(columns: number | 'full'): string
-  /** How many grid rows an element spans. Web only. */
+  /** How many grid rows an element spans, from 1 to 12. Web only. */
   rowSpan(rows: number | 'full'): string
   /** The grid column an element starts in. Web only. */
   columnStart(column: number | 'auto'): string
@@ -601,7 +601,7 @@ export interface UIClassMapPrimitives {
   whiteSpace(value: WhiteSpace): string
   /** Where a long word may be cut to fit its line. */
   wordBreak(value: WordBreak): string
-  /** The most lines of text shown; the last gets an ellipsis. */
+  /** The most lines of text shown, from 1 to 12; the last gets an ellipsis. */
   lineClamp(lines: number): string
   /** One line of text, cut with an ellipsis when it overflows. */
   textTruncate: string

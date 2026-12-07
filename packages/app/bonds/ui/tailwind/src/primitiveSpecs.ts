@@ -75,7 +75,7 @@ export const FRACTION_NAMES = [
 /** The fractions, to look a name up in. */
 export const FRACTIONS = new Set<string>(FRACTION_NAMES)
 
-/** The theme colour roles of `base.css`, with the four colours that are the same in any theme. */
+/** The theme colour roles of `theme.css`, with the four colours that are the same in any theme. */
 export const THEME_COLORS = [
   'white',
   'black',
@@ -259,7 +259,7 @@ export type ArgSpec =
   | { readonly kind: 'signedLength' }
   /** A length that is always written with its unit (`[2rem]`): a corner radius, a ring width, a text size. */
   | { readonly kind: 'measure' }
-  /** A whole number from 1 up: a number of columns, rows or lines. */
+  /** A whole number from 1 to 12: a number of columns, rows or lines. */
   | { readonly kind: 'count' }
   | { readonly kind: 'color' }
   | { readonly kind: 'alpha' }

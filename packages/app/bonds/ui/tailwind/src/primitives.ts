@@ -34,6 +34,9 @@ const COLOR_SET = new Set<string>(THEME_COLORS)
 /** Not a value of the kind that was asked for. */
 export const INVALID = Symbol('invalid')
 
+/** The most columns, rows or lines a count names: a grid of more is not one a class lists. */
+export const MOST_COUNT = 12
+
 /**
  * Whether the bundler calls this a development build. Vite fills `import.meta.env.DEV` in; a
  * bundler without it leaves the property out, and nothing is checked.
@@ -174,7 +177,10 @@ function write(spec: ArgSpec, value: unknown): Written | null {
         : null
     }
     case 'count':
-      return typeof value === 'number' && Number.isInteger(value) && value >= 1
+      return typeof value === 'number' &&
+        Number.isInteger(value) &&
+        value >= 1 &&
+        value <= MOST_COUNT
         ? { text: String(value), negative: false }
         : null
     case 'ratio': {
@@ -250,8 +256,10 @@ function read(spec: ArgSpec, text: string): unknown {
       const match = text.match(/^\[(-?\d+(?:\.\d+)?)(px|rem|em)\]$/)
       return match ? { [match[2]]: Number(match[1]) } : INVALID
     }
-    case 'count':
-      return /^[1-9]\d*$/.test(text) ? Number(text) : INVALID
+    case 'count': {
+      const count = /^[1-9]\d*$/.test(text) ? Number(text) : 0
+      return count >= 1 && count <= MOST_COUNT ? count : INVALID
+    }
     case 'side':
       return Object.entries(spec.options).find(([, option]) => option === text)?.[0] ?? INVALID
     case 'one':
@@ -380,7 +388,7 @@ function takes(arg: ArgSpec | OptionalArg): string {
     case 'measure':
       return 'a number with its unit: { px: 12 }, { rem: 1.5 } or { em: 0.5 }'
     case 'count':
-      return 'a whole number from 1'
+      return `a whole number from 1 to ${MOST_COUNT}`
     case 'color':
       return "a theme colour such as 'primary', 'on-primary', 'surface' or 'outline'"
     case 'alpha':
@@ -789,25 +797,25 @@ function legacy(token: string, condition: StyleCondition): ParsedPrimitive | nul
   return method ? { method, args: [], condition } : null
 }
 
-/** One value of a kind that cannot be listed, to try a primitive with. */
+/** Values of a kind that cannot be listed, to try a primitive with. The first is the one a message shows. */
 const KIND_SAMPLE: Record<ArgSpec['kind'], readonly unknown[]> = {
   enum: [],
   spacing: [],
   signedSpacing: [],
-  integer: [0, 1, 2, 12],
-  signedInteger: [-1, 1],
-  number: [0, 0.5, 95],
+  integer: [2, 0, 1, 12],
+  signedInteger: [1, -1],
+  number: [50, 0, 0.5, 95],
   length: [{ px: 10 }, { rem: 2 }, { percent: 40 }, { vh: 90 }],
   signedLength: [{ px: -10 }, { percent: -10 }],
   color: [],
-  alpha: [0, 20, 100],
+  alpha: [50, 0, 100],
   ratio: [[4, 3]],
   bracketNumber: [{ ratio: 1.05 }, { ratio: -1 }],
   em: [{ em: 0.2 }],
   side: [],
   one: [],
   measure: [{ px: 10 }, { rem: 2 }],
-  count: [1, 2, 12],
+  count: [2, 1, 12],
 }
 
 /**
@@ -838,6 +846,8 @@ export function argDomain(arg: ArgSpec): readonly unknown[] | null {
       ]
     case 'color':
       return [...optional, ...THEME_COLORS]
+    case 'count':
+      return [...optional, ...Array.from({ length: MOST_COUNT }, (_, index) => index + 1)]
     case 'side':
       return [...optional, ...Object.keys(arg.options)]
     case 'one': {
@@ -855,6 +865,22 @@ export function argDomain(arg: ArgSpec): readonly unknown[] | null {
 /** One value of each kind an argument of `one` may be, so every part of it is tried. */
 function samples(arg: ArgSpec): readonly unknown[] {
   return arg.kind === 'one' ? arg.of.flatMap(samples) : KIND_SAMPLE[arg.kind]
+}
+
+/**
+ * One value that shows how an argument is written: the first of its values when they can be
+ * listed, else one sample of its kind. A message that asks for a value in the call shows it.
+ *
+ * @param arg - The argument's entry in the table.
+ * @returns A value of the argument.
+ */
+export function shownValue(arg: ArgSpec): unknown {
+  const listed = argDomain(arg)
+  // An optional argument's list may hold nothing but "left out".
+  const shown =
+    listed?.find((value) => typeof value === 'string') ??
+    listed?.find((value) => value !== undefined)
+  return shown ?? samples(arg)[0]
 }
 
 /**
