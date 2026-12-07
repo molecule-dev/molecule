@@ -1,6 +1,6 @@
 //! Provider-neutral streaming chat messages, usage, and tool interactions.
 
-use std::pin::Pin;
+use std::{fmt, pin::Pin};
 
 use futures_util::Stream;
 use serde::{Deserialize, Serialize};
@@ -88,6 +88,7 @@ pub enum Block {
 pub struct Tool {
     pub name: String,
     pub description: String,
+    #[serde(rename = "parameters", alias = "inputSchema")]
     pub input_schema: Value,
 }
 
@@ -117,8 +118,17 @@ pub enum Speed {
     Fast,
 }
 
+/// Allow the model to choose a tool or require a tool by name.
+#[derive(Clone, Debug, Default)]
+pub enum ToolChoice {
+    #[default]
+    Auto,
+    Required,
+    Named(String),
+}
+
 /// Parameters of a single provider chat call.
-#[derive(Clone, Default)]
+#[derive(Clone)]
 pub struct Chat {
     pub messages: Vec<Message>,
     pub tools: Vec<Tool>,
@@ -131,7 +141,32 @@ pub struct Chat {
     pub thinking: Option<Thinking>,
     pub speed: Option<Speed>,
     pub request_id: Option<String>,
+    pub end_user_id: Option<String>,
+    pub tool_choice: ToolChoice,
+    pub extra_body: Map<String, Value>,
     pub cancellation: CancellationToken,
+}
+
+impl Default for Chat {
+    fn default() -> Self {
+        Self {
+            messages: Vec::new(),
+            tools: Vec::new(),
+            server_tools: Vec::new(),
+            system: None,
+            stream: true,
+            max_tokens: None,
+            temperature: None,
+            model: None,
+            thinking: None,
+            speed: None,
+            request_id: None,
+            end_user_id: None,
+            tool_choice: ToolChoice::Auto,
+            extra_body: Map::new(),
+            cancellation: CancellationToken::new(),
+        }
+    }
 }
 
 /// Usage snapshots and final counts as reported by a provider.
@@ -218,7 +253,31 @@ pub enum Event {
 }
 
 /// A stream of events for one chat request.
-pub type ChatStream<'a> = Pin<Box<dyn Stream<Item = Result<Event, HttpError>> + Send + 'a>>;
+pub type ChatStream<'a> = Pin<Box<dyn Stream<Item = Result<Event, ChatError>> + Send + 'a>>;
+
+/// Errors that prevent the provider from producing a chat event.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ChatError {
+    Cancelled,
+    Transport(HttpError),
+}
+
+impl From<HttpError> for ChatError {
+    fn from(error: HttpError) -> Self {
+        Self::Transport(error)
+    }
+}
+
+impl fmt::Display for ChatError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Cancelled => formatter.write_str("chat request cancelled"),
+            Self::Transport(error) => fmt::Display::fmt(error, formatter),
+        }
+    }
+}
+
+impl std::error::Error for ChatError {}
 
 /// Swappable AI chat provider. A successful stream ends with final token usage.
 pub trait AiProvider: Send + Sync {

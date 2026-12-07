@@ -18,6 +18,21 @@
         "case": "authenticated_catalog_filters_live_bonds_and_unselectable_models",
         "mode": "contract",
         "path": "rust/crates/ai-models-resource/tests/models_resource_contract.rs"
+      },
+      {
+        "case": "responses_streams_retry_tool_replay_usage_and_identity",
+        "mode": "stub-server",
+        "path": "rust/crates/ai-openai/tests/openai_contract.rs"
+      },
+      {
+        "case": "chat_completions_compatible_stream_assembles_tools_and_counts",
+        "mode": "stub-server",
+        "path": "rust/crates/ai-openai/tests/openai_contract.rs"
+      },
+      {
+        "case": "openai_rejects_foreign_truncated_or_failed_streams_and_cancels_backoff",
+        "mode": "stub-server",
+        "path": "rust/crates/ai-openai/tests/openai_contract.rs"
       }
     ],
     "implementation": [
@@ -96,6 +111,31 @@
     ],
     "implementation": [
       "rust/crates/embeddings/src/openai.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-ai-openai": {
+    "checks": [
+      {
+        "case": "responses_streams_retry_tool_replay_usage_and_identity",
+        "mode": "stub-server",
+        "path": "rust/crates/ai-openai/tests/openai_contract.rs"
+      },
+      {
+        "case": "chat_completions_compatible_stream_assembles_tools_and_counts",
+        "mode": "stub-server",
+        "path": "rust/crates/ai-openai/tests/openai_contract.rs"
+      },
+      {
+        "case": "openai_rejects_foreign_truncated_or_failed_streams_and_cancels_backoff",
+        "mode": "stub-server",
+        "path": "rust/crates/ai-openai/tests/openai_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/ai-openai/src/lib.rs",
+      "rust/crates/ai-openai/src/request.rs",
+      "rust/crates/ai-openai/src/wire.rs"
     ],
     "status": "partial"
   },

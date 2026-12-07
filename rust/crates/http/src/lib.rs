@@ -1,13 +1,17 @@
 //! Bounded HTTP transport with credential redaction and origin-pinned requests.
 
+pub mod sse;
+
 use std::time::Duration;
 
 use async_trait::async_trait;
 use http::{Request, Response};
 use molecule_api::http::{HttpClient, HttpError};
 use reqwest::header::{HeaderMap, HeaderName, HeaderValue};
-use reqwest::{Client, Method, RequestBuilder, Response as Incoming, Url};
+use reqwest::{Client, Method, RequestBuilder, Url};
 use serde::de::DeserializeOwned;
+
+pub use reqwest::Response as Incoming;
 
 const MAX_RESPONSE: usize = 16 * 1024 * 1024;
 type Result<T> = std::result::Result<T, HttpError>;

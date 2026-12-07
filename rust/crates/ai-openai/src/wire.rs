@@ -1,0 +1,449 @@
+use std::collections::BTreeMap;
+
+use molecule_api::ai::{Event, ResponseMeta, Usage};
+use molecule_api::http::HttpError;
+use serde::Deserialize;
+use serde_json::{Value, json};
+
+use crate::Api;
+use crate::request::{replayable, signature};
+
+const MAX_TOOL_CALLS: usize = 64;
+const MAX_TOOL_INPUT: usize = 1024 * 1024;
+
+#[derive(Default)]
+struct Pending {
+    id: String,
+    name: String,
+    arguments: String,
+    started: bool,
+}
+
+impl Pending {
+    fn update(&mut self, call: &ToolCall, events: &mut Vec<Event>) -> Result<(), HttpError> {
+        if let Some(id) = &call.id {
+            self.id.clone_from(id);
+        }
+        if let Some(name) = call
+            .function
+            .as_ref()
+            .and_then(|function| function.name.as_ref())
+        {
+            self.name.clone_from(name);
+        }
+        if !self.started && !self.id.is_empty() && !self.name.is_empty() {
+            self.started = true;
+            events.push(Event::ToolUseStart {
+                id: self.id.clone(),
+                name: self.name.clone(),
+            });
+        }
+        if let Some(arguments) = call
+            .function
+            .as_ref()
+            .and_then(|function| function.arguments.as_ref())
+            .filter(|arguments| !arguments.is_empty())
+        {
+            if arguments.len() > MAX_TOOL_INPUT - self.arguments.len() {
+                return Err(HttpError::InvalidResponse);
+            }
+            self.arguments.push_str(arguments);
+            events.push(Event::ToolInputDelta {
+                id: self.id.clone(),
+                chars: arguments.encode_utf16().count(),
+                text: Some(arguments.clone()),
+            });
+        }
+        Ok(())
+    }
+}
+
+#[derive(Deserialize)]
+struct ToolCall {
+    index: Option<u32>,
+    id: Option<String>,
+    function: Option<Function>,
+}
+
+#[derive(Deserialize)]
+struct Function {
+    name: Option<String>,
+    arguments: Option<String>,
+}
+
+#[derive(Default, Deserialize)]
+struct Delta {
+    content: Option<String>,
+    reasoning_content: Option<String>,
+    #[serde(default)]
+    tool_calls: Vec<ToolCall>,
+}
+
+#[derive(Deserialize)]
+struct Choice {
+    #[serde(default)]
+    delta: Delta,
+    message: Option<Delta>,
+    finish_reason: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct ChatReply {
+    #[serde(default)]
+    choices: Vec<Choice>,
+    usage: Option<ChatUsage>,
+}
+
+#[derive(Default, Deserialize)]
+#[serde(default)]
+struct ChatUsage {
+    prompt_tokens: u64,
+    completion_tokens: u64,
+    prompt_tokens_details: Option<InputDetails>,
+    completion_tokens_details: Option<OutputDetails>,
+}
+
+#[derive(Default, Deserialize)]
+#[serde(default)]
+struct ResponseUsage {
+    input_tokens: u64,
+    output_tokens: u64,
+    input_tokens_details: Option<InputDetails>,
+    output_tokens_details: Option<OutputDetails>,
+}
+
+#[derive(Default, Deserialize)]
+#[serde(default)]
+struct InputDetails {
+    cached_tokens: u64,
+    cache_write_tokens: u64,
+}
+
+#[derive(Deserialize)]
+struct OutputDetails {
+    reasoning_tokens: Option<u64>,
+}
+
+fn chat_usage(usage: ChatUsage) -> Usage {
+    let cached = usage
+        .prompt_tokens_details
+        .unwrap_or_default()
+        .cached_tokens;
+    Usage {
+        input_tokens: usage.prompt_tokens.saturating_sub(cached),
+        output_tokens: usage.completion_tokens,
+        reasoning_output_tokens: usage
+            .completion_tokens_details
+            .and_then(|details| details.reasoning_tokens),
+        cache_read_input_tokens: Some(cached),
+        ..Usage::default()
+    }
+}
+
+fn response_usage(value: &Value, searches: u64) -> Result<Usage, HttpError> {
+    let usage = if value.is_null() {
+        ResponseUsage::default()
+    } else {
+        parse(value.clone())?
+    };
+    let InputDetails {
+        cached_tokens,
+        cache_write_tokens,
+    } = usage.input_tokens_details.unwrap_or_default();
+    Ok(Usage {
+        input_tokens: usage
+            .input_tokens
+            .saturating_sub(cached_tokens)
+            .saturating_sub(cache_write_tokens),
+        output_tokens: usage.output_tokens,
+        reasoning_output_tokens: usage
+            .output_tokens_details
+            .and_then(|detail| detail.reasoning_tokens),
+        cache_read_input_tokens: Some(cached_tokens),
+        cache_creation_input_tokens: (cache_write_tokens > 0).then_some(cache_write_tokens),
+        web_search_requests: (searches > 0).then_some(searches),
+        ..Usage::default()
+    })
+}
+
+pub(crate) struct State {
+    model: String,
+    end_user: Option<String>,
+    provider: ResponseMeta,
+    chat_calls: BTreeMap<u32, Pending>,
+    response_calls: BTreeMap<String, (String, String)>,
+    replay: Vec<Value>,
+    searches: u64,
+    usage: Option<Usage>,
+    terminal: bool,
+}
+
+impl State {
+    pub(crate) fn new(
+        model: String,
+        request_id: String,
+        end_user: Option<String>,
+        endpoint: String,
+    ) -> Self {
+        Self {
+            model,
+            end_user,
+            provider: ResponseMeta {
+                request_id: Some(request_id),
+                endpoint: Some(endpoint),
+                ..ResponseMeta::default()
+            },
+            chat_calls: BTreeMap::new(),
+            response_calls: BTreeMap::new(),
+            replay: Vec::new(),
+            searches: 0,
+            usage: None,
+            terminal: false,
+        }
+    }
+
+    pub(crate) fn trace(&mut self, trace_id: Option<String>) {
+        self.provider.trace_id = trace_id;
+    }
+
+    fn metadata(&mut self, data: &Value, envelope: &Value) -> Result<(), HttpError> {
+        let echoed_request = data["request_id"]
+            .as_str()
+            .or_else(|| data["requestId"].as_str());
+        let echoed_user = envelope["user"]
+            .as_str()
+            .or_else(|| envelope["safety_identifier"].as_str());
+        if echoed_request.is_some_and(|id| self.provider.request_id.as_deref() != Some(id))
+            || echoed_user
+                .zip(self.end_user.as_deref())
+                .is_some_and(|(echoed, requested)| echoed != requested)
+        {
+            return Err(HttpError::InvalidResponse);
+        }
+        if let Some(id) = envelope["id"].as_str() {
+            self.provider.response_id = Some(id.to_owned());
+        }
+        if let Some(model) = envelope["model"].as_str() {
+            self.provider.model = Some(model.to_owned());
+        }
+        Ok(())
+    }
+
+    pub(crate) fn handle(&mut self, api: Api, event: Value) -> Result<Vec<Event>, HttpError> {
+        let mut events = Vec::new();
+        match api {
+            Api::ChatCompletions => {
+                self.metadata(&event, &event)?;
+                let reply: ChatReply = parse(event)?;
+                if let Some(usage) = reply.usage {
+                    self.usage = Some(chat_usage(usage));
+                }
+                for choice in reply.choices {
+                    self.terminal |= choice.finish_reason.is_some();
+                    let delta = choice.delta;
+                    text(&mut events, delta.reasoning_content.as_deref(), true);
+                    text(&mut events, delta.content.as_deref(), false);
+                    for call in &delta.tool_calls {
+                        if call.index.unwrap_or(0) as usize >= MAX_TOOL_CALLS {
+                            return Err(HttpError::InvalidResponse);
+                        }
+                        self.chat_calls
+                            .entry(call.index.unwrap_or(0))
+                            .or_default()
+                            .update(call, &mut events)?;
+                    }
+                }
+            }
+            Api::Responses => {
+                let response = &event["response"];
+                self.metadata(&event, response)?;
+                let item = &event["item"];
+                match event["type"].as_str() {
+                    Some("response.output_text.delta") => {
+                        text(&mut events, event["delta"].as_str(), false)
+                    }
+                    Some("response.reasoning_summary_text.delta") => {
+                        text(&mut events, event["delta"].as_str(), true)
+                    }
+                    Some("response.output_item.added") if item["type"] == "web_search_call" => {
+                        self.searches += 1;
+                        let mut usage = self.usage.clone().unwrap_or_default();
+                        usage.web_search_requests = Some(self.searches);
+                        events.push(Event::Usage { usage });
+                    }
+                    Some("response.output_item.added") if item["type"] == "function_call" => {
+                        if self.response_calls.len() >= MAX_TOOL_CALLS {
+                            return Err(HttpError::InvalidResponse);
+                        }
+                        let id = string(item, "call_id");
+                        let name = string(item, "name");
+                        self.response_calls
+                            .insert(string(item, "id"), (id.clone(), name.clone()));
+                        events.push(Event::ToolUseStart { id, name });
+                    }
+                    Some("response.function_call_arguments.delta") => {
+                        if let Some((id, _)) = event["item_id"]
+                            .as_str()
+                            .and_then(|item| self.response_calls.get(item))
+                        {
+                            if let Some(delta) = event["delta"].as_str() {
+                                events.push(Event::ToolInputDelta {
+                                    id: id.clone(),
+                                    chars: delta.encode_utf16().count(),
+                                    text: Some(delta.to_owned()),
+                                });
+                            }
+                        }
+                    }
+                    Some("response.output_item.done") => {
+                        self.response_calls
+                            .remove(item["id"].as_str().unwrap_or_default());
+                        self.response_item(item, &mut events, false)?;
+                    }
+                    Some("response.completed" | "response.incomplete") => {
+                        self.usage = Some(response_usage(&response["usage"], self.searches)?);
+                        self.terminal = true;
+                    }
+                    _ => {}
+                }
+            }
+        }
+        if events.is_empty() {
+            events.push(Event::KeepAlive);
+        }
+        Ok(events)
+    }
+
+    pub(crate) fn non_streaming(&mut self, api: Api, data: Value) -> Result<Vec<Event>, HttpError> {
+        self.metadata(&data, &data)?;
+        let mut events = Vec::new();
+        match api {
+            Api::ChatCompletions => {
+                let reply: ChatReply = parse(data)?;
+                if let Some(message) = reply
+                    .choices
+                    .into_iter()
+                    .next()
+                    .and_then(|choice| choice.message)
+                {
+                    text(&mut events, message.reasoning_content.as_deref(), true);
+                    text(&mut events, message.content.as_deref(), false);
+                    for call in message.tool_calls {
+                        let function = call.function;
+                        events.push(Event::ToolUse {
+                            id: call.id.unwrap_or_default(),
+                            name: function
+                                .as_ref()
+                                .and_then(|detail| detail.name.clone())
+                                .unwrap_or_default(),
+                            input: args(function.and_then(|detail| detail.arguments).as_deref()),
+                            signature: None,
+                        });
+                    }
+                }
+                self.usage = Some(chat_usage(reply.usage.unwrap_or_default()));
+            }
+            Api::Responses => {
+                let items = data["output"]
+                    .as_array()
+                    .ok_or(HttpError::InvalidResponse)?;
+                for item in items {
+                    self.response_item(item, &mut events, true)?;
+                }
+                self.usage = Some(response_usage(&data["usage"], self.searches)?);
+            }
+        }
+        self.terminal = true;
+        events.extend(self.complete(api, false)?);
+        Ok(events)
+    }
+
+    fn response_item(
+        &mut self,
+        item: &Value,
+        events: &mut Vec<Event>,
+        full: bool,
+    ) -> Result<(), HttpError> {
+        if replayable(item) {
+            if self.replay.len() >= MAX_TOOL_CALLS {
+                return Err(HttpError::InvalidResponse);
+            }
+            if full && item["type"] == "web_search_call" {
+                self.searches += 1;
+            }
+            self.replay.push(item.clone());
+        } else if item["type"] == "function_call" {
+            events.push(Event::ToolUse {
+                id: string(item, "call_id"),
+                name: string(item, "name"),
+                input: args(item["arguments"].as_str()),
+                signature: signature(&self.model, &mut self.replay),
+            });
+        } else if full && item["type"] == "message" {
+            for part in item["content"].as_array().into_iter().flatten() {
+                if part["type"] == "output_text" {
+                    text(events, part["text"].as_str(), false);
+                }
+            }
+        }
+        Ok(())
+    }
+
+    pub(crate) fn finish_marker(&mut self, api: Api) {
+        if api == Api::ChatCompletions {
+            self.terminal = true;
+        }
+    }
+
+    pub(crate) fn complete(&mut self, api: Api, streaming: bool) -> Result<Vec<Event>, HttpError> {
+        if !self.terminal || api == Api::Responses && !self.response_calls.is_empty() {
+            return Err(HttpError::InvalidResponse);
+        }
+        let mut events = Vec::new();
+        for (_, pending) in std::mem::take(&mut self.chat_calls) {
+            if !pending.started {
+                return Err(HttpError::InvalidResponse);
+            }
+            events.push(Event::ToolUse {
+                id: pending.id,
+                name: pending.name,
+                input: args(Some(&pending.arguments)),
+                signature: None,
+            });
+        }
+        let usage = self
+            .usage
+            .take()
+            .unwrap_or_else(|| chat_usage(ChatUsage::default()));
+        events.push(Event::Done {
+            usage,
+            provider: streaming.then(|| self.provider.clone()),
+        });
+        Ok(events)
+    }
+}
+
+fn string(item: &Value, key: &str) -> String {
+    item[key].as_str().unwrap_or_default().to_owned()
+}
+
+fn text(events: &mut Vec<Event>, value: Option<&str>, reasoning: bool) {
+    if let Some(value) = value.filter(|value| !value.is_empty()) {
+        let content = value.to_owned();
+        events.push(if reasoning {
+            Event::Thinking { content }
+        } else {
+            Event::Text { content }
+        });
+    }
+}
+
+fn args(value: Option<&str>) -> Value {
+    value
+        .and_then(|value| serde_json::from_str(value).ok())
+        .unwrap_or_else(|| json!({}))
+}
+
+fn parse<T: serde::de::DeserializeOwned>(data: Value) -> Result<T, HttpError> {
+    serde_json::from_value(data).map_err(|_| HttpError::InvalidResponse)
+}
