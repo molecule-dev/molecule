@@ -4126,10 +4126,22 @@
         "case": "apple_sandbox_receipts_require_explicit_opt_in",
         "mode": "stub-server",
         "path": "rust/crates/payments-apple/tests/apple_receipt_contract.rs"
+      },
+      {
+        "case": "apple_v2_verifies_outer_nested_and_renewal_signatures",
+        "mode": "contract",
+        "path": "rust/crates/payments-apple/src/notifications/tests.rs"
+      },
+      {
+        "case": "apple_v2_rejects_untrusted_keys_modified_payloads_and_cross_app_replay",
+        "mode": "contract",
+        "path": "rust/crates/payments-apple/src/notifications/tests.rs"
       }
     ],
     "implementation": [
-      "rust/crates/payments-apple/src/lib.rs"
+      "rust/crates/payments-apple/src/lib.rs",
+      "rust/crates/payments-apple/src/notifications.rs",
+      "rust/crates/payments-apple/src/apple-root-ca-g3.der"
     ],
     "status": "partial"
   },

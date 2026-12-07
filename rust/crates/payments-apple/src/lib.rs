@@ -1,5 +1,9 @@
 //! Legacy App Store subscription-receipt verification with explicit sandbox isolation.
 
+mod notifications;
+
+pub use notifications::{Notification, NotificationConfig, NotificationVerifier};
+
 use std::time::Duration;
 
 use async_trait::async_trait;
