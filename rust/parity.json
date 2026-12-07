@@ -6994,6 +6994,12 @@
           "case": "google_play_protocol_verifies_receipts_refreshes_auth_and_acknowledges",
           "mode": "stub-server",
           "path": "rust/crates/payments-google/tests/google_play_contract.rs"
+        },
+        {
+          "case": "google_play_live_authenticates_scoped_service_account",
+          "mode": "credential-live",
+          "path": "rust/crates/payments-google/tests/google_play_contract.rs",
+          "receipt": "rust/evidence/google-play-scoped-grant-live.json"
         }
       ],
       "implementation": [

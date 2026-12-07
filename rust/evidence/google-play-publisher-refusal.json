@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "case": "google_play_live_refuses_synthetic_purchase_without_acknowledgement",
+  "mode": "vendor-live",
+  "result": "refused",
+  "verifiedAt": "2026-12-07T22:42:20Z",
+  "runtimeCommit": "906152934f0afa4614cb8e87ee08366c874b7c8c",
+  "sourceTree": "33cf2475c2febda579dd7acf11e113ce6c1b60cd",
+  "environment": "Codex Cloud",
+  "path": "rust/crates/payments-google/tests/google_play_contract.rs",
+  "command": [
+    "cargo",
+    "test",
+    "--manifest-path",
+    "rust/Cargo.toml",
+    "--locked",
+    "-p",
+    "molecule-api-payments-google",
+    "--test",
+    "google_play_contract",
+    "google_play_live_refuses_synthetic_purchase_without_acknowledgement",
+    "--",
+    "--ignored",
+    "--test-threads=1"
+  ],
+  "scope": {
+    "operation": "read-only Android Publisher subscription lookup using a synthetic receipt",
+    "fixturePrefix": "rust-",
+    "oauthGrantAccepted": true,
+    "httpStatus": 401,
+    "acknowledgements": 0
+  },
+  "protocolTest": {
+    "passed": 0,
+    "failed": 1,
+    "ignored": 0
+  }
+}
