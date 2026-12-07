@@ -1,0 +1,47 @@
+// Package oauth defines provider-neutral OAuth authorization and code exchange.
+package oauth
+
+import (
+	"context"
+	"errors"
+	"net/url"
+)
+
+const Category = "oauth"
+
+// ErrRejected identifies a code the provider affirmatively rejected.
+var ErrRejected = errors.New("oauth: authorization code rejected")
+
+// Authorization binds the provider redirect to an initiating browser session.
+type Authorization struct {
+	State       string
+	Challenge   string
+	RedirectURI string
+}
+
+// Exchange contains the server-validated authorization and PKCE verifier.
+type Exchange struct {
+	Code        string
+	Verifier    string
+	RedirectURI string
+}
+
+// User is the verified provider identity. EmailVerified is true only when
+// the provider explicitly attests to ownership of the supplied email address.
+type User struct {
+	Subject       string
+	Username      string
+	Name          string
+	Bio           string
+	Avatar        string
+	Email         string
+	EmailVerified bool
+}
+
+// Provider builds an authorization URL using PKCE S256 and exchanges its code.
+// A provider must never return an access token in User or use an unverified
+// identity field for Subject.
+type Provider interface {
+	Authorize(Authorization) (*url.URL, error)
+	Verify(context.Context, Exchange) (User, error)
+}

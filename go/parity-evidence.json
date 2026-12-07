@@ -1827,6 +1827,60 @@
       }
     ]
   },
+  "@molecule/api-oauth": {
+    "status": "partial",
+    "implementation": [
+      "go/core/oauth/oauth.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/app/oauth_test.go",
+        "case": "TestSQLiteOAuthHTTP"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/oauth_test.go",
+        "case": "TestPostgreSQLOAuthHTTP"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/oauth/conformance/oauth_test.go",
+        "case": "TestOAuthVendorProtocols/google"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/oauth/conformance/oauth_test.go",
+        "case": "TestOAuthVendorProtocols/github"
+      }
+    ]
+  },
+  "@molecule/api-oauth-github": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/oauth/github/github.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/oauth/conformance/oauth_test.go",
+        "case": "TestOAuthVendorProtocols/github"
+      }
+    ]
+  },
+  "@molecule/api-oauth-google": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/oauth/google/google.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/oauth/conformance/oauth_test.go",
+        "case": "TestOAuthVendorProtocols/google"
+      }
+    ]
+  },
   "@molecule/api-password": {
     "status": "partial",
     "implementation": [
@@ -2230,7 +2284,9 @@
       "go/app/session.go",
       "go/app/store.go",
       "go/app/totp.go",
-      "go/app/password_reset.go"
+      "go/app/password_reset.go",
+      "go/app/oauth.go",
+      "go/app/oauth_store.go"
     ],
     "checks": [
       {
@@ -2247,6 +2303,16 @@
         "mode": "client-e2e",
         "url": "https://github.com/molecule-dev/mlcl/blob/13176ac56092e4790ecd4217d3e7b9651f8f4ea8/scripts/verify-go-backend.mjs",
         "case": "Sign-up, sign-in, self profile, refresh, sign-out, and TOTP"
+      },
+      {
+        "mode": "contract",
+        "path": "go/app/oauth_test.go",
+        "case": "TestSQLiteOAuthHTTP"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/oauth_test.go",
+        "case": "TestPostgreSQLOAuthHTTP"
       }
     ]
   },

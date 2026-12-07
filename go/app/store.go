@@ -96,7 +96,7 @@ var followSchema = []string{
 	`CREATE INDEX IF NOT EXISTS "idx_follows_target" ON "follows" ("targetType", "targetId")`,
 }
 
-func (s store) migrate(ctx context.Context, selected map[Resource]bool) error {
+func (s store) migrate(ctx context.Context, selected map[Resource]bool, withOAuth bool) error {
 	if !selected[ResourceUser] {
 		return s.db.Ping(ctx)
 	}
@@ -115,6 +115,9 @@ func (s store) migrate(ctx context.Context, selected map[Resource]bool) error {
 	}
 	if selected[ResourceFollow] {
 		schema = append(schema, followSchema...)
+	}
+	if withOAuth {
+		schema = append(schema, oauthSchema...)
 	}
 	return s.atomic(ctx, func(tx database.Transaction) error {
 		for _, sql := range schema {
@@ -480,4 +483,12 @@ func (s store) updateUser(ctx context.Context, id, expectedPassword string, fiel
 		return err
 	})
 	return record, err
+}
+
+var oauthSchema = []string{
+	`CREATE TABLE IF NOT EXISTS "oauth_flows" (
+		"state_digest" TEXT PRIMARY KEY NOT NULL, "verifier_digest" TEXT NOT NULL, "provider" TEXT NOT NULL,
+		"exchange_uri" TEXT NOT NULL, "expires_at" TIMESTAMPTZ NOT NULL
+	)`,
+	`CREATE INDEX IF NOT EXISTS "oauth_flows_expires" ON "oauth_flows" ("expires_at")`,
 }

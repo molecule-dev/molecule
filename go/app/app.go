@@ -20,6 +20,7 @@ import (
 	"github.com/molecule-dev/molecule/go/core/i18n"
 	"github.com/molecule-dev/molecule/go/core/jwt"
 	"github.com/molecule-dev/molecule/go/core/logger"
+	"github.com/molecule-dev/molecule/go/core/oauth"
 	"github.com/molecule-dev/molecule/go/core/password"
 	"github.com/molecule-dev/molecule/go/core/twofactor"
 	"github.com/molecule-dev/molecule/go/infrastructure/bond"
@@ -57,6 +58,8 @@ type Config struct {
 	TwoFactor           twofactor.Provider
 	I18n                i18n.Provider
 	Logger              logger.Logger
+	OAuthProviders      map[string]oauth.Provider
+	OAuthOrigin         string
 	Emails              emails.Transport
 	EmailFrom           mail.Address
 	PasswordResetOrigin string
@@ -92,6 +95,18 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 		return nil, err
 	}
 	registry := new(bond.Registry)
+	origin, err := configuredOrigin(cfg.OAuthOrigin)
+	if err != nil {
+		return nil, err
+	}
+	if len(cfg.OAuthProviders) != 0 && !resources[ResourceUser] {
+		return nil, fmt.Errorf("app: OAuth providers require the user resource")
+	}
+	for name, provider := range cfg.OAuthProviders {
+		if err = bond.RegisterNamed(registry, oauth.Category, name, provider); err != nil {
+			return nil, err
+		}
+	}
 	if err = bond.Register(registry, database.Category, cfg.Database); err != nil {
 		return nil, err
 	}
@@ -177,7 +192,7 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 		}
 	}
 	s := store{db: cfg.Database}
-	if err = s.migrate(ctx, resources); err != nil {
+	if err = s.migrate(ctx, resources, len(cfg.OAuthProviders) != 0); err != nil {
 		// Driver errors may contain private server details.
 		return nil, fmt.Errorf("app: database schema setup failed")
 	}
@@ -189,6 +204,9 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 		store: s, tokens: tokens, clock: clock, origins: policy,
 		secure: cfg.SecureCookies, partitioned: cfg.PartitionedCookies,
 	}}
+	if len(cfg.OAuthProviders) != 0 {
+		h.oauth = oauthConfig{registry: registry, appOrigin: origin, revokeAPI: resources[ResourceAPIKey]}
+	}
 	if resources[ResourceAPIKey] {
 		h.apiKeys = apikey.New(apiKeyStore(s), clock)
 		if err = bond.Register(registry, apikey.Category, h.apiKeys); err != nil {
@@ -259,12 +277,17 @@ type handlers struct {
 	reset        resetEmail
 	apiKeys      *apikey.Service
 	deviceTokens *deviceauthtoken.Service
+	oauth        oauthConfig
 }
 
 func (h handlers) mount(r chi.Router, resources map[Resource]bool) {
 	if resources[ResourceUser] {
 		r.Post("/users", h.limiter.wrap("signup", 10, h.signUp))
 		r.Post("/users/log-in", h.limiter.wrap("login", 30, h.logIn))
+		if h.oauth.registry != nil {
+			r.Get("/users/oauth/{provider}", h.limiter.wrap("oauth-authorize", 60, h.oauthAuthorize))
+			r.Post("/users/log-in/oauth", h.limiter.wrap("oauth-login", 60, h.logInOAuth))
+		}
 		r.Post("/users/logout", h.auth.require(h.logOut))
 		r.Get("/users/me", h.auth.require(h.readSelf))
 		r.Get("/users/{id}", h.auth.self(h.readUser))
