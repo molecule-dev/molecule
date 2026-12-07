@@ -139,6 +139,9 @@
     "@elastic/transport": {
       "undici": "7.30.1"
     },
+    "miniflare": {
+      "undici": "7.30.1"
+    },
     "@expo/metro-config": {
       "postcss": "8.5.31"
     },
