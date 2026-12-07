@@ -5282,5 +5282,28 @@
       "rust/crates/feed-rss-parser/src/xml.rs"
     ],
     "status": "partial"
+  },
+  "@molecule/api-qr-code": {
+    "checks": [
+      {
+        "case": "qr_matrix_svg_data_url_and_png_preserve_geometry_and_color",
+        "mode": "contract",
+        "path": "rust/crates/qr-code/tests/qr_contract.rs"
+      },
+      {
+        "case": "rendered_qr_codes_round_trip_ascii_and_utf8_with_an_independent_decoder",
+        "mode": "contract",
+        "path": "rust/crates/qr-code/tests/qr_contract.rs"
+      },
+      {
+        "case": "qr_handler_validates_route_values_and_keeps_response_formats_and_bounds",
+        "mode": "contract",
+        "path": "rust/crates/qr-code/tests/qr_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/qr-code/src/lib.rs"
+    ],
+    "status": "partial"
   }
 }

@@ -1,0 +1,221 @@
+use std::{
+    io::Cursor,
+    sync::{Arc, Mutex},
+};
+
+use base64::{Engine as _, engine::general_purpose::STANDARD};
+use http::{StatusCode, header};
+use molecule_api_qr_code::{
+    Correction, Format, Handler, HandlerOptions, Options, Output, PNG_CONTENT_TYPE, QrError,
+    SVG_CONTENT_TYPE, Validator, build_matrix, generate, parse_color, render_png, render_svg,
+    svg_path,
+};
+use serde_json::Value;
+
+#[test]
+fn qr_matrix_svg_data_url_and_png_preserve_geometry_and_color() {
+    let text = "rust-qr-test";
+    let matrix = build_matrix(text, Correction::Medium, 2).expect("matrix");
+    assert_eq!(matrix.module_count(), 21);
+    assert_eq!(matrix.margin(), 2);
+    assert!(matrix.is_dark(0, 0));
+    assert!(!matrix.is_dark(1, 1));
+    assert!(!matrix.is_dark(200, 200));
+    assert!(svg_path(&matrix).starts_with("M2 2h7v1h-7z"));
+    let options = Options {
+        size: 96,
+        foreground: "#f80",
+        background: "#eef0ff",
+        ..Options::default()
+    };
+    let svg = render_svg(&matrix, &options).expect("SVG");
+    assert!(svg.contains("width=\"96\" height=\"96\" viewBox=\"0 0 25 25\""));
+    assert!(svg.contains("fill=\"#f80\""));
+    assert!(svg.contains("fill=\"#eef0ff\""));
+    let data_url_options = Options {
+        format: Format::DataUrl,
+        ..options
+    };
+    let Output::DataUrl(url) = generate(text, &data_url_options).expect("data URL") else {
+        panic!("data URL output");
+    };
+    assert_eq!(
+        STANDARD
+            .decode(
+                url.strip_prefix("data:image/svg+xml;base64,")
+                    .expect("SVG data URL")
+            )
+            .expect("base64"),
+        svg.as_bytes()
+    );
+
+    let png = render_png(
+        &matrix,
+        &Options {
+            format: Format::Png,
+            ..data_url_options
+        },
+    )
+    .expect("PNG");
+    assert_eq!(&png[..8], b"\x89PNG\r\n\x1a\n");
+    let mut reader = png::Decoder::new(Cursor::new(png))
+        .read_info()
+        .expect("valid PNG");
+    let mut bytes = vec![0; reader.output_buffer_size().expect("decoded size")];
+    let info = reader.next_frame(&mut bytes).expect("decoded pixels");
+    assert_eq!((info.width, info.height), (96, 96));
+    assert_eq!(&bytes[0..3], &[238, 240, 255]);
+    let top_left = (16 * 96 + 16) * 3;
+    assert_eq!(&bytes[top_left..top_left + 3], &[255, 136, 0]);
+
+    assert_eq!(parse_color(" abc "), Ok([170, 187, 204]));
+    assert_eq!(parse_color("#010203"), Ok([1, 2, 3]));
+    assert_eq!(parse_color("rebeccapurple"), Err(QrError::InvalidColor));
+    assert!(matches!(
+        build_matrix("", Correction::Medium, 2),
+        Err(QrError::MissingValue)
+    ));
+    assert!(matches!(
+        build_matrix(&"x".repeat(4000), Correction::Low, 2),
+        Err(QrError::DataTooLong)
+    ));
+    assert!(matches!(
+        build_matrix("rust-qr", Correction::High, 100_000),
+        Err(QrError::InvalidMargin)
+    ));
+    assert!(build_matrix("Molecule Rust 🦀", Correction::High, 2).is_ok());
+    assert_eq!(
+        render_svg(
+            &matrix,
+            &Options {
+                foreground: "url(https://example.org)",
+                ..Options::default()
+            }
+        ),
+        Err(QrError::InvalidColor)
+    );
+    assert_eq!(
+        render_png(
+            &matrix,
+            &Options {
+                size: 0,
+                ..Options::default()
+            }
+        ),
+        Err(QrError::InvalidSize)
+    );
+}
+
+#[test]
+fn rendered_qr_codes_round_trip_ascii_and_utf8_with_an_independent_decoder() {
+    let options = Options {
+        size: 256,
+        format: Format::Png,
+        margin: 4,
+        ..Options::default()
+    };
+    for value in ["https://example.org/rust-qr", "Rust café 🦀"] {
+        let Output::Png(bytes) = generate(value, &options).expect("rendered QR") else {
+            panic!("expected PNG bytes");
+        };
+        let pixels = image::load_from_memory(&bytes)
+            .expect("read PNG")
+            .to_luma8();
+        let mut prepared = rqrr::PreparedImage::prepare(pixels);
+        let grids = prepared.detect_grids();
+        assert_eq!(grids.len(), 1);
+        let (_, decoded) = grids[0].decode().expect("decode the symbol");
+        assert_eq!(decoded, value);
+    }
+}
+
+struct Check(Arc<Mutex<Vec<String>>>);
+
+#[async_trait::async_trait]
+impl Validator for Check {
+    async fn validate(&self, value: &str) -> Result<(), String> {
+        self.0
+            .lock()
+            .expect("recorded values")
+            .push(value.to_owned());
+        if value == "rust-denied" {
+            Err("fixture rejected".to_owned())
+        } else {
+            Ok(())
+        }
+    }
+}
+
+#[tokio::test]
+async fn qr_handler_validates_route_values_and_keeps_response_formats_and_bounds() {
+    let denials = Arc::new(Mutex::new(Vec::new()));
+    let handler = Handler::new(HandlerOptions {
+        validator: Some(Arc::new(Check(denials.clone()))),
+        ..HandlerOptions::default()
+    });
+    let missing = handler.handle(None, &[]).await;
+    assert_eq!(missing.status(), StatusCode::BAD_REQUEST);
+    assert_eq!(
+        serde_json::from_slice::<Value>(missing.body()).expect("error")["error"],
+        "Missing path parameter `:value`."
+    );
+    let svg = handler
+        .handle(
+            Some("rust%2Ffixture%3D1"),
+            &[
+                ("format", "svg"),
+                ("format", "png"),
+                ("size", "72"),
+                ("margin", "0"),
+                ("errorCorrection", "H"),
+                ("fgColor", "navy"),
+            ],
+        )
+        .await;
+    assert_eq!(svg.status(), StatusCode::OK);
+    assert_eq!(svg.headers()[header::CONTENT_TYPE], SVG_CONTENT_TYPE);
+    assert!(
+        std::str::from_utf8(svg.body())
+            .expect("SVG")
+            .contains("width=\"72\"")
+    );
+    let png = handler.handle(Some("rust-%XX-%2F"), &[]).await;
+    assert_eq!(png.status(), StatusCode::OK);
+    assert_eq!(png.headers()[header::CONTENT_TYPE], PNG_CONTENT_TYPE);
+    assert_eq!(
+        png.headers()[header::CONTENT_LENGTH],
+        png.body().len().to_string()
+    );
+    assert_eq!(
+        &*denials.lock().expect("captured paths"),
+        &["rust/fixture=1", "rust-%XX-%2F"]
+    );
+    let data_url = handler
+        .handle(Some("rust-test"), &[("format", "dataUrl")])
+        .await;
+    assert_eq!(
+        data_url.headers()[header::CONTENT_TYPE],
+        "text/plain; charset=utf-8"
+    );
+    assert!(data_url.body().starts_with(b"data:image/svg+xml;base64,"));
+    let forged = handler
+        .handle(Some("rust-denied"), &[("format", "svg")])
+        .await;
+    assert_eq!(forged.status(), StatusCode::BAD_REQUEST);
+    assert_eq!(
+        serde_json::from_slice::<Value>(forged.body()).expect("error")["error"],
+        "fixture rejected"
+    );
+    for query in [
+        [("format", "gif")],
+        [("size", "1025")],
+        [("size", "0")],
+        [("margin", "-1")],
+        [("errorCorrection", "X")],
+    ] {
+        assert_eq!(
+            handler.handle(Some("rust-test"), &query).await.status(),
+            StatusCode::BAD_REQUEST
+        );
+    }
+}

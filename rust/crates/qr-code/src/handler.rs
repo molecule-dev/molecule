@@ -1,0 +1,165 @@
+use std::sync::Arc;
+
+use async_trait::async_trait;
+use http::{HeaderValue, Response, StatusCode, header};
+use percent_encoding::percent_decode_str;
+use serde_json::json;
+
+use crate::{Correction, Format, Options, Output, PNG_CONTENT_TYPE, SVG_CONTENT_TYPE, generate};
+
+#[async_trait]
+pub trait Validator: Send + Sync {
+    async fn validate(&self, value: &str) -> Result<(), String>;
+}
+
+pub struct HandlerOptions {
+    pub max_size: u32,
+    pub default_size: u32,
+    pub default_format: Format,
+    pub validator: Option<Arc<dyn Validator>>,
+}
+
+impl Default for HandlerOptions {
+    fn default() -> Self {
+        Self {
+            max_size: 1024,
+            default_size: 200,
+            default_format: Format::Png,
+            validator: None,
+        }
+    }
+}
+
+#[derive(Default)]
+pub struct Handler(HandlerOptions);
+
+impl Handler {
+    pub fn new(options: HandlerOptions) -> Self {
+        Self(options)
+    }
+
+    pub async fn handle(&self, value: Option<&str>, query: &[(&str, &str)]) -> Response<Vec<u8>> {
+        let Some(value) = value.filter(|value| !value.is_empty()) else {
+            return bad_request("Missing path parameter `:value`.");
+        };
+        let decoded = decode(value);
+        if let Some(validator) = &self.0.validator {
+            if let Err(error) = validator.validate(&decoded).await {
+                return bad_request(&error);
+            }
+        }
+        let options = match self.options(query) {
+            Ok(options) => options,
+            Err(error) => return bad_request(&error),
+        };
+        let rendered = match generate(&decoded, &options) {
+            Ok(rendered) => rendered,
+            Err(error) => return bad_request(&error.to_string()),
+        };
+        match rendered {
+            Output::Svg(svg) => response(StatusCode::OK, SVG_CONTENT_TYPE, svg.into_bytes()),
+            Output::Png(bytes) => {
+                let length = bytes.len();
+                let mut response = response(StatusCode::OK, PNG_CONTENT_TYPE, bytes);
+                if let Ok(length) = HeaderValue::from_str(&length.to_string()) {
+                    response
+                        .headers_mut()
+                        .insert(header::CONTENT_LENGTH, length);
+                }
+                response
+            }
+            Output::DataUrl(url) => response(
+                StatusCode::OK,
+                "text/plain; charset=utf-8",
+                url.into_bytes(),
+            ),
+        }
+    }
+
+    fn options<'a>(&self, query: &[(&'a str, &'a str)]) -> Result<Options<'a>, String> {
+        let first = |wanted: &str| {
+            query
+                .iter()
+                .find_map(|(key, value)| (*key == wanted).then_some(*value))
+        };
+        let format = match first("format") {
+            None => self.0.default_format,
+            Some("svg") => Format::Svg,
+            Some("png") => Format::Png,
+            Some("dataUrl") => Format::DataUrl,
+            Some(format) => {
+                return Err(format!(
+                    "format must be one of: svg, png, dataUrl (got \"{format}\")"
+                ));
+            }
+        };
+        let size = match first("size") {
+            None => self.0.default_size,
+            Some(size) => size
+                .trim()
+                .parse::<u32>()
+                .ok()
+                .filter(|size| *size > 0)
+                .ok_or_else(|| "size must be a positive number".to_owned())?,
+        };
+        let maximum = self.0.max_size.min(super::MAX_IMAGE_SIDE);
+        if size > maximum {
+            return Err(format!("size must be ≤ {maximum}"));
+        }
+        let correction = match first("errorCorrection") {
+            None | Some("M") => Correction::Medium,
+            Some("L") => Correction::Low,
+            Some("Q") => Correction::Quartile,
+            Some("H") => Correction::High,
+            _ => return Err("errorCorrection must be one of: L, M, Q, H".to_owned()),
+        };
+        let margin = match first("margin") {
+            None => 2,
+            Some(margin) => margin
+                .trim()
+                .parse::<u32>()
+                .map_err(|_| "margin must be a non-negative number".to_owned())?,
+        };
+        Ok(Options {
+            format,
+            size,
+            correction,
+            margin,
+            foreground: first("fgColor").unwrap_or("#000"),
+            background: first("bgColor").unwrap_or("#fff"),
+        })
+    }
+}
+
+fn decode(input: &str) -> std::borrow::Cow<'_, str> {
+    let bytes = input.as_bytes();
+    for (index, byte) in bytes.iter().enumerate() {
+        if *byte == b'%'
+            && !bytes
+                .get(index + 1..=index + 2)
+                .is_some_and(|value| value.iter().all(|byte| byte.is_ascii_hexdigit()))
+        {
+            return std::borrow::Cow::Borrowed(input);
+        }
+    }
+    percent_decode_str(input)
+        .decode_utf8()
+        .unwrap_or(std::borrow::Cow::Borrowed(input))
+}
+
+fn bad_request(error: &str) -> Response<Vec<u8>> {
+    response(
+        StatusCode::BAD_REQUEST,
+        "application/json; charset=utf-8",
+        json!({"error":error}).to_string().into_bytes(),
+    )
+}
+
+fn response(status: StatusCode, content_type: &'static str, body: Vec<u8>) -> Response<Vec<u8>> {
+    let mut response = Response::new(body);
+    *response.status_mut() = status;
+    response
+        .headers_mut()
+        .insert(header::CONTENT_TYPE, HeaderValue::from_static(content_type));
+    response
+}

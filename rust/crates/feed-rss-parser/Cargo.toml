@@ -6,10 +6,10 @@ rust-version.workspace = true
 license.workspace = true
 
 [dependencies]
-ammonia = "=4.1.2"
+ammonia = "=4.2.6"
 molecule-api-feed-rss = { path = "../feed-rss", version = "=0.1.0" }
 regex-lite.workspace = true
-roxmltree = "=0.21.1"
+roxmltree = "=0.21.2"
 serde.workspace = true
 serde_json.workspace = true
 sha1.workspace = true
