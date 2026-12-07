@@ -19,7 +19,7 @@ import { noRawClassNames } from '../rules/no-raw-class-names.mjs'
 RuleTester.describe = describe
 RuleTester.it = it
 
-/** The classes the stand-in build knows. */
+/** The classes the stand-in build knows. `line-through` makes `line-` the start of one of its classes. */
 const CLASSES = [
   'flex',
   'items-center',
@@ -33,6 +33,10 @@ const CLASSES = [
   'w-[300px]',
   'rounded-xl',
   'inline-flex',
+  'line-through',
+  'tabular-nums',
+  'ease-in-out',
+  'z-10',
 ]
 const tailwind = {
   isClass: (token: string) => CLASSES.includes(token),
@@ -48,8 +52,10 @@ const ruleTester = new RuleTester({
   settings: { 'molecule-local': { tailwind } },
 })
 const tailwindMode = [{ classes: 'tailwind' }]
+const sourceMode = [{ classes: 'all-and-tailwind' }]
 const TEST_FILE = 'src/__tests__/Badge.test.tsx'
 const tailwindClass = (text: string) => ({ messageId: 'tailwind', data: { text } })
+const rawClass = (text: string) => ({ messageId: 'raw', data: { text } })
 const built = (fragment: string) => ({ messageId: 'built', data: { fragment } })
 const svelteParser = svelte.configs.recommended.find((config) => config.languageOptions?.parser)
   ?.languageOptions.parser
@@ -100,6 +106,22 @@ ruleTester.run('no-raw-class-names (tailwind)', noRawClassNames, {
     {
       name: 'a CSS keyword under an option key, and under the colour key',
       code: `const a = { display: 'inline-flex' }; const b = { color: 'inline-flex' }`,
+      options: tailwindMode,
+    },
+    {
+      name: 'a CSS keyword that is also a utility, as the value of a style',
+      code: `const frameStyle = { fontVariantNumeric: 'tabular-nums' }; styleText({ position: 'relative', 'font-variant-numeric': 'tabular-nums' }); const easing = { transitionTimingFunction: 'ease-in-out' }; const decoration = keyword(css.textDecorationLine, ['none', 'underline', 'line-through', 'underline line-through'])`,
+      options: tailwindMode,
+    },
+    {
+      name: "a test's assertion on a style in the markup",
+      code: `expect(markup).toContain('line-through'); expect(html).toContain('text-decoration:line-through')`,
+      filename: TEST_FILE,
+      options: tailwindMode,
+    },
+    {
+      name: 'keys built from a position in a list and from its length',
+      code: 'const key = `line-${index}`; const id = `line-${items.length}`',
       options: tailwindMode,
     },
     {
@@ -176,6 +198,18 @@ ruleTester.run('no-raw-class-names (tailwind)', noRawClassNames, {
       ...component('svelte'),
       options: tailwindMode,
     },
+    {
+      name: "a Svelte style directive: its value's words are a style, never a class",
+      // `z-10` would report in any other loose position.
+      code: `<p style:z-index={raised ? 'z-10' : undefined} style:text-decoration={deleted ? 'line-through' : undefined} />`,
+      ...component('svelte'),
+      options: tailwindMode,
+    },
+    {
+      name: 'a package source: ClassMap calls, options and prose in both judgements',
+      code: `const El = () => <div className={cn(cm.card, cm.flex1)} data-state="open" title="To do" />; const row = { status: 'in-progress' }`,
+      options: sourceMode,
+    },
   ],
   invalid: [
     {
@@ -245,6 +279,44 @@ ruleTester.run('no-raw-class-names (tailwind)', noRawClassNames, {
       code: 'cm.cn(`p-${n} rounded`)',
       options: tailwindMode,
       errors: [built('p-${…}')],
+    },
+    {
+      name: 'a class size built from a variable the rule still reads as a size',
+      code: 'cn(`w-[${width}px]`)',
+      options: tailwindMode,
+      errors: [built('w-[${…}px]')],
+    },
+    {
+      name: "a test's assertion on a class attribute, for a keyword that is also a utility",
+      // A class position: the keyword is read as the class it is here.
+      code: `expect(el.className).toContain('line-through')`,
+      filename: TEST_FILE,
+      options: tailwindMode,
+      errors: [tailwindClass('line-through')],
+    },
+    {
+      name: "a package source: the app's own class name in a class position, as the default reports it",
+      code: `const El = () => <div className="chart-tooltip" />`,
+      options: sourceMode,
+      errors: [rawClass('chart-tooltip')],
+    },
+    {
+      name: "a package source: the styling library's class in a class position, named as its own",
+      code: `const El = () => <div className="flex" />`,
+      options: sourceMode,
+      errors: [tailwindClass('flex')],
+    },
+    {
+      name: "a package source: a list of the app's class and the styling library's, as one class list",
+      code: `const El = () => <div className="chart-tooltip flex" />`,
+      options: sourceMode,
+      errors: [rawClass('chart-tooltip flex')],
+    },
+    {
+      name: 'a package source: a tone map, which the default does not read',
+      code: `const DOT_COLOR = { success: 'bg-success', neutral: 'bg-error' }`,
+      options: sourceMode,
+      errors: [tailwindClass('bg-success'), tailwindClass('bg-error')],
     },
     {
       name: 'a static class attribute in an inline template',

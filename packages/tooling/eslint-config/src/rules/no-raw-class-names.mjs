@@ -44,6 +44,11 @@
  *     and never an attribute matcher (`querySelector('[data-id="flex"]')`);
  *   - a class selector (`querySelector('.md\\:hidden')`);
  *   - a class name glued together at runtime (`` `text-${size}` ``, `` `hover:${state}` ``).
+ * - `all-and-tailwind` (needs the Tailwind oracle): both judgements together, for a package source.
+ *   Every class name in the positions `all` reads reports (`raw` when it is not the styling
+ *   library's), and the styling library's class names report wherever `tailwind` reads them. Found
+ *   2026-12-07: under `all` a tone map is no position at all, so ten packages carried 75 class
+ *   names in `const DOT_COLOR = { error: 'bg-error' }` and nothing reported.
  *
  * Calls on the ClassMap (`cm.button({ variant: 'primary' })`, `cm.position('relative')`) are the
  * sanctioned API: their values are options, never classes. Values compared (`layout === 'grid'`),
@@ -346,9 +351,12 @@ const ID_SUBJECT =
 const CM_NAMES = new Set(['cm', 'classMap', 'deviceClassMap', 'cmForActions', 'getClassMap'])
 const STATIC_CLASS_ATTRIBUTE = /(?:^|[\s<])class="([^"]*)"/g
 /**
- * Class names a style object also uses as a CSS keyword value (`display: 'inline-flex'`), so under an
- * option key they are not evidence of Tailwind. `color` is not among the keys they answer to:
- * `{ color: 'text-violet-300' }` is a common class map.
+ * Class names a style object also uses as a CSS keyword value (`display: 'inline-flex'`,
+ * `textDecoration: 'line-through'`, `fontVariantNumeric: 'tabular-nums'`,
+ * `transitionTimingFunction: 'ease-in-out'`), so under an option key, in a loose position or in a
+ * test's assertion on a style they are not evidence of Tailwind. A plain word never is (it has no
+ * step or variant), so the list holds the hyphenated ones only. `color` is not among the keys they
+ * answer to: `{ color: 'text-violet-300' }` is a common class map.
  */
 const AMBIGUOUS_CSS = new Set([
   'inline-block',
@@ -361,6 +369,19 @@ const AMBIGUOUS_CSS = new Set([
   'table-caption',
   'list-item',
   'flow-root',
+  'line-through',
+  'overline',
+  'lining-nums',
+  'oldstyle-nums',
+  'proportional-nums',
+  'tabular-nums',
+  'diagonal-fractions',
+  'stacked-fractions',
+  'ease-in',
+  'ease-out',
+  'ease-in-out',
+  'step-start',
+  'step-end',
 ])
 /** A class name that is more than a plain word: a utility has a step, a variant or a value. */
 const STRUCTURED = /[-:[/.%]/
@@ -428,9 +449,13 @@ const selectorTokens = (selector) => {
   return out
 }
 
-/** The interpolated value must plausibly be a class parameter (a size, a scale step), not an id. */
+/**
+ * The interpolated value must plausibly be a class parameter (a size, a scale step), not an id and
+ * not a position or a length in a list: `` `line-${index}` `` and `` `block-${items.length}` `` are
+ * keys.
+ */
 const PARAM_OK =
-  /^(i|j|k|n|x|y|w|h|p|m|v|val|value|idx|index|step|level|size|sizes|scale|cols?|columns?|rows?|span|weight|tone|color|colour|variant|dir|direction|side|axis|align|justify|gap|pad|padding|margin|width|height|opacity|z|order|offset|count|pct|percent|amount|num|number|len|length|tier|rank|degree|deg|factor|ratio|total|depth|indent|col|row|shade|tint|strength|radius|duration|delay|easing|elevation)$/
+  /^(i|j|k|n|x|y|w|h|p|m|v|val|value|step|level|size|sizes|scale|cols?|columns?|rows?|span|weight|tone|color|colour|variant|dir|direction|side|axis|align|justify|gap|pad|padding|margin|width|height|opacity|z|order|offset|count|pct|percent|amount|num|number|tier|rank|degree|deg|factor|ratio|total|depth|indent|col|row|shade|tint|strength|radius|duration|delay|easing|elevation)$/
 const PARAM_SUFFIX =
   /(size|scale|step|level|weight|width|height|opacity|column|colspan|indent|depth|shade|radius|columns)$/i
 const PARAM_BAD =
@@ -534,7 +559,7 @@ export const noRawClassNames = {
         type: 'object',
         properties: {
           allow: { type: 'array', items: { type: 'string' } },
-          classes: { enum: ['all', 'tailwind'] },
+          classes: { enum: ['all', 'tailwind', 'all-and-tailwind'] },
         },
         additionalProperties: false,
       },
@@ -550,7 +575,10 @@ export const noRawClassNames = {
   create(context) {
     const options = context.options[0] ?? {}
     const allow = new Set(options.allow ?? [])
-    const tailwindMode = options.classes === 'tailwind'
+    // Both modes that load the oracle let it read where a class may hide; only `all` holds a class
+    // position to the ClassMap alone, with no oracle to ask. `all-and-tailwind` does both.
+    const tailwindMode = options.classes === 'tailwind' || options.classes === 'all-and-tailwind'
+    const everyClass = options.classes !== 'tailwind'
     const oracle = context.settings['molecule-local']?.tailwind
     if (tailwindMode && !oracle?.isClass) {
       throw new Error(
@@ -583,7 +611,7 @@ export const noRawClassNames = {
       if (!offenders.length) return
       const shown = tailwindMode ? offenders.join(' ') : trimmed
       if (allow.has(trimmed) || allow.has(shown)) return
-      report(node, tailwindMode ? 'tailwind' : 'raw', shown)
+      report(node, tailwindMode && offenders.every(isClass) ? 'tailwind' : 'raw', shown)
     }
 
     /** Report a class list, or a class name built from text, at the node it sits on. */
@@ -594,7 +622,10 @@ export const noRawClassNames = {
     /** The class names to report in a string, or none. */
     function offendersOf(tokens, verdict) {
       if (!tokens.length) return []
-      if (!tailwindMode) return verdict.kind === 'weak' ? [] : tokens
+      // A class position is read as the default reads it, every class name, unless only the
+      // styling library's count.
+      if (everyClass && verdict.kind === 'strong') return tokens
+      if (!tailwindMode) return []
       // An attribute matcher names an attribute, not a class.
       if (tokens.length === 1 && ATTRIBUTE_MATCHER.test(tokens[0])) return []
       const classes = tokens.filter(isClass)
@@ -977,6 +1008,10 @@ export const noRawClassNames = {
         const name = node.key?.name?.name
         if (name === 'list' || name === 'class') forced.set(node, STRONG)
         else if (name && tailwindMode && isClass(name)) report(node.key, 'tailwind', name)
+      },
+      // Svelte: `style:prop={…}` sets a style, and its value's words are never class text.
+      SvelteStyleDirective(node) {
+        forced.set(node, null)
       },
       // Vue: `class="a b"`, and `:class="expression"` (a VAttribute whose key is a directive).
       // A parent is visited before its value, so the value's strings find the mark below.

@@ -3,3 +3,4 @@
 ---
 
 `no-raw-class-names` reads every place a class name can be written and asks the workspace's own Tailwind build which names are classes, so it now runs in every workspace and leaves an app's own class names alone.
+Its `all-and-tailwind` mode holds a package source to both readings at once: every class name in a class position, and the build's class names wherever else they hide, such as the values of a tone map.
