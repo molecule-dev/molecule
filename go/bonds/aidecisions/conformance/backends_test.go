@@ -1,0 +1,144 @@
+package conformance_test
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"math"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"strings"
+	"sync/atomic"
+	"testing"
+
+	"github.com/molecule-dev/molecule/go/bonds/ai/opencompat"
+	"github.com/molecule-dev/molecule/go/bonds/aidecisions/llm"
+	"github.com/molecule-dev/molecule/go/bonds/aidecisions/molecule"
+	"github.com/molecule-dev/molecule/go/core/ai"
+	"github.com/molecule-dev/molecule/go/core/aidecisions"
+	"github.com/molecule-dev/molecule/go/infrastructure/bond"
+	"github.com/molecule-dev/molecule/go/internal/hostedwire"
+)
+
+type chatFunc func(context.Context, ai.Chat, ai.Emit) error
+
+func (chatFunc) Name() string { return "go-decision-fixture" }
+func (chat chatFunc) Chat(ctx context.Context, input ai.Chat, emit ai.Emit) error {
+	return chat(ctx, input, emit)
+}
+
+func TestLLMDecisionsNamedProviderAndProbabilities(t *testing.T) {
+	var registry bond.Registry
+	var selected atomic.Int32
+	addFixture := func() chatFunc {
+		return func(_ context.Context, input ai.Chat, emit ai.Emit) error {
+			selected.Add(1)
+			if input.Model != "go-request-model" || input.Temperature != nil || !input.NonStreaming || len(input.Messages) != 2 ||
+				len(input.Messages[1].Blocks) != 2 || input.Messages[1].Blocks[0].MediaType != "image/png" ||
+				!strings.Contains(input.Messages[1].Blocks[1].Text, `"fixture":"a message about an invoice"`) {
+				t.Error("decision chat call lost model, options, or images")
+			}
+			value := "```json\n" + `{"department":{"probabilities":{"billing":"0.72","technical":0.18}},"urgency":{"probabilities":[0,0,0]},"__proto__":{"probability":"0.2"}}` + "\n```"
+			if err := emit(ai.Event{Type: "text", Content: value}); err != nil {
+				return err
+			}
+			return emit(ai.Event{Type: "done", Usage: &ai.Usage{InputTokens: 10, OutputTokens: 20}})
+		}
+	}
+	if err := bond.RegisterNamed[ai.Provider](&registry, ai.Category, "go-chat", addFixture()); err != nil {
+		t.Fatal(err)
+	}
+	provider := llm.New(llm.Config{Registry: &registry, Provider: "go-chat", Model: "go-default-model"})
+	input := testQuestions(t, true)
+	input.Model = "go-request-model"
+	result, err := provider.Decide(t.Context(), input)
+	if err != nil || result.Usage == nil || result.Usage.OutputTokens != 20 {
+		t.Fatalf("LLM decisions did not retain usage: %v", err)
+	}
+	choice, choiceOK := result.Answers["department"].(aidecisions.ChoiceAnswer)
+	score, scoreOK := result.Answers["urgency"].(aidecisions.ScoreAnswer)
+	yes, yesOK := result.Answers["__proto__"].(aidecisions.YesNoAnswer)
+	if !choiceOK || choice.Choice != "billing" || math.Abs(choice.Confidence-.8) > 1e-12 || !scoreOK || math.Abs(score.Score-1) > 1e-12 ||
+		!yesOK || yes.Answer || yes.Confidence != .8 || selected.Load() != 1 {
+		t.Fatal("LLM output did not normalize to typed probabilities")
+	}
+	broken := chatFunc(func(_ context.Context, _ ai.Chat, emit ai.Emit) error {
+		if err := emit(ai.Event{Type: "text", Content: `{"department":{"probabilities":{"billing":1}}}`}); err != nil {
+			return err
+		}
+		return emit(ai.Event{Type: "done"})
+	})
+	if err := bond.ReplaceNamed[ai.Provider](&registry, ai.Category, "go-chat", broken); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := provider.Decide(t.Context(), input); !errors.Is(err, aidecisions.ErrResponse) {
+		t.Fatal("replaced named provider or missing question response handled incorrectly")
+	}
+}
+
+func TestMoleculeHostedDecisionProtocolAndLimits(t *testing.T) {
+	var calls atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost || r.URL.Path != "/api/v1/services/ai-decisions/decide" || r.Header.Get("Authorization") != "Bearer go-fixture-key" {
+			t.Error("hosted decisions route or authorization changed")
+		}
+		var body map[string]json.RawMessage
+		if json.NewDecoder(r.Body).Decode(&body) != nil || body["model"] != nil || string(body["minConfidence"]) != "0.8" ||
+			!strings.Contains(string(body["questions"]), `"type":"yesNo"`) || !strings.Contains(string(body["images"]), `"mimeType":"image/png"`) {
+			t.Error("hosted decisions request shape changed")
+		}
+		w.Header().Set("Content-Type", "application/json")
+		if calls.Add(1) > 1 {
+			w.WriteHeader(http.StatusTooManyRequests)
+			fmt.Fprint(w, `{"errorKey":"hostedServices.error.rateLimited","error":"private hosted detail"}`)
+			return
+		}
+		fmt.Fprint(w, `{"model":"go-broker","usage":{"inputTokens":21,"outputTokens":9},"answers":{`+
+			`"department":{"type":"choice","choice":"billing","probabilities":{"billing":0.7,"technical":0.3}},`+
+			`"urgency":{"type":"score","probabilities":[0.11,0.22,0.67]},"__proto__":{"type":"yesNo","probability":0.95}}}`)
+	}))
+	defer server.Close()
+	provider, err := molecule.New(molecule.Config{APIKey: "go-fixture-key", ServicesURL: server.URL + "/api/v1/services"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	input := testQuestions(t, true)
+	input.Model = "go-ignored-model"
+	result, err := provider.Decide(t.Context(), input)
+	if err != nil || result.Model != "go-broker" || result.Usage == nil || result.Usage.InputTokens != 21 || len(result.Answers) != 3 {
+		t.Fatalf("hosted decision response changed: %v", err)
+	}
+	large := input
+	large.State = aidecisions.TextState(strings.Repeat("a", molecule.MaxStateChars+1))
+	var failure *hostedwire.ServiceError
+	if _, err = provider.Decide(t.Context(), large); !errors.As(err, &failure) || failure.Status != http.StatusRequestEntityTooLarge || calls.Load() != 1 {
+		t.Fatal("oversized state reached hosted decisions")
+	}
+	if _, err = provider.Decide(t.Context(), input); !errors.As(err, &failure) || failure.Status != http.StatusTooManyRequests ||
+		failure.Key != "hostedServices.error.rateLimited" || strings.Contains(err.Error(), "private") || calls.Load() != 2 {
+		t.Fatal("hosted decision refused request returned an unsafe or incorrect error")
+	}
+}
+
+func TestLLMDecisionLive(t *testing.T) {
+	if os.Getenv("MOLECULE_TEST_DECISION_LLM") != "1" || os.Getenv("OPENAI_API_KEY") == "" {
+		t.Skip("requires an explicitly enabled OpenAI credential")
+	}
+	chat, err := opencompat.New(opencompat.Config{Name: "openai", Endpoint: "https://api.openai.com/v1/chat/completions",
+		APIKey: os.Getenv("OPENAI_API_KEY"), DefaultModel: "gpt-4.1-mini"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	provider := llm.New(llm.Config{Chat: chat})
+	result, err := provider.Decide(t.Context(), aidecisions.Input{State: aidecisions.TextState("Please send me a copy of invoice 42."),
+		Questions: map[string]aidecisions.Question{"billing": aidecisions.YesNo("Is the message asking for a copy of an invoice?", "", "")}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	verdict, ok := result.Answers["billing"].(aidecisions.YesNoAnswer)
+	if !ok || !verdict.Answer || result.Usage == nil || result.Usage.OutputTokens == 0 {
+		t.Fatal("live model did not return a metered billing decision")
+	}
+}

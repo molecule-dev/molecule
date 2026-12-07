@@ -267,6 +267,12 @@
         "mode": "stub-server",
         "path": "go/bonds/aidecisions/conformance/decisions_test.go",
         "case": "TestDecisionRetryAndMalformedAnswers"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/aidecisions/conformance/decisions_test.go",
+        "case": "TestJevSyntheticDecisionLive",
+        "receipt": "go/evidence/vendor-live-jev-20bf1f9d87.json"
       }
     ]
   },
@@ -317,6 +323,34 @@
         "mode": "stub-server",
         "path": "go/bonds/aidecisions/conformance/decisions_test.go",
         "case": "TestSystemOneDecisionProtocols/liquid-d1-self-hosted"
+      }
+    ]
+  },
+  "@molecule/api-ai-decisions-llm": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/aidecisions/llm/llm.go",
+      "go/internal/systemone/answer.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/aidecisions/conformance/backends_test.go",
+        "case": "TestLLMDecisionsNamedProviderAndProbabilities"
+      }
+    ]
+  },
+  "@molecule/api-ai-decisions-molecule": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/aidecisions/molecule/molecule.go",
+      "go/internal/hostedwire/client.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/aidecisions/conformance/backends_test.go",
+        "case": "TestMoleculeHostedDecisionProtocolAndLimits"
       }
     ]
   },

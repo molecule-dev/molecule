@@ -74,7 +74,7 @@ type wireRequest struct {
 	Images    []any                   `json:"images,omitempty"`
 }
 
-type wireAnswer struct {
+type Distribution struct {
 	Choice        string             `json:"choice"`
 	Score         *float64           `json:"score"`
 	Noul          *float64           `json:"noul"`
@@ -82,8 +82,8 @@ type wireAnswer struct {
 }
 
 type wireResponse struct {
-	Model   string                 `json:"model"`
-	Answers map[string]*wireAnswer `json:"answers"`
+	Model   string                   `json:"model"`
+	Answers map[string]*Distribution `json:"answers"`
 	Usage   *struct {
 		InputTokens  int `json:"input_tokens"`
 		OutputTokens int `json:"output_tokens"`
@@ -194,7 +194,7 @@ func (p *Provider) Decide(ctx context.Context, input aidecisions.Input) (aidecis
 		result.Usage = &aidecisions.Usage{InputTokens: max(0, response.Usage.InputTokens), OutputTokens: max(0, response.Usage.OutputTokens)}
 	}
 	for id, question := range input.Questions {
-		answer, err := normalize(question, response.Answers[id], input.MinConfidence)
+		answer, err := Normalize(question, response.Answers[id], input.MinConfidence)
 		if err != nil {
 			return aidecisions.Result{}, err
 		}

@@ -18,7 +18,8 @@ func confidence(value float64, floor *float64) aidecisions.AnswerBase {
 
 func bounded(value float64) float64 { return max(0, min(1, value)) }
 
-func normalize(question aidecisions.Question, wire *wireAnswer, floor *float64) (aidecisions.Answer, error) {
+// Normalize computes the typed answer and its confidence from a provider distribution.
+func Normalize(question aidecisions.Question, wire *Distribution, floor *float64) (aidecisions.Answer, error) {
 	if wire == nil {
 		return nil, aidecisions.ErrResponse
 	}

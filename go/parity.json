@@ -603,6 +603,12 @@
           "mode": "stub-server",
           "path": "go/bonds/aidecisions/conformance/decisions_test.go",
           "case": "TestDecisionRetryAndMalformedAnswers"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/aidecisions/conformance/decisions_test.go",
+          "case": "TestJevSyntheticDecisionLive",
+          "receipt": "go/evidence/vendor-live-jev-20bf1f9d87.json"
         }
       ],
       "implementation": [
@@ -690,9 +696,18 @@
         "@molecule/api-ai",
         "@molecule/api-ai-decisions"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/aidecisions/conformance/backends_test.go",
+          "case": "TestLLMDecisionsNamedProviderAndProbabilities"
+        }
+      ],
+      "implementation": [
+        "go/bonds/aidecisions/llm/llm.go",
+        "go/internal/systemone/answer.go"
+      ]
     },
     "@molecule/api-ai-decisions-molecule": {
       "group": "bonds",
@@ -702,9 +717,18 @@
         "@molecule/api-ai-decisions",
         "@molecule/api-secrets"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/aidecisions/conformance/backends_test.go",
+          "case": "TestMoleculeHostedDecisionProtocolAndLimits"
+        }
+      ],
+      "implementation": [
+        "go/bonds/aidecisions/molecule/molecule.go",
+        "go/internal/hostedwire/client.go"
+      ]
     },
     "@molecule/api-ai-deepseek": {
       "group": "bonds",
