@@ -2525,6 +2525,74 @@
       }
     ]
   },
+  "@molecule/api-push-capture": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/pushnotifications/capture/capture.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/pushnotifications/capture/capture_test.go",
+        "case": "TestPushCapturePreservesPrivatePayloadAndDeadEndpoints"
+      }
+    ]
+  },
+  "@molecule/api-push-notifications": {
+    "status": "partial",
+    "implementation": [
+      "go/core/pushnotifications/push.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/pushnotifications/webpush/webpush_test.go",
+        "case": "TestWebPushEncryptedDeliveryAndGoneSubscription"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/pushnotifications/molecule/molecule_test.go",
+        "case": "TestHostedPushServiceProtocolAndVAPIDCache"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/pushnotifications/capture/capture_test.go",
+        "case": "TestPushCapturePreservesPrivatePayloadAndDeadEndpoints"
+      }
+    ]
+  },
+  "@molecule/api-push-notifications-molecule": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/pushnotifications/molecule/molecule.go",
+      "go/internal/moleculewire/service.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/pushnotifications/molecule/molecule_test.go",
+        "case": "TestHostedPushServiceProtocolAndVAPIDCache"
+      }
+    ]
+  },
+  "@molecule/api-push-notifications-web-push": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/pushnotifications/webpush/webpush.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/pushnotifications/webpush/webpush_test.go",
+        "case": "TestWebPushEncryptedDeliveryAndGoneSubscription"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/pushnotifications/webpush/webpush_test.go",
+        "case": "TestConfiguredVAPIDKeysSignLocalPush"
+      }
+    ]
+  },
   "@molecule/api-qr-code": {
     "status": "partial",
     "implementation": [

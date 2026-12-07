@@ -6219,9 +6219,17 @@
         "@molecule/api-activity",
         "@molecule/api-push-notifications"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/pushnotifications/capture/capture_test.go",
+          "case": "TestPushCapturePreservesPrivatePayloadAndDeadEndpoints"
+        }
+      ],
+      "implementation": [
+        "go/bonds/pushnotifications/capture/capture.go"
+      ]
     },
     "@molecule/api-push-notifications": {
       "group": "core",
@@ -6230,9 +6238,27 @@
       "dependencies": [
         "@molecule/api-bond"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/pushnotifications/webpush/webpush_test.go",
+          "case": "TestWebPushEncryptedDeliveryAndGoneSubscription"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/pushnotifications/molecule/molecule_test.go",
+          "case": "TestHostedPushServiceProtocolAndVAPIDCache"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/pushnotifications/capture/capture_test.go",
+          "case": "TestPushCapturePreservesPrivatePayloadAndDeadEndpoints"
+        }
+      ],
+      "implementation": [
+        "go/core/pushnotifications/push.go"
+      ]
     },
     "@molecule/api-push-notifications-molecule": {
       "group": "bonds",
@@ -6242,9 +6268,18 @@
         "@molecule/api-push-notifications",
         "@molecule/api-secrets"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/pushnotifications/molecule/molecule_test.go",
+          "case": "TestHostedPushServiceProtocolAndVAPIDCache"
+        }
+      ],
+      "implementation": [
+        "go/bonds/pushnotifications/molecule/molecule.go",
+        "go/internal/moleculewire/service.go"
+      ]
     },
     "@molecule/api-push-notifications-web-push": {
       "group": "bonds",
@@ -6255,9 +6290,22 @@
         "@molecule/api-push-notifications",
         "@molecule/api-secrets"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/pushnotifications/webpush/webpush_test.go",
+          "case": "TestWebPushEncryptedDeliveryAndGoneSubscription"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/pushnotifications/webpush/webpush_test.go",
+          "case": "TestConfiguredVAPIDKeysSignLocalPush"
+        }
+      ],
+      "implementation": [
+        "go/bonds/pushnotifications/webpush/webpush.go"
+      ]
     },
     "@molecule/api-qr-code": {
       "group": "utilities",
