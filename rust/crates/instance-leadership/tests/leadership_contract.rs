@@ -1,0 +1,261 @@
+use std::{
+    future::pending,
+    sync::{
+        Arc,
+        atomic::{AtomicUsize, Ordering},
+    },
+    time::Duration,
+};
+
+use async_trait::async_trait;
+use molecule_api::{
+    bond::Registry,
+    instance_leadership::{
+        INSTANCE_LEADERSHIP, InstanceLeadershipProvider, LeaderLockFactory, LeaderLockSession,
+        LeadershipHooks, LeadershipState, LockError, is_leader, release, state,
+    },
+};
+use molecule_api_instance_leadership_postgresql::{Leadership, Options, PostgresLockFactory};
+use sqlx::{Connection, PgConnection, postgres::PgConnectOptions};
+use tokio::{
+    runtime::Handle,
+    sync::Notify,
+    time::{sleep, timeout},
+};
+
+#[tokio::test]
+async fn missing_bond_is_follower_and_release_cancels_an_inflight_factory() {
+    let registry = Registry::default();
+    assert_eq!(state(&registry), LeadershipState::Follower);
+    assert!(!is_leader(&registry));
+    release(&registry).await;
+
+    let started = Arc::new(Notify::new());
+    let factory = Arc::new(PendingFactory {
+        started: Arc::clone(&started),
+    });
+    let leader = Arc::new(Leadership::new(
+        Handle::current(),
+        factory,
+        Options::default(),
+    ));
+    registry.bond(INSTANCE_LEADERSHIP, leader);
+    let provider = registry.require(INSTANCE_LEADERSHIP).unwrap();
+    let unused_hooks = || {
+        LeadershipHooks::new(
+            || async { panic!("unavailable lock should never start singleton work") },
+            || async { panic!("unavailable lock should never stop singleton work") },
+        )
+    };
+    provider.acquire(unused_hooks());
+    timeout(Duration::from_secs(2), started.notified())
+        .await
+        .unwrap();
+    provider.acquire(unused_hooks());
+    timeout(Duration::from_secs(2), release(&registry))
+        .await
+        .unwrap();
+    provider.acquire(unused_hooks());
+    assert_eq!(state(&registry), LeadershipState::Stopped);
+}
+
+#[tokio::test]
+async fn failed_startup_stops_work_and_retries_on_a_fresh_lock() {
+    let starts = Arc::new(AtomicUsize::new(0));
+    let stops = Arc::new(AtomicUsize::new(0));
+    let leadership = Leadership::new(
+        Handle::current(),
+        Arc::new(ImmediateFactory),
+        Options {
+            retry_interval: Duration::ZERO,
+            ..Options::default()
+        },
+    );
+    let callbacks = {
+        let (starts, stops) = (Arc::clone(&starts), Arc::clone(&stops));
+        LeadershipHooks::new(
+            move || {
+                let starts = Arc::clone(&starts);
+                async move {
+                    let previous = starts.fetch_add(1, Ordering::SeqCst);
+                    if previous == 0 {
+                        Err(LockError)
+                    } else {
+                        Ok(())
+                    }
+                }
+            },
+            move || {
+                let stops = Arc::clone(&stops);
+                async move {
+                    stops.fetch_add(1, Ordering::SeqCst);
+                    Ok(())
+                }
+            },
+        )
+    };
+    leadership.acquire(callbacks);
+    wait_until(|| starts.load(Ordering::SeqCst) == 2).await;
+    assert_eq!(stops.load(Ordering::SeqCst), 1);
+    assert!(leadership.is_leader());
+    leadership.release().await;
+    assert_eq!(stops.load(Ordering::SeqCst), 2);
+    assert_eq!(leadership.state(), LeadershipState::Stopped);
+}
+
+#[tokio::test]
+#[ignore = "requires MOLECULE_TEST_POSTGRESQL_URL pointing to a rust-prefixed test database"]
+async fn postgres_leadership_fails_over_after_only_the_isolated_owner_session_ends() {
+    let base = live_options();
+    let tag = format!("rust-leadership-{}", std::process::id());
+    let lock_id = (i64::from(std::process::id()) << 32) + 8_675_310;
+    let first_name = format!("{tag}-first");
+    let second_name = format!("{tag}-second");
+    let mut observer = PgConnection::connect_with(&base)
+        .await
+        .expect("connect to leadership fixture database");
+    let first = Leadership::new(
+        Handle::current(),
+        Arc::new(PostgresLockFactory::new(
+            base.clone().application_name(&first_name),
+            lock_id,
+        )),
+        Options {
+            retry_interval: Duration::from_millis(50),
+            ..Options::default()
+        },
+    );
+    let second = Leadership::new(
+        Handle::current(),
+        Arc::new(PostgresLockFactory::new(
+            base.application_name(&second_name),
+            lock_id,
+        )),
+        Options {
+            retry_interval: Duration::from_millis(50),
+            ..Options::default()
+        },
+    );
+    let (first_starts, first_stops) =
+        (Arc::new(AtomicUsize::new(0)), Arc::new(AtomicUsize::new(0)));
+    let (second_starts, second_stops) =
+        (Arc::new(AtomicUsize::new(0)), Arc::new(AtomicUsize::new(0)));
+
+    first.acquire(counting_hooks(&first_starts, &first_stops));
+    wait_until(|| first_starts.load(Ordering::SeqCst) == 1).await;
+    second.acquire(counting_hooks(&second_starts, &second_stops));
+    sleep(Duration::from_millis(180)).await;
+    assert!(first.is_leader());
+    assert_eq!(second.state(), LeadershipState::Follower);
+    assert_eq!(second_starts.load(Ordering::SeqCst), 0);
+
+    let killed: bool = sqlx::query_scalar(
+        "SELECT pg_terminate_backend(activity.pid)
+           FROM pg_stat_activity AS activity
+           JOIN pg_locks AS held ON held.pid = activity.pid
+          WHERE activity.datname = current_database() AND activity.application_name = $1
+            AND held.locktype = 'advisory' AND held.granted AND held.objsubid = 1
+            AND held.classid::bigint = ($2::bigint >> 32)
+            AND held.objid::bigint = ($2::bigint & 4294967295)",
+    )
+    .bind(&first_name)
+    .bind(lock_id)
+    .fetch_one(&mut observer)
+    .await
+    .expect("terminate isolated lock holder");
+    assert!(killed);
+    wait_until(|| second_starts.load(Ordering::SeqCst) == 1).await;
+    wait_until(|| first_stops.load(Ordering::SeqCst) == 1).await;
+    assert!(!first.is_leader());
+    assert!(second.is_leader());
+    assert_eq!(first_starts.load(Ordering::SeqCst), 1);
+    first.release().await;
+    second.release().await;
+    assert_eq!(second_stops.load(Ordering::SeqCst), 1);
+    assert_eq!(second.state(), LeadershipState::Stopped);
+
+    let available: bool = sqlx::query_scalar("SELECT pg_try_advisory_lock($1)")
+        .bind(lock_id)
+        .fetch_one(&mut observer)
+        .await
+        .expect("check released advisory lock");
+    assert!(available);
+    observer.close().await.expect("release observer lock");
+}
+
+fn counting_hooks(starts: &Arc<AtomicUsize>, stops: &Arc<AtomicUsize>) -> LeadershipHooks {
+    let (starts, stops) = (Arc::clone(starts), Arc::clone(stops));
+    LeadershipHooks::new(
+        move || {
+            let count = Arc::clone(&starts);
+            async move {
+                count.fetch_add(1, Ordering::SeqCst);
+                Ok(())
+            }
+        },
+        move || {
+            let count = Arc::clone(&stops);
+            async move {
+                count.fetch_add(1, Ordering::SeqCst);
+                Ok(())
+            }
+        },
+    )
+}
+
+fn live_options() -> PgConnectOptions {
+    let value =
+        std::env::var("MOLECULE_TEST_POSTGRESQL_URL").expect("configure leadership test database");
+    let config: PgConnectOptions = value.parse().expect("valid PostgreSQL settings");
+    assert!(
+        config
+            .get_database()
+            .is_some_and(|db| db.starts_with("rust-"))
+    );
+    config
+}
+
+async fn wait_until(predicate: impl Fn() -> bool) {
+    timeout(Duration::from_secs(9), async {
+        while !predicate() {
+            sleep(Duration::from_millis(15)).await;
+        }
+    })
+    .await
+    .expect("leadership fixture did not reach the expected state");
+}
+
+struct PendingFactory {
+    started: Arc<Notify>,
+}
+
+#[async_trait]
+impl LeaderLockFactory for PendingFactory {
+    async fn open(&self) -> Result<Box<dyn LeaderLockSession>, LockError> {
+        self.started.notify_one();
+        pending().await
+    }
+}
+
+struct ImmediateFactory;
+struct ImmediateSession;
+
+#[async_trait]
+impl LeaderLockFactory for ImmediateFactory {
+    async fn open(&self) -> Result<Box<dyn LeaderLockSession>, LockError> {
+        Ok(Box::new(ImmediateSession))
+    }
+}
+
+#[async_trait]
+impl LeaderLockSession for ImmediateSession {
+    async fn try_lock(&mut self) -> Result<bool, LockError> {
+        Ok(true)
+    }
+
+    async fn wait_for_loss(&mut self) {
+        pending().await
+    }
+
+    async fn release(self: Box<Self>) {}
+}

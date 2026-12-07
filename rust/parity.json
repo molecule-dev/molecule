@@ -4262,7 +4262,22 @@
       "dependencies": [
         "@molecule/api-bond"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "missing_bond_is_follower_and_release_cancels_an_inflight_factory",
+          "mode": "contract",
+          "path": "rust/crates/instance-leadership/tests/leadership_contract.rs"
+        },
+        {
+          "case": "failed_startup_stops_work_and_retries_on_a_fresh_lock",
+          "mode": "contract",
+          "path": "rust/crates/instance-leadership/tests/leadership_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/molecule-api/src/instance_leadership.rs"
+      ]
     },
     "@molecule/api-instance-leadership-postgresql": {
       "group": "bonds",
@@ -4272,7 +4287,23 @@
         "@molecule/api-bond",
         "@molecule/api-instance-leadership"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "failed_startup_stops_work_and_retries_on_a_fresh_lock",
+          "mode": "contract",
+          "path": "rust/crates/instance-leadership/tests/leadership_contract.rs"
+        },
+        {
+          "case": "postgres_leadership_fails_over_after_only_the_isolated_owner_session_ends",
+          "mode": "local-live",
+          "path": "rust/crates/instance-leadership/tests/leadership_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/instance-leadership/src/lib.rs",
+        "rust/crates/instance-leadership/src/postgres.rs"
+      ]
     },
     "@molecule/api-jwt": {
       "group": "core",

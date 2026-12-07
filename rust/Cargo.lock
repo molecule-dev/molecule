@@ -3402,6 +3402,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "molecule-api-instance-leadership-postgresql"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "futures-util",
+ "molecule-api",
+ "sqlx",
+ "tokio",
+ "tokio-util",
+]
+
+[[package]]
 name = "molecule-api-journal-entry"
 version = "0.1.0"
 dependencies = [

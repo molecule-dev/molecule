@@ -1,0 +1,17 @@
+[package]
+name = "molecule-api-instance-leadership-postgresql"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+async-trait.workspace = true
+futures-util.workspace = true
+molecule-api = { path = "../molecule-api", version = "=0.1.0" }
+sqlx.workspace = true
+tokio.workspace = true
+tokio-util.workspace = true
+
+[lints]
+workspace = true

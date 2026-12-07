@@ -5510,5 +5510,42 @@
       "rust/crates/device-auth-token/schema/sqlite.sql"
     ],
     "status": "partial"
+  },
+  "@molecule/api-instance-leadership": {
+    "checks": [
+      {
+        "case": "missing_bond_is_follower_and_release_cancels_an_inflight_factory",
+        "mode": "contract",
+        "path": "rust/crates/instance-leadership/tests/leadership_contract.rs"
+      },
+      {
+        "case": "failed_startup_stops_work_and_retries_on_a_fresh_lock",
+        "mode": "contract",
+        "path": "rust/crates/instance-leadership/tests/leadership_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/molecule-api/src/instance_leadership.rs"
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-instance-leadership-postgresql": {
+    "checks": [
+      {
+        "case": "failed_startup_stops_work_and_retries_on_a_fresh_lock",
+        "mode": "contract",
+        "path": "rust/crates/instance-leadership/tests/leadership_contract.rs"
+      },
+      {
+        "case": "postgres_leadership_fails_over_after_only_the_isolated_owner_session_ends",
+        "mode": "local-live",
+        "path": "rust/crates/instance-leadership/tests/leadership_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/instance-leadership/src/lib.rs",
+      "rust/crates/instance-leadership/src/postgres.rs"
+    ],
+    "status": "partial"
   }
 }
