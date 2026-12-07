@@ -8,6 +8,7 @@ import httpx
 from molecule_api.bonds.email_wire import (
     address_of,
     attachment_bytes,
+    custom_headers,
     header_text,
     recipients,
 )
@@ -81,6 +82,8 @@ class SendGridEmail:
         }
         if message.reply_to is not None:
             payload["reply_to"] = _address(message.reply_to)
+        if message.headers:
+            payload["headers"] = custom_headers(message.headers)
         if message.attachments:
             attachments = []
             for item in message.attachments:

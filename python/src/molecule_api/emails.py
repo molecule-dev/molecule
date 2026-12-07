@@ -1,7 +1,7 @@
 """Email message, transport and delivery result contracts."""
 
-from collections.abc import Sequence
-from dataclasses import dataclass
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field
 from typing import Protocol, runtime_checkable
 
 from molecule_api.bond import BondRegistry
@@ -46,6 +46,7 @@ class EmailMessage:
     subject_key: str | None = None
     text_key: str | None = None
     html_key: str | None = None
+    headers: Mapping[str, str] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)

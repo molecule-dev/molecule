@@ -2296,6 +2296,60 @@
       }
     ]
   },
+  "@molecule/api-emails-inbound": {
+    "status": "verified",
+    "implementation": ["python/src/molecule_api/emails_inbound.py"],
+    "checks": [
+      {
+        "path": "python/tests/test_inbound_email_bonds.py",
+        "case": "inbound provider selection, verified request bodies, normalized messages, attachment contracts, and threaded outbound replies",
+        "mode": "contract"
+      }
+    ]
+  },
+  "@molecule/api-emails-inbound-agentmail": {
+    "status": "partial",
+    "implementation": [
+      "python/src/molecule_api/bonds/emails_inbound_agentmail.py",
+      "python/src/molecule_api/bonds/public_network.py"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_inbound_email_bonds.py",
+        "case": "Svix signatures, replay window, minimal webhook hydration, binary attachment download, and persisted-thread reply request shape",
+        "mode": "stub-server"
+      }
+    ]
+  },
+  "@molecule/api-emails-inbound-mailgun": {
+    "status": "verified",
+    "implementation": [
+      "python/src/molecule_api/bonds/emails_inbound_mailgun.py",
+      "python/src/molecule_api/bonds/emails_inbound_wire.py",
+      "python/src/molecule_api/bonds/email_wire.py"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_inbound_email_bonds.py",
+        "case": "Mailgun form fields and signatures, timestamp verification, preserved mailboxes and binary attachments, and threaded MIME replies",
+        "mode": "contract"
+      }
+    ]
+  },
+  "@molecule/api-emails-inbound-ses": {
+    "status": "partial",
+    "implementation": [
+      "python/src/molecule_api/bonds/emails_inbound_ses.py",
+      "python/src/molecule_api/bonds/emails_inbound_wire.py"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_inbound_email_bonds.py",
+        "case": "SNS RSA signature versions 1 and 2, pinned notification origin, certificate caching, subscription notices, SES metadata, and raw MIME parsing",
+        "mode": "contract"
+      }
+    ]
+  },
   "@molecule/api-ocr": {
     "status": "verified",
     "implementation": [

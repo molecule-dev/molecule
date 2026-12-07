@@ -30,6 +30,7 @@ from molecule_api.cookie_parser import CookieParser, CookieParserMiddleware
 from molecule_api.cors import CorsOptions, MoleculeCORSMiddleware
 from molecule_api.database import Database, DataStore
 from molecule_api.emails import EmailTransport
+from molecule_api.emails_inbound import InboundEmailBondsAware
 from molecule_api.encryption import Encryption
 from molecule_api.entitlements import EntitlementError
 from molecule_api.error_tracking import ErrorRequest, ErrorTracking
@@ -225,6 +226,9 @@ def create_app(
     import_export = bonds.get("import-export")
     if isinstance(import_export, ImportExportStoreAware):
         import_export.set_default_store(store)
+    inbound_email = bonds.get("emails-inbound")
+    if isinstance(inbound_email, InboundEmailBondsAware):
+        inbound_email.set_default_inbound_email_bonds(bonds)
     translation = bonds.get("ai-translation")
     if isinstance(translation, TranslationBondsAware):
         translation.set_default_translation_bonds(bonds)

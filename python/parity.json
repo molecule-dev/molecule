@@ -3276,7 +3276,17 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_inbound_email_bonds.py",
+          "case": "inbound provider selection, verified request bodies, normalized messages, attachment contracts, and threaded outbound replies",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/emails_inbound.py"
+      ]
     },
     "@molecule/api-emails-inbound-agentmail": {
       "group": "bonds",
@@ -3286,7 +3296,18 @@
         "@molecule/api-emails-inbound",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_inbound_email_bonds.py",
+          "case": "Svix signatures, replay window, minimal webhook hydration, binary attachment download, and persisted-thread reply request shape",
+          "mode": "stub-server"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/emails_inbound_agentmail.py",
+        "python/src/molecule_api/bonds/public_network.py"
+      ]
     },
     "@molecule/api-emails-inbound-mailgun": {
       "group": "bonds",
@@ -3297,7 +3318,19 @@
         "@molecule/api-emails-inbound",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_inbound_email_bonds.py",
+          "case": "Mailgun form fields and signatures, timestamp verification, preserved mailboxes and binary attachments, and threaded MIME replies",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/emails_inbound_mailgun.py",
+        "python/src/molecule_api/bonds/emails_inbound_wire.py",
+        "python/src/molecule_api/bonds/email_wire.py"
+      ]
     },
     "@molecule/api-emails-inbound-ses": {
       "group": "bonds",
@@ -3308,7 +3341,18 @@
         "@molecule/api-emails-inbound",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_inbound_email_bonds.py",
+          "case": "SNS RSA signature versions 1 and 2, pinned notification origin, certificate caching, subscription notices, SES metadata, and raw MIME parsing",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/emails_inbound_ses.py",
+        "python/src/molecule_api/bonds/emails_inbound_wire.py"
+      ]
     },
     "@molecule/api-emails-mailgun": {
       "group": "bonds",

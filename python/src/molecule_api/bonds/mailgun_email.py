@@ -11,6 +11,7 @@ import httpx
 from molecule_api.bonds.email_wire import (
     address_of,
     attachment_bytes,
+    custom_headers,
     header_text,
     mailbox,
     recipients,
@@ -91,6 +92,10 @@ class MailgunEmail:
             "from": mailbox(message.sender),
             "subject": header_text(message.subject),
         }
+        fields.update(
+            (f"h:{name}", value)
+            for name, value in custom_headers(message.headers).items()
+        )
         if message.reply_to is not None:
             fields["h:Reply-To"] = mailbox(message.reply_to)
         if message.text is not None:

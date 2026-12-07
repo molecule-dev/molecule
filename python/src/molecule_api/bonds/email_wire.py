@@ -1,5 +1,6 @@
 """Shared address handling and MIME serialization for outgoing email bonds."""
 
+import re
 from base64 import b64decode
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
@@ -16,6 +17,36 @@ def header_text(value: str) -> str:
     if "\r" in value or "\n" in value or "\x00" in value:
         raise ValueError("Email headers must fit on one line")
     return value
+
+
+_HEADER_NAME = re.compile(r"[!-9;-~]+")
+_ENVELOPE_HEADERS = {
+    "from",
+    "sender",
+    "to",
+    "cc",
+    "bcc",
+    "reply-to",
+    "subject",
+    "date",
+    "message-id",
+    "mime-version",
+    "return-path",
+}
+
+
+def custom_headers(values: Mapping[str, str]) -> dict[str, str]:
+    checked = {}
+    for name, value in values.items():
+        lowered = name.lower()
+        if (
+            not _HEADER_NAME.fullmatch(name)
+            or lowered in _ENVELOPE_HEADERS
+            or lowered.startswith("content-")
+        ):
+            raise ValueError("Invalid custom email header name")
+        checked[name] = header_text(value)
+    return checked
 
 
 def address_of(recipient: Recipient) -> str:
@@ -91,6 +122,8 @@ def mime_envelope(
         mail["Cc"] = cc
     if message.reply_to is not None:
         mail["Reply-To"] = mailbox(message.reply_to)
+    for name, value in custom_headers(message.headers).items():
+        mail[name] = value
     for name, value in (headers or {}).items():
         if header_text(name).lower() == "bcc":
             continue
