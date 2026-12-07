@@ -1,4 +1,9 @@
 {
+  "@molecule/api-code-sandbox-flyio": {
+    "status": "partial",
+    "implementation": ["python/src/molecule_api/bonds/fly_machines_sandbox.py"],
+    "checks": [{"path": "python/tests/test_fly_machines_sandbox.py", "case": "authenticated app-scoped Machines REST protocol for provisioning, ready waits, suspend/resume, command environment and exit codes, binary file chunks, and managed-machine cleanup", "mode": "stub-server"}]
+  },
   "@molecule/api-code-sandbox-flyio-sprites": {
     "status": "partial",
     "implementation": ["python/src/molecule_api/bonds/sprites_sandbox.py"],
@@ -32,7 +37,7 @@
   "@molecule/api-git-workspace": {
     "status": "partial",
     "implementation": ["python/src/molecule_api/git_workspace.py"],
-    "checks": [{"path": "python/tests/test_git_workspace.py", "case": "native Git discovery, checkpoint, ref and detached HEAD bundling, independent restoration, corrupt bundle refusal, offsite remote tip check, and unarchived-file detection", "mode": "local-live"}]
+    "checks": [{"path": "python/tests/test_git_workspace.py", "case": "native Git discovery, checkpoint with unused global filters, active filter refusal before staging, ref and detached HEAD bundling, independent restoration, corrupt bundle refusal, offsite remote tip check, and unarchived-file detection", "mode": "local-live"}]
   },
   "@molecule/api-video-render": {
     "status": "partial",

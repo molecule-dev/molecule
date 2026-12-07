@@ -2861,7 +2861,17 @@
         "@molecule/api-i18n",
         "@molecule/api-proxy-agent"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_fly_machines_sandbox.py",
+          "case": "authenticated app-scoped Machines REST protocol for provisioning, ready waits, suspend/resume, command environment and exit codes, binary file chunks, and managed-machine cleanup",
+          "mode": "stub-server"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/fly_machines_sandbox.py"
+      ]
     },
     "@molecule/api-code-sandbox-flyio-sprites": {
       "group": "bonds",
@@ -4703,7 +4713,7 @@
       "evidence": [
         {
           "path": "python/tests/test_git_workspace.py",
-          "case": "native Git discovery, checkpoint, ref and detached HEAD bundling, independent restoration, corrupt bundle refusal, offsite remote tip check, and unarchived-file detection",
+          "case": "native Git discovery, checkpoint with unused global filters, active filter refusal before staging, ref and detached HEAD bundling, independent restoration, corrupt bundle refusal, offsite remote tip check, and unarchived-file detection",
           "mode": "local-live"
         }
       ],

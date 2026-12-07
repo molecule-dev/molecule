@@ -6,6 +6,7 @@ import re
 import stat
 from collections.abc import Awaitable, Callable, Sequence
 from hashlib import file_digest
+from itertools import batched
 from pathlib import Path, PurePosixPath
 from tempfile import TemporaryDirectory
 from typing import Literal, TypedDict
@@ -167,27 +168,45 @@ class GitWorkspace:
             "remotesContainingHead": tracking,
         }
 
-    async def _status(self, root: Path) -> str:
+    async def _filter_drivers(self, root: Path) -> set[str]:
         filters = await self._git(
             root, "config", "--name-only", "--get-regexp", r"^filter\.", check=False
         )
         if filters.code not in (0, 1):
             raise GitWorkspaceError("config", filters.code)
-        drivers = {
+        return {
             name.removeprefix("filter.").rsplit(".", 1)[0]
             for name in filters.stdout.splitlines()
         }
-        settings = [
+
+    @staticmethod
+    def _disable_filters(drivers: set[str]) -> list[str]:
+        return [
             token
             for driver in sorted(drivers)
             for setting in ("clean=", "smudge=", "process=", "required=false")
             for token in ("-c", f"filter.{driver}.{setting}")
         ]
-        command = (*settings, "status", "--porcelain=v1", "-z", "--untracked-files=all")
-        result = await self._git(root, *command, check=False)
-        if result.code:
-            raise GitWorkspaceError("status", result.code)
+
+    async def _status(self, root: Path, filters: Sequence[str] | None = None) -> str:
+        if filters is None:
+            filters = self._disable_filters(await self._filter_drivers(root))
+        result = await self._git(
+            root, *filters, "status", "--porcelain=v1", "-z", "--untracked-files=all"
+        )
         return result.stdout
+
+    async def _check_worktree_filters(self, root: Path, drivers: set[str]) -> None:
+        if not drivers:
+            return
+        files = await self._git(
+            root, "ls-files", "-z", "--cached", "--others", "--exclude-standard"
+        )
+        paths = files.stdout.rstrip("\0").split("\0") if files.stdout else []
+        for batch in batched(paths, 32):
+            attrs = await self._git(root, "check-attr", "-z", "filter", "--", *batch)
+            if set(attrs.stdout.split("\0")[2::3]) & drivers:
+                raise ValueError("A checkpoint cannot run configured Git filters")
 
     async def discover_repos(
         self,
@@ -258,18 +277,13 @@ class GitWorkspace:
             ).stdout.strip()
             if (root / location).exists():
                 raise ValueError("A Git operation is already in progress")
-        filters = await self._git(
-            root, "config", "--get-regexp", r"^filter\.", check=False
-        )
-        if filters.code == 0:
-            raise ValueError("A checkpoint cannot run configured Git filters")
-        state = await self._git(
-            root, "status", "--porcelain=v1", "-z", "--untracked-files=all"
-        )
-        if not state.stdout:
+        drivers = await self._filter_drivers(root)
+        filters = self._disable_filters(drivers)
+        if not await self._status(root, filters):
             return None
-        await self._git(root, "add", "-A", "--", ".")
-        await self._git(root, "commit", "--no-verify", "-m", message)
+        await self._check_worktree_filters(root, drivers)
+        await self._git(root, *filters, "add", "-A", "--", ".")
+        await self._git(root, *filters, "commit", "--no-verify", "-m", message)
         return await self._ref(root, "rev-parse", "--verify", "HEAD")
 
     async def bundle_repo(self, repo_path: str | Path, bundle_path: str | Path) -> None:
@@ -369,15 +383,20 @@ class GitWorkspace:
                     ),
                     None,
                 )
+            filters = (
+                self._disable_filters(await self._filter_drivers(staged))
+                if not bare
+                else []
+            )
             if branch:
                 await self._git(staged, "symbolic-ref", "HEAD", branch)
                 if not bare:
-                    await self._git(staged, "reset", "--hard", branch)
+                    await self._git(staged, *filters, "reset", "--hard", branch)
             elif head:
                 if bare:
                     await self._git(staged, "update-ref", "--no-deref", "HEAD", head)
                 else:
-                    await self._git(staged, "checkout", "--detach", head)
+                    await self._git(staged, *filters, "checkout", "--detach", head)
             await self._git(staged, "fsck", "--full", "--no-reflogs")
             staged.replace(root)
 

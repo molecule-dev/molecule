@@ -3,7 +3,6 @@
 import shutil
 
 import pytest
-
 from molecule_api.git_workspace import GitWorkspace, GitWorkspaceError, local_git
 
 pytestmark = pytest.mark.skipif(
@@ -117,3 +116,25 @@ async def test_detached_bundles_bare_repositories_and_offsite_probe(tmp_path):
     await git(workspace, "init", "--bare", str(empty))
     with pytest.raises(GitWorkspaceError, match="bundle"):
         await service.bundle_repo(empty, tmp_path / "empty.bundle")
+
+
+async def test_checkpoint_accepts_unused_global_filters_and_refuses_active_filters(
+    tmp_path, monkeypatch
+):
+    global_config = tmp_path / "global-git-config"
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(global_config))
+    global_config.write_text(
+        '[filter "fixture"]\n\tclean = false\n\tsmudge = false\n\trequired = true\n'
+    )
+    repo = tmp_path / "scoped"
+    await initialize(repo)
+    (repo / "ordinary.txt").write_text("unchanged by the global filter\n")
+    service = GitWorkspace()
+    original = await service.checkpoint_repo(repo, "Store the ordinary file")
+    assert original is not None
+    (repo / ".gitattributes").write_text("*.asset filter=fixture\n")
+    (repo / "fixture.asset").write_text("requires its configured filter\n")
+    with pytest.raises(ValueError, match="configured Git filters"):
+        await service.checkpoint_repo(repo, "Refuse the active filter")
+    assert await git(repo, "rev-parse", "HEAD") == original
+    assert not await git(repo, "diff", "--cached", "--name-only")
