@@ -1240,6 +1240,45 @@
       }
     ]
   },
+  "@molecule/api-deploy-target": {
+    "status": "partial",
+    "implementation": [
+      "go/core/deploytarget/deploytarget.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/deploytarget/s3/deploy_test.go",
+        "case": "TestStaticDeploymentProtocol"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/deploytarget/s3/deploy_test.go",
+        "case": "TestConcurrentReleaseReservationAndCancellation"
+      }
+    ]
+  },
+  "@molecule/api-deploy-target-s3": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/deploytarget/s3/config.go",
+      "go/bonds/deploytarget/s3/deploy.go",
+      "go/bonds/deploytarget/s3/files.go",
+      "go/bonds/deploytarget/s3/objects.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/deploytarget/s3/deploy_test.go",
+        "case": "TestStaticDeploymentProtocol"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/deploytarget/s3/deploy_test.go",
+        "case": "TestConcurrentReleaseReservationAndCancellation"
+      }
+    ]
+  },
   "@molecule/api-email-templates": {
     "status": "partial",
     "implementation": [

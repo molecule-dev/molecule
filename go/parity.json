@@ -3002,9 +3002,22 @@
       "dependencies": [
         "@molecule/api-bond"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/deploytarget/s3/deploy_test.go",
+          "case": "TestStaticDeploymentProtocol"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/deploytarget/s3/deploy_test.go",
+          "case": "TestConcurrentReleaseReservationAndCancellation"
+        }
+      ],
+      "implementation": [
+        "go/core/deploytarget/deploytarget.go"
+      ]
     },
     "@molecule/api-deploy-target-s3": {
       "group": "bonds",
@@ -3014,9 +3027,25 @@
         "@molecule/api-deploy-target",
         "@molecule/api-proxy-agent"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/deploytarget/s3/deploy_test.go",
+          "case": "TestStaticDeploymentProtocol"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/deploytarget/s3/deploy_test.go",
+          "case": "TestConcurrentReleaseReservationAndCancellation"
+        }
+      ],
+      "implementation": [
+        "go/bonds/deploytarget/s3/config.go",
+        "go/bonds/deploytarget/s3/deploy.go",
+        "go/bonds/deploytarget/s3/files.go",
+        "go/bonds/deploytarget/s3/objects.go"
+      ]
     },
     "@molecule/api-document-text": {
       "group": "core",
