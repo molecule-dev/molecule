@@ -8756,9 +8756,16 @@
       "status": "partial",
       "evidence": [
         {
-          "mode": "contract",
+          "mode": "local-live",
           "path": "go/app/event_types_test.go",
-          "case": "TestSQLiteEventTypeHTTP"
+          "case": "TestSQLiteEventTypeHTTP",
+          "receipt": "go/evidence/local-live-event-types-dd114f047b.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/event_types_test.go",
+          "case": "TestPostgreSQLEventTypeHTTP",
+          "receipt": "go/evidence/local-live-event-types-dd114f047b.json"
         }
       ],
       "implementation": [
