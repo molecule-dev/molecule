@@ -47,6 +47,7 @@ from molecule_api.request_logging import RequestLoggingMiddleware, RequestLogOpt
 from molecule_api.resources.access import OwnershipResolvers, ResourceAccessPolicies
 from molecule_api.resources.activity_feed import ActivityFeed, ActivityFeedRoutes
 from molecule_api.resources.addresses import Addresses, AddressRoutes
+from molecule_api.resources.ai_models import AIModelRoutes
 from molecule_api.resources.api_keys import ApiKeys
 from molecule_api.resources.article_search import ArticleSearch
 from molecule_api.resources.articles import ARTICLE_RESOURCE_TYPE, ArticleRoutes
@@ -90,6 +91,7 @@ from molecule_api.two_factor import TwoFactorProvider
 
 logger = logging.getLogger(__name__)
 USER = "@molecule/api-resource-user"
+AI_MODELS = "@molecule/api-resource-ai-models"
 DEVICE = "@molecule/api-resource-device"
 ARTICLE = "@molecule/api-resource-article"
 DEVICE_TOKEN = "@molecule/api-resource-device-auth-token"
@@ -123,6 +125,7 @@ PAYMENT = "@molecule/api-resource-payment"
 PAYMENT_METHOD = "@molecule/api-resource-payment-method"
 SESSION_RESOURCES = {
     USER,
+    AI_MODELS,
     DEVICE,
     ARTICLE,
     FOLLOW,
@@ -487,6 +490,8 @@ def create_app(
     if selected & SESSION_RESOURCES:
         sessions = Sessions(store, bonds.require("jwt", as_type=TokenProvider), auth)
         app.state.sessions = sessions
+        if AI_MODELS in selected:
+            app.include_router(AIModelRoutes(bonds, sessions).router(), prefix="/api")
         if ACTIVITY_FEED in selected:
             activity_feed = ActivityFeed(store)
             bonds.bond("activity-feed", activity_feed)

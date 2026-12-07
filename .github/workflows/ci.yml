@@ -106,6 +106,7 @@ jobs:
           node-version: '22.23.4'
       - run: node python/scripts/sync-locales.mjs --check
       - run: node python/scripts/sync-email-templates.mjs --check
+      - run: node python/scripts/sync-ai-models.mjs --check
       - run: npm install --prefix "$RUNNER_TEMP/molecule-realtime-test" --package-lock=false --ignore-scripts --no-audit --no-fund socket.io-client@4.8.4 yjs@13.6.33 y-protocols@1.0.7
       - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
         with:

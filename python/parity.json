@@ -7033,7 +7033,25 @@
         "@molecule/api-i18n",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_ai_models.py",
+          "case": "original model catalog, selectable successors, scheduled and regional pricing, peak windows and exclusions, and long-context thresholds checked with original TypeScript helpers",
+          "mode": "contract"
+        },
+        {
+          "path": "python/tests/test_ai_models.py",
+          "case": "session-gated model discovery and filtering based on named app-scoped AI bonds on SQLite and PostgreSQL",
+          "mode": "local-live"
+        }
+      ],
+      "implementation": [
+        "python/scripts/sync-ai-models.mjs",
+        "python/src/molecule_api/ai_model_catalog.json",
+        "python/src/molecule_api/resources/ai_models.py",
+        "python/src/molecule_api/server.py"
+      ]
     },
     "@molecule/api-resource-api-key": {
       "group": "resources",
