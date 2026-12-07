@@ -56,6 +56,12 @@ packages. The process runtimes exercise SQLite by default. Set
 test-owned databases to exercise PostgreSQL. Workers use the compatibility date
 and `nodejs_compat` configuration in the test harness.
 
+The [MLCL browser matrix](https://github.com/molecule-dev/mlcl/pull/4) also
+drives fresh full-stack React scaffolds in Chromium against each native host.
+It builds the companion Molecule package versions from a pinned source revision.
+See the [live verification receipts](./runtime-evidence/) for the database,
+Docker service, and configured vendor results.
+
 For resources with prebuilt Express routers, import the resource's
 `/mount.js` entry and call its `mount…Routes` function with a Molecule resource
 router. The Express factory calls the same function. The Fetch entry avoids
