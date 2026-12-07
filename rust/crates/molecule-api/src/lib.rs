@@ -16,6 +16,7 @@ pub mod database;
 pub mod deploy_target;
 pub mod email;
 pub mod embeddings;
+pub mod equity_prices;
 pub mod feature_flags;
 pub mod geolocation;
 pub mod git_provider;

@@ -3744,5 +3744,57 @@
       "rust/crates/crypto-prices/src/lib.rs"
     ],
     "status": "verified"
+  },
+  "@molecule/api-equity-prices": {
+    "checks": [
+      {
+        "case": "alpha_vantage_normalizes_quotes_fundamentals_and_historical_ranges",
+        "mode": "contract",
+        "path": "rust/crates/equity-prices/tests/equity_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/molecule-api/src/equity_prices.rs"
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-equity-prices-alpha-vantage": {
+    "checks": [
+      {
+        "case": "alpha_vantage_normalizes_quotes_fundamentals_and_historical_ranges",
+        "mode": "stub-server",
+        "path": "rust/crates/equity-prices/tests/equity_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/equity-prices/src/alpha_vantage.rs"
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-equity-prices-polygon": {
+    "checks": [
+      {
+        "case": "polygon_maps_trade_timestamp_aggregates_fundamentals_and_exchange_discovery",
+        "mode": "stub-server",
+        "path": "rust/crates/equity-prices/tests/equity_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/equity-prices/src/polygon.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-equity-prices-iex": {
+    "checks": [
+      {
+        "case": "retired_iex_contract_uses_fixture_for_chart_fundamentals_search_and_quota",
+        "mode": "stub-server",
+        "path": "rust/crates/equity-prices/tests/equity_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/equity-prices/src/iex.rs"
+    ],
+    "status": "verified"
   }
 }

@@ -1,0 +1,362 @@
+use std::{collections::BTreeMap, sync::Arc};
+
+use axum::extract::{OriginalUri, State};
+use axum::http::{StatusCode, header};
+use axum::response::{IntoResponse, Response};
+use axum::{Json, Router};
+use molecule_api::bond::Registry;
+use molecule_api::equity_prices::{
+    EQUITY_PRICES, EquityError, EquityPricesProvider, HistoricalRange,
+};
+use molecule_api_equity_prices::{
+    AlphaVantage, AlphaVantageConfig, Iex, IexConfig, Polygon, PolygonConfig,
+};
+use serde_json::json;
+use tokio::net::TcpListener;
+use tokio::sync::mpsc;
+use url::form_urlencoded;
+
+type Query = BTreeMap<String, String>;
+
+fn alpha_reply(query: &Query) -> Response {
+    if query
+        .get("symbol")
+        .is_some_and(|symbol| symbol == "RUST-LIMIT")
+    {
+        return Json(json!({"Information":"Thank you for using Alpha Vantage! Request limit"}))
+            .into_response();
+    }
+    let body = match query["function"].as_str() {
+        "GLOBAL_QUOTE" => {
+            json!({"Global Quote":{"01. symbol":"RUST","05. price":"156.25","07. latest trading day":"2026-01-02"}})
+        }
+        "TIME_SERIES_INTRADAY" => {
+            json!({"Time Series (60min)":{"2026-01-02 12:00:00":{"4. close":"144"},"2026-01-02 11:00:00":{"4. close":"142"},"2026-01-02 10:00:00":{"4. close":"None"}}})
+        }
+        "TIME_SERIES_DAILY" => {
+            json!({"Time Series (Daily)":{"2026-01-02":{"4. close":"145"},"2026-01-01":{"4. close":"140"}}})
+        }
+        "OVERVIEW" => {
+            json!({"Symbol":"RUST","MarketCapitalization":"123000000","PERatio":"None","EPS":"2","DividendYield":"0.012","Currency":"USD"})
+        }
+        "SYMBOL_SEARCH" => {
+            json!({"bestMatches":[{"1. symbol":"RUST","2. name":"Rust fixture company","4. region":"United States","8. currency":"USD"}]})
+        }
+        _ => json!({"Error Message":"rust-alpha-fixture"}),
+    };
+    Json(body).into_response()
+}
+
+fn polygon_reply(path: &str) -> Response {
+    if path.ends_with("RUST-LIMIT") {
+        return (
+            StatusCode::TOO_MANY_REQUESTS,
+            [(header::RETRY_AFTER, "15")],
+            "rust-polygon-fixture",
+        )
+            .into_response();
+    }
+    if path.ends_with("RUST-NOQUOTE") && path.contains("/last/") {
+        return StatusCode::NOT_FOUND.into_response();
+    }
+    let body = if path.contains("/last/trade/") {
+        json!({"ticker":"RUST","status":"DELAYED","results":{"p":180.5,"t":1767326400123000000_i64}})
+    } else if path.contains("/aggs/ticker/") {
+        json!({"status":"OK","results":[{"c":140.0,"t":1767300000000_i64},{"c":141.0,"t":1767310000000_i64},{"c":null,"t":1767320000000_i64}]})
+    } else if path == "/v3/reference/tickers" {
+        json!({"status":"OK","results":[{"ticker":"RUST","name":"Rust fixture company","primary_exchange":"XNAS","currency_name":"usd"},{"ticker":"RUST-MISSING"}]})
+    } else if path.starts_with("/v3/reference/tickers/") {
+        json!({"status":"OK","results":{"ticker":"RUST","market_cap":123000000,"currency_name":"usd"}})
+    } else if path == "/vX/reference/financials" {
+        json!({"status":"OK","results":[{"financials":{"income_statement":{"basic_earnings_per_share":{"value":3.0},"diluted_earnings_per_share":{"value":2.0}}}}]})
+    } else {
+        json!({"status":"OK","results":[{"type":"exchange","acronym":"NYSE"},{"type":"TRF","mic":"FINRA"},{"type":"exchange","mic":"XNAS"},{"acronym":"NYSE"}]})
+    };
+    Json(body).into_response()
+}
+
+fn iex_reply(path: &str) -> Response {
+    if path.contains("RUST-QUOTA") {
+        return (StatusCode::PAYMENT_REQUIRED, "rust-iex-fixture").into_response();
+    }
+    let body = if path.ends_with("/quote") {
+        json!({"symbol":"RUST","latestPrice":null,"close":111.25,"latestUpdate":1767326400123_i64,"primaryExchange":"IEX"})
+    } else if path.contains("/chart/") {
+        json!([{"date":"2026-01-02","minute":"11:30","close":110.0},{"date":"invalid","close":110.0},{"date":"2026-01-02","minute":"11:31","close":null},{"date":"2026-01-03","close":111.25}])
+    } else if path.ends_with("/company") {
+        json!({"symbol":"RUST"})
+    } else if path.ends_with("/stats") {
+        json!({"marketcap":100000,"peRatio":14.0,"ttmEPS":1.23,"dividendYield":1.25})
+    } else {
+        json!([{"symbol":"RUST","securityName":"Rust Fixture","exchange":"IEX","currency":"USD"},{"symbol":"RUST-INCOMPLETE"}])
+    };
+    Json(body).into_response()
+}
+
+async fn reply(
+    State(observed): State<mpsc::UnboundedSender<(String, Query)>>,
+    OriginalUri(uri): OriginalUri,
+) -> Response {
+    let query: Query = form_urlencoded::parse(uri.query().unwrap_or_default().as_bytes())
+        .into_owned()
+        .collect();
+    let path = uri.path();
+    let reply = if path == "/query" {
+        alpha_reply(&query)
+    } else if path.starts_with("/stable/") {
+        iex_reply(path)
+    } else {
+        polygon_reply(path)
+    };
+    observed.send((path.to_owned(), query)).unwrap();
+    reply
+}
+
+async fn listener() -> (
+    String,
+    mpsc::UnboundedReceiver<(String, Query)>,
+    tokio::task::JoinHandle<()>,
+) {
+    let (observed, requests) = mpsc::unbounded_channel();
+    let app = Router::new().fallback(reply).with_state(observed);
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let base = format!("http://{}", listener.local_addr().unwrap());
+    let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    (base, requests, server)
+}
+
+#[tokio::test]
+async fn alpha_vantage_normalizes_quotes_fundamentals_and_historical_ranges() {
+    let (base_url, mut observed, server) = listener().await;
+    let provider = AlphaVantage::new(
+        Some("rust-alpha-fixture"),
+        AlphaVantageConfig {
+            base_url: base_url.clone(),
+            ..AlphaVantageConfig::default()
+        },
+    )
+    .unwrap();
+    let registry = Registry::default();
+    registry.bond(EQUITY_PRICES, Arc::new(provider));
+    let provider = registry.require(EQUITY_PRICES).unwrap();
+    let quote = provider.quote("rust-fixture").await.unwrap();
+    assert_eq!(quote.symbol, "RUST");
+    assert_eq!(quote.price, 156.25);
+    assert_eq!(quote.currency, "USD");
+    assert_eq!(
+        serde_json::to_value(quote).unwrap()["ts"],
+        "2026-01-02T00:00:00.000Z"
+    );
+    let (_, wire) = observed.try_recv().unwrap();
+    assert_eq!(wire["apikey"], "rust-alpha-fixture");
+    assert_eq!(wire["function"], "GLOBAL_QUOTE");
+    let intraday = provider
+        .historical("RUST", HistoricalRange::OneDay)
+        .await
+        .unwrap();
+    assert_eq!(
+        intraday.iter().map(|bar| bar.close).collect::<Vec<_>>(),
+        [142.0, 144.0]
+    );
+    let (_, wire) = observed.try_recv().unwrap();
+    assert_eq!(wire["function"], "TIME_SERIES_INTRADAY");
+    assert_eq!(wire["interval"], "60min");
+    let daily = provider
+        .historical("RUST", HistoricalRange::OneYear)
+        .await
+        .unwrap();
+    assert_eq!(
+        daily.iter().map(|bar| bar.close).collect::<Vec<_>>(),
+        [140.0, 145.0]
+    );
+    let (_, wire) = observed.try_recv().unwrap();
+    assert_eq!(wire["function"], "TIME_SERIES_DAILY");
+    assert_eq!(wire["outputsize"], "full");
+    let fundamentals = provider.fundamentals("RUST").await.unwrap();
+    assert_eq!(fundamentals.market_cap, Some(123000000.0));
+    assert_eq!(fundamentals.pe_ratio, None);
+    assert_eq!(fundamentals.dividend_yield, Some(0.012));
+    assert_eq!(observed.try_recv().unwrap().1["function"], "OVERVIEW");
+    let matches = provider.search_symbol("rust & fixture").await.unwrap();
+    assert_eq!(matches[0].exchange.as_deref(), Some("United States"));
+    assert_eq!(observed.try_recv().unwrap().1["keywords"], "rust & fixture");
+    assert!(
+        provider
+            .supported_exchanges()
+            .await
+            .unwrap()
+            .contains(&"NASDAQ".to_owned())
+    );
+    let limited = provider.quote("RUST-LIMIT").await.unwrap_err();
+    assert_eq!(limited.code(), Some("RATE_LIMITED"));
+    observed.try_recv().unwrap();
+    assert!(observed.try_recv().is_err());
+    let missing = AlphaVantage::new(
+        None,
+        AlphaVantageConfig {
+            base_url,
+            ..AlphaVantageConfig::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(missing.quote("RUST").await, Err(EquityError::MissingApiKey));
+    server.abort();
+}
+
+#[tokio::test]
+async fn polygon_maps_trade_timestamp_aggregates_fundamentals_and_exchange_discovery() {
+    let (base_url, mut observed, server) = listener().await;
+    let provider = Polygon::new(
+        Some("rust-polygon-fixture"),
+        PolygonConfig {
+            base_url,
+            ..PolygonConfig::default()
+        },
+    )
+    .unwrap();
+    let quote = provider.quote("RUST & MISS").await.unwrap();
+    assert_eq!(quote.ts.timestamp_millis(), 1767326400123);
+    assert_eq!(quote.price, 180.5);
+    let (path, wire) = observed.try_recv().unwrap();
+    assert_eq!(path, "/v2/last/trade/RUST%20&%20MISS");
+    assert_eq!(wire["apiKey"], "rust-polygon-fixture");
+    let data = provider
+        .historical("RUST", HistoricalRange::FiveDays)
+        .await
+        .unwrap();
+    assert_eq!(data.len(), 2);
+    let (path, wire) = observed.try_recv().unwrap();
+    assert!(path.starts_with("/v2/aggs/ticker/RUST/range/30/minute/"));
+    assert_eq!(wire["adjusted"], "true");
+    assert_eq!(wire["sort"], "asc");
+    assert_eq!(wire["limit"], "5000");
+    let matches = provider.search_symbol("rust").await.unwrap();
+    assert_eq!(matches.len(), 1);
+    assert_eq!(matches[0].currency.as_deref(), Some("USD"));
+    assert_eq!(observed.try_recv().unwrap().1["market"], "stocks");
+    let fundamentals = provider.fundamentals("RUST").await.unwrap();
+    assert_eq!(fundamentals.eps, Some(2.0));
+    assert_eq!(fundamentals.pe_ratio, Some(90.25));
+    for _ in 0..3 {
+        observed.try_recv().unwrap();
+    }
+    let no_quote = provider.fundamentals("RUST-NOQUOTE").await.unwrap();
+    assert_eq!(no_quote.eps, Some(2.0));
+    assert_eq!(no_quote.pe_ratio, None);
+    for _ in 0..3 {
+        observed.try_recv().unwrap();
+    }
+    assert_eq!(
+        provider.supported_exchanges().await.unwrap(),
+        ["NYSE", "XNAS"]
+    );
+    assert_eq!(observed.try_recv().unwrap().1["asset_class"], "stocks");
+    assert_eq!(
+        provider.quote("RUST-LIMIT").await,
+        Err(EquityError::RateLimited {
+            retry_after_seconds: Some(15)
+        })
+    );
+    server.abort();
+}
+
+#[tokio::test]
+async fn retired_iex_contract_uses_fixture_for_chart_fundamentals_search_and_quota() {
+    let (base, mut observed, server) = listener().await;
+    let provider = Iex::new(
+        Some("rust-iex-fixture"),
+        IexConfig {
+            base_url: format!("{base}/stable"),
+            ..IexConfig::default()
+        },
+    )
+    .unwrap();
+    let quote = provider.quote("RUST").await.unwrap();
+    assert_eq!(
+        (
+            quote.price,
+            quote.currency.as_str(),
+            quote.exchange.as_deref()
+        ),
+        (111.25, "USD", Some("IEX"))
+    );
+    let (path, wire) = observed.try_recv().unwrap();
+    assert_eq!(path, "/stable/stock/RUST/quote");
+    assert_eq!(wire["token"], "rust-iex-fixture");
+    let bars = provider
+        .historical("RUST", HistoricalRange::OneDay)
+        .await
+        .unwrap();
+    assert_eq!(bars.len(), 2);
+    assert_eq!(bars[0].ts.to_rfc3339(), "2026-01-02T11:30:00+00:00");
+    assert_eq!(
+        observed.try_recv().unwrap().0,
+        "/stable/stock/RUST/chart/1d"
+    );
+    let fundamentals = provider.fundamentals("RUST").await.unwrap();
+    assert_eq!(fundamentals.eps, Some(1.23));
+    assert_eq!(fundamentals.dividend_yield, Some(0.0125));
+    for _ in 0..2 {
+        observed.try_recv().unwrap();
+    }
+    assert_eq!(
+        provider.search_symbol("Rust fixture").await.unwrap().len(),
+        1
+    );
+    assert_eq!(
+        observed.try_recv().unwrap().0,
+        "/stable/search/Rust%20fixture"
+    );
+    assert!(
+        provider
+            .supported_exchanges()
+            .await
+            .unwrap()
+            .contains(&"IEX".to_owned())
+    );
+    let error = provider.quote("RUST-QUOTA").await.unwrap_err();
+    assert_eq!(error.code(), Some("RATE_LIMITED"));
+    assert!(!format!("{error:?}").contains("rust-iex-fixture"));
+    server.abort();
+}
+
+#[tokio::test]
+#[ignore = "requires configured Alpha Vantage credentials and reads a public stock quote"]
+async fn alpha_vantage_live_reads_public_equity_quote() {
+    let provider =
+        AlphaVantage::from_environment().expect("Alpha Vantage configuration unavailable");
+    let quote = provider
+        .quote("IBM")
+        .await
+        .unwrap_or_else(|error| panic!("Alpha Vantage quote failed: {error}"));
+    assert_eq!(quote.symbol, "IBM");
+    assert!(quote.price > 0.0 && quote.price.is_finite());
+}
+
+#[tokio::test]
+#[ignore = "requires Polygon last-trade entitlement for a public equity"]
+async fn polygon_live_reads_equity_last_trade() {
+    let provider = Polygon::from_environment().expect("Polygon configuration unavailable");
+    let quote = provider
+        .quote("IBM")
+        .await
+        .unwrap_or_else(|error| panic!("Polygon last trade failed: {error}"));
+    assert_eq!(quote.symbol, "IBM");
+    assert!(quote.price > 0.0 && quote.price.is_finite());
+}
+
+#[tokio::test]
+#[ignore = "requires configured Polygon credentials for equity aggregates and exchange metadata"]
+async fn polygon_live_reads_equity_aggregates_and_lists_exchanges() {
+    let provider = Polygon::from_environment().expect("Polygon configuration unavailable");
+    let bars = provider
+        .historical("IBM", HistoricalRange::OneMonth)
+        .await
+        .unwrap_or_else(|error| panic!("Polygon aggregates failed: {error}"));
+    assert!(!bars.is_empty() && bars.iter().all(|bar| bar.close > 0.0));
+    let venues = provider
+        .supported_exchanges()
+        .await
+        .unwrap_or_else(|error| panic!("Polygon exchanges failed: {error}"));
+    assert!(!venues.is_empty());
+}

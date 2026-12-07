@@ -2966,7 +2966,17 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "alpha_vantage_normalizes_quotes_fundamentals_and_historical_ranges",
+          "mode": "contract",
+          "path": "rust/crates/equity-prices/tests/equity_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/molecule-api/src/equity_prices.rs"
+      ]
     },
     "@molecule/api-equity-prices-alpha-vantage": {
       "group": "bonds",
@@ -2976,7 +2986,17 @@
         "@molecule/api-equity-prices",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "alpha_vantage_normalizes_quotes_fundamentals_and_historical_ranges",
+          "mode": "stub-server",
+          "path": "rust/crates/equity-prices/tests/equity_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/equity-prices/src/alpha_vantage.rs"
+      ]
     },
     "@molecule/api-equity-prices-iex": {
       "group": "bonds",
@@ -2986,7 +3006,17 @@
         "@molecule/api-equity-prices",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "retired_iex_contract_uses_fixture_for_chart_fundamentals_search_and_quota",
+          "mode": "stub-server",
+          "path": "rust/crates/equity-prices/tests/equity_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/equity-prices/src/iex.rs"
+      ]
     },
     "@molecule/api-equity-prices-polygon": {
       "group": "bonds",
@@ -2996,7 +3026,17 @@
         "@molecule/api-equity-prices",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "polygon_maps_trade_timestamp_aggregates_fundamentals_and_exchange_discovery",
+          "mode": "stub-server",
+          "path": "rust/crates/equity-prices/tests/equity_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/equity-prices/src/polygon.rs"
+      ]
     },
     "@molecule/api-error-tracking": {
       "group": "core",
