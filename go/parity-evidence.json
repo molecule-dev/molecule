@@ -670,7 +670,8 @@
     "status": "partial",
     "implementation": [
       "go/bonds/analytics/axiom/axiom.go",
-      "go/bonds/analytics/axiom/ingester.go"
+      "go/internal/axiomwire/config.go",
+      "go/internal/axiomwire/ingester.go"
     ],
     "checks": [
       {
@@ -2595,6 +2596,26 @@
         "mode": "contract",
         "path": "go/middleware/httpmiddleware/translation_test.go",
         "case": "TestLocalizedErrorsAndRequestLogging"
+      }
+    ]
+  },
+  "@molecule/api-logger-axiom": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/logger/axiom/axiom.go",
+      "go/internal/axiomwire/config.go",
+      "go/internal/axiomwire/ingester.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/logger/axiom/axiom_test.go",
+        "case": "TestAxiomLoggerProtocol"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/logger/axiom/axiom_test.go",
+        "case": "TestAxiomDisabledLogger"
       }
     ]
   },

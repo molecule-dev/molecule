@@ -3,33 +3,18 @@ package axiom
 
 import (
 	"context"
-	"errors"
 	"maps"
-	"net/url"
 	"time"
 
 	"github.com/molecule-dev/molecule/go/core/analytics"
-	"github.com/molecule-dev/molecule/go/core/httpclient"
-	"github.com/molecule-dev/molecule/go/internal/vendorwire"
+	"github.com/molecule-dev/molecule/go/internal/axiomwire"
 )
 
-type Config struct {
-	Token, Dataset, Organization  string
-	Endpoint, EdgeURL             string
-	Service, Environment          string
-	Region, Version               string
-	Stamp                         analytics.Properties
-	BeforeSend                    func(analytics.Properties) analytics.Properties
-	Timeout, FlushInterval        time.Duration
-	RetryDelay                    time.Duration
-	MaxBatchEvents, MaxBatchBytes int
-	MaxQueueEvents, MaxQueueBytes int
-	MaxRetries                    *int
-	Client                        httpclient.Client
-}
+type Config = axiomwire.Config
+type Stats = axiomwire.Stats
 
 type Provider struct {
-	queue *ingester
+	queue *axiomwire.Ingester
 }
 
 var _ analytics.Provider = (*Provider)(nil)
@@ -37,26 +22,7 @@ var _ analytics.GroupProvider = (*Provider)(nil)
 var _ analytics.Flusher = (*Provider)(nil)
 
 func New(config Config) (*Provider, error) {
-	if config.Token == "" || config.Dataset == "" {
-		return &Provider{}, nil
-	}
-	if config.Dataset == "." || config.Dataset == ".." {
-		return nil, errors.New("axiom: invalid dataset")
-	}
-	base := config.Endpoint
-	if base == "" {
-		base = "https://api.axiom.co"
-	}
-	dataset := url.PathEscape(config.Dataset)
-	path := "/v1/datasets/" + dataset + "/ingest"
-	if config.EdgeURL != "" {
-		base, path = config.EdgeURL, "/v1/ingest/"+dataset
-	}
-	transport, err := vendorwire.New(base, config.Timeout, config.Client)
-	if err != nil {
-		return nil, err
-	}
-	queue, err := newIngester(config, transport, path)
+	queue, err := axiomwire.New(config)
 	if err != nil {
 		return nil, err
 	}
@@ -95,7 +61,7 @@ func (p *Provider) Group(_ context.Context, groupID string, traits analytics.Pro
 	if p.queue != nil {
 		payload := payloadFor("group", "group", "", "", traits, time.Time{})
 		add(payload, "groupId", groupID)
-		p.queue.enqueue(payload)
+		p.queue.Enqueue(payload)
 	}
 	return nil
 }
@@ -104,26 +70,26 @@ func (p *Provider) Flush(ctx context.Context) error {
 	if p.queue == nil {
 		return nil
 	}
-	return p.queue.flush(ctx)
+	return p.queue.Flush(ctx)
 }
 
 func (p *Provider) Shutdown(ctx context.Context) error {
 	if p.queue == nil {
 		return nil
 	}
-	return p.queue.shutdown(ctx)
+	return p.queue.Shutdown(ctx)
 }
 
 func (p *Provider) Stats() Stats {
 	if p.queue == nil {
 		return Stats{}
 	}
-	return p.queue.stats()
+	return p.queue.Stats()
 }
 
 func (p *Provider) emit(kind, event, userID, anonymousID string, properties analytics.Properties, timestamp time.Time) {
 	if p.queue != nil {
-		p.queue.enqueue(payloadFor(kind, event, userID, anonymousID, properties, timestamp))
+		p.queue.Enqueue(payloadFor(kind, event, userID, anonymousID, properties, timestamp))
 	}
 }
 

@@ -1,4 +1,4 @@
-package axiom
+package axiomwire
 
 import (
 	"bytes"
@@ -24,7 +24,7 @@ type Stats struct {
 	Pending               int
 }
 
-type ingester struct {
+type Ingester struct {
 	config    Config
 	transport vendorwire.Transport
 	path      string
@@ -47,7 +47,7 @@ type ingester struct {
 	shutdownErr  error
 }
 
-func newIngester(config Config, transport vendorwire.Transport, path string) (*ingester, error) {
+func newIngester(config Config, transport vendorwire.Transport, path string) (*Ingester, error) {
 	if config.FlushInterval < 0 || config.RetryDelay < 0 {
 		return nil, errors.New("axiom: invalid flush or retry interval")
 	}
@@ -90,7 +90,7 @@ func newIngester(config Config, transport vendorwire.Transport, path string) (*i
 		header.Set("X-Axiom-Org-Id", config.Organization)
 	}
 	life, cancel := context.WithCancel(context.Background())
-	queue := &ingester{
+	queue := &Ingester{
 		config: config, transport: transport, path: path, header: header, stamp: stamp, retries: retries,
 		life: life, cancel: cancel, wake: make(chan struct{}, 1), gate: make(chan struct{}, 1),
 		done: make(chan struct{}), shutdownDone: make(chan struct{}),
@@ -99,7 +99,7 @@ func newIngester(config Config, transport vendorwire.Transport, path string) (*i
 	return queue, nil
 }
 
-func (q *ingester) run() {
+func (q *Ingester) run() {
 	defer close(q.done)
 	ticker := time.NewTicker(q.config.FlushInterval)
 	defer ticker.Stop()
@@ -114,7 +114,7 @@ func (q *ingester) run() {
 	}
 }
 
-func (q *ingester) enqueue(payload analytics.Properties) {
+func (q *Ingester) Enqueue(payload analytics.Properties) {
 	stamped := make(analytics.Properties, len(q.stamp)+len(payload))
 	maps.Copy(stamped, q.stamp)
 	maps.Copy(stamped, payload)
@@ -144,7 +144,7 @@ func (q *ingester) enqueue(payload analytics.Properties) {
 	}
 }
 
-func (q *ingester) flush(ctx context.Context) error {
+func (q *Ingester) Flush(ctx context.Context) error {
 	if q.life.Err() != nil {
 		return errClosed
 	}
@@ -155,7 +155,7 @@ func (q *ingester) flush(ctx context.Context) error {
 	return q.drain(ctx, q.retries)
 }
 
-func (q *ingester) shutdown(ctx context.Context) error {
+func (q *Ingester) Shutdown(ctx context.Context) error {
 	q.mu.Lock()
 	if q.closing {
 		q.mu.Unlock()
@@ -180,7 +180,7 @@ func (q *ingester) shutdown(ctx context.Context) error {
 	return err
 }
 
-func (q *ingester) awaitShutdown(ctx context.Context) error {
+func (q *Ingester) awaitShutdown(ctx context.Context) error {
 	select {
 	case <-q.shutdownDone:
 		return q.shutdownErr
@@ -189,7 +189,7 @@ func (q *ingester) awaitShutdown(ctx context.Context) error {
 	}
 }
 
-func (q *ingester) stats() Stats {
+func (q *Ingester) Stats() Stats {
 	q.mu.Lock()
 	defer q.mu.Unlock()
 	stats := q.counters
@@ -197,7 +197,7 @@ func (q *ingester) stats() Stats {
 	return stats
 }
 
-func (q *ingester) drain(ctx context.Context, retries int) error {
+func (q *Ingester) drain(ctx context.Context, retries int) error {
 	select {
 	case q.gate <- struct{}{}:
 		defer func() { <-q.gate }()
@@ -205,7 +205,7 @@ func (q *ingester) drain(ctx context.Context, retries int) error {
 		return ctx.Err()
 	}
 	// A snapshot lets this flush finish even if new events keep arriving.
-	remaining := q.stats().Pending
+	remaining := q.Stats().Pending
 	var firstError error
 	for remaining > 0 && ctx.Err() == nil {
 		batch := q.take(remaining)
@@ -228,7 +228,7 @@ func (q *ingester) drain(ctx context.Context, retries int) error {
 	return firstError
 }
 
-func (q *ingester) take(remaining int) [][]byte {
+func (q *Ingester) take(remaining int) [][]byte {
 	q.mu.Lock()
 	defer q.mu.Unlock()
 	count, size := 0, 0
@@ -247,7 +247,7 @@ func (q *ingester) take(remaining int) [][]byte {
 	return batch
 }
 
-func (q *ingester) send(ctx context.Context, batch [][]byte, retries int) (int, error) {
+func (q *Ingester) send(ctx context.Context, batch [][]byte, retries int) (int, error) {
 	body := bytes.Join(batch, []byte("\n"))
 	delay := min(q.config.RetryDelay, time.Minute)
 	for attempt := 0; ; attempt++ {
