@@ -5204,7 +5204,17 @@
       "source": "packages/api/core/payments",
       "version": "1.2.3",
       "dependencies": [],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_payments.py",
+          "case": "named payment selection, active subscription statuses, tagged configuration failures, and safe same-origin checkout and portal redirects",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/payments.py"
+      ]
     },
     "@molecule/api-payments-apple": {
       "group": "bonds",
@@ -5226,7 +5236,18 @@
       "dependencies": [
         "@molecule/api-payments"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_capture_payments.py",
+          "case": "simulated checkout, retry, plan changes, refunds, renewal failures, SetupIntent and card lifecycle, exact ASGI webhook bytes, and two-way signature verification against the original TypeScript bond",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/capture_payments.py",
+        "python/src/molecule_api/bonds/stripe_webhooks.py"
+      ]
     },
     "@molecule/api-payments-google": {
       "group": "bonds",

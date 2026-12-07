@@ -2842,6 +2842,16 @@
       {"path": "python/tests/test_entitlements.py", "case": "authenticated category and usage gates against the User resource on SQLite and live PostgreSQL", "mode": "local-live"}
     ]
   },
+  "@molecule/api-payments": {
+    "status": "partial",
+    "implementation": ["python/src/molecule_api/payments.py"],
+    "checks": [{"path": "python/tests/test_payments.py", "case": "named payment selection, active subscription statuses, tagged configuration failures, and safe same-origin checkout and portal redirects", "mode": "contract"}]
+  },
+  "@molecule/api-payments-capture": {
+    "status": "partial",
+    "implementation": ["python/src/molecule_api/bonds/capture_payments.py", "python/src/molecule_api/bonds/stripe_webhooks.py"],
+    "checks": [{"path": "python/tests/test_capture_payments.py", "case": "simulated checkout, retry, plan changes, refunds, renewal failures, SetupIntent and card lifecycle, exact ASGI webhook bytes, and two-way signature verification against the original TypeScript bond", "mode": "contract"}]
+  },
   "@molecule/api-uploads-filesystem": {
     "status": "partial",
     "implementation": ["python/src/molecule_api/bonds/filesystem_uploads.py"],
