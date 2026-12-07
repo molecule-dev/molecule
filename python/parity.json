@@ -1639,7 +1639,17 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_calendar.py",
+          "case": "app-scoped provider access, delegation of all six operations, credentials envelope, and free-window computation against both original TypeScript providers",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/calendar.py"
+      ]
     },
     "@molecule/api-calendar-google": {
       "group": "bonds",
@@ -1651,7 +1661,18 @@
         "@molecule/api-http",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_calendar.py",
+          "case": "Google Calendar v3 list, insert, patch, delete, and free-busy protocol, all-day dates and attendees, encoded identifiers, expired token refresh and one 401 retry",
+          "mode": "stub-server"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/google_calendar.py",
+        "python/src/molecule_api/bonds/calendar_http.py"
+      ]
     },
     "@molecule/api-calendar-microsoft": {
       "group": "bonds",
@@ -1663,7 +1684,18 @@
         "@molecule/api-http",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_calendar.py",
+          "case": "Microsoft Graph calendars, calendarView, event writes and deletion, getSchedule, normalized timing and attendees, form scope and rotated refresh credentials",
+          "mode": "stub-server"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/microsoft_calendar.py",
+        "python/src/molecule_api/bonds/calendar_http.py"
+      ]
     },
     "@molecule/api-canvas-render": {
       "group": "utilities",

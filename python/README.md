@@ -120,6 +120,8 @@ Use `WebSearch(app.state.bonds).search(query, options)` to get ranked titles, UR
 
 Use `WebContent(app.state.bonds).fetch_content(...)` for a URL or `extract_content(...)` for HTML you already have. The local Readability bond uses the `web-content` extra for Markdown tables and headings, plain text, and optional deduplicated link collection. Its Python article scoring and Markdown formatting can differ from the TypeScript provider. The local fetch accepts identity-encoded responses and verifies the public destination on every connection. Use the hosted bond with `MOLECULE_API_KEY` for browser rendering and `settleMs`.
 
+Use `Calendar(app.state.bonds)` to list calendars and events, create or update events, delete events, and compute free windows across calendars. Pass the user's `accessToken`, `refreshToken`, and optional `expiresAt` in epoch milliseconds. Persist the returned credentials when a bond refreshes the token. The Google or Microsoft OAuth client ID and secret configure the corresponding refresh endpoint. Diagnoses report the operation and HTTP status without upstream bodies.
+
 Select a Mailgun, SendGrid, Amazon SES, or sendmail transport through `Emails(app.state.bonds)`. Mailgun uses `MAILGUN_API_KEY` and `MAILGUN_DOMAIN`. SendGrid uses `SENDGRID_API_KEY`. Enable the relay's test mode with `MAILGUN_TEST_MODE=true` or `SENDGRID_TEST_MODE=true`. SES uses the AWS credential chain and `AWS_SES_REGION`. The sendmail transport runs the executable selected by `SENDMAIL_PATH`.
 
 Use `connect_smtp` to send through a configured SMTP relay. It supports implicit TLS, STARTTLS, password and XOAUTH2 authentication, separate recipient outcomes, attachments, and additional headers. SMTP errors expose stable codes and numeric server statuses.
