@@ -8785,9 +8785,16 @@
       "status": "partial",
       "evidence": [
         {
-          "mode": "contract",
+          "mode": "local-live",
           "path": "go/app/courses_test.go",
-          "case": "TestSQLiteCourseService"
+          "case": "TestSQLiteCourseService",
+          "receipt": "go/evidence/local-live-courses-c942526dfe.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/courses_test.go",
+          "case": "TestPostgreSQLCourseService",
+          "receipt": "go/evidence/local-live-courses-c942526dfe.json"
         }
       ],
       "implementation": [
