@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "case": "zhipu_live_public_search_reports_native_usage",
+  "mode": "vendor-live",
+  "result": "passed",
+  "runtimeCommit": "e4dccc27c559ec5fef7abc66d2e9c90a84fa91c9",
+  "sourceTree": "cb4e88e4ed524e2c0875486f25ec4fbe14dd463a",
+  "runDate": "2026-12-07",
+  "environment": "Codex Cloud",
+  "command": [
+    "cargo",
+    "test",
+    "--manifest-path",
+    "rust/Cargo.toml",
+    "-p",
+    "molecule-api-ai-openai",
+    "--locked",
+    "--test",
+    "zhipu_contract",
+    "zhipu_live_public_search_reports_native_usage",
+    "--",
+    "--ignored"
+  ],
+  "scope": {
+    "endpoint": "Chat Completions",
+    "requests": 1,
+    "model": "glm-5.3-flash",
+    "outputTokenLimit": 256,
+    "requestIdPrefix": "rust-",
+    "publicFixture": true,
+    "reportedSearchRequests": 1
+  },
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

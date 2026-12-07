@@ -1316,6 +1316,12 @@
           "case": "zhipu_uses_native_tool_configuration_and_meters_a_search_once",
           "mode": "stub-server",
           "path": "rust/crates/ai-openai/tests/zhipu_contract.rs"
+        },
+        {
+          "case": "zhipu_live_public_search_reports_native_usage",
+          "mode": "vendor-live",
+          "path": "rust/crates/ai-openai/tests/zhipu_contract.rs",
+          "receipt": "rust/evidence/zhipu-live.json"
         }
       ],
       "implementation": [
