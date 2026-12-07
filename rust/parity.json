@@ -4741,7 +4741,23 @@
         "@molecule/api-queue",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "sqs_protocol_stub_scopes_queue_lifecycle_and_receipts",
+          "mode": "stub-server",
+          "path": "rust/crates/sqs/tests/sqs_contract.rs"
+        },
+        {
+          "case": "sqs_live_dedicated_queue_and_receipts",
+          "mode": "vendor-live",
+          "path": "rust/crates/sqs/tests/sqs_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/sqs/src/lib.rs",
+        "rust/crates/sqs/src/queue.rs"
+      ]
     },
     "@molecule/api-quiz-grading": {
       "group": "utilities",

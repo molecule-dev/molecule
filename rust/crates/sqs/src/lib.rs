@@ -1,0 +1,289 @@
+//! Amazon SQS queues with provider-owned receipts and optional name scoping.
+
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Duration;
+
+use aws_sdk_sqs::Client;
+use aws_sdk_sqs::config::{Credentials, Region, retry::RetryConfig, timeout::TimeoutConfig};
+use aws_sdk_sqs::types::QueueAttributeName;
+use aws_smithy_http_client::pool::{Client as HttpClient, ConnectionPool};
+use aws_smithy_http_client::proxy::ProxyConfig;
+use aws_smithy_http_client::tls::{Provider, rustls_provider::CryptoMode};
+use molecule_api::queue::{Queue, QueueError, QueueFuture, QueueName, QueueProvider};
+use url::Url;
+
+mod queue;
+use queue::SqsQueue;
+
+type Result<T> = std::result::Result<T, QueueError>;
+
+/// Queue access policy for a particular SQS client.
+#[derive(Default)]
+pub struct SqsOptions {
+    /// Create a queue only when a name lookup reports that it is missing.
+    pub auto_create: bool,
+    /// Restrict every lookup and listing to names with this prefix.
+    pub queue_prefix: Option<String>,
+}
+
+/// A queue provider backed by the official AWS SQS SDK.
+pub struct Sqs {
+    client: Client,
+    options: SqsOptions,
+    closed: Arc<AtomicBool>,
+}
+
+impl Sqs {
+    /// Use a configured AWS client with an explicit queue access policy.
+    pub fn new(client: Client, options: SqsOptions) -> Result<Self> {
+        if options
+            .queue_prefix
+            .as_deref()
+            .is_some_and(|prefix| !valid_name(prefix))
+        {
+            return Err(QueueError::InvalidName);
+        }
+        Ok(Self {
+            client,
+            options,
+            closed: Arc::new(AtomicBool::new(false)),
+        })
+    }
+
+    /// Read AWS credentials, AWS_REGION, and the optional SQS_ENDPOINT.
+    pub fn from_environment(options: SqsOptions) -> Result<Self> {
+        let region = std::env::var("AWS_REGION").unwrap_or_else(|_| "us-east-1".to_owned());
+        let key = std::env::var("AWS_ACCESS_KEY_ID").map_err(|_| QueueError::Unavailable)?;
+        let secret = std::env::var("AWS_SECRET_ACCESS_KEY").map_err(|_| QueueError::Unavailable)?;
+        let token = std::env::var("AWS_SESSION_TOKEN").ok();
+        if region.is_empty() || key.is_empty() || secret.is_empty() {
+            return Err(QueueError::Unavailable);
+        }
+        let endpoint = std::env::var("SQS_ENDPOINT")
+            .ok()
+            .filter(|value| !value.is_empty());
+        if endpoint
+            .as_deref()
+            .is_some_and(|url| parse_url(url).is_none())
+        {
+            return Err(QueueError::Unavailable);
+        }
+        let credentials = Credentials::new(key, secret, token, None, "molecule-environment");
+        Self::new(
+            configure(
+                region,
+                credentials,
+                endpoint.as_deref(),
+                ProxyConfig::from_env(),
+            )?,
+            options,
+        )
+    }
+
+    fn permitted(&self, name: &str) -> bool {
+        valid_name(name)
+            && self
+                .options
+                .queue_prefix
+                .as_deref()
+                .is_none_or(|prefix| name.starts_with(prefix))
+    }
+
+    async fn lookup(&self, name: &QueueName, allow_create: bool) -> Result<Option<String>> {
+        check_open(&self.closed)?;
+        if !self.permitted(name.as_str()) {
+            return Err(QueueError::InvalidName);
+        }
+        match self
+            .client
+            .get_queue_url()
+            .queue_name(name.as_str())
+            .send()
+            .await
+        {
+            Ok(response) => Ok(Some(queue_url(response.queue_url(), name)?)),
+            Err(error)
+                if error
+                    .as_service_error()
+                    .is_some_and(|service| service.is_queue_does_not_exist()) =>
+            {
+                if allow_create {
+                    let mut request = self.client.create_queue().queue_name(name.as_str());
+                    if name.as_str().ends_with(".fifo") {
+                        request = request.attributes(QueueAttributeName::FifoQueue, "true");
+                    }
+                    let created = request.send().await.map_err(|_| QueueError::Unavailable)?;
+                    let url = queue_url(created.queue_url(), name)?;
+                    // SQS may reject operations during the first second after creation.
+                    tokio::time::sleep(Duration::from_secs(1)).await;
+                    Ok(Some(url))
+                } else {
+                    Ok(None)
+                }
+            }
+            Err(_) => Err(QueueError::Unavailable),
+        }
+    }
+}
+
+fn configure(
+    region: String,
+    credentials: Credentials,
+    endpoint: Option<&str>,
+    proxy: ProxyConfig,
+) -> Result<Client> {
+    tokio::runtime::Handle::try_current().map_err(|_| QueueError::Unavailable)?;
+    let pool = ConnectionPool::builder()
+        .proxy_config(proxy)
+        .tls_provider(Provider::Rustls(CryptoMode::AwsLc))
+        .build_https()
+        .map_err(|_| QueueError::Unavailable)?;
+    let http = HttpClient::new(&pool).map_err(|_| QueueError::Unavailable)?;
+    let mut config = aws_sdk_sqs::Config::builder()
+        .behavior_version_latest()
+        .region(Region::new(region))
+        .credentials_provider(credentials)
+        .http_client(http)
+        .retry_config(RetryConfig::standard().with_max_attempts(3))
+        .timeout_config(
+            TimeoutConfig::builder()
+                .connect_timeout(Duration::from_secs(5))
+                .operation_attempt_timeout(Duration::from_secs(25))
+                .operation_timeout(Duration::from_secs(60))
+                .build(),
+        );
+    if let Some(endpoint) = endpoint {
+        config = config.endpoint_url(endpoint);
+    }
+    Ok(Client::from_conf(config.build()))
+}
+
+impl QueueProvider for Sqs {
+    fn queue(&self, name: QueueName) -> QueueFuture<'_, Arc<dyn Queue>> {
+        Box::pin(async move {
+            let url = self
+                .lookup(&name, self.options.auto_create)
+                .await?
+                .ok_or(QueueError::Unavailable)?;
+            Ok(Arc::new(SqsQueue {
+                client: self.client.clone(),
+                closed: self.closed.clone(),
+                name,
+                url: url.into(),
+            }) as Arc<dyn Queue>)
+        })
+    }
+
+    fn list_queues(&self) -> QueueFuture<'_, Vec<QueueName>> {
+        Box::pin(async {
+            check_open(&self.closed)?;
+            let mut names = Vec::new();
+            let mut token = None;
+            loop {
+                let page = self
+                    .client
+                    .list_queues()
+                    .set_queue_name_prefix(self.options.queue_prefix.clone())
+                    .set_next_token(token.clone())
+                    .max_results(1000)
+                    .send()
+                    .await
+                    .map_err(|_| QueueError::Unavailable)?;
+                for url in page.queue_urls() {
+                    let url = parse_url(url).ok_or(QueueError::Unavailable)?;
+                    let name = last_segment(&url).ok_or(QueueError::Unavailable)?;
+                    if self.permitted(name) {
+                        names.push(QueueName::new(name)?);
+                    }
+                }
+                let Some(next) = page.next_token() else {
+                    break;
+                };
+                if token.as_deref() == Some(next) {
+                    return Err(QueueError::Unavailable);
+                }
+                token = Some(next.to_owned());
+            }
+            names.sort();
+            names.dedup();
+            Ok(names)
+        })
+    }
+
+    fn delete_queue(&self, name: QueueName) -> QueueFuture<'_, ()> {
+        Box::pin(async move {
+            if let Some(url) = self.lookup(&name, false).await? {
+                self.client
+                    .delete_queue()
+                    .queue_url(url)
+                    .send()
+                    .await
+                    .map_err(|_| QueueError::Unavailable)?;
+            }
+            Ok(())
+        })
+    }
+
+    fn ping(&self) -> QueueFuture<'_, ()> {
+        Box::pin(async {
+            check_open(&self.closed)?;
+            self.client
+                .list_queues()
+                .set_queue_name_prefix(self.options.queue_prefix.clone())
+                .max_results(1)
+                .send()
+                .await
+                .map_err(|_| QueueError::Unavailable)?;
+            Ok(())
+        })
+    }
+
+    fn close(&self) -> QueueFuture<'_, ()> {
+        Box::pin(async {
+            self.closed.store(true, Ordering::Release);
+            Ok(())
+        })
+    }
+}
+
+fn check_open(closed: &AtomicBool) -> Result<()> {
+    if closed.load(Ordering::Acquire) {
+        return Err(QueueError::Closed);
+    }
+    Ok(())
+}
+
+fn valid_name(name: &str) -> bool {
+    let base = name.strip_suffix(".fifo").unwrap_or(name);
+    name.len() <= 80
+        && !base.is_empty()
+        && base
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_'))
+}
+
+fn parse_url(input: &str) -> Option<Url> {
+    let url = Url::parse(input).ok()?;
+    (matches!(url.scheme(), "http" | "https")
+        && url.has_host()
+        && url.username().is_empty()
+        && url.password().is_none()
+        && url.query().is_none()
+        && url.fragment().is_none())
+    .then_some(url)
+}
+
+fn last_segment(url: &Url) -> Option<&str> {
+    url.path_segments()?
+        .next_back()
+        .filter(|name| !name.is_empty())
+}
+
+fn queue_url(url: Option<&str>, name: &QueueName) -> Result<String> {
+    let url = url.and_then(parse_url).ok_or(QueueError::Unavailable)?;
+    if last_segment(&url) != Some(name.as_str()) {
+        return Err(QueueError::InvalidName);
+    }
+    Ok(url.into())
+}
