@@ -2492,6 +2492,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "molecule-api-activity-capture"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "axum",
+ "chrono",
+ "http",
+ "molecule-api",
+ "molecule-api-email",
+ "molecule-api-http",
+ "serde",
+ "serde_json",
+ "tokio",
+ "url",
+ "uuid",
+]
+
+[[package]]
 name = "molecule-api-address"
 version = "0.1.0"
 dependencies = [

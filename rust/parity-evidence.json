@@ -12,6 +12,37 @@
     ],
     "status": "verified"
   },
+  "@molecule/api-activity-capture": {
+    "checks": [
+      {
+        "case": "setup_intercepts_existing_named_bonds_with_one_concurrent_installation",
+        "mode": "contract",
+        "path": "rust/crates/activity-capture/tests/delivery_contract.rs"
+      },
+      {
+        "case": "http_activity_uses_only_configured_ingest_and_is_best_effort",
+        "mode": "stub-server",
+        "path": "rust/crates/activity-capture/tests/http_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/activity-capture/src/setup.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-activity-http": {
+    "checks": [
+      {
+        "case": "http_activity_uses_only_configured_ingest_and_is_best_effort",
+        "mode": "stub-server",
+        "path": "rust/crates/activity-capture/tests/http_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/activity-capture/src/http_sink.rs"
+    ],
+    "status": "partial"
+  },
   "@molecule/api-ai": {
     "checks": [
       {
@@ -536,6 +567,33 @@
     ],
     "implementation": [
       "rust/crates/cache/src/redis.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-channel": {
+    "checks": [
+      {
+        "case": "channel_capture_preserves_wire_records_and_real_outcomes_when_the_sink_fails",
+        "mode": "contract",
+        "path": "rust/crates/activity-capture/tests/delivery_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/molecule-api/src/channel.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-channel-capture": {
+    "checks": [
+      {
+        "case": "channel_capture_preserves_wire_records_and_real_outcomes_when_the_sink_fails",
+        "mode": "contract",
+        "path": "rust/crates/activity-capture/tests/delivery_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/activity-capture/src/channel.rs",
+      "rust/crates/activity-capture/src/event.rs"
     ],
     "status": "partial"
   },
@@ -1844,6 +1902,33 @@
     ],
     "status": "partial"
   },
+  "@molecule/api-push-capture": {
+    "checks": [
+      {
+        "case": "push_capture_preserves_failures_and_excludes_subscription_secrets",
+        "mode": "contract",
+        "path": "rust/crates/activity-capture/tests/delivery_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/activity-capture/src/push.rs",
+      "rust/crates/activity-capture/src/event.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-push-notifications": {
+    "checks": [
+      {
+        "case": "push_capture_preserves_failures_and_excludes_subscription_secrets",
+        "mode": "contract",
+        "path": "rust/crates/activity-capture/tests/delivery_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/molecule-api/src/push.rs"
+    ],
+    "status": "partial"
+  },
   "@molecule/api-queue": {
     "checks": [
       {
@@ -2436,6 +2521,33 @@
     ],
     "status": "verified"
   },
+  "@molecule/api-sms": {
+    "checks": [
+      {
+        "case": "sms_capture_counts_batch_failures_without_aborting_delivery",
+        "mode": "contract",
+        "path": "rust/crates/activity-capture/tests/delivery_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/molecule-api/src/sms.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-sms-capture": {
+    "checks": [
+      {
+        "case": "sms_capture_counts_batch_failures_without_aborting_delivery",
+        "mode": "contract",
+        "path": "rust/crates/activity-capture/tests/delivery_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/activity-capture/src/sms.rs",
+      "rust/crates/activity-capture/src/event.rs"
+    ],
+    "status": "partial"
+  },
   "@molecule/api-smtp": {
     "checks": [
       {
@@ -2597,6 +2709,33 @@
     ],
     "implementation": [
       "rust/crates/utilities/src/validation.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-webhook": {
+    "checks": [
+      {
+        "case": "webhook_capture_preserves_dispatch_and_passes_through_management",
+        "mode": "contract",
+        "path": "rust/crates/activity-capture/tests/delivery_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/molecule-api/src/webhook.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-webhook-capture": {
+    "checks": [
+      {
+        "case": "webhook_capture_preserves_dispatch_and_passes_through_management",
+        "mode": "contract",
+        "path": "rust/crates/activity-capture/tests/delivery_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/activity-capture/src/webhook.rs",
+      "rust/crates/activity-capture/src/event.rs"
     ],
     "status": "partial"
   }

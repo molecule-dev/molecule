@@ -1,0 +1,501 @@
+use std::collections::BTreeMap;
+use std::sync::{Arc, Mutex};
+
+use async_trait::async_trait;
+use chrono::Utc;
+use http::HeaderMap;
+use molecule_api::activity::{
+    ACTIVITY, ActivityEvent, ActivityFuture, ActivitySink, ActivityStatus, ActivityType,
+    ActivityUnavailable,
+};
+use molecule_api::bond::Registry;
+use molecule_api::channel::{
+    ChannelError, ChannelProvider, Content, Features, OutboundMessage, SendResult,
+};
+use molecule_api::webhook::{
+    Delivery, DeliveryResult, Page, Registration, RegistrationOptions, WebhookError,
+    WebhookProvider,
+};
+use molecule_api::{push, sms};
+use molecule_api_activity_capture::{
+    ChannelCapture, Mode, PushCapture, SmsCapture, WebhookCapture, install,
+};
+use serde_json::{Value, json};
+
+#[derive(Default)]
+struct BrokenSink(Mutex<Vec<ActivityEvent>>);
+
+impl ActivitySink for BrokenSink {
+    fn record(&self, event: ActivityEvent) -> ActivityFuture<'_> {
+        self.0.lock().unwrap().push(event);
+        Box::pin(async { Err(ActivityUnavailable) })
+    }
+}
+
+struct Channel;
+
+#[async_trait]
+impl ChannelProvider for Channel {
+    fn name(&self) -> &str {
+        "rust-channel"
+    }
+
+    async fn send(&self, recipient: &str, _: &OutboundMessage) -> Result<SendResult, ChannelError> {
+        if recipient == "rust-channel-delivery-fails" {
+            return Err(ChannelError::Unavailable);
+        }
+        Ok(SendResult {
+            message_id: "rust-real-message".to_owned(),
+            delivered_at: Utc::now(),
+        })
+    }
+
+    fn features(&self) -> Features {
+        Features {
+            text: true,
+            signed_webhooks: true,
+            ..Features::default()
+        }
+    }
+
+    fn verify_webhook_signature(&self, _: &HeaderMap, body: &[u8]) -> bool {
+        body == b"rust-signed-fixture"
+    }
+}
+
+#[tokio::test]
+async fn channel_capture_preserves_wire_records_and_real_outcomes_when_the_sink_fails() {
+    let sink = Arc::new(BrokenSink::default());
+    let spy = Arc::clone(&sink) as Arc<dyn ActivitySink>;
+    let captured = ChannelCapture::new(Arc::clone(&spy), None);
+    let message = OutboundMessage {
+        content: Content::Text {
+            text: "rust-body".to_owned(),
+        },
+        attachments: Vec::new(),
+        thread_id: Some("rust-thread".to_owned()),
+    };
+    let result = captured
+        .send("rust-channel-recipient", &message)
+        .await
+        .unwrap();
+    assert!(result.message_id.starts_with("captured-"));
+    assert!(!captured.features().signed_webhooks);
+    assert!(!captured.verify_webhook_signature(&HeaderMap::new(), b"rust-signed-fixture"));
+    let inbound = captured
+        .parse_inbound(json!({"id":"rust-inbound"}))
+        .unwrap();
+    assert_eq!(inbound.channel, "capture");
+    assert_eq!(inbound.payload.unwrap()["id"], "rust-inbound");
+    let tee = ChannelCapture::new(spy, Some(Arc::new(Channel)));
+    assert!(tee.features().signed_webhooks);
+    assert!(tee.verify_webhook_signature(&HeaderMap::new(), b"rust-signed-fixture"));
+    assert_eq!(tee.name(), "rust-channel");
+    assert_eq!(
+        tee.send("rust-channel-send", &message)
+            .await
+            .unwrap()
+            .message_id,
+        "rust-real-message"
+    );
+    assert!(matches!(
+        tee.send("rust-channel-delivery-fails", &message).await,
+        Err(ChannelError::Unavailable)
+    ));
+    let entries = sink.0.lock().unwrap();
+    assert_eq!(entries.len(), 3);
+    assert!(matches!(entries[0].category, ActivityType::Channel));
+    assert!(matches!(entries[0].status, ActivityStatus::Captured));
+    assert_eq!(
+        entries[0].payload,
+        Some(
+            json!({"to":"rust-channel-recipient", "message":{"kind":"text","text":"rust-body","thread_id":"rust-thread"}})
+        )
+    );
+    assert!(matches!(entries[1].status, ActivityStatus::Sent));
+    assert_eq!(
+        entries[1].result.as_ref().unwrap()["messageId"],
+        "rust-real-message"
+    );
+    assert!(matches!(entries[2].status, ActivityStatus::Failed));
+    assert_eq!(
+        entries[2].result.as_ref().unwrap()["error"],
+        "channel provider unavailable"
+    );
+}
+
+struct Webhook;
+
+#[async_trait]
+impl WebhookProvider for Webhook {
+    async fn register(
+        &self,
+        url: &str,
+        events: Vec<String>,
+        options: RegistrationOptions,
+    ) -> Result<Registration, WebhookError> {
+        Ok(Registration {
+            id: "rust-real-webhook".to_owned(),
+            url: url.to_owned(),
+            events,
+            secret: options.secret.unwrap_or_default(),
+            active: true,
+            created_at: Utc::now(),
+        })
+    }
+
+    async fn unregister(&self, registration: &str) -> Result<(), WebhookError> {
+        if registration == "rust-real-webhook" {
+            Ok(())
+        } else {
+            Err(WebhookError::InvalidInput)
+        }
+    }
+
+    async fn dispatch(&self, event: &str, _: &Value) -> Result<Vec<DeliveryResult>, WebhookError> {
+        if event == "rust-webhook-fails" {
+            return Err(WebhookError::Unavailable);
+        }
+        Ok(vec![self.retry("rust-delivered").await?])
+    }
+
+    async fn list(&self) -> Result<Vec<Registration>, WebhookError> {
+        Ok(Vec::new())
+    }
+
+    async fn delivery_log(&self, _: &str, page: Page) -> Result<Vec<Delivery>, WebhookError> {
+        assert_eq!(page.limit, Some(2));
+        Ok(Vec::new())
+    }
+
+    async fn retry(&self, delivery_id: &str) -> Result<DeliveryResult, WebhookError> {
+        Ok(DeliveryResult {
+            webhook_id: "rust-real-webhook".to_owned(),
+            delivery_id: delivery_id.to_owned(),
+            status: 201,
+            success: true,
+            duration: 7,
+        })
+    }
+}
+
+#[tokio::test]
+async fn webhook_capture_preserves_dispatch_and_passes_through_management() {
+    let sink = Arc::new(BrokenSink::default());
+    let spy = Arc::clone(&sink) as Arc<dyn ActivitySink>;
+    let captured = WebhookCapture::new(Arc::clone(&spy), None);
+    let registration = captured
+        .register(
+            "https://example.test/rust-hook",
+            vec!["rust-webhook-fixture".to_owned()],
+            RegistrationOptions::default(),
+        )
+        .await
+        .unwrap();
+    assert!(registration.id.starts_with("captured-"));
+    assert!(registration.secret.is_empty());
+    assert!(captured.list().await.unwrap().is_empty());
+    assert!(
+        captured
+            .delivery_log(&registration.id, Page::default())
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    assert_eq!(
+        captured.retry("rust-retry").await.unwrap().delivery_id,
+        "rust-retry"
+    );
+    let synthetic = captured
+        .dispatch("rust-webhook-fixture", &json!({"id":"rust-captured"}))
+        .await
+        .unwrap();
+    assert_eq!(synthetic.len(), 1);
+    assert!(synthetic[0].success);
+
+    let tee = WebhookCapture::new(spy, Some(Arc::new(Webhook)));
+    let registration = tee
+        .register(
+            "https://example.test/rust-hook",
+            vec!["rust-event-type".to_owned()],
+            RegistrationOptions::default(),
+        )
+        .await
+        .unwrap();
+    tee.unregister(&registration.id).await.unwrap();
+    tee.delivery_log(
+        &registration.id,
+        Page {
+            limit: Some(2),
+            offset: None,
+        },
+    )
+    .await
+    .unwrap();
+    assert_eq!(tee.retry("rust-retry").await.unwrap().status, 201);
+    let real = tee
+        .dispatch("rust-webhook-success", &Value::Null)
+        .await
+        .unwrap();
+    assert_eq!(real[0].delivery_id, "rust-delivered");
+    assert!(matches!(
+        tee.dispatch("rust-webhook-fails", &Value::Null).await,
+        Err(WebhookError::Unavailable)
+    ));
+    let entries = sink.0.lock().unwrap();
+    assert_eq!(entries.len(), 3);
+    assert!(matches!(entries[0].category, ActivityType::Webhook));
+    assert!(matches!(entries[0].status, ActivityStatus::Captured));
+    assert_eq!(
+        entries[0].payload,
+        Some(json!({"event":"rust-webhook-fixture","payload":{"id":"rust-captured"}}))
+    );
+    assert!(matches!(entries[1].status, ActivityStatus::Sent));
+    assert_eq!(entries[1].result.as_ref().unwrap()[0]["duration"], 7);
+    assert!(matches!(entries[2].status, ActivityStatus::Failed));
+}
+
+struct Sms;
+
+#[async_trait]
+impl sms::SmsProvider for Sms {
+    async fn send(
+        &self,
+        to: &str,
+        body: &str,
+        _: Option<&sms::SendOptions>,
+    ) -> Result<sms::SendResult, sms::SmsError> {
+        if body == "rust-rejected" {
+            return Err(sms::SmsError::Unavailable);
+        }
+        Ok(sms::SendResult {
+            id: "rust-provider-message".to_owned(),
+            status: if body == "rust-failed" {
+                sms::Status::Failed
+            } else {
+                sms::Status::Queued
+            },
+            to: to.to_owned(),
+        })
+    }
+
+    async fn status(&self, id: &str) -> Result<sms::DeliveryStatus, sms::SmsError> {
+        Ok(sms::DeliveryStatus {
+            id: id.to_owned(),
+            status: sms::Status::Delivered,
+            delivered_at: Some(Utc::now()),
+            error: None,
+        })
+    }
+}
+
+#[tokio::test]
+async fn sms_capture_counts_batch_failures_without_aborting_delivery() {
+    use sms::SmsProvider as _;
+
+    let sink = Arc::new(BrokenSink::default());
+    let spy = Arc::clone(&sink) as Arc<dyn ActivitySink>;
+    let capture = SmsCapture::new(Arc::clone(&spy), Some(Arc::new(Sms)));
+    let messages = ["rust-failed", "rust-rejected", "rust-sent"].map(|message| sms::Message {
+        to: "rust-sms-fixture".to_owned(),
+        message: message.to_owned(),
+        options: None,
+    });
+    let results = capture.send_bulk(&messages).await.unwrap();
+    assert_eq!(
+        (results.total, results.successful, results.failed),
+        (3, 1, 2)
+    );
+    assert_eq!(results.results[0].status, sms::Status::Failed);
+    assert_eq!(results.results[1].id, "");
+    assert_eq!(results.results[2].status, sms::Status::Queued);
+    assert_eq!(
+        capture.status("rust-message").await.unwrap().status,
+        sms::Status::Delivered
+    );
+    let interceptor = SmsCapture::new(spy, None);
+    assert!(
+        interceptor
+            .send("rust-to", "rust-intercept", None)
+            .await
+            .unwrap()
+            .id
+            .starts_with("captured-")
+    );
+    let entries = sink.0.lock().unwrap();
+    assert!(
+        entries[0..2]
+            .iter()
+            .all(|event| matches!(event.status, ActivityStatus::Failed))
+    );
+    assert!(matches!(entries[2].status, ActivityStatus::Sent));
+    assert!(matches!(entries[3].status, ActivityStatus::Captured));
+}
+
+struct Push;
+
+#[async_trait]
+impl push::PushProvider for Push {
+    fn configure(&self, _: Option<push::VapidConfig>) -> Result<(), push::PushError> {
+        Ok(())
+    }
+
+    fn generate_vapid_keys(&self) -> Result<push::VapidKeys, push::PushError> {
+        Ok(push::VapidKeys {
+            public_key: "rust-public-key".to_owned(),
+            private_key: "rust-fixture-private".to_owned(),
+        })
+    }
+
+    fn public_key(&self) -> Option<String> {
+        None
+    }
+
+    async fn fetch_public_key(&self) -> Result<Option<String>, push::PushError> {
+        Ok(Some("rust-hosted-public-key".to_owned()))
+    }
+
+    async fn send(
+        &self,
+        subscription: &push::Subscription,
+        _: &push::Notification,
+        _: Option<&push::SendOptions>,
+    ) -> Result<push::SendResult, push::PushError> {
+        let gone = subscription.endpoint.contains("rust-gone");
+        Ok(push::SendResult {
+            status_code: if gone { 410 } else { 201 },
+            headers: BTreeMap::from([("location".to_owned(), "rust-capability-url".to_owned())]),
+            body: "rust-response-fixture".to_owned(),
+        })
+    }
+}
+
+#[tokio::test]
+async fn push_capture_preserves_failures_and_excludes_subscription_secrets() {
+    use push::PushProvider as _;
+
+    let sink = Arc::new(BrokenSink::default());
+    let spy = Arc::clone(&sink) as Arc<dyn ActivitySink>;
+    let capture = PushCapture::new(Arc::clone(&spy), Some(Arc::new(Push)));
+    assert_eq!(
+        capture.fetch_public_key().await.unwrap().as_deref(),
+        Some("rust-hosted-public-key")
+    );
+    let notification = push::Notification {
+        title: "rust-message-fixture".to_owned(),
+        options: None,
+    };
+    let options = push::SendOptions {
+        ttl: Some(0),
+        urgency: Some(push::Urgency::High),
+        topic: Some("rust-topic".to_owned()),
+    };
+    let subscriptions = ["rust-gone", "rust-private-endpoint"].map(|path| push::Subscription {
+        endpoint: format!("https://push.example.test/{path}"),
+        keys: push::SubscriptionKeys {
+            p256dh: "rust-agreement-fixture".to_owned(),
+            auth: "rust-auth-fixture".to_owned(),
+        },
+    });
+    let results = capture
+        .send_many(&subscriptions, &notification, Some(&options))
+        .await;
+    assert!(matches!(results[0].outcome, Err(error) if error.subscription_gone()));
+    assert_eq!(results[1].outcome.as_ref().unwrap().status_code, 201);
+    let interceptor = PushCapture::new(spy, None);
+    assert!(matches!(
+        interceptor.generate_vapid_keys(),
+        Err(push::PushError::Unsupported)
+    ));
+    assert_eq!(
+        interceptor
+            .send(&subscriptions[0], &notification, None)
+            .await
+            .unwrap()
+            .status_code,
+        201
+    );
+    let entries = sink.0.lock().unwrap();
+    assert!(matches!(entries[0].status, ActivityStatus::Failed));
+    assert_eq!(
+        entries[1].result.as_ref().unwrap(),
+        &json!({"statusCode":201})
+    );
+    let payload = entries[1].payload.as_ref().unwrap();
+    assert_eq!(
+        payload["subscription"],
+        json!({"endpoint":"https://push.example.test"})
+    );
+    assert_eq!(
+        payload["options"],
+        json!({"ttl":0,"urgency":"high","topic":"rust-topic"})
+    );
+    assert!(
+        entries[2]
+            .payload
+            .as_ref()
+            .unwrap()
+            .get("options")
+            .is_none()
+    );
+}
+
+#[tokio::test]
+async fn setup_intercepts_existing_named_bonds_with_one_concurrent_installation() {
+    use molecule_api::channel::CHANNEL;
+
+    let registry = Arc::new(Registry::default());
+    registry.bond_named(CHANNEL, "rust-channel", Arc::new(Channel));
+    let initial = Arc::new(BrokenSink::default());
+    let installations = std::thread::scope(|scope| {
+        let handles = (0..4)
+            .map(|_| {
+                scope.spawn(|| {
+                    install(
+                        &registry,
+                        Arc::clone(&initial) as Arc<dyn ActivitySink>,
+                        Mode::Intercept,
+                    )
+                })
+            })
+            .collect::<Vec<_>>();
+        handles
+            .into_iter()
+            .map(|handle| usize::from(handle.join().unwrap()))
+            .sum::<usize>()
+    });
+    assert_eq!(installations, 1);
+    assert!(registry.get(sms::SMS).is_none());
+    let channel = registry.require_named(CHANNEL, "rust-channel").unwrap();
+    let message = OutboundMessage {
+        content: Content::Text {
+            text: "rust-body".to_owned(),
+        },
+        attachments: Vec::new(),
+        thread_id: None,
+    };
+    assert!(
+        channel
+            .send("rust-channel-setup", &message)
+            .await
+            .unwrap()
+            .message_id
+            .starts_with("captured-")
+    );
+    assert_eq!(initial.0.lock().unwrap().len(), 1);
+
+    let replacement = Arc::new(BrokenSink::default());
+    registry.bond(ACTIVITY, Arc::clone(&replacement) as Arc<dyn ActivitySink>);
+    assert!(
+        channel
+            .send("rust-channel-replacement", &message)
+            .await
+            .unwrap()
+            .message_id
+            .starts_with("captured-")
+    );
+    assert_eq!(replacement.0.lock().unwrap().len(), 1);
+    let weak = Arc::downgrade(&registry);
+    drop(registry);
+    assert!(weak.upgrade().is_none());
+}

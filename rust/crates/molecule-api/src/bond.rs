@@ -113,6 +113,24 @@ impl Registry {
         previous.and_then(owned_provider)
     }
 
+    /// Get a singleton or install the supplied provider under the same registry lock.
+    pub fn get_or_bond<T: ?Sized + Send + Sync + 'static>(
+        &self,
+        category: Category<T>,
+        provider: Arc<T>,
+    ) -> Arc<T> {
+        let mut providers = self.providers.write().expect("bond registry lock poisoned");
+        let singleton = &mut providers.entry(category.key()).or_default().singleton;
+        if let Some(existing) = singleton
+            .as_ref()
+            .and_then(|value| value.downcast_ref::<Arc<T>>())
+        {
+            return existing.clone();
+        }
+        *singleton = Some(Box::new(Arc::clone(&provider)));
+        provider
+    }
+
     /// Install or replace one named provider and return the previous provider.
     pub fn bond_named<T: ?Sized + Send + Sync + 'static>(
         &self,

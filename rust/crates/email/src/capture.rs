@@ -2,7 +2,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use chrono::{SecondsFormat, Utc};
-use molecule_api::activity::{ACTIVITY, ActivityEvent, ActivityStatus, ActivityType};
+use molecule_api::activity::{ACTIVITY, ActivityEvent, ActivitySink, ActivityStatus, ActivityType};
 use molecule_api::bond::Registry;
 use molecule_api::email::{EmailTransport, Message, SendFuture, SendResult};
 use serde_json::json;
@@ -10,15 +10,32 @@ use uuid::Uuid;
 
 /// Intercept test mail or tee a real delivery into an explicitly configured sink.
 pub struct Capture {
-    registry: Arc<Registry>,
+    sink: Sink,
     delivery: Option<Arc<dyn EmailTransport>>,
     failed_capture_count: AtomicU64,
+}
+
+enum Sink {
+    Registry(Arc<Registry>),
+    Fixed(Arc<dyn ActivitySink>),
 }
 
 impl Capture {
     pub fn new(registry: Arc<Registry>, delivery: Option<Arc<dyn EmailTransport>>) -> Self {
         Self {
-            registry,
+            sink: Sink::Registry(registry),
+            delivery,
+            failed_capture_count: AtomicU64::default(),
+        }
+    }
+
+    /// Capture into an injected sink without requiring ownership of the application registry.
+    pub fn with_sink(
+        sink: Arc<dyn ActivitySink>,
+        delivery: Option<Arc<dyn EmailTransport>>,
+    ) -> Self {
+        Self {
+            sink: Sink::Fixed(sink),
             delivery,
             failed_capture_count: AtomicU64::default(),
         }
@@ -40,7 +57,11 @@ impl EmailTransport for Capture {
                 .iter()
                 .map(|address| address.as_str().to_owned())
                 .collect::<Vec<_>>();
-            let event = self.registry.get(ACTIVITY).map(|sink| {
+            let sink = match &self.sink {
+                Sink::Registry(registry) => registry.get(ACTIVITY),
+                Sink::Fixed(sink) => Some(Arc::clone(sink)),
+            };
+            let event = sink.map(|sink| {
                 let event = ActivityEvent {
                     id: id.clone(),
                     category: ActivityType::Email,
