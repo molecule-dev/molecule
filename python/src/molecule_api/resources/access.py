@@ -6,8 +6,30 @@ from dataclasses import dataclass
 from inspect import isawaitable
 from typing import Literal
 
+from molecule_api.permissions import Permissions
+from molecule_api.session import Session
+
 Action = Literal["read", "create", "moderate"]
 logger = logging.getLogger(__name__)
+
+
+async def can_manage(session: Session, permissions: Permissions, resource: str) -> bool:
+    """Check signed administrator claims and the application's permission bond."""
+    if session.has_admin_claim(f"{resource}:manage"):
+        return True
+    try:
+        return (
+            permissions.has_provider()
+            and await permissions.can(
+                f"user:{session.user_id}",
+                "manage",
+                resource,
+            )
+            is True
+        )
+    except Exception:  # noqa: BLE001 - provider failures cannot grant access
+        logger.debug("Resource management permissions check failed")
+        return False
 
 
 @dataclass(frozen=True)

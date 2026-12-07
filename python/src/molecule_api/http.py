@@ -2,6 +2,7 @@
 
 import re
 from datetime import datetime
+from typing import TypedDict
 
 from fastapi import Request
 from fastapi.encoders import jsonable_encoder
@@ -59,7 +60,17 @@ async def parse_resource_input[T: BaseModel](
         raise ApiError(400, validation_key, message) from error
 
 
-def resource_pagination(request: Request, *, default_limit: int = 20) -> dict[str, int]:
+class ResourcePage(TypedDict):
+    limit: int
+    offset: int
+
+
+def resource_pagination(
+    request: Request,
+    *,
+    default_limit: int = 20,
+    max_limit: int = 500,
+) -> ResourcePage:
     """Resolve bounded page coordinates used by the polymorphic resource routes."""
 
     def integer(name: str, fallback: int) -> int:
@@ -68,6 +79,6 @@ def resource_pagination(request: Request, *, default_limit: int = 20) -> dict[st
         return (int(digits[0][:22]) or fallback) if digits is not None else fallback
 
     return {
-        "limit": min(500, max(1, integer("limit", default_limit))),
+        "limit": min(max_limit, max(1, integer("limit", default_limit))),
         "offset": min(2**31 - 1, max(0, integer("offset", 0))),
     }

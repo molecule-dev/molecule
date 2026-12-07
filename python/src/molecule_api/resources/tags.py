@@ -1,6 +1,5 @@
 """Manage global tags and authorized parent associations."""
 
-import logging
 from datetime import UTC, datetime
 from uuid import uuid4
 
@@ -19,12 +18,10 @@ from molecule_api.resources.access import (
     OwnershipResolver,
     OwnershipResolvers,
     ResourceOwnership,
+    can_manage,
 )
 from molecule_api.session import Sessions, resource_id
 from molecule_api.slug import slugify, unique_slug_in_table
-
-logger = logging.getLogger(__name__)
-
 
 TagOwnership = ResourceOwnership
 TagOwnershipResolver = OwnershipResolver
@@ -195,22 +192,10 @@ class TagRoutes:
 
     async def _require_admin(self, request: Request) -> None:
         session = await self.sessions.authenticate(request)
-        if session.has_admin_claim("tag:manage"):
-            return
-        try:
-            if (
-                self.permissions.has_provider()
-                and await self.permissions.can(
-                    f"user:{session.user_id}", "manage", "tag"
-                )
-                is True
-            ):
-                return
-        except Exception:  # noqa: BLE001 - an unavailable permissions provider cannot grant access
-            logger.debug("Tag permissions check failed")
-        raise ApiError(
-            403, "tag.error.forbidden", "Admin access required to manage tags"
-        )
+        if not await can_manage(session, self.permissions, "tag"):
+            raise ApiError(
+                403, "tag.error.forbidden", "Admin access required to manage tags"
+            )
 
     async def _require_owner(
         self, request: Request, resource_type: str, identifier: str

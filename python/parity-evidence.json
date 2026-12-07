@@ -1463,6 +1463,39 @@
       }
     ]
   },
+  "@molecule/api-resource-activity-feed": {
+    "status": "partial",
+    "implementation": [
+      "python/src/molecule_api/resources/activity_feed.py",
+      "python/src/molecule_api/schemas/activity-feeds.sql",
+      "python/src/molecule_api/server.py"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_activity_feed.py",
+        "case": "authenticated activity logging, pagination and timeline filters, actor attribution, and per-user atomic seen positions on SQLite and PostgreSQL",
+        "mode": "local-live"
+      }
+    ]
+  },
+  "@molecule/api-resource-status-page": {
+    "status": "partial",
+    "implementation": [
+      "python/src/molecule_api/resources/status_page.py",
+      "python/src/molecule_api/schemas/services.sql",
+      "python/src/molecule_api/schemas/checks.sql",
+      "python/src/molecule_api/schemas/incidents.sql",
+      "python/src/molecule_api/schemas/uptimeWindows.sql",
+      "python/src/molecule_api/server.py"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_status_page.py",
+        "case": "all ten status routes, public uptime and current check summaries, signed admin claims and permission grants, incident lifecycle, cascading cleanup, and mutation analytics on SQLite and PostgreSQL",
+        "mode": "local-live"
+      }
+    ]
+  },
   "@molecule/api-streak": {
     "status": "partial",
     "implementation": [

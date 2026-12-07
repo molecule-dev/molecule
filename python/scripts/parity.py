@@ -11,6 +11,7 @@ PYTHON = ROOT / "python"
 STATUSES = ("unported", "partial", "verified")
 MODES = {"contract", "stub-server", "local-live", "vendor-live", "client-e2e"}
 RESOURCE_SCHEMAS = {
+    "activity-feed": ["activity-feeds"],
     "address": ["addresses"],
     "api-key": ["api_keys"],
     "article": ["articles"],
@@ -28,6 +29,7 @@ RESOURCE_SCHEMAS = {
     "project": ["projects"],
     "reaction": ["reactions"],
     "reputation": ["reputation_scores", "reputation_events", "badges"],
+    "status-page": ["services", "checks", "incidents", "uptimeWindows"],
     "streak": ["streaks"],
     "tag": ["tags"],
     "task": ["tasks"],

@@ -12,6 +12,7 @@ from fastapi.exceptions import RequestValidationError
 
 from molecule_api.ai_rag import RagBondsAware
 from molecule_api.ai_translation import TranslationBondsAware
+from molecule_api.analytics import Analytics
 from molecule_api.analytics_middleware import (
     AnalyticsMiddlewareOptions,
     RequestAnalyticsMiddleware,
@@ -42,6 +43,7 @@ from molecule_api.process_lifecycle import LifecycleCheck, ProcessLifecycle
 from molecule_api.rate_limit import RateLimitProvider
 from molecule_api.request_logging import RequestLoggingMiddleware, RequestLogOptions
 from molecule_api.resources.access import OwnershipResolvers, ResourceAccessPolicies
+from molecule_api.resources.activity_feed import ActivityFeed, ActivityFeedRoutes
 from molecule_api.resources.addresses import Addresses, AddressRoutes
 from molecule_api.resources.api_keys import ApiKeys
 from molecule_api.resources.article_search import ArticleSearch
@@ -65,6 +67,7 @@ from molecule_api.resources.payment_records import PaymentPlans, PaymentRecords
 from molecule_api.resources.projects import ProjectRoutes, Projects
 from molecule_api.resources.reactions import ReactionRoutes, Reactions
 from molecule_api.resources.reputation import Reputation, ReputationRoutes
+from molecule_api.resources.status_page import StatusPage, StatusPageRoutes
 from molecule_api.resources.streaks import StreakConfigRegistry, StreakRoutes, Streaks
 from molecule_api.resources.tags import TagOwnershipResolvers, TagRoutes, Tags
 from molecule_api.resources.tasks import TaskRoutes, Tasks
@@ -97,6 +100,8 @@ VERSION_HISTORY = "@molecule/api-resource-version-history"
 TRASH = "@molecule/api-trash"
 STREAK = "@molecule/api-streak"
 REPUTATION = "@molecule/api-reputation"
+ACTIVITY_FEED = "@molecule/api-resource-activity-feed"
+STATUS_PAGE = "@molecule/api-resource-status-page"
 PROJECT = "@molecule/api-resource-project"
 EVENT_TYPE = "@molecule/api-resource-event-type"
 NOTIFICATION = "@molecule/api-resource-notification"
@@ -119,6 +124,8 @@ SESSION_RESOURCES = {
     VERSION_HISTORY,
     TRASH,
     STREAK,
+    ACTIVITY_FEED,
+    STATUS_PAGE,
     PROJECT,
     EVENT_TYPE,
     NOTIFICATION,
@@ -205,6 +212,12 @@ def create_app(
         schemas.append("streaks.sql")
     if REPUTATION in selected:
         schemas.extend(("reputation_scores.sql", "reputation_events.sql", "badges.sql"))
+    if ACTIVITY_FEED in selected:
+        schemas.append("activity-feeds.sql")
+    if STATUS_PAGE in selected:
+        schemas.extend(
+            ("services.sql", "checks.sql", "incidents.sql", "uptimeWindows.sql")
+        )
     if PROJECT in selected:
         if USER not in selected:
             schemas.append("users.sql")
@@ -433,6 +446,21 @@ def create_app(
     if selected & SESSION_RESOURCES:
         sessions = Sessions(store, bonds.require("jwt", as_type=TokenProvider), auth)
         app.state.sessions = sessions
+        if ACTIVITY_FEED in selected:
+            activity_feed = ActivityFeed(store)
+            bonds.bond("activity-feed", activity_feed)
+            app.include_router(
+                ActivityFeedRoutes(activity_feed, sessions).router(), prefix="/api"
+            )
+        if STATUS_PAGE in selected:
+            status_page = StatusPage(store)
+            bonds.bond("status-page", status_page)
+            app.include_router(
+                StatusPageRoutes(
+                    status_page, sessions, Permissions(bonds), Analytics(bonds)
+                ).router(),
+                prefix="/api",
+            )
         if NOTIFICATION in selected:
             app.include_router(
                 NotificationRoutes(center.get_provider(), sessions).router(),
