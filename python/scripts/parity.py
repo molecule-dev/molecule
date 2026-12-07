@@ -30,6 +30,8 @@ RESOURCE_SCHEMAS = {
     "booking": ["bookings"],
     "property": ["properties"],
     "room-type": ["room-types"],
+    "course": ["courses"],
+    "grade": ["grades"],
     "journal-entry": ["journal_entries"],
     "message": ["messages"],
     "notification": ["notifications"],

@@ -2012,6 +2012,46 @@
       }
     ]
   },
+  "@molecule/api-resource-course": {
+    "status": "partial",
+    "implementation": [
+      "python/src/molecule_api/server.py",
+      "python/src/molecule_api/resources/courses.py",
+      "python/src/molecule_api/schemas/courses.sql"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_course_grades.py",
+        "case": "course, module, item, and enrollment services, opaque JSON payloads, cascade deletes, and role changes on SQLite and PostgreSQL",
+        "mode": "local-live"
+      },
+      {
+        "path": "python/tests/test_course_grades.py",
+        "case": "tenant filtering, idempotent concurrent enrollments, and active instructor, assistant, and student checks",
+        "mode": "contract"
+      }
+    ]
+  },
+  "@molecule/api-resource-grade": {
+    "status": "partial",
+    "implementation": [
+      "python/src/molecule_api/server.py",
+      "python/src/molecule_api/resources/grades.py",
+      "python/src/molecule_api/schemas/grades.sql"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_course_grades.py",
+        "case": "administrator-only mutations, student-scoped grades, custom scales, weighted course averages, GPA, and raw transcripts on SQLite and PostgreSQL",
+        "mode": "local-live"
+      },
+      {
+        "path": "python/tests/test_course_grades.py",
+        "case": "parallel grade submissions maintain unique assignments and enrollment ownership",
+        "mode": "contract"
+      }
+    ]
+  },
   "@molecule/api-quiz-grading": {
     "status": "verified",
     "implementation": ["python/src/molecule_api/quiz_grading.py"],

@@ -60,12 +60,14 @@ from molecule_api.resources.carts import CartRoutes, Carts
 from molecule_api.resources.comment_service import Comments
 from molecule_api.resources.comments import CommentRoutes
 from molecule_api.resources.conversations import ConversationRoutes, Conversations
+from molecule_api.resources.courses import Courses
 from molecule_api.resources.device_tokens import DeviceTokens
 from molecule_api.resources.devices import DeviceRoutes
 from molecule_api.resources.event_types import EventTypeRoutes, EventTypes
 from molecule_api.resources.feature_flags import FeatureFlagRoutes, UserFeatureFlags
 from molecule_api.resources.follows import FollowRoutes, Follows
 from molecule_api.resources.forum_threads import ForumRoutes, ForumThreads
+from molecule_api.resources.grades import GradeRoutes, Grades
 from molecule_api.resources.inventory import Inventory, InventoryRoutes
 from molecule_api.resources.invoices import InvoiceRoutes, Invoices
 from molecule_api.resources.journal_entries import JournalEntries, JournalRoutes
@@ -143,6 +145,8 @@ INVOICE = "@molecule/api-resource-invoice"
 PRODUCT = "@molecule/api-resource-product"
 PROPERTY = "@molecule/api-resource-property"
 ROOM_TYPE = "@molecule/api-resource-room-type"
+COURSE = "@molecule/api-resource-course"
+GRADE = "@molecule/api-resource-grade"
 CART = "@molecule/api-resource-cart"
 ORDER = "@molecule/api-resource-order"
 REVIEW = "@molecule/api-resource-review"
@@ -186,6 +190,7 @@ SESSION_RESOURCES = {
     PRODUCT,
     PROPERTY,
     ROOM_TYPE,
+    GRADE,
     CART,
     ORDER,
     REVIEW,
@@ -234,7 +239,7 @@ def create_app(
     unknown = (
         selected
         - SESSION_RESOURCES
-        - {DEVICE_TOKEN, API_KEY, PAYMENT, REALTIME_ROOMS, REPUTATION}
+        - {DEVICE_TOKEN, API_KEY, PAYMENT, REALTIME_ROOMS, REPUTATION, COURSE}
     )
     if unknown:
         raise ValueError(f"Unsupported Python resources: {', '.join(sorted(unknown))}")
@@ -317,6 +322,11 @@ def create_app(
         schemas.append("properties.sql")
     if ROOM_TYPE in selected:
         schemas.append("room-types.sql")
+    if COURSE in selected:
+        schemas.append("courses.sql")
+        bonds.bond("course", Courses(store))
+    if GRADE in selected:
+        schemas.append("grades.sql")
     if PRODUCT in selected:
         schemas.append("products.sql")
     if CART in selected:
@@ -792,6 +802,13 @@ def create_app(
             bonds.bond("room-type", room_types)
             app.include_router(
                 RoomTypeRoutes(room_types, sessions, Permissions(bonds)).router(),
+                prefix="/api",
+            )
+        if GRADE in selected:
+            grades = Grades(store)
+            bonds.bond("grade", grades)
+            app.include_router(
+                GradeRoutes(grades, sessions, Permissions(bonds)).router(),
                 prefix="/api",
             )
         if orders is not None:
