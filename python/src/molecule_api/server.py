@@ -27,7 +27,7 @@ from molecule_api.i18n import I18nProvider
 from molecule_api.logger import Logs
 from molecule_api.notification_center import NotificationCenter
 from molecule_api.oauth import OAuth
-from molecule_api.payments import Payments
+from molecule_api.payments import PaymentBondsAware, Payments
 from molecule_api.process_lifecycle import LifecycleCheck, ProcessLifecycle
 from molecule_api.rate_limit import RateLimitProvider
 from molecule_api.request_logging import RequestLoggingMiddleware, RequestLogOptions
@@ -137,6 +137,9 @@ def create_app(
                 "plans",
                 PaymentPlans(i18n=i18n if isinstance(i18n, I18nProvider) else None),
             )
+    for provider in Payments(bonds).get_providers().values():
+        if isinstance(provider, PaymentBondsAware):
+            provider.set_default_payment_bonds(bonds)
     if ARTICLE in selected:
         schemas.append("articles.sql")
     if BOOKMARK in selected:

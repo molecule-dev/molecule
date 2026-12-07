@@ -199,6 +199,13 @@ class Payments:
         }
 
 
+@runtime_checkable
+class PaymentBondsAware(Protocol):
+    """A provider that needs the application's payment records or secret source."""
+
+    def set_default_payment_bonds(self, bonds: BondRegistry) -> None: ...
+
+
 def is_active_status(status: str) -> bool:
     """Only active and trialing subscriptions grant entitlement."""
     return status in {"active", "trialing"}

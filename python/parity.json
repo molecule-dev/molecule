@@ -5297,7 +5297,24 @@
         "@molecule/api-proxy-agent",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_stripe_payments.py",
+          "case": "credential-safe Stripe form requests, account-bound checkout, quantity idempotency, verified subscription and price normalization, changes and cancellation from SQL records, billing portal, and saved-card operations",
+          "mode": "stub-server"
+        },
+        {
+          "path": "python/tests/test_stripe_payments.py",
+          "case": "ASGI raw-body signature enforcement, transaction identity, canceled status, and missing-key response",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/stripe_payments.py",
+        "python/src/molecule_api/bonds/stripe_webhooks.py",
+        "python/src/molecule_api/bonds/private_endpoint.py"
+      ]
     },
     "@molecule/api-payroll-tax-us": {
       "group": "utilities",
