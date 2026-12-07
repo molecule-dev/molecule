@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "case": "discord_live_application_accepts_configured_bot_and_public_key",
+  "mode": "vendor-live",
+  "result": "passed",
+  "verifiedAt": "2026-12-07T15:17:49Z",
+  "runtimeCommit": "d26be591b66849a169acde7d3df6008dc2283c11",
+  "sourceTree": "5c0c42efe9c0f40d9d1e748c38174fa617f84dfd",
+  "environment": "Codex Cloud",
+  "command": [
+    "cargo",
+    "test",
+    "--manifest-path",
+    "rust/Cargo.toml",
+    "--locked",
+    "-p",
+    "molecule-api-channels",
+    "_live_",
+    "--",
+    "--ignored",
+    "--test-threads=1"
+  ],
+  "scope": {
+    "operation": "Discord application read",
+    "checks": [
+      "bot credential accepted",
+      "configured interaction public key matched"
+    ]
+  },
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

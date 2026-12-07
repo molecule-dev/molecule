@@ -767,9 +767,17 @@
         "case": "discord_formats_bot_components_embeds_and_threads_for_rest",
         "mode": "stub-server",
         "path": "rust/crates/channels/tests/discord_contract.rs"
+      },
+      {
+        "case": "discord_live_application_accepts_configured_bot_and_public_key",
+        "mode": "vendor-live",
+        "path": "rust/crates/channels/tests/discord_contract.rs",
+        "receipt": "rust/evidence/discord-auth-live.json"
       }
     ],
-    "implementation": ["rust/crates/channels/src/discord.rs"],
+    "implementation": [
+      "rust/crates/channels/src/discord.rs"
+    ],
     "status": "partial"
   },
   "@molecule/api-channel-slack": {
@@ -783,9 +791,17 @@
         "case": "slack_formats_blocks_threads_and_attachments_at_chat_post_message",
         "mode": "stub-server",
         "path": "rust/crates/channels/tests/slack_contract.rs"
+      },
+      {
+        "case": "slack_live_auth_test_accepts_configured_bot_credential",
+        "mode": "vendor-live",
+        "path": "rust/crates/channels/tests/slack_contract.rs",
+        "receipt": "rust/evidence/slack-auth-live.json"
       }
     ],
-    "implementation": ["rust/crates/channels/src/slack.rs"],
+    "implementation": [
+      "rust/crates/channels/src/slack.rs"
+    ],
     "status": "partial"
   },
   "@molecule/api-channel-telegram": {
@@ -799,9 +815,17 @@
         "case": "telegram_formats_messages_buttons_topics_and_media_calls",
         "mode": "stub-server",
         "path": "rust/crates/channels/tests/telegram_contract.rs"
+      },
+      {
+        "case": "telegram_live_get_me_accepts_configured_bot_credential",
+        "mode": "vendor-live",
+        "path": "rust/crates/channels/tests/telegram_contract.rs",
+        "receipt": "rust/evidence/telegram-auth-live.json"
       }
     ],
-    "implementation": ["rust/crates/channels/src/telegram.rs"],
+    "implementation": [
+      "rust/crates/channels/src/telegram.rs"
+    ],
     "status": "partial"
   },
   "@molecule/api-database": {
@@ -2767,6 +2791,14 @@
         "runtimeCommit": "a7f3ab262459688b32066a6b95e900f10d85808d",
         "url": "https://github.com/molecule-dev/mlcl/blob/9c211e050ca91917326894cb7e57024993ce01bf/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
         "receipt": "rust/evidence/playwright-chromium-live.json"
+      },
+      {
+        "case": "Chromium changes the password in the account menu, keeps the active session, rejects the old password and signs in with the new one on both databases",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/47847863129/job/146728356539",
+        "runtimeCommit": "4d7d46bfbbfcd8043eb0cd0e7b532a4221a3ecc7",
+        "url": "https://github.com/molecule-dev/mlcl/blob/59fa77ecd93d9d0ae40820a1dbe5b0a9573871c2/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
+        "receipt": "rust/evidence/playwright-password-live.json"
       }
     ],
     "implementation": [
