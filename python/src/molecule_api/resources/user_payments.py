@@ -182,6 +182,7 @@ class UserPayments:
         request: Request,
         provider: PaymentProvider,
         plans: PlanService,
+        user_id: str,
     ) -> tuple[VerifiedSubscription | None, bool, str | None]:
         name = provider.provider_name
         verify_subscription = getattr(provider, "verify_subscription", None)
@@ -225,6 +226,13 @@ class UserPayments:
             raise self._error(
                 400, "user.payment.invalidPlan", f"Invalid plan for {name}.", name
             )
+        bound_verify = getattr(provider, "verify_receipt_for_user", None)
+        if callable(bound_verify):
+            return (
+                await bound_verify(user_id, receipt, plan["platformProductId"]),
+                False,
+                receipt,
+            )
         verify_receipt = getattr(provider, "verify_receipt", None) or getattr(
             provider, "verify_purchase", None
         )
@@ -259,18 +267,23 @@ class UserPayments:
         claimed = await records.find_by_transaction(name, transaction_id)
         if claimed and claimed["userId"] != user_id:
             raise self._claimed(name)
+        metadata_owner = _text(data.get("userId"))
+        if metadata_owner and metadata_owner != user_id:
+            raise self._error(
+                403,
+                "user.payment.subscriptionOwnershipMismatch",
+                "This subscription does not belong to your account.",
+                name,
+            )
+        verified_customer = _text(data.get("customerId"))
+        if verified_customer:
+            await self.store.lock_key(f"payment-customer:{name}:{verified_customer}")
+            known = await records.find_by_customer_data(
+                name, "customerId", verified_customer
+            )
+            if known and known["userId"] != user_id:
+                raise self._claimed(name)
         if subscription_flow:
-            metadata_owner = _text(data.get("userId"))
-            verified_customer = _text(data.get("customerId"))
-            if verified_customer:
-                await self.store.lock_key(
-                    f"payment-customer:{name}:{verified_customer}"
-                )
-                known = await records.find_by_customer_data(
-                    name, "customerId", verified_customer
-                )
-                if known and known["userId"] != user_id:
-                    raise self._claimed(name)
             previous = await records.find_by_user_id(user_id, name)
             stored_customer = _text(
                 _data(previous.get("data") if previous else None).get("customerId")
@@ -280,7 +293,7 @@ class UserPayments:
                 if stored_customer
                 else data.get("viaCheckoutSession") is True
             )
-            if (metadata_owner and metadata_owner != user_id) or not allowed:
+            if not allowed:
                 raise self._error(
                     403,
                     "user.payment.subscriptionOwnershipMismatch",
@@ -310,7 +323,7 @@ class UserPayments:
         selected = self._provider(provider)
         plans, records = self._services(provider)
         verified, subscription_flow, receipt = await self._confirm_payment(
-            request, selected, plans
+            request, selected, plans, user_id
         )
         failure = self._error(
             400,

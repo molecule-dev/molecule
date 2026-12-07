@@ -2866,6 +2866,14 @@
       {"path": "python/tests/test_stripe_payments.py", "case": "ASGI raw-body signature enforcement, transaction identity, canceled status, and missing-key response", "mode": "contract"}
     ]
   },
+  "@molecule/api-payments-revenuecat": {
+    "status": "partial",
+    "implementation": ["python/src/molecule_api/bonds/revenuecat_payments.py", "python/src/molecule_api/resources/user_payments.py"],
+    "checks": [
+      {"path": "python/tests/test_revenuecat_payments.py", "case": "RevenueCat customer-info wire format, entitlement and product lookup, numeric transaction ids, grace periods, nonrenewing access, sandbox and refund rejection, and account-bound User verification with both SQL providers", "mode": "stub-server"},
+      {"path": "python/tests/test_revenuecat_payments.py", "case": "raw-body HMAC with replay tolerance, shared Authorization, alias identity, cancellation versus refund, and sandbox webhook normalization", "mode": "contract"}
+    ]
+  },
   "@molecule/api-resource-payment": {
     "status": "partial",
     "implementation": ["python/src/molecule_api/resources/payment_records.py", "python/src/molecule_api/schemas/payments.sql", "python/src/molecule_api/resources/user_payments.py"],

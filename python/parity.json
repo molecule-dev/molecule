@@ -5282,7 +5282,23 @@
         "@molecule/api-payments",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_revenuecat_payments.py",
+          "case": "RevenueCat customer-info wire format, entitlement and product lookup, numeric transaction ids, grace periods, nonrenewing access, sandbox and refund rejection, and account-bound User verification with both SQL providers",
+          "mode": "stub-server"
+        },
+        {
+          "path": "python/tests/test_revenuecat_payments.py",
+          "case": "raw-body HMAC with replay tolerance, shared Authorization, alias identity, cancellation versus refund, and sandbox webhook normalization",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/revenuecat_payments.py",
+        "python/src/molecule_api/resources/user_payments.py"
+      ]
     },
     "@molecule/api-payments-stripe": {
       "group": "bonds",
