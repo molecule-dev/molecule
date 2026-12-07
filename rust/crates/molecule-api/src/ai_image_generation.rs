@@ -130,30 +130,53 @@ pub struct Capabilities {
     pub upscale: bool,
 }
 
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ImageError {
+    pub http: HttpError,
+    pub error_key: Option<String>,
+}
+
+impl From<HttpError> for ImageError {
+    fn from(http: HttpError) -> Self {
+        Self {
+            http,
+            error_key: None,
+        }
+    }
+}
+
+impl std::fmt::Display for ImageError {
+    fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        self.http.fmt(out)
+    }
+}
+
+impl std::error::Error for ImageError {}
+
 #[async_trait]
 pub trait ImageProvider: Send + Sync {
     fn name(&self) -> &'static str;
     fn capabilities(&self) -> Capabilities {
         Capabilities::default()
     }
-    async fn generate(&self, params: Generate<'_>) -> Result<GenerationResult, HttpError>;
+    async fn generate(&self, params: Generate<'_>) -> Result<GenerationResult, ImageError>;
 
     async fn generate_detailed(
         &self,
         _params: DetailedGenerate<'_>,
-    ) -> Result<GenerationResult, HttpError> {
-        Err(HttpError::InvalidRequest)
+    ) -> Result<GenerationResult, ImageError> {
+        Err(HttpError::InvalidRequest.into())
     }
 
-    async fn edit(&self, _params: Edit<'_>) -> Result<GenerationResult, HttpError> {
-        Err(HttpError::InvalidRequest)
+    async fn edit(&self, _params: Edit<'_>) -> Result<GenerationResult, ImageError> {
+        Err(HttpError::InvalidRequest.into())
     }
 
-    async fn transform(&self, _params: Transform<'_>) -> Result<GenerationResult, HttpError> {
-        Err(HttpError::InvalidRequest)
+    async fn transform(&self, _params: Transform<'_>) -> Result<GenerationResult, ImageError> {
+        Err(HttpError::InvalidRequest.into())
     }
 
-    async fn upscale(&self, _params: Upscale<'_>) -> Result<GenerationResult, HttpError> {
-        Err(HttpError::InvalidRequest)
+    async fn upscale(&self, _params: Upscale<'_>) -> Result<GenerationResult, ImageError> {
+        Err(HttpError::InvalidRequest.into())
     }
 }

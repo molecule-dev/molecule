@@ -4,8 +4,8 @@ use async_trait::async_trait;
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use http::{Method, header::AUTHORIZATION};
 use molecule_api::ai_image_generation::{
-    Capabilities, Edit, Generate, GeneratedImage, GenerationResult, ImageInput, ImageProvider,
-    ResponseFormat,
+    Capabilities, Edit, Generate, GeneratedImage, GenerationResult, ImageError, ImageInput,
+    ImageProvider, ResponseFormat,
 };
 use molecule_api::http::HttpError;
 use molecule_api::secrets::{Definition, Definitions, SecretValue};
@@ -219,7 +219,7 @@ impl ImageProvider for MiniMax {
         }
     }
 
-    async fn generate(&self, params: Generate<'_>) -> Result<GenerationResult, HttpError> {
+    async fn generate(&self, params: Generate<'_>) -> Result<GenerationResult, ImageError> {
         let request = self.options(
             params.prompt,
             params.model,
@@ -227,12 +227,14 @@ impl ImageProvider for MiniMax {
             params.size,
             params.response_format,
         )?;
-        self.generate_request("generations", request).await
+        self.generate_request("generations", request)
+            .await
+            .map_err(Into::into)
     }
 
-    async fn edit(&self, params: Edit<'_>) -> Result<GenerationResult, HttpError> {
+    async fn edit(&self, params: Edit<'_>) -> Result<GenerationResult, ImageError> {
         if params.mask.is_some() || params.images.len() >= MINIMAX_MAX_REFERENCES {
-            return Err(HttpError::InvalidRequest);
+            return Err(HttpError::InvalidRequest.into());
         }
         let mut request = self.options(
             params.prompt,
@@ -245,7 +247,9 @@ impl ImageProvider for MiniMax {
             .chain(params.images.iter().copied())
             .map(|input| reference_uri(input).map(|image_url| Reference { image_url }))
             .collect::<Result<_, _>>()?;
-        self.generate_request("edits", request).await
+        self.generate_request("edits", request)
+            .await
+            .map_err(Into::into)
     }
 }
 

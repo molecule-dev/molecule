@@ -7,8 +7,8 @@ use http::{
     header::{ACCEPT, AUTHORIZATION, CONTENT_TYPE, RETRY_AFTER},
 };
 use molecule_api::ai_image_generation::{
-    Capabilities, DetailedGenerate, Generate, GeneratedImage, GenerationResult, ImageProvider,
-    OutputFormat, Transform, Upscale,
+    Capabilities, DetailedGenerate, Generate, GeneratedImage, GenerationResult, ImageError,
+    ImageProvider, OutputFormat, Transform, Upscale,
 };
 use molecule_api::http::HttpError;
 use molecule_api::secrets::{Definition, Definitions, SecretValue};
@@ -212,7 +212,7 @@ impl ImageProvider for Stability {
         }
     }
 
-    async fn generate(&self, params: Generate<'_>) -> Result<GenerationResult, HttpError> {
+    async fn generate(&self, params: Generate<'_>) -> Result<GenerationResult, ImageError> {
         let mut dimensions = DetailedGenerate {
             prompt: params.prompt,
             model: params.model,
@@ -231,7 +231,7 @@ impl ImageProvider for Stability {
     async fn generate_detailed(
         &self,
         params: DetailedGenerate<'_>,
-    ) -> Result<GenerationResult, HttpError> {
+    ) -> Result<GenerationResult, ImageError> {
         let model = params.model.unwrap_or(&self.config.default_model);
         let family = match model {
             "ultra" => "ultra",
@@ -246,7 +246,7 @@ impl ImageProvider for Stability {
                 .guidance_scale
                 .is_some_and(|value| !value.is_finite())
         {
-            return Err(HttpError::InvalidRequest);
+            return Err(HttpError::InvalidRequest.into());
         }
         let mut images = Vec::new();
         for index in 0..count {
@@ -290,7 +290,7 @@ impl ImageProvider for Stability {
         })
     }
 
-    async fn transform(&self, params: Transform<'_>) -> Result<GenerationResult, HttpError> {
+    async fn transform(&self, params: Transform<'_>) -> Result<GenerationResult, ImageError> {
         let settings = params.generation;
         let model = settings.model.unwrap_or(&self.config.default_model);
         let format = settings.output_format.unwrap_or_default();
@@ -299,7 +299,7 @@ impl ImageProvider for Stability {
                 .strength
                 .is_some_and(|strength| !(0.0..=1.0).contains(&strength))
         {
-            return Err(HttpError::InvalidRequest);
+            return Err(HttpError::InvalidRequest.into());
         }
         let source = decode_image(params.image, MAX_IMAGE_BYTES)?;
         let mut images = Vec::new();
@@ -326,7 +326,7 @@ impl ImageProvider for Stability {
         })
     }
 
-    async fn upscale(&self, params: Upscale<'_>) -> Result<GenerationResult, HttpError> {
+    async fn upscale(&self, params: Upscale<'_>) -> Result<GenerationResult, ImageError> {
         let format = params.output_format.unwrap_or_default();
         let image = decode_image(params.image, MAX_IMAGE_BYTES)?;
         let mut input = FormInput {

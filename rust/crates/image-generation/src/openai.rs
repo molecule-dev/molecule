@@ -6,7 +6,8 @@ use http::{
     header::{AUTHORIZATION, RETRY_AFTER},
 };
 use molecule_api::ai_image_generation::{
-    Capabilities, Edit, Generate, GeneratedImage, GenerationResult, ImageProvider, ResponseFormat,
+    Capabilities, Edit, Generate, GeneratedImage, GenerationResult, ImageError, ImageProvider,
+    ResponseFormat,
 };
 use molecule_api::http::HttpError;
 use molecule_api::secrets::{Definition, Definitions, SecretValue};
@@ -208,9 +209,9 @@ impl ImageProvider for OpenAi {
         }
     }
 
-    async fn generate(&self, params: Generate<'_>) -> Result<GenerationResult, HttpError> {
+    async fn generate(&self, params: Generate<'_>) -> Result<GenerationResult, ImageError> {
         if params.prompt.trim().is_empty() || params.count == Some(0) {
-            return Err(HttpError::InvalidRequest);
+            return Err(HttpError::InvalidRequest.into());
         }
         let model = params.model.unwrap_or(&self.config.default_model);
         let gpt = model.starts_with("gpt-image");
@@ -233,11 +234,12 @@ impl ImageProvider for OpenAi {
             model,
         )
         .await
+        .map_err(Into::into)
     }
 
-    async fn edit(&self, params: Edit<'_>) -> Result<GenerationResult, HttpError> {
+    async fn edit(&self, params: Edit<'_>) -> Result<GenerationResult, ImageError> {
         if params.prompt.trim().is_empty() || params.count == Some(0) {
-            return Err(HttpError::InvalidRequest);
+            return Err(HttpError::InvalidRequest.into());
         }
         let model = params.model.unwrap_or(&self.config.default_model);
         let image = decode_image(params.image, MAX_FILE_BYTES)?;
@@ -258,6 +260,7 @@ impl ImageProvider for OpenAi {
             model,
         )
         .await
+        .map_err(Into::into)
     }
 }
 

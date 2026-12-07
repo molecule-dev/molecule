@@ -781,7 +781,17 @@
         "@molecule/api-ai-image-generation",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "hosted_image_generation_preserves_service_limits_keys_and_portable_fields",
+          "mode": "stub-server",
+          "path": "rust/crates/image-generation/tests/molecule_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/image-generation/src/molecule.rs"
+      ]
     },
     "@molecule/api-ai-image-generation-openai": {
       "group": "bonds",
@@ -818,7 +828,22 @@
         "@molecule/api-ai",
         "@molecule/api-ai-image-generation"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "generation_pipeline_normalizes_output_and_terminal_states",
+          "mode": "contract",
+          "path": "rust/crates/image-pipeline/tests/pipeline_contract.rs"
+        },
+        {
+          "case": "enhancement_prefers_named_chat_and_falls_back_on_stream_error",
+          "mode": "contract",
+          "path": "rust/crates/image-pipeline/tests/pipeline_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/image-pipeline/src/lib.rs"
+      ]
     },
     "@molecule/api-ai-image-generation-stability": {
       "group": "bonds",

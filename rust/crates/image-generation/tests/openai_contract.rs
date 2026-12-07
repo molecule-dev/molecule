@@ -8,6 +8,7 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::post;
 use axum::{Json, Router};
 use base64::{Engine as _, engine::general_purpose::STANDARD};
+use molecule_api::ai_image_generation::ImageError;
 use molecule_api::ai_image_generation::{
     Edit, Generate, IMAGE_GENERATION, ImageInput, ImageProvider, ResponseFormat,
 };
@@ -160,7 +161,10 @@ async fn openai_images_normalizes_model_options_retries_and_posts_multipart_edit
                 ..Generate::default()
             })
             .await,
-        Err(HttpError::InvalidRequest)
+        Err(ImageError {
+            http: HttpError::InvalidRequest,
+            ..
+        })
     ));
     let definitions = Definitions::default();
     OpenAi::register_secrets(&definitions);

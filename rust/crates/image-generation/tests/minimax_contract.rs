@@ -7,6 +7,7 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::post;
 use axum::{Json, Router};
 use base64::{Engine as _, engine::general_purpose::STANDARD};
+use molecule_api::ai_image_generation::ImageError;
 use molecule_api::ai_image_generation::{
     Edit, Generate, ImageInput, ImageProvider, ResponseFormat,
 };
@@ -116,7 +117,10 @@ async fn minimax_images_preserves_reference_order_filters_failures_and_never_ret
                 ..Generate::default()
             })
             .await,
-        Err(HttpError::Rejected(502))
+        Err(ImageError {
+            http: HttpError::Rejected(502),
+            ..
+        })
     ));
     assert!(matches!(
         provider
@@ -125,7 +129,10 @@ async fn minimax_images_preserves_reference_order_filters_failures_and_never_ret
                 ..Generate::default()
             })
             .await,
-        Err(HttpError::Rejected(429))
+        Err(ImageError {
+            http: HttpError::Rejected(429),
+            ..
+        })
     ));
     let input = ImageInput::Bytes(&[0xff, 0xd8, 0xff, 0]);
     let refs = [
@@ -149,7 +156,10 @@ async fn minimax_images_preserves_reference_order_filters_failures_and_never_ret
     );
     assert!(matches!(
         provider.edit(options(input, &refs, Some(input))).await,
-        Err(HttpError::InvalidRequest)
+        Err(ImageError {
+            http: HttpError::InvalidRequest,
+            ..
+        })
     ));
     assert!(matches!(
         provider
@@ -159,12 +169,18 @@ async fn minimax_images_preserves_reference_order_filters_failures_and_never_ret
                 None
             ))
             .await,
-        Err(HttpError::InvalidRequest)
+        Err(ImageError {
+            http: HttpError::InvalidRequest,
+            ..
+        })
     ));
     let too_many = [input; MINIMAX_MAX_REFERENCES];
     assert!(matches!(
         provider.edit(options(input, &too_many, None)).await,
-        Err(HttpError::InvalidRequest)
+        Err(ImageError {
+            http: HttpError::InvalidRequest,
+            ..
+        })
     ));
     assert!(matches!(
         provider
@@ -174,7 +190,10 @@ async fn minimax_images_preserves_reference_order_filters_failures_and_never_ret
                 ..Generate::default()
             })
             .await,
-        Err(HttpError::InvalidRequest)
+        Err(ImageError {
+            http: HttpError::InvalidRequest,
+            ..
+        })
     ));
     assert_eq!(calls.load(Ordering::SeqCst), 4);
     server.abort();

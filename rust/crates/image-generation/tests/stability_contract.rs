@@ -7,6 +7,7 @@ use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use axum::routing::post;
 use axum::{Json, Router};
+use molecule_api::ai_image_generation::ImageError;
 use molecule_api::ai_image_generation::{
     DetailedGenerate, ImageInput, ImageProvider, OutputFormat, Transform, Upscale,
 };
@@ -193,7 +194,10 @@ async fn stability_posts_model_specific_multipart_and_reads_json_and_binary_imag
                 }
             })
             .await,
-        Err(HttpError::InvalidRequest)
+        Err(ImageError {
+            http: HttpError::InvalidRequest,
+            ..
+        })
     ));
     assert_eq!(calls.sd3.load(Ordering::SeqCst), 2);
     assert_eq!(calls.core.load(Ordering::SeqCst), 2);
