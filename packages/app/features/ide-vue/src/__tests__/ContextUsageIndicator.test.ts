@@ -128,7 +128,11 @@ const flush = async (): Promise<void> => {
   await nextTick()
   const renderedAt = Date.now()
   if (vi.isFakeTimers()) await vi.advanceTimersByTimeAsync(1)
-  else while (Date.now() === renderedAt) await new Promise((resolve) => setTimeout(resolve, 1))
+  else {
+    // Let native focus events run in a later task even if the clock has already advanced.
+    await new Promise<void>((resolve) => setImmediate(resolve))
+    while (Date.now() <= renderedAt) await new Promise((resolve) => setTimeout(resolve, 1))
+  }
 }
 
 /**
