@@ -1037,6 +1037,12 @@
         "mode": "stub-server",
         "path": "go/bonds/moderation/openai/openai_test.go",
         "case": "TestOpenAIModerationProtocol"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/moderation/openai/openai_test.go",
+        "case": "TestOpenAIModerationCredentialLive",
+        "receipt": "go/evidence/vendor-live-openai-moderation-66fc881c78.json"
       }
     ]
   },
