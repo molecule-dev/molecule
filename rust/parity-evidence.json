@@ -4265,6 +4265,12 @@
         "case": "vapid_rejects_mismatched_keys_untrusted_origins_and_invalid_topics",
         "mode": "contract",
         "path": "rust/crates/web-push/tests/web_push_contract.rs"
+      },
+      {
+        "case": "configured_vapid_keys_sign_and_encrypt_to_isolated_receiver",
+        "mode": "credential-live",
+        "path": "rust/crates/web-push/tests/web_push_contract.rs",
+        "receipt": "rust/evidence/web-push-vapid-credentials-live.json"
       }
     ],
     "implementation": [
