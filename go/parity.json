@@ -4379,9 +4379,17 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/errortracking/conformance/tracking_test.go",
+          "case": "TestErrorTrackingCoreAndConsole"
+        }
+      ],
+      "implementation": [
+        "go/core/errortracking/tracking.go"
+      ]
     },
     "@molecule/api-error-tracking-console": {
       "group": "bonds",
@@ -4391,9 +4399,18 @@
         "@molecule/api-bond",
         "@molecule/api-error-tracking"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/errortracking/conformance/tracking_test.go",
+          "case": "TestErrorTrackingCoreAndConsole"
+        }
+      ],
+      "implementation": [
+        "go/bonds/errortracking/console/console.go",
+        "go/bonds/errortracking/internal/report/report.go"
+      ]
     },
     "@molecule/api-error-tracking-sentry": {
       "group": "bonds",
@@ -4404,9 +4421,18 @@
         "@molecule/api-error-tracking",
         "@molecule/api-secrets"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/errortracking/conformance/tracking_test.go",
+          "case": "TestSentryEnvelopeProtocol"
+        }
+      ],
+      "implementation": [
+        "go/bonds/errortracking/sentry/sentry.go",
+        "go/bonds/errortracking/internal/report/report.go"
+      ]
     },
     "@molecule/api-esign": {
       "group": "core",
