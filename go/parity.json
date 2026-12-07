@@ -8670,6 +8670,18 @@
           "path": "go/app/bookings_test.go",
           "case": "TestPostgreSQLBookingHTTP",
           "receipt": "go/evidence/local-live-bookings-b5ae6667b6.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/bookings_test.go",
+          "case": "TestSQLiteBookingHTTP",
+          "receipt": "go/evidence/local-live-grades-and-bookings-76b2a69a91.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/bookings_test.go",
+          "case": "TestPostgreSQLBookingHTTP",
+          "receipt": "go/evidence/local-live-grades-and-bookings-76b2a69a91.json"
         }
       ],
       "implementation": [
@@ -9029,9 +9041,16 @@
       "status": "partial",
       "evidence": [
         {
-          "mode": "contract",
+          "mode": "local-live",
           "path": "go/app/grades_test.go",
-          "case": "TestSQLiteGradeHTTP"
+          "case": "TestSQLiteGradeHTTP",
+          "receipt": "go/evidence/local-live-grades-and-bookings-76b2a69a91.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/grades_test.go",
+          "case": "TestPostgreSQLGradeHTTP",
+          "receipt": "go/evidence/local-live-grades-and-bookings-76b2a69a91.json"
         }
       ],
       "implementation": [
