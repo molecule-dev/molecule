@@ -1,10 +1,7 @@
 """Manage global tags and authorized parent associations."""
 
 import logging
-from collections.abc import Awaitable, Callable
-from dataclasses import dataclass
 from datetime import UTC, datetime
-from inspect import isawaitable
 from uuid import uuid4
 
 from fastapi import APIRouter, Request, Response
@@ -18,50 +15,20 @@ from molecule_api.http import (
     resource_pagination,
 )
 from molecule_api.permissions import Permissions
-from molecule_api.session import Session, Sessions, resource_id
+from molecule_api.resources.access import (
+    OwnershipResolver,
+    OwnershipResolvers,
+    ResourceOwnership,
+)
+from molecule_api.session import Sessions, resource_id
 from molecule_api.slug import slugify, unique_slug_in_table
 
 logger = logging.getLogger(__name__)
 
 
-@dataclass(frozen=True)
-class TagOwnership:
-    resource_type: str
-    resource_id: str
-    user_id: str
-
-
-type TagOwnershipResolver = Callable[[TagOwnership], bool | Awaitable[bool]]
-
-
-class TagOwnershipResolvers:
-    """Resolve write authorization separately for each parent resource."""
-
-    def __init__(self) -> None:
-        self._resolvers: dict[str, TagOwnershipResolver] = {}
-
-    def register(self, resource_type: str, resolver: TagOwnershipResolver) -> None:
-        self._resolvers[resource_type] = resolver
-
-    def get(self, resource_type: str) -> TagOwnershipResolver | None:
-        return self._resolvers.get(resource_type)
-
-    def unregister(self, resource_type: str) -> bool:
-        return self._resolvers.pop(resource_type, None) is not None
-
-    def clear(self) -> None:
-        self._resolvers.clear()
-
-    async def allows(self, context: TagOwnership) -> bool:
-        resolver = self.get(context.resource_type)
-        if resolver is None:
-            return False
-        try:
-            result = resolver(context)
-            return (await result if isawaitable(result) else result) is True
-        except Exception:  # noqa: BLE001 - application resolver failures deny association writes
-            logger.warning("Tag ownership resolver failed")
-            return False
+TagOwnership = ResourceOwnership
+TagOwnershipResolver = OwnershipResolver
+TagOwnershipResolvers = OwnershipResolvers
 
 
 class TagFields(BaseModel):
@@ -186,20 +153,6 @@ class Tags:
         )
 
 
-def _is_admin(session: Session) -> bool:
-    claims = session.claims
-    roles, permissions = claims.get("roles"), claims.get("permissions")
-    return (
-        claims.get("isAdmin") is True
-        or claims.get("role") == "admin"
-        or (isinstance(roles, list) and "admin" in roles)
-        or (
-            isinstance(permissions, list)
-            and ("admin" in permissions or "tag:manage" in permissions)
-        )
-    )
-
-
 class TagRoutes:
     def __init__(
         self,
@@ -242,7 +195,7 @@ class TagRoutes:
 
     async def _require_admin(self, request: Request) -> None:
         session = await self.sessions.authenticate(request)
-        if _is_admin(session):
+        if session.has_admin_claim("tag:manage"):
             return
         try:
             if (

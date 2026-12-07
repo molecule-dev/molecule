@@ -1,11 +1,13 @@
 """Application-scoped parent access policies for polymorphic resources."""
 
+import logging
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from inspect import isawaitable
 from typing import Literal
 
 Action = Literal["read", "create", "moderate"]
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -57,3 +59,43 @@ class ResourceAccessPolicies:
             return not self._checks
         allowed = check(access)
         return bool(await allowed if isawaitable(allowed) else allowed)
+
+
+@dataclass(frozen=True)
+class ResourceOwnership:
+    resource_type: str
+    resource_id: str
+    user_id: str
+
+
+type OwnershipResolver = Callable[[ResourceOwnership], bool | Awaitable[bool]]
+
+
+class OwnershipResolvers:
+    """Resolve ownership separately for each parent resource type."""
+
+    def __init__(self) -> None:
+        self._resolvers: dict[str, OwnershipResolver] = {}
+
+    def register(self, resource_type: str, resolver: OwnershipResolver) -> None:
+        self._resolvers[resource_type] = resolver
+
+    def get(self, resource_type: str) -> OwnershipResolver | None:
+        return self._resolvers.get(resource_type)
+
+    def unregister(self, resource_type: str) -> bool:
+        return self._resolvers.pop(resource_type, None) is not None
+
+    def clear(self) -> None:
+        self._resolvers.clear()
+
+    async def allows(self, context: ResourceOwnership) -> bool:
+        resolver = self.get(context.resource_type)
+        if resolver is None:
+            return False
+        try:
+            result = resolver(context)
+            return (await result if isawaitable(result) else result) is True
+        except Exception:  # noqa: BLE001 - resolver failures cannot grant access
+            logger.warning("Resource ownership resolver failed")
+            return False

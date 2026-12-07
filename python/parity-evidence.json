@@ -1463,6 +1463,27 @@
       }
     ]
   },
+  "@molecule/api-resource-version-history": {
+    "status": "partial",
+    "implementation": [
+      "python/src/molecule_api/resources/version_history.py",
+      "python/src/molecule_api/resources/access.py",
+      "python/src/molecule_api/schemas/versions.sql",
+      "python/src/molecule_api/server.py"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_version_history.py",
+        "case": "scalar and structured snapshot diffs checked against the original TypeScript implementation",
+        "mode": "contract"
+      },
+      {
+        "path": "python/tests/test_version_history.py",
+        "case": "append-only snapshots, concurrent version numbers, authorized list, count, diff and restore, and opt-in administration on SQLite and PostgreSQL",
+        "mode": "local-live"
+      }
+    ]
+  },
   "@molecule/api-resource-tag": {
     "status": "partial",
     "implementation": [

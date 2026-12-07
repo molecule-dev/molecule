@@ -41,7 +41,7 @@ from molecule_api.permissions import Permissions
 from molecule_api.process_lifecycle import LifecycleCheck, ProcessLifecycle
 from molecule_api.rate_limit import RateLimitProvider
 from molecule_api.request_logging import RequestLoggingMiddleware, RequestLogOptions
-from molecule_api.resources.access import ResourceAccessPolicies
+from molecule_api.resources.access import OwnershipResolvers, ResourceAccessPolicies
 from molecule_api.resources.addresses import Addresses, AddressRoutes
 from molecule_api.resources.api_keys import ApiKeys
 from molecule_api.resources.article_search import ArticleSearch
@@ -69,6 +69,7 @@ from molecule_api.resources.tasks import TaskRoutes, Tasks
 from molecule_api.resources.templates import TemplateRoutes, Templates
 from molecule_api.resources.two_factor import UserTwoFactor
 from molecule_api.resources.users import UserRoutes
+from molecule_api.resources.version_history import VersionRoutes, Versions
 from molecule_api.search import Search
 from molecule_api.security import PasswordProvider, TokenProvider
 from molecule_api.session import DEFAULT_AUTH_OPTIONS, AuthOptions, Sessions
@@ -89,6 +90,7 @@ ADDRESS = "@molecule/api-resource-address"
 TASK = "@molecule/api-resource-task"
 TAG = "@molecule/api-resource-tag"
 TEMPLATE = "@molecule/api-resource-template"
+VERSION_HISTORY = "@molecule/api-resource-version-history"
 PROJECT = "@molecule/api-resource-project"
 EVENT_TYPE = "@molecule/api-resource-event-type"
 NOTIFICATION = "@molecule/api-resource-notification"
@@ -108,6 +110,7 @@ SESSION_RESOURCES = {
     TASK,
     TAG,
     TEMPLATE,
+    VERSION_HISTORY,
     PROJECT,
     EVENT_TYPE,
     NOTIFICATION,
@@ -184,6 +187,8 @@ def create_app(
         schemas.append("tags.sql")
     if TEMPLATE in selected:
         schemas.append("resource-templates.sql")
+    if VERSION_HISTORY in selected:
+        schemas.append("versions.sql")
     if PROJECT in selected:
         if USER not in selected:
             schemas.append("users.sql")
@@ -512,6 +517,18 @@ def create_app(
             bonds.bond("template", templates)
             app.include_router(
                 TemplateRoutes(templates, sessions).router(), prefix="/api"
+            )
+        if VERSION_HISTORY in selected:
+            if not bonds.is_bonded("version-history-ownership"):
+                bonds.bond("version-history-ownership", OwnershipResolvers())
+            version_owners = bonds.require(
+                "version-history-ownership", as_type=OwnershipResolvers
+            )
+            versions = Versions(store)
+            bonds.bond("version-history", versions)
+            app.include_router(
+                VersionRoutes(versions, sessions, version_owners).router(),
+                prefix="/api",
             )
         if PROJECT in selected:
             projects = Projects(store)

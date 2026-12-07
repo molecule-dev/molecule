@@ -31,6 +31,7 @@ RESOURCE_SCHEMAS = {
     "task": ["tasks"],
     "template": ["resource-templates"],
     "user": ["users", "usersSecrets"],
+    "version-history": ["versions"],
 }
 
 

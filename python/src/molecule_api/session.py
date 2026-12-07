@@ -51,6 +51,20 @@ class Session:
         default_factory=dict, repr=False, compare=False
     )
 
+    def has_admin_claim(self, permission: str) -> bool:
+        """Check general and resource-specific grants from verified claims."""
+        claims = self.claims
+        roles, permissions = claims.get("roles"), claims.get("permissions")
+        return (
+            claims.get("isAdmin") is True
+            or claims.get("role") == "admin"
+            or (isinstance(roles, list) and "admin" in roles)
+            or (
+                isinstance(permissions, list)
+                and ("admin" in permissions or permission in permissions)
+            )
+        )
+
 
 def unauthorized() -> ApiError:
     """Return the standard authentication error."""
