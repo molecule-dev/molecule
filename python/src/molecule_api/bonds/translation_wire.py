@@ -3,15 +3,18 @@
 import asyncio
 import os
 import re
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Awaitable, Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Literal
 from xml.sax.saxutils import escape
 
 from molecule_api.bonds.json_http import JsonHttpClient, VendorError
 from molecule_api.bonds.molecule_service import validate_services_url
+from molecule_api.config import parse_config_json
+from molecule_api.http_client import HttpError, HttpRequestOptions, HttpResponse
 
 type ProtectionStyle = Literal["deepl", "google", "amazon", "llm"]
+type TranslationFetch = Callable[[str, HttpRequestOptions], Awaitable[HttpResponse]]
 
 _TAGS = {
     "deepl": ("<x>", "</x>"),
@@ -162,6 +165,7 @@ class TranslationHttp:
         retry_after_cap_seconds: int = 30,
         rate_limit_body_matchers: Mapping[int, re.Pattern[bytes]] | None = None,
         honor_retry_after: bool = True,
+        fetch: TranslationFetch | None = None,
     ) -> None:
         self._vendor = vendor
         self._key_var = key_var
@@ -174,15 +178,65 @@ class TranslationHttp:
         self._retry_after_cap = retry_after_cap_seconds
         self._rate_limit_body_matchers = rate_limit_body_matchers or {}
         self._honor_retry_after = honor_retry_after
+        self._fetch = fetch
+        self._timeout_ms = timeout_ms
         try:
+            self._base_url = (
+                validate_services_url(base_url)
+                if self._key or require_key
+                else base_url
+            ).rstrip("/")
             self._http = JsonHttpClient(
-                validate_services_url(base_url),
+                self._base_url,
                 timeout=timeout_ms / 1000,
                 rate_limit_body_matchers=self._rate_limit_body_matchers,
             )
         except ValueError:
             raise ValueError(
                 f"{vendor} translation requires an HTTPS or private HTTP endpoint."
+            ) from None
+
+    async def _fetch_json(
+        self,
+        fetch: TranslationFetch,
+        method: Literal["GET", "POST"],
+        path: str,
+        body: object,
+        query: Mapping[str, str],
+        headers: dict[str, str],
+    ) -> object:
+        options: HttpRequestOptions = {
+            "method": method,
+            "headers": headers,
+            "params": query,
+            "timeout": self._timeout_ms,
+            "redirect": "error",
+            "responseType": "text",
+        }
+        if body is not None:
+            options["headers"] = {"Content-Type": "application/json", **headers}
+            options["body"] = body
+        try:
+            async with asyncio.timeout(self._timeout_ms / 1000):
+                response = await fetch(f"{self._base_url}/{path.lstrip('/')}", options)
+        except HttpError as error:
+            status = error.response["status"] if error.response is not None else None
+            raise VendorError(
+                "UPSTREAM_ERROR",
+                "Vendor request failed.",
+                status,
+                retryable=error.code != "INVALID_JSON",
+            ) from None
+        except Exception:  # noqa: BLE001 - a custom transport can raise its own network errors
+            raise VendorError("UPSTREAM_ERROR", "Vendor request failed.") from None
+        if not 200 <= (status := response["status"]) < 300:
+            raise VendorError("UPSTREAM_ERROR", "Vendor request failed.", status)
+        data = response["data"]
+        try:
+            return parse_config_json(data) if isinstance(data, str) else data
+        except (ValueError, RecursionError):
+            raise VendorError(
+                "UPSTREAM_ERROR", "Vendor returned invalid JSON.", retryable=False
             ) from None
 
     async def request(
@@ -197,16 +251,19 @@ class TranslationHttp:
             raise TranslationRequestError(
                 f"Set {self._key_var} to use {self._vendor} translation."
             )
+        headers = {self._header: self._prefix + self._key} if self._key else {}
         for attempt in range(self._retries + 1):
             try:
+                if self._fetch is not None:
+                    return await self._fetch_json(
+                        self._fetch, method, path, body, query or {}, headers
+                    )
                 _, result = await self._http.request(
                     method,
                     path,
                     query=query or {},
                     body=body,
-                    headers={self._header: self._prefix + self._key}
-                    if self._key
-                    else {},
+                    headers=headers,
                 )
                 return result
             except VendorError as error:
@@ -214,8 +271,10 @@ class TranslationHttp:
                     error.status in self._rate_limit_body_matchers
                     and error.code == "RATE_LIMITED"
                 )
-                if attempt == self._retries or (
-                    error.status not in self._retry_statuses and not rate_limited
+                if (
+                    not error.retryable
+                    or attempt == self._retries
+                    or (error.status not in self._retry_statuses and not rate_limited)
                 ):
                     status = (
                         f" (HTTP {error.status})" if error.status is not None else ""

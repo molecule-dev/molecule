@@ -1807,17 +1807,19 @@
       "dependencies": [
         "@molecule/api-ai-translation"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_ai_translation.py",
-          "case": "authenticated MADLAD sidecar discovery, script mapping, ordered batching and decoding controls, selective marker retries, and per-piece fallback with intact original placeholders",
+          "case": "Pinned TypeScript sidecar request and result equivalence for language discovery and aliases, optional bearer authentication, native and injected HTTP, batching and decoding, transient retry and refusal, all marker forms and split-piece fallback",
           "mode": "stub-server"
         }
       ],
       "implementation": [
         "python/src/molecule_api/bonds/madlad_translation.py",
-        "python/src/molecule_api/bonds/translation_wire.py"
+        "python/src/molecule_api/bonds/translation_languages.py",
+        "python/src/molecule_api/bonds/translation_wire.py",
+        "python/src/molecule_api/bonds/json_http.py"
       ]
     },
     "@molecule/api-ai-translation-molecule": {

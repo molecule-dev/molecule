@@ -26,12 +26,14 @@ class VendorError(Exception):
         *,
         retry_after_seconds: int | None = None,
         vendor_code: str | None = None,
+        retryable: bool = True,
     ):
         super().__init__(message)
         self.code = code
         self.status = status
         self.retry_after_seconds = retry_after_seconds
         self.vendor_code = vendor_code
+        self.retryable = retryable
 
 
 def _retry_after(
@@ -244,7 +246,7 @@ class JsonHttpClient:
             return status, json.loads(content) if content or method == "GET" else None
         except (UnicodeError, ValueError):
             raise VendorError(
-                "UPSTREAM_ERROR", "Vendor returned invalid JSON."
+                "UPSTREAM_ERROR", "Vendor returned invalid JSON.", retryable=False
             ) from None
 
     def _vendor_error_code(self, body: bytes) -> str | None:

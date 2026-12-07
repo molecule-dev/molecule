@@ -90,20 +90,31 @@ LANGUAGE_NAMES = {
 
 _CASE_INSENSITIVE_NAMES = {
     **{tag.lower(): name for tag, name in LANGUAGE_NAMES.items()},
+    "en-au": "Australian English",
+    "en-ca": "Canadian English",
+    "en-gb": "British English",
+    "en-us": "American English",
+    "es-419": "Latin American Spanish",
+    "es-es": "European Spanish",
+    "es-mx": "Mexican Spanish",
+    "in": "Indonesian",
+    "iw": "Hebrew",
+    "ji": "Yiddish",
     "pt-pt": "European Portuguese",
+    "tl": "Filipino",
     "zh-hans": "Simplified Chinese",
     "zh-hant": "Traditional Chinese",
 }
 
 
-def language_name(code: str) -> str:
+def language_name(code: str, *, fallback: str | None = None) -> str:
     if name := _CASE_INSENSITIVE_NAMES.get(code.lower()):
         return name
     try:
         locale = Locale.parse(code, sep="-", resolve_likely_subtags=False)
-        return locale.get_display_name("en") or code
+        return locale.get_display_name("en") or (fallback or code)
     except (UnknownLocaleError, ValueError):
-        return code
+        return fallback or code
 
 
 def language_catalog() -> list[SupportedLanguage]:

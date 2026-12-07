@@ -6,8 +6,6 @@ import re
 from collections.abc import Mapping
 from collections.abc import Set as AbstractSet
 
-from babel import Locale, UnknownLocaleError
-
 from molecule_api.ai_translation import (
     LanguageType,
     SupportedLanguage,
@@ -16,7 +14,9 @@ from molecule_api.ai_translation import (
     TranslationResult,
     TranslationUsage,
 )
+from molecule_api.bonds.translation_languages import language_name
 from molecule_api.bonds.translation_wire import (
+    TranslationFetch,
     TranslationHttp,
     TranslationRequestError,
     batches,
@@ -59,15 +59,6 @@ def to_madlad_language(code: str, known: AbstractSet[str]) -> str:
     return _ALIASES.get(base, base)
 
 
-def _language_name(code: str, locale: Locale) -> str:
-    if "_" in code or "-" in code:
-        try:
-            return Locale.parse(code.replace("-", "_")).get_display_name(locale) or code
-        except (ValueError, UnknownLocaleError):
-            return code
-    return locale.languages.get(code, code)
-
-
 def _mask(pieces: list[str], template: str) -> str:
     result = [pieces[0]]
     for index, piece in enumerate(pieces[1:]):
@@ -88,7 +79,9 @@ def _with_spaces(original: str, translated: str) -> str:
 class MadladTranslation:
     name = "madlad"
     secret_definitions = (
-        SecretDefinition("MADLAD_API_KEY", "Optional MADLAD sidecar Bearer token."),
+        SecretDefinition(
+            "MADLAD_API_KEY", "Optional MADLAD sidecar Bearer token.", required=False
+        ),
     )
 
     def __init__(
@@ -100,6 +93,7 @@ class MadladTranslation:
         beam_size: int = 1,
         max_length: int = 256,
         timeout_ms: float = 10 * 60 * 1000,
+        fetch: TranslationFetch | None = None,
     ) -> None:
         self._http = TranslationHttp(
             "MADLAD",
@@ -111,9 +105,11 @@ class MadladTranslation:
             header="Authorization",
             prefix="Bearer ",
             retries=3,
-            retry_statuses=frozenset({None, 429, 502, 503, 504}),
+            retry_statuses=frozenset({None, 502, 503, 504}),
             timeout_ms=timeout_ms,
             require_key=False,
+            honor_retry_after=False,
+            fetch=fetch,
         )
         self._batch_size = max(1, batch_size)
         self._beam_size = beam_size
@@ -221,9 +217,11 @@ class MadladTranslation:
     async def get_supported_languages(
         self, type: LanguageType | None = None
     ) -> list[SupportedLanguage]:
-        locale = Locale.parse("en")
         return [
-            {"language": code, "name": _language_name(code, locale)}
+            {
+                "language": code,
+                "name": language_name(code.replace("_", "-"), fallback=code),
+            }
             for code in await self._language_codes()
         ]
 

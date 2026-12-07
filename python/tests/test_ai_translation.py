@@ -24,6 +24,7 @@ from molecule_api.bonds.madlad_translation import (
 )
 from molecule_api.bonds.molecule_service import MoleculeServiceError
 from molecule_api.bonds.molecule_translation import MoleculeTranslation
+from molecule_api.bonds.native_http import FetchHttp
 from molecule_api.bonds.sqlite import SQLitePool
 from molecule_api.bonds.translation_wire import TranslationRequestError, protect_text
 from molecule_api.default_bonds import NoopAnalytics
@@ -94,7 +95,9 @@ def translation_receiver():
             url = urlsplit(self.path)
             if url.path == "/languages":
                 assert self.headers.get("Authorization") == f"Bearer {key}"
-                result = {"languages": ["et", "zh_Hant", "no"]}
+                result = {
+                    "languages": ["et", "zh_Hant", "no", "ms_Arab", "apc", "en_US"]
+                }
             elif url.path.removeprefix("/gateway").startswith("/v2/"):
                 assert self.headers.get("Authorization") == f"DeepL-Auth-Key {key}"
                 result = (
@@ -194,6 +197,23 @@ def translation_receiver():
                 )
             elif path == "/translate":
                 assert self.headers.get("Authorization") == f"Bearer {key}"
+                if (
+                    payload["texts"] == ["sidecar busy"]
+                    and calls.count((path, payload)) == 1
+                ):
+                    self.respond(503, {"error": key}, **{"Retry-After": "0"})
+                    return
+                if payload["texts"] == ["sidecar refused"]:
+                    self.send_response(429)
+                    self.end_headers()
+                    self.wfile.write(b"Sidecar refused")
+                    return
+                if payload["texts"] == ["invalid sidecar response"]:
+                    self.send_response(200)
+                    self.send_header("Content-Type", "application/json")
+                    self.end_headers()
+                    self.wfile.write(b"not JSON")
+                    return
                 values = []
                 for value in payload["texts"]:
                     if value == "retry [0] now" or value in (
@@ -835,6 +855,107 @@ async def test_madlad_language_cache_and_progressive_placeholder_recovery(
         "characterCount": sum(map(len, original)),
         "characterLimit": float("inf"),
     }
+
+
+async def test_madlad_matches_the_pinned_typescript_provider(translation_receiver):
+    node, oracle = (
+        shutil.which("node"),
+        os.getenv("MOLECULE_TEST_MADLAD_TRANSLATION_JS_DIR"),
+    )
+    if node is None or not oracle:
+        pytest.skip("The pinned MADLAD translation adapter is unavailable")
+    origin, key, calls = translation_receiver
+    package = Path(oracle) / "node_modules/@molecule/api-ai-translation-madlad"
+    fixtures = [
+        {"text": [], "targetLang": "et"},
+        {
+            "text": [
+                "stable {{word}} now",
+                "retry {{word}} now",
+                "repair {{word}} now",
+            ],
+            "targetLang": "zh-TW",
+            "sourceLang": "en",
+            "protect": ["{{word}}"],
+            "formality": "less",
+        },
+        {"text": "sidecar busy", "targetLang": "nb"},
+        {"text": "valid 🙂", "targetLang": "ms_Arab"},
+        {"text": "unsupported target", "targetLang": "xx"},
+        {"text": "sidecar refused", "targetLang": "et"},
+        {"text": "invalid sidecar response", "targetLang": "et"},
+    ]
+    result = await asyncio.to_thread(
+        subprocess.run,
+        [
+            node,
+            "--input-type=module",
+            "-e",
+            """
+import { readFileSync } from 'node:fs';
+const { baseUrl, apiKey, fixtures } = JSON.parse(readFileSync(0, 'utf8'));
+const { createProvider } = await import(`${process.argv[1]}/dist/index.js`);
+const provider = createProvider({ baseUrl, apiKey, batchSize: 2, beamSize: 2, maxLength: 128 });
+const results = [];
+for (const params of fixtures) {
+  try { results.push(await provider.translate(params)); }
+  catch (error) { results.push(error.status ?? error.code); }
+}
+const usage = await provider.getUsage();
+console.log(JSON.stringify({ results, languages: await provider.getSupportedLanguages('target'), count: usage.characterCount }));
+""",
+            package.as_uri(),
+        ],
+        input=json.dumps({"baseUrl": origin, "apiKey": key, "fixtures": fixtures}),
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=15,
+    )
+    expected = json.loads(result.stdout)
+    expected_calls = calls.copy()
+    for fetch in (None, FetchHttp().request):
+        calls.clear()
+        service = MadladTranslation(
+            base_url=origin,
+            api_key=key,
+            batch_size=2,
+            beam_size=2,
+            max_length=128,
+            fetch=fetch,
+        )
+        actual = [await service.translate(item) for item in fixtures[:-3]]
+        with pytest.raises(UnsupportedTranslationLanguage) as unsupported:
+            await service.translate(fixtures[-3])
+        with pytest.raises(TranslationRequestError) as refused:
+            await service.translate(fixtures[-2])
+        with pytest.raises(TranslationRequestError) as invalid:
+            await service.translate(fixtures[-1])
+        assert refused.value.status == 429 and key not in str(refused.value)
+        assert [
+            *actual,
+            unsupported.value.code,
+            refused.value.status,
+            invalid.value.status,
+        ] == expected["results"]
+        assert await service.get_supported_languages("target") == expected["languages"]
+        assert await service.get_usage() == {
+            "characterCount": expected["count"],
+            "characterLimit": float("inf"),
+        }
+        assert calls == expected_calls
+
+
+async def test_madlad_supports_unauthenticated_compose_service():
+    async def fetch(url, options):
+        assert url == "http://madlad:8765/languages"
+        assert options["method"] == "GET" and not options["headers"]
+        return {"status": 200, "data": {"languages": ["et"]}}
+
+    service = MadladTranslation(base_url="http://madlad:8765", api_key="", fetch=fetch)
+    assert await service.get_supported_languages() == [
+        {"language": "et", "name": "Estonian"}
+    ]
 
 
 async def test_live_madlad_sidecar():

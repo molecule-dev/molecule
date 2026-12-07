@@ -5461,9 +5461,9 @@
     "checks": [{"path": "python/tests/test_ai_translation.py", "case": "Pinned hosted translation wire and result equivalence for bearer authentication, exact payload allowlist, protected phrases, all 80 language picker entries, metering, refusal metadata, missing keys and request deadlines", "mode": "stub-server"}]
   },
   "@molecule/api-ai-translation-madlad": {
-    "status": "partial",
-    "implementation": ["python/src/molecule_api/bonds/madlad_translation.py", "python/src/molecule_api/bonds/translation_wire.py"],
-    "checks": [{"path": "python/tests/test_ai_translation.py", "case": "authenticated MADLAD sidecar discovery, script mapping, ordered batching and decoding controls, selective marker retries, and per-piece fallback with intact original placeholders", "mode": "stub-server"}]
+    "status": "verified",
+    "implementation": ["python/src/molecule_api/bonds/madlad_translation.py", "python/src/molecule_api/bonds/translation_languages.py", "python/src/molecule_api/bonds/translation_wire.py", "python/src/molecule_api/bonds/json_http.py"],
+    "checks": [{"path": "python/tests/test_ai_translation.py", "case": "Pinned TypeScript sidecar request and result equivalence for language discovery and aliases, optional bearer authentication, native and injected HTTP, batching and decoding, transient retry and refusal, all marker forms and split-piece fallback", "mode": "stub-server"}]
   },
   "@molecule/api-ai": {
     "status": "verified",
