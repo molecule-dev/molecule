@@ -11,7 +11,7 @@ import {
 } from '../ledger.js'
 import { createPaymentsCaptureProvider, paymentProvider, provider } from '../provider.js'
 import type { PaymentsCaptureOptions, PaymentsCaptureProvider } from '../types.js'
-import { DEFAULT_CAPTURE_WEBHOOK_SECRET } from '../webhook.js'
+import { DEFAULT_CAPTURE_WEBHOOK_SECRET, signCaptureWebhookPayload } from '../webhook.js'
 
 const START = Date.UTC(2026, 0, 15, 12, 0, 0)
 const DAY = 24 * 60 * 60 * 1000
@@ -432,6 +432,44 @@ describe('webhooks: build → handleWebhookEvent round trip', () => {
       type: 'customer.subscription.updated',
       eventId: 'evt_capture_000001',
     })
+  })
+
+  it('EXPLOIT BLOCKED: in production the development secret verifies nothing', async () => {
+    // The development secret is public in this package's source, so anyone can sign with it.
+    const savedNodeEnv = process.env.NODE_ENV
+    process.env.NODE_ENV = 'production'
+    try {
+      const standIn = make()
+      const subId = await subscribe(standIn)
+      const forged = standIn.buildWebhookRequest({
+        type: 'customer.subscription.updated',
+        subscriptionId: subId,
+      })
+      await expect(
+        make().handleWebhookEvent!({ rawBody: forged.rawBody, headers: forged.headers }),
+      ).rejects.toThrow('PAYMENTS_CAPTURE_WEBHOOK_SECRET')
+
+      // With a secret of the app's own, the same request is refused…
+      process.env.PAYMENTS_CAPTURE_WEBHOOK_SECRET = 'whsec_of_the_app'
+      const app = make()
+      await expect(
+        app.handleWebhookEvent!({ rawBody: forged.rawBody, headers: forged.headers }),
+      ).resolves.toBeNull()
+      // …and one signed with the app's secret is accepted.
+      const signature = signCaptureWebhookPayload(
+        forged.rawBody,
+        'whsec_of_the_app',
+        Math.floor(clock / 1000),
+      )
+      const event = await app.handleWebhookEvent!({
+        rawBody: forged.rawBody,
+        headers: { 'stripe-signature': signature },
+      })
+      expect(event?.type).toBe('renewed')
+    } finally {
+      if (savedNodeEnv === undefined) delete process.env.NODE_ENV
+      else process.env.NODE_ENV = savedNodeEnv
+    }
   })
 
   it('maps a deletion after refund to "canceled"', async () => {

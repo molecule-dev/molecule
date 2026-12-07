@@ -1818,6 +1818,98 @@ describe('AnthropicAIProvider — non-streaming response (stream: false)', () =>
 })
 
 // ---------------------------------------------------------------------------
+// System-role message folding — Anthropic's API takes the system prompt in the
+// top-level `system` field only, never as an inline message, so a
+// `role: 'system'` ChatMessage must be folded into that field instead of
+// being dropped.
+// ---------------------------------------------------------------------------
+describe('chat() — system-role message folding', () => {
+  beforeEach(() => {
+    vi.stubGlobal('fetch', mockFetch)
+    vi.clearAllMocks()
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  const provider = createProvider({ apiKey: 'k', baseUrl: 'https://test.api' })
+
+  /** Mocks a non-streaming JSON Response for the Anthropic Messages API. */
+  function jsonResponse(body: Record<string, unknown>): Record<string, unknown> {
+    return {
+      ok: true,
+      status: 200,
+      headers: new Headers(),
+      json: vi.fn().mockResolvedValue(body),
+    }
+  }
+
+  /** Drains one non-streaming call and returns the JSON request body. */
+  async function sentBody(params: {
+    messages: Array<{ role: string; content: unknown }>
+    system?: string
+  }): Promise<Record<string, unknown>> {
+    mockFetch.mockResolvedValue(
+      jsonResponse({ content: [{ type: 'text', text: 'ok' }], usage: {} }),
+    )
+    await collectEvents(provider.chat({ ...params, stream: false }))
+    return JSON.parse((mockFetch.mock.calls[0] as [string, RequestInit])[1].body as string)
+  }
+
+  it('folds a system-role message into the system field when no system parameter is given', async () => {
+    const body = await sentBody({
+      messages: [
+        { role: 'system', content: 'Answer with one word.' },
+        { role: 'user', content: 'hello' },
+      ],
+    })
+    expect(body.system).toBe('Answer with one word.')
+    expect(body.messages).toEqual([{ role: 'user', content: 'hello' }])
+  })
+
+  it('puts the system parameter first and the system-role message text after it', async () => {
+    const body = await sentBody({
+      system: 'Be brief.',
+      messages: [
+        { role: 'user', content: 'pick a color' },
+        { role: 'system', content: 'Answer only in French.' },
+        { role: 'user', content: 'hello' },
+      ],
+    })
+    expect(body.system).toBe('Be brief.\n\nAnswer only in French.')
+    expect(body.messages).toEqual([
+      { role: 'user', content: 'pick a color' },
+      { role: 'user', content: 'hello' },
+    ])
+  })
+
+  it('folds the text parts of a system-role message carrying content blocks (non-text blocks skipped)', async () => {
+    const body = await sentBody({
+      messages: [
+        {
+          role: 'system',
+          content: [
+            { type: 'text', text: 'Rules apply.' },
+            { type: 'document', mediaType: 'application/pdf', data: 'x' },
+            { type: 'text', text: 'Be honest.' },
+          ],
+        },
+        { role: 'user', content: 'hello' },
+      ],
+    })
+    expect(body.system).toBe('Rules apply.\n\nBe honest.')
+    expect(body.messages).toEqual([{ role: 'user', content: 'hello' }])
+  })
+
+  it('sends no system field when neither a system parameter nor a system-role message is given', async () => {
+    const body = await sentBody({ messages: [{ role: 'user', content: 'hello' }] })
+    expect(body).not.toHaveProperty('system')
+    expect(body.messages).toEqual([{ role: 'user', content: 'hello' }])
+  })
+})
+
+// ---------------------------------------------------------------------------
 // Per-call correlation — a reply is nameable to the request that asked for it
 // ---------------------------------------------------------------------------
 // 2026-10-16 (x0 `xr-molecule-flash-m87`): a conversation was handed a complete

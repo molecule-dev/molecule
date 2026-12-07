@@ -11,10 +11,18 @@
  *
  * @param text - The CSV text to parse.
  * @param delimiter - Field delimiter character. Defaults to `','`.
+ * @param maxRows - The most data rows to read, the header not counted. A longer
+ *   text is refused as soon as one row more has been read, so the rows it would
+ *   add are never held. Unbounded when omitted.
  * @returns Array of parsed row objects keyed by header names.
+ * @throws {Error} When the text has more than `maxRows` data rows.
  */
-export const parseCSV = (text: string, delimiter = ','): Record<string, string>[] => {
-  const rows = parseRows(text, delimiter)
+export const parseCSV = (
+  text: string,
+  delimiter = ',',
+  maxRows = Number.POSITIVE_INFINITY,
+): Record<string, string>[] => {
+  const rows = parseRows(text, delimiter, maxRows)
   if (rows.length === 0) return []
 
   const headers = rows[0]
@@ -37,14 +45,28 @@ export const parseCSV = (text: string, delimiter = ','): Record<string, string>[
  *
  * @param text - The CSV text to parse.
  * @param delimiter - Field delimiter character.
- * @returns 2D array of string values.
+ * @param maxRows - The most data rows to read. Unbounded when infinite.
+ * @returns 2D array of string values, the header row first.
+ * @throws {Error} When a row past `maxRows` is reached.
  */
-const parseRows = (text: string, delimiter: string): string[][] => {
+const parseRows = (text: string, delimiter: string, maxRows: number): string[][] => {
   const rows: string[][] = []
   let currentRow: string[] = []
   let currentField = ''
   let inQuotes = false
   let i = 0
+
+  /** Keeps a row that holds anything, and refuses the text one row past the limit. */
+  const push = (row: string[]): void => {
+    if (!row.some((f) => f !== '')) return
+    rows.push(row)
+    if (rows.length > maxRows + 1) {
+      throw new Error(
+        `This CSV has more than ${maxRows} rows, and was not read past that. ` +
+          'Pass a larger maxImportRows to the provider to import it.',
+      )
+    }
+  }
 
   while (i < text.length) {
     const char = text[i]
@@ -84,9 +106,7 @@ const parseRows = (text: string, delimiter: string): string[][] => {
       }
       currentRow.push(currentField)
       currentField = ''
-      if (currentRow.some((f) => f !== '')) {
-        rows.push(currentRow)
-      }
+      push(currentRow)
       currentRow = []
       i++
       continue
@@ -95,9 +115,7 @@ const parseRows = (text: string, delimiter: string): string[][] => {
     if (char === '\n') {
       currentRow.push(currentField)
       currentField = ''
-      if (currentRow.some((f) => f !== '')) {
-        rows.push(currentRow)
-      }
+      push(currentRow)
       currentRow = []
       i++
       continue
@@ -109,9 +127,7 @@ const parseRows = (text: string, delimiter: string): string[][] => {
 
   // Final field/row
   currentRow.push(currentField)
-  if (currentRow.some((f) => f !== '')) {
-    rows.push(currentRow)
-  }
+  push(currentRow)
 
   return rows
 }

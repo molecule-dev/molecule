@@ -1,7 +1,11 @@
 /**
  * Moonshot (Kimi) implementation of AIProvider.
  *
- * Uses the Moonshot API (OpenAI-compatible) for streaming chat completions with tool use.
+ * Two request paths: `/v1/chat/completions` (the OpenAI-compatible transport,
+ * used for every request without server tools and on any custom base URL) and
+ * `/v1/responses` (see `responses.ts`) — taken ONLY when a request carries
+ * server tools such as web search on an official Moonshot host
+ * (`api.moonshot.ai` / `api.moonshot.cn`).
  *
  * @module
  */
@@ -17,6 +21,7 @@ import type {
   ChatParams,
   ContentBlock,
   ProviderResponseMeta,
+  ServerTool,
 } from '@molecule/api-ai'
 import { getLogger } from '@molecule/api-bond'
 import { t } from '@molecule/api-i18n'
@@ -28,7 +33,60 @@ const logger = getLogger()
 // (not through the package barrel).
 import './secrets.js'
 
+import {
+  buildResponsesBody,
+  parseResponsesNonStreaming,
+  parseResponsesStream,
+} from './responses.js'
 import type { MoonshotConfig } from './types.js'
+
+/** The URL's normalized hostname, without a port or a trailing DNS root dot. */
+function normalizedHostname(baseUrl: string): string | undefined {
+  try {
+    return new URL(baseUrl).hostname.replace(/\.$/, '')
+  } catch (_error) {
+    return undefined
+  }
+}
+
+/**
+ * Moonshot's official API hosts — the only ones that serve the Responses API
+ * and its server-side `web_search` tool. `api.moonshot.ai` is the
+ * international host the bond defaults to; `api.moonshot.cn` is the China
+ * host the vendor's CN platform documents for the same Responses shape
+ * (https://platform.kimi.com/docs/api/responses).
+ */
+const MOONSHOT_API_HOSTS = new Set(['api.moonshot.ai', 'api.moonshot.cn'])
+
+/** Whether a base URL addresses one of Moonshot's own API hosts. */
+function isOfficialMoonshotHost(baseUrl: string): boolean {
+  return MOONSHOT_API_HOSTS.has(normalizedHostname(baseUrl) ?? '')
+}
+
+/**
+ * Decide whether THIS request takes the Responses transport
+ * (`{baseUrl}/v1/responses`) instead of chat completions.
+ *
+ * The rule, in full: the Responses path is taken ONLY when the request
+ * carries at least one server tool (`params.serverTools`) AND the base URL
+ * is one of Moonshot's official hosts (`api.moonshot.ai` / `api.moonshot.cn`)
+ * — server-side web search is a Moonshot-host capability and the Responses
+ * API is where it is served (see `responses.ts`). Every other request — no
+ * server tools, or a custom base URL (a re-host like DeepInfra, a proxy, a
+ * gateway) — takes the existing chat-completions path unchanged. On a custom
+ * host that arrived WITH server tools, the caller drops the server tools and
+ * logs one `logger.warn` (the same rule the OpenAI bond applies on custom
+ * hosts), because chat completions has no server tool support a re-host
+ * honors: forwarding the markers would either 400 the request or silently
+ * no-op it.
+ *
+ * @param baseUrl - The configured base URL.
+ * @param serverTools - The request's server tools, when any.
+ * @returns Whether the request goes to `/v1/responses`.
+ */
+function useResponsesPath(baseUrl: string, serverTools: ServerTool[] | undefined): boolean {
+  return Boolean(serverTools?.length) && isOfficialMoonshotHost(baseUrl)
+}
 
 /**
  * The call as the wire saw it, so a reply can be checked against the request
@@ -49,6 +107,17 @@ interface MoonshotStreamState {
 }
 
 /**
+ * A tool call being accumulated from streaming deltas. `started` guards the
+ * one-shot `tool_use_start` emission once the id + name are first known.
+ */
+interface PendingToolCall {
+  id: string
+  name: string
+  args: string
+  started: boolean
+}
+
+/**
  * Map thinking budget tokens to reasoning_effort level (only 'low' or 'high' supported).
  *
  * @param budgetTokens - Requested thinking budget in tokens.
@@ -60,24 +129,33 @@ function budgetToEffort(budgetTokens: number): string {
 
 /**
  * Wait before replaying a rejected request without leaving a timer or abort
- * listener behind. Caller cancellation rejects immediately, so no later POST
- * can escape after the caller has abandoned the conversation.
+ * listener behind, resolving early when the signal aborts. WHICH abort ended
+ * the wait is decided by the caller of this helper: the CALLER's own
+ * cancellation is rethrown there, while this bond's own timeout is a deadline
+ * that falls through to the sanitized error event — a raw TimeoutError must
+ * never escape the generator.
  */
 async function waitForRetry(delayMs: number, signal: AbortSignal): Promise<void> {
-  if (signal.aborted) throw signal.reason
-  await new Promise<void>((resolve, reject) => {
-    const onAbort = (): void => {
-      clearTimeout(timer)
-      signal.removeEventListener('abort', onAbort)
-      reject(signal.reason)
-    }
+  // A signal that aborted BEFORE this wait began never fires another `abort`
+  // event — the DOM dispatches it once — so check up front instead of arming
+  // a timer the abort can no longer cut short.
+  if (signal.aborted) return
+  await new Promise<void>((resolve) => {
     const timer = setTimeout(() => {
+      // The window elapsed normally: drop the abort listener. `{ once: true }`
+      // only removes it when abort FIRES, so a caller signal that outlives the
+      // request (one controller reused across turns — the shape `params.signal`
+      // invites) would otherwise accumulate a dead listener per rate-limited
+      // retry, all of them firing on the signal's eventual abort.
       signal.removeEventListener('abort', onAbort)
       resolve()
     }, delayMs)
+    const onAbort = (): void => {
+      clearTimeout(timer)
+      signal.removeEventListener('abort', onAbort)
+      resolve()
+    }
     signal.addEventListener('abort', onAbort, { once: true })
-    // Cover cancellation between the first check and listener registration.
-    if (signal.aborted) onAbort()
   })
 }
 
@@ -179,9 +257,311 @@ class MoonshotAIProvider implements AIProvider {
     const model = this.modelMap[canonicalModel] ?? canonicalModel
     const maxTokens = params.maxTokens ?? this.maxTokens
 
+    // The Responses transport is taken ONLY for a request that carries server
+    // tools on an official Moonshot host (see `useResponsesPath`); every other
+    // request keeps the chat-completions request below unchanged. On a custom
+    // host the server tools cannot be served (chat completions has no server
+    // tool support a re-host honors — the legacy `$web_search` built-in is
+    // deprecated and not recommended by the vendor), so they are dropped with
+    // one warning rather than forwarded into a body the host would 400 on.
+    const responses = useResponsesPath(this.baseUrl, params.serverTools)
+    if (!responses && params.serverTools?.length) {
+      logger.warn(
+        'Moonshot server tools are only served on Moonshot official API hosts; dropping them for this request',
+        { baseUrl: this.baseUrl, dropped: params.serverTools.map((st) => st.name) },
+      )
+    }
+
+    const body = responses
+      ? buildResponsesBody(params, model, maxTokens, params.stream !== false)
+      : this.buildChatCompletionsBody(params, canonicalModel, model, maxTokens)
+
+    // Per-call correlation (see ChatParams.requestId): a header rather than the
+    // body's `user`, which is the stable per-account abuse-attribution value.
+    const path = responses ? '/v1/responses' : this.completionsPath
+    const requestId = params.requestId ?? randomUUID()
+    const call: MoonshotCallContext = {
+      meta: { requestId, endpoint: `${this.baseUrl}${path}` },
+      endUserId: params.endUserId,
+    }
+
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${this.apiKey}`,
+      'X-Mol-Request-Id': requestId,
+    }
+
+    // Kimi with reasoning enabled (especially on large multimodal/vision
+    // prompts) regularly takes longer than 5 minutes to finish a streaming
+    // response. 5 min was too aggressive — bumped to 15 min to accommodate
+    // long-context + reasoning workloads. Caller can override via
+    // params.signal if a tighter budget is needed.
+    const DEFAULT_TIMEOUT_MS = 15 * 60 * 1000
+    const signal = params.signal ?? AbortSignal.timeout(DEFAULT_TIMEOUT_MS)
+
+    // Retry the SAME serialized request with capped, jittered exponential
+    // backoff for rate limits (429) and overloaded (503) responses.
+    const serializedBody = JSON.stringify(body)
+    let response: Response | null = null
+    let rejectedBody: string | undefined
+    for (
+      let attempt = 0;
+      this.rateLimitRetries === 'until-aborted' || attempt <= this.rateLimitRetries;
+      attempt++
+    ) {
+      // Only the CALLER's abort ends the loop here; this bond's own timeout is
+      // a deadline answered by the fetch failure path below (a raw TimeoutError
+      // must never escape the generator).
+      if (params.signal?.aborted) throw params.signal.reason
+      rejectedBody = undefined
+      try {
+        response = await fetch(`${this.baseUrl}${path}`, {
+          method: 'POST',
+          headers,
+          body: serializedBody,
+          signal,
+        })
+      } catch (error) {
+        // The CALLER's own abort is theirs to see — the same exception the
+        // mid-stream path deliberately keeps. Everything else reaching here is
+        // a transport failure BEFORE any response arrived: DNS, TLS, a
+        // connection reset, or this bond's own 15-minute default timeout
+        // firing while awaiting the headers (the identical provider-owned
+        // timeout the mid-stream path answers with a sanitized event). A raw
+        // `TypeError: fetch failed` / `TimeoutError` escaping this generator
+        // carries no `errorKey`, so the caller's error classification never
+        // fires for that whole phase — answer with the sanitized event every
+        // other failure of this method yields.
+        if (params.signal?.aborted) throw error
+        logger.error('Moonshot request failed before a response arrived', { error })
+        yield {
+          type: 'error',
+          message: 'AI service error. Please try again.',
+          errorKey: 'ai.error.apiError',
+        }
+        return
+      }
+
+      if (response.status === 429 || response.status === 503) {
+        // Read the body once: an unread body pins its connection, and only the
+        // body says whether a 429 is a rate limit or an exhausted balance.
+        try {
+          rejectedBody = await response.text()
+        } catch (error) {
+          // Caller cancellation still ends the request; any other read failure only
+          // loses the reason, so the body counts as read and the retry policy goes on.
+          if (params.signal?.aborted) throw params.signal.reason
+          logger.debug('Moonshot rejected response body could not be read', { error })
+          rejectedBody = ''
+        }
+        const upstreamError = parseUpstreamError(rejectedBody)
+        // An exhausted balance does not recover by waiting: a bounded retry
+        // budget fails at once, while 'until-aborted' keeps the same request
+        // pending so a long-running caller resumes when the account is recharged.
+        const quotaExhausted = upstreamError?.type === QUOTA_EXHAUSTED_TYPE
+        const willRetry =
+          this.rateLimitRetries === 'until-aborted' ||
+          (!quotaExhausted && attempt < this.rateLimitRetries)
+        // Retry-After is equally-valid as delta-seconds or an HTTP-date;
+        // parseInt on the date form yields NaN, degrading the backoff to a
+        // ~0ms retry against an already rate-limiting API. Guard it.
+        const retryAfter = response.headers.get('retry-after')
+        const parsedRetryAfterSeconds = retryAfter ? parseInt(retryAfter, 10) : NaN
+        const hasRetryAfter =
+          Number.isFinite(parsedRetryAfterSeconds) && parsedRetryAfterSeconds >= 0
+        // Additive jitter (<500ms): concurrent callers rejected together must
+        // not sleep identical delays and re-arrive as the same burst.
+        const delayMs = willRetry
+          ? (hasRetryAfter
+              ? Math.min(parsedRetryAfterSeconds * 1000, 60_000)
+              : Math.min(1000 * 2 ** attempt, 30_000)) + Math.floor(Math.random() * 500)
+          : 0
+        try {
+          this.onRateLimit?.({
+            provider: this.name,
+            model,
+            status: response.status,
+            attempt: attempt + 1,
+            willRetry,
+            retryInMs: delayMs,
+            ...(hasRetryAfter ? { retryAfterSeconds: parsedRetryAfterSeconds } : {}),
+            ...(upstreamError ? { upstreamError } : {}),
+          })
+        } catch (error) {
+          // Host-app telemetry; its failure must never break the request.
+          logger.warn('onRateLimit callback threw', { error })
+        }
+        if (willRetry) {
+          logger.warn(
+            quotaExhausted
+              ? 'Moonshot account balance exhausted, retrying until recharged'
+              : 'Moonshot API rate limited, retrying',
+            {
+              status: response.status,
+              attempt: attempt + 1,
+              delayMs,
+              ...(upstreamError ? { upstreamError } : {}),
+            },
+          )
+          await waitForRetry(delayMs, signal)
+          // The CALLER's own abort ends the retry and stays the caller's to
+          // see, exactly as it is in this method's other two phases (the
+          // pre-response catch rethrows it, and so does the mid-stream path).
+          // Fall through to the error path below instead and a CANCELLED
+          // request is answered with the DISCARDED response's message. Only
+          // the caller's signal is rethrown: this bond's own timeout is a
+          // deadline, not a cancellation, and keeps answering with the error
+          // event.
+          if (params.signal?.aborted) throw params.signal.reason
+          if (signal.aborted) break
+          continue
+        }
+      }
+      break
+    }
+
+    if (!response!.ok) {
+      // A 429/503 body was already read by the retry loop; a body reads only
+      // once, so the error path reuses that text instead of asking the response
+      // again (a second read throws "Body is unusable").
+      let errorBody = rejectedBody ?? ''
+      if (rejectedBody === undefined) {
+        try {
+          errorBody = await response!.text()
+        } catch (error) {
+          // Caller cancellation still ends the request; any other read failure
+          // only loses the detail — the status is already known, and an
+          // unreadable error body must never escape this generator as a raw
+          // `TypeError: terminated` that reads as a crash, not an API answer.
+          if (params.signal?.aborted) throw params.signal.reason
+          logger.warn('Moonshot API error body could not be read', {
+            status: response!.status,
+            error,
+          })
+        }
+      }
+      let detail = `HTTP ${response!.status}`
+      try {
+        const parsed = JSON.parse(errorBody) as { error?: { message?: string } }
+        if (parsed.error?.message) detail = parsed.error.message
+      } catch (_error) {
+        // Error body is not JSON — use raw text as detail if short enough
+        if (errorBody.length > 0 && errorBody.length < 200) detail = errorBody
+      }
+      logger.error('Moonshot API error', { status: response!.status, detail, errorBody })
+      const clientMessage =
+        response!.status === 429 && parseUpstreamError(errorBody)?.type === QUOTA_EXHAUSTED_TYPE
+          ? 'AI service is unavailable right now. Please try again later.'
+          : response!.status === 429
+            ? 'AI rate limit exceeded. Please try again shortly.'
+            : response!.status === 401
+              ? 'AI service configuration error.'
+              : response!.status === 400 &&
+                  /prompt is too long|too many tokens|token.*limit|context.*length/i.test(detail)
+                ? "Conversation too long for the model's context window. Use /compact to free space, or start a new conversation."
+                : response!.status === 400
+                  ? 'AI request was invalid — check the model and request parameters.'
+                  : response!.status === 503
+                    ? 'AI service is temporarily overloaded. Please try again in a moment.'
+                    : 'AI service error. Please try again.'
+      yield { type: 'error', message: clientMessage, errorKey: 'ai.error.apiError' }
+      return
+    }
+
+    if (params.stream === false) {
+      // A 2xx body that is not JSON (a proxy/WAF interstitial, a captive
+      // portal) must yield the error event like every other failure — a raw
+      // SyntaxError thrown out of this generator carries no errorKey and
+      // surfaces as a crash, not an API error the caller can classify.
+      let data: Record<string, unknown>
+      try {
+        data = (await response!.json()) as Record<string, unknown>
+      } catch (error) {
+        logger.error('Moonshot API returned a non-JSON success body', {
+          status: response!.status,
+          error,
+        })
+        yield {
+          type: 'error',
+          message: 'AI service error. Please try again.',
+          errorKey: 'ai.error.apiError',
+        }
+        return
+      }
+      // `countSearches: true` — the Responses path is only taken for requests
+      // carrying server tools, so this response's `web_search_call` items are
+      // always meterable here (see responses.ts for the billing basis).
+      yield* responses
+        ? parseResponsesNonStreaming(data, model, true)
+        : this.parseNonStreamingResponse(data)
+      return
+    }
+
+    // Whatever the transport exposes about this call — the handle a vendor
+    // investigation needs.
+    const traceId =
+      response!.headers.get('x-request-id') ??
+      response!.headers.get('request-id') ??
+      response!.headers.get('x-ds-trace-id') ??
+      undefined
+    if (traceId) call.meta.traceId = traceId
+
+    // Streaming: parse SSE events. A body that dies MID-STREAM (a connection
+    // reset, a proxy cut, the transport's own timeout firing) rejects
+    // `reader.read()` and the raw TypeError/DOMException would escape this
+    // generator — no `errorKey`, so i18n and the caller's error classification
+    // never fire, and the consumer sees a crash where every other failure of
+    // this method yields the sanitized error event. The CALLER's own abort is
+    // the one exception: it is the caller's act, and rethrowing its reason is
+    // what every abort-aware consumer expects.
+    try {
+      yield* responses
+        ? parseResponsesStream(response!, model, {
+            meta: call.meta,
+            endUserId: params.endUserId,
+            countSearches: true,
+          })
+        : this.parseStreamingResponse(response!, call)
+    } catch (error) {
+      if (params.signal?.aborted) throw error
+      logger.error('Moonshot stream body died mid-response', { error })
+      yield {
+        type: 'error',
+        message: 'AI service error. Please try again.',
+        errorKey: 'ai.error.apiError',
+      }
+    }
+  }
+
+  /**
+   * Build the request body for `POST {baseUrl}{completionsPath}` — the
+   * OpenAI-compatible chat-completions transport, unchanged for requests
+   * without server tools.
+   *
+   * Server tools never ride this body: a request carrying them takes the
+   * Responses transport on an official Moonshot host (`useResponsesPath`), and
+   * on a custom host `chat()` drops them with a warning — chat completions has
+   * no server-tool support a re-host honors (the legacy `$web_search` built-in
+   * is deprecated and not recommended by the vendor).
+   *
+   * @param params - The caller's chat parameters.
+   * @param canonicalModel - The catalog model id (family gates below use it).
+   * @param model - The resolved upstream model id (after `modelMap`).
+   * @param maxTokens - The resolved output-token limit.
+   * @returns The JSON request body.
+   */
+  private buildChatCompletionsBody(
+    params: ChatParams,
+    canonicalModel: string,
+    model: string,
+    maxTokens: number,
+  ): Record<string, unknown> {
     const messages = this.formatMessages(params.messages, params.system)
 
     const body: Record<string, unknown> = {
+      // BYO / provider-native tunables (top_k, top_p, …). Spread FIRST so the
+      // structural fields below always win and cannot be broken.
+      ...(params.extraBody ?? {}),
       // Abuse attribution (see ChatParams.endUserId): OpenAI-compatible APIs
       // scope enforcement by `user`, so an abusive tenant can be actioned
       // individually instead of the org key that serves everyone. The value is
@@ -194,12 +574,10 @@ class MoonshotAIProvider implements AIProvider {
       ...(params.stream !== false ? { stream_options: { include_usage: true } } : {}),
     }
 
-    // Tools: merge custom tools (function format) and server tools
+    // Function tools executed by the caller.
     const functions = params.tools?.length ? this.formatTools(params.tools) : []
-    const serverTools = (params.serverTools ?? []).map((st) => ({ ...st }))
-    const allTools = [...functions, ...serverTools]
-    if (allTools.length > 0) {
-      body.tools = allTools
+    if (functions.length > 0) {
+      body.tools = functions
       // Honor forced tool choice (discovery mode relies on it — an unenforced
       // 'required' lets the model narrate the call as text instead of emitting
       // tool_use). OpenAI-compatible forms; 'auto' is the API default → omit.
@@ -257,167 +635,13 @@ class MoonshotAIProvider implements AIProvider {
       body.temperature = params.temperature
     }
 
-    // Per-call correlation (see ChatParams.requestId): a header rather than the
-    // body's `user`, which is the stable per-account abuse-attribution value.
-    const requestId = params.requestId ?? randomUUID()
-    const call: MoonshotCallContext = {
-      meta: { requestId, endpoint: `${this.baseUrl}${this.completionsPath}` },
-      endUserId: params.endUserId,
-    }
-
-    const headers: Record<string, string> = {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${this.apiKey}`,
-      'X-Mol-Request-Id': requestId,
-    }
-
-    // Kimi with reasoning enabled (especially on large multimodal/vision
-    // prompts) regularly takes longer than 5 minutes to finish a streaming
-    // response. 5 min was too aggressive — bumped to 15 min to accommodate
-    // long-context + reasoning workloads. Caller can override via
-    // params.signal if a tighter budget is needed.
-    const DEFAULT_TIMEOUT_MS = 15 * 60 * 1000
-    const signal = params.signal ?? AbortSignal.timeout(DEFAULT_TIMEOUT_MS)
-
-    // Retry the SAME serialized request with capped, jittered exponential
-    // backoff for rate limits (429) and overloaded (503) responses.
-    const serializedBody = JSON.stringify(body)
-    let response: Response | null = null
-    let rejectedBody: string | undefined
-    for (
-      let attempt = 0;
-      this.rateLimitRetries === 'until-aborted' || attempt <= this.rateLimitRetries;
-      attempt++
-    ) {
-      signal.throwIfAborted()
-      rejectedBody = undefined
-      response = await fetch(`${this.baseUrl}${this.completionsPath}`, {
-        method: 'POST',
-        headers,
-        body: serializedBody,
-        signal,
-      })
-
-      if (response.status === 429 || response.status === 503) {
-        // Read the body once: an unread body pins its connection, and only the
-        // body says whether a 429 is a rate limit or an exhausted balance.
-        try {
-          rejectedBody = await response.text()
-        } catch (error) {
-          // Caller cancellation still ends the request; any other read failure only
-          // loses the reason, so the body counts as read and the retry policy goes on.
-          signal.throwIfAborted()
-          logger.debug('Moonshot rejected response body could not be read', { error })
-          rejectedBody = ''
-        }
-        const upstreamError = parseUpstreamError(rejectedBody)
-        // An exhausted balance does not recover by waiting: a bounded retry
-        // budget fails at once, while 'until-aborted' keeps the same request
-        // pending so a long-running caller resumes when the account is recharged.
-        const quotaExhausted = upstreamError?.type === QUOTA_EXHAUSTED_TYPE
-        const willRetry =
-          this.rateLimitRetries === 'until-aborted' ||
-          (!quotaExhausted && attempt < this.rateLimitRetries)
-        // Retry-After is equally-valid as delta-seconds or an HTTP-date;
-        // parseInt on the date form yields NaN, degrading the backoff to a
-        // ~0ms retry against an already rate-limiting API. Guard it.
-        const retryAfter = response.headers.get('retry-after')
-        const parsedRetryAfterSeconds = retryAfter ? parseInt(retryAfter, 10) : NaN
-        const hasRetryAfter =
-          Number.isFinite(parsedRetryAfterSeconds) && parsedRetryAfterSeconds >= 0
-        // Additive jitter (<500ms): concurrent callers rejected together must
-        // not sleep identical delays and re-arrive as the same burst.
-        const delayMs = willRetry
-          ? (hasRetryAfter
-              ? Math.min(parsedRetryAfterSeconds * 1000, 60_000)
-              : Math.min(1000 * 2 ** attempt, 30_000)) + Math.floor(Math.random() * 500)
-          : 0
-        try {
-          this.onRateLimit?.({
-            provider: this.name,
-            model,
-            status: response.status,
-            attempt: attempt + 1,
-            willRetry,
-            retryInMs: delayMs,
-            ...(hasRetryAfter ? { retryAfterSeconds: parsedRetryAfterSeconds } : {}),
-            ...(upstreamError ? { upstreamError } : {}),
-          })
-        } catch (error) {
-          // Host-app telemetry; its failure must never break the request.
-          logger.warn('onRateLimit callback threw', { error })
-        }
-        if (willRetry) {
-          logger.warn(
-            quotaExhausted
-              ? 'Moonshot account balance exhausted, retrying until recharged'
-              : 'Moonshot API rate limited, retrying',
-            {
-              status: response.status,
-              attempt: attempt + 1,
-              delayMs,
-              ...(upstreamError ? { upstreamError } : {}),
-            },
-          )
-          await waitForRetry(delayMs, signal)
-          continue
-        }
-      }
-      break
-    }
-
-    if (!response!.ok) {
-      // A 429/503 body was already read by the retry loop; a body reads only once.
-      const errorBody = rejectedBody ?? (await response!.text())
-      let detail = `HTTP ${response!.status}`
-      try {
-        const parsed = JSON.parse(errorBody) as { error?: { message?: string } }
-        if (parsed.error?.message) detail = parsed.error.message
-      } catch (_error) {
-        // Error body is not JSON — use raw text as detail if short enough
-        if (errorBody.length > 0 && errorBody.length < 200) detail = errorBody
-      }
-      logger.error('Moonshot API error', { status: response!.status, detail, errorBody })
-      const clientMessage =
-        response!.status === 429 && parseUpstreamError(errorBody)?.type === QUOTA_EXHAUSTED_TYPE
-          ? 'AI service is unavailable right now. Please try again later.'
-          : response!.status === 429
-            ? 'AI rate limit exceeded. Please try again shortly.'
-            : response!.status === 401
-              ? 'AI service configuration error.'
-              : response!.status === 400 &&
-                  /prompt is too long|too many tokens|token.*limit|context.*length/i.test(detail)
-                ? "Conversation too long for the model's context window. Use /compact to free space, or start a new conversation."
-                : response!.status === 400
-                  ? 'AI request was invalid — check the model and request parameters.'
-                  : response!.status === 503
-                    ? 'AI service is temporarily overloaded. Please try again in a moment.'
-                    : 'AI service error. Please try again.'
-      yield { type: 'error', message: clientMessage, errorKey: 'ai.error.apiError' }
-      return
-    }
-
-    if (params.stream === false) {
-      const data = (await response!.json()) as Record<string, unknown>
-      yield* this.parseNonStreamingResponse(data)
-      return
-    }
-
-    // Whatever the transport exposes about this call — the handle a vendor
-    // investigation needs.
-    const traceId =
-      response!.headers.get('x-request-id') ??
-      response!.headers.get('request-id') ??
-      response!.headers.get('x-ds-trace-id') ??
-      undefined
-    if (traceId) call.meta.traceId = traceId
-
-    yield* this.parseStreamingResponse(response!, call)
+    return body
   }
 
   /**
    * Converts internal `ChatMessage` objects to the OpenAI-compatible message format.
-   * System prompt is prepended as a system role message.
+   * System prompt is prepended as a system role message; a `role: 'system'`
+   * message inside `messages` is delivered in its place in the conversation.
    *
    * @param messages - The chat messages to format.
    * @param system - Optional system prompt to prepend.
@@ -431,7 +655,8 @@ class MoonshotAIProvider implements AIProvider {
     }
 
     for (const m of messages) {
-      if (m.role === 'system') continue // handled above
+      // A `role: 'system'` message in `messages` is delivered in place (after
+      // the `system` parameter, when set) — never dropped or deduplicated.
 
       if (typeof m.content === 'string') {
         formatted.push({
@@ -474,8 +699,30 @@ class MoonshotAIProvider implements AIProvider {
                 typeof block.content === 'string' ? block.content : JSON.stringify(block.content),
             })
             break
+          case 'document':
+            // Not sendable natively. Skipping the block SILENTLY would leave
+            // the model answering blind to the attachment with no error
+            // anywhere — surface it as a text placeholder instead, the same
+            // contract the Anthropic bond applies to its unsupported blocks.
+            parts.push({
+              type: 'text',
+              text: `[Document attachment (${block.mediaType}) — not supported by this provider]`,
+            })
+            break
+          case 'audio':
+            parts.push({
+              type: 'text',
+              text: `[Audio attachment (${block.mediaType}) — not supported by this provider]`,
+            })
+            break
+          case 'video':
+            parts.push({
+              type: 'text',
+              text: `[Video attachment (${block.mediaType}) — not supported by this provider]`,
+            })
+            break
           default:
-            // document, audio, video — unsupported, skip
+            // Every ContentBlock variant above is mapped; nothing to drop.
             break
         }
       }
@@ -629,7 +876,7 @@ class MoonshotAIProvider implements AIProvider {
     const state: MoonshotStreamState = { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0 }
 
     // Track pending tool calls (accumulated across deltas)
-    const pendingTools: Map<number, { id: string; name: string; args: string }> = new Map()
+    const pendingTools: Map<number, PendingToolCall> = new Map()
 
     try {
       while (true) {
@@ -677,6 +924,19 @@ class MoonshotAIProvider implements AIProvider {
         pendingTools.clear()
       }
     } finally {
+      // Cancel the body whenever this generator stops before the stream is
+      // exhausted — a mid-stream SSE `error` event (rate-limit/overload) or a
+      // consumer that stops iterating. A live-but-unread body holds its
+      // connection out of the pool until GC reclaims it. Cancel is a no-op on
+      // an exhausted stream, and best-effort overall: a body already destroyed
+      // by a caller abort or a connection reset must not turn cleanup into a
+      // secondary failure.
+      try {
+        await reader.cancel()
+      } catch (_error) {
+        // Best-effort release only — the body may already be destroyed, or the
+        // transport may not expose cancel; the lock release below still runs.
+      }
       reader.releaseLock()
     }
 
@@ -707,7 +967,7 @@ class MoonshotAIProvider implements AIProvider {
    */
   private *processSSELines(
     lines: string[],
-    pendingTools: Map<number, { id: string; name: string; args: string }>,
+    pendingTools: Map<number, PendingToolCall>,
     state: MoonshotStreamState,
     call: MoonshotCallContext,
   ): Iterable<ChatEvent> {
@@ -819,13 +1079,31 @@ class MoonshotAIProvider implements AIProvider {
                 id: (tc.id as string) ?? '',
                 name: fn?.name ? (fn.name as string) : '',
                 args: '',
+                started: false,
               })
             }
 
             const pending = pendingTools.get(idx)!
             if (tc.id) pending.id = tc.id as string
             if (fn?.name) pending.name = fn.name as string
-            if (fn?.arguments) pending.args += fn.arguments as string
+            // Surface the tool start once id + name are known, before the
+            // arguments finish streaming, so the client shows activity
+            // immediately.
+            if (!pending.started && pending.id && pending.name) {
+              pending.started = true
+              yield { type: 'tool_use_start', id: pending.id, name: pending.name }
+            }
+            if (fn?.arguments) {
+              const chunk = fn.arguments as string
+              pending.args += chunk
+              // Emit the chunk's char count as real progress (re-arms the
+              // consumer's stream timeout and drives the live token counter)
+              // instead of letting it fall through to a silent keep_alive —
+              // the root cause of the dead loading indicator while a large
+              // tool input streams in. Just the count, not the content (the
+              // consumer coalesces these and only needs the magnitude).
+              yield { type: 'tool_input_delta', id: pending.id, chars: chunk.length, text: chunk }
+            }
           }
         }
 

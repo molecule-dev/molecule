@@ -32,6 +32,7 @@
     "@molecule/api-screenshots": "^1.0.0"
   },
   "dependencies": {
+    "@molecule/api-uptime": "1.1.0",
     "puppeteer": "25.16.0"
   },
   "devDependencies": {

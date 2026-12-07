@@ -137,17 +137,16 @@ export function buildResponsesBody(
   const body: Record<string, unknown> = {
     // Provider-native tunables first, so the structural fields below win.
     // On OpenAI's own endpoint these are Responses-API params (e.g. `text`,
-    // `truncation`), not chat/completions ones.
+    // `truncation`), not chat-completions ones.
     ...(params.extraBody ?? {}),
     ...(params.endUserId ? { safety_identifier: params.endUserId } : {}),
     model,
-    input: formatResponsesInput(params.messages, model),
+    input: formatResponsesInput(params.messages, model, params.system),
     max_output_tokens: maxTokens,
     store: false,
     // Encrypted reasoning, so it can be replayed without server-side storage.
     include: ['reasoning.encrypted_content'],
   }
-  if (params.system) body.instructions = params.system
   if (params.temperature !== undefined) body.temperature = params.temperature
   if (params.thinking?.effort) body.reasoning = { effort: params.thinking.effort }
 
@@ -170,20 +169,30 @@ export function buildResponsesBody(
  * `tool_result` blocks `function_call_output` items, in block order. A tool
  * call's replay items (see the module docs) go immediately before it.
  *
+ * The system prompt is the first item, as a developer message — not the
+ * top-level `instructions` field. GPT-6.2 models append `instructions` after
+ * the input and bill it uncached on every request: verified live 2026-12-06,
+ * an identical second request read 0 cached tokens with the prompt in
+ * `instructions` and 1,986 of ~2,000 with it as the first developer message
+ * (gpt-6.2-sol, gpt-6.2-astra; gpt-6-luna caches both ways). The agent's
+ * system prompt is tens of thousands of tokens, so the placement decides
+ * whether each turn pays full input price for it.
+ *
  * @param messages - The conversation.
  * @param model - The model this request targets.
+ * @param system - The request's system prompt, when it has one.
  * @returns The `input` array.
  */
 export function formatResponsesInput(
   messages: ChatMessage[],
   model: string,
+  system?: string,
 ): Array<Record<string, unknown>> {
   const out: Array<Record<string, unknown>> = []
+  if (system) out.push({ role: 'developer', content: system })
   for (const m of messages) {
-    if (m.role === 'system') {
-      out.push({ role: 'system', content: typeof m.content === 'string' ? m.content : '' })
-      continue
-    }
+    // A `role: 'system'` message takes the same paths as every other role, so
+    // a string is a system item and content blocks become its text parts.
     if (typeof m.content === 'string') {
       out.push({ role: m.role, content: m.content })
       continue
@@ -366,12 +375,17 @@ export function* parseResponsesNonStreaming(
  *
  * @param response - The fetch Response whose body is an SSE stream.
  * @param model - The model the request targeted.
+ * @param meta - The call's response metadata, recorded as the stream names the
+ * reply (and whose request id a host-echoed `request_id` is checked against).
+ * @param endUserId - The request's abuse-attribution id, checked against a
+ * host-echoed user identity (see the identity check below).
  * @yields {ChatEvent} Text, tool-call progress, tool-use, keep-alive, and done events.
  */
 export async function* parseResponsesStream(
   response: Response,
   model: string,
   meta?: ProviderResponseMeta,
+  endUserId?: string,
 ): AsyncIterable<ChatEvent> {
   const reader = response.body?.getReader()
   if (!reader) {
@@ -411,10 +425,45 @@ export async function* parseResponsesStream(
     }
     // The reply's own identity: the Responses stream carries it on the
     // container event (`response.created` / `response.completed`).
-    const envelope = event.response as { id?: unknown; model?: unknown } | undefined
+    const envelope = event.response as { id?: unknown; model?: unknown; user?: unknown } | undefined
     if (meta) {
       if (typeof envelope?.id === 'string') meta.responseId = envelope.id
       if (typeof envelope?.model === 'string') meta.model = envelope.model
+    }
+    // The request's identity verified against whatever the host echoes back —
+    // a reply carrying somebody else's identity is not ours to stream on
+    // (2026-10-16 a conversation was handed a complete foreign completion and
+    // nothing could tell). The Responses request sends `safety_identifier`,
+    // not `user`; exactly like the chat/completions path in this package,
+    // the check reads the fields compatible hosts actually echo and only
+    // fires when one is present, so a host that echoes nothing is unaffected.
+    const echoedUser = typeof envelope?.user === 'string' ? envelope.user : undefined
+    const echoedRequest =
+      typeof event.request_id === 'string'
+        ? event.request_id
+        : typeof event.requestId === 'string'
+          ? event.requestId
+          : undefined
+    const wrongUser =
+      echoedUser !== undefined && endUserId !== undefined && echoedUser !== endUserId
+    const wrongRequest =
+      echoedRequest !== undefined &&
+      meta?.requestId !== undefined &&
+      echoedRequest !== meta.requestId
+    if (wrongUser || wrongRequest) {
+      logger.error('Provider echoed a different identity — this reply is not ours', {
+        requestId: meta?.requestId,
+        echoedUser: wrongUser ? echoedUser : undefined,
+        echoedRequestId: wrongRequest ? echoedRequest : undefined,
+        responseId: meta?.responseId,
+        traceId: meta?.traceId,
+      })
+      yield {
+        type: 'error',
+        message: 'AI service error. Please try again.',
+        errorKey: 'ai.error.apiError',
+      }
+      return
     }
     const item = event.item as Record<string, unknown> | undefined
     switch (event.type) {
@@ -427,9 +476,17 @@ export async function* parseResponsesStream(
         if (item?.type === 'web_search_call') {
           webSearchCalls++
           // Metering snapshot: the search is billed even if the turn is cut.
+          // The consumer books the LATEST snapshot, so carry forward the real
+          // token counts this stream has already reported (its only usage
+          // sources are the terminal `response.completed` /
+          // `response.incomplete` events) instead of overwriting them with
+          // zeros; before any terminal usage has arrived, zeros are the only
+          // counts that exist to report beside the search count.
           yield {
             type: 'usage',
-            usage: { inputTokens: 0, outputTokens: 0, webSearchRequests: webSearchCalls },
+            usage: usage
+              ? { ...usage, webSearchRequests: webSearchCalls }
+              : { inputTokens: 0, outputTokens: 0, webSearchRequests: webSearchCalls },
           }
         } else if (item?.type === 'function_call') {
           const callId = String(item.call_id ?? '')
@@ -520,6 +577,18 @@ export async function* parseResponsesStream(
       }
     }
   } finally {
+    // Cancel the body whenever this generator stops before the stream is
+    // exhausted — a mid-stream error event or a consumer that stops iterating.
+    // A live-but-unread body holds its connection out of the pool until GC
+    // reclaims it. Cancel is a no-op on an exhausted stream, and best-effort
+    // overall: a body already destroyed by a caller abort or a connection
+    // reset must not turn cleanup into a secondary failure.
+    try {
+      await reader.cancel()
+    } catch (_error) {
+      // Best-effort release only — the body may already be destroyed, or the
+      // transport may not expose cancel; the lock release below still runs.
+    }
     reader.releaseLock()
   }
 

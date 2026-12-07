@@ -14,6 +14,8 @@
  * @module
  */
 
+import type { ServerTls } from './target.js'
+
 /* ------------------------------------------------------------------ */
 /* pg                                                                  */
 /* ------------------------------------------------------------------ */
@@ -39,7 +41,12 @@ export interface PgPoolLike {
 }
 
 /** Constructor signature compatible with `new pg.Pool(config)`. */
-export type PgPoolFactory = (config: { connectionString: string; max?: number }) => PgPoolLike
+export type PgPoolFactory = (config: {
+  connectionString: string
+  max?: number
+  /** TLS checks the URL alone cannot carry (see {@link ServerTls}). */
+  ssl?: ServerTls
+}) => PgPoolLike
 
 /* ------------------------------------------------------------------ */
 /* mysql2/promise                                                      */

@@ -1,4 +1,8 @@
+import { getEventListeners } from 'node:events'
+
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import type { AIProvider } from '@molecule/api-ai'
 
 import { createProvider, OpenaiAIProvider } from '../provider.js'
 
@@ -598,19 +602,31 @@ describe('chat() — HTTP error handling', () => {
   }
 
   it('429 → client message about rate limit (after retries exhausted)', async () => {
-    const fetch = globalThis.fetch as ReturnType<typeof vi.fn>
-    fetch.mockResolvedValue(jsonResponse(429, { error: { message: 'too many' } }))
+    // Retry backoffs are exhausted with fake timers: passing a caller signal
+    // that fires during the backoff would now abort the request (the caller's
+    // cancellation rethrows) rather than fast-forward the wait.
+    vi.useFakeTimers()
+    try {
+      const fetch = globalThis.fetch as ReturnType<typeof vi.fn>
+      fetch.mockResolvedValue(jsonResponse(429, { error: { message: 'too many' } }))
 
-    const provider = createProvider({ apiKey: 'k', api: 'chat-completions' })
-    const events: unknown[] = []
-    for await (const e of provider.chat({
-      messages: [{ role: 'user', content: 'x' }],
-      stream: false,
-      signal: AbortSignal.timeout(1), // bail out of retry delays fast
-    })) {
-      events.push(e)
+      const provider = createProvider({ apiKey: 'k', api: 'chat-completions' })
+      const eventsPromise = (async () => {
+        const events: unknown[] = []
+        for await (const e of provider.chat({
+          messages: [{ role: 'user', content: 'x' }],
+          stream: false,
+        })) {
+          events.push(e)
+        }
+        return events
+      })()
+      await vi.runAllTimersAsync()
+      const events = await eventsPromise
+      expectError(events, /rate limit/i)
+    } finally {
+      vi.useRealTimers()
     }
-    expectError(events, /rate limit/i)
   })
 
   it('401 → "configuration error" message (does NOT leak the actual reason)', async () => {
@@ -647,19 +663,31 @@ describe('chat() — HTTP error handling', () => {
   })
 
   it('503/502 → "temporarily overloaded" message (after retries exhausted)', async () => {
-    const fetch = globalThis.fetch as ReturnType<typeof vi.fn>
-    fetch.mockResolvedValue(jsonResponse(503, { error: { message: 'overloaded' } }))
+    // Retry backoffs are exhausted with fake timers: passing a caller signal
+    // that fires during the backoff would now abort the request (the caller's
+    // cancellation rethrows) rather than fast-forward the wait.
+    vi.useFakeTimers()
+    try {
+      const fetch = globalThis.fetch as ReturnType<typeof vi.fn>
+      fetch.mockResolvedValue(jsonResponse(503, { error: { message: 'overloaded' } }))
 
-    const provider = createProvider({ apiKey: 'k', api: 'chat-completions' })
-    const events: unknown[] = []
-    for await (const e of provider.chat({
-      messages: [{ role: 'user', content: 'x' }],
-      stream: false,
-      signal: AbortSignal.timeout(1),
-    })) {
-      events.push(e)
+      const provider = createProvider({ apiKey: 'k', api: 'chat-completions' })
+      const eventsPromise = (async () => {
+        const events: unknown[] = []
+        for await (const e of provider.chat({
+          messages: [{ role: 'user', content: 'x' }],
+          stream: false,
+        })) {
+          events.push(e)
+        }
+        return events
+      })()
+      await vi.runAllTimersAsync()
+      const events = await eventsPromise
+      expectError(events, /temporarily overloaded/i)
+    } finally {
+      vi.useRealTimers()
     }
-    expectError(events, /temporarily overloaded/i)
   })
 
   it('500 → generic "AI service error" message', async () => {
@@ -1282,5 +1310,562 @@ describe('chat() — mixed tool-result + image message (chat-completions path)',
     expect(imageMsg.role).toBe('user')
     expect(imageMsg.content[0].image_url.url).toBe('data:image/jpeg;base64,QUJD')
     expect(body.messages.indexOf(imageMsg)).toBeGreaterThan(body.messages.indexOf(toolMsg))
+  })
+})
+
+// ---------------------------------------------------------------------------
+// Transport hardening — every failure phase answers with the sanitized error
+// event; only the CALLER's own abort propagates (the Anthropic contract).
+// ---------------------------------------------------------------------------
+
+describe('chat() — transport hardening', () => {
+  /**
+   * Collects all events from a chat() call, resolving even when the generator
+   * throws (the rejection itself is then the assertion).
+   */
+  async function collectAll(
+    provider: AIProvider,
+    params: Record<string, unknown>,
+  ): Promise<Array<{ type: string; message?: string; errorKey?: string }>> {
+    const events: Array<{ type: string; message?: string; errorKey?: string }> = []
+    for await (const e of provider.chat({
+      messages: [{ role: 'user', content: 'x' }],
+      ...params,
+    })) {
+      events.push(e as { type: string; message?: string; errorKey?: string })
+    }
+    return events
+  }
+
+  /** A mock Response whose body dies on the first read. */
+  const deadStreamReader = (): Record<string, unknown> => ({
+    ok: true,
+    status: 200,
+    headers: new Headers(),
+    body: {
+      getReader: () => ({
+        read: () => Promise.reject(new TypeError('terminated')),
+        releaseLock: () => {},
+      }),
+    },
+  })
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  // -- Pre-response transport failure (item: fetch that throws before headers) --
+
+  it('yields the sanitized error event when the request fails before any response arrives', async () => {
+    const fetch = globalThis.fetch as ReturnType<typeof vi.fn>
+    // A transport failure BEFORE the headers — DNS, TLS, ECONNREFUSED, a proxy
+    // cut — rejects `fetch` itself. Every other failure of chat() answers with
+    // this sanitized event; the raw `TypeError: fetch failed` must not escape
+    // the generator carrying no errorKey.
+    fetch.mockRejectedValue(new TypeError('fetch failed'))
+
+    const provider = createProvider({ apiKey: 'k', api: 'chat-completions' })
+    const events = await collectAll(provider, {})
+
+    expect(events).toHaveLength(1)
+    expect(events[0]).toEqual({
+      type: 'error',
+      message: 'AI service error. Please try again.',
+      errorKey: 'ai.error.apiError',
+    })
+    // One attempt: a request that never reached the API is not a retryable
+    // rate-limit answer, and the retry loop never sees its status.
+    expect(fetch).toHaveBeenCalledTimes(1)
+  })
+
+  it('types the provider DEFAULT timeout firing before the response as the sanitized error event', async () => {
+    // The bond-owned 5-minute AbortSignal.timeout (no caller signal passed)
+    // firing while awaiting the response headers is a deadline, not a caller
+    // cancellation — it must answer with the error event, never a raw
+    // TimeoutError.
+    const fetch = globalThis.fetch as ReturnType<typeof vi.fn>
+    fetch.mockRejectedValue(
+      new DOMException('The operation was aborted due to timeout', 'TimeoutError'),
+    )
+
+    const provider = createProvider({ apiKey: 'k', api: 'chat-completions' })
+    const events = await collectAll(provider, {})
+
+    expect(events.find((e) => e.type === 'error')).toMatchObject({
+      type: 'error',
+      errorKey: 'ai.error.apiError',
+    })
+  })
+
+  it('yields the sanitized error event when the Responses request fails before any response arrives', async () => {
+    const fetch = globalThis.fetch as ReturnType<typeof vi.fn>
+    fetch.mockRejectedValue(new TypeError('fetch failed'))
+
+    const provider = createProvider({ apiKey: 'k', api: 'responses' })
+    const events = await collectAll(provider, {})
+
+    expect(events).toEqual([
+      {
+        type: 'error',
+        message: 'AI service error. Please try again.',
+        errorKey: 'ai.error.apiError',
+      },
+    ])
+  })
+
+  it('rethrows when the CALLER aborted before any response arrived', async () => {
+    // The caller's own abort stays the caller's to handle in this phase too,
+    // exactly as it is mid-stream: the bond never converts it into an API-error
+    // event on their behalf.
+    const controller = new AbortController()
+    controller.abort()
+    const fetch = globalThis.fetch as ReturnType<typeof vi.fn>
+    fetch.mockRejectedValue(new DOMException('This operation was aborted', 'AbortError'))
+
+    const provider = createProvider({ apiKey: 'k', api: 'chat-completions' })
+    await expect(collectAll(provider, { signal: controller.signal })).rejects.toThrow(/aborted/)
+  })
+
+  // -- Mid-stream body death --
+
+  it('CANCELS the response body when a mid-stream error event stops the stream early', async () => {
+    // The generator returns at the error event while the body still has unread
+    // stream behind it. A live-but-unread body holds its connection out of the
+    // pool until GC reclaims it — the unread remainder must be released.
+    const cancel = vi.fn().mockResolvedValue(undefined)
+    const releaseLock = vi.fn()
+    const text =
+      'data: ' +
+      JSON.stringify({ choices: [{ delta: { content: 'partial' } }] }) +
+      '\n' +
+      'data: ' +
+      JSON.stringify({
+        error: { message: 'Rate limit reached', type: 'rate_limit_error' },
+      }) +
+      '\n'
+    let sent = false
+    const fetch = globalThis.fetch as ReturnType<typeof vi.fn>
+    fetch.mockResolvedValue({
+      ok: true,
+      status: 200,
+      headers: new Headers(),
+      body: {
+        getReader: () => ({
+          read: () => {
+            if (sent) return Promise.resolve({ done: true, value: undefined })
+            sent = true
+            return Promise.resolve({ done: false, value: new TextEncoder().encode(text) })
+          },
+          cancel,
+          releaseLock,
+        }),
+      },
+    })
+
+    const provider = createProvider({ apiKey: 'k', api: 'chat-completions' })
+    const events = await collectAll(provider, {})
+
+    expect(events.find((e) => e.type === 'error')).toBeDefined()
+    // The unread remainder of the body was released, then the lock dropped.
+    expect(cancel).toHaveBeenCalledTimes(1)
+    expect(releaseLock).toHaveBeenCalledTimes(1)
+    expect(events.some((e) => e.type === 'done')).toBe(false)
+  })
+
+  it('a body that dies MID-STREAM yields the error event instead of a raw TypeError escaping the generator', async () => {
+    // A connection reset / proxy cut after the 200 OK rejects reader.read().
+    // Every other failure of chat() answers with the sanitized error event;
+    // the mid-stream body death must not throw raw out of chat() — no errorKey,
+    // an internal "terminated" message, and caller logic keyed on error events
+    // never firing.
+    const fetch = globalThis.fetch as ReturnType<typeof vi.fn>
+    fetch.mockResolvedValue(deadStreamReader())
+
+    const provider = createProvider({ apiKey: 'k', api: 'chat-completions' })
+    const events = await collectAll(provider, {})
+
+    expect(events.find((e) => e.type === 'error')).toMatchObject({
+      type: 'error',
+      message: 'AI service error. Please try again.',
+      errorKey: 'ai.error.apiError',
+    })
+    // No misleading done after the failure.
+    expect(events.some((e) => e.type === 'done')).toBe(false)
+  })
+
+  it('the provider default timeout firing mid-stream yields the error event (the caller never aborted)', async () => {
+    // Same shape as the network death, driven by the bond's OWN 5-minute
+    // timeout (no caller signal passed): the raw TimeoutError must not escape.
+    const fetch = globalThis.fetch as ReturnType<typeof vi.fn>
+    fetch.mockResolvedValue({
+      ok: true,
+      status: 200,
+      headers: new Headers(),
+      body: {
+        getReader: () => ({
+          read: () =>
+            Promise.reject(
+              new DOMException('The operation was aborted due to timeout', 'TimeoutError'),
+            ),
+          releaseLock: () => {},
+        }),
+      },
+    })
+
+    const provider = createProvider({ apiKey: 'k', api: 'chat-completions' })
+    const events = await collectAll(provider, {})
+
+    expect(events.find((e) => e.type === 'error')).toMatchObject({
+      type: 'error',
+      errorKey: 'ai.error.apiError',
+    })
+  })
+
+  it('the Responses stream yields the sanitized error event when its body dies mid-stream', async () => {
+    const fetch = globalThis.fetch as ReturnType<typeof vi.fn>
+    fetch.mockResolvedValue(deadStreamReader())
+
+    const provider = createProvider({ apiKey: 'k', api: 'responses' })
+    const events = await collectAll(provider, {})
+
+    expect(events.find((e) => e.type === 'error')).toMatchObject({
+      type: 'error',
+      message: 'AI service error. Please try again.',
+      errorKey: 'ai.error.apiError',
+    })
+    expect(events.some((e) => e.type === 'done')).toBe(false)
+  })
+
+  it('rethrows when the CALLER signal aborted mid-stream (the caller owns that abort)', async () => {
+    const controller = new AbortController()
+    const fetch = globalThis.fetch as ReturnType<typeof vi.fn>
+    fetch.mockResolvedValue({
+      ok: true,
+      status: 200,
+      headers: new Headers(),
+      body: {
+        getReader: () => ({
+          read: () => {
+            controller.abort()
+            return Promise.reject(new DOMException('This operation was aborted', 'AbortError'))
+          },
+          releaseLock: () => {},
+        }),
+      },
+    })
+
+    const provider = createProvider({ apiKey: 'k', api: 'chat-completions' })
+    await expect(collectAll(provider, { signal: controller.signal })).rejects.toThrow()
+  })
+
+  // -- Terminal reads --
+
+  it('a 2xx body that is not JSON (stream:false) yields an error event, not a thrown SyntaxError', async () => {
+    // The non-streaming path parsed the success body with a bare json(): a
+    // proxy/WAF interstitial on a 200 must yield the error event like every
+    // other failure, not throw a raw SyntaxError out of the generator.
+    const fetch = globalThis.fetch as ReturnType<typeof vi.fn>
+    fetch.mockResolvedValue(new Response('<html>proxy interstitial</html>', { status: 200 }))
+
+    const provider = createProvider({ apiKey: 'k', api: 'chat-completions' })
+    const events = await collectAll(provider, { stream: false })
+
+    expect(events).toHaveLength(1)
+    expect(events[0]).toEqual({
+      type: 'error',
+      message: 'AI service error. Please try again.',
+      errorKey: 'ai.error.apiError',
+    })
+  })
+
+  it('a non-2xx error body that dies mid-read yields an error event, not a thrown TypeError', async () => {
+    // The error path reads the body with a bare `text()`: a connection reset
+    // while the error document streams must not escape the generator as a raw
+    // `TypeError: terminated`. The status is already known; an unreadable
+    // detail may only downgrade the message.
+    const fetch = globalThis.fetch as ReturnType<typeof vi.fn>
+    fetch.mockResolvedValue({
+      ok: false,
+      status: 500,
+      statusText: 'Status 500',
+      text: vi.fn().mockRejectedValue(new TypeError('terminated')),
+      json: vi.fn().mockRejectedValue(new Error('not json')),
+      headers: new Headers(),
+      body: null,
+    })
+
+    const provider = createProvider({ apiKey: 'k', api: 'chat-completions' })
+    const events = await collectAll(provider, { stream: false })
+
+    expect(events).toHaveLength(1)
+    expect(events[0]).toMatchObject({ type: 'error', errorKey: 'ai.error.apiError' })
+  })
+
+  it.each([true, false])(
+    'reads a rejected body only once and yields the error event when the provider deadline fires mid-read (stream=%s)',
+    async (stream) => {
+      // The bond's OWN default timeout (not the caller's) aborting while the
+      // rejected 429 body streams is a deadline, not a cancellation: it must
+      // lose only the reason and still yield the error event — the body is
+      // disturbed, so the terminal path must not read it a second time.
+      const deadline = new AbortController()
+      const timeoutSpy = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(deadline.signal)
+      const body = new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode('{"error":'))
+          deadline.signal.addEventListener(
+            'abort',
+            () => controller.error(deadline.signal.reason),
+            { once: true },
+          )
+        },
+      })
+      const response = new Response(body, { status: 429 })
+      const nativeText = response.text.bind(response)
+      let notifyRead!: () => void
+      const readStarted = new Promise<void>((resolve) => {
+        notifyRead = resolve
+      })
+      const text = vi.spyOn(response, 'text').mockImplementation(() => {
+        notifyRead()
+        return nativeText()
+      })
+      const fetch = globalThis.fetch as ReturnType<typeof vi.fn>
+      fetch.mockResolvedValue(response)
+
+      try {
+        const provider = createProvider({ apiKey: 'k', api: 'chat-completions' })
+        const eventsPromise = collectAll(provider, { stream })
+        await readStarted
+        deadline.abort(new DOMException('deadline-review-marker', 'TimeoutError'))
+        const events = await eventsPromise
+
+        expect(fetch).toHaveBeenCalledTimes(1)
+        expect(text).toHaveBeenCalledTimes(1)
+        expect(events).toEqual([
+          expect.objectContaining({
+            type: 'error',
+            message: 'AI rate limit exceeded. Please try again shortly.',
+          }),
+        ])
+      } finally {
+        timeoutSpy.mockRestore()
+      }
+    },
+  )
+
+  // -- Abort during the retry backoff --
+
+  it("rethrows the CALLER's abort during the backoff sleep, without reading the released body", async () => {
+    // A caller who cancels while the bond sleeps out a 429 backoff must see
+    // THEIR abort, not the discarded response's message ("AI rate limit
+    // exceeded. Please try again shortly.") — the pre-response and mid-stream
+    // phases already rethrow the caller's abort; the backoff is the same act.
+    vi.useFakeTimers()
+    try {
+      const controller = new AbortController()
+      const fetch = globalThis.fetch as ReturnType<typeof vi.fn>
+      // A REAL Response: its body genuinely reads, so the retry loop consumes
+      // it and the abort lands during the sleep, not during the read.
+      fetch.mockImplementationOnce(async () => new Response('rate limited', { status: 429 }))
+      fetch.mockImplementation(async () => {
+        throw new Error('no retry fetch may follow the abort')
+      })
+
+      const provider = createProvider({ apiKey: 'k', api: 'chat-completions' })
+      const eventsPromise = collectAll(provider, { signal: controller.signal })
+      // The assertion is attached BEFORE the abort: the rejection lands during
+      // the timer advance below.
+      const aborting = expect(eventsPromise).rejects.toThrow(/aborted/i)
+      // Let the provider take the 429, read its body and enter the backoff
+      // sleep, then abort the way a caller that gave up would.
+      await vi.advanceTimersByTimeAsync(0)
+      controller.abort()
+
+      // The abort itself, not a rate-limit event and not a raw TypeError.
+      await aborting
+      // One attempt: the abort ended the retry instead of issuing another fetch.
+      expect(fetch).toHaveBeenCalledTimes(1)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it("surfaces the caller's OWN abort reason, not a synthesized one", async () => {
+    vi.useFakeTimers()
+    try {
+      const controller = new AbortController()
+      const fetch = globalThis.fetch as ReturnType<typeof vi.fn>
+      fetch.mockImplementationOnce(async () => new Response('rate limited', { status: 429 }))
+      fetch.mockImplementation(async () => {
+        throw new Error('no retry fetch may follow the abort')
+      })
+
+      const provider = createProvider({ apiKey: 'k', api: 'chat-completions' })
+      const eventsPromise = collectAll(provider, { signal: controller.signal })
+      const aborting = expect(eventsPromise).rejects.toThrow('the user pressed Stop')
+      await vi.advanceTimersByTimeAsync(0)
+      controller.abort(new Error('the user pressed Stop'))
+
+      await aborting
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('drops the backoff abort listener once the backoff timer fires, so a reused caller signal accumulates none', async () => {
+    // The backoff sleep must remove its abort listener when the timer wins: a
+    // caller that passes one long-lived controller's signal across turns would
+    // otherwise accumulate a dead listener per rate-limited retry, all of them
+    // firing on the controller's eventual abort.
+    vi.useFakeTimers()
+    try {
+      const controller = new AbortController()
+      const fetch = globalThis.fetch as ReturnType<typeof vi.fn>
+      fetch
+        .mockImplementationOnce(async () => new Response('rate limited', { status: 429 }))
+        .mockResolvedValueOnce(
+          jsonResponse(200, { choices: [{ message: { content: 'ok' } }], usage: {} }),
+        )
+
+      const provider = createProvider({ apiKey: 'k', api: 'chat-completions' })
+      const eventsPromise = collectAll(provider, { signal: controller.signal })
+      // Run out the whole backoff (the timer path, not the abort path) and let
+      // the retried request finish.
+      await vi.advanceTimersByTimeAsync(60_000)
+      await eventsPromise
+
+      expect(fetch).toHaveBeenCalledTimes(2)
+      expect(getEventListeners(controller.signal, 'abort')).toHaveLength(0)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('does not arm the backoff timer when the caller aborted before the sleep began', async () => {
+    // A signal that aborted BEFORE the sleep registers its listener never fires
+    // another `abort` event, so the sleep must check `signal.aborted` up front
+    // instead of sitting out the whole backoff waiting for an event that
+    // cannot come.
+    vi.useFakeTimers()
+    try {
+      const controller = new AbortController()
+      const fetch = globalThis.fetch as ReturnType<typeof vi.fn>
+      fetch.mockImplementationOnce(async () => {
+        const response = new Response('rate limited', { status: 429 })
+        const text = response.text.bind(response)
+        response.text = async () => {
+          controller.abort()
+          await text()
+          return JSON.stringify({ error: { type: 'rate_limit_error' } })
+        }
+        return response
+      })
+      fetch.mockImplementation(async () => {
+        throw new Error('no retry fetch may follow the abort')
+      })
+
+      const provider = createProvider({ apiKey: 'k', api: 'chat-completions' })
+      const eventsPromise = collectAll(provider, { signal: controller.signal })
+      // Watched before the timer advance, which is when the rejection lands.
+      const aborting = expect(eventsPromise).rejects.toThrow(/aborted/i)
+      // Let the provider take the 429, read its body (aborting) and reach the
+      // sleep — without advancing either fake timer.
+      await vi.advanceTimersByTimeAsync(0)
+      // Nothing may be counting down for a signal that has already aborted.
+      expect(vi.getTimerCount()).toBe(0)
+
+      // The caller's abort, not the discarded 429's rate-limit message.
+      await aborting
+      expect(fetch).toHaveBeenCalledTimes(1)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  // -- Tool-call progress (chat-completions path) --
+
+  it('emits tool_use_start then tool_input_delta chunks before the final tool_use', async () => {
+    const fetch = globalThis.fetch as ReturnType<typeof vi.fn>
+    fetch.mockResolvedValue(
+      sseResponse([
+        'data: {"choices":[{"delta":{"tool_calls":[{"index":0,"id":"call_x","function":{"name":"write_file","arguments":"{\\"path\\":"}}]}}]}',
+        'data: {"choices":[{"delta":{"tool_calls":[{"index":0,"function":{"arguments":"\\"a.ts\\"}"}}]}}]}',
+        'data: [DONE]',
+      ]),
+    )
+
+    const provider = createProvider({ apiKey: 'k', api: 'chat-completions' })
+    const events: Array<{ type: string; id?: string; name?: string; chars?: number }> = []
+    for await (const e of provider.chat({ messages: [{ role: 'user', content: 'h' }] })) {
+      events.push(e as { type: string })
+    }
+
+    // Start surfaces immediately with id + name, before the arguments stream.
+    expect(events.find((e) => e.type === 'tool_use_start')).toMatchObject({
+      type: 'tool_use_start',
+      id: 'call_x',
+      name: 'write_file',
+    })
+    // Each argument chunk streams as a tool_input_delta carrying real progress
+    // — a char count, not the content. The counts sum to the full input length.
+    const deltas = events.filter((e) => e.type === 'tool_input_delta')
+    expect(deltas.reduce((sum, d) => sum + (d.chars ?? 0), 0)).toBe('{"path":"a.ts"}'.length)
+    // The final tool_use carries the fully-parsed input.
+    expect(events.find((e) => e.type === 'tool_use')).toMatchObject({
+      type: 'tool_use',
+      id: 'call_x',
+      name: 'write_file',
+      input: { path: 'a.ts' },
+    })
+    // Ordering: start → deltas → final tool_use.
+    const iStart = events.findIndex((e) => e.type === 'tool_use_start')
+    const iDelta = events.findIndex((e) => e.type === 'tool_input_delta')
+    const iUse = events.findIndex((e) => e.type === 'tool_use')
+    expect(iStart).toBeLessThan(iDelta)
+    expect(iDelta).toBeLessThan(iUse)
+  })
+
+  // -- Reasoning content (chat-completions path) --
+
+  it('emits thinking events from delta.reasoning_content', async () => {
+    // This path serves bring-your-own OpenAI-compatible endpoints whose models
+    // stream reasoning as `delta.reasoning_content`; dropping it loses the
+    // model's reasoning on every such endpoint.
+    const fetch = globalThis.fetch as ReturnType<typeof vi.fn>
+    fetch.mockResolvedValue(
+      sseResponse([
+        'data: {"choices":[{"delta":{"reasoning_content":"step 1"}}]}',
+        'data: {"choices":[{"delta":{"content":"answer"}}]}',
+        'data: [DONE]',
+      ]),
+    )
+
+    const provider = createProvider({ apiKey: 'k', api: 'chat-completions' })
+    const events: Array<{ type: string; content?: string }> = []
+    for await (const e of provider.chat({ messages: [{ role: 'user', content: 'h' }] })) {
+      events.push(e as { type: string; content?: string })
+    }
+    expect(events.find((e) => e.type === 'thinking')).toEqual({
+      type: 'thinking',
+      content: 'step 1',
+    })
+    expect(events.find((e) => e.type === 'text')).toEqual({ type: 'text', content: 'answer' })
+  })
+
+  it('emits thinking before text when a non-streamed message carries reasoning_content', async () => {
+    const fetch = globalThis.fetch as ReturnType<typeof vi.fn>
+    fetch.mockResolvedValue(
+      jsonResponse(200, {
+        choices: [{ message: { reasoning_content: 'pondering...', content: 'Final answer' } }],
+        usage: {},
+      }),
+    )
+
+    const provider = createProvider({ apiKey: 'k', api: 'chat-completions' })
+    const events = await collectAll(provider, { stream: false })
+    expect(events.map((e) => e.type)).toEqual(['thinking', 'text', 'done'])
+    expect(events[0]).toEqual({ type: 'thinking', content: 'pondering...' })
+    expect(events[1]).toEqual({ type: 'text', content: 'Final answer' })
   })
 })

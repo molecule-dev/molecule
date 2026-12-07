@@ -173,6 +173,23 @@ describe('query-builder', () => {
       expect(result.params).toEqual(['%widget%'])
     })
 
+    it('EXPLOIT BLOCKED: refuses an operator it does not know, instead of adding no condition', () => {
+      // The old switch added nothing for an operator it did not know, so a filter
+      // meant to keep rows out widened the query instead.
+      for (const operator of ['=', 'EQ', 'equals', 'not', '']) {
+        expect(() =>
+          buildFilterClause(
+            [
+              { field: 'tenant', operator: 'eq', value: 'a' },
+              // A caller that casts its own input can send an operator the types do not name.
+              { field: 'owner', operator: operator as 'eq', value: 'b' },
+            ],
+            1,
+          ),
+        ).toThrow(`Unsupported filter operator: "${operator}"`)
+      }
+    })
+
     it('should combine multiple filters with AND', () => {
       const result = buildFilterClause(
         [

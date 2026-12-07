@@ -35,6 +35,9 @@
     "url": "https://github.com/molecule-dev/molecule.git",
     "directory": "packages/api/utilities/database-remote"
   },
+  "dependencies": {
+    "@molecule/api-uptime": "1.1.0"
+  },
   "devDependencies": {
     "@types/better-sqlite3": "7.6.13",
     "@types/node": "26.6.5",

@@ -41,9 +41,13 @@
  *   registered at startup first:
  *   `registerTemplate({ key, subjectKey, defaultSubject, textKey, defaultText, ... })`.
  *   Overriding a built-in = registering with the SAME key (overrides win).
- * - **Interpolation is `{{variable}}` via i18n.** Pass every variable the
- *   template references in `variables`; strings/numbers/booleans/Dates pass
- *   through, anything else is JSON-stringified.
+ * - **Interpolation is `{{variable}}`.** Pass every variable the template
+ *   references in `variables`: a number, a word or a date is shown as typed,
+ *   anything else as its JSON, and a variable with no value is left out. In
+ *   the html body every value is escaped, so a name or a note that a person
+ *   typed stays text and never becomes markup. A value the template puts in a
+ *   link (`href="{{manageUrl}}"`) must be a web address (`http`, `https`,
+ *   `mailto`, `tel` or a relative path), or the link goes nowhere.
  * - For non-email channels (SMS, in-app inbox), call `renderTemplate(...)` and
  *   dispatch the `RenderedEmail` yourself.
  * - The emails-core rules apply to every send: the recipient comes from the

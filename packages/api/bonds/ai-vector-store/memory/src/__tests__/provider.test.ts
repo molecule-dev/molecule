@@ -202,6 +202,22 @@ describe('provider', () => {
         return results.map((r) => r.record.id).sort()
       }
 
+      it('EXPLOIT BLOCKED: refuses a filter whose operator it does not know, instead of keeping every record', async () => {
+        // The old switch kept a record when it did not know the operator, so a
+        // filter meant to keep other records out kept them all in.
+        const name = await seedFiltered()
+        for (const operator of ['EQ', 'not', 'neq', '']) {
+          await expect(
+            provider.query({
+              collection: name,
+              embedding: [1, 0],
+              // A caller that casts its own input can send an operator the types do not name.
+              filter: [{ field: 'category', operator: operator as 'eq', value: 'fruit' }],
+            }),
+          ).rejects.toThrow(`Unsupported filter operator: "${operator}"`)
+        }
+      })
+
       it('eq matches equal values', async () => {
         const name = await seedFiltered()
         expect(

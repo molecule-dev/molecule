@@ -509,6 +509,34 @@ describe('PgvectorProvider', () => {
       expect(queryCall[1]).toContain('doc')
     })
 
+    it('EXPLOIT BLOCKED: refuses a filter whose operator it does not know, instead of dropping it', async () => {
+      // The old switch added no condition for an operator it did not know, so a
+      // filter that was meant to keep rows out widened the search instead.
+      for (const operator of ['EQ', 'not', 'neq', 'nin', '']) {
+        mockPool.query.mockReset()
+        mockPool.query.mockResolvedValueOnce({
+          rows: [{ name: 'docs', dimension: 2, metric: 'cosine' }],
+        })
+        const provider = createProvider({ connectionString: 'postgresql://localhost/test' })
+        mockClient.query.mockResolvedValue({ rows: [] })
+
+        await expect(
+          provider.query({
+            collection: 'docs',
+            embedding: [0.1, 0.2],
+            filter: [
+              { field: 'tenantId', operator: 'eq', value: 't1' },
+              // A caller that casts its own input can send an operator the types do not name.
+              { field: 'owner', operator: operator as 'eq', value: 'x' },
+            ],
+          }),
+        ).rejects.toThrow(`Unsupported filter operator: "${operator}"`)
+
+        // Only the lookup of the collection was asked for; no search was run.
+        expect(mockPool.query, operator).toHaveBeenCalledTimes(1)
+      }
+    })
+
     it('uses euclidean distance scoring', async () => {
       const provider = createProvider({ connectionString: 'postgresql://localhost/test' })
       mockClient.query.mockResolvedValue({ rows: [] })

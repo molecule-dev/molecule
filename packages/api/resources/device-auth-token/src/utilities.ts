@@ -64,9 +64,11 @@ export const maskPlaintextToken = (plaintext: string, prefix?: string): string =
 /**
  * Constant-time compare of two strings of arbitrary length.
  *
- * Uses Node's `crypto.timingSafeEqual` — when the lengths differ,
- * falsifies after a same-shape compare so the runtime does not leak
- * length information to an attacker.
+ * Uses Node's `crypto.timingSafeEqual` on both operands padded to the longer
+ * one's length, so a mismatch is never answered by an early length check and
+ * the time spent does not depend on where the two differ. It does depend on how
+ * long the longer operand is, so a caller whose secret length is itself private
+ * should pass fixed-length digests (every caller here compares SHA-256 hex).
  *
  * @param a - First string.
  * @param b - Second string.

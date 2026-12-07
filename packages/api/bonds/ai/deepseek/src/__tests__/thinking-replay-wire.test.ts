@@ -321,7 +321,12 @@ describe('reasoning replay seam (ChatMessage.reasoning → reasoning_content)', 
     // The reasoning is replayed in its own field, never leaked into the answer.
     expect(assistant?.content).toBe('answer')
     expect(assistant?.reasoning_content).toBe('private chain of thought')
-    expect(messages.map((m) => m.content)).toEqual(['prepended system', 'user text', 'answer'])
+    expect(messages.map((m) => m.content)).toEqual([
+      'prepended system',
+      'system text',
+      'user text',
+      'answer',
+    ])
   })
 
   it('leaves the non-thinking wire unchanged (no reasoning_content anywhere)', async () => {

@@ -50,8 +50,13 @@ export interface EmailTemplate {
 }
 
 /**
- * Variables passed at render time. Values are flattened to strings for
- * substitution; objects/arrays are JSON-stringified.
+ * Variables passed at render time. A number, a word or a date is shown as
+ * typed; anything else is shown as its JSON.
+ *
+ * Treat every value as typed by a person. The subject and the text body show
+ * it as typed. The html body escapes it, so it never adds markup; and where
+ * the template puts a link (`href="{{manageUrl}}"`), it must be a web address
+ * or the link goes nowhere.
  */
 export type EmailTemplateVariables = Record<string, unknown>
 

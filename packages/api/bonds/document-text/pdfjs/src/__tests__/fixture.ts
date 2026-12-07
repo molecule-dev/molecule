@@ -30,3 +30,39 @@ export const INVOICE_PDF_BASE64 =
 /** The fixture document as bytes. */
 export const invoicePdfBytes = (): Uint8Array =>
   new Uint8Array(Buffer.from(INVOICE_PDF_BASE64, 'base64'))
+
+/**
+ * A document of `count` pages, each carrying one line, "Page 1", "Page 2", …
+ *
+ * Written by hand, so the suite needs no PDF generator: the objects are laid
+ * out in order and the cross-reference table records where each one starts.
+ */
+export const pagedPdfBytes = (count: number): Uint8Array => {
+  const fontNumber = 3 + 2 * count
+  const stream = (pageNumber: number): string => `BT /F1 12 Tf 10 40 Td (Page ${pageNumber}) Tj ET`
+  const objects: string[] = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    `<< /Type /Pages /Kids [${Array.from({ length: count }, (_, i) => `${3 + 2 * i} 0 R`).join(' ')}] /Count ${count} >>`,
+  ]
+  for (let pageNumber = 1; pageNumber <= count; pageNumber++) {
+    const text = stream(pageNumber)
+    objects.push(
+      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 100] ` +
+        `/Resources << /Font << /F1 ${fontNumber} 0 R >> >> /Contents ${2 + 2 * pageNumber} 0 R >>`,
+      `<< /Length ${text.length} >>\nstream\n${text}\nendstream`,
+    )
+  }
+  objects.push('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>')
+
+  let body = '%PDF-1.4\n'
+  const offsets: number[] = []
+  objects.forEach((contents, index) => {
+    offsets.push(body.length)
+    body += `${index + 1} 0 obj\n${contents}\nendobj\n`
+  })
+  const xref = body.length
+  body += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`
+  for (const offset of offsets) body += `${String(offset).padStart(10, '0')} 00000 n \n`
+  body += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`
+  return new Uint8Array(Buffer.from(body, 'latin1'))
+}

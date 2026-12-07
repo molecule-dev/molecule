@@ -155,6 +155,8 @@ export const buildFilterClause = (
 
   for (const filter of filters) {
     const col = aliasMap?.get(filter.field) ?? `"${sanitizeIdentifier(filter.field)}"`
+    // Read before the switch narrows the filter to the operator it matched.
+    const named: unknown = filter.operator
 
     switch (filter.operator) {
       case 'eq':
@@ -215,6 +217,11 @@ export const buildFilterClause = (
         params.push(filter.value)
         idx++
         break
+      default:
+        // A filter that adds no condition is a wider query: whatever it was meant
+        // to keep out comes back. The types name every operator; a caller that
+        // casts its own input can still send another.
+        throw new Error(`Unsupported filter operator: "${String(named)}"`)
     }
   }
 

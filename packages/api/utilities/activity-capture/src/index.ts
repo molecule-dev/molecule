@@ -6,7 +6,8 @@
  * it is delivered by your own provider and recorded with its outcome. Anywhere else (your machine,
  * another host) the call does nothing and your providers send as usual.
  *
- * Call it last in `setupBonds()`, after every provider is bonded, so it can wrap them.
+ * Call it last in `setupBonds()`, after every provider is bonded, so it can wrap them: each
+ * setup before it is awaited, or a lazily loaded one has not bonded its provider yet.
  * `mlcl add @molecule/api-activity-capture --inject` writes the call for you, and projects created
  * on molecule.dev come with it.
  *
@@ -16,7 +17,7 @@
  * import { setupEmailsMailgun } from './emails-mailgun.js'
  *
  * export async function setupBonds(): Promise<void> {
- *   setupEmailsMailgun()
+ *   await setupEmailsMailgun()
  *   await setupActivityCapture()
  * }
  * ```

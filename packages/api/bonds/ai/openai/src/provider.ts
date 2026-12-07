@@ -144,7 +144,11 @@ interface OpenaiStreamState {
   reasoningOutputTokens?: number
   /** Cached prompt tokens (subset of inputTokens), from prompt_tokens_details. */
   cachedTokens: number
-  pendingTools: Map<number, { id: string; name: string; argsJson: string }>
+  /**
+   * Tool calls accumulating across deltas. `started` guards the one-shot
+   * `tool_use_start` emission once the id + name are first known.
+   */
+  pendingTools: Map<number, { id: string; name: string; argsJson: string; started: boolean }>
 }
 
 /**
@@ -296,12 +300,32 @@ export class OpenaiAIProvider implements AIProvider {
     let rejectedBody: string | undefined
     for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
       rejectedBody = undefined
-      response = await fetch(`${this.baseUrl}${path}`, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify(body),
-        signal,
-      })
+      try {
+        response = await fetch(`${this.baseUrl}${path}`, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify(body),
+          signal,
+        })
+      } catch (error) {
+        // The CALLER's own abort is theirs to see — the same exception the
+        // mid-stream path deliberately keeps. Everything else reaching here is
+        // a transport failure BEFORE any response arrived: DNS, TLS, a
+        // connection reset, or this bond's own 5-minute default timeout firing
+        // while awaiting the headers. A raw `TypeError: fetch failed` /
+        // `TimeoutError` escaping this generator carries no `errorKey`, so the
+        // caller's error classification never fires for that whole phase —
+        // answer with the sanitized event every other failure of this method
+        // yields.
+        if (params.signal?.aborted) throw error
+        logger.error('OpenAI request failed before a response arrived', { error })
+        yield {
+          type: 'error',
+          message: 'AI service error. Please try again.',
+          errorKey: 'ai.error.apiError',
+        }
+        return
+      }
 
       if (response.status === 429 || response.status === 503) {
         // Read the body once: an unread body pins its connection, and only the
@@ -309,12 +333,16 @@ export class OpenaiAIProvider implements AIProvider {
         try {
           rejectedBody = await response.text()
         } catch (error) {
-          // Caller cancellation still ends the request; any other read failure
-          // only loses the reason, so the body counts as read and the retry
-          // policy goes on (the same guard the moonshot bond applies).
-          signal.throwIfAborted()
-          logger.debug('OpenAI rejected response body could not be read', { error })
+          // The CALLER's cancellation still ends the request with their own
+          // error; this bond's own default timeout is a deadline, not a
+          // cancellation, and only loses the reason — the body counts as read
+          // (a native body is disturbed even when its pending read rejects, so
+          // the terminal error path must not call text() a second time) and the
+          // retry policy goes on (the same guard the moonshot bond applies).
+          if (params.signal?.aborted) throw params.signal.reason
           rejectedBody = ''
+          if (signal.aborted) break
+          logger.debug('OpenAI rejected response body could not be read', { error })
         }
         const upstreamError = parseUpstreamError(rejectedBody)
         // Billing, spend, and quota failures do not recover by waiting: a
@@ -364,16 +392,42 @@ export class OpenaiAIProvider implements AIProvider {
             },
           )
           await new Promise<void>((resolve) => {
-            const timer = setTimeout(resolve, delayMs)
-            signal.addEventListener(
-              'abort',
-              () => {
-                clearTimeout(timer)
-                resolve()
-              },
-              { once: true },
-            )
+            // A signal that aborted BEFORE this wait began never fires another
+            // `abort` event — the DOM dispatches it once — so a listener
+            // registered now would never run and the caller would sit out the
+            // whole backoff (up to the 60 s Retry-After cap) before the
+            // `signal.aborted` check below notices.
+            if (signal.aborted) {
+              resolve()
+              return
+            }
+            const timer = setTimeout(() => {
+              // The window elapsed normally: drop the abort listener. `{ once:
+              // true }` only removes it when abort FIRES, so a caller signal
+              // that outlives the request (one controller reused across turns
+              // — the shape `params.signal` invites) would otherwise
+              // accumulate a dead listener per rate-limited retry, all of them
+              // firing on the signal's eventual abort.
+              signal.removeEventListener('abort', onAbort)
+              resolve()
+            }, delayMs)
+            const onAbort = (): void => {
+              clearTimeout(timer)
+              resolve()
+            }
+            // If aborted while waiting, resolve immediately
+            signal.addEventListener('abort', onAbort, { once: true })
           })
+          // The CALLER's own abort ends the retry and stays the caller's to
+          // see, exactly as it is in this method's other two phases (the
+          // pre-response catch rethrows it, and so does the mid-stream path).
+          // Falling through to the error path below instead would answer a
+          // CANCELLED request with the DISCARDED response's message — "AI rate
+          // limit exceeded. Please try again shortly." Only the caller's signal
+          // is rethrown: this bond's own 5-minute default timeout is a
+          // deadline, not a cancellation, and keeps answering with the error
+          // event.
+          if (params.signal?.aborted) throw params.signal.reason
           if (signal.aborted) break
           continue
         }
@@ -382,8 +436,26 @@ export class OpenaiAIProvider implements AIProvider {
     }
 
     if (!response!.ok) {
-      // A 429/503 body was already read by the retry loop; a body reads only once.
-      const errorBody = rejectedBody ?? (await response!.text())
+      // A 429/503 body was already read by the retry loop; a body reads only
+      // once, so reuse that text instead of asking the response again. Any
+      // other terminal error body is read here — guarded, because the status is
+      // already known and an unreadable detail (a connection reset while the
+      // error document streams) may only downgrade the message; it must never
+      // escape this generator as a raw `TypeError: terminated`, which carries
+      // no `errorKey` and so defeats the caller's error classification.
+      let errorBody = ''
+      if (rejectedBody !== undefined) {
+        errorBody = rejectedBody
+      } else {
+        try {
+          errorBody = await response!.text()
+        } catch (error) {
+          logger.warn('OpenAI API error body could not be read', {
+            status: response!.status,
+            error,
+          })
+        }
+      }
       let detail = `HTTP ${response!.status}`
       try {
         const parsed = JSON.parse(errorBody) as { error?: { message?: string } }
@@ -414,7 +486,25 @@ export class OpenaiAIProvider implements AIProvider {
     }
 
     if (!useStream) {
-      const data = (await response!.json()) as Record<string, unknown>
+      // A 2xx body that is not JSON (a proxy/WAF interstitial, a captive
+      // portal) must yield the error event like every other failure — a raw
+      // SyntaxError thrown out of this generator carries no errorKey and
+      // surfaces as a crash, not an API error the caller can classify.
+      let data: Record<string, unknown>
+      try {
+        data = (await response!.json()) as Record<string, unknown>
+      } catch (error) {
+        logger.error('OpenAI API returned a non-JSON success body', {
+          status: response!.status,
+          error,
+        })
+        yield {
+          type: 'error',
+          message: 'AI service error. Please try again.',
+          errorKey: 'ai.error.apiError',
+        }
+        return
+      }
       yield* isResponses
         ? parseResponsesNonStreaming(data, model)
         : this.parseNonStreamingResponse(data)
@@ -427,9 +517,25 @@ export class OpenaiAIProvider implements AIProvider {
       response!.headers.get('x-request-id') ?? response!.headers.get('request-id') ?? undefined
     if (traceId) call.meta.traceId = traceId
 
-    yield* isResponses
-      ? parseResponsesStream(response!, model, call.meta)
-      : this.parseStreamingResponse(response!, call)
+    // A body that dies MID-STREAM (a connection reset, a proxy cut, the
+    // transport's own timeout firing) rejects `reader.read()` and the raw
+    // TypeError/DOMException would escape this generator — no `errorKey`, so
+    // i18n and the caller's error classification never fire. The CALLER's own
+    // abort is the one exception: it is the caller's act, and rethrowing its
+    // reason is what every abort-aware consumer expects.
+    try {
+      yield* isResponses
+        ? parseResponsesStream(response!, model, call.meta, params.endUserId)
+        : this.parseStreamingResponse(response!, call)
+    } catch (error) {
+      if (params.signal?.aborted) throw error
+      logger.error('OpenAI stream body died mid-response', { error })
+      yield {
+        type: 'error',
+        message: 'AI service error. Please try again.',
+        errorKey: 'ai.error.apiError',
+      }
+    }
   }
 
   /**
@@ -571,6 +677,13 @@ export class OpenaiAIProvider implements AIProvider {
   private *parseNonStreamingResponse(data: Record<string, unknown>): Iterable<ChatEvent> {
     const choices = data.choices as Array<Record<string, unknown>> | undefined
     const message = choices?.[0]?.message as Record<string, unknown> | undefined
+    // Reasoning/thinking content (see the streaming path): a non-streamed
+    // response carries the same content on `message.reasoning_content` —
+    // previously silently dropped, so callers using stream:false lost the
+    // model's reasoning entirely.
+    if (message?.reasoning_content && typeof message.reasoning_content === 'string') {
+      yield { type: 'thinking', content: message.reasoning_content }
+    }
     const content = message?.content
     if (typeof content === 'string' && content.length > 0) {
       yield { type: 'text', content }
@@ -689,6 +802,19 @@ export class OpenaiAIProvider implements AIProvider {
       }
       state.pendingTools.clear()
     } finally {
+      // Cancel the body whenever this generator stops before the stream is
+      // exhausted — a mid-stream error event or a consumer that stops
+      // iterating. A live-but-unread body holds its connection out of the pool
+      // until GC reclaims it — the same strand the retry loop's body read
+      // fixes for discarded 429s. Cancel is a no-op on an exhausted stream,
+      // and best-effort overall: a body already destroyed by a caller abort or
+      // a connection reset must not turn cleanup into a secondary failure.
+      try {
+        await reader.cancel()
+      } catch (_error) {
+        // Best-effort release only — the body may already be destroyed, or the
+        // transport may not expose cancel; the lock release below still runs.
+      }
       reader.releaseLock()
     }
 
@@ -778,6 +904,13 @@ export class OpenaiAIProvider implements AIProvider {
         if (choices) {
           for (const choice of choices) {
             const delta = choice.delta as Record<string, unknown> | undefined
+            // Reasoning/thinking content: the bring-your-own endpoints this
+            // transport serves stream the model's reasoning as
+            // `delta.reasoning_content`; dropping it lost the reasoning on
+            // every such endpoint (the sibling xAI bond emits the same field).
+            if (delta?.reasoning_content && typeof delta.reasoning_content === 'string') {
+              yield { type: 'thinking', content: delta.reasoning_content }
+            }
             if (typeof delta?.content === 'string' && delta.content.length > 0) {
               yield { type: 'text', content: delta.content }
             }
@@ -790,10 +923,36 @@ export class OpenaiAIProvider implements AIProvider {
                   id: String(call.id ?? ''),
                   name: '',
                   argsJson: '',
+                  started: false,
                 }
                 if (call.id) existing.id = String(call.id)
                 if (fn?.name) existing.name = String(fn.name)
-                if (typeof fn?.arguments === 'string') existing.argsJson += fn.arguments
+                // Surface the tool start once id + name are known, before the
+                // arguments finish streaming, so the client shows activity
+                // immediately.
+                if (!existing.started && existing.id && existing.name) {
+                  existing.started = true
+                  yield { type: 'tool_use_start', id: existing.id, name: existing.name }
+                }
+                if (typeof fn?.arguments === 'string') {
+                  const chunk = fn.arguments
+                  existing.argsJson += chunk
+                  if (chunk.length > 0) {
+                    // Emit the chunk's char count as real progress (re-arms the
+                    // consumer's stream timeout and drives the live token
+                    // counter) instead of letting it fall through to a silent
+                    // keep_alive — the root cause of the dead loading indicator
+                    // while a large tool input streams in. Just the count, not
+                    // the content (the consumer coalesces these; the raw chunk
+                    // rides along for server-side display-field extraction).
+                    yield {
+                      type: 'tool_input_delta',
+                      id: existing.id,
+                      chars: chunk.length,
+                      text: chunk,
+                    }
+                  }
+                }
                 state.pendingTools.set(idx, existing)
               }
             }

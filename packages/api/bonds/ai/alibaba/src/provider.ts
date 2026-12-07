@@ -1,7 +1,13 @@
 /**
  * Alibaba Qwen implementation of AIProvider.
  *
- * Uses the DashScope API (OpenAI-compatible) for streaming chat completions with tool use.
+ * Two request paths on Alibaba Model Studio's OpenAI-compatible surface:
+ * `/v1/chat/completions` for every ordinary request, and `/v1/responses` (see
+ * `responses.ts`) when the request carries server tools (`params.serverTools`,
+ * e.g. `{ type: 'web_search', name: 'web_search' }`) — those are only served
+ * there, and only on Alibaba's official hosts (see `useResponsesApi`); on any
+ * other base URL the server tools are dropped with a warning and the request
+ * stays on chat/completions.
  *
  * @module
  */
@@ -17,6 +23,7 @@ import type {
   ChatParams,
   ContentBlock,
   ProviderResponseMeta,
+  ServerTool,
 } from '@molecule/api-ai'
 import { getLogger } from '@molecule/api-bond'
 import { t } from '@molecule/api-i18n'
@@ -28,6 +35,11 @@ const logger = getLogger()
 // (not through the package barrel).
 import './secrets.js'
 
+import {
+  buildResponsesBody,
+  parseResponsesNonStreaming,
+  parseResponsesStream,
+} from './responses.js'
 import type { AlibabaConfig } from './types.js'
 
 /**
@@ -50,6 +62,68 @@ interface AlibabaStreamState {
 
 /** Alibaba's distinct exhausted-budget error on HTTP 429; TPS/TPM throttling codes remain retryable. */
 const QUOTA_EXHAUSTED_CODE = 'BudgetLimitExceeded'
+
+/**
+ * Alibaba Model Studio's own API hosts — the only ones assumed to serve the
+ * Responses API. Documented on https://help.aliyun.com/en/model-studio/base-url
+ * (legacy shared domains, one per region) and
+ * https://www.alibabacloud.com/help/en/model-studio/qwen-api-via-openai-responses
+ * (workspace-dedicated `{WorkspaceId}.{region}.maas.aliyuncs.com` domains,
+ * every region). Any other base URL is an OpenAI-compatible re-host that only
+ * implements chat/completions.
+ */
+const OFFICIAL_MODEL_STUDIO_HOSTS = new Set([
+  'dashscope.aliyuncs.com', // China (Beijing)
+  'cn-hongkong.dashscope.aliyuncs.com', // China (Hong Kong)
+  'dashscope-intl.aliyuncs.com', // Singapore (international)
+  'dashscope-us.aliyuncs.com', // US (Virginia) — this bond's default
+])
+
+/** The URL's normalized hostname, without a port or a trailing DNS root dot. */
+function normalizedHostname(baseUrl: string): string | undefined {
+  try {
+    return new URL(baseUrl).hostname.replace(/\.$/, '')
+  } catch (_error) {
+    return undefined
+  }
+}
+
+/** Whether a base URL addresses Alibaba Model Studio itself, not a compatible re-host. */
+function isOfficialModelStudioHost(baseUrl: string): boolean {
+  const hostname = normalizedHostname(baseUrl)
+  return (
+    hostname !== undefined &&
+    (OFFICIAL_MODEL_STUDIO_HOSTS.has(hostname) || hostname.endsWith('.maas.aliyuncs.com'))
+  )
+}
+
+/**
+ * Decide the transport for one request: `{baseUrl}/v1/responses` (see
+ * `responses.ts`) when the request carries server tools AND the base URL is
+ * one of Alibaba's official Model Studio hosts, chat/completions otherwise.
+ *
+ * Why server tools force the Responses API: on current Qwen models
+ * (Qwen4 / Qwen3.8) chat-completions search is "Not supported"
+ * (https://www.alibabacloud.com/help/en/model-studio/web-search) — the vendor
+ * documents the Responses built-in `web_search` tool as the supported path —
+ * and the `{type:'web_search'}` marker forwarded into the chat-completions
+ * `tools` array is rejected outright with 400 "'function' is a required
+ * property, expected an object - 'tools.0'" (verified live 2026-12-06), so no
+ * search ever happens there.
+ *
+ * On any other base URL the server tools are DROPPED with a warning: a
+ * re-host's chat/completions endpoint takes only `function`-typed tools, so
+ * forwarding the marker can only produce that 400 — dropping it (and telling
+ * the operator once per request) keeps the rest of the request working, the
+ * same rule the OpenAI bond applies to `serverTools` on custom hosts.
+ *
+ * @param baseUrl - The configured base URL.
+ * @param serverTools - The request's server tools.
+ * @returns The transport to use.
+ */
+function useResponsesApi(baseUrl: string, serverTools: ServerTool[]): boolean {
+  return serverTools.length > 0 && isOfficialModelStudioHost(baseUrl)
+}
 
 /**
  * Read the upstream's explanation from a rejected response body: its error
@@ -76,6 +150,13 @@ function parseUpstreamError(text: string): { type?: string; message?: string } |
   const message = typeof error?.message === 'string' ? error.message.slice(0, 500) : undefined
   if (!type && !message) return undefined
   return { ...(type ? { type } : {}), ...(message ? { message } : {}) }
+}
+
+/** Format a rejected-body read failure for bounded server-side diagnostics. */
+function formatBodyReadError(error: unknown): string {
+  const name = error instanceof Error ? error.name : 'Error'
+  const message = error instanceof Error ? error.message : String(error)
+  return `${name}: ${message}`.slice(0, 500)
 }
 
 // DashScope's native reasoning control is `enable_thinking` + `thinking_budget`
@@ -132,75 +213,97 @@ class AlibabaAIProvider implements AIProvider {
     const canonicalModel = params.model ?? this.defaultModel
     const model = this.modelMap[canonicalModel] ?? canonicalModel
     const maxTokens = params.maxTokens ?? this.maxTokens
+    const serverTools = params.serverTools ?? []
+    const isResponses = useResponsesApi(this.baseUrl, serverTools)
+    if (serverTools.length > 0 && !isResponses) {
+      // The same rule the OpenAI bond applies on custom hosts: keep the
+      // request on chat/completions, drop what that endpoint cannot serve,
+      // and say so once per request. See useResponsesApi for the why.
+      logger.warn('Alibaba server tools dropped: this base URL only serves chat/completions', {
+        host: normalizedHostname(this.baseUrl),
+        types: serverTools.map((st) => st.type),
+      })
+    }
 
     const messages = this.formatMessages(params.messages, params.system, params.cacheControl)
 
-    const body: Record<string, unknown> = {
-      // Abuse attribution (see ChatParams.endUserId): OpenAI-compatible APIs
-      // scope enforcement by `user`, so an abusive tenant can be actioned
-      // individually instead of the org key that serves everyone. The value is
-      // the caller's opaque hash — never derived or logged here.
-      ...(params.endUserId ? { user: params.endUserId } : {}),
-      model,
-      max_completion_tokens: maxTokens,
-      messages,
-      stream: params.stream !== false,
-      ...(params.stream !== false ? { stream_options: { include_usage: true } } : {}),
-    }
-
-    // Tools: merge custom tools (function format) and server tools
-    const functions = params.tools?.length ? this.formatTools(params.tools) : []
-    const serverTools = (params.serverTools ?? []).map((st) => ({ ...st }))
-    const allTools = [...functions, ...serverTools]
-    if (allTools.length > 0) {
-      body.tools = allTools
-      // Honor forced tool choice (discovery mode relies on it — an unenforced
-      // 'required' lets the model narrate the call as text instead of emitting
-      // tool_use). OpenAI-compatible forms; 'auto' is the API default → omit.
-      // DashScope rejects a forced tool_choice IN THINKING MODE ("<400>
-      // InternalError.Algo.InvalidParameter: The tool_choice parameter does
-      // not support being set to required or object in thinking mode",
-      // verified live 2026-08-28) — and hybrid qwen models default thinking ON
-      // when no thinking param rides along. Forced-tool turns are non-thinking
-      // by design (see molecule-dev request-shape.ts), so explicitly disable
-      // thinking whenever we force a tool. `enable_thinking: false` is only
-      // sent here alongside a forced choice; hybrid models accept it, and
-      // non-thinking models (qwen3-coder-*) ignore it.
-      const forced =
-        params.toolChoice === 'required' ||
-        (typeof params.toolChoice === 'object' && params.toolChoice.type === 'tool')
-      if (forced && !params.thinking) {
-        // BOTH forms, verified live 2026-08-28: native DashScope honors the
-        // top-level `enable_thinking` (and accepts the kwargs form), while the
-        // DeepInfra re-host STRIPS the top-level form (proxying the request
-        // through to DashScope, which then 400s on the forced choice) and
-        // honors only `chat_template_kwargs.enable_thinking`.
-        body.enable_thinking = false
-        body.chat_template_kwargs = { enable_thinking: false }
+    let body: Record<string, unknown>
+    if (isResponses) {
+      // Server tools are only served on `/v1/responses` (see useResponsesApi).
+      body = buildResponsesBody(params, model, maxTokens, params.stream !== false)
+    } else {
+      // Chat Completions. Server tools are NEVER forwarded here: the marker
+      // (`{type:'web_search'}`) is not a function tool and the endpoint
+      // rejects it with 400 — on a non-official host they were dropped above.
+      body = {
+        // BYO / provider-native tunables (top_p, frequency_penalty, …). Spread
+        // FIRST so the structural fields below always win and cannot be broken.
+        ...(params.extraBody ?? {}),
+        // Abuse attribution (see ChatParams.endUserId): OpenAI-compatible APIs
+        // scope enforcement by `user`, so an abusive tenant can be actioned
+        // individually instead of the org key that serves everyone. The value is
+        // the caller's opaque hash — never derived or logged here.
+        ...(params.endUserId ? { user: params.endUserId } : {}),
+        model,
+        max_completion_tokens: maxTokens,
+        messages,
+        stream: params.stream !== false,
+        ...(params.stream !== false ? { stream_options: { include_usage: true } } : {}),
       }
-      if (params.toolChoice === 'required') {
-        body.tool_choice = 'required'
-      } else if (typeof params.toolChoice === 'object' && params.toolChoice.type === 'tool') {
-        body.tool_choice = { type: 'function', function: { name: params.toolChoice.name } }
-      }
-    }
 
-    if (params.thinking) {
-      // Hybrid-thinking models (qwen3.7 series): enable thinking with a token
-      // cap scaled by the effort level. Non-thinking models (qwen3-coder-*)
-      // never receive a thinking param (their catalog entries are
-      // thinkingConfigurable: false, so callers don't set params.thinking).
-      body.enable_thinking = true
-      body.thinking_budget = params.thinking.budgetTokens
-    } else if (params.temperature !== undefined) {
-      body.temperature = params.temperature
+      // Tools: function tools only (executed by the caller).
+      const functions = params.tools?.length ? this.formatTools(params.tools) : []
+      if (functions.length > 0) {
+        body.tools = functions
+        // Honor forced tool choice (discovery mode relies on it — an unenforced
+        // 'required' lets the model narrate the call as text instead of emitting
+        // tool_use). OpenAI-compatible forms; 'auto' is the API default → omit.
+        // DashScope rejects a forced tool_choice IN THINKING MODE ("<400>
+        // InternalError.Algo.InvalidParameter: The tool_choice parameter does
+        // not support being set to required or object in thinking mode",
+        // verified live 2026-08-28) — and hybrid qwen models default thinking ON
+        // when no thinking param rides along. Forced-tool turns are non-thinking
+        // by design (see molecule-dev request-shape.ts), so explicitly disable
+        // thinking whenever we force a tool. `enable_thinking: false` is only
+        // sent here alongside a forced choice; hybrid models accept it, and
+        // non-thinking models (qwen3-coder-*) ignore it.
+        const forced =
+          params.toolChoice === 'required' ||
+          (typeof params.toolChoice === 'object' && params.toolChoice.type === 'tool')
+        if (forced && !params.thinking) {
+          // BOTH forms, verified live 2026-08-28: native DashScope honors the
+          // top-level `enable_thinking` (and accepts the kwargs form), while the
+          // DeepInfra re-host STRIPS the top-level form (proxying the request
+          // through to DashScope, which then 400s on the forced choice) and
+          // honors only `chat_template_kwargs.enable_thinking`.
+          body.enable_thinking = false
+          body.chat_template_kwargs = { enable_thinking: false }
+        }
+        if (params.toolChoice === 'required') {
+          body.tool_choice = 'required'
+        } else if (typeof params.toolChoice === 'object' && params.toolChoice.type === 'tool') {
+          body.tool_choice = { type: 'function', function: { name: params.toolChoice.name } }
+        }
+      }
+
+      if (params.thinking) {
+        // Hybrid-thinking models (qwen3.7 series): enable thinking with a token
+        // cap scaled by the effort level. Non-thinking models (qwen3-coder-*)
+        // never receive a thinking param (their catalog entries are
+        // thinkingConfigurable: false, so callers don't set params.thinking).
+        body.enable_thinking = true
+        body.thinking_budget = params.thinking.budgetTokens
+      } else if (params.temperature !== undefined) {
+        body.temperature = params.temperature
+      }
     }
 
     // Per-call correlation (see ChatParams.requestId): a header rather than the
     // body's `user`, which is the stable per-account abuse-attribution value.
     const requestId = params.requestId ?? randomUUID()
+    const path = isResponses ? '/v1/responses' : this.completionsPath
     const call: AlibabaCallContext = {
-      meta: { requestId, endpoint: `${this.baseUrl}${this.completionsPath}` },
+      meta: { requestId, endpoint: `${this.baseUrl}${path}` },
       endUserId: params.endUserId,
     }
 
@@ -216,15 +319,42 @@ class AlibabaAIProvider implements AIProvider {
     // Retry with exponential backoff for rate limits (429) and overloaded (503)
     const MAX_RETRIES = 3
     let response: Response | null = null
+    // The rejected body already read by the retry loop, when this attempt ended
+    // on a 429/503: a body reads only once, so the error path below must
+    // reuse it instead of calling `text()` a second time (which throws).
     let rejectedBody: string | undefined
+    // The bounded name/message when that single body read was interrupted.
+    let rejectedBodyReadError: string | undefined
     for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
       rejectedBody = undefined
-      response = await fetch(`${this.baseUrl}${this.completionsPath}`, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify(body),
-        signal,
-      })
+      rejectedBodyReadError = undefined
+      try {
+        response = await fetch(`${this.baseUrl}${path}`, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify(body),
+          signal,
+        })
+      } catch (error) {
+        // The CALLER's own abort is theirs to see — the same exception the
+        // mid-stream path deliberately keeps. Everything else reaching here is
+        // a transport failure BEFORE any response arrived: DNS, TLS, a
+        // connection reset, or this bond's own 5-minute default timeout firing
+        // while awaiting the headers (the identical provider-owned timeout the
+        // mid-stream path answers with a sanitized event). A raw `TypeError:
+        // fetch failed` / `TimeoutError` escaping this generator carries no
+        // `errorKey`, so the caller's error classification never fires for that
+        // whole phase — answer with the sanitized event every other failure of
+        // this method yields.
+        if (params.signal?.aborted) throw error
+        logger.error('Alibaba request failed before a response arrived', { error })
+        yield {
+          type: 'error',
+          message: 'AI service error. Please try again.',
+          errorKey: 'ai.error.apiError',
+        }
+        return
+      }
 
       if (response.status === 429 || response.status === 503) {
         // Read the body once: an unread body pins its connection, and only the
@@ -232,12 +362,18 @@ class AlibabaAIProvider implements AIProvider {
         try {
           rejectedBody = await response.text()
         } catch (error) {
-          // Caller cancellation still ends the request; any other read failure
-          // only loses the reason, so the body counts as read and the retry
-          // policy goes on (the same guard the moonshot bond applies).
-          signal.throwIfAborted()
-          logger.debug('Alibaba rejected response body could not be read', { error })
+          // The CALLER's own abort still ends the request; the bond's own
+          // deadline aborting mid-read is not a cancellation — any other read
+          // failure only loses the reason, so the body counts as read and the
+          // retry policy goes on (the same guard the moonshot bond applies).
+          if (params.signal?.aborted) throw params.signal.reason
+          // A native body is disturbed even when its pending read rejects.
+          // Cache an empty detail before the deadline exit so the terminal
+          // error path cannot call text() a second time.
           rejectedBody = ''
+          rejectedBodyReadError = formatBodyReadError(error)
+          if (signal.aborted) break
+          logger.warn('Alibaba rejected response body could not be read', { error })
         }
         const upstreamError = parseUpstreamError(rejectedBody)
         // https://help.aliyun.com/zh/model-studio/error-code documents this
@@ -282,16 +418,43 @@ class AlibabaAIProvider implements AIProvider {
             ...(upstreamError ? { upstreamError } : {}),
           })
           await new Promise<void>((resolve) => {
-            const timer = setTimeout(resolve, delayMs)
-            signal.addEventListener(
-              'abort',
-              () => {
-                clearTimeout(timer)
-                resolve()
-              },
-              { once: true },
-            )
+            // A signal that aborted BEFORE this wait began never fires another
+            // `abort` event — the DOM dispatches it once — so a listener
+            // registered now would never run and the caller would sit out the
+            // whole backoff (up to the 60 s Retry-After cap) before the
+            // `signal.aborted` check below notices.
+            if (signal.aborted) {
+              resolve()
+              return
+            }
+            const timer = setTimeout(() => {
+              // The window elapsed normally: drop the abort listener. `{ once:
+              // true }` only removes it when abort FIRES, so a caller signal
+              // that outlives the request (one controller reused across turns
+              // — the shape `params.signal` invites) would otherwise
+              // accumulate a dead listener per rate-limited retry, all of them
+              // firing on the signal's eventual abort.
+              signal.removeEventListener('abort', onAbort)
+              resolve()
+            }, delayMs)
+            const onAbort = (): void => {
+              clearTimeout(timer)
+              resolve()
+            }
+            // If aborted while waiting, resolve immediately
+            signal.addEventListener('abort', onAbort, { once: true })
           })
+          // The CALLER's own abort ends the retry and stays the caller's to
+          // see, exactly as it is in this method's other two phases (the
+          // pre-response catch rethrows it, and so does the mid-stream path).
+          // Fall through to the error path below instead and a CANCELLED
+          // request is answered with the DISCARDED response's message — "AI
+          // rate limit exceeded. Please try again shortly." — so a user who
+          // pressed Stop saw a rate-limit error and the caller's abort/retry
+          // handling never fired. Only the caller's signal is rethrown: this
+          // bond's own 5-minute default timeout is a deadline, not a
+          // cancellation, and keeps answering with the error event.
+          if (params.signal?.aborted) throw params.signal.reason
           if (signal.aborted) break
           continue
         }
@@ -309,6 +472,9 @@ class AlibabaAIProvider implements AIProvider {
       } catch (_error) {
         // JSON.parse failed — use raw text as detail if it is short enough to be readable
         if (errorBody.length > 0 && errorBody.length < 200) detail = errorBody
+      }
+      if (rejectedBodyReadError) {
+        detail = `${detail}; response body read failed: ${rejectedBodyReadError}`
       }
       logger.error('Alibaba DashScope API error', { status: response!.status, detail, errorBody })
       const clientMessage =
@@ -333,8 +499,28 @@ class AlibabaAIProvider implements AIProvider {
     }
 
     if (params.stream === false) {
-      const data = (await response!.json()) as Record<string, unknown>
-      yield* this.parseNonStreamingResponse(data)
+      // A 2xx body that is not JSON (a proxy/WAF interstitial, a captive
+      // portal) must yield the error event like every other failure — a raw
+      // SyntaxError thrown out of this generator carries no errorKey and
+      // surfaces as a crash, not an API error the caller can classify.
+      let data: Record<string, unknown>
+      try {
+        data = (await response!.json()) as Record<string, unknown>
+      } catch (error) {
+        logger.error('Alibaba API returned a non-JSON success body', {
+          status: response!.status,
+          error,
+        })
+        yield {
+          type: 'error',
+          message: 'AI service error. Please try again.',
+          errorKey: 'ai.error.apiError',
+        }
+        return
+      }
+      yield* isResponses
+        ? parseResponsesNonStreaming(data, model, serverTools.length > 0)
+        : this.parseNonStreamingResponse(data)
       return
     }
 
@@ -347,12 +533,39 @@ class AlibabaAIProvider implements AIProvider {
       undefined
     if (traceId) call.meta.traceId = traceId
 
-    yield* this.parseStreamingResponse(response!, call)
+    // A body that dies MID-STREAM (a connection reset, a proxy cut, the
+    // transport's own timeout firing) rejects `reader.read()` and the raw
+    // TypeError/DOMException would escape this generator — no `errorKey`, so
+    // i18n and the caller's error classification never fire, and the consumer
+    // sees a crash where every other failure of this method yields the
+    // sanitized error event. The CALLER's own abort is the one exception: it
+    // is the caller's act, and rethrowing its reason is what every abort-aware
+    // consumer expects.
+    try {
+      yield* isResponses
+        ? parseResponsesStream(
+            response!,
+            model,
+            call.meta,
+            params.endUserId,
+            serverTools.length > 0,
+          )
+        : this.parseStreamingResponse(response!, call)
+    } catch (error) {
+      if (params.signal?.aborted) throw error
+      logger.error('Alibaba stream body died mid-response', { error })
+      yield {
+        type: 'error',
+        message: 'AI service error. Please try again.',
+        errorKey: 'ai.error.apiError',
+      }
+    }
   }
 
   /**
    * Converts internal `ChatMessage` objects to the OpenAI-compatible message format.
-   * System prompt is prepended as a system role message.
+   * System prompt is prepended as a system role message; a `role: 'system'`
+   * message inside `messages` is delivered in its place in the conversation.
    *
    * @param messages - The chat messages to format.
    * @param system - Optional system prompt to prepend.
@@ -380,7 +593,8 @@ class AlibabaAIProvider implements AIProvider {
     }
 
     for (const m of messages) {
-      if (m.role === 'system') continue // handled above
+      // A `role: 'system'` message in `messages` is delivered in place (after
+      // the `system` parameter, when set) — never dropped or deduplicated.
 
       if (typeof m.content === 'string') {
         formatted.push({ role: m.role, content: m.content })
@@ -419,9 +633,21 @@ class AlibabaAIProvider implements AIProvider {
                 typeof block.content === 'string' ? block.content : JSON.stringify(block.content),
             })
             break
-          default:
-            // document, audio, video — unsupported, skip
+          default: {
+            // document, audio, video — DashScope's chat endpoint takes none of
+            // them natively. Drop the block SILENTLY and the model answers as
+            // if the attachment never existed (the user's question "what does
+            // this recording say" gets a confident hallucination); a visible
+            // text placeholder in the message the model sees (the same wording
+            // the Anthropic bond uses) keeps the turn honest.
+            const mediaType = (block as { mediaType?: string }).mediaType ?? 'unknown'
+            const kind = block.type.charAt(0).toUpperCase() + block.type.slice(1)
+            parts.push({
+              type: 'text',
+              text: `[${kind} attachment (${mediaType}) — not supported by this provider]`,
+            })
             break
+          }
         }
       }
 
@@ -560,8 +786,10 @@ class AlibabaAIProvider implements AIProvider {
     let buffer = ''
     const state: AlibabaStreamState = { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0 }
 
-    // Track pending tool calls (accumulated across deltas)
-    const pendingTools: Map<number, { id: string; name: string; args: string }> = new Map()
+    // Track pending tool calls (accumulated across deltas). `started` guards
+    // the one-shot tool_use_start emission once the id + name are first known.
+    const pendingTools: Map<number, { id: string; name: string; args: string; started: boolean }> =
+      new Map()
 
     try {
       while (true) {
@@ -615,6 +843,20 @@ class AlibabaAIProvider implements AIProvider {
         pendingTools.clear()
       }
     } finally {
+      // Cancel the body whenever this generator stops before the stream is
+      // exhausted — a mid-stream SSE `error` event (overload/rate-limit) or a
+      // consumer that stops iterating. A live-but-unread body holds its
+      // connection out of the pool until GC reclaims it — the same release the
+      // retry loop applies to rejected bodies it reads. Cancel is a no-op on
+      // an exhausted stream, and best-effort overall: a body already
+      // destroyed by a caller abort or a connection reset must not turn
+      // cleanup into a secondary failure.
+      try {
+        await reader.cancel()
+      } catch (_error) {
+        // Best-effort release only — the body may already be destroyed, or the
+        // transport may not expose cancel; the lock release below still runs.
+      }
       reader.releaseLock()
     }
 
@@ -645,7 +887,7 @@ class AlibabaAIProvider implements AIProvider {
    */
   private *processSSELines(
     lines: string[],
-    pendingTools: Map<number, { id: string; name: string; args: string }>,
+    pendingTools: Map<number, { id: string; name: string; args: string; started: boolean }>,
     state: AlibabaStreamState,
     call: AlibabaCallContext,
   ): Iterable<ChatEvent> {
@@ -757,13 +999,31 @@ class AlibabaAIProvider implements AIProvider {
                 id: (tc.id as string) ?? '',
                 name: fn?.name ? (fn.name as string) : '',
                 args: '',
+                started: false,
               })
             }
 
             const pending = pendingTools.get(idx)!
             if (tc.id) pending.id = tc.id as string
             if (fn?.name) pending.name = fn.name as string
-            if (fn?.arguments) pending.args += fn.arguments as string
+            // Surface the tool start once id + name are known, before the
+            // arguments finish streaming, so the client shows activity
+            // immediately (the same progress the xAI bond reports).
+            if (!pending.started && pending.id && pending.name) {
+              pending.started = true
+              yield { type: 'tool_use_start', id: pending.id, name: pending.name }
+            }
+            if (fn?.arguments) {
+              const chunk = fn.arguments as string
+              pending.args += chunk
+              // Emit the chunk's char count as real progress (re-arms the
+              // consumer's stream timeout and drives the live token counter)
+              // instead of letting it fall through to a silent keep_alive —
+              // the root cause of the dead loading indicator while a large
+              // tool input streams in. Just the count, not the content (the
+              // consumer coalesces these and only needs the magnitude).
+              yield { type: 'tool_input_delta', id: pending.id, chars: chunk.length, text: chunk }
+            }
           }
         }
 
@@ -799,7 +1059,8 @@ class AlibabaAIProvider implements AIProvider {
  * Creates an Alibaba Qwen AI provider instance.
  *
  * @param config - Alibaba-specific configuration (API key, model, max tokens, base URL).
- * @returns An `AIProvider` backed by the DashScope Chat Completions API.
+ * @returns An `AIProvider` backed by DashScope's Chat Completions API, plus the
+ *   Responses API for requests carrying server tools (see `responses.ts`).
  */
 export function createProvider(config?: AlibabaConfig): AIProvider {
   return new AlibabaAIProvider(config)

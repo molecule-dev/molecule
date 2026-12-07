@@ -40,6 +40,16 @@ export interface PuppeteerPDFConfig {
   reuseBrowser?: boolean
 
   /**
+   * Let the rendered document load private, loopback and link-local
+   * addresses. Off by default: every image, stylesheet, font or script the
+   * document names is let through only when the target resolves to public
+   * addresses. Turn it on when a document must load assets from inside your
+   * own network, and only for documents you trust: one that carries text a
+   * person typed could then reach anything this machine can.
+   */
+  allowPrivateNetworks?: boolean
+
+  /**
    * Opening delimiter for simple template interpolation in `fromTemplate`.
    * Defaults to `'{{'`.
    */

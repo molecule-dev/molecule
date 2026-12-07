@@ -2255,6 +2255,12 @@ export const MODELS: readonly ModelDefinition[] = [
     supportsVision: true,
     supportsPromptCaching: true,
     supportsTools: true,
+    // Server-side web search. xAI serves it only on its Responses API, where
+    // the bond sends a request that carries the search tool; $5 per 1k calls
+    // (docs.grok.com/developers/pricing). Ran a real search beside a function
+    // tool on a streaming request, live 2026-12-06.
+    webSearchToolType: 'web_search',
+    webSearchPricePer1k: 5,
     // <200K-token prompts; ≥200K bills 2× ($4/$1.00/$12 — tiering not
     // modeled, same as grok-4.5 and the Gemini 3.1 Pro >200K tier).
     inputPricePerMTok: 2,
@@ -2943,6 +2949,14 @@ export const MODELS: readonly ModelDefinition[] = [
     // bond modelMap entry (a us-region moonshot model missing from the map
     // would 404 at dispatch).
     regions: ['cn'],
+    // Server-side web search. Moonshot serves it only on its Responses API,
+    // where the bond sends a request that carries the search tool (a forced
+    // tool choice, which that endpoint rejects, is never sent with one, and
+    // Synthase's forced turns carry no search tool); "$0.005 per call"
+    // (platform.kimi.ai/docs/api/responses). Ran a real search beside a
+    // function tool on a streaming request, live 2026-12-06.
+    webSearchToolType: 'web_search',
+    webSearchPricePer1k: 5,
     // Not published — best-effort estimate (mirrors the highspeed entry: same
     // weights generation, same intelligence).
     knowledgeCutoff: '2026-05-01',
@@ -2993,6 +3007,11 @@ export const MODELS: readonly ModelDefinition[] = [
     // bond modelMap entry (a us-region moonshot model missing from the map
     // would 404 at dispatch).
     regions: ['cn'],
+    // Server-side web search, on the same Responses endpoint and at the same
+    // per-call price as kimi-k3.1-pro (platform.kimi.ai/docs/api/responses
+    // names both models for the endpoint).
+    webSearchToolType: 'web_search',
+    webSearchPricePer1k: 5,
     // Not published — best-effort estimate.
     knowledgeCutoff: '2026-05-01',
   },
@@ -3221,6 +3240,12 @@ export const MODELS: readonly ModelDefinition[] = [
     supportsVision: true,
     supportsPromptCaching: true,
     supportsTools: true,
+    // Server-side web search. MiniMax serves it only on its Responses API,
+    // where the bond sends a request that carries the search tool; "$0.01 /
+    // request" (platform.minimax.io/docs/pricing/overview). Ran a real search
+    // beside a function tool on a streaming request, live 2026-12-06.
+    webSearchToolType: 'web_search',
+    webSearchPricePer1k: 10,
     // No pins. Probed live 2026-12-04 on the native endpoint: a forced
     // tool_choice is ENFORCED ('required' and a named function both ended in
     // finish_reason "tool_calls"), temperature 0 is accepted, and an
@@ -3267,6 +3292,12 @@ export const MODELS: readonly ModelDefinition[] = [
     supportsVision: true,
     supportsPromptCaching: true,
     supportsTools: true,
+    // Server-side web search, on the same Responses endpoint and at the same
+    // per-request price as minimax-m4 ("$0.01 / request",
+    // platform.minimax.io/docs/pricing/overview). Ran a real search beside a
+    // function tool on a streaming request, live 2026-12-06.
+    webSearchToolType: 'web_search',
+    webSearchPricePer1k: 10,
     inputPricePerMTok: 0.15,
     outputPricePerMTok: 0.6,
     cacheReadPricePerMTok: 0.015,

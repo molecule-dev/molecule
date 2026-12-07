@@ -1,13 +1,25 @@
 import { getAnalytics, getLogger } from '@molecule/api-bond'
 import { updateById } from '@molecule/api-database'
+import { t } from '@molecule/api-i18n'
 import type { MoleculeRequest } from '@molecule/api-resource'
+
+import { updatePropsSchema } from '../schema.js'
+
 const analytics = getAnalytics()
 const logger = getLogger()
-import { t } from '@molecule/api-i18n'
+
+type Refusal = { statusCode: 400; body: { error: string; errorKey: string } }
+
+const badRequest = (): Refusal => ({
+  statusCode: 400,
+  body: { error: t('device.error.badRequest'), errorKey: 'device.error.badRequest' },
+})
 
 /**
  * Updates a device's allowed fields: `name`, `pushPlatform`, `pushSubscription`, and
- * `hasPushSubscription`. Automatically sets `updatedAt` to the current timestamp.
+ * `hasPushSubscription`, each read as {@link updatePropsSchema} defines it. A value that
+ * is not what its field holds is refused and nothing is stored. Automatically sets
+ * `updatedAt` to the current timestamp.
  * @param resource - The device resource configuration (name, tableName).
  * @param resource.name - The resource name.
  * @param resource.tableName - The database table name for devices.
@@ -17,13 +29,11 @@ export const update = ({ name: _name, tableName }: { name: string; tableName: st
   return async (req: MoleculeRequest) => {
     try {
       const id = String(req.params.id)
-      const allowedKeys = ['name', 'pushPlatform', 'pushSubscription', 'hasPushSubscription']
-      const props: Record<string, unknown> = { updatedAt: new Date().toISOString() }
-
-      for (const key of allowedKeys) {
-        if (key in req.body) {
-          props[key] = req.body[key]
-        }
+      const parsed = updatePropsSchema.safeParse(req.body)
+      if (!parsed.success) return badRequest()
+      const props: Record<string, unknown> = {
+        updatedAt: new Date().toISOString(),
+        ...parsed.data,
       }
 
       const result = await updateById(tableName, id, props)
@@ -35,7 +45,7 @@ export const update = ({ name: _name, tableName }: { name: string; tableName: st
         }
       }
 
-      if ('pushSubscription' in req.body || 'hasPushSubscription' in req.body) {
+      if ('pushSubscription' in parsed.data || 'hasPushSubscription' in parsed.data) {
         analytics
           .track({
             name: 'device.push_subscribed',
@@ -49,10 +59,7 @@ export const update = ({ name: _name, tableName }: { name: string; tableName: st
       return { statusCode: 200, body: { props } }
     } catch (error) {
       logger.error(error)
-      return {
-        statusCode: 400,
-        body: { error: t('device.error.badRequest'), errorKey: 'device.error.badRequest' },
-      }
+      return badRequest()
     }
   }
 }
