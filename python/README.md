@@ -110,6 +110,10 @@ The direct Web Push bond uses `VAPID_EMAIL`, `VAPID_PUBLIC_KEY`, and `VAPID_PRIV
 
 Select the activity-capture package and configure `MOLECULE_ACTIVITY_URL` to record bonded email, SMS, webhook, channel, and push operations. Capture mode intercepts the send. `MOLECULE_ACTIVITY_MODE=tee` delivers through the configured provider and records the outcome.
 
+Select the default upstream balancer and call `UpstreamBalancer(app.state.bonds)` to rotate among members per hostname, temporarily skip unhealthy members, and avoid the original member on retry. The caller reports failures, recovery, and draining through the same registry.
+
+Select the CSV import-export bond and call `ImportExport(app.state.bonds)` with a resource table name. It uses the application's existing SQLite or PostgreSQL store for CSV and JSON imports and for CSV, JSON, and XML spreadsheet exports. CSV fields arrive as strings. Use `ImportOptions.validate_row` to convert fields that need PostgreSQL numeric or other typed values, or supply typed JSON rows. Job status lives in the running application, and row error messages report exception types.
+
 Select a Mailgun, SendGrid, Amazon SES, or sendmail transport through `Emails(app.state.bonds)`. Mailgun uses `MAILGUN_API_KEY` and `MAILGUN_DOMAIN`. SendGrid uses `SENDGRID_API_KEY`. Enable the relay's test mode with `MAILGUN_TEST_MODE=true` or `SENDGRID_TEST_MODE=true`. SES uses the AWS credential chain and `AWS_SES_REGION`. The sendmail transport runs the executable selected by `SENDMAIL_PATH`.
 
 Use `connect_smtp` to send through a configured SMTP relay. It supports implicit TLS, STARTTLS, password and XOAUTH2 authentication, separate recipient outcomes, attachments, and additional headers. SMTP errors expose stable codes and numeric server statuses.

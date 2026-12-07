@@ -29,6 +29,7 @@ from molecule_api.entitlements import EntitlementError
 from molecule_api.error_tracking import ErrorRequest, ErrorTracking
 from molecule_api.http import ApiError, json_response
 from molecule_api.i18n import I18nProvider
+from molecule_api.import_export import ImportExportStoreAware
 from molecule_api.logger import Logs
 from molecule_api.notification_center import NotificationCenter
 from molecule_api.oauth import OAuth
@@ -125,6 +126,9 @@ def create_app(
     process = ProcessLifecycle(bonds)
     lifecycle = process.get_provider() if process.has_provider() else None
     store = DataStore(database)
+    import_export = bonds.get("import-export")
+    if isinstance(import_export, ImportExportStoreAware):
+        import_export.set_default_store(store)
     selected = set(resources)
     unknown = selected - SESSION_RESOURCES - {DEVICE_TOKEN, API_KEY, PAYMENT}
     if unknown:

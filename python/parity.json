@@ -3419,7 +3419,18 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_csv_import_export.py",
+          "case": "app-scoped provider selection, import options, filtered export, and isolated job status with SQLite and PostgreSQL",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/import_export.py",
+        "python/src/molecule_api/server.py"
+      ]
     },
     "@molecule/api-import-export-csv": {
       "group": "bonds",
@@ -3429,7 +3440,23 @@
         "@molecule/api-database",
         "@molecule/api-import-export"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_csv_import_export.py",
+          "case": "quoted CSV with custom delimiters and newline handling, Unicode, formula escaping and XML spreadsheet output compared to the original TypeScript",
+          "mode": "contract"
+        },
+        {
+          "path": "python/tests/test_csv_import_export.py",
+          "case": "UTF-8 stream import, column mapping, duplicate skipping, sanitized row failures, typed JSON, job progress, and filtered exports on both SQL engines",
+          "mode": "local-live"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/csv_format.py",
+        "python/src/molecule_api/bonds/csv_import_export.py"
+      ]
     },
     "@molecule/api-instance-leadership": {
       "group": "core",
@@ -8028,7 +8055,17 @@
       "dependencies": [
         "@molecule/api-bond"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_upstream_balancer.py",
+          "case": "application-local provider selection, empty pools, retry and concurrent per-host rotation",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/upstream_balancer.py"
+      ]
     },
     "@molecule/api-upstream-balancer-default": {
       "group": "bonds",
@@ -8037,7 +8074,17 @@
       "dependencies": [
         "@molecule/api-upstream-balancer"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_upstream_balancer.py",
+          "case": "original TypeScript selection comparison for per-host rotation, cooldown, draining, avoiding the original member, fallback and reset",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/default_upstream_balancer.py"
+      ]
     },
     "@molecule/api-uptime": {
       "group": "core",
