@@ -2012,6 +2012,22 @@
       }
     ]
   },
+  "@molecule/api-quiz-grading": {
+    "status": "verified",
+    "implementation": ["python/src/molecule_api/quiz_grading.py"],
+    "checks": [
+      {
+        "path": "python/tests/test_quiz_grading.py",
+        "case": "all six question types, strict schemas, partial credit, speed bonuses, and UTF-16 fuzzy matching",
+        "mode": "contract"
+      },
+      {
+        "path": "python/tests/test_quiz_grading.py",
+        "case": "113 grading cases and Unicode normalization and edit distances match the published TypeScript package @molecule/api-quiz-grading@1.0.4",
+        "mode": "contract"
+      }
+    ]
+  },
   "@molecule/api-ocr": {
     "status": "verified",
     "implementation": [
