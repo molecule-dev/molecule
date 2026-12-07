@@ -1882,6 +1882,12 @@
           "mode": "stub-server",
           "path": "go/bonds/aivideo/minimax/minimax_test.go",
           "case": "TestMiniMaxVideoSubmitAndStatusLifecycle"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/aivideo/minimax/minimax_test.go",
+          "case": "TestMiniMaxVideoLive",
+          "receipt": "go/evidence/vendor-live-minimax-video-dee361bc7a.json"
         }
       ],
       "implementation": [
