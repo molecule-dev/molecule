@@ -74,6 +74,7 @@ from molecule_api.resources.notifications import NotificationRoutes
 from molecule_api.resources.password_reset import UserPasswordReset
 from molecule_api.resources.payment_methods import PaymentMethodRoutes, PaymentMethods
 from molecule_api.resources.payment_records import PaymentPlans, PaymentRecords
+from molecule_api.resources.products import ProductRoutes, Products
 from molecule_api.resources.projects import ProjectRoutes, Projects
 from molecule_api.resources.reactions import ReactionRoutes, Reactions
 from molecule_api.resources.reputation import Reputation, ReputationRoutes
@@ -128,6 +129,7 @@ WIKI_PAGE = "@molecule/api-resource-wiki-page"
 JOURNAL_ENTRY = "@molecule/api-resource-journal-entry"
 MESSAGE = "@molecule/api-resource-message"
 REALTIME_ROOMS = "@molecule/api-realtime-rooms"
+PRODUCT = "@molecule/api-resource-product"
 PROJECT = "@molecule/api-resource-project"
 EVENT_TYPE = "@molecule/api-resource-event-type"
 NOTIFICATION = "@molecule/api-resource-notification"
@@ -162,6 +164,7 @@ SESSION_RESOURCES = {
     WIKI_PAGE,
     JOURNAL_ENTRY,
     MESSAGE,
+    PRODUCT,
     PROJECT,
     EVENT_TYPE,
     NOTIFICATION,
@@ -278,6 +281,8 @@ def create_app(
         schemas.append("journal_entries.sql")
     if MESSAGE in selected:
         schemas.append("messages.sql")
+    if PRODUCT in selected:
+        schemas.append("products.sql")
     if REALTIME_ROOMS in selected:
         schemas.append("realtime_rooms.sql")
         bonds.bond("realtime-rooms", RealtimeRooms(store, bonds))
@@ -698,6 +703,13 @@ def create_app(
             tasks = Tasks(store)
             bonds.bond("task", tasks)
             app.include_router(TaskRoutes(tasks, sessions).router(), prefix="/api")
+        if PRODUCT in selected:
+            products = Products(store)
+            bonds.bond("product", products)
+            app.include_router(
+                ProductRoutes(products, sessions, Permissions(bonds)).router(),
+                prefix="/api",
+            )
         if TAG in selected:
             if not bonds.is_bonded("tag-ownership"):
                 bonds.bond("tag-ownership", TagOwnershipResolvers())

@@ -7958,7 +7958,24 @@
         "@molecule/api-resource",
         "@molecule/api-slug"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_products.py",
+          "case": "catalog scope, signed admin claims and app permissions, status filters, soft deletion, and inherited variant price on live SQLite and PostgreSQL",
+          "mode": "local-live"
+        },
+        {
+          "path": "python/tests/test_products.py",
+          "case": "concurrent slug allocation within the original column width, validation, and denial of anonymous or non-admin writes",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/server.py",
+        "python/src/molecule_api/resources/products.py",
+        "python/src/molecule_api/schemas/products.sql"
+      ]
     },
     "@molecule/api-resource-project": {
       "group": "resources",

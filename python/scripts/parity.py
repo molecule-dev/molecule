@@ -30,6 +30,7 @@ RESOURCE_SCHEMAS = {
     "notifications-preferences": ["notifications_preferences"],
     "payment": ["payments"],
     "payment-method": ["payment_methods"],
+    "product": ["products"],
     "project": ["projects"],
     "reaction": ["reactions"],
     "reputation": ["reputation_scores", "reputation_events", "badges"],
