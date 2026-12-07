@@ -370,7 +370,10 @@
   "@molecule/api-screenshots-puppeteer": {
     "status": "partial",
     "implementation": ["python/src/molecule_api/bonds/puppeteer_screenshots.py", "python/src/molecule_api/bonds/chromium.py", "python/src/molecule_api/bonds/screenshot_capture.py"],
-    "checks": [{"path": "python/tests/test_screenshot_providers.py", "case": "real Chromium PNG and full-page JPEG dimensions, device scaling, script-rendered pixels, bounded rasters, and local URL redirects and stylesheet isolation", "mode": "local-live"}]
+    "checks": [
+      {"path": "python/tests/test_screenshot_providers.py", "case": "real Chromium PNG and full-page JPEG dimensions, device scaling, script-rendered pixels, bounded rasters, and local URL redirects and stylesheet isolation", "mode": "local-live"},
+      {"path": "python/tests/test_screenshot_providers.py", "case": "Pinned executable selection and separately bounded launch timeout with operation deadlines preserved", "mode": "contract"}
+    ]
   },
   "@molecule/api-screenshots-molecule": {
     "status": "partial",

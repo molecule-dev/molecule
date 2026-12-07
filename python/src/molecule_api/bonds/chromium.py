@@ -20,6 +20,7 @@ from playwright.async_api import (
 from playwright.async_api import Error as PlaywrightError
 
 from molecule_api.bonds.public_network import PublicAddressError, PublicNetwork
+from molecule_api.config import parse_config_number
 
 _OFFLINE_SCHEMES = {"data", "blob", "about"}
 _RENDER_HEADERS = {
@@ -128,12 +129,20 @@ class Chromium:
             or shutil.which("chromium")
             or shutil.which("google-chrome")
         )
+        launch_timeout = parse_config_number(
+            os.getenv("CHROMIUM_LAUNCH_TIMEOUT_MS", "")
+        )
         runner = await async_playwright().start()
         try:
             browser = await runner.chromium.launch(
                 executable_path=executable,
                 headless=self.config.headless,
-                timeout=self.config.timeout_ms,
+                timeout=(
+                    launch_timeout
+                    if launch_timeout is not None
+                    and 0 < launch_timeout <= 2_147_483_647
+                    else self.config.timeout_ms
+                ),
                 args=[
                     *self.config.launch_args,
                     "--disable-background-networking",

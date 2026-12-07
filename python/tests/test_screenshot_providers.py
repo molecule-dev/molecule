@@ -7,6 +7,8 @@ import shutil
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from io import BytesIO
 from threading import Thread
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
 
 import pytest
 
@@ -14,6 +16,28 @@ from molecule_api.bond import BondRegistry
 from molecule_api.bonds.molecule_screenshots import MoleculeScreenshots
 from molecule_api.bonds.molecule_service import MoleculeServiceError
 from molecule_api.screenshots import Screenshots
+
+
+@pytest.mark.parametrize(
+    ("environment_value", "expected"), [("90000", 90_000), ("invalid", 30_000)]
+)
+async def test_chromium_launch_uses_its_own_bounded_timeout(
+    monkeypatch, environment_value, expected
+):
+    pytest.importorskip("playwright")
+    from molecule_api.bonds import chromium
+
+    monkeypatch.setenv("CHROMIUM_LAUNCH_TIMEOUT_MS", environment_value)
+    browser = object()
+    launch = AsyncMock(return_value=browser)
+    runner = SimpleNamespace(chromium=SimpleNamespace(launch=launch))
+    manager = SimpleNamespace(start=AsyncMock(return_value=runner))
+    monkeypatch.setattr(chromium, "async_playwright", lambda: manager)
+    config = chromium.ChromiumConfig(executable_path="/fixture/pinned-chromium")
+    assert await chromium.Chromium(config)._open() == (runner, browser)
+    assert launch.await_args.kwargs["timeout"] == expected
+    assert launch.await_args.kwargs["executable_path"] == "/fixture/pinned-chromium"
+    assert config.timeout_ms == 30_000
 
 
 @pytest.fixture
