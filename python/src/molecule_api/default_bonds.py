@@ -1,13 +1,10 @@
 """Default Molecule providers and route composition for ASGI applications."""
 
-import asyncio
 import logging
 import os
-import sqlite3
-from collections.abc import Awaitable, Callable, Iterable, Mapping
+from collections.abc import Awaitable, Iterable, Mapping
 from dataclasses import dataclass
 from importlib import import_module
-from pathlib import Path
 from typing import Any, Literal, TypedDict
 
 from fastapi import APIRouter, FastAPI, Request
@@ -26,6 +23,7 @@ from molecule_api.bond import BondRegistry
 from molecule_api.database import Database, DataStore, Row
 from molecule_api.i18n import I18nProvider
 from molecule_api.logger import Logs
+from molecule_api.migrations import create_migrator as create_migrator  # noqa: PLC0414
 from molecule_api.project import from_environment
 from molecule_api.resource import (
     Endpoint,
@@ -322,39 +320,6 @@ class DefaultBonds:
             providers=single,
             named_providers=named,
         )
-
-
-def create_migrator(
-    database: Database, directory: str | Path, *extra_directories: str | Path
-) -> Callable[[], Awaitable[None]]:
-    """Apply ordered SQL directories to the same pool the app will use."""
-
-    async def migrate() -> None:
-        await database.open()
-        for root in (directory, *extra_directories):
-            try:
-                files = await asyncio.to_thread(list, Path(root).iterdir())
-            except FileNotFoundError:
-                continue
-            for file in sorted(files):
-                if file.suffix != ".sql" or not file.is_file():
-                    continue
-                source = await asyncio.to_thread(file.read_text, encoding="utf-8")
-                try:
-                    await database.migrate([source])
-                except Exception as error:
-                    code = getattr(error, "sqlstate", None)
-                    if code not in {"42P07", "42710", "42701"} and not (
-                        isinstance(error, sqlite3.OperationalError)
-                        and "already exists" in str(error).lower()
-                    ):
-                        raise
-                    _LOGGER.warning(
-                        "Skipping an already existing object during migration %s",
-                        file.name,
-                    )
-
-    return migrate
 
 
 class _Authorized(TypedDict):

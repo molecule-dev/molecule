@@ -201,10 +201,17 @@ class SQLitePool(SqlPool):
     provider = "sqlite"
 
     def __init__(
-        self, path: str = "./data/app.db", *, on_failure: FailureSink | None = None
+        self,
+        path: str = "./data/app.db",
+        *,
+        wal_mode: bool = True,
+        foreign_keys: bool = True,
+        on_failure: FailureSink | None = None,
     ) -> None:
         super().__init__(on_failure)
         self.path = path
+        self._wal_mode = wal_mode
+        self._foreign_keys = foreign_keys
         self._lock = asyncio.Lock()
         self._driver: aiosqlite.Connection | None = None
 
@@ -220,9 +227,10 @@ class SQLitePool(SqlPool):
             driver.row_factory = sqlite3.Row
             connection = _SQLiteConnection(driver)
             try:
-                for pragma in ("busy_timeout = 5000", "foreign_keys = ON"):
-                    await connection.query(f"PRAGMA {pragma}", ())
-                if file_database:
+                await connection.query("PRAGMA busy_timeout = 5000", ())
+                foreign_keys = "ON" if self._foreign_keys else "OFF"
+                await connection.query(f"PRAGMA foreign_keys = {foreign_keys}", ())
+                if file_database and self._wal_mode:
                     await connection.query("PRAGMA journal_mode = WAL", ())
                 await driver.create_function("molecule_uuid", 0, lambda: str(uuid4()))
             except BaseException:

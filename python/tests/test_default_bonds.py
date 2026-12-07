@@ -1,5 +1,6 @@
 """Composed ASGI defaults, development profiles, route groups, and migrations."""
 
+import asyncio
 from uuid import uuid4
 
 import httpx
@@ -175,6 +176,48 @@ async def test_default_migration_order_and_ownership_are_bound_to_selected_datab
             "ok": False,
             "status": 404,
         }
+    finally:
+        await resource_database.close()
+
+
+async def test_default_migrator_records_completed_files_and_retries_rolled_back_files(
+    resource_database, tmp_path
+):
+    primary, extra = tmp_path / "primary", tmp_path / "extra"
+    primary.mkdir()
+    extra.mkdir()
+    (primary / "01.sql").write_text(
+        "CREATE TABLE migration_fixture (id TEXT PRIMARY KEY)"
+    )
+    (extra / "01.sql").write_text("INSERT INTO migration_fixture VALUES ('once')")
+    migrate = create_migrator(resource_database, primary, extra)
+    try:
+        await asyncio.gather(migrate(), migrate())
+        await migrate()
+        entries = await resource_database.query(
+            'SELECT "file" FROM "_molecule_migrations" ORDER BY "file"'
+        )
+        assert [entry["file"] for entry in entries.rows] == ["01.sql", "extra/01.sql"]
+        assert (
+            await resource_database.query("SELECT id FROM migration_fixture")
+        ).rows == [{"id": "once"}]
+        broken = extra / "02.sql"
+        broken.write_text(
+            "INSERT INTO migration_fixture VALUES ('recovered'); "
+            "INSERT INTO missing_migration_fixture VALUES ('invalid');"
+        )
+        with pytest.raises(Exception, match="missing_migration_fixture"):
+            await migrate()
+        assert (
+            await resource_database.query("SELECT id FROM migration_fixture")
+        ).rows == [{"id": "once"}]
+        broken.write_text("INSERT INTO migration_fixture VALUES ('recovered')")
+        await migrate()
+        await migrate()
+        result = await resource_database.query(
+            "SELECT id FROM migration_fixture ORDER BY id"
+        )
+        assert result.rows == [{"id": "once"}, {"id": "recovered"}]
     finally:
         await resource_database.close()
 

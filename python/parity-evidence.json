@@ -601,12 +601,18 @@
   "@molecule/api-database-postgresql": {
     "status": "partial",
     "implementation": [
-      "python/src/molecule_api/bonds/postgresql.py"
+      "python/src/molecule_api/bonds/postgresql.py",
+      "python/src/molecule_api/migrations.py"
     ],
     "checks": [
       {
         "path": "python/tests/test_database_conformance.py",
         "case": "PostgreSQL database conformance including live rollback and field metadata",
+        "mode": "local-live"
+      },
+      {
+        "path": "python/tests/test_default_bonds.py",
+        "case": "Concurrent named migrations, atomic SQL and ledger writes, skipped successful files and safe retry after rollback on live PostgreSQL",
         "mode": "local-live"
       },
       {
@@ -629,12 +635,18 @@
   "@molecule/api-database-sqlite": {
     "status": "partial",
     "implementation": [
-      "python/src/molecule_api/bonds/sqlite.py"
+      "python/src/molecule_api/bonds/sqlite.py",
+      "python/src/molecule_api/migrations.py"
     ],
     "checks": [
       {
         "path": "python/tests/test_database_conformance.py",
-        "case": "SQLite database conformance including pragmas, rollback and error codes",
+        "case": "SQLite database conformance including default and configurable pragmas, rollback and error codes",
+        "mode": "local-live"
+      },
+      {
+        "path": "python/tests/test_default_bonds.py",
+        "case": "Concurrent named migrations, atomic SQL and ledger writes, skipped successful files and safe retry after rollback on SQLite",
         "mode": "local-live"
       },
       {

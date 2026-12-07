@@ -159,13 +159,23 @@ async def test_commit_failure_driver_error_and_redacted_telemetry(database):
         await pool.query(f"DROP TABLE {parent}")
 
 
-async def test_sqlite_uses_safe_pragmas(tmp_path):
-    pool = SQLitePool(str(tmp_path / "pragmas.sqlite"))
+@pytest.mark.parametrize(
+    ("options", "foreign_keys", "journal_mode"),
+    [
+        ({}, 1, "wal"),
+        ({"wal_mode": False}, 1, "delete"),
+        ({"foreign_keys": False}, 0, "wal"),
+    ],
+)
+async def test_sqlite_uses_configured_pragmas(
+    tmp_path, options, foreign_keys, journal_mode
+):
+    pool = SQLitePool(str(tmp_path / "pragmas.sqlite"), **options)
     await pool.open()
     try:
         for key, value in (
-            ("foreign_keys", 1),
-            ("journal_mode", "wal"),
+            ("foreign_keys", foreign_keys),
+            ("journal_mode", journal_mode),
             ("busy_timeout", 5000),
         ):
             assert (await pool.query(f"PRAGMA {key}")).rows == [
