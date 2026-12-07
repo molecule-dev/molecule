@@ -4,6 +4,8 @@ package aiimage
 import (
 	"context"
 	"errors"
+
+	"github.com/molecule-dev/molecule/go/infrastructure/bond"
 )
 
 const Category = "ai-image-generation"
@@ -13,6 +15,7 @@ var (
 	ErrCredentials = errors.New("AI image: provider credentials are required")
 	ErrUpstream    = errors.New("AI image: upstream request failed")
 	ErrNoImages    = errors.New("AI image: provider produced no usable images")
+	ErrNoProvider  = errors.New("AI image: configure an image-generation provider")
 )
 
 type ResponseFormat string
@@ -110,4 +113,28 @@ type Transformer interface {
 
 type Upscaler interface {
 	Upscale(context.Context, Upscale) (Result, error)
+}
+
+// SetProvider installs or explicitly replaces the application's default.
+func SetProvider(registry *bond.Registry, provider Provider) error {
+	return bond.Replace(registry, Category, provider)
+}
+
+func GetProvider(registry *bond.Registry) (Provider, bool) {
+	if registry == nil {
+		return nil, false
+	}
+	return bond.Get[Provider](registry, Category)
+}
+
+func HasProvider(registry *bond.Registry) bool {
+	_, exists := GetProvider(registry)
+	return exists
+}
+
+func RequireProvider(registry *bond.Registry) (Provider, error) {
+	if provider, exists := GetProvider(registry); exists {
+		return provider, nil
+	}
+	return nil, ErrNoProvider
 }

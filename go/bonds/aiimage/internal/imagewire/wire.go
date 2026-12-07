@@ -2,8 +2,10 @@ package imagewire
 
 import (
 	"encoding/base64"
+	"mime/multipart"
 	"net"
 	"net/http"
+	"net/textproto"
 	"net/url"
 	"strconv"
 	"strings"
@@ -65,13 +67,37 @@ func Decode(image aiimage.Reference) ([]byte, string, error) {
 	if len(data) == 0 || len(data) > MaxReferenceBytes {
 		return nil, "", aiimage.ErrInput
 	}
+	mime := MIMEType(data)
+	if mime == "" {
+		return nil, "", aiimage.ErrInput
+	}
+	return data, mime, nil
+}
+
+func MIMEType(data []byte) string {
 	mime := http.DetectContentType(data)
 	switch mime {
 	case "image/png", "image/jpeg", "image/webp", "image/gif":
-		return data, mime, nil
+		return mime
 	default:
-		return nil, "", aiimage.ErrInput
+		return ""
 	}
+}
+
+func AddMultipartImage(form *multipart.Writer, name string, reference aiimage.Reference, requiredMIME string) error {
+	data, mime, err := Decode(reference)
+	if err != nil || requiredMIME != "" && mime != requiredMIME {
+		return aiimage.ErrInput
+	}
+	part, err := form.CreatePart(textproto.MIMEHeader{
+		"Content-Disposition": {`form-data; name="` + name + `"; filename="` + name + `.` + strings.TrimPrefix(mime, "image/") + `"`},
+		"Content-Type":        {mime},
+	})
+	if err != nil {
+		return err
+	}
+	_, err = part.Write(data)
+	return err
 }
 
 func PublicHTTPS(raw string) bool {

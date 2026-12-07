@@ -88,7 +88,7 @@ func TestMiniMaxImagesLive(t *testing.T) {
 	if err != nil {
 		t.Fatal("could not initialize MiniMax Images")
 	}
-	answer, err := client.Generate(t.Context(), aiimage.Generate{Prompt: "A single flat blue square centered on a blank yellow background. No text.", ResponseFormat: aiimage.Base64, N: 1})
+	answer, err := client.Generate(t.Context(), aiimage.Generate{Prompt: "A single flat blue square centered on a blank yellow background. No text.", ResponseFormat: aiimage.Base64, Size: "1024x1024", N: 1})
 	if err != nil {
 		var status *Failure
 		if errors.As(err, &status) {

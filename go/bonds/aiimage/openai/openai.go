@@ -7,7 +7,6 @@ import (
 	"errors"
 	"mime/multipart"
 	"net/http"
-	"net/textproto"
 	"os"
 	"strconv"
 	"strings"
@@ -117,11 +116,11 @@ func (p *Provider) Edit(ctx context.Context, input aiimage.Edit) (aiimage.Result
 			return aiimage.Result{}, err
 		}
 	}
-	if err := addImage(form, "image", input.Image); err != nil {
+	if err := imagewire.AddMultipartImage(form, "image", input.Image, ""); err != nil {
 		return aiimage.Result{}, err
 	}
 	if input.Mask != nil {
-		if err := addImage(form, "mask", *input.Mask); err != nil {
+		if err := imagewire.AddMultipartImage(form, "mask", *input.Mask, "image/png"); err != nil {
 			return aiimage.Result{}, err
 		}
 	}
@@ -129,20 +128,6 @@ func (p *Provider) Edit(ctx context.Context, input aiimage.Edit) (aiimage.Result
 		return aiimage.Result{}, err
 	}
 	return p.request(ctx, model, "/v1/images/edits", form.FormDataContentType(), body.Bytes())
-}
-
-func addImage(form *multipart.Writer, name string, reference aiimage.Reference) error {
-	data, mime, err := imagewire.Decode(reference)
-	if err != nil || name == "mask" && mime != "image/png" {
-		return aiimage.ErrInput
-	}
-	part, err := form.CreatePart(textproto.MIMEHeader{"Content-Disposition": {`form-data; name="` + name + `"; filename="` + name + `.` + strings.TrimPrefix(mime, "image/") + `"`},
-		"Content-Type": {mime}})
-	if err != nil {
-		return err
-	}
-	_, err = part.Write(data)
-	return err
 }
 
 func (p *Provider) request(ctx context.Context, model, path, mime string, body any) (aiimage.Result, error) {

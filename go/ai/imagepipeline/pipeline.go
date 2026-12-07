@@ -62,7 +62,7 @@ func (p *Pipeline) Run(ctx context.Context, options Options) Outcome {
 	if p == nil || p.registry == nil {
 		return Outcome{Status: Queued}
 	}
-	provider, ok := bond.Get[aiimage.Provider](p.registry, aiimage.Category)
+	provider, ok := aiimage.GetProvider(p.registry)
 	if options.Provider != "" {
 		if selected, found := bond.GetNamed[aiimage.Provider](p.registry, aiimage.Category, options.Provider); found {
 			provider, ok = selected, true

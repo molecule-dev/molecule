@@ -349,11 +349,16 @@
     ]
   },
   "@molecule/api-ai-image-generation": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/core/aiimage/image.go"
     ],
     "checks": [
+      {
+        "mode": "contract",
+        "path": "go/core/aiimage/image_test.go",
+        "case": "TestImageProvidersResolvePerRegistry"
+      },
       {
         "mode": "contract",
         "path": "go/bonds/aiimage/openai/openai_test.go",
@@ -377,6 +382,19 @@
         "mode": "stub-server",
         "path": "go/bonds/aiimage/minimax/minimax_test.go",
         "case": "TestMiniMaxImageReferencesAndPartialOutcomes"
+      }
+    ]
+  },
+  "@molecule/api-ai-image-generation-molecule": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/aiimage/molecule/molecule.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/aiimage/molecule/molecule_test.go",
+        "case": "TestHostedImagesEnforceLimitsAndPreserveApprovedResults"
       }
     ]
   },
@@ -414,6 +432,24 @@
         "mode": "contract",
         "path": "go/ai/imagepipeline/pipeline_test.go",
         "case": "TestImagePipelinePromptEnhancementFallback"
+      }
+    ]
+  },
+  "@molecule/api-ai-image-generation-stability": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/aiimage/stability/stability.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/aiimage/stability/stability_test.go",
+        "case": "TestStabilityImageOperationsFollowMultipartContract"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/aiimage/stability/stability_test.go",
+        "case": "TestStabilityRejectsMalformedAndRefusedImages"
       }
     ]
   },
