@@ -8383,6 +8383,14 @@
           "case": "postgres_products_support_catalog_variants_and_atomic_soft_delete",
           "mode": "local-live",
           "path": "rust/crates/product/tests/product_contract.rs"
+        },
+        {
+          "case": "Injected public product and variant catalog preflight and fail-closed operator policy on standalone and React projects with live SQLite and PostgreSQL",
+          "mode": "client-e2e",
+          "run": "https://github.com/molecule-dev/mlcl/actions/runs/47930637563/job/147017794103",
+          "runtimeCommit": "df1e6e786d46e784769f6af8664060b9b4426012",
+          "url": "https://github.com/molecule-dev/mlcl/blob/94b31758903f2b9d7d0535459ae3e39a8a16d1bb/scripts/verify-rust-backend.mjs",
+          "receipt": "rust/evidence/playwright-product-subscriber-live.json"
         }
       ],
       "implementation": [
@@ -8592,6 +8600,14 @@
           "case": "postgres_subscribers_verify_private_admin_crud_and_replay_safe_capabilities",
           "mode": "local-live",
           "path": "rust/crates/subscriber/tests/subscriber_contract.rs"
+        },
+        {
+          "case": "Injected subscriber preflight for public reads and confirmation capabilities with protected admin routes on standalone and React projects with live SQLite and PostgreSQL",
+          "mode": "client-e2e",
+          "run": "https://github.com/molecule-dev/mlcl/actions/runs/47930637563/job/147017794103",
+          "runtimeCommit": "df1e6e786d46e784769f6af8664060b9b4426012",
+          "url": "https://github.com/molecule-dev/mlcl/blob/94b31758903f2b9d7d0535459ae3e39a8a16d1bb/scripts/verify-rust-backend.mjs",
+          "receipt": "rust/evidence/playwright-product-subscriber-live.json"
         }
       ],
       "implementation": [
