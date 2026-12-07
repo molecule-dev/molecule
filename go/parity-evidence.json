@@ -223,6 +223,20 @@
       }
     ]
   },
+  "@molecule/api-ai-document-extraction": {
+    "status": "partial",
+    "implementation": [
+      "go/ai/documentextraction/extraction.go",
+      "go/internal/aicompose/chat.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/ai/documentextraction/extraction_test.go",
+        "case": "TestDocumentExtractionPreservesTypesAndFlagsUnknownValues"
+      }
+    ]
+  },
   "@molecule/api-ai-email-composer": {
     "status": "partial",
     "implementation": [
@@ -519,6 +533,26 @@
       }
     ]
   },
+  "@molecule/api-ai-moderation-pipeline": {
+    "status": "partial",
+    "implementation": [
+      "go/ai/moderationpipeline/pipeline.go",
+      "go/ai/moderationpipeline/schema.go",
+      "go/internal/aicompose/chat.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/ai/moderationpipeline/pipeline_test.go",
+        "case": "TestModerationFailurePoliciesAndUnavailableAudit"
+      },
+      {
+        "mode": "contract",
+        "path": "go/ai/moderationpipeline/pipeline_test.go",
+        "case": "TestModerationAuditSQLite"
+      }
+    ]
+  },
   "@molecule/api-ai-moonshot": {
     "status": "partial",
     "implementation": [
@@ -558,6 +592,25 @@
         "path": "go/bonds/ai/opencompat/client_test.go",
         "case": "TestCompatibleVendorsLive/openai",
         "receipt": "go/evidence/vendor-live-fe85d1d113de.json"
+      }
+    ]
+  },
+  "@molecule/api-ai-quiz-generation": {
+    "status": "partial",
+    "implementation": [
+      "go/ai/quizgeneration/quiz.go",
+      "go/internal/aicompose/chat.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/ai/quizgeneration/quiz_test.go",
+        "case": "TestQuizGenerationValidatesQuestionsAndFailureShape"
+      },
+      {
+        "mode": "contract",
+        "path": "go/ai/quizgeneration/quiz_test.go",
+        "case": "TestQuizGradesCannotExceedTrustedQuizAndSubmissions"
       }
     ]
   },

@@ -85,13 +85,21 @@ func Complete(ctx context.Context, provider ai.Provider, input ai.Chat) (string,
 }
 
 func Object(raw string, target any) error {
+	return decode(raw, '{', target)
+}
+
+func Array(raw string, target any) error {
+	return decode(raw, '[', target)
+}
+
+func decode(raw string, opening byte, target any) error {
 	raw = strings.TrimSpace(raw)
 	if _, fence, found := strings.Cut(raw, "```"); found {
 		if content, _, closed := strings.Cut(fence, "```"); closed {
 			raw = content
 		}
 	}
-	open := strings.IndexByte(raw, '{')
+	open := strings.IndexByte(raw, opening)
 	if open < 0 || len(raw)-open > limit {
 		return ErrResponse
 	}

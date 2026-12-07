@@ -5,7 +5,7 @@ Run `python3 go/scripts/parity.py` from the repository root to regenerate this s
 <!-- prettier-ignore -->
 | API package group | Total | Verified | Partial | Unported |
 | --- | ---: | ---: | ---: | ---: |
-| ai | 7 | 0 | 2 | 5 |
+| ai | 7 | 0 | 5 | 2 |
 | bonds | 271 | 1 | 124 | 146 |
 | ci | 1 | 0 | 0 | 1 |
 | core | 101 | 5 | 50 | 46 |
@@ -16,7 +16,7 @@ Run `python3 go/scripts/parity.py` from the repository root to regenerate this s
 | staging | 1 | 0 | 0 | 1 |
 | testing | 2 | 0 | 0 | 2 |
 | utilities | 34 | 0 | 14 | 20 |
-| **All packages** | 516 | 43 | 234 | 239 |
+| **All packages** | 516 | 43 | 237 | 236 |
 
 Evidence modes count packages and may overlap.
 
@@ -25,7 +25,7 @@ Evidence modes count packages and may overlap.
 | --- | ---: |
 | browser-e2e | 5 |
 | client-e2e | 12 |
-| contract | 174 |
+| contract | 177 |
 | local-live | 87 |
 | stub-server | 103 |
 | vendor-live | 67 |

@@ -663,9 +663,18 @@
         "@molecule/api-i18n",
         "@molecule/api-middleware-validation"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/ai/documentextraction/extraction_test.go",
+          "case": "TestDocumentExtractionPreservesTypesAndFlagsUnknownValues"
+        }
+      ],
+      "implementation": [
+        "go/ai/documentextraction/extraction.go",
+        "go/internal/aicompose/chat.go"
+      ]
     },
     "@molecule/api-ai-email-composer": {
       "group": "ai",
@@ -1108,9 +1117,24 @@
         "@molecule/api-logger",
         "@molecule/api-middleware-validation"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/ai/moderationpipeline/pipeline_test.go",
+          "case": "TestModerationFailurePoliciesAndUnavailableAudit"
+        },
+        {
+          "mode": "contract",
+          "path": "go/ai/moderationpipeline/pipeline_test.go",
+          "case": "TestModerationAuditSQLite"
+        }
+      ],
+      "implementation": [
+        "go/ai/moderationpipeline/pipeline.go",
+        "go/ai/moderationpipeline/schema.go",
+        "go/internal/aicompose/chat.go"
+      ]
     },
     "@molecule/api-ai-moonshot": {
       "group": "bonds",
@@ -1181,9 +1205,23 @@
         "@molecule/api-i18n",
         "@molecule/api-middleware-validation"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/ai/quizgeneration/quiz_test.go",
+          "case": "TestQuizGenerationValidatesQuestionsAndFailureShape"
+        },
+        {
+          "mode": "contract",
+          "path": "go/ai/quizgeneration/quiz_test.go",
+          "case": "TestQuizGradesCannotExceedTrustedQuizAndSubmissions"
+        }
+      ],
+      "implementation": [
+        "go/ai/quizgeneration/quiz.go",
+        "go/internal/aicompose/chat.go"
+      ]
     },
     "@molecule/api-ai-rag": {
       "group": "core",
