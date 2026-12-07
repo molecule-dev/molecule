@@ -17,7 +17,6 @@ _DEFAULT = RateLimitOptions()
 @dataclass
 class _Bucket:
     start: int
-    window: int
     count: int = 0
 
 
@@ -47,15 +46,11 @@ class MemoryRateLimit:
             return old
         self._buckets.pop(key, None)
         if len(self._buckets) >= self._capacity:
-            for stored_key, stored in tuple(self._buckets.items()):
-                if now >= stored.start + stored.window:
-                    del self._buckets[stored_key]
-            if len(self._buckets) >= self._capacity:
-                oldest_reset = min(
-                    bucket.start + bucket.window for bucket in self._buckets.values()
-                )
-                return _Bucket(max(now, oldest_reset) - window, window, count=maximum)
-        return _Bucket(now, window)
+            oldest_key, oldest = next(iter(self._buckets.items()))
+            if now < oldest.start + window:
+                return _Bucket(oldest.start, count=maximum)
+            del self._buckets[oldest_key]
+        return _Bucket(now)
 
     async def check(self, key: str) -> RateLimitResult:
         """Read the budget without consuming any tokens."""
@@ -93,7 +88,6 @@ class MemoryRateLimit:
         allowed = bucket.count + cost <= config.maximum
         if allowed:
             bucket.count += cost
-            bucket.window = config.window_ms
             self._buckets[key] = bucket
         return rate_limit_result(
             allowed, bucket.count, config.maximum, now, bucket.start + config.window_ms
@@ -106,7 +100,7 @@ class MemoryRateLimit:
         rate_limit_cost(cost)
         key = self._options.key_prefix + key
         bucket = self._buckets.get(key)
-        if bucket is not None and self._now() < bucket.start + bucket.window:
+        if bucket is not None and self._now() < bucket.start + self._options.window_ms:
             bucket.count = max(0, bucket.count - cost)
             if not bucket.count:
                 del self._buckets[key]

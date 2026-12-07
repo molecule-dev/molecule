@@ -193,19 +193,55 @@ def validate_browser_receipt(relative: str) -> None:
             f"Browser verification requires a receipt in python/evidence: {relative}"
         )
     receipt = load_json(path)
+    fields = {
+        "schemaVersion",
+        "mode",
+        "backendRevision",
+        "cliRevision",
+        "checks",
+        "runs",
+    }
     versions = (receipt.get("backendRevision", ""), receipt.get("cliRevision", ""))
     if (
-        receipt.get("schemaVersion") != 1
+        set(receipt) not in (fields, fields | {"githubActions"})
+        or receipt.get("schemaVersion") != 1
         or receipt.get("mode") != "browser-e2e"
         or any(not re.fullmatch(r"[0-9a-f]{40}", version) for version in versions)
         or set(receipt.get("checks", [])) != BROWSER_CHECKS
     ):
         raise ValueError(f"Incomplete browser verification receipt: {relative}")
 
+    if "githubActions" in receipt:
+        origin = receipt["githubActions"]
+        identifiers = {"runId", "jobId", "artifactId"}
+        if (
+            set(origin) != identifiers | {"sha256"}
+            or any(
+                type(origin[key]) is not int or origin[key] <= 0 for key in identifiers
+            )
+            or not re.fullmatch(r"[0-9a-f]{64}", origin["sha256"])
+        ):
+            raise ValueError(
+                f"Invalid browser verification artifact metadata: {relative}"
+            )
+
     runs = set()
+    if len(receipt["runs"]) != 3:
+        raise ValueError(
+            f"Expected exactly three browser verification scenarios: {relative}"
+        )
     for run in receipt.get("runs", []):
         if (
-            not re.fullmatch(r"\d+(\.\d+){3}", run["chromium"])
+            set(run)
+            != {
+                "database",
+                "services",
+                "chromium",
+                "pageErrors",
+                "api5xx",
+                "scaffoldPlaywrightPassed",
+            }
+            or not re.fullmatch(r"\d+(\.\d+){3}", run["chromium"])
             or run["pageErrors"] != 0
             or run["api5xx"] != 0
             or run["scaffoldPlaywrightPassed"] != 2

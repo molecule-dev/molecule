@@ -75,6 +75,9 @@ _PROVIDERS = {
         "cors", "bonds.express_cors", "ExpressCorsBinding"
     ),
     "password-bcrypt": _Provider("password", "bonds.credentials", "BcryptPassword"),
+    "rate-limit-redis": _Provider(
+        "rate-limit", "bonds.redis_rate_limit", "RedisRateLimit.from_environment"
+    ),
     "secrets-env": _Provider("secrets", "bonds.env_secrets", "EnvSecrets"),
     "two-factor-otplib": _Provider("two-factor", "bonds.totp", "Totp"),
     "emails-mailgun": _Provider("email", "bonds.mailgun_email", "MailgunEmail"),

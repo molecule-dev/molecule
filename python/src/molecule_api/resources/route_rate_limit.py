@@ -1,12 +1,11 @@
 """Rate-limit resource routes by their scoped actor or caller address."""
 
 import logging
-from math import ceil
 
 from fastapi import Request
 
 from molecule_api.http import ApiError
-from molecule_api.rate_limit import RateLimitProvider
+from molecule_api.rate_limit import RateLimitProvider, rate_limit_headers
 
 logger = logging.getLogger(__name__)
 
@@ -32,18 +31,12 @@ async def resource_rate_limit(
             "Resource rate limit could not be checked (%s)", type(error).__name__
         )
         return headers
-    headers.update(
-        {
-            "RateLimit-Limit": str(result.total),
-            "RateLimit-Remaining": str(result.remaining),
-            "RateLimit-Reset": str(ceil(result.reset_at.timestamp())),
-        }
-    )
+    headers.update(rate_limit_headers(result))
     if not result.allowed:
         raise ApiError(
             429,
             "rateLimit.error.tooManyRequests",
             "Too many requests. Please try again later.",
-            headers={**headers, "Retry-After": str(result.retry_after or 1)},
+            headers=headers,
         )
     return headers

@@ -244,9 +244,10 @@ def create_app(
     database = bonds.require("database", as_type=Database)
     app_logs = Logs(bonds)
     app_errors = ErrorTracking(bonds)
-    password = bonds.get("password")
-    if isinstance(password, AnalyticsAware):
-        password.set_default_analytics(Analytics(bonds))
+    for role in ("password", "rate-limit"):
+        provider = bonds.get(role)
+        if isinstance(provider, AnalyticsAware):
+            provider.set_default_analytics(Analytics(bonds))
     process = ProcessLifecycle(bonds)
     lifecycle = process.get_provider() if process.has_provider() else None
     store = DataStore(database)

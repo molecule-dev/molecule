@@ -8289,16 +8289,17 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_rate_limit.py",
-          "case": "window configuration, bounded consumption and retry result contract",
+          "case": "App-scoped delegation and live ASGI rate-limit headers, per-address budgets, default refusal body, final-status refunds, and valid large reset epochs",
           "mode": "contract"
         }
       ],
       "implementation": [
-        "python/src/molecule_api/rate_limit.py"
+        "python/src/molecule_api/rate_limit.py",
+        "python/src/molecule_api/rate_limit_middleware.py"
       ]
     },
     "@molecule/api-rate-limit-memory": {
@@ -8308,11 +8309,11 @@
       "dependencies": [
         "@molecule/api-rate-limit"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_rate_limit.py",
-          "case": "fixed-window expiry, capacity, per-call options and refunds",
+          "case": "Fixed-window admission and capacity refusal, token refund and reset, and direct comparison against the original TypeScript provider for expiry, reconfiguration, and per-call overrides",
           "mode": "contract"
         }
       ],
@@ -8329,11 +8330,11 @@
         "@molecule/api-bond",
         "@molecule/api-rate-limit"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_rate_limit.py",
-          "case": "concurrent admission across two Redis clients, refunds and outage policy",
+          "case": "Live Redis URL and host configuration, namespaced budgets, concurrent atomic admission across two clients, overrides, refunds, resets, bounded costs, and explicit outage budgets with sanitized diagnostics",
           "mode": "local-live"
         }
       ],

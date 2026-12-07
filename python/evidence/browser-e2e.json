@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "mode": "browser-e2e",
-  "backendRevision": "544bf7b51fc9bf55b0b1408e2d84dbf176ad5d7f",
-  "cliRevision": "5e0c67d333330c520a39cbcd52c8242055057f07",
+  "backendRevision": "5feb1584bd372af144b059eecf65fd3d3c7cc2a9",
+  "cliRevision": "fbe65c91b7ea5bc3f49c19c7c6508075b842b7a3",
   "checks": [
     "signup",
     "database-backed-session-reload",
@@ -49,5 +49,11 @@
       "api5xx": 0,
       "scaffoldPlaywrightPassed": 2
     }
-  ]
+  ],
+  "githubActions": {
+    "runId": 47914002073,
+    "jobId": 146958821019,
+    "artifactId": 16102894692,
+    "sha256": "b1948dfa2fc6b16f36cac6f1f33aa1ede6a63886e4423c9d67dec4953684dd01"
+  }
 }
