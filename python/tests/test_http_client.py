@@ -35,6 +35,11 @@ def origin():
                     content_type, payload = "application/octet-stream", b"\x00\xff"
                 case "/text":
                     content_type, payload = "text/plain", b"ordinary text"
+                case "/charset":
+                    content_type = "text/plain; charset=iso-8859-1"
+                    payload = "\ufeffcafé".encode()
+                case "/invalid-number":
+                    payload = b'{"value":NaN}'
                 case "/denied":
                     status, payload = 403, b'{"error":"denied"}'
                 case _:
@@ -50,7 +55,8 @@ def origin():
                             },
                         }
                     ).encode()
-            self.send_response(status)
+            reason = "Fixture Accepted" if parts.path == "/charset" else None
+            self.send_response(status, reason)
             self.send_header("Content-Type", content_type)
             self.send_header("Content-Length", str(len(payload)))
             self.end_headers()
@@ -133,6 +139,11 @@ async def test_fetch_bond_content_negotiation_and_structured_errors(origin):
     assert (await client.get(f"{origin}/empty"))["data"] is None
     with pytest.raises(HttpError, match="Invalid JSON response"):
         await client.get(f"{origin}/text")
+    with pytest.raises(HttpError, match="Invalid JSON response"):
+        await client.get(f"{origin}/invalid-number")
+    text = await client.get(f"{origin}/charset", {"responseType": "text"})
+    assert text["statusText"] == "Fixture Accepted"
+    assert text["data"] == "café"
 
     credential = secrets.token_hex(16)
     with pytest.raises(HttpError, match="HTTP 403") as denied:
@@ -181,6 +192,21 @@ async def test_http_timeout_and_abort_cancel_pending_io():
     with pytest.raises(HttpError, match="Request aborted"):
         await client.get("https://example.test/already-aborted", {"signal": signal})
     assert not started.is_set()
+
+
+async def test_fetch_uses_the_callers_abort_signal_as_its_deadline():
+    async def transport(_request):
+        await asyncio.sleep(0.02)
+        return httpx.Response(200, json={"completed": True})
+
+    client = FetchHttp(transport=httpx.MockTransport(transport))
+    response = await asyncio.wait_for(
+        client.get(
+            "https://example.test/slow", {"signal": asyncio.Event(), "timeout": 1}
+        ),
+        timeout=1,
+    )
+    assert response["data"] == {"completed": True}
 
 
 async def test_axios_bond_merges_defaults_and_runs_removable_interceptors(origin):

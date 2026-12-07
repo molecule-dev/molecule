@@ -8,6 +8,7 @@ from urllib.parse import quote, quote_plus, urlencode, urlsplit, urlunsplit
 
 import httpx
 
+from molecule_api.config import parse_config_json
 from molecule_api.http_client import (
     HttpError,
     HttpMethod,
@@ -78,6 +79,8 @@ def _status_text(status: int) -> str:
 class NativeHttp:
     """Default HTTP client available when an application has no custom bond."""
 
+    _caller_signal_owns_deadline = False
+
     def __init__(
         self,
         *,
@@ -122,6 +125,9 @@ class NativeHttp:
         except ValueError:
             return None
 
+    def _reason(self, response: httpx.Response) -> str:
+        return _status_text(response.status_code)
+
     async def request(
         self, url: str, options: HttpRequestOptions | None = None
     ) -> HttpResponse:
@@ -132,6 +138,9 @@ class NativeHttp:
         request = self._request_info(options, url)
         safe_request = sanitize_request(request)
         timeout = options.get("timeout", 0)
+        signal = options.get("signal")
+        if signal is not None and self._caller_signal_owns_deadline:
+            timeout = 0
         headers = httpx.Headers(options.get("headers"))
         method = options.get("method", "GET")
 
@@ -140,7 +149,7 @@ class NativeHttp:
             async with asyncio.timeout(timeout / 1000 if timeout > 0 else None):
                 reply = await self._wait(
                     lambda: self._send(method, url, headers, body, options),
-                    options.get("signal"),
+                    signal,
                     safe_request,
                 )
         except (TimeoutError, httpx.TimeoutException):
@@ -158,7 +167,7 @@ class NativeHttp:
             ) from None
 
         status = reply.status_code
-        reason = _status_text(status)
+        reason = self._reason(reply)
         response: HttpResponse = {
             "status": status,
             "statusText": reason,
@@ -280,6 +289,8 @@ class NativeHttp:
 class FetchHttp(NativeHttp):
     """Fetch bond supporting binary results and strict JSON decoding."""
 
+    _caller_signal_owns_deadline = True
+
     def _url(self, request: HttpRequest) -> str:
         url = request.get("baseURL", "") + request["url"]
         return self._append_query(
@@ -288,6 +299,11 @@ class FetchHttp(NativeHttp):
 
     def _request_info(self, request: HttpRequest, url: str) -> HttpRequest:
         return {**request, "url": url}
+
+    def _reason(self, response: httpx.Response) -> str:
+        return (
+            response.reason_phrase if response.is_success else super()._reason(response)
+        )
 
     def _payload(
         self, request: HttpRequest, headers: httpx.Headers
@@ -305,13 +321,14 @@ class FetchHttp(NativeHttp):
     def _data(self, response: httpx.Response, request: HttpRequest) -> object:
         match request.get("responseType", "json"):
             case "text":
-                return response.text
+                return response.content.decode("utf-8-sig", errors="replace")
             case "blob" | "arraybuffer":
                 return response.content
             case _:
                 try:
-                    return response.json() if response.content else None
-                except ValueError:
+                    text = response.content.decode("utf-8-sig", errors="replace")
+                    return parse_config_json(text) if text else None
+                except (ValueError, RecursionError):
                     raise HttpError(
                         "Invalid JSON response.",
                         sanitize_request(

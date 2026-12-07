@@ -106,6 +106,8 @@ def _refusal(
 class RelayHttp(FetchHttp):
     """Send HTTP requests through a configured Molecule relay."""
 
+    _caller_signal_owns_deadline = False
+
     secret_definitions = (
         SecretDefinition(
             RELAY_URL_ENV,

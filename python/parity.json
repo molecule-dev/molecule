@@ -4885,7 +4885,7 @@
       "evidence": [
         {
           "path": "python/tests/test_http_client.py",
-          "case": "JSON, text and binary responses, HTTP errors, request timeouts, and abort signals",
+          "case": "strict JSON, UTF-8 and byte-order marks, binary responses, success reason phrases, redacted HTTP errors, request timeouts, and caller-controlled abort signals",
           "mode": "stub-server"
         }
       ],
