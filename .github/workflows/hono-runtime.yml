@@ -10,6 +10,9 @@ concurrency:
   group: hono-runtime-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  ONNXRUNTIME_NODE_INSTALL: skip
+
 jobs:
   conformance:
     name: Hono / ${{ matrix.runtime }}
@@ -19,7 +22,6 @@ jobs:
       matrix:
         runtime: [node, bun, deno, cloudflare-workers]
     env:
-      ONNXRUNTIME_NODE_INSTALL: skip
       HONO_TEST_POSTGRES: postgresql://postgres@127.0.0.1:5432/postgres
     services:
       postgres:
