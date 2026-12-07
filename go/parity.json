@@ -2870,9 +2870,17 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/codesandbox/e2b/protocol_test.go",
+          "case": "TestE2BBondScopeAndSanitizedVendorFailure"
+        }
+      ],
+      "implementation": [
+        "go/core/codesandbox/sandbox.go"
+      ]
     },
     "@molecule/api-code-sandbox-docker": {
       "group": "bonds",
@@ -2896,9 +2904,24 @@
         "@molecule/api-code-sandbox",
         "@molecule/api-i18n"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/codesandbox/e2b/protocol_test.go",
+          "case": "TestE2BScopedControlPlaneAndProcessProtocol"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/codesandbox/e2b/protocol_test.go",
+          "case": "TestE2BBondScopeAndSanitizedVendorFailure"
+        }
+      ],
+      "implementation": [
+        "go/bonds/codesandbox/e2b/e2b.go",
+        "go/bonds/codesandbox/e2b/guest.go",
+        "go/bonds/codesandbox/e2b/exec.go"
+      ]
     },
     "@molecule/api-code-sandbox-flyio": {
       "group": "bonds",

@@ -1613,6 +1613,39 @@
       }
     ]
   },
+  "@molecule/api-code-sandbox": {
+    "status": "partial",
+    "implementation": [
+      "go/core/codesandbox/sandbox.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/codesandbox/e2b/protocol_test.go",
+        "case": "TestE2BBondScopeAndSanitizedVendorFailure"
+      }
+    ]
+  },
+  "@molecule/api-code-sandbox-e2b": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/codesandbox/e2b/e2b.go",
+      "go/bonds/codesandbox/e2b/guest.go",
+      "go/bonds/codesandbox/e2b/exec.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/codesandbox/e2b/protocol_test.go",
+        "case": "TestE2BScopedControlPlaneAndProcessProtocol"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/codesandbox/e2b/protocol_test.go",
+        "case": "TestE2BBondScopeAndSanitizedVendorFailure"
+      }
+    ]
+  },
   "@molecule/api-config": {
     "status": "partial",
     "implementation": [

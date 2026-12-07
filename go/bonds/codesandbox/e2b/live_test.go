@@ -1,0 +1,111 @@
+package e2b
+
+import (
+	"bytes"
+	"context"
+	"crypto/rand"
+	"errors"
+	"os"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/molecule-dev/molecule/go/core/codesandbox"
+	"github.com/molecule-dev/molecule/go/internal/vendorwire"
+)
+
+func TestE2BIsolatedSandboxLive(t *testing.T) {
+	if os.Getenv("MOLECULE_TEST_E2B") != "1" || os.Getenv("E2B_API_KEY") == "" {
+		t.Skip("E2B live verification requires configured credentials and explicit opt-in")
+	}
+	scope := "go-" + strings.ToLower(rand.Text())
+	provider, err := New(Config{Scope: scope, Template: "base", Lifetime: 3 * time.Minute})
+	if err != nil {
+		t.Fatal("could not configure E2B sandbox verification")
+	}
+	check := func(step string, err error) {
+		t.Helper()
+		if err != nil {
+			var upstream *vendorwire.Failure
+			if errors.As(err, &upstream) {
+				t.Fatalf("%s failed with HTTP %d", step, upstream.Status)
+			}
+			t.Fatalf("%s failed (%T)", step, err)
+		}
+	}
+	handle, err := provider.Create(t.Context(), codesandbox.Create{ProjectID: scope, Ephemeral: true,
+		Labels: map[string]string{"purpose": "go-live-sandbox"}})
+	check("create disposable sandbox", err)
+	t.Cleanup(func() {
+		for range 2 {
+			ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+			err := provider.Destroy(ctx, handle.ID())
+			cancel()
+			if err == nil {
+				return
+			}
+		}
+		t.Error("the disposable sandbox could not be cleaned up")
+	})
+	descriptor, err := provider.Describe(t.Context(), handle.ID())
+	check("inspect without resuming", err)
+	if descriptor.Status != codesandbox.Running || descriptor.ProjectID != scope || descriptor.Labels["purpose"] != "go-live-sandbox" {
+		t.Fatal("sandbox descriptor did not retain scope or running state")
+	}
+	items, err := provider.List(t.Context(), codesandbox.Query{ProjectID: scope})
+	check("list isolated project sandbox", err)
+	if len(items) != 1 || items[0].ID != handle.ID() || !items[0].EndsAt.Equal(descriptor.EndsAt) {
+		t.Fatal("scoped passive listing reset the sandbox deadline or returned another resource")
+	}
+	preview, err := handle.PreviewURL(0)
+	check("construct preview address", err)
+	if !strings.HasPrefix(preview, "https://5173-") {
+		t.Fatal("preview did not use the default port")
+	}
+	const filename = "/tmp/go-e2b-probe.bin"
+	binary := []byte{'g', 'o', '-', 0, 235, '\n'}
+	check("write binary file", handle.WriteFile(t.Context(), filename, binary))
+	contents, err := handle.ReadFile(t.Context(), filename)
+	check("read binary file", err)
+	if !bytes.Equal(contents, binary) {
+		t.Fatal("guest file service did not preserve the exact bytes")
+	}
+	listing, err := handle.ReadDir(t.Context(), "/tmp")
+	check("list guest directory", err)
+	found := false
+	for _, row := range listing {
+		if row.Name == "go-e2b-probe.bin" && !row.Directory && row.Size == int64(len(binary)) {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatal("guest directory did not report the new file")
+	}
+	result, err := handle.Exec(t.Context(), `printf 'go-e2b-ok'; printf 'go-e2b-error' >&2; exit 7`, codesandbox.ExecOptions{})
+	check("execute synthetic command and collect its result", err)
+	if result.Stdout != "go-e2b-ok" || result.Stderr != "go-e2b-error" || result.ExitCode != 7 {
+		t.Fatal("guest command changed stdout, stderr, or nonzero exit status")
+	}
+	check("pause disposable sandbox", handle.Sleep(t.Context()))
+	check("pause disposable sandbox idempotently", handle.Sleep(t.Context()))
+	paused, err := provider.Describe(t.Context(), handle.ID())
+	check("inspect paused sandbox", err)
+	if paused.Status != codesandbox.Sleeping {
+		t.Fatal("passive description resumed a sleeping sandbox")
+	}
+	check("resume sandbox", handle.Wake(t.Context()))
+	check("update sandbox deadline", handle.KeepAlive(t.Context(), 2*time.Minute))
+	contents, err = handle.ReadFile(t.Context(), filename)
+	check("read binary file after resuming", err)
+	if !bytes.Equal(contents, binary) {
+		t.Fatal("sandbox did not retain its file across pause and wake")
+	}
+	check("remove temporary file", handle.DeleteFile(t.Context(), filename))
+	if _, err := handle.ReadFile(t.Context(), filename); !errors.Is(err, codesandbox.ErrFileNotFound) {
+		t.Fatal("guest did not distinguish a missing file")
+	}
+	check("delete disposable sandbox", provider.Destroy(t.Context(), handle.ID()))
+	if _, err := provider.Describe(t.Context(), handle.ID()); !errors.Is(err, codesandbox.ErrNotFound) {
+		t.Fatal("deleted sandbox was not reported missing")
+	}
+}
