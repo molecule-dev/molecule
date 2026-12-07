@@ -5030,5 +5030,44 @@
       "rust/crates/content-markdown/src/lib.rs"
     ],
     "status": "partial"
+  },
+  "@molecule/api-error-tracking": {
+    "checks": [
+      {
+        "case": "optional_tracking_preserves_app_flow_and_console_maps_severity_scope_and_fields",
+        "mode": "contract",
+        "path": "rust/crates/error-tracking/tests/tracking_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/molecule-api/src/error_tracking.rs"
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-error-tracking-console": {
+    "checks": [
+      {
+        "case": "optional_tracking_preserves_app_flow_and_console_maps_severity_scope_and_fields",
+        "mode": "contract",
+        "path": "rust/crates/error-tracking/tests/tracking_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/error-tracking/src/console.rs"
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-error-tracking-sentry": {
+    "checks": [
+      {
+        "case": "sentry_envelope_contract_covers_authentication_scope_and_flush_deadlines",
+        "mode": "stub-server",
+        "path": "rust/crates/error-tracking/tests/tracking_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/error-tracking/src/sentry.rs"
+    ],
+    "status": "partial"
   }
 }

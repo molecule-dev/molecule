@@ -3441,7 +3441,17 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "optional_tracking_preserves_app_flow_and_console_maps_severity_scope_and_fields",
+          "mode": "contract",
+          "path": "rust/crates/error-tracking/tests/tracking_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/molecule-api/src/error_tracking.rs"
+      ]
     },
     "@molecule/api-error-tracking-console": {
       "group": "bonds",
@@ -3451,7 +3461,17 @@
         "@molecule/api-bond",
         "@molecule/api-error-tracking"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "optional_tracking_preserves_app_flow_and_console_maps_severity_scope_and_fields",
+          "mode": "contract",
+          "path": "rust/crates/error-tracking/tests/tracking_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/error-tracking/src/console.rs"
+      ]
     },
     "@molecule/api-error-tracking-sentry": {
       "group": "bonds",
@@ -3462,7 +3482,17 @@
         "@molecule/api-error-tracking",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "sentry_envelope_contract_covers_authentication_scope_and_flush_deadlines",
+          "mode": "stub-server",
+          "path": "rust/crates/error-tracking/tests/tracking_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/error-tracking/src/sentry.rs"
+      ]
     },
     "@molecule/api-esign": {
       "group": "core",

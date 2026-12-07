@@ -1,0 +1,308 @@
+use std::{
+    sync::{PoisonError, RwLock},
+    time::Duration,
+};
+
+use async_trait::async_trait;
+use chrono::{SecondsFormat, Utc};
+use http::{Method, header};
+use molecule_api::error_tracking::{
+    Context, ErrorTrackingProvider, Severity, TrackingError, User, sanitized_data,
+};
+use molecule_api::http::HttpError;
+use molecule_api::secrets::{Definition, Definitions, SecretValue};
+use molecule_api_http::{ServiceClient, accepted, ai_transport::secure_endpoint, send};
+use serde_json::{Map, Value, json};
+use tokio::{
+    runtime::Handle,
+    sync::{mpsc, oneshot},
+};
+use url::Url;
+use uuid::Uuid;
+
+const EVENT_QUEUE_CAPACITY: usize = 64;
+const MAX_EVENT_BYTES: usize = 192 * 1024;
+const CONTENT_TYPE: &str = "application/x-sentry-envelope";
+const FLUSH_TIMEOUT: Duration = Duration::from_secs(2);
+
+pub struct SentryConfig {
+    pub environment: Option<String>,
+    pub timeout: Duration,
+}
+
+impl Default for SentryConfig {
+    fn default() -> Self {
+        Self {
+            environment: None,
+            timeout: Duration::from_secs(8),
+        }
+    }
+}
+
+#[derive(Default)]
+pub struct Sentry {
+    queue: Option<mpsc::Sender<Work>>,
+    environment: Option<String>,
+    user: RwLock<Option<User>>,
+}
+
+enum Work {
+    Event(Vec<u8>),
+    Flush(oneshot::Sender<bool>),
+}
+
+impl Sentry {
+    pub fn new(dsn: Option<&SecretValue>, config: SentryConfig) -> Result<Self, HttpError> {
+        let Some(dsn) = dsn.filter(|value| !value.expose().trim().is_empty()) else {
+            return Ok(Self::default());
+        };
+        let (client, project) = transport(dsn, config.timeout)?;
+        let handle = Handle::try_current().map_err(|_| HttpError::InvalidConfiguration)?;
+        let (queue, work) = mpsc::channel(EVENT_QUEUE_CAPACITY);
+        handle.spawn(deliver(client, project, work));
+        Ok(Self {
+            queue: Some(queue),
+            environment: config.environment.filter(|value| !value.is_empty()),
+            user: RwLock::new(None),
+        })
+    }
+
+    pub fn from_environment() -> Result<Self, HttpError> {
+        let secret = std::env::var("SENTRY_DSN").ok().map(SecretValue::new);
+        let environment = std::env::var("SENTRY_ENVIRONMENT")
+            .ok()
+            .filter(|value| !value.is_empty())
+            .or_else(|| std::env::var("NODE_ENV").ok());
+        Self::new(
+            secret.as_ref(),
+            SentryConfig {
+                environment,
+                ..SentryConfig::default()
+            },
+        )
+    }
+
+    pub fn register_secrets(definitions: &Definitions) {
+        definitions.register(Definition::required(
+            "SENTRY_DSN",
+            "Sentry ingestion data source name.",
+        ));
+        let mut environment = Definition::required(
+            "SENTRY_ENVIRONMENT",
+            "Environment label attached to Sentry events.",
+        );
+        environment.required = false;
+        definitions.register(environment);
+    }
+
+    fn capture(
+        &self,
+        mut event: Map<String, Value>,
+        level: Severity,
+        context: Option<&Context>,
+    ) -> Result<Option<String>, TrackingError> {
+        let Some(queue) = &self.queue else {
+            return Ok(None);
+        };
+        let id = Uuid::new_v4().simple().to_string();
+        let timestamp = Utc::now().to_rfc3339_opts(SecondsFormat::Millis, true);
+        event.insert("event_id".to_owned(), json!(id));
+        event.insert("timestamp".to_owned(), json!(timestamp));
+        event.insert("platform".to_owned(), json!("rust"));
+        event.insert("level".to_owned(), json!(level));
+        if let Some(environment) = &self.environment {
+            event.insert("environment".to_owned(), json!(environment));
+        }
+        let context = context.map_or_else(Context::default, Context::sanitized);
+        if let Some(tags) = context.tags {
+            event.insert("tags".to_owned(), json!(tags));
+        }
+        let user = context.user.or_else(|| {
+            self.user
+                .read()
+                .unwrap_or_else(PoisonError::into_inner)
+                .clone()
+        });
+        if let Some(user) = user {
+            let fields = [
+                ("id", user.id),
+                ("email", user.email),
+                ("username", user.username),
+                ("ip_address", user.ip_address),
+            ];
+            let user = fields
+                .into_iter()
+                .filter_map(|(name, value)| {
+                    value.map(|value| (name.to_owned(), Value::String(value)))
+                })
+                .collect::<Map<_, _>>();
+            event.insert("user".to_owned(), Value::Object(user));
+        }
+        if context.extra.is_some() || context.request.is_some() {
+            let mut extra = context.extra.unwrap_or_default();
+            if let Some(request) = context.request {
+                extra.insert("request".to_owned(), json!(request));
+            }
+            event.insert("extra".to_owned(), Value::Object(extra));
+        }
+        let body = serde_json::to_vec(&event).map_err(|_| TrackingError::Unavailable)?;
+        if body.len() > MAX_EVENT_BYTES {
+            return Err(TrackingError::BufferFull);
+        }
+        let mut payload = Vec::with_capacity(body.len() + 160);
+        serde_json::to_writer(&mut payload, &json!({"event_id":id,"sent_at":timestamp}))
+            .map_err(|_| TrackingError::Unavailable)?;
+        payload.push(b'\n');
+        serde_json::to_writer(&mut payload, &json!({"type":"event","length":body.len()}))
+            .map_err(|_| TrackingError::Unavailable)?;
+        payload.push(b'\n');
+        payload.extend(body);
+        queue
+            .try_send(Work::Event(payload))
+            .map_err(|error| match error {
+                mpsc::error::TrySendError::Full(_) => TrackingError::BufferFull,
+                mpsc::error::TrySendError::Closed(_) => TrackingError::Unavailable,
+            })?;
+        Ok(Some(id))
+    }
+}
+
+#[async_trait]
+impl ErrorTrackingProvider for Sentry {
+    fn capture_exception(
+        &self,
+        error: &Value,
+        context: Option<&Context>,
+    ) -> Result<Option<String>, TrackingError> {
+        if self.queue.is_none() {
+            return Ok(None);
+        }
+        let error = sanitized_data(error);
+        let value = error
+            .as_str()
+            .or_else(|| error.get("message").and_then(Value::as_str))
+            .map_or_else(|| error.to_string(), str::to_owned);
+        let name = error.get("name").and_then(Value::as_str).unwrap_or("Error");
+        let mut event = Map::new();
+        event.insert(
+            "exception".to_owned(),
+            json!({"values":[{"type":name,"value":value}]}),
+        );
+        self.capture(event, Severity::Error, context)
+    }
+
+    fn capture_message(
+        &self,
+        message: &str,
+        level: Severity,
+        context: Option<&Context>,
+    ) -> Result<Option<String>, TrackingError> {
+        let mut event = Map::new();
+        event.insert("message".to_owned(), Value::String(message.to_owned()));
+        self.capture(event, level, context)
+    }
+
+    fn set_user(&self, user: Option<User>) -> Result<(), TrackingError> {
+        if self.queue.is_some() {
+            *self.user.write().unwrap_or_else(PoisonError::into_inner) = user;
+        }
+        Ok(())
+    }
+
+    async fn flush(&self, timeout: Option<Duration>) -> Result<bool, TrackingError> {
+        let Some(queue) = &self.queue else {
+            return Ok(true);
+        };
+        let (signal, accepted) = oneshot::channel();
+        let result = tokio::time::timeout(timeout.unwrap_or(FLUSH_TIMEOUT), async {
+            queue
+                .send(Work::Flush(signal))
+                .await
+                .map_err(|_| TrackingError::Unavailable)?;
+            accepted.await.map_err(|_| TrackingError::Unavailable)
+        })
+        .await;
+        result.unwrap_or(Ok(false))
+    }
+}
+
+fn transport(dsn: &SecretValue, timeout: Duration) -> Result<(ServiceClient, String), HttpError> {
+    let mut endpoint =
+        Url::parse(dsn.expose().trim()).map_err(|_| HttpError::InvalidConfiguration)?;
+    if !secure_endpoint(&endpoint)
+        || endpoint.query().is_some()
+        || endpoint.fragment().is_some()
+        || !valid_key(endpoint.username())
+        || endpoint.password().is_some_and(|key| !valid_key(key))
+    {
+        return Err(HttpError::InvalidConfiguration);
+    }
+    let project = endpoint
+        .path()
+        .trim_end_matches('/')
+        .rsplit('/')
+        .next()
+        .filter(|id| !id.is_empty() && id.bytes().all(|digit| digit.is_ascii_digit()))
+        .ok_or(HttpError::InvalidConfiguration)?
+        .to_owned();
+    let mut credential = format!(
+        "Sentry sentry_version=7, sentry_key={}, sentry_client=molecule-rust/0.1.0",
+        endpoint.username()
+    );
+    if let Some(secret) = endpoint.password() {
+        credential.push_str(", sentry_secret=");
+        credential.push_str(secret);
+    }
+    endpoint
+        .set_username("")
+        .map_err(|_| HttpError::InvalidConfiguration)?;
+    endpoint
+        .set_password(None)
+        .map_err(|_| HttpError::InvalidConfiguration)?;
+    endpoint
+        .path_segments_mut()
+        .map_err(|_| HttpError::InvalidConfiguration)?
+        .pop_if_empty()
+        .pop();
+    let client = ServiceClient::new(
+        endpoint.as_str(),
+        Some((header::HeaderName::from_static("x-sentry-auth"), credential)),
+        timeout,
+    )?;
+    Ok((client, project))
+}
+
+fn valid_key(key: &str) -> bool {
+    !key.is_empty()
+        && key
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_'))
+}
+
+async fn deliver(client: ServiceClient, project: String, mut work: mpsc::Receiver<Work>) {
+    let mut delivered = true;
+    while let Some(item) = work.recv().await {
+        match item {
+            Work::Event(payload) => {
+                let request =
+                    client.request_directory(Method::POST, &["api", &project, "envelope"]);
+                if let Ok(request) = request {
+                    let response = send(
+                        request
+                            .header(header::CONTENT_TYPE, CONTENT_TYPE)
+                            .body(payload),
+                    )
+                    .await;
+                    delivered &= response.and_then(accepted).is_ok();
+                } else {
+                    delivered = false;
+                }
+            }
+            Work::Flush(signal) => {
+                if signal.send(delivered).is_ok() {
+                    delivered = true;
+                }
+            }
+        }
+    }
+}

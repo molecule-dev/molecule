@@ -23,6 +23,7 @@ pub mod email;
 pub mod embeddings;
 pub mod encryption;
 pub mod equity_prices;
+pub mod error_tracking;
 pub mod external_auth;
 pub mod feature_flags;
 pub mod geolocation;
