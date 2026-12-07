@@ -260,6 +260,37 @@ export const Badge = () => (
     expect(await written('export const Badge = () => <div className="flex" />\n')).toBe(
       "import { getClassMap } from '@molecule/app-ui'\nexport const Badge = () => <div className={getClassMap().display('flex')} />\n",
     )
+    // In a function the fix binds `cm` once at its top, as a component does.
+    expect(
+      rawClasses(await lint('export function Badge() {\n  return <div className="flex" />\n}\n')),
+    ).toEqual([
+      'Tailwind class "flex" is written as text. Write cm.display(\'flex\') instead: calls on the class map (`const cm = getClassMap()`), which every styling bond answers. Class names belong only in the Tailwind bond packages (molecule AGENTS.md Rule 5).',
+    ])
+    expect(await written('export function Badge() {\n  return <div className="flex" />\n}\n')).toBe(
+      "import { getClassMap } from '@molecule/app-ui'\nexport function Badge() {\n  const cm = getClassMap()\n  return <div className={cm.display('flex')} />\n}\n",
+    )
+    expect(
+      await written(
+        'export function Badge() {\n  return (\n    <div className="flex">\n      <span className="flex" />\n    </div>\n  )\n}\n',
+      ),
+    ).toBe(
+      "import { getClassMap } from '@molecule/app-ui'\nexport function Badge() {\n  const cm = getClassMap()\n  return (\n    <div className={cm.display('flex')}>\n      <span className={cm.display('flex')} />\n    </div>\n  )\n}\n",
+    )
+    // A value the module builds as it loads has no class map yet: it is never rewritten there.
+    expect(
+      rawClasses(
+        await lint(
+          "import { getClassMap } from '@molecule/app-ui'\nexport const KEY_BASE = cn('flex')\n",
+        ),
+      ),
+    ).toEqual([
+      'Tailwind class "flex" is written as text in a value the module builds as it loads, before the app has a class map, so no call can stand there. Write cm.display(\'flex\') instead, inside the function that uses the value. Class names belong only in the Tailwind bond packages (molecule AGENTS.md Rule 5).',
+    ])
+    expect(
+      await written(
+        "import { getClassMap } from '@molecule/app-ui'\nexport const KEY_BASE = cn('flex')\n",
+      ),
+    ).toBeUndefined()
     // A class the map has no call for is named on its own, and the calls beside it.
     expect(
       rawClasses(await lint('export const Badge = () => <div className="flex bg-brand" />\n')),

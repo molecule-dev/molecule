@@ -239,6 +239,8 @@ export async function moleculeEslintConfig(configUrl, { generatedResourceClients
           },
         ],
         'molecule-local/no-class-code': 'error',
+        // The app bonds its class map as it starts: a module that reads it as it loads throws.
+        'molecule-local/no-class-map-at-module-load': 'error',
         // Class names written as text tie the app to one styling library (AGENTS.md Rule 5).
         'molecule-local/no-raw-class-names': rawClassNames,
         'molecule-local/no-empty-interactive-target': ['error', { iconFonts }],

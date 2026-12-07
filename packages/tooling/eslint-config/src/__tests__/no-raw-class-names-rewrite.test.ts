@@ -54,6 +54,11 @@ const partly = (text: string, calls: string) => ({
   messageId: 'tailwindPartly',
   data: { text, calls },
 })
+/** A report of a class in a value the module builds as it loads: the calls are named for the function the value belongs in. */
+const constant = (text: string, named: string) => ({
+  messageId: 'tailwindConstant',
+  data: { text, calls: named },
+})
 
 const ruleTester = new RuleTester({
   languageOptions: {
@@ -75,10 +80,10 @@ ruleTester.run('no-raw-class-names (the calls, and the fix)', noRawClassNames, {
       options: tailwindMode,
     },
     {
-      name: "a JSX attribute's string becomes one call per class, joined by a template",
+      name: "a JSX attribute's string becomes the class map's composer over one call per class",
       code: component('return <div className="flex gap-4" />'),
-      output: component('return <div className={`${cm.flex()} ${cm.gap(4)}`} />'),
-      errors: [calls('flex gap-4', '`${cm.flex()} ${cm.gap(4)}`')],
+      output: component('return <div className={cm.cn(cm.flex(), cm.gap(4))} />'),
+      errors: [calls('flex gap-4', 'cm.cn(cm.flex(), cm.gap(4))')],
       options: tailwindMode,
     },
     {
@@ -105,15 +110,15 @@ ruleTester.run('no-raw-class-names (the calls, and the fix)', noRawClassNames, {
     {
       name: "the app's own class name stays as text, next to the calls",
       code: component('return <div className="chart-tooltip flex" />'),
-      output: component('return <div className={`chart-tooltip ${cm.flex()}`} />'),
-      errors: [calls('flex', '`chart-tooltip ${cm.flex()}`')],
+      output: component("return <div className={cm.cn('chart-tooltip', cm.flex())} />"),
+      errors: [calls('flex', "cm.cn('chart-tooltip', cm.flex())")],
       options: tailwindMode,
     },
     {
       name: 'a branch of a condition is rewritten on its own',
       code: component("return <div className={active ? 'flex gap-4' : 'idle'} />"),
-      output: component("return <div className={active ? `${cm.flex()} ${cm.gap(4)}` : 'idle'} />"),
-      errors: [calls('flex gap-4', '`${cm.flex()} ${cm.gap(4)}`')],
+      output: component("return <div className={active ? cm.cn(cm.flex(), cm.gap(4)) : 'idle'} />"),
+      errors: [calls('flex gap-4', 'cm.cn(cm.flex(), cm.gap(4))')],
       options: tailwindMode,
     },
     {
@@ -147,10 +152,82 @@ ruleTester.run('no-raw-class-names (the calls, and the fix)', noRawClassNames, {
       options: tailwindMode,
     },
     {
-      name: 'without `cm` bound, the calls are made on `getClassMap()`',
+      name: 'without `cm` bound, the fix declares it at the top of the function, as a component does',
       code: 'import { getClassMap } from \'@molecule/app-ui\'\nfunction Badge() {\n  return <div className="flex" />\n}',
       output:
-        "import { getClassMap } from '@molecule/app-ui'\nfunction Badge() {\n  return <div className={getClassMap().flex()} />\n}",
+        "import { getClassMap } from '@molecule/app-ui'\nfunction Badge() {\n  const cm = getClassMap()\n  return <div className={cm.flex()} />\n}",
+      errors: [calls('flex', 'cm.flex()')],
+      options: tailwindMode,
+    },
+    {
+      name: 'every string of a function shares the one declaration: the fixes that would write it twice wait for the next pass',
+      code: 'import { getClassMap } from \'@molecule/app-ui\'\nfunction Badge() {\n  return (\n    <div className="flex">\n      <span className="p-4" />\n    </div>\n  )\n}',
+      output:
+        'import { getClassMap } from \'@molecule/app-ui\'\nfunction Badge() {\n  const cm = getClassMap()\n  return (\n    <div className={cm.flex()}>\n      <span className="p-4" />\n    </div>\n  )\n}',
+      errors: [calls('flex', 'cm.flex()'), calls('p-4', "cm.sp('p', 4)")],
+      options: tailwindMode,
+    },
+    {
+      name: 'the declaration stands in the outermost function around the string, so a callback in it uses it',
+      code: 'import { getClassMap } from \'@molecule/app-ui\'\nfunction Badge({ items }) {\n  return items.map((item) => (\n    <li key={item} className="flex">\n      {item}\n    </li>\n  ))\n}',
+      output:
+        "import { getClassMap } from '@molecule/app-ui'\nfunction Badge({ items }) {\n  const cm = getClassMap()\n  return items.map((item) => (\n    <li key={item} className={cm.flex()}>\n      {item}\n    </li>\n  ))\n}",
+      errors: [calls('flex', 'cm.flex()')],
+      options: tailwindMode,
+    },
+    {
+      name: 'the declaration comes after the directives that must stay first',
+      code: "import { getClassMap } from '@molecule/app-ui'\nexport function Badge() {\n  'use client'\n  return <div className=\"flex\" />\n}",
+      output:
+        "import { getClassMap } from '@molecule/app-ui'\nexport function Badge() {\n  'use client'\n  const cm = getClassMap()\n  return <div className={cm.flex()} />\n}",
+      errors: [calls('flex', 'cm.flex()')],
+      options: tailwindMode,
+    },
+    {
+      name: "inside a hook's callback the declaration is the callback's own: the callback would otherwise depend on a name outside it",
+      code: "import { getClassMap } from '@molecule/app-ui'\nfunction Badge() {\n  useEffect(() => {\n    document.body.className = 'p-4'\n  }, [])\n  return null\n}",
+      output:
+        "import { getClassMap } from '@molecule/app-ui'\nfunction Badge() {\n  useEffect(() => {\n    const cm = getClassMap()\n    document.body.className = cm.sp('p', 4)\n  }, [])\n  return null\n}",
+      errors: [calls('p-4', "cm.sp('p', 4)")],
+      options: tailwindMode,
+    },
+    {
+      name: "a hook's callback that returns an expression takes the calls on getClassMap(): nothing depends on a name outside it",
+      code: "import { getClassMap } from '@molecule/app-ui'\nfunction Badge() {\n  const cls = useMemo(() => cn('p-4'), [])\n  return <div className={cls} />\n}",
+      output:
+        "import { getClassMap } from '@molecule/app-ui'\nfunction Badge() {\n  const cls = useMemo(() => cn(getClassMap().sp('p', 4)), [])\n  return <div className={cls} />\n}",
+      errors: [calls('p-4', "getClassMap().sp('p', 4)")],
+      options: tailwindMode,
+    },
+    {
+      name: 'a callback of a list, inside a callback of a hook, keeps a declaration of its own',
+      code: "import { getClassMap } from '@molecule/app-ui'\nfunction Badge({ items }) {\n  const rows = useMemo(\n    () =>\n      items.map((item) => {\n        return render(item, 'p-4')\n      }),\n    [items],\n  )\n  return rows\n}",
+      output:
+        "import { getClassMap } from '@molecule/app-ui'\nfunction Badge({ items }) {\n  const rows = useMemo(\n    () =>\n      items.map((item) => {\n        const cm = getClassMap()\n        return render(item, cm.sp('p', 4))\n      }),\n    [items],\n  )\n  return rows\n}",
+      errors: [calls('p-4', "cm.sp('p', 4)")],
+      options: tailwindMode,
+    },
+    {
+      name: 'the declaration ends as the file ends its statements',
+      code: 'import { getClassMap } from "@molecule/app-ui";\nfunction Badge() {\n  const look = "p-4";\n  return <div className={look} />;\n}',
+      output:
+        'import { getClassMap } from "@molecule/app-ui";\nfunction Badge() {\n  const cm = getClassMap();\n  const look = cm.sp(\'p\', 4);\n  return <div className={look} />;\n}',
+      errors: [calls('p-4', "cm.sp('p', 4)")],
+      options: tailwindMode,
+    },
+    {
+      name: 'a `cm` the function uses without a declaration is not shadowed: the calls are made on getClassMap()',
+      code: "import { getClassMap } from '@molecule/app-ui'\nfunction Badge() {\n  return <div className={cn('flex', cm.extra)} />\n}",
+      output:
+        "import { getClassMap } from '@molecule/app-ui'\nfunction Badge() {\n  return <div className={cn(getClassMap().flex(), cm.extra)} />\n}",
+      errors: [calls('flex', 'getClassMap().flex()')],
+      options: tailwindMode,
+    },
+    {
+      name: 'an arrow that returns an expression has no place for the declaration: the calls are made on getClassMap()',
+      code: 'import { getClassMap } from \'@molecule/app-ui\'\nconst Badge = () => <div className="flex" />',
+      output:
+        "import { getClassMap } from '@molecule/app-ui'\nconst Badge = () => <div className={getClassMap().flex()} />",
       errors: [calls('flex', 'getClassMap().flex()')],
       options: tailwindMode,
     },
@@ -158,16 +235,16 @@ ruleTester.run('no-raw-class-names (the calls, and the fix)', noRawClassNames, {
       name: '`getClassMap` joins the other names the file takes from the class map',
       code: "import { cn } from '@molecule/app-ui'\nfunction Badge() {\n  return <div className={cn('flex')} />\n}",
       output:
-        "import { cn, getClassMap } from '@molecule/app-ui'\nfunction Badge() {\n  return <div className={cn(getClassMap().flex())} />\n}",
-      errors: [calls('flex', 'getClassMap().flex()')],
+        "import { cn, getClassMap } from '@molecule/app-ui'\nfunction Badge() {\n  const cm = getClassMap()\n  return <div className={cn(cm.flex())} />\n}",
+      errors: [calls('flex', 'cm.flex()')],
       options: tailwindMode,
     },
     {
       name: 'with no such import, one is written the way the file writes its imports',
       code: 'import x from "a";\nfunction Badge() {\n  return <div className={cn("flex")} />\n}',
       output:
-        'import x from "a";\nimport { getClassMap } from "@molecule/app-ui";\nfunction Badge() {\n  return <div className={cn(getClassMap().flex())} />\n}',
-      errors: [calls('flex', 'getClassMap().flex()')],
+        'import x from "a";\nimport { getClassMap } from "@molecule/app-ui";\nfunction Badge() {\n  const cm = getClassMap();\n  return <div className={cn(cm.flex())} />\n}',
+      errors: [calls('flex', 'cm.flex()')],
       options: tailwindMode,
     },
     {
@@ -199,13 +276,33 @@ ruleTester.run('no-raw-class-names (the calls, and the fix)', noRawClassNames, {
       options: tailwindMode,
     },
     {
-      name: 'at the top of a module the calls are named and not written: getClassMap() would run before a map is bonded',
+      name: 'at the top of a module no call is written: getClassMap() would run before a map is bonded',
       code: "const iconClass = 'flex'",
-      errors: [calls('flex', 'cm.flex()')],
+      errors: [constant('flex', 'cm.flex()')],
       options: tailwindMode,
     },
     {
-      name: 'where `cm` is bound at the top of the module, a class list there is rewritten',
+      name: 'that `getClassMap` is imported already changes nothing: the call would run as the module loads, before the app has a map',
+      code: "import { getClassMap } from '@molecule/app-ui'\nfunction Badge() {\n  const cm = getClassMap()\n  return null\n}\n\nconst KEY_BASE = 'flex gap-4'",
+      errors: [constant('flex gap-4', 'cm.cn(cm.flex(), cm.gap(4))')],
+      options: tailwindMode,
+    },
+    {
+      name: 'a value a module-level arrow returns is built when it is called: the call is made on getClassMap()',
+      code: "import { getClassMap } from '@molecule/app-ui'\nexport const iconClass = () => cn('flex')",
+      output:
+        "import { getClassMap } from '@molecule/app-ui'\nexport const iconClass = () => cn(getClassMap().flex())",
+      errors: [calls('flex', 'getClassMap().flex()')],
+      options: tailwindMode,
+    },
+    {
+      name: 'a class a module-level tone map holds, every one with a call, is named and left for a function',
+      code: "const TONES = { error: 'bg-error' }",
+      errors: [constant('bg-error', "cm.bgColor('error')")],
+      options: tailwindMode,
+    },
+    {
+      name: 'where `cm` is bound at the top of the module, a class list there is rewritten: the module already asked for the map',
       code: "const cm = getClassMap()\nconst iconClass = 'flex'",
       output: 'const cm = getClassMap()\nconst iconClass = cm.flex()',
       errors: [calls('flex', 'cm.flex()')],
@@ -272,7 +369,13 @@ typescriptTester.run('no-raw-class-names (the calls, in TypeScript)', noRawClass
     {
       name: 'a static field is set as the module loads: the class is named and not rewritten',
       code: "class Row {\n  static iconClass = 'flex'\n}",
-      errors: [calls('flex', 'cm.flex()')],
+      errors: [constant('flex', 'cm.flex()')],
+      options: tailwindMode,
+    },
+    {
+      name: 'a static block runs as the module loads: the class is named and not rewritten',
+      code: "class Row {\n  static {\n    register('p-4')\n  }\n}",
+      errors: [constant('p-4', "cm.sp('p', 4)")],
       options: tailwindMode,
     },
     {

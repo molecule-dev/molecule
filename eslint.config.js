@@ -333,6 +333,8 @@ export default tseslint.config(
     },
     rules: {
       'molecule-local/no-class-code': 'error',
+      // The app bonds its class map as it starts: a module that reads it as it loads throws.
+      'molecule-local/no-class-map-at-module-load': 'error',
       'molecule-local/require-catch-binding': ['error', { rejectionHandlers: true }],
       'molecule-local/no-hand-styled-button': 'error',
       'jsdoc/require-jsdoc': [
