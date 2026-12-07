@@ -10,6 +10,7 @@ pub mod analytics;
 pub mod bond;
 pub mod cache;
 pub mod channel;
+pub mod crypto_prices;
 pub mod data_store;
 pub mod database;
 pub mod deploy_target;

@@ -3700,5 +3700,37 @@
       "rust/crates/weather/src/open_meteo.rs"
     ],
     "status": "partial"
+  },
+  "@molecule/api-crypto-prices": {
+    "checks": [
+      {
+        "case": "coinmarketcap_normalizes_listings_numeric_ids_symbol_arrays_prices_and_statistics",
+        "mode": "contract",
+        "path": "rust/crates/crypto-prices/tests/coinmarketcap_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/molecule-api/src/crypto_prices.rs"
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-crypto-prices-coinmarketcap": {
+    "checks": [
+      {
+        "case": "coinmarketcap_normalizes_listings_numeric_ids_symbol_arrays_prices_and_statistics",
+        "mode": "stub-server",
+        "path": "rust/crates/crypto-prices/tests/coinmarketcap_contract.rs"
+      },
+      {
+        "case": "coinmarketcap_paginates_provider_ids_and_preserves_rate_limit_interval",
+        "mode": "stub-server",
+        "path": "rust/crates/crypto-prices/tests/coinmarketcap_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/crypto-prices/src/coinmarketcap.rs",
+      "rust/crates/crypto-prices/src/lib.rs"
+    ],
+    "status": "verified"
   }
 }

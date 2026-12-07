@@ -2334,7 +2334,17 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "coinmarketcap_normalizes_listings_numeric_ids_symbol_arrays_prices_and_statistics",
+          "mode": "contract",
+          "path": "rust/crates/crypto-prices/tests/coinmarketcap_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/molecule-api/src/crypto_prices.rs"
+      ]
     },
     "@molecule/api-crypto-prices-coingecko": {
       "group": "bonds",
@@ -2353,7 +2363,23 @@
         "@molecule/api-crypto-prices",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "coinmarketcap_normalizes_listings_numeric_ids_symbol_arrays_prices_and_statistics",
+          "mode": "stub-server",
+          "path": "rust/crates/crypto-prices/tests/coinmarketcap_contract.rs"
+        },
+        {
+          "case": "coinmarketcap_paginates_provider_ids_and_preserves_rate_limit_interval",
+          "mode": "stub-server",
+          "path": "rust/crates/crypto-prices/tests/coinmarketcap_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/crypto-prices/src/coinmarketcap.rs",
+        "rust/crates/crypto-prices/src/lib.rs"
+      ]
     },
     "@molecule/api-database": {
       "group": "core",

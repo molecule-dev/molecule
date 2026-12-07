@@ -2858,6 +2858,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "molecule-api-crypto-prices"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "axum",
+ "chrono",
+ "http",
+ "molecule-api",
+ "molecule-api-http",
+ "serde",
+ "serde_json",
+ "tokio",
+ "url",
+]
+
+[[package]]
 name = "molecule-api-email"
 version = "0.1.0"
 dependencies = [
