@@ -17,6 +17,94 @@
       }
     ]
   },
+  "@molecule/api-cache": {
+    "status": "partial",
+    "implementation": [
+      "go/core/cache/cache.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/cache/conformance/conformance_test.go",
+        "case": "TestMemoryCache"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/cache/conformance/conformance_test.go",
+        "case": "TestRedisCacheLive"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/cache/conformance/conformance_test.go",
+        "case": "TestMemcachedLive"
+      }
+    ]
+  },
+  "@molecule/api-cache-memcached": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/cache/memcached/memcached.go"
+    ],
+    "checks": [
+      {
+        "mode": "local-live",
+        "path": "go/bonds/cache/conformance/conformance_test.go",
+        "case": "TestMemcachedLive"
+      }
+    ]
+  },
+  "@molecule/api-cache-memory": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/cache/memory/memory.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/cache/conformance/conformance_test.go",
+        "case": "TestMemoryCache"
+      }
+    ]
+  },
+  "@molecule/api-cache-redis": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/cache/redis/redis.go"
+    ],
+    "checks": [
+      {
+        "mode": "local-live",
+        "path": "go/bonds/cache/conformance/conformance_test.go",
+        "case": "TestRedisCacheLive"
+      }
+    ]
+  },
+  "@molecule/api-config": {
+    "status": "partial",
+    "implementation": [
+      "go/core/config/config.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/config/env/env_test.go",
+        "case": "TestEnvironmentConfig"
+      }
+    ]
+  },
+  "@molecule/api-config-env": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/config/env/env.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/config/env/env_test.go",
+        "case": "TestEnvironmentConfig"
+      }
+    ]
+  },
   "@molecule/api-database": {
     "status": "partial",
     "implementation": [
