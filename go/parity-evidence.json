@@ -1389,6 +1389,42 @@
       }
     ]
   },
+  "@molecule/api-instance-leadership": {
+    "status": "partial",
+    "implementation": [
+      "go/core/instanceleadership/leadership.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/core/instanceleadership/leadership_test.go",
+        "case": "TestElectionHeartbeatAndShutdown"
+      },
+      {
+        "mode": "contract",
+        "path": "go/core/instanceleadership/leadership_test.go",
+        "case": "TestElectionStopsAfterFailedCleanup"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/instanceleadership/postgresql/postgresql_test.go",
+        "case": "TestPostgreSQLLeadershipFailover"
+      }
+    ]
+  },
+  "@molecule/api-instance-leadership-postgresql": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/instanceleadership/postgresql/postgresql.go"
+    ],
+    "checks": [
+      {
+        "mode": "local-live",
+        "path": "go/bonds/instanceleadership/postgresql/postgresql_test.go",
+        "case": "TestPostgreSQLLeadershipFailover"
+      }
+    ]
+  },
   "@molecule/api-jwt": {
     "status": "partial",
     "implementation": [

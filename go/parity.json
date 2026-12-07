@@ -3939,9 +3939,27 @@
       "dependencies": [
         "@molecule/api-bond"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/core/instanceleadership/leadership_test.go",
+          "case": "TestElectionHeartbeatAndShutdown"
+        },
+        {
+          "mode": "contract",
+          "path": "go/core/instanceleadership/leadership_test.go",
+          "case": "TestElectionStopsAfterFailedCleanup"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/instanceleadership/postgresql/postgresql_test.go",
+          "case": "TestPostgreSQLLeadershipFailover"
+        }
+      ],
+      "implementation": [
+        "go/core/instanceleadership/leadership.go"
+      ]
     },
     "@molecule/api-instance-leadership-postgresql": {
       "group": "bonds",
@@ -3951,9 +3969,17 @@
         "@molecule/api-bond",
         "@molecule/api-instance-leadership"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "local-live",
+          "path": "go/bonds/instanceleadership/postgresql/postgresql_test.go",
+          "case": "TestPostgreSQLLeadershipFailover"
+        }
+      ],
+      "implementation": [
+        "go/bonds/instanceleadership/postgresql/postgresql.go"
+      ]
     },
     "@molecule/api-jwt": {
       "group": "core",
