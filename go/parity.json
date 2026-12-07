@@ -9287,9 +9287,20 @@
         "@molecule/api-resource",
         "@molecule/api-slug"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/app/workspaces_test.go",
+          "case": "TestSQLiteWorkspaceHTTP"
+        }
+      ],
+      "implementation": [
+        "go/resources/workspace/workspace.go",
+        "go/resources/workspace/members.go",
+        "go/resources/workspace/invites.go",
+        "go/app/workspaces.go"
+      ]
     },
     "@molecule/api-scheduler": {
       "group": "core",

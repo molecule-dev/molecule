@@ -5110,6 +5110,22 @@
       }
     ]
   },
+  "@molecule/api-resource-workspace": {
+    "status": "partial",
+    "implementation": [
+      "go/resources/workspace/workspace.go",
+      "go/resources/workspace/members.go",
+      "go/resources/workspace/invites.go",
+      "go/app/workspaces.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/app/workspaces_test.go",
+        "case": "TestSQLiteWorkspaceHTTP"
+      }
+    ]
+  },
   "@molecule/api-scheduler": {
     "status": "partial",
     "implementation": [
