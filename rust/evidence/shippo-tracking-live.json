@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "case": "shippo_live_tracks_the_documented_sandbox_fixture",
+  "mode": "vendor-live",
+  "result": "passed",
+  "verifiedAt": "2026-12-07T16:59:55Z",
+  "runtimeCommit": "5dc1d033b09b6dcd9e17fd02a95af7b2053e5185",
+  "sourceTree": "394b446e71ce9127cc03e9a97a3820eae1f2a7c0",
+  "environment": "Codex Cloud",
+  "command": [
+    "cargo",
+    "test",
+    "--manifest-path",
+    "rust/Cargo.toml",
+    "--locked",
+    "-p",
+    "molecule-api-shipping",
+    "--test",
+    "shippo_contract",
+    "shippo_live_tracks_the_documented_sandbox_fixture",
+    "--",
+    "--ignored",
+    "--test-threads=1"
+  ],
+  "scope": {
+    "operation": "read-only lookup of Shippo's documented sandbox tracking fixture"
+  },
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

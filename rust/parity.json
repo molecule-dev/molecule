@@ -7797,6 +7797,12 @@
           "case": "shippo_tracking_encodes_both_handles_and_normalizes_wire_history",
           "mode": "stub-server",
           "path": "rust/crates/shipping/tests/shippo_contract.rs"
+        },
+        {
+          "case": "shippo_live_tracks_the_documented_sandbox_fixture",
+          "mode": "vendor-live",
+          "path": "rust/crates/shipping/tests/shippo_contract.rs",
+          "receipt": "rust/evidence/shippo-tracking-live.json"
         }
       ],
       "implementation": [
