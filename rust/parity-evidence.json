@@ -450,6 +450,28 @@
     ],
     "status": "partial"
   },
+  "@molecule/api-ai-speech": {
+    "checks": [
+      {
+        "case": "elevenlabs_formats_synthesis_streaming_and_voice_requests",
+        "mode": "stub-server",
+        "path": "rust/crates/speech-elevenlabs/tests/elevenlabs_contract.rs"
+      }
+    ],
+    "implementation": ["rust/crates/molecule-api/src/ai_speech.rs"],
+    "status": "partial"
+  },
+  "@molecule/api-ai-speech-elevenlabs": {
+    "checks": [
+      {
+        "case": "elevenlabs_formats_synthesis_streaming_and_voice_requests",
+        "mode": "stub-server",
+        "path": "rust/crates/speech-elevenlabs/tests/elevenlabs_contract.rs"
+      }
+    ],
+    "implementation": ["rust/crates/speech-elevenlabs/src/lib.rs"],
+    "status": "partial"
+  },
   "@molecule/api-ai-xai": {
     "checks": [
       {

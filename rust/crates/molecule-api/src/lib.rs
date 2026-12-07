@@ -4,6 +4,7 @@ mod timestamp;
 
 pub mod activity;
 pub mod ai;
+pub mod ai_speech;
 pub mod analytics;
 pub mod bond;
 pub mod cache;

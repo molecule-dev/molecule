@@ -1014,7 +1014,17 @@
       "dependencies": [
         "@molecule/api-bond"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "elevenlabs_formats_synthesis_streaming_and_voice_requests",
+          "mode": "stub-server",
+          "path": "rust/crates/speech-elevenlabs/tests/elevenlabs_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/molecule-api/src/ai_speech.rs"
+      ]
     },
     "@molecule/api-ai-speech-audio8": {
       "group": "bonds",
@@ -1044,7 +1054,17 @@
         "@molecule/api-ai-speech",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "elevenlabs_formats_synthesis_streaming_and_voice_requests",
+          "mode": "stub-server",
+          "path": "rust/crates/speech-elevenlabs/tests/elevenlabs_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/speech-elevenlabs/src/lib.rs"
+      ]
     },
     "@molecule/api-ai-speech-llm": {
       "group": "bonds",
