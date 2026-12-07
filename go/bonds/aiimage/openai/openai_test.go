@@ -145,7 +145,8 @@ func TestOpenAIImagesLive(t *testing.T) {
 	if os.Getenv("MOLECULE_TEST_AI_IMAGES") != "1" || os.Getenv("OPENAI_API_KEY") == "" {
 		t.Skip("OpenAI image verification requires configured credentials and explicit opt-in")
 	}
-	client, err := New(Config{BaseURL: "https://api.openai.com", DefaultModel: "gpt-image-1-mini", Timeout: 150 * time.Second})
+	const model = "gpt-image-2"
+	client, err := New(Config{BaseURL: "https://api.openai.com", DefaultModel: model, Timeout: 150 * time.Second})
 	if err != nil {
 		t.Fatal("could not initialize OpenAI Images")
 	}
@@ -157,7 +158,7 @@ func TestOpenAIImagesLive(t *testing.T) {
 		}
 		t.Fatal("OpenAI Images generation failed")
 	}
-	if len(answer.Images) != 1 || answer.Model != "gpt-image-1-mini" {
+	if len(answer.Images) != 1 || answer.Model != model {
 		t.Fatal("expected one generated image from the configured model")
 	}
 	config, format, err := image.DecodeConfig(base64.NewDecoder(base64.StdEncoding, strings.NewReader(answer.Images[0].Base64)))
