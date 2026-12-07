@@ -552,6 +552,12 @@
         "path": "go/bonds/aiimage/minimax/minimax_test.go",
         "case": "TestMiniMaxImagesLive",
         "receipt": "go/evidence/vendor-live-minimax-images-e02536f5fa.json"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/aiimage/openai/openai_test.go",
+        "case": "TestOpenAIImagesLive",
+        "receipt": "go/evidence/vendor-live-openai-image-077a90257f.json"
       }
     ]
   },
@@ -604,6 +610,12 @@
         "mode": "stub-server",
         "path": "go/bonds/aiimage/openai/openai_test.go",
         "case": "TestOpenAIImageErrorsDoNotExposeProviderBody"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/aiimage/openai/openai_test.go",
+        "case": "TestOpenAIImagesLive",
+        "receipt": "go/evidence/vendor-live-openai-image-077a90257f.json"
       }
     ]
   },
