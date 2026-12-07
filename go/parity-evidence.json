@@ -8016,7 +8016,8 @@
     "status": "verified",
     "implementation": [
       "go/bonds/agenttranscript/opencode/opencode.go",
-      "go/bonds/agenttranscript/internal/patch/patch.go"
+      "go/bonds/agenttranscript/internal/patch/patch.go",
+      "go/bonds/agenttranscript/internal/epoch/epoch.go"
     ],
     "checks": [
       {
@@ -8048,6 +8049,26 @@
         "mode": "contract",
         "path": "go/bonds/agenttranscript/claudecode/claude_test.go",
         "case": "TestClaudeCodeSessionLog"
+      }
+    ]
+  },
+  "@molecule/api-agent-transcript-copilot-chat": {
+    "status": "verified",
+    "implementation": [
+      "go/bonds/agenttranscript/copilotchat/copilot.go",
+      "go/bonds/agenttranscript/copilotchat/parts.go",
+      "go/bonds/agenttranscript/internal/epoch/epoch.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/agenttranscript/copilotchat/copilot_test.go",
+        "case": "TestCopilotChatExportContract"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/agenttranscript/copilotchat/copilot_test.go",
+        "case": "TestCopilotChatDetectionAndSystemContinuation"
       }
     ]
   }

@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"slices"
 	"strings"
-	"time"
 
+	"github.com/molecule-dev/molecule/go/bonds/agenttranscript/internal/epoch"
 	"github.com/molecule-dev/molecule/go/bonds/agenttranscript/internal/patch"
 	"github.com/molecule-dev/molecule/go/core/agenttranscript"
 )
@@ -22,10 +22,7 @@ type times struct {
 }
 
 func (t times) iso() string {
-	if t.Created == nil || *t.Created < -8640000000000000 || *t.Created > 8640000000000000 {
-		return ""
-	}
-	return time.UnixMilli(int64(*t.Created)).UTC().Format("2006-01-02T15:04:05.000Z")
+	return epoch.ISO(t.Created)
 }
 
 type toolPart struct {

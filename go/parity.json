@@ -270,9 +270,24 @@
       "dependencies": [
         "@molecule/api-agent-transcript"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/agenttranscript/copilotchat/copilot_test.go",
+          "case": "TestCopilotChatExportContract"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/agenttranscript/copilotchat/copilot_test.go",
+          "case": "TestCopilotChatDetectionAndSystemContinuation"
+        }
+      ],
+      "implementation": [
+        "go/bonds/agenttranscript/copilotchat/copilot.go",
+        "go/bonds/agenttranscript/copilotchat/parts.go",
+        "go/bonds/agenttranscript/internal/epoch/epoch.go"
+      ]
     },
     "@molecule/api-agent-transcript-cursor": {
       "group": "bonds",
@@ -364,7 +379,8 @@
       ],
       "implementation": [
         "go/bonds/agenttranscript/opencode/opencode.go",
-        "go/bonds/agenttranscript/internal/patch/patch.go"
+        "go/bonds/agenttranscript/internal/patch/patch.go",
+        "go/bonds/agenttranscript/internal/epoch/epoch.go"
       ]
     },
     "@molecule/api-agent-transcript-pi": {
