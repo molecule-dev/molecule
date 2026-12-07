@@ -3878,6 +3878,32 @@
     ],
     "status": "verified"
   },
+  "@molecule/api-nutrition-database": {
+    "checks": [
+      {
+        "case": "open_food_facts_normalizes_products_and_preserves_retry_after",
+        "mode": "stub-server",
+        "path": "rust/crates/nutrition/tests/nutrition_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/molecule-api/src/nutrition.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-nutrition-database-open-food-facts": {
+    "checks": [
+      {
+        "case": "open_food_facts_normalizes_products_and_preserves_retry_after",
+        "mode": "stub-server",
+        "path": "rust/crates/nutrition/tests/nutrition_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/nutrition/src/lib.rs"
+    ],
+    "status": "partial"
+  },
   "@molecule/api-oauth": {
     "checks": [
       {

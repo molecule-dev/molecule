@@ -6490,7 +6490,17 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "open_food_facts_normalizes_products_and_preserves_retry_after",
+          "mode": "stub-server",
+          "path": "rust/crates/nutrition/tests/nutrition_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/molecule-api/src/nutrition.rs"
+      ]
     },
     "@molecule/api-nutrition-database-open-food-facts": {
       "group": "bonds",
@@ -6499,7 +6509,17 @@
       "dependencies": [
         "@molecule/api-nutrition-database"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "open_food_facts_normalizes_products_and_preserves_retry_after",
+          "mode": "stub-server",
+          "path": "rust/crates/nutrition/tests/nutrition_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/nutrition/src/lib.rs"
+      ]
     },
     "@molecule/api-oauth": {
       "group": "core",

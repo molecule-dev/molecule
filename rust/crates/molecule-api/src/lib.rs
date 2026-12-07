@@ -45,6 +45,7 @@ pub mod moderation;
 pub mod monitoring;
 pub mod notification_center;
 pub mod notifications;
+pub mod nutrition;
 pub mod oauth;
 pub mod oauth_client;
 pub mod ocr;
