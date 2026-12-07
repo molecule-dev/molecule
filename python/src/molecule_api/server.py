@@ -37,6 +37,7 @@ from molecule_api.error_tracking import ErrorRequest, ErrorTracking
 from molecule_api.http import ApiError, json_response
 from molecule_api.i18n import I18nProvider
 from molecule_api.import_export import ImportExportStoreAware
+from molecule_api.leaderboard import Leaderboard
 from molecule_api.logger import Logs
 from molecule_api.moderation_pipeline import ModerationPipeline
 from molecule_api.notification_center import NotificationCenter
@@ -143,6 +144,7 @@ WIKI_PAGE = "@molecule/api-resource-wiki-page"
 JOURNAL_ENTRY = "@molecule/api-resource-journal-entry"
 MESSAGE = "@molecule/api-resource-message"
 REALTIME_ROOMS = "@molecule/api-realtime-rooms"
+LEADERBOARD = "@molecule/api-leaderboard"
 INVENTORY = "@molecule/api-resource-inventory"
 INVOICE = "@molecule/api-resource-invoice"
 PRODUCT = "@molecule/api-resource-product"
@@ -249,7 +251,15 @@ def create_app(
     unknown = (
         selected
         - SESSION_RESOURCES
-        - {DEVICE_TOKEN, API_KEY, PAYMENT, REALTIME_ROOMS, REPUTATION, COURSE}
+        - {
+            DEVICE_TOKEN,
+            API_KEY,
+            PAYMENT,
+            REALTIME_ROOMS,
+            LEADERBOARD,
+            REPUTATION,
+            COURSE,
+        }
     )
     if unknown:
         raise ValueError(f"Unsupported Python resources: {', '.join(sorted(unknown))}")
@@ -354,6 +364,9 @@ def create_app(
     if REALTIME_ROOMS in selected:
         schemas.append("realtime_rooms.sql")
         bonds.bond("realtime-rooms", RealtimeRooms(store, bonds))
+    if LEADERBOARD in selected:
+        schemas.append("leaderboard_events.sql")
+        bonds.bond("leaderboard", Leaderboard(store))
     if selected & {PROJECT, AI_CONVERSATION}:
         schemas.append("projects.sql")
     if AI_CONVERSATION in selected:

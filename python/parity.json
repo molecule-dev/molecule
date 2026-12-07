@@ -4555,7 +4555,24 @@
       "dependencies": [
         "@molecule/api-database"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_leaderboard.py",
+          "case": "UTC windows, half-open boundaries, scope isolation, all four aggregations, competition ties and stable paging",
+          "mode": "contract"
+        },
+        {
+          "path": "python/tests/test_leaderboard.py",
+          "case": "SQLite and live PostgreSQL migration and persistence, concurrent rollup replacement, and scoped deletion",
+          "mode": "local-live"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/leaderboard.py",
+        "python/src/molecule_api/server.py",
+        "python/src/molecule_api/schemas/leaderboard_events.sql"
+      ]
     },
     "@molecule/api-link-preview": {
       "group": "utilities",
@@ -7115,7 +7132,17 @@
       "source": "packages/api/utilities/qr-code",
       "version": "1.0.4",
       "dependencies": [],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_qr_code.py",
+          "case": "margin and size, color formats, route decoding and validation, content headers, SVG, data URLs, and byte-mode matrix and PNG scanline equivalence against the published TypeScript package",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/qr_code.py"
+      ]
     },
     "@molecule/api-queue": {
       "group": "core",

@@ -107,7 +107,7 @@ jobs:
       - run: node python/scripts/sync-locales.mjs --check
       - run: node python/scripts/sync-email-templates.mjs --check
       - run: node python/scripts/sync-ai-models.mjs --check
-      - run: npm install --prefix "$RUNNER_TEMP/molecule-python-test" --package-lock=false --ignore-scripts --no-audit --no-fund socket.io-client@4.8.4 yjs@13.6.33 y-protocols@1.0.7 unpdf@2.2.2
+      - run: npm install --prefix "$RUNNER_TEMP/molecule-python-test" --package-lock=false --ignore-scripts --no-audit --no-fund socket.io-client@4.8.4 yjs@13.6.33 y-protocols@1.0.7 unpdf@2.2.2 @molecule/api-qr-code@1.0.4
       - name: Install Tesseract OCR and English traineddata
         run: |
           if ! command -v tesseract >/dev/null || ! tesseract --list-langs | rg -qx eng; then
@@ -118,7 +118,7 @@ jobs:
         with:
           version: '0.13.9'
       - run: curl --fail --silent --show-error --retry 10 --retry-connrefused --retry-delay 2 http://127.0.0.1:${{ job.services.chroma.ports[8000] }}/api/v2/heartbeat
-      - run: uv run --python 3.12 --locked --all-extras pytest -q
+      - run: uv run --python 3.12 --locked --all-extras pytest -q --tb=short
         working-directory: python
         env:
           MOLECULE_TEST_CHROMA_URL: http://127.0.0.1:${{ job.services.chroma.ports[8000] }}
@@ -132,6 +132,7 @@ jobs:
           MOLECULE_TEST_SOCKETIO_JS_PATH: ${{ runner.temp }}/molecule-python-test/node_modules/socket.io-client/build/esm-debug/index.js
           MOLECULE_TEST_YJS_JS_DIR: ${{ runner.temp }}/molecule-python-test
           MOLECULE_TEST_PDFJS_JS_DIR: ${{ runner.temp }}/molecule-python-test
+          MOLECULE_TEST_QR_JS_DIR: ${{ runner.temp }}/molecule-python-test
 
   build:
     runs-on: ubuntu-latest

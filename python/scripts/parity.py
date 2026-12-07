@@ -62,7 +62,7 @@ RESOURCE_SCHEMAS = {
 }
 SCHEMA_SOURCES = {
     "resources": RESOURCE_SCHEMAS,
-    "utilities": {"realtime-rooms": ["realtime_rooms"]},
+    "utilities": {"leaderboard": ["leaderboard_events"], "realtime-rooms": ["realtime_rooms"]},
 }
 
 

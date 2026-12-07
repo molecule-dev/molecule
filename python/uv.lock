@@ -910,6 +910,9 @@ memcached = [
 postgresql = [
     { name = "asyncpg" },
 ]
+qr-code = [
+    { name = "qrcode" },
+]
 rabbitmq = [
     { name = "aio-pika" },
 ]
@@ -993,6 +996,7 @@ requires-dist = [
     { name = "pypdf", marker = "extra == 'document-pdf'", specifier = "==7.3.0" },
     { name = "python-multipart", marker = "extra == 'uploads'", specifier = "==0.0.34" },
     { name = "python-socketio", marker = "extra == 'realtime-socketio'", specifier = "==5.19.0" },
+    { name = "qrcode", marker = "extra == 'qr-code'", specifier = "==8.2" },
     { name = "qrcode", marker = "extra == 'two-factor'", specifier = "==8.2" },
     { name = "readability-lxml", marker = "extra == 'web-content'", specifier = "==0.9" },
     { name = "redis", marker = "extra == 'redis'", specifier = "==8.2.0" },
@@ -1003,7 +1007,7 @@ requires-dist = [
     { name = "websockets", marker = "extra == 'realtime-socketio'", specifier = "==16.0" },
     { name = "websockets", marker = "extra == 'realtime-ws'", specifier = "==16.0" },
 ]
-provides-extras = ["postgresql", "redis", "redis-queue", "cron", "rabbitmq", "aws", "webhooks", "web-push", "two-factor", "i18n", "memcached", "kandinsky", "uploads", "markdown", "web-content", "local-embeddings", "casbin", "realtime-ws", "realtime-socketio", "realtime-yjs", "document-pdf", "speech-whistle", "imap"]
+provides-extras = ["postgresql", "redis", "redis-queue", "cron", "rabbitmq", "aws", "webhooks", "web-push", "two-factor", "i18n", "memcached", "kandinsky", "uploads", "markdown", "web-content", "local-embeddings", "casbin", "realtime-ws", "realtime-socketio", "realtime-yjs", "document-pdf", "speech-whistle", "imap", "qr-code"]
 
 [package.metadata.requires-dev]
 dev = [
