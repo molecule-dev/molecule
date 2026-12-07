@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "mode": "browser-e2e",
   "backendRevision": "57ebf1bd71526a7db7a9514b40338502b6405812",
-  "cliRevision": "84808ec83b0cc99d6d8aa3fe65331b5c64594983",
+  "cliRevision": "b13624ae9bae8a31f5544b19b59b7b848fa0ac7f",
   "checks": [
     "signup",
     "database-backed-session-reload",
