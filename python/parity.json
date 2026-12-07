@@ -4227,7 +4227,17 @@
       "source": "packages/api/core/git-provider",
       "version": "1.0.7",
       "dependencies": [],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_git_providers.py",
+          "case": "named Git providers, sorted discovery, replacement, error details and clearing, OAuth and PAT authentication metadata",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/git_provider.py"
+      ]
     },
     "@molecule/api-git-provider-gitea": {
       "group": "bonds",
@@ -4237,7 +4247,17 @@
         "@molecule/api-git-provider",
         "@molecule/api-http"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_git_providers.py",
+          "case": "Gitea and Forgejo Git API request paths, token authorization and scope, limit pagination, normalized last activity, and missing repositories",
+          "mode": "stub-server"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/git_hosts.py"
+      ]
     },
     "@molecule/api-git-provider-github": {
       "group": "bonds",
@@ -4247,7 +4267,22 @@
         "@molecule/api-git-provider",
         "@molecule/api-http"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_git_providers.py",
+          "case": "GitHub Enterprise routes, pagination filters, bearer authorization, segment encoding, normalization, missing and unavailable responses",
+          "mode": "stub-server"
+        },
+        {
+          "path": "python/tests/test_git_providers.py",
+          "case": "authenticated GitHub REST lookups of molecule-dev/molecule and molecule-dev/mlcl",
+          "mode": "vendor-live"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/git_hosts.py"
+      ]
     },
     "@molecule/api-git-provider-gitlab": {
       "group": "bonds",
@@ -4257,7 +4292,17 @@
         "@molecule/api-git-provider",
         "@molecule/api-http"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_git_providers.py",
+          "case": "GitLab membership and statistics filters, nested project paths, OAuth scope and bearer authorization, internal visibility and size conversion",
+          "mode": "stub-server"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/git_hosts.py"
+      ]
     },
     "@molecule/api-git-provider-smolforge": {
       "group": "bonds",
@@ -4267,7 +4312,17 @@
         "@molecule/api-git-provider",
         "@molecule/api-http"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_git_providers.py",
+          "case": "PAT and username metadata, paginated wrapped listings, wrapped and bare lookups, normalized clone URLs, privacy, and date fallback",
+          "mode": "stub-server"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/git_hosts.py"
+      ]
     },
     "@molecule/api-git-workspace": {
       "group": "utilities",
