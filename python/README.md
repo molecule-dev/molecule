@@ -126,6 +126,8 @@ Use `AITranslation(app.state.bonds)` for translation, supported languages, and u
 
 Bond model providers through `AI(app.state.bonds)` and select by name when several are configured. An explicit default applies across named providers. The language-model translation bond uses the app's default AI provider and the optional `LLM_TRANSLATION_MODEL`. It retries malformed batches or missing placeholders and returns the original text when the model cannot preserve a protected literal.
 
+The local model bond uses `LOCAL_AI_BASE_URL` with an optional `LOCAL_AI_API_KEY` and `LOCAL_AI_MODEL`. OpenAI uses `OPENAI_API_KEY` and selects Responses on the official host. Set `OPENAI_BASE_URL` for a compatible endpoint, or `OPENAI_API_MODE` to select Responses or Chat Completions explicitly. Consume `chat()` as an async stream of text, thinking, tool requests, usage, and completion events. Tool requests are returned with their arguments so the application can execute its own registered helpers.
+
 Select a Mailgun, SendGrid, Amazon SES, or sendmail transport through `Emails(app.state.bonds)`. Mailgun uses `MAILGUN_API_KEY` and `MAILGUN_DOMAIN`. SendGrid uses `SENDGRID_API_KEY`. Enable the relay's test mode with `MAILGUN_TEST_MODE=true` or `SENDGRID_TEST_MODE=true`. SES uses the AWS credential chain and `AWS_SES_REGION`. The sendmail transport runs the executable selected by `SENDMAIL_PATH`.
 
 Use `connect_smtp` to send through a configured SMTP relay. It supports implicit TLS, STARTTLS, password and XOAUTH2 authentication, separate recipient outcomes, attachments, and additional headers. SMTP errors expose stable codes and numeric server statuses.

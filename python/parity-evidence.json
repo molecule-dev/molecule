@@ -3237,6 +3237,16 @@
     "implementation": ["python/src/molecule_api/bonds/llm_translation.py", "python/src/molecule_api/bonds/translation_wire.py", "python/src/molecule_api/server.py"],
     "checks": [{"path": "python/tests/test_ai.py", "case": "AI provider selection through app composition, streamed JSON assembly, mandatory literal checks, failed batch splitting, source fallback and sanitized model errors", "mode": "contract"}]
   },
+  "@molecule/api-ai-local": {
+    "status": "partial",
+    "implementation": ["python/src/molecule_api/bonds/local_ai.py", "python/src/molecule_api/bonds/openai_compatible.py", "python/src/molecule_api/bonds/chat_completions.py"],
+    "checks": [{"path": "python/tests/test_local_ai.py", "case": "local OpenAI-compatible request shape, optional key, tool and image history, streamed thinking and tool arguments, prompt-cache and reasoning metering, retry and early cancellation, and incomplete stream handling", "mode": "stub-server"}]
+  },
+  "@molecule/api-ai-openai": {
+    "status": "partial",
+    "implementation": ["python/src/molecule_api/bonds/openai_ai.py", "python/src/molecule_api/bonds/openai_responses.py", "python/src/molecule_api/bonds/openai_compatible.py"],
+    "checks": [{"path": "python/tests/test_openai_ai.py", "case": "Responses and Chat Completions mode selection, scoped tool and server search requests, encrypted reasoning replay bound to the producing model, streamed usage and function calls, private quota errors, and truncated stream detection", "mode": "stub-server"}]
+  },
   "@molecule/api-uploads-filesystem": {
     "status": "partial",
     "implementation": ["python/src/molecule_api/bonds/filesystem_uploads.py"],
