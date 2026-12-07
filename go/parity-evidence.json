@@ -8575,6 +8575,12 @@
         "mode": "stub-server",
         "path": "go/bonds/nutritiondatabase/openfoodfacts/openfoodfacts_test.go",
         "case": "TestOpenFoodFactsRateLimitAndInvalidID"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/nutritiondatabase/openfoodfacts/openfoodfacts_test.go",
+        "case": "TestOpenFoodFactsPublicProductLive",
+        "receipt": "go/evidence/vendor-live-open-food-facts-c291755.json"
       }
     ]
   }
