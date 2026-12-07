@@ -14,6 +14,7 @@ from molecule_api.cookie_parser import CookieParser, CookieParsers, create_cooki
 from molecule_api.cors import Cors, create_cors, parse_origins
 from molecule_api.cors import from_environment as cors_from_environment
 from molecule_api.database import Database
+from molecule_api.jwt import JwtSettings, resolve_key_settings
 from molecule_api.logger import LoggerAware, Logs
 from molecule_api.secrets import Secrets
 from molecule_api.server import SESSION_RESOURCES, USER, create_app
@@ -21,15 +22,13 @@ from molecule_api.session import AuthOptions
 
 
 def session_tokens_from_environment() -> JwtSessionTokens:
-    private_key = os.environ.get("JWT_PRIVATE_KEY")
-    public_key = os.environ.get("JWT_PUBLIC_KEY")
+    settings = resolve_key_settings(JwtSettings.from_environment())
+    private_key, public_key = settings.private_key, settings.public_key
     if not private_key or not public_key:
         raise RuntimeError(
             "JWT_PRIVATE_KEY and JWT_PUBLIC_KEY are required for session routes"
         )
-    return JwtSessionTokens(
-        private_key, public_key, os.environ.get("JWT_ALGORITHM", "RS256")
-    )
+    return JwtSessionTokens(private_key, public_key, settings.algorithm)
 
 
 def from_environment(

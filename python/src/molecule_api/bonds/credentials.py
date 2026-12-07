@@ -7,6 +7,16 @@ from collections.abc import Mapping
 import bcrypt
 import jwt
 
+from molecule_api.bonds.jsonwebtoken import JsonWebTokens, prepare_jwt_key
+from molecule_api.jwt import (
+    ALGORITHMS,
+    JwtDecodeOptions,
+    JwtKey,
+    JwtPayload,
+    JwtSignOptions,
+    JwtVerifyOptions,
+)
+from molecule_api.secrets import COMMON_SECRETS
 from molecule_api.security import PasswordTooLong, password_rounds
 
 
@@ -64,17 +74,24 @@ class BcryptPassword:
 class JwtSessionTokens:
     """Sign and verify JWTs using explicitly configured signing keys and algorithm."""
 
+    secret_definitions = (
+        COMMON_SECRETS["JWT_PRIVATE_KEY"],
+        COMMON_SECRETS["JWT_PUBLIC_KEY"],
+    )
+
     def __init__(
-        self, private_key: str, public_key: str, algorithm: str = "RS256"
+        self, private_key: JwtKey, public_key: JwtKey, algorithm: str = "RS256"
     ) -> None:
-        if algorithm not in ("RS256", "RS384", "RS512", "HS256", "HS384", "HS512"):
+        if algorithm not in ALGORITHMS:
             raise ValueError(
                 "Unsupported JWT_ALGORITHM for the Python session provider"
             )
         self._algorithm = algorithm
-        selected = jwt.get_algorithm_by_name(algorithm)
-        self._signing_key = selected.prepare_key(private_key)
-        self._verification_key = selected.prepare_key(public_key)
+        self._private_key = private_key
+        self._public_key = public_key
+        self._signing_key = prepare_jwt_key(private_key, algorithm, signing=True)
+        self._verification_key = prepare_jwt_key(public_key, algorithm, signing=False)
+        self._tokens = JsonWebTokens()
 
     def sign(self, claims: Mapping[str, str], lifetime: int) -> str:
         """Sign session claims with issued-at and expiry timestamps."""
@@ -96,3 +113,25 @@ class JwtSessionTokens:
             )
         except jwt.InvalidTokenError:
             return None
+
+    def sign_jwt(
+        self,
+        payload: JwtPayload,
+        options: JwtSignOptions,
+        private_key: JwtKey | None = None,
+    ) -> str:
+        return self._tokens.sign_jwt(
+            payload, options, self._private_key if private_key is None else private_key
+        )
+
+    def verify_jwt(
+        self, token: str, options: JwtVerifyOptions, public_key: JwtKey | None = None
+    ) -> JwtPayload | str:
+        return self._tokens.verify_jwt(
+            token, options, self._public_key if public_key is None else public_key
+        )
+
+    def decode(
+        self, token: str, options: JwtDecodeOptions | None = None
+    ) -> JwtPayload | str | None:
+        return self._tokens.decode(token, options)

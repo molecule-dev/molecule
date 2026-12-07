@@ -773,27 +773,30 @@
     ]
   },
   "@molecule/api-jwt": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
-      "python/src/molecule_api/security.py"
+      "python/src/molecule_api/jwt.py",
+      "python/src/molecule_api/file_lock.py",
+      "python/src/molecule_api/project.py"
     ],
     "checks": [
       {
-        "path": "python/tests/test_server.py",
-        "case": "device-bound JWT authentication",
+        "path": "python/tests/test_jwt_bond.py",
+        "case": "application-scoped provider API, chosen settings, RSA SPKI and PKCS8 generation, atomic concurrent development keys, legacy migration, PEM normalization and production refusal without a persistent key",
         "mode": "contract"
       }
     ]
   },
   "@molecule/api-jwt-jsonwebtoken": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
+      "python/src/molecule_api/bonds/jsonwebtoken.py",
       "python/src/molecule_api/bonds/credentials.py"
     ],
     "checks": [
       {
-        "path": "python/tests/test_server.py",
-        "case": "JWT HS256 session compatibility",
+        "path": "python/tests/test_jwt_bond.py",
+        "case": "live Python and Node jsonwebtoken cross-verification, HMAC, RSA-PSS and ECDSA keys, sign and decode options, restrictions and clock tolerance, zero maxAge and refusal to bypass temporal claims",
         "mode": "contract"
       }
     ]

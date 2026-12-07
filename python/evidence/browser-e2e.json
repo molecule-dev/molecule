@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "mode": "browser-e2e",
-  "backendRevision": "ff1176244f1566414874b55131ce5c44dd8b9df2",
-  "cliRevision": "74425aea92a6069b847e784450358dbd2e5f8284",
+  "backendRevision": "544bf7b51fc9bf55b0b1408e2d84dbf176ad5d7f",
+  "cliRevision": "5e0c67d333330c520a39cbcd52c8242055057f07",
   "checks": [
     "signup",
     "database-backed-session-reload",

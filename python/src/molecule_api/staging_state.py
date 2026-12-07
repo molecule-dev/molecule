@@ -2,14 +2,13 @@
 
 import json
 import os
-import sys
 from asyncio import to_thread
-from collections.abc import Callable, Iterator
-from contextlib import contextmanager
+from collections.abc import Callable
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 from typing import Literal, NotRequired, TypedDict, cast
 
+from molecule_api.file_lock import file_lock
 from molecule_api.staging import EnvironmentUrls, PortRange
 
 
@@ -44,22 +43,6 @@ class StagingState(TypedDict):
 
 def state_path(project_path: str | Path) -> Path:
     return Path(project_path) / ".molecule" / "staging.json"
-
-
-@contextmanager
-def _locked(path: Path) -> Iterator[None]:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with path.with_suffix(".lock").open("a+b") as lock:
-        if sys.platform == "win32":
-            import msvcrt
-
-            lock.seek(0)
-            msvcrt.locking(lock.fileno(), msvcrt.LK_LOCK, 1)
-        else:
-            import fcntl
-
-            fcntl.flock(lock, fcntl.LOCK_EX)
-        yield
 
 
 def _load(path: Path) -> StagingState:
@@ -101,7 +84,7 @@ async def load_state(project_path: str | Path) -> StagingState:
 
 
 def _replace(path: Path, state: StagingState) -> None:
-    with _locked(path):
+    with file_lock(path.with_suffix(".lock")):
         _save(path, state)
 
 
@@ -112,7 +95,7 @@ async def save_state(project_path: str | Path, state: StagingState) -> None:
 def _mutate(
     path: Path, change: Callable[[dict[str, StagingEnvironmentRecord]], object]
 ) -> None:
-    with _locked(path):
+    with file_lock(path.with_suffix(".lock")):
         state = _load(path)
         change(state["environments"])
         _save(path, state)
