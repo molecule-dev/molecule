@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "case": "configured_aes_key_authenticates_both_molecule_wire_formats",
+  "mode": "credential-live",
+  "result": "passed",
+  "verifiedAt": "2026-12-07T18:29:37Z",
+  "runtimeCommit": "ece4d38759c78dcd1083aad56449dc06de9081c2",
+  "sourceTree": "6227a04cee6341b45b94f6a0354e871c29933413",
+  "environment": "Codex Cloud",
+  "command": [
+    "cargo",
+    "test",
+    "--manifest-path",
+    "rust/Cargo.toml",
+    "--locked",
+    "-p",
+    "molecule-encryption-aes",
+    "--test",
+    "encryption_contract",
+    "configured_aes_key_authenticates_both_molecule_wire_formats",
+    "--",
+    "--exact",
+    "--ignored"
+  ],
+  "scope": {
+    "operation": "used the configured local AES key to encrypt and authenticate synthetic fields and streams without printing ciphertext",
+    "configuredCredentialCount": 1,
+    "externalRequests": 0
+  },
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

@@ -10,7 +10,7 @@ from urllib.parse import urlsplit
 ROOT = Path(__file__).resolve().parents[2]
 RUST = ROOT / "rust"
 STATUSES = ("unported", "partial", "verified")
-MODES = {"contract", "stub-server", "local-live", "vendor-live", "client-e2e"}
+MODES = {"contract", "stub-server", "local-live", "vendor-live", "credential-live", "client-e2e"}
 
 
 def load_json(path: Path):
@@ -99,10 +99,10 @@ def validate_evidence(name: str, port: dict) -> None:
                 validate_browser_receipt(name, check, source.path)
         else:
             raise ValueError(f"A verification case needs a source for {name}")
-        if check["mode"] == "vendor-live":
+        if check["mode"] in {"vendor-live", "credential-live"}:
             if "receipt" not in check:
-                raise ValueError(f"A live vendor check needs a run receipt for {name}")
-            validate_vendor_receipt(name, check)
+                raise ValueError(f"A live credential check needs a run receipt for {name}")
+            validate_credential_receipt(name, check)
         if check["mode"] == "local-live" and "receipt" in check:
             validate_service_receipt(name, check)
 
@@ -125,12 +125,12 @@ def validate_rust_test(name: str, path: Path, case: str) -> None:
         raise ValueError(f"Missing Rust test {case} in {path.relative_to(ROOT)} for {name}")
 
 
-def validate_vendor_receipt(name: str, check: dict) -> None:
-    """Verify recorded vendor runs have the named successful test and source commit."""
+def validate_credential_receipt(name: str, check: dict) -> None:
+    """Verify live vendor and configured local credential checks have a successful test and source commit."""
     root = RUST / "evidence"
     path = (ROOT / check["receipt"]).resolve()
     if not path.is_relative_to(root) or not path.is_file():
-        raise ValueError(f"Missing vendor receipt for {name}")
+        raise ValueError(f"Missing live credential receipt for {name}")
     receipt = load_json(path)
     test_counts = receipt.get("tests", {})
     if (
@@ -144,7 +144,7 @@ def validate_vendor_receipt(name: str, check: dict) -> None:
         or test_counts.get("failed") != 0
         or test_counts.get("ignored") != 0
     ):
-        raise ValueError(f"Invalid vendor receipt for {name}")
+        raise ValueError(f"Invalid live credential receipt for {name}")
 
 
 def validate_browser_receipt(name: str, check: dict, source_path: str) -> None:

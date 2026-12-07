@@ -3131,6 +3131,12 @@
           "case": "typescript_and_rust_read_each_others_field_and_stream_ciphertext",
           "mode": "contract",
           "path": "rust/crates/encryption-aes/tests/encryption_contract.rs"
+        },
+        {
+          "case": "configured_aes_key_authenticates_both_molecule_wire_formats",
+          "mode": "credential-live",
+          "path": "rust/crates/encryption-aes/tests/encryption_contract.rs",
+          "receipt": "rust/evidence/aes-configured-key-live.json"
         }
       ],
       "implementation": [
