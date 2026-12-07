@@ -2245,9 +2245,32 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/audit/conformance/audit_test.go",
+          "case": "TestSQLiteAuditDatabase"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/audit/conformance/audit_test.go",
+          "case": "TestPostgreSQLAuditDatabase"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/audit/conformance/audit_test.go",
+          "case": "TestFileAuditContract"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/audit/conformance/audit_test.go",
+          "case": "TestFileAuditConcurrentAppend"
+        }
+      ],
+      "implementation": [
+        "go/core/audit/audit.go"
+      ]
     },
     "@molecule/api-audit-database": {
       "group": "bonds",
@@ -2257,9 +2280,23 @@
         "@molecule/api-audit",
         "@molecule/api-database"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/audit/conformance/audit_test.go",
+          "case": "TestSQLiteAuditDatabase"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/audit/conformance/audit_test.go",
+          "case": "TestPostgreSQLAuditDatabase"
+        }
+      ],
+      "implementation": [
+        "go/bonds/audit/database/database.go",
+        "go/bonds/audit/internal/auditwire/records.go"
+      ]
     },
     "@molecule/api-audit-file": {
       "group": "bonds",
@@ -2268,9 +2305,23 @@
       "dependencies": [
         "@molecule/api-audit"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/audit/conformance/audit_test.go",
+          "case": "TestFileAuditContract"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/audit/conformance/audit_test.go",
+          "case": "TestFileAuditConcurrentAppend"
+        }
+      ],
+      "implementation": [
+        "go/bonds/audit/file/file.go",
+        "go/bonds/audit/internal/auditwire/records.go"
+      ]
     },
     "@molecule/api-billing-routes": {
       "group": "middleware",

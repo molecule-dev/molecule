@@ -1269,6 +1269,72 @@
       }
     ]
   },
+  "@molecule/api-audit": {
+    "status": "verified",
+    "implementation": [
+      "go/core/audit/audit.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/audit/conformance/audit_test.go",
+        "case": "TestSQLiteAuditDatabase"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/audit/conformance/audit_test.go",
+        "case": "TestPostgreSQLAuditDatabase"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/audit/conformance/audit_test.go",
+        "case": "TestFileAuditContract"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/audit/conformance/audit_test.go",
+        "case": "TestFileAuditConcurrentAppend"
+      }
+    ]
+  },
+  "@molecule/api-audit-database": {
+    "status": "verified",
+    "implementation": [
+      "go/bonds/audit/database/database.go",
+      "go/bonds/audit/internal/auditwire/records.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/audit/conformance/audit_test.go",
+        "case": "TestSQLiteAuditDatabase"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/audit/conformance/audit_test.go",
+        "case": "TestPostgreSQLAuditDatabase"
+      }
+    ]
+  },
+  "@molecule/api-audit-file": {
+    "status": "verified",
+    "implementation": [
+      "go/bonds/audit/file/file.go",
+      "go/bonds/audit/internal/auditwire/records.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/audit/conformance/audit_test.go",
+        "case": "TestFileAuditContract"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/audit/conformance/audit_test.go",
+        "case": "TestFileAuditConcurrentAppend"
+      }
+    ]
+  },
   "@molecule/api-billing-routes": {
     "status": "partial",
     "implementation": [
@@ -1686,7 +1752,9 @@
   },
   "@molecule/api-content": {
     "status": "verified",
-    "implementation": ["go/core/content/content.go"],
+    "implementation": [
+      "go/core/content/content.go"
+    ],
     "checks": [
       {
         "mode": "contract",
