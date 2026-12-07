@@ -3714,9 +3714,29 @@
       "source": "packages/api/utilities/feed-rss-parser",
       "version": "1.0.5",
       "dependencies": [],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/utilities/feed/parse_test.go",
+          "case": "TestParseExportedFeeds"
+        },
+        {
+          "mode": "contract",
+          "path": "go/utilities/feed/parse_test.go",
+          "case": "TestReadLegacyAndPodcastFeeds"
+        },
+        {
+          "mode": "contract",
+          "path": "go/utilities/feed/parse_test.go",
+          "case": "TestParseBoundsAndHTMLPolicy"
+        }
+      ],
+      "implementation": [
+        "go/utilities/feed/parse.go",
+        "go/utilities/feed/parse_xml.go",
+        "go/utilities/feed/sanitize.go"
+      ]
     },
     "@molecule/api-flights": {
       "group": "core",
