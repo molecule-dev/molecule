@@ -1544,6 +1544,32 @@
       }
     ]
   },
+  "@molecule/api-feed-rss": {
+    "status": "partial",
+    "implementation": [
+      "go/utilities/feed/feed.go",
+      "go/utilities/feed/xml.go",
+      "go/utilities/feed/json.go",
+      "go/utilities/feed/handler.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/utilities/feed/feed_test.go",
+        "case": "TestTypeScriptFeedWire"
+      },
+      {
+        "mode": "contract",
+        "path": "go/utilities/feed/feed_test.go",
+        "case": "TestFeedFormats"
+      },
+      {
+        "mode": "contract",
+        "path": "go/utilities/feed/feed_test.go",
+        "case": "TestFeedHTTPCache"
+      }
+    ]
+  },
   "@molecule/api-geolocation": {
     "status": "partial",
     "implementation": [

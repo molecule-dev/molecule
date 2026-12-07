@@ -3684,9 +3684,30 @@
       "source": "packages/api/utilities/feed-rss",
       "version": "1.0.4",
       "dependencies": [],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/utilities/feed/feed_test.go",
+          "case": "TestTypeScriptFeedWire"
+        },
+        {
+          "mode": "contract",
+          "path": "go/utilities/feed/feed_test.go",
+          "case": "TestFeedFormats"
+        },
+        {
+          "mode": "contract",
+          "path": "go/utilities/feed/feed_test.go",
+          "case": "TestFeedHTTPCache"
+        }
+      ],
+      "implementation": [
+        "go/utilities/feed/feed.go",
+        "go/utilities/feed/xml.go",
+        "go/utilities/feed/json.go",
+        "go/utilities/feed/handler.go"
+      ]
     },
     "@molecule/api-feed-rss-parser": {
       "group": "utilities",
