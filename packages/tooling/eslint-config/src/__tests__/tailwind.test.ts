@@ -1,0 +1,113 @@
+import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises'
+import { createRequire } from 'node:module'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+
+import { afterAll, describe, expect, it } from 'vitest'
+
+import { loadTailwindOracle, tailwindOracleForStylesheets } from '../tailwind.mjs'
+
+/**
+ * `loadTailwindOracle`: the Tailwind build of the workspace being linted, read once, answering which
+ * class names that build turns into CSS. These run the real Tailwind 4 this repository installs.
+ *
+ * @module
+ */
+
+const require = createRequire(import.meta.url)
+const roots: string[] = []
+afterAll(() => Promise.all(roots.map((root) => rm(root, { recursive: true, force: true }))))
+const workspace = async (
+  manifest: Record<string, unknown> | null,
+  files: Record<string, string>,
+) => {
+  const root = await mkdtemp(join(tmpdir(), 'molecule-tailwind-oracle-'))
+  roots.push(root)
+  // The workspace resolves packages (a stylesheet's npm import) where this package does.
+  await symlink(
+    dirname(dirname(require.resolve('eslint/package.json'))),
+    join(root, 'node_modules'),
+  )
+  if (manifest) await writeFile(join(root, 'package.json'), JSON.stringify(manifest))
+  for (const [file, text] of Object.entries(files)) {
+    await mkdir(dirname(join(root, file)), { recursive: true })
+    await writeFile(join(root, file), text)
+  }
+  return pathToFileURL(join(root, 'eslint.config.js'))
+}
+/** Tailwind resolves where this package does; a throwaway workspace has no install of its own. */
+const RESOLVE_FROM = new URL('../package.json', import.meta.url)
+/** A path no package resolves from, for a workspace without Tailwind 4. */
+const NOWHERE = pathToFileURL(join(tmpdir(), 'molecule-nowhere', 'x.js'))
+const webApp = { dependencies: { tailwindcss: '4.3.3' } }
+
+describe('loadTailwindOracle', () => {
+  it("reads the workspace's own stylesheet: stock classes, its theme's classes, and nothing else", async () => {
+    const url = await workspace(webApp, {
+      'src/index.css':
+        '@import "tailwindcss";\n@theme {\n  --color-brand: oklch(0.6 0.15 250);\n}\n',
+    })
+    const oracle = await loadTailwindOracle(url, RESOLVE_FROM)
+    expect(oracle && 'isClass' in oracle).toBe(true)
+    if (!oracle || !('isClass' in oracle)) return
+    expect(oracle.sources).toEqual([fileURLToPath(new URL('./src/index.css', url))])
+    expect(oracle.isClass('flex')).toBe(true)
+    expect(oracle.isClass('bg-brand')).toBe(true)
+    expect(oracle.isClass('md:hover:bg-brand/50')).toBe(true)
+    expect(oracle.isClass('chart-tooltip')).toBe(false)
+    expect(oracle.isClass('btn-primary')).toBe(false)
+    expect(oracle.isClass('')).toBe(false)
+    expect(oracle.isUtilityPrefix('p-')).toBe(true)
+    // `row-` starts `row-span-*`, so the interpolated value's name decides that one in the rule.
+    expect(oracle.isUtilityPrefix('row-')).toBe(true)
+    expect(oracle.isUtilityPrefix('min-w')).toBe(false)
+    expect(oracle.isUtilityPrefix('hover:')).toBe(true)
+    expect(oracle.isUtilityPrefix('invoice-')).toBe(false)
+  })
+
+  it('falls back to stock Tailwind where no stylesheet starts a build', async () => {
+    const oracle = await loadTailwindOracle(await workspace(webApp, {}), RESOLVE_FROM)
+    expect(oracle && 'isClass' in oracle && oracle.isClass('flex')).toBe(true)
+    expect(oracle && 'sources' in oracle && oracle.sources[0]).toContain(
+      'no stylesheet imports Tailwind',
+    )
+  })
+
+  it('gives a workspace without Tailwind no oracle, and one on Tailwind 3 a strict answer', async () => {
+    const none = await workspace({ dependencies: { react: '19.2.0' } }, {})
+    await expect(loadTailwindOracle(none, NOWHERE)).resolves.toBeNull()
+    const nativeWind = await workspace(
+      { devDependencies: { nativewind: '4.2.7', tailwindcss: '3.4.19' } },
+      {},
+    )
+    await expect(loadTailwindOracle(nativeWind, NOWHERE)).resolves.toEqual({ strict: true })
+  })
+
+  it('names the stylesheet Tailwind could not read, instead of answering nothing', async () => {
+    const url = await workspace(webApp, {
+      'src/index.css': '@import "tailwindcss";\n@import "./missing.css";\n',
+    })
+    await expect(loadTailwindOracle(url, RESOLVE_FROM)).rejects.toThrow(
+      /could not be read from .*index\.css/,
+    )
+  })
+
+  it('reads a stylesheet built outside a workspace, such as the Tailwind bond of the molecule repo', async () => {
+    const molecule = fileURLToPath(new URL('../../../../', import.meta.url))
+    const oracle = await tailwindOracleForStylesheets(
+      [
+        {
+          css: '@import "tailwindcss";\n@import "@molecule/app-ui-tailwind/base.css";\n',
+          base: molecule,
+          source: join(molecule, 'packages/app/bonds/ui/tailwind/base.css'),
+        },
+      ],
+      RESOLVE_FROM,
+    )
+    expect(oracle.isClass('flex')).toBe(true)
+    expect(oracle.isClass('bg-surface-secondary')).toBe(true)
+    expect(oracle.isClass('text-on-surface-variant')).toBe(true)
+    expect(oracle.isClass('chart-tooltip')).toBe(false)
+  })
+})

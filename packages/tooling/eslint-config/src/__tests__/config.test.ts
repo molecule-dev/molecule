@@ -1,12 +1,15 @@
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises'
+import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
 import { afterAll, describe, expect, it } from 'vitest'
 
 import { moleculeEslintConfig } from '../config.mjs'
 import { type LintProject, lintProject } from './project.js'
+
+const require = createRequire(import.meta.url)
 
 const projects: LintProject[] = []
 afterAll(() => Promise.all(projects.map((project) => project.remove())))
@@ -193,6 +196,92 @@ const move = (): void => {}
     const app = await project(reactApp)
     expect(app.config.some((block) => block.files?.flat().includes('**/*.vue'))).toBe(false)
     expect(app.config.some((block) => block.files?.flat().includes('**/*.svelte'))).toBe(false)
+  })
+})
+
+describe('class names written as text (molecule-local/no-raw-class-names)', () => {
+  const RULE = 'molecule-local/no-raw-class-names'
+  const tailwindApp = { dependencies: { react: '19.2.0', tailwindcss: '4.3.3' } }
+  const stylesheet = '@import "tailwindcss";\n@theme {\n  --color-brand: oklch(0.6 0.15 250);\n}\n'
+  const rawClasses = (messages: { ruleId: string | null; message: string }[]): string[] =>
+    messages.filter((message) => message.ruleId === RULE).map((message) => message.message)
+
+  it("reports the class names the workspace's Tailwind build turns into CSS, and names the line", async () => {
+    const app = await project(tailwindApp, { 'src/index.css': stylesheet })
+    expect(await app.severity(RULE, 'src/Badge.tsx')).toBe(2)
+    const messages = await app.lint(
+      'export function Badge() {\n  return <div className="flex bg-brand chart-tooltip" />\n}\n',
+      'src/Badge.tsx',
+    )
+    expect(rawClasses(messages)).toEqual([
+      'Tailwind class "flex bg-brand" is written as text. Take it from getClassMap(): use the `cm.*` method that returns it, or add that method to UIClassMap in @molecule/app-ui and the ClassMap bonds. Class names belong only in the Tailwind bond packages (molecule AGENTS.md Rule 5).',
+    ])
+    expect(messages.find((message) => message.ruleId === RULE)).toMatchObject({
+      line: 2,
+      endLine: 2,
+    })
+    expect(messages.find((message) => message.ruleId === RULE)?.message).toContain(
+      '"flex bg-brand"',
+    )
+  })
+
+  it("leaves the app's own class names, a ClassMap call and a compared value alone", async () => {
+    const app = await project(tailwindApp, { 'src/index.css': stylesheet })
+    const source = `const cm = getClassMap()
+const chartTooltip = 'chart-tooltip'
+if (layout === 'flex') {}
+export const Badge = () => (
+  <div className={cm.cn(cm.flex1, chartTooltip)} data-state="flex" />
+)
+`
+    expect(rawClasses(await app.lint(source, 'src/Badge.tsx'))).toEqual([])
+  })
+
+  it('turns the rule off where no Tailwind is installed, and leaves it reporting every class name on Tailwind 3', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'molecule-eslint-config-'))
+    try {
+      const configUrl = pathToFileURL(join(root, 'eslint.config.js'))
+      await writeFile(
+        join(root, 'package.json'),
+        JSON.stringify({ dependencies: { express: '5.1.0' } }),
+      )
+      const plain = await moleculeEslintConfig(configUrl)
+      expect(plain.find((block) => block.rules?.[RULE])?.rules?.[RULE]).toBe('off')
+
+      await writeFile(
+        join(root, 'package.json'),
+        JSON.stringify({ devDependencies: { nativewind: '4.2.7' } }),
+      )
+      const nativeWind = await moleculeEslintConfig(configUrl)
+      expect(nativeWind.find((block) => block.rules?.[RULE])?.rules?.[RULE]).toBe('error')
+    } finally {
+      await rm(root, { recursive: true, force: true })
+    }
+  })
+
+  it('reads a stylesheet Tailwind cannot build as a failure of the config, never as a clean lint', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'molecule-eslint-config-'))
+    try {
+      await writeFile(
+        join(root, 'package.json'),
+        JSON.stringify({ dependencies: { tailwindcss: '4.3.3' } }),
+      )
+      await mkdir(join(root, 'src'))
+      await writeFile(
+        join(root, 'src/index.css'),
+        '@import "tailwindcss";\n@import "./missing.css";\n',
+      )
+      // The stylesheet resolves `tailwindcss` where this package does.
+      await symlink(
+        dirname(dirname(require.resolve('eslint/package.json'))),
+        join(root, 'node_modules'),
+      )
+      await expect(
+        moleculeEslintConfig(pathToFileURL(join(root, 'eslint.config.js'))),
+      ).rejects.toThrow(/could not be read from .*index\.css/)
+    } finally {
+      await rm(root, { recursive: true, force: true })
+    }
   })
 })
 

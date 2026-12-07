@@ -3,38 +3,503 @@
  *
  * ## What it enforces
  *
- * molecule AGENTS.md Rule 5: CSS class names live only in ClassMap bond packages
- * (`@molecule/app-ui-tailwind`, …). Everything else styles through
- * `getClassMap()` tokens, so swapping the styling library is one bond change and
- * every framework's UI package renders the same classes from the same tokens.
- * A literal class string anywhere else is a class the bond cannot see: it
- * survives a styling swap unstyled, and a framework port that copies it diverges
- * from the bond. Found 2026-11-13: four React UI components carried raw
- * Tailwind strings (`'block truncate text-on-surface-variant'`,
- * `'!right-auto !left-0'`, …) inside `cm.cn(...)`, so nothing caught them.
+ * molecule AGENTS.md Rule 5: styling-library class names live only in ClassMap bond packages
+ * (`@molecule/app-ui-tailwind`, …). Everything else styles through `getClassMap()`, so swapping the
+ * styling library is one bond change and every framework's UI package renders the same styles from
+ * the same calls. A class written as text anywhere else is a class the bond cannot see: it survives
+ * a styling swap unstyled, a port to another framework or to a renderer without CSS (React Native,
+ * Flutter) has nothing to map it to, and a framework port that copies it diverges from the bond.
+ * Found 2026-11-13: four React UI components carried raw strings inside `cm.cn(...)`, so nothing
+ * caught them. Found 2026-12-07: the rule saw only the class positions listed under "all", and
+ * 92 package strings and 93,483 class names across the flagship apps sat in positions it never read.
  *
  * ## What it reports
  *
- * A non-empty string literal (or a template literal's static text) that is:
- * - an argument of `cn(...)` / `cm.cn(...)` (through `?:`, `&&`, `||`, `??` and arrays);
- * - the value of a JSX `className` / `class` attribute;
- * - the value of a `class` / `className` property in an object literal (Vue
- *   `h()` props, Solid props, element attribute maps);
- * - an argument of `classList.add/remove/toggle/replace` or the value of
- *   `setAttribute('class', …)`;
- * - a static `class="…"` attribute inside a string or template literal (an
- *   Angular inline template).
+ * A string literal (or the static text of a template literal) that is class text. Where a string is
+ * class text is decided by what it is bound to, not by what it looks like:
  *
- * Identifiers, member expressions and calls (`cm.button()`, `className` passed
- * through) never report: the rule only flags text that is itself a class list.
- * The `allow` option lists exact strings a package may still use (a test token).
+ * - `all` (the default; every class name reports): the string is the value of
+ *   - a JSX `className` / `class` attribute, or a prop named for classes (`iconClass`,
+ *     `wrapperClassName`, `classes`);
+ *   - `cm.cn(...)` / `cn(...)` / `clsx(...)` / `cva(...)`, through `?:`, `&&`, `||`, `??`, arrays and
+ *     `as` assertions;
+ *   - a `class` / `className` / class-named key of an object literal;
+ *   - a variable, parameter, class field or function whose name means a class list (`baseClass`,
+ *     `dotClasses`, `classNames`);
+ *   - `el.className = …`, `classList.add/remove/toggle/replace(…)`,
+ *     `setAttribute('class', …)`;
+ *   - a `class="…"` attribute in a Vue or Svelte template, and the expression of `:class`,
+ *     `class={…}` and `class:list={…}`;
+ *   - a static `class="…"` attribute inside a string (an Angular inline template).
+ * - `tailwind` (needs the Tailwind oracle in `settings['molecule-local'].tailwind`): the same
+ *   positions, reporting the class names Tailwind turns into CSS and leaving the app's own class
+ *   names alone. It also reads positions that may or may not hold class text, and reports them only
+ *   when every token is a Tailwind class and one is more than a plain word (`bg-error`, `md:flex`,
+ *   never `inline-flex` used as a CSS keyword):
+ *   - a class-named lookup value under an option key (`{ error: 'bg-error' }`, `accentColor="…"`,
+ *     `{ color: 'text-violet-300' }`), and a free string that is a class list
+ *     (`{ success: 'bg-success' }` in a tone map);
+ *   - a test's class assertion (`expect(el.className).toContain('flex')`, `toHaveClass`) and a class
+ *     list inside a test body;
+ *   - a class selector (`querySelector('.md\\:hidden')`);
+ *   - a class name glued together at runtime (`` `text-${size}` ``, `` `hover:${state}` ``).
+ *
+ * Calls on the ClassMap (`cm.button({ variant: 'primary' })`, `cm.position('relative')`) are the
+ * sanctioned API: their values are options, never classes. Values compared (`layout === 'grid'`),
+ * object keys, imports and type positions are never class text. The `allow` option lists exact
+ * strings a package may still use (a test token).
+ *
+ * ## Why the rule needs Tailwind to answer
+ *
+ * An app may name its own classes (`chart-tooltip`) and hand a library its own (`ql-editor`). No
+ * pattern tells those from utilities without guessing in both directions, so with
+ * `classes: 'tailwind'` the workspace's own Tailwind build answers (`./tailwind.mjs`).
  *
  * @module
  */
 
-const CLASS_KEYS = new Set(['class', 'className'])
+import { TEST } from './shared.mjs'
+
+/** Methods of `classList` whose string arguments are class names. */
 const CLASS_LIST_METHODS = new Set(['add', 'remove', 'toggle', 'replace'])
+/** Functions that take class strings and return a class list. */
+const COMPOSERS = new Set([
+  'cn',
+  'clsx',
+  'classnames',
+  'classNames',
+  'cx',
+  'cva',
+  'twMerge',
+  'twJoin',
+  'mergeClasses',
+  'joinClasses',
+  'classcat',
+  'cxf',
+])
+/** Calls whose first string argument is a DOM or test selector. */
+const SELECTORS = new Set([
+  'querySelector',
+  'querySelectorAll',
+  'closest',
+  'matches',
+  'getElementsByClassName',
+  'locator',
+  'waitForSelector',
+  'findAll',
+  'findOne',
+  'select',
+  'selectAll',
+  '$',
+  '$$',
+  'locatorFrom',
+])
+/** Calls that look a value up in a list: their string argument is an option value. */
+const MEMBERSHIP = new Set(['includes', 'indexOf', 'startsWith', 'endsWith', 'lastIndexOf', 'has'])
+const ASSERT_CLASS = new Set(['toHaveClass', 'toHaveClassContaining'])
+const ASSERT_VALUE = new Set([
+  'toContain',
+  'toMatch',
+  'toBe',
+  'toEqual',
+  'toMatchObject',
+  'toStrictEqual',
+  'toContainHTML',
+])
+/** Calls whose string arguments are names and prose (`it('renders')`, `t('key')`, `new Error('…')`). */
+const PROSE_CALLS = new Set([
+  'it',
+  'test',
+  'describe',
+  'xdescribe',
+  'xtest',
+  'xit',
+  'log',
+  'error',
+  'warn',
+  'info',
+  'debug',
+  't',
+  'translate',
+  'sprintf',
+  'format',
+  'throw',
+  'Error',
+  'TypeError',
+  'rejects',
+  'throws',
+  'fail',
+  'expect',
+])
+/** Object keys whose string values are prose. */
+const PROSE_KEYS = new Set([
+  'title',
+  'description',
+  'label',
+  'text',
+  'alt',
+  'placeholder',
+  'name',
+  'message',
+  'content',
+  'summary',
+  'caption',
+  'tooltip',
+  'hint',
+  'heading',
+  'subtitle',
+  'ariaLabel',
+  'children',
+  'body',
+  'copy',
+  'note',
+  'help',
+  'helperText',
+  'errorMessage',
+  'error',
+  'prefix',
+  'suffix',
+  'legend',
+  'action',
+  'reason',
+  'detail',
+  'details',
+  'longDescription',
+  'shortDescription',
+  'tagline',
+  'keywords',
+  'question',
+  'answer',
+  'prompt',
+  'aria-labelledby',
+  'aria-label',
+  'aria-describedby',
+  'aria-controls',
+  'aria-valuetext',
+  'testId',
+  'domId',
+  'elementId',
+  'data-mol-id',
+])
+/** Object keys whose values are options, CSS keywords or colour words that collide with class names. */
+const OPTION_KEYS = new Set([
+  'color',
+  'background',
+  'bg',
+  'fill',
+  'stroke',
+  'borderColor',
+  'backgroundColor',
+  'display',
+  'position',
+  'align',
+  'justify',
+  'textAlign',
+  'fontWeight',
+  'fontStyle',
+  'textTransform',
+  'textDecoration',
+  'overflow',
+  'visibility',
+  'whiteSpace',
+  'cursor',
+  'float',
+  'clear',
+  'resize',
+  'listStyleType',
+  'listStylePosition',
+  'verticalAlign',
+  'writingMode',
+  'wordBreak',
+  'overflowWrap',
+  'touchAction',
+  'userSelect',
+  'pointerEvents',
+  'fontFamily',
+  'direction',
+  'units',
+  'format',
+  'locale',
+  'lang',
+  'language',
+  'theme',
+  'mode',
+  'size',
+  'variant',
+  'shape',
+  'weight',
+  'kind',
+  'type',
+  'status',
+  'state',
+  'level',
+  'rank',
+  'priority',
+  'severity',
+  'category',
+  'tag',
+  'value',
+  'default',
+  'data',
+  'id',
+  'key',
+  'role',
+  'slug',
+  'path',
+  'href',
+  'url',
+  'src',
+  'unit',
+  'icon',
+  'side',
+  'axis',
+  'orientation',
+  'alignItems',
+  'justifyContent',
+  'flexDirection',
+  'font',
+  'family',
+  'tone',
+  'intent',
+  'appearance',
+  'emphasis',
+  'currency',
+  'symbol',
+  'char',
+  'glyph',
+])
+/** Keys whose values are identifiers, never classes: a record id such as `p-1` is shaped like a utility. */
+const NEVER_CLASS_KEYS = new Set([
+  'id',
+  'key',
+  'domId',
+  'elementId',
+  'testId',
+  'data-mol-id',
+  'slug',
+  'path',
+  'href',
+  'url',
+  'src',
+  'value',
+  'data',
+  'char',
+  'symbol',
+  'currency',
+  'format',
+  'units',
+])
+/** Keys that are CSS property names: their values are CSS keywords (`display: 'inline-table'`). */
+const CSS_PROP_KEYS = new Set([
+  'background',
+  'fill',
+  'stroke',
+  'borderColor',
+  'backgroundColor',
+  'display',
+  'position',
+  'align',
+  'justify',
+  'textAlign',
+  'fontWeight',
+  'fontStyle',
+  'textTransform',
+  'textDecoration',
+  'overflow',
+  'visibility',
+  'whiteSpace',
+  'cursor',
+  'float',
+  'clear',
+  'resize',
+  'listStyleType',
+  'listStylePosition',
+  'verticalAlign',
+  'writingMode',
+  'wordBreak',
+  'overflowWrap',
+  'touchAction',
+  'userSelect',
+  'pointerEvents',
+  'fontFamily',
+  'direction',
+  'alignItems',
+  'justifyContent',
+  'flexDirection',
+])
+/**
+ * A binding or key that means "CSS class": `class`, `classes`, `className`, `iconClass`,
+ * `wrapperClasses`, `classList`. Narrow on purpose: `classSchedule` (a school timetable) and
+ * `ClassCard` are not about CSS classes.
+ */
+const STRONG_NAME =
+  /^(class|classes|className|classNames|classList|classMap|classPrefix)$|[a-z0-9](Class|Classes|ClassName|ClassNames)$|^class(List|Map|Names?|Prefix|For|Of)[A-Z]/
+/** A binding that often, not always, holds class text. */
+const WEAK_NAME = /(style|size|variant|palette|appearance|theme)/i
+/** A prop that carries a colour or tone: its value is often a raw class list (`accentColor="border-primary"`). */
+const TONE_ATTR = /(tone|tint|color|colour|accent|tile|glyph)/i
+/** A test assertion whose subject is plainly an id, a name or an option says nothing about classes. */
+const ID_SUBJECT =
+  /(?:^|[.?])(?:id|ids|uuid|guid|key|keys|slug|name|href|url|path|src|code|locale|lang|model|token|hash|mime|type|kind|status|state|variant|theme|mode|size|level|role|tag|label|title|message|text|alt)\??$/i
+/** Receivers that hold the ClassMap: `cm`, `this.cm`, `getClassMap()`. */
+const CM_NAMES = new Set(['cm', 'classMap', 'deviceClassMap', 'cmForActions', 'getClassMap'])
 const STATIC_CLASS_ATTRIBUTE = /(?:^|[\s<])class="([^"]*)"/g
+/**
+ * Class names a style object also uses as a CSS keyword value (`display: 'inline-flex'`), so under an
+ * option key they are not evidence of Tailwind. `color` is not among the keys they answer to:
+ * `{ color: 'text-violet-300' }` is a common class map.
+ */
+const AMBIGUOUS_CSS = new Set([
+  'inline-block',
+  'inline-flex',
+  'inline-grid',
+  'break-all',
+  'break-words',
+  'table-row',
+  'table-cell',
+  'table-caption',
+  'list-item',
+  'flow-root',
+])
+/** A class name that is more than a plain word: a utility has a step, a variant or a value. */
+const STRUCTURED = /[-:[/.%]/
+
+/** What a string may sit inside and still be a function's value as it stands. */
+const VALUE_WRAPPERS = new Set([
+  'ConditionalExpression',
+  'LogicalExpression',
+  'ArrayExpression',
+  'TSAsExpression',
+  'TSSatisfiesExpression',
+  'TSNonNullExpression',
+  'ChainExpression',
+  'ParenthesizedExpression',
+  'TemplateLiteral',
+  'AssignmentPattern',
+])
+/** The three nodes a function is. */
+const FUNCTION_TYPES = new Set([
+  'FunctionDeclaration',
+  'FunctionExpression',
+  'ArrowFunctionExpression',
+])
+
+/** Operators that compare a value: a string compared is an option value, never class text. */
+const COMPARISONS = new Set(['===', '==', '!=', '!==', '<', '>', '<=', '>=', 'instanceof', 'in'])
+
+/** A token shaped like a utility: lowercase, and carrying a hyphen, variant or bracket. */
+const isUtilityShaped = (token) =>
+  /^[a-z0-9!][[\w!:/.%()-]*$/.test(token) && token.length <= 48 && /[-:[]/.test(token)
+/** A string that is a class list: one to eight tokens, every one shaped like a utility. */
+const isClassList = (text) => {
+  const tokens = text.trim().split(/\s+/)
+  return tokens.length >= 1 && tokens.length <= 8 && tokens.every(isUtilityShaped)
+}
+/**
+ * A record id (`order-1`, `row-1`): shaped exactly like a spacing, order or grid utility, so a loosely
+ * placed single token of this shape is not evidence of Tailwind.
+ */
+const isRecordId = (token) =>
+  /^(orders?|rows?|cols?|items?|users?|posts?|pages?|nodes?|files?|tasks?|cards?|lines?|steps?|tags?|refs?|skus?|products?|prod|cats?|categories|units?|events?|rules?|fields?|forms?|blocks?|slots?|tabs?|cells?|tracks?|clips?|scenes?|shapes?|layers?|frames?|groups?|teams?|orgs?|apps?|repos?|branches|commits?|builds?|deploys?|releases?|versions?|drafts?|invoices?|quotes?|bookings?|tickets?|alerts?|incidents?|comments?|messages?|threads?|channels?|chats?|rooms?|seats?|tables?|guests?|hotels?|flights?|vehicles?|drivers?|trips?|routes?|stops?|stores?|shops?|deals?|coupons?|parents?|children|subs?)-\d+$/.test(
+    token,
+  )
+const isRecordIdString = (text) => !/\s/.test(text.trim()) && isRecordId(text.trim())
+
+/**
+ * The class names a selector names (`.a.b > .c` gives `a`, `b`, `c`); an id, a tag and an
+ * attribute matcher name none.
+ *
+ * @param {string} selector - The selector text.
+ * @returns {string[]} The class names it selects by.
+ */
+const selectorTokens = (selector) => {
+  const out = []
+  // An escaped colon (`md\\:hidden`) stands for a private-use character while the selector is cut
+  // apart, so the variant's colon is not taken for a pseudo-class.
+  const escapedColon = '\uE000'
+  const cleaned = selector
+    .replace(/\\:/g, escapedColon)
+    .replace(/\[class[*^~$|]?=["']?([^"'\]]+)/g, ' $1 ')
+  for (let part of cleaned.split(/[\s>+~,]+/)) {
+    part = part.replace(/^\./, '').split(':')[0].split(escapedColon).join(':').trim()
+    if (part) out.push(part)
+  }
+  return out
+}
+
+/** The interpolated value must plausibly be a class parameter (a size, a scale step), not an id. */
+const PARAM_OK =
+  /^(i|j|k|n|x|y|w|h|p|m|v|val|value|idx|index|step|level|size|sizes|scale|cols?|columns?|rows?|span|weight|tone|color|colour|variant|dir|direction|side|axis|align|justify|gap|pad|padding|margin|width|height|opacity|z|order|offset|count|pct|percent|amount|num|number|len|length|tier|rank|degree|deg|factor|ratio|total|depth|indent|col|row|shade|tint|strength|radius|duration|delay|easing|elevation)$/
+const PARAM_SUFFIX =
+  /(size|scale|step|level|weight|width|height|opacity|column|colspan|indent|depth|shade|radius|columns)$/i
+const PARAM_BAD =
+  /(id|key|uuid|slug|name|label|title|href|url|path|type|kind|code|mime|hash|token)$/i
+
+/**
+ * Whether an interpolated expression is plausibly a class parameter: `p-${a.id}` is an element id,
+ * `text-${size}` a class.
+ *
+ * @param {string} expression - The expression's source text.
+ * @returns {boolean} True when it can be a class parameter.
+ */
+const classParamLike = (expression) => {
+  const segments = String(expression || '')
+    .split(/[.??[\]()\s]+/)
+    .filter(Boolean)
+  const last = segments[segments.length - 1] || ''
+  if (!/^[A-Za-z_$][\w$]*$/.test(last)) return true // an expression (a call, arithmetic), not a plain identifier
+  if (PARAM_BAD.test(last)) return false
+  return PARAM_OK.test(last) || PARAM_SUFFIX.test(last)
+}
+
+const keyName = (key) => {
+  if (!key) return ''
+  if (key.type === 'Identifier') return key.name
+  if (key.type === 'Literal') return String(key.value)
+  return ''
+}
+
+/** `{ object, name }` of a call's callee: `a.b.c(…)` gives `{ object: 'a.b', name: 'c' }`. */
+const calleeInfo = (call) => {
+  const callee = call.callee
+  if (callee.type === 'Identifier') return { object: '', name: callee.name }
+  if (
+    callee.type === 'MemberExpression' &&
+    !callee.computed &&
+    callee.property.type === 'Identifier'
+  ) {
+    const object = callee.object
+    const text = sourceTextOf(object)
+    return { object: text, name: callee.property.name }
+  }
+  return { object: '', name: '' }
+}
+
+/** Source text of an expression node without a SourceCode, for a receiver's final identifier. */
+function sourceTextOf(node) {
+  switch (node.type) {
+    case 'Identifier':
+      return node.name
+    case 'ThisExpression':
+      return 'this'
+    case 'MemberExpression':
+      return node.computed ? '' : `${sourceTextOf(node.object)}.${node.property.name}`
+    case 'ChainExpression':
+      return sourceTextOf(node.expression)
+    case 'CallExpression': {
+      const callee = calleeInfo(node)
+      return callee.object ? `${callee.object}.${callee.name}()` : `${callee.name}()`
+    }
+    default:
+      return ''
+  }
+}
+
+/** Whether a receiver's final identifier is the ClassMap: `cm`, `this.cm`, `getClassMap()`. */
+const isCmReceiver = (object) => {
+  const match = String(object || '').match(/(?:^|\.)([A-Za-z_$][\w$]*)(?:\(\))?$/)
+  return !!match && CM_NAMES.has(match[1])
+}
 
 /**
  * The `molecule-local/no-raw-class-names` rule.
@@ -45,125 +510,482 @@ export const noRawClassNames = {
   meta: {
     type: 'problem',
     docs: {
-      description:
-        'Forbid CSS class names outside ClassMap bond packages; style through getClassMap() tokens',
+      description: 'Forbid class names outside ClassMap bond packages; style through getClassMap()',
     },
     schema: [
       {
         type: 'object',
-        properties: { allow: { type: 'array', items: { type: 'string' } } },
+        properties: {
+          allow: { type: 'array', items: { type: 'string' } },
+          classes: { enum: ['all', 'tailwind'] },
+        },
         additionalProperties: false,
       },
     ],
     messages: {
       raw: 'CSS class "{{text}}" outside the ClassMap. Use a `cm.*` token from getClassMap() (when none fits, add one to UIClassMap in @molecule/app-ui and to the ClassMap bonds). Only ClassMap bond packages may contain class names (molecule AGENTS.md Rule 5).',
+      tailwind:
+        'Tailwind class "{{text}}" is written as text. Take it from getClassMap(): use the `cm.*` method that returns it, or add that method to UIClassMap in @molecule/app-ui and the ClassMap bonds. Class names belong only in the Tailwind bond packages (molecule AGENTS.md Rule 5).',
+      built:
+        'A class name is built from text here ({{fragment}}). Pass typed values to a ClassMap method instead, such as cm.gap(n), never `gap-${n}` (molecule AGENTS.md Rule 5).',
     },
   },
   create(context) {
-    const allow = new Set(context.options[0]?.allow ?? [])
+    const options = context.options[0] ?? {}
+    const allow = new Set(options.allow ?? [])
+    const tailwindMode = options.classes === 'tailwind'
+    const oracle = context.settings['molecule-local']?.tailwind
+    if (tailwindMode && !oracle?.isClass) {
+      throw new Error(
+        "molecule-local/no-raw-class-names is set to classes: 'tailwind' without a Tailwind oracle. Load one with loadTailwindOracle and pass it as settings['molecule-local'].tailwind, or build the config with moleculeEslintConfig.",
+      )
+    }
+    const sourceCode = context.sourceCode
+    const isTest = TEST.test(context.filename) || TEST.test(context.physicalFilename)
+    /** Nodes whose whole value is class text (a template's `class={…}` expression). */
+    const forced = new WeakMap()
+    const STRONG = { kind: 'strong' }
+    const WEAK = { kind: 'weak' }
 
-    const reportText = (node, text) => {
+    const isClass = (token) => oracle?.isClass(token) ?? false
+
+    /** Judge one string that sits at `node`, found to be class text by `verdict`. */
+    const check = (node, text, verdict) => {
       const trimmed = text.trim()
-      if (!trimmed || allow.has(trimmed)) return
-      context.report({ node, messageId: 'raw', data: { text: trimmed } })
-    }
-
-    /** Reports the static class text an expression evaluates to. */
-    const reportStrings = (node) => {
-      if (!node) return
-      switch (node.type) {
-        case 'Literal':
-          if (typeof node.value === 'string') reportText(node, node.value)
-          return
-        case 'TemplateLiteral':
-          for (const quasi of node.quasis) reportText(node, quasi.value.cooked ?? quasi.value.raw)
-          return
-        case 'ConditionalExpression':
-          reportStrings(node.consequent)
-          reportStrings(node.alternate)
-          return
-        case 'LogicalExpression':
-          // `cond && 'x'` — the left side is a condition; `a || 'x'` / `a ?? 'x'` may be either.
-          if (node.operator !== '&&') reportStrings(node.left)
-          reportStrings(node.right)
-          return
-        case 'ArrayExpression':
-          for (const element of node.elements) reportStrings(element)
-          return
-        case 'TSAsExpression':
-        case 'TSSatisfiesExpression':
-        case 'TSNonNullExpression':
-          reportStrings(node.expression)
-          return
-        default:
+      if (!trimmed || !verdict) return
+      if (verdict.token) {
+        if (tailwindMode && isClass(verdict.token)) report(node, 'tailwind', verdict.token)
+        return
       }
+      // A long or multi-line string where class text only may sit is prose or markup.
+      if (verdict.kind === 'weak' && (trimmed.length > 400 || /\n/.test(trimmed))) return
+      const tokens = verdict.selector
+        ? selectorTokens(trimmed)
+        : trimmed.split(/\s+/).filter(Boolean)
+      const offenders = offendersOf(tokens, verdict)
+      if (!offenders.length) return
+      const shown = tailwindMode ? offenders.join(' ') : trimmed
+      if (allow.has(trimmed) || allow.has(shown)) return
+      report(node, tailwindMode ? 'tailwind' : 'raw', shown)
     }
 
-    const keyName = (key) =>
-      key.type === 'Identifier' ? key.name : key.type === 'Literal' ? String(key.value) : null
+    /** Report a class list, or a class name built from text, at the node it sits on. */
+    function report(node, messageId, text) {
+      context.report({ node, messageId, data: { text, fragment: text } })
+    }
 
-    const calleeName = (callee) => {
-      if (callee.type === 'Identifier') return { object: null, name: callee.name }
+    /** The class names to report in a string, or none. */
+    function offendersOf(tokens, verdict) {
+      if (!tokens.length) return []
+      if (!tailwindMode) return verdict.kind === 'weak' ? [] : tokens
+      const classes = tokens.filter(isClass)
+      if (!classes.length) return []
+      // Where class text only may sit, every token must be a class and one must be more than a
+      // plain word or a CSS keyword a style object also uses.
       if (
-        callee.type === 'MemberExpression' &&
-        !callee.computed &&
-        callee.property.type === 'Identifier'
-      ) {
-        const object = callee.object
-        const objectName =
-          object.type === 'Identifier'
-            ? object.name
-            : object.type === 'MemberExpression' &&
-                !object.computed &&
-                object.property.type === 'Identifier'
-              ? object.property.name
-              : null
-        return { object: objectName, name: callee.property.name }
+        verdict.kind === 'weak' &&
+        (classes.length !== tokens.length ||
+          !classes.some((token) => STRUCTURED.test(token) && !AMBIGUOUS_CSS.has(token)))
+      )
+        return []
+      return classes
+    }
+
+    /**
+     * Where a string is a value as it stands: the string, every expression that only combines
+     * values around it (`?:`, `&&`, `||`, `??`, an array, a template, an `as`, a default), the
+     * function that returns it, and the composer call that takes it. A step that computes with
+     * the string instead ends the chain: another call's argument (`SIZE[size ?? 'md']`,
+     * `getAttribute('class')`), a compared option, an index.
+     *
+     * @param {import('estree').Node} node - The string literal or template quasi.
+     * @returns {{ nodes: Set<unknown>, composer: string | null }} The chain, and the composer in it.
+     */
+    function valueChainOf(node) {
+      const nodes = new Set([node])
+      let composer = null
+      for (let p = node.parent; p; p = p.parent) {
+        // `cm.textSize('xs') + ' text-tertiary'` appends class text to a call's result.
+        if (VALUE_WRAPPERS.has(p.type) || (p.type === 'BinaryExpression' && p.operator === '+')) {
+          nodes.add(p)
+        } else if (FUNCTION_TYPES.has(p.type)) {
+          // The string is what the function returns as it stands: its expression body.
+          if (!nodes.has(p.body)) break
+          nodes.add(p)
+        } else if (p.type === 'ReturnStatement') {
+          // A `return` hands the value to the function it belongs to, not one nested in it.
+          const owner = enclosingFunction(p)
+          if (!owner) break
+          nodes.add(p)
+          nodes.add(owner)
+          p = owner
+        } else if (p.type === 'CallExpression') {
+          const { object, name } = calleeInfo(p)
+          const takesClasses = isCmReceiver(object) ? name === 'cn' : COMPOSERS.has(name)
+          if (!takesClasses || !p.arguments.some((argument) => nodes.has(argument))) break
+          nodes.add(p)
+          composer = name
+        } else break
       }
+      return { nodes, composer }
+    }
+
+    /** The function a statement sits in, or null at the top of the file. */
+    function enclosingFunction(node) {
+      for (let p = node.parent; p; p = p.parent) if (FUNCTION_TYPES.has(p.type)) return p
       return null
     }
 
-    const reportTemplateAttributes = (node, text) => {
+    /**
+     * Where a string sits, from what it is a value of: `strong` (class text), `weak` (class text
+     * only if every token says so), or `null` (never class text).
+     */
+    function classify(node) {
+      const text = typeof node.value === 'string' ? node.value : (node.value?.cooked ?? '')
+      const parent = node.parent
+      // What the string is to its own parent: a key, a compared option, a case, a list lookup.
+      if (parent?.type === 'Property' && parent.key === node && !parent.computed) return null
+      if (
+        parent?.type === 'BinaryExpression' &&
+        (parent.left === node || parent.right === node) &&
+        COMPARISONS.has(parent.operator)
+      )
+        return null
+      if (parent?.type === 'SwitchCase' && parent.test === node) return null
+      {
+        // `['a', 'b'].includes(x)` looks a value up in a list; its strings are option values.
+        const lookup =
+          parent?.type === 'ArrayExpression' &&
+          parent.parent?.type === 'CallExpression' &&
+          parent.parent.arguments.includes(parent)
+            ? parent.parent
+            : parent
+        if (lookup?.type === 'CallExpression' && MEMBERSHIP.has(calleeInfo(lookup).name))
+          return null
+      }
+
+      // The first call that matters, from the inside out, decides what strings under it are: the
+      // ClassMap's own methods take options and never classes.
+      for (let n = parent; n; n = n.parent) {
+        if (n.type !== 'CallExpression') continue
+        const { object, name } = calleeInfo(n)
+        if (isCmReceiver(object)) {
+          if (name !== 'cn') return null
+          break
+        }
+      }
+
+      const chain = valueChainOf(node)
+      // Whether the call `n` takes the string as an argument's value (`f(cond ? 'a' : 'b')`).
+      const takesAsArgument = (n) => n.arguments.some((argument) => chain.nodes.has(argument))
+
+      let proseKey = ''
+      let classShapedUnderOptionKey = false
+      let neverClass = false
+      for (let n = parent; n; n = n.parent) {
+        if (forced.has(n)) return forced.get(n)
+        switch (n.type) {
+          case 'Program':
+            break
+          case 'Property': {
+            if (n.computed) continue
+            const key = keyName(n.key)
+            const isObjectValue = n.parent?.type === 'ObjectExpression'
+            // Angular's `[class.active]="…"` names the class it toggles.
+            const directive = isObjectValue ? key.match(/^\[?class\.([A-Za-z0-9_-]+)\]?$/) : null
+            if (directive) return { kind: 'weak', token: directive[1] }
+            // A class-named key, for the value it holds as it stands (a destructuring default too).
+            if ((STRONG_NAME.test(key) || key === 'safelist') && chain.nodes.has(n.value))
+              return STRONG
+            // A destructuring pattern: the binding's own name decides, further up.
+            if (!isObjectValue) continue
+            if (key === 'style') return null
+            // An Angular inline template or stylesheet: its static `class="…"` is read as markup.
+            if (!chain.composer && (key === 'template' || key === 'styles')) return null
+            if (chain.composer) continue
+            if (PROSE_KEYS.has(key) || OPTION_KEYS.has(key)) {
+              // `{ error: 'bg-error' }` and `{ bg: 'bg-cyan-500/15' }` are class maps, so a value
+              // shaped like a class list stays a candidate, unless the key names an identifier
+              // (`id: 'p-1'`) or a CSS property (`display: 'inline-table'`).
+              if (
+                chain.nodes.has(n.value) &&
+                isClassList(text) &&
+                !NEVER_CLASS_KEYS.has(key) &&
+                !CSS_PROP_KEYS.has(key)
+              )
+                classShapedUnderOptionKey = true
+              else neverClass = true
+              if (!proseKey) proseKey = key
+            }
+            continue
+          }
+          case 'CallExpression': {
+            const { object, name } = calleeInfo(n)
+            if (takesAsArgument(n)) {
+              if (name === 'setAttribute') {
+                const [attribute] = n.arguments
+                // The attribute's name is an option; only the value of `class` is class text.
+                if (attribute === node) return null
+                return attribute?.type === 'Literal' && attribute.value === 'class' ? STRONG : null
+              }
+              if (CLASS_LIST_METHODS.has(name) && /classList$/.test(object))
+                // `toggle(name, force)`: only the first argument is a class.
+                return name !== 'toggle' || chain.nodes.has(n.arguments[0]) ? STRONG : null
+              if (
+                name === 'contains' &&
+                /classList$/.test(object) &&
+                chain.nodes.has(n.arguments[0])
+              )
+                return WEAK
+              if (SELECTORS.has(name)) return { ...WEAK, selector: true }
+              if (isTest && (ASSERT_CLASS.has(name) || ASSERT_VALUE.has(name))) {
+                if (ASSERT_CLASS.has(name) || classSubject(n)) return STRONG
+                return isClassList(text) &&
+                  !isRecordIdString(text) &&
+                  !ID_SUBJECT.test(assertionSubject(n))
+                  ? WEAK
+                  : null
+              }
+            }
+            if (PROSE_CALLS.has(name)) {
+              // it('name', () => { … }): the call's own text is prose; a class list held inside the
+              // test body only may be class text.
+              return isTest &&
+                !neverClass &&
+                insideCallbackOf(node, n) &&
+                isClassList(text) &&
+                !isRecordIdString(text)
+                ? WEAK
+                : null
+            }
+            continue
+          }
+          case 'JSXAttribute': {
+            const attribute = n.name?.name ?? ''
+            const isClassAttribute =
+              attribute === 'class' || attribute === 'className' || STRONG_NAME.test(attribute)
+            if (isClassAttribute) {
+              // The string is the attribute, or what its expression is as it stands.
+              const expression =
+                n.value?.type === 'JSXExpressionContainer' ? n.value.expression : null
+              return n.value === node || (expression && chain.nodes.has(expression)) ? STRONG : null
+            }
+            if (attribute === 'style' || attribute === 'dangerouslySetInnerHTML') return null
+            // A colour or tone prop given a raw class list (`accentColor="border-primary"`).
+            return !chain.composer &&
+              TONE_ATTR.test(attribute) &&
+              isClassList(text) &&
+              !isRecordIdString(text)
+              ? WEAK
+              : null
+          }
+          case 'PropertyDefinition':
+          case 'TSAbstractPropertyDefinition':
+          case 'AccessorProperty':
+            if (!n.computed && STRONG_NAME.test(keyName(n.key)) && chain.nodes.has(n.value))
+              return STRONG
+            continue
+          case 'VariableDeclarator': {
+            // Only what a binding holds as it stands is what its name describes.
+            if (!chain.nodes.has(n.init)) continue
+            const name = n.id?.type === 'Identifier' ? n.id.name : patternPropertyName(node, n)
+            if (STRONG_NAME.test(name)) return STRONG
+            if (WEAK_NAME.test(name)) return WEAK
+            continue
+          }
+          case 'FunctionDeclaration':
+          case 'FunctionExpression':
+          case 'ArrowFunctionExpression':
+            // A parameter's default value is bound to the parameter's own name.
+            if (node.range[0] < n.body.range[0]) {
+              const name = patternPropertyName(node, n)
+              if (STRONG_NAME.test(name)) return STRONG
+              if (WEAK_NAME.test(name)) return WEAK
+            } else if (
+              n.type === 'FunctionDeclaration' &&
+              STRONG_NAME.test(n.id?.name ?? '') &&
+              chain.nodes.has(n)
+            ) {
+              // A class-named function returns class text.
+              return STRONG
+            }
+            continue
+          case 'AssignmentExpression':
+            if (
+              (n.operator === '=' || n.operator === '+=') &&
+              n.left.type === 'MemberExpression' &&
+              !n.left.computed &&
+              (n.left.property.name === 'className' || n.left.property.name === 'class') &&
+              chain.nodes.has(n.right) &&
+              // `RENAMES.className = 'class'` fills a constant table; an element is lowercase.
+              !/^[A-Z][A-Z0-9_]+$/.test(sourceTextOf(n.left.object))
+            )
+              return STRONG
+            continue
+          // A module's path is never class text; a declaration an export wraps still is judged.
+          case 'ImportDeclaration':
+          case 'ExportNamedDeclaration':
+          case 'ExportAllDeclaration':
+            if (n.source === node || n.attributes?.includes(node)) return null
+            continue
+          case 'ImportExpression':
+            // `import(source, { with: { … } })`: the path is not class text; the options may be.
+            if (n.source === node) return null
+            continue
+          case 'TSLiteralType':
+          case 'TSExternalModuleReference':
+          case 'TSEnumMember':
+          case 'InterfaceDeclaration':
+          case 'TSTypeAliasDeclaration':
+          case 'TSTypeParameterDeclaration':
+          case 'TSTypeReference':
+          case 'TSClassImplements':
+          case 'TSInterfaceHeritage':
+            return null
+          default:
+            continue
+        }
+        break
+      }
+      // Reached the top of the file under no class name and no composer.
+      if (classShapedUnderOptionKey) return WEAK
+      if (proseKey) return null
+      if (chain.composer) return STRONG
+      return WEAK
+    }
+
+    /** The key of the destructured property a value is the default of, else ''. */
+    function patternPropertyName(node, boundary) {
+      for (let p = node.parent; p && p !== boundary; p = p.parent)
+        if (p.type === 'Property' && p.parent?.type === 'ObjectPattern') return keyName(p.key)
+      return ''
+    }
+
+    /** Whether `expect(<subject>).<matcher>` is a statement about class names. */
+    function classSubject(matcher) {
+      let callee = matcher.callee
+      while (callee.type === 'MemberExpression') callee = callee.object
+      return (
+        callee.type === 'CallExpression' &&
+        callee.arguments.some((argument) => /class|\bcls\b/i.test(sourceCode.getText(argument)))
+      )
+    }
+
+    /** The text of the `expect(<subject>)` argument, '' when there is none. */
+    function assertionSubject(matcher) {
+      let callee = matcher.callee
+      while (callee.type === 'MemberExpression') callee = callee.object
+      return callee.type === 'CallExpression' && callee.arguments[0]
+        ? sourceCode.getText(callee.arguments[0])
+        : ''
+    }
+
+    /** Whether the string is inside a callback the call takes, rather than the call's own text. */
+    function insideCallbackOf(node, call) {
+      for (let p = node.parent; p && p !== call; p = p.parent)
+        if (p.type === 'ArrowFunctionExpression' || p.type === 'FunctionExpression') return true
+      return false
+    }
+
+    /** A static `class="…"` in a string is markup, and its value is class text. */
+    function reportTemplateAttributes(node, text) {
       if (!text.includes('class="')) return
       for (const match of text.matchAll(STATIC_CLASS_ATTRIBUTE)) {
         // `class="{{ expr }}"` is a binding, not a class list.
-        if (!match[1].includes('{{')) reportText(node, match[1])
+        if (match[1].includes('{{')) continue
+        check(node, match[1], STRONG)
       }
     }
 
-    return {
-      CallExpression(node) {
-        const callee = calleeName(node.callee)
-        if (!callee) return
-        if (callee.name === 'cn') {
-          for (const argument of node.arguments) reportStrings(argument)
-        } else if (callee.object === 'classList' && CLASS_LIST_METHODS.has(callee.name)) {
-          // `toggle(name, force)`: only the first argument is a class.
-          const args = callee.name === 'toggle' ? node.arguments.slice(0, 1) : node.arguments
-          for (const argument of args) reportStrings(argument)
-        } else if (callee.name === 'setAttribute') {
-          const [name, value] = node.arguments
-          if (name?.type === 'Literal' && name.value === 'class') reportStrings(value)
-        }
-      },
-      JSXAttribute(node) {
-        if (node.name.type !== 'JSXIdentifier' || !CLASS_KEYS.has(node.name.name) || !node.value)
-          return
-        if (node.value.type === 'Literal') reportStrings(node.value)
-        else if (node.value.type === 'JSXExpressionContainer') reportStrings(node.value.expression)
-      },
-      Property(node) {
-        if (node.parent?.type !== 'ObjectExpression' || node.computed) return
-        const name = keyName(node.key)
-        if (name && CLASS_KEYS.has(name)) reportStrings(node.value)
-      },
+    const visitors = {
       Literal(node) {
-        if (typeof node.value === 'string') reportTemplateAttributes(node, node.value)
+        if (typeof node.value !== 'string') return
+        check(node, node.value, classify(node))
+        reportTemplateAttributes(node, node.value)
       },
       TemplateLiteral(node) {
-        for (const quasi of node.quasis)
-          reportTemplateAttributes(node, quasi.value.cooked ?? quasi.value.raw)
+        for (const quasi of node.quasis) {
+          const text = quasi.value.cooked ?? quasi.value.raw
+          if (text.trim()) check(quasi, text, classify(quasi))
+          reportTemplateAttributes(node, text)
+        }
+        if (!tailwindMode || !node.expressions.length) return
+        const verdict = classify(node)
+        if (!verdict) return
+        // Interpolation glued into a token builds a class name: `text-${size}`, `hover:${state}`,
+        // `w-[${width}px]`.
+        const quasis = node.quasis
+        for (let i = 0; i < node.expressions.length; i++) {
+          const prev = quasis[i].value.cooked ?? ''
+          const next = quasis[i + 1].value.cooked ?? ''
+          const gluedLeft = prev.length > 0 && !/\s$/.test(prev)
+          const gluedRight = next.length > 0 && !/^\s/.test(next)
+          if (!gluedLeft && !gluedRight) continue
+          const tail = gluedLeft ? (prev.match(/([A-Za-z0-9_[\]/.:-]+)$/) || ['', ''])[1] : ''
+          const head = gluedRight ? (next.match(/^([A-Za-z0-9_[\]/.:-]+)/) || ['', ''])[1] : ''
+          if (!(/[:-]$/.test(tail) || /^[-:[\]/]/.test(head) || /\[$/.test(prev))) continue
+          // Where class text only may sit, the text before the hole must start a real utility and
+          // the value must be a class parameter: `row-${id}` is an id, `text-${size}` a class.
+          if (
+            verdict.kind === 'weak' &&
+            !(
+              oracle.isUtilityPrefix(tail) &&
+              !tail.endsWith(':') &&
+              classParamLike(sourceCode.getText(node.expressions[i]))
+            )
+          )
+            continue
+          context.report({
+            node,
+            messageId: 'built',
+            data: { text: `${tail}\${…}${head}`, fragment: `${tail}\${…}${head}` },
+          })
+        }
+      },
+      // Svelte: `class="a b"`, `class={expression}` (the attribute's value is the expression).
+      SvelteAttribute(node) {
+        if (node.key?.name !== 'class') return
+        const values = Array.isArray(node.value) ? node.value : node.value ? [node.value] : []
+        for (const value of values) {
+          if (value.type === 'SvelteLiteral') check(value, value.value, STRONG)
+          else forced.set(value, STRONG)
+        }
+      },
+      // Svelte: `class:list={…}` and `class={…}` take an expression; `class:foo={…}` names a class.
+      SvelteDirective(node) {
+        if (node.kind !== 'Class') return
+        const name = node.key?.name?.name
+        if (name === 'list' || name === 'class') forced.set(node, STRONG)
+        else if (name && tailwindMode && isClass(name)) report(node.key, 'tailwind', name)
+      },
+      // Vue: `class="a b"`, and `:class="expression"` (a VAttribute whose key is a directive).
+      // A parent is visited before its value, so the value's strings find the mark below.
+      VAttribute(node) {
+        const key = node.key
+        if (key.type === 'VIdentifier' && key.name === 'class' && node.value?.type === 'VLiteral')
+          check(node.value, node.value.value, STRONG)
+        if (
+          key.type === 'VDirectiveKey' &&
+          key.name?.name === 'bind' &&
+          key.argument?.name === 'class' &&
+          node.value?.type === 'VExpressionContainer'
+        )
+          forced.set(node.value, STRONG)
       },
     }
+
+    // A Vue single-file component keeps its template in a second tree, which the parser visits
+    // only through this helper.
+    const { defineTemplateBodyVisitor } = sourceCode.parserServices
+    return defineTemplateBodyVisitor
+      ? defineTemplateBodyVisitor(
+          {
+            VAttribute: visitors.VAttribute,
+            Literal: visitors.Literal,
+            TemplateLiteral: visitors.TemplateLiteral,
+          },
+          visitors,
+        )
+      : visitors
   },
 }
