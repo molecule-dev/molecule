@@ -8739,6 +8739,12 @@
           "mode": "contract",
           "path": "go/app/reviews_test.go",
           "case": "TestSQLiteReviewsHTTP"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/reviews_test.go",
+          "case": "TestPostgreSQLReviewsHTTP",
+          "receipt": "go/evidence/local-live-reviews-93173446c2.json"
         }
       ],
       "implementation": [
