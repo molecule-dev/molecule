@@ -5105,14 +5105,22 @@
     ],
     "checks": [
       {
-        "mode": "contract",
+        "mode": "local-live",
         "path": "go/app/conversations_test.go",
-        "case": "TestSQLiteConversationHTTP"
+        "case": "TestSQLiteConversationHTTP",
+        "receipt": "go/evidence/local-live-conversation-fb312cdd2a.json"
       },
       {
-        "mode": "contract",
+        "mode": "local-live",
         "path": "go/app/conversations_test.go",
-        "case": "TestSQLiteConversationUnconfigured"
+        "case": "TestPostgreSQLConversationHTTP",
+        "receipt": "go/evidence/local-live-conversation-fb312cdd2a.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/conversations_test.go",
+        "case": "TestSQLiteConversationUnconfigured",
+        "receipt": "go/evidence/local-live-conversation-fb312cdd2a.json"
       }
     ]
   },

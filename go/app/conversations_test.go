@@ -8,12 +8,14 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/molecule-dev/molecule/go/bonds/ai/opencompat"
 	"github.com/molecule-dev/molecule/go/bonds/database/postgresql"
 	"github.com/molecule-dev/molecule/go/bonds/database/sqlite"
 	"github.com/molecule-dev/molecule/go/core/ai"
@@ -61,6 +63,32 @@ func TestSQLiteConversationUnconfigured(t *testing.T) {
 	}
 	if messages := conversationMessages(f, path, owner); len(messages) != 1 || messages[0].Content != "go-offline-message" {
 		t.Fatal("configured absence did not retain the user's own message")
+	}
+}
+
+func TestOpenAIConversationLive(t *testing.T) {
+	if os.Getenv("MOLECULE_TEST_AI_COMPOSITION") != "1" || os.Getenv("OPENAI_API_KEY") == "" {
+		t.Skip("requires an opted-in OpenAI chat credential")
+	}
+	provider, err := opencompat.New(opencompat.Config{Name: "openai", Endpoint: "https://api.openai.com/v1/chat/completions",
+		APIKey: os.Getenv("OPENAI_API_KEY"), DefaultModel: "gpt-4.1-mini", IncludeUsage: true, Timeout: time.Minute})
+	if err != nil {
+		t.Fatal("could not configure the live conversation provider")
+	}
+	pool, err := postgresql.Open(t.Context(), dbtest.PostgreSQLURL(t))
+	if err != nil {
+		t.Fatal("could not open PostgreSQL for the live conversation test")
+	}
+	f := newResourceFixture(t, Config{Database: pool, ChatProvider: provider, Resources: []Resource{ResourceUser, ResourceProject, ResourceAIConversation}})
+	owner, _ := f.signup("go-live-conversation")
+	path := "/api/projects/" + conversationProject(f, owner) + "/chat"
+	result := f.call(200, "POST", path, owner, `{"message":"Reply with only go-check. This is a synthetic SSE transport test."}`).Body.String()
+	if !strings.Contains(result, `"type":"done"`) || !strings.Contains(result, `"usage":`) || strings.Contains(result, `"type":"error"`) {
+		t.Fatal("live stream did not produce a successful terminal metering event")
+	}
+	history := conversationMessages(f, path, owner)
+	if len(history) != 2 || history[1].Role != ai.Assistant || !strings.Contains(strings.ToLower(history[1].Content), "go-check") {
+		t.Fatal("live streaming reply did not persist in the PostgreSQL history")
 	}
 }
 
