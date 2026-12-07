@@ -3440,6 +3440,14 @@
       {"path": "python/tests/test_image_generation.py", "case": "self-hosted GPU API request shapes, diffusion controls, multipart references and masks, H3 model restrictions, optional authentication and engine refusal without retries", "mode": "stub-server"}
     ]
   },
+  "@molecule/api-ai-workflow-engine": {
+    "status": "partial",
+    "implementation": ["python/src/molecule_api/workflow_conditions.py", "python/src/molecule_api/workflow_engine.py"],
+    "checks": [
+      {"path": "python/tests/test_workflow_engine.py", "case": "safe expression semantics and malformed-condition fallback compared against original TypeScript", "mode": "contract"},
+      {"path": "python/tests/test_workflow_engine.py", "case": "application triggers and actions, context templates, short-circuiting, HTTP request and failure traces, custom condition evaluation and optional AI steps", "mode": "stub-server"}
+    ]
+  },
   "@molecule/api-uploads-filesystem": {
     "status": "partial",
     "implementation": ["python/src/molecule_api/bonds/filesystem_uploads.py"],

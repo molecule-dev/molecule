@@ -1665,7 +1665,23 @@
         "@molecule/api-i18n",
         "@molecule/api-middleware-validation"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_workflow_engine.py",
+          "case": "safe expression semantics and malformed-condition fallback compared against original TypeScript",
+          "mode": "contract"
+        },
+        {
+          "path": "python/tests/test_workflow_engine.py",
+          "case": "application triggers and actions, context templates, short-circuiting, HTTP request and failure traces, custom condition evaluation and optional AI steps",
+          "mode": "stub-server"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/workflow_conditions.py",
+        "python/src/molecule_api/workflow_engine.py"
+      ]
     },
     "@molecule/api-ai-xai": {
       "group": "bonds",
