@@ -13,6 +13,7 @@ import (
 	"github.com/molecule-dev/molecule/go/core/importexport"
 	"github.com/molecule-dev/molecule/go/infrastructure/bond"
 	"github.com/molecule-dev/molecule/go/internal/dbtest"
+	"github.com/molecule-dev/molecule/go/internal/sheetfmt"
 )
 
 func TestSQLiteImportExport(t *testing.T) {
@@ -108,11 +109,11 @@ go-empty;;005`
 func TestCSVDoesNotEscapeGenuineNumbers(t *testing.T) {
 	rows := []database.Record{{"string": "-2.50", "number": -3, "literal": "+go-label"}}
 	columns := []string{"string", "number", "literal"}
-	csv, err := formatCSV(rows, columns, ',')
+	csv, err := sheetfmt.CSV(rows, columns, ',')
 	if err != nil || string(csv) != "string,number,literal\n-2.50,-3,'+go-label" {
 		t.Fatal("literal spreadsheet safety corrupted numeric values")
 	}
-	if excel := formatExcel(rows, columns); !strings.Contains(string(excel), `ss:Type="Number">-3</Data>`) {
+	if excel := sheetfmt.Excel(rows, columns, "Sheet1"); !strings.Contains(string(excel), `ss:Type="Number">-3</Data>`) {
 		t.Fatal("Excel lost the numeric field type")
 	}
 }

@@ -5552,7 +5552,8 @@
       "implementation": [
         "go/bonds/importexport/csv/provider.go",
         "go/bonds/importexport/csv/format.go",
-        "go/bonds/importexport/csv/export.go"
+        "go/bonds/importexport/csv/export.go",
+        "go/internal/sheetfmt/format.go"
       ]
     },
     "@molecule/api-instance-leadership": {
@@ -9324,9 +9325,22 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "local-live",
+          "path": "go/bonds/reporting/database/reporting_test.go",
+          "case": "TestSQLiteReporting"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/reporting/database/reporting_test.go",
+          "case": "TestPostgreSQLReporting"
+        }
+      ],
+      "implementation": [
+        "go/core/reporting/reporting.go"
+      ]
     },
     "@molecule/api-reporting-database": {
       "group": "bonds",
@@ -9336,9 +9350,31 @@
         "@molecule/api-database",
         "@molecule/api-reporting"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "local-live",
+          "path": "go/bonds/reporting/database/reporting_test.go",
+          "case": "TestSQLiteReporting"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/reporting/database/reporting_test.go",
+          "case": "TestPostgreSQLReporting"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/reporting/database/reporting_test.go",
+          "case": "TestReportingCron"
+        }
+      ],
+      "implementation": [
+        "go/bonds/reporting/database/provider.go",
+        "go/bonds/reporting/database/query.go",
+        "go/bonds/reporting/database/schedule.go",
+        "go/bonds/reporting/database/cron.go",
+        "go/internal/sheetfmt/format.go"
+      ]
     },
     "@molecule/api-reputation": {
       "group": "resources",

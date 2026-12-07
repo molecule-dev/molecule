@@ -94,6 +94,24 @@ func (p *Pool) TimeBucketExpression(column string, widthSeconds int) string {
 	return "strftime('%Y-%m-%dT%H:%M:%fZ', (" + epoch + " - ((" + epoch + " % " + width + " + " + width + ") % " + width + ")), 'unixepoch')"
 }
 
+func (*Pool) CalendarBucketExpression(column, interval string) (string, error) {
+	const suffix = ` || 'T00:00:00.000Z'`
+	switch interval {
+	case "hour":
+		return "strftime('%Y-%m-%dT%H:00:00.000Z', " + column + ")", nil
+	case "day":
+		return "date(" + column + ")" + suffix, nil
+	case "week":
+		return "date(" + column + ", '-6 days', 'weekday 1')" + suffix, nil
+	case "month":
+		return "date(" + column + ", 'start of month')" + suffix, nil
+	case "year":
+		return "date(" + column + ", 'start of year')" + suffix, nil
+	default:
+		return "", errors.New("database: unsupported calendar interval")
+	}
+}
+
 // Ping verifies database availability.
 func (p *Pool) Ping(ctx context.Context) error {
 	if transaction.PoolInContext(ctx, p) {

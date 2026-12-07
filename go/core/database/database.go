@@ -83,6 +83,12 @@ type TimeBucketSQL interface {
 	TimeBucketExpression(column string, widthSeconds int) string
 }
 
+// CalendarBucketSQL builds a UTC calendar bucket using a trusted SQL column.
+// Supported intervals are hour, day, week (Monday), month and year.
+type CalendarBucketSQL interface {
+	CalendarBucketExpression(column, interval string) (string, error)
+}
+
 // TimestampExpression preserves native timestamp comparisons when the SQL bond
 // does not require normalization.
 func TimestampExpression(bond any, column string) string {

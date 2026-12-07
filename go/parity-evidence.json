@@ -7977,7 +7977,8 @@
     "implementation": [
       "go/bonds/importexport/csv/provider.go",
       "go/bonds/importexport/csv/format.go",
-      "go/bonds/importexport/csv/export.go"
+      "go/bonds/importexport/csv/export.go",
+      "go/internal/sheetfmt/format.go"
     ],
     "checks": [
       {
@@ -8651,6 +8652,51 @@
         "mode": "stub-server",
         "path": "go/bonds/oauthclient/generic/generic_test.go",
         "case": "TestOAuthBasicClientAndSafeErrors"
+      }
+    ]
+  },
+  "@molecule/api-reporting": {
+    "status": "verified",
+    "implementation": [
+      "go/core/reporting/reporting.go"
+    ],
+    "checks": [
+      {
+        "mode": "local-live",
+        "path": "go/bonds/reporting/database/reporting_test.go",
+        "case": "TestSQLiteReporting"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/reporting/database/reporting_test.go",
+        "case": "TestPostgreSQLReporting"
+      }
+    ]
+  },
+  "@molecule/api-reporting-database": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/reporting/database/provider.go",
+      "go/bonds/reporting/database/query.go",
+      "go/bonds/reporting/database/schedule.go",
+      "go/bonds/reporting/database/cron.go",
+      "go/internal/sheetfmt/format.go"
+    ],
+    "checks": [
+      {
+        "mode": "local-live",
+        "path": "go/bonds/reporting/database/reporting_test.go",
+        "case": "TestSQLiteReporting"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/reporting/database/reporting_test.go",
+        "case": "TestPostgreSQLReporting"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/reporting/database/reporting_test.go",
+        "case": "TestReportingCron"
       }
     ]
   }

@@ -31,13 +31,23 @@ type Pool struct {
 }
 
 var (
-	_ database.Pool          = (*Pool)(nil)
-	_ database.Stores        = (*Pool)(nil)
-	_ database.TimeBucketSQL = (*Pool)(nil)
+	_ database.Pool              = (*Pool)(nil)
+	_ database.Stores            = (*Pool)(nil)
+	_ database.TimeBucketSQL     = (*Pool)(nil)
+	_ database.CalendarBucketSQL = (*Pool)(nil)
 )
 
 func (*Pool) TimeBucketExpression(column string, widthSeconds int) string {
 	return fmt.Sprintf("date_bin(INTERVAL '%d seconds', %s, TIMESTAMPTZ '1970-01-01 00:00:00+00')", widthSeconds, column)
+}
+
+func (*Pool) CalendarBucketExpression(column, interval string) (string, error) {
+	switch interval {
+	case "hour", "day", "week", "month", "year":
+		return "date_trunc('" + interval + "', CAST(" + column + " AS timestamptz), 'UTC')", nil
+	default:
+		return "", errors.New("database: unsupported calendar interval")
+	}
 }
 
 // Open opens and validates the PostgreSQL connection pool.

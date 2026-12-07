@@ -7,6 +7,7 @@ import (
 
 	"github.com/molecule-dev/molecule/go/core/database"
 	"github.com/molecule-dev/molecule/go/core/importexport"
+	"github.com/molecule-dev/molecule/go/internal/sheetfmt"
 )
 
 var operators = map[importexport.Operator]database.Operator{
@@ -63,7 +64,7 @@ func (p *Provider) ExportCSV(ctx context.Context, table string, query importexpo
 	if err != nil {
 		return nil, err
 	}
-	return formatCSV(rows, query.Columns, p.config.Delimiter)
+	return sheetfmt.CSV(rows, query.Columns, p.config.Delimiter)
 }
 
 func (p *Provider) ExportExcel(ctx context.Context, table string, query importexport.ExportQuery) ([]byte, error) {
@@ -71,5 +72,5 @@ func (p *Provider) ExportExcel(ctx context.Context, table string, query importex
 	if err != nil {
 		return nil, err
 	}
-	return formatExcel(rows, query.Columns), nil
+	return sheetfmt.Excel(rows, query.Columns, "Sheet1"), nil
 }
