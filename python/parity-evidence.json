@@ -551,6 +551,11 @@
         "path": "python/evidence/browser-e2e.json",
         "case": "Generated PostgreSQL browser project stores, retrieves, and deletes a test key in live Redis",
         "mode": "local-live"
+      },
+      {
+        "path": "python/evidence/local-redis-cache.json",
+        "case": "The pinned Node and Python cache providers read and invalidate each other's tagged entries on Redis 7.4.12",
+        "mode": "local-live"
       }
     ]
   },

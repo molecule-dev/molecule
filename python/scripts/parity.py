@@ -345,18 +345,26 @@ def validate_live_receipt(relative: str, mode: str) -> None:
         ):
             raise ValueError(f"Invalid Bergamot verification data: {relative}")
     elif receipt.get("service") == "redis":
-        if (
-            receipt.keys() != common | {"service", "serviceVersion"}
-            or not re.fullmatch(r"\d+\.\d+\.\d+", receipt["serviceVersion"])
-            or operations
-            != [
+        expected = {
+            "test_redis_environment_and_connections_share_namespaced_budget": [
                 "connection-url",
                 "connection-host-and-port",
                 "shared-namespace",
                 "admission-and-refusal",
                 "refund",
                 "reset",
-            ]
+            ],
+            "test_redis_tag_index_interoperates_with_pinned_node_provider": [
+                "node-reads-python-value",
+                "node-invalidates-python-tag",
+                "python-reads-node-value",
+                "python-invalidates-node-tag",
+            ],
+        }.get(case)
+        if (
+            receipt.keys() != common | {"service", "serviceVersion"}
+            or not re.fullmatch(r"\d+\.\d+\.\d+", receipt["serviceVersion"])
+            or operations != expected
         ):
             raise ValueError(f"Invalid Redis verification data: {relative}")
     elif receipt.get("vendor") == "github" and (
