@@ -33,6 +33,13 @@ type Provider struct {
 	close   sync.Once
 }
 
+type session struct {
+	ctx    context.Context
+	cancel context.CancelFunc
+	frames <-chan realtime.Frame
+	ready  func()
+}
+
 var _ realtime.Provider = (*Provider)(nil)
 var _ http.Handler = (*Provider)(nil)
 
@@ -62,21 +69,31 @@ func New(cfg Config) (*Provider, error) {
 	server := socket.NewServer(nil, options)
 	p := &Provider{Hub: hub, cfg: cfg, origins: origins, engine: server}
 	namespace := server.Of(cfg.Namespace, nil)
-	if cfg.Authenticate != nil {
-		namespace.Use(func(client *socket.Socket, next func(*socket.ExtendedError)) {
-			user, valid := cfg.Authenticate(client.Request().Request())
-			if !valid || user == "" {
+	namespace.Use(func(client *socket.Socket, next func(*socket.ExtendedError)) {
+		var user string
+		if cfg.Authenticate != nil {
+			account, valid := cfg.Authenticate(client.Request().Request())
+			if !valid || account == "" {
 				next(socket.NewExtendedError("Authentication required", nil))
 				return
 			}
-			client.SetData(user)
-			next(nil)
-		})
-	}
+			user = account
+		}
+		active, err := p.attach(client, user)
+		if err != nil {
+			next(socket.NewExtendedError("Connection unavailable", nil))
+			return
+		}
+		client.SetData(active)
+		next(nil)
+	})
 	_ = namespace.On("connection", func(args ...any) {
 		if len(args) > 0 {
 			if client, ok := args[0].(*socket.Socket); ok {
-				p.connect(client)
+				if active, ok := client.Data().(session); ok {
+					active.ready()
+					go p.forward(client, active)
+				}
 			}
 		}
 	})
@@ -110,12 +127,20 @@ func (p *Provider) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	if strings.EqualFold(r.Header.Get("Upgrade"), "websocket") && r.URL.Query().Get("transport") == "websocket" && r.URL.Query().Get("sid") == "" {
+		p.serveUpgrade(w, r)
+		return
+	}
 	p.handler.ServeHTTP(w, r)
 }
 
-func (p *Provider) connect(client *socket.Socket) {
+// Attach the application event handlers in namespace middleware. The library
+// sends CONNECT before invoking its connection event, so attaching there can
+// drop a client's first command immediately after the acknowledgement.
+func (p *Provider) attach(client *socket.Socket, user string) (session, error) {
 	id := string(client.Id())
-	user, _ := client.Data().(string)
+	gate, _ := client.Request().Request().Context().Value(admissionKey{}).(*admission)
+	ready := gate.beginNamespace()
 	auth := make(map[string]string)
 	if input, ok := client.Handshake().Auth.(map[string]any); ok {
 		for key, value := range input {
@@ -126,14 +151,26 @@ func (p *Provider) connect(client *socket.Socket) {
 	}
 	frames, err := p.ConnectWithID(id, user, auth, client.Request().Request().Header)
 	if err != nil {
-		client.Disconnect(true)
-		return
+		ready()
+		return session{}, err
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	_ = client.On("disconnect", func(...any) {
+	connection := client.Conn()
+	transportClosed := func(...any) {
+		ready()
 		cancel()
 		p.Disconnect(id, "connection closed")
+	}
+	_ = connection.Once("close", transportClosed)
+	_ = client.On("disconnect", func(...any) {
+		_ = connection.RemoveListener("close", transportClosed)
+		transportClosed()
 	})
+	if connection.ReadyState() != "open" {
+		_ = connection.RemoveListener("close", transportClosed)
+		transportClosed()
+		return session{}, realtime.ErrClosed
+	}
 	client.OnAny(func(args ...any) {
 		if len(args) == 0 {
 			return
@@ -152,25 +189,27 @@ func (p *Provider) connect(client *socket.Socket) {
 		}
 		_, _ = p.Dispatch(ctx, id, realtime.Frame{Event: name, Data: raw})
 	})
-	go func() {
-		defer cancel()
-		defer p.Disconnect(id, "connection closed")
-		for {
-			select {
-			case <-ctx.Done():
+	return session{ctx: ctx, cancel: cancel, frames: frames, ready: ready}, nil
+}
+
+func (p *Provider) forward(client *socket.Socket, active session) {
+	defer active.cancel()
+	defer p.Disconnect(string(client.Id()), "connection closed")
+	for {
+		select {
+		case <-active.ctx.Done():
+			return
+		case frame, open := <-active.frames:
+			if !open {
+				client.Disconnect(true)
 				return
-			case frame, open := <-frames:
-				if !open {
-					client.Disconnect(true)
-					return
-				}
-				var payload any
-				if err := json.Unmarshal(frame.Data, &payload); err == nil {
-					_ = client.Emit(frame.Event, payload)
-				}
+			}
+			var payload any
+			if err := json.Unmarshal(frame.Data, &payload); err == nil {
+				_ = client.Emit(frame.Event, payload)
 			}
 		}
-	}()
+	}
 }
 
 func (p *Provider) Close() error {

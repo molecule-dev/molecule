@@ -6898,12 +6898,18 @@
           "path": "go/bonds/realtime/conformance/realtime_test.go",
           "case": "TestSocketIOPolling",
           "receipt": "go/evidence/local-live-369b0b9d75.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/realtime/conformance/realtime_test.go",
+          "case": "TestSocketIOImmediateCommand"
         }
       ],
       "implementation": [
         "go/bonds/realtime/socketio/socketio.go",
         "go/internal/realtimehub/hub.go",
-        "go/internal/realtimehub/protocol.go"
+        "go/internal/realtimehub/protocol.go",
+        "go/bonds/realtime/socketio/handshake.go"
       ]
     },
     "@molecule/api-realtime-sse": {

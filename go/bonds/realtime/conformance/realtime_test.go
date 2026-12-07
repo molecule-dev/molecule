@@ -2,6 +2,7 @@ package conformance
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -56,6 +57,58 @@ func TestSocketIOProtocol(t *testing.T) {
 		t.Fatal(err)
 	}
 	exercise(t, provider, "/socket.io/", socketIOClient)
+}
+
+func TestSocketIOImmediateCommand(t *testing.T) {
+	provider, err := socketio.New(socketio.Config{Authenticate: authenticate})
+	if err != nil {
+		t.Fatal(err)
+	}
+	provider.OnJoinRequest(func(_ context.Context, req realtime.JoinRequest) (bool, error) {
+		return req.Room == "go-immediate", nil
+	})
+	entered, release := make(chan struct{}), make(chan struct{})
+	provider.OnConnection(func(string) {
+		close(entered)
+		<-release
+	})
+	server := httptest.NewServer(provider)
+	t.Cleanup(server.Close)
+	t.Cleanup(func() { _ = provider.Close() })
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	endpoint := "ws" + strings.TrimPrefix(server.URL, "http") + "/socket.io/?EIO=4&transport=websocket"
+	client, _, err := websocket.Dial(ctx, endpoint, &websocket.DialOptions{HTTPHeader: http.Header{
+		"Cookie": {"go-fixture-session=go-owner"},
+	}})
+	if err != nil {
+		t.Fatal("could not connect to Engine.IO")
+	}
+	defer client.CloseNow()
+	if _, packet, err := client.Read(ctx); err != nil || !bytes.HasPrefix(packet, []byte("0{")) {
+		t.Fatal("Engine.IO open acknowledgement was missing")
+	}
+	if err := client.Write(ctx, websocket.MessageText, []byte("40")); err != nil {
+		t.Fatal("could not request the Socket.IO namespace")
+	}
+	select {
+	case <-entered:
+	case <-ctx.Done():
+		close(release)
+		t.Fatal("connection never reached the application")
+	}
+	// A connection callback can take longer than a local client needs to send a
+	// command. Release it independently so the acknowledgement may wait safely.
+	time.AfterFunc(50*time.Millisecond, func() { close(release) })
+	if _, packet, err := client.Read(ctx); err != nil || !bytes.HasPrefix(packet, []byte("40")) {
+		t.Fatal("Socket.IO namespace acknowledgement was missing")
+	}
+	if err := client.Write(ctx, websocket.MessageText, []byte(`42["molecule:join",{"room":"go-immediate"}]`)); err != nil {
+		t.Fatal("first Socket.IO room command could not be sent")
+	}
+	if _, packet, err := client.Read(ctx); err != nil || !bytes.HasPrefix(packet, []byte(`42["molecule:joined",`)) {
+		t.Fatal("a command sent immediately after namespace acknowledgement was lost")
+	}
 }
 
 func TestSocketIOPolling(t *testing.T) {
