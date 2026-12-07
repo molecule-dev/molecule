@@ -45,7 +45,7 @@ const NO_THINKING = { enable_thinking: false }
 beforeAll(() => {
   if (!process.env[KEY_VAR]) {
     throw new Error(
-      `Live integration tests call the real Alibaba DashScope API and require ${KEY_VAR} to be set in the environment. Set it (e.g. via the key runner) and re-run: npm run test:live`,
+      `Live integration tests call the real Alibaba DashScope API and require ${KEY_VAR} to be set in the environment. Set it in this shell's environment and re-run: npm run test:live`,
     )
   }
 })
