@@ -15,6 +15,7 @@ from molecule_api.ai_embeddings import (
     EmbedMediaSource,
     EmbedParams,
 )
+from molecule_api.bonds.embedding_prefixes import apply_task_prefix, is_embedding_task
 from molecule_api.bonds.embedding_wire import (
     TextEmbeddings,
     empty_result,
@@ -29,16 +30,14 @@ from molecule_api.secrets import SecretDefinition
 
 DEFAULT_BASE_URL = "https://generativelanguage.googleapis.com/v1beta"
 DEFAULT_MODEL = "gemini-embedding-2"
-_TASKS: dict[EmbeddingTask, str] = {
-    "search": "search result",
-    "question-answering": "question answering",
-    "fact-checking": "fact checking",
-    "code-retrieval": "code retrieval",
-    "classification": "classification",
-    "clustering": "clustering",
-    "similarity": "sentence similarity",
-}
-_SYMMETRIC = frozenset({"classification", "clustering", "similarity"})
+__all__ = [
+    "DEFAULT_BASE_URL",
+    "DEFAULT_MODEL",
+    "GeminiEmbeddings",
+    "GeminiEmbeddingsError",
+    "apply_task_prefix",
+    "is_embedding_task",
+]
 _MEDIA_MARKERS = re.compile(r"\s*<\|(image|audio|video)\|>")
 _RETRIES = frozenset({429, 500, 503})
 _CODES = frozenset(
@@ -67,20 +66,6 @@ class GeminiEmbeddingsError(Exception):
     def __init__(self, message: str, status: int, code: str | None = None) -> None:
         super().__init__(f"Gemini embeddings (HTTP {status}): {message}")
         self.status, self.code = status, code
-
-
-def apply_task_prefix(
-    text: str, task: EmbeddingTask, input_type: EmbeddingInputType
-) -> str:
-    if text.startswith(("task: ", "title: ")):
-        return text
-    if input_type == "query" or task in _SYMMETRIC:
-        return f"task: {_TASKS[task]} | query: {text}"
-    return f"title: none | text: {text}"
-
-
-def is_embedding_task(value: str) -> bool:
-    return value in _TASKS
 
 
 def _media_part(source: EmbedMediaSource, kind: str) -> dict[str, object]:

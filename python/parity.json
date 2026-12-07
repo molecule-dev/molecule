@@ -671,7 +671,24 @@
       "dependencies": [
         "@molecule/api-ai-embeddings"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_local_embeddings.py",
+          "case": "configured model precision and trained output dimensions, normalization after Matryoshka truncation, and text capability validation",
+          "mode": "contract"
+        },
+        {
+          "path": "python/tests/test_local_embeddings.py",
+          "case": "live EmbeddingGemma 2 quantized CPU text embedding without network calls, query and document task prompts, ranking and text content at 128 and 768 dimensions",
+          "mode": "local-live"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/embeddinggemma.py",
+        "python/src/molecule_api/bonds/embedding_worker.py",
+        "python/src/molecule_api/bonds/embedding_prefixes.py"
+      ]
     },
     "@molecule/api-ai-embeddings-gemini": {
       "group": "bonds",
@@ -706,7 +723,23 @@
       "dependencies": [
         "@molecule/api-ai-embeddings"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_local_embeddings.py",
+          "case": "isolated batched worker startup, deadlines that include queue time, failure recovery, cancellation, shutdown and offline file diagnostics",
+          "mode": "contract"
+        },
+        {
+          "path": "python/tests/test_local_embeddings.py",
+          "case": "actual BGE small CPU inference from bundled ONNX weights, normalized CLS and unnormalized mean pooling, similarity, input order and zero token usage",
+          "mode": "local-live"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/local_embeddings.py",
+        "python/src/molecule_api/bonds/embedding_worker.py"
+      ]
     },
     "@molecule/api-ai-embeddings-molecule": {
       "group": "bonds",
