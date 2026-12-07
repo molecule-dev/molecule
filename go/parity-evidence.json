@@ -234,6 +234,12 @@
         "mode": "contract",
         "path": "go/ai/documentextraction/extraction_test.go",
         "case": "TestDocumentExtractionPreservesTypesAndFlagsUnknownValues"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/ai/documentextraction/extraction_test.go",
+        "case": "TestOpenAIDocumentExtractionLive",
+        "receipt": "go/evidence/vendor-live-openai-extraction-b9b072a5f9.json"
       }
     ]
   },
@@ -4650,6 +4656,20 @@
         "path": "go/app/reactions_test.go",
         "case": "TestPostgreSQLReactionsHTTP",
         "receipt": "go/evidence/local-live-369b0b9d75.json"
+      }
+    ]
+  },
+  "@molecule/api-resource-review": {
+    "status": "partial",
+    "implementation": [
+      "go/resources/review/review.go",
+      "go/app/reviews.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/app/reviews_test.go",
+        "case": "TestSQLiteReviewsHTTP"
       }
     ]
   },

@@ -62,6 +62,7 @@ import (
 	"github.com/molecule-dev/molecule/go/resources/project"
 	"github.com/molecule-dev/molecule/go/resources/reaction"
 	"github.com/molecule-dev/molecule/go/resources/reputation"
+	"github.com/molecule-dev/molecule/go/resources/review"
 	"github.com/molecule-dev/molecule/go/resources/statuspage"
 	"github.com/molecule-dev/molecule/go/resources/streak"
 	"github.com/molecule-dev/molecule/go/resources/subscriber"
@@ -101,6 +102,7 @@ const (
 	ResourceProject                 Resource = "@molecule/api-resource-project"
 	ResourceReaction                Resource = "@molecule/api-resource-reaction"
 	ResourceReputation              Resource = "@molecule/api-reputation"
+	ResourceReview                  Resource = "@molecule/api-resource-review"
 	ResourceStatusPage              Resource = "@molecule/api-resource-status-page"
 	ResourceStreak                  Resource = "@molecule/api-streak"
 	ResourceSubscriber              Resource = "@molecule/api-resource-subscriber"
@@ -294,6 +296,9 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 	}
 	if (resources[ResourceReaction] || resources[ResourceComment]) && !supportsTransactions {
 		return nil, fmt.Errorf("app: comments and reactions require a transactional database data store")
+	}
+	if resources[ResourceReview] && !supportsTransactions {
+		return nil, fmt.Errorf("app: reviews require a transactional database data store")
 	}
 	if resources[ResourceArticle] && !supportsTransactions {
 		return nil, fmt.Errorf("app: articles require a transactional database data store")
@@ -564,13 +569,16 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 			return nil, err
 		}
 	}
-	if resources[ResourceReaction] || resources[ResourceComment] {
+	if resources[ResourceReaction] || resources[ResourceComment] || resources[ResourceReview] {
 		access := parentAccess(cfg.ResourceAccess, resources)
 		if resources[ResourceReaction] {
 			h.reactions = reaction.New(transactionalStore, access, clock)
 		}
 		if resources[ResourceComment] {
 			h.comments = comment.New(transactionalStore, access, true, clock)
+		}
+		if resources[ResourceReview] {
+			h.reviews = review.New(transactionalStore, access, clock)
 		}
 	}
 	if resources[ResourceTag] {
@@ -706,7 +714,7 @@ func selectResources(requested []Resource) (map[Resource]bool, error) {
 		case ResourceUser, ResourceDevice, ResourceDeviceAuthToken, ResourceAPIKey, ResourceBookmark, ResourceAddress,
 			ResourceFollow, ResourceFeatureFlag, ResourceNotification, ResourceNotificationPreferences, ResourceTag,
 			ResourceVersionHistory, ResourceTrash, ResourceProject, ResourceTask, ResourceSubscriber, ResourceStatusPage,
-			ResourceProduct, ResourceCart, ResourceInventory, ResourceOrder, ResourcePayment, ResourcePaymentMethod, ResourceReaction, ResourceComment, ResourceThread, ResourceForumThread, ResourceMessage, ResourceArticle, ResourceActivityFeed, ResourceReputation, ResourceWikiPage, ResourceStreak:
+			ResourceProduct, ResourceCart, ResourceInventory, ResourceOrder, ResourcePayment, ResourcePaymentMethod, ResourceReaction, ResourceComment, ResourceThread, ResourceForumThread, ResourceMessage, ResourceArticle, ResourceActivityFeed, ResourceReputation, ResourceWikiPage, ResourceStreak, ResourceReview:
 			selected[resource] = true
 		default:
 			return nil, fmt.Errorf("app: unknown resource %q", resource)
@@ -717,7 +725,7 @@ func selectResources(requested []Resource) (map[Resource]bool, error) {
 		selected[ResourceNotification] || selected[ResourceNotificationPreferences] || selected[ResourceTag] ||
 		selected[ResourceVersionHistory] || selected[ResourceTrash] || selected[ResourceProject] || selected[ResourceTask] ||
 		selected[ResourceSubscriber] || selected[ResourceStatusPage] || selected[ResourceProduct] || selected[ResourceCart] ||
-		selected[ResourceInventory] || selected[ResourceOrder] || selected[ResourcePayment] || selected[ResourcePaymentMethod] || selected[ResourceReaction] || selected[ResourceComment] || selected[ResourceThread] || selected[ResourceForumThread] || selected[ResourceMessage]) ||
+		selected[ResourceInventory] || selected[ResourceOrder] || selected[ResourcePayment] || selected[ResourcePaymentMethod] || selected[ResourceReaction] || selected[ResourceComment] || selected[ResourceThread] || selected[ResourceForumThread] || selected[ResourceMessage] || selected[ResourceReview]) ||
 		selected[ResourceDeviceAuthToken] && !selected[ResourceDevice] {
 		return nil, fmt.Errorf("app: selected resources require user and device dependencies")
 	}
@@ -742,6 +750,7 @@ type handlers struct {
 	projects                *project.Service
 	reactions               *reaction.Service
 	reputation              *reputation.Service
+	reviews                 *review.Service
 	streaks                 *streak.Service
 	streakRules             streak.ConfigResolver
 	wikiPages               *wikipage.Service
@@ -832,6 +841,9 @@ func (h handlers) mount(r chi.Router, resources map[Resource]bool) {
 	}
 	if resources[ResourceReputation] {
 		h.mountReputation(r)
+	}
+	if resources[ResourceReview] {
+		h.mountReviews(r)
 	}
 	if resources[ResourceStreak] {
 		h.mountStreaks(r)

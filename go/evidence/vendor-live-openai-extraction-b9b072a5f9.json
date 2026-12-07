@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "b9b072a5f9f0c5c8083cd768ff90ce559e7dca31",
+  "mode": "vendor-live",
+  "recordedAt": "2026-12-07T16:55:22Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/ai/documentextraction/extraction_test.go",
+      "case": "TestOpenAIDocumentExtractionLive",
+      "status": "passed"
+    }
+  ]
+}

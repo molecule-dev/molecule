@@ -669,6 +669,12 @@
           "mode": "contract",
           "path": "go/ai/documentextraction/extraction_test.go",
           "case": "TestDocumentExtractionPreservesTypesAndFlagsUnknownValues"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/ai/documentextraction/extraction_test.go",
+          "case": "TestOpenAIDocumentExtractionLive",
+          "receipt": "go/evidence/vendor-live-openai-extraction-b9b072a5f9.json"
         }
       ],
       "implementation": [
@@ -8727,9 +8733,18 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/app/reviews_test.go",
+          "case": "TestSQLiteReviewsHTTP"
+        }
+      ],
+      "implementation": [
+        "go/resources/review/review.go",
+        "go/app/reviews.go"
+      ]
     },
     "@molecule/api-resource-room-type": {
       "group": "resources",
