@@ -276,11 +276,17 @@ def validate_live_receipt(relative: str, mode: str) -> None:
     elif receipt.get("service") == "docker-compose":
         if (
             receipt.keys()
-            != common | {"service", "composeVersion", "webFixtureImage", "databaseImage"}
+            != common
+            | {"service", "composeVersion", "webFixtureImage", "databaseImage"}
             or not re.fullmatch(r"2\.[0-9]+\.[0-9]+", receipt["composeVersion"])
-            or not re.fullmatch(r"busybox@sha256:[0-9a-f]{64}", receipt["webFixtureImage"])
-            or not re.fullmatch(r"postgres@sha256:[0-9a-f]{64}", receipt["databaseImage"])
-            or operations != [
+            or not re.fullmatch(
+                r"busybox@sha256:[0-9a-f]{64}", receipt["webFixtureImage"]
+            )
+            or not re.fullmatch(
+                r"postgres@sha256:[0-9a-f]{64}", receipt["databaseImage"]
+            )
+            or operations
+            != [
                 "native-config-validation",
                 "start-fixture-web-and-postgresql",
                 "postgresql-query",
@@ -290,15 +296,29 @@ def validate_live_receipt(relative: str, mode: str) -> None:
             ]
         ):
             raise ValueError(f"Invalid Docker Compose verification data: {relative}")
-    elif receipt.get("vendor") == "github":
-        if receipt.keys() - common - {"vendor"} or any(
+    elif receipt.get("service") == "bergamot":
+        if (
+            receipt.keys()
+            != common
+            | {"service", "runtimePackage", "runtimeVersion", "source", "target"}
+            or receipt["runtimePackage"] != "@molecule/api-ai-translation-bergamot"
+            or receipt["runtimeVersion"] != "1.1.3"
+            or (receipt["source"], receipt["target"]) != ("en", "de")
+            or operations
+            != ["model-registry", "cpu-translation", "protected-literal", "usage"]
+        ):
+            raise ValueError(f"Invalid Bergamot verification data: {relative}")
+    elif receipt.get("vendor") == "github" and (
+        receipt.keys() - common - {"vendor"}
+        or any(
             not isinstance(item, dict)
             or set(item) != {"operation", "repository"}
             or item["operation"] != "authenticated-repository-lookup"
             or item["repository"] not in {"molecule-dev/molecule", "molecule-dev/mlcl"}
             for item in operations
-        ):
-            raise ValueError(f"Invalid GitHub verification data: {relative}")
+        )
+    ):
+        raise ValueError(f"Invalid GitHub verification data: {relative}")
 
 
 def scorecard(packages: dict) -> str:

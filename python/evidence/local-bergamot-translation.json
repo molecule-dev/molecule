@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "backendRevision": "d065bb22444d559e031af20c1a3e4597525184ef",
+  "test": "python/tests/test_bergamot_translation.py::test_live_bergamot_cpu_translation_preserves_protected_literal",
+  "result": "passed",
+  "service": "bergamot",
+  "runtimePackage": "@molecule/api-ai-translation-bergamot",
+  "runtimeVersion": "1.1.3",
+  "source": "en",
+  "target": "de",
+  "operations": ["model-registry", "cpu-translation", "protected-literal", "usage"]
+}

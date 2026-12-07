@@ -174,7 +174,32 @@ async def test_live_docker_compose_lifecycle(tmp_path):
                 (row["Service"], row["State"], row["Health"], row["ExitCode"])
                 for row in rows
             ]
-            pytest.fail(f"Fixture services failed to start: {status}")
+            diagnostic = await run_command(
+                [*prefix, "logs", "--tail", "30", "--no-color", "db"],
+                cwd=cwd,
+                timeout=20,
+            )
+            categories = [
+                message
+                for message in (
+                    "No space left on device",
+                    "Permission denied",
+                    "Operation not permitted",
+                    "database files are incompatible",
+                    "could not bind",
+                    "directory exists but is not empty",
+                    "address already in use",
+                    "port is already allocated",
+                    "resource temporarily unavailable",
+                    "could not create",
+                    "could not write",
+                    "error response from daemon",
+                )
+                if message.lower() in (diagnostic.stdout + result.stderr).lower()
+            ]
+            pytest.fail(
+                f"Fixture services failed to start: {status}, database error categories: {categories}"
+            )
         query = await run_command(
             [
                 *prefix,

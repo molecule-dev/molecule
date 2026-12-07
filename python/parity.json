@@ -104,7 +104,17 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_ai_agents.py",
+          "case": "agent runtime protocol, independent app registries, separate task and environment values, and typed artifact dispatch",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/agent_run.py"
+      ]
     },
     "@molecule/api-agent-runtime-claude-code": {
       "group": "bonds",
@@ -422,7 +432,17 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_ai_agents.py",
+          "case": "named provider selection, application scoping, automatic default with one provider, ambiguity, and explicit default precedence",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/ai_agents.py"
+      ]
     },
     "@molecule/api-ai-agents-llm": {
       "group": "bonds",
@@ -433,7 +453,17 @@
         "@molecule/api-ai-agents",
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_ai_agents.py",
+          "case": "named model, explicitly supplied tool callbacks, reasoning replay, per-tool result bounds, partial token metering, cancellation, and a final tool-free synthesis turn",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/llm_agents.py"
+      ]
     },
     "@molecule/api-ai-alibaba": {
       "group": "bonds",
@@ -1642,7 +1672,23 @@
       "dependencies": [
         "@molecule/api-ai-translation"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_bergamot_translation.py",
+          "case": "native CPU English-to-German translation through the pinned Firefox Translations WASM runtime, protected placeholders, UTF-16 usage and process cleanup",
+          "mode": "local-live"
+        },
+        {
+          "path": "python/evidence/local-bergamot-translation.json",
+          "case": "English-to-German CPU translation with the real Firefox model, protected literal and usage metering",
+          "mode": "local-live"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/bergamot_translation.py",
+        "python/src/molecule_api/bonds/bergamot_worker.mjs"
+      ]
     },
     "@molecule/api-ai-translation-deepl": {
       "group": "bonds",
@@ -2793,7 +2839,17 @@
         "@molecule/api-code-sandbox",
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_e2b_sandbox.py",
+          "case": "pinned E2B SDK against a loopback receiver for authenticated create and destroy, memory-preserving timeout defaults, egress and mount wire fields, pipelined command exit, binary files, and scoped listing",
+          "mode": "stub-server"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/e2b_sandbox.py"
+      ]
     },
     "@molecule/api-code-sandbox-flyio": {
       "group": "bonds",
@@ -2816,7 +2872,17 @@
         "@molecule/api-code-sandbox",
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_sprites_sandbox.py",
+          "case": "local Sprites HTTP and native WebSocket protocol fixture for create and adopt, prefix-scoped listing, network policy, binary files, command output frames and lifecycle",
+          "mode": "stub-server"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/sprites_sandbox.py"
+      ]
     },
     "@molecule/api-compliance": {
       "group": "core",
@@ -4633,7 +4699,17 @@
       "source": "packages/api/utilities/git-workspace",
       "version": "1.0.4",
       "dependencies": [],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_git_workspace.py",
+          "case": "native Git discovery, checkpoint, ref and detached HEAD bundling, independent restoration, corrupt bundle refusal, offsite remote tip check, and unarchived-file detection",
+          "mode": "local-live"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/git_workspace.py"
+      ]
     },
     "@molecule/api-hotels": {
       "group": "core",

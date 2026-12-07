@@ -18,6 +18,8 @@ dependencies = [
 paracrine = "molecule_api.bonds.paracrine_cli:main"
 
 [project.optional-dependencies]
+code-sandbox-e2b = ["e2b==2.67.1"]
+code-sandbox-flyio-sprites = ["websockets==16.0"]
 postgresql = ["asyncpg==0.32.0"]
 redis = ["redis==8.2.0"]
 redis-queue = ["bullmq==3.5.0", "redis==8.2.0"]

@@ -263,6 +263,7 @@ def create_app(
         if isinstance(rag, RagBondsAware):
             rag.set_default_rag_bonds(bonds)
     for category in (
+        "ai-agents",
         "ai-classification",
         "ai-decisions",
         "ai-speech",
