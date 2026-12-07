@@ -37,6 +37,7 @@ const CLASSES = [
   'tabular-nums',
   'ease-in-out',
   'z-10',
+  'slide-in-from-bottom-full',
 ]
 const tailwind = {
   isClass: (token: string) => CLASSES.includes(token),
@@ -120,8 +121,9 @@ ruleTester.run('no-raw-class-names (tailwind)', noRawClassNames, {
       options: tailwindMode,
     },
     {
-      name: 'keys built from a position in a list and from its length',
-      code: 'const key = `line-${index}`; const id = `line-${items.length}`',
+      name: 'keys built from a position in a list and from its length, and a label built from a loop counter',
+      // `slide-` starts a class the real build enumerates (`slide-in-from-bottom-full`).
+      code: 'const key = `line-${index}`; const id = `line-${items.length}`; const label = `slide-${i}`',
       options: tailwindMode,
     },
     {

@@ -452,10 +452,11 @@ const selectorTokens = (selector) => {
 /**
  * The interpolated value must plausibly be a class parameter (a size, a scale step), not an id and
  * not a position or a length in a list: `` `line-${index}` `` and `` `block-${items.length}` `` are
- * keys.
+ * keys, and `` `slide-${i}` `` is a label (Tailwind enumerates `slide-in-from-*`, so `slide-` starts
+ * a real class).
  */
 const PARAM_OK =
-  /^(i|j|k|n|x|y|w|h|p|m|v|val|value|step|level|size|sizes|scale|cols?|columns?|rows?|span|weight|tone|color|colour|variant|dir|direction|side|axis|align|justify|gap|pad|padding|margin|width|height|opacity|z|order|offset|count|pct|percent|amount|num|number|tier|rank|degree|deg|factor|ratio|total|depth|indent|col|row|shade|tint|strength|radius|duration|delay|easing|elevation)$/
+  /^(n|x|y|w|h|p|m|v|val|value|step|level|size|sizes|scale|cols?|columns?|rows?|span|weight|tone|color|colour|variant|dir|direction|side|axis|align|justify|gap|pad|padding|margin|width|height|opacity|z|order|offset|count|pct|percent|amount|num|number|tier|rank|degree|deg|factor|ratio|total|depth|indent|col|row|shade|tint|strength|radius|duration|delay|easing|elevation)$/
 const PARAM_SUFFIX =
   /(size|scale|step|level|weight|width|height|opacity|column|colspan|indent|depth|shade|radius|columns)$/i
 const PARAM_BAD =
