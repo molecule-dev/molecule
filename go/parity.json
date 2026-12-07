@@ -9542,9 +9542,16 @@
       "status": "partial",
       "evidence": [
         {
-          "mode": "contract",
+          "mode": "local-live",
           "path": "go/app/readings_test.go",
-          "case": "TestSQLiteReadingsHTTP"
+          "case": "TestSQLiteReadingsHTTP",
+          "receipt": "go/evidence/local-live-readings-4876a36568.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/readings_test.go",
+          "case": "TestPostgreSQLReadingsHTTP",
+          "receipt": "go/evidence/local-live-readings-4876a36568.json"
         }
       ],
       "implementation": [
