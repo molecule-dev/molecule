@@ -2,16 +2,22 @@
 
 import os
 import re
+from collections.abc import Callable
 from dataclasses import dataclass
 from re import Pattern
+from typing import cast
 from urllib.parse import urlsplit
 
-from starlette.datastructures import Headers
+from starlette.datastructures import Headers, MutableHeaders
 from starlette.middleware.cors import CORSMiddleware
 from starlette.responses import Response
-from starlette.types import ASGIApp
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
+
+from molecule_api.bond import BondRegistry
 
 type Origin = str | Pattern[str]
+type CorsMiddleware = Callable[[ASGIApp], ASGIApp]
+_FACTORY = "cors:factory"
 
 
 @dataclass(frozen=True)
@@ -23,6 +29,48 @@ class CorsOptions:
     credentials: bool = True
     max_age: int = 600
     preflight_status: int = 204
+    preflight_continue: bool = False
+    allow_origin: Callable[[str], bool] | None = None
+
+
+type CorsFactory = Callable[[CorsOptions], CorsMiddleware]
+
+
+def create_cors(options: CorsOptions) -> CorsMiddleware:
+    return lambda app: MoleculeCORSMiddleware(app, options=options)
+
+
+class Cors:
+    def __init__(self, bonds: BondRegistry) -> None:
+        self._bonds = bonds
+
+    def set_cors(self, middleware: CorsOptions | CorsMiddleware) -> None:
+        self._bonds.bond("cors", middleware)
+
+    def get_cors(self) -> CorsMiddleware:
+        selected = self._bonds.require("cors")
+        if isinstance(selected, CorsOptions):
+            return create_cors(selected)
+        if not callable(selected):
+            raise TypeError("The cors bond must provide options or ASGI middleware")
+        return cast(CorsMiddleware, selected)
+
+    def has_cors(self) -> bool:
+        return self._bonds.is_bonded("cors")
+
+    def set_cors_factory(self, factory: CorsFactory) -> None:
+        self._bonds.bond(_FACTORY, factory)
+
+    def get_cors_factory(self) -> CorsFactory | None:
+        factory = self._bonds.get(_FACTORY)
+        if factory is not None and not callable(factory):
+            raise TypeError("The CORS factory must be callable")
+        return cast(CorsFactory, factory) if factory is not None else None
+
+    def create_cors_middleware(self, options: CorsOptions) -> CorsMiddleware:
+        if (factory := self.get_cors_factory()) is None:
+            raise LookupError("No CORS middleware factory has been bonded")
+        return factory(options)
 
 
 def parse_origins(raw: str) -> tuple[str, ...]:
@@ -71,6 +119,8 @@ class MoleculeCORSMiddleware(CORSMiddleware):
             origin for origin in options.origins if isinstance(origin, Pattern)
         )
         self._preflight_status = options.preflight_status
+        self._preflight_continue = options.preflight_continue
+        self._allow_origin = options.allow_origin
         super().__init__(
             app,
             allow_origins=[
@@ -84,9 +134,36 @@ class MoleculeCORSMiddleware(CORSMiddleware):
         )
 
     def is_allowed_origin(self, origin: str) -> bool:
-        return super().is_allowed_origin(origin) or any(
-            pattern.search(origin) is not None for pattern in self._patterns
+        return (
+            super().is_allowed_origin(origin)
+            or any(pattern.search(origin) is not None for pattern in self._patterns)
+            or (self._allow_origin is not None and self._allow_origin(origin))
         )
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if (
+            self._preflight_continue
+            and scope["type"] == "http"
+            and scope["method"] == "OPTIONS"
+        ):
+            request = Headers(scope=scope)
+            if "origin" in request and "access-control-request-method" in request:
+                preflight = super().preflight_response(request)
+                if preflight.status_code == 200:
+
+                    async def send_preflight(message: Message) -> None:
+                        if message["type"] == "http.response.start":
+                            headers = MutableHeaders(scope=message)
+                            for key, value in preflight.headers.items():
+                                if key == "vary":
+                                    headers.add_vary_header(value)
+                                elif key.startswith("access-control-"):
+                                    headers[key] = value
+                        await send(message)
+
+                    await self.app(scope, receive, send_preflight)
+                    return
+        await super().__call__(scope, receive, send)
 
     def preflight_response(self, request_headers: Headers) -> Response:
         preflight = super().preflight_response(request_headers)

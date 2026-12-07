@@ -28,7 +28,7 @@ from molecule_api.bonds.database_feature_flags import DatabaseFeatureFlags
 from molecule_api.bonds.database_notifications import DatabaseNotificationCenter
 from molecule_api.bonds.workflow_database import DatabaseWorkflow
 from molecule_api.cookie_parser import CookieParsers
-from molecule_api.cors import CorsOptions, MoleculeCORSMiddleware
+from molecule_api.cors import Cors, CorsOptions, create_cors
 from molecule_api.database import Database, DataStore
 from molecule_api.emails import EmailTransport
 from molecule_api.emails_inbound import InboundEmailBondsAware
@@ -534,13 +534,11 @@ def create_app(
     if body_parser.has_provider():
         body_parser.get_provider()
         app.add_middleware(body_parser.wrap)
-    cors = bonds.get("cors")
-    if cors is None and auth.trusted_origins:
-        cors = CorsOptions(origins=auth.trusted_origins, methods=("*",))
-    if cors is not None:
-        if not isinstance(cors, CorsOptions):
-            raise TypeError("The cors bond must provide CorsOptions")
-        app.add_middleware(MoleculeCORSMiddleware, options=cors)
+    cors = Cors(bonds)
+    if cors.has_cors():
+        app.add_middleware(cors.get_cors())
+    elif auth.trusted_origins:
+        app.add_middleware(create_cors(CorsOptions(origins=auth.trusted_origins, methods=("*",))))
     cookie_parsers = CookieParsers(bonds)
     if cookie_parsers.has_cookie_parser():
         cookie_parsers.get_cookie_parser()

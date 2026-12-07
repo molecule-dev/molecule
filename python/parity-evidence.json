@@ -1913,14 +1913,14 @@
     ]
   },
   "@molecule/api-utilities-validation": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "python/src/molecule_api/validation.py"
     ],
     "checks": [
       {
         "path": "python/tests/test_validation.py",
-        "case": "strict and basic email checks, UUID validation, schema parsing, and field-path diagnostics with Pydantic",
+        "case": "exact email and UUID results against the original TypeScript exports, native schema validation and coercion, discriminated safe parse, and field-path errors",
         "mode": "contract"
       }
     ]
@@ -1940,7 +1940,7 @@
     ]
   },
   "@molecule/api-middleware-cors": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "python/src/molecule_api/cors.py",
       "python/src/molecule_api/project.py",
@@ -1949,7 +1949,7 @@
     "checks": [
       {
         "path": "python/tests/test_cors.py",
-        "case": "ASGI configuration, origin matching, credential headers, method filtering and preflight status",
+        "case": "independent default ASGI middleware and configurable CORS factories, origin predicates, credential headers, per-route preflight continuation and refusal",
         "mode": "contract"
       }
     ]
@@ -3945,11 +3945,13 @@
   },
   "@molecule/api-middleware-validation": {
     "status": "partial",
-    "implementation": ["python/src/molecule_api/request_validation.py"],
+    "implementation": [
+      "python/src/molecule_api/request_validation.py"
+    ],
     "checks": [
       {
         "path": "python/tests/test_request_validation.py",
-        "case": "body, path and query coercion, validation response overrides, form integration and pagination envelopes",
+        "case": "first failing request part, UUID case and version checks, ECMAScript page coercion, duplicate query protection, localized structured errors, body and path wrappers, and pagination",
         "mode": "contract"
       }
     ]

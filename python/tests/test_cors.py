@@ -1,9 +1,11 @@
 """Verify browser and mobile CORS behavior at the ASGI boundary."""
 
+import pytest
+from fastapi import FastAPI, Response
 from fastapi.testclient import TestClient
-
+from molecule_api.bond import BondRegistry
 from molecule_api.bonds.sqlite import SQLitePool
-from molecule_api.cors import CorsOptions, parse_origins
+from molecule_api.cors import Cors, CorsOptions, create_cors, parse_origins
 from molecule_api.project import from_environment
 
 
@@ -74,6 +76,51 @@ def test_cors_override_and_origin_normalization(monkeypatch):
         assert client.options("/health", headers=headers).status_code == 200
         headers["Access-Control-Request-Method"] = "POST"
         assert client.options("/health", headers=headers).status_code == 400
+
+
+def test_independent_cors_factory_and_continuing_preflight():
+    bonds = BondRegistry()
+    cors = Cors(bonds)
+    assert not cors.has_cors()
+    assert cors.get_cors_factory() is None
+    with pytest.raises(LookupError):
+        cors.get_cors()
+    with pytest.raises(LookupError, match="No CORS middleware factory"):
+        cors.create_cors_middleware(CorsOptions())
+    cors.set_cors_factory(create_cors)
+    assert cors.get_cors_factory() is create_cors
+    middleware = cors.create_cors_middleware(
+        CorsOptions(
+            allow_origin=lambda origin: origin == "https://client.example.test",
+            methods=("GET",),
+            preflight_continue=True,
+        )
+    )
+    cors.set_cors(middleware)
+    assert cors.has_cors() and cors.get_cors() is middleware
+    app = FastAPI()
+    app.add_middleware(cors.get_cors())
+
+    @app.options("/route")
+    def route():
+        return Response("Continued", status_code=202, headers={"Vary": "Accept"})
+
+    with TestClient(app) as client:
+        headers = {
+            "Origin": "https://client.example.test",
+            "Access-Control-Request-Method": "GET",
+        }
+        response = client.options("/route", headers=headers)
+        assert response.status_code == 202 and response.text == "Continued"
+        assert response.headers["Access-Control-Allow-Origin"] == headers["Origin"]
+        assert {"Accept", "Origin"} <= set(response.headers["Vary"].split(", "))
+        blocked = client.options(
+            "/route", headers={**headers, "Origin": "https://wrong.example.test"}
+        )
+        assert (
+            blocked.status_code == 400
+            and "Access-Control-Allow-Origin" not in blocked.headers
+        )
         headers.update(
             {"Access-Control-Request-Method": "GET", "Origin": "http://127.0.0.1:5173"}
         )

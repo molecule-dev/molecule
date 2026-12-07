@@ -6,10 +6,14 @@ from typing import Literal
 
 from pydantic import TypeAdapter, ValidationError
 
-_EMAIL = re.compile(r"[^\s@]+@[^\s@]+\.[^\s@]+")
+_JS_SPACE = (
+    "\u0009-\u000d\u0020\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff"
+)
+_EMAIL = re.compile(rf"[^{_JS_SPACE}@]+@[^{_JS_SPACE}@]+\.[^{_JS_SPACE}@]+")
+_LOCAL_CHAR = rf'[^<>()\[\]\\.,;:{_JS_SPACE}@"]'
 _STRICT_EMAIL = re.compile(
-    r'(?:(?:[^<>()\[\]\\.,;:\s@"]+(?:\.[^<>()\[\]\\.,;:\s@"]+)*)|(?:".+"))@'
-    r"(?:\[?[0-9]{1,3}(?:\.[0-9]{1,3}){3}\]?|(?:[a-zA-Z0-9-]+\.)+[a-zA-Z]{2,})"
+    rf'(?:(?:{_LOCAL_CHAR}+(?:\.{_LOCAL_CHAR}+)*)|(?:"[^\r\n\u2028\u2029]+"))@'
+    rf"(?:\[?[0-9]{{1,3}}(?:\.[0-9]{{1,3}}){{3}}\]?|(?:[a-zA-Z0-9-]+\.)+[a-zA-Z]{{2,}})"
 )
 _UUID = re.compile(
     r"[0-9a-f]{8}-[0-9a-f]{4}-[0-5][0-9a-f]{3}-[089ab][0-9a-f]{3}-[0-9a-f]{12}",
@@ -39,23 +43,29 @@ def is_uuid(value: str) -> bool:
     return _UUID.fullmatch(value) is not None
 
 
-def validate[T](schema: TypeAdapter[T], data: object) -> T:
+def validate[T](
+    schema: TypeAdapter[T], data: object, *, strict: bool | None = True
+) -> T:
     """Validate against a Python resource schema."""
-    return schema.validate_python(data, strict=True)
+    return schema.validate_python(data, strict=strict)
 
 
-def safe_parse[T](schema: TypeAdapter[T], data: object) -> Valid[T] | Invalid:
+def safe_parse[T](
+    schema: TypeAdapter[T], data: object, *, strict: bool | None = True
+) -> Valid[T] | Invalid:
     """Return a discriminated validation result."""
     try:
-        return Valid(validate(schema, data))
+        return Valid(validate(schema, data, strict=strict))
     except ValidationError as error:
         return Invalid(error)
 
 
-def get_valid_props[T](name: str, schema: TypeAdapter[T], props: object) -> T:
+def get_valid_props[T](
+    name: str, schema: TypeAdapter[T], props: object, *, strict: bool | None = True
+) -> T:
     """Validate props and label any errors with the resource and field path."""
     try:
-        return validate(schema, props)
+        return validate(schema, props, strict=strict)
     except ValidationError as error:
         issues = error.errors(
             include_url=False, include_context=False, include_input=False

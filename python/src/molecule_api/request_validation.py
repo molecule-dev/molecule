@@ -1,31 +1,68 @@
 """Request validation dependencies and standard resource response envelopes."""
 
 import json
+import re
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from typing import Annotated, Literal, TypedDict
-from uuid import UUID
 
 from fastapi import Request
 from pydantic import (
     BaseModel,
     Field,
     TypeAdapter,
+    field_validator,
 )
 from pydantic import (
     ValidationError as PydanticValidationError,
 )
+from pydantic_core import PydanticCustomError
 
+from molecule_api.bond import BondRegistry
+from molecule_api.config import parse_config_number
 from molecule_api.http import ApiError, json_response
+from molecule_api.i18n import I18nProvider
+
+_MAX_SAFE_INTEGER = 2**53 - 1
+_UUID = re.compile(
+    r"(?:[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}"
+    r"|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)",
+    re.IGNORECASE | re.ASCII,
+)
+_ISSUE_CODES = {
+    "missing": "invalid_type",
+    "int_parsing": "invalid_type",
+    "int_from_float": "invalid_type",
+    "literal_error": "invalid_value",
+    "greater_than": "too_small",
+    "greater_than_equal": "too_small",
+    "less_than": "too_big",
+    "less_than_equal": "too_big",
+    "string_too_short": "too_small",
+    "string_too_long": "too_big",
+    "string_pattern_mismatch": "invalid_format",
+}
 
 
 class PaginationQuery(BaseModel):
     """Standard positive page parameters with request-query coercion."""
 
-    page: Annotated[int, Field(gt=0)] = 1
+    page: Annotated[int, Field(gt=0, le=_MAX_SAFE_INTEGER)] = 1
     perPage: Annotated[int, Field(gt=0, le=100)] = 20
     sort: str | None = None
     order: Literal["asc", "desc"] = "desc"
+
+    @field_validator("page", "perPage", mode="before")
+    @classmethod
+    def coerce_numeric_query(cls, value: object) -> object:
+        if value is None:
+            return 0
+        if not isinstance(value, str):
+            return value
+        number = None if "_" in value else parse_config_number(value)
+        if number is None:
+            raise PydanticCustomError("invalid_type", "Invalid numeric query value")
+        return number
 
 
 class SearchQuery(PaginationQuery):
@@ -37,7 +74,14 @@ class SearchQuery(PaginationQuery):
 class IdParams(BaseModel):
     """Validate the resource identifier used by an ID-based route."""
 
-    id: UUID
+    id: str
+
+    @field_validator("id")
+    @classmethod
+    def validate_uuid(cls, value: str) -> str:
+        if not _UUID.fullmatch(value):
+            raise PydanticCustomError("invalid_format", "Invalid UUID")
+        return value
 
 
 class ValidationIssue(TypedDict):
@@ -75,8 +119,13 @@ class ValidationResult:
 class RequestValidationError(ApiError):
     """A validation failure compatible with the resource error middleware."""
 
-    def __init__(self, issues: list[ValidationIssue], options: ValidateOptions) -> None:
-        super().__init__(options.status, "validation.failed", "Validation failed")
+    def __init__(
+        self,
+        issues: list[ValidationIssue],
+        options: ValidateOptions,
+        message: str = "Validation failed",
+    ) -> None:
+        super().__init__(options.status, "validation.failed", message)
         self.payload = (
             options.body(issues)
             if options.body
@@ -102,6 +151,27 @@ async def _body(request: Request) -> object:
     return json.loads(raw) if raw else {}
 
 
+def _query(request: Request) -> dict[str, str | list[str]]:
+    result: dict[str, str | list[str]] = {}
+    for name, value in request.query_params.multi_items():
+        previous = result.get(name)
+        if isinstance(previous, list):
+            previous.append(value)
+        elif previous is not None:
+            result[name] = [previous, value]
+        else:
+            result[name] = value
+    return result
+
+
+def _error_message(request: Request) -> str:
+    bonds = getattr(request.app.state, "bonds", None)
+    provider = bonds.get("i18n") if isinstance(bonds, BondRegistry) else None
+    if isinstance(provider, I18nProvider):
+        return provider.translate("validation.failed", default="Validation failed")
+    return "Validation failed"
+
+
 def validate(
     schema: ValidationSchema, options: ValidateOptions | None = None
 ) -> Callable[[Request], Awaitable[ValidationResult]]:
@@ -116,26 +186,32 @@ def validate(
             result = ValidationResult(
                 body=body.validate_python(await _body(request)) if body else None,
                 params=params.validate_python(request.path_params) if params else None,
-                query=query.validate_python(dict(request.query_params))
-                if query
-                else None,
+                query=query.validate_python(_query(request)) if query else None,
             )
         except PydanticValidationError as error:
             issues: list[ValidationIssue] = [
                 {
                     "field": ".".join(map(str, issue["loc"])),
                     "message": issue["msg"],
-                    "code": issue["type"],
+                    "code": _ISSUE_CODES.get(
+                        issue["type"],
+                        "invalid_type"
+                        if issue["type"].endswith("_type")
+                        else issue["type"],
+                    ),
                 }
                 for issue in error.errors(
                     include_input=False, include_context=False, include_url=False
                 )
             ]
-            raise RequestValidationError(issues, configured) from None
+            raise RequestValidationError(
+                issues, configured, _error_message(request)
+            ) from None
         except (json.JSONDecodeError, UnicodeError):
             raise RequestValidationError(
                 [{"field": "", "message": "Invalid JSON body", "code": "invalid_type"}],
                 configured,
+                _error_message(request),
             ) from None
         request.state.validated_input = result
         return result

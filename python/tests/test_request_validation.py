@@ -5,10 +5,9 @@ from uuid import uuid4
 
 from fastapi import Depends, Request
 from fastapi.testclient import TestClient
-from pydantic import BaseModel
-
 from molecule_api.bond import BondRegistry
 from molecule_api.bonds.asgi_body_parser import AsgiBodyParser
+from molecule_api.bonds.simple_i18n import SimpleI18n
 from molecule_api.bonds.sqlite import SQLitePool
 from molecule_api.request_validation import (
     IdParams,
@@ -26,6 +25,7 @@ from molecule_api.request_validation import (
     validate_query,
 )
 from molecule_api.server import create_app
+from pydantic import BaseModel
 
 
 class Payload(BaseModel):
@@ -88,12 +88,21 @@ def test_route_validation_coerces_inputs_and_supports_custom_errors():
         assert invalid.status_code == 400
         assert invalid.json()["error"] == "Validation failed"
         assert [issue["field"] for issue in invalid.json()["errors"]] == ["count"]
+        assert invalid.json()["errors"][0]["code"] == "invalid_type"
         bad_path = client.get("/item-id/invalid")
         assert (
             bad_path.status_code == 400
             and bad_path.json()["errors"][0]["field"] == "id"
         )
         assert client.get(f"/item-id/{item_id}").json() == {"data": {"id": item_id}}
+        upper = item_id.upper()
+        assert client.get(f"/item-id/{upper}").json() == {"data": {"id": upper}}
+        assert (
+            client.get("/item-id/550e8400-e29b-91d4-a716-446655440000").status_code
+            == 400
+        )
+        assert client.get("/query?page=0x2&perPage=3e1").json()["data"]["perPage"] == 30
+        assert client.get("/query?page=2&page=3").json() == {"issues": ["page"]}
         custom_error = client.get("/query?perPage=101")
         assert custom_error.status_code == 422 and custom_error.json() == {
             "issues": ["perPage"]
@@ -101,6 +110,10 @@ def test_route_validation_coerces_inputs_and_supports_custom_errors():
         assert client.post("/body", data={"count": "7"}).json() == {
             "data": {"count": 7}
         }
+        translator = SimpleI18n()
+        translator.add_translations("en", {"validation": {"failed": "Invalid request"}})
+        bonds.bond("i18n", translator)
+        assert client.get("/item-id/invalid").json()["error"] == "Invalid request"
 
 
 def test_resource_response_helpers():

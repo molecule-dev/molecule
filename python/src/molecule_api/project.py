@@ -11,8 +11,8 @@ from molecule_api.bond import BondRegistry
 from molecule_api.bonds.credentials import BcryptPassword, JwtSessionTokens
 from molecule_api.cache import CacheAware, CacheProvider
 from molecule_api.cookie_parser import CookieParser, CookieParsers, create_cookie_parser
+from molecule_api.cors import Cors, create_cors, parse_origins
 from molecule_api.cors import from_environment as cors_from_environment
-from molecule_api.cors import parse_origins
 from molecule_api.database import Database
 from molecule_api.logger import LoggerAware, Logs
 from molecule_api.secrets import Secrets
@@ -54,6 +54,9 @@ def from_environment(
             registry.bond(role, name, provider)
             instances.append(provider)
     instances = list({id(provider): provider for provider in instances}.values())
+    cors = Cors(registry)
+    if cors.get_cors_factory() is None:
+        cors.set_cors_factory(create_cors)
     cookie_parsers = CookieParsers(registry)
     if (
         isinstance(registry.get("cookie-parser"), CookieParser)
