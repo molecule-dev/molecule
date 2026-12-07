@@ -30,6 +30,7 @@ RESOURCE_SCHEMAS = {
     "tag": ["tags"],
     "task": ["tasks"],
     "template": ["resource-templates"],
+    "trash": ["trashedItems"],
     "user": ["users", "usersSecrets"],
     "version-history": ["versions"],
 }

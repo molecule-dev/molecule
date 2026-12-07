@@ -67,6 +67,7 @@ from molecule_api.resources.reactions import ReactionRoutes, Reactions
 from molecule_api.resources.tags import TagOwnershipResolvers, TagRoutes, Tags
 from molecule_api.resources.tasks import TaskRoutes, Tasks
 from molecule_api.resources.templates import TemplateRoutes, Templates
+from molecule_api.resources.trash import RestoreCallbacks, Trash, TrashRoutes
 from molecule_api.resources.two_factor import UserTwoFactor
 from molecule_api.resources.users import UserRoutes
 from molecule_api.resources.version_history import VersionRoutes, Versions
@@ -91,6 +92,7 @@ TASK = "@molecule/api-resource-task"
 TAG = "@molecule/api-resource-tag"
 TEMPLATE = "@molecule/api-resource-template"
 VERSION_HISTORY = "@molecule/api-resource-version-history"
+TRASH = "@molecule/api-trash"
 PROJECT = "@molecule/api-resource-project"
 EVENT_TYPE = "@molecule/api-resource-event-type"
 NOTIFICATION = "@molecule/api-resource-notification"
@@ -111,6 +113,7 @@ SESSION_RESOURCES = {
     TAG,
     TEMPLATE,
     VERSION_HISTORY,
+    TRASH,
     PROJECT,
     EVENT_TYPE,
     NOTIFICATION,
@@ -189,6 +192,8 @@ def create_app(
         schemas.append("resource-templates.sql")
     if VERSION_HISTORY in selected:
         schemas.append("versions.sql")
+    if TRASH in selected:
+        schemas.append("trashedItems.sql")
     if PROJECT in selected:
         if USER not in selected:
             schemas.append("users.sql")
@@ -529,6 +534,15 @@ def create_app(
             app.include_router(
                 VersionRoutes(versions, sessions, version_owners).router(),
                 prefix="/api",
+            )
+        if TRASH in selected:
+            if not bonds.is_bonded("trash-restore"):
+                bonds.bond("trash-restore", RestoreCallbacks())
+            callbacks = bonds.require("trash-restore", as_type=RestoreCallbacks)
+            trash = Trash(store)
+            bonds.bond("trash", trash)
+            app.include_router(
+                TrashRoutes(trash, sessions, callbacks).router(), prefix="/api"
             )
         if PROJECT in selected:
             projects = Projects(store)
