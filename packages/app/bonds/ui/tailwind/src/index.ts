@@ -71,6 +71,8 @@ import './mode.js'
 // them here, so neither can disagree with what the class map returns.
 export * from './primitives.js'
 export * from './primitiveSpecs.js'
+// A class list read into the calls that return its classes: a lint rule names them, and writes them.
+export * from './rewrite.js'
 export * from './tokens.generated.js'
 export * from './tokens.js'
 export * from './types.js'
