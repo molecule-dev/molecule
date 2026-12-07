@@ -120,6 +120,10 @@ fn parse_row(row: &PgRow) -> Result<Row, sqlx::Error> {
                     ),
                     "TIMESTAMP" => Cell::Text(row.try_get::<NaiveDateTime, _>(index)?.to_string()),
                     "DATE" => Cell::Text(row.try_get::<NaiveDate, _>(index)?.to_string()),
+                    "NUMERIC" => Cell::Text(
+                        row.try_get::<sqlx::types::BigDecimal, _>(index)?
+                            .to_string(),
+                    ),
                     "JSON" | "JSONB" => Cell::Json(
                         row.try_get::<sqlx::types::Json<serde_json::Value>, _>(index)?
                             .0,

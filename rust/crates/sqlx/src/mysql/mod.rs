@@ -153,6 +153,10 @@ fn parse_row(row: &MySqlRow) -> Result<Row, sqlx::Error> {
                     "DATETIME" => Cell::Text(row.try_get::<NaiveDateTime, _>(index)?.to_string()),
                     "DATE" => Cell::Text(row.try_get::<NaiveDate, _>(index)?.to_string()),
                     "TIME" => Cell::Text(row.try_get::<MySqlTime, _>(index)?.to_string()),
+                    "DECIMAL" => Cell::Text(
+                        row.try_get::<sqlx::types::BigDecimal, _>(index)?
+                            .to_string(),
+                    ),
                     "JSON" => Cell::Json(
                         row.try_get::<sqlx::types::Json<serde_json::Value>, _>(index)?
                             .0,

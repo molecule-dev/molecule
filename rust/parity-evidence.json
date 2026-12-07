@@ -4209,5 +4209,25 @@
       "rust/crates/medication/src/schema.sql"
     ],
     "status": "partial"
+  },
+  "@molecule/api-resource-task": {
+    "checks": [
+      {
+        "case": "sqlite_tasks_scope_ordering_filters_completion_and_reorder",
+        "mode": "contract",
+        "path": "rust/crates/task/tests/task_contract.rs"
+      },
+      {
+        "case": "postgres_tasks_scope_ordering_filters_completion_and_reorder",
+        "mode": "local-live",
+        "path": "rust/crates/task/tests/task_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/task/src/routes.rs",
+      "rust/crates/task/src/store.rs",
+      "rust/crates/task/src/schema.sql"
+    ],
+    "status": "partial"
   }
 }

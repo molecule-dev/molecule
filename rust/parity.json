@@ -7409,7 +7409,24 @@
         "@molecule/api-middleware-validation",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "sqlite_tasks_scope_ordering_filters_completion_and_reorder",
+          "mode": "contract",
+          "path": "rust/crates/task/tests/task_contract.rs"
+        },
+        {
+          "case": "postgres_tasks_scope_ordering_filters_completion_and_reorder",
+          "mode": "local-live",
+          "path": "rust/crates/task/tests/task_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/task/src/routes.rs",
+        "rust/crates/task/src/store.rs",
+        "rust/crates/task/src/schema.sql"
+      ]
     },
     "@molecule/api-resource-template": {
       "group": "resources",

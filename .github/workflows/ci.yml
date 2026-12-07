@@ -503,6 +503,7 @@ jobs:
           cargo +stable test -p molecule-api-readings --locked --test readings_contract postgres -- --ignored
           cargo +stable test -p molecule-api-reputation --locked --test reputation_contract postgres -- --ignored
           cargo +stable test -p molecule-api-streak --locked --test streak_contract postgres -- --ignored
+          cargo +stable test -p molecule-api-task --locked --test task_contract postgres -- --ignored
           cargo +stable test -p molecule-api-utilities --locked --test leaderboard_contract postgres -- --ignored
           cargo +stable test -p molecule-api-utilities --locked --test utilities_contract postgres -- --ignored
       - name: Run live MySQL database bond contract
