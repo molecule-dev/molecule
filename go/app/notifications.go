@@ -38,10 +38,10 @@ func (h handlers) mountNotifications(r chi.Router) {
 func (h handlers) listNotifications(w http.ResponseWriter, r *http.Request, viewer identity) {
 	params := r.URL.Query()
 	query := center.Query{Type: params.Get("type")}
-	if value, valid := notificationNumber(params.Get("limit")); valid {
+	if value, valid := queryNumber(params.Get("limit")); valid {
 		query.Limit = int(min(500, max(1, math.Trunc(value))))
 	}
-	if value, valid := notificationNumber(params.Get("offset")); valid {
+	if value, valid := queryNumber(params.Get("offset")); valid {
 		query.Offset = int(min(float64(math.MaxInt/2), max(0, math.Trunc(value))))
 	}
 	if params.Has("read") {
@@ -52,7 +52,7 @@ func (h handlers) listNotifications(w http.ResponseWriter, r *http.Request, view
 	writeNotificationResult(w, http.StatusOK, result, err)
 }
 
-func notificationNumber(raw string) (float64, bool) {
+func queryNumber(raw string) (float64, bool) {
 	if raw == "" {
 		return 0, false
 	}

@@ -23,23 +23,29 @@ func LockOwner(ctx context.Context, store database.DataStore, userID string) (bo
 
 // ReadOrCreate keeps client-requested references idempotent under concurrent writes.
 func ReadOrCreate(ctx context.Context, store database.DataStore, table string, key []database.Condition, values database.Record) (database.Record, error) {
+	record, _, err := FindOrCreate(ctx, store, table, key, values)
+	return record, err
+}
+
+// FindOrCreate reports whether this call created the record.
+func FindOrCreate(ctx context.Context, store database.DataStore, table string, key []database.Condition, values database.Record) (database.Record, bool, error) {
 	for range 3 {
 		current, err := store.FindOne(ctx, table, key)
 		if err != nil || current != nil {
-			return current, err
+			return current, false, err
 		}
 		created, err := store.Create(ctx, table, values)
 		if err == nil {
-			return created.Data, nil
+			return created.Data, true, nil
 		}
 		var conflict *database.UniqueViolation
 		if !errors.As(err, &conflict) {
-			return nil, err
+			return nil, false, err
 		}
 	}
 	row, err := store.FindOne(ctx, table, key)
 	if err == nil && row == nil {
-		return nil, errors.New("resource: reference changed during creation")
+		return nil, false, errors.New("resource: reference changed during creation")
 	}
-	return row, err
+	return row, false, err
 }

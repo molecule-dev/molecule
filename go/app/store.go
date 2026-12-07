@@ -118,6 +118,9 @@ func (s store) migrate(ctx context.Context, selected map[Resource]bool, withOAut
 	if selected[ResourceFeatureFlag] {
 		schema = append(schema, featureFlagSchema...)
 	}
+	if selected[ResourceTag] {
+		schema = append(schema, tagSchema...)
+	}
 	if selected[ResourceNotificationPreferences] {
 		schema = append(schema, notificationPreferencesSchema)
 	}

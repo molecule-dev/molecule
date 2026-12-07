@@ -5927,6 +5927,16 @@
           "mode": "contract",
           "path": "go/bonds/permissions/conformance/permissions_test.go",
           "case": "TestPermissionEnginesRejectUnsafeGrants"
+        },
+        {
+          "mode": "contract",
+          "path": "go/app/tags_test.go",
+          "case": "TestSQLiteTagsHTTP"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/tags_test.go",
+          "case": "TestPostgreSQLTagsHTTP"
         }
       ],
       "implementation": [
@@ -7325,9 +7335,23 @@
         "@molecule/api-resource",
         "@molecule/api-slug"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/app/tags_test.go",
+          "case": "TestSQLiteTagsHTTP"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/tags_test.go",
+          "case": "TestPostgreSQLTagsHTTP"
+        }
+      ],
+      "implementation": [
+        "go/resources/tag/tag.go",
+        "go/app/tags.go"
+      ]
     },
     "@molecule/api-resource-task": {
       "group": "resources",

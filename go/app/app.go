@@ -42,6 +42,7 @@ import (
 	"github.com/molecule-dev/molecule/go/resources/featureflag"
 	"github.com/molecule-dev/molecule/go/resources/follow"
 	"github.com/molecule-dev/molecule/go/resources/notificationpreferences"
+	"github.com/molecule-dev/molecule/go/resources/tag"
 )
 
 // Resource identifies built-in HTTP routes and their dependencies.
@@ -58,6 +59,7 @@ const (
 	ResourceFollow                  Resource = "@molecule/api-resource-follow"
 	ResourceNotification            Resource = "@molecule/api-resource-notification"
 	ResourceNotificationPreferences Resource = "@molecule/api-notifications-preferences"
+	ResourceTag                     Resource = "@molecule/api-resource-tag"
 )
 
 // Config supplies database and authentication configuration to a Molecule app.
@@ -78,6 +80,8 @@ type Config struct {
 	FeatureFlags        featureflags.Provider
 	NotificationCenter  notificationcenter.Provider
 	Permissions         permissions.Provider
+	// TagOwners grants tag association writes to owners of explicitly registered resource types.
+	TagOwners map[string]tag.OwnerResolver
 	// RateLimiter optionally shares account-route rate limits across app instances.
 	RateLimiter         ratelimit.Provider
 	OAuthProviders      map[string]oauth.Provider
@@ -152,6 +156,9 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 	}
 	if resources[ResourceFeatureFlag] && dataStore == nil {
 		return nil, fmt.Errorf("app: feature flag routes require a database data store")
+	}
+	if resources[ResourceTag] && dataStore == nil {
+		return nil, fmt.Errorf("app: tag routes require a database data store")
 	}
 	if cfg.FeatureFlags != nil {
 		if err = bond.Register(registry, featureflags.Category, cfg.FeatureFlags); err != nil {
@@ -269,6 +276,9 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 	if resources[ResourceFeatureFlag] {
 		h.featureFlags = featureflag.New(dataStore, clock)
 	}
+	if resources[ResourceTag] {
+		h.tags = tag.New(tag.Config{Store: dataStore, Database: cfg.Database, Permissions: cfg.Permissions, Owners: cfg.TagOwners, Clock: clock})
+	}
 	h.notifications = cfg.NotificationCenter
 	if resources[ResourceNotification] && h.notifications == nil {
 		h.notifications, err = notificationdb.Open(ctx, cfg.Database, notificationdb.Config{Store: transactionalStore, Clock: clock})
@@ -352,7 +362,7 @@ func selectResources(requested []Resource) (map[Resource]bool, error) {
 	for _, resource := range requested {
 		switch resource {
 		case ResourceUser, ResourceDevice, ResourceDeviceAuthToken, ResourceAPIKey, ResourceBookmark, ResourceAddress,
-			ResourceFollow, ResourceFeatureFlag, ResourceNotification, ResourceNotificationPreferences:
+			ResourceFollow, ResourceFeatureFlag, ResourceNotification, ResourceNotificationPreferences, ResourceTag:
 			selected[resource] = true
 		default:
 			return nil, fmt.Errorf("app: unknown resource %q", resource)
@@ -360,7 +370,7 @@ func selectResources(requested []Resource) (map[Resource]bool, error) {
 	}
 	if !selected[ResourceUser] && (selected[ResourceDevice] || selected[ResourceAPIKey] || selected[ResourceBookmark] ||
 		selected[ResourceAddress] || selected[ResourceFollow] || selected[ResourceFeatureFlag] ||
-		selected[ResourceNotification] || selected[ResourceNotificationPreferences]) ||
+		selected[ResourceNotification] || selected[ResourceNotificationPreferences] || selected[ResourceTag]) ||
 		selected[ResourceDeviceAuthToken] && !selected[ResourceDevice] {
 		return nil, fmt.Errorf("app: selected resources require user and device dependencies")
 	}
@@ -380,6 +390,7 @@ type handlers struct {
 	featureFlags            *featureflag.Service
 	notifications           notificationcenter.Provider
 	notificationPreferences *notificationpreferences.Service
+	tags                    *tag.Service
 	reset                   resetEmail
 	apiKeys                 *apikey.Service
 	deviceTokens            *deviceauthtoken.Service
@@ -436,6 +447,11 @@ func (h handlers) mount(r chi.Router, resources map[Resource]bool) {
 	}
 	if resources[ResourceFeatureFlag] {
 		r.Route("/flags", h.mountFeatureFlags)
+	}
+	if resources[ResourceTag] {
+		r.Route("/tags", h.mountTags)
+		r.Post("/{resourceType}/{resourceId}/tags", h.auth.require(h.attachTag))
+		r.Delete("/{resourceType}/{resourceId}/tags/{tagID}", h.auth.require(h.detachTag))
 	}
 	if resources[ResourceNotification] {
 		r.Route("/notifications", h.mountNotifications)

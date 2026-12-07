@@ -2361,6 +2361,16 @@
         "mode": "contract",
         "path": "go/bonds/permissions/conformance/permissions_test.go",
         "case": "TestPermissionEnginesRejectUnsafeGrants"
+      },
+      {
+        "mode": "contract",
+        "path": "go/app/tags_test.go",
+        "case": "TestSQLiteTagsHTTP"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/tags_test.go",
+        "case": "TestPostgreSQLTagsHTTP"
       }
     ]
   },
@@ -2815,6 +2825,25 @@
         "mode": "local-live",
         "path": "go/app/notifications_test.go",
         "case": "TestPostgreSQLNotificationsHTTP"
+      }
+    ]
+  },
+  "@molecule/api-resource-tag": {
+    "status": "partial",
+    "implementation": [
+      "go/resources/tag/tag.go",
+      "go/app/tags.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/app/tags_test.go",
+        "case": "TestSQLiteTagsHTTP"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/tags_test.go",
+        "case": "TestPostgreSQLTagsHTTP"
       }
     ]
   },
