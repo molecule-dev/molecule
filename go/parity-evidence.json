@@ -1544,6 +1544,25 @@
       }
     ]
   },
+  "@molecule/api-feed-podcast": {
+    "status": "partial",
+    "implementation": [
+      "go/utilities/feed/podcast.go",
+      "go/utilities/feed/xml.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/utilities/feed/podcast_test.go",
+        "case": "TestTypeScriptPodcastWire"
+      },
+      {
+        "mode": "contract",
+        "path": "go/utilities/feed/podcast_test.go",
+        "case": "TestPodcastHTTP"
+      }
+    ]
+  },
   "@molecule/api-feed-rss": {
     "status": "partial",
     "implementation": [

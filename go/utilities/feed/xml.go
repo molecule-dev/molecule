@@ -34,6 +34,7 @@ type xmlBuilder struct {
 	strings.Builder
 	depth  int
 	pretty bool
+	flat   bool
 }
 
 type attr struct{ key, value string }
@@ -41,7 +42,9 @@ type attr struct{ key, value string }
 func (b *xmlBuilder) line(value string) {
 	if b.pretty && b.Len() > 0 {
 		b.WriteByte('\n')
-		b.WriteString(strings.Repeat("  ", b.depth))
+		if !b.flat {
+			b.WriteString(strings.Repeat("  ", b.depth))
+		}
 	}
 	b.WriteString(value)
 }

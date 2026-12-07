@@ -3675,9 +3675,23 @@
       "source": "packages/api/utilities/feed-podcast",
       "version": "1.0.4",
       "dependencies": [],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/utilities/feed/podcast_test.go",
+          "case": "TestTypeScriptPodcastWire"
+        },
+        {
+          "mode": "contract",
+          "path": "go/utilities/feed/podcast_test.go",
+          "case": "TestPodcastHTTP"
+        }
+      ],
+      "implementation": [
+        "go/utilities/feed/podcast.go",
+        "go/utilities/feed/xml.go"
+      ]
     },
     "@molecule/api-feed-rss": {
       "group": "utilities",
