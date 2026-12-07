@@ -8004,7 +8004,17 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_reporting.py",
+          "case": "application-scoped provider registration, missing provider detection, and aggregate, time-series, export, schedule, and cancellation forwarding",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/reporting.py"
+      ]
     },
     "@molecule/api-reporting-database": {
       "group": "bonds",
@@ -8014,7 +8024,18 @@
         "@molecule/api-database",
         "@molecule/api-reporting"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_reporting.py",
+          "case": "live SQLite and PostgreSQL grouping, filtering, time buckets, CSV/JSON/SpreadsheetML output, UTC schedules, failed delivery retries, and concurrent delivery exclusion",
+          "mode": "local-live"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/database_reporting.py",
+        "python/src/molecule_api/bonds/reporting_queries.py"
+      ]
     },
     "@molecule/api-reputation": {
       "group": "resources",

@@ -69,6 +69,16 @@
     "implementation": ["python/src/molecule_api/mock_server.py"],
     "checks": [{"path": "python/tests/test_mock_server.py", "case": "loopback HTTP fixture server, route precedence, custom status, request and persistent state overrides, CRUD fixtures, reports, cart, CORS, and fixture input errors", "mode": "local-live"}]
   },
+  "@molecule/api-reporting": {
+    "status": "verified",
+    "implementation": ["python/src/molecule_api/reporting.py"],
+    "checks": [{"path": "python/tests/test_reporting.py", "case": "application-scoped provider registration, missing provider detection, and aggregate, time-series, export, schedule, and cancellation forwarding", "mode": "contract"}]
+  },
+  "@molecule/api-reporting-database": {
+    "status": "partial",
+    "implementation": ["python/src/molecule_api/bonds/database_reporting.py", "python/src/molecule_api/bonds/reporting_queries.py"],
+    "checks": [{"path": "python/tests/test_reporting.py", "case": "live SQLite and PostgreSQL grouping, filtering, time buckets, CSV/JSON/SpreadsheetML output, UTC schedules, failed delivery retries, and concurrent delivery exclusion", "mode": "local-live"}]
+  },
   "@molecule/api-testing": {
     "status": "verified",
     "implementation": ["python/src/molecule_api/testing.py", "python/src/molecule_api/testing_mocks.py"],
