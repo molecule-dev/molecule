@@ -167,7 +167,17 @@
       "dependencies": [
         "@molecule/api-agent-transcript"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_claude_code_transcript.py",
+          "case": "original Claude Code terminal and JSONL fixtures, wrapped prose and file lines, excluded metadata and sidechains, incomplete tool outputs and session model metadata",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/claude_code_transcript.py"
+      ]
     },
     "@molecule/api-agent-transcript-cline": {
       "group": "bonds",
@@ -185,7 +195,17 @@
       "dependencies": [
         "@molecule/api-agent-transcript"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_codex_transcript.py",
+          "case": "original Codex CLI export and rollout fixtures, model and time metadata, omission of injected context and torn records, and file writes from activity and quoted patch input",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/codex_transcript.py"
+      ]
     },
     "@molecule/api-agent-transcript-copilot-chat": {
       "group": "bonds",

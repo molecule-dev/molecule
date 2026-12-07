@@ -81,3 +81,5 @@ Select the saved payment-method resource to issue SetupIntents and manage cards 
 Use `check_password` for a Have I Been Pwned lookup. The utility sends the five-character digest prefix and compares the remaining characters locally. Padded responses and the application's cache provider are supported.
 
 Use `AgentTranscripts(app.state.bonds)` to normalize a transcript with the selected reader. The Markdown chat reader recognizes heading, bold, and plain speaker labels outside code fences. The overlap bond compares the supplied transcript turns and file writes against document paragraphs through `TextProvenance(app.state.bonds)`.
+
+The Codex and Claude Code readers accept both their JSONL logs and their exported conversations. They combine assistant prose with the file changes recorded in the export and skip harness-injected messages when the original format identifies them.

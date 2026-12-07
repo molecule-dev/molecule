@@ -2929,6 +2929,16 @@
     "implementation": ["python/src/molecule_api/bonds/markdown_chat_transcript.py"],
     "checks": [{"path": "python/tests/test_text_provenance.py", "case": "heading, bold and plain markers, fenced code isolation, consecutive turn normalization, and positivity checks for mixed or partial transcripts", "mode": "contract"}]
   },
+  "@molecule/api-agent-transcript-codex": {
+    "status": "verified",
+    "implementation": ["python/src/molecule_api/bonds/codex_transcript.py"],
+    "checks": [{"path": "python/tests/test_codex_transcript.py", "case": "original Codex CLI export and rollout fixtures, model and time metadata, omission of injected context and torn records, and file writes from activity and quoted patch input", "mode": "contract"}]
+  },
+  "@molecule/api-agent-transcript-claude-code": {
+    "status": "verified",
+    "implementation": ["python/src/molecule_api/bonds/claude_code_transcript.py"],
+    "checks": [{"path": "python/tests/test_claude_code_transcript.py", "case": "original Claude Code terminal and JSONL fixtures, wrapped prose and file lines, excluded metadata and sidechains, incomplete tool outputs and session model metadata", "mode": "contract"}]
+  },
   "@molecule/api-text-provenance": {
     "status": "verified",
     "implementation": ["python/src/molecule_api/text_provenance.py"],
