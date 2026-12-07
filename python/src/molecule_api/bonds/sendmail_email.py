@@ -1,0 +1,50 @@
+"""Deliver MIME messages through a configured local sendmail executable."""
+
+import asyncio
+import os
+
+from molecule_api.bonds.email_wire import mime_envelope
+from molecule_api.emails import EmailMessage, EmailSendResult
+
+
+class SendmailEmail:
+    def __init__(self, *, path: str | None = None, timeout: float = 15) -> None:
+        self._path = path or os.getenv("SENDMAIL_PATH") or "/usr/sbin/sendmail"
+        self._timeout = timeout
+
+    async def send_mail(self, message: EmailMessage) -> EmailSendResult:
+        envelope = mime_envelope(message, use_crlf=False)
+        try:
+            process = await asyncio.create_subprocess_exec(
+                self._path,
+                "-i",
+                "-f",
+                envelope.sender,
+                "--",
+                *envelope.recipients,
+                stdin=asyncio.subprocess.PIPE,
+                stdout=asyncio.subprocess.DEVNULL,
+                stderr=asyncio.subprocess.DEVNULL,
+            )
+        except OSError as error:
+            raise RuntimeError(
+                f"Sendmail could not be started ({type(error).__name__})."
+            ) from None
+        try:
+            async with asyncio.timeout(self._timeout):
+                await process.communicate(envelope.content)
+        except (TimeoutError, asyncio.CancelledError):
+            if process.returncode is None:
+                try:
+                    process.kill()
+                except ProcessLookupError:
+                    pass
+            await process.wait()
+            raise
+        if process.returncode:
+            raise RuntimeError(f"Sendmail exited with status {process.returncode}.")
+        return EmailSendResult(
+            envelope.recipients,
+            message_id=envelope.message_id,
+            response="Messages queued for delivery",
+        )

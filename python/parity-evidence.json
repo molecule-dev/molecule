@@ -3083,6 +3083,31 @@
       {"path": "python/tests/test_activity.py", "case": "configured authenticated HTTP sink and private delivery failures at an isolated receiver", "mode": "stub-server"}
     ]
   },
+  "@molecule/api-emails-sendgrid": {
+    "status": "partial",
+    "implementation": ["python/src/molecule_api/bonds/sendgrid_email.py", "python/src/molecule_api/bonds/email_wire.py"],
+    "checks": [{"path": "python/tests/test_email_transports.py", "case": "SendGrid Bearer authentication, sandbox setting, recipient personalizations, header validation, attachment encoding, acceptance receipt and sanitized upstream failures", "mode": "stub-server"}]
+  },
+  "@molecule/api-emails-mailgun": {
+    "status": "partial",
+    "implementation": ["python/src/molecule_api/bonds/mailgun_email.py", "python/src/molecule_api/bonds/email_wire.py"],
+    "checks": [{"path": "python/tests/test_email_transports.py", "case": "Mailgun Basic authentication, sandbox test mode and sandbox refusal compatibility, multipart recipients, inline and attached bytes, and receipt handling", "mode": "stub-server"}]
+  },
+  "@molecule/api-emails-sendmail": {
+    "status": "partial",
+    "implementation": ["python/src/molecule_api/bonds/sendmail_email.py", "python/src/molecule_api/bonds/email_wire.py"],
+    "checks": [{"path": "python/tests/test_email_transports.py", "case": "local sendmail-compatible executable, separate envelope and MIME payload, blind copy privacy, both body formats, attachments, and exit failure handling", "mode": "contract"}]
+  },
+  "@molecule/api-emails-ses": {
+    "status": "partial",
+    "implementation": ["python/src/molecule_api/bonds/ses_email.py", "python/src/molecule_api/bonds/email_wire.py"],
+    "checks": [{"path": "python/tests/test_email_transports.py", "case": "AWS SESv2 signed SendEmail using raw MIME, regional selection, session credentials, owner-invisible blind copies, acceptance and redacted SDK diagnostics", "mode": "stub-server"}]
+  },
+  "@molecule/api-smtp": {
+    "status": "partial",
+    "implementation": ["python/src/molecule_api/smtp.py", "python/src/molecule_api/bonds/email_wire.py"],
+    "checks": [{"path": "python/tests/test_smtp.py", "case": "local SMTP relay with implicit TLS and STARTTLS, password and XOAUTH2 authentication, partial recipient acceptance, attachment and custom header delivery, blind copy privacy, and sanitized refusal and disconnect status", "mode": "stub-server"}]
+  },
   "@molecule/api-uploads-filesystem": {
     "status": "partial",
     "implementation": ["python/src/molecule_api/bonds/filesystem_uploads.py"],

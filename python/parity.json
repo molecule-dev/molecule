@@ -2503,7 +2503,18 @@
         "@molecule/api-emails",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_email_transports.py",
+          "case": "Mailgun Basic authentication, sandbox test mode and sandbox refusal compatibility, multipart recipients, inline and attached bytes, and receipt handling",
+          "mode": "stub-server"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/mailgun_email.py",
+        "python/src/molecule_api/bonds/email_wire.py"
+      ]
     },
     "@molecule/api-emails-resend": {
       "group": "bonds",
@@ -2537,7 +2548,18 @@
         "@molecule/api-emails",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_email_transports.py",
+          "case": "SendGrid Bearer authentication, sandbox setting, recipient personalizations, header validation, attachment encoding, acceptance receipt and sanitized upstream failures",
+          "mode": "stub-server"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/sendgrid_email.py",
+        "python/src/molecule_api/bonds/email_wire.py"
+      ]
     },
     "@molecule/api-emails-sendmail": {
       "group": "bonds",
@@ -2548,7 +2570,18 @@
         "@molecule/api-bond",
         "@molecule/api-emails"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_email_transports.py",
+          "case": "local sendmail-compatible executable, separate envelope and MIME payload, blind copy privacy, both body formats, attachments, and exit failure handling",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/sendmail_email.py",
+        "python/src/molecule_api/bonds/email_wire.py"
+      ]
     },
     "@molecule/api-emails-ses": {
       "group": "bonds",
@@ -2561,7 +2594,18 @@
         "@molecule/api-proxy-agent",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_email_transports.py",
+          "case": "AWS SESv2 signed SendEmail using raw MIME, regional selection, session credentials, owner-invisible blind copies, acceptance and redacted SDK diagnostics",
+          "mode": "stub-server"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/ses_email.py",
+        "python/src/molecule_api/bonds/email_wire.py"
+      ]
     },
     "@molecule/api-encryption": {
       "group": "core",
@@ -7663,7 +7707,18 @@
       "source": "packages/api/utilities/smtp",
       "version": "1.0.6",
       "dependencies": [],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_smtp.py",
+          "case": "local SMTP relay with implicit TLS and STARTTLS, password and XOAUTH2 authentication, partial recipient acceptance, attachment and custom header delivery, blind copy privacy, and sanitized refusal and disconnect status",
+          "mode": "stub-server"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/smtp.py",
+        "python/src/molecule_api/bonds/email_wire.py"
+      ]
     },
     "@molecule/api-spaced-repetition": {
       "group": "utilities",
