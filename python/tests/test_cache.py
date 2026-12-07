@@ -1,7 +1,10 @@
 """Shared cache expectations for memory, live Redis and live Memcached."""
 
 import asyncio
+import json
 import os
+import subprocess
+from pathlib import Path
 from uuid import uuid4
 
 import pytest
@@ -94,6 +97,94 @@ async def test_memory_lru_reassignment_keeps_other_entries():
     assert await cache.has("two")
     await cache.set("three", 3)
     assert await cache.get_many(["one", "two", "three"]) == {"one": 10, "three": 3}
+
+
+@pytest.mark.parametrize("cleanup_interval_ms", [0, 5])
+async def test_memory_cleanup_prunes_expired_entries_before_eviction(
+    cleanup_interval_ms,
+):
+    now = [10.0]
+    cache = MemoryCache(
+        max_size=2,
+        default_ttl=0.02,
+        cleanup_interval_ms=cleanup_interval_ms,
+        clock=lambda: now[0],
+    )
+    try:
+        await cache.set("durable", "keep", CacheOptions(ttl=0))
+        await cache.set("expires", "old", CacheOptions(tags=("old",)))
+        now[0] += 0.1
+        await asyncio.sleep(0.02)
+        await cache.set("new", "replacement", CacheOptions(ttl=0))
+        assert await cache.has("durable") == (cleanup_interval_ms > 0)
+        assert not await cache.has("expires")
+        await cache.set("expires", "new")
+        await cache.invalidate_tag("old")
+        assert await cache.get("expires") == "new"
+    finally:
+        await cache.close()
+
+
+async def test_memory_cache_matches_pinned_node_lru_and_tags():
+    root = os.environ.get("MOLECULE_TEST_MEMORY_CACHE_JS_DIR")
+    if root is None:
+        pytest.skip("The pinned Node memory cache oracle is unavailable")
+    package = Path(root) / "node_modules/@molecule/api-cache-memory"
+    assert json.loads((package / "package.json").read_text())["version"] == "1.0.5"
+    script = """
+const {createProvider} = await import(process.argv[1]);
+const provider = createProvider({maxSize: 3, defaultTtl: 10, cleanupInterval: 0});
+const result = [];
+await provider.setMany([['a', 1], ['b', null], ['c', 3]], {tags: ['old']});
+await provider.set('a', 10, {tags: ['new'], ttl: 0});
+result.push(await provider.has('b'));
+await provider.set('d', 4);
+result.push([...await provider.getMany(['b', 'a', 'c', 'd'])]);
+await provider.invalidateTag('old');
+result.push([...await provider.getMany(['a', 'c', 'd'])]);
+result.push(await provider.deleteMany(['a', 'a', 'missing']));
+await provider.clear();
+result.push(await provider.has('d'));
+await provider.close();
+process.stdout.write(JSON.stringify(result));
+"""
+    node = await asyncio.to_thread(
+        subprocess.run,
+        [
+            "node",
+            "--input-type=module",
+            "-e",
+            script,
+            (package / "dist/index.js").as_uri(),
+        ],
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=15,
+    )
+    cache = MemoryCache(max_size=3, default_ttl=10, cleanup_interval_ms=0)
+    try:
+        await cache.set_many(
+            [("a", 1), ("b", None), ("c", 3)], CacheOptions(tags=("old",))
+        )
+        await cache.set("a", 10, CacheOptions(ttl=0, tags=("new",)))
+        before = await cache.has("b")
+        await cache.set("d", 4)
+        after = await cache.get_many(["b", "a", "c", "d"])
+        await cache.invalidate_tag("old")
+        tagged = await cache.get_many(["a", "c", "d"])
+        deleted = await cache.delete_many(["a", "a", "missing"])
+        await cache.clear()
+        result = [
+            before,
+            list(after.items()),
+            list(tagged.items()),
+            deleted,
+            await cache.has("d"),
+        ]
+        assert json.loads(json.dumps(result)) == json.loads(node.stdout)
+    finally:
+        await cache.close()
 
 
 async def test_memcached_shared_namespace_and_tag_invalidation():

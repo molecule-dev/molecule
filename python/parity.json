@@ -2534,11 +2534,11 @@
       "dependencies": [
         "@molecule/api-cache"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_cache.py",
-          "case": "memory cache expiration, ordering, bulk methods and tag invalidation",
+          "case": "configurable expiration sweeps and opt-out, TTL overrides, cached nulls, access and eviction order, cache-aside, bulk methods, tag replacement and invalidation, clear and close against the pinned Node provider and native timing fixtures",
           "mode": "contract"
         }
       ],

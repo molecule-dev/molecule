@@ -1,10 +1,12 @@
 """A bounded in-process LRU cache with TTL and tag invalidation."""
 
+import asyncio
 from collections import OrderedDict
 from collections.abc import Awaitable, Callable, Iterable
 from dataclasses import dataclass
 from time import monotonic
 from typing import Any, TypeVar
+from weakref import ReferenceType, ref
 
 from molecule_api.cache import DEFAULT_CACHE_OPTIONS, CacheOptions
 
@@ -18,6 +20,12 @@ class _Entry:
     tags: tuple[str, ...]
 
 
+def _cleanup(cache_ref: ReferenceType["MemoryCache"]) -> None:
+    cache = cache_ref()
+    if cache is not None:
+        cache._sweep()
+
+
 class MemoryCache:
     """Keep expiration and tag indexes consistent on replacement and eviction."""
 
@@ -26,6 +34,7 @@ class MemoryCache:
         *,
         max_size: int = 1000,
         default_ttl: float | None = None,
+        cleanup_interval_ms: float = 60_000,
         clock: Callable[[], float] = monotonic,
     ) -> None:
         if max_size < 1:
@@ -35,6 +44,22 @@ class MemoryCache:
         self._max_size = max_size
         self._default_ttl = default_ttl
         self._clock = clock
+        self._cleanup_interval = cleanup_interval_ms / 1000
+        self._cleanup_timer: asyncio.TimerHandle | None = None
+
+    def _schedule_cleanup(self) -> None:
+        if self._cleanup_interval > 0 and self._entries and self._cleanup_timer is None:
+            self._cleanup_timer = asyncio.get_running_loop().call_later(
+                self._cleanup_interval, _cleanup, ref(self)
+            )
+
+    def _sweep(self) -> None:
+        self._cleanup_timer = None
+        now = self._clock()
+        for key, entry in tuple(self._entries.items()):
+            if entry.expires is not None and entry.expires <= now:
+                self._remove(key)
+        self._schedule_cleanup()
 
     def _remove(self, key: str) -> bool:
         entry = self._entries.pop(key, None)
@@ -76,6 +101,7 @@ class MemoryCache:
         )
         for tag in tags:
             self._by_tag.setdefault(tag, set()).add(key)
+        self._schedule_cleanup()
 
     async def delete(self, key: str) -> bool:
         """Delete an entry and its tag references."""
@@ -116,6 +142,10 @@ class MemoryCache:
 
     async def close(self) -> None:
         """Release all retained entries."""
+        if self._cleanup_timer is not None:
+            self._cleanup_timer.cancel()
+            self._cleanup_timer = None
+        self._cleanup_interval = 0
         await self.clear()
 
     async def get_or_set(
