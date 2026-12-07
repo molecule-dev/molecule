@@ -7428,7 +7428,19 @@
         "@molecule/api-middleware-validation",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_journal_entries.py",
+          "case": "all seven owner-scoped journal routes, optional AES codec and legacy fallback, atomic daily mood records, distinct UTC streaks, and JSON, CSV, and text exports on SQLite and PostgreSQL",
+          "mode": "local-live"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/resources/journal_entries.py",
+        "python/src/molecule_api/schemas/journal_entries.sql",
+        "python/src/molecule_api/server.py"
+      ]
     },
     "@molecule/api-resource-medication": {
       "group": "resources",

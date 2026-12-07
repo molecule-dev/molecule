@@ -29,6 +29,7 @@ from molecule_api.cookie_parser import CookieParser, CookieParserMiddleware
 from molecule_api.cors import CorsOptions, MoleculeCORSMiddleware
 from molecule_api.database import Database, DataStore
 from molecule_api.emails import EmailTransport
+from molecule_api.encryption import Encryption
 from molecule_api.entitlements import EntitlementError
 from molecule_api.error_tracking import ErrorRequest, ErrorTracking
 from molecule_api.http import ApiError, json_response
@@ -62,6 +63,7 @@ from molecule_api.resources.event_types import EventTypeRoutes, EventTypes
 from molecule_api.resources.feature_flags import FeatureFlagRoutes, UserFeatureFlags
 from molecule_api.resources.follows import FollowRoutes, Follows
 from molecule_api.resources.forum_threads import ForumRoutes, ForumThreads
+from molecule_api.resources.journal_entries import JournalEntries, JournalRoutes
 from molecule_api.resources.messages import DirectMessageRoutes, DirectMessages
 from molecule_api.resources.notification_preferences import (
     NotificationPreferenceRoutes,
@@ -122,6 +124,7 @@ WORKSPACE = "@molecule/api-resource-workspace"
 THREAD = "@molecule/api-resource-thread"
 FORUM_THREAD = "@molecule/api-resource-forum-thread"
 WIKI_PAGE = "@molecule/api-resource-wiki-page"
+JOURNAL_ENTRY = "@molecule/api-resource-journal-entry"
 MESSAGE = "@molecule/api-resource-message"
 REALTIME_ROOMS = "@molecule/api-realtime-rooms"
 PROJECT = "@molecule/api-resource-project"
@@ -156,6 +159,7 @@ SESSION_RESOURCES = {
     THREAD,
     FORUM_THREAD,
     WIKI_PAGE,
+    JOURNAL_ENTRY,
     MESSAGE,
     PROJECT,
     EVENT_TYPE,
@@ -265,6 +269,8 @@ def create_app(
         schemas.append("forum_threads.sql")
     if WIKI_PAGE in selected:
         schemas.append("wiki_pages.sql")
+    if JOURNAL_ENTRY in selected:
+        schemas.append("journal_entries.sql")
     if MESSAGE in selected:
         schemas.append("messages.sql")
     if REALTIME_ROOMS in selected:
@@ -533,6 +539,10 @@ def create_app(
             app.include_router(
                 WikiPageRoutes(wiki_pages, sessions).router(), prefix="/api"
             )
+        if JOURNAL_ENTRY in selected:
+            journal = JournalEntries(store, Encryption(bonds))
+            bonds.bond("journal-entry", journal)
+            app.include_router(JournalRoutes(journal, sessions).router(), prefix="/api")
         if MESSAGE in selected:
             messages = DirectMessages(store, realtime)
             messages.restrict_realtime(sessions)

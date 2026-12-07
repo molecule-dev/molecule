@@ -24,6 +24,7 @@ RESOURCE_SCHEMAS = {
     "feature-flag": ["feature_flags"],
     "follow": ["follows"],
     "forum-thread": ["forum_threads"],
+    "journal-entry": ["journal_entries"],
     "message": ["messages"],
     "notification": ["notifications"],
     "notifications-preferences": ["notifications_preferences"],
