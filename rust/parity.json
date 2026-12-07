@@ -760,6 +760,12 @@
           "case": "minimax_images_preserves_reference_order_filters_failures_and_never_retries",
           "mode": "stub-server",
           "path": "rust/crates/image-generation/tests/minimax_contract.rs"
+        },
+        {
+          "case": "minimax_live_renders_one_synthetic_image",
+          "mode": "vendor-live",
+          "path": "rust/crates/image-generation/tests/minimax_contract.rs",
+          "receipt": "rust/evidence/minimax-image-generation-live.json"
         }
       ],
       "implementation": [
@@ -791,6 +797,12 @@
           "case": "openai_images_normalizes_model_options_retries_and_posts_multipart_edits",
           "mode": "stub-server",
           "path": "rust/crates/image-generation/tests/openai_contract.rs"
+        },
+        {
+          "case": "openai_live_renders_one_synthetic_image",
+          "mode": "vendor-live",
+          "path": "rust/crates/image-generation/tests/openai_contract.rs",
+          "receipt": "rust/evidence/openai-image-generation-live.json"
         }
       ],
       "implementation": [
