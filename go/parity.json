@@ -9293,6 +9293,18 @@
           "mode": "contract",
           "path": "go/app/workspaces_test.go",
           "case": "TestSQLiteWorkspaceHTTP"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/workspaces_test.go",
+          "case": "TestPostgreSQLWorkspaceHTTP",
+          "receipt": "go/evidence/local-live-workspaces-5a1ff251ff.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/workspaces_test.go",
+          "case": "TestSQLiteWorkspaceHTTP",
+          "receipt": "go/evidence/local-live-workspaces-5a1ff251ff.json"
         }
       ],
       "implementation": [
