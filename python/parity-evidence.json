@@ -1732,6 +1732,26 @@
       }
     ]
   },
+  "@molecule/api-ai-speech-whistle": {
+    "status": "partial",
+    "implementation": [
+      "python/pyproject.toml",
+      "python/src/molecule_api/bonds/whistle_audio.py",
+      "python/src/molecule_api/bonds/whistle_speech.py"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_whistle_speech.py",
+        "case": "original TypeScript integer and float WAV decoding and odd byte stream resampling, batch windows, timestamp offsets, and concurrent engine session cleanup",
+        "mode": "contract"
+      },
+      {
+        "path": "python/tests/test_whistle_speech.py",
+        "case": "original Whistle weights through the native Cactus Python CPU runtime, checked against the historical WebAssembly engine for batch and streamed transcripts and word timestamps",
+        "mode": "local-live"
+      }
+    ]
+  },
   "@molecule/api-ocr": {
     "status": "verified",
     "implementation": [

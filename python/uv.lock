@@ -270,6 +270,20 @@ wheels = [
 ]
 
 [[package]]
+name = "cactus-compute"
+version = "4.3.1"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "huggingface-hub" },
+    { name = "pillow" },
+    { name = "pydantic" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/0f/4b/99c77fa2b36396d157e21070abf7e30f4ba3739690402d5163dafcd8da52/cactus_compute-4.3.1.tar.gz", hash = "sha256:381446d3ffd403fc806c55d4d48a1d5ddd068ee4efe2ff58e13a12217085b3a0", size = 202127, upload-time = "2026-11-29T23:07:10.326Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/b2/5d/642939c980edc75754c14cb2d1de8a6310cb0f86d98079b8bb96ec31f79d/cactus_compute-4.3.1-py3-none-any.whl", hash = "sha256:024b00f3e62c6c27f16d07752b509a1afca531cf59fcc540d15540fc533468a8", size = 169067, upload-time = "2026-11-29T23:07:09.182Z" },
+]
+
+[[package]]
 name = "casbin"
 version = "1.43.0"
 source = { registry = "https://pypi.org/simple" }
@@ -904,6 +918,9 @@ redis-queue = [
     { name = "bullmq" },
     { name = "redis" },
 ]
+speech-whistle = [
+    { name = "cactus-compute" },
+]
 two-factor = [
     { name = "pyotp" },
     { name = "qrcode" },
@@ -942,6 +959,7 @@ requires-dist = [
     { name = "beautifulsoup4", marker = "extra == 'web-content'", specifier = "==4.15.0" },
     { name = "boto3", marker = "extra == 'aws'", specifier = "==1.44.19" },
     { name = "bullmq", marker = "extra == 'redis-queue'", specifier = "==3.5.0" },
+    { name = "cactus-compute", marker = "extra == 'speech-whistle'", specifier = "==4.3.1" },
     { name = "casbin", marker = "extra == 'casbin'", specifier = "==1.43.0" },
     { name = "croniter", marker = "extra == 'cron'", specifier = "==2.0.7" },
     { name = "cryptography", specifier = "==51.0.1" },
@@ -972,7 +990,7 @@ requires-dist = [
     { name = "websockets", marker = "extra == 'realtime-socketio'", specifier = "==16.0" },
     { name = "websockets", marker = "extra == 'realtime-ws'", specifier = "==16.0" },
 ]
-provides-extras = ["postgresql", "redis", "redis-queue", "cron", "rabbitmq", "aws", "webhooks", "web-push", "two-factor", "i18n", "memcached", "kandinsky", "uploads", "markdown", "web-content", "local-embeddings", "casbin", "realtime-ws", "realtime-socketio", "realtime-yjs", "document-pdf"]
+provides-extras = ["postgresql", "redis", "redis-queue", "cron", "rabbitmq", "aws", "webhooks", "web-push", "two-factor", "i18n", "memcached", "kandinsky", "uploads", "markdown", "web-content", "local-embeddings", "casbin", "realtime-ws", "realtime-socketio", "realtime-yjs", "document-pdf", "speech-whistle"]
 
 [package.metadata.requires-dev]
 dev = [

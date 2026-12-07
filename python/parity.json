@@ -1406,7 +1406,24 @@
         "@molecule/api-ai-speech",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_whistle_speech.py",
+          "case": "original TypeScript integer and float WAV decoding and odd byte stream resampling, batch windows, timestamp offsets, and concurrent engine session cleanup",
+          "mode": "contract"
+        },
+        {
+          "path": "python/tests/test_whistle_speech.py",
+          "case": "original Whistle weights through the native Cactus Python CPU runtime, checked against the historical WebAssembly engine for batch and streamed transcripts and word timestamps",
+          "mode": "local-live"
+        }
+      ],
+      "implementation": [
+        "python/pyproject.toml",
+        "python/src/molecule_api/bonds/whistle_audio.py",
+        "python/src/molecule_api/bonds/whistle_speech.py"
+      ]
     },
     "@molecule/api-ai-summarization": {
       "group": "core",
