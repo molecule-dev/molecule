@@ -2844,6 +2844,14 @@
           "runtimeCommit": "e7790a62e28dec5f44cfd43527eaad52426cafd6",
           "url": "https://github.com/molecule-dev/mlcl/blob/c13492f62ecd9b41ad297fee03d88890c006daf2/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
           "receipt": "rust/evidence/playwright-journal-live.json"
+        },
+        {
+          "case": "Playwright Chromium auth, password change, and Redis comment CRUD in both OAuth-enabled scaffold databases",
+          "mode": "client-e2e",
+          "run": "https://github.com/molecule-dev/mlcl/actions/runs/47903378000/job/146921857431",
+          "runtimeCommit": "d2df8a5af82b30bd3bcf90543f429de2d68b0487",
+          "url": "https://github.com/molecule-dev/mlcl/blob/439d26618a1ecaf5b896bb511279107a4d67af15/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
+          "receipt": "rust/evidence/playwright-oauth-scaffold-live.json"
         }
       ],
       "implementation": [
@@ -2891,6 +2899,14 @@
           "runtimeCommit": "e7790a62e28dec5f44cfd43527eaad52426cafd6",
           "url": "https://github.com/molecule-dev/mlcl/blob/c13492f62ecd9b41ad297fee03d88890c006daf2/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
           "receipt": "rust/evidence/playwright-journal-live.json"
+        },
+        {
+          "case": "Playwright Chromium auth, password change, and Redis comment CRUD in both OAuth-enabled scaffold databases",
+          "mode": "client-e2e",
+          "run": "https://github.com/molecule-dev/mlcl/actions/runs/47903378000/job/146921857431",
+          "runtimeCommit": "d2df8a5af82b30bd3bcf90543f429de2d68b0487",
+          "url": "https://github.com/molecule-dev/mlcl/blob/439d26618a1ecaf5b896bb511279107a4d67af15/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
+          "receipt": "rust/evidence/playwright-oauth-scaffold-live.json"
         }
       ],
       "implementation": [
@@ -5445,6 +5461,14 @@
           "case": "axum_cookie_factory_binds_custom_decoding_and_rejects_empty_keys",
           "mode": "contract",
           "path": "rust/crates/molecule-api/tests/cookie_contract.rs"
+        },
+        {
+          "case": "Playwright Chromium auth, password change, and Redis comment CRUD in both OAuth-enabled scaffold databases",
+          "mode": "client-e2e",
+          "run": "https://github.com/molecule-dev/mlcl/actions/runs/47903378000/job/146921857431",
+          "runtimeCommit": "d2df8a5af82b30bd3bcf90543f429de2d68b0487",
+          "url": "https://github.com/molecule-dev/mlcl/blob/439d26618a1ecaf5b896bb511279107a4d67af15/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
+          "receipt": "rust/evidence/playwright-oauth-scaffold-live.json"
         }
       ],
       "implementation": [
@@ -6919,6 +6943,14 @@
           "runtimeCommit": "e7790a62e28dec5f44cfd43527eaad52426cafd6",
           "url": "https://github.com/molecule-dev/mlcl/blob/c13492f62ecd9b41ad297fee03d88890c006daf2/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
           "receipt": "rust/evidence/playwright-journal-live.json"
+        },
+        {
+          "case": "Playwright Chromium auth, password change, and Redis comment CRUD in both OAuth-enabled scaffold databases",
+          "mode": "client-e2e",
+          "run": "https://github.com/molecule-dev/mlcl/actions/runs/47903378000/job/146921857431",
+          "runtimeCommit": "d2df8a5af82b30bd3bcf90543f429de2d68b0487",
+          "url": "https://github.com/molecule-dev/mlcl/blob/439d26618a1ecaf5b896bb511279107a4d67af15/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
+          "receipt": "rust/evidence/playwright-oauth-scaffold-live.json"
         }
       ],
       "implementation": [
@@ -7365,6 +7397,14 @@
           "runtimeCommit": "e7790a62e28dec5f44cfd43527eaad52426cafd6",
           "url": "https://github.com/molecule-dev/mlcl/blob/c13492f62ecd9b41ad297fee03d88890c006daf2/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
           "receipt": "rust/evidence/playwright-journal-live.json"
+        },
+        {
+          "case": "Playwright Chromium auth, password change, and Redis comment CRUD in both OAuth-enabled scaffold databases",
+          "mode": "client-e2e",
+          "run": "https://github.com/molecule-dev/mlcl/actions/runs/47903378000/job/146921857431",
+          "runtimeCommit": "d2df8a5af82b30bd3bcf90543f429de2d68b0487",
+          "url": "https://github.com/molecule-dev/mlcl/blob/439d26618a1ecaf5b896bb511279107a4d67af15/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
+          "receipt": "rust/evidence/playwright-oauth-scaffold-live.json"
         }
       ],
       "implementation": [
@@ -8123,6 +8163,14 @@
           "case": "postgres_oauth_binds_pkce_to_one_callback_and_revokes_claimed_credentials",
           "mode": "local-live",
           "path": "rust/crates/auth/tests/oauth_contract.rs"
+        },
+        {
+          "case": "Playwright Chromium auth, password change, and Redis comment CRUD in both OAuth-enabled scaffold databases",
+          "mode": "client-e2e",
+          "run": "https://github.com/molecule-dev/mlcl/actions/runs/47903378000/job/146921857431",
+          "runtimeCommit": "d2df8a5af82b30bd3bcf90543f429de2d68b0487",
+          "url": "https://github.com/molecule-dev/mlcl/blob/439d26618a1ecaf5b896bb511279107a4d67af15/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
+          "receipt": "rust/evidence/playwright-oauth-scaffold-live.json"
         }
       ],
       "implementation": [
@@ -8501,6 +8549,14 @@
           "runtimeCommit": "e7790a62e28dec5f44cfd43527eaad52426cafd6",
           "url": "https://github.com/molecule-dev/mlcl/blob/c13492f62ecd9b41ad297fee03d88890c006daf2/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
           "receipt": "rust/evidence/playwright-journal-live.json"
+        },
+        {
+          "case": "Playwright Chromium auth, password change, and Redis comment CRUD in both OAuth-enabled scaffold databases",
+          "mode": "client-e2e",
+          "run": "https://github.com/molecule-dev/mlcl/actions/runs/47903378000/job/146921857431",
+          "runtimeCommit": "d2df8a5af82b30bd3bcf90543f429de2d68b0487",
+          "url": "https://github.com/molecule-dev/mlcl/blob/439d26618a1ecaf5b896bb511279107a4d67af15/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
+          "receipt": "rust/evidence/playwright-oauth-scaffold-live.json"
         }
       ],
       "implementation": [
