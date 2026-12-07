@@ -1,0 +1,327 @@
+use std::collections::BTreeMap;
+use std::num::NonZeroU32;
+use std::time::Duration;
+
+use axum::body::to_bytes;
+use axum::extract::{Request, State};
+use axum::http::{Method, StatusCode, header};
+use axum::{Json, Router};
+use chrono::{DateTime, Utc};
+use hmac::{Hmac, Mac};
+use molecule_api::http::HttpError;
+use molecule_api::payments::{
+    PaymentError, PaymentProvider, SetupIntentParams, SubscriptionStatus,
+};
+use molecule_api_payments_stripe::{CheckoutOptions, Stripe, Subscription, status, verify_webhook};
+use serde_json::{Value, json};
+use sha2::Sha256;
+use tokio::net::TcpListener;
+use tokio::sync::mpsc;
+use url::Url;
+use uuid::Uuid;
+
+#[derive(Debug)]
+struct Recorded {
+    method: Method,
+    path: String,
+    key: Option<String>,
+    fields: BTreeMap<String, String>,
+}
+
+#[tokio::test]
+async fn stripe_checkout_subscription_and_card_protocol() {
+    let (observed, mut requests) = mpsc::unbounded_channel::<Recorded>();
+    let app = Router::new().fallback(serve).with_state(observed);
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let endpoint = format!("http://{}", listener.local_addr().unwrap());
+    let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    let provider = Stripe::with_endpoint("sk_test_rust_fixture", &endpoint).unwrap();
+    let metadata = BTreeMap::from([("rust-resource".to_owned(), "rust-fixture".to_owned())]);
+    let checkout = provider
+        .checkout(CheckoutOptions {
+            price_id: "price_rust_fixture".to_owned(),
+            quantity: NonZeroU32::new(4).unwrap(),
+            success_url: Url::parse("https://example.test/plan-updated").unwrap(),
+            cancel_url: Url::parse("https://example.test/plan-canceled").unwrap(),
+            customer_id: None,
+            client_reference_id: "rust-viewer".to_owned(),
+            metadata: metadata.clone(),
+            idempotency_key: Some("rust-checkout".to_owned()),
+        })
+        .await
+        .unwrap();
+    assert_eq!(checkout.id, "cs_test_rust_fixture");
+    let outgoing = requests.try_recv().unwrap();
+    assert_eq!(outgoing.method, Method::POST);
+    assert_eq!(outgoing.path, "/v1/checkout/sessions");
+    assert_eq!(outgoing.key.as_deref(), Some("rust-checkout"));
+    assert_eq!(outgoing.fields["line_items[0][quantity]"], "4");
+    assert_eq!(
+        outgoing.fields["line_items[0][price]"],
+        "price_rust_fixture"
+    );
+    assert_eq!(outgoing.fields["client_reference_id"], "rust-viewer");
+    assert_eq!(outgoing.fields["metadata[rust-resource]"], "rust-fixture");
+    assert_eq!(
+        outgoing.fields["subscription_data[metadata][rust-resource]"],
+        "rust-fixture"
+    );
+
+    let verified = provider
+        .verify_subscription("cs_test_rust_fixture")
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(verified.product_id, "prod_rust_fixture");
+    assert_eq!(verified.price_id.as_deref(), Some("price_rust_fixture"));
+    assert_eq!(verified.transaction_id.as_deref(), Some("sub_rust_fixture"));
+    assert_eq!(verified.data["customerId"], "cus_rust_fixture");
+    assert_eq!(verified.data["clientReferenceId"], "rust-viewer");
+    assert_eq!(verified.data["viaCheckoutSession"], true);
+    assert_eq!(requests.try_recv().unwrap().method, Method::GET);
+    assert_eq!(
+        requests.try_recv().unwrap().fields["expand[]"],
+        "items.data"
+    );
+    assert!(
+        provider
+            .verify_subscription("sub_rust_unpaid")
+            .await
+            .unwrap()
+            .is_none()
+    );
+    assert_eq!(
+        requests.try_recv().unwrap().path,
+        "/v1/subscriptions/sub_rust_unpaid"
+    );
+    assert_eq!(
+        provider
+            .cancel_subscription("sub_rust_fixture")
+            .await
+            .unwrap()
+            .status,
+        "canceled"
+    );
+    assert_eq!(requests.try_recv().unwrap().method, Method::DELETE);
+
+    let setup = provider
+        .setup_intent(SetupIntentParams {
+            customer_id: None,
+            metadata,
+            idempotency_key: Some("rust-setup".to_owned()),
+        })
+        .await
+        .unwrap();
+    assert_eq!(setup.id, "seti_rust_fixture");
+    assert_eq!(setup.customer_id, "cus_rust_fixture");
+    assert!(!setup.client_secret.is_empty());
+    let customer = requests.try_recv().unwrap();
+    assert_eq!(customer.key.as_deref(), Some("rust-setup:customer"));
+    assert_eq!(customer.fields["metadata[rust-resource]"], "rust-fixture");
+    let intent = requests.try_recv().unwrap();
+    assert_eq!(intent.key.as_deref(), Some("rust-setup"));
+    assert_eq!(intent.fields["usage"], "off_session");
+    assert_eq!(intent.fields["customer"], "cus_rust_fixture");
+    assert_eq!(intent.fields["metadata[rust-resource]"], "rust-fixture");
+    let card = provider
+        .payment_method("pm_rust_fixture")
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        (
+            card.brand.as_str(),
+            card.last4.as_str(),
+            card.exp_month,
+            card.exp_year
+        ),
+        ("visa", "4242", 12, 2031)
+    );
+    assert!(
+        provider
+            .detach_payment_method("pm_rust_fixture")
+            .await
+            .unwrap()
+    );
+    assert_eq!(requests.try_recv().unwrap().method, Method::GET);
+    assert_eq!(
+        requests.try_recv().unwrap().path,
+        "/v1/payment_methods/pm_rust_fixture/detach"
+    );
+    assert_eq!(
+        provider.portal("cus_rust_fixture", None).await.unwrap().id,
+        "bps_rust_fixture"
+    );
+    assert_eq!(
+        requests.try_recv().unwrap().path,
+        "/v1/billing_portal/sessions"
+    );
+    assert!(matches!(
+        provider.get_subscription("../rust-invalid").await,
+        Err(PaymentError::InvalidInput)
+    ));
+    assert!(requests.try_recv().is_err());
+    server.abort();
+}
+
+fn subscription(state: &str, period_end: i64) -> Value {
+    json!({
+        "id":"sub_rust_fixture","status":state,"customer":{"id":"cus_rust_fixture"},
+        "items":{"data":[{"id":"si_rust_fixture","quantity":4,"price":{"id":"price_rust_fixture","product":"prod_rust_fixture"},"current_period_start":1700000000,"current_period_end":period_end}]},
+        "cancel_at_period_end":false,"canceled_at":null,
+    })
+}
+
+async fn serve(
+    State(sender): State<mpsc::UnboundedSender<Recorded>>,
+    request: Request,
+) -> (StatusCode, Json<Value>) {
+    let (parts, body) = request.into_parts();
+    assert_eq!(
+        parts.headers[header::AUTHORIZATION],
+        "Bearer sk_test_rust_fixture"
+    );
+    let body = to_bytes(body, 16 * 1024).await.unwrap();
+    let encoded = if parts.method == Method::GET {
+        parts.uri.query().unwrap_or_default().as_bytes()
+    } else {
+        &body
+    };
+    let fields = url::form_urlencoded::parse(encoded).into_owned().collect();
+    let path = parts.uri.path();
+    let reply = match (parts.method.clone(), path) {
+        (Method::POST, "/v1/checkout/sessions") => {
+            json!({"id":"cs_test_rust_fixture","url":"https://example.test/checkout"})
+        }
+        (Method::GET, "/v1/checkout/sessions/cs_test_rust_fixture") => {
+            json!({"id":"cs_test_rust_fixture","subscription":{"id":"sub_rust_fixture"},"client_reference_id":"rust-viewer"})
+        }
+        (Method::GET, "/v1/subscriptions/sub_rust_fixture") => {
+            subscription("active", 2_500_000_000)
+        }
+        (Method::GET, "/v1/subscriptions/sub_rust_unpaid") => subscription("unpaid", 2_500_000_000),
+        (Method::DELETE, "/v1/subscriptions/sub_rust_fixture") => {
+            subscription("canceled", 2_500_000_000)
+        }
+        (Method::POST, "/v1/customers") => json!({"id":"cus_rust_fixture"}),
+        (Method::POST, "/v1/setup_intents") => {
+            json!({"id":"seti_rust_fixture","client_secret":"rust-fixture-value","customer":"cus_rust_fixture"})
+        }
+        (Method::GET, "/v1/payment_methods/pm_rust_fixture") => {
+            json!({"id":"pm_rust_fixture","card":{"brand":"visa","last4":"4242","exp_month":12,"exp_year":2031}})
+        }
+        (Method::POST, "/v1/payment_methods/pm_rust_fixture/detach") => {
+            json!({"id":"pm_rust_fixture"})
+        }
+        (Method::POST, "/v1/billing_portal/sessions") => {
+            json!({"id":"bps_rust_fixture","url":"https://example.test/portal"})
+        }
+        _ => return (StatusCode::NOT_FOUND, Json(json!({}))),
+    };
+    sender
+        .send(Recorded {
+            method: parts.method,
+            path: path.to_owned(),
+            key: parts
+                .headers
+                .get("idempotency-key")
+                .map(|value| value.to_str().unwrap().to_owned()),
+            fields,
+        })
+        .unwrap();
+    (StatusCode::OK, Json(reply))
+}
+
+#[test]
+fn stripe_status_and_webhook_contract() {
+    assert_eq!(status("incomplete"), SubscriptionStatus::Pending);
+    assert_eq!(status("incomplete_expired"), SubscriptionStatus::Expired);
+    assert_eq!(status("unpaid"), SubscriptionStatus::PastDue);
+    assert!(status("trialing").is_active());
+    assert!(!status("rust-unknown").is_active());
+    let expired: Subscription =
+        serde_json::from_value(subscription("active", 1_700_000_001)).unwrap();
+    let now = DateTime::from_timestamp(1_700_000_002, 0).unwrap();
+    assert!(expired.verify(now).is_none());
+    let normalized = expired.normalized();
+    assert_eq!(normalized.current_period_end, Some(1_700_000_001_000));
+    assert_eq!(normalized.product_id, "prod_rust_fixture");
+
+    let secret = b"rust-webhook-fixture";
+    let payload = br#"{"id":"rust-webhook-event","type":"customer.subscription.created","data":{"object":{"id":"rust-webhook-record"}}}"#;
+    let timestamp = now.with_timezone(&Utc).timestamp();
+    let mut mac = Hmac::<Sha256>::new_from_slice(secret).unwrap();
+    mac.update(format!("{timestamp}.").as_bytes());
+    mac.update(payload);
+    let digest = hex::encode(mac.finalize().into_bytes());
+    let signature = format!(
+        "t={timestamp},v0={digest},v1={},v1={digest}",
+        "0".repeat(64)
+    );
+    let tolerance = Duration::from_secs(300);
+    let event = verify_webhook(secret, payload, &signature, timestamp, tolerance).unwrap();
+    assert_eq!(event.kind, "customer.subscription.created");
+    assert_eq!(event.data.object["id"], "rust-webhook-record");
+    assert!(matches!(
+        verify_webhook(secret, b"rust-tampered", &signature, timestamp, tolerance),
+        Err(PaymentError::InvalidSignature)
+    ));
+    assert!(matches!(
+        verify_webhook(secret, payload, &signature, timestamp + 301, tolerance),
+        Err(PaymentError::ExpiredSignature)
+    ));
+    assert!(matches!(
+        verify_webhook(
+            secret,
+            payload,
+            &format!("t={timestamp},{signature}"),
+            timestamp,
+            tolerance
+        ),
+        Err(PaymentError::InvalidSignature)
+    ));
+}
+
+#[tokio::test]
+#[ignore = "requires a configured Stripe test-mode key and creates isolated rust-* metadata"]
+async fn stripe_live_rust_setup_intent_idempotence_and_cleanup() {
+    let key = std::env::var("STRIPE_SECRET_KEY").expect("Stripe sandbox secret key is missing");
+    assert!(
+        key.starts_with("sk_test_") || key.starts_with("rk_test_"),
+        "Stripe credential must be test mode"
+    );
+    let provider = Stripe::new(&key).unwrap();
+    let scope = format!("rust-{}", Uuid::new_v4());
+    let metadata = BTreeMap::from([("rust-conformance".to_owned(), scope.clone())]);
+    let customer = provider
+        .create_customer(&metadata, Some(&format!("{scope}:customer")))
+        .await
+        .unwrap();
+    let options = || SetupIntentParams {
+        customer_id: Some(customer.clone()),
+        metadata: metadata.clone(),
+        idempotency_key: Some(format!("{scope}:setup")),
+    };
+    let first = provider.setup_intent(options()).await;
+    let duplicate = if first.is_ok() {
+        Some(provider.setup_intent(options()).await)
+    } else {
+        None
+    };
+    let cancelled = match &first {
+        Ok(intent) => provider.cancel_setup_intent(&intent.id).await,
+        Err(_) => Ok(()),
+    };
+    let deleted = provider.delete_customer(&customer).await;
+    assert!(deleted.unwrap(), "sandbox customer cleanup did not succeed");
+    cancelled.unwrap();
+    let first = first.unwrap();
+    let duplicate = duplicate.unwrap().unwrap();
+    assert_eq!(first.id, duplicate.id);
+    assert_eq!(first.customer_id, customer);
+    assert!(!first.client_secret.is_empty());
+    assert!(matches!(
+        Stripe::new(""),
+        Err(PaymentError::Transport(HttpError::InvalidConfiguration))
+    ));
+}

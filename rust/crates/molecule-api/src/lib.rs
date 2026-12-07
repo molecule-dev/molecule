@@ -1,6 +1,7 @@
 //! Molecule API contracts and composable runtime components.
 
 pub mod activity;
+pub mod ai;
 pub mod analytics;
 pub mod bond;
 pub mod cache;
@@ -13,6 +14,7 @@ pub mod http;
 pub mod logger;
 pub mod middleware;
 pub mod notification_center;
+pub mod payments;
 pub mod queue;
 pub mod resource;
 pub mod search;

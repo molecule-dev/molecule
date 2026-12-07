@@ -1,0 +1,453 @@
+//! Stripe checkout, subscriptions, stored cards, and verified webhook envelopes.
+
+mod subscription;
+mod webhook;
+
+use std::collections::BTreeMap;
+use std::num::NonZeroU32;
+use std::time::Duration;
+
+use async_trait::async_trait;
+use http::{HeaderValue, Method, header};
+use molecule_api::http::HttpError;
+use molecule_api::payments::{
+    PaymentError, PaymentMethod, PaymentProvider, SetupIntent, SetupIntentParams,
+    VerifiedSubscription,
+};
+use molecule_api_http::{ServiceClient, accepted, json, send};
+use serde::{Deserialize, Serialize};
+use serde_json::json as value;
+use url::Url;
+use uuid::Uuid;
+
+pub use subscription::{Price, Subscription, SubscriptionItem, SubscriptionItems, status};
+pub use webhook::{WebhookData, WebhookEvent, verify_webhook};
+
+const STRIPE_ORIGIN: &str = "https://api.stripe.com";
+const TIMEOUT: Duration = Duration::from_secs(15);
+type Fields = Vec<(String, String)>;
+type Result<T> = std::result::Result<T, PaymentError>;
+
+/// A checked Stripe transport with credentials pinned to its API origin.
+pub struct Stripe {
+    client: ServiceClient,
+}
+
+/// Fields required for a subscription checkout session.
+pub struct CheckoutOptions {
+    pub price_id: String,
+    pub quantity: NonZeroU32,
+    pub success_url: Url,
+    pub cancel_url: Url,
+    pub customer_id: Option<String>,
+    pub client_reference_id: String,
+    pub metadata: BTreeMap<String, String>,
+    pub idempotency_key: Option<String>,
+}
+
+/// Identifiers and redirect for a Stripe Checkout session.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CheckoutSession {
+    pub id: String,
+    pub url: Option<String>,
+    pub subscription: Option<String>,
+    pub client_reference_id: Option<String>,
+}
+
+/// A session for managing billing through Stripe's customer portal.
+#[derive(Debug, Deserialize, Serialize)]
+pub struct PortalSession {
+    pub id: String,
+    pub url: String,
+}
+
+impl Stripe {
+    /// Configure Stripe with an explicit secret key and its standard API origin.
+    pub fn new(key: &str) -> Result<Self> {
+        Self::with_endpoint(key, STRIPE_ORIGIN)
+    }
+
+    /// Read the configured Stripe secret key from the process environment.
+    pub fn from_env() -> Result<Self> {
+        let key =
+            std::env::var("STRIPE_SECRET_KEY").map_err(|_| HttpError::InvalidConfiguration)?;
+        Self::new(&key)
+    }
+
+    /// Override the service origin, with HTTP accepted only on loopback for tests.
+    pub fn with_endpoint(key: &str, endpoint: &str) -> Result<Self> {
+        let endpoint = Url::parse(endpoint).map_err(|_| HttpError::InvalidConfiguration)?;
+        let local = matches!(
+            endpoint.host_str(),
+            Some("localhost" | "127.0.0.1" | "[::1]")
+        );
+        if !(endpoint.scheme() == "https" || local && endpoint.scheme() == "http")
+            || key.trim().is_empty()
+            || key.bytes().any(|byte| byte.is_ascii_whitespace())
+        {
+            return Err(HttpError::InvalidConfiguration.into());
+        }
+        Ok(Self {
+            client: ServiceClient::new(
+                endpoint.as_str(),
+                Some((header::AUTHORIZATION, format!("Bearer {key}"))),
+                TIMEOUT,
+            )?,
+        })
+    }
+
+    /// Create a recurring checkout session and copy its metadata onto the resulting subscription.
+    pub async fn checkout(&self, options: CheckoutOptions) -> Result<CheckoutSession> {
+        validate_id(&options.price_id, "price_")?;
+        redirect(&options.success_url)?;
+        redirect(&options.cancel_url)?;
+        if options.client_reference_id.is_empty() {
+            return Err(PaymentError::InvalidInput);
+        }
+        let mut fields = fields([
+            ("mode", "subscription".to_owned()),
+            ("payment_method_types[0]", "card".to_owned()),
+            ("line_items[0][price]", options.price_id),
+            ("line_items[0][quantity]", options.quantity.to_string()),
+            ("success_url", options.success_url.to_string()),
+            ("cancel_url", options.cancel_url.to_string()),
+            ("client_reference_id", options.client_reference_id),
+        ]);
+        if let Some(customer) = options.customer_id {
+            validate_id(&customer, "cus_")?;
+            fields.push(("customer".to_owned(), customer));
+        }
+        fields.extend(metadata(&options.metadata, false));
+        fields.extend(metadata(&options.metadata, true));
+        let wire: CheckoutWire = self
+            .post(
+                &["v1", "checkout", "sessions"],
+                fields,
+                options.idempotency_key.as_deref(),
+            )
+            .await?;
+        Ok(wire.into())
+    }
+
+    /// Fetch a checkout session and its associated subscription ID.
+    pub async fn get_checkout(&self, id: &str) -> Result<CheckoutSession> {
+        validate_id(id, "cs_")?;
+        let wire: CheckoutWire = self.get(&["v1", "checkout", "sessions", id], &[]).await?;
+        Ok(wire.into())
+    }
+
+    /// Read a subscription with line-item details, including price and product identifiers.
+    pub async fn get_subscription(&self, id: &str) -> Result<Subscription> {
+        validate_id(id, "sub_")?;
+        self.get(&["v1", "subscriptions", id], &[("expand[]", "items.data")])
+            .await
+    }
+
+    /// Immediately cancel the supplied subscription.
+    pub async fn cancel_subscription(&self, id: &str) -> Result<Subscription> {
+        validate_id(id, "sub_")?;
+        self.delete(&["v1", "subscriptions", id]).await
+    }
+
+    /// Create a Stripe session for the application's verified customer ID.
+    pub async fn portal(&self, customer: &str, return_url: Option<Url>) -> Result<PortalSession> {
+        validate_id(customer, "cus_")?;
+        let mut fields = fields([("customer", customer.to_owned())]);
+        if let Some(return_url) = return_url {
+            redirect(&return_url)?;
+            fields.push(("return_url".to_owned(), return_url.to_string()));
+        }
+        self.post(&["v1", "billing_portal", "sessions"], fields, None)
+            .await
+    }
+
+    /// Create a customer to associate with the application's billing account.
+    pub async fn create_customer(
+        &self,
+        options: &BTreeMap<String, String>,
+        key: Option<&str>,
+    ) -> Result<String> {
+        let result: Identified = self
+            .post(&["v1", "customers"], metadata(options, false), key)
+            .await?;
+        validate_id(&result.id, "cus_")?;
+        Ok(result.id)
+    }
+
+    /// Delete a specifically identified Stripe customer.
+    pub async fn delete_customer(&self, id: &str) -> Result<bool> {
+        validate_id(id, "cus_")?;
+        let result: Deleted = self.delete(&["v1", "customers", id]).await?;
+        Ok(result.deleted)
+    }
+
+    /// Cancel an uncompleted setup intent.
+    pub async fn cancel_setup_intent(&self, id: &str) -> Result<()> {
+        validate_id(id, "seti_")?;
+        let _: Identified = self
+            .post(&["v1", "setup_intents", id, "cancel"], Vec::new(), None)
+            .await?;
+        Ok(())
+    }
+
+    async fn get<T: serde::de::DeserializeOwned>(
+        &self,
+        path: &[&str],
+        query: &[(&str, &str)],
+    ) -> Result<T> {
+        let response = send(self.client.request(Method::GET, path)?.query(query)).await?;
+        Ok(json(accepted(response)?).await?)
+    }
+
+    async fn post<T: serde::de::DeserializeOwned>(
+        &self,
+        path: &[&str],
+        fields: Fields,
+        key: Option<&str>,
+    ) -> Result<T> {
+        let key = key
+            .map(str::to_owned)
+            .unwrap_or_else(|| Uuid::new_v4().to_string());
+        if key.is_empty() || key.len() > 255 {
+            return Err(PaymentError::InvalidInput);
+        }
+        let key = HeaderValue::from_str(&key).map_err(|_| PaymentError::InvalidInput)?;
+        let form = url::form_urlencoded::Serializer::new(String::new())
+            .extend_pairs(fields)
+            .finish();
+        let request = self
+            .client
+            .request(Method::POST, path)?
+            .header("idempotency-key", key)
+            .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
+            .body(form);
+        Ok(json(accepted(send(request).await?)?).await?)
+    }
+
+    async fn delete<T: serde::de::DeserializeOwned>(&self, path: &[&str]) -> Result<T> {
+        Ok(json(accepted(
+            send(self.client.request(Method::DELETE, path)?).await?,
+        )?)
+        .await?)
+    }
+}
+
+#[async_trait]
+impl PaymentProvider for Stripe {
+    fn provider_name(&self) -> &'static str {
+        "stripe"
+    }
+
+    async fn verify_subscription(&self, id: &str) -> Result<Option<VerifiedSubscription>> {
+        let checkout = if id.starts_with("cs_") {
+            match self.get_checkout(id).await {
+                Ok(checkout) => Some(checkout),
+                Err(PaymentError::Transport(HttpError::Rejected(404))) => return Ok(None),
+                Err(error) => return Err(error),
+            }
+        } else {
+            None
+        };
+        let subscription = match checkout.as_ref() {
+            Some(checkout) => match checkout.subscription.as_deref() {
+                Some(id) => id,
+                None => return Ok(None),
+            },
+            None => id,
+        };
+        let result = match self.get_subscription(subscription).await {
+            Ok(result) => result,
+            Err(PaymentError::Transport(HttpError::Rejected(404))) => return Ok(None),
+            Err(error) => return Err(error),
+        };
+        let Some(mut verified) = result.verify(chrono::Utc::now()) else {
+            return Ok(None);
+        };
+        verified.data = value!({
+            "customerId":result.customer_id(),
+            "viaCheckoutSession":checkout.is_some(),
+            "clientReferenceId":checkout.as_ref().and_then(|session| session.client_reference_id.as_deref()),
+        });
+        Ok(Some(verified))
+    }
+
+    async fn setup_intent(&self, options: SetupIntentParams) -> Result<SetupIntent> {
+        let key = options
+            .idempotency_key
+            .unwrap_or_else(|| Uuid::new_v4().to_string());
+        if key.is_empty() || key.len() > 245 {
+            return Err(PaymentError::InvalidInput);
+        }
+        let customer = if let Some(customer) = options.customer_id {
+            validate_id(&customer, "cus_")?;
+            customer
+        } else {
+            self.create_customer(&options.metadata, Some(&format!("{key}:customer")))
+                .await?
+        };
+        let mut fields = fields([
+            ("customer", customer.clone()),
+            ("payment_method_types[0]", "card".to_owned()),
+            ("usage", "off_session".to_owned()),
+        ]);
+        fields.extend(metadata(&options.metadata, false));
+        let wire: SetupWire = self
+            .post(&["v1", "setup_intents"], fields, Some(&key))
+            .await?;
+        let secret = wire
+            .client_secret
+            .filter(|value| !value.is_empty())
+            .ok_or(HttpError::InvalidResponse)?;
+        if wire
+            .customer
+            .as_ref()
+            .is_some_and(|id| id.as_str() != customer)
+        {
+            return Err(HttpError::InvalidResponse.into());
+        }
+        Ok(SetupIntent {
+            id: wire.id,
+            client_secret: secret,
+            customer_id: customer,
+        })
+    }
+
+    async fn payment_method(&self, id: &str) -> Result<Option<PaymentMethod>> {
+        validate_id(id, "pm_")?;
+        let result: MethodWire = match self.get(&["v1", "payment_methods", id], &[]).await {
+            Ok(method) => method,
+            Err(PaymentError::Transport(HttpError::Rejected(404))) => return Ok(None),
+            Err(error) => return Err(error),
+        };
+        Ok(result.card.map(|card| PaymentMethod {
+            id: result.id,
+            brand: card.brand,
+            last4: card.last4,
+            exp_month: card.exp_month,
+            exp_year: card.exp_year,
+        }))
+    }
+
+    async fn detach_payment_method(&self, id: &str) -> Result<bool> {
+        validate_id(id, "pm_")?;
+        let result: Result<Identified> = self
+            .post(&["v1", "payment_methods", id, "detach"], Vec::new(), None)
+            .await;
+        match result {
+            Ok(_) => Ok(true),
+            Err(PaymentError::Transport(HttpError::Rejected(404))) => Ok(false),
+            Err(error) => Err(error),
+        }
+    }
+}
+
+fn validate_id(id: &str, prefix: &str) -> Result<()> {
+    if id.len() <= prefix.len()
+        || id.len() > 128
+        || !id.starts_with(prefix)
+        || !id
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_')
+    {
+        return Err(PaymentError::InvalidInput);
+    }
+    Ok(())
+}
+
+fn redirect(url: &Url) -> Result<()> {
+    if !matches!(url.scheme(), "http" | "https")
+        || url.host().is_none()
+        || !url.username().is_empty()
+        || url.password().is_some()
+    {
+        return Err(PaymentError::InvalidInput);
+    }
+    Ok(())
+}
+
+fn fields<const N: usize>(entries: [(&str, String); N]) -> Fields {
+    entries
+        .into_iter()
+        .map(|(key, value)| (key.to_owned(), value))
+        .collect()
+}
+
+fn metadata(values: &BTreeMap<String, String>, subscription: bool) -> Fields {
+    values
+        .iter()
+        .map(|(key, value)| {
+            let name = if subscription {
+                format!("subscription_data[metadata][{key}]")
+            } else {
+                format!("metadata[{key}]")
+            };
+            (name, value.clone())
+        })
+        .collect()
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(untagged)]
+enum Id {
+    Text(String),
+    Expanded { id: String },
+}
+
+impl Id {
+    fn as_str(&self) -> &str {
+        match self {
+            Self::Text(id) | Self::Expanded { id } => id,
+        }
+    }
+}
+
+#[derive(Deserialize)]
+struct CheckoutWire {
+    id: String,
+    url: Option<String>,
+    subscription: Option<Id>,
+    client_reference_id: Option<String>,
+}
+
+impl From<CheckoutWire> for CheckoutSession {
+    fn from(wire: CheckoutWire) -> Self {
+        Self {
+            id: wire.id,
+            url: wire.url,
+            subscription: wire.subscription.as_ref().map(|id| id.as_str().to_owned()),
+            client_reference_id: wire.client_reference_id,
+        }
+    }
+}
+
+#[derive(Deserialize)]
+struct Identified {
+    id: String,
+}
+
+#[derive(Deserialize)]
+struct Deleted {
+    deleted: bool,
+}
+
+#[derive(Deserialize)]
+struct SetupWire {
+    id: String,
+    client_secret: Option<String>,
+    customer: Option<Id>,
+}
+
+#[derive(Deserialize)]
+struct MethodWire {
+    id: String,
+    card: Option<Card>,
+}
+
+#[derive(Deserialize)]
+struct Card {
+    brand: String,
+    last4: String,
+    exp_month: u8,
+    exp_year: u16,
+}

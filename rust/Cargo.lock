@@ -2462,6 +2462,7 @@ dependencies = [
  "base64 0.22.1",
  "bytes",
  "chrono",
+ "futures-util",
  "hmac 0.12.1",
  "http",
  "http-body",
@@ -2492,6 +2493,24 @@ dependencies = [
  "tokio",
  "tower",
  "url",
+ "uuid",
+]
+
+[[package]]
+name = "molecule-api-ai-models-resource"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "chrono",
+ "futures-util",
+ "molecule-api",
+ "molecule-api-auth",
+ "molecule-api-catalogs",
+ "molecule-api-sqlx",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tower",
  "uuid",
 ]
 
@@ -2620,6 +2639,7 @@ dependencies = [
 name = "molecule-api-catalogs"
 version = "0.1.0"
 dependencies = [
+ "chrono",
  "include_dir",
  "serde",
  "serde_json",
@@ -2743,6 +2763,26 @@ dependencies = [
  "serde_json",
  "tokio",
  "tower",
+ "url",
+ "uuid",
+]
+
+[[package]]
+name = "molecule-api-payments-stripe"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "axum",
+ "chrono",
+ "hex",
+ "hmac 0.12.1",
+ "http",
+ "molecule-api",
+ "molecule-api-http",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "tokio",
  "url",
  "uuid",
 ]

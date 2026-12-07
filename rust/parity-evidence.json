@@ -12,6 +12,19 @@
     ],
     "status": "verified"
   },
+  "@molecule/api-ai": {
+    "checks": [
+      {
+        "case": "authenticated_catalog_filters_live_bonds_and_unselectable_models",
+        "mode": "contract",
+        "path": "rust/crates/ai-models-resource/tests/models_resource_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/molecule-api/src/ai.rs"
+    ],
+    "status": "partial"
+  },
   "@molecule/api-ai-vector-store": {
     "checks": [
       {
@@ -1443,6 +1456,44 @@
     ],
     "status": "partial"
   },
+  "@molecule/api-payments": {
+    "checks": [
+      {
+        "case": "stripe_checkout_subscription_and_card_protocol",
+        "mode": "stub-server",
+        "path": "rust/crates/payments-stripe/tests/stripe_contract.rs"
+      },
+      {
+        "case": "stripe_status_and_webhook_contract",
+        "mode": "contract",
+        "path": "rust/crates/payments-stripe/tests/stripe_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/molecule-api/src/payments.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-payments-stripe": {
+    "checks": [
+      {
+        "case": "stripe_checkout_subscription_and_card_protocol",
+        "mode": "stub-server",
+        "path": "rust/crates/payments-stripe/tests/stripe_contract.rs"
+      },
+      {
+        "case": "stripe_status_and_webhook_contract",
+        "mode": "contract",
+        "path": "rust/crates/payments-stripe/tests/stripe_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/payments-stripe/src/lib.rs",
+      "rust/crates/payments-stripe/src/webhook.rs",
+      "rust/crates/payments-stripe/src/subscription.rs"
+    ],
+    "status": "partial"
+  },
   "@molecule/api-queue": {
     "checks": [
       {
@@ -1603,13 +1654,25 @@
         "case": "bundles_upstream_model_definitions_and_email_keys",
         "mode": "contract",
         "path": "rust/crates/catalogs/tests/catalog_contract.rs"
+      },
+      {
+        "case": "authenticated_catalog_filters_live_bonds_and_unselectable_models",
+        "mode": "contract",
+        "path": "rust/crates/ai-models-resource/tests/models_resource_contract.rs"
+      },
+      {
+        "case": "catalog_pricing_windows_and_successors_match_typescript",
+        "mode": "contract",
+        "path": "rust/crates/catalogs/tests/model_pricing_contract.rs"
       }
     ],
     "implementation": [
       "rust/crates/catalogs/src/lib.rs",
-      "rust/crates/catalogs/data/ai-models.json"
+      "rust/crates/catalogs/data/ai-models.json",
+      "rust/crates/catalogs/src/models.rs",
+      "rust/crates/ai-models-resource/src/lib.rs"
     ],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-resource-api-key": {
     "checks": [

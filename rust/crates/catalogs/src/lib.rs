@@ -1,5 +1,7 @@
 //! Read-only catalogs generated from canonical TypeScript package data.
 
+pub mod models;
+
 use std::collections::BTreeMap;
 use std::sync::{LazyLock, OnceLock};
 
