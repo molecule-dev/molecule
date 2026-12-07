@@ -7543,7 +7543,25 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_carts.py",
+          "case": "authenticated cart line edits, exact estimates, rate-limited percentage and fixed coupons, and cross-account exclusions on SQLite and PostgreSQL",
+          "mode": "local-live"
+        },
+        {
+          "path": "python/tests/test_carts.py",
+          "case": "parallel item writes preserve one cart and one line for each product and variant without losing quantities",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/server.py",
+        "python/src/molecule_api/resources/carts.py",
+        "python/src/molecule_api/schemas/carts.sql",
+        "python/src/molecule_api/schemas/cart_coupons.sql"
+      ]
     },
     "@molecule/api-resource-comment": {
       "group": "resources",

@@ -1875,6 +1875,27 @@
       }
     ]
   },
+  "@molecule/api-resource-cart": {
+    "status": "partial",
+    "implementation": [
+      "python/src/molecule_api/server.py",
+      "python/src/molecule_api/resources/carts.py",
+      "python/src/molecule_api/schemas/carts.sql",
+      "python/src/molecule_api/schemas/cart_coupons.sql"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_carts.py",
+        "case": "authenticated cart line edits, exact estimates, rate-limited percentage and fixed coupons, and cross-account exclusions on SQLite and PostgreSQL",
+        "mode": "local-live"
+      },
+      {
+        "path": "python/tests/test_carts.py",
+        "case": "parallel item writes preserve one cart and one line for each product and variant without losing quantities",
+        "mode": "contract"
+      }
+    ]
+  },
   "@molecule/api-ocr": {
     "status": "verified",
     "implementation": [

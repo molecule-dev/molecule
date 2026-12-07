@@ -55,6 +55,7 @@ from molecule_api.resources.api_keys import ApiKeys
 from molecule_api.resources.article_search import ArticleSearch
 from molecule_api.resources.articles import ARTICLE_RESOURCE_TYPE, ArticleRoutes
 from molecule_api.resources.bookmarks import BookmarkRoutes, Bookmarks
+from molecule_api.resources.carts import CartRoutes, Carts
 from molecule_api.resources.comment_service import Comments
 from molecule_api.resources.comments import CommentRoutes
 from molecule_api.resources.conversations import ConversationRoutes, Conversations
@@ -132,6 +133,7 @@ MESSAGE = "@molecule/api-resource-message"
 REALTIME_ROOMS = "@molecule/api-realtime-rooms"
 INVENTORY = "@molecule/api-resource-inventory"
 PRODUCT = "@molecule/api-resource-product"
+CART = "@molecule/api-resource-cart"
 PROJECT = "@molecule/api-resource-project"
 EVENT_TYPE = "@molecule/api-resource-event-type"
 NOTIFICATION = "@molecule/api-resource-notification"
@@ -168,6 +170,7 @@ SESSION_RESOURCES = {
     MESSAGE,
     INVENTORY,
     PRODUCT,
+    CART,
     PROJECT,
     EVENT_TYPE,
     NOTIFICATION,
@@ -290,6 +293,8 @@ def create_app(
         bonds.bond("inventory", inventory)
     if PRODUCT in selected:
         schemas.append("products.sql")
+    if CART in selected:
+        schemas.extend(("carts.sql", "cart_coupons.sql"))
     if REALTIME_ROOMS in selected:
         schemas.append("realtime_rooms.sql")
         bonds.bond("realtime-rooms", RealtimeRooms(store, bonds))
@@ -601,11 +606,18 @@ def create_app(
                 SUBSCRIBER,
                 WORKSPACE,
                 AI_CONVERSATION,
+                CART,
             }
             else None
         )
         if rate_limit is not None and not isinstance(rate_limit, RateLimitProvider):
             raise TypeError("The rate-limit bond must implement RateLimitProvider")
+        if CART in selected:
+            carts = Carts(store)
+            bonds.bond("cart", carts)
+            app.include_router(
+                CartRoutes(carts, sessions, rate_limit).router(), prefix="/api"
+            )
         if SHARE in selected:
             if not bonds.is_bonded("share-ownership"):
                 bonds.bond("share-ownership", OwnershipResolvers())
