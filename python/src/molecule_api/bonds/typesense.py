@@ -6,7 +6,9 @@ import os
 import re
 from collections.abc import Mapping, Sequence
 from html import escape
+from math import isfinite
 from time import monotonic_ns
+from typing import TypedDict
 from urllib.parse import quote
 from uuid import uuid4
 
@@ -33,6 +35,33 @@ _FIELD_TYPES = {
 }
 
 
+class TypesenseNode(TypedDict):
+    host: str
+    port: int
+    protocol: str
+
+
+def _node_url(node: str | TypesenseNode) -> str:
+    if isinstance(node, str):
+        return node
+    host = node["host"]
+    if ":" in host and not host.startswith("["):
+        host = f"[{host}]"
+    return f"{node['protocol']}://{host}:{node['port']}"
+
+
+def _result_document(hit: Mapping[str, object]) -> Mapping[str, object]:
+    document = hit.get("document")
+    return document if isinstance(document, Mapping) else {}
+
+
+def _similarity_score(hit: Mapping[str, object]) -> float:
+    score = hit.get("text_match")
+    if type(score) is int or (type(score) is float and isfinite(score)):
+        return score
+    return 0
+
+
 def _collection(name: str) -> str:
     return f"collections/{quote(name, safe='')}"
 
@@ -52,7 +81,7 @@ class Typesense:
 
     def __init__(
         self,
-        nodes: Sequence[str] = ("http://127.0.0.1:8108",),
+        nodes: Sequence[str | TypesenseNode] = ("http://127.0.0.1:8108",),
         api_key: str = "",
         *,
         timeout: float = 5,
@@ -62,7 +91,9 @@ class Typesense:
             raise ValueError(
                 "Typesense requires at least one node and a nonnegative retry count"
             )
-        self._nodes = [JsonHttpClient(node, timeout=timeout) for node in nodes]
+        self._nodes = [
+            JsonHttpClient(_node_url(node), timeout=timeout) for node in nodes
+        ]
         self._headers = {"X-TYPESENSE-API-KEY": api_key} if api_key else {}
         self._retries = retries
 
@@ -236,16 +267,17 @@ class Typesense:
             )
         data = await self._search_page(name, params, page, per_page)
         hits: list[SearchHit] = []
-        for item in data.get("hits", []):
-            doc = item.get("document", {})
+        for item in data.get("hits") or ():
+            doc = _result_document(item)
+            document_id = doc.get("id")
             hit: SearchHit = {
-                "id": str(doc.get("id", "")),
-                "score": item.get("text_match", 0),
+                "id": str(document_id) if document_id is not None else "",
+                "score": _similarity_score(item),
                 "document": {key: value for key, value in doc.items() if key != "id"},
             }
             if marker:
                 highlights = {}
-                for part in item.get("highlights", []):
+                for part in item.get("highlights") or ():
                     if isinstance(snippet := part.get("snippet"), str):
                         safe = (
                             escape(snippet, quote=False)
@@ -298,14 +330,14 @@ class Typesense:
                 "text": next(
                     (
                         value
-                        for key, value in hit.get("document", {}).items()
+                        for key, value in _result_document(hit).items()
                         if key != "id" and isinstance(value, str)
                     ),
                     "",
                 ),
-                "score": hit.get("text_match", 0),
+                "score": _similarity_score(hit),
             }
-            for hit in data.get("hits", [])
+            for hit in data.get("hits") or ()
         ]
 
     async def get_document(self, name: str, id: str) -> Document | None:

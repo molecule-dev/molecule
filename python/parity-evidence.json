@@ -3855,7 +3855,7 @@
       },
       {
         "path": "python/tests/test_typesense.py",
-        "case": "authenticated NDJSON requests and transient retry against a loopback stub",
+        "case": "authenticated NDJSON requests, transient retry with structured and URL node configuration, and normalized missing documents and nonnumeric scores against a loopback stub",
         "mode": "stub-server"
       }
     ]

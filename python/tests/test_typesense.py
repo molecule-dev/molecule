@@ -45,12 +45,37 @@ async def test_typesense_ndjson_retry_preserves_document_identity():
             self.end_headers()
             self.wfile.write(payload)
 
+        def do_GET(self):
+            packet = {
+                "found": 2,
+                "hits": [
+                    {"document": None, "text_match": None, "highlights": None},
+                    {
+                        "document": {"id": 0, "title": "Fixture"},
+                        "text_match": "not a numeric score",
+                    },
+                ],
+            }
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.end_headers()
+            self.wfile.write(json.dumps(packet).encode())
+
     with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
         thread = Thread(target=server.serve_forever, daemon=True)
         thread.start()
         try:
             bond = Typesense(
-                [f"http://127.0.0.1:{server.server_port}"], credential, retries=1
+                [
+                    {
+                        "host": "127.0.0.1",
+                        "port": server.server_port,
+                        "protocol": "http",
+                    },
+                    f"http://127.0.0.1:{server.server_port}",
+                ],
+                credential,
+                retries=1,
             )
             result = await bond.bulk_index(
                 "products",
@@ -71,6 +96,17 @@ async def test_typesense_ndjson_retry_preserves_document_identity():
                 ["first", "second"],
             )
             assert received == [expected, expected]
+            result = await bond.search(
+                "products", {"text": "fixture", "highlight": True}
+            )
+            assert result["hits"] == [
+                {"id": "", "score": 0, "document": {}},
+                {"id": "0", "score": 0, "document": {"title": "Fixture"}},
+            ]
+            assert await bond.suggest("products", "fixture") == [
+                {"text": "", "score": 0},
+                {"text": "Fixture", "score": 0},
+            ]
         finally:
             server.shutdown()
             thread.join()
