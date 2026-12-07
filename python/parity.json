@@ -984,7 +984,17 @@
       "dependencies": [
         "@molecule/api-bond"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_ai_translation.py",
+          "case": "app-scoped provider access, translation and language contracts, reported usage, and literal restoration matches the original TypeScript provider helpers",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/ai_translation.py"
+      ]
     },
     "@molecule/api-ai-translation-amazon": {
       "group": "bonds",
@@ -997,7 +1007,19 @@
         "@molecule/api-proxy-agent",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_ai_translation.py",
+          "case": "signed regional AWS TranslateText and ListLanguages requests, session isolation, formality and terminology options, protected placeholder numbering, byte cap and safe SDK diagnostics",
+          "mode": "stub-server"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/amazon_translation.py",
+        "python/src/molecule_api/bonds/private_aws.py",
+        "python/src/molecule_api/bonds/translation_wire.py"
+      ]
     },
     "@molecule/api-ai-translation-bergamot": {
       "group": "bonds",
@@ -1016,7 +1038,18 @@
         "@molecule/api-ai-translation",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_ai_translation.py",
+          "case": "DeepL v2 key authentication, 50-text batching, protected XML, formality and glossary mapping, rate-limit retry, language and usage endpoints, and private diagnostics",
+          "mode": "stub-server"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/deepl_translation.py",
+        "python/src/molecule_api/bonds/translation_wire.py"
+      ]
     },
     "@molecule/api-ai-translation-google": {
       "group": "bonds",
@@ -1026,7 +1059,18 @@
         "@molecule/api-ai-translation",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_ai_translation.py",
+          "case": "Cloud Translation Basic header authentication, count and size batching, HTML protection and entity restoration, language discovery and character accounting",
+          "mode": "stub-server"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/google_translation.py",
+        "python/src/molecule_api/bonds/translation_wire.py"
+      ]
     },
     "@molecule/api-ai-translation-llm": {
       "group": "bonds",
@@ -1045,7 +1089,18 @@
       "dependencies": [
         "@molecule/api-ai-translation"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_ai_translation.py",
+          "case": "authenticated MADLAD sidecar discovery, script mapping, ordered batching and decoding controls, selective marker retries, and per-piece fallback with intact original placeholders",
+          "mode": "stub-server"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/madlad_translation.py",
+        "python/src/molecule_api/bonds/translation_wire.py"
+      ]
     },
     "@molecule/api-ai-translation-molecule": {
       "group": "bonds",
@@ -1055,7 +1110,18 @@
         "@molecule/api-ai-translation",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_ai_translation.py",
+          "case": "authenticated hosted translation request, field allowlist, protected phrases, language picker metadata, usage and missing-key error",
+          "mode": "stub-server"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/molecule_translation.py",
+        "python/src/molecule_api/bonds/molecule_service.py"
+      ]
     },
     "@molecule/api-ai-vector-store": {
       "group": "core",

@@ -1,9 +1,7 @@
 """Deliver MIME messages through the AWS SESv2 SendEmail operation."""
 
 import asyncio
-import logging
 import os
-from contextvars import ContextVar
 from typing import Protocol
 
 import boto3
@@ -11,29 +9,10 @@ from botocore.config import Config
 from botocore.exceptions import BotoCoreError, ClientError, NoCredentialsError
 
 from molecule_api.bonds.email_wire import MimeEnvelope, mime_envelope
+from molecule_api.bonds.private_aws import private_aws_request
 from molecule_api.emails import EmailMessage, EmailSendResult
 from molecule_api.http import ApiError
 from molecule_api.secrets import SecretDefinition
-
-_private_request = ContextVar("molecule_private_ses_request", default=False)
-_SDK_LOGGERS = (
-    "boto3.resources.action",
-    "botocore.auth",
-    "botocore.client",
-    "botocore.credentials",
-    "botocore.endpoint",
-    "botocore.hooks",
-    "botocore.httpsession",
-    "botocore.parsers",
-    "botocore.regions",
-    "botocore.retries.standard",
-    "botocore.utils",
-    "urllib3.connectionpool",
-)
-
-
-def _outside_private_request(record: logging.LogRecord) -> bool:
-    return not _private_request.get()
 
 
 class _SesClient(Protocol):
@@ -65,11 +44,9 @@ class SESEmail:
         self._timeout = timeout
         self._client: _SesClient | None = None
         self._setup = asyncio.Lock()
-        for name in _SDK_LOGGERS:
-            logging.getLogger(name).addFilter(_outside_private_request)
 
     def _create_client(self) -> _SesClient:
-        return boto3.client(
+        return boto3.session.Session().client(
             "sesv2",
             region_name=self._region or os.getenv("AWS_SES_REGION") or "us-east-1",
             endpoint_url=self._endpoint or os.getenv("AWS_SES_ENDPOINT") or None,
@@ -94,9 +71,9 @@ class SESEmail:
 
     async def send_mail(self, message: EmailMessage) -> EmailSendResult:
         envelope = mime_envelope(message, use_crlf=True)
-        context = _private_request.set(True)
         try:
-            result = await self._send(envelope)
+            with private_aws_request():
+                result = await self._send(envelope)
         except NoCredentialsError:
             raise ApiError(
                 503,
@@ -115,8 +92,6 @@ class SESEmail:
             raise RuntimeError(
                 f"AWS SES email request failed ({type(error).__name__})."
             ) from None
-        finally:
-            _private_request.reset(context)
         identifier = result.get("MessageId")
         return EmailSendResult(
             envelope.recipients,

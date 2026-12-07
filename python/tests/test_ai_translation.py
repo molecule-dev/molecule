@@ -1,0 +1,513 @@
+"""Verify provider wire contracts, protected literals, retry, and usage."""
+
+import json
+import os
+import shutil
+import subprocess
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from threading import Thread
+from urllib.parse import parse_qs, urlsplit
+from uuid import uuid4
+
+import pytest
+
+from molecule_api.ai_translation import AITranslation
+from molecule_api.bond import BondRegistry
+from molecule_api.bonds.amazon_translation import AmazonTranslation
+from molecule_api.bonds.deepl_translation import DeepLTranslation
+from molecule_api.bonds.google_translation import GoogleTranslation
+from molecule_api.bonds.madlad_translation import (
+    MadladTranslation,
+    UnsupportedTranslationLanguage,
+)
+from molecule_api.bonds.molecule_service import MoleculeServiceError
+from molecule_api.bonds.molecule_translation import MoleculeTranslation
+from molecule_api.bonds.translation_wire import TranslationRequestError, protect_text
+
+
+def test_translation_literal_protection_matches_typescript():
+    node = shutil.which("node")
+    upstream = Path(__file__).resolve().parents[2] / "packages/api/bonds/ai-translation"
+    if node is None or not upstream.is_dir():
+        pytest.skip(
+            "Node and the original translation protection functions are required"
+        )
+    source = "Keep {{count}}, A&B, and A&B! ({{5}})."
+    tokens = ["{{count}}", "A&B", "A&B!", "", "A&B"]
+    result = subprocess.run(
+        [
+            node,
+            "--input-type=module",
+            "-e",
+            """
+import {readFileSync} from 'node:fs';
+const {source, tokens} = JSON.parse(readFileSync(0, 'utf8'));
+const result = {};
+for (const vendor of ['deepl', 'google', 'amazon']) {
+  const {maskText, unmaskText} = await import(`${process.argv[1]}/${vendor}/src/protect.ts`);
+  const mask = maskText(source, tokens, false);
+  result[vendor] = [mask.masked, unmaskText(mask.masked, mask.originals, vendor === 'amazon' ? mask.offset : false)];
+}
+console.log(JSON.stringify(result));
+""",
+            upstream.as_uri(),
+        ],
+        input=json.dumps({"source": source, "tokens": tokens}),
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=10,
+    )
+    reference = json.loads(result.stdout)
+    for vendor in ("deepl", "google", "amazon"):
+        item = protect_text(source, tokens, vendor, markup=False)
+        assert [item.masked, item.restore(item.masked)] == reference[vendor]
+    collision = protect_text(
+        "<x>0</x> {{name}} &amp;", ["{{name}}"], "deepl", markup=True
+    )
+    assert collision.restore("<x> 1 </x><x>0</x> &amp;") == " {{name}} <x>0</x> &amp;"
+
+
+@pytest.fixture
+def translation_receiver():
+    key = uuid4().hex
+    calls = []
+
+    class Receiver(BaseHTTPRequestHandler):
+        def log_message(self, *args):
+            pass
+
+        def respond(self, status, payload, **headers):
+            self.send_response(status)
+            self.send_header("Content-Type", "application/json")
+            for field, value in headers.items():
+                self.send_header(field, value)
+            self.end_headers()
+            self.wfile.write(json.dumps(payload).encode())
+
+        def do_GET(self):
+            url = urlsplit(self.path)
+            if url.path == "/languages":
+                assert self.headers.get("Authorization") == f"Bearer {key}"
+                result = {"languages": ["et", "zh_Hant", "no"]}
+            elif url.path.startswith("/v2/"):
+                assert self.headers.get("Authorization") == f"DeepL-Auth-Key {key}"
+                result = (
+                    {"character_count": 16, "character_limit": 300_000}
+                    if url.path.endswith("usage")
+                    else [
+                        {
+                            "language": "ET",
+                            "name": "Estonian",
+                            "supports_formality": True,
+                        }
+                    ]
+                )
+            else:
+                assert self.headers.get("X-Goog-Api-Key") == key
+                result = {
+                    "data": {"languages": [{"language": "et", "name": "Estonian"}]}
+                }
+            calls.append((url.path, parse_qs(url.query)))
+            self.respond(200, result)
+
+        def do_POST(self):
+            path = self.path
+            payload = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+            calls.append((path, payload))
+            if path == "/v2/translate":
+                assert self.headers.get("Authorization") == f"DeepL-Auth-Key {key}"
+                if (
+                    payload["text"] == ["retry"]
+                    and sum(call == (path, payload) for call in calls) == 1
+                ):
+                    self.respond(429, {"message": key}, **{"Retry-After": "0"})
+                    return
+                if payload["text"] == ["declined"]:
+                    self.respond(456, {"message": key})
+                    return
+                self.respond(
+                    200,
+                    {
+                        "translations": [
+                            {"text": "ET " + text, "detected_source_language": "EN"}
+                            for text in payload["text"]
+                        ]
+                    },
+                )
+            elif path == "/language/translate/v2":
+                assert self.headers.get("X-Goog-Api-Key") == key
+                self.respond(
+                    200,
+                    {
+                        "data": {
+                            "translations": [
+                                {"translatedText": "ET " + value}
+                                for value in payload["q"]
+                            ]
+                        }
+                    },
+                )
+            elif path == "/services/translation/translate":
+                assert self.headers.get("Authorization") == f"Bearer {key}"
+                batch = (
+                    [payload["text"]]
+                    if isinstance(payload["text"], str)
+                    else payload["text"]
+                )
+                self.respond(
+                    200,
+                    {
+                        "translations": [
+                            {"text": "ET " + value, "detectedSourceLang": "en"}
+                            for value in batch
+                        ]
+                    },
+                )
+            elif path == "/translate":
+                assert self.headers.get("Authorization") == f"Bearer {key}"
+                values = []
+                for value in payload["texts"]:
+                    if value == "retry [0] now" or value in (
+                        "repair [0] now",
+                        "repair <x0/> now",
+                        "repair ⟦0⟧ now",
+                    ):
+                        values.append("placeholder lost")
+                    else:
+                        values.append("T " + value)
+                self.respond(200, {"translations": values})
+            elif path == "/":
+                auth = self.headers.get("Authorization", "")
+                target = self.headers.get("X-Amz-Target", "")
+                verified = (
+                    auth.startswith(f"AWS4-HMAC-SHA256 Credential={key}/")
+                    and "/eu-central-1/translate/aws4_request" in auth
+                )
+                calls.append((target.rsplit(".", 1)[-1], verified))
+                if target.endswith(".ListLanguages"):
+                    self.respond(
+                        200,
+                        {
+                            "Languages": [
+                                {"LanguageCode": "et", "LanguageName": "Estonian"}
+                            ]
+                        },
+                    )
+                elif payload["Text"] == "declined":
+                    self.respond(
+                        400, {"__type": "InvalidRequestException", "message": key}
+                    )
+                else:
+                    self.respond(
+                        200,
+                        {
+                            "TranslatedText": "ET " + payload["Text"],
+                            "SourceLanguageCode": "en",
+                            "TargetLanguageCode": "et",
+                        },
+                    )
+            else:
+                self.respond(404, {})
+
+    with ThreadingHTTPServer(("127.0.0.1", 0), Receiver) as server:
+        thread = Thread(
+            target=server.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True
+        )
+        thread.start()
+        try:
+            yield f"http://127.0.0.1:{server.server_port}", key, calls
+        finally:
+            server.shutdown()
+            thread.join(timeout=1)
+
+
+async def test_deepl_translation_api_batching_and_usage(translation_receiver):
+    origin, key, calls = translation_receiver
+    translation = AITranslation(BondRegistry())
+    assert translation.get_provider() is None
+    with pytest.raises(LookupError):
+        translation.require_provider()
+    translation.set_provider(
+        DeepLTranslation(base_url=origin, api_key=key, default_formality="prefer_more")
+    )
+    assert translation.require_provider().name == "deepl"
+    output = await translation.translate(
+        {
+            "text": ["A&B {{name}} <text>"] * 51,
+            "targetLang": "ET",
+            "sourceLang": "EN",
+            "protect": ["A&B", "{{name}}"],
+            "glossaryId": "glossary-1",
+            "context": "Formal notice",
+            "modelType": "quality_optimized",
+            "preserveFormatting": False,
+        }
+    )
+    assert (
+        output["translations"]
+        == [{"text": "ET A&B {{name}} <text>", "detectedSourceLang": "EN"}] * 51
+    )
+    assert [len(payload["text"]) for _, payload in calls] == [50, 1]
+    assert calls[0][1] == {
+        "text": ["<x>0</x> <x>1</x> &lt;text&gt;"] * 50,
+        "target_lang": "ET",
+        "source_lang": "EN",
+        "formality": "prefer_more",
+        "glossary_id": "glossary-1",
+        "context": "Formal notice",
+        "model_type": "quality_optimized",
+        "preserve_formatting": False,
+        "tag_handling": "xml",
+        "ignore_tags": ["x"],
+    }
+    assert await translation.get_usage() == {
+        "characterCount": 16,
+        "characterLimit": 300_000,
+    }
+    assert await translation.get_supported_languages("target") == [
+        {"language": "ET", "name": "Estonian", "supportsFormality": True}
+    ]
+    assert calls[-1] == ("/v2/languages", {"type": ["target"]})
+    await translation.translate({"text": "retry", "targetLang": "ET"})
+    assert calls[-2] == calls[-1]
+    with pytest.raises(TranslationRequestError) as declined:
+        await translation.translate({"text": "declined", "targetLang": "ET"})
+    assert declined.value.status == 456 and key not in str(declined.value)
+    assert await translation.translate({"text": [], "targetLang": "ET"}) == {
+        "translations": []
+    }
+
+
+async def test_google_translation_api_batching_and_usage(translation_receiver):
+    origin, key, calls = translation_receiver
+    google = GoogleTranslation(base_url=origin, api_key=key)
+    texts = ["A&B {{name}} <text>"] * 129 + ["x" * 25_000]
+    output = await google.translate(
+        {
+            "text": texts,
+            "targetLang": "et",
+            "sourceLang": "en",
+            "protect": ["{{name}}"],
+            "context": "Unsent context",
+        }
+    )
+    assert output["translations"] == [
+        {"text": "ET " + text, "detectedSourceLang": "en"} for text in texts
+    ]
+    assert [len(payload["q"]) for _, payload in calls] == [128, 1, 1]
+    assert calls[0][1] == {
+        "q": ['A&amp;B <span translate="no">0</span> &lt;text&gt;'] * 128,
+        "target": "et",
+        "source": "en",
+        "format": "html",
+    }
+    assert await google.get_supported_languages() == [
+        {"language": "et", "name": "Estonian"}
+    ]
+    assert calls[-1] == ("/language/translate/v2/languages", {"target": ["en"]})
+    assert await google.get_usage() == {
+        "characterCount": sum(map(len, texts)),
+        "characterLimit": float("inf"),
+    }
+
+
+async def test_molecule_translation_wire(translation_receiver):
+    origin, key, calls = translation_receiver
+    translation = MoleculeTranslation(api_key=key, services_url=origin + "/services")
+    assert await translation.translate(
+        {
+            "text": "Hello {{name}}",
+            "sourceLang": "en",
+            "targetLang": "et",
+            "protect": ["{{name}}"],
+            "context": "Greeting",
+            "formality": "less",
+        }
+    ) == {"translations": [{"text": "ET Hello {{name}}", "detectedSourceLang": "en"}]}
+    assert calls == [
+        (
+            "/services/translation/translate",
+            {
+                "text": "Hello {{name}}",
+                "sourceLang": "en",
+                "targetLang": "et",
+                "protect": ["{{name}}"],
+                "context": "Greeting",
+            },
+        )
+    ]
+    assert {
+        "language": "pt-BR",
+        "name": "Brazilian Portuguese",
+    } in await translation.get_supported_languages()
+    assert await translation.get_usage() == {
+        "characterCount": 14,
+        "characterLimit": float("inf"),
+    }
+    with pytest.raises(MoleculeServiceError, match="MOLECULE_API_KEY") as missing:
+        await MoleculeTranslation(api_key="", services_url=origin).translate(
+            {"text": "Fixture", "targetLang": "et"}
+        )
+    assert missing.value.error_key == "aiTranslationMolecule.error.missingKey"
+
+
+async def test_amazon_translation_signed_protocol(
+    translation_receiver, monkeypatch, caplog
+):
+    origin, key, calls = translation_receiver
+    monkeypatch.setenv("AWS_ACCESS_KEY_ID", key)
+    monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", uuid4().hex)
+    monkeypatch.setenv("AWS_SESSION_TOKEN", uuid4().hex)
+    monkeypatch.setenv("AWS_EC2_METADATA_DISABLED", "true")
+    monkeypatch.setenv("AWS_TRANSLATE_REGION", "eu-central-1")
+    amazon = AmazonTranslation(endpoint=origin)
+    try:
+        result = await amazon.translate(
+            {
+                "text": "Hello {{name}} and {{0}}",
+                "targetLang": "et",
+                "protect": ["{{name}}"],
+                "formality": "prefer_more",
+                "glossaryId": "glossary",
+            }
+        )
+        assert result == {
+            "translations": [
+                {"text": "ET Hello {{name}} and {{0}}", "detectedSourceLang": "en"}
+            ]
+        }
+        assert calls[:2] == [
+            (
+                "/",
+                {
+                    "Text": "Hello {{1}} and {{0}}",
+                    "SourceLanguageCode": "auto",
+                    "TargetLanguageCode": "et",
+                    "Settings": {"Formality": "FORMAL"},
+                    "TerminologyNames": ["glossary"],
+                },
+            ),
+            ("TranslateText", True),
+        ]
+        assert await amazon.get_supported_languages() == [
+            {"language": "et", "name": "Estonian"}
+        ]
+        assert calls[-1] == ("ListLanguages", True)
+        assert await amazon.get_usage() == {
+            "characterCount": 24,
+            "characterLimit": float("inf"),
+        }
+        with (
+            pytest.raises(TranslationRequestError) as declined,
+            caplog.at_level("DEBUG"),
+        ):
+            await amazon.translate({"text": "declined", "targetLang": "et"})
+        assert declined.value.status == 400
+        assert key not in str(declined.value) and key not in caplog.text
+        with pytest.raises(ValueError, match="10,000 bytes"):
+            await amazon.translate({"text": "õ" * 5001, "targetLang": "et"})
+    finally:
+        await amazon.close()
+
+
+async def test_madlad_language_cache_and_progressive_placeholder_recovery(
+    translation_receiver,
+):
+    origin, key, calls = translation_receiver
+    service = MadladTranslation(
+        base_url=origin, api_key=key, batch_size=2, beam_size=2, max_length=128
+    )
+    assert await service.translate({"text": [], "targetLang": "et"}) == {
+        "translations": []
+    }
+    assert not calls
+    original = ["stable {{word}} now", "retry {{word}} now", "repair {{word}} now"]
+    result = await service.translate(
+        {
+            "text": original,
+            "targetLang": "zh-TW",
+            "sourceLang": "en",
+            "protect": ["{{word}}"],
+        }
+    )
+    assert result["translations"] == [
+        {"text": "T stable {{word}} now", "detectedSourceLang": "en"},
+        {"text": "T retry {{word}} now", "detectedSourceLang": "en"},
+        {"text": "T repair {{word}} T now", "detectedSourceLang": "en"},
+    ]
+    assert calls[0] == ("/languages", {})
+    assert all(
+        path == "/translate"
+        and request["target"] == "zh_Hant"
+        and request["beamSize"] == 2
+        and request["maxLength"] == 128
+        for path, request in calls[1:]
+    )
+    assert [request["texts"] for _, request in calls[1:]] == [
+        ["stable [0] now", "retry [0] now"],
+        ["repair [0] now"],
+        ["retry <x0/> now", "repair <x0/> now"],
+        ["repair ⟦0⟧ now"],
+        ["repair", "now"],
+    ]
+    assert {
+        "language": "et",
+        "name": "Estonian",
+    } in await service.get_supported_languages()
+    with pytest.raises(UnsupportedTranslationLanguage) as unsupported:
+        await service.translate({"text": "fixture", "targetLang": "xx"})
+    assert unsupported.value.code == "UNSUPPORTED_LANGUAGE"
+    assert sum(path == "/languages" for path, _ in calls) == 1
+    assert await service.get_usage() == {
+        "characterCount": sum(map(len, original)),
+        "characterLimit": float("inf"),
+    }
+
+
+async def test_live_madlad_sidecar():
+    if not os.getenv("MADLAD_BASE_URL"):
+        pytest.skip("MADLAD_BASE_URL is required for live sidecar verification")
+    service = MadladTranslation()
+    result = await service.translate(
+        {"text": "Good morning {{name}}.", "targetLang": "de", "protect": ["{{name}}"]}
+    )
+    if (
+        len(result["translations"]) != 1
+        or "{{name}}" not in result["translations"][0]["text"]
+    ):
+        pytest.fail("The MADLAD sidecar did not preserve the requested placeholder")
+
+
+@pytest.mark.parametrize(
+    ("variable", "provider_type", "target"),
+    [
+        ("DEEPL_API_KEY", DeepLTranslation, "DE"),
+        ("GOOGLE_TRANSLATE_API_KEY", GoogleTranslation, "de"),
+        ("MOLECULE_API_KEY", MoleculeTranslation, "de"),
+        ("AWS_ACCESS_KEY_ID", AmazonTranslation, "de"),
+    ],
+)
+async def test_credentialed_translation(variable, provider_type, target):
+    if not os.getenv(variable):
+        pytest.skip(f"{variable} is required for live translation verification")
+    provider = provider_type()
+    try:
+        result = await provider.translate(
+            {
+                "text": "Good morning {{name}}.",
+                "targetLang": target,
+                "protect": ["{{name}}"],
+            }
+        )
+        if (
+            len(result["translations"]) != 1
+            or "{{name}}" not in result["translations"][0]["text"]
+        ):
+            pytest.fail(
+                "The translation provider did not preserve the requested placeholder"
+            )
+    finally:
+        if isinstance(provider, AmazonTranslation):
+            await provider.close()
