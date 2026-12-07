@@ -77,3 +77,7 @@ The Google Play bond uses `GOOGLE_API_SERVICE_KEY_OBJECT` and `GOOGLE_PLAY_PACKA
 The Apple in-app purchase bond uses `APPLE_SHARED_SECRET` to verify App Store receipts. Set `APPLE_IAP_BUNDLE_ID` to tie V2 notifications to the app. Their nested ES256 payloads are verified against Apple Root CA G3. Set `APPLE_ALLOW_SANDBOX_RECEIPTS=true` for local receipt and notification testing.
 
 Select the saved payment-method resource to issue SetupIntents and manage cards under `/api/me/payment-methods`. After the provider confirms a card, the server-side `payment-method` bond checks that the card belongs to the account's recorded customer before attaching it. Setup responses carry the provider's client secret and use `Cache-Control: no-store`.
+
+Use `check_password` for a Have I Been Pwned lookup. The utility sends the five-character digest prefix and compares the remaining characters locally. Padded responses and the application's cache provider are supported.
+
+Use `AgentTranscripts(app.state.bonds)` to normalize a transcript with the selected reader. The Markdown chat reader recognizes heading, bold, and plain speaker labels outside code fences. The overlap bond compares the supplied transcript turns and file writes against document paragraphs through `TextProvenance(app.state.bonds)`.

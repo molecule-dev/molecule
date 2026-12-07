@@ -2911,6 +2911,34 @@
     "implementation": ["python/src/molecule_api/resources/payment_methods.py", "python/src/molecule_api/schemas/payment_methods.sql", "python/src/molecule_api/schemas/payment_method_customers.sql"],
     "checks": [{"path": "python/tests/test_payment_methods.py", "case": "authenticated SetupIntent and rate-limit headers, persisted customer ownership, idempotent attachment, single default under concurrent updates, and provider detach on SQLite and PostgreSQL", "mode": "local-live"}]
   },
+  "@molecule/api-breach-check": {
+    "status": "verified",
+    "implementation": ["python/src/molecule_api/breach_check.py"],
+    "checks": [
+      {"path": "python/tests/test_breach_check.py", "case": "local digest splitting, prefix-only requests, padding, cache separation, exact suffix lookup, timeout, and safe error handling", "mode": "contract"},
+      {"path": "python/tests/test_breach_check.py", "case": "padded lookup of a public example against the live HIBP password range API", "mode": "vendor-live"}
+    ]
+  },
+  "@molecule/api-agent-transcript": {
+    "status": "verified",
+    "implementation": ["python/src/molecule_api/agent_transcript.py"],
+    "checks": [{"path": "python/tests/test_text_provenance.py", "case": "app-scoped reader selection, configuration error, detection, and normalized turn and file shapes", "mode": "contract"}]
+  },
+  "@molecule/api-agent-transcript-markdown-chat": {
+    "status": "verified",
+    "implementation": ["python/src/molecule_api/bonds/markdown_chat_transcript.py"],
+    "checks": [{"path": "python/tests/test_text_provenance.py", "case": "heading, bold and plain markers, fenced code isolation, consecutive turn normalization, and positivity checks for mixed or partial transcripts", "mode": "contract"}]
+  },
+  "@molecule/api-text-provenance": {
+    "status": "verified",
+    "implementation": ["python/src/molecule_api/text_provenance.py"],
+    "checks": [{"path": "python/tests/test_text_provenance.py", "case": "app-scoped provider selection, optional thresholds, paragraph source and document attribution summary", "mode": "contract"}]
+  },
+  "@molecule/api-text-provenance-overlap": {
+    "status": "verified",
+    "implementation": ["python/src/molecule_api/bonds/overlap_provenance.py"],
+    "checks": [{"path": "python/tests/test_text_provenance.py", "case": "Unicode and Markdown normalization, three-word overlap, user exclusions, short phrases and file edits, latest turn tie-breaking, and distinct prompt and model reporting", "mode": "contract"}]
+  },
   "@molecule/api-uploads-filesystem": {
     "status": "partial",
     "implementation": ["python/src/molecule_api/bonds/filesystem_uploads.py"],

@@ -119,7 +119,17 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_text_provenance.py",
+          "case": "app-scoped reader selection, configuration error, detection, and normalized turn and file shapes",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/agent_transcript.py"
+      ]
     },
     "@molecule/api-agent-transcript-aider": {
       "group": "bonds",
@@ -211,7 +221,17 @@
       "dependencies": [
         "@molecule/api-agent-transcript"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_text_provenance.py",
+          "case": "heading, bold and plain markers, fenced code isolation, consecutive turn normalization, and positivity checks for mixed or partial transcripts",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/markdown_chat_transcript.py"
+      ]
     },
     "@molecule/api-agent-transcript-molecule-ide": {
       "group": "bonds",
@@ -1364,7 +1384,22 @@
       "source": "packages/api/utilities/breach-check",
       "version": "1.0.3",
       "dependencies": [],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_breach_check.py",
+          "case": "local digest splitting, prefix-only requests, padding, cache separation, exact suffix lookup, timeout, and safe error handling",
+          "mode": "contract"
+        },
+        {
+          "path": "python/tests/test_breach_check.py",
+          "case": "padded lookup of a public example against the live HIBP password range API",
+          "mode": "vendor-live"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/breach_check.py"
+      ]
     },
     "@molecule/api-cache": {
       "group": "core",
@@ -7449,7 +7484,17 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_text_provenance.py",
+          "case": "app-scoped provider selection, optional thresholds, paragraph source and document attribution summary",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/text_provenance.py"
+      ]
     },
     "@molecule/api-text-provenance-overlap": {
       "group": "bonds",
@@ -7459,7 +7504,17 @@
         "@molecule/api-agent-transcript",
         "@molecule/api-text-provenance"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_text_provenance.py",
+          "case": "Unicode and Markdown normalization, three-word overlap, user exclusions, short phrases and file edits, latest turn tie-breaking, and distinct prompt and model reporting",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/overlap_provenance.py"
+      ]
     },
     "@molecule/api-trash": {
       "group": "resources",
