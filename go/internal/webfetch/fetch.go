@@ -52,17 +52,18 @@ type Config struct {
 }
 
 type Request struct {
-	Accept        []string
-	AllowMissing  bool
-	AllowTruncate bool
+	Accept         []string
+	AllowMissing   bool
+	AllowTruncate  bool
+	AllowHTTPError bool
 }
 
 type Response struct {
-	Body      []byte
-	FinalURL  string
-	MediaType string
-	Status    int
-	Truncated bool
+	Body        []byte
+	FinalURL    string
+	ContentType string
+	Status      int
+	Truncated   bool
 }
 
 type Client struct {
@@ -82,7 +83,7 @@ func New(config Config) (*Client, error) {
 		redirects = *config.MaxRedirects
 	}
 	if config.Timeout < 0 || config.MaxBodyBytes < 1 || config.MaxBodyBytes > 32<<20 ||
-		redirects < 0 || redirects > 15 || strings.ContainsAny(config.UserAgent, "\r\n\x00") || len(config.UserAgent) > 1024 {
+		redirects < 0 || redirects > 20 || strings.ContainsAny(config.UserAgent, "\r\n\x00") || len(config.UserAgent) > 1024 {
 		return nil, &Failure{Code: Fetch}
 	}
 	config.MaxRedirects = &redirects
@@ -167,10 +168,11 @@ func (c *Client) Get(ctx context.Context, target string, request Request) (Respo
 
 func (c *Client) read(ctx context.Context, response *http.Response, address *url.URL, request Request) (Response, error) {
 	defer response.Body.Close()
-	if response.StatusCode < 200 || response.StatusCode > 299 {
+	if !request.AllowHTTPError && (response.StatusCode < 200 || response.StatusCode > 299) {
 		return Response{}, &Failure{Code: HTTPStatus, Status: response.StatusCode}
 	}
-	mimeType, _, _ := mime.ParseMediaType(response.Header.Get("Content-Type"))
+	contentType := response.Header.Get("Content-Type")
+	mimeType, _, _ := mime.ParseMediaType(contentType)
 	if !acceptable(mimeType, request) {
 		return Response{}, &Failure{Code: ContentType, Status: response.StatusCode}
 	}
@@ -185,7 +187,7 @@ func (c *Client) read(ctx context.Context, response *http.Response, address *url
 		}
 		body = body[:c.config.MaxBodyBytes]
 	}
-	return Response{Body: body, FinalURL: address.String(), MediaType: mimeType, Status: response.StatusCode, Truncated: truncated}, nil
+	return Response{Body: body, FinalURL: address.String(), ContentType: contentType, Status: response.StatusCode, Truncated: truncated}, nil
 }
 
 func acceptable(value string, request Request) bool {

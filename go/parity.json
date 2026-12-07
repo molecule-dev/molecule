@@ -10795,9 +10795,22 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/webcontent/readability/readability_test.go",
+          "case": "TestReadableArticleMarkdownTextAndLinks"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/webcontent/readability/readability_test.go",
+          "case": "TestReadableFetchPreservesResponseAndRejectsBrowserMode"
+        }
+      ],
+      "implementation": [
+        "go/core/webcontent/content.go"
+      ]
     },
     "@molecule/api-web-content-molecule": {
       "group": "bonds",
@@ -10807,9 +10820,18 @@
         "@molecule/api-secrets",
         "@molecule/api-web-content"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/webcontent/molecule/molecule_test.go",
+          "case": "TestHostedWebContentForwardsTypedBrowserAndExtractionOptions"
+        }
+      ],
+      "implementation": [
+        "go/bonds/webcontent/molecule/molecule.go",
+        "go/internal/hostedwire/client.go"
+      ]
     },
     "@molecule/api-web-content-readability": {
       "group": "bonds",
@@ -10819,9 +10841,23 @@
         "@molecule/api-uptime",
         "@molecule/api-web-content"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/webcontent/readability/readability_test.go",
+          "case": "TestReadableArticleMarkdownTextAndLinks"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/webcontent/readability/readability_test.go",
+          "case": "TestReadableFetchPreservesResponseAndRejectsBrowserMode"
+        }
+      ],
+      "implementation": [
+        "go/bonds/webcontent/readability/readability.go",
+        "go/internal/webfetch/fetch.go"
+      ]
     },
     "@molecule/api-web-search": {
       "group": "core",

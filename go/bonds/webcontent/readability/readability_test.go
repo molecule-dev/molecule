@@ -1,0 +1,104 @@
+package readability
+
+import (
+	"encoding/json"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	"github.com/molecule-dev/molecule/go/core/webcontent"
+	"github.com/molecule-dev/molecule/go/infrastructure/bond"
+	"github.com/molecule-dev/molecule/go/internal/webfetch"
+)
+
+func articleHTML() string {
+	return `<html><head><title>Go fixture article</title>
+<meta name="description" content="Go description"><base href="https://docs.example.test/guide/"></head>
+<body><nav><a href="/go-index">Go index</a></nav><article><h1>Go article</h1>
+<p>Go builds and tests applications. ` + strings.Repeat("This sentence belongs to the article and provides context for extracting readable text. ", 12) +
+		`</p><p><strong>Go strong text</strong> and <a href="./go-related">Go related</a>.</p>
+<p><a href="./go-related">Go repeated</a><a href="mailto:go@example.test">Go mail</a></p>
+<table><tr><th>Title</th><th>Status</th></tr><tr><td>Go</td><td>Pass</td></tr></table>
+<script>go-ignored-script()</script></article></body></html>`
+}
+
+func TestReadableArticleMarkdownTextAndLinks(t *testing.T) {
+	client, err := New(Config{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	registry := new(bond.Registry)
+	if _, err := webcontent.GetProvider(registry); !errors.Is(err, webcontent.ErrProvider) {
+		t.Fatal("empty registry did not report a configuration error")
+	}
+	if err := webcontent.SetProvider(registry, client); err != nil || !webcontent.HasProvider(registry) {
+		t.Fatal("could not wire the typed reading bond")
+	}
+	include := true
+	input := webcontent.Source{BaseURL: "https://docs.example.test/go-original", HTML: articleHTML()}
+	out, err := webcontent.ExtractContent(t.Context(), registry, input, webcontent.Options{IncludeLinks: &include})
+	if err != nil || out.Format != webcontent.Markdown || out.URL != input.BaseURL || out.FinalURL != "" || out.StatusCode != 0 ||
+		out.Bytes != len(input.HTML) || !strings.Contains(out.Title, "Go fixture article") || out.Description != "Go description" ||
+		!strings.Contains(out.Content, "**Go strong text**") || !strings.Contains(out.Content, "https://docs.example.test/guide/go-related") ||
+		strings.Contains(out.Content, "go-ignored-script") || !strings.Contains(out.Content, "|") {
+		t.Fatal("readability extraction lost content format, metadata, or safe article structure")
+	}
+	if out.Links == nil || len(*out.Links) != 2 || (*out.Links)[0].URL != "https://docs.example.test/go-index" ||
+		(*out.Links)[1].URL != "https://docs.example.test/guide/go-related" || (*out.Links)[1].Text != "Go related" {
+		t.Fatal("links were not collected before extraction or resolved/deduplicated")
+	}
+	text, err := client.Extract(t.Context(), input, webcontent.Options{Format: webcontent.Text})
+	if err != nil || !strings.Contains(text.Content, "Go strong text") || strings.Contains(text.Content, "**") ||
+		strings.Contains(text.Content, "go-ignored-script") || text.Links != nil {
+		t.Fatal("plain text extraction emitted markup or an unrequested link list")
+	}
+	blank, err := client.Extract(t.Context(), webcontent.Source{HTML: "<p>Go fallback</p>"}, webcontent.Options{IncludeLinks: &include})
+	wire, _ := json.Marshal(blank)
+	if err != nil || blank.Content == "" || !strings.Contains(string(wire), `"links":[]`) {
+		t.Fatal("explicit link collection should return an empty array")
+	}
+}
+
+func TestReadableFetchPreservesResponseAndRejectsBrowserMode(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("User-Agent") != "go-readability-fixture" {
+			t.Error("configured reading user agent was not sent")
+		}
+		switch r.URL.Path {
+		case "/go-source":
+			http.Redirect(w, r, "/go-note", http.StatusFound)
+		case "/go-note":
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			w.WriteHeader(http.StatusServiceUnavailable)
+			_, _ = w.Write([]byte("<title>Go retry later</title><article><p>Go retry later</p></article>"))
+		default:
+			w.Header().Set("Content-Type", "text/html")
+			_, _ = w.Write([]byte(strings.Repeat("x", 300)))
+		}
+	}))
+	defer server.Close()
+	client, err := New(Config{UserAgent: "go-readability-fixture", MaxFetchBytes: 120, AllowPrivateNetworks: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	registry := new(bond.Registry)
+	if err := webcontent.SetProvider(registry, client); err != nil {
+		t.Fatal(err)
+	}
+	url := server.URL + "/go-source"
+	result, err := webcontent.FetchContent(t.Context(), registry, webcontent.Source{URL: url}, webcontent.Options{})
+	if err != nil || result.URL != url || result.FinalURL != server.URL+"/go-note" || result.StatusCode != http.StatusServiceUnavailable ||
+		result.ContentType != "text/html; charset=utf-8" || !strings.Contains(result.Content, "Go retry later") {
+		t.Fatal("reading response lost the requested/final URLs, upstream status or body")
+	}
+	if _, err := client.Fetch(t.Context(), webcontent.Source{URL: url}, webcontent.Options{Mode: webcontent.Browser}); !errors.Is(err, webcontent.ErrMode) {
+		t.Fatal("script-rendered browser mode was incorrectly advertised")
+	}
+	_, err = client.Fetch(t.Context(), webcontent.Source{URL: server.URL + "/go-large"}, webcontent.Options{})
+	var response *webfetch.Failure
+	if !errors.As(err, &response) || response.Code != webfetch.ResponseSize {
+		t.Fatal("too large HTTP body reached the parser")
+	}
+}

@@ -8,6 +8,7 @@ import (
 	"unicode/utf16"
 
 	"github.com/molecule-dev/molecule/go/infrastructure/bond"
+	"github.com/molecule-dev/molecule/go/internal/wiretext"
 )
 
 const (
@@ -100,13 +101,7 @@ func Validate(input Input, options Options) error {
 
 // Prefix applies the shared UTF-16 wire character limit on a rune boundary.
 func Prefix(text string, limit int) (prefix string, truncated bool) {
-	for index, codepoint := range text {
-		limit -= utf16.RuneLen(codepoint)
-		if limit < 0 {
-			return text[:index], true
-		}
-	}
-	return text, false
+	return wiretext.Prefix(text, limit)
 }
 
 // DocumentText joins extracted pages and includes the original counts.

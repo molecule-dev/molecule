@@ -5958,6 +5958,57 @@
       }
     ]
   },
+  "@molecule/api-web-content": {
+    "status": "verified",
+    "implementation": [
+      "go/core/webcontent/content.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/webcontent/readability/readability_test.go",
+        "case": "TestReadableArticleMarkdownTextAndLinks"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/webcontent/readability/readability_test.go",
+        "case": "TestReadableFetchPreservesResponseAndRejectsBrowserMode"
+      }
+    ]
+  },
+  "@molecule/api-web-content-molecule": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/webcontent/molecule/molecule.go",
+      "go/internal/hostedwire/client.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/webcontent/molecule/molecule_test.go",
+        "case": "TestHostedWebContentForwardsTypedBrowserAndExtractionOptions"
+      }
+    ]
+  },
+  "@molecule/api-web-content-readability": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/webcontent/readability/readability.go",
+      "go/internal/webfetch/fetch.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/webcontent/readability/readability_test.go",
+        "case": "TestReadableArticleMarkdownTextAndLinks"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/webcontent/readability/readability_test.go",
+        "case": "TestReadableFetchPreservesResponseAndRejectsBrowserMode"
+      }
+    ]
+  },
   "@molecule/api-web-search": {
     "status": "partial",
     "implementation": [
