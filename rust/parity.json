@@ -733,7 +733,17 @@
       "dependencies": [
         "@molecule/api-bond"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "openai_images_normalizes_model_options_retries_and_posts_multipart_edits",
+          "mode": "stub-server",
+          "path": "rust/crates/image-generation/tests/openai_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/molecule-api/src/ai_image_generation.rs"
+      ]
     },
     "@molecule/api-ai-image-generation-minimax": {
       "group": "bonds",
@@ -764,7 +774,18 @@
         "@molecule/api-ai-image-generation",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "openai_images_normalizes_model_options_retries_and_posts_multipart_edits",
+          "mode": "stub-server",
+          "path": "rust/crates/image-generation/tests/openai_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/image-generation/src/openai.rs",
+        "rust/crates/image-generation/src/lib.rs"
+      ]
     },
     "@molecule/api-ai-image-generation-pipeline": {
       "group": "ai",

@@ -4699,5 +4699,32 @@
       "rust/crates/oauth-external/src/jwks.rs"
     ],
     "status": "partial"
+  },
+  "@molecule/api-ai-image-generation": {
+    "checks": [
+      {
+        "case": "openai_images_normalizes_model_options_retries_and_posts_multipart_edits",
+        "mode": "stub-server",
+        "path": "rust/crates/image-generation/tests/openai_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/molecule-api/src/ai_image_generation.rs"
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-ai-image-generation-openai": {
+    "checks": [
+      {
+        "case": "openai_images_normalizes_model_options_retries_and_posts_multipart_edits",
+        "mode": "stub-server",
+        "path": "rust/crates/image-generation/tests/openai_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/image-generation/src/openai.rs",
+      "rust/crates/image-generation/src/lib.rs"
+    ],
+    "status": "partial"
   }
 }

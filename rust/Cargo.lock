@@ -664,6 +664,7 @@ dependencies = [
  "matchit",
  "memchr",
  "mime",
+ "multer",
  "percent-encoding",
  "pin-project-lite",
  "serde_core",
@@ -3134,6 +3135,23 @@ dependencies = [
  "molecule-api",
  "molecule-api-catalogs",
  "serde",
+]
+
+[[package]]
+name = "molecule-api-image-generation"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "axum",
+ "base64 0.22.1",
+ "http",
+ "molecule-api",
+ "molecule-api-http",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "tokio",
+ "url",
 ]
 
 [[package]]
