@@ -72,6 +72,7 @@ from molecule_api.resources.grades import GradeRoutes, Grades
 from molecule_api.resources.inventory import Inventory, InventoryRoutes
 from molecule_api.resources.invoices import InvoiceRoutes, Invoices
 from molecule_api.resources.journal_entries import JournalEntries, JournalRoutes
+from molecule_api.resources.medications import MedicationRoutes, Medications
 from molecule_api.resources.messages import DirectMessageRoutes, DirectMessages
 from molecule_api.resources.notification_preferences import (
     NotificationPreferenceRoutes,
@@ -86,6 +87,7 @@ from molecule_api.resources.products import ProductRoutes, Products
 from molecule_api.resources.projects import ProjectRoutes, Projects
 from molecule_api.resources.properties import Properties, PropertyRoutes
 from molecule_api.resources.reactions import ReactionRoutes, Reactions
+from molecule_api.resources.readings import ReadingRoutes, Readings
 from molecule_api.resources.reputation import Reputation, ReputationRoutes
 from molecule_api.resources.reviews import ReviewRoutes, Reviews
 from molecule_api.resources.room_types import RoomTypeRoutes, RoomTypes
@@ -148,6 +150,8 @@ PROPERTY = "@molecule/api-resource-property"
 ROOM_TYPE = "@molecule/api-resource-room-type"
 COURSE = "@molecule/api-resource-course"
 GRADE = "@molecule/api-resource-grade"
+READINGS = "@molecule/api-resource-readings"
+MEDICATION = "@molecule/api-resource-medication"
 CART = "@molecule/api-resource-cart"
 ORDER = "@molecule/api-resource-order"
 REVIEW = "@molecule/api-resource-review"
@@ -192,6 +196,8 @@ SESSION_RESOURCES = {
     PROPERTY,
     ROOM_TYPE,
     GRADE,
+    READINGS,
+    MEDICATION,
     CART,
     ORDER,
     REVIEW,
@@ -331,6 +337,10 @@ def create_app(
         bonds.bond("course", Courses(store))
     if GRADE in selected:
         schemas.append("grades.sql")
+    if READINGS in selected:
+        schemas.append("readings.sql")
+    if MEDICATION in selected:
+        schemas.append("medications.sql")
     if PRODUCT in selected:
         schemas.append("products.sql")
     if CART in selected:
@@ -814,6 +824,18 @@ def create_app(
             app.include_router(
                 GradeRoutes(grades, sessions, Permissions(bonds)).router(),
                 prefix="/api",
+            )
+        if READINGS in selected:
+            readings = Readings(store)
+            bonds.bond("readings", readings)
+            app.include_router(
+                ReadingRoutes(readings, sessions).router(), prefix="/api"
+            )
+        if MEDICATION in selected:
+            medications = Medications(store)
+            bonds.bond("medication", medications)
+            app.include_router(
+                MedicationRoutes(medications, sessions).router(), prefix="/api"
             )
         if orders is not None:
             app.include_router(OrderRoutes(orders, sessions).router(), prefix="/api")

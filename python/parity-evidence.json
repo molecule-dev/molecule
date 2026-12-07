@@ -2350,6 +2350,41 @@
       }
     ]
   },
+  "@molecule/api-resource-readings": {
+    "status": "partial",
+    "implementation": [
+      "python/src/molecule_api/server.py",
+      "python/src/molecule_api/resources/readings.py",
+      "python/src/molecule_api/schemas/readings.sql"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_readings.py",
+        "case": "owner isolation, batches, raw filtering, inclusive time ranges, and UTC aggregation on SQLite and PostgreSQL",
+        "mode": "local-live"
+      },
+      {
+        "path": "python/tests/test_readings.py",
+        "case": "malformed later batch rolls back prior inserts and can be retried as an atomic group",
+        "mode": "contract"
+      }
+    ]
+  },
+  "@molecule/api-resource-medication": {
+    "status": "partial",
+    "implementation": [
+      "python/src/molecule_api/server.py",
+      "python/src/molecule_api/resources/medications.py",
+      "python/src/molecule_api/schemas/medications.sql"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_medications.py",
+        "case": "account-scoped schedule CRUD, inactive schedules, dose statuses, time-window adherence, and log cascades on SQLite and PostgreSQL",
+        "mode": "local-live"
+      }
+    ]
+  },
   "@molecule/api-ocr": {
     "status": "verified",
     "implementation": [
