@@ -1,0 +1,139 @@
+// Package httpmiddleware implements shared net/http middleware and request helpers.
+package httpmiddleware
+
+import (
+	"encoding/json"
+	"errors"
+	"io"
+	"mime"
+	"net/http"
+	"net/url"
+	"strings"
+)
+
+// ErrorBody is the Molecule JSON error envelope.
+type ErrorBody struct {
+	Error    string `json:"error"`
+	ErrorKey string `json:"errorKey"`
+}
+
+// WriteJSON writes a JSON response with the given HTTP status.
+func WriteJSON(w http.ResponseWriter, status int, value any) {
+	body, err := json.Marshal(value)
+	if err != nil {
+		status = http.StatusInternalServerError
+		body = []byte(`{"error":"Internal server error.","errorKey":"server.error.internal"}`)
+	}
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(status)
+	// The response may already be committed or the client may have disconnected.
+	_, _ = w.Write(body)
+}
+
+// WriteError writes a public status, translation key and fallback message.
+func WriteError(w http.ResponseWriter, status int, key, message string) {
+	WriteJSON(w, status, ErrorBody{Error: message, ErrorKey: key})
+}
+
+// ParseJSON reads exactly one JSON object with a bounded body.
+func ParseJSON(r *http.Request, w http.ResponseWriter, target any) bool {
+	mediaType, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
+	if r.Header.Get("Content-Type") != "" && (err != nil || mediaType != "application/json" && !strings.HasSuffix(mediaType, "+json")) {
+		WriteError(w, http.StatusUnsupportedMediaType, "middleware.bodyParser.unsupportedMediaType", "Expected a JSON body.")
+		return false
+	}
+	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20))
+	var object json.RawMessage
+	if err = decoder.Decode(&object); err == nil {
+		if len(object) == 0 || object[0] != '{' {
+			err = errors.New("expected an object")
+		} else if err = decoder.Decode(new(any)); errors.Is(err, io.EOF) {
+			err = json.Unmarshal(object, target)
+		} else if err == nil {
+			err = errors.New("unexpected additional JSON value")
+		}
+	}
+	if err != nil {
+		var tooLarge *http.MaxBytesError
+		if errors.As(err, &tooLarge) {
+			WriteError(w, http.StatusRequestEntityTooLarge, "middleware.bodyParser.payloadTooLarge", "Request body is too large.")
+		} else {
+			WriteError(w, http.StatusBadRequest, "middleware.bodyParser.invalidJson", "Invalid JSON request body.")
+		}
+		return false
+	}
+	return true
+}
+
+// Cookie resolves a cookie name exactly once. Duplicate names are ambiguous.
+func Cookie(r *http.Request, name string) (string, bool) {
+	cookies := r.CookiesNamed(name)
+	if len(cookies) != 1 || cookies[0].Value == "" {
+		return "", false
+	}
+	return cookies[0].Value, true
+}
+
+// OriginPolicy permits same-origin traffic and an explicit set of other origins.
+// A wildcard is rejected because this policy supports credentialed requests.
+type OriginPolicy struct {
+	extra map[string]struct{}
+}
+
+// NewOriginPolicy validates each allowed HTTP or HTTPS origin.
+func NewOriginPolicy(origins []string) (OriginPolicy, error) {
+	policy := OriginPolicy{extra: make(map[string]struct{}, len(origins))}
+	for _, raw := range origins {
+		origin := strings.TrimSpace(raw)
+		if u, err := url.Parse(origin); err != nil || !isOrigin(u) || origin != u.Scheme+"://"+u.Host {
+			return OriginPolicy{}, errors.New("cors: each allowed origin must be an HTTP(S) scheme and host")
+		}
+		policy.extra[origin] = struct{}{}
+	}
+	return policy, nil
+}
+
+func isOrigin(u *url.URL) bool {
+	return u != nil && (u.Scheme == "http" || u.Scheme == "https") &&
+		u.Hostname() != "" && u.User == nil && u.Path == "" && u.RawQuery == "" && u.Fragment == ""
+}
+
+// Allows verifies an origin before emitting credentialed CORS or accepting a cookie write.
+func (p OriginPolicy) Allows(r *http.Request, raw string) bool {
+	u, err := url.Parse(raw)
+	if err != nil || !isOrigin(u) || raw != u.Scheme+"://"+u.Host {
+		return false
+	}
+	if _, ok := p.extra[raw]; ok {
+		return true
+	}
+	scheme := "http"
+	if r.TLS != nil {
+		scheme = "https"
+	}
+	return u.Scheme == scheme && strings.EqualFold(u.Host, r.Host)
+}
+
+// Wrap serves credentialed preflight and CORS headers for permitted origins.
+func (p OriginPolicy) Wrap(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		origin := r.Header.Get("Origin")
+		w.Header().Add("Vary", "Origin")
+		preflight := r.Method == http.MethodOptions && r.Header.Get("Access-Control-Request-Method") != ""
+		if origin != "" && p.Allows(r, origin) {
+			w.Header().Set("Access-Control-Allow-Origin", origin)
+			w.Header().Set("Access-Control-Allow-Credentials", "true")
+			w.Header().Set("Access-Control-Expose-Headers", "Authorization")
+			if preflight {
+				w.Header().Set("Access-Control-Allow-Methods", "GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS")
+				w.Header().Set("Access-Control-Allow-Headers", "Authorization, Content-Type")
+				w.WriteHeader(http.StatusNoContent)
+				return
+			}
+		} else if preflight {
+			WriteError(w, http.StatusForbidden, "middleware.cors.originNotAllowed", "Origin is not allowed.")
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}

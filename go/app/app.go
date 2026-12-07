@@ -1,0 +1,169 @@
+// Package app assembles the Molecule Go runtime and its HTTP resources.
+package app
+
+import (
+	"context"
+	"fmt"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/go-chi/chi/v5"
+
+	chiserver "github.com/molecule-dev/molecule/go/bonds/server/chi"
+	"github.com/molecule-dev/molecule/go/core/database"
+	"github.com/molecule-dev/molecule/go/infrastructure/bond"
+	"github.com/molecule-dev/molecule/go/middleware/httpmiddleware"
+)
+
+// Resource identifies built-in HTTP routes and their dependencies.
+type Resource string
+
+const (
+	ResourceUser            Resource = "@molecule/api-resource-user"
+	ResourceDevice          Resource = "@molecule/api-resource-device"
+	ResourceDeviceAuthToken Resource = "@molecule/api-resource-device-auth-token"
+	ResourceAPIKey          Resource = "@molecule/api-resource-api-key"
+)
+
+// Config supplies database and authentication configuration to a Molecule app.
+type Config struct {
+	Database       database.Pool
+	JWTSecret      string
+	AllowedOrigins []string
+	// Resources defaults to the complete built-in selection when nil.
+	Resources     []Resource
+	SecureCookies bool
+	// PartitionedCookies requires secure cookies and explicit trusted origins.
+	PartitionedCookies bool
+	// Clock optionally supplies the application clock for deterministic tests.
+	Clock func() time.Time
+}
+
+// Application is a net/http handler with an application-scoped bond registry.
+type Application struct {
+	handler http.Handler
+	pool    database.Pool
+	bonds   *bond.Registry
+}
+
+// New assembles the app and applies its schema. On success the application owns
+// the pool. On failure ownership remains with the caller.
+func New(ctx context.Context, cfg Config) (*Application, error) {
+	if len(cfg.JWTSecret) < 32 || strings.TrimSpace(cfg.JWTSecret) != cfg.JWTSecret {
+		return nil, fmt.Errorf("app: JWT secret must be at least 32 bytes with no surrounding whitespace")
+	}
+	if cfg.PartitionedCookies && (!cfg.SecureCookies || len(cfg.AllowedOrigins) == 0) {
+		return nil, fmt.Errorf("app: partitioned cookies require secure cookies and explicit allowed origins")
+	}
+	policy, err := httpmiddleware.NewOriginPolicy(cfg.AllowedOrigins)
+	if err != nil {
+		return nil, err
+	}
+	resources, err := selectResources(cfg.Resources)
+	if err != nil {
+		return nil, err
+	}
+	registry := new(bond.Registry)
+	if err = bond.Register(registry, database.Category, cfg.Database); err != nil {
+		return nil, err
+	}
+	s := store{db: cfg.Database}
+	if err = s.migrate(ctx, resources); err != nil {
+		// Driver errors may contain private server details.
+		return nil, fmt.Errorf("app: database schema setup failed")
+	}
+	clock := cfg.Clock
+	if clock == nil {
+		clock = time.Now
+	}
+	h := handlers{store: s, clock: clock, limiter: &accountLimiter{buckets: make(map[string]rateBucket), now: clock}, auth: sessions{
+		store: s, key: []byte(cfg.JWTSecret), clock: clock, origins: policy,
+		secure: cfg.SecureCookies, partitioned: cfg.PartitionedCookies,
+	}}
+	router := chiserver.NewRouter()
+	router.Use(policy.Wrap)
+	router.NotFound(func(w http.ResponseWriter, _ *http.Request) {
+		httpmiddleware.WriteError(w, http.StatusNotFound, "resource.error.notFound", "Not found.")
+	})
+	router.Get("/health/live", h.live)
+	router.Get("/health/ready", h.ready)
+	router.Group(func(r chi.Router) { h.mount(r, resources) })
+	router.Route("/api", func(r chi.Router) { h.mount(r, resources) })
+	return &Application{handler: router, pool: cfg.Database, bonds: registry}, nil
+}
+
+// Registry returns the app's provider registry.
+func (a *Application) Registry() *bond.Registry { return a.bonds }
+
+// Close releases app-owned providers.
+func (a *Application) Close() error { return a.pool.Close() }
+
+// ServeHTTP serves a Molecule route.
+func (a *Application) ServeHTTP(w http.ResponseWriter, r *http.Request) { a.handler.ServeHTTP(w, r) }
+
+func selectResources(requested []Resource) (map[Resource]bool, error) {
+	if requested == nil {
+		requested = []Resource{ResourceUser, ResourceDevice, ResourceDeviceAuthToken, ResourceAPIKey}
+	}
+	selected := make(map[Resource]bool, len(requested))
+	for _, resource := range requested {
+		switch resource {
+		case ResourceUser, ResourceDevice, ResourceDeviceAuthToken, ResourceAPIKey:
+			selected[resource] = true
+		default:
+			return nil, fmt.Errorf("app: unknown resource %q", resource)
+		}
+	}
+	if !selected[ResourceUser] && (selected[ResourceDevice] || selected[ResourceAPIKey]) ||
+		selected[ResourceDeviceAuthToken] && !selected[ResourceDevice] {
+		return nil, fmt.Errorf("app: selected resources require user and device dependencies")
+	}
+	return selected, nil
+}
+
+type handlers struct {
+	store   store
+	auth    sessions
+	clock   func() time.Time
+	limiter *accountLimiter
+}
+
+func (h handlers) mount(r chi.Router, resources map[Resource]bool) {
+	if resources[ResourceUser] {
+		r.Post("/users", h.limiter.wrap("signup", 10, h.signUp))
+		r.Post("/users/log-in", h.limiter.wrap("login", 30, h.logIn))
+		r.Post("/users/logout", h.auth.require(h.logOut))
+		r.Get("/users/me", h.auth.require(h.readSelf))
+		r.Get("/users/{id}", h.auth.self(h.readUser))
+		r.Patch("/users/{id}", h.auth.self(h.updateUser))
+		r.Delete("/users/{id}", h.auth.self(h.deleteUser))
+		r.Patch("/users/{id}/password", h.limiter.wrap("password", 10, h.auth.self(h.updatePassword)))
+		r.Post("/users/{id}/verify-two-factor", h.limiter.wrap("totp", 10, h.auth.self(h.twoFactor)))
+	}
+	if resources[ResourceDevice] {
+		r.Get("/devices", h.auth.require(h.listDevices))
+		r.Get("/devices/{id}", h.auth.require(h.readDevice))
+		r.Patch("/devices/{id}", h.auth.require(h.updateDevice))
+		r.Delete("/devices/{id}", h.auth.require(h.deleteDevice))
+	}
+	if resources[ResourceAPIKey] {
+		r.Get("/api-keys", h.auth.require(h.listKeys))
+		r.Post("/api-keys", h.auth.require(h.createKey))
+		r.Delete("/api-keys/{id}", h.auth.require(h.deleteKey))
+	}
+}
+
+func (h handlers) live(w http.ResponseWriter, _ *http.Request) {
+	httpmiddleware.WriteJSON(w, http.StatusOK, map[string]string{"status": "ok"})
+}
+
+func (h handlers) ready(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
+	defer cancel()
+	if err := h.store.db.Ping(ctx); err != nil {
+		httpmiddleware.WriteJSON(w, http.StatusServiceUnavailable, map[string]string{"status": "unavailable"})
+		return
+	}
+	h.live(w, r)
+}

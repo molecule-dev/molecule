@@ -1,1 +1,251 @@
-{}
+{
+  "@molecule/api-bond": {
+    "status": "partial",
+    "implementation": [
+      "go/infrastructure/bond/registry.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/infrastructure/bond/registry_test.go",
+        "case": "TestRegistry"
+      },
+      {
+        "mode": "contract",
+        "path": "go/infrastructure/bond/registry_test.go",
+        "case": "TestRegistryConcurrent"
+      }
+    ]
+  },
+  "@molecule/api-database": {
+    "status": "partial",
+    "implementation": [
+      "go/core/database/database.go"
+    ],
+    "checks": [
+      {
+        "mode": "local-live",
+        "path": "go/bonds/database/conformance/conformance_test.go",
+        "case": "TestSQLiteConformance"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/database/conformance/conformance_test.go",
+        "case": "TestPostgreSQLConformance"
+      }
+    ]
+  },
+  "@molecule/api-database-postgresql": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/database/postgresql/postgresql.go"
+    ],
+    "checks": [
+      {
+        "mode": "local-live",
+        "path": "go/bonds/database/conformance/conformance_test.go",
+        "case": "TestPostgreSQLConformance"
+      }
+    ]
+  },
+  "@molecule/api-database-sqlite": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/database/sqlite/sqlite.go",
+      "go/bonds/database/sqlite/bind.go"
+    ],
+    "checks": [
+      {
+        "mode": "local-live",
+        "path": "go/bonds/database/conformance/conformance_test.go",
+        "case": "TestSQLiteConformance"
+      }
+    ]
+  },
+  "@molecule/api-middleware-body-parser": {
+    "status": "partial",
+    "implementation": [
+      "go/middleware/httpmiddleware/http.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/app/app_test.go",
+        "case": "TestSQLiteHTTPContract"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/app_test.go",
+        "case": "TestPostgreSQLHTTPContract"
+      }
+    ]
+  },
+  "@molecule/api-middleware-body-parser-express": {
+    "status": "partial",
+    "implementation": [
+      "go/middleware/httpmiddleware/http.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/app/app_test.go",
+        "case": "TestSQLiteHTTPContract"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/app_test.go",
+        "case": "TestPostgreSQLHTTPContract"
+      }
+    ]
+  },
+  "@molecule/api-middleware-cookie-parser": {
+    "status": "partial",
+    "implementation": [
+      "go/middleware/httpmiddleware/http.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/app/app_test.go",
+        "case": "TestSQLiteHTTPContract"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/app_test.go",
+        "case": "TestPostgreSQLHTTPContract"
+      }
+    ]
+  },
+  "@molecule/api-middleware-cookie-parser-express": {
+    "status": "partial",
+    "implementation": [
+      "go/middleware/httpmiddleware/http.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/app/app_test.go",
+        "case": "TestSQLiteHTTPContract"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/app_test.go",
+        "case": "TestPostgreSQLHTTPContract"
+      }
+    ]
+  },
+  "@molecule/api-middleware-cors": {
+    "status": "partial",
+    "implementation": [
+      "go/middleware/httpmiddleware/http.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/app/app_test.go",
+        "case": "TestSQLiteHTTPContract"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/app_test.go",
+        "case": "TestPostgreSQLHTTPContract"
+      }
+    ]
+  },
+  "@molecule/api-middleware-cors-express": {
+    "status": "partial",
+    "implementation": [
+      "go/middleware/httpmiddleware/http.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/app/app_test.go",
+        "case": "TestSQLiteHTTPContract"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/app_test.go",
+        "case": "TestPostgreSQLHTTPContract"
+      }
+    ]
+  },
+  "@molecule/api-resource-api-key": {
+    "status": "partial",
+    "implementation": [
+      "go/app/keys.go",
+      "go/app/store.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/app/app_test.go",
+        "case": "TestSQLiteHTTPContract"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/app_test.go",
+        "case": "TestPostgreSQLHTTPContract"
+      }
+    ]
+  },
+  "@molecule/api-resource-device": {
+    "status": "partial",
+    "implementation": [
+      "go/app/devices.go",
+      "go/app/store.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/app/app_test.go",
+        "case": "TestSQLiteHTTPContract"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/app_test.go",
+        "case": "TestPostgreSQLHTTPContract"
+      }
+    ]
+  },
+  "@molecule/api-resource-user": {
+    "status": "partial",
+    "implementation": [
+      "go/app/users.go",
+      "go/app/session.go",
+      "go/app/store.go",
+      "go/app/totp.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/app/app_test.go",
+        "case": "TestSQLiteHTTPContract"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/app_test.go",
+        "case": "TestPostgreSQLHTTPContract"
+      }
+    ]
+  },
+  "@molecule/api-server-default-express": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/server/chi/chi.go",
+      "go/app/app.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/app/app_test.go",
+        "case": "TestSQLiteHTTPContract"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/app_test.go",
+        "case": "TestPostgreSQLHTTPContract"
+      }
+    ]
+  }
+}

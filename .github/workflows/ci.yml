@@ -49,6 +49,39 @@ jobs:
       - name: Check Go package inventory and evidence
         run: python3 go/scripts/parity.py --check
 
+  go-contract:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: molecule_go
+          POSTGRES_PASSWORD: molecule_go_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U molecule_go"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      MOLECULE_TEST_POSTGRESQL_URL: postgresql://molecule_go:molecule_go_ci@localhost:5432/postgres?sslmode=disable
+    defaults:
+      run:
+        working-directory: go
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go/go.mod
+          cache-dependency-path: go/go.sum
+      - name: Check Go formatting
+        run: test -z "$(gofmt -l .)"
+      - name: Verify providers and HTTP contracts
+        run: go test -race -count=1 ./...
+      - name: Check Go module metadata
+        run: go mod tidy -diff
+
   build:
     runs-on: ubuntu-latest
     outputs:

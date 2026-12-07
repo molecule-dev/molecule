@@ -1,0 +1,77 @@
+// Package database defines the shared database bond contracts.
+package database
+
+import (
+	"context"
+	"errors"
+)
+
+// Category is the bond registry category for database pools.
+const Category = "database"
+
+// ErrNestedTransaction reports a transaction started from its own callback.
+var ErrNestedTransaction = errors.New("database: nested transaction requires the current transaction")
+
+// ErrTransactionFinished reports a query attempted on a closed or rolled-back transaction.
+var ErrTransactionFinished = errors.New("database: transaction is finished")
+
+// ErrTransactionContext reports calls made using the pool inside its transaction.
+var ErrTransactionContext = errors.New("database: use the transaction supplied to the callback")
+
+// ErrTransactionSQL reports SQL transaction control outside the typed API.
+var ErrTransactionSQL = errors.New("database: use the transaction API for transaction control")
+
+// Field describes a returned column. DataTypeID is zero when the driver has no
+// native numeric identifier for the type.
+type Field struct {
+	Name       string
+	DataTypeID uint32
+}
+
+// Rows contains materialized query rows and ordered column metadata.
+type Rows struct {
+	Fields []Field
+	Values [][]any
+}
+
+// Executor executes statements against a pool, connection, or transaction.
+type Executor interface {
+	Exec(ctx context.Context, statement string, args ...any) (int64, error)
+	Query(ctx context.Context, statement string, args ...any) (Rows, error)
+}
+
+// Connection owns a checkout until Close returns it to its pool.
+type Connection interface {
+	Executor
+	Close() error
+}
+
+// Transaction owns a transaction until Commit, Rollback, or Close.
+// Closing an unfinished transaction rolls it back.
+type Transaction interface {
+	Executor
+	Commit(context.Context) error
+	Rollback(context.Context) error
+	Close() error
+}
+
+// Pool owns database connections. Parameters use PostgreSQL-style $N
+// placeholders. Implementations may additionally support native binding.
+type Pool interface {
+	Executor
+	Ping(context.Context) error
+	Connect(context.Context) (Connection, error)
+	Begin(context.Context) (Transaction, error)
+	Close() error
+}
+
+// Failure is the safe telemetry envelope. It contains neither statements nor
+// values, and classifies an error without its potentially sensitive message.
+type Failure struct {
+	Bond      string
+	Operation string
+	Code      string
+}
+
+// Observer receives sanitized operation failures. Calls may be concurrent.
+type Observer func(Failure)

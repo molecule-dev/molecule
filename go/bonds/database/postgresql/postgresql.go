@@ -1,0 +1,300 @@
+// Package postgresql implements the database pool contract using pgx.
+package postgresql
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/molecule-dev/molecule/go/bonds/database/internal/transaction"
+	"github.com/molecule-dev/molecule/go/core/database"
+)
+
+// Config configures the PostgreSQL connection pool.
+type Config struct {
+	URL            string
+	ObserveFailure database.Observer
+}
+
+// Pool owns the PostgreSQL connections and their operation observer.
+type Pool struct {
+	pool    *pgxpool.Pool
+	observe database.Observer
+}
+
+var _ database.Pool = (*Pool)(nil)
+
+// Open opens and validates the PostgreSQL connection pool.
+func Open(ctx context.Context, url string) (database.Pool, error) {
+	return OpenConfig(ctx, Config{URL: url})
+}
+
+// OpenConfig opens a pool with optional failure telemetry.
+func OpenConfig(ctx context.Context, cfg Config) (*Pool, error) {
+	if strings.TrimSpace(cfg.URL) == "" {
+		return nil, fmt.Errorf("postgresql: a connection URL is required")
+	}
+	config, err := pgxpool.ParseConfig(cfg.URL)
+	if err != nil {
+		return nil, fmt.Errorf("postgresql: invalid connection configuration")
+	}
+	for key, value := range map[string]string{
+		"statement_timeout":                   "30s",
+		"idle_in_transaction_session_timeout": "60s",
+	} {
+		if _, ok := config.ConnConfig.RuntimeParams[key]; !ok {
+			config.ConnConfig.RuntimeParams[key] = value
+		}
+	}
+	if config.ConnConfig.ConnectTimeout == 0 {
+		config.ConnConfig.ConnectTimeout = 5 * time.Second
+	}
+	native, err := pgxpool.NewWithConfig(ctx, config)
+	if err != nil {
+		return nil, err
+	}
+	pool := &Pool{pool: native, observe: cfg.ObserveFailure}
+	if err = pool.Ping(ctx); err != nil {
+		native.Close()
+		return nil, err
+	}
+	return pool, nil
+}
+
+// Ping verifies database availability.
+func (p *Pool) Ping(ctx context.Context) error {
+	if transaction.PoolInContext(ctx, p) {
+		return database.ErrTransactionContext
+	}
+	err := p.pool.Ping(ctx)
+	p.record("ping", err)
+	return err
+}
+
+// Close waits for in-flight connections to return and releases the pool.
+func (p *Pool) Close() error {
+	p.pool.Close()
+	return nil
+}
+
+// Exec executes a parameterized statement and returns the affected row count.
+func (p *Pool) Exec(ctx context.Context, statement string, args ...any) (int64, error) {
+	if transaction.PoolInContext(ctx, p) {
+		return 0, database.ErrTransactionContext
+	}
+	return executor{p.pool, p}.Exec(ctx, statement, args...)
+}
+
+// Query executes a parameterized query and materializes its results.
+func (p *Pool) Query(ctx context.Context, statement string, args ...any) (database.Rows, error) {
+	if transaction.PoolInContext(ctx, p) {
+		return database.Rows{}, database.ErrTransactionContext
+	}
+	return executor{p.pool, p}.Query(ctx, statement, args...)
+}
+
+// Connect acquires a dedicated connection until the caller closes it.
+func (p *Pool) Connect(ctx context.Context) (database.Connection, error) {
+	if transaction.PoolInContext(ctx, p) {
+		return nil, database.ErrTransactionContext
+	}
+	conn, err := p.pool.Acquire(ctx)
+	if err != nil {
+		p.record("connect", err)
+		return nil, err
+	}
+	return &connection{executor: executor{conn, p}, conn: conn}, nil
+}
+
+// Begin starts a transaction. The caller must commit, roll back or close it.
+func (p *Pool) Begin(ctx context.Context) (database.Transaction, error) {
+	if transaction.PoolInContext(ctx, p) {
+		return nil, database.ErrNestedTransaction
+	}
+	tx, err := p.pool.Begin(ctx)
+	if err != nil {
+		p.record("begin", err)
+		return nil, err
+	}
+	handle := &txHandle{executor: executor{tx, p}, tx: tx}
+	handle.mu.Lock()
+	handle.stop = context.AfterFunc(ctx, func() {
+		// Close reports rollback failures through the bond observer.
+		_ = handle.Close()
+	})
+	handle.mu.Unlock()
+	return handle, nil
+}
+
+// WithinTransaction commits fn on success and rolls back on failure or panic.
+func (p *Pool) WithinTransaction(ctx context.Context, fn func(context.Context, database.Transaction) error) error {
+	return transaction.Within(ctx, p, fn)
+}
+
+func (p *Pool) record(operation string, err error) {
+	if p.observe == nil || err == nil {
+		return
+	}
+	code := "error"
+	var pgError *pgconn.PgError
+	switch {
+	case errors.As(err, &pgError):
+		code = pgError.SQLState()
+	case errors.Is(err, pgx.ErrTxCommitRollback):
+		code = "commit_rollback"
+	case errors.Is(err, context.Canceled):
+		code = "canceled"
+	case errors.Is(err, context.DeadlineExceeded):
+		code = "deadline"
+	}
+	p.observe(database.Failure{Bond: "database-postgresql", Operation: operation, Code: code})
+}
+
+type pgExecutor interface {
+	Exec(context.Context, string, ...any) (pgconn.CommandTag, error)
+	Query(context.Context, string, ...any) (pgx.Rows, error)
+}
+
+type executor struct {
+	pg pgExecutor
+	p  *Pool
+}
+
+func (e executor) Exec(ctx context.Context, statement string, args ...any) (int64, error) {
+	err := transaction.CheckSQL(statement)
+	if err != nil {
+		e.p.record("exec", err)
+		return 0, err
+	}
+	result, err := e.pg.Exec(ctx, statement, args...)
+	e.p.record("exec", err)
+	return result.RowsAffected(), err
+}
+
+func (e executor) Query(ctx context.Context, statement string, args ...any) (result database.Rows, err error) {
+	defer func() { e.p.record("query", err) }()
+	if err = transaction.CheckSQL(statement); err != nil {
+		return result, err
+	}
+	rows, err := e.pg.Query(ctx, statement, args...)
+	if err != nil {
+		return result, err
+	}
+	defer rows.Close()
+	fields := rows.FieldDescriptions()
+	result.Fields = make([]database.Field, len(fields))
+	result.Values = make([][]any, 0)
+	for i, field := range fields {
+		result.Fields[i] = database.Field{Name: field.Name, DataTypeID: field.DataTypeOID}
+	}
+	for rows.Next() {
+		values, err := rows.Values()
+		if err != nil {
+			return database.Rows{}, err
+		}
+		result.Values = append(result.Values, values)
+	}
+	if err = rows.Err(); err != nil {
+		return database.Rows{}, err
+	}
+	return result, nil
+}
+
+type connection struct {
+	executor
+	conn *pgxpool.Conn
+	mu   sync.Mutex
+}
+
+func (c *connection) Exec(ctx context.Context, statement string, args ...any) (int64, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.conn == nil {
+		return 0, errors.New("postgresql: connection is closed")
+	}
+	return c.executor.Exec(ctx, statement, args...)
+}
+
+func (c *connection) Query(ctx context.Context, statement string, args ...any) (database.Rows, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.conn == nil {
+		return database.Rows{}, errors.New("postgresql: connection is closed")
+	}
+	return c.executor.Query(ctx, statement, args...)
+}
+
+func (c *connection) Close() error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.conn != nil {
+		c.conn.Release()
+		c.conn = nil
+	}
+	return nil
+}
+
+type txHandle struct {
+	executor
+	tx   pgx.Tx
+	mu   sync.Mutex
+	stop func() bool
+}
+
+func (t *txHandle) Exec(ctx context.Context, statement string, args ...any) (int64, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.tx == nil {
+		return 0, database.ErrTransactionFinished
+	}
+	return t.executor.Exec(ctx, statement, args...)
+}
+
+func (t *txHandle) Query(ctx context.Context, statement string, args ...any) (database.Rows, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.tx == nil {
+		return database.Rows{}, database.ErrTransactionFinished
+	}
+	return t.executor.Query(ctx, statement, args...)
+}
+
+func (t *txHandle) Commit(ctx context.Context) error {
+	if err := ctx.Err(); err != nil {
+		return errors.Join(err, t.Close())
+	}
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.tx == nil {
+		return database.ErrTransactionFinished
+	}
+	t.stop()
+	err := t.tx.Commit(ctx)
+	t.tx = nil
+	t.p.record("commit", err)
+	return err
+}
+
+func (t *txHandle) Rollback(_ context.Context) error { return t.Close() }
+
+func (t *txHandle) Close() error {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.tx == nil {
+		return nil
+	}
+	t.stop()
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	err := t.tx.Rollback(ctx)
+	t.tx = nil
+	t.p.record("rollback", err)
+	return err
+}

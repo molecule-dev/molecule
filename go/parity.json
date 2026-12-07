@@ -1316,9 +1316,22 @@
       "source": "packages/api/infrastructure/bond",
       "version": "1.0.5",
       "dependencies": [],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/infrastructure/bond/registry_test.go",
+          "case": "TestRegistry"
+        },
+        {
+          "mode": "contract",
+          "path": "go/infrastructure/bond/registry_test.go",
+          "case": "TestRegistryConcurrent"
+        }
+      ],
+      "implementation": [
+        "go/infrastructure/bond/registry.go"
+      ]
     },
     "@molecule/api-bonds-default-express": {
       "group": "infrastructure",
@@ -1877,9 +1890,22 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "local-live",
+          "path": "go/bonds/database/conformance/conformance_test.go",
+          "case": "TestSQLiteConformance"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/database/conformance/conformance_test.go",
+          "case": "TestPostgreSQLConformance"
+        }
+      ],
+      "implementation": [
+        "go/core/database/database.go"
+      ]
     },
     "@molecule/api-database-d1": {
       "group": "bonds",
@@ -1960,9 +1986,17 @@
         "@molecule/api-database",
         "@molecule/api-secrets"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "local-live",
+          "path": "go/bonds/database/conformance/conformance_test.go",
+          "case": "TestPostgreSQLConformance"
+        }
+      ],
+      "implementation": [
+        "go/bonds/database/postgresql/postgresql.go"
+      ]
     },
     "@molecule/api-database-remote": {
       "group": "utilities",
@@ -1985,9 +2019,18 @@
         "@molecule/api-database",
         "@molecule/api-secrets"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "local-live",
+          "path": "go/bonds/database/conformance/conformance_test.go",
+          "case": "TestSQLiteConformance"
+        }
+      ],
+      "implementation": [
+        "go/bonds/database/sqlite/sqlite.go",
+        "go/bonds/database/sqlite/bind.go"
+      ]
     },
     "@molecule/api-deploy-rollout": {
       "group": "core",
@@ -3498,9 +3541,22 @@
       "dependencies": [
         "@molecule/api-bond"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/app/app_test.go",
+          "case": "TestSQLiteHTTPContract"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/app_test.go",
+          "case": "TestPostgreSQLHTTPContract"
+        }
+      ],
+      "implementation": [
+        "go/middleware/httpmiddleware/http.go"
+      ]
     },
     "@molecule/api-middleware-body-parser-express": {
       "group": "bonds",
@@ -3512,9 +3568,22 @@
         "@molecule/api-i18n",
         "@molecule/api-middleware-body-parser"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/app/app_test.go",
+          "case": "TestSQLiteHTTPContract"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/app_test.go",
+          "case": "TestPostgreSQLHTTPContract"
+        }
+      ],
+      "implementation": [
+        "go/middleware/httpmiddleware/http.go"
+      ]
     },
     "@molecule/api-middleware-cookie-parser": {
       "group": "middleware",
@@ -3523,9 +3592,22 @@
       "dependencies": [
         "@molecule/api-bond"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/app/app_test.go",
+          "case": "TestSQLiteHTTPContract"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/app_test.go",
+          "case": "TestPostgreSQLHTTPContract"
+        }
+      ],
+      "implementation": [
+        "go/middleware/httpmiddleware/http.go"
+      ]
     },
     "@molecule/api-middleware-cookie-parser-express": {
       "group": "bonds",
@@ -3534,9 +3616,22 @@
       "dependencies": [
         "@molecule/api-middleware-cookie-parser"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/app/app_test.go",
+          "case": "TestSQLiteHTTPContract"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/app_test.go",
+          "case": "TestPostgreSQLHTTPContract"
+        }
+      ],
+      "implementation": [
+        "go/middleware/httpmiddleware/http.go"
+      ]
     },
     "@molecule/api-middleware-cors": {
       "group": "middleware",
@@ -3546,9 +3641,22 @@
         "@molecule/api-bond",
         "@molecule/api-secrets"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/app/app_test.go",
+          "case": "TestSQLiteHTTPContract"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/app_test.go",
+          "case": "TestPostgreSQLHTTPContract"
+        }
+      ],
+      "implementation": [
+        "go/middleware/httpmiddleware/http.go"
+      ]
     },
     "@molecule/api-middleware-cors-express": {
       "group": "bonds",
@@ -3557,9 +3665,22 @@
       "dependencies": [
         "@molecule/api-middleware-cors"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/app/app_test.go",
+          "case": "TestSQLiteHTTPContract"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/app_test.go",
+          "case": "TestPostgreSQLHTTPContract"
+        }
+      ],
+      "implementation": [
+        "go/middleware/httpmiddleware/http.go"
+      ]
     },
     "@molecule/api-middleware-request-logging": {
       "group": "middleware",
@@ -4772,9 +4893,23 @@
         "@molecule/api-locales-resource-api-key",
         "@molecule/api-resource"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/app/app_test.go",
+          "case": "TestSQLiteHTTPContract"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/app_test.go",
+          "case": "TestPostgreSQLHTTPContract"
+        }
+      ],
+      "implementation": [
+        "go/app/keys.go",
+        "go/app/store.go"
+      ]
     },
     "@molecule/api-resource-article": {
       "group": "resources",
@@ -4875,9 +5010,23 @@
         "@molecule/api-locales-device",
         "@molecule/api-resource"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/app/app_test.go",
+          "case": "TestSQLiteHTTPContract"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/app_test.go",
+          "case": "TestPostgreSQLHTTPContract"
+        }
+      ],
+      "implementation": [
+        "go/app/devices.go",
+        "go/app/store.go"
+      ]
     },
     "@molecule/api-resource-device-auth-token": {
       "group": "resources",
@@ -5360,9 +5509,25 @@
         "@molecule/api-two-factor",
         "@molecule/api-uptime"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/app/app_test.go",
+          "case": "TestSQLiteHTTPContract"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/app_test.go",
+          "case": "TestPostgreSQLHTTPContract"
+        }
+      ],
+      "implementation": [
+        "go/app/users.go",
+        "go/app/session.go",
+        "go/app/store.go",
+        "go/app/totp.go"
+      ]
     },
     "@molecule/api-resource-version-history": {
       "group": "resources",
@@ -5643,9 +5808,23 @@
         "@molecule/api-process-lifecycle-express",
         "@molecule/api-secrets"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/app/app_test.go",
+          "case": "TestSQLiteHTTPContract"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/app_test.go",
+          "case": "TestPostgreSQLHTTPContract"
+        }
+      ],
+      "implementation": [
+        "go/bonds/server/chi/chi.go",
+        "go/app/app.go"
+      ]
     },
     "@molecule/api-shipping": {
       "group": "core",

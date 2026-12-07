@@ -1,0 +1,268 @@
+// Package sqlite implements the database pool contract using embedded SQLite.
+package sqlite
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"net/url"
+	"path/filepath"
+	"strconv"
+	"strings"
+
+	"github.com/ncruces/go-sqlite3"
+	"github.com/ncruces/go-sqlite3/driver"
+	_ "github.com/ncruces/go-sqlite3/embed" // Embed SQLite for builds without cgo.
+
+	"github.com/molecule-dev/molecule/go/bonds/database/internal/transaction"
+	"github.com/molecule-dev/molecule/go/core/database"
+)
+
+// Config configures a file or private in-memory database.
+type Config struct {
+	Path           string
+	ObserveFailure database.Observer
+}
+
+// Pool owns the SQLite connection. A single physical connection serializes
+// writes and keeps transaction state and in-memory databases isolated.
+type Pool struct {
+	db      *sql.DB
+	observe database.Observer
+}
+
+var _ database.Pool = (*Pool)(nil)
+
+// Open opens and validates a SQLite database.
+func Open(ctx context.Context, path string) (database.Pool, error) {
+	return OpenConfig(ctx, Config{Path: path})
+}
+
+// OpenConfig opens a pool with optional failure telemetry.
+func OpenConfig(ctx context.Context, cfg Config) (*Pool, error) {
+	dsn, err := dataSource(cfg.Path)
+	if err != nil {
+		return nil, err
+	}
+	db, err := driver.Open(dsn)
+	if err != nil {
+		return nil, err
+	}
+	db.SetMaxOpenConns(1)
+	db.SetMaxIdleConns(1)
+	pool := &Pool{db: db, observe: cfg.ObserveFailure}
+	if err = pool.Ping(ctx); err != nil {
+		return nil, errors.Join(err, db.Close())
+	}
+	return pool, nil
+}
+
+func dataSource(path string) (string, error) {
+	if strings.TrimSpace(path) == "" {
+		return "", fmt.Errorf("sqlite: a database path is required")
+	}
+	args := url.Values{
+		"_pragma": {"busy_timeout(5000)", "foreign_keys(1)"},
+		"_txlock": {"immediate"},
+	}
+	if path == ":memory:" {
+		return "file::memory:?" + args.Encode(), nil
+	}
+	absolute, err := filepath.Abs(path)
+	if err != nil {
+		return "", err
+	}
+	args.Add("_pragma", "journal_mode(WAL)")
+	return (&url.URL{Scheme: "file", Path: filepath.ToSlash(absolute), RawQuery: args.Encode()}).String(), nil
+}
+
+// Ping verifies database availability.
+func (p *Pool) Ping(ctx context.Context) error {
+	if transaction.PoolInContext(ctx, p) {
+		return database.ErrTransactionContext
+	}
+	err := p.db.PingContext(ctx)
+	p.record("ping", err)
+	return err
+}
+
+// Close releases the database.
+func (p *Pool) Close() error { return p.db.Close() }
+
+// Exec executes a parameterized statement and returns the affected row count.
+func (p *Pool) Exec(ctx context.Context, statement string, args ...any) (int64, error) {
+	if transaction.PoolInContext(ctx, p) {
+		return 0, database.ErrTransactionContext
+	}
+	return executor{p.db, p}.Exec(ctx, statement, args...)
+}
+
+// Query executes a parameterized query and materializes its results.
+func (p *Pool) Query(ctx context.Context, statement string, args ...any) (database.Rows, error) {
+	if transaction.PoolInContext(ctx, p) {
+		return database.Rows{}, database.ErrTransactionContext
+	}
+	return executor{p.db, p}.Query(ctx, statement, args...)
+}
+
+// Connect acquires a dedicated connection until the caller closes it.
+func (p *Pool) Connect(ctx context.Context) (database.Connection, error) {
+	if transaction.PoolInContext(ctx, p) {
+		return nil, database.ErrTransactionContext
+	}
+	conn, err := p.db.Conn(ctx)
+	if err != nil {
+		p.record("connect", err)
+		return nil, err
+	}
+	return &connection{executor{conn, p}, conn}, nil
+}
+
+// Begin starts a transaction. The caller must commit, roll back or close it.
+func (p *Pool) Begin(ctx context.Context) (database.Transaction, error) {
+	if transaction.PoolInContext(ctx, p) {
+		return nil, database.ErrNestedTransaction
+	}
+	tx, err := p.db.BeginTx(ctx, nil)
+	if err != nil {
+		p.record("begin", err)
+		return nil, err
+	}
+	return &txHandle{executor{tx, p}, tx}, nil
+}
+
+// WithinTransaction commits fn on success and rolls back on failure or panic.
+func (p *Pool) WithinTransaction(ctx context.Context, fn func(context.Context, database.Transaction) error) error {
+	return transaction.Within(ctx, p, fn)
+}
+
+func (p *Pool) record(operation string, err error) {
+	if p.observe == nil || err == nil {
+		return
+	}
+	code := "error"
+	var sqliteError *sqlite3.Error
+	switch {
+	case errors.As(err, &sqliteError):
+		code = strconv.FormatUint(uint64(sqliteError.ExtendedCode()), 10)
+	case errors.Is(err, ErrBind):
+		code = "binding"
+	case errors.Is(err, context.Canceled):
+		code = "canceled"
+	case errors.Is(err, context.DeadlineExceeded):
+		code = "deadline"
+	}
+	p.observe(database.Failure{Bond: "database-sqlite", Operation: operation, Code: code})
+}
+
+type sqlExecutor interface {
+	ExecContext(context.Context, string, ...any) (sql.Result, error)
+	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
+}
+
+type executor struct {
+	sql sqlExecutor
+	p   *Pool
+}
+
+func (e executor) Exec(ctx context.Context, statement string, args ...any) (affected int64, err error) {
+	defer func() { e.p.record("exec", err) }()
+	if err = transaction.CheckSQL(statement); err != nil {
+		return 0, err
+	}
+	statement, args, err = bind(statement, args)
+	if err != nil {
+		return 0, err
+	}
+	result, err := e.sql.ExecContext(ctx, statement, args...)
+	if err != nil {
+		return 0, transactionError(err)
+	}
+	return result.RowsAffected()
+}
+
+func (e executor) Query(ctx context.Context, statement string, args ...any) (result database.Rows, err error) {
+	defer func() { e.p.record("query", err) }()
+	if err = transaction.CheckSQL(statement); err != nil {
+		return result, err
+	}
+	statement, args, err = bind(statement, args)
+	if err != nil {
+		return result, err
+	}
+	rows, err := e.sql.QueryContext(ctx, statement, args...)
+	if err != nil {
+		return result, transactionError(err)
+	}
+	defer func() { err = errors.Join(err, rows.Close()) }()
+	columns, err := rows.Columns()
+	if err != nil {
+		return result, err
+	}
+	result.Fields = make([]database.Field, len(columns))
+	result.Values = make([][]any, 0)
+	for i, name := range columns {
+		result.Fields[i].Name = name
+	}
+	for rows.Next() {
+		values := make([]any, len(columns))
+		targets := make([]any, len(columns))
+		for i := range values {
+			targets[i] = &values[i]
+		}
+		if err = rows.Scan(targets...); err != nil {
+			return database.Rows{}, err
+		}
+		result.Values = append(result.Values, values)
+	}
+	if err = rows.Err(); err != nil {
+		return database.Rows{}, transactionError(err)
+	}
+	return result, nil
+}
+
+func transactionError(err error) error {
+	if errors.Is(err, sql.ErrTxDone) || errors.Is(err, sqlite3.ABORT_ROLLBACK) {
+		return errors.Join(database.ErrTransactionFinished, err)
+	}
+	return err
+}
+
+type connection struct {
+	executor
+	conn *sql.Conn
+}
+
+func (c *connection) Close() error {
+	err := c.conn.Close()
+	if errors.Is(err, sql.ErrConnDone) {
+		return nil
+	}
+	return err
+}
+
+type txHandle struct {
+	executor
+	tx *sql.Tx
+}
+
+func (t *txHandle) Commit(ctx context.Context) error {
+	if err := ctx.Err(); err != nil {
+		return errors.Join(err, t.Close())
+	}
+	err := transactionError(t.tx.Commit())
+	t.p.record("commit", err)
+	return err
+}
+
+func (t *txHandle) Rollback(_ context.Context) error { return t.Close() }
+
+func (t *txHandle) Close() error {
+	err := t.tx.Rollback()
+	if errors.Is(err, sql.ErrTxDone) {
+		return nil
+	}
+	t.p.record("rollback", err)
+	return err
+}
