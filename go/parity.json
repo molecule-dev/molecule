@@ -2248,14 +2248,16 @@
       "status": "verified",
       "evidence": [
         {
-          "mode": "contract",
+          "mode": "local-live",
           "path": "go/bonds/audit/conformance/audit_test.go",
-          "case": "TestSQLiteAuditDatabase"
+          "case": "TestSQLiteAuditDatabase",
+          "receipt": "go/evidence/local-live-audit-da3fe0f747.json"
         },
         {
-          "mode": "contract",
+          "mode": "local-live",
           "path": "go/bonds/audit/conformance/audit_test.go",
-          "case": "TestPostgreSQLAuditDatabase"
+          "case": "TestPostgreSQLAuditDatabase",
+          "receipt": "go/evidence/local-live-audit-da3fe0f747.json"
         },
         {
           "mode": "contract",
@@ -2283,14 +2285,16 @@
       "status": "verified",
       "evidence": [
         {
-          "mode": "contract",
+          "mode": "local-live",
           "path": "go/bonds/audit/conformance/audit_test.go",
-          "case": "TestSQLiteAuditDatabase"
+          "case": "TestSQLiteAuditDatabase",
+          "receipt": "go/evidence/local-live-audit-da3fe0f747.json"
         },
         {
-          "mode": "contract",
+          "mode": "local-live",
           "path": "go/bonds/audit/conformance/audit_test.go",
-          "case": "TestPostgreSQLAuditDatabase"
+          "case": "TestPostgreSQLAuditDatabase",
+          "receipt": "go/evidence/local-live-audit-da3fe0f747.json"
         }
       ],
       "implementation": [
