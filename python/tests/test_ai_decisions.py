@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import os
 import shutil
 import subprocess
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -29,6 +30,8 @@ from molecule_api.bonds.systemone_decisions import (
     from_wire_response,
     to_wire_questions,
 )
+from molecule_api.project import from_environment
+from molecule_api.secrets import Secrets
 from molecule_api.server import create_app
 
 INPUT: DecideInput = {
@@ -65,6 +68,44 @@ WIRE = {
     "model": "fixture-checkpoint",
     "usage": {"input_tokens": 18, "output_tokens": 3},
 }
+
+
+def test_named_decision_providers_register_their_hosted_and_local_configuration():
+    providers = (
+        JevDecisions(),
+        LayaDecisions(),
+        KevDecisions(),
+        JeffDecisions(),
+        InternDecision(),
+        LiquidD1Decisions(),
+        MoleculeDecisions(),
+    )
+    app = from_environment(
+        SQLitePool(":memory:"),
+        (),
+        named_providers={
+            "ai-decisions": {provider.name: provider for provider in providers}
+        },
+    )
+    definitions = {
+        item.key: item.required
+        for item in Secrets(app.state.bonds).get_all_secret_definitions()
+    }
+    assert definitions["MOLECULE_API_KEY"] and definitions["TYPESAFE_API_KEY"]
+    for key in (
+        "JEFF_URL",
+        "JEFF_API_KEY",
+        "KEV_URL",
+        "KEV_API_KEY",
+        "LAYA_URL",
+        "LAYA_API_KEY",
+        "INTERN_DECISION_URL",
+        "INTERN_DECISION_API_KEY",
+        "LIQUID_API_KEY",
+        "LIQUID_BASE_URL",
+        "LIQUID_DECISIONS_URL",
+    ):
+        assert definitions[key] is False
 
 
 def test_ai_decisions_registry():
@@ -141,14 +182,24 @@ def decision_receiver():
                 )
             )
             status, payload = 200, WIRE
-            if request.get("state") == "retry" and len(calls) == 1:
+            state = request.get("state")
+            failures = {
+                "over-budget": (402, "broker.error.budgetExceeded"),
+                "too-large": (413, "hostedServices.error.inputTooLarge"),
+                "rate-limited": (429, "broker.error.rateLimited"),
+                "paused": (503, "broker.error.disabled"),
+            }
+            if state == "retry" and len(calls) == 1:
                 status, payload = 503, {}
-            elif request.get("state") == "denied":
+            elif state == "denied":
                 status = 401
                 payload = {
                     "errorKey": "hostedServices.error.tokenInvalid",
                     "error": key,
                 }
+            elif isinstance(state, str) and state in failures:
+                status, code = failures[state]
+                payload = {"errorKey": code, "error": key}
             elif self.path.endswith("/ai-decisions/decide"):
                 payload = from_wire_response(
                     INPUT["questions"], WIRE, INPUT["minConfidence"]
@@ -256,6 +307,76 @@ async def test_provider_validation_late_keys_and_hosted_broker(
     with pytest.raises(MoleculeServiceError) as oversized:
         await hosted.decide({**INPUT, "state": "😀" * 50_001})
     assert oversized.value.status == 413
+
+
+async def test_molecule_decisions_matches_the_original_broker_wire(decision_receiver):
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("Node is required for the original decisions adapter")
+    url, calls, key = decision_receiver
+    source = (
+        Path(__file__).resolve().parents[2]
+        / "packages/api/bonds/ai-decisions/molecule/src/provider.ts"
+    )
+    config = {
+        "servicesUrl": url + "/services/",
+        "input": {
+            **INPUT,
+            "model": "self-hosted-selector",
+            "images": [{"mimeType": "image/png", "data": "YQ=="}],
+        },
+    }
+    script = """
+import {readFileSync} from 'node:fs';
+const {MoleculeDecisionsProvider} = await import(process.argv[1]);
+const fixture = JSON.parse(readFileSync(0, 'utf8'));
+const provider = new MoleculeDecisionsProvider({
+  servicesUrl: fixture.servicesUrl,
+  apiKey: process.env.MOLECULE_TEST_BROKER_FIXTURE_KEY
+});
+process.stdout.write(JSON.stringify(await provider.decide(fixture.input)));
+"""
+    result = await asyncio.to_thread(
+        subprocess.run,
+        [node, "--input-type=module", "-e", script, source.as_uri()],
+        input=json.dumps(config),
+        env={**os.environ, "MOLECULE_TEST_BROKER_FIXTURE_KEY": key},
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=15,
+    )
+    provider = MoleculeDecisions(services_url=config["servicesUrl"], api_key=key)
+    assert await provider.decide(config["input"]) == json.loads(result.stdout)
+    assert len(calls) == 2 and calls[0] == calls[1]
+
+    signal = asyncio.Event()
+    signal.set()
+    with pytest.raises(asyncio.CancelledError):
+        await provider.decide({**config["input"], "signal": signal})
+    assert len(calls) == 2
+
+
+@pytest.mark.parametrize(
+    ("state", "status", "error_key"),
+    [
+        ("over-budget", 402, "broker.error.budgetExceeded"),
+        ("too-large", 413, "hostedServices.error.inputTooLarge"),
+        ("rate-limited", 429, "broker.error.rateLimited"),
+        ("paused", 503, "broker.error.disabled"),
+    ],
+)
+async def test_molecule_decisions_preserves_broker_refusal_metadata(
+    decision_receiver, state, status, error_key
+):
+    url, calls, key = decision_receiver
+    provider = MoleculeDecisions(services_url=url + "/services", api_key=key)
+    with pytest.raises(MoleculeServiceError) as refused:
+        await provider.decide({**INPUT, "state": state})
+    assert len(calls) == 1 and calls[0][2]
+    assert refused.value.status == status and refused.value.error_key == error_key
+    if key in str(refused.value):
+        pytest.fail("The broker diagnostic repeated a private fixture key")
 
 
 async def test_signal_cancels_backoff_and_timeout_bounds_inflight():

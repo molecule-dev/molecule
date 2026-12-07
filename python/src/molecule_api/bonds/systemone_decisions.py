@@ -16,6 +16,7 @@ from molecule_api.ai_decisions import (
     DecisionImage,
     DecisionQuestion,
 )
+from molecule_api.secrets import SecretDefinition
 
 type HeaderFactory = Callable[[], Mapping[str, str] | Awaitable[Mapping[str, str]]]
 _RETRYABLE = frozenset({429, 502, 503, 504, 529})
@@ -333,6 +334,34 @@ class JevDecisions(SystemOneDecisions):
     key_variable = "TYPESAFE_API_KEY"
     default_model = "jev-latest"
     key_required = True
+    secret_definitions = (
+        SecretDefinition(
+            key_variable,
+            "TypeSafe API key for the hosted Jev endpoint.",
+            help_url="https://docs.typesafe.ai/api",
+            example="ts-...",
+        ),
+    )
+
+
+def _self_hosted_secrets(
+    service: str, url_key: str, token_key: str, default_url: str, docs: str
+) -> tuple[SecretDefinition, SecretDefinition]:
+    return (
+        SecretDefinition(
+            url_key,
+            f"{service} server URL.",
+            required=False,
+            help_url=docs,
+            example=default_url,
+        ),
+        SecretDefinition(
+            token_key,
+            f"Optional bearer token for {service}.",
+            required=False,
+            help_url=docs,
+        ),
+    )
 
 
 class LayaDecisions(SystemOneDecisions):
@@ -340,6 +369,13 @@ class LayaDecisions(SystemOneDecisions):
     default_url = "http://localhost:8000"
     url_variable = "LAYA_URL"
     key_variable = "LAYA_API_KEY"
+    secret_definitions = _self_hosted_secrets(
+        "Laya",
+        url_variable,
+        key_variable,
+        default_url,
+        "https://github.com/NandhaKishorM/laya/blob/main/docs/http-api.md",
+    )
 
 
 class KevDecisions(SystemOneDecisions):
@@ -350,6 +386,13 @@ class KevDecisions(SystemOneDecisions):
     default_model = "kev-latest"
     default_max_options = 255
     default_timeout_ms = 120_000
+    secret_definitions = _self_hosted_secrets(
+        "Kev",
+        url_variable,
+        key_variable,
+        default_url,
+        "https://github.com/jaredpalmer/kev#readme",
+    )
 
     def _request_model(self, input: DecideInput) -> str | None:
         return input.get("model") or self.model or self.default_model
@@ -365,6 +408,13 @@ class JeffDecisions(SystemOneDecisions):
     key_variable = "JEFF_API_KEY"
     default_model = "jeff-latest"
     default_max_options = 26
+    secret_definitions = _self_hosted_secrets(
+        "Jeff",
+        url_variable,
+        key_variable,
+        default_url,
+        "https://github.com/firelex/jeff#readme",
+    )
 
     def _validate_questions(self, questions: Mapping[str, DecisionQuestion]) -> None:
         for name, question in questions.items():
@@ -407,6 +457,13 @@ class InternDecision(SystemOneDecisions):
     key_variable = "INTERN_DECISION_API_KEY"
     endpoint = "/v1/decisions"
     default_max_options = 62
+    secret_definitions = _self_hosted_secrets(
+        "Intern-Decision",
+        url_variable,
+        key_variable,
+        default_url,
+        "https://github.com/internlm/Intern-Decision#readme",
+    )
 
     def _validate_questions(self, questions: Mapping[str, DecisionQuestion]) -> None:
         if len(questions) > 16:
@@ -448,6 +505,29 @@ class LiquidD1Decisions(SystemOneDecisions):
     key_variable = "LIQUID_API_KEY"
     default_model = "d1"
     default_timeout_ms = 30_000
+    secret_definitions = (
+        SecretDefinition(
+            key_variable,
+            "API key for hosted Liquid d1 decisions.",
+            required=False,
+            help_url="https://console.liquid.ai",
+            example="liquid_...",
+        ),
+        SecretDefinition(
+            url_variable,
+            "Base URL for a hosted Liquid gateway.",
+            required=False,
+            help_url="https://docs.liquid.ai/lfm/models/d1",
+            example=default_url,
+        ),
+        SecretDefinition(
+            "LIQUID_DECISIONS_URL",
+            "Base URL for a self-hosted d1 decisions endpoint.",
+            required=False,
+            help_url="https://docs.liquid.ai/lfm/models/d1-3b",
+            example="http://127.0.0.1:8080",
+        ),
+    )
 
     def __init__(
         self,

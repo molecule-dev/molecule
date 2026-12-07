@@ -6,6 +6,7 @@ from typing import cast
 
 from molecule_api.ai_decisions import DecideInput, DecideResult
 from molecule_api.bonds.molecule_service import (
+    MOLECULE_API_KEY_DEFINITION,
     HostedMoleculeClient,
     MoleculeServiceError,
 )
@@ -22,6 +23,7 @@ DECISIONS_SERVICE_LIMITS = {
 
 class MoleculeDecisions:
     name = "molecule"
+    secret_definitions = (MOLECULE_API_KEY_DEFINITION,)
 
     def __init__(
         self,

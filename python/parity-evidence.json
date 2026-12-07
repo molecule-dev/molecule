@@ -87,32 +87,32 @@
   "@molecule/api-ai-decisions-intern-decision": {
     "status": "partial",
     "implementation": ["python/src/molecule_api/bonds/systemone_decisions.py"],
-    "checks": [{"path": "python/tests/test_ai_decisions.py", "case": "local decisions protocol receiver and published TypeScript wire comparison, image encoding and request bounds, authorization and retries", "mode": "contract"}]
+    "checks": [{"path": "python/tests/test_ai_decisions.py", "case": "local decisions protocol receiver and published TypeScript wire comparison, image encoding and request bounds, authorization and retries, and native configuration metadata", "mode": "contract"}]
   },
   "@molecule/api-ai-decisions-jeff": {
     "status": "partial",
     "implementation": ["python/src/molecule_api/bonds/systemone_decisions.py"],
-    "checks": [{"path": "python/tests/test_ai_decisions.py", "case": "local SystemOne receiver and TypeScript wire comparison, image data URLs, model selection, permissions and retries", "mode": "contract"}]
+    "checks": [{"path": "python/tests/test_ai_decisions.py", "case": "local SystemOne receiver and TypeScript wire comparison, image data URLs, model selection, permissions and retries, and native configuration metadata", "mode": "contract"}]
   },
   "@molecule/api-ai-decisions-jev": {
     "status": "partial",
     "implementation": ["python/src/molecule_api/bonds/systemone_decisions.py"],
-    "checks": [{"path": "python/tests/test_ai_decisions.py", "case": "local authenticated TypeSafe protocol receiver with default model and retries, plus original TypeScript question and answer transformations", "mode": "contract"}]
+    "checks": [{"path": "python/tests/test_ai_decisions.py", "case": "local authenticated TypeSafe protocol receiver with default model and retries, plus original TypeScript question and answer transformations, and native configuration metadata", "mode": "contract"}]
   },
   "@molecule/api-ai-decisions-kev": {
     "status": "partial",
     "implementation": ["python/src/molecule_api/bonds/systemone_decisions.py"],
-    "checks": [{"path": "python/tests/test_ai_decisions.py", "case": "local Kev SystemOne receiver and TypeScript wire comparison, cancellation during Retry-After, request deadline, and response permissions", "mode": "contract"}]
+    "checks": [{"path": "python/tests/test_ai_decisions.py", "case": "local Kev SystemOne receiver and TypeScript wire comparison, cancellation during Retry-After, request deadline, and response permissions, and native configuration metadata", "mode": "contract"}]
   },
   "@molecule/api-ai-decisions-laya": {
     "status": "partial",
     "implementation": ["python/src/molecule_api/bonds/systemone_decisions.py"],
-    "checks": [{"path": "python/tests/test_ai_decisions.py", "case": "local Laya SystemOne receiver, optional model, asynchronous request headers, TypeScript wire equivalence, and authorization", "mode": "contract"}]
+    "checks": [{"path": "python/tests/test_ai_decisions.py", "case": "local Laya SystemOne receiver, optional model, asynchronous request headers, TypeScript wire equivalence, and authorization, and native configuration metadata", "mode": "contract"}]
   },
   "@molecule/api-ai-decisions-liquid-d1": {
     "status": "partial",
     "implementation": ["python/src/molecule_api/bonds/systemone_decisions.py"],
-    "checks": [{"path": "python/tests/test_ai_decisions.py", "case": "hosted and self-hosted paths on a local receiver, free model capability limits, lazy credential resolution, and original TypeScript transformations", "mode": "contract"}]
+    "checks": [{"path": "python/tests/test_ai_decisions.py", "case": "hosted and self-hosted paths on a local receiver, free model capability limits, lazy credential resolution, and original TypeScript transformations, and native configuration metadata", "mode": "contract"}]
   },
   "@molecule/api-ai-decisions-llm": {
     "status": "verified",
@@ -120,9 +120,12 @@
     "checks": [{"path": "python/tests/test_ai_decisions.py", "case": "real FastAPI application bond composition, named multimodal model, response parsing, normalized distributions, metering, and model-compatible omission of temperature", "mode": "contract"}]
   },
   "@molecule/api-ai-decisions-molecule": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["python/src/molecule_api/bonds/molecule_decisions.py", "python/src/molecule_api/bonds/molecule_service.py"],
-    "checks": [{"path": "python/tests/test_ai_decisions.py", "case": "authenticated local Molecule broker fixture with native typed answers, stable errors, trusted URL rules, and hosted request size limits", "mode": "contract"}]
+    "checks": [
+      {"path": "python/tests/test_ai_decisions.py", "case": "authenticated request and typed result differential against the original TypeScript broker adapter, including images, confidence, model omission and cancellation", "mode": "stub-server"},
+      {"path": "python/tests/test_ai_decisions.py", "case": "credential registration, trusted service URL rules, hosted input bounds, broker status and stable error keys, and credential-safe diagnostics", "mode": "contract"}
+    ]
   },
   "@molecule/api-project-archive-external-state-pglite": {
     "status": "verified",

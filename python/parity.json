@@ -614,7 +614,7 @@
       "evidence": [
         {
           "path": "python/tests/test_ai_decisions.py",
-          "case": "local decisions protocol receiver and published TypeScript wire comparison, image encoding and request bounds, authorization and retries",
+          "case": "local decisions protocol receiver and published TypeScript wire comparison, image encoding and request bounds, authorization and retries, and native configuration metadata",
           "mode": "contract"
         }
       ],
@@ -634,7 +634,7 @@
       "evidence": [
         {
           "path": "python/tests/test_ai_decisions.py",
-          "case": "local SystemOne receiver and TypeScript wire comparison, image data URLs, model selection, permissions and retries",
+          "case": "local SystemOne receiver and TypeScript wire comparison, image data URLs, model selection, permissions and retries, and native configuration metadata",
           "mode": "contract"
         }
       ],
@@ -654,7 +654,7 @@
       "evidence": [
         {
           "path": "python/tests/test_ai_decisions.py",
-          "case": "local authenticated TypeSafe protocol receiver with default model and retries, plus original TypeScript question and answer transformations",
+          "case": "local authenticated TypeSafe protocol receiver with default model and retries, plus original TypeScript question and answer transformations, and native configuration metadata",
           "mode": "contract"
         }
       ],
@@ -674,7 +674,7 @@
       "evidence": [
         {
           "path": "python/tests/test_ai_decisions.py",
-          "case": "local Kev SystemOne receiver and TypeScript wire comparison, cancellation during Retry-After, request deadline, and response permissions",
+          "case": "local Kev SystemOne receiver and TypeScript wire comparison, cancellation during Retry-After, request deadline, and response permissions, and native configuration metadata",
           "mode": "contract"
         }
       ],
@@ -694,7 +694,7 @@
       "evidence": [
         {
           "path": "python/tests/test_ai_decisions.py",
-          "case": "local Laya SystemOne receiver, optional model, asynchronous request headers, TypeScript wire equivalence, and authorization",
+          "case": "local Laya SystemOne receiver, optional model, asynchronous request headers, TypeScript wire equivalence, and authorization, and native configuration metadata",
           "mode": "contract"
         }
       ],
@@ -714,7 +714,7 @@
       "evidence": [
         {
           "path": "python/tests/test_ai_decisions.py",
-          "case": "hosted and self-hosted paths on a local receiver, free model capability limits, lazy credential resolution, and original TypeScript transformations",
+          "case": "hosted and self-hosted paths on a local receiver, free model capability limits, lazy credential resolution, and original TypeScript transformations, and native configuration metadata",
           "mode": "contract"
         }
       ],
@@ -751,11 +751,16 @@
         "@molecule/api-ai-decisions",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_ai_decisions.py",
-          "case": "authenticated local Molecule broker fixture with native typed answers, stable errors, trusted URL rules, and hosted request size limits",
+          "case": "authenticated request and typed result differential against the original TypeScript broker adapter, including images, confidence, model omission and cancellation",
+          "mode": "stub-server"
+        },
+        {
+          "path": "python/tests/test_ai_decisions.py",
+          "case": "credential registration, trusted service URL rules, hosted input bounds, broker status and stable error keys, and credential-safe diagnostics",
           "mode": "contract"
         }
       ],
