@@ -5284,10 +5284,26 @@
           "case": "parsing_preserves_json_bytes_cookies_and_response_shapes",
           "mode": "contract",
           "path": "rust/crates/molecule-api/tests/server_contract.rs"
+        },
+        {
+          "case": "body_schema_strips_unknown_fields_and_preserves_custom_failure_shape",
+          "mode": "contract",
+          "path": "rust/crates/molecule-api/tests/validation_contract.rs"
+        },
+        {
+          "case": "query_and_path_schemas_coerce_inputs_and_report_field_errors",
+          "mode": "contract",
+          "path": "rust/crates/molecule-api/tests/validation_contract.rs"
+        },
+        {
+          "case": "response_helpers_match_the_documented_envelopes",
+          "mode": "contract",
+          "path": "rust/crates/molecule-api/tests/validation_contract.rs"
         }
       ],
       "implementation": [
-        "rust/crates/molecule-api/src/middleware/body.rs"
+        "rust/crates/molecule-api/src/middleware/body.rs",
+        "rust/crates/molecule-api/src/middleware/validation.rs"
       ]
     },
     "@molecule/api-mock-server": {
