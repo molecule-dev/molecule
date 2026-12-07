@@ -1255,7 +1255,23 @@
         "@molecule/api-ai-speech",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_streaming_speech.py",
+          "case": "original TypeScript stereo WAV and PCM resampling differential including odd byte boundaries",
+          "mode": "contract"
+        },
+        {
+          "path": "python/tests/test_streaming_speech.py",
+          "case": "realtime session header, commit sequence and audio blocks, incremental and complete text, final timeout, and abort against a WebSocket server",
+          "mode": "stub-server"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/speech_pcm.py",
+        "python/src/molecule_api/bonds/streaming_speech.py"
+      ]
     },
     "@molecule/api-ai-speech-confucius4": {
       "group": "bonds",
@@ -1265,7 +1281,18 @@
         "@molecule/api-ai-speech",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_streaming_speech.py",
+          "case": "configured key and UUID header, speaker reset boundaries, binary WAV transmission and EOS, orderly close, and redacted 4401 authentication errors against a WebSocket server",
+          "mode": "stub-server"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/speech_pcm.py",
+        "python/src/molecule_api/bonds/streaming_speech.py"
+      ]
     },
     "@molecule/api-ai-speech-elevenlabs": {
       "group": "bonds",
@@ -1337,7 +1364,19 @@
         "@molecule/api-ai-speech",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_streaming_speech.py",
+          "case": "authenticated multipart transcription and diarization, 16 kHz WAV conversion, subtitle output, normalized speaker spans, realtime session readiness and completed words against HTTP and WebSocket servers",
+          "mode": "stub-server"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/nemo_speech.py",
+        "python/src/molecule_api/bonds/speech_pcm.py",
+        "python/src/molecule_api/bonds/streaming_speech.py"
+      ]
     },
     "@molecule/api-ai-speech-openai": {
       "group": "bonds",
