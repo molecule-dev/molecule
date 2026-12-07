@@ -9570,9 +9570,23 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/resources/streak/streak_test.go",
+          "case": "TestRollingStreakTransitions"
+        },
+        {
+          "mode": "contract",
+          "path": "go/app/streaks_test.go",
+          "case": "TestSQLiteStreakHTTP"
+        }
+      ],
+      "implementation": [
+        "go/resources/streak/streak.go",
+        "go/app/streaks.go"
+      ]
     },
     "@molecule/api-templating": {
       "group": "core",

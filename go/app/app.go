@@ -63,6 +63,7 @@ import (
 	"github.com/molecule-dev/molecule/go/resources/reaction"
 	"github.com/molecule-dev/molecule/go/resources/reputation"
 	"github.com/molecule-dev/molecule/go/resources/statuspage"
+	"github.com/molecule-dev/molecule/go/resources/streak"
 	"github.com/molecule-dev/molecule/go/resources/subscriber"
 	"github.com/molecule-dev/molecule/go/resources/tag"
 	"github.com/molecule-dev/molecule/go/resources/task"
@@ -101,6 +102,7 @@ const (
 	ResourceReaction                Resource = "@molecule/api-resource-reaction"
 	ResourceReputation              Resource = "@molecule/api-reputation"
 	ResourceStatusPage              Resource = "@molecule/api-resource-status-page"
+	ResourceStreak                  Resource = "@molecule/api-streak"
 	ResourceSubscriber              Resource = "@molecule/api-resource-subscriber"
 	ResourceTag                     Resource = "@molecule/api-resource-tag"
 	ResourceTask                    Resource = "@molecule/api-resource-task"
@@ -155,6 +157,8 @@ type Config struct {
 	OrderMerchant order.MerchantAuthorizer
 	// ReputationThresholds overrides the default score levels when selected.
 	ReputationThresholds []int64
+	// StreakRules provides server-side reset windows and freezes for the streak resource.
+	StreakRules streak.ConfigResolver
 	// WikiPageSearch optionally indexes wiki text in a trusted search provider.
 	WikiPageSearch wikipage.Indexer
 	// PaymentMethods supplies the provider for saved-card setup and management.
@@ -299,6 +303,9 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 	}
 	if resources[ResourceReputation] && !supportsTransactions {
 		return nil, fmt.Errorf("app: reputation requires a transactional database data store")
+	}
+	if resources[ResourceStreak] && !supportsTransactions {
+		return nil, fmt.Errorf("app: streak requires a transactional database data store")
 	}
 	if resources[ResourceWikiPage] && !supportsTransactions {
 		return nil, fmt.Errorf("app: wiki pages require a transactional database data store")
@@ -529,6 +536,16 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 	if resources[ResourceActivityFeed] {
 		h.activities = activityfeed.New(transactionalStore, clock)
 	}
+	if resources[ResourceStreak] {
+		h.streaks, err = streak.New(transactionalStore, clock)
+		if err != nil {
+			return nil, err
+		}
+		h.streakRules = cfg.StreakRules
+		if err = bond.Register(registry, streak.Category, h.streaks); err != nil {
+			return nil, err
+		}
+	}
 	if resources[ResourceReputation] {
 		h.reputation, err = reputation.New(reputation.Config{Store: transactionalStore, Thresholds: cfg.ReputationThresholds, Clock: clock})
 		if err != nil {
@@ -689,14 +706,14 @@ func selectResources(requested []Resource) (map[Resource]bool, error) {
 		case ResourceUser, ResourceDevice, ResourceDeviceAuthToken, ResourceAPIKey, ResourceBookmark, ResourceAddress,
 			ResourceFollow, ResourceFeatureFlag, ResourceNotification, ResourceNotificationPreferences, ResourceTag,
 			ResourceVersionHistory, ResourceTrash, ResourceProject, ResourceTask, ResourceSubscriber, ResourceStatusPage,
-			ResourceProduct, ResourceCart, ResourceInventory, ResourceOrder, ResourcePayment, ResourcePaymentMethod, ResourceReaction, ResourceComment, ResourceThread, ResourceForumThread, ResourceMessage, ResourceArticle, ResourceActivityFeed, ResourceReputation, ResourceWikiPage:
+			ResourceProduct, ResourceCart, ResourceInventory, ResourceOrder, ResourcePayment, ResourcePaymentMethod, ResourceReaction, ResourceComment, ResourceThread, ResourceForumThread, ResourceMessage, ResourceArticle, ResourceActivityFeed, ResourceReputation, ResourceWikiPage, ResourceStreak:
 			selected[resource] = true
 		default:
 			return nil, fmt.Errorf("app: unknown resource %q", resource)
 		}
 	}
 	if !selected[ResourceUser] && (selected[ResourceDevice] || selected[ResourceAPIKey] || selected[ResourceBookmark] ||
-		selected[ResourceAddress] || selected[ResourceArticle] || selected[ResourceActivityFeed] || selected[ResourceReputation] || selected[ResourceWikiPage] || selected[ResourceFollow] || selected[ResourceFeatureFlag] ||
+		selected[ResourceAddress] || selected[ResourceArticle] || selected[ResourceActivityFeed] || selected[ResourceReputation] || selected[ResourceWikiPage] || selected[ResourceStreak] || selected[ResourceFollow] || selected[ResourceFeatureFlag] ||
 		selected[ResourceNotification] || selected[ResourceNotificationPreferences] || selected[ResourceTag] ||
 		selected[ResourceVersionHistory] || selected[ResourceTrash] || selected[ResourceProject] || selected[ResourceTask] ||
 		selected[ResourceSubscriber] || selected[ResourceStatusPage] || selected[ResourceProduct] || selected[ResourceCart] ||
@@ -725,6 +742,8 @@ type handlers struct {
 	projects                *project.Service
 	reactions               *reaction.Service
 	reputation              *reputation.Service
+	streaks                 *streak.Service
+	streakRules             streak.ConfigResolver
 	wikiPages               *wikipage.Service
 	comments                *comment.Service
 	products                *product.Catalog
@@ -813,6 +832,9 @@ func (h handlers) mount(r chi.Router, resources map[Resource]bool) {
 	}
 	if resources[ResourceReputation] {
 		h.mountReputation(r)
+	}
+	if resources[ResourceStreak] {
+		h.mountStreaks(r)
 	}
 	if resources[ResourceWikiPage] {
 		h.mountWikiPages(r)
