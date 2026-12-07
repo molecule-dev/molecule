@@ -561,6 +561,12 @@
           "case": "llm_json_extraction_handles_fences_and_braces_inside_strings",
           "mode": "contract",
           "path": "rust/crates/ai-decisions/tests/llm_contract.rs"
+        },
+        {
+          "case": "llm_live_composes_openai_and_returns_typed_decision",
+          "mode": "vendor-live",
+          "path": "rust/crates/ai-decisions/tests/llm_contract.rs",
+          "receipt": "rust/evidence/openai-llm-decisions-live.json"
         }
       ],
       "implementation": [

@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "case": "llm_live_composes_openai_and_returns_typed_decision",
+  "mode": "vendor-live",
+  "result": "passed",
+  "verifiedAt": "2026-12-07T23:05:05Z",
+  "runtimeCommit": "a9deb6c47b2d6eb1513f37a42907bb0a30e13ec7",
+  "sourceTree": "09f8f037ba4d4d7c531845cfbcc7ac6d735cf486",
+  "environment": "Codex Cloud",
+  "command": [
+    "cargo",
+    "test",
+    "--manifest-path",
+    "rust/Cargo.toml",
+    "--locked",
+    "-p",
+    "molecule-api-ai-decisions-providers",
+    "--test",
+    "llm_contract",
+    "llm_live_composes_openai_and_returns_typed_decision",
+    "--",
+    "--ignored",
+    "--test-threads=1"
+  ],
+  "scope": {
+    "operation": "one synthetic structured decision through the named OpenAI chat bond with measured input and output usage",
+    "fixturePrefix": "rust-"
+  },
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}
