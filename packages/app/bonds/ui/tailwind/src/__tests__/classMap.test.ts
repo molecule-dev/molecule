@@ -46,6 +46,20 @@ describe('classMap', () => {
     })
   })
 
+  describe('statusDotNeutral', () => {
+    it('is the background of a colour the theme defines, so a neutral status dot is visible', () => {
+      // A neutral kind has no tone of its own, and a background of a colour the theme does not
+      // define renders nothing.
+      const theme = readFileSync(
+        join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'theme.css'),
+        'utf8',
+      )
+      const colour = /^bg-(.+)$/.exec(classMap.statusDotNeutral)?.[1]
+      expect(colour).toBeDefined()
+      expect(theme).toContain(`--color-${colour}:`)
+    })
+  })
+
   describe('cn()', () => {
     it('should merge class strings', () => {
       const result = classMap.cn('foo', 'bar')

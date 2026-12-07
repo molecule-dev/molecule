@@ -11,8 +11,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 // A ClassMap proxy: `cn(...)` joins tokens (calling function-valued args
-// first) and `badge({ variant })` maps to a real `bg-<color>` utility — the
-// same mock the React suite installs.
+// first) and every member gets a `cm-` token, with `badge({ variant })`
+// naming its argument (`cm-badge-success`) — the same mock the React suite
+// installs. Every token handed out is recorded: a class in the markup that is
+// not one of them was written by the component itself, which `ownClasses`
+// finds.
+const given = vi.hoisted(() => new Set<string>())
 vi.mock('@molecule/app-ui', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   getClassMap: () => {
@@ -27,9 +31,14 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
               .join(' ')
         }
         if (prop === 'badge') {
-          return (opts?: { variant?: string }) => `badge bg-${opts?.variant ?? 'default'}`
+          return (opts?: { variant?: string }) => {
+            const token = `cm-badge-${opts?.variant ?? 'default'}`
+            given.add(token)
+            return token
+          }
         }
-        const token = String(prop)
+        const token = `cm-${String(prop)}`
+        given.add(token)
         return (..._args: unknown[]) => token
       },
     }
@@ -46,6 +55,22 @@ vi.mock('@molecule/app-ui-svelte', async (importOriginal) => {
 import { type Component, createRawSnippet, flushSync, mount, type Snippet, unmount } from 'svelte'
 
 const { StatusBadge, StatusPill } = await import('../components.js')
+
+/** Every class token the markup carries, in document order. */
+function classTokens(markup: string): string[] {
+  return Array.from(markup.matchAll(/\sclass="([^"]*)"/g)).flatMap(([, value]) =>
+    value.split(/\s+/),
+  )
+}
+
+/**
+ * The distinct class tokens the markup carries that the ClassMap never gave, in order: with the
+ * echoing ClassMap every `cm.*` call comes back as a member's name, so each of these the component
+ * wrote itself.
+ */
+function ownClasses(markup: string): string[] {
+  return Array.from(new Set(classTokens(markup).filter((token) => token && !given.has(token))))
+}
 
 afterEach(() => {
   document.body.innerHTML = ''
@@ -95,24 +120,28 @@ describe('StatusBadge', () => {
       children: raw('Failed'),
     })
     expect(markup).not.toContain('data-badge')
-    expect(markup).toContain('uppercase')
+    expect(markup).toContain('cm-uppercase')
     expect(markup).toContain('Failed')
   })
 
+  // Regression: the pill used to color through dead container-only tokens
+  // that exist in no theme, so it rendered colorless. Every kind must now
+  // color through `cm.badge({ variant })`, and nothing outside the ClassMap
+  // may appear at all (the `ownClasses` sweep covers the dead tokens).
   it.each([
-    ['success', 'bg-success'],
-    ['warning', 'bg-warning'],
-    ['error', 'bg-error'],
-    ['info', 'bg-info'],
-    ['neutral', 'bg-secondary'],
-  ] as const)('colors the %s uppercase-pill with a real theme token', (kind, colorToken) => {
+    ['success', 'cm-badge-success'],
+    ['warning', 'cm-badge-warning'],
+    ['error', 'cm-badge-error'],
+    ['info', 'cm-badge-info'],
+    ['neutral', 'cm-badge-secondary'],
+  ] as const)('colors the %s uppercase-pill through cm.badge({ variant })', (kind, colorToken) => {
     const markup = render(StatusBadge, {
       kind,
       appearance: 'uppercase-pill',
       children: raw('X'),
     })
     expect(markup).toContain(colorToken)
-    expect(markup).not.toMatch(/bg-[a-z]+-container/)
+    expect(ownClasses(markup)).toEqual([])
   })
 
   it('renders the leading icon', () => {

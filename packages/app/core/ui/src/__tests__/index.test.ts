@@ -1537,8 +1537,8 @@ describe('@molecule/app-ui', () => {
         paginationNext: 'pagination-next',
         paginationEllipsis: 'pagination-ellipsis',
         center: 'center',
-        srOnly: 'sr-only',
-        notSrOnly: 'not-sr-only',
+        srOnly: 'cm-srOnly',
+        notSrOnly: 'cm-notSrOnly',
       } as UIClassMap
       setClassMap(mockClassMap)
       expect(getClassMap()).toBe(mockClassMap)

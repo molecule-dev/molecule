@@ -1102,6 +1102,10 @@ export const classMap: UIClassMap = {
   spreadsheetGridCellEditor: 'px-1 outline-none bg-surface',
   spreadsheetGridCellContent: 'px-1 truncate text-on-surface',
 
+  // -- status-badge --
+
+  statusDotNeutral: 'bg-outline',
+
   // -- status-timeline --
 
   statusTimelineList: 'space-y-2',

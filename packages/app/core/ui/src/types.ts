@@ -3198,6 +3198,11 @@ export interface UIClassMap extends UIClassMapNativeSplit, UIClassMapPrimitives 
   /** SpreadsheetGrid cell content: padded, single line with ellipsis. */
   spreadsheetGridCellContent: string
 
+  // -- status-badge --
+
+  /** StatusPill dot fill for the `neutral` kind: the theme's outline colour, no tone of its own. */
+  statusDotNeutral: string
+
   // -- status-timeline --
 
   /** StatusTimeline list: vertical rhythm between steps. */
