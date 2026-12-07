@@ -8718,6 +8718,18 @@
         "mode": "local-live",
         "path": "go/bonds/reporting/database/reporting_test.go",
         "case": "TestPostgreSQLReporting"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/reporting/database/reporting_test.go",
+        "case": "TestSQLiteReporting",
+        "receipt": "go/evidence/local-live-reporting-c7ac0bd34d.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/reporting/database/reporting_test.go",
+        "case": "TestPostgreSQLReporting",
+        "receipt": "go/evidence/local-live-reporting-c7ac0bd34d.json"
       }
     ]
   },
@@ -8745,6 +8757,18 @@
         "mode": "contract",
         "path": "go/bonds/reporting/database/reporting_test.go",
         "case": "TestReportingCron"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/reporting/database/reporting_test.go",
+        "case": "TestSQLiteReporting",
+        "receipt": "go/evidence/local-live-reporting-c7ac0bd34d.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/reporting/database/reporting_test.go",
+        "case": "TestPostgreSQLReporting",
+        "receipt": "go/evidence/local-live-reporting-c7ac0bd34d.json"
       }
     ]
   }
