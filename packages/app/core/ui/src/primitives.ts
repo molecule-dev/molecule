@@ -79,8 +79,8 @@ export type NegativeSpacingScale =
   | -80
   | -96
 
-/** The negative fractions of the parent's size. */
-export type NegativeFraction = '-1/2' | '-1/3' | '-2/3' | '-1/4' | '-3/4' | '-full'
+/** The negative fractions of the parent's size: each fraction, pointing the other way. */
+export type NegativeFraction = `-${Fraction}` | '-full'
 
 /**
  * A length. A bare number is a step of the theme's spacing scale (one step is the base
