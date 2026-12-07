@@ -8571,9 +8571,16 @@
       "status": "partial",
       "evidence": [
         {
-          "mode": "contract",
+          "mode": "local-live",
           "path": "go/app/bookings_test.go",
-          "case": "TestSQLiteBookingHTTP"
+          "case": "TestSQLiteBookingHTTP",
+          "receipt": "go/evidence/local-live-bookings-b5ae6667b6.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/bookings_test.go",
+          "case": "TestPostgreSQLBookingHTTP",
+          "receipt": "go/evidence/local-live-bookings-b5ae6667b6.json"
         }
       ],
       "implementation": [
