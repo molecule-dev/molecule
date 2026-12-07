@@ -104,6 +104,11 @@
     "implementation": ["python/src/molecule_api/bonds/koyeb_model_hosting.py"],
     "checks": [{"path": "python/tests/test_koyeb_model_hosting.py", "case": "Koyeb app and deployment REST fixture, GPU definition, private access policy, paging, scaling, and app deletion", "mode": "stub-server"}]
   },
+  "@molecule/api-model-hosting-modal": {
+    "status": "partial",
+    "implementation": ["python/src/molecule_api/bonds/modal_model_hosting.py"],
+    "checks": [{"path": "python/tests/test_modal_model_hosting.py", "case": "Modal app source, GPU selection, dated price estimates, private proxy health probes, deployment and autoscaler CLI fixtures, temporary source cleanup and idempotent stop", "mode": "stub-server"}]
+  },
   "@molecule/api-formula-engine": {
     "status": "verified",
     "implementation": ["python/src/molecule_api/formula_engine.py", "python/src/molecule_api/formula_syntax.py", "python/src/molecule_api/formula_values.py", "python/src/molecule_api/formula_functions.py"],

@@ -6307,7 +6307,17 @@
         "@molecule/api-model-hosting",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_modal_model_hosting.py",
+          "case": "Modal app source, GPU selection, dated price estimates, private proxy health probes, deployment and autoscaler CLI fixtures, temporary source cleanup and idempotent stop",
+          "mode": "stub-server"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/modal_model_hosting.py"
+      ]
     },
     "@molecule/api-model-hosting-runpod": {
       "group": "bonds",
