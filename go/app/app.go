@@ -22,6 +22,7 @@ import (
 	"github.com/molecule-dev/molecule/go/core/analytics"
 	"github.com/molecule-dev/molecule/go/core/database"
 	"github.com/molecule-dev/molecule/go/core/emails"
+	"github.com/molecule-dev/molecule/go/core/encryption"
 	"github.com/molecule-dev/molecule/go/core/entitlements"
 	"github.com/molecule-dev/molecule/go/core/featureflags"
 	"github.com/molecule-dev/molecule/go/core/i18n"
@@ -56,6 +57,7 @@ import (
 	"github.com/molecule-dev/molecule/go/resources/follow"
 	"github.com/molecule-dev/molecule/go/resources/forumthread"
 	"github.com/molecule-dev/molecule/go/resources/inventory"
+	"github.com/molecule-dev/molecule/go/resources/journal"
 	"github.com/molecule-dev/molecule/go/resources/meeting"
 	"github.com/molecule-dev/molecule/go/resources/message"
 	"github.com/molecule-dev/molecule/go/resources/notificationpreferences"
@@ -100,6 +102,7 @@ const (
 	ResourceFollow                  Resource = "@molecule/api-resource-follow"
 	ResourceForumThread             Resource = "@molecule/api-resource-forum-thread"
 	ResourceInventory               Resource = "@molecule/api-resource-inventory"
+	ResourceJournalEntry            Resource = "@molecule/api-resource-journal-entry"
 	ResourceMeeting                 Resource = "@molecule/api-resource-meeting"
 	ResourceMessage                 Resource = "@molecule/api-resource-message"
 	ResourceNotification            Resource = "@molecule/api-resource-notification"
@@ -138,6 +141,8 @@ type Config struct {
 	TwoFactor twofactor.Provider
 	I18n      i18n.Provider
 	Logger    logger.Logger
+	// Encryption protects bodies written by resources that support encryption at rest.
+	Encryption encryption.Provider
 	// Analytics is caller-owned. AnalyticsMiddleware enables API request events.
 	Analytics           analytics.Provider
 	AnalyticsMiddleware *requestanalytics.Config
@@ -289,6 +294,11 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 			return nil, err
 		}
 	}
+	if cfg.Encryption != nil {
+		if err = bond.Register(registry, encryption.Category, cfg.Encryption); err != nil {
+			return nil, err
+		}
+	}
 	cardProvider := cfg.PaymentMethods
 	if verifier := cfg.BillingProviders[paymentmethod.ProviderName]; cardProvider == nil && verifier != nil {
 		cardProvider, _ = verifier.(payments.MethodProvider)
@@ -338,6 +348,9 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 	}
 	if resources[ResourceProperty] && !supportsTransactions {
 		return nil, fmt.Errorf("app: properties require a transactional database data store")
+	}
+	if resources[ResourceJournalEntry] && !supportsTransactions {
+		return nil, fmt.Errorf("app: journal entries require a transactional database data store")
 	}
 	if resources[ResourceProject] && !supportsTransactions {
 		return nil, fmt.Errorf("app: project routes require a transactional database data store")
@@ -611,6 +624,9 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 	if resources[ResourceProperty] {
 		h.properties = property.New(transactionalStore, clock)
 	}
+	if resources[ResourceJournalEntry] {
+		h.journal = journal.New(transactionalStore, cfg.Encryption, clock)
+	}
 	if resources[ResourceReaction] || resources[ResourceComment] || resources[ResourceReview] {
 		access := parentAccess(cfg.ResourceAccess, resources)
 		if resources[ResourceReaction] {
@@ -755,7 +771,7 @@ func selectResources(requested []Resource) (map[Resource]bool, error) {
 		switch resource {
 		case ResourceUser, ResourceDevice, ResourceDeviceAuthToken, ResourceAPIKey, ResourceBookmark, ResourceAddress, ResourceBooking,
 			ResourceFollow, ResourceFeatureFlag, ResourceNotification, ResourceNotificationPreferences, ResourceTag,
-			ResourceVersionHistory, ResourceTrash, ResourceProject, ResourceProperty, ResourceTask, ResourceSubscriber, ResourceStatusPage,
+			ResourceVersionHistory, ResourceTrash, ResourceProject, ResourceProperty, ResourceTask, ResourceSubscriber, ResourceStatusPage, ResourceJournalEntry,
 			ResourceProduct, ResourceCart, ResourceInventory, ResourceOrder, ResourcePayment, ResourcePaymentMethod, ResourceReaction, ResourceComment, ResourceThread, ResourceForumThread, ResourceMessage, ResourceArticle, ResourceActivityFeed, ResourceReputation, ResourceWikiPage, ResourceStreak, ResourceReview, ResourceWorkspace, ResourceMeeting, ResourceEventType, ResourceRoomType:
 			selected[resource] = true
 		default:
@@ -765,7 +781,7 @@ func selectResources(requested []Resource) (map[Resource]bool, error) {
 	if !selected[ResourceUser] && (selected[ResourceDevice] || selected[ResourceAPIKey] || selected[ResourceBookmark] ||
 		selected[ResourceAddress] || selected[ResourceArticle] || selected[ResourceBooking] || selected[ResourceActivityFeed] || selected[ResourceReputation] || selected[ResourceWikiPage] || selected[ResourceStreak] || selected[ResourceFollow] || selected[ResourceFeatureFlag] ||
 		selected[ResourceNotification] || selected[ResourceNotificationPreferences] || selected[ResourceTag] ||
-		selected[ResourceVersionHistory] || selected[ResourceTrash] || selected[ResourceProject] || selected[ResourceProperty] || selected[ResourceTask] ||
+		selected[ResourceVersionHistory] || selected[ResourceTrash] || selected[ResourceProject] || selected[ResourceProperty] || selected[ResourceTask] || selected[ResourceJournalEntry] ||
 		selected[ResourceSubscriber] || selected[ResourceStatusPage] || selected[ResourceProduct] || selected[ResourceCart] ||
 		selected[ResourceInventory] || selected[ResourceOrder] || selected[ResourcePayment] || selected[ResourcePaymentMethod] || selected[ResourceReaction] || selected[ResourceComment] || selected[ResourceThread] || selected[ResourceForumThread] || selected[ResourceMessage] || selected[ResourceReview] || selected[ResourceWorkspace] || selected[ResourceMeeting] || selected[ResourceEventType] || selected[ResourceRoomType]) ||
 		selected[ResourceDeviceAuthToken] && !selected[ResourceDevice] {
@@ -802,6 +818,7 @@ type handlers struct {
 	bookings                *booking.Service
 	roomTypes               *roomtype.Catalog
 	properties              *property.Catalog
+	journal                 *journal.Service
 	comments                *comment.Service
 	products                *product.Catalog
 	carts                   *cart.Service
@@ -916,6 +933,9 @@ func (h handlers) mount(r chi.Router, resources map[Resource]bool) {
 	}
 	if resources[ResourceProperty] {
 		h.mountProperties(r)
+	}
+	if resources[ResourceJournalEntry] {
+		h.mountJournal(r)
 	}
 	if resources[ResourceArticle] {
 		h.mountArticles(r, resources)

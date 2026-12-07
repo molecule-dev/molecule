@@ -9023,9 +9023,21 @@
         "@molecule/api-middleware-validation",
         "@molecule/api-resource"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/app/journal_test.go",
+          "case": "TestSQLiteJournalHTTP"
+        }
+      ],
+      "implementation": [
+        "go/resources/journal/types.go",
+        "go/resources/journal/journal.go",
+        "go/resources/journal/moods.go",
+        "go/resources/journal/export.go",
+        "go/app/journal.go"
+      ]
     },
     "@molecule/api-resource-medication": {
       "group": "resources",

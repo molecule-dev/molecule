@@ -5267,6 +5267,23 @@
       }
     ]
   },
+  "@molecule/api-resource-journal-entry": {
+    "status": "partial",
+    "implementation": [
+      "go/resources/journal/types.go",
+      "go/resources/journal/journal.go",
+      "go/resources/journal/moods.go",
+      "go/resources/journal/export.go",
+      "go/app/journal.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/app/journal_test.go",
+        "case": "TestSQLiteJournalHTTP"
+      }
+    ]
+  },
   "@molecule/api-resource-meeting": {
     "status": "partial",
     "implementation": [
