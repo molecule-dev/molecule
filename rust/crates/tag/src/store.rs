@@ -1,11 +1,11 @@
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 
 use chrono::{DateTime, SecondsFormat, Utc};
 use molecule_api::{
     data_store::{Comparison, DataStore, Filter, Identifier, Order},
     database::{Cell, Database, DatabaseError, ErrorKind, Parameter, ParameterType, Row},
 };
-use molecule_api_utilities::slug::{Options, UniqueError, UniqueOptions, unique_slug};
+use molecule_api_utilities::slug::{Options, UniqueError, UniqueOptions, insert_with_slug};
 use serde_json::{Map, Value};
 use uuid::Uuid;
 
@@ -49,52 +49,31 @@ impl TagStore {
         color: Option<&str>,
         description: Option<&str>,
     ) -> Result<Record, DatabaseError> {
-        let store = self.data();
-        let id = Uuid::new_v4();
         let now = Utc::now();
-        let table = identifier("tags");
-        let conflict = [identifier("slug")];
-        let created = Mutex::new(None);
-        unique_slug(
+        insert_with_slug(
+            &self.data(),
+            &identifier("tags"),
+            &identifier("slug"),
             name,
             &UniqueOptions {
                 formatting: slug_options(),
                 ..UniqueOptions::default()
             },
-            |slug| {
-                let (store, table, conflict, created) = (&store, &table, &conflict, &created);
-                async move {
-                    let row = store
-                        .create(
-                            table,
-                            &[
-                                (identifier("id"), Parameter::Uuid(id)),
-                                (identifier("name"), Parameter::Text(name)),
-                                (identifier("slug"), Parameter::Text(&slug)),
-                                (identifier("color"), text(color)),
-                                (identifier("description"), text(description)),
-                                (identifier("createdAt"), Parameter::Timestamp(now)),
-                                (identifier("updatedAt"), Parameter::Timestamp(now)),
-                            ],
-                            conflict,
-                        )
-                        .await?;
-                    let already_used = row.is_none();
-                    *created.lock().expect("tag creation result lock") = row;
-                    Ok(already_used)
-                }
-            },
+            &[
+                (identifier("id"), Parameter::Uuid(Uuid::new_v4())),
+                (identifier("name"), Parameter::Text(name)),
+                (identifier("color"), text(color)),
+                (identifier("description"), text(description)),
+                (identifier("createdAt"), Parameter::Timestamp(now)),
+                (identifier("updatedAt"), Parameter::Timestamp(now)),
+            ],
         )
         .await
+        .map(record)
         .map_err(|error| match error {
             UniqueError::Lookup(error) => error,
             UniqueError::Exhausted => failed(ErrorKind::UniqueViolation),
-        })?;
-        created
-            .into_inner()
-            .expect("tag creation result lock")
-            .ok_or_else(|| failed(ErrorKind::Query))
-            .map(record)
+        })
     }
 
     pub(crate) async fn update(

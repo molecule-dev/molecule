@@ -2,9 +2,10 @@
 
 use std::fmt;
 use std::future::Future;
+use std::sync::Mutex;
 
 use molecule_api::data_store::{Comparison, DataStore, Filter, Identifier};
-use molecule_api::database::{DatabaseError, Parameter};
+use molecule_api::database::{DatabaseError, Parameter, Row};
 use unicode_normalization::{UnicodeNormalization, char::is_combining_mark};
 use uuid::Uuid;
 
@@ -164,6 +165,37 @@ where
         }
     }
     Err(UniqueError::Exhausted)
+}
+
+/// Insert the first available slug, letting the database resolve concurrent claims.
+/// The table has a unique constraint on the slug column.
+pub async fn insert_with_slug(
+    store: &DataStore<'_>,
+    table: &Identifier,
+    column: &Identifier,
+    text: &str,
+    options: &UniqueOptions<'_>,
+    fields: &[(Identifier, Parameter<'_>)],
+) -> Result<Row, UniqueError<DatabaseError>> {
+    let inserted = Mutex::new(None);
+    unique_slug(text, options, |candidate| {
+        let inserted = &inserted;
+        async move {
+            let mut fields = fields.to_vec();
+            fields.push((column.clone(), Parameter::Text(&candidate)));
+            let row = store
+                .create(table, &fields, std::slice::from_ref(column))
+                .await?;
+            let taken = row.is_none();
+            *inserted.lock().expect("slug insert result lock") = row;
+            Ok(taken)
+        }
+    })
+    .await?;
+    inserted
+        .into_inner()
+        .expect("slug insert result lock")
+        .ok_or(UniqueError::Exhausted)
 }
 
 /// Find a slug through the typed data store while excluding a row being updated.

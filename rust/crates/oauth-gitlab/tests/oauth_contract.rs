@@ -239,3 +239,29 @@ fn unconfigured_gitlab_oauth_cannot_issue_authorization_redirects() {
     };
     assert!(GitLab::new(None, None, insecure).is_err());
 }
+
+#[tokio::test]
+#[ignore = "requires both configured GitLab OAuth credentials and sends one synthetic grant"]
+async fn gitlab_live_reports_the_configured_application_grant_outcome() {
+    for name in ["OAUTH_GITLAB_CLIENT_ID", "OAUTH_GITLAB_CLIENT_SECRET"] {
+        assert!(
+            std::env::var(name).is_ok_and(|value| !value.is_empty()),
+            "configured GitLab OAuth application credentials are required",
+        );
+    }
+    let provider = GitLab::from_environment().expect("valid GitLab OAuth configuration");
+    let result = provider
+        .verify(VerifyParams {
+            code: "rust-synthetic-gitlab-grant",
+            code_verifier: Some("rust-synthetic-oauth-proof-not-a-credential-0123456789"),
+            redirect_uri: Some("https://rust-fixture.example.test/oauth/gitlab/callback"),
+        })
+        .await;
+    match result {
+        Ok(None) => println!("GitLab classified the synthetic grant as invalid"),
+        Err(HttpError::Rejected(status @ (400 | 401 | 403))) => {
+            println!("GitLab rejected the synthetic grant request with HTTP {status}");
+        }
+        _ => panic!("GitLab did not return a recognized synthetic grant outcome"),
+    }
+}

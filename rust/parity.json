@@ -8304,7 +8304,26 @@
         "@molecule/api-resource",
         "@molecule/api-slug"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "sqlite_products_support_catalog_variants_and_atomic_soft_delete",
+          "mode": "contract",
+          "path": "rust/crates/product/tests/product_contract.rs"
+        },
+        {
+          "case": "postgres_products_support_catalog_variants_and_atomic_soft_delete",
+          "mode": "local-live",
+          "path": "rust/crates/product/tests/product_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/product/src/lib.rs",
+        "rust/crates/product/src/routes.rs",
+        "rust/crates/product/src/store.rs",
+        "rust/crates/product/schema/postgresql.sql",
+        "rust/crates/product/schema/sqlite.sql"
+      ]
     },
     "@molecule/api-resource-project": {
       "group": "resources",
