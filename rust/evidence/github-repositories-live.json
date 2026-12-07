@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "case": "github_live_credential_lists_repositories_and_reads_a_public_repository",
+  "mode": "vendor-live",
+  "result": "passed",
+  "verifiedAt": "2026-12-07T15:41:43Z",
+  "runtimeCommit": "ea50a1720d97a9a29e28cbb8454761ec6593c613",
+  "sourceTree": "e605a4fbd19d938f54952a51b0a9060605782ce7",
+  "environment": "Codex Cloud",
+  "command": [
+    "cargo",
+    "test",
+    "--manifest-path",
+    "rust/Cargo.toml",
+    "--locked",
+    "-p",
+    "molecule-api-git-hosting",
+    "github_live_",
+    "--",
+    "--ignored",
+    "--test-threads=1"
+  ],
+  "scope": {
+    "operation": "authenticated repository listing and a single public repository lookup"
+  },
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}
