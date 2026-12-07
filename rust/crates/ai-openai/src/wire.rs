@@ -2,6 +2,7 @@ use std::collections::BTreeMap;
 
 use molecule_api::ai::{Event, ResponseMeta, Usage};
 use molecule_api::http::HttpError;
+use molecule_api_http::ai_transport::api_error;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -97,10 +98,42 @@ struct ChatReply {
 #[derive(Default, Deserialize)]
 #[serde(default)]
 struct ChatUsage {
-    prompt_tokens: u64,
-    completion_tokens: u64,
+    prompt_tokens: Option<u64>,
+    completion_tokens: Option<u64>,
+    prompt_cache_hit_tokens: Option<u64>,
+    prompt_cache_miss_tokens: Option<u64>,
     prompt_tokens_details: Option<InputDetails>,
     completion_tokens_details: Option<OutputDetails>,
+    tool_search: Option<u64>,
+    server_tool_use: Option<DeepSeekToolUsage>,
+}
+
+#[derive(Deserialize)]
+struct DeepSeekToolUsage {
+    tool_search: Option<u64>,
+}
+
+impl ChatUsage {
+    fn update(&mut self, usage: Self) {
+        self.prompt_tokens = usage.prompt_tokens.or(self.prompt_tokens);
+        self.completion_tokens = usage.completion_tokens.or(self.completion_tokens);
+        self.prompt_cache_hit_tokens = usage
+            .prompt_cache_hit_tokens
+            .or(self.prompt_cache_hit_tokens);
+        self.prompt_cache_miss_tokens = usage
+            .prompt_cache_miss_tokens
+            .or(self.prompt_cache_miss_tokens);
+        if usage.prompt_tokens_details.is_some() {
+            self.prompt_tokens_details = usage.prompt_tokens_details;
+        }
+        if usage.completion_tokens_details.is_some() {
+            self.completion_tokens_details = usage.completion_tokens_details;
+        }
+        self.tool_search = usage.tool_search.or(self.tool_search);
+        if usage.server_tool_use.is_some() {
+            self.server_tool_use = usage.server_tool_use;
+        }
+    }
 }
 
 #[derive(Default, Deserialize)]
@@ -130,25 +163,48 @@ struct OutputDetails {
     reasoning_tokens: Option<u64>,
 }
 
-fn chat_usage(usage: ChatUsage, vendor: Vendor) -> Usage {
+fn chat_usage(usage: &ChatUsage, vendor: Vendor) -> Usage {
     let cached = usage
         .prompt_tokens_details
-        .unwrap_or_default()
-        .cached_tokens;
+        .as_ref()
+        .map_or(0, |details| details.cached_tokens);
     let reasoning = usage
         .completion_tokens_details
+        .as_ref()
         .and_then(|details| details.reasoning_tokens);
     let reasoning_extra = if vendor == Vendor::Xai {
         reasoning.unwrap_or_default()
     } else {
         0
     };
+    let cached = if vendor == Vendor::DeepSeek {
+        usage.prompt_cache_hit_tokens.unwrap_or(cached)
+    } else {
+        cached
+    };
+    let input = usage
+        .prompt_tokens
+        .unwrap_or_default()
+        .saturating_sub(cached);
+    let (input, searches) = if vendor == Vendor::DeepSeek {
+        let count = usage
+            .server_tool_use
+            .as_ref()
+            .and_then(|usage| usage.tool_search)
+            .or(usage.tool_search)
+            .filter(|count| *count > 0);
+        (usage.prompt_cache_miss_tokens.unwrap_or(input), count)
+    } else {
+        (input, None)
+    };
+    let completion = usage.completion_tokens.unwrap_or_default();
     Usage {
-        input_tokens: usage.prompt_tokens.saturating_sub(cached),
-        output_tokens: usage.completion_tokens.saturating_add(reasoning_extra),
+        input_tokens: input,
+        output_tokens: completion.saturating_add(reasoning_extra),
         reasoning_output_tokens: reasoning,
-        metered_output_tokens: (reasoning_extra > 0).then_some(usage.completion_tokens),
+        metered_output_tokens: (reasoning_extra > 0).then_some(completion),
         cache_read_input_tokens: Some(cached),
+        web_search_requests: searches,
         ..Usage::default()
     }
 }
@@ -198,6 +254,7 @@ pub(crate) struct State {
     replay: Vec<Value>,
     searches: u64,
     usage: Option<Usage>,
+    chat_usage: ChatUsage,
     terminal: bool,
 }
 
@@ -223,6 +280,7 @@ impl State {
             replay: Vec::new(),
             searches: 0,
             usage: None,
+            chat_usage: ChatUsage::default(),
             terminal: false,
         }
     }
@@ -261,10 +319,10 @@ impl State {
                 self.metadata(&event, &event)?;
                 let reply: ChatReply = parse(event)?;
                 if let Some(usage) = reply.usage {
-                    self.usage = Some(chat_usage(usage, self.vendor));
+                    self.chat_usage.update(usage);
+                    self.usage = Some(chat_usage(&self.chat_usage, self.vendor));
                 }
                 for choice in reply.choices {
-                    self.terminal |= choice.finish_reason.is_some();
                     let delta = choice.delta;
                     text(&mut events, delta.reasoning_content.as_deref(), true);
                     text(&mut events, delta.content.as_deref(), false);
@@ -276,6 +334,26 @@ impl State {
                             .entry(call.index.unwrap_or(0))
                             .or_default()
                             .update(call, &mut events)?;
+                    }
+                    if let Some(reason) = choice.finish_reason.as_deref() {
+                        if self.vendor == Vendor::DeepSeek
+                            && !matches!(reason, "tool_calls" | "stop")
+                        {
+                            let message = if reason == "length" {
+                                "AI response reached the output token limit before completion."
+                            } else {
+                                "AI response ended before completion. Please try again."
+                            };
+                            events.push(api_error(message));
+                            return Ok(events);
+                        }
+                        if self.vendor == Vendor::DeepSeek
+                            && reason == "tool_calls"
+                            && self.chat_calls.is_empty()
+                        {
+                            return Err(HttpError::InvalidResponse);
+                        }
+                        self.terminal = true;
                     }
                 }
             }
@@ -349,28 +427,47 @@ impl State {
         match api {
             Api::ChatCompletions => {
                 let reply: ChatReply = parse(data)?;
-                if let Some(message) = reply
-                    .choices
-                    .into_iter()
-                    .next()
-                    .and_then(|choice| choice.message)
-                {
+                let choice = reply.choices.into_iter().next();
+                let incomplete = choice
+                    .as_ref()
+                    .and_then(|choice| choice.finish_reason.as_deref())
+                    .filter(|reason| {
+                        self.vendor == Vendor::DeepSeek && !matches!(*reason, "tool_calls" | "stop")
+                    });
+                if let Some(reason) = incomplete {
+                    let message = if reason == "length" {
+                        "AI response reached the output token limit before completion."
+                    } else {
+                        "AI response ended before completion. Please try again."
+                    };
+                    return Ok(vec![api_error(message)]);
+                }
+                if let Some(message) = choice.and_then(|choice| choice.message) {
                     text(&mut events, message.reasoning_content.as_deref(), true);
                     text(&mut events, message.content.as_deref(), false);
                     for call in message.tool_calls {
                         let function = call.function;
+                        let id = call.id.unwrap_or_default();
+                        let name = function
+                            .as_ref()
+                            .and_then(|detail| detail.name.clone())
+                            .unwrap_or_default();
+                        let arguments = function.and_then(|detail| detail.arguments);
+                        let input = tool_args(arguments.as_deref(), self.vendor)?;
+                        if self.vendor == Vendor::DeepSeek && (id.is_empty() || name.is_empty()) {
+                            return Err(HttpError::InvalidResponse);
+                        }
                         events.push(Event::ToolUse {
-                            id: call.id.unwrap_or_default(),
-                            name: function
-                                .as_ref()
-                                .and_then(|detail| detail.name.clone())
-                                .unwrap_or_default(),
-                            input: args(function.and_then(|detail| detail.arguments).as_deref()),
+                            id,
+                            name,
+                            input,
                             signature: None,
                         });
                     }
+                } else if self.vendor == Vendor::DeepSeek {
+                    return Err(HttpError::InvalidResponse);
                 }
-                self.usage = Some(chat_usage(reply.usage.unwrap_or_default(), self.vendor));
+                self.usage = Some(chat_usage(&reply.usage.unwrap_or_default(), self.vendor));
             }
             Api::Responses => {
                 let items = data["output"]
@@ -419,7 +516,7 @@ impl State {
     }
 
     pub(crate) fn finish_marker(&mut self, api: Api) {
-        if api == Api::ChatCompletions {
+        if api == Api::ChatCompletions && self.vendor != Vendor::DeepSeek {
             self.terminal = true;
         }
     }
@@ -433,17 +530,18 @@ impl State {
             if !pending.started {
                 return Err(HttpError::InvalidResponse);
             }
+            let input = tool_args(Some(&pending.arguments), self.vendor)?;
             events.push(Event::ToolUse {
                 id: pending.id,
                 name: pending.name,
-                input: args(Some(&pending.arguments)),
+                input,
                 signature: None,
             });
         }
         let usage = self
             .usage
             .take()
-            .unwrap_or_else(|| chat_usage(ChatUsage::default(), self.vendor));
+            .unwrap_or_else(|| chat_usage(&ChatUsage::default(), self.vendor));
         events.push(Event::Done {
             usage,
             provider: streaming.then(|| self.provider.clone()),
@@ -471,6 +569,19 @@ fn args(value: Option<&str>) -> Value {
     value
         .and_then(|value| serde_json::from_str(value).ok())
         .unwrap_or_else(|| json!({}))
+}
+
+fn tool_args(value: Option<&str>, vendor: Vendor) -> Result<Value, HttpError> {
+    if vendor != Vendor::DeepSeek {
+        return Ok(args(value));
+    }
+    let input: Value =
+        serde_json::from_str(value.unwrap_or_default()).map_err(|_| HttpError::InvalidResponse)?;
+    if input.is_object() {
+        Ok(input)
+    } else {
+        Err(HttpError::InvalidResponse)
+    }
 }
 
 fn parse<T: serde::de::DeserializeOwned>(data: Value) -> Result<T, HttpError> {

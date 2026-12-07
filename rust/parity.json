@@ -466,7 +466,25 @@
         "@molecule/api-i18n",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "deepseek_wire_preserves_model_alias_reasoning_history_and_native_usage",
+          "mode": "stub-server",
+          "path": "rust/crates/ai-openai/tests/deepseek_contract.rs"
+        },
+        {
+          "case": "deepseek_retries_prefill_stalls_and_refuses_incomplete_or_invalid_outputs",
+          "mode": "stub-server",
+          "path": "rust/crates/ai-openai/tests/deepseek_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/ai-openai/src/deepseek.rs",
+        "rust/crates/ai-openai/src/lib.rs",
+        "rust/crates/ai-openai/src/request.rs",
+        "rust/crates/ai-openai/src/wire.rs"
+      ]
     },
     "@molecule/api-ai-document-extraction": {
       "group": "ai",
@@ -1204,6 +1222,18 @@
           "case": "xai_compatible_chat_uses_user_attribution_and_counts_reasoning_separately",
           "mode": "stub-server",
           "path": "rust/crates/ai-openai/tests/xai_contract.rs"
+        },
+        {
+          "case": "xai_live_chat_reports_text_and_usage",
+          "mode": "vendor-live",
+          "path": "rust/crates/ai-openai/tests/xai_contract.rs",
+          "receipt": "rust/evidence/xai-chat-live.json"
+        },
+        {
+          "case": "xai_live_responses_reports_web_search_usage",
+          "mode": "vendor-live",
+          "path": "rust/crates/ai-openai/tests/xai_contract.rs",
+          "receipt": "rust/evidence/xai-responses-live.json"
         }
       ],
       "implementation": [

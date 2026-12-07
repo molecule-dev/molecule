@@ -1,5 +1,6 @@
 //! OpenAI Responses and Chat Completions over a bounded, cancellable HTTP stream.
 
+mod deepseek;
 mod request;
 mod wire;
 mod xai;
@@ -16,18 +17,32 @@ use molecule_api_http::ai_transport::{
 use molecule_api_http::sse::{Frame, Reader};
 use molecule_api_http::{Incoming, ServiceClient, json, send};
 use serde_json::Value;
+use tokio::time::Instant;
 use url::Url;
 use uuid::Uuid;
 
+pub use deepseek::{DeepSeek, DeepSeekOptions};
 pub use xai::{Xai, XaiOptions};
 
 const DEFAULT_URL: &str = "https://api.openai.com";
 const MAX_RETRIES: u64 = 3;
+const INCOMPLETE_RESPONSE: &str = "AI response ended before completion. Please try again.";
+
+enum RequestError {
+    Rejected(&'static str),
+    FirstTokenStall,
+}
+
+struct StreamBounds {
+    first_token_deadline: Instant,
+    silence: Duration,
+}
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum Vendor {
     OpenAi,
     Xai,
+    DeepSeek,
 }
 
 impl Vendor {
@@ -35,6 +50,7 @@ impl Vendor {
         match self {
             Self::OpenAi => "api.openai.com",
             Self::Xai => "api.x.ai",
+            Self::DeepSeek => "api.deepseek.com",
         }
     }
 }
@@ -87,6 +103,7 @@ pub struct OpenAi {
     native_quota: bool,
     vendor: Vendor,
     official: bool,
+    deepseek: Option<deepseek::Transport>,
 }
 
 impl OpenAi {
@@ -103,7 +120,7 @@ impl OpenAi {
         if !secure_endpoint(&url)
             || options.model.is_empty()
             || options.max_tokens == 0
-            || official && key.is_none()
+            || (official || vendor == Vendor::DeepSeek) && key.is_none()
         {
             return Err(HttpError::InvalidConfiguration);
         }
@@ -127,6 +144,7 @@ impl OpenAi {
             native_quota,
             vendor,
             official,
+            deepseek: None,
         })
     }
 
@@ -162,25 +180,54 @@ impl OpenAi {
         let request_header =
             HeaderValue::from_str(&request_id).map_err(|_| HttpError::InvalidRequest)?;
         let api = self.api_for(&params);
-        let body = request::body(&mut params, &model, max_tokens, api, self.vendor);
-        let endpoint = format!("{}/{}", self.origin, api.path().join("/"));
-        let mut state =
-            wire::State::new(model, request_id, params.end_user_id, endpoint, self.vendor);
-        let response = match self.post(api, &body, &request_header).await {
-            Ok(response) => response,
-            Err(message) => return emit(tx, api_error(message)).await,
-        };
-        state.trace(["x-request-id", "request-id"].iter().find_map(|name| {
-            response
-                .headers()
-                .get(*name)
-                .and_then(|value| value.to_str().ok())
-                .filter(|value| value.len() <= 200)
-                .map(str::to_owned)
-        }));
-        if params.stream {
-            receive(api, response, &mut state, tx).await
-        } else {
+        let transport = self.deepseek.as_ref();
+        let path = transport.map_or_else(
+            || api.path().to_vec(),
+            |settings| settings.path.iter().map(String::as_str).collect(),
+        );
+        let remote_model = transport
+            .and_then(|settings| settings.model_map.get(&model))
+            .unwrap_or(&model);
+        let body = request::body(&mut params, remote_model, max_tokens, api, self.vendor);
+        let endpoint = format!("{}/{}", self.origin, path.join("/"));
+        let first = transport
+            .filter(|_| params.stream)
+            .map(|settings| settings.first_token_timeout);
+        for attempt in 0..=u8::from(first.is_some()) {
+            let (response, started) = match self.post(&path, &body, &request_header, first).await {
+                Ok(response) => response,
+                Err(RequestError::Rejected(message)) => return emit(tx, api_error(message)).await,
+                Err(RequestError::FirstTokenStall) if attempt == 0 => continue,
+                Err(RequestError::FirstTokenStall) => {
+                    return emit(tx, api_error(INCOMPLETE_RESPONSE)).await;
+                }
+            };
+            let mut state = wire::State::new(
+                model.clone(),
+                request_id.clone(),
+                params.end_user_id.clone(),
+                endpoint.clone(),
+                self.vendor,
+            );
+            state.trace(["x-request-id", "request-id"].iter().find_map(|name| {
+                response
+                    .headers()
+                    .get(*name)
+                    .and_then(|value| value.to_str().ok())
+                    .filter(|value| value.len() <= 200)
+                    .map(str::to_owned)
+            }));
+            if params.stream {
+                let bounds = transport.map(|settings| StreamBounds {
+                    first_token_deadline: started + settings.first_token_timeout,
+                    silence: settings.stream_silence_timeout,
+                });
+                let complete = receive(api, response, &mut state, tx, bounds).await?;
+                if complete {
+                    return Ok(());
+                }
+                continue;
+            }
             let result = match json::<Value>(response).await {
                 Ok(data) => {
                     if let Some(error) = provider_error(&data) {
@@ -190,11 +237,12 @@ impl OpenAi {
                 }
                 Err(error) => Err(error),
             };
-            match result {
+            return match result {
                 Ok(events) => forward(tx, events).await,
                 Err(_) => emit(tx, api_error(GENERAL_ERROR)).await,
-            }
+            };
         }
+        emit(tx, api_error(INCOMPLETE_RESPONSE)).await
     }
 
     fn api_for(&self, params: &Chat) -> Api {
@@ -207,21 +255,28 @@ impl OpenAi {
 
     async fn post(
         &self,
-        api: Api,
+        path: &[&str],
         body: &Value,
         request_id: &HeaderValue,
-    ) -> Result<Incoming, &'static str> {
+        first_token_timeout: Option<Duration>,
+    ) -> Result<(Incoming, Instant), RequestError> {
         for attempt in 0..=MAX_RETRIES {
             let request = self
                 .http
-                .request(Method::POST, api.path())
-                .map_err(|_| GENERAL_ERROR)?;
-            let response = send(request.header("x-mol-request-id", request_id).json(body))
-                .await
-                .map_err(|_| GENERAL_ERROR)?;
+                .request(Method::POST, path)
+                .map_err(|_| RequestError::Rejected(GENERAL_ERROR))?;
+            let started = Instant::now();
+            let pending = send(request.header("x-mol-request-id", request_id).json(body));
+            let response = match first_token_timeout {
+                Some(limit) => tokio::time::timeout_at(started + limit, pending)
+                    .await
+                    .map_err(|_| RequestError::FirstTokenStall)?,
+                None => pending.await,
+            }
+            .map_err(|_| RequestError::Rejected(GENERAL_ERROR))?;
             let status = response.status().as_u16();
             if response.status().is_success() {
-                return Ok(response);
+                return Ok((response, started));
             }
             let delay = retry_after(response.headers().get(header::RETRY_AFTER), attempt);
             let detail = json::<Value>(response).await.unwrap_or(Value::Null);
@@ -230,9 +285,14 @@ impl OpenAi {
                 tokio::time::sleep(delay).await;
                 continue;
             }
-            return Err(rejection_message(status, quota, &detail["error"]));
+            let message = if status == 402 && self.vendor == Vendor::DeepSeek {
+                "AI service is unavailable — provider credit balance too low."
+            } else {
+                rejection_message(status, quota, &detail["error"])
+            };
+            return Err(RequestError::Rejected(message));
         }
-        Err(GENERAL_ERROR)
+        Err(RequestError::Rejected(GENERAL_ERROR))
     }
 }
 
@@ -253,10 +313,30 @@ async fn receive(
     response: Incoming,
     state: &mut wire::State,
     tx: &Sender,
-) -> Result<(), ChatError> {
+    bounds: Option<StreamBounds>,
+) -> Result<bool, ChatError> {
     let mut reader = Reader::new(response);
+    let mut content_started = false;
     loop {
-        match reader.next().await {
+        let reply = match &bounds {
+            Some(bounds) => {
+                let deadline = if content_started {
+                    Instant::now() + bounds.silence
+                } else {
+                    bounds.first_token_deadline
+                };
+                match tokio::time::timeout_at(deadline, reader.next()).await {
+                    Ok(reply) => reply,
+                    Err(_) if !content_started => return Ok(false),
+                    Err(_) => {
+                        emit(tx, api_error(INCOMPLETE_RESPONSE)).await?;
+                        return Ok(true);
+                    }
+                }
+            }
+            None => reader.next().await,
+        };
+        match reply {
             Ok(Some(Frame::KeepAlive)) => emit(tx, Event::KeepAlive).await?,
             Ok(Some(Frame::Data { data, .. })) if data.trim() == "[DONE]" => {
                 state.finish_marker(api);
@@ -267,21 +347,46 @@ async fn receive(
                     continue;
                 };
                 if let Some(error) = provider_error(&data) {
-                    return emit(tx, error).await;
+                    emit(tx, error).await?;
+                    return Ok(true);
                 }
                 match state.handle(api, data) {
-                    Ok(events) => forward(tx, events).await?,
-                    Err(_) => return emit(tx, api_error(GENERAL_ERROR)).await,
+                    Ok(events) => {
+                        content_started |= events.iter().any(|event| {
+                            matches!(
+                                event,
+                                Event::Text { .. }
+                                    | Event::Thinking { .. }
+                                    | Event::ToolUseStart { .. }
+                                    | Event::ToolUse { .. }
+                            )
+                        });
+                        let failed = events
+                            .iter()
+                            .any(|event| matches!(event, Event::Error { .. }));
+                        forward(tx, events).await?;
+                        if failed {
+                            return Ok(true);
+                        }
+                    }
+                    Err(_) => {
+                        emit(tx, api_error(GENERAL_ERROR)).await?;
+                        return Ok(true);
+                    }
                 }
             }
             Ok(None) => break,
-            Err(_) => return emit(tx, api_error(GENERAL_ERROR)).await,
+            Err(_) => {
+                emit(tx, api_error(GENERAL_ERROR)).await?;
+                return Ok(true);
+            }
         }
     }
     match state.complete(api, true) {
         Ok(events) => forward(tx, events).await,
         Err(_) => emit(tx, api_error(GENERAL_ERROR)).await,
-    }
+    }?;
+    Ok(true)
 }
 
 fn error_code(error: &Value) -> Option<&str> {

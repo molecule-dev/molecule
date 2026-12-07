@@ -8,7 +8,7 @@ const MAX_REPLAY_BYTES: usize = 1024 * 1024;
 
 fn replay_prefix(vendor: Vendor) -> &'static str {
     match vendor {
-        Vendor::OpenAi => "openai-responses-items:v1:",
+        Vendor::OpenAi | Vendor::DeepSeek => "openai-responses-items:v1:",
         Vendor::Xai => "xai-responses-items:v1:",
     }
 }
@@ -82,7 +82,7 @@ pub(crate) fn body(
     ] {
         body.remove(managed);
     }
-    if vendor == Vendor::Xai {
+    if vendor != Vendor::OpenAi {
         body.remove("user");
     }
     body.insert("model".to_owned(), model.into());
@@ -93,12 +93,12 @@ pub(crate) fn body(
     {
         let field = match vendor {
             Vendor::OpenAi => "safety_identifier",
-            Vendor::Xai => "user",
+            Vendor::Xai | Vendor::DeepSeek => "user",
         };
         body.insert(field.to_owned(), user.into());
     }
     if let Some(temperature) = params.temperature.filter(|_| {
-        !(vendor == Vendor::Xai && api == Api::ChatCompletions && params.thinking.is_some())
+        !(vendor != Vendor::OpenAi && api == Api::ChatCompletions && params.thinking.is_some())
     }) {
         body.insert("temperature".to_owned(), json!(temperature));
     }
@@ -139,19 +139,26 @@ pub(crate) fn body(
                 "messages".to_owned(),
                 Value::Array(chat_messages(params, vendor)),
             );
-            body.insert("max_completion_tokens".to_owned(), max_tokens.into());
+            let token_field = if vendor == Vendor::DeepSeek {
+                "max_tokens"
+            } else {
+                "max_completion_tokens"
+            };
+            body.insert(token_field.to_owned(), max_tokens.into());
             let effort = effort.or_else(|| {
-                params
-                    .thinking
-                    .as_ref()
-                    .filter(|_| vendor == Vendor::Xai)
-                    .map(|value| {
-                        if value.budget_tokens >= 8_000 {
-                            "high"
-                        } else {
-                            "low"
-                        }
-                    })
+                params.thinking.as_ref().and_then(|value| match vendor {
+                    Vendor::OpenAi => None,
+                    Vendor::Xai => Some(if value.budget_tokens >= 8_000 {
+                        "high"
+                    } else {
+                        "low"
+                    }),
+                    Vendor::DeepSeek => Some(if value.budget_tokens >= 12_000 {
+                        "max"
+                    } else {
+                        "high"
+                    }),
+                })
             });
             if let Some(effort) = effort {
                 body.insert("reasoning_effort".to_owned(), effort.into());
@@ -160,6 +167,42 @@ pub(crate) fn body(
                 body.insert("stream_options".to_owned(), json!({"include_usage":true}));
             }
             tools.extend(params.tools.iter().map(|tool| json!({"type":"function","function":{"name":tool.name,"description":tool.description,"parameters":tool.input_schema}})));
+            if vendor == Vendor::DeepSeek {
+                let thinking = params.thinking.is_some();
+                body.insert(
+                    "thinking".to_owned(),
+                    json!({"type":if thinking { "enabled" } else { "disabled" }}),
+                );
+                if thinking {
+                    body.remove("temperature");
+                }
+                let stops = params
+                    .stop
+                    .iter()
+                    .filter(|value| !value.is_empty())
+                    .take(16)
+                    .collect::<Vec<_>>();
+                if !stops.is_empty() {
+                    body.insert("stop".to_owned(), json!(stops));
+                }
+                tools.extend(params.server_tools.iter().filter_map(|tool| {
+                    let search = matches!(tool.kind.as_str(), "web_search" | "deepseek_web_search");
+                    if search && !params.tools.is_empty() && !thinking {
+                        return None;
+                    }
+                    let mut config = tool.options.clone();
+                    config.remove("name");
+                    config.insert(
+                        "type".to_owned(),
+                        if search {
+                            "deepseek_web_search".into()
+                        } else {
+                            tool.kind.as_str().into()
+                        },
+                    );
+                    Some(Value::Object(config))
+                }));
+            }
         }
     }
     if !tools.is_empty() {
@@ -174,11 +217,13 @@ pub(crate) fn body(
                 Some(json!({"type":"function","function":{"name":name}}))
             }
         };
-        if let Some(choice) = choice {
+        if let Some(choice) = choice.filter(|_| {
+            vendor != Vendor::DeepSeek || !params.tools.is_empty() && params.thinking.is_none()
+        }) {
             body.insert("tool_choice".to_owned(), choice);
         }
     }
-    if params.stream || vendor == Vendor::Xai && api == Api::ChatCompletions {
+    if params.stream || vendor != Vendor::OpenAi && api == Api::ChatCompletions {
         body.insert("stream".to_owned(), params.stream.into());
     }
     Value::Object(body)
@@ -240,8 +285,20 @@ fn chat_messages(params: &Chat, vendor: Vendor) -> Vec<Value> {
     }
     for message in &params.messages {
         let role = message.role;
+        let add_reasoning = |mut value: Value| {
+            if vendor == Vendor::DeepSeek
+                && params.thinking.is_some()
+                && matches!(role, Role::Assistant)
+            {
+                value["reasoning_content"] =
+                    message.reasoning.as_deref().unwrap_or_default().into();
+            }
+            value
+        };
         let Content::Blocks(blocks) = &message.content else {
-            messages.push(json!({"role":role,"content":message.content}));
+            messages.push(add_reasoning(
+                json!({"role":role,"content":message.content}),
+            ));
             continue;
         };
         if matches!(role, Role::System) && vendor == Vendor::OpenAi {
@@ -258,7 +315,7 @@ fn chat_messages(params: &Chat, vendor: Vendor) -> Vec<Value> {
                 } => {
                     let input = match vendor {
                         Vendor::Xai => input.to_string(),
-                        Vendor::OpenAi => arguments(input),
+                        Vendor::OpenAi | Vendor::DeepSeek => arguments(input),
                     };
                     calls.push(json!({"id":id,"type":"function","function":{"name":name,"arguments":input}}));
                 }
@@ -273,21 +330,25 @@ fn chat_messages(params: &Chat, vendor: Vendor) -> Vec<Value> {
         }
         if !results.is_empty() {
             messages.extend(results);
-            flush(role, &mut parts, &mut messages);
+            if !parts.is_empty() {
+                messages.push(add_reasoning(json!({"role":role,"content":parts})));
+            }
         } else if !calls.is_empty() {
             let content = if parts.is_empty() {
                 Value::Null
             } else {
                 Value::Array(parts)
             };
-            messages.push(json!({"role":"assistant","content":content,"tool_calls":calls}));
+            messages.push(add_reasoning(
+                json!({"role":"assistant","content":content,"tool_calls":calls}),
+            ));
         } else {
             let content = if parts.len() == 1 && parts[0]["type"] == "text" {
                 parts.remove(0)["text"].clone()
             } else {
                 Value::Array(parts)
             };
-            messages.push(json!({"role":role,"content":content}));
+            messages.push(add_reasoning(json!({"role":role,"content":content})));
         }
     }
     messages

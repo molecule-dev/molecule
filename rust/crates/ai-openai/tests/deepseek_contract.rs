@@ -1,0 +1,248 @@
+use std::collections::BTreeMap;
+use std::convert::Infallible;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::time::Duration;
+
+use axum::body::{Body, Bytes};
+use axum::extract::State;
+use axum::http::{HeaderMap, header};
+use axum::response::{IntoResponse, Response};
+use axum::{Json, Router, routing::post};
+use futures_util::{StreamExt, stream};
+use molecule_api::ai::{
+    AiProvider, Chat, Content, Event, Message, Role, Thinking, Tool, ToolChoice,
+};
+use molecule_api_ai_openai::{DeepSeek, DeepSeekOptions};
+use serde_json::{Value, json};
+use tokio::net::TcpListener;
+use tokio::sync::mpsc;
+use tokio::task::JoinHandle;
+use uuid::Uuid;
+
+#[derive(Clone)]
+struct Fixture {
+    requests: mpsc::UnboundedSender<Value>,
+    attempts: Arc<AtomicUsize>,
+}
+
+fn sse(body: &'static str, stall: bool) -> Response {
+    let first =
+        stream::once(async move { Ok::<_, Infallible>(Bytes::from_static(body.as_bytes())) });
+    let body = if stall {
+        Body::from_stream(first.chain(stream::pending()))
+    } else {
+        Body::from_stream(first)
+    };
+    Response::builder()
+        .header(header::CONTENT_TYPE, "text/event-stream")
+        .body(body)
+        .unwrap()
+}
+
+async fn reply(
+    State(fixture): State<Fixture>,
+    headers: HeaderMap,
+    Json(body): Json<Value>,
+) -> Response {
+    assert_eq!(
+        headers[header::AUTHORIZATION],
+        "Bearer rust-deepseek-fixture"
+    );
+    let model = body["model"].as_str().unwrap().to_owned();
+    fixture.requests.send(body).unwrap();
+    match model.as_str() {
+        "rust-nonstream-length" => Json(
+            json!({"choices":[{"message":{"content":"rust partial"},"finish_reason":"length"}]}),
+        )
+        .into_response(),
+        "rust-timeout" if fixture.attempts.fetch_add(1, Ordering::Relaxed) == 0 => {
+            sse(": prefill keepalive\n\n", true)
+        }
+        "rust-after-content" => sse(
+            "data: {\"choices\":[{\"delta\":{\"content\":\"rust initial\"}}]}\n\n",
+            true,
+        ),
+        "rust-length" => sse(
+            "data: {\"choices\":[{\"delta\":{\"content\":\"rust partial\"},\"finish_reason\":\"length\"}]}\n\ndata: [DONE]\n\n",
+            false,
+        ),
+        "rust-invalid-tool" => sse(
+            concat!(
+                "data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"rust-call\",\"function\":{\"name\":\"rust_tool\",\"arguments\":\"[]\"}}]},\"finish_reason\":\"tool_calls\"}]}\n\n",
+                "data: [DONE]\n\n",
+            ),
+            false,
+        ),
+        _ => sse(
+            concat!(
+                "data: {\"id\":\"rust-message\",\"model\":\"rust-upstream\",\"choices\":[{\"delta\":{\"reasoning_content\":\"rust thought\",\"content\":\"rust answer\"}}],\"usage\":{\"prompt_tokens\":10,\"prompt_cache_hit_tokens\":6,\"prompt_cache_miss_tokens\":4}}\n\n",
+                "data: {\"choices\":[{\"delta\":{},\"finish_reason\":\"stop\"}],\"usage\":{\"completion_tokens\":5,\"server_tool_use\":{\"tool_search\":2},\"completion_tokens_details\":{\"reasoning_tokens\":3}}}\n\n",
+                "data: [DONE]\n\n",
+            ),
+            false,
+        ),
+    }
+}
+
+async fn serve() -> (String, mpsc::UnboundedReceiver<Value>, JoinHandle<()>) {
+    let (observed, requests) = mpsc::unbounded_channel();
+    let app = Router::new()
+        .route("/proxy/chat/completions", post(reply))
+        .with_state(Fixture {
+            requests: observed,
+            attempts: Arc::new(AtomicUsize::new(0)),
+        });
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let base_url = format!("http://{}/proxy", listener.local_addr().unwrap());
+    let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    (base_url, requests, server)
+}
+
+fn provider(base_url: String) -> DeepSeek {
+    DeepSeek::new(
+        Some("rust-deepseek-fixture"),
+        DeepSeekOptions {
+            base_url,
+            completions_path: "/chat/completions".to_owned(),
+            model_map: BTreeMap::from([("rust-canonical".to_owned(), "rust-upstream".to_owned())]),
+            first_token_timeout: Duration::from_millis(200),
+            stream_silence_timeout: Duration::from_millis(200),
+            timeout: Duration::from_secs(8),
+            ..DeepSeekOptions::default()
+        },
+    )
+    .unwrap()
+}
+
+fn input(model: &str) -> Chat {
+    Chat {
+        model: Some(model.to_owned()),
+        messages: vec![Message {
+            role: Role::User,
+            reasoning: None,
+            content: Content::Text("Rust fixture. Reply with exactly the word rust.".to_owned()),
+        }],
+        ..Chat::default()
+    }
+}
+
+#[tokio::test]
+async fn deepseek_wire_preserves_model_alias_reasoning_history_and_native_usage() {
+    let (url, mut observed, server) = serve().await;
+    let provider = provider(url);
+    let mut chat = input("rust-canonical");
+    chat.messages.push(Message {
+        role: Role::Assistant,
+        reasoning: Some("rust prior reasoning".to_owned()),
+        content: Content::Text("rust prior answer".to_owned()),
+    });
+    chat.thinking = Some(Thinking {
+        budget_tokens: 12_000,
+        effort: None,
+    });
+    chat.tool_choice = ToolChoice::Required;
+    chat.tools.push(Tool {
+        name: "rust_tool".to_owned(),
+        description: "fixture".to_owned(),
+        input_schema: json!({"type":"object"}),
+    });
+    chat.stop = (0..20).map(|index| format!("rust-stop-{index}")).collect();
+    chat.end_user_id = Some("rust-user".to_owned());
+    let events = provider
+        .chat(chat)
+        .map(|event| event.unwrap())
+        .collect::<Vec<_>>()
+        .await;
+    let input = observed.try_recv().unwrap();
+    assert_eq!(input["model"], "rust-upstream");
+    assert_eq!(input["max_tokens"], 4096);
+    assert_eq!(input["thinking"]["type"], "enabled");
+    assert_eq!(input["reasoning_effort"], "max");
+    assert_eq!(
+        input["messages"][1]["reasoning_content"],
+        "rust prior reasoning"
+    );
+    assert_eq!(input["user"], "rust-user");
+    assert!(input.get("tool_choice").is_none());
+    assert_eq!(input["stop"].as_array().unwrap().len(), 16);
+    assert!(
+        matches!(events.last(), Some(Event::Done{usage, ..}) if usage.input_tokens == 4 && usage.output_tokens == 5 && usage.reasoning_output_tokens == Some(3) && usage.cache_read_input_tokens == Some(6) && usage.web_search_requests == Some(2))
+    );
+    server.abort();
+}
+
+#[tokio::test]
+async fn deepseek_retries_prefill_stalls_and_refuses_incomplete_or_invalid_outputs() {
+    let (url, mut observed, server) = serve().await;
+    let provider = provider(url);
+    let events = provider
+        .chat(input("rust-timeout"))
+        .map(|event| event.unwrap())
+        .collect::<Vec<_>>()
+        .await;
+    assert_eq!(observed.try_recv().unwrap()["model"], "rust-timeout");
+    assert_eq!(observed.try_recv().unwrap()["model"], "rust-timeout");
+    assert!(matches!(events.last(), Some(Event::Done { .. })));
+
+    for model in ["rust-after-content", "rust-length", "rust-invalid-tool"] {
+        let events = provider
+            .chat(input(model))
+            .map(|event| event.unwrap())
+            .collect::<Vec<_>>()
+            .await;
+        assert_eq!(observed.try_recv().unwrap()["model"], model);
+        assert!(observed.try_recv().is_err());
+        assert!(
+            matches!(events.last(), Some(Event::Error{error_key:Some(key), ..}) if key == "ai.error.apiError")
+        );
+        assert!(
+            !events
+                .iter()
+                .any(|event| matches!(event, Event::ToolUse { .. } | Event::Done { .. }))
+        );
+    }
+    let nonstream = Chat {
+        stream: false,
+        ..input("rust-nonstream-length")
+    };
+    let events = provider
+        .chat(nonstream)
+        .map(|event| event.unwrap())
+        .collect::<Vec<_>>()
+        .await;
+    assert!(
+        matches!(events.as_slice(), [Event::Error { message, .. }] if message.contains("output token limit"))
+    );
+    server.abort();
+}
+
+#[tokio::test]
+#[ignore = "requires configured DeepSeek credentials for one small live chat request"]
+async fn deepseek_live_chat_reports_text_and_native_usage() {
+    let provider =
+        DeepSeek::from_env().unwrap_or_else(|_| panic!("DeepSeek configuration unavailable"));
+    let chat = Chat {
+        max_tokens: Some(32),
+        end_user_id: Some("rust-conformance".to_owned()),
+        request_id: Some(format!("rust-deepseek-{}", Uuid::new_v4())),
+        ..input("deepseek-flash")
+    };
+    let mut chat = provider.chat(chat);
+    let mut text = String::new();
+    let mut metered = false;
+    while let Some(event) = chat.next().await {
+        match event {
+            Ok(Event::Text { content }) => text.push_str(&content),
+            Ok(Event::Done { usage, .. }) => {
+                metered = usage.input_tokens > 0 && usage.output_tokens > 0
+            }
+            Ok(Event::Error { .. }) | Err(_) => panic!("DeepSeek live stream returned an error"),
+            _ => {}
+        }
+    }
+    assert!(
+        metered && text.to_ascii_lowercase().contains("rust"),
+        "missing live text or usage"
+    );
+}

@@ -152,6 +152,7 @@ pub struct Chat {
     pub end_user_id: Option<String>,
     pub tool_choice: ToolChoice,
     pub cache_ttl: Option<CacheTtl>,
+    pub stop: Vec<String>,
     pub extra_body: Map<String, Value>,
     pub cancellation: CancellationToken,
 }
@@ -173,6 +174,7 @@ impl Default for Chat {
             end_user_id: None,
             tool_choice: ToolChoice::Auto,
             cache_ttl: None,
+            stop: Vec::new(),
             extra_body: Map::new(),
             cancellation: CancellationToken::new(),
         }
