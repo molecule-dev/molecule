@@ -406,9 +406,24 @@
       "dependencies": [
         "@molecule/api-agent-transcript"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/agenttranscript/pi/pi_test.go",
+          "case": "TestPiActiveSessionBranch"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/agenttranscript/pi/pi_test.go",
+          "case": "TestPiJSONModeAndDetection"
+        }
+      ],
+      "implementation": [
+        "go/bonds/agenttranscript/pi/pi.go",
+        "go/bonds/agenttranscript/pi/writes.go",
+        "go/bonds/agenttranscript/internal/epoch/epoch.go"
+      ]
     },
     "@molecule/api-ai": {
       "group": "core",

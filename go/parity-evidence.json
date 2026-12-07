@@ -8092,5 +8092,25 @@
         "case": "TestClineDetectionAndReplacementFormats"
       }
     ]
+  },
+  "@molecule/api-agent-transcript-pi": {
+    "status": "verified",
+    "implementation": [
+      "go/bonds/agenttranscript/pi/pi.go",
+      "go/bonds/agenttranscript/pi/writes.go",
+      "go/bonds/agenttranscript/internal/epoch/epoch.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/agenttranscript/pi/pi_test.go",
+        "case": "TestPiActiveSessionBranch"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/agenttranscript/pi/pi_test.go",
+        "case": "TestPiJSONModeAndDetection"
+      }
+    ]
   }
 }
