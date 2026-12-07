@@ -14,6 +14,7 @@ const Category = "payments"
 var (
 	ErrProviderConfig   = errors.New("payments: provider configuration is incomplete")
 	ErrInvalidSignature = errors.New("payments: webhook signature is invalid")
+	ErrMethodMissing    = errors.New("payments: saved payment method does not exist")
 )
 
 // SubscriptionStatus is a normalized billing state.
@@ -92,4 +93,29 @@ type SubscriptionProvider interface {
 // SetupProvider accepts saved-payment-method setup requests.
 type SetupProvider interface {
 	CreateSetup(context.Context, SetupInput) (SetupIntent, error)
+}
+
+// CustomerInput provisions a provider-side billing identity using a stable retry key.
+type CustomerInput struct {
+	Metadata       map[string]string
+	IdempotencyKey string
+}
+
+// Card describes the provider-confirmed metadata used for saved payment methods.
+// Only the last four digits are returned by this contract.
+type Card struct {
+	ID         string
+	CustomerID string
+	Last4      string
+	Brand      string
+	ExpMonth   int64
+	ExpYear    int64
+}
+
+// MethodProvider handles customer provisioning and saved payment methods.
+type MethodProvider interface {
+	SetupProvider
+	CreateCustomer(context.Context, CustomerInput) (string, error)
+	Card(context.Context, string) (Card, error)
+	DetachCard(context.Context, string) error
 }

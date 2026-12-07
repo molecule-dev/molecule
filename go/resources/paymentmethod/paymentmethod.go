@@ -1,0 +1,353 @@
+// Package paymentmethod stores owner-scoped, provider-confirmed saved cards.
+package paymentmethod
+
+import (
+	"context"
+	"errors"
+	"regexp"
+	"time"
+
+	"github.com/molecule-dev/molecule/go/core/database"
+	"github.com/molecule-dev/molecule/go/core/payments"
+	"github.com/molecule-dev/molecule/go/internal/resourcewire"
+	"github.com/molecule-dev/molecule/go/internal/uuid"
+)
+
+const methods = "payment_methods"
+const customers = "payment_method_customers"
+const ProviderName = "stripe"
+
+var (
+	ErrUnauthorized     = errors.New("payment methods: authentication required")
+	ErrNotFound         = errors.New("payment methods: saved method not found")
+	ErrCustomerMismatch = errors.New("payment methods: provider record belongs to a different customer")
+)
+
+var lastFour = regexp.MustCompile(`^[0-9]{4}$`)
+
+type Method struct {
+	ID                      string `json:"id"`
+	UserID                  string `json:"userId"`
+	Provider                string `json:"provider"`
+	ProviderCustomerID      string `json:"providerCustomerId"`
+	ProviderPaymentMethodID string `json:"providerPaymentMethodId"`
+	Last4                   string `json:"last4"`
+	Brand                   string `json:"brand"`
+	ExpMonth                int64  `json:"expMonth"`
+	ExpYear                 int64  `json:"expYear"`
+	IsDefault               bool   `json:"isDefault"`
+	CreatedAt               string `json:"createdAt"`
+}
+
+type Setup struct {
+	ID           string `json:"id"`
+	CustomerID   string `json:"customerId"`
+	ClientSecret string `json:"clientSecret"`
+	Provider     string `json:"provider"`
+}
+
+type Service struct {
+	store    database.TransactionalDataStore
+	provider payments.MethodProvider
+	clock    func() time.Time
+}
+
+func New(store database.TransactionalDataStore, provider payments.MethodProvider, clock func() time.Time) *Service {
+	if clock == nil {
+		clock = time.Now
+	}
+	return &Service{store: store, provider: provider, clock: clock}
+}
+
+func (s *Service) CreateSetup(ctx context.Context, user string) (Setup, error) {
+	if user == "" {
+		return Setup{}, ErrUnauthorized
+	}
+	if s.provider == nil {
+		return Setup{}, payments.ErrProviderConfig
+	}
+	meta := map[string]string{"go-user-id": "go-" + user}
+	customer, err := s.customer(ctx, s.store, user)
+	if err != nil {
+		return Setup{}, err
+	}
+	if customer == "" {
+		call, cancel := context.WithTimeout(ctx, 12*time.Second)
+		customer, err = s.provider.CreateCustomer(call, payments.CustomerInput{Metadata: meta, IdempotencyKey: "go-card-customer-" + user})
+		cancel()
+		if err != nil {
+			return Setup{}, err
+		}
+		if !resourcewire.ReferenceSegment(customer) {
+			return Setup{}, errors.New("payment methods: provider omitted customer identity")
+		}
+	}
+	err = s.owned(ctx, user, func(ctx context.Context, tx database.DataStore) error {
+		where := []database.Condition{equal("userId", user), equal("provider", ProviderName)}
+		bound, err := tx.FindOne(ctx, customers, where)
+		if err != nil {
+			return err
+		}
+		if bound != nil {
+			customer = text(bound["providerCustomerId"])
+			return nil
+		}
+		_, err = tx.Create(ctx, customers, database.Record{"id": uuid.New(), "userId": user, "provider": ProviderName,
+			"providerCustomerId": customer, "createdAt": s.clock().UTC()})
+		return err
+	})
+	if err != nil {
+		return Setup{}, err
+	}
+	call, cancel := context.WithTimeout(ctx, 12*time.Second)
+	defer cancel()
+	intent, err := s.provider.CreateSetup(call, payments.SetupInput{CustomerID: customer, Metadata: meta, IdempotencyKey: "go-card-setup-" + uuid.New()})
+	if err != nil {
+		return Setup{}, err
+	}
+	if intent.CustomerID != customer || intent.ID == "" || intent.ClientSecret == "" {
+		return Setup{}, errors.New("payment methods: provider returned an invalid setup intent")
+	}
+	return Setup{ID: intent.ID, CustomerID: customer, ClientSecret: intent.ClientSecret, Provider: ProviderName}, nil
+}
+
+// Attach records a card after the app has confirmed setup with its provider.
+// A provider-confirmed customer must match the account's established billing identity.
+func (s *Service) Attach(ctx context.Context, user, providerMethod string) (Method, error) {
+	if user == "" {
+		return Method{}, ErrUnauthorized
+	}
+	if s.provider == nil {
+		return Method{}, payments.ErrProviderConfig
+	}
+	if !resourcewire.ReferenceSegment(providerMethod) {
+		return Method{}, ErrNotFound
+	}
+	var result Method
+	err := s.owned(ctx, user, func(ctx context.Context, tx database.DataStore) error {
+		customer, err := s.customer(ctx, tx, user)
+		if err != nil {
+			return err
+		}
+		if customer == "" {
+			return ErrCustomerMismatch
+		}
+		call, cancel := context.WithTimeout(ctx, 8*time.Second)
+		card, err := s.provider.Card(call, providerMethod)
+		cancel()
+		if err != nil {
+			return err
+		}
+		if card.ID != providerMethod || card.CustomerID != customer {
+			return ErrCustomerMismatch
+		}
+		if !lastFour.MatchString(card.Last4) || !resourcewire.ReferenceSegment(card.Brand) || card.ExpMonth < 1 || card.ExpMonth > 12 || card.ExpYear < 1 || card.ExpYear > 9999 {
+			return errors.New("payment methods: invalid provider card details")
+		}
+		saved, err := tx.FindOne(ctx, methods, []database.Condition{equal("providerPaymentMethodId", providerMethod)})
+		if err != nil {
+			return err
+		}
+		if saved != nil {
+			result = fromRecord(saved)
+			if result.UserID != user || result.Provider != ProviderName {
+				return ErrCustomerMismatch
+			}
+			if result.ProviderCustomerID != "" && result.ProviderCustomerID != customer {
+				return ErrCustomerMismatch
+			}
+			if result.ProviderCustomerID == "" {
+				updated, err := tx.UpdateByID(ctx, methods, result.ID, database.Record{"providerCustomerId": customer})
+				if err != nil {
+					return err
+				}
+				result = fromRecord(updated.Data)
+			}
+			return nil
+		}
+		existing, err := tx.Count(ctx, methods, []database.Condition{equal("userId", user)})
+		if err != nil {
+			return err
+		}
+		row, err := tx.Create(ctx, methods, database.Record{"id": uuid.New(), "userId": user, "provider": ProviderName,
+			"providerCustomerId": customer, "providerPaymentMethodId": providerMethod, "last4": card.Last4, "brand": card.Brand,
+			"expMonth": card.ExpMonth, "expYear": card.ExpYear, "isDefault": existing == 0, "createdAt": s.clock().UTC()})
+		result = fromRecord(row.Data)
+		return err
+	})
+	return result, err
+}
+
+func (s *Service) List(ctx context.Context, user string) ([]Method, error) {
+	if user == "" {
+		return nil, ErrUnauthorized
+	}
+	rows, err := s.store.FindMany(ctx, methods, database.FindOptions{Where: []database.Condition{equal("userId", user)},
+		Order: []database.Order{{Field: "createdAt", Descending: true}, {Field: "id"}}})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Method, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, fromRecord(row))
+	}
+	return out, nil
+}
+
+func (s *Service) Read(ctx context.Context, user, id string) (Method, error) {
+	return read(ctx, s.store, user, id)
+}
+
+func read(ctx context.Context, store database.DataStore, user, id string) (Method, error) {
+	if user == "" {
+		return Method{}, ErrUnauthorized
+	}
+	if !uuid.Valid(id) {
+		return Method{}, ErrNotFound
+	}
+	row, err := store.FindOne(ctx, methods, []database.Condition{equal("userId", user), equal("id", id)})
+	if err != nil {
+		return Method{}, err
+	}
+	if row == nil {
+		return Method{}, ErrNotFound
+	}
+	return fromRecord(row), nil
+}
+
+func (s *Service) SetDefault(ctx context.Context, user, id string) (Method, error) {
+	var out Method
+	err := s.owned(ctx, user, func(ctx context.Context, tx database.DataStore) error {
+		current, err := read(ctx, tx, user, id)
+		if err != nil {
+			return err
+		}
+		if current.IsDefault {
+			out = current
+			return nil
+		}
+		if _, err := tx.UpdateMany(ctx, methods, []database.Condition{equal("userId", user), equal("isDefault", true)},
+			database.Record{"isDefault": false}); err != nil {
+			return err
+		}
+		changed, err := tx.UpdateMany(ctx, methods, []database.Condition{equal("userId", user), equal("id", id)}, database.Record{"isDefault": true})
+		if err != nil {
+			return err
+		}
+		if changed.Affected != 1 {
+			return ErrNotFound
+		}
+		current.IsDefault = true
+		out = current
+		return nil
+	})
+	return out, err
+}
+
+func (s *Service) Delete(ctx context.Context, user, id string) error {
+	return s.owned(ctx, user, func(ctx context.Context, tx database.DataStore) error {
+		item, err := read(ctx, tx, user, id)
+		if err != nil {
+			return err
+		}
+		if item.Provider == ProviderName && s.provider != nil {
+			customer, err := s.customer(ctx, tx, user)
+			if err != nil {
+				return err
+			}
+			if customer != "" {
+				call, cancel := context.WithTimeout(ctx, 8*time.Second)
+				card, err := s.provider.Card(call, item.ProviderPaymentMethodID)
+				if err == nil && card.CustomerID == customer && card.ID == item.ProviderPaymentMethodID {
+					// The resource's contract still removes the local record after a provider failure.
+					_ = s.provider.DetachCard(call, card.ID)
+				}
+				cancel()
+			}
+		}
+		deleted, err := tx.DeleteMany(ctx, methods, []database.Condition{equal("userId", user), equal("id", id)})
+		if err != nil {
+			return err
+		}
+		if deleted.Affected != 1 {
+			return ErrNotFound
+		}
+		return nil
+	})
+}
+
+func (s *Service) owned(ctx context.Context, user string, fn func(context.Context, database.DataStore) error) error {
+	if user == "" {
+		return ErrUnauthorized
+	}
+	return s.store.WithinTransaction(ctx, func(ctx context.Context, tx database.DataStore) error {
+		found, err := resourcewire.LockOwner(ctx, tx, user)
+		if err != nil {
+			return err
+		}
+		if !found {
+			return ErrUnauthorized
+		}
+		return fn(ctx, tx)
+	})
+}
+
+func (s *Service) customer(ctx context.Context, store database.DataStore, user string) (string, error) {
+	where := []database.Condition{equal("userId", user), equal("provider", ProviderName)}
+	binding, err := store.FindOne(ctx, customers, where)
+	if err != nil || binding != nil {
+		return text(binding["providerCustomerId"]), err
+	}
+	legacy, err := store.FindMany(ctx, methods, database.FindOptions{Where: append(where,
+		database.Condition{Field: "providerCustomerId", Operator: database.NotEqual, Value: ""}),
+		Order: []database.Order{{Field: "createdAt"}, {Field: "id"}}})
+	if err != nil || len(legacy) == 0 {
+		return "", err
+	}
+	customer := text(legacy[0]["providerCustomerId"])
+	for _, row := range legacy[1:] {
+		if text(row["providerCustomerId"]) != customer {
+			return "", ErrCustomerMismatch
+		}
+	}
+	foreign := []database.Condition{equal("provider", ProviderName), equal("providerCustomerId", customer),
+		{Field: "userId", Operator: database.NotEqual, Value: user}}
+	if row, err := store.FindOne(ctx, customers, foreign); err != nil || row != nil {
+		return "", customerError(err)
+	}
+	if row, err := store.FindOne(ctx, methods, foreign); err != nil || row != nil {
+		return "", customerError(err)
+	}
+	return customer, nil
+}
+
+func customerError(err error) error {
+	if err != nil {
+		return err
+	}
+	return ErrCustomerMismatch
+}
+
+func fromRecord(row database.Record) Method {
+	return Method{ID: resourcewire.ID(row["id"]), UserID: resourcewire.ID(row["userId"]), Provider: text(row["provider"]),
+		ProviderCustomerID: text(row["providerCustomerId"]), ProviderPaymentMethodID: text(row["providerPaymentMethodId"]),
+		Last4: text(row["last4"]), Brand: text(row["brand"]), ExpMonth: integer(row["expMonth"]), ExpYear: integer(row["expYear"]),
+		IsDefault: resourcewire.Bool(row["isDefault"]), CreatedAt: resourcewire.Time(row["createdAt"])}
+}
+
+func text(value any) string { str, _ := value.(string); return str }
+
+func integer(value any) int64 {
+	switch number := value.(type) {
+	case int64:
+		return number
+	case int32:
+		return int64(number)
+	default:
+		return 0
+	}
+}
+
+func equal(field string, value any) database.Condition {
+	return database.Condition{Field: field, Operator: database.Equal, Value: value}
+}

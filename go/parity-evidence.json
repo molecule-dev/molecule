@@ -2462,6 +2462,11 @@
         "mode": "vendor-live",
         "path": "go/bonds/payments/stripe/stripe_test.go",
         "case": "TestStripeSandboxLive"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/payments/stripe/stripe_test.go",
+        "case": "TestStripeSavedCardSandbox"
       }
     ]
   },
@@ -3071,6 +3076,35 @@
         "mode": "local-live",
         "path": "go/app/orders_test.go",
         "case": "TestPostgreSQLOrdersHTTP"
+      }
+    ]
+  },
+  "@molecule/api-resource-payment-method": {
+    "status": "partial",
+    "implementation": [
+      "go/resources/paymentmethod/paymentmethod.go",
+      "go/app/payment_methods.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/app/payment_methods_test.go",
+        "case": "TestSQLitePaymentMethodsHTTP"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/payment_methods_test.go",
+        "case": "TestPostgreSQLPaymentMethodsHTTP"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/app/payment_methods_test.go",
+        "case": "TestSQLitePaymentMethodsHTTP"
+      },
+      {
+        "mode": "contract",
+        "path": "go/app/payment_methods_test.go",
+        "case": "TestPaymentMethodsSetupWithoutProvider"
       }
     ]
   },

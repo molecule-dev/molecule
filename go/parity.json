@@ -5935,6 +5935,11 @@
           "mode": "vendor-live",
           "path": "go/bonds/payments/stripe/stripe_test.go",
           "case": "TestStripeSandboxLive"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/payments/stripe/stripe_test.go",
+          "case": "TestStripeSavedCardSandbox"
         }
       ],
       "implementation": [
@@ -7347,9 +7352,33 @@
         "@molecule/api-resource",
         "@molecule/api-secrets"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/app/payment_methods_test.go",
+          "case": "TestSQLitePaymentMethodsHTTP"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/payment_methods_test.go",
+          "case": "TestPostgreSQLPaymentMethodsHTTP"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/app/payment_methods_test.go",
+          "case": "TestSQLitePaymentMethodsHTTP"
+        },
+        {
+          "mode": "contract",
+          "path": "go/app/payment_methods_test.go",
+          "case": "TestPaymentMethodsSetupWithoutProvider"
+        }
+      ],
+      "implementation": [
+        "go/resources/paymentmethod/paymentmethod.go",
+        "go/app/payment_methods.go"
+      ]
     },
     "@molecule/api-resource-product": {
       "group": "resources",

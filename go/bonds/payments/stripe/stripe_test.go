@@ -177,6 +177,85 @@ func TestStripeSandboxLive(t *testing.T) {
 	}
 }
 
+func TestStripeSavedCardSandbox(t *testing.T) {
+	if os.Getenv("MOLECULE_TEST_STRIPE") != "1" {
+		t.Skip("set MOLECULE_TEST_STRIPE=1 to verify one isolated sandbox saved method")
+	}
+	key := os.Getenv("STRIPE_SECRET_KEY")
+	if !strings.HasPrefix(key, "sk_test_") && !strings.HasPrefix(key, "rk_test_") {
+		t.Skip("the Stripe key could not be verified as test-mode")
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 45*time.Second)
+	defer cancel()
+	provider, err := New(Config{APIKey: key})
+	if err != nil {
+		t.Fatal("could not initialize Stripe sandbox")
+	}
+	label := "go-card-" + strings.ToLower(rand.Text())
+	fields := map[string]string{"go-run": label}
+	customer, err := provider.CreateCustomer(ctx, payments.CustomerInput{Metadata: fields, IdempotencyKey: label + "-customer"})
+	if err != nil {
+		t.Fatalf("sandbox customer provisioning failed (%s)", classified(err))
+	}
+	t.Cleanup(func() {
+		cleanup, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+		defer cancel()
+		if _, err := provider.send(cleanup, http.MethodDelete, "/v1/customers/"+customer, "", nil); err != nil {
+			t.Error("sandbox customer cleanup failed")
+		}
+	})
+	setup, err := provider.CreateSetup(ctx, payments.SetupInput{CustomerID: customer, Metadata: fields, IdempotencyKey: label + "-setup"})
+	if err != nil || setup.LiveMode || setup.CustomerID != customer {
+		t.Fatalf("sandbox setup failed (%s)", classified(err))
+	}
+	var confirmed bool
+	t.Cleanup(func() {
+		if confirmed {
+			return
+		}
+		cleanup, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+		defer cancel()
+		if _, err := provider.send(cleanup, http.MethodPost, "/v1/setup_intents/"+setup.ID+"/cancel", label+"-cancel", url.Values{}); err != nil {
+			t.Error("sandbox setup cleanup failed")
+		}
+	})
+	form := url.Values{"type": {"card"}, "card[token]": {"tok_visa"}}
+	metadata(form, "metadata", fields)
+	method, err := provider.send(ctx, http.MethodPost, "/v1/payment_methods", label+"-method", form)
+	if err != nil || method.LiveMode || !id(method.ID, "pm_") {
+		t.Fatalf("sandbox test card provisioning failed (%s)", classified(err))
+	}
+	var detached bool
+	t.Cleanup(func() {
+		if !confirmed || detached {
+			return
+		}
+		cleanup, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+		defer cancel()
+		if err := provider.DetachCard(cleanup, method.ID); err != nil {
+			t.Error("sandbox card cleanup failed")
+		}
+	})
+	result, err := provider.send(ctx, http.MethodPost, "/v1/setup_intents/"+setup.ID+"/confirm", label+"-confirm",
+		url.Values{"payment_method": {method.ID}, "return_url": {"https://example.com/go-stripe-fixture"}})
+	confirmed = err == nil && result.Status == "succeeded"
+	if !confirmed {
+		t.Fatalf("sandbox card setup confirmation failed (%s)", classified(err))
+	}
+	card, err := provider.Card(ctx, method.ID)
+	if err != nil || card.CustomerID != customer || card.Last4 != "4242" || card.Brand != "visa" || card.ExpMonth < 1 {
+		t.Fatalf("sandbox card lookup did not return masked data and ownership (%s)", classified(err))
+	}
+	if err := provider.DetachCard(ctx, method.ID); err != nil {
+		t.Fatalf("sandbox detach failed (%s)", classified(err))
+	}
+	detached = true
+	card, err = provider.Card(ctx, method.ID)
+	if !errors.Is(err, payments.ErrMethodMissing) && (err != nil || card.CustomerID != "") {
+		t.Fatal("the fixture card remained attached after detach")
+	}
+}
+
 func signFixture(body []byte, secret, stamp string) string {
 	hash := hmac.New(sha256.New, []byte(secret))
 	hash.Write([]byte(stamp + "."))

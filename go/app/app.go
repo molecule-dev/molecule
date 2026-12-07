@@ -29,6 +29,7 @@ import (
 	"github.com/molecule-dev/molecule/go/core/notificationcenter"
 	"github.com/molecule-dev/molecule/go/core/oauth"
 	"github.com/molecule-dev/molecule/go/core/password"
+	"github.com/molecule-dev/molecule/go/core/payments"
 	"github.com/molecule-dev/molecule/go/core/permissions"
 	"github.com/molecule-dev/molecule/go/core/ratelimit"
 	"github.com/molecule-dev/molecule/go/core/twofactor"
@@ -47,6 +48,7 @@ import (
 	"github.com/molecule-dev/molecule/go/resources/inventory"
 	"github.com/molecule-dev/molecule/go/resources/notificationpreferences"
 	"github.com/molecule-dev/molecule/go/resources/order"
+	"github.com/molecule-dev/molecule/go/resources/paymentmethod"
 	"github.com/molecule-dev/molecule/go/resources/product"
 	"github.com/molecule-dev/molecule/go/resources/project"
 	"github.com/molecule-dev/molecule/go/resources/statuspage"
@@ -74,6 +76,7 @@ const (
 	ResourceNotification            Resource = "@molecule/api-resource-notification"
 	ResourceNotificationPreferences Resource = "@molecule/api-notifications-preferences"
 	ResourceOrder                   Resource = "@molecule/api-resource-order"
+	ResourcePaymentMethod           Resource = "@molecule/api-resource-payment-method"
 	ResourceProduct                 Resource = "@molecule/api-resource-product"
 	ResourceProject                 Resource = "@molecule/api-resource-project"
 	ResourceStatusPage              Resource = "@molecule/api-resource-status-page"
@@ -121,6 +124,8 @@ type Config struct {
 	OrderTerms order.TermsResolver
 	// OrderMerchant controls merchant lifecycle actions. A nil policy denies these actions.
 	OrderMerchant order.MerchantAuthorizer
+	// PaymentMethods supplies the provider for saved-card setup and management.
+	PaymentMethods payments.MethodProvider
 	// RateLimiter optionally shares account-route rate limits across app instances.
 	RateLimiter         ratelimit.Provider
 	OAuthProviders      map[string]oauth.Provider
@@ -215,6 +220,11 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 			return nil, err
 		}
 	}
+	if cfg.PaymentMethods != nil {
+		if err = bond.RegisterNamed(registry, payments.Category, paymentmethod.ProviderName, cfg.PaymentMethods); err != nil {
+			return nil, err
+		}
+	}
 	transactionalStore, supportsTransactions := dataStore.(database.TransactionalDataStore)
 	if resources[ResourceProject] && !supportsTransactions {
 		return nil, fmt.Errorf("app: project routes require a transactional database data store")
@@ -242,6 +252,9 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 	}
 	if resources[ResourceOrder] && !supportsTransactions {
 		return nil, fmt.Errorf("app: order routes require a transactional database data store")
+	}
+	if resources[ResourcePaymentMethod] && !supportsTransactions {
+		return nil, fmt.Errorf("app: saved payment methods require a transactional database data store")
 	}
 	orderPricing := cfg.OrderPricing
 	if resources[ResourceOrder] && orderPricing == nil {
@@ -399,6 +412,9 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 			return nil, err
 		}
 	}
+	if resources[ResourcePaymentMethod] {
+		h.paymentMethods = paymentmethod.New(transactionalStore, cfg.PaymentMethods, clock)
+	}
 	if resources[ResourceTag] {
 		h.tags = tag.New(tag.Config{Store: dataStore, Database: cfg.Database, Permissions: cfg.Permissions, Owners: cfg.TagOwners, Clock: clock})
 	}
@@ -514,7 +530,7 @@ func selectResources(requested []Resource) (map[Resource]bool, error) {
 		case ResourceUser, ResourceDevice, ResourceDeviceAuthToken, ResourceAPIKey, ResourceBookmark, ResourceAddress,
 			ResourceFollow, ResourceFeatureFlag, ResourceNotification, ResourceNotificationPreferences, ResourceTag,
 			ResourceVersionHistory, ResourceTrash, ResourceProject, ResourceTask, ResourceSubscriber, ResourceStatusPage,
-			ResourceProduct, ResourceCart, ResourceInventory, ResourceOrder:
+			ResourceProduct, ResourceCart, ResourceInventory, ResourceOrder, ResourcePaymentMethod:
 			selected[resource] = true
 		default:
 			return nil, fmt.Errorf("app: unknown resource %q", resource)
@@ -525,7 +541,7 @@ func selectResources(requested []Resource) (map[Resource]bool, error) {
 		selected[ResourceNotification] || selected[ResourceNotificationPreferences] || selected[ResourceTag] ||
 		selected[ResourceVersionHistory] || selected[ResourceTrash] || selected[ResourceProject] || selected[ResourceTask] ||
 		selected[ResourceSubscriber] || selected[ResourceStatusPage] || selected[ResourceProduct] || selected[ResourceCart] ||
-		selected[ResourceInventory] || selected[ResourceOrder]) ||
+		selected[ResourceInventory] || selected[ResourceOrder] || selected[ResourcePaymentMethod]) ||
 		selected[ResourceDeviceAuthToken] && !selected[ResourceDevice] {
 		return nil, fmt.Errorf("app: selected resources require user and device dependencies")
 	}
@@ -550,6 +566,7 @@ type handlers struct {
 	carts                   *cart.Service
 	inventory               *inventory.Service
 	orders                  *order.Service
+	paymentMethods          *paymentmethod.Service
 	statusPage              *statuspage.Page
 	subscribers             *subscriber.Service
 	resourceEvents          *requestanalytics.Middleware
@@ -628,6 +645,9 @@ func (h handlers) mount(r chi.Router, resources map[Resource]bool) {
 	}
 	if resources[ResourceOrder] {
 		h.mountOrders(r)
+	}
+	if resources[ResourcePaymentMethod] {
+		h.mountPaymentMethods(r)
 	}
 	if resources[ResourceTag] {
 		r.Route("/tags", h.mountTags)

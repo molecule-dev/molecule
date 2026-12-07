@@ -32,7 +32,7 @@ type Provider struct {
 
 var (
 	_ payments.SubscriptionProvider = (*Provider)(nil)
-	_ payments.SetupProvider        = (*Provider)(nil)
+	_ payments.MethodProvider       = (*Provider)(nil)
 )
 
 // New creates a transport. Keys are only sent to the configured endpoint.
@@ -64,7 +64,13 @@ type object struct {
 	CurrentPeriodEnd   int64  `json:"current_period_end"`
 	CancelAtPeriodEnd  bool   `json:"cancel_at_period_end"`
 	CanceledAt         int64  `json:"canceled_at"`
-	Items              struct {
+	Card               *struct {
+		Last4    string `json:"last4"`
+		Brand    string `json:"brand"`
+		ExpMonth int64  `json:"exp_month"`
+		ExpYear  int64  `json:"exp_year"`
+	} `json:"card"`
+	Items struct {
 		Data []struct {
 			CurrentPeriodStart int64 `json:"current_period_start"`
 			CurrentPeriodEnd   int64 `json:"current_period_end"`
@@ -196,19 +202,14 @@ func (p *Provider) CreateSetup(ctx context.Context, input payments.SetupInput) (
 	}
 	customer := input.CustomerID
 	if customer == "" {
-		form := url.Values{}
-		metadata(form, "metadata", input.Metadata)
 		key := input.IdempotencyKey
 		if key != "" {
 			key += ":customer"
 		}
-		result, err := p.send(ctx, http.MethodPost, "/v1/customers", key, form)
+		var err error
+		customer, err = p.CreateCustomer(ctx, payments.CustomerInput{Metadata: input.Metadata, IdempotencyKey: key})
 		if err != nil {
 			return payments.SetupIntent{}, err
-		}
-		customer = result.ID
-		if !id(customer, "cus_") {
-			return payments.SetupIntent{}, errors.New("stripe: customer response missing identifier")
 		}
 	}
 	form := url.Values{"customer": {customer}, "usage": {"off_session"}, "payment_method_types[0]": {"card"}}
@@ -217,10 +218,57 @@ func (p *Provider) CreateSetup(ctx context.Context, input payments.SetupInput) (
 	if err != nil {
 		return payments.SetupIntent{}, err
 	}
-	if !id(result.ID, "seti_") || result.ClientSecret == "" {
+	if !id(result.ID, "seti_") || result.ClientSecret == "" || result.Customer != "" && result.Customer != customer {
 		return payments.SetupIntent{}, errors.New("stripe: SetupIntent response missing required fields")
 	}
 	return payments.SetupIntent{ID: result.ID, CustomerID: customer, ClientSecret: result.ClientSecret, LiveMode: result.LiveMode}, nil
+}
+
+// CreateCustomer creates a durable Stripe customer for saved cards.
+func (p *Provider) CreateCustomer(ctx context.Context, input payments.CustomerInput) (string, error) {
+	if err := validateMetadata(input.Metadata); err != nil {
+		return "", err
+	}
+	form := url.Values{}
+	metadata(form, "metadata", input.Metadata)
+	result, err := p.send(ctx, http.MethodPost, "/v1/customers", input.IdempotencyKey, form)
+	if err != nil {
+		return "", err
+	}
+	if !id(result.ID, "cus_") {
+		return "", errors.New("stripe: customer response missing identifier")
+	}
+	return result.ID, nil
+}
+
+// Card retrieves masked data and the customer Stripe attached the card to.
+func (p *Provider) Card(ctx context.Context, method string) (payments.Card, error) {
+	if !id(method, "pm_") {
+		return payments.Card{}, payments.ErrMethodMissing
+	}
+	result, err := p.send(ctx, http.MethodGet, "/v1/payment_methods/"+method, "", nil)
+	var upstream *httpclient.Error
+	if errors.As(err, &upstream) && upstream.Status == http.StatusNotFound {
+		return payments.Card{}, payments.ErrMethodMissing
+	}
+	if err != nil {
+		return payments.Card{}, err
+	}
+	if result.ID != method || result.Card == nil {
+		return payments.Card{}, payments.ErrMethodMissing
+	}
+	card := result.Card
+	return payments.Card{ID: result.ID, CustomerID: result.Customer, Last4: card.Last4, Brand: card.Brand,
+		ExpMonth: card.ExpMonth, ExpYear: card.ExpYear}, nil
+}
+
+// DetachCard removes a stored method from its Stripe customer.
+func (p *Provider) DetachCard(ctx context.Context, method string) error {
+	if !id(method, "pm_") {
+		return payments.ErrMethodMissing
+	}
+	_, err := p.send(ctx, http.MethodPost, "/v1/payment_methods/"+method+"/detach", "", url.Values{})
+	return err
 }
 
 func normalize(value object) payments.Subscription {
