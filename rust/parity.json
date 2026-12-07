@@ -3218,7 +3218,17 @@
       "source": "packages/api/core/git-provider",
       "version": "1.0.7",
       "dependencies": [],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "registry_replaces_lists_and_clears_git_providers_by_id",
+          "mode": "contract",
+          "path": "rust/crates/git-hosting/src/contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/molecule-api/src/git_provider.rs"
+      ]
     },
     "@molecule/api-git-provider-gitea": {
       "group": "bonds",
@@ -3228,7 +3238,18 @@
         "@molecule/api-git-provider",
         "@molecule/api-http"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "gitea_uses_token_auth_limit_and_repository_update_time",
+          "mode": "stub-server",
+          "path": "rust/crates/git-hosting/src/contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/git-hosting/src/lib.rs",
+        "rust/crates/git-hosting/src/forge.rs"
+      ]
     },
     "@molecule/api-git-provider-github": {
       "group": "bonds",
@@ -3238,7 +3259,18 @@
         "@molecule/api-git-provider",
         "@molecule/api-http"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "github_pins_credentials_preserves_pagination_and_distinguishes_absence",
+          "mode": "stub-server",
+          "path": "rust/crates/git-hosting/src/contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/git-hosting/src/lib.rs",
+        "rust/crates/git-hosting/src/forge.rs"
+      ]
     },
     "@molecule/api-git-provider-gitlab": {
       "group": "bonds",
@@ -3248,7 +3280,18 @@
         "@molecule/api-git-provider",
         "@molecule/api-http"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "gitlab_encodes_nested_namespaces_and_preserves_private_size_and_oauth_scope",
+          "mode": "stub-server",
+          "path": "rust/crates/git-hosting/src/contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/git-hosting/src/lib.rs",
+        "rust/crates/git-hosting/src/forge.rs"
+      ]
     },
     "@molecule/api-git-provider-smolforge": {
       "group": "bonds",
@@ -3258,7 +3301,18 @@
         "@molecule/api-git-provider",
         "@molecule/api-http"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "smolforge_uses_pat_metadata_and_normalizes_wrapped_and_bare_repositories",
+          "mode": "stub-server",
+          "path": "rust/crates/git-hosting/src/contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/git-hosting/src/lib.rs",
+        "rust/crates/git-hosting/src/forge.rs"
+      ]
     },
     "@molecule/api-git-workspace": {
       "group": "utilities",

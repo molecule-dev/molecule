@@ -16,6 +16,7 @@ pub mod email;
 pub mod embeddings;
 pub mod feature_flags;
 pub mod geolocation;
+pub mod git_provider;
 pub mod http;
 pub mod i18n;
 pub mod logger;
