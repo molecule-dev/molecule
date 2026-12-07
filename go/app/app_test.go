@@ -27,6 +27,7 @@ import (
 	"github.com/molecule-dev/molecule/go/internal/dbtest"
 	"github.com/molecule-dev/molecule/go/resources/apikey"
 	"github.com/molecule-dev/molecule/go/resources/deviceauthtoken"
+	"github.com/molecule-dev/molecule/go/resources/follow"
 )
 
 type testResponse struct {
@@ -60,7 +61,7 @@ func httpContract(t *testing.T, pool database.Pool) {
 		Emails: outbox, EmailFrom: mail.Address{Address: "go-reset@example.test"}, PasswordResetOrigin: "https://app.example.test",
 		Database: pool, JWTSecret: strings.Repeat("x", 40), Clock: func() time.Time { return now },
 		AllowedOrigins: []string{"https://app.example.test"},
-		Resources:      []Resource{ResourceUser, ResourceDevice, ResourceDeviceAuthToken, ResourceAPIKey, ResourceBookmark},
+		Resources:      []Resource{ResourceUser, ResourceDevice, ResourceDeviceAuthToken, ResourceAPIKey, ResourceBookmark, ResourceFollow},
 	})
 	if err != nil {
 		pool.Close()
@@ -240,6 +241,43 @@ func httpContract(t *testing.T, pool database.Pool) {
 	call("DELETE", bookmarkPath+"/article/go-ref", firstToken, "", 204)
 	if result := call("GET", checkPath, firstToken, "", 200); result.body["bookmarked"] != false {
 		t.Fatal("bookmark deletion did not persist")
+	}
+
+	followPath := "/api/follow/project/go-reference"
+	followCheck := "/api/follow/check/project/go-reference"
+	publicFollowers := "/api/project/go-reference/followers"
+	call("GET", "/api/following", "", "", 401)
+	if response := call("GET", publicFollowers, "", "", 200); response.body["total"] != float64(0) {
+		t.Fatal("empty public followers response had an incorrect count")
+	}
+	firstFollow := call("POST", followPath, firstToken, "", 201)
+	repeatFollow := call("POST", followPath, firstToken, "", 201)
+	if firstFollow.body["id"] == nil || firstFollow.body["id"] != repeatFollow.body["id"] || firstFollow.body["targetId"] != "go-reference" ||
+		firstFollow.body["targetType"] != "project" || firstFollow.body["followerId"] != firstID {
+		t.Fatal("follow relationship lost its canonical reference or idempotency")
+	}
+	if response := call("GET", followCheck, secondToken, "", 200); response.body["following"] != false {
+		t.Fatal("follow state leaked from a different owner")
+	}
+	if response := call("GET", publicFollowers+"?limit=99999&offset=1", "", "", 200); response.body["total"] != float64(1) ||
+		response.body["limit"] != float64(500) || response.body["offset"] != float64(1) {
+		t.Fatal("followers pagination lost the capped limit, offset or total")
+	}
+	if response := call("GET", "/api/following", firstToken, "", 200); response.body["total"] != float64(1) {
+		t.Fatal("private following list omitted the viewer's relationship")
+	}
+	follows := follow.New(pool.(database.Stores).DataStore(), nil)
+	if ids, err := follows.FollowedIDs(ctx, firstID, "project", []string{"go-reference", "go-reference", "go-missing"}); err != nil ||
+		len(ids) != 1 {
+		t.Fatal("batch follow lookup returned duplicate or unrelated targets")
+	}
+	call("DELETE", followPath, secondToken, "", 204)
+	if response := call("GET", followCheck, firstToken, "", 200); response.body["following"] != true {
+		t.Fatal("another viewer removed the stored follow")
+	}
+	call("DELETE", followPath, firstToken, "", 204)
+	if response := call("GET", followCheck, firstToken, "", 200); response.body["following"] != false {
+		t.Fatal("unfollow did not clear the viewer's state")
 	}
 
 	totpURL := "/api/users/" + firstID + "/verify-two-factor"

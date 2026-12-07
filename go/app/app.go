@@ -29,6 +29,7 @@ import (
 	"github.com/molecule-dev/molecule/go/resources/apikey"
 	"github.com/molecule-dev/molecule/go/resources/bookmark"
 	"github.com/molecule-dev/molecule/go/resources/deviceauthtoken"
+	"github.com/molecule-dev/molecule/go/resources/follow"
 )
 
 // Resource identifies built-in HTTP routes and their dependencies.
@@ -41,6 +42,7 @@ const (
 	ResourceAPIKey          Resource = "@molecule/api-resource-api-key"
 	ResourceBookmark        Resource = "@molecule/api-resource-bookmark"
 	ResourceAddress         Resource = "@molecule/api-resource-address"
+	ResourceFollow          Resource = "@molecule/api-resource-follow"
 )
 
 // Config supplies database and authentication configuration to a Molecule app.
@@ -106,6 +108,9 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 	}
 	if resources[ResourceBookmark] && dataStore == nil {
 		return nil, fmt.Errorf("app: bookmarks require a database data store")
+	}
+	if resources[ResourceFollow] && dataStore == nil {
+		return nil, fmt.Errorf("app: follows require a database data store")
 	}
 	addressStore, supportsAddress := dataStore.(database.TransactionalDataStore)
 	if resources[ResourceAddress] && !supportsAddress {
@@ -180,7 +185,7 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 	if clock == nil {
 		clock = time.Now
 	}
-	h := handlers{store: s, clock: clock, reset: reset, bookmarks: bookmark.New(dataStore, clock), addresses: address.New(addressStore, clock), passwords: passwords, secondFactor: twoFactor, limiter: &accountLimiter{buckets: make(map[string]rateBucket), now: clock}, auth: sessions{
+	h := handlers{store: s, clock: clock, reset: reset, bookmarks: bookmark.New(dataStore, clock), addresses: address.New(addressStore, clock), follows: follow.New(dataStore, clock), passwords: passwords, secondFactor: twoFactor, limiter: &accountLimiter{buckets: make(map[string]rateBucket), now: clock}, auth: sessions{
 		store: s, tokens: tokens, clock: clock, origins: policy,
 		secure: cfg.SecureCookies, partitioned: cfg.PartitionedCookies,
 	}}
@@ -228,13 +233,13 @@ func selectResources(requested []Resource) (map[Resource]bool, error) {
 	selected := make(map[Resource]bool, len(requested))
 	for _, resource := range requested {
 		switch resource {
-		case ResourceUser, ResourceDevice, ResourceDeviceAuthToken, ResourceAPIKey, ResourceBookmark, ResourceAddress:
+		case ResourceUser, ResourceDevice, ResourceDeviceAuthToken, ResourceAPIKey, ResourceBookmark, ResourceAddress, ResourceFollow:
 			selected[resource] = true
 		default:
 			return nil, fmt.Errorf("app: unknown resource %q", resource)
 		}
 	}
-	if !selected[ResourceUser] && (selected[ResourceDevice] || selected[ResourceAPIKey] || selected[ResourceBookmark] || selected[ResourceAddress]) ||
+	if !selected[ResourceUser] && (selected[ResourceDevice] || selected[ResourceAPIKey] || selected[ResourceBookmark] || selected[ResourceAddress] || selected[ResourceFollow]) ||
 		selected[ResourceDeviceAuthToken] && !selected[ResourceDevice] {
 		return nil, fmt.Errorf("app: selected resources require user and device dependencies")
 	}
@@ -250,6 +255,7 @@ type handlers struct {
 	secondFactor twofactor.Provider
 	bookmarks    *bookmark.Service
 	addresses    *address.Service
+	follows      *follow.Service
 	reset        resetEmail
 	apiKeys      *apikey.Service
 	deviceTokens *deviceauthtoken.Service
@@ -291,6 +297,13 @@ func (h handlers) mount(r chi.Router, resources map[Resource]bool) {
 		r.Patch("/addresses/{id}", h.auth.require(h.updateAddress))
 		r.Post("/addresses/{id}/default", h.auth.require(h.defaultAddress))
 		r.Delete("/addresses/{id}", h.auth.require(h.deleteAddress))
+	}
+	if resources[ResourceFollow] {
+		r.Post("/follow/{targetType}/{targetID}", h.auth.require(h.followTarget))
+		r.Delete("/follow/{targetType}/{targetID}", h.auth.require(h.unfollowTarget))
+		r.Get("/{targetType}/{targetID}/followers", h.listFollowers)
+		r.Get("/following", h.auth.require(h.listFollowing))
+		r.Get("/follow/check/{targetType}/{targetID}", h.auth.require(h.checkFollowing))
 	}
 	if resources[ResourceAPIKey] {
 		r.Get("/api-keys", h.auth.require(h.listKeys))

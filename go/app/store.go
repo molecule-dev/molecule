@@ -86,6 +86,16 @@ var addressSchema = []string{
 	`CREATE INDEX IF NOT EXISTS "idx_addresses_user_default_billing" ON "addresses" ("userId") WHERE "isDefaultBilling" = TRUE`,
 }
 
+var followSchema = []string{
+	`CREATE TABLE IF NOT EXISTS "follows" (
+		"id" UUID PRIMARY KEY NOT NULL, "followerId" UUID NOT NULL REFERENCES "users"("id") ON DELETE CASCADE,
+		"targetType" VARCHAR(255) NOT NULL, "targetId" VARCHAR(255) NOT NULL,
+		"createdAt" TIMESTAMPTZ NOT NULL, "updatedAt" TIMESTAMPTZ NOT NULL,
+		UNIQUE ("followerId", "targetType", "targetId")
+	)`,
+	`CREATE INDEX IF NOT EXISTS "idx_follows_target" ON "follows" ("targetType", "targetId")`,
+}
+
 func (s store) migrate(ctx context.Context, selected map[Resource]bool) error {
 	if !selected[ResourceUser] {
 		return s.db.Ping(ctx)
@@ -102,6 +112,9 @@ func (s store) migrate(ctx context.Context, selected map[Resource]bool) error {
 	}
 	if selected[ResourceAddress] {
 		schema = append(schema, addressSchema...)
+	}
+	if selected[ResourceFollow] {
+		schema = append(schema, followSchema...)
 	}
 	return s.atomic(ctx, func(tx database.Transaction) error {
 		for _, sql := range schema {

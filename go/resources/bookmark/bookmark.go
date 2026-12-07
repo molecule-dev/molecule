@@ -6,7 +6,6 @@ import (
 	"errors"
 	"slices"
 	"time"
-	"unicode/utf16"
 
 	"github.com/molecule-dev/molecule/go/core/database"
 	"github.com/molecule-dev/molecule/go/internal/resourcewire"
@@ -62,31 +61,15 @@ func (s *Service) Add(ctx context.Context, userID, kind, id string, folder *stri
 		return Bookmark{}, errors.New("bookmark: invalid reference or folder")
 	}
 	key := reference(userID, kind, id)
-	current, err := s.store.FindOne(ctx, table, key)
-	if err != nil {
-		return Bookmark{}, err
-	}
-	if current != nil {
-		return decode(current)
-	}
-
 	now := s.clock().UTC()
-	added, err := s.store.Create(ctx, table, database.Record{
+	item, err := resourcewire.ReadOrCreate(ctx, s.store, table, key, database.Record{
 		"id": uuid.New(), "userId": userID, "resourceType": kind, "resourceId": id, "folder": folder,
 		"createdAt": now, "updatedAt": now,
 	})
 	if err != nil {
-		var conflict *database.UniqueViolation
-		if !errors.As(err, &conflict) {
-			return Bookmark{}, err
-		}
-		current, err = s.store.FindOne(ctx, table, key)
-		if err != nil {
-			return Bookmark{}, err
-		}
-		return decode(current)
+		return Bookmark{}, err
 	}
-	return decode(added.Data)
+	return decode(item)
 }
 
 // Remove deletes the viewer's bookmark when present.
@@ -150,7 +133,7 @@ func (s *Service) Folders(ctx context.Context, userID string) ([]string, error) 
 }
 
 // ValidSegment checks a bookmark string using the TypeScript UTF-16 limit.
-func ValidSegment(value string) bool { return value != "" && len(utf16.Encode([]rune(value))) <= 255 }
+func ValidSegment(value string) bool { return resourcewire.ReferenceSegment(value) }
 
 func equal(field, value string) database.Condition {
 	return database.Condition{Field: field, Operator: database.Equal, Value: value}
