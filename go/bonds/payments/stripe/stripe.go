@@ -77,8 +77,9 @@ type object struct {
 	} `json:"card"`
 	Items struct {
 		Data []struct {
-			CurrentPeriodStart int64 `json:"current_period_start"`
-			CurrentPeriodEnd   int64 `json:"current_period_end"`
+			ID                 string `json:"id"`
+			CurrentPeriodStart int64  `json:"current_period_start"`
+			CurrentPeriodEnd   int64  `json:"current_period_end"`
 			Price              struct {
 				ID      string
 				Product json.RawMessage
@@ -198,6 +199,72 @@ func (p *Provider) CancelSubscription(ctx context.Context, subscription string) 
 		return payments.Subscription{}, err
 	}
 	return normalize(result), nil
+}
+
+func (p *Provider) ScheduleCancellation(ctx context.Context, subscription, customer string) (payments.Subscription, error) {
+	state, err := p.ownedSubscription(ctx, subscription, customer)
+	if err != nil {
+		return payments.Subscription{}, err
+	}
+	if state.Status == "canceled" || state.Status == "incomplete_expired" {
+		return payments.Subscription{}, payments.ErrSubscriptionEnded
+	}
+	if state.CancelAtPeriodEnd {
+		return normalize(state), nil
+	}
+	value, err := p.send(ctx, http.MethodPost, "/v1/subscriptions/"+subscription, "", url.Values{"cancel_at_period_end": {"true"}})
+	if err != nil {
+		return payments.Subscription{}, err
+	}
+	if value.ID != subscription || value.Customer != customer || !value.CancelAtPeriodEnd {
+		return payments.Subscription{}, payments.ErrInvalidProof
+	}
+	return normalize(value), nil
+}
+
+func (p *Provider) ChangeSubscription(ctx context.Context, change payments.SubscriptionChange) (payments.Subscription, error) {
+	if !id(change.PriceID, "price_") || change.Quantity < 1 || change.Quantity > 100 {
+		return payments.Subscription{}, payments.ErrInvalidProof
+	}
+	state, err := p.ownedSubscription(ctx, change.SubscriptionID, change.CustomerID)
+	if err != nil {
+		return payments.Subscription{}, err
+	}
+	switch state.Status {
+	case "canceled", "incomplete_expired":
+		return payments.Subscription{}, payments.ErrSubscriptionEnded
+	case "active", "trialing":
+	default:
+		return payments.Subscription{}, payments.ErrInvalidProof
+	}
+	if len(state.Items.Data) != 1 || !id(state.Items.Data[0].ID, "si_") {
+		return payments.Subscription{}, payments.ErrInvalidProof
+	}
+	form := url.Values{"proration_behavior": {"always_invoice"}, "payment_behavior": {"error_if_incomplete"},
+		"items[0][id]": {state.Items.Data[0].ID}, "items[0][price]": {change.PriceID}, "items[0][quantity]": {strconv.Itoa(change.Quantity)}}
+	value, err := p.send(ctx, http.MethodPost, "/v1/subscriptions/"+change.SubscriptionID, change.IdempotencyKey, form)
+	if err != nil {
+		return payments.Subscription{}, err
+	}
+	if value.ID != change.SubscriptionID || value.Customer != change.CustomerID || len(value.Items.Data) != 1 || value.Items.Data[0].Price.ID != change.PriceID ||
+		!payments.IsActiveStatus(payments.SubscriptionStatus(value.Status)) {
+		return payments.Subscription{}, payments.ErrInvalidProof
+	}
+	return normalize(value), nil
+}
+
+func (p *Provider) ownedSubscription(ctx context.Context, subscription, customer string) (object, error) {
+	if !id(subscription, "sub_") || !id(customer, "cus_") {
+		return object{}, payments.ErrInvalidProof
+	}
+	state, err := p.send(ctx, http.MethodGet, "/v1/subscriptions/"+subscription, "", nil)
+	if err != nil {
+		return object{}, err
+	}
+	if state.ID != subscription || state.Customer != customer {
+		return object{}, payments.ErrInvalidProof
+	}
+	return state, nil
 }
 
 // CreateSetup creates a card SetupIntent. It provisions a customer only when absent.

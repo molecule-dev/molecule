@@ -737,6 +737,37 @@
       }
     ]
   },
+  "@molecule/api-billing-routes": {
+    "status": "partial",
+    "implementation": [
+      "go/middleware/billingroutes/tiers.go",
+      "go/middleware/billingroutes/routes.go",
+      "go/app/billing_routes.go",
+      "go/bonds/payments/stripe/stripe.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/middleware/billingroutes/routes_test.go",
+        "case": "TestTiersAndPublicCatalogue"
+      },
+      {
+        "mode": "contract",
+        "path": "go/middleware/billingroutes/routes_test.go",
+        "case": "TestBillingRouteProviderAndStatus"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/app/billing_routes_test.go",
+        "case": "TestSQLiteFrontendBillingHTTP"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/app/billing_routes_test.go",
+        "case": "TestPostgreSQLFrontendBillingHTTP"
+      }
+    ]
+  },
   "@molecule/api-bond": {
     "status": "partial",
     "implementation": [

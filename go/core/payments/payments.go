@@ -13,10 +13,11 @@ import (
 const Category = "payments"
 
 var (
-	ErrProviderConfig   = errors.New("payments: provider configuration is incomplete")
-	ErrInvalidSignature = errors.New("payments: webhook signature is invalid")
-	ErrMethodMissing    = errors.New("payments: saved payment method does not exist")
-	ErrInvalidProof     = errors.New("payments: payment could not be verified")
+	ErrProviderConfig    = errors.New("payments: provider configuration is incomplete")
+	ErrInvalidSignature  = errors.New("payments: webhook signature is invalid")
+	ErrMethodMissing     = errors.New("payments: saved payment method does not exist")
+	ErrInvalidProof      = errors.New("payments: payment could not be verified")
+	ErrSubscriptionEnded = errors.New("payments: subscription has ended")
 )
 
 // SubscriptionStatus is a normalized billing state.
@@ -164,6 +165,19 @@ type PortalProvider interface {
 
 type CancellationProvider interface {
 	CancelSubscription(context.Context, string) (Subscription, error)
+}
+
+type PeriodCancellationProvider interface {
+	ScheduleCancellation(ctx context.Context, subscriptionID, customerID string) (Subscription, error)
+}
+
+type SubscriptionChange struct {
+	SubscriptionID, CustomerID, PriceID, IdempotencyKey string
+	Quantity                                            int
+}
+
+type SubscriptionChangeProvider interface {
+	ChangeSubscription(context.Context, SubscriptionChange) (Subscription, error)
 }
 
 type Notification struct {

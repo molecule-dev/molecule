@@ -124,6 +124,9 @@ func (r Redirects) Checkout(provider, placeholder string) (CheckoutRedirects, er
 		SuccessURL: r.origin + path + "?" + values, CancelURL: r.origin + r.cancel}, nil
 }
 
+// Origin is the configured application origin.
+func (r Redirects) Origin() string { return r.origin }
+
 // BillingPortal allows an optional same-origin path supplied by the app client.
 func (r Redirects) BillingPortal(returnPath string) (string, error) {
 	if r.origin == "" {

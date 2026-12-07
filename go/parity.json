@@ -1885,9 +1885,35 @@
         "@molecule/api-payments",
         "@molecule/api-secrets"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/middleware/billingroutes/routes_test.go",
+          "case": "TestTiersAndPublicCatalogue"
+        },
+        {
+          "mode": "contract",
+          "path": "go/middleware/billingroutes/routes_test.go",
+          "case": "TestBillingRouteProviderAndStatus"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/app/billing_routes_test.go",
+          "case": "TestSQLiteFrontendBillingHTTP"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/app/billing_routes_test.go",
+          "case": "TestPostgreSQLFrontendBillingHTTP"
+        }
+      ],
+      "implementation": [
+        "go/middleware/billingroutes/tiers.go",
+        "go/middleware/billingroutes/routes.go",
+        "go/app/billing_routes.go",
+        "go/bonds/payments/stripe/stripe.go"
+      ]
     },
     "@molecule/api-bond": {
       "group": "infrastructure",

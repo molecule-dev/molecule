@@ -40,6 +40,7 @@ import (
 	"github.com/molecule-dev/molecule/go/internal/resourcewire"
 	"github.com/molecule-dev/molecule/go/locales"
 	requestanalytics "github.com/molecule-dev/molecule/go/middleware/analytics"
+	"github.com/molecule-dev/molecule/go/middleware/billingroutes"
 	"github.com/molecule-dev/molecule/go/middleware/httpmiddleware"
 	"github.com/molecule-dev/molecule/go/resources/activityfeed"
 	"github.com/molecule-dev/molecule/go/resources/address"
@@ -163,6 +164,9 @@ type Config struct {
 	// BillingProviders verifies hosted subscriptions or native store receipts.
 	BillingProviders map[string]payments.Verifier
 	BillingRedirects payments.RedirectConfig
+	// BillingTiers enables the frontend pricing and customer billing routes.
+	BillingTiers         *billingroutes.Tiers
+	BillingRouteProvider string
 	// EntitlementCache configures the app-scoped effective plan cache.
 	EntitlementCache entitlements.CacheConfig
 	// RateLimiter optionally shares account-route rate limits across app instances.
@@ -203,6 +207,9 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 	resources, err := selectResources(cfg.Resources)
 	if err != nil {
 		return nil, err
+	}
+	if cfg.BillingTiers != nil && !resources[ResourcePayment] {
+		return nil, fmt.Errorf("app: billing tiers require the payment resource")
 	}
 	registry := new(bond.Registry)
 	origin, err := configuredOrigin(cfg.OAuthOrigin)
@@ -632,8 +639,20 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 	})
 	router.Get("/health/live", h.live)
 	router.Get("/health/ready", h.ready)
+	var billingHTTP http.Handler
+	if cfg.BillingTiers != nil {
+		billingHTTP, err = h.newBillingRoutes(cfg)
+		if err != nil {
+			return nil, err
+		}
+	}
 	router.Group(func(r chi.Router) { h.mount(r, resources) })
-	router.Route("/api", func(r chi.Router) { h.mount(r, resources) })
+	router.Route("/api", func(r chi.Router) {
+		h.mount(r, resources)
+		if billingHTTP != nil {
+			r.Mount("/billing", http.StripPrefix("/api/billing", billingHTTP))
+		}
+	})
 	return &Application{handler: router, pool: cfg.Database, bonds: registry, metrics: metrics}, nil
 }
 
