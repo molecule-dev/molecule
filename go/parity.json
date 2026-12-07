@@ -882,6 +882,12 @@
           "mode": "contract",
           "path": "go/bonds/aiimage/minimax/minimax_test.go",
           "case": "TestMiniMaxImageReferencesAndPartialOutcomes"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/aiimage/minimax/minimax_test.go",
+          "case": "TestMiniMaxImagesLive",
+          "receipt": "go/evidence/vendor-live-minimax-images-e02536f5fa.json"
         }
       ],
       "implementation": [
@@ -903,6 +909,12 @@
           "mode": "stub-server",
           "path": "go/bonds/aiimage/minimax/minimax_test.go",
           "case": "TestMiniMaxImageReferencesAndPartialOutcomes"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/aiimage/minimax/minimax_test.go",
+          "case": "TestMiniMaxImagesLive",
+          "receipt": "go/evidence/vendor-live-minimax-images-e02536f5fa.json"
         }
       ],
       "implementation": [
@@ -1014,9 +1026,22 @@
         "@molecule/api-ai-image-generation",
         "@molecule/api-secrets"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/aiimage/vllmomni/vllmomni_test.go",
+          "case": "TestVLLMOmniImageModelsAndOperations"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/aiimage/vllmomni/vllmomni_test.go",
+          "case": "TestVLLMOmniLateConfigurationAndSanitizedFailure"
+        }
+      ],
+      "implementation": [
+        "go/bonds/aiimage/vllmomni/vllmomni.go"
+      ]
     },
     "@molecule/api-ai-local": {
       "group": "bonds",

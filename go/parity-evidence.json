@@ -368,6 +368,12 @@
         "mode": "contract",
         "path": "go/bonds/aiimage/minimax/minimax_test.go",
         "case": "TestMiniMaxImageReferencesAndPartialOutcomes"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/aiimage/minimax/minimax_test.go",
+        "case": "TestMiniMaxImagesLive",
+        "receipt": "go/evidence/vendor-live-minimax-images-e02536f5fa.json"
       }
     ]
   },
@@ -382,6 +388,12 @@
         "mode": "stub-server",
         "path": "go/bonds/aiimage/minimax/minimax_test.go",
         "case": "TestMiniMaxImageReferencesAndPartialOutcomes"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/aiimage/minimax/minimax_test.go",
+        "case": "TestMiniMaxImagesLive",
+        "receipt": "go/evidence/vendor-live-minimax-images-e02536f5fa.json"
       }
     ]
   },
@@ -450,6 +462,24 @@
         "mode": "stub-server",
         "path": "go/bonds/aiimage/stability/stability_test.go",
         "case": "TestStabilityRejectsMalformedAndRefusedImages"
+      }
+    ]
+  },
+  "@molecule/api-ai-image-generation-vllm-omni": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/aiimage/vllmomni/vllmomni.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/aiimage/vllmomni/vllmomni_test.go",
+        "case": "TestVLLMOmniImageModelsAndOperations"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/aiimage/vllmomni/vllmomni_test.go",
+        "case": "TestVLLMOmniLateConfigurationAndSanitizedFailure"
       }
     ]
   },
