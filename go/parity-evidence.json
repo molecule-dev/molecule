@@ -3204,6 +3204,73 @@
       }
     ]
   },
+  "@molecule/api-sms": {
+    "status": "partial",
+    "implementation": [
+      "go/core/sms/sms.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/sms/twilio/twilio_test.go",
+        "case": "TestTwilioSMSProtocol"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/sms/vonage/vonage_test.go",
+        "case": "TestVonageSMSProtocol"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/sms/capture/capture_test.go",
+        "case": "TestSMSCaptureKeepsDeliveryOutcomeAndPayloadPrivate"
+      }
+    ]
+  },
+  "@molecule/api-sms-capture": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/sms/capture/capture.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/sms/capture/capture_test.go",
+        "case": "TestSMSCaptureKeepsDeliveryOutcomeAndPayloadPrivate"
+      }
+    ]
+  },
+  "@molecule/api-sms-twilio": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/sms/twilio/twilio.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/sms/twilio/twilio_test.go",
+        "case": "TestTwilioSMSProtocol"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/sms/twilio/twilio_test.go",
+        "case": "TestTwilioSMSCredentialsLive"
+      }
+    ]
+  },
+  "@molecule/api-sms-vonage": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/sms/vonage/vonage.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/sms/vonage/vonage_test.go",
+        "case": "TestVonageSMSProtocol"
+      }
+    ]
+  },
   "@molecule/api-smtp": {
     "status": "partial",
     "implementation": [

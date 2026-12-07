@@ -8052,9 +8052,27 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/sms/twilio/twilio_test.go",
+          "case": "TestTwilioSMSProtocol"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/sms/vonage/vonage_test.go",
+          "case": "TestVonageSMSProtocol"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/sms/capture/capture_test.go",
+          "case": "TestSMSCaptureKeepsDeliveryOutcomeAndPayloadPrivate"
+        }
+      ],
+      "implementation": [
+        "go/core/sms/sms.go"
+      ]
     },
     "@molecule/api-sms-capture": {
       "group": "bonds",
@@ -8064,9 +8082,17 @@
         "@molecule/api-activity",
         "@molecule/api-sms"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/sms/capture/capture_test.go",
+          "case": "TestSMSCaptureKeepsDeliveryOutcomeAndPayloadPrivate"
+        }
+      ],
+      "implementation": [
+        "go/bonds/sms/capture/capture.go"
+      ]
     },
     "@molecule/api-sms-twilio": {
       "group": "bonds",
@@ -8077,9 +8103,22 @@
         "@molecule/api-secrets",
         "@molecule/api-sms"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/sms/twilio/twilio_test.go",
+          "case": "TestTwilioSMSProtocol"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/sms/twilio/twilio_test.go",
+          "case": "TestTwilioSMSCredentialsLive"
+        }
+      ],
+      "implementation": [
+        "go/bonds/sms/twilio/twilio.go"
+      ]
     },
     "@molecule/api-sms-vonage": {
       "group": "bonds",
@@ -8089,9 +8128,17 @@
         "@molecule/api-secrets",
         "@molecule/api-sms"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/sms/vonage/vonage_test.go",
+          "case": "TestVonageSMSProtocol"
+        }
+      ],
+      "implementation": [
+        "go/bonds/sms/vonage/vonage.go"
+      ]
     },
     "@molecule/api-smtp": {
       "group": "utilities",
