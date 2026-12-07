@@ -19,6 +19,18 @@ from molecule_api.server import SESSION_RESOURCES, USER, create_app
 from molecule_api.session import AuthOptions
 
 
+def session_tokens_from_environment() -> JwtSessionTokens:
+    private_key = os.environ.get("JWT_PRIVATE_KEY")
+    public_key = os.environ.get("JWT_PUBLIC_KEY")
+    if not private_key or not public_key:
+        raise RuntimeError(
+            "JWT_PRIVATE_KEY and JWT_PUBLIC_KEY are required for session routes"
+        )
+    return JwtSessionTokens(
+        private_key, public_key, os.environ.get("JWT_ALGORITHM", "RS256")
+    )
+
+
 def from_environment(
     database: Database,
     resources: Iterable[str],
@@ -40,6 +52,7 @@ def from_environment(
         for name, provider in named.items():
             registry.bond(role, name, provider)
             instances.append(provider)
+    instances = list({id(provider): provider for provider in instances}.values())
     capture = registry.get("activity-capture")
     if capture is not None:
         if not isinstance(capture, ActivityCapture):
@@ -59,16 +72,9 @@ def from_environment(
             provider.set_default_activity(activity)
         if isinstance(provider, LoggerAware):
             provider.set_default_logger(logs)
-    if set(selected) & SESSION_RESOURCES:
-        private_key = os.environ.get("JWT_PRIVATE_KEY")
-        public_key = os.environ.get("JWT_PUBLIC_KEY")
-        if not private_key or not public_key:
-            raise RuntimeError(
-                "JWT_PRIVATE_KEY and JWT_PUBLIC_KEY are required for session routes"
-            )
-        algorithm = os.environ.get("JWT_ALGORITHM", "RS256")
-        registry.bond("jwt", JwtSessionTokens(private_key, public_key, algorithm))
-    if USER in selected:
+    if set(selected) & SESSION_RESOURCES and not registry.is_bonded("jwt"):
+        registry.bond("jwt", session_tokens_from_environment())
+    if USER in selected and not registry.is_bonded("password"):
         registry.bond("password", BcryptPassword())
     configured = ",".join(
         os.environ.get(key, "") for key in ("APP_ORIGIN", "SITE_ORIGIN")

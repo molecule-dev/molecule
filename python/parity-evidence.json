@@ -119,6 +119,11 @@
     "implementation": ["python/src/molecule_api/bonds/minimax_video.py", "python/src/molecule_api/bonds/video_http.py"],
     "checks": [{"path": "python/tests/test_hosted_video.py", "case": "local MiniMax H3 V2 submission, first-frame data URL, resolution and ratio selection, prompt expansion, validated tier limits, timestamp normalization, completion and cancellation", "mode": "stub-server"}]
   },
+  "@molecule/api-bonds-default-express": {
+    "status": "partial",
+    "implementation": ["python/src/molecule_api/default_bonds.py", "python/src/molecule_api/project.py", "python/src/molecule_api/billing_routes.py"],
+    "checks": [{"path": "python/tests/test_default_bonds.py", "case": "ASGI provider selections and development fallbacks, named and default completion models, session route composition, mount ordering, scoped ownership and auth analytics, and ordered live SQLite and PostgreSQL migrations", "mode": "local-live"}]
+  },
   "@molecule/api-resource": {
     "status": "verified",
     "implementation": ["python/src/molecule_api/resource.py", "python/src/molecule_api/resource_schema.py", "python/src/molecule_api/resources/route_rate_limit.py"],
