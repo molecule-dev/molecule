@@ -1295,7 +1295,23 @@
         "@molecule/api-payments",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_billing_routes.py",
+          "case": "public price table, authenticated checkout, capture verification through registered payment plans, stored and expired user status, plan changes, cancellation, and same-origin portal redirects on SQLite and PostgreSQL",
+          "mode": "local-live"
+        },
+        {
+          "path": "python/tests/test_billing_routes.py",
+          "case": "ordered tier access, status and price formatting overrides, receipt-only pricing, preferred provider resolution, and credential-safe missing configuration",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/billing_routes.py",
+        "python/src/molecule_api/server.py"
+      ]
     },
     "@molecule/api-bond": {
       "group": "infrastructure",

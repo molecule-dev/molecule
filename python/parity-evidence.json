@@ -2974,6 +2974,14 @@
     "implementation": ["python/src/molecule_api/analytics_middleware.py", "python/src/molecule_api/server.py"],
     "checks": [{"path": "python/tests/test_analytics_middleware.py", "case": "ASGI streaming completion, exclusions, status and duration reporting, lazy provider selection, redacted route templates, and best-effort delivery", "mode": "contract"}]
   },
+  "@molecule/api-billing-routes": {
+    "status": "partial",
+    "implementation": ["python/src/molecule_api/billing_routes.py", "python/src/molecule_api/server.py"],
+    "checks": [
+      {"path": "python/tests/test_billing_routes.py", "case": "public price table, authenticated checkout, capture verification through registered payment plans, stored and expired user status, plan changes, cancellation, and same-origin portal redirects on SQLite and PostgreSQL", "mode": "local-live"},
+      {"path": "python/tests/test_billing_routes.py", "case": "ordered tier access, status and price formatting overrides, receipt-only pricing, preferred provider resolution, and credential-safe missing configuration", "mode": "contract"}
+    ]
+  },
   "@molecule/api-stack-fingerprint": {
     "status": "verified",
     "implementation": ["python/src/molecule_api/stack_fingerprint.py"],

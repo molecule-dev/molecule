@@ -14,6 +14,7 @@ from molecule_api.analytics_middleware import (
     AnalyticsMiddlewareOptions,
     RequestAnalyticsMiddleware,
 )
+from molecule_api.billing_routes import BillingRoutesOptions, create_billing_routes
 from molecule_api.body_parser import BodyParserProvider
 from molecule_api.bond import BondRegistry
 from molecule_api.bonds.asgi_lifecycle import LifecycleMiddleware
@@ -366,6 +367,14 @@ def create_app(
             logger.warning("Database readiness check failed (%s)", type(error).__name__)
             return json_response({"status": "unavailable"}, 503)
         return json_response({"status": "ok"})
+
+    billing_routes = bonds.get("billing-routes")
+    if billing_routes is not None:
+        if not isinstance(billing_routes, BillingRoutesOptions):
+            raise TypeError("The billing-routes bond must contain BillingRoutesOptions")
+        app.include_router(
+            create_billing_routes(billing_routes, bonds, store), prefix="/api/billing"
+        )
 
     if selected & SESSION_RESOURCES:
         sessions = Sessions(store, bonds.require("jwt", as_type=TokenProvider), auth)
