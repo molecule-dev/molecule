@@ -5,7 +5,6 @@ from uuid import uuid4
 
 from fastapi.responses import StreamingResponse
 from fastapi.testclient import TestClient
-
 from molecule_api.bond import BondRegistry
 from molecule_api.bonds.sqlite import SQLitePool
 from molecule_api.request_logging import RequestLogOptions
@@ -72,3 +71,27 @@ def test_request_logs_status_fields_and_route_template(caplog):
     assert "source" not in fields[-1]
     if private in repr(fields) or private in caplog.text:
         raise AssertionError("A private request value appeared in logging")
+
+
+def test_completed_records_use_the_current_application_logger():
+    calls = []
+
+    class Sink:
+        def info(self, message, data):
+            calls.append(("info", message, data))
+
+        def warn(self, message, data):
+            calls.append(("warn", message, data))
+
+    bonds = BondRegistry()
+    bonds.bond("database", SQLitePool(":memory:"))
+    bonds.bond("request-logging", RequestLogOptions())
+    app = create_app(bonds)
+    with TestClient(app) as client:
+        bonds.bond("logger", Sink())
+        assert client.get("/health/live").status_code == 200
+        assert client.get("/absent").status_code == 404
+    assert [(level, message, data["status"]) for level, message, data in calls] == [
+        ("info", "http.request", 200),
+        ("warn", "http.request", 404),
+    ]

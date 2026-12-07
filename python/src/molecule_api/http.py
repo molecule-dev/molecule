@@ -1,6 +1,9 @@
 """Molecule HTTP error envelopes and common JSON normalization."""
 
+import json
 import re
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import datetime
 from typing import TypedDict
 
@@ -8,6 +11,8 @@ from fastapi import Request
 from fastapi.encoders import jsonable_encoder
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ValidationError
+
+_UNDEFINED = object()
 
 
 class ApiError(Exception):
@@ -35,6 +40,23 @@ class ApiError(Exception):
         )
 
 
+class ResourceOperationFailure(RuntimeError):
+    def __init__(self, key: str, message: str) -> None:
+        super().__init__(message)
+        self.key = key
+
+
+@contextmanager
+def resource_operation(key: str, message: str) -> Iterator[None]:
+    """Keep operation-specific public errors on the sanitized exception path."""
+    try:
+        yield
+    except ApiError:
+        raise
+    except Exception as error:
+        raise ResourceOperationFailure(key, message) from error
+
+
 def json_response(data: object, status: int = 200) -> JSONResponse:
     """Use the same UTC timestamp representation on every database provider."""
     return JSONResponse(
@@ -50,14 +72,110 @@ def json_response(data: object, status: int = 200) -> JSONResponse:
     )
 
 
+def _input_type(value: object) -> str:
+    if value is _UNDEFINED:
+        return "undefined"
+    if value is None:
+        return "null"
+    if isinstance(value, bool):
+        return "boolean"
+    if isinstance(value, (int, float)):
+        return "number"
+    if isinstance(value, str):
+        return "string"
+    if isinstance(value, list):
+        return "array"
+    return "object"
+
+
+def _resource_validation_messages(model: type[BaseModel], payload: object) -> list[str]:
+    """Describe simple public schema failures without echoing the request values."""
+    if not isinstance(payload, dict):
+        return [f": Invalid input: expected object, received {_input_type(payload)}"]
+    schema = model.model_json_schema()
+    required = set(schema.get("required", []))
+    result = []
+    for field, property_schema in schema.get("properties", {}).items():
+        if field not in payload and field not in required:
+            continue
+        value = payload.get(field, _UNDEFINED)
+        variants = property_schema.get("anyOf", ())
+        if variants:
+            property_schema = next(
+                (branch for branch in variants if branch.get("type") != "null"),
+                property_schema,
+            )
+        expected = property_schema.get("type")
+        if choices := property_schema.get("enum"):
+            if value not in choices:
+                values = "|".join(
+                    json.dumps(choice, ensure_ascii=False) for choice in choices
+                )
+                result.append(f"{field}: Invalid option: expected one of {values}")
+            continue
+        observed = _input_type(value)
+        if expected in {"string", "boolean"} and expected != observed:
+            result.append(
+                f"{field}: Invalid input: expected {expected}, received {observed}"
+            )
+            continue
+        if expected == "string" and isinstance(value, str):
+            length = len(value.encode("utf-16-le", errors="surrogatepass")) // 2
+            low, high = (
+                property_schema.get("minLength", 0),
+                property_schema.get("maxLength"),
+            )
+            if length < low:
+                limit = f"exactly {low}" if low == high else f">={low}"
+                result.append(
+                    f"{field}: Too small: expected string to have {limit} characters"
+                )
+            if high is not None and length > high:
+                limit = f"exactly {high}" if low == high else f"<={high}"
+                result.append(
+                    f"{field}: Too big: expected string to have {limit} characters"
+                )
+            if pattern := property_schema.get("pattern"):
+                matches = (
+                    re.fullmatch
+                    if pattern.startswith("^") and pattern.endswith("$")
+                    else re.search
+                )
+                if not matches(pattern, value):
+                    result.append(
+                        f"{field}: Invalid string: must match pattern /{pattern}/"
+                    )
+    return result
+
+
 async def parse_resource_input[T: BaseModel](
-    request: Request, model: type[T], *, validation_key: str, message: str
+    request: Request,
+    model: type[T],
+    *,
+    validation_key: str,
+    message: str,
+    report_fields: bool = False,
 ) -> T:
     """Validate input after authentication and return its resource error envelope."""
+    body = await request.body()
     try:
-        return model.model_validate_json(await request.body())
+        return model.model_validate_json(body)
     except ValidationError as error:
-        raise ApiError(400, validation_key, message) from error
+        if report_fields:
+            try:
+                details = _resource_validation_messages(model, json.loads(body))
+            except (ValueError, RecursionError):
+                details = []
+            if not details:
+                issues = error.errors(
+                    include_input=False, include_context=False, include_url=False
+                )
+                details = [
+                    f"{'.'.join(map(str, issue['loc']))}: {issue['msg']}"
+                    for issue in issues
+                ]
+            message = ", ".join(details)
+        raise ApiError(400, validation_key, message) from None
 
 
 class ResourcePage(TypedDict):

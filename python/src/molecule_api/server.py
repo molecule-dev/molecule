@@ -17,7 +17,7 @@ from molecule_api.ai_translation import TranslationBondsAware
 from molecule_api.analytics import Analytics
 from molecule_api.analytics_middleware import (
     AnalyticsMiddlewareOptions,
-    RequestAnalyticsMiddleware,
+    create_analytics_middleware,
 )
 from molecule_api.billing_routes import BillingRoutesOptions, create_billing_routes
 from molecule_api.body_parser import BodyParser
@@ -35,7 +35,7 @@ from molecule_api.emails_inbound import InboundEmailBondsAware
 from molecule_api.encryption import Encryption
 from molecule_api.entitlements import EntitlementError
 from molecule_api.error_tracking import ErrorRequest, ErrorTracking
-from molecule_api.http import ApiError, json_response
+from molecule_api.http import ApiError, ResourceOperationFailure, json_response
 from molecule_api.i18n import I18nProvider
 from molecule_api.import_export import ImportExportStoreAware
 from molecule_api.leaderboard import Leaderboard
@@ -50,7 +50,10 @@ from molecule_api.project_archive import ArchiveBondsAware
 from molecule_api.rate_limit import RateLimitProvider
 from molecule_api.realtime import ASGIRealtimeProvider, Realtime
 from molecule_api.realtime_rooms import RealtimeRooms
-from molecule_api.request_logging import RequestLoggingMiddleware, RequestLogOptions
+from molecule_api.request_logging import (
+    RequestLogOptions,
+    create_request_logging_middleware,
+)
 from molecule_api.resources.access import OwnershipResolvers, ResourceAccessPolicies
 from molecule_api.resources.activity_feed import ActivityFeed, ActivityFeedRoutes
 from molecule_api.resources.addresses import Addresses, AddressRoutes
@@ -504,6 +507,9 @@ def create_app(
         try:
             response = await call_next(request)
         except Exception as error:  # noqa: BLE001 - sanitize every unhandled resource exception
+            failure = error if isinstance(error, ResourceOperationFailure) else None
+            if failure is not None and failure.__cause__ is not None:
+                error = failure.__cause__
             route = getattr(request.scope.get("route"), "path", None)
             context: ErrorRequest = {"method": request.method}
             if isinstance(route, str):
@@ -524,9 +530,22 @@ def create_app(
                     )
             else:
                 logger.error("Unhandled API error (%s)", type(error).__name__)
-            response = ApiError(
-                500, "resource.error.internal", "Internal server error."
-            ).response()
+            key, message = (
+                (failure.key, str(failure))
+                if failure
+                else ("resource.error.internal", "Internal server error.")
+            )
+            if failure:
+                translator = bonds.get("i18n")
+                if isinstance(translator, I18nProvider):
+                    try:
+                        message = translator.translate(key, default=message)
+                    except Exception as translation_error:  # noqa: BLE001 - preserve the safe error envelope
+                        logger.debug(
+                            "Resource error translation failed (%s)",
+                            type(translation_error).__name__,
+                        )
+            response = ApiError(500, key, message).response()
         response.headers["X-Content-Type-Options"] = "nosniff"
         return response
 
@@ -538,7 +557,9 @@ def create_app(
     if cors.has_cors():
         app.add_middleware(cors.get_cors())
     elif auth.trusted_origins:
-        app.add_middleware(create_cors(CorsOptions(origins=auth.trusted_origins, methods=("*",))))
+        app.add_middleware(
+            create_cors(CorsOptions(origins=auth.trusted_origins, methods=("*",)))
+        )
     cookie_parsers = CookieParsers(bonds)
     if cookie_parsers.has_cookie_parser():
         cookie_parsers.get_cookie_parser()
@@ -547,16 +568,16 @@ def create_app(
     if request_logging is not None:
         if not isinstance(request_logging, RequestLogOptions):
             raise TypeError("The request-logging bond must contain RequestLogOptions")
-        app.add_middleware(RequestLoggingMiddleware, options=request_logging)
+        app.add_middleware(
+            create_request_logging_middleware(request_logging, bonds=bonds)
+        )
     request_analytics = bonds.get("analytics-middleware")
     if request_analytics is not None:
         if not isinstance(request_analytics, AnalyticsMiddlewareOptions):
             raise TypeError(
                 "The analytics-middleware bond must contain AnalyticsMiddlewareOptions"
             )
-        app.add_middleware(
-            RequestAnalyticsMiddleware, bonds=bonds, options=request_analytics
-        )
+        app.add_middleware(create_analytics_middleware(bonds, request_analytics))
     if lifecycle is not None:
         app.add_middleware(LifecycleMiddleware, provider=lifecycle)
 

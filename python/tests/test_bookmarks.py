@@ -5,7 +5,6 @@ import secrets
 from uuid import uuid4
 
 from fastapi.testclient import TestClient
-
 from molecule_api.bond import BondRegistry
 from molecule_api.bonds.credentials import BcryptPassword, JwtSessionTokens
 from molecule_api.resources.bookmarks import Bookmarks
@@ -62,8 +61,19 @@ def test_bookmark_http_contract_scopes_every_route_to_its_owner(resource_databas
             {"resourceType": "", "resourceId": "first"},
             {**article, "folder": None},
             {**article, "folder": "x" * 256},
+            {**article, "folder": "🔒" * 128},
         ):
             assert client.post(url, headers=viewer, json=invalid).status_code == 400
+
+        invalid_fields = client.post(
+            url, headers=viewer, json={"resourceType": "", "folder": None}
+        )
+        assert invalid_fields.json() == {
+            "error": "resourceType: Too small: expected string to have >=1 characters, "
+            "resourceId: Invalid input: expected string, received undefined, "
+            "folder: Invalid input: expected string, received null",
+            "errorKey": "bookmark.error.validationFailed",
+        }
 
         bookmark = client.post(
             url, headers=viewer, json={**article, "folder": "Research"}

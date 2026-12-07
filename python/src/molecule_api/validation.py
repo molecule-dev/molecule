@@ -43,6 +43,13 @@ def is_uuid(value: str) -> bool:
     return _UUID.fullmatch(value) is not None
 
 
+def validate_utf16_limit(value: str, *, maximum: int) -> str:
+    """Check a TypeScript string length limit without changing the text."""
+    if len(value.encode("utf-16-le", "surrogatepass")) // 2 > maximum:
+        raise ValueError(f"Too big: expected string to have <={maximum} characters")
+    return value
+
+
 def validate[T](
     schema: TypeAdapter[T], data: object, *, strict: bool | None = True
 ) -> T:

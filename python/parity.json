@@ -6364,7 +6364,7 @@
       "evidence": [
         {
           "path": "python/tests/test_analytics_middleware.py",
-          "case": "ASGI streaming completion, exclusions, status and duration reporting, lazy provider selection, redacted route templates, and best-effort delivery",
+          "case": "app-scoped factory and lazy provider, exact exclusions, response completion, asynchronous analytics delivery, and sanitized failure reporting",
           "mode": "contract"
         }
       ],
@@ -6522,7 +6522,7 @@
       "evidence": [
         {
           "path": "python/tests/test_request_logging.py",
-          "case": "FastAPI streaming completion, status-based severity, exact exclusions, field resolution, and route templates with private request data omitted",
+          "case": "ASGI factory, current application logger and status severity, streamed completion, exclusion, structured fields and secret-safe route templates",
           "mode": "contract"
         }
       ],
@@ -8607,17 +8607,23 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_addresses_and_tasks.py",
-          "case": "all six authenticated address routes, country normalization, owner isolation, and one default per kind under concurrent writes on SQLite and live PostgreSQL",
+          "case": "all six authenticated routes and scoped service operations on SQLite and PostgreSQL, ISO normalization, UTF-16 length constraints, and independent shipping and billing defaults under concurrent writes",
           "mode": "local-live"
+        },
+        {
+          "path": "python/tests/test_addresses_and_tasks.py",
+          "case": "stable public validation, authorization, not-found, and operation-specific failure envelopes with private diagnostics omitted",
+          "mode": "contract"
         }
       ],
       "implementation": [
         "python/src/molecule_api/resources/addresses.py",
-        "python/src/molecule_api/schemas/addresses.sql"
+        "python/src/molecule_api/schemas/addresses.sql",
+        "python/src/molecule_api/http.py"
       ]
     },
     "@molecule/api-resource-ai-conversation": {
@@ -8786,17 +8792,23 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_bookmarks.py",
-          "case": "all bookmark HTTP routes, private folders, pagination, and concurrent idempotent writes on SQLite and live PostgreSQL",
+          "case": "all five authenticated routes and scoped service operations on SQLite and PostgreSQL, private folders, UTF-16 limits, pagination and concurrent first-write retention",
           "mode": "local-live"
+        },
+        {
+          "path": "python/tests/test_addresses_and_tasks.py",
+          "case": "operation-specific bookmark service failures with private diagnostics omitted",
+          "mode": "contract"
         }
       ],
       "implementation": [
         "python/src/molecule_api/resources/bookmarks.py",
-        "python/src/molecule_api/schemas/bookmarks.sql"
+        "python/src/molecule_api/schemas/bookmarks.sql",
+        "python/src/molecule_api/http.py"
       ]
     },
     "@molecule/api-resource-cart": {

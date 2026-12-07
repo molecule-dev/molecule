@@ -6,11 +6,11 @@ from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
 from fastapi.testclient import TestClient
-
 from molecule_api.bond import BondRegistry
 from molecule_api.bonds.credentials import BcryptPassword, JwtSessionTokens
 from molecule_api.resources.addresses import Addresses
-from molecule_api.server import ADDRESS, TASK, USER, create_app
+from molecule_api.resources.bookmarks import Bookmarks
+from molecule_api.server import ADDRESS, BOOKMARK, TASK, USER, create_app
 
 _ADDRESS = {
     "label": "Office",
@@ -41,6 +41,112 @@ def _owner_headers(client):
         headers.append({"Authorization": result.headers["authorization"]})
     client.cookies.clear()
     return headers
+
+
+def test_resource_operations_return_sanitized_public_error_keys(
+    resource_database, monkeypatch, caplog
+):
+    marker = uuid4().hex
+
+    async def broken(*args, **kwargs):
+        raise RuntimeError(marker)
+
+    with TestClient(
+        create_app(_bonds(resource_database), [USER, ADDRESS, BOOKMARK])
+    ) as client:
+        owner, _ = _owner_headers(client)
+        address = f"/api/addresses/{uuid4()}"
+        bookmark = {"resourceType": "article", "resourceId": "first"}
+        cases = [
+            (
+                Addresses,
+                "create",
+                "POST",
+                "/api/addresses",
+                _ADDRESS,
+                "address.error.createFailed",
+            ),
+            (
+                Addresses,
+                "list",
+                "GET",
+                "/api/addresses",
+                None,
+                "address.error.listFailed",
+            ),
+            (Addresses, "get", "GET", address, None, "address.error.readFailed"),
+            (
+                Addresses,
+                "update",
+                "PATCH",
+                address,
+                {"label": "New"},
+                "address.error.updateFailed",
+            ),
+            (
+                Addresses,
+                "set_default",
+                "POST",
+                f"{address}/default",
+                {"kind": "billing"},
+                "address.error.setDefaultFailed",
+            ),
+            (
+                Addresses,
+                "delete",
+                "DELETE",
+                address,
+                None,
+                "address.error.deleteFailed",
+            ),
+            (
+                Bookmarks,
+                "add",
+                "POST",
+                "/api/bookmarks",
+                bookmark,
+                "bookmark.error.createFailed",
+            ),
+            (
+                Bookmarks,
+                "get_bookmarks",
+                "GET",
+                "/api/bookmarks",
+                None,
+                "bookmark.error.listFailed",
+            ),
+            (
+                Bookmarks,
+                "get_folders",
+                "GET",
+                "/api/bookmarks/folders",
+                None,
+                "bookmark.error.foldersFailed",
+            ),
+            (
+                Bookmarks,
+                "is_bookmarked",
+                "GET",
+                "/api/bookmarks/check/article/first",
+                None,
+                "bookmark.error.checkFailed",
+            ),
+            (
+                Bookmarks,
+                "remove",
+                "DELETE",
+                "/api/bookmarks/article/first",
+                None,
+                "bookmark.error.deleteFailed",
+            ),
+        ]
+        for service, operation, method, path, body, key in cases:
+            with monkeypatch.context() as context:
+                context.setattr(service, operation, broken)
+                result = client.request(method, path, headers=owner, json=body)
+            assert result.status_code == 500 and result.json()["errorKey"] == key
+            assert marker not in result.text
+    assert marker not in caplog.text
 
 
 async def test_addresses_keep_one_default_per_kind_after_concurrent_writes(
@@ -83,18 +189,23 @@ def test_address_routes_isolate_owners_and_keep_defaults_independent(resource_da
         owner, other = _owner_headers(client)
         url = "/api/addresses"
         assert client.get(url).status_code == 401
-        assert (
-            client.post(
-                url, headers=owner, json={**_ADDRESS, "countryIso": "USA"}
-            ).json()["errorKey"]
-            == "address.error.validationFailed"
+        assert client.get(f"{url}/nonexistent").status_code == 401
+        rejected_country = client.post(
+            url, headers=owner, json={**_ADDRESS, "countryIso": "USA"}
         )
+        assert rejected_country.json() == {
+            "error": "countryIso: Too big: expected string to have exactly 2 characters, "
+            "countryIso: Invalid string: must match pattern /^[A-Za-z]{2}$/",
+            "errorKey": "address.error.validationFailed",
+        }
         assert (
             client.post(
                 url, headers=owner, json={**_ADDRESS, "label": None}
             ).status_code
             == 400
         )
+        result = client.post(url, headers=owner, json={**_ADDRESS, "label": "📦" * 51})
+        assert result.status_code == 400 and "label:" in result.json()["error"]
         first = client.post(
             url, headers=owner, json={**_ADDRESS, "isDefaultBilling": True}
         )

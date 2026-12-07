@@ -7,6 +7,8 @@ from dataclasses import dataclass, field
 
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
+from molecule_api.bond import BondRegistry
+
 logger = logging.getLogger(__name__)
 
 
@@ -23,10 +25,16 @@ class RequestLoggingMiddleware:
     """Log the route and status after the ASGI response has finished."""
 
     def __init__(
-        self, app: ASGIApp, *, options: RequestLogOptions | None = None
+        self,
+        app: ASGIApp,
+        *,
+        options: RequestLogOptions | None = None,
+        bonds: BondRegistry | None = None,
     ) -> None:
         self.app = app
         self.options = options or RequestLogOptions()
+        self.bonds = bonds
+        self.bonded_log = bonds.get_logger() if bonds is not None else None
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http" or scope["path"] in self.options.exclude_paths:
@@ -66,8 +74,7 @@ class RequestLoggingMiddleware:
         if self.options.resolve_fields is not None:
             try:
                 fields.update(self.options.resolve_fields(scope, status))
-            except Exception:
-                # The request record still reports the completed response.
+            except Exception:  # noqa: BLE001, S110 - a custom resolver cannot suppress the base record
                 pass
         level = (
             logging.ERROR
@@ -76,4 +83,25 @@ class RequestLoggingMiddleware:
             if status >= 400
             else logging.INFO
         )
+        if (
+            self.bonded_log is not None
+            and self.bonds is not None
+            and self.bonds.is_bonded("logger")
+        ):
+            methods = {
+                logging.ERROR: self.bonded_log.error,
+                logging.WARNING: self.bonded_log.warn,
+                logging.INFO: self.bonded_log.info,
+            }
+            try:
+                methods[level]("http.request", fields)
+                return
+            except Exception:  # noqa: BLE001, S110 - a failed sink falls back to the standard log
+                pass
         logger.log(level, "http.request", extra={"request_fields": fields})
+
+
+def create_request_logging_middleware(
+    options: RequestLogOptions | None = None, *, bonds: BondRegistry | None = None
+) -> Callable[[ASGIApp], ASGIApp]:
+    return lambda app: RequestLoggingMiddleware(app, options=options, bonds=bonds)

@@ -1,11 +1,12 @@
 """Private shipping and billing addresses with transactional default selection."""
 
 from datetime import UTC, datetime
+from functools import partial
 from typing import Annotated, Literal
-from uuid import UUID
 
 from fastapi import APIRouter, Request, Response
 from pydantic import (
+    AfterValidator,
     BaseModel,
     Field,
     StringConstraints,
@@ -14,30 +15,53 @@ from pydantic import (
 )
 
 from molecule_api.database import DataStore, Row
-from molecule_api.http import ApiError, json_response, parse_resource_input
+from molecule_api.http import (
+    ApiError,
+    json_response,
+    parse_resource_input,
+    resource_operation,
+)
 from molecule_api.session import Sessions
+from molecule_api.validation import validate_utf16_limit
 
 _TABLE = "addresses"
 _DEFAULTS = {"shipping": "isDefaultShipping", "billing": "isDefaultBilling"}
 AddressKind = Literal["shipping", "billing"]
-AddressLine = Annotated[str, StringConstraints(min_length=1, max_length=255)]
+AddressLine = Annotated[
+    str,
+    StringConstraints(min_length=1, max_length=255),
+    AfterValidator(partial(validate_utf16_limit, maximum=255)),
+]
+AddressLabel = Annotated[
+    str,
+    StringConstraints(min_length=1, max_length=100),
+    AfterValidator(partial(validate_utf16_limit, maximum=100)),
+]
+PostalCode = Annotated[
+    str,
+    StringConstraints(min_length=1, max_length=32),
+    AfterValidator(partial(validate_utf16_limit, maximum=32)),
+]
+PhoneNumber = Annotated[
+    str,
+    StringConstraints(min_length=1, max_length=64),
+    AfterValidator(partial(validate_utf16_limit, maximum=64)),
+]
 Country = Annotated[
     str, StringConstraints(min_length=2, max_length=2, pattern=r"^[A-Za-z]{2}$")
 ]
 
 
 class AddressPatch(BaseModel):
-    label: Annotated[str, StringConstraints(min_length=1, max_length=100)] | None = None
+    label: AddressLabel | None = None
     recipientName: AddressLine | None = None
     line1: AddressLine | None = None
     line2: AddressLine | None = None
     city: AddressLine | None = None
     region: AddressLine | None = None
-    postalCode: (
-        Annotated[str, StringConstraints(min_length=1, max_length=32)] | None
-    ) = None
+    postalCode: PostalCode | None = None
     countryIso: Country | None = None
-    phone: Annotated[str, StringConstraints(min_length=1, max_length=64)] | None = None
+    phone: PhoneNumber | None = None
     isDefaultShipping: Annotated[bool, Field(strict=True)] | None = None
     isDefaultBilling: Annotated[bool, Field(strict=True)] | None = None
 
@@ -53,7 +77,7 @@ class AddressCreate(AddressPatch):
     recipientName: AddressLine
     line1: AddressLine
     city: AddressLine
-    postalCode: Annotated[str, StringConstraints(min_length=1, max_length=32)]
+    postalCode: PostalCode
     countryIso: Country
 
 
@@ -175,6 +199,7 @@ class AddressRoutes:
             model,
             validation_key="address.error.validationFailed",
             message="Invalid address.",
+            report_fields=True,
         )
 
     @staticmethod
@@ -184,39 +209,58 @@ class AddressRoutes:
     async def create(self, request: Request) -> Response:
         user = await self._owner(request)
         body = await self._parse(request, AddressCreate)
-        return json_response(
-            await self.addresses.create(user, body.model_dump(exclude_unset=True)), 201
-        )
+        with resource_operation(
+            "address.error.createFailed", "Failed to create address"
+        ):
+            result = await self.addresses.create(
+                user, body.model_dump(exclude_unset=True)
+            )
+        return json_response(result, 201)
 
     async def list(self, request: Request) -> Response:
-        return json_response(
-            {"data": await self.addresses.list(await self._owner(request))}
-        )
+        user = await self._owner(request)
+        with resource_operation("address.error.listFailed", "Failed to list addresses"):
+            results = await self.addresses.list(user)
+        return json_response({"data": results})
 
-    async def read(self, request: Request, address_id: UUID) -> Response:
-        result = await self.addresses.get(await self._owner(request), str(address_id))
+    async def read(self, request: Request, address_id: str) -> Response:
+        user = await self._owner(request)
+        with resource_operation("address.error.readFailed", "Failed to read address"):
+            result = await self.addresses.get(user, address_id)
         if result is None:
             raise self._missing()
         return json_response(result)
 
-    async def update(self, request: Request, address_id: UUID) -> Response:
+    async def update(self, request: Request, address_id: str) -> Response:
         user = await self._owner(request)
         body = await self._parse(request, AddressPatch)
-        result = await self.addresses.update(
-            user, str(address_id), body.model_dump(exclude_unset=True)
-        )
+        with resource_operation(
+            "address.error.updateFailed", "Failed to update address"
+        ):
+            result = await self.addresses.update(
+                user, address_id, body.model_dump(exclude_unset=True)
+            )
         if result is None:
             raise self._missing()
         return json_response(result)
 
-    async def set_default(self, request: Request, address_id: UUID) -> Response:
+    async def set_default(self, request: Request, address_id: str) -> Response:
         user = await self._owner(request)
         body = await self._parse(request, DefaultAddressInput)
-        if not await self.addresses.set_default(user, str(address_id), body.kind):
+        with resource_operation(
+            "address.error.setDefaultFailed", "Failed to set default address"
+        ):
+            changed = await self.addresses.set_default(user, address_id, body.kind)
+        if not changed:
             raise self._missing()
         return Response(status_code=204)
 
-    async def delete(self, request: Request, address_id: UUID) -> Response:
-        if not await self.addresses.delete(await self._owner(request), str(address_id)):
+    async def delete(self, request: Request, address_id: str) -> Response:
+        user = await self._owner(request)
+        with resource_operation(
+            "address.error.deleteFailed", "Failed to delete address"
+        ):
+            deleted = await self.addresses.delete(user, address_id)
+        if not deleted:
             raise self._missing()
         return Response(status_code=204)

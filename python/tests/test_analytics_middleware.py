@@ -1,11 +1,12 @@
 """Verify request metrics through the selected analytics bond."""
 
+import asyncio
 import logging
 from uuid import uuid4
 
+import httpx
 from fastapi.responses import StreamingResponse
 from fastapi.testclient import TestClient
-
 from molecule_api.analytics import Analytics
 from molecule_api.analytics_middleware import AnalyticsMiddlewareOptions
 from molecule_api.bond import BondRegistry
@@ -100,3 +101,35 @@ def test_analytics_provider_failure_does_not_change_response_or_expose_error(cap
     assert "api.request analytics track failed (RuntimeError)" in caplog.text
     if private in caplog.text:
         raise AssertionError("A private analytics provider error appeared in logging")
+
+
+async def test_analytics_delivery_does_not_hold_the_completed_request():
+    started, release, delivered = asyncio.Event(), asyncio.Event(), asyncio.Event()
+
+    class SlowAnalytics(RecordingAnalytics):
+        async def track(self, event):
+            started.set()
+            await release.wait()
+            await super().track(event)
+            delivered.set()
+
+    bonds = BondRegistry()
+    bonds.bond("database", SQLitePool(":memory:"))
+    bonds.bond("analytics-middleware", AnalyticsMiddlewareOptions())
+    provider = SlowAnalytics()
+    Analytics(bonds).set_provider(provider)
+    app = create_app(bonds)
+    async with (
+        app.router.lifespan_context(app),
+        httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://test"
+        ) as client,
+    ):
+        try:
+            response = await asyncio.wait_for(client.get("/health/live"), 2)
+            await asyncio.wait_for(started.wait(), 2)
+            assert response.status_code == 200 and not delivered.is_set()
+        finally:
+            release.set()
+        await asyncio.wait_for(delivered.wait(), 2)
+    assert [item["properties"]["status"] for item in provider.events] == [200]
