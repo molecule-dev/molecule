@@ -48,7 +48,7 @@ func (h handlers) unfollowTarget(w http.ResponseWriter, r *http.Request, viewer 
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func followPagination(r *http.Request) (int, int) {
+func queryLimitOffset(r *http.Request) (int, int) {
 	params := r.URL.Query()
 	limit, _ := strconv.Atoi(params.Get("limit"))
 	offset, _ := strconv.Atoi(params.Get("offset"))
@@ -60,7 +60,7 @@ func (h handlers) listFollowers(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	limit, offset := followPagination(r)
+	limit, offset := queryLimitOffset(r)
 	page, err := h.follows.Followers(r.Context(), kind, id, limit, offset)
 	if err != nil {
 		followError(w, http.StatusInternalServerError, "listFailed", "Failed to list followers")
@@ -70,7 +70,7 @@ func (h handlers) listFollowers(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h handlers) listFollowing(w http.ResponseWriter, r *http.Request, viewer identity) {
-	limit, offset := followPagination(r)
+	limit, offset := queryLimitOffset(r)
 	page, err := h.follows.Following(r.Context(), viewer.UserID, limit, offset)
 	if err != nil {
 		followError(w, http.StatusInternalServerError, "followingFailed", "Failed to list following")

@@ -130,7 +130,7 @@ func (s *Service) Summary(ctx context.Context, parent resource.AccessRequest) (S
 			return ErrParent
 		}
 		rows, err := tx.FindMany(ctx, table, database.FindOptions{Select: []string{"userId", "type"}, Where: conditions(parent),
-			Order: []database.Order{{Field: "createdAt"}, {Field: "id"}}})
+			Order: []database.Order{{Field: "createdAt", Chronological: true}, {Field: "id"}}})
 		if err != nil {
 			return err
 		}
@@ -158,7 +158,7 @@ func (s *Service) ForUser(ctx context.Context, parent resource.AccessRequest) ([
 			return ErrParent
 		}
 		rows, err := tx.FindMany(ctx, table, database.FindOptions{Where: append(conditions(parent), equal("userId", parent.ViewerID)),
-			Order: []database.Order{{Field: "createdAt"}, {Field: "id"}}})
+			Order: []database.Order{{Field: "createdAt", Chronological: true}, {Field: "id"}}})
 		if err != nil {
 			return err
 		}

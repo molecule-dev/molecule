@@ -3349,6 +3349,26 @@
       }
     ]
   },
+  "@molecule/api-resource-thread": {
+    "status": "partial",
+    "implementation": [
+      "go/resources/thread/types.go",
+      "go/resources/thread/thread.go",
+      "go/app/threads.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/app/threads_test.go",
+        "case": "TestSQLiteThreadsHTTP"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/threads_test.go",
+        "case": "TestPostgreSQLThreadsHTTP"
+      }
+    ]
+  },
   "@molecule/api-resource-user": {
     "status": "partial",
     "implementation": [

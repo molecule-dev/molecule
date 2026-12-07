@@ -227,7 +227,7 @@ func (s *Service) page(ctx context.Context, tx database.DataStore, where []datab
 	}
 	limit, offset = min(100, max(1, limit)), max(0, offset)
 	rows, err := tx.FindMany(ctx, table, database.FindOptions{Where: where, Limit: &limit, Offset: offset,
-		Order: []database.Order{{Field: "createdAt", Descending: newest}, {Field: "id", Descending: newest}}})
+		Order: []database.Order{{Field: "createdAt", Descending: newest, Chronological: true}, {Field: "id", Descending: newest}}})
 	if err != nil {
 		return Page{}, err
 	}

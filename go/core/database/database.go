@@ -65,6 +65,21 @@ type Pool interface {
 	Close() error
 }
 
+// TimestampSQL is an optional SQL bond capability for chronologically comparing
+// timestamps stored as text. Callers must supply an already quoted SQL column.
+type TimestampSQL interface {
+	TimestampExpression(column string) string
+}
+
+// TimestampExpression preserves native timestamp comparisons when the SQL bond
+// does not require normalization.
+func TimestampExpression(bond any, column string) string {
+	if dialect, ok := bond.(TimestampSQL); ok {
+		return dialect.TimestampExpression(column)
+	}
+	return column
+}
+
 // Failure is the safe telemetry envelope. It contains neither statements nor
 // values, and classifies an error without its potentially sensitive message.
 type Failure struct {

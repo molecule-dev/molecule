@@ -59,6 +59,7 @@ import (
 	"github.com/molecule-dev/molecule/go/resources/subscriber"
 	"github.com/molecule-dev/molecule/go/resources/tag"
 	"github.com/molecule-dev/molecule/go/resources/task"
+	"github.com/molecule-dev/molecule/go/resources/thread"
 	"github.com/molecule-dev/molecule/go/resources/trash"
 	"github.com/molecule-dev/molecule/go/resources/versionhistory"
 )
@@ -90,6 +91,7 @@ const (
 	ResourceSubscriber              Resource = "@molecule/api-resource-subscriber"
 	ResourceTag                     Resource = "@molecule/api-resource-tag"
 	ResourceTask                    Resource = "@molecule/api-resource-task"
+	ResourceThread                  Resource = "@molecule/api-resource-thread"
 	ResourceTrash                   Resource = "@molecule/api-trash"
 	ResourceVersionHistory          Resource = "@molecule/api-resource-version-history"
 )
@@ -261,6 +263,9 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 	}
 	if resources[ResourceProduct] && !supportsTransactions {
 		return nil, fmt.Errorf("app: product routes require a transactional database data store")
+	}
+	if resources[ResourceThread] && !supportsTransactions {
+		return nil, fmt.Errorf("app: threads require a transactional database data store")
 	}
 	if resources[ResourceTask] && !supportsTransactions {
 		return nil, fmt.Errorf("app: task routes require a transactional database data store")
@@ -473,6 +478,9 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 	if resources[ResourceTask] {
 		h.tasks = task.New(transactionalStore, clock)
 	}
+	if resources[ResourceThread] {
+		h.threads = thread.New(transactionalStore, cfg.Database, clock)
+	}
 	if resources[ResourceSubscriber] {
 		h.subscribers = subscriber.New(transactionalStore, cfg.Permissions, clock)
 	}
@@ -582,7 +590,7 @@ func selectResources(requested []Resource) (map[Resource]bool, error) {
 		case ResourceUser, ResourceDevice, ResourceDeviceAuthToken, ResourceAPIKey, ResourceBookmark, ResourceAddress,
 			ResourceFollow, ResourceFeatureFlag, ResourceNotification, ResourceNotificationPreferences, ResourceTag,
 			ResourceVersionHistory, ResourceTrash, ResourceProject, ResourceTask, ResourceSubscriber, ResourceStatusPage,
-			ResourceProduct, ResourceCart, ResourceInventory, ResourceOrder, ResourcePayment, ResourcePaymentMethod, ResourceReaction, ResourceComment:
+			ResourceProduct, ResourceCart, ResourceInventory, ResourceOrder, ResourcePayment, ResourcePaymentMethod, ResourceReaction, ResourceComment, ResourceThread:
 			selected[resource] = true
 		default:
 			return nil, fmt.Errorf("app: unknown resource %q", resource)
@@ -593,7 +601,7 @@ func selectResources(requested []Resource) (map[Resource]bool, error) {
 		selected[ResourceNotification] || selected[ResourceNotificationPreferences] || selected[ResourceTag] ||
 		selected[ResourceVersionHistory] || selected[ResourceTrash] || selected[ResourceProject] || selected[ResourceTask] ||
 		selected[ResourceSubscriber] || selected[ResourceStatusPage] || selected[ResourceProduct] || selected[ResourceCart] ||
-		selected[ResourceInventory] || selected[ResourceOrder] || selected[ResourcePayment] || selected[ResourcePaymentMethod] || selected[ResourceReaction] || selected[ResourceComment]) ||
+		selected[ResourceInventory] || selected[ResourceOrder] || selected[ResourcePayment] || selected[ResourcePaymentMethod] || selected[ResourceReaction] || selected[ResourceComment] || selected[ResourceThread]) ||
 		selected[ResourceDeviceAuthToken] && !selected[ResourceDevice] {
 		return nil, fmt.Errorf("app: selected resources require user and device dependencies")
 	}
@@ -628,6 +636,7 @@ type handlers struct {
 	resourceEvents          *requestanalytics.Middleware
 	tags                    *tag.Service
 	tasks                   *task.Service
+	threads                 *thread.Service
 	versions                *versionhistory.Service
 	trash                   *trash.Service
 	reset                   resetEmail
@@ -721,6 +730,9 @@ func (h handlers) mount(r chi.Router, resources map[Resource]bool) {
 	}
 	if resources[ResourceTask] {
 		h.mountTasks(r)
+	}
+	if resources[ResourceThread] {
+		h.mountThreads(r)
 	}
 	if resources[ResourceSubscriber] {
 		h.mountSubscribers(r)

@@ -83,6 +83,10 @@ func dataSource(path string) (string, error) {
 // DataStore returns a database-agnostic CRUD adapter over this pool.
 func (p *Pool) DataStore() database.DataStore { return sqlstore.New(p, " LIMIT -1") }
 
+// TimestampExpression normalizes SQLite timestamps, whose textual fractional
+// fields may have unequal widths even when stored in RFC 3339 format.
+func (p *Pool) TimestampExpression(column string) string { return "julianday(" + column + ")" }
+
 // Ping verifies database availability.
 func (p *Pool) Ping(ctx context.Context) error {
 	if transaction.PoolInContext(ctx, p) {

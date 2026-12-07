@@ -37,6 +37,8 @@ type Condition struct {
 type Order struct {
 	Field      string
 	Descending bool
+	// Chronological orders timestamps by time even when the SQL bond stores text.
+	Chronological bool
 }
 
 // FindOptions configures a projection and a paginated, explicitly sorted query.

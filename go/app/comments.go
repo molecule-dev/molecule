@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
-	"strconv"
 
 	"github.com/go-chi/chi/v5"
 
@@ -80,7 +79,7 @@ func (h handlers) listComments(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
-	limit, offset := commentPage(r)
+	limit, offset := queryLimitOffset(r)
 	result, err := h.comments.List(r.Context(), parent, limit, offset)
 	commentRouteResponse(w, 200, result, err, "listFailed", "Failed to list comments")
 }
@@ -99,7 +98,7 @@ func (h handlers) countComments(w http.ResponseWriter, r *http.Request) {
 func (h handlers) listCommentReplies(w http.ResponseWriter, r *http.Request) {
 	viewer, _ := h.auth.authenticate(r)
 	w.Header().Set("Cache-Control", "no-store")
-	limit, offset := commentPage(r)
+	limit, offset := queryLimitOffset(r)
 	result, err := h.comments.Replies(r.Context(), viewer.UserID, chi.URLParam(r, "commentId"), limit, offset)
 	commentRouteResponse(w, 200, result, err, "repliesFailed", "Failed to list replies")
 }
@@ -125,13 +124,6 @@ func (h handlers) updateComment(w http.ResponseWriter, r *http.Request, viewer i
 func (h handlers) deleteComment(w http.ResponseWriter, r *http.Request, viewer identity) {
 	err := h.comments.Delete(r.Context(), viewer.UserID, chi.URLParam(r, "commentId"))
 	commentRouteResponse(w, 204, nil, err, "deleteFailed", "Failed to delete comment")
-}
-
-func commentPage(r *http.Request) (limit, offset int) {
-	query := r.URL.Query()
-	limit, _ = strconv.Atoi(query.Get("limit"))
-	offset, _ = strconv.Atoi(query.Get("offset"))
-	return limit, offset
 }
 
 func parseCommentInput(w http.ResponseWriter, r *http.Request, input any) bool {

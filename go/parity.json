@@ -7773,9 +7773,24 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/app/threads_test.go",
+          "case": "TestSQLiteThreadsHTTP"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/threads_test.go",
+          "case": "TestPostgreSQLThreadsHTTP"
+        }
+      ],
+      "implementation": [
+        "go/resources/thread/types.go",
+        "go/resources/thread/thread.go",
+        "go/app/threads.go"
+      ]
     },
     "@molecule/api-resource-user": {
       "group": "resources",
