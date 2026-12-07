@@ -28,7 +28,7 @@ pub struct Upload {
 }
 
 /// Metadata for a completed upload.
-#[derive(Debug, Serialize)]
+#[derive(Clone, Debug, Serialize)]
 pub struct UploadedFile {
     pub id: String,
     pub fieldname: String,

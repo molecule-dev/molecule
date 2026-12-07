@@ -16,6 +16,7 @@ use serde_json::json;
 use tokio::net::TcpListener;
 
 use crate::bond::Registry;
+use crate::middleware::body::BODY_PARSER;
 use crate::middleware::cors::{CORS, Cors, apply};
 
 /// Application-specific check for accepting new requests.
@@ -31,6 +32,10 @@ pub fn router(
     cors: Cors,
 ) -> Router {
     let cors = bonds.get(CORS).map_or(cors, |bond| (*bond).clone());
+    let api = match bonds.get(BODY_PARSER) {
+        Some(parser) => parser.mount(api),
+        None => api,
+    };
     Router::new()
         .nest("/api", api)
         .route("/health", get(health))

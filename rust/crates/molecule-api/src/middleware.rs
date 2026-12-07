@@ -5,6 +5,7 @@ pub mod body;
 pub mod cookies;
 pub mod cors;
 pub mod request_logging;
+pub mod upload;
 pub mod validation;
 
 pub(crate) mod response_completion;

@@ -5066,10 +5066,36 @@
           "case": "form_rejects_malformed_and_oversized_fields",
           "mode": "contract",
           "path": "rust/crates/molecule-api/tests/form_contract.rs"
+        },
+        {
+          "case": "body_parser_bond_keeps_raw_json_and_applies_typed_route_options",
+          "mode": "contract",
+          "path": "rust/crates/molecule-api/tests/server_contract.rs"
+        },
+        {
+          "case": "multipart_routes_receive_bounded_streams_and_preserve_successful_files",
+          "mode": "contract",
+          "path": "rust/crates/molecule-api/tests/upload_contract.rs"
+        },
+        {
+          "case": "multipart_limits_refuse_bad_requests_and_roll_back_previous_files",
+          "mode": "contract",
+          "path": "rust/crates/molecule-api/tests/upload_contract.rs"
+        },
+        {
+          "case": "multipart_failed_handlers_remove_only_unclaimed_files",
+          "mode": "contract",
+          "path": "rust/crates/molecule-api/tests/upload_contract.rs"
+        },
+        {
+          "case": "dropping_a_multipart_request_signals_the_inflight_provider_to_abort",
+          "mode": "contract",
+          "path": "rust/crates/molecule-api/tests/upload_contract.rs"
         }
       ],
       "implementation": [
-        "rust/crates/molecule-api/src/middleware/body.rs"
+        "rust/crates/molecule-api/src/middleware/body.rs",
+        "rust/crates/molecule-api/src/middleware/upload.rs"
       ]
     },
     "@molecule/api-middleware-body-parser-express": {
@@ -5098,10 +5124,36 @@
           "case": "form_rejects_malformed_and_oversized_fields",
           "mode": "contract",
           "path": "rust/crates/molecule-api/tests/form_contract.rs"
+        },
+        {
+          "case": "body_parser_bond_keeps_raw_json_and_applies_typed_route_options",
+          "mode": "contract",
+          "path": "rust/crates/molecule-api/tests/server_contract.rs"
+        },
+        {
+          "case": "multipart_routes_receive_bounded_streams_and_preserve_successful_files",
+          "mode": "contract",
+          "path": "rust/crates/molecule-api/tests/upload_contract.rs"
+        },
+        {
+          "case": "multipart_limits_refuse_bad_requests_and_roll_back_previous_files",
+          "mode": "contract",
+          "path": "rust/crates/molecule-api/tests/upload_contract.rs"
+        },
+        {
+          "case": "multipart_failed_handlers_remove_only_unclaimed_files",
+          "mode": "contract",
+          "path": "rust/crates/molecule-api/tests/upload_contract.rs"
+        },
+        {
+          "case": "dropping_a_multipart_request_signals_the_inflight_provider_to_abort",
+          "mode": "contract",
+          "path": "rust/crates/molecule-api/tests/upload_contract.rs"
         }
       ],
       "implementation": [
-        "rust/crates/molecule-api/src/middleware/body.rs"
+        "rust/crates/molecule-api/src/middleware/body.rs",
+        "rust/crates/molecule-api/src/middleware/upload.rs"
       ]
     },
     "@molecule/api-middleware-cookie-parser": {
@@ -8655,10 +8707,31 @@
           "mode": "local-live",
           "path": "rust/crates/s3/tests/s3_contract.rs",
           "receipt": "rust/evidence/docker-live.json"
+        },
+        {
+          "case": "multipart_routes_receive_bounded_streams_and_preserve_successful_files",
+          "mode": "contract",
+          "path": "rust/crates/molecule-api/tests/upload_contract.rs"
+        },
+        {
+          "case": "multipart_limits_refuse_bad_requests_and_roll_back_previous_files",
+          "mode": "contract",
+          "path": "rust/crates/molecule-api/tests/upload_contract.rs"
+        },
+        {
+          "case": "multipart_failed_handlers_remove_only_unclaimed_files",
+          "mode": "contract",
+          "path": "rust/crates/molecule-api/tests/upload_contract.rs"
+        },
+        {
+          "case": "dropping_a_multipart_request_signals_the_inflight_provider_to_abort",
+          "mode": "contract",
+          "path": "rust/crates/molecule-api/tests/upload_contract.rs"
         }
       ],
       "implementation": [
-        "rust/crates/molecule-api/src/uploads.rs"
+        "rust/crates/molecule-api/src/uploads.rs",
+        "rust/crates/molecule-api/src/middleware/upload.rs"
       ]
     },
     "@molecule/api-uploads-encrypted": {

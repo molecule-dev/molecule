@@ -187,3 +187,80 @@ async fn parsing_preserves_json_bytes_cookies_and_response_shapes() {
         }
     }
 }
+
+#[tokio::test]
+async fn body_parser_bond_keeps_raw_json_and_applies_typed_route_options() {
+    use std::num::NonZeroUsize;
+
+    use molecule_api::middleware::body::{
+        AxumBodyParser, BODY_PARSER, BodyParser, JSON_PARSER_FACTORY, JsonOptions,
+    };
+
+    let registry = Arc::new(Registry::default());
+    registry.bond(BODY_PARSER, Arc::new(BodyParser::default()));
+    registry.bond(JSON_PARSER_FACTORY, Arc::new(AxumBodyParser));
+    let custom = registry
+        .require(JSON_PARSER_FACTORY)
+        .unwrap()
+        .create(JsonOptions {
+            limit: NonZeroUsize::new(8).unwrap(),
+            strict: false,
+            media_types: vec!["application/*+json".to_owned()],
+        });
+    let custom_route = custom.mount(Router::new().route(
+        "/custom",
+        post(|body: JsonBody<Value>| async move {
+            Json(json!({"value":body.value,"raw":String::from_utf8_lossy(&body.raw)}))
+        }),
+    ));
+    let app = server::router(
+        Router::new().route("/echo", post(echo)).merge(custom_route),
+        registry,
+        Arc::new(Ready(true)),
+        Cors::new(Vec::<String>::new(), false),
+    );
+    let cases = [
+        (
+            "/api/echo",
+            "application/json",
+            r#"{ "display": "rust-person" }"#,
+            StatusCode::OK,
+            json!({"display":"rust-person","rawLength":28,"guest":null}),
+        ),
+        (
+            "/api/echo",
+            "application/json",
+            "123",
+            StatusCode::BAD_REQUEST,
+            json!({"error":"Bad request.","errorKey":"middleware.error.badRequest"}),
+        ),
+        (
+            "/api/custom",
+            "application/vnd.rust+json; charset=UTF-8",
+            " 123 ",
+            StatusCode::OK,
+            json!({"value":123,"raw":" 123 "}),
+        ),
+        (
+            "/api/custom",
+            "application/problem+json",
+            "123456789",
+            StatusCode::PAYLOAD_TOO_LARGE,
+            json!({"error":"The request is too large.","errorKey":"middleware.error.payloadTooLarge"}),
+        ),
+    ];
+    for (path, media, raw, status, expected) in cases {
+        let response = app
+            .clone()
+            .oneshot(
+                Request::post(path)
+                    .header(header::CONTENT_TYPE, media)
+                    .body(Body::from(raw))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(response.status(), status);
+        assert_eq!(payload(response.into_body()).await, expected);
+    }
+}

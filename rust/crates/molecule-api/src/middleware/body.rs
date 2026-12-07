@@ -1,13 +1,23 @@
 //! Bounded JSON and form extraction with access to the unchanged wire bytes.
 
-use axum::Json;
-use axum::body::{Bytes, to_bytes};
-use axum::extract::{FromRequest, Request};
+use std::num::NonZeroUsize;
+use std::sync::Arc;
+
+use axum::body::{Body, Bytes, to_bytes};
+use axum::extract::{FromRequest, Request, State};
 use axum::http::{HeaderMap, StatusCode, header};
+use axum::middleware::{Next, from_fn_with_state};
 use axum::response::{IntoResponse, Response};
+use axum::{Json, Router};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value, json};
+
+use crate::bond::Category;
+
+pub const BODY_PARSER: Category<BodyParser> = Category::new("middleware:body-parser");
+pub const JSON_PARSER_FACTORY: Category<dyn JsonParserFactory> =
+    Category::new("middleware:body-parser:json-factory");
 
 /// Maximum size of a JSON request body, matching the TypeScript default.
 pub const MAX_JSON_BYTES: usize = 2 * 1024 * 1024;
@@ -76,6 +86,179 @@ impl IntoResponse for BodyRejection {
     }
 }
 
+#[derive(Clone, Debug)]
+pub struct JsonOptions {
+    pub limit: NonZeroUsize,
+    pub strict: bool,
+    /// MIME types that are parsed, such as `application/json` and `application/*+json`.
+    pub media_types: Vec<String>,
+}
+
+impl Default for JsonOptions {
+    fn default() -> Self {
+        Self {
+            limit: NonZeroUsize::new(MAX_JSON_BYTES).expect("nonzero default"),
+            strict: true,
+            media_types: vec!["application/json".to_owned()],
+        }
+    }
+}
+
+pub trait JsonParserFactory: Send + Sync {
+    fn create(&self, options: JsonOptions) -> BodyParser;
+}
+
+pub struct AxumBodyParser;
+
+impl JsonParserFactory for AxumBodyParser {
+    fn create(&self, options: JsonOptions) -> BodyParser {
+        BodyParser {
+            json: options,
+            forms: false,
+        }
+    }
+}
+
+/// The default parser handles JSON and URL-encoded fields and leaves multipart to the route.
+#[derive(Clone, Debug)]
+pub struct BodyParser {
+    json: JsonOptions,
+    forms: bool,
+}
+
+impl Default for BodyParser {
+    fn default() -> Self {
+        Self {
+            json: JsonOptions::default(),
+            forms: true,
+        }
+    }
+}
+
+impl BodyParser {
+    pub fn mount<S: Clone + Send + Sync + 'static>(&self, routes: Router<S>) -> Router<S> {
+        routes.layer(from_fn_with_state(Arc::new(self.clone()), parse_request))
+    }
+}
+
+#[derive(Clone, Copy, Eq, PartialEq)]
+enum Format {
+    Json,
+    Form,
+}
+
+#[derive(Clone)]
+pub struct ParsedBody {
+    pub raw: Option<Bytes>,
+    pub value: Value,
+    format: Option<Format>,
+}
+
+async fn parse_request(
+    State(parser): State<Arc<BodyParser>>,
+    request: Request,
+    next: Next,
+) -> Result<Response, BodyRejection> {
+    let media = content_type(request.headers()).unwrap_or_default();
+    let format = if parser.forms && media.eq_ignore_ascii_case("application/x-www-form-urlencoded")
+    {
+        Some(Format::Form)
+    } else if !media.to_ascii_lowercase().starts_with("multipart/")
+        && parser
+            .json
+            .media_types
+            .iter()
+            .any(|pattern| matches_media(media, pattern))
+    {
+        Some(Format::Json)
+    } else {
+        None
+    };
+    let (mut parts, body) = request.into_parts();
+    let (body, parsed) = match format {
+        Some(format) => {
+            if parts
+                .headers
+                .get(header::CONTENT_ENCODING)
+                .is_some_and(|value| !value.as_bytes().eq_ignore_ascii_case(b"identity"))
+            {
+                return Err(BodyRejection::UnsupportedMediaType);
+            }
+            let limit = match format {
+                Format::Json => parser.json.limit.get(),
+                Format::Form => MAX_FORM_WIRE_BYTES,
+            };
+            let raw = collect(body, limit).await?;
+            let value = match format {
+                Format::Form => parse_form(&raw)?,
+                Format::Json if raw.is_empty() => Value::Object(Map::new()),
+                Format::Json => {
+                    let value: Value =
+                        serde_json::from_slice(&raw).map_err(|_| BodyRejection::BadRequest)?;
+                    if parser.json.strict && !value.is_object() && !value.is_array() {
+                        return Err(BodyRejection::BadRequest);
+                    }
+                    value
+                }
+            };
+            (
+                Body::from(raw.clone()),
+                ParsedBody {
+                    raw: Some(raw),
+                    value,
+                    format: Some(format),
+                },
+            )
+        }
+        None => (
+            body,
+            ParsedBody {
+                raw: None,
+                value: Value::Object(Map::new()),
+                format: None,
+            },
+        ),
+    };
+    parts.extensions.insert(parsed);
+    Ok(next.run(Request::from_parts(parts, body)).await)
+}
+
+fn matches_media(media: &str, pattern: &str) -> bool {
+    let Some((group, subtype)) = media.split_once('/') else {
+        return false;
+    };
+    let pattern = pattern.trim();
+    let (pattern_group, pattern_subtype) = match pattern.split_once('/') {
+        Some(value) => value,
+        None if pattern.eq_ignore_ascii_case("json") => ("application", "json"),
+        None => return false,
+    };
+    let group_matches = pattern_group == "*" || group.eq_ignore_ascii_case(pattern_group);
+    let subtype_matches = pattern_subtype == "*"
+        || subtype.eq_ignore_ascii_case(pattern_subtype)
+        || pattern_subtype.strip_prefix("*+").is_some_and(|suffix| {
+            subtype
+                .rsplit_once('+')
+                .is_some_and(|(_, actual)| actual.eq_ignore_ascii_case(suffix))
+        });
+    group_matches && subtype_matches
+}
+
+fn extract_parsed<T: DeserializeOwned>(
+    request: &mut Request,
+    format: Format,
+) -> Option<Result<(Bytes, T), BodyRejection>> {
+    if request.extensions().get::<ParsedBody>()?.format != Some(format) {
+        return None;
+    }
+    let parsed = request.extensions_mut().remove::<ParsedBody>()?;
+    Some(
+        serde_path_to_error::deserialize(parsed.value)
+            .map(|value| (parsed.raw.unwrap_or_default(), value))
+            .map_err(invalid_json),
+    )
+}
+
 impl<S, T> FromRequest<S> for JsonBody<T>
 where
     S: Send + Sync,
@@ -83,7 +266,10 @@ where
 {
     type Rejection = BodyRejection;
 
-    async fn from_request(request: Request, _state: &S) -> Result<Self, Self::Rejection> {
+    async fn from_request(mut request: Request, _state: &S) -> Result<Self, Self::Rejection> {
+        if let Some(parsed) = extract_parsed(&mut request, Format::Json) {
+            return parsed.map(|(raw, value)| Self { raw, value });
+        }
         let raw = request_body(request, "application/json", MAX_JSON_BYTES).await?;
         let mut deserializer = serde_json::Deserializer::from_slice(&raw);
         let value = serde_path_to_error::deserialize(&mut deserializer).map_err(invalid_json)?;
@@ -99,47 +285,52 @@ where
 {
     type Rejection = BodyRejection;
 
-    async fn from_request(request: Request, _state: &S) -> Result<Self, Self::Rejection> {
+    async fn from_request(mut request: Request, _state: &S) -> Result<Self, Self::Rejection> {
+        if let Some(parsed) = extract_parsed(&mut request, Format::Form) {
+            return parsed.map(|(raw, value)| Self { raw, value });
+        }
         let raw = request_body(
             request,
             "application/x-www-form-urlencoded",
             MAX_FORM_WIRE_BYTES,
         )
         .await?;
-        for (index, _) in raw.iter().enumerate().filter(|(_, byte)| **byte == b'%') {
-            if !raw
-                .get(index + 1..index + 3)
-                .is_some_and(|escape| escape.iter().all(u8::is_ascii_hexdigit))
-            {
-                return Err(BodyRejection::BadRequest);
-            }
-        }
-        let mut fields = Map::new();
-        let mut total = 0;
-        for (count, (name, value)) in url::form_urlencoded::parse(&raw).enumerate() {
-            total += name.len() + value.len();
-            if count >= MAX_FORM_FIELDS
-                || value.len() > MAX_FORM_FIELD_BYTES
-                || total > MAX_JSON_BYTES
-            {
-                return Err(BodyRejection::TooLarge);
-            }
-            let value =
-                serde_json::from_str(&value).unwrap_or_else(|_| Value::String(value.into_owned()));
-            fields.insert(name.into_owned(), value);
-        }
-        let value =
-            serde_path_to_error::deserialize(Value::Object(fields)).map_err(invalid_json)?;
+        let fields = parse_form(&raw)?;
+        let value = serde_path_to_error::deserialize(fields).map_err(invalid_json)?;
         Ok(Self { raw, value })
     }
 }
 
-fn matches_content_type(headers: &HeaderMap, expected: &str) -> bool {
+fn parse_form(raw: &[u8]) -> Result<Value, BodyRejection> {
+    for (index, _) in raw.iter().enumerate().filter(|(_, byte)| **byte == b'%') {
+        if !raw
+            .get(index + 1..index + 3)
+            .is_some_and(|escape| escape.iter().all(u8::is_ascii_hexdigit))
+        {
+            return Err(BodyRejection::BadRequest);
+        }
+    }
+    let mut fields = Map::new();
+    let mut total = 0;
+    for (count, (name, value)) in url::form_urlencoded::parse(raw).enumerate() {
+        total += name.len() + value.len();
+        if count >= MAX_FORM_FIELDS || value.len() > MAX_FORM_FIELD_BYTES || total > MAX_JSON_BYTES
+        {
+            return Err(BodyRejection::TooLarge);
+        }
+        let value =
+            serde_json::from_str(&value).unwrap_or_else(|_| Value::String(value.into_owned()));
+        fields.insert(name.into_owned(), value);
+    }
+    Ok(Value::Object(fields))
+}
+
+fn content_type(headers: &HeaderMap) -> Option<&str> {
     headers
         .get(header::CONTENT_TYPE)
         .and_then(|value| value.to_str().ok())
         .and_then(|content_type| content_type.split(';').next())
-        .is_some_and(|media_type| media_type.trim().eq_ignore_ascii_case(expected))
+        .map(str::trim)
 }
 
 async fn request_body(
@@ -147,10 +338,16 @@ async fn request_body(
     content_type: &str,
     limit: usize,
 ) -> Result<Bytes, BodyRejection> {
-    if !matches_content_type(request.headers(), content_type) {
+    if !self::content_type(request.headers())
+        .is_some_and(|media| media.eq_ignore_ascii_case(content_type))
+    {
         return Err(BodyRejection::UnsupportedMediaType);
     }
-    to_bytes(request.into_body(), limit).await.map_err(|error| {
+    collect(request.into_body(), limit).await
+}
+
+async fn collect(body: Body, limit: usize) -> Result<Bytes, BodyRejection> {
+    to_bytes(body, limit).await.map_err(|error| {
         if std::error::Error::source(&error)
             .is_some_and(|source| source.is::<http_body_util::LengthLimitError>())
         {
