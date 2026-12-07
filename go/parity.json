@@ -1267,6 +1267,16 @@
           "mode": "local-live",
           "path": "go/bonds/vectorstore/chroma/chroma_test.go",
           "case": "TestChromaLive"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/vectorstore/conformance/conformance_test.go",
+          "case": "TestMemoryContract"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/vectorstore/conformance/conformance_test.go",
+          "case": "TestPGVectorLive"
         }
       ],
       "implementation": [
@@ -1299,9 +1309,17 @@
       "dependencies": [
         "@molecule/api-ai-vector-store"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/vectorstore/conformance/conformance_test.go",
+          "case": "TestMemoryContract"
+        }
+      ],
+      "implementation": [
+        "go/bonds/vectorstore/memory/memory.go"
+      ]
     },
     "@molecule/api-ai-vector-store-pgvector": {
       "group": "bonds",
@@ -1310,9 +1328,18 @@
       "dependencies": [
         "@molecule/api-ai-vector-store"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "local-live",
+          "path": "go/bonds/vectorstore/conformance/conformance_test.go",
+          "case": "TestPGVectorLive"
+        }
+      ],
+      "implementation": [
+        "go/bonds/vectorstore/pgvector/pgvector.go",
+        "go/bonds/vectorstore/pgvector/query.go"
+      ]
     },
     "@molecule/api-ai-vector-store-pinecone": {
       "group": "bonds",

@@ -268,6 +268,16 @@
         "mode": "local-live",
         "path": "go/bonds/vectorstore/chroma/chroma_test.go",
         "case": "TestChromaLive"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/vectorstore/conformance/conformance_test.go",
+        "case": "TestMemoryContract"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/vectorstore/conformance/conformance_test.go",
+        "case": "TestPGVectorLive"
       }
     ]
   },
@@ -281,6 +291,33 @@
         "mode": "local-live",
         "path": "go/bonds/vectorstore/chroma/chroma_test.go",
         "case": "TestChromaLive"
+      }
+    ]
+  },
+  "@molecule/api-ai-vector-store-memory": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/vectorstore/memory/memory.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/vectorstore/conformance/conformance_test.go",
+        "case": "TestMemoryContract"
+      }
+    ]
+  },
+  "@molecule/api-ai-vector-store-pgvector": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/vectorstore/pgvector/pgvector.go",
+      "go/bonds/vectorstore/pgvector/query.go"
+    ],
+    "checks": [
+      {
+        "mode": "local-live",
+        "path": "go/bonds/vectorstore/conformance/conformance_test.go",
+        "case": "TestPGVectorLive"
       }
     ]
   },

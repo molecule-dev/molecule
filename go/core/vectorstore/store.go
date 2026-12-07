@@ -20,6 +20,7 @@ const (
 )
 
 var (
+	ErrInvalidFilter     = errors.New("vector store: invalid metadata filter")
 	ErrDimension         = errors.New("vector store: conflicting dimensions")
 	ErrInvalidVector     = errors.New("vector store: vector must be finite and nonempty")
 	ErrMissingCollection = errors.New("vector store: collection does not exist")
