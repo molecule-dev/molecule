@@ -3884,6 +3884,12 @@
         "case": "open_food_facts_normalizes_products_and_preserves_retry_after",
         "mode": "stub-server",
         "path": "rust/crates/nutrition/tests/nutrition_contract.rs"
+      },
+      {
+        "case": "open_food_facts_live_reads_public_barcode",
+        "mode": "vendor-live",
+        "path": "rust/crates/nutrition/tests/nutrition_contract.rs",
+        "receipt": "rust/evidence/open-food-facts-public-lookup-live.json"
       }
     ],
     "implementation": [
@@ -3897,6 +3903,12 @@
         "case": "open_food_facts_normalizes_products_and_preserves_retry_after",
         "mode": "stub-server",
         "path": "rust/crates/nutrition/tests/nutrition_contract.rs"
+      },
+      {
+        "case": "open_food_facts_live_reads_public_barcode",
+        "mode": "vendor-live",
+        "path": "rust/crates/nutrition/tests/nutrition_contract.rs",
+        "receipt": "rust/evidence/open-food-facts-public-lookup-live.json"
       }
     ],
     "implementation": [
