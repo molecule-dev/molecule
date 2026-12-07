@@ -12863,9 +12863,22 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/wearable/oura/oura_test.go",
+          "case": "TestOuraTokenRotationAndWearableData"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/wearable/fitbit/fitbit_test.go",
+          "case": "TestFitbitPKCEAndNormalizedActivity"
+        }
+      ],
+      "implementation": [
+        "go/core/wearable/wearable.go"
+      ]
     },
     "@molecule/api-wearable-fitbit": {
       "group": "bonds",
@@ -12877,9 +12890,19 @@
         "@molecule/api-secrets",
         "@molecule/api-wearable"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/wearable/fitbit/fitbit_test.go",
+          "case": "TestFitbitPKCEAndNormalizedActivity"
+        }
+      ],
+      "implementation": [
+        "go/bonds/wearable/fitbit/fitbit.go",
+        "go/bonds/wearable/fitbit/normalize.go",
+        "go/bonds/wearable/internal/wearablewire/client.go"
+      ]
     },
     "@molecule/api-wearable-oura": {
       "group": "bonds",
@@ -12891,9 +12914,18 @@
         "@molecule/api-secrets",
         "@molecule/api-wearable"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/wearable/oura/oura_test.go",
+          "case": "TestOuraTokenRotationAndWearableData"
+        }
+      ],
+      "implementation": [
+        "go/bonds/wearable/oura/oura.go",
+        "go/bonds/wearable/internal/wearablewire/client.go"
+      ]
     },
     "@molecule/api-weather": {
       "group": "core",

@@ -106,7 +106,9 @@ func (p *Provider) tokenRequest(ctx context.Context, config oauthclient.Config, 
 		header.Set("Authorization", "Basic "+auth)
 	} else {
 		form.Set("client_id", config.ClientID)
-		form.Set("client_secret", config.ClientSecret)
+		if config.ClientSecret != "" {
+			form.Set("client_secret", config.ClientSecret)
+		}
 	}
 	return p.send(ctx, address, httpclient.Request{Method: http.MethodPost, Header: header, Body: form.Encode()})
 }
@@ -120,7 +122,7 @@ func tokenValue(raw json.RawMessage) string {
 }
 
 func (p *Provider) parseToken(reply httpclient.Response) (oauthclient.Tokens, error) {
-	var access, refresh, typ, scope, expires, providerError string
+	var access, refresh, typ, scope, expires, providerError, accountID string
 	if strings.Contains(strings.ToLower(reply.Header.Get("Content-Type")), "application/json") {
 		var data map[string]json.RawMessage
 		if json.Unmarshal(reply.Body, &data) != nil {
@@ -129,6 +131,7 @@ func (p *Provider) parseToken(reply httpclient.Response) (oauthclient.Tokens, er
 		access, refresh, typ, scope = tokenValue(data["access_token"]), tokenValue(data["refresh_token"]),
 			tokenValue(data["token_type"]), tokenValue(data["scope"])
 		providerError = tokenValue(data["error"])
+		accountID = tokenValue(data["user_id"])
 		if raw, exists := data["expires_in"]; exists && string(raw) != "null" {
 			expires = tokenValue(raw)
 			if expires == "" && string(raw) != "\"\"" {
@@ -142,6 +145,7 @@ func (p *Provider) parseToken(reply httpclient.Response) (oauthclient.Tokens, er
 		}
 		access, refresh, typ, scope = data.Get("access_token"), data.Get("refresh_token"), data.Get("token_type"), data.Get("scope")
 		providerError, expires = data.Get("error"), data.Get("expires_in")
+		accountID = data.Get("user_id")
 	}
 	if providerError != "" {
 		return oauthclient.Tokens{}, ErrTokenRejected
@@ -152,7 +156,7 @@ func (p *Provider) parseToken(reply httpclient.Response) (oauthclient.Tokens, er
 	if !validCredentials(access) || refresh != "" && !validCredentials(refresh) || !httpguts.ValidHeaderFieldName(typ) {
 		return oauthclient.Tokens{}, ErrToken
 	}
-	result := oauthclient.Tokens{AccessToken: access, RefreshToken: refresh, TokenType: typ, Scope: scope}
+	result := oauthclient.Tokens{AccessToken: access, RefreshToken: refresh, TokenType: typ, Scope: scope, ProviderAccountID: accountID}
 	if expires != "" {
 		seconds, err := strconv.ParseFloat(expires, 64)
 		if err != nil || math.IsNaN(seconds) || seconds < 0 || seconds >= float64(math.MaxInt64)/float64(time.Second) {
@@ -204,6 +208,6 @@ func (p *Provider) RevokeToken(ctx context.Context, config oauthclient.Config, t
 	if !validCredentials(token) {
 		return ErrInput
 	}
-	_, err := p.tokenRequest(ctx, config, config.RevocationURL, url.Values{"token": {token}})
+	_, err := p.tokenRequest(ctx, config, config.RevocationURL, url.Values{p.config.RevocationTokenParameter: {token}})
 	return err
 }

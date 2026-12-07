@@ -45,12 +45,13 @@ func (Config) String() string   { return "OAuth client configuration" }
 func (Config) GoString() string { return "OAuth client configuration" }
 
 type Tokens struct {
-	AccessToken  string   `json:"accessToken"`
-	RefreshToken string   `json:"refreshToken,omitempty"`
-	TokenType    string   `json:"tokenType"`
-	ExpiresIn    *float64 `json:"expiresIn,omitempty"`
-	ExpiresAt    string   `json:"expiresAt,omitempty"`
-	Scope        string   `json:"scope,omitempty"`
+	ProviderAccountID string   `json:"-"`
+	AccessToken       string   `json:"accessToken"`
+	RefreshToken      string   `json:"refreshToken,omitempty"`
+	TokenType         string   `json:"tokenType"`
+	ExpiresIn         *float64 `json:"expiresIn,omitempty"`
+	ExpiresAt         string   `json:"expiresAt,omitempty"`
+	Scope             string   `json:"scope,omitempty"`
 }
 
 func (Tokens) String() string   { return "OAuth tokens" }

@@ -36,12 +36,13 @@ const (
 )
 
 type Config struct {
-	Timeout          time.Duration
-	UserAgent        string
-	ClientAuthMethod AuthMethod
-	ResourceOrigins  []string
-	HTTP             httpclient.Client
-	Clock            func() time.Time
+	Timeout                  time.Duration
+	UserAgent                string
+	ClientAuthMethod         AuthMethod
+	RevocationTokenParameter string
+	ResourceOrigins          []string
+	HTTP                     httpclient.Client
+	Clock                    func() time.Time
 }
 
 type Provider struct {
@@ -61,7 +62,11 @@ func New(config Config) (*Provider, error) {
 	if config.ClientAuthMethod == "" {
 		config.ClientAuthMethod = AuthBody
 	}
+	if config.RevocationTokenParameter == "" {
+		config.RevocationTokenParameter = "token"
+	}
 	if config.Timeout < 0 || !httpguts.ValidHeaderFieldValue(config.UserAgent) ||
+		(config.RevocationTokenParameter != "token" && config.RevocationTokenParameter != "access_token") ||
 		(config.ClientAuthMethod != AuthBody && config.ClientAuthMethod != AuthHeader) {
 		return nil, ErrInput
 	}

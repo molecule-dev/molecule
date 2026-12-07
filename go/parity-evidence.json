@@ -8904,5 +8904,52 @@
         "case": "TestSupabaseRejectsPrivilegedVerificationKey"
       }
     ]
+  },
+  "@molecule/api-wearable": {
+    "status": "verified",
+    "implementation": [
+      "go/core/wearable/wearable.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/wearable/oura/oura_test.go",
+        "case": "TestOuraTokenRotationAndWearableData"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/wearable/fitbit/fitbit_test.go",
+        "case": "TestFitbitPKCEAndNormalizedActivity"
+      }
+    ]
+  },
+  "@molecule/api-wearable-oura": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/wearable/oura/oura.go",
+      "go/bonds/wearable/internal/wearablewire/client.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/wearable/oura/oura_test.go",
+        "case": "TestOuraTokenRotationAndWearableData"
+      }
+    ]
+  },
+  "@molecule/api-wearable-fitbit": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/wearable/fitbit/fitbit.go",
+      "go/bonds/wearable/fitbit/normalize.go",
+      "go/bonds/wearable/internal/wearablewire/client.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/wearable/fitbit/fitbit_test.go",
+        "case": "TestFitbitPKCEAndNormalizedActivity"
+      }
+    ]
   }
 }
