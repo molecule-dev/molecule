@@ -2907,10 +2907,12 @@ dependencies = [
  "async-trait",
  "molecule-api",
  "molecule-api-http",
+ "molecule-api-sqlx",
  "reqwest",
  "serde",
  "serde_json",
  "tokio",
+ "url",
  "uuid",
 ]
 

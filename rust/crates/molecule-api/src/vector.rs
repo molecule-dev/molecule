@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Number, Value};
 
 use crate::bond::Category;
+use crate::database::{DatabaseError, ErrorKind};
 use crate::http::HttpError;
 
 /// The application vector store.
@@ -185,6 +186,19 @@ impl From<HttpError> for VectorError {
             HttpError::Rejected(404) => Self::NotFound,
             HttpError::Rejected(status) => Self::Rejected(status),
             HttpError::InvalidResponse => Self::InvalidResponse,
+        }
+    }
+}
+
+impl From<DatabaseError> for VectorError {
+    fn from(error: DatabaseError) -> Self {
+        if error.code() == Some("42P01") {
+            return Self::NotFound;
+        }
+        match error.kind() {
+            ErrorKind::Connection => Self::Unavailable,
+            ErrorKind::InvalidParameters => Self::InvalidInput,
+            _ => Self::InvalidResponse,
         }
     }
 }

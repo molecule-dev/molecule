@@ -963,7 +963,17 @@
       "dependencies": [
         "@molecule/api-ai-vector-store"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "pgvector_live_collection_and_similarity_contract",
+          "mode": "local-live",
+          "path": "rust/crates/vector/tests/pgvector_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/vector/src/pgvector.rs"
+      ]
     },
     "@molecule/api-ai-vector-store-pinecone": {
       "group": "bonds",
@@ -4726,6 +4736,12 @@
           "case": "stripe_status_and_webhook_contract",
           "mode": "contract",
           "path": "rust/crates/payments-stripe/tests/stripe_contract.rs"
+        },
+        {
+          "case": "stripe_live_rust_setup_intent_idempotence_and_cleanup",
+          "mode": "vendor-live",
+          "path": "rust/crates/payments-stripe/tests/stripe_contract.rs",
+          "receipt": "rust/evidence/stripe-live.json"
         }
       ],
       "implementation": [

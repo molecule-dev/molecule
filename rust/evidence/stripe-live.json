@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "case": "stripe_live_rust_setup_intent_idempotence_and_cleanup",
+  "mode": "vendor-live",
+  "result": "passed",
+  "runtimeCommit": "5950e0e7aef23061027c219d77f62e851c7411d7",
+  "sourceTree": "e87df1823cc887e4d22d4407907ab6d2ca3de0bc",
+  "runDate": "2026-12-07",
+  "environment": "Codex Cloud",
+  "command": [
+    "cargo",
+    "test",
+    "-p",
+    "molecule-api-payments-stripe",
+    "--locked",
+    "--test",
+    "stripe_contract",
+    "stripe_live_rust_setup_intent_idempotence_and_cleanup",
+    "--",
+    "--ignored"
+  ],
+  "scope": {
+    "testMode": true,
+    "metadataPrefix": "rust-",
+    "setupIntentsCreated": 1,
+    "setupIntentsCancelled": 1,
+    "customersCreated": 1,
+    "customersDeleted": 1,
+    "chargesCreated": 0
+  },
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}
