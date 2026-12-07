@@ -1,0 +1,266 @@
+"""Native OCR, hosted OCR wire formats, and a stubbed TeleOCR model server."""
+
+import io
+import json
+import os
+import shutil
+import subprocess
+import threading
+from base64 import b64encode
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+import pytest
+
+from molecule_api.bond import BondRegistry
+from molecule_api.bonds.local_ai import LocalAI
+from molecule_api.bonds.molecule_service import MoleculeServiceError
+from molecule_api.bonds.ocr_transports import MoleculeOCR, TesseractOCR, TextractOCR
+from molecule_api.bonds.teleocr_tables import convert_otsl_to_html, format_formula
+from molecule_api.bonds.vision_ocr import (
+    DEFAULT_TELEOCR_MODEL,
+    LlmOCR,
+    TeleOCR,
+    TeleOcrTruncatedError,
+)
+from molecule_api.ocr import OCR
+
+
+def test_teleocr_tables_and_formula_match_original_typescript():
+    node = shutil.which("node")
+    original = (
+        Path(__file__).resolve().parents[2]
+        / "packages/api/bonds/ocr/teleocr/src/otsl.ts"
+    )
+    if not node or not original.is_file():
+        pytest.skip("Node and the original TeleOCR helpers are required")
+    tables = [
+        '<fcel>First & "quoted"<lcel><nl><fcel>Second<ecel><nl>',
+        "<fcel>Top<lcel><nl><ucel><xcel><nl>",
+        "<table><tr><td>Existing</td></tr></table>",
+        "",
+    ]
+    formulas = [r"  \[ x^2 \]  ", " y=z ", "$x$", "$$a+b$$"]
+    response = subprocess.run(
+        [
+            node,
+            "--input-type=module",
+            "-e",
+            """
+            import { readFileSync } from 'node:fs'
+            const { convertOtslToHtml, formatFormula } = await import(process.argv[1])
+            const { tables, formulas } = JSON.parse(readFileSync(0, 'utf8'))
+            console.log(JSON.stringify([tables.map(convertOtslToHtml), formulas.map(formatFormula)]))
+            """,
+            original.as_uri(),
+        ],
+        input=json.dumps({"tables": tables, "formulas": formulas}),
+        text=True,
+        capture_output=True,
+        check=True,
+        timeout=10,
+    )
+    assert [
+        [convert_otsl_to_html(table) for table in tables],
+        [format_formula(formula) for formula in formulas],
+    ] == json.loads(response.stdout)
+    assert (
+        convert_otsl_to_html(
+            "<table><section>Outside the table vocabulary</section></table>"
+        )
+        == ""
+    )
+    assert (
+        convert_otsl_to_html("<fcel>A < B & C<nl>")
+        == "<table><tr><td>A &lt; B &amp; C</td></tr></table>"
+    )
+
+
+@pytest.fixture
+def png():
+    image = pytest.importorskip("PIL.Image")
+    draw = pytest.importorskip("PIL.ImageDraw")
+    font = pytest.importorskip("PIL.ImageFont")
+    picture = image.new("RGB", (520, 180), "white")
+    draw.Draw(picture).text(
+        (32, 55),
+        "MOLECULE OCR 42",
+        fill="black",
+        font=font.load_default(size=42),
+    )
+    encoded = io.BytesIO()
+    picture.save(encoded, format="PNG")
+    return {"mimeType": "image/png", "data": encoded.getvalue()}
+
+
+async def test_native_tesseract_extracts_real_image_and_supports_disposal(png):
+    executable = shutil.which("tesseract")
+    if executable is None:
+        pytest.skip("The native Tesseract engine is unavailable")
+    registry, unrelated = BondRegistry(), BondRegistry()
+    ocr = OCR(registry)
+    with pytest.raises(LookupError, match="Bond an OCR provider"):
+        await ocr.recognize(png)
+    engine = TesseractOCR(executable=executable)
+    ocr.set_provider(engine)
+    assert ocr.has_provider() and not OCR(unrelated).has_provider()
+    result = await ocr.recognize(png, {"language": "eng"})
+    assert result["text"].strip() == "MOLECULE OCR 42"
+    assert result["pages"][0]["pageNumber"] == 1
+    assert 0.8 < result["pages"][0]["confidence"] <= 1
+    with pytest.raises(ValueError, match="traineddata code"):
+        await ocr.recognize(png, {"language": "../eng"})
+    await engine.dispose()
+    assert (await engine.recognize(png))["text"] == result["text"]
+
+
+@pytest.fixture
+def ocr_receiver():
+    requests = []
+
+    class Handler(BaseHTTPRequestHandler):
+        def log_message(self, *args):
+            pass
+
+        def do_POST(self):
+            body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+            requests.append((self.path, dict(self.headers.items()), body))
+            self.send_response(200)
+            if self.path == "/v1/chat/completions":
+                text = (
+                    "\nOCR fixture\n"
+                    if body["model"] == DEFAULT_TELEOCR_MODEL
+                    else "```text\nOCR fixture\n```"
+                )
+                self.send_header("Content-Type", "text/event-stream")
+                self.end_headers()
+                for payload in (
+                    {
+                        "choices": [
+                            {
+                                "index": 0,
+                                "delta": {"content": text},
+                                "finish_reason": None,
+                            }
+                        ]
+                    },
+                    {
+                        "choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}],
+                        "usage": {"prompt_tokens": 8, "completion_tokens": 3},
+                    },
+                ):
+                    self.wfile.write(("data: " + json.dumps(payload) + "\n\n").encode())
+                self.wfile.write(b"data: [DONE]\n\n")
+                return
+            if self.path == "/":
+                result = {
+                    "Blocks": [
+                        {"BlockType": "LINE", "Text": "First", "Confidence": 80},
+                        {"BlockType": "WORD", "Text": "Ignored", "Confidence": 20},
+                        {"BlockType": "LINE", "Text": "Second", "Confidence": 100},
+                    ]
+                }
+            else:
+                result = {
+                    "text": "Hosted fixture",
+                    "pages": [{"pageNumber": 1, "text": "Hosted fixture"}],
+                }
+            self.send_header("Content-Type", "application/json")
+            self.end_headers()
+            self.wfile.write(json.dumps(result).encode())
+
+    with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            yield f"http://127.0.0.1:{server.server_port}", requests
+        finally:
+            server.shutdown()
+            thread.join()
+
+
+async def test_vision_chat_and_teleocr_budget_through_a_model_server(
+    ocr_receiver, png, monkeypatch
+):
+    base, requests = ocr_receiver
+    monkeypatch.delenv("TELEOCR_MODEL", raising=False)
+    ai = LocalAI(api_key="", base_url=base + "/v1", model="fixture-vision")
+    llm = LlmOCR(ai=ai, instructions="Preserve tabs", max_output_tokens=1024)
+    tele = TeleOCR(ai=ai, max_output_tokens=12)
+    assert (await llm.recognize(png, {"language": "de"}))["text"] == "OCR fixture"
+    assert (await tele.recognize(png, {"language": "ignore-me"}))[
+        "text"
+    ] == "OCR fixture"
+    with pytest.raises(TeleOcrTruncatedError) as truncated:
+        await TeleOCR(ai=ai, max_output_tokens=3).recognize(png)
+    assert truncated.value.partial_text == "OCR fixture"
+    assert truncated.value.max_output_tokens == 3
+    local, specialized, _ = [body for _, _, body in requests]
+    assert local["messages"][1]["content"][0]["image_url"]["url"].startswith(
+        "data:image/png;base64,"
+    )
+    assert "Preserve tabs" in local["messages"][0]["content"]
+    assert 'be in "de"' in local["messages"][1]["content"][1]["text"]
+    assert "temperature" not in local
+    assert (
+        specialized["model"] == DEFAULT_TELEOCR_MODEL
+        and specialized["temperature"] == 0
+    )
+    assert (
+        specialized["messages"][1]["content"][1]["text"]
+        == "Please output the text content from the image."
+    )
+
+
+async def test_textract_and_hosted_ocr_requests_and_limits(ocr_receiver, png):
+    pytest.importorskip("boto3")
+    base, requests = ocr_receiver
+    credentials = {"accessKeyId": "fixture-access", "secretAccessKey": "fixture-secret"}
+    aws = TextractOCR(region="us-east-1", endpoint=base, credentials=credentials)
+    hosted = MoleculeOCR("fixture-key", services_url=base + "/api/v1/services")
+    try:
+        output = await aws.recognize(png, {"language": "ignored"})
+        assert output == {
+            "text": "First\nSecond",
+            "pages": [{"pageNumber": 1, "text": "First\nSecond", "confidence": 0.9}],
+        }
+        assert (await hosted.recognize(png, {"language": "en"}))[
+            "text"
+        ] == "Hosted fixture"
+        encoded = b64encode(png["data"]).decode()
+        path, headers, request = requests[0]
+        assert path == "/" and headers["X-Amz-Target"] == "Textract.DetectDocumentText"
+        assert headers["Authorization"].startswith(
+            "AWS4-HMAC-SHA256 Credential=fixture-access/"
+        )
+        assert request == {"Document": {"Bytes": encoded}}
+        path, headers, request = requests[1]
+        assert path == "/api/v1/services/ocr/recognize"
+        assert headers["Authorization"] == "Bearer fixture-key"
+        assert request == {"image": encoded, "mimeType": "image/png", "language": "en"}
+        with pytest.raises(ValueError, match="PNG or JPEG"):
+            await aws.recognize({"mimeType": "image/gif", "data": b"fixture"})
+        with pytest.raises(MoleculeServiceError) as oversized:
+            await hosted.recognize(
+                {"mimeType": "image/png", "data": b"x" * (8 * 1024 * 1024 + 1)}
+            )
+        assert oversized.value.status == 413 and len(requests) == 2
+    finally:
+        await aws.close()
+
+
+async def test_hosted_ocr_when_configured(png):
+    if not os.getenv("MOLECULE_API_KEY"):
+        pytest.skip("MOLECULE_API_KEY is not configured")
+    result = await MoleculeOCR().recognize(png)
+    assert "MOLECULE" in result["text"]
+
+
+async def test_aws_textract_when_configured(png):
+    if not (os.getenv("AWS_ACCESS_KEY_ID") and os.getenv("AWS_SECRET_ACCESS_KEY")):
+        pytest.skip("AWS Textract credentials are not configured")
+    aws = TextractOCR()
+    try:
+        assert "MOLECULE" in (await aws.recognize(png))["text"]
+    finally:
+        await aws.close()

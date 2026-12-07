@@ -1616,6 +1616,92 @@
       }
     ]
   },
+  "@molecule/api-ocr": {
+    "status": "verified",
+    "implementation": [
+      "python/src/molecule_api/ocr.py",
+      "python/src/molecule_api/server.py"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_ocr_bonds.py",
+        "case": "app-scoped recognition, isolated provider registration, and normalized page results",
+        "mode": "contract"
+      }
+    ]
+  },
+  "@molecule/api-ocr-tesseract": {
+    "status": "partial",
+    "implementation": [
+      "python/src/molecule_api/bonds/ocr_transports.py"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_ocr_bonds.py",
+        "case": "native Tesseract recognition of a real PNG, page confidence, language validation, and process disposal and reuse",
+        "mode": "local-live"
+      }
+    ]
+  },
+  "@molecule/api-ocr-llm": {
+    "status": "partial",
+    "implementation": [
+      "python/src/molecule_api/bonds/vision_ocr.py"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_ocr_bonds.py",
+        "case": "image bytes and MIME type, language and transcription instructions, token defaults, and Markdown cleanup through an OpenAI-compatible local receiver",
+        "mode": "stub-server"
+      }
+    ]
+  },
+  "@molecule/api-ocr-teleocr": {
+    "status": "partial",
+    "implementation": [
+      "python/src/molecule_api/bonds/vision_ocr.py",
+      "python/src/molecule_api/bonds/teleocr_tables.py"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_ocr_bonds.py",
+        "case": "fixed TeleOCR multimodal prompts, model and output limit, and truncation on a local OpenAI-compatible receiver for the GPU model",
+        "mode": "stub-server"
+      },
+      {
+        "path": "python/tests/test_ocr_bonds.py",
+        "case": "original TypeScript OTSL row and column spans, escaped cell text, safe table markup, and formula delimiters",
+        "mode": "contract"
+      }
+    ]
+  },
+  "@molecule/api-ocr-textract": {
+    "status": "partial",
+    "implementation": [
+      "python/src/molecule_api/bonds/ocr_transports.py"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_ocr_bonds.py",
+        "case": "SigV4-authenticated DetectDocumentText wire shape, PNG and JPEG validation, line confidence, and lazy AWS client lifecycle against a local receiver",
+        "mode": "stub-server"
+      }
+    ]
+  },
+  "@molecule/api-ocr-molecule": {
+    "status": "partial",
+    "implementation": [
+      "python/src/molecule_api/bonds/ocr_transports.py",
+      "python/src/molecule_api/bonds/molecule_service.py"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_ocr_bonds.py",
+        "case": "authenticated base64 image requests with language hints, hosted response shape, and local size limits against a protocol receiver",
+        "mode": "stub-server"
+      }
+    ]
+  },
   "@molecule/api-document-text": {
     "status": "verified",
     "implementation": [

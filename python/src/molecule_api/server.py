@@ -199,7 +199,7 @@ def create_app(
     for rag in (bonds.get("ai-rag"), *bonds.get_all("ai-rag").values()):
         if isinstance(rag, RagBondsAware):
             rag.set_default_rag_bonds(bonds)
-    for category in ("ai-classification", "ai-summarization"):
+    for category in ("ai-classification", "ai-summarization", "ocr"):
         for provider in (bonds.get(category), *bonds.get_all(category).values()):
             if isinstance(provider, TextTaskBondsAware):
                 provider.set_default_text_task_bonds(bonds)
