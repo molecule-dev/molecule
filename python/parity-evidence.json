@@ -1549,6 +1549,22 @@
       }
     ]
   },
+  "@molecule/api-resource-message": {
+    "status": "partial",
+    "implementation": [
+      "python/src/molecule_api/resources/messages.py",
+      "python/src/molecule_api/schemas/messages.sql",
+      "python/src/molecule_api/session.py",
+      "python/src/molecule_api/server.py"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_direct_messages.py",
+        "case": "all nine direct-message routes on SQLite and PostgreSQL, concurrent canonical pair creation and unread counts, participant-only and author-only mutations, cursor paging, soft deletion, and authenticated realtime delivery",
+        "mode": "local-live"
+      }
+    ]
+  },
   "@molecule/api-resource-thread": {
     "status": "partial",
     "implementation": [

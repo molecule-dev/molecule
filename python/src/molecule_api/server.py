@@ -58,6 +58,7 @@ from molecule_api.resources.devices import DeviceRoutes
 from molecule_api.resources.event_types import EventTypeRoutes, EventTypes
 from molecule_api.resources.feature_flags import FeatureFlagRoutes, UserFeatureFlags
 from molecule_api.resources.follows import FollowRoutes, Follows
+from molecule_api.resources.messages import DirectMessageRoutes, DirectMessages
 from molecule_api.resources.notification_preferences import (
     NotificationPreferenceRoutes,
     NotificationPreferences,
@@ -112,6 +113,7 @@ SUBSCRIBER = "@molecule/api-resource-subscriber"
 SHARE = "@molecule/api-resource-share"
 WORKSPACE = "@molecule/api-resource-workspace"
 THREAD = "@molecule/api-resource-thread"
+MESSAGE = "@molecule/api-resource-message"
 REALTIME_ROOMS = "@molecule/api-realtime-rooms"
 PROJECT = "@molecule/api-resource-project"
 EVENT_TYPE = "@molecule/api-resource-event-type"
@@ -141,6 +143,7 @@ SESSION_RESOURCES = {
     SHARE,
     WORKSPACE,
     THREAD,
+    MESSAGE,
     PROJECT,
     EVENT_TYPE,
     NOTIFICATION,
@@ -245,6 +248,8 @@ def create_app(
         schemas.append("workspaces.sql")
     if THREAD in selected:
         schemas.append("threads.sql")
+    if MESSAGE in selected:
+        schemas.append("messages.sql")
     if REALTIME_ROOMS in selected:
         schemas.append("realtime_rooms.sql")
         bonds.bond("realtime-rooms", RealtimeRooms(store, bonds))
@@ -492,6 +497,13 @@ def create_app(
             threads = Threads(store)
             bonds.bond("thread", threads)
             app.include_router(ThreadRoutes(threads, sessions).router(), prefix="/api")
+        if MESSAGE in selected:
+            messages = DirectMessages(store, realtime)
+            messages.restrict_realtime(sessions)
+            bonds.bond("message", messages)
+            app.include_router(
+                DirectMessageRoutes(messages, sessions).router(), prefix="/api"
+            )
         if STATUS_PAGE in selected:
             status_page = StatusPage(store)
             bonds.bond("status-page", status_page)

@@ -4,13 +4,18 @@ import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from types import MappingProxyType
+from typing import TYPE_CHECKING
 from uuid import UUID, uuid4
 
 from fastapi import Request, Response
+from starlette.requests import cookie_parser
 
 from molecule_api.database import DataStore
 from molecule_api.http import ApiError
 from molecule_api.security import TokenProvider
+
+if TYPE_CHECKING:
+    from molecule_api.realtime import JoinRequest
 
 _AUTH_HEADER = re.compile(r"([!#$%&'*+\-.^_`|~0-9A-Za-z]+) +(.+)")
 
@@ -100,16 +105,46 @@ class Sessions:
         """Issue a credential tied to the user's active device."""
         return self.tokens.sign(claims, self.options.lifetime)
 
+    def _bearer(self, header: object) -> str | None:
+        match = (
+            _AUTH_HEADER.fullmatch(header.strip()) if isinstance(header, str) else None
+        )
+        accepted = {"bearer", "token", self.options.scheme.lower()}
+        return match[2].strip() if match and match[1].lower() in accepted else None
+
     async def authenticate(self, request: Request) -> Session:
         """Resolve a header or an allowed cookie, and reject revoked sessions immediately."""
-        match = _AUTH_HEADER.fullmatch(request.headers.get("authorization", "").strip())
-        accepted = {"bearer", "token", self.options.scheme.lower()}
-        header_token = (
-            match[2].strip() if match and match[1].lower() in accepted else None
-        )
+        header_token = self._bearer(request.headers.get("authorization"))
         token = header_token
         if token is None and self.options.cookies and self._allows_cookie(request):
             token = request.cookies.get(self.options.cookie_name("token"))
+        return await self._authenticate_token(token, header_token)
+
+    async def authenticate_realtime(self, request: "JoinRequest") -> Session:
+        """Resolve the active device behind a transport's fixed handshake."""
+        headers, auth = request.get("headers", {}), request["auth"]
+        raw = auth.get("token")
+        header_token = self._bearer(headers.get("authorization")) or self._bearer(
+            auth.get("authorization")
+        )
+        if header_token is None and isinstance(raw, str):
+            header_token = raw
+        token = header_token
+        origin = headers.get("origin")
+        cookie = headers.get("cookie")
+        trusted = isinstance(origin, str) and origin in self.options.trusted_origins
+        if (
+            token is None
+            and self.options.cookies
+            and isinstance(cookie, str)
+            and (trusted or headers.get("sec-fetch-site") == "same-origin")
+        ):
+            token = cookie_parser(cookie).get(self.options.cookie_name("token"))
+        return await self._authenticate_token(token, header_token)
+
+    async def _authenticate_token(
+        self, token: str | None, header_token: str | None
+    ) -> Session:
         if not token:
             raise unauthorized()
         claims = self.tokens.verify(token)
