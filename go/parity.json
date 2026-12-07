@@ -7467,9 +7467,24 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/app/version_history_test.go",
+          "case": "TestSQLiteVersionHistoryHTTP"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/version_history_test.go",
+          "case": "TestPostgreSQLVersionHistoryHTTP"
+        }
+      ],
+      "implementation": [
+        "go/resources/versionhistory/versionhistory.go",
+        "go/resources/versionhistory/diff.go",
+        "go/app/version_history.go"
+      ]
     },
     "@molecule/api-resource-wiki-page": {
       "group": "resources",
@@ -8118,9 +8133,23 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/app/trash_test.go",
+          "case": "TestSQLiteTrashHTTP"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/trash_test.go",
+          "case": "TestPostgreSQLTrashHTTP"
+        }
+      ],
+      "implementation": [
+        "go/resources/trash/trash.go",
+        "go/app/trash.go"
+      ]
     },
     "@molecule/api-travel": {
       "group": "core",

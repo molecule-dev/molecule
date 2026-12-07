@@ -43,6 +43,8 @@ import (
 	"github.com/molecule-dev/molecule/go/resources/follow"
 	"github.com/molecule-dev/molecule/go/resources/notificationpreferences"
 	"github.com/molecule-dev/molecule/go/resources/tag"
+	"github.com/molecule-dev/molecule/go/resources/trash"
+	"github.com/molecule-dev/molecule/go/resources/versionhistory"
 )
 
 // Resource identifies built-in HTTP routes and their dependencies.
@@ -60,6 +62,8 @@ const (
 	ResourceNotification            Resource = "@molecule/api-resource-notification"
 	ResourceNotificationPreferences Resource = "@molecule/api-notifications-preferences"
 	ResourceTag                     Resource = "@molecule/api-resource-tag"
+	ResourceTrash                   Resource = "@molecule/api-trash"
+	ResourceVersionHistory          Resource = "@molecule/api-resource-version-history"
 )
 
 // Config supplies database and authentication configuration to a Molecule app.
@@ -82,6 +86,11 @@ type Config struct {
 	Permissions         permissions.Provider
 	// TagOwners grants tag association writes to owners of explicitly registered resource types.
 	TagOwners map[string]tag.OwnerResolver
+	// VersionOwners authorizes access to snapshots for explicitly registered resource types.
+	VersionOwners map[string]versionhistory.OwnerResolver
+	// TrashOwners authorizes snapshot creation and TrashRestore restores each registered type.
+	TrashOwners  map[string]trash.OwnerResolver
+	TrashRestore map[string]trash.RestoreCallback
 	// RateLimiter optionally shares account-route rate limits across app instances.
 	RateLimiter         ratelimit.Provider
 	OAuthProviders      map[string]oauth.Provider
@@ -160,6 +169,9 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 	if resources[ResourceTag] && dataStore == nil {
 		return nil, fmt.Errorf("app: tag routes require a database data store")
 	}
+	if resources[ResourceVersionHistory] && dataStore == nil {
+		return nil, fmt.Errorf("app: version history routes require a database data store")
+	}
 	if cfg.FeatureFlags != nil {
 		if err = bond.Register(registry, featureflags.Category, cfg.FeatureFlags); err != nil {
 			return nil, err
@@ -171,6 +183,9 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 		}
 	}
 	transactionalStore, supportsTransactions := dataStore.(database.TransactionalDataStore)
+	if resources[ResourceTrash] && !supportsTransactions {
+		return nil, fmt.Errorf("app: trash routes require a transactional database data store")
+	}
 	if resources[ResourceAddress] && !supportsTransactions {
 		return nil, fmt.Errorf("app: addresses require a transactional database data store")
 	}
@@ -279,6 +294,12 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 	if resources[ResourceTag] {
 		h.tags = tag.New(tag.Config{Store: dataStore, Database: cfg.Database, Permissions: cfg.Permissions, Owners: cfg.TagOwners, Clock: clock})
 	}
+	if resources[ResourceVersionHistory] {
+		h.versions = versionhistory.New(dataStore, cfg.VersionOwners, clock)
+	}
+	if resources[ResourceTrash] {
+		h.trash = trash.New(transactionalStore, cfg.TrashOwners, cfg.TrashRestore, clock)
+	}
 	h.notifications = cfg.NotificationCenter
 	if resources[ResourceNotification] && h.notifications == nil {
 		h.notifications, err = notificationdb.Open(ctx, cfg.Database, notificationdb.Config{Store: transactionalStore, Clock: clock})
@@ -362,7 +383,8 @@ func selectResources(requested []Resource) (map[Resource]bool, error) {
 	for _, resource := range requested {
 		switch resource {
 		case ResourceUser, ResourceDevice, ResourceDeviceAuthToken, ResourceAPIKey, ResourceBookmark, ResourceAddress,
-			ResourceFollow, ResourceFeatureFlag, ResourceNotification, ResourceNotificationPreferences, ResourceTag:
+			ResourceFollow, ResourceFeatureFlag, ResourceNotification, ResourceNotificationPreferences, ResourceTag,
+			ResourceVersionHistory, ResourceTrash:
 			selected[resource] = true
 		default:
 			return nil, fmt.Errorf("app: unknown resource %q", resource)
@@ -370,7 +392,8 @@ func selectResources(requested []Resource) (map[Resource]bool, error) {
 	}
 	if !selected[ResourceUser] && (selected[ResourceDevice] || selected[ResourceAPIKey] || selected[ResourceBookmark] ||
 		selected[ResourceAddress] || selected[ResourceFollow] || selected[ResourceFeatureFlag] ||
-		selected[ResourceNotification] || selected[ResourceNotificationPreferences] || selected[ResourceTag]) ||
+		selected[ResourceNotification] || selected[ResourceNotificationPreferences] || selected[ResourceTag] ||
+		selected[ResourceVersionHistory] || selected[ResourceTrash]) ||
 		selected[ResourceDeviceAuthToken] && !selected[ResourceDevice] {
 		return nil, fmt.Errorf("app: selected resources require user and device dependencies")
 	}
@@ -391,6 +414,8 @@ type handlers struct {
 	notifications           notificationcenter.Provider
 	notificationPreferences *notificationpreferences.Service
 	tags                    *tag.Service
+	versions                *versionhistory.Service
+	trash                   *trash.Service
 	reset                   resetEmail
 	apiKeys                 *apikey.Service
 	deviceTokens            *deviceauthtoken.Service
@@ -452,6 +477,12 @@ func (h handlers) mount(r chi.Router, resources map[Resource]bool) {
 		r.Route("/tags", h.mountTags)
 		r.Post("/{resourceType}/{resourceId}/tags", h.auth.require(h.attachTag))
 		r.Delete("/{resourceType}/{resourceId}/tags/{tagID}", h.auth.require(h.detachTag))
+	}
+	if resources[ResourceVersionHistory] {
+		h.mountVersions(r)
+	}
+	if resources[ResourceTrash] {
+		h.mountTrash(r)
 	}
 	if resources[ResourceNotification] {
 		r.Route("/notifications", h.mountNotifications)

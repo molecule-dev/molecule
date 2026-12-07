@@ -45,6 +45,9 @@ type FindOptions struct {
 	Where  []Condition
 	Order  []Order
 	Select []string
+	// AsText renders the named projected columns as SQL text. Use it when
+	// a resource needs the stored JSON representation on any SQL engine.
+	AsText []string
 	Limit  *int
 	Offset int
 }

@@ -186,6 +186,16 @@ func (s *Store) FindMany(ctx context.Context, table string, options database.Fin
 	if err != nil {
 		return nil, err
 	}
+	for _, field := range options.AsText {
+		if !slices.Contains(options.Select, field) {
+			return nil, errors.New("data store: text conversion requires a projected column")
+		}
+	}
+	for i, field := range options.Select {
+		if slices.Contains(options.AsText, field) {
+			columns[i] = "CAST(" + columns[i] + " AS TEXT) AS " + columns[i]
+		}
+	}
 	selectList := "*"
 	if len(columns) > 0 {
 		selectList = strings.Join(columns, ", ")

@@ -2886,6 +2886,26 @@
       }
     ]
   },
+  "@molecule/api-resource-version-history": {
+    "status": "partial",
+    "implementation": [
+      "go/resources/versionhistory/versionhistory.go",
+      "go/resources/versionhistory/diff.go",
+      "go/app/version_history.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/app/version_history_test.go",
+        "case": "TestSQLiteVersionHistoryHTTP"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/version_history_test.go",
+        "case": "TestPostgreSQLVersionHistoryHTTP"
+      }
+    ]
+  },
   "@molecule/api-search": {
     "status": "partial",
     "implementation": [
@@ -3024,6 +3044,25 @@
         "mode": "contract",
         "path": "go/utilities/stackfingerprint/stack_test.go",
         "case": "TestFrameParsingAndNormalization"
+      }
+    ]
+  },
+  "@molecule/api-trash": {
+    "status": "partial",
+    "implementation": [
+      "go/resources/trash/trash.go",
+      "go/app/trash.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/app/trash_test.go",
+        "case": "TestSQLiteTrashHTTP"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/trash_test.go",
+        "case": "TestPostgreSQLTrashHTTP"
       }
     ]
   },

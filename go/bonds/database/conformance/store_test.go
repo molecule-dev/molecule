@@ -85,8 +85,15 @@ func dataStore(t *testing.T, pool datastorePool) {
 	if err != nil || len(paged) != 2 || len(paged[0]) != 1 || paged[0]["label"] != "second-LITERALabmatch" {
 		t.Fatalf("unexpected ordered page: %v %v", paged, err)
 	}
+	converted, err := store.FindMany(ctx, "things", database.FindOptions{
+		Select: []string{"id"}, AsText: []string{"id"}, Where: []database.Condition{{Field: "id", Operator: database.Equal, Value: 1}},
+	})
+	if err != nil || len(converted) != 1 || converted[0]["id"] != "1" {
+		t.Fatal("data store did not preserve the typed text projection")
+	}
 	for _, malformed := range []database.FindOptions{
 		{Select: []string{`id; SELECT 1`}},
+		{Select: []string{"id"}, AsText: []string{`id; SELECT 1`}},
 		{Where: []database.Condition{{Field: "id", Operator: "IN () OR 1 = 1", Value: 1}}},
 		{Where: []database.Condition{{Field: "id", Operator: database.NotIn, Value: []int{}}}},
 		{Order: []database.Order{{Field: `id; SELECT 1`}}},

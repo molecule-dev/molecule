@@ -41,3 +41,12 @@ func JSONText(input any, absent bool) (any, error) {
 	}
 	return string(data), nil
 }
+
+// RawJSON validates a JSON column projected as SQL text.
+func RawJSON(value any) (json.RawMessage, error) {
+	raw, ok := value.(string)
+	if !ok || !json.Valid([]byte(raw)) {
+		return nil, errors.New("resource: invalid JSON projection")
+	}
+	return json.RawMessage(raw), nil
+}

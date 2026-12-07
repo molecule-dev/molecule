@@ -63,8 +63,8 @@ type Popular struct {
 	Count int64   `json:"count"`
 }
 
-type OwnerContext struct{ UserID, ResourceType, ResourceID string }
-type OwnerResolver func(context.Context, OwnerContext) (bool, error)
+type OwnerContext = resourcewire.OwnerContext
+type OwnerResolver = resourcewire.OwnerResolver
 
 type Config struct {
 	Store       database.DataStore
@@ -114,17 +114,8 @@ type ResourceEditor struct {
 	owner   OwnerContext
 }
 
-func (s *Service) ResourceEditor(ctx context.Context, owner OwnerContext) (editor *ResourceEditor, err error) {
-	resolver := s.owners[owner.ResourceType]
-	if owner.UserID == "" || !uuid.Valid(owner.ResourceID) || len(owner.ResourceType) > 50 || resolver == nil {
-		return nil, ErrNotFound
-	}
-	defer func() {
-		if recover() != nil {
-			editor, err = nil, ErrNotFound
-		}
-	}()
-	if allowed, err := resolver(ctx, owner); err != nil || !allowed {
+func (s *Service) ResourceEditor(ctx context.Context, owner OwnerContext) (*ResourceEditor, error) {
+	if !uuid.Valid(owner.ResourceID) || len(owner.ResourceType) > 50 || !resourcewire.Authorized(ctx, s.owners[owner.ResourceType], owner) {
 		return nil, ErrNotFound
 	}
 	return &ResourceEditor{service: s, owner: owner}, nil

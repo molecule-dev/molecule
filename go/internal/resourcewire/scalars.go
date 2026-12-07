@@ -45,3 +45,24 @@ func Bool(value any) bool {
 		return false
 	}
 }
+
+func OptionalID(value any) *string {
+	if id := ID(value); id != "" {
+		return &id
+	}
+	return nil
+}
+
+func OptionalTime(value any) *string {
+	if timestamp := Time(value); timestamp != "" {
+		return &timestamp
+	}
+	return nil
+}
+
+func OptionalString(value any) *string {
+	if text, ok := value.(string); ok {
+		return &text
+	}
+	return nil
+}
