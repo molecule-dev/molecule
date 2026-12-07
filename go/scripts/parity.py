@@ -116,6 +116,7 @@ def scorecard(packages):
         "",
         "Evidence modes count packages and may overlap.",
         "",
+        "<!-- prettier-ignore -->",
         "| Verification mode | Packages with evidence |",
         "| --- | ---: |",
         *(

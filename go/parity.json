@@ -2027,9 +2027,18 @@
         "@molecule/api-database",
         "@molecule/api-secrets"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "local-live",
+          "path": "go/bonds/database/mysql/mysql_test.go",
+          "case": "TestMySQLConformance"
+        }
+      ],
+      "implementation": [
+        "go/bonds/database/mysql/mysql.go",
+        "go/bonds/database/mysql/bind.go"
+      ]
     },
     "@molecule/api-database-pglite": {
       "group": "bonds",
@@ -5465,9 +5474,23 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/app/app_test.go",
+          "case": "TestSQLiteHTTPContract"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/app_test.go",
+          "case": "TestPostgreSQLHTTPContract"
+        }
+      ],
+      "implementation": [
+        "go/resources/bookmark/bookmark.go",
+        "go/app/bookmarks.go"
+      ]
     },
     "@molecule/api-resource-cart": {
       "group": "resources",

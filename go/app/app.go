@@ -22,6 +22,7 @@ import (
 	"github.com/molecule-dev/molecule/go/infrastructure/bond"
 	"github.com/molecule-dev/molecule/go/locales"
 	"github.com/molecule-dev/molecule/go/middleware/httpmiddleware"
+	"github.com/molecule-dev/molecule/go/resources/bookmark"
 )
 
 // Resource identifies built-in HTTP routes and their dependencies.
@@ -32,6 +33,7 @@ const (
 	ResourceDevice          Resource = "@molecule/api-resource-device"
 	ResourceDeviceAuthToken Resource = "@molecule/api-resource-device-auth-token"
 	ResourceAPIKey          Resource = "@molecule/api-resource-api-key"
+	ResourceBookmark        Resource = "@molecule/api-resource-bookmark"
 )
 
 // Config supplies database and authentication configuration to a Molecule app.
@@ -91,6 +93,9 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 			return nil, err
 		}
 	}
+	if resources[ResourceBookmark] && dataStore == nil {
+		return nil, fmt.Errorf("app: bookmarks require a database data store")
+	}
 	tokens := cfg.Tokens
 	if tokens == nil {
 		tokens, err = hs256.New(cfg.JWTSecret)
@@ -139,7 +144,7 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 	if clock == nil {
 		clock = time.Now
 	}
-	h := handlers{store: s, clock: clock, passwords: passwords, secondFactor: twoFactor, limiter: &accountLimiter{buckets: make(map[string]rateBucket), now: clock}, auth: sessions{
+	h := handlers{store: s, clock: clock, bookmarks: bookmark.New(dataStore, clock), passwords: passwords, secondFactor: twoFactor, limiter: &accountLimiter{buckets: make(map[string]rateBucket), now: clock}, auth: sessions{
 		store: s, tokens: tokens, clock: clock, origins: policy,
 		secure: cfg.SecureCookies, partitioned: cfg.PartitionedCookies,
 	}}
@@ -175,13 +180,13 @@ func selectResources(requested []Resource) (map[Resource]bool, error) {
 	selected := make(map[Resource]bool, len(requested))
 	for _, resource := range requested {
 		switch resource {
-		case ResourceUser, ResourceDevice, ResourceDeviceAuthToken, ResourceAPIKey:
+		case ResourceUser, ResourceDevice, ResourceDeviceAuthToken, ResourceAPIKey, ResourceBookmark:
 			selected[resource] = true
 		default:
 			return nil, fmt.Errorf("app: unknown resource %q", resource)
 		}
 	}
-	if !selected[ResourceUser] && (selected[ResourceDevice] || selected[ResourceAPIKey]) ||
+	if !selected[ResourceUser] && (selected[ResourceDevice] || selected[ResourceAPIKey] || selected[ResourceBookmark]) ||
 		selected[ResourceDeviceAuthToken] && !selected[ResourceDevice] {
 		return nil, fmt.Errorf("app: selected resources require user and device dependencies")
 	}
@@ -195,6 +200,7 @@ type handlers struct {
 	limiter      *accountLimiter
 	passwords    password.Provider
 	secondFactor twofactor.Provider
+	bookmarks    *bookmark.Service
 }
 
 func (h handlers) mount(r chi.Router, resources map[Resource]bool) {
@@ -214,6 +220,13 @@ func (h handlers) mount(r chi.Router, resources map[Resource]bool) {
 		r.Get("/devices/{id}", h.auth.require(h.readDevice))
 		r.Patch("/devices/{id}", h.auth.require(h.updateDevice))
 		r.Delete("/devices/{id}", h.auth.require(h.deleteDevice))
+	}
+	if resources[ResourceBookmark] {
+		r.Post("/bookmarks", h.auth.require(h.createBookmark))
+		r.Get("/bookmarks", h.auth.require(h.listBookmarks))
+		r.Get("/bookmarks/folders", h.auth.require(h.bookmarkFolders))
+		r.Get("/bookmarks/check/{resourceType}/{resourceId}", h.auth.require(h.checkBookmark))
+		r.Delete("/bookmarks/{resourceType}/{resourceId}", h.auth.require(h.deleteBookmark))
 	}
 	if resources[ResourceAPIKey] {
 		r.Get("/api-keys", h.auth.require(h.listKeys))

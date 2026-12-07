@@ -2,7 +2,6 @@ package app
 
 import (
 	"context"
-	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -13,6 +12,7 @@ import (
 	"time"
 
 	"github.com/molecule-dev/molecule/go/core/database"
+	"github.com/molecule-dev/molecule/go/internal/uuid"
 )
 
 type object = map[string]any
@@ -64,6 +64,18 @@ const deviceTokenSchema = `CREATE TABLE IF NOT EXISTS "device_auth_tokens" (
 	"version" INTEGER NOT NULL
 )`
 
+var bookmarkSchema = []string{
+	`CREATE TABLE IF NOT EXISTS "bookmarks" (
+		"id" UUID PRIMARY KEY NOT NULL, "userId" UUID NOT NULL REFERENCES "users"("id") ON DELETE CASCADE,
+		"resourceType" VARCHAR(255) NOT NULL, "resourceId" VARCHAR(255) NOT NULL, "folder" VARCHAR(255),
+		"createdAt" TIMESTAMPTZ NOT NULL, "updatedAt" TIMESTAMPTZ NOT NULL,
+		UNIQUE ("userId", "resourceType", "resourceId")
+	)`,
+	`CREATE INDEX IF NOT EXISTS "idx_bookmarks_user_created" ON "bookmarks" ("userId", "createdAt" DESC)`,
+	`CREATE INDEX IF NOT EXISTS "idx_bookmarks_resource" ON "bookmarks" ("resourceType", "resourceId")`,
+	`CREATE INDEX IF NOT EXISTS "idx_bookmarks_folder" ON "bookmarks" ("userId", "folder")`,
+}
+
 func (s store) migrate(ctx context.Context, selected map[Resource]bool) error {
 	if !selected[ResourceUser] {
 		return s.db.Ping(ctx)
@@ -74,6 +86,9 @@ func (s store) migrate(ctx context.Context, selected map[Resource]bool) error {
 	}
 	if selected[ResourceDeviceAuthToken] {
 		schema = append(schema, deviceTokenSchema, `CREATE INDEX IF NOT EXISTS "device_auth_tokens_device_created_index" ON "device_auth_tokens" ("device_id", "created_at" DESC)`)
+	}
+	if selected[ResourceBookmark] {
+		schema = append(schema, bookmarkSchema...)
 	}
 	return s.atomic(ctx, func(tx database.Transaction) error {
 		for _, sql := range schema {
@@ -97,18 +112,7 @@ func (s store) atomic(ctx context.Context, fn func(database.Transaction) error) 
 	return tx.Commit(ctx)
 }
 
-func randomID() string {
-	bytes := [16]byte{}
-	rand.Read(bytes[:])
-	bytes[6] = (bytes[6] & 15) | 64
-	bytes[8] = (bytes[8] & 63) | 128
-	return formatID(bytes)
-}
-
-func formatID(bytes [16]byte) string {
-	text := hex.EncodeToString(bytes[:])
-	return text[:8] + "-" + text[8:12] + "-" + text[12:16] + "-" + text[16:20] + "-" + text[20:]
-}
+func randomID() string { return uuid.New() }
 
 func isID(text string) bool {
 	if len(text) != 36 || text[8] != '-' || text[13] != '-' || text[18] != '-' || text[23] != '-' {
@@ -131,7 +135,7 @@ func readRows(ctx context.Context, db database.Executor, sql string, args ...any
 			value := row[i]
 			switch native := value.(type) {
 			case [16]byte:
-				value = formatID(native)
+				value = uuid.Format(native)
 			case time.Time:
 				value = native.UTC().Format("2006-01-02T15:04:05.000Z")
 			case []byte:

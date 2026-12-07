@@ -72,6 +72,18 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: molecule_go_ci
+          MYSQL_ROOT_HOST: '%'
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd "mysqladmin ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
       redis:
         image: redis:7-alpine
         ports:
@@ -87,6 +99,7 @@ jobs:
           - 11211:11211
     env:
       MOLECULE_TEST_POSTGRESQL_URL: postgresql://molecule_go:molecule_go_ci@localhost:5432/postgres?sslmode=disable
+      MOLECULE_TEST_MYSQL_URL: mysql://root:molecule_go_ci@localhost:3306/
       REDIS_URL: redis://localhost:6379/0
       MEMCACHED_SERVERS: localhost:11211
     defaults:

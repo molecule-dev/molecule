@@ -13,7 +13,6 @@ import (
 
 	"github.com/ncruces/go-sqlite3"
 	"github.com/ncruces/go-sqlite3/driver"
-	_ "github.com/ncruces/go-sqlite3/embed" // Embed SQLite for builds without cgo.
 
 	"github.com/molecule-dev/molecule/go/bonds/database/internal/sqlstore"
 	"github.com/molecule-dev/molecule/go/bonds/database/internal/transaction"

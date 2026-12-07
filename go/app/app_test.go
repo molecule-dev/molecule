@@ -51,6 +51,7 @@ func httpContract(t *testing.T, pool database.Pool) {
 	application, err := New(ctx, Config{
 		Database: pool, JWTSecret: strings.Repeat("x", 40), Clock: func() time.Time { return now },
 		AllowedOrigins: []string{"https://app.example.test"},
+		Resources:      []Resource{ResourceUser, ResourceDevice, ResourceDeviceAuthToken, ResourceAPIKey, ResourceBookmark},
 	})
 	if err != nil {
 		pool.Close()
@@ -149,6 +150,35 @@ func httpContract(t *testing.T, pool database.Pool) {
 	}
 	call("DELETE", "/api/api-keys/"+keyID, secondToken, "", 404)
 	call("DELETE", "/api/api-keys/"+keyID, firstToken, "", 204)
+
+	bookmarkPath := "/api/bookmarks"
+	call("POST", bookmarkPath, firstToken, `{"resourceType":"article","resourceId":"go-ref","folder":null}`, 400)
+	firstBookmark := call("POST", bookmarkPath, firstToken, `{"resourceType":"article","resourceId":"go-ref","folder":"go-folder"}`, 201)
+	secondBookmark := call("POST", bookmarkPath, firstToken, `{"resourceType":"article","resourceId":"go-ref","folder":"go-other"}`, 201)
+	if firstBookmark.body["id"] == nil || firstBookmark.body["id"] != secondBookmark.body["id"] ||
+		secondBookmark.body["folder"] != "go-folder" || firstBookmark.body["userId"] != firstID {
+		t.Fatal("duplicate bookmark changed the persisted resource")
+	}
+	bookmarkList := call("GET", bookmarkPath+"?resourceType=article&folder=go-folder", firstToken, "", 200)
+	if bookmarkList.body["total"] != float64(1) {
+		t.Fatal("bookmark listing omitted the viewer’s resource")
+	}
+	folders := call("GET", bookmarkPath+"/folders", firstToken, "", 200)
+	if !bytes.Contains(folders.Body.Bytes(), []byte(`"go-folder"`)) {
+		t.Fatal("bookmark folder listing did not include the folder")
+	}
+	checkPath := bookmarkPath + "/check/article/go-ref"
+	if result := call("GET", checkPath, secondToken, "", 200); result.body["bookmarked"] != false {
+		t.Fatal("bookmark leaked from another user")
+	}
+	call("DELETE", bookmarkPath+"/article/go-ref", secondToken, "", 204)
+	if result := call("GET", checkPath, firstToken, "", 200); result.body["bookmarked"] != true {
+		t.Fatal("one user removed another user’s bookmark")
+	}
+	call("DELETE", bookmarkPath+"/article/go-ref", firstToken, "", 204)
+	if result := call("GET", checkPath, firstToken, "", 200); result.body["bookmarked"] != false {
+		t.Fatal("bookmark deletion did not persist")
+	}
 
 	totpURL := "/api/users/" + firstID + "/verify-two-factor"
 	setup := call("POST", totpURL, firstToken, `{"action":"setup"}`, 200)

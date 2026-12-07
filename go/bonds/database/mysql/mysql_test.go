@@ -1,0 +1,146 @@
+package mysql
+
+import (
+	"context"
+	"crypto/rand"
+	"errors"
+	"net/url"
+	"os"
+	"strings"
+	"testing"
+	"time"
+
+	native "github.com/go-sql-driver/mysql"
+
+	"github.com/molecule-dev/molecule/go/core/database"
+)
+
+func TestMySQLConformance(t *testing.T) {
+	raw := os.Getenv("MOLECULE_TEST_MYSQL_URL")
+	if raw == "" {
+		t.Skip("set MOLECULE_TEST_MYSQL_URL for a live MySQL contract test")
+	}
+	address, err := url.Parse(raw)
+	if err != nil {
+		t.Fatal("invalid MySQL test URL")
+	}
+	address.Path, address.RawPath = "", ""
+	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
+	defer cancel()
+	admin, err := Open(ctx, address.String())
+	if err != nil {
+		t.Fatal("could not connect to MySQL test server")
+	}
+	defer admin.Close()
+	name := "go-molecule-" + strings.ToLower(rand.Text())
+	quoted := "`" + name + "`"
+	if _, err = admin.Exec(ctx, "CREATE DATABASE "+quoted); err != nil {
+		t.Fatal("could not create isolated MySQL test database")
+	}
+	defer func() {
+		cleanup, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		if _, err := admin.Exec(cleanup, "DROP DATABASE "+quoted); err != nil {
+			t.Error("could not remove isolated MySQL test database")
+		}
+	}()
+
+	address.Path = "/" + name
+	var failures []database.Failure
+	p, err := OpenConfig(ctx, Config{URL: address.String(), ObserveFailure: func(f database.Failure) { failures = append(failures, f) }})
+	if err != nil {
+		t.Fatal("could not open isolated MySQL test database")
+	}
+	defer p.Close()
+
+	values, err := p.Query(ctx, `SELECT CAST($2 AS SIGNED) AS a, '$1' AS literal, CAST($1 AS SIGNED) AS b, CAST($2 AS SIGNED) AS c /* $9 */`, 5, 6)
+	if err != nil || len(values.Values) != 1 || values.Values[0][0] != int64(6) || values.Values[0][2] != int64(5) {
+		t.Fatalf("reordered binding was not preserved: %T %v", err, values)
+	}
+	values, err = p.Query(ctx, `SELECT /*!40101 CAST($1 AS SIGNED) + */ 3 AS parsed`, 5)
+	if err != nil || len(values.Values) != 1 || values.Values[0][0] != int64(8) {
+		t.Fatalf("executable comment binding failed: %T %v", err, values)
+	}
+	conn, err := p.Connect(ctx)
+	if err != nil {
+		t.Fatal("could not acquire connection")
+	}
+	defer conn.Close()
+	if _, err = conn.Exec(ctx, `SET SESSION sql_mode = 'NO_BACKSLASH_ESCAPES,ANSI_QUOTES'`); err != nil {
+		t.Fatalf("could not set SQL mode: %T", err)
+	}
+	values, err = conn.Query(ctx, `SELECT 'text\' AS literal, CAST($1 AS SIGNED) AS "x$7"`, 9)
+	if err != nil || len(values.Values) != 1 || values.Values[0][1] != int64(9) {
+		t.Fatalf("session escape mode was not used: %T %v", err, values)
+	}
+	if _, err = conn.Exec(ctx, `SET SESSION autocommit = 0`); err != nil {
+		t.Fatal("could not change scoped autocommit")
+	}
+	if err = conn.Close(); err != nil {
+		t.Fatal("could not release dedicated connection")
+	}
+	if _, err = p.Exec(ctx, "/* ordinary comment */ SET SESSION autocommit = 0"); !errors.Is(err, database.ErrTransactionSQL) {
+		t.Fatal("unscoped autocommit change accepted")
+	}
+	if _, err = p.Exec(ctx, "/*!40101 START TRANSACTION */"); !errors.Is(err, database.ErrTransactionSQL) {
+		t.Fatal("raw transaction inside executable comment accepted")
+	}
+	row, err := p.Query(ctx, "SELECT @@SESSION.autocommit")
+	if err != nil || len(row.Values) != 1 || row.Values[0][0] != int64(1) {
+		t.Fatalf("autocommit leaked into the pool: %T %v", err, row)
+	}
+	if _, err = p.Exec(ctx, `CREATE TABLE things (id BIGINT PRIMARY KEY, label VARCHAR(100) NOT NULL)`); err != nil {
+		t.Fatal("could not create MySQL fixture")
+	}
+	rolled := errors.New("go-rollback")
+	if err = p.WithinTransaction(ctx, func(ctx context.Context, tx database.Transaction) error {
+		if _, err := tx.Exec(ctx, `INSERT INTO things VALUES ($1,$2)`, 1, "go-rolled"); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `/* normal comment */ CREATE TABLE side_effect (id BIGINT)`); !errors.Is(err, database.ErrTransactionSQL) {
+			return errors.New("implicit commit statement accepted in transaction")
+		}
+		if _, err := p.Begin(ctx); !errors.Is(err, database.ErrNestedTransaction) {
+			return errors.New("nested transaction accepted")
+		}
+		return rolled
+	}); !errors.Is(err, rolled) {
+		t.Fatal(err)
+	}
+	tx, err := p.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Close()
+	if _, err = tx.Exec(ctx, `INSERT INTO things VALUES ($1,$2)`, 2, "go-abandoned"); err != nil {
+		t.Fatal(err)
+	}
+	if err = tx.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = tx.Exec(ctx, `INSERT INTO things VALUES ($1,$2)`, 3, "go-escaped"); !errors.Is(err, database.ErrTransactionFinished) {
+		t.Fatal("released transaction took a statement")
+	}
+	if count, err := p.Exec(ctx, `INSERT INTO things VALUES ($1,$2)`, 5, "go-retained"); err != nil || count != 1 {
+		t.Fatal("pool did not recover after abandoned transaction")
+	}
+	if _, err = p.Exec(ctx, `INSERT INTO things VALUES ($1,$2)`, 5, "go-private-test-value"); err == nil {
+		t.Fatal("duplicate id was accepted")
+	}
+	var sqlError *native.MySQLError
+	var unique *database.UniqueViolation
+	if !errors.As(err, &sqlError) || sqlError.Number != 1062 || !errors.As(err, &unique) {
+		t.Fatalf("driver code was lost: %T", err)
+	}
+	rows, err := p.Query(ctx, `SELECT id FROM things`)
+	if err != nil || len(rows.Values) != 1 || rows.Values[0][0] != int64(5) {
+		t.Fatal("rolled-back transactions left persistent records")
+	}
+	found := false
+	for _, failure := range failures {
+		found = found || failure.Operation == "exec" && failure.Code == "1062" && failure.Bond == "database-mysql"
+	}
+	if !found {
+		t.Fatal("missing sanitized failure telemetry")
+	}
+}

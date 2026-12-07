@@ -45,8 +45,12 @@ for (const name of directories) {
   bundles += languages.length
 }
 const expected = new Set(directories.map((name) => `${name}.json`))
-const obsolete = (await readdir(target)).filter((file) => file.endsWith('.json') && !expected.has(file))
+const obsolete = (await readdir(target)).filter(
+  (file) => file.endsWith('.json') && !expected.has(file),
+)
 if (obsolete.length > 0) {
   throw new Error(`Obsolete Go locale catalogs: ${obsolete.join(', ')}`)
 }
-console.log(`Checked ${directories.length} locale packages, ${bundles} dictionaries, and ${messages} messages.`)
+console.log(
+  `Checked ${directories.length} locale packages, ${bundles} dictionaries, and ${messages} messages.`,
+)
