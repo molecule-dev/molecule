@@ -1,5 +1,6 @@
 //! OpenAI Responses and Chat Completions over a bounded, cancellable HTTP stream.
 
+mod alibaba;
 mod deepseek;
 mod local;
 mod moonshot;
@@ -25,6 +26,7 @@ use tokio::time::Instant;
 use url::Url;
 use uuid::Uuid;
 
+pub use alibaba::{Alibaba, AlibabaOptions};
 pub use deepseek::{DeepSeek, DeepSeekOptions};
 pub use local::{Local, LocalOptions};
 pub use moonshot::{Moonshot, MoonshotOptions};
@@ -47,6 +49,7 @@ struct StreamBounds {
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum Vendor {
+    Alibaba,
     OpenAi,
     Xai,
     DeepSeek,
@@ -58,6 +61,7 @@ enum Vendor {
 impl Vendor {
     fn host(self) -> &'static str {
         match self {
+            Self::Alibaba => "dashscope-us.aliyuncs.com",
             Self::OpenAi => "api.openai.com",
             Self::Xai => "api.x.ai",
             Self::DeepSeek => "api.deepseek.com",
@@ -162,14 +166,18 @@ impl OpenAi {
         let url = Url::parse(&options.base_url).map_err(|_| HttpError::InvalidConfiguration)?;
         let host = url.host_str().ok_or(HttpError::InvalidConfiguration)?;
         let host = host.trim_end_matches('.');
-        let official =
-            host == vendor.host() || vendor == Vendor::Moonshot && host == "api.moonshot.cn";
+        let official = host == vendor.host()
+            || vendor == Vendor::Moonshot && host == "api.moonshot.cn"
+            || vendor == Vendor::Alibaba && alibaba::is_official_host(host);
         let key = key.filter(|value| !value.is_empty());
         if !secure_endpoint(&url)
             || options.model.is_empty()
             || options.max_tokens == 0
             || (official && vendor != Vendor::Local
-                || matches!(vendor, Vendor::DeepSeek | Vendor::Moonshot | Vendor::Zhipu))
+                || matches!(
+                    vendor,
+                    Vendor::Alibaba | Vendor::DeepSeek | Vendor::Moonshot | Vendor::Zhipu
+                ))
                 && key.is_none()
         {
             return Err(HttpError::InvalidConfiguration);
@@ -268,6 +276,9 @@ impl OpenAi {
         if self.vendor == Vendor::Moonshot && api == Api::ChatCompletions {
             moonshot::configure_chat(&mut body, &model, &params);
         }
+        if self.vendor == Vendor::Alibaba && api == Api::ChatCompletions {
+            alibaba::configure_chat(&mut body, &params);
+        }
         let endpoint = format!("{}/{}", self.origin, path.join("/"));
         let first = transport
             .filter(|_| params.stream)
@@ -329,8 +340,10 @@ impl OpenAi {
     }
 
     fn api_for(&self, params: &Chat) -> Api {
-        if matches!(self.vendor, Vendor::Xai | Vendor::Moonshot)
-            && self.official
+        if matches!(
+            self.vendor,
+            Vendor::Alibaba | Vendor::Xai | Vendor::Moonshot
+        ) && self.official
             && !params.server_tools.is_empty()
         {
             Api::Responses

@@ -1,4 +1,24 @@
 {
+  "@molecule/api-ai-alibaba": {
+    "checks": [
+      {
+        "case": "alibaba_chat_uses_native_thinking_and_keeps_search_off_compatible_hosts",
+        "mode": "stub-server",
+        "path": "rust/crates/ai-openai/tests/alibaba_contract.rs"
+      },
+      {
+        "case": "alibaba_responses_preserves_search_and_meters_authoritative_usage",
+        "mode": "stub-server",
+        "path": "rust/crates/ai-openai/src/alibaba.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/ai-openai/src/alibaba.rs",
+      "rust/crates/ai-openai/src/request.rs",
+      "rust/crates/ai-openai/src/wire.rs"
+    ],
+    "status": "partial"
+  },
   "@molecule/api-activity": {
     "checks": [
       {

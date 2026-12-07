@@ -204,14 +204,15 @@ fn chat_usage(usage: &ChatUsage, vendor: Vendor) -> Usage {
         reasoning_output_tokens: reasoning,
         metered_output_tokens: (reasoning_extra > 0).then_some(completion),
         cache_read_input_tokens: (cached > 0
-            || !matches!(vendor, Vendor::Moonshot | Vendor::Zhipu))
+            || !matches!(vendor, Vendor::Alibaba | Vendor::Moonshot | Vendor::Zhipu))
         .then_some(cached),
         web_search_requests: searches,
         ..Usage::default()
     }
 }
 
-fn response_usage(value: &Value, searches: u64, vendor: Vendor) -> Result<Usage, HttpError> {
+fn response_usage(response: &Value, searches: u64, vendor: Vendor) -> Result<Usage, HttpError> {
+    let value = &response["usage"];
     let usage = if value.is_null() {
         ResponseUsage::default()
     } else {
@@ -221,14 +222,19 @@ fn response_usage(value: &Value, searches: u64, vendor: Vendor) -> Result<Usage,
         cached_tokens,
         mut cache_write_tokens,
     } = usage.input_tokens_details.unwrap_or_default();
-    let searches = if vendor == Vendor::Xai {
-        cache_write_tokens = 0;
-        usage
-            .server_side_tool_usage_details
-            .and_then(|usage| usage.web_search_calls)
-            .unwrap_or_default()
-    } else {
-        searches
+    let searches = match vendor {
+        Vendor::Xai => {
+            cache_write_tokens = 0;
+            usage
+                .server_side_tool_usage_details
+                .and_then(|usage| usage.web_search_calls)
+                .unwrap_or_default()
+        }
+        Vendor::Alibaba => response["tool_usage"]["web_search"]["num_requests"]
+            .as_u64()
+            .or_else(|| value["x_tools"]["web_search"]["count"].as_u64())
+            .unwrap_or(searches),
+        _ => searches,
     };
     Ok(Usage {
         input_tokens: usage
@@ -240,7 +246,8 @@ fn response_usage(value: &Value, searches: u64, vendor: Vendor) -> Result<Usage,
             .output_tokens_details
             .and_then(|detail| detail.reasoning_tokens),
         cache_read_input_tokens: Some(cached_tokens),
-        cache_creation_input_tokens: (cache_write_tokens > 0).then_some(cache_write_tokens),
+        cache_creation_input_tokens: (cache_write_tokens > 0 && vendor != Vendor::Alibaba)
+            .then_some(cache_write_tokens),
         web_search_requests: (searches > 0).then_some(searches),
         ..Usage::default()
     })
@@ -410,11 +417,7 @@ impl State {
                         self.response_item(item, &mut events, false)?;
                     }
                     Some("response.completed" | "response.incomplete") => {
-                        self.usage = Some(response_usage(
-                            &response["usage"],
-                            self.searches,
-                            self.vendor,
-                        )?);
+                        self.usage = Some(response_usage(response, self.searches, self.vendor)?);
                         self.terminal = true;
                     }
                     _ => {}
@@ -485,7 +488,7 @@ impl State {
                 for item in items {
                     self.response_item(item, &mut events, true)?;
                 }
-                self.usage = Some(response_usage(&data["usage"], self.searches, self.vendor)?);
+                self.usage = Some(response_usage(&data, self.searches, self.vendor)?);
             }
         }
         self.terminal = true;
