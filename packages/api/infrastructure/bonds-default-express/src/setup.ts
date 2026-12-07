@@ -356,10 +356,21 @@ export async function setupImportExportCsv(): Promise<void> {
   setImportExport(provider)
 }
 
-/** Registers `@molecule/api-ai-anthropic` as a named `'anthropic'` AI provider. */
+/**
+ * Registers `@molecule/api-ai-anthropic` as the chat provider under the name
+ * `'anthropic'`.
+ *
+ * It is registered through `@molecule/api-ai`, which also makes it the default
+ * chat provider when none is bonded yet. `getProvider()`, `hasProvider()` and
+ * `validateBonds()` all see it then; a named bond on its own is no default
+ * provider for `validateBonds()`.
+ */
 export async function setupAiAnthropic(): Promise<void> {
-  const { provider } = await import('@molecule/api-ai-anthropic')
-  bond('ai', 'anthropic', provider)
+  const [{ setProvider }, { provider }] = await Promise.all([
+    import('@molecule/api-ai'),
+    import('@molecule/api-ai-anthropic'),
+  ])
+  setProvider('anthropic', provider)
 }
 
 /** Wires `@molecule/api-audit-database` to `@molecule/api-audit`. */
@@ -509,7 +520,9 @@ function nonProdDefaultModel(envVar: string, cheapModel: string): string | undef
 }
 
 /**
- * Registers `@molecule/api-ai-openai` as a named `'openai'` AI provider.
+ * Registers `@molecule/api-ai-openai` as the chat provider under the name
+ * `'openai'`, and as the default one when none is bonded yet (see
+ * {@link setupAiAnthropic}).
  *
  * The provider is built on its first use, not here. Building it reads
  * `OPENAI_API_KEY` and throws without one, and a process boots before every key
@@ -518,13 +531,15 @@ function nonProdDefaultModel(envVar: string, cheapModel: string): string | undef
  * needs it, with the provider's own message.
  */
 export async function setupAiOpenai(): Promise<void> {
-  const { createProvider } = await import('@molecule/api-ai-openai')
+  const [{ setProvider }, { createProvider }] = await Promise.all([
+    import('@molecule/api-ai'),
+    import('@molecule/api-ai-openai'),
+  ])
   type ChatProvider = ReturnType<typeof createProvider>
   const options = { defaultModel: nonProdDefaultModel('OPENAI_TEXT_MODEL', 'gpt-4o-mini') }
   let built: ChatProvider | undefined
   const instance = (): ChatProvider => (built ??= createProvider(options))
-  bond(
-    'ai',
+  setProvider(
     'openai',
     // Both traps: a method runs with `this` bound to the proxy, so a state
     // write inside it has to reach the instance (the package's own lazy
