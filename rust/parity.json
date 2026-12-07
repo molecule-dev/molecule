@@ -4419,7 +4419,17 @@
       "dependencies": [
         "@molecule/api-bond"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "jwt_registry_signs_for_external_verifiers_and_preserves_claims",
+          "mode": "contract",
+          "path": "rust/crates/jwt/tests/jwt_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/molecule-api/src/jwt.rs"
+      ]
     },
     "@molecule/api-jwt-jsonwebtoken": {
       "group": "bonds",
@@ -4432,6 +4442,21 @@
       "status": "partial",
       "evidence": [
         {
+          "case": "jwt_registry_signs_for_external_verifiers_and_preserves_claims",
+          "mode": "contract",
+          "path": "rust/crates/jwt/tests/jwt_contract.rs"
+        },
+        {
+          "case": "external_jwt_signature_and_time_contract_rejects_unsafe_inputs",
+          "mode": "contract",
+          "path": "rust/crates/jwt/tests/jwt_contract.rs"
+        },
+        {
+          "case": "rsa_signing_and_public_only_verification_pin_key_and_algorithm",
+          "mode": "contract",
+          "path": "rust/crates/jwt/tests/jwt_contract.rs"
+        },
+        {
           "case": "sqlite_auth_contract",
           "mode": "contract",
           "path": "rust/crates/auth/tests/auth_contract.rs"
@@ -4443,7 +4468,8 @@
         }
       ],
       "implementation": [
-        "rust/crates/auth/src/session.rs"
+        "rust/crates/auth/src/session.rs",
+        "rust/crates/jwt/src/lib.rs"
       ]
     },
     "@molecule/api-kyc": {

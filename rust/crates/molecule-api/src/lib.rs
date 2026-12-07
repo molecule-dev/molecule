@@ -33,6 +33,7 @@ pub mod git_provider;
 pub mod http;
 pub mod i18n;
 pub mod instance_leadership;
+pub mod jwt;
 pub mod kyc;
 pub mod logger;
 pub mod middleware;
