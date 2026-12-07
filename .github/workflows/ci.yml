@@ -48,6 +48,14 @@ jobs:
       - uses: actions/checkout@v7
       - name: Check Go package inventory and evidence
         run: python3 go/scripts/parity.py --check
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - name: Check embedded Go data against TypeScript
+        run: |
+          node go/scripts/sync-locales.mjs --check
+          node go/scripts/sync-ai-models.mjs --check
+          node go/scripts/sync-email-templates.mjs --check
 
   go-contract:
     runs-on: ubuntu-latest

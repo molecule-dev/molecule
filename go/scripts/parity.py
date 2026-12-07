@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -40,6 +41,13 @@ def package_evidence(name, record):
             or not check["case"].strip()
         ):
             raise ValueError(f"{name}: invalid test case or verification mode")
+        path = ROOT / check["path"]
+        if path.suffix == ".go":
+            test = check["case"].split("/", 1)[0]
+            if not path.name.endswith("_test.go") or not re.search(
+                rf"^func {re.escape(test)}\(t \*testing\.T\)", path.read_text(encoding="utf-8"), re.MULTILINE
+            ):
+                raise ValueError(f"{name}: {check['case']} is absent from {check['path']}")
     return record["status"], checks, implementation
 
 
@@ -105,6 +113,15 @@ def scorecard(packages):
         counts = [sum(e["status"] == status for e in entries) for status in ("verified", "partial", "unported")]
         lines.append("| " + " | ".join(map(str, (label, len(entries), *counts))) + " |")
     lines.extend([
+        "",
+        "Evidence modes count packages and may overlap.",
+        "",
+        "| Verification mode | Packages with evidence |",
+        "| --- | ---: |",
+        *(
+            f"| {mode} | {sum(any(check['mode'] == mode for check in entry['evidence']) for entry in packages.values())} |"
+            for mode in sorted(MODES)
+        ),
         "",
         "Every row in [the inventory](parity.json) comes from an API package in the root npm "
         "workspaces. Packages start as unported. Add implementation files, named test cases and "

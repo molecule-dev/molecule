@@ -2166,9 +2166,18 @@
         "@molecule/api-emails",
         "@molecule/api-i18n"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/core/emailtemplates/defaults_test.go",
+          "case": "TestEmbeddedEmailTemplates"
+        }
+      ],
+      "implementation": [
+        "go/core/emailtemplates/defaults.go",
+        "go/core/emailtemplates/defaults.json"
+      ]
     },
     "@molecule/api-emails": {
       "group": "core",
@@ -3033,9 +3042,18 @@
       "dependencies": [
         "@molecule/api-i18n"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/locales/catalog_test.go",
+          "case": "TestEmbeddedLocaleCatalog/ai"
+        }
+      ],
+      "implementation": [
+        "go/locales/catalog.go",
+        "go/locales/data/ai.json"
+      ]
     },
     "@molecule/api-locales-ai-anthropic": {
       "group": "locales",
@@ -3044,9 +3062,18 @@
       "dependencies": [
         "@molecule/api-i18n"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/locales/catalog_test.go",
+          "case": "TestEmbeddedLocaleCatalog/ai-anthropic"
+        }
+      ],
+      "implementation": [
+        "go/locales/catalog.go",
+        "go/locales/data/ai-anthropic.json"
+      ]
     },
     "@molecule/api-locales-ai-conversation": {
       "group": "locales",
@@ -3055,9 +3082,18 @@
       "dependencies": [
         "@molecule/api-i18n"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/locales/catalog_test.go",
+          "case": "TestEmbeddedLocaleCatalog/ai-conversation"
+        }
+      ],
+      "implementation": [
+        "go/locales/catalog.go",
+        "go/locales/data/ai-conversation.json"
+      ]
     },
     "@molecule/api-locales-analytics": {
       "group": "locales",
@@ -3066,9 +3102,18 @@
       "dependencies": [
         "@molecule/api-i18n"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/locales/catalog_test.go",
+          "case": "TestEmbeddedLocaleCatalog/analytics"
+        }
+      ],
+      "implementation": [
+        "go/locales/catalog.go",
+        "go/locales/data/analytics.json"
+      ]
     },
     "@molecule/api-locales-body-parser": {
       "group": "locales",
@@ -3077,9 +3122,18 @@
       "dependencies": [
         "@molecule/api-i18n"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/locales/catalog_test.go",
+          "case": "TestEmbeddedLocaleCatalog/body-parser"
+        }
+      ],
+      "implementation": [
+        "go/locales/catalog.go",
+        "go/locales/data/body-parser.json"
+      ]
     },
     "@molecule/api-locales-cache": {
       "group": "locales",
@@ -3088,9 +3142,18 @@
       "dependencies": [
         "@molecule/api-i18n"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/locales/catalog_test.go",
+          "case": "TestEmbeddedLocaleCatalog/cache"
+        }
+      ],
+      "implementation": [
+        "go/locales/catalog.go",
+        "go/locales/data/cache.json"
+      ]
     },
     "@molecule/api-locales-code-sandbox": {
       "group": "locales",
@@ -3099,9 +3162,18 @@
       "dependencies": [
         "@molecule/api-i18n"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/locales/catalog_test.go",
+          "case": "TestEmbeddedLocaleCatalog/code-sandbox"
+        }
+      ],
+      "implementation": [
+        "go/locales/catalog.go",
+        "go/locales/data/code-sandbox.json"
+      ]
     },
     "@molecule/api-locales-code-sandbox-docker": {
       "group": "locales",
@@ -3110,9 +3182,18 @@
       "dependencies": [
         "@molecule/api-i18n"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/locales/catalog_test.go",
+          "case": "TestEmbeddedLocaleCatalog/code-sandbox-docker"
+        }
+      ],
+      "implementation": [
+        "go/locales/catalog.go",
+        "go/locales/data/code-sandbox-docker.json"
+      ]
     },
     "@molecule/api-locales-config": {
       "group": "locales",
@@ -3121,9 +3202,18 @@
       "dependencies": [
         "@molecule/api-i18n"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/locales/catalog_test.go",
+          "case": "TestEmbeddedLocaleCatalog/config"
+        }
+      ],
+      "implementation": [
+        "go/locales/catalog.go",
+        "go/locales/data/config.json"
+      ]
     },
     "@molecule/api-locales-database": {
       "group": "locales",
@@ -3132,9 +3222,18 @@
       "dependencies": [
         "@molecule/api-i18n"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/locales/catalog_test.go",
+          "case": "TestEmbeddedLocaleCatalog/database"
+        }
+      ],
+      "implementation": [
+        "go/locales/catalog.go",
+        "go/locales/data/database.json"
+      ]
     },
     "@molecule/api-locales-device": {
       "group": "locales",
@@ -3143,9 +3242,18 @@
       "dependencies": [
         "@molecule/api-i18n"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/locales/catalog_test.go",
+          "case": "TestEmbeddedLocaleCatalog/device"
+        }
+      ],
+      "implementation": [
+        "go/locales/catalog.go",
+        "go/locales/data/device.json"
+      ]
     },
     "@molecule/api-locales-emails": {
       "group": "locales",
@@ -3154,9 +3262,18 @@
       "dependencies": [
         "@molecule/api-i18n"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/locales/catalog_test.go",
+          "case": "TestEmbeddedLocaleCatalog/emails"
+        }
+      ],
+      "implementation": [
+        "go/locales/catalog.go",
+        "go/locales/data/emails.json"
+      ]
     },
     "@molecule/api-locales-monitoring": {
       "group": "locales",
@@ -3165,9 +3282,18 @@
       "dependencies": [
         "@molecule/api-i18n"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/locales/catalog_test.go",
+          "case": "TestEmbeddedLocaleCatalog/monitoring"
+        }
+      ],
+      "implementation": [
+        "go/locales/catalog.go",
+        "go/locales/data/monitoring.json"
+      ]
     },
     "@molecule/api-locales-notifications": {
       "group": "locales",
@@ -3176,9 +3302,18 @@
       "dependencies": [
         "@molecule/api-i18n"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/locales/catalog_test.go",
+          "case": "TestEmbeddedLocaleCatalog/notifications"
+        }
+      ],
+      "implementation": [
+        "go/locales/catalog.go",
+        "go/locales/data/notifications.json"
+      ]
     },
     "@molecule/api-locales-payment": {
       "group": "locales",
@@ -3187,9 +3322,18 @@
       "dependencies": [
         "@molecule/api-i18n"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/locales/catalog_test.go",
+          "case": "TestEmbeddedLocaleCatalog/payment"
+        }
+      ],
+      "implementation": [
+        "go/locales/catalog.go",
+        "go/locales/data/payment.json"
+      ]
     },
     "@molecule/api-locales-payments-google": {
       "group": "locales",
@@ -3198,9 +3342,18 @@
       "dependencies": [
         "@molecule/api-i18n"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/locales/catalog_test.go",
+          "case": "TestEmbeddedLocaleCatalog/payments-google"
+        }
+      ],
+      "implementation": [
+        "go/locales/catalog.go",
+        "go/locales/data/payments-google.json"
+      ]
     },
     "@molecule/api-locales-payments-stripe": {
       "group": "locales",
@@ -3209,9 +3362,18 @@
       "dependencies": [
         "@molecule/api-i18n"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/locales/catalog_test.go",
+          "case": "TestEmbeddedLocaleCatalog/payments-stripe"
+        }
+      ],
+      "implementation": [
+        "go/locales/catalog.go",
+        "go/locales/data/payments-stripe.json"
+      ]
     },
     "@molecule/api-locales-product": {
       "group": "locales",
@@ -3220,9 +3382,18 @@
       "dependencies": [
         "@molecule/api-i18n"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/locales/catalog_test.go",
+          "case": "TestEmbeddedLocaleCatalog/product"
+        }
+      ],
+      "implementation": [
+        "go/locales/catalog.go",
+        "go/locales/data/product.json"
+      ]
     },
     "@molecule/api-locales-project": {
       "group": "locales",
@@ -3231,9 +3402,18 @@
       "dependencies": [
         "@molecule/api-i18n"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/locales/catalog_test.go",
+          "case": "TestEmbeddedLocaleCatalog/project"
+        }
+      ],
+      "implementation": [
+        "go/locales/catalog.go",
+        "go/locales/data/project.json"
+      ]
     },
     "@molecule/api-locales-property": {
       "group": "locales",
@@ -3242,9 +3422,18 @@
       "dependencies": [
         "@molecule/api-i18n"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/locales/catalog_test.go",
+          "case": "TestEmbeddedLocaleCatalog/property"
+        }
+      ],
+      "implementation": [
+        "go/locales/catalog.go",
+        "go/locales/data/property.json"
+      ]
     },
     "@molecule/api-locales-queue": {
       "group": "locales",
@@ -3253,9 +3442,18 @@
       "dependencies": [
         "@molecule/api-i18n"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/locales/catalog_test.go",
+          "case": "TestEmbeddedLocaleCatalog/queue"
+        }
+      ],
+      "implementation": [
+        "go/locales/catalog.go",
+        "go/locales/data/queue.json"
+      ]
     },
     "@molecule/api-locales-queue-rabbitmq": {
       "group": "locales",
@@ -3264,9 +3462,18 @@
       "dependencies": [
         "@molecule/api-i18n"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/locales/catalog_test.go",
+          "case": "TestEmbeddedLocaleCatalog/queue-rabbitmq"
+        }
+      ],
+      "implementation": [
+        "go/locales/catalog.go",
+        "go/locales/data/queue-rabbitmq.json"
+      ]
     },
     "@molecule/api-locales-resource": {
       "group": "locales",
@@ -3275,9 +3482,18 @@
       "dependencies": [
         "@molecule/api-i18n"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/locales/catalog_test.go",
+          "case": "TestEmbeddedLocaleCatalog/resource"
+        }
+      ],
+      "implementation": [
+        "go/locales/catalog.go",
+        "go/locales/data/resource.json"
+      ]
     },
     "@molecule/api-locales-resource-api-key": {
       "group": "locales",
@@ -3286,9 +3502,18 @@
       "dependencies": [
         "@molecule/api-i18n"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/locales/catalog_test.go",
+          "case": "TestEmbeddedLocaleCatalog/resource-api-key"
+        }
+      ],
+      "implementation": [
+        "go/locales/catalog.go",
+        "go/locales/data/resource-api-key.json"
+      ]
     },
     "@molecule/api-locales-resource-course": {
       "group": "locales",
@@ -3297,9 +3522,18 @@
       "dependencies": [
         "@molecule/api-i18n"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/locales/catalog_test.go",
+          "case": "TestEmbeddedLocaleCatalog/resource-course"
+        }
+      ],
+      "implementation": [
+        "go/locales/catalog.go",
+        "go/locales/data/resource-course.json"
+      ]
     },
     "@molecule/api-locales-resource-grade": {
       "group": "locales",
@@ -3308,9 +3542,18 @@
       "dependencies": [
         "@molecule/api-i18n"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/locales/catalog_test.go",
+          "case": "TestEmbeddedLocaleCatalog/resource-grade"
+        }
+      ],
+      "implementation": [
+        "go/locales/catalog.go",
+        "go/locales/data/resource-grade.json"
+      ]
     },
     "@molecule/api-locales-resource-message": {
       "group": "locales",
@@ -3319,9 +3562,18 @@
       "dependencies": [
         "@molecule/api-i18n"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/locales/catalog_test.go",
+          "case": "TestEmbeddedLocaleCatalog/resource-message"
+        }
+      ],
+      "implementation": [
+        "go/locales/catalog.go",
+        "go/locales/data/resource-message.json"
+      ]
     },
     "@molecule/api-locales-resource-version-history": {
       "group": "locales",
@@ -3330,9 +3582,18 @@
       "dependencies": [
         "@molecule/api-i18n"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/locales/catalog_test.go",
+          "case": "TestEmbeddedLocaleCatalog/resource-version-history"
+        }
+      ],
+      "implementation": [
+        "go/locales/catalog.go",
+        "go/locales/data/resource-version-history.json"
+      ]
     },
     "@molecule/api-locales-scheduler": {
       "group": "locales",
@@ -3341,9 +3602,18 @@
       "dependencies": [
         "@molecule/api-i18n"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/locales/catalog_test.go",
+          "case": "TestEmbeddedLocaleCatalog/scheduler"
+        }
+      ],
+      "implementation": [
+        "go/locales/catalog.go",
+        "go/locales/data/scheduler.json"
+      ]
     },
     "@molecule/api-locales-secrets": {
       "group": "locales",
@@ -3352,9 +3622,18 @@
       "dependencies": [
         "@molecule/api-i18n"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/locales/catalog_test.go",
+          "case": "TestEmbeddedLocaleCatalog/secrets"
+        }
+      ],
+      "implementation": [
+        "go/locales/catalog.go",
+        "go/locales/data/secrets.json"
+      ]
     },
     "@molecule/api-locales-secrets-doppler": {
       "group": "locales",
@@ -3363,9 +3642,18 @@
       "dependencies": [
         "@molecule/api-i18n"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/locales/catalog_test.go",
+          "case": "TestEmbeddedLocaleCatalog/secrets-doppler"
+        }
+      ],
+      "implementation": [
+        "go/locales/catalog.go",
+        "go/locales/data/secrets-doppler.json"
+      ]
     },
     "@molecule/api-locales-status-page": {
       "group": "locales",
@@ -3374,9 +3662,18 @@
       "dependencies": [
         "@molecule/api-i18n"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/locales/catalog_test.go",
+          "case": "TestEmbeddedLocaleCatalog/status-page"
+        }
+      ],
+      "implementation": [
+        "go/locales/catalog.go",
+        "go/locales/data/status-page.json"
+      ]
     },
     "@molecule/api-locales-tag": {
       "group": "locales",
@@ -3385,9 +3682,18 @@
       "dependencies": [
         "@molecule/api-i18n"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/locales/catalog_test.go",
+          "case": "TestEmbeddedLocaleCatalog/tag"
+        }
+      ],
+      "implementation": [
+        "go/locales/catalog.go",
+        "go/locales/data/tag.json"
+      ]
     },
     "@molecule/api-locales-trash": {
       "group": "locales",
@@ -3396,9 +3702,18 @@
       "dependencies": [
         "@molecule/api-i18n"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/locales/catalog_test.go",
+          "case": "TestEmbeddedLocaleCatalog/trash"
+        }
+      ],
+      "implementation": [
+        "go/locales/catalog.go",
+        "go/locales/data/trash.json"
+      ]
     },
     "@molecule/api-locales-uploads": {
       "group": "locales",
@@ -3407,9 +3722,18 @@
       "dependencies": [
         "@molecule/api-i18n"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/locales/catalog_test.go",
+          "case": "TestEmbeddedLocaleCatalog/uploads"
+        }
+      ],
+      "implementation": [
+        "go/locales/catalog.go",
+        "go/locales/data/uploads.json"
+      ]
     },
     "@molecule/api-locales-user": {
       "group": "locales",
@@ -3418,9 +3742,18 @@
       "dependencies": [
         "@molecule/api-i18n"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/locales/catalog_test.go",
+          "case": "TestEmbeddedLocaleCatalog/user"
+        }
+      ],
+      "implementation": [
+        "go/locales/catalog.go",
+        "go/locales/data/user.json"
+      ]
     },
     "@molecule/api-locales-user-payments": {
       "group": "locales",
@@ -3429,9 +3762,18 @@
       "dependencies": [
         "@molecule/api-i18n"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/locales/catalog_test.go",
+          "case": "TestEmbeddedLocaleCatalog/user-payments"
+        }
+      ],
+      "implementation": [
+        "go/locales/catalog.go",
+        "go/locales/data/user-payments.json"
+      ]
     },
     "@molecule/api-logger": {
       "group": "core",
@@ -4879,9 +5221,18 @@
         "@molecule/api-i18n",
         "@molecule/api-resource"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/resources/aimodels/catalog_test.go",
+          "case": "TestEmbeddedModelCatalog"
+        }
+      ],
+      "implementation": [
+        "go/resources/aimodels/catalog.go",
+        "go/resources/aimodels/catalog.json"
+      ]
     },
     "@molecule/api-resource-api-key": {
       "group": "resources",

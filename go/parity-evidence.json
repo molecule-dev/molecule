@@ -62,6 +62,538 @@
       }
     ]
   },
+  "@molecule/api-email-templates": {
+    "status": "partial",
+    "implementation": [
+      "go/core/emailtemplates/defaults.go",
+      "go/core/emailtemplates/defaults.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/core/emailtemplates/defaults_test.go",
+        "case": "TestEmbeddedEmailTemplates"
+      }
+    ]
+  },
+  "@molecule/api-locales-ai": {
+    "status": "verified",
+    "implementation": [
+      "go/locales/catalog.go",
+      "go/locales/data/ai.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/locales/catalog_test.go",
+        "case": "TestEmbeddedLocaleCatalog/ai"
+      }
+    ]
+  },
+  "@molecule/api-locales-ai-anthropic": {
+    "status": "verified",
+    "implementation": [
+      "go/locales/catalog.go",
+      "go/locales/data/ai-anthropic.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/locales/catalog_test.go",
+        "case": "TestEmbeddedLocaleCatalog/ai-anthropic"
+      }
+    ]
+  },
+  "@molecule/api-locales-ai-conversation": {
+    "status": "verified",
+    "implementation": [
+      "go/locales/catalog.go",
+      "go/locales/data/ai-conversation.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/locales/catalog_test.go",
+        "case": "TestEmbeddedLocaleCatalog/ai-conversation"
+      }
+    ]
+  },
+  "@molecule/api-locales-analytics": {
+    "status": "verified",
+    "implementation": [
+      "go/locales/catalog.go",
+      "go/locales/data/analytics.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/locales/catalog_test.go",
+        "case": "TestEmbeddedLocaleCatalog/analytics"
+      }
+    ]
+  },
+  "@molecule/api-locales-body-parser": {
+    "status": "verified",
+    "implementation": [
+      "go/locales/catalog.go",
+      "go/locales/data/body-parser.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/locales/catalog_test.go",
+        "case": "TestEmbeddedLocaleCatalog/body-parser"
+      }
+    ]
+  },
+  "@molecule/api-locales-cache": {
+    "status": "verified",
+    "implementation": [
+      "go/locales/catalog.go",
+      "go/locales/data/cache.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/locales/catalog_test.go",
+        "case": "TestEmbeddedLocaleCatalog/cache"
+      }
+    ]
+  },
+  "@molecule/api-locales-code-sandbox": {
+    "status": "verified",
+    "implementation": [
+      "go/locales/catalog.go",
+      "go/locales/data/code-sandbox.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/locales/catalog_test.go",
+        "case": "TestEmbeddedLocaleCatalog/code-sandbox"
+      }
+    ]
+  },
+  "@molecule/api-locales-code-sandbox-docker": {
+    "status": "verified",
+    "implementation": [
+      "go/locales/catalog.go",
+      "go/locales/data/code-sandbox-docker.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/locales/catalog_test.go",
+        "case": "TestEmbeddedLocaleCatalog/code-sandbox-docker"
+      }
+    ]
+  },
+  "@molecule/api-locales-config": {
+    "status": "verified",
+    "implementation": [
+      "go/locales/catalog.go",
+      "go/locales/data/config.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/locales/catalog_test.go",
+        "case": "TestEmbeddedLocaleCatalog/config"
+      }
+    ]
+  },
+  "@molecule/api-locales-database": {
+    "status": "verified",
+    "implementation": [
+      "go/locales/catalog.go",
+      "go/locales/data/database.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/locales/catalog_test.go",
+        "case": "TestEmbeddedLocaleCatalog/database"
+      }
+    ]
+  },
+  "@molecule/api-locales-device": {
+    "status": "verified",
+    "implementation": [
+      "go/locales/catalog.go",
+      "go/locales/data/device.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/locales/catalog_test.go",
+        "case": "TestEmbeddedLocaleCatalog/device"
+      }
+    ]
+  },
+  "@molecule/api-locales-emails": {
+    "status": "verified",
+    "implementation": [
+      "go/locales/catalog.go",
+      "go/locales/data/emails.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/locales/catalog_test.go",
+        "case": "TestEmbeddedLocaleCatalog/emails"
+      }
+    ]
+  },
+  "@molecule/api-locales-monitoring": {
+    "status": "verified",
+    "implementation": [
+      "go/locales/catalog.go",
+      "go/locales/data/monitoring.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/locales/catalog_test.go",
+        "case": "TestEmbeddedLocaleCatalog/monitoring"
+      }
+    ]
+  },
+  "@molecule/api-locales-notifications": {
+    "status": "verified",
+    "implementation": [
+      "go/locales/catalog.go",
+      "go/locales/data/notifications.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/locales/catalog_test.go",
+        "case": "TestEmbeddedLocaleCatalog/notifications"
+      }
+    ]
+  },
+  "@molecule/api-locales-payment": {
+    "status": "verified",
+    "implementation": [
+      "go/locales/catalog.go",
+      "go/locales/data/payment.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/locales/catalog_test.go",
+        "case": "TestEmbeddedLocaleCatalog/payment"
+      }
+    ]
+  },
+  "@molecule/api-locales-payments-google": {
+    "status": "verified",
+    "implementation": [
+      "go/locales/catalog.go",
+      "go/locales/data/payments-google.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/locales/catalog_test.go",
+        "case": "TestEmbeddedLocaleCatalog/payments-google"
+      }
+    ]
+  },
+  "@molecule/api-locales-payments-stripe": {
+    "status": "verified",
+    "implementation": [
+      "go/locales/catalog.go",
+      "go/locales/data/payments-stripe.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/locales/catalog_test.go",
+        "case": "TestEmbeddedLocaleCatalog/payments-stripe"
+      }
+    ]
+  },
+  "@molecule/api-locales-product": {
+    "status": "verified",
+    "implementation": [
+      "go/locales/catalog.go",
+      "go/locales/data/product.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/locales/catalog_test.go",
+        "case": "TestEmbeddedLocaleCatalog/product"
+      }
+    ]
+  },
+  "@molecule/api-locales-project": {
+    "status": "verified",
+    "implementation": [
+      "go/locales/catalog.go",
+      "go/locales/data/project.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/locales/catalog_test.go",
+        "case": "TestEmbeddedLocaleCatalog/project"
+      }
+    ]
+  },
+  "@molecule/api-locales-property": {
+    "status": "verified",
+    "implementation": [
+      "go/locales/catalog.go",
+      "go/locales/data/property.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/locales/catalog_test.go",
+        "case": "TestEmbeddedLocaleCatalog/property"
+      }
+    ]
+  },
+  "@molecule/api-locales-queue": {
+    "status": "verified",
+    "implementation": [
+      "go/locales/catalog.go",
+      "go/locales/data/queue.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/locales/catalog_test.go",
+        "case": "TestEmbeddedLocaleCatalog/queue"
+      }
+    ]
+  },
+  "@molecule/api-locales-queue-rabbitmq": {
+    "status": "verified",
+    "implementation": [
+      "go/locales/catalog.go",
+      "go/locales/data/queue-rabbitmq.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/locales/catalog_test.go",
+        "case": "TestEmbeddedLocaleCatalog/queue-rabbitmq"
+      }
+    ]
+  },
+  "@molecule/api-locales-resource": {
+    "status": "verified",
+    "implementation": [
+      "go/locales/catalog.go",
+      "go/locales/data/resource.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/locales/catalog_test.go",
+        "case": "TestEmbeddedLocaleCatalog/resource"
+      }
+    ]
+  },
+  "@molecule/api-locales-resource-api-key": {
+    "status": "verified",
+    "implementation": [
+      "go/locales/catalog.go",
+      "go/locales/data/resource-api-key.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/locales/catalog_test.go",
+        "case": "TestEmbeddedLocaleCatalog/resource-api-key"
+      }
+    ]
+  },
+  "@molecule/api-locales-resource-course": {
+    "status": "verified",
+    "implementation": [
+      "go/locales/catalog.go",
+      "go/locales/data/resource-course.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/locales/catalog_test.go",
+        "case": "TestEmbeddedLocaleCatalog/resource-course"
+      }
+    ]
+  },
+  "@molecule/api-locales-resource-grade": {
+    "status": "verified",
+    "implementation": [
+      "go/locales/catalog.go",
+      "go/locales/data/resource-grade.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/locales/catalog_test.go",
+        "case": "TestEmbeddedLocaleCatalog/resource-grade"
+      }
+    ]
+  },
+  "@molecule/api-locales-resource-message": {
+    "status": "verified",
+    "implementation": [
+      "go/locales/catalog.go",
+      "go/locales/data/resource-message.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/locales/catalog_test.go",
+        "case": "TestEmbeddedLocaleCatalog/resource-message"
+      }
+    ]
+  },
+  "@molecule/api-locales-resource-version-history": {
+    "status": "verified",
+    "implementation": [
+      "go/locales/catalog.go",
+      "go/locales/data/resource-version-history.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/locales/catalog_test.go",
+        "case": "TestEmbeddedLocaleCatalog/resource-version-history"
+      }
+    ]
+  },
+  "@molecule/api-locales-scheduler": {
+    "status": "verified",
+    "implementation": [
+      "go/locales/catalog.go",
+      "go/locales/data/scheduler.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/locales/catalog_test.go",
+        "case": "TestEmbeddedLocaleCatalog/scheduler"
+      }
+    ]
+  },
+  "@molecule/api-locales-secrets": {
+    "status": "verified",
+    "implementation": [
+      "go/locales/catalog.go",
+      "go/locales/data/secrets.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/locales/catalog_test.go",
+        "case": "TestEmbeddedLocaleCatalog/secrets"
+      }
+    ]
+  },
+  "@molecule/api-locales-secrets-doppler": {
+    "status": "verified",
+    "implementation": [
+      "go/locales/catalog.go",
+      "go/locales/data/secrets-doppler.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/locales/catalog_test.go",
+        "case": "TestEmbeddedLocaleCatalog/secrets-doppler"
+      }
+    ]
+  },
+  "@molecule/api-locales-status-page": {
+    "status": "verified",
+    "implementation": [
+      "go/locales/catalog.go",
+      "go/locales/data/status-page.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/locales/catalog_test.go",
+        "case": "TestEmbeddedLocaleCatalog/status-page"
+      }
+    ]
+  },
+  "@molecule/api-locales-tag": {
+    "status": "verified",
+    "implementation": [
+      "go/locales/catalog.go",
+      "go/locales/data/tag.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/locales/catalog_test.go",
+        "case": "TestEmbeddedLocaleCatalog/tag"
+      }
+    ]
+  },
+  "@molecule/api-locales-trash": {
+    "status": "verified",
+    "implementation": [
+      "go/locales/catalog.go",
+      "go/locales/data/trash.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/locales/catalog_test.go",
+        "case": "TestEmbeddedLocaleCatalog/trash"
+      }
+    ]
+  },
+  "@molecule/api-locales-uploads": {
+    "status": "verified",
+    "implementation": [
+      "go/locales/catalog.go",
+      "go/locales/data/uploads.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/locales/catalog_test.go",
+        "case": "TestEmbeddedLocaleCatalog/uploads"
+      }
+    ]
+  },
+  "@molecule/api-locales-user": {
+    "status": "verified",
+    "implementation": [
+      "go/locales/catalog.go",
+      "go/locales/data/user.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/locales/catalog_test.go",
+        "case": "TestEmbeddedLocaleCatalog/user"
+      }
+    ]
+  },
+  "@molecule/api-locales-user-payments": {
+    "status": "verified",
+    "implementation": [
+      "go/locales/catalog.go",
+      "go/locales/data/user-payments.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/locales/catalog_test.go",
+        "case": "TestEmbeddedLocaleCatalog/user-payments"
+      }
+    ]
+  },
   "@molecule/api-middleware-body-parser": {
     "status": "partial",
     "implementation": [
@@ -167,6 +699,20 @@
         "mode": "local-live",
         "path": "go/app/app_test.go",
         "case": "TestPostgreSQLHTTPContract"
+      }
+    ]
+  },
+  "@molecule/api-resource-ai-models": {
+    "status": "partial",
+    "implementation": [
+      "go/resources/aimodels/catalog.go",
+      "go/resources/aimodels/catalog.json"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/resources/aimodels/catalog_test.go",
+        "case": "TestEmbeddedModelCatalog"
       }
     ]
   },
