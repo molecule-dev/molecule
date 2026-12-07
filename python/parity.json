@@ -7334,7 +7334,18 @@
       "dependencies": [
         "@molecule/api-project-archive"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_archive_d1.py",
+          "case": "real local Cloudflare Wrangler and D1 SQL export and restore, with a command fixture for production targeting, credential environment and output-file handling",
+          "mode": "local-live"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/archive_d1_database.py",
+        "python/src/molecule_api/bonds/archive_database_config.py"
+      ]
     },
     "@molecule/api-project-archive-external-state-duckdb": {
       "group": "bonds",
@@ -7362,7 +7373,18 @@
       "dependencies": [
         "@molecule/api-project-archive"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_archive_motherduck.py",
+          "case": "native DuckDB Parquet export and import using a MotherDuck connection fixture, account-scoped restore routing, required material and token configuration",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/archive_motherduck.py",
+        "python/src/molecule_api/bonds/archive_database_config.py"
+      ]
     },
     "@molecule/api-project-archive-external-state-mysql": {
       "group": "bonds",

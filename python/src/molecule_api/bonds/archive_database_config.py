@@ -2,7 +2,9 @@
 
 import json
 import os
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable, Sequence
+
+type DatabaseEntries = Callable[[str], Sequence[str] | Awaitable[Sequence[str]]]
 
 
 def database_entries_from_environment(kind: str) -> Callable[[str], list[str]]:
