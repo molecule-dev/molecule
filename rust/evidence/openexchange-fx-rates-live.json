@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "case": "openexchange_live_authenticates_latest_historical_and_currencies",
+  "mode": "vendor-live",
+  "result": "passed",
+  "verifiedAt": "2026-12-07T22:22:33Z",
+  "runtimeCommit": "a7c874fc9d7fd9f73a297a19b319a2d802140624",
+  "sourceTree": "9f88665b4e506251cfb321817743a73b3ddeaf88",
+  "environment": "Codex Cloud",
+  "command": [
+    "cargo",
+    "test",
+    "--manifest-path",
+    "rust/Cargo.toml",
+    "--locked",
+    "-p",
+    "molecule-api-fx-rates-providers",
+    "--test",
+    "fx_contract",
+    "openexchange_live_authenticates_latest_historical_and_currencies",
+    "--",
+    "--ignored",
+    "--test-threads=1"
+  ],
+  "scope": {
+    "operation": "authenticated read-only USD latest and dated FX reference rates and currency list"
+  },
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

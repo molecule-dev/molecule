@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "case": "ecb_live_reads_daily_and_90_day_reference_feeds",
+  "mode": "vendor-live",
+  "result": "passed",
+  "verifiedAt": "2026-12-07T22:22:33Z",
+  "runtimeCommit": "a7c874fc9d7fd9f73a297a19b319a2d802140624",
+  "sourceTree": "9f88665b4e506251cfb321817743a73b3ddeaf88",
+  "environment": "Codex Cloud",
+  "command": [
+    "cargo",
+    "test",
+    "--manifest-path",
+    "rust/Cargo.toml",
+    "--locked",
+    "-p",
+    "molecule-api-fx-rates-providers",
+    "--test",
+    "fx_contract",
+    "ecb_live_reads_daily_and_90_day_reference_feeds",
+    "--",
+    "--ignored",
+    "--test-threads=1"
+  ],
+  "scope": {
+    "operation": "public read-only daily EUR reference rates and the 90-day historical feed"
+  },
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

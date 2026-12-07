@@ -2151,6 +2151,12 @@
         "case": "fx_transport_rejects_invalid_endpoints_xml_and_query_secret_leaks",
         "mode": "stub-server",
         "path": "rust/crates/fx-rates/tests/fx_contract.rs"
+      },
+      {
+        "case": "ecb_live_reads_daily_and_90_day_reference_feeds",
+        "mode": "vendor-live",
+        "path": "rust/crates/fx-rates/tests/fx_contract.rs",
+        "receipt": "rust/evidence/ecb-fx-rates-live.json"
       }
     ],
     "implementation": [
@@ -2170,6 +2176,12 @@
         "case": "fx_transport_rejects_invalid_endpoints_xml_and_query_secret_leaks",
         "mode": "stub-server",
         "path": "rust/crates/fx-rates/tests/fx_contract.rs"
+      },
+      {
+        "case": "openexchange_live_authenticates_latest_historical_and_currencies",
+        "mode": "vendor-live",
+        "path": "rust/crates/fx-rates/tests/fx_contract.rs",
+        "receipt": "rust/evidence/openexchange-fx-rates-live.json"
       }
     ],
     "implementation": [
