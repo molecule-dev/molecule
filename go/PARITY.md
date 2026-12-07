@@ -23,7 +23,7 @@ Evidence modes count packages and may overlap.
 <!-- prettier-ignore -->
 | Verification mode | Packages with evidence |
 | --- | ---: |
-| browser-e2e | 0 |
+| browser-e2e | 5 |
 | client-e2e | 9 |
 | contract | 154 |
 | local-live | 80 |

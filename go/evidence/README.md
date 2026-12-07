@@ -13,4 +13,4 @@ A receipt preserves skipped, failed, and missing outcomes. The runner exits unsu
 
 Published Chromium receipts use `browser-e2e` and the immutable MLCL verifier revision. A browser receipt must match the test reference in the package inventory. MLCL CI retains the browser outcomes as a workflow artifact.
 
-After confirming the MLCL workflow job passed, use `go/scripts/browser_evidence.py` with its two downloaded JSON files, the full MLCL and Go runtime commits, and the GitHub Actions run and job IDs. The importer validates the generated app command, both databases, Redis, every browser journey step, and both error counters.
+After confirming the MLCL workflow job passed, use `go/scripts/browser_evidence.py` with its two downloaded JSON files, the full MLCL and Go runtime commits, the GitHub Actions run, job and artifact IDs, and the verified archive SHA-256. The importer validates the generated app command, both databases, Redis, every browser journey step, and both error counters.
