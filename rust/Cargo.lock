@@ -3114,6 +3114,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "molecule-api-agent-transcripts"
+version = "0.1.0"
+dependencies = [
+ "molecule-api",
+ "regex-lite",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "molecule-api-ai-anthropic"
 version = "0.1.0"
 dependencies = [

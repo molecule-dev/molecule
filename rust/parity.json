@@ -124,7 +124,27 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "codex_export_and_rollout_share_the_typescript_fixture_turns",
+          "mode": "contract",
+          "path": "rust/crates/agent-transcript/tests/codex_contract.rs"
+        },
+        {
+          "case": "codex_refuses_unrecognized_content_without_exposing_file_names",
+          "mode": "contract",
+          "path": "rust/crates/agent-transcript/tests/codex_contract.rs"
+        },
+        {
+          "case": "autodetect_dispatches_in_configured_order",
+          "mode": "contract",
+          "path": "rust/crates/agent-transcript/tests/markdown_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/molecule-api/src/agent_transcript.rs"
+      ]
     },
     "@molecule/api-agent-transcript-aider": {
       "group": "bonds",
@@ -153,7 +173,17 @@
         "@molecule/api-agent-transcript-opencode",
         "@molecule/api-agent-transcript-pi"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "autodetect_dispatches_in_configured_order",
+          "mode": "contract",
+          "path": "rust/crates/agent-transcript/tests/markdown_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/agent-transcript/src/lib.rs"
+      ]
     },
     "@molecule/api-agent-transcript-claude-code": {
       "group": "bonds",
@@ -180,7 +210,28 @@
       "dependencies": [
         "@molecule/api-agent-transcript"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "codex_export_and_rollout_share_the_typescript_fixture_turns",
+          "mode": "contract",
+          "path": "rust/crates/agent-transcript/tests/codex_contract.rs"
+        },
+        {
+          "case": "codex_rollout_ignores_injected_context_tool_output_and_torn_records",
+          "mode": "contract",
+          "path": "rust/crates/agent-transcript/tests/codex_contract.rs"
+        },
+        {
+          "case": "codex_refuses_unrecognized_content_without_exposing_file_names",
+          "mode": "contract",
+          "path": "rust/crates/agent-transcript/tests/codex_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/agent-transcript/src/codex.rs",
+        "rust/crates/agent-transcript/src/patch.rs"
+      ]
     },
     "@molecule/api-agent-transcript-copilot-chat": {
       "group": "bonds",
@@ -216,7 +267,17 @@
       "dependencies": [
         "@molecule/api-agent-transcript"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "markdown_chat_recognizes_typescript_fixtures_and_ignores_fenced_markers",
+          "mode": "contract",
+          "path": "rust/crates/agent-transcript/tests/markdown_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/agent-transcript/src/markdown.rs"
+      ]
     },
     "@molecule/api-agent-transcript-molecule-ide": {
       "group": "bonds",
