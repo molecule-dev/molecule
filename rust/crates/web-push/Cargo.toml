@@ -1,0 +1,27 @@
+[package]
+name = "molecule-api-push-notifications-web-push"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+async-trait.workspace = true
+base64.workspace = true
+chrono.workspace = true
+ece = { version = "=2.4.2", default-features = false, features = ["backend-openssl"] }
+futures-util.workspace = true
+http.workspace = true
+molecule-api = { path = "../molecule-api", version = "=0.1.0" }
+molecule-api-http = { path = "../http", version = "=0.1.0" }
+p256 = "=0.13.2"
+rand = "=0.8.8"
+serde_json.workspace = true
+url.workspace = true
+
+[dev-dependencies]
+axum.workspace = true
+tokio.workspace = true
+
+[lints]
+workspace = true

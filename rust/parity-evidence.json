@@ -4254,6 +4254,24 @@
     ],
     "status": "partial"
   },
+  "@molecule/api-push-notifications-web-push": {
+    "checks": [
+      {
+        "case": "vapid_push_signs_encrypts_and_preserves_batch_results",
+        "mode": "stub-server",
+        "path": "rust/crates/web-push/tests/web_push_contract.rs"
+      },
+      {
+        "case": "vapid_rejects_mismatched_keys_untrusted_origins_and_invalid_topics",
+        "mode": "contract",
+        "path": "rust/crates/web-push/tests/web_push_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/web-push/src/lib.rs"
+    ],
+    "status": "partial"
+  },
   "@molecule/api-qr-code": {
     "checks": [
       {

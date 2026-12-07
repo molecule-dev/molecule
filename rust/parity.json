@@ -7353,7 +7353,22 @@
         "@molecule/api-push-notifications",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "vapid_push_signs_encrypts_and_preserves_batch_results",
+          "mode": "stub-server",
+          "path": "rust/crates/web-push/tests/web_push_contract.rs"
+        },
+        {
+          "case": "vapid_rejects_mismatched_keys_untrusted_origins_and_invalid_topics",
+          "mode": "contract",
+          "path": "rust/crates/web-push/tests/web_push_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/web-push/src/lib.rs"
+      ]
     },
     "@molecule/api-qr-code": {
       "group": "utilities",
