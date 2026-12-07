@@ -205,9 +205,24 @@
       "dependencies": [
         "@molecule/api-agent-transcript"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/agenttranscript/claudecode/claude_test.go",
+          "case": "TestClaudeCodeTerminalExport"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/agenttranscript/claudecode/claude_test.go",
+          "case": "TestClaudeCodeSessionLog"
+        }
+      ],
+      "implementation": [
+        "go/bonds/agenttranscript/claudecode/claude.go",
+        "go/bonds/agenttranscript/claudecode/log.go",
+        "go/bonds/agenttranscript/claudecode/export.go"
+      ]
     },
     "@molecule/api-agent-transcript-cline": {
       "group": "bonds",
