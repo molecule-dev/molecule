@@ -4202,6 +4202,14 @@
         "case": "apple_v2_rejects_untrusted_keys_modified_payloads_and_cross_app_replay",
         "mode": "contract",
         "path": "rust/crates/payments-apple/src/notifications/tests.rs"
+      },
+      {
+        "case": "Injected Apple payment bond and credential-cleared fail-closed Axum receipt preflight on both scaffold shapes and databases",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/47939986156/job/147050673795",
+        "runtimeCommit": "906152934f0afa4614cb8e87ee08366c874b7c8c",
+        "url": "https://github.com/molecule-dev/mlcl/blob/fd69f61fd2e4da416e6f339c6092b3c682bd37be/scripts/verify-rust-backend.mjs",
+        "receipt": "rust/evidence/playwright-mobile-payments-live.json"
       }
     ],
     "implementation": [
@@ -4223,6 +4231,14 @@
         "mode": "credential-live",
         "path": "rust/crates/payments-google/tests/google_play_contract.rs",
         "receipt": "rust/evidence/google-play-scoped-grant-live.json"
+      },
+      {
+        "case": "Injected Google Play payment bond and credential-cleared fail-closed Axum receipt preflight on both scaffold shapes and databases",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/47939986156/job/147050673795",
+        "runtimeCommit": "906152934f0afa4614cb8e87ee08366c874b7c8c",
+        "url": "https://github.com/molecule-dev/mlcl/blob/fd69f61fd2e4da416e6f339c6092b3c682bd37be/scripts/verify-rust-backend.mjs",
+        "receipt": "rust/evidence/playwright-mobile-payments-live.json"
       }
     ],
     "implementation": [
@@ -5056,6 +5072,14 @@
         "case": "postgres_receipt_verification_grants_one_account",
         "mode": "local-live",
         "path": "rust/crates/payment-resource/tests/verification_contract.rs"
+      },
+      {
+        "case": "Credential-cleared fail-closed mobile receipt endpoints on standalone and React scaffolds with both live databases",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/47939986156/job/147050673795",
+        "runtimeCommit": "906152934f0afa4614cb8e87ee08366c874b7c8c",
+        "url": "https://github.com/molecule-dev/mlcl/blob/fd69f61fd2e4da416e6f339c6092b3c682bd37be/scripts/verify-rust-backend.mjs",
+        "receipt": "rust/evidence/playwright-mobile-payments-live.json"
       }
     ],
     "implementation": [
