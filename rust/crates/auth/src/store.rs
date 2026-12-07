@@ -25,6 +25,8 @@ const USERS: &str = r#"CREATE TABLE IF NOT EXISTS users (
 const SECRETS: &str = r#"CREATE TABLE IF NOT EXISTS "usersSecrets" (
     id TEXT PRIMARY KEY REFERENCES users (id) ON DELETE CASCADE,
     "passwordHash" TEXT NOT NULL,
+    "passwordResetToken" TEXT,
+    "passwordResetTokenAt" TEXT,
     "twoFactorSecret" TEXT,
     "pendingTwoFactorSecret" TEXT,
     "lastTwoFactorTimeStep" BIGINT NOT NULL DEFAULT -1
@@ -110,6 +112,7 @@ impl Store {
             transaction.query(statement, &[]).await?;
         }
         transaction.commit().await?;
+        ensure_reset_columns(&*database).await?;
         Ok(Self(database))
     }
 
@@ -170,21 +173,63 @@ impl Store {
         let user_id = user.user.id.to_string();
         let id = Uuid::new_v4().to_string();
         let at = timestamp();
-        let result = self.0.query(
+        let mut tx = self.0.begin().await?;
+        // Serialize successful login against password rotation before touching devices.
+        let unchanged = tx.query(
+            r#"UPDATE "usersSecrets" SET "passwordHash" = "passwordHash" WHERE id = $1 AND "passwordHash" = $2 RETURNING id"#,
+            &[Parameter::Text(&user_id), Parameter::Text(&user.password_hash)],
+        ).await?;
+        if unchanged.rows.is_empty() {
+            tx.rollback().await?;
+            return Ok(None);
+        }
+        let result = tx.query(
             r#"INSERT INTO devices (id, "userId", name, "createdAt", "updatedAt")
                SELECT $1, users.id, $3, $4, $4 FROM users INNER JOIN "usersSecrets" secrets USING (id)
-               WHERE users.id = $2 AND secrets."passwordHash" = $5 AND users."twoFactorEnabled" = $6
-               AND COALESCE(secrets."twoFactorSecret", '') = $7
+               WHERE users.id = $2 AND users."twoFactorEnabled" = $5
+               AND COALESCE(secrets."twoFactorSecret", '') = $6
                ON CONFLICT ("userId", name) DO UPDATE SET "updatedAt" = excluded."updatedAt" RETURNING id"#,
             &[Parameter::Text(&id), Parameter::Text(&user_id), Parameter::Text(name), Parameter::Text(&at),
-              Parameter::Text(&user.password_hash), Parameter::Boolean(user.user.two_factor_enabled),
+              Parameter::Boolean(user.user.two_factor_enabled),
               Parameter::Text(user.two_factor_secret.as_deref().unwrap_or_default())],
         ).await?;
-        result
+        let device = result
             .rows
             .first()
             .map(|row| identifier(row, "id"))
-            .transpose()
+            .transpose()?;
+        tx.commit().await?;
+        Ok(device)
+    }
+
+    pub(crate) async fn change_password(
+        &self,
+        user: Uuid,
+        current_device: Uuid,
+        expected_hash: &str,
+        new_hash: &str,
+    ) -> Result<bool, DatabaseError> {
+        let user = user.to_string();
+        let device = current_device.to_string();
+        let mut tx = self.0.begin().await?;
+        let updated = tx.query(
+            r#"UPDATE "usersSecrets" SET "passwordHash" = $3, "passwordResetToken" = NULL, "passwordResetTokenAt" = NULL
+               WHERE id = $1 AND "passwordHash" = $2
+                 AND EXISTS (SELECT 1 FROM devices WHERE "userId" = $1 AND id = $4)
+               RETURNING id"#,
+            &[Parameter::Text(&user), Parameter::Text(expected_hash), Parameter::Text(new_hash), Parameter::Text(&device)],
+        ).await?;
+        if updated.rows.is_empty() {
+            tx.rollback().await?;
+            return Ok(false);
+        }
+        tx.query(
+            r#"DELETE FROM devices WHERE "userId" = $1 AND id <> $2"#,
+            &[Parameter::Text(&user), Parameter::Text(&device)],
+        )
+        .await?;
+        tx.commit().await?;
+        Ok(true)
     }
 
     pub(crate) async fn remove_user(&self, user: Uuid) -> Result<(), DatabaseError> {
@@ -392,6 +437,35 @@ pub(crate) fn required(row: &Row, column: &str) -> Result<String, DatabaseError>
 
 pub(crate) fn identifier(row: &Row, column: &str) -> Result<Uuid, DatabaseError> {
     Uuid::parse_str(&required(row, column)?).map_err(|_| decode_error())
+}
+
+async fn ensure_reset_columns(database: &dyn Database) -> Result<(), DatabaseError> {
+    // Both supported engines return the column metadata for this single all-NULL row.
+    const PROJECTION: &str =
+        r#"SELECT secrets.* FROM (SELECT 1) AS one LEFT JOIN "usersSecrets" AS secrets ON FALSE"#;
+    let columns = database.query(PROJECTION, &[]).await?;
+    for (column, alter) in [
+        (
+            "passwordResetToken",
+            r#"ALTER TABLE "usersSecrets" ADD COLUMN "passwordResetToken" TEXT"#,
+        ),
+        (
+            "passwordResetTokenAt",
+            r#"ALTER TABLE "usersSecrets" ADD COLUMN "passwordResetTokenAt" TEXT"#,
+        ),
+    ] {
+        if columns.fields.iter().any(|field| field.name == column) {
+            continue;
+        }
+        if let Err(error) = database.query(alter, &[]).await {
+            // Another replica may have committed the same migration concurrently.
+            let current = database.query(PROJECTION, &[]).await?;
+            if !current.fields.iter().any(|field| field.name == column) {
+                return Err(error);
+            }
+        }
+    }
+    Ok(())
 }
 
 fn boolean(row: &Row, column: &str) -> bool {

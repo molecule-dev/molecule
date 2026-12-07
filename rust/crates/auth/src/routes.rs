@@ -8,7 +8,7 @@ use axum::extract::{ConnectInfo, Path, Request, State};
 use axum::http::{HeaderMap, HeaderValue, Method, StatusCode, header};
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
-use axum::routing::{get, post};
+use axum::routing::{get, patch, post};
 use axum::{Json, Router};
 use chrono::{DateTime, Utc};
 use molecule_api::database::{Database, DatabaseError, ErrorKind};
@@ -154,6 +154,7 @@ impl Auth {
         let credentials = Router::new()
             .route("/users", post(register))
             .route("/users/log-in", post(login))
+            .route("/users/{id}/password", patch(change_password))
             .route("/users/{id}/verify-two-factor", post(two_factor))
             .route_layer(middleware::from_fn_with_state(state.clone(), rate_limit));
         Router::new()
@@ -307,6 +308,13 @@ struct UpdateProfile {
     avatar: Option<String>,
     bio: Option<String>,
     current_password: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ChangePassword {
+    current_password: Option<String>,
+    new_password: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -592,11 +600,7 @@ async fn update_profile(
             .await
             .map_err(|_| invalid_credentials())?;
         if !verified {
-            return Err(ApiFailure(
-                StatusCode::FORBIDDEN,
-                "user.error.currentPasswordIncorrect",
-                "Current password is incorrect.",
-            ));
+            return Err(incorrect_current_password());
         }
     }
     let profile = ProfileInput {
@@ -621,6 +625,96 @@ async fn update_profile(
         StatusCode::OK,
         json!({ "props": result, "user": result }),
     ))
+}
+
+async fn change_password(
+    State(state): State<Arc<Inner>>,
+    Path(id): Path<String>,
+    headers: HeaderMap,
+    JsonBody { value, .. }: JsonBody<ChangePassword>,
+) -> ResultResponse {
+    let credential = authenticate(&state, &headers, &Method::PATCH).await?;
+    let device = credential.claims.device_id;
+    let user = owned(&state, credential, &id).await.map_err(|error| {
+        if error.0.is_server_error() {
+            password_change_failed()
+        } else {
+            error
+        }
+    })?;
+    let password = value
+        .new_password
+        .filter(|password| !password.is_empty())
+        .ok_or(ApiFailure(
+            StatusCode::BAD_REQUEST,
+            "user.error.newPasswordRequired",
+            "New password is required.",
+        ))?;
+    match password.encode_utf16().count() {
+        0..8 => {
+            return Err(ApiFailure(
+                StatusCode::BAD_REQUEST,
+                "user.error.passwordTooShort",
+                "Password must be at least 8 characters",
+            ));
+        }
+        1025.. => {
+            return Err(ApiFailure(
+                StatusCode::BAD_REQUEST,
+                "user.error.passwordTooLong",
+                "Password must be at most 1024 characters",
+            ));
+        }
+        _ => {}
+    }
+    if !user.password_hash.is_empty() {
+        let current = value
+            .current_password
+            .filter(|password| !password.is_empty())
+            .ok_or(ApiFailure(
+                StatusCode::BAD_REQUEST,
+                "user.error.currentPasswordRequired",
+                "Current password is required.",
+            ))?;
+        let valid = state
+            .passwords
+            .verify(current, Some(&user.password_hash))
+            .await
+            .map_err(|_| password_change_failed())?;
+        if !valid {
+            return Err(incorrect_current_password());
+        }
+    }
+    let hash = state
+        .passwords
+        .hash(password)
+        .await
+        .map_err(|_| password_change_failed())?;
+    let changed = state
+        .store
+        .change_password(user.user.id, device, &user.password_hash, &hash)
+        .await
+        .map_err(|_| password_change_failed())?;
+    if !changed {
+        return Err(incorrect_current_password());
+    }
+    Ok(response(StatusCode::OK, json!({ "success": true })))
+}
+
+fn incorrect_current_password() -> ApiFailure {
+    ApiFailure(
+        StatusCode::FORBIDDEN,
+        "user.error.currentPasswordIncorrect",
+        "Current password is incorrect.",
+    )
+}
+
+fn password_change_failed() -> ApiFailure {
+    ApiFailure(
+        StatusCode::INTERNAL_SERVER_ERROR,
+        "user.error.failedToUpdatePassword",
+        "Failed to update password.",
+    )
 }
 
 async fn remove_user(

@@ -4,7 +4,7 @@ use axum::body::{Body, to_bytes};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::{Router, extract::Request};
 use chrono::Utc;
-use molecule_api::database::{Database, Parameter};
+use molecule_api::database::{Cell, Database, Parameter};
 use molecule_api_auth::{ApiKeys, Auth, AuthConfig};
 use molecule_api_sqlx::{FailureReporter, Postgres, Sqlite};
 use serde_json::{Value, json};
@@ -47,7 +47,7 @@ async fn browser_session_contract(database: Arc<dyn Database>) {
     let app = auth.router();
     let username = format!("rust-{}", Uuid::new_v4());
     let email = format!("{username}@example.test");
-    let password = Uuid::new_v4().to_string();
+    let mut password = Uuid::new_v4().to_string();
 
     let (status, headers, registered) = call(
         &app,
@@ -111,6 +111,93 @@ async fn browser_session_contract(database: Arc<dyn Database>) {
     .await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(body["props"]["name"], "Rust browser");
+
+    let password_path = format!("/users/{user}/password");
+    let new_password = Uuid::new_v4().to_string();
+    for (input, status, key) in [
+        (
+            json!({}),
+            StatusCode::BAD_REQUEST,
+            "user.error.newPasswordRequired",
+        ),
+        (
+            json!({ "newPassword": "short" }),
+            StatusCode::BAD_REQUEST,
+            "user.error.passwordTooShort",
+        ),
+        (
+            json!({ "newPassword": "x".repeat(1025) }),
+            StatusCode::BAD_REQUEST,
+            "user.error.passwordTooLong",
+        ),
+        (
+            json!({ "newPassword": new_password }),
+            StatusCode::BAD_REQUEST,
+            "user.error.currentPasswordRequired",
+        ),
+        (
+            json!({ "currentPassword": Uuid::new_v4().to_string(), "newPassword": new_password }),
+            StatusCode::FORBIDDEN,
+            "user.error.currentPasswordIncorrect",
+        ),
+    ] {
+        let (actual, _, body) = call(&app, "PATCH", &password_path, Some(access), input).await;
+        assert_eq!(actual, status);
+        assert_eq!(body["errorKey"], key);
+    }
+    let (status, _, other) = call(
+        &app,
+        "POST",
+        "/users/log-in",
+        None,
+        json!({
+            "email": email, "password": password, "deviceName": "rust-other-device"
+        }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    let other_access = other["accessToken"].as_str().unwrap();
+    database.query(
+        r#"UPDATE "usersSecrets" SET "passwordResetToken" = 'rust-reset-fixture', "passwordResetTokenAt" = '2026-01-01T00:00:00Z' WHERE id = $1"#,
+        &[Parameter::Text(user)],
+    ).await.unwrap();
+    let (status, _, body) = call(
+        &app,
+        "PATCH",
+        &password_path,
+        Some(access),
+        json!({
+            "currentPassword": password, "newPassword": new_password
+        }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body, json!({ "success": true }));
+    for (token, expected) in [
+        (access, StatusCode::OK),
+        (other_access, StatusCode::UNAUTHORIZED),
+    ] {
+        let (status, _, _) = call(&app, "GET", "/users/me", Some(token), Value::Null).await;
+        assert_eq!(status, expected);
+    }
+    let secrets = database.query(
+        r#"SELECT "passwordResetToken", "passwordResetTokenAt" FROM "usersSecrets" WHERE id = $1"#,
+        &[Parameter::Text(user)],
+    ).await.unwrap();
+    assert_eq!(secrets.rows[0]["passwordResetToken"], Cell::Null);
+    assert_eq!(secrets.rows[0]["passwordResetTokenAt"], Cell::Null);
+    let (status, _, _) = call(
+        &app,
+        "POST",
+        "/users/log-in",
+        None,
+        json!({
+            "email": email, "password": password
+        }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    password = new_password;
 
     let (status, _, created) = call(
         &app,
@@ -230,6 +317,17 @@ async fn browser_session_contract(database: Arc<dyn Database>) {
 #[tokio::test]
 async fn sqlite_auth_contract() {
     let database = Sqlite::open("sqlite::memory:", FailureReporter::default())
+        .await
+        .unwrap();
+    database
+        .query(
+            r#"CREATE TABLE "usersSecrets" (
+        id TEXT PRIMARY KEY REFERENCES users (id) ON DELETE CASCADE,
+        "passwordHash" TEXT NOT NULL, "twoFactorSecret" TEXT, "pendingTwoFactorSecret" TEXT,
+        "lastTwoFactorTimeStep" BIGINT NOT NULL DEFAULT -1
+    )"#,
+            &[],
+        )
         .await
         .unwrap();
     browser_session_contract(Arc::new(database)).await;
