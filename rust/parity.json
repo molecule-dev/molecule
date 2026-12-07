@@ -5801,10 +5801,22 @@
           "case": "gitlab_authorization_and_pkce_exchange_use_the_named_oauth_contract",
           "mode": "contract",
           "path": "rust/crates/oauth-gitlab/tests/oauth_contract.rs"
+        },
+        {
+          "case": "sqlite_oauth_binds_pkce_to_one_callback_and_revokes_claimed_credentials",
+          "mode": "contract",
+          "path": "rust/crates/auth/tests/oauth_contract.rs"
+        },
+        {
+          "case": "postgres_oauth_binds_pkce_to_one_callback_and_revokes_claimed_credentials",
+          "mode": "local-live",
+          "path": "rust/crates/auth/tests/oauth_contract.rs"
         }
       ],
       "implementation": [
-        "rust/crates/molecule-api/src/oauth.rs"
+        "rust/crates/molecule-api/src/oauth.rs",
+        "rust/crates/auth/src/oauth_route.rs",
+        "rust/crates/auth/src/oauth_store.rs"
       ]
     },
     "@molecule/api-oauth-apple": {
@@ -8023,12 +8035,24 @@
           "runtimeCommit": "e7790a62e28dec5f44cfd43527eaad52426cafd6",
           "url": "https://github.com/molecule-dev/mlcl/blob/c13492f62ecd9b41ad297fee03d88890c006daf2/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
           "receipt": "rust/evidence/playwright-journal-live.json"
+        },
+        {
+          "case": "sqlite_oauth_binds_pkce_to_one_callback_and_revokes_claimed_credentials",
+          "mode": "contract",
+          "path": "rust/crates/auth/tests/oauth_contract.rs"
+        },
+        {
+          "case": "postgres_oauth_binds_pkce_to_one_callback_and_revokes_claimed_credentials",
+          "mode": "local-live",
+          "path": "rust/crates/auth/tests/oauth_contract.rs"
         }
       ],
       "implementation": [
         "rust/crates/auth/src/routes.rs",
         "rust/crates/auth/src/store.rs",
-        "rust/crates/payment-resource/src/verification.rs"
+        "rust/crates/payment-resource/src/verification.rs",
+        "rust/crates/auth/src/oauth_route.rs",
+        "rust/crates/auth/src/oauth_store.rs"
       ]
     },
     "@molecule/api-resource-version-history": {

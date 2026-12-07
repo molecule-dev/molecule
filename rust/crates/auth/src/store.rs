@@ -1,3 +1,6 @@
+#[path = "oauth_store.rs"]
+mod oauth;
+
 use std::sync::Arc;
 
 use chrono::{SecondsFormat, Utc};
@@ -6,6 +9,8 @@ use molecule_api::database::{
 };
 use serde::Serialize;
 use uuid::Uuid;
+
+pub(crate) use oauth::OAuthLogin;
 
 const USERS: &str = r#"CREATE TABLE IF NOT EXISTS users (
     id TEXT PRIMARY KEY,
@@ -18,6 +23,9 @@ const USERS: &str = r#"CREATE TABLE IF NOT EXISTS users (
     "twoFactorEnabled" BOOLEAN NOT NULL DEFAULT FALSE,
     avatar TEXT,
     bio TEXT,
+    "oauthServer" TEXT,
+    "oauthId" TEXT,
+    "oauthData" JSONB,
     "planKey" TEXT,
     "planExpiresAt" TEXT,
     "planAutoRenews" BOOLEAN NOT NULL DEFAULT FALSE
@@ -114,6 +122,7 @@ impl Store {
         }
         transaction.commit().await?;
         ensure_reset_columns(&*database).await?;
+        oauth::initialize(&*database).await?;
         Ok(Self(database))
     }
 
@@ -505,7 +514,7 @@ impl TryFrom<&Row> for PrivateUser {
     fn try_from(row: &Row) -> Result<Self, Self::Error> {
         Ok(Self {
             user: User::try_from(row)?,
-            password_hash: required(row, "passwordHash")?,
+            password_hash: text(row, "passwordHash").unwrap_or_default(),
             two_factor_secret: text(row, "twoFactorSecret"),
             pending_two_factor_secret: text(row, "pendingTwoFactorSecret"),
             last_two_factor_step: match row.get("lastTwoFactorTimeStep") {

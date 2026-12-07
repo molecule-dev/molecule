@@ -2778,6 +2778,7 @@ dependencies = [
 name = "molecule-api-auth"
 version = "0.1.0"
 dependencies = [
+ "async-trait",
  "axum",
  "base64 0.22.1",
  "chrono",
@@ -2787,6 +2788,7 @@ dependencies = [
  "molecule-api-password-bcrypt",
  "molecule-api-sqlx",
  "molecule-api-two-factor",
+ "percent-encoding",
  "serde",
  "serde_json",
  "sha2 0.10.9",
@@ -2794,6 +2796,7 @@ dependencies = [
  "tokio",
  "totp-rs",
  "tower",
+ "url",
  "uuid",
 ]
 

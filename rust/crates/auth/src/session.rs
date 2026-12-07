@@ -119,15 +119,18 @@ impl Sessions {
         self.cookie(headers, "mol_auth", "", false, 0);
     }
 
-    fn name(&self, name: &'static str) -> &'static str {
+    pub(crate) fn name(&self, name: &'static str) -> &'static str {
         match (self.secure_cookies, name) {
             (true, "token") => "__Host-token",
             (true, "sessionId") => "__Host-sessionId",
+            (true, "oauth_state") => "__Host-oauth_state",
+            (true, "oauth_verifier") => "__Host-oauth_verifier",
+            (true, "oauth_redirect") => "__Host-oauth_redirect",
             _ => name,
         }
     }
 
-    fn cookie(
+    pub(crate) fn cookie(
         &self,
         headers: &mut HeaderMap,
         name: &str,

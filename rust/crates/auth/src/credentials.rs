@@ -27,6 +27,7 @@ impl Passwords {
         password: String,
         hash: Option<&str>,
     ) -> Result<bool, PasswordError> {
+        let hash = hash.filter(|hash| !hash.is_empty());
         let matched = self
             .provider
             .compare(&password, hash.unwrap_or(&self.placeholder))

@@ -1,3 +1,6 @@
+#[path = "oauth_route.rs"]
+mod oauth;
+
 use std::collections::HashMap;
 use std::fmt;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
@@ -49,6 +52,7 @@ impl Default for AuthConfig {
 pub enum StartupError {
     InvalidSigningKey,
     InvalidApplicationName,
+    InvalidOAuthOrigin,
     PasswordProvider,
     Database(DatabaseError),
 }
@@ -62,6 +66,9 @@ impl fmt::Display for StartupError {
             Self::InvalidApplicationName => {
                 formatter.write_str("the TOTP application name must not contain a colon")
             }
+            Self::InvalidOAuthOrigin => formatter.write_str(
+                "OAuth origin must be an HTTPS application origin or loopback HTTP origin",
+            ),
             Self::PasswordProvider => {
                 formatter.write_str("could not initialize the password provider")
             }
@@ -382,25 +389,26 @@ fn username(raw: Option<String>) -> Result<Option<String>, ApiFailure> {
     .transpose()
 }
 
+pub(crate) fn normalized_email(raw: &str) -> Option<String> {
+    let email = raw.trim().to_ascii_lowercase();
+    let valid = email.len() <= 1023
+        && email.split_once('@').is_some_and(|(local, domain)| {
+            !local.is_empty()
+                && domain.split('.').count() >= 2
+                && !domain.contains('@')
+                && !domain.split('.').any(str::is_empty)
+                && !email.chars().any(char::is_whitespace)
+        });
+    valid.then_some(email)
+}
+
 fn email(raw: Option<String>) -> Result<Option<String>, ApiFailure> {
     raw.map(|raw| {
-        let email = raw.trim().to_ascii_lowercase();
-        let invalid = email.len() > 1023
-            || !email.split_once('@').is_some_and(|(local, domain)| {
-                !local.is_empty()
-                    && domain.split('.').count() >= 2
-                    && !domain.contains('@')
-                    && !domain.split('.').any(str::is_empty)
-                    && !email.chars().any(char::is_whitespace)
-            });
-        if invalid {
-            return Err(ApiFailure(
-                StatusCode::BAD_REQUEST,
-                "user.error.emailInvalid",
-                "Invalid email address.",
-            ));
-        }
-        Ok(email)
+        normalized_email(&raw).ok_or(ApiFailure(
+            StatusCode::BAD_REQUEST,
+            "user.error.emailInvalid",
+            "Invalid email address.",
+        ))
     })
     .transpose()
 }

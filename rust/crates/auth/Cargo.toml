@@ -14,6 +14,8 @@ subtle.workspace = true
 chrono.workspace = true
 jsonwebtoken.workspace = true
 molecule-api = { path = "../molecule-api", version = "=0.1.0" }
+percent-encoding.workspace = true
+url.workspace = true
 molecule-api-password-bcrypt = { path = "../password-bcrypt", version = "=0.1.0" }
 molecule-api-two-factor = { path = "../two-factor", version = "=0.1.0" }
 serde.workspace = true
@@ -22,6 +24,7 @@ tokio.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]
+async-trait.workspace = true
 molecule-api-sqlx = { path = "../sqlx", version = "=0.1.0" }
 totp-rs.workspace = true
 tower.workspace = true
