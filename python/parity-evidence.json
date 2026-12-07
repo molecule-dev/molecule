@@ -2874,6 +2874,14 @@
       {"path": "python/tests/test_revenuecat_payments.py", "case": "raw-body HMAC with replay tolerance, shared Authorization, alias identity, cancellation versus refund, and sandbox webhook normalization", "mode": "contract"}
     ]
   },
+  "@molecule/api-payments-paypal": {
+    "status": "partial",
+    "implementation": ["python/src/molecule_api/bonds/paypal_payments.py", "python/src/molecule_api/resources/user_payments.py"],
+    "checks": [
+      {"path": "python/tests/test_paypal_payments.py", "case": "sandbox API protocol with cached authenticated client-credential grants, account-bound checkout, parent catalog resolution, subscription revision and cancellation, and stored recurring identifiers on SQLite and PostgreSQL", "mode": "stub-server"},
+      {"path": "python/tests/test_paypal_payments.py", "case": "approved one-time order capture behind account ownership, idempotent same-order verification, verified webhook transmission and authoritative sale-subscription lookup", "mode": "stub-server"}
+    ]
+  },
   "@molecule/api-resource-payment": {
     "status": "partial",
     "implementation": ["python/src/molecule_api/resources/payment_records.py", "python/src/molecule_api/schemas/payments.sql", "python/src/molecule_api/resources/user_payments.py"],

@@ -5270,7 +5270,23 @@
         "@molecule/api-payments",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_paypal_payments.py",
+          "case": "sandbox API protocol with cached authenticated client-credential grants, account-bound checkout, parent catalog resolution, subscription revision and cancellation, and stored recurring identifiers on SQLite and PostgreSQL",
+          "mode": "stub-server"
+        },
+        {
+          "path": "python/tests/test_paypal_payments.py",
+          "case": "approved one-time order capture behind account ownership, idempotent same-order verification, verified webhook transmission and authoritative sale-subscription lookup",
+          "mode": "stub-server"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/paypal_payments.py",
+        "python/src/molecule_api/resources/user_payments.py"
+      ]
     },
     "@molecule/api-payments-revenuecat": {
       "group": "bonds",

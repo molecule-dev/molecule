@@ -211,6 +211,9 @@ class UserPayments:
                     f"Payment verification is not configured for {name}.",
                     name,
                 )
+            bound_verify = getattr(provider, "verify_subscription_for_user", None)
+            if callable(bound_verify):
+                return await bound_verify(user_id, identifier), True, None
             return await verify_subscription(identifier), True, None
 
         receipt, plan_key = _text(body.get("receipt")), _text(body.get("planKey"))
@@ -450,6 +453,8 @@ class UserPayments:
                     "user.error.failedToUpdateSubscription",
                     "Could not update the subscription.",
                 )
+            if callable(cancel) and getattr(provider, "cancel_immediately", False):
+                return {"planKey": "", "planExpiresAt": None, "planAutoRenews": False}
         return {
             "planKey": user.get("planKey") if active else "",
             "planAutoRenews": False,
