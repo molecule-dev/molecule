@@ -1,10 +1,14 @@
 """EmbeddingGemma CPU inference with task prefixes and trained output sizes."""
 
+import asyncio
 import os
+from base64 import b64encode
 from collections.abc import Sequence
 from math import hypot
 from pathlib import Path
 from typing import cast
+
+import httpx
 
 from molecule_api.ai_embeddings import (
     EmbedContentParams,
@@ -12,11 +16,14 @@ from molecule_api.ai_embeddings import (
     EmbeddingModality,
     EmbeddingResult,
     EmbeddingTask,
+    EmbedMediaSource,
     EmbedParams,
 )
 from molecule_api.bonds.embedding_prefixes import apply_task_prefix, is_embedding_task
 from molecule_api.bonds.embedding_wire import TextEmbeddings, empty_result, texts_for
+from molecule_api.bonds.embedding_worker import MediaProcessInput
 from molecule_api.bonds.local_embeddings import LocalEmbeddingProcess, positive_setting
+from molecule_api.bonds.private_endpoint import PrivateEndpoint
 
 DEFAULT_MODEL = "onnx-community/embeddinggemma-2-ONNX"
 MATRYOSHKA_DIMENSIONS = (768, 512, 256, 128)
@@ -28,6 +35,7 @@ _FILES = {
     "q4f16": "model_q4f16",
 }
 _ENV = "MOL_EMBEDDINGS_EMBEDDINGGEMMA_"
+_WAV = frozenset({"audio/wav", "audio/wave", "audio/x-wav", "audio/vnd.wave"})
 
 
 def truncate_embedding(vector: list[float], dimensions: int) -> list[float]:
@@ -50,7 +58,6 @@ def _dimensions(size: int | str) -> int:
 
 class EmbeddingGemma(TextEmbeddings):
     name = "embeddinggemma"
-    modalities: tuple[EmbeddingModality, ...] = ("text",)
 
     def __init__(
         self,
@@ -84,10 +91,16 @@ class EmbeddingGemma(TextEmbeddings):
                 for value in os.getenv(_ENV + "MODALITIES", "text").split(",")
             )
         )
-        if any(value and value != "text" for value in requested):
-            raise ValueError(
-                "The local EmbeddingGemma adapter supports the text modality"
-            )
+        enabled: list[EmbeddingModality] = ["text"]
+        for mode in requested:
+            if not mode:
+                continue
+            if mode not in ("text", "image", "audio"):
+                raise ValueError("EmbeddingGemma modalities are text, image, and audio")
+            if mode not in enabled:
+                enabled.append(cast(EmbeddingModality, mode))
+        self.modalities = tuple(enabled)
+        self._media = PrivateEndpoint(30)
         configured_size = (
             dimensions
             if dimensions is not None
@@ -118,6 +131,7 @@ class EmbeddingGemma(TextEmbeddings):
                 "pooling": "sentence",
                 "normalize": False,
                 "threads": 1,
+                "modalities": self.modalities,
             },
             batch_size=batch,
             timeout=300,
@@ -151,21 +165,82 @@ class EmbeddingGemma(TextEmbeddings):
         )
 
     async def embed_content(self, params: EmbedContentParams) -> EmbeddingResult:
-        texts = []
+        task, side = params.get("task", self._task), params.get("inputType", "document")
+        size = _dimensions(params.get("dimensions", self._dimensions))
+        result = empty_result(self._model)
         for item in params["inputs"]:
-            if any(name in item for name in ("image", "audio", "video")):
+            if "video" in item:
                 raise ValueError(
-                    "The local EmbeddingGemma adapter supports the text modality"
+                    "EmbeddingGemma video inputs require sampled frames passed as images"
                 )
-            if "text" not in item:
-                raise ValueError("An EmbeddingGemma content input requires text")
-            texts.append(item["text"])
-        return await self._embed(
-            texts,
-            params.get("task", self._task),
-            params.get("inputType", "document"),
-            _dimensions(params.get("dimensions", self._dimensions)),
-        )
+            if not {"text", "image", "audio"}.intersection(item):
+                raise ValueError(
+                    "An EmbeddingGemma content input requires text, image, or audio"
+                )
+            request: MediaProcessInput = {}
+            if "image" in item:
+                if "image" not in self.modalities:
+                    raise ValueError(
+                        "Enable the image modality before embedding an image"
+                    )
+                request["image"] = await self._media_data(item["image"])
+            if "audio" in item:
+                if "audio" not in self.modalities:
+                    raise ValueError("Enable the audio modality before embedding audio")
+                request["audio"] = await self._media_data(item["audio"], audio=True)
+            if "text" in item:
+                text = item["text"]
+                if "image" in request and "<|image|>" not in text:
+                    text += " <|image|>"
+                if "audio" in request and "<|audio|>" not in text:
+                    text += " <|audio|>"
+                text = (
+                    apply_task_prefix(text, task, side)
+                    if self._apply_prefixes
+                    else text
+                )
+                if not request:
+                    vector = (await self._worker.extract([text]))[0]
+                    result["embeddings"].append(truncate_embedding(vector, size))
+                    continue
+                request["text"] = text
+            vector = (await self._worker.extract([request]))[0]
+            result["embeddings"].append(truncate_embedding(vector, size))
+        return result
+
+    async def _media_data(
+        self, source: EmbedMediaSource, *, audio: bool = False
+    ) -> str:
+        if isinstance(source, dict):
+            mime = source.get("mimeType", "")
+            if audio and mime and mime.lower() not in _WAV:
+                raise ValueError("EmbeddingGemma audio inputs must use WAV encoding")
+            source = source["data"]
+        if isinstance(source, bytes):
+            return b64encode(source).decode("ascii")
+        try:
+            if source.lower().startswith(("http://", "https://")):
+                url = httpx.URL(source)
+                for _ in range(10):
+                    if url.scheme not in ("http", "https") or url.userinfo:
+                        raise ValueError("Invalid EmbeddingGemma media URL")
+                    response = await self._media.get(str(url))
+                    if response.is_redirect and (
+                        location := response.headers.get("location")
+                    ):
+                        url = url.join(location)
+                    elif response.is_success:
+                        return b64encode(response.content).decode("ascii")
+                    else:
+                        raise ValueError(
+                            "Could not read EmbeddingGemma media from its URL"
+                        )
+                raise ValueError("EmbeddingGemma media exceeded its redirect limit")
+            raw = await asyncio.to_thread(Path(source).read_bytes)
+        except (OSError, httpx.HTTPError, httpx.InvalidURL):
+            raise ValueError("Could not read the EmbeddingGemma media source") from None
+        return b64encode(raw).decode("ascii")
 
     async def close(self) -> None:
         await self._worker.close()
+        await self._media.close()

@@ -3351,10 +3351,12 @@
   },
   "@molecule/api-ai-embeddings-embeddinggemma": {
     "status": "partial",
-    "implementation": ["python/src/molecule_api/bonds/embeddinggemma.py", "python/src/molecule_api/bonds/embedding_worker.py", "python/src/molecule_api/bonds/embedding_prefixes.py"],
+    "implementation": ["python/src/molecule_api/bonds/embeddinggemma.py", "python/src/molecule_api/bonds/embeddinggemma_media.py", "python/src/molecule_api/bonds/embedding_worker.py", "python/src/molecule_api/bonds/embedding_prefixes.py"],
     "checks": [
       {"path": "python/tests/test_local_embeddings.py", "case": "configured model precision and trained output dimensions, normalization after Matryoshka truncation, and text capability validation", "mode": "contract"},
-      {"path": "python/tests/test_local_embeddings.py", "case": "live EmbeddingGemma 2 quantized CPU text embedding without network calls, query and document task prompts, ranking and text content at 128 and 768 dimensions", "mode": "local-live"}
+      {"path": "python/tests/test_local_embeddings.py", "case": "live EmbeddingGemma 2 quantized CPU text embedding without network calls, query and document task prompts, ranking and text content at 128 and 768 dimensions", "mode": "local-live"},
+      {"path": "python/tests/test_local_embeddings.py", "case": "WAV decoding, stereo downmix and linear resampling compared byte for byte as float vectors against the original TypeScript media utility", "mode": "contract"},
+      {"path": "python/tests/test_local_embeddings.py", "case": "live quantized vision and audio encoders, file and inline inputs, combined text and media with explicit or appended placeholders, and normalized Matryoshka outputs", "mode": "local-live"}
     ]
   },
   "@molecule/api-semantic-search": {

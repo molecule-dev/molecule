@@ -1,9 +1,16 @@
 """Verify local inference, bounded worker calls and worker teardown."""
 
 import asyncio
+import json
 import os
+import shutil
+import struct
+import subprocess
 import sys
-from math import hypot, sumprod
+import wave
+from io import BytesIO
+from math import hypot, pi, sin, sumprod
+from pathlib import Path
 
 import pytest
 
@@ -140,12 +147,123 @@ async def test_embeddinggemma_dimensions_capabilities_and_truncation():
         }
         with pytest.raises(ValueError, match="dimensions"):
             await store.embed({"input": "sample", "dimensions": 10})
-        with pytest.raises(ValueError, match="text modality"):
+        with pytest.raises(ValueError, match="image modality"):
             await store.embed_content({"inputs": [{"image": b"fixture"}]})
         assert truncate_embedding([3, 4, 12], 2) == [0.6, 0.8]
         assert truncate_embedding([0, 0, 1], 2) == [0, 0]
         vector = [3, 4]
         assert truncate_embedding(vector, 2) is vector
+    finally:
+        await store.close()
+
+
+def _audio_fixture() -> bytes:
+    target = BytesIO()
+    with wave.open(target, "wb") as audio:
+        audio.setnchannels(2)
+        audio.setsampwidth(2)
+        audio.setframerate(8000)
+        audio.writeframes(
+            b"".join(
+                struct.pack(
+                    "<hh",
+                    int(4000 * sin(2 * pi * 440 * i / 8000)),
+                    int(3000 * sin(2 * pi * 220 * i / 8000)),
+                )
+                for i in range(2500)
+            )
+        )
+    return target.getvalue()
+
+
+def test_embeddinggemma_wav_decoding_and_resampling_match_typescript(tmp_path):
+    pytest.importorskip("numpy")
+    pytest.importorskip("PIL")
+    from molecule_api.bonds.embeddinggemma_media import decode_wav, resample_audio
+
+    source = (
+        Path(__file__).resolve().parents[2]
+        / "packages/api/bonds/ai-embeddings/embeddinggemma/src/media.ts"
+    )
+    node = shutil.which("node")
+    if node is None or not source.is_file():
+        pytest.skip("Node and the original TypeScript WAV utilities are required")
+    audio_file = tmp_path / "sample.wav"
+    audio_file.write_bytes(_audio_fixture())
+    script = """
+      const { readFileSync } = await import('node:fs');
+      const { decodeWav, resample } = await import(process.argv[1]);
+      const result = decodeWav(readFileSync(process.argv[2]));
+      console.log(JSON.stringify({ rate: result.sampleRate, input: [...result.samples], output: [...resample(result, 16000)] }));
+    """
+    result = subprocess.run(
+        [node, "--input-type=module", "-e", script, source.as_uri(), str(audio_file)],
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=10,
+    )
+    expected = json.loads(result.stdout)
+    samples, rate = decode_wav(audio_file.read_bytes())
+    assert rate == expected["rate"] and samples.tolist() == expected["input"]
+    assert resample_audio(samples, rate, 16000).tolist() == expected["output"]
+
+
+async def test_embeddinggemma_image_audio_and_interleaved_local_inference(
+    tmp_path, monkeypatch
+):
+    model_path = os.getenv("MOLECULE_TEST_EMBEDDINGGEMMA_MODEL_PATH")
+    if (
+        not model_path
+        or not (Path(model_path) / "onnx/vision_encoder_quantized.onnx").is_file()
+        or not (Path(model_path) / "onnx/audio_encoder_quantized.onnx").is_file()
+    ):
+        pytest.skip(
+            "Live EmbeddingGemma test requires the image and audio ONNX encoders"
+        )
+    image_module = pytest.importorskip("PIL.Image")
+    monkeypatch.setenv("HF_HUB_OFFLINE", "1")
+    image = tmp_path / "image.png"
+    image_module.new("RGB", (96, 48), (15, 175, 50)).save(image)
+    audio = {"data": _audio_fixture(), "mimeType": "audio/wav"}
+    store = EmbeddingGemma(
+        local_model_path=model_path, dtype="q8", modalities=("audio", "image", "audio")
+    )
+    try:
+        assert store.modalities == ("text", "audio", "image")
+        photo, tone, mixed, automatic = (
+            await store.embed_content(
+                {
+                    "inputs": [
+                        {"image": str(image)},
+                        {"audio": audio},
+                        {
+                            "text": "Example <|image|> <|audio|>",
+                            "image": image.read_bytes(),
+                            "audio": audio,
+                        },
+                        {
+                            "text": "Example",
+                            "image": image.read_bytes(),
+                            "audio": audio,
+                        },
+                    ],
+                    "dimensions": 128,
+                }
+            )
+        )["embeddings"]
+        assert list(map(len, (photo, tone, mixed, automatic))) == [128] * 4
+        assert [
+            hypot(*row) for row in (photo, tone, mixed, automatic)
+        ] == pytest.approx([1] * 4)
+        assert automatic == pytest.approx(mixed, abs=1e-7)
+        assert photo != tone and mixed not in (photo, tone)
+        with pytest.raises(ValueError, match="WAV encoding"):
+            await store.embed_content(
+                {"inputs": [{"audio": {"data": b"fixture", "mimeType": "audio/ogg"}}]}
+            )
+        with pytest.raises(ValueError, match="sampled frames"):
+            await store.embed_content({"inputs": [{"video": b"fixture"}]})
     finally:
         await store.close()
 

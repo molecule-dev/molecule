@@ -17,7 +17,11 @@ from molecule_api.bonds.embedding_wire import (
     texts_for,
     validated_vectors,
 )
-from molecule_api.bonds.embedding_worker import ModelProcessConfig, Pooling
+from molecule_api.bonds.embedding_worker import (
+    MediaProcessInput,
+    ModelProcessConfig,
+    Pooling,
+)
 
 DEFAULT_MODEL = "Xenova/bge-small-en-v1.5"
 
@@ -90,8 +94,10 @@ class LocalEmbeddingProcess:
             await self._send(process, self._config)
         return self._worker
 
-    async def extract(self, texts: Sequence[str]) -> list[list[float]]:
-        if not texts:
+    async def extract(
+        self, inputs: Sequence[str | MediaProcessInput]
+    ) -> list[list[float]]:
+        if not inputs:
             return []
         generation = self._generation
         owns_worker = False
@@ -103,8 +109,8 @@ class LocalEmbeddingProcess:
                     if worker.stdout is None:
                         raise BrokenPipeError
                     vectors = []
-                    for start in range(0, len(texts), self._batch_size):
-                        batch = list(texts[start : start + self._batch_size])
+                    for start in range(0, len(inputs), self._batch_size):
+                        batch = list(inputs[start : start + self._batch_size])
                         await self._send(worker, batch)
                         line = await worker.stdout.readline()
                         if not line:

@@ -2,9 +2,10 @@
 
 import json
 import sys
+from base64 import b64decode
 from collections.abc import Sequence
 from pathlib import Path
-from typing import Literal, TypedDict
+from typing import Any, Literal, NotRequired, TypedDict
 
 type Pooling = Literal["cls", "mean", "none", "sentence"]
 
@@ -18,15 +19,32 @@ class ModelProcessConfig(TypedDict):
     pooling: Pooling
     normalize: bool
     threads: int
+    modalities: NotRequired[Sequence[str]]
+
+
+class MediaProcessInput(TypedDict, total=False):
+    text: str
+    image: str
+    audio: str
+
+
+def _model_files(config: ModelProcessConfig) -> dict[str, str]:
+    main_file = config["filename"]
+    names = {"text": main_file}
+    for mode, stem in (("image", "vision_encoder"), ("audio", "audio_encoder")):
+        if mode in config.get("modalities", ()):
+            names[mode] = main_file.replace("/model", f"/{stem}", 1)
+    return names
 
 
 def _artifact_dir(config: ModelProcessConfig) -> Path:
+    assets = _model_files(config).values()
     if local_path := config["local_path"]:
         root = Path(local_path).expanduser()
         for candidate in (root / config["model"], root):
-            if (candidate / "tokenizer.json").is_file() and (
-                candidate / config["filename"]
-            ).is_file():
+            if (candidate / "tokenizer.json").is_file() and all(
+                (candidate / name).is_file() for name in assets
+            ):
                 return candidate
         if not config["allow_remote"]:
             raise FileNotFoundError(
@@ -34,18 +52,18 @@ def _artifact_dir(config: ModelProcessConfig) -> Path:
             )
     from huggingface_hub import snapshot_download
 
-    filename = config["filename"]
     return Path(
         snapshot_download(
             repo_id=config["model"],
             cache_dir=config["cache_dir"],
             local_files_only=not config["allow_remote"],
             allow_patterns=[
-                filename,
-                f"{filename}_data*",
+                *assets,
+                *(f"{asset}_data*" for asset in assets),
                 "tokenizer.json",
                 "tokenizer_config.json",
                 "config.json",
+                "processor_config.json",
             ],
         )
     )
@@ -92,6 +110,18 @@ class _Model:
             sess_options=options,
             providers=["CPUExecutionProvider"],
         )
+        self._media = {
+            mode: ort.InferenceSession(
+                str(directory / name),
+                sess_options=options,
+                providers=["CPUExecutionProvider"],
+            )
+            for mode, name in _model_files(config).items()
+            if mode != "text"
+        }
+        self._processor_config = _json_object(directory / "processor_config.json")
+        self._tokenizer_config = tokenizer_config
+        self._model_config = model_config
         self._inputs = {item.name for item in self._session.get_inputs()}
         self._media_widths = {
             item.name: item.shape[1]
@@ -107,9 +137,62 @@ class _Model:
         self._output = next(name for name in candidates if name in names)
         self._pooling, self._normalize = config["pooling"], config["normalize"]
 
-    def extract(self, texts: Sequence[str]) -> list[list[float]]:
+    def _encode_media(self, data: MediaProcessInput) -> tuple[str, dict]:
+        from molecule_api.bonds.embeddinggemma_media import (
+            audio_features,
+            image_features,
+        )
+
+        text = data.get("text")
+        if text is None:
+            text = " ".join(
+                marker
+                for media, marker in (("image", "<|image|>"), ("audio", "<|audio|>"))
+                if media in data
+            )
+        config = self._tokenizer_config
+        media_data = dict(data)
+        features: dict[str, Any] = {}
+        for media, opening, closing, prep, settings in (
+            ("image", "boi_token", "eoi_token", image_features, "image_processor"),
+            ("audio", "boa_token", "eoa_token", audio_features, "feature_extractor"),
+        ):
+            marker = config[f"{media}_token"]
+            encoded = media_data.get(media)
+            count = text.count(marker)
+            if encoded is None and count == 0:
+                continue
+            if media not in self._media or not isinstance(encoded, str) or count != 1:
+                raise ValueError(
+                    "EmbeddingGemma expected one placeholder for each provided medium"
+                )
+            inputs = prep(
+                b64decode(encoded, validate=True),
+                self._processor_config.get(settings, {}),
+            )
+            output_name = f"{media}_features"
+            output = self._media[media].run([output_name], inputs)[0]
+            text = text.replace(
+                marker, config[opening] + marker * output.shape[0] + config[closing], 1
+            )
+            features[output_name] = output
+        return text, features
+
+    def extract(self, inputs: Sequence[str | MediaProcessInput]) -> list[list[float]]:
         import numpy as np
 
+        features: dict[str, Any] = {}
+        if len(inputs) == 1 and isinstance(inputs[0], dict):
+            text, features = self._encode_media(inputs[0])
+            texts = [text]
+        else:
+            texts = []
+            for item in inputs:
+                if not isinstance(item, str):
+                    raise TypeError(
+                        "EmbeddingGemma media must be encoded one input at a time"
+                    )
+                texts.append(item)
         encoded = self._tokenizer.encode_batch(list(texts))
         ids = np.asarray([item.ids for item in encoded], dtype=np.int64)
         mask = np.asarray([item.attention_mask for item in encoded], dtype=np.int64)
@@ -121,11 +204,18 @@ class _Model:
         if "position_ids" in self._inputs:
             offered["position_ids"] = np.maximum(np.cumsum(mask, axis=-1) - 1, 0)
         for name, width in self._media_widths.items():
-            offered[name] = np.empty((0, width), dtype=np.float32)
-        inputs = {
-            name: value for name, value in offered.items() if name in self._inputs
-        }
-        values = self._session.run([self._output], inputs)[0]
+            values = features.get(name)
+            offered[name] = (
+                values if values is not None else np.empty((0, width), dtype=np.float32)
+            )
+            token = self._model_config.get(f"{name.removesuffix('_features')}_token_id")
+            if (
+                token is not None
+                and int(np.count_nonzero(ids == token)) != offered[name].shape[0]
+            ):
+                raise ValueError("EmbeddingGemma media vector and token counts differ")
+        feed = {name: value for name, value in offered.items() if name in self._inputs}
+        values = self._session.run([self._output], feed)[0]
         if values.ndim == 3 and self._pooling == "cls":
             values = values[:, 0, :]
         elif values.ndim == 3 and self._pooling == "mean":
