@@ -7473,5 +7473,24 @@
         "case": "TestStagingReservationsAreExclusive"
       }
     ]
+  },
+  "@molecule/api-ci-github-actions": {
+    "status": "partial",
+    "implementation": [
+      "go/ci/githubactions/workflow.go",
+      "go/ci/githubactions/project.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/ci/githubactions/workflow_test.go",
+        "case": "TestWorkflowRoundTrip"
+      },
+      {
+        "mode": "contract",
+        "path": "go/ci/githubactions/workflow_test.go",
+        "case": "TestGoProjectCI"
+      }
+    ]
   }
 }

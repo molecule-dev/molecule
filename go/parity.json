@@ -2913,9 +2913,23 @@
       "source": "packages/api/ci/github-actions",
       "version": "1.0.3",
       "dependencies": [],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/ci/githubactions/workflow_test.go",
+          "case": "TestWorkflowRoundTrip"
+        },
+        {
+          "mode": "contract",
+          "path": "go/ci/githubactions/workflow_test.go",
+          "case": "TestGoProjectCI"
+        }
+      ],
+      "implementation": [
+        "go/ci/githubactions/workflow.go",
+        "go/ci/githubactions/project.go"
+      ]
     },
     "@molecule/api-code-sandbox": {
       "group": "core",
