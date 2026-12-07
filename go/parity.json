@@ -231,9 +231,25 @@
       "dependencies": [
         "@molecule/api-agent-transcript"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/agenttranscript/cline/cline_test.go",
+          "case": "TestClineAndRooUIMessageContracts"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/agenttranscript/cline/cline_test.go",
+          "case": "TestClineDetectionAndReplacementFormats"
+        }
+      ],
+      "implementation": [
+        "go/bonds/agenttranscript/cline/cline.go",
+        "go/bonds/agenttranscript/cline/writes.go",
+        "go/bonds/agenttranscript/internal/epoch/epoch.go",
+        "go/bonds/agenttranscript/internal/patch/patch.go"
+      ]
     },
     "@molecule/api-agent-transcript-codex": {
       "group": "bonds",

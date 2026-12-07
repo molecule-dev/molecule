@@ -7,6 +7,7 @@ import (
 
 	"github.com/molecule-dev/molecule/go/bonds/agenttranscript/aider"
 	"github.com/molecule-dev/molecule/go/bonds/agenttranscript/claudecode"
+	"github.com/molecule-dev/molecule/go/bonds/agenttranscript/cline"
 	"github.com/molecule-dev/molecule/go/bonds/agenttranscript/codex"
 	"github.com/molecule-dev/molecule/go/bonds/agenttranscript/copilotchat"
 	"github.com/molecule-dev/molecule/go/bonds/agenttranscript/cursor"
@@ -35,7 +36,7 @@ func New(readers ...agenttranscript.Reader) *Reader {
 }
 
 func Default() *Reader {
-	return New(claudecode.Reader{}, codex.Reader{}, moleculeide.Reader{}, opencode.Reader{}, copilotchat.Reader{}, cursor.Reader{}, aider.Reader{}, markdownchat.Reader{})
+	return New(claudecode.Reader{}, codex.Reader{}, moleculeide.Reader{}, cline.Reader{}, opencode.Reader{}, copilotchat.Reader{}, cursor.Reader{}, aider.Reader{}, markdownchat.Reader{})
 }
 
 func (*Reader) Format() string  { return "autodetect" }

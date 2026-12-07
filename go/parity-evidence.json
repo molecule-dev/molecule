@@ -8071,5 +8071,26 @@
         "case": "TestCopilotChatDetectionAndSystemContinuation"
       }
     ]
+  },
+  "@molecule/api-agent-transcript-cline": {
+    "status": "verified",
+    "implementation": [
+      "go/bonds/agenttranscript/cline/cline.go",
+      "go/bonds/agenttranscript/cline/writes.go",
+      "go/bonds/agenttranscript/internal/epoch/epoch.go",
+      "go/bonds/agenttranscript/internal/patch/patch.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/agenttranscript/cline/cline_test.go",
+        "case": "TestClineAndRooUIMessageContracts"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/agenttranscript/cline/cline_test.go",
+        "case": "TestClineDetectionAndReplacementFormats"
+      }
+    ]
   }
 }
