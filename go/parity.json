@@ -8568,9 +8568,19 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/app/bookings_test.go",
+          "case": "TestSQLiteBookingHTTP"
+        }
+      ],
+      "implementation": [
+        "go/resources/booking/booking.go",
+        "go/resources/booking/actions.go",
+        "go/app/bookings.go"
+      ]
     },
     "@molecule/api-resource-bookmark": {
       "group": "resources",

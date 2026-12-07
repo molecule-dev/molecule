@@ -4973,6 +4973,21 @@
       }
     ]
   },
+  "@molecule/api-resource-booking": {
+    "status": "partial",
+    "implementation": [
+      "go/resources/booking/booking.go",
+      "go/resources/booking/actions.go",
+      "go/app/bookings.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/app/bookings_test.go",
+        "case": "TestSQLiteBookingHTTP"
+      }
+    ]
+  },
   "@molecule/api-resource-bookmark": {
     "status": "partial",
     "implementation": [

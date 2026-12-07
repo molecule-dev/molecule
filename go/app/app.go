@@ -46,6 +46,7 @@ import (
 	"github.com/molecule-dev/molecule/go/resources/address"
 	"github.com/molecule-dev/molecule/go/resources/apikey"
 	"github.com/molecule-dev/molecule/go/resources/article"
+	"github.com/molecule-dev/molecule/go/resources/booking"
 	"github.com/molecule-dev/molecule/go/resources/bookmark"
 	"github.com/molecule-dev/molecule/go/resources/cart"
 	"github.com/molecule-dev/molecule/go/resources/comment"
@@ -89,6 +90,7 @@ const (
 	ResourceActivityFeed            Resource = "@molecule/api-resource-activity-feed"
 	ResourceAddress                 Resource = "@molecule/api-resource-address"
 	ResourceArticle                 Resource = "@molecule/api-resource-article"
+	ResourceBooking                 Resource = "@molecule/api-resource-booking"
 	ResourceCart                    Resource = "@molecule/api-resource-cart"
 	ResourceComment                 Resource = "@molecule/api-resource-comment"
 	ResourceEventType               Resource = "@molecule/api-resource-event-type"
@@ -326,6 +328,9 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 	}
 	if (resources[ResourceMeeting] || resources[ResourceEventType]) && !supportsTransactions {
 		return nil, fmt.Errorf("app: meetings and event types require a transactional database data store")
+	}
+	if resources[ResourceBooking] && !supportsTransactions {
+		return nil, fmt.Errorf("app: bookings require a transactional database data store")
 	}
 	if resources[ResourceProject] && !supportsTransactions {
 		return nil, fmt.Errorf("app: project routes require a transactional database data store")
@@ -590,6 +595,9 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 	if resources[ResourceEventType] {
 		h.eventTypes = eventtype.New(transactionalStore, clock)
 	}
+	if resources[ResourceBooking] {
+		h.bookings = booking.New(transactionalStore, clock)
+	}
 	if resources[ResourceReaction] || resources[ResourceComment] || resources[ResourceReview] {
 		access := parentAccess(cfg.ResourceAccess, resources)
 		if resources[ResourceReaction] {
@@ -732,7 +740,7 @@ func selectResources(requested []Resource) (map[Resource]bool, error) {
 	selected := make(map[Resource]bool, len(requested))
 	for _, resource := range requested {
 		switch resource {
-		case ResourceUser, ResourceDevice, ResourceDeviceAuthToken, ResourceAPIKey, ResourceBookmark, ResourceAddress,
+		case ResourceUser, ResourceDevice, ResourceDeviceAuthToken, ResourceAPIKey, ResourceBookmark, ResourceAddress, ResourceBooking,
 			ResourceFollow, ResourceFeatureFlag, ResourceNotification, ResourceNotificationPreferences, ResourceTag,
 			ResourceVersionHistory, ResourceTrash, ResourceProject, ResourceTask, ResourceSubscriber, ResourceStatusPage,
 			ResourceProduct, ResourceCart, ResourceInventory, ResourceOrder, ResourcePayment, ResourcePaymentMethod, ResourceReaction, ResourceComment, ResourceThread, ResourceForumThread, ResourceMessage, ResourceArticle, ResourceActivityFeed, ResourceReputation, ResourceWikiPage, ResourceStreak, ResourceReview, ResourceWorkspace, ResourceMeeting, ResourceEventType:
@@ -742,7 +750,7 @@ func selectResources(requested []Resource) (map[Resource]bool, error) {
 		}
 	}
 	if !selected[ResourceUser] && (selected[ResourceDevice] || selected[ResourceAPIKey] || selected[ResourceBookmark] ||
-		selected[ResourceAddress] || selected[ResourceArticle] || selected[ResourceActivityFeed] || selected[ResourceReputation] || selected[ResourceWikiPage] || selected[ResourceStreak] || selected[ResourceFollow] || selected[ResourceFeatureFlag] ||
+		selected[ResourceAddress] || selected[ResourceArticle] || selected[ResourceBooking] || selected[ResourceActivityFeed] || selected[ResourceReputation] || selected[ResourceWikiPage] || selected[ResourceStreak] || selected[ResourceFollow] || selected[ResourceFeatureFlag] ||
 		selected[ResourceNotification] || selected[ResourceNotificationPreferences] || selected[ResourceTag] ||
 		selected[ResourceVersionHistory] || selected[ResourceTrash] || selected[ResourceProject] || selected[ResourceTask] ||
 		selected[ResourceSubscriber] || selected[ResourceStatusPage] || selected[ResourceProduct] || selected[ResourceCart] ||
@@ -778,6 +786,7 @@ type handlers struct {
 	workspaces              *workspace.Service
 	meetings                *meeting.Service
 	eventTypes              *eventtype.Service
+	bookings                *booking.Service
 	comments                *comment.Service
 	products                *product.Catalog
 	carts                   *cart.Service
@@ -883,6 +892,9 @@ func (h handlers) mount(r chi.Router, resources map[Resource]bool) {
 	}
 	if resources[ResourceEventType] {
 		h.mountEventTypes(r)
+	}
+	if resources[ResourceBooking] {
+		h.mountBookings(r)
 	}
 	if resources[ResourceArticle] {
 		h.mountArticles(r, resources)
