@@ -3974,6 +3974,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "molecule-api-meeting"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "chrono",
+ "molecule-api",
+ "molecule-api-auth",
+ "molecule-api-password-bcrypt",
+ "molecule-api-sqlx",
+ "molecule-api-utilities",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tower",
+ "url",
+ "uuid",
+]
+
+[[package]]
 name = "molecule-api-moderation"
 version = "0.1.0"
 dependencies = [

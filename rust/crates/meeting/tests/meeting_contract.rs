@@ -1,0 +1,370 @@
+use std::sync::Arc;
+
+use axum::{
+    Router,
+    body::{Body, to_bytes},
+    extract::Request,
+    http::{StatusCode, header},
+};
+use molecule_api::{
+    bond::Registry,
+    database::{Database, Parameter},
+};
+use molecule_api_auth::{Auth, AuthConfig};
+use molecule_api_meeting::{Dialect, MeetingStore, Meetings};
+use molecule_api_password_bcrypt::Bcrypt;
+use molecule_api_sqlx::{FailureReporter, Postgres, Sqlite};
+use serde_json::{Value, json};
+use tower::ServiceExt;
+use uuid::Uuid;
+
+async fn call(
+    router: &Router,
+    method: &str,
+    path: &str,
+    token: Option<&str>,
+    body: Value,
+) -> (StatusCode, Value) {
+    let mut request = Request::builder()
+        .method(method)
+        .uri(path)
+        .header(header::CONTENT_TYPE, "application/json");
+    if let Some(token) = token {
+        request = request.header(header::AUTHORIZATION, format!("Bearer {token}"));
+    }
+    let body = if body.is_null() {
+        Body::empty()
+    } else {
+        Body::from(body.to_string())
+    };
+    let response = router
+        .clone()
+        .oneshot(request.body(body).unwrap())
+        .await
+        .unwrap();
+    let status = response.status();
+    let bytes = to_bytes(response.into_body(), 1_000_000).await.unwrap();
+    let body = if bytes.is_empty() {
+        Value::Null
+    } else {
+        serde_json::from_slice(&bytes).unwrap()
+    };
+    (status, body)
+}
+
+async fn register(api: &Router) -> (Uuid, String) {
+    let username = format!("rust-{}", Uuid::new_v4().simple());
+    let (status, body) = call(
+        api,
+        "POST",
+        "/users",
+        None,
+        json!({
+            "username":username, "email":format!("{username}@example.test"),
+            "password":Uuid::new_v4().to_string()
+        }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED);
+    (
+        body["user"]["id"].as_str().unwrap().parse().unwrap(),
+        body["accessToken"].as_str().unwrap().to_owned(),
+    )
+}
+
+async fn contract(database: Arc<dyn Database>, dialect: Dialect) {
+    let key = [Uuid::new_v4().into_bytes(), Uuid::new_v4().into_bytes()].concat();
+    let auth = Auth::with_password_provider(
+        database.clone(),
+        &key,
+        AuthConfig::default(),
+        Arc::new(Bcrypt::new(4).unwrap()),
+    )
+    .await
+    .unwrap();
+    let meetings = MeetingStore::open(database.clone(), dialect).await.unwrap();
+    let api = auth
+        .router()
+        .merge(Meetings::new(meetings, auth, Arc::new(Registry::default())).router());
+    let (owner, token) = register(&api).await;
+    let (other, other_token) = register(&api).await;
+    let owner_token = Some(token.as_str());
+    let stranger_token = Some(other_token.as_str());
+    let root = "/meetings";
+
+    assert_eq!(
+        call(&api, "GET", root, None, Value::Null).await,
+        (StatusCode::UNAUTHORIZED, json!({"error":"Unauthorized."})),
+    );
+    let (status, invalid) = call(
+        &api,
+        "POST",
+        root,
+        owner_token,
+        json!({
+            "title":"", "attendees": [{"name":"Rust fixture", "email":"invalid"}]
+        }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(invalid["errors"][0]["field"], "title");
+
+    let (status, meeting) = call(
+        &api,
+        "POST",
+        root,
+        owner_token,
+        json!({
+            "title": "rust-meeting",
+            "owner_id": other,
+            "status": "cancelled",
+            "scheduled_at": "2026-06-01T09:30:00+02:00",
+            "attendees": [{ "name": "Rust attendee", "email": "rust-test@example.test" }]
+        }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED);
+    assert_eq!(meeting["owner_id"], owner.to_string());
+    assert_eq!(meeting["status"], "scheduled");
+    assert_eq!(meeting["scheduled_at"], "2026-06-01T07:30:00.000Z");
+    assert_eq!(meeting["duration_seconds"], 0);
+    assert_eq!(meeting["attendees"][0]["email"], "rust-test@example.test");
+
+    let (status, past) = call(
+        &api,
+        "POST",
+        root,
+        owner_token,
+        json!({"title":"rust-completed"}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED);
+    assert_eq!(past["status"], "completed");
+    assert_eq!(past["attendees"], json!([]));
+    let parent_id: Uuid = meeting["id"].as_str().unwrap().parse().unwrap();
+    let parent = format!("{root}/{parent_id}");
+    let actions = format!("{parent}/action-items");
+
+    let (_, found) = call(
+        &api,
+        "GET",
+        "/meetings?status=scheduled&page=1&limit=1",
+        owner_token,
+        Value::Null,
+    )
+    .await;
+    assert_eq!(found, json!({"data":[meeting],"total":1}));
+    let (_, next) = call(
+        &api,
+        "GET",
+        "/meetings?status=scheduled&page=2&limit=1",
+        owner_token,
+        Value::Null,
+    )
+    .await;
+    assert_eq!(next, json!({"data":[],"total":1}));
+    let (_, stranger) = call(&api, "GET", root, stranger_token, Value::Null).await;
+    assert_eq!(stranger, json!({"data":[],"total":0}));
+
+    let meeting_missing = (StatusCode::NOT_FOUND, json!({"error":"Meeting not found"}));
+    for (method, input) in [
+        ("GET", Value::Null),
+        ("PUT", json!({"status":"cancelled"})),
+        ("DELETE", Value::Null),
+    ] {
+        assert_eq!(
+            call(&api, method, &parent, stranger_token, input).await,
+            meeting_missing
+        );
+    }
+    assert_eq!(
+        call(&api, "GET", &actions, stranger_token, Value::Null).await,
+        meeting_missing
+    );
+    assert_eq!(
+        call(
+            &api,
+            "POST",
+            &actions,
+            stranger_token,
+            json!({"description":"rust-denied"})
+        )
+        .await,
+        meeting_missing
+    );
+
+    let (status, action) = call(
+        &api,
+        "POST",
+        &actions,
+        owner_token,
+        json!({
+            "description":"rust-send-recap", "assignee":"Rust attendee", "due_date":"2026-06-13",
+            "source_excerpt":"rust-fixture excerpt"
+        }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED);
+    assert_eq!(action["meeting_id"], parent_id.to_string());
+    assert_eq!(action["due_date"], "2026-06-13");
+    assert_eq!(action["is_completed"], false);
+    assert_eq!(
+        call(&api, "GET", &actions, owner_token, Value::Null)
+            .await
+            .1,
+        json!([action])
+    );
+    let action_id = action["id"].as_str().unwrap();
+    let single = format!("{actions}/{action_id}");
+    let wrong_parent = format!(
+        "{root}/{}/action-items/{action_id}",
+        past["id"].as_str().unwrap()
+    );
+    let missing_action = (
+        StatusCode::NOT_FOUND,
+        json!({"error":"Action item not found"}),
+    );
+    assert_eq!(
+        call(
+            &api,
+            "PUT",
+            &single,
+            stranger_token,
+            json!({"is_completed":true})
+        )
+        .await,
+        missing_action
+    );
+    assert_eq!(
+        call(&api, "DELETE", &wrong_parent, owner_token, Value::Null).await,
+        missing_action
+    );
+    let (status, updated) = call(
+        &api,
+        "PUT",
+        &single,
+        owner_token,
+        json!({
+            "is_completed":true, "assignee":null, "due_date":null
+        }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(updated["is_completed"], true);
+    assert!(updated["assignee"].is_null());
+    assert!(updated["due_date"].is_null());
+
+    let (started, ended) = tokio::join!(
+        call(
+            &api,
+            "PUT",
+            &parent,
+            owner_token,
+            json!({
+                "started_at":"2026-06-01T07:30:00.000Z", "summary":"rust-actual summary"
+            })
+        ),
+        call(
+            &api,
+            "PUT",
+            &parent,
+            owner_token,
+            json!({
+                "ended_at":"2026-06-01T07:31:30.500Z", "recording_url":"https://example.test/rust-recording"
+            })
+        )
+    );
+    assert_eq!(started.0, StatusCode::OK);
+    assert_eq!(ended.0, StatusCode::OK);
+    let (status, updated) = call(&api, "GET", &parent, owner_token, Value::Null).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(updated["duration_seconds"], 91);
+    assert_eq!(updated["summary"], "rust-actual summary");
+    assert_eq!(
+        updated["recording_url"],
+        "https://example.test/rust-recording"
+    );
+
+    assert_eq!(
+        call(&api, "DELETE", &single, owner_token, Value::Null)
+            .await
+            .0,
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(
+        call(&api, "DELETE", &single, owner_token, Value::Null).await,
+        missing_action
+    );
+    assert_eq!(
+        call(
+            &api,
+            "POST",
+            &actions,
+            owner_token,
+            json!({"description":"rust-delete by cascade"})
+        )
+        .await
+        .0,
+        StatusCode::CREATED
+    );
+    assert_eq!(
+        call(&api, "DELETE", &parent, owner_token, Value::Null)
+            .await
+            .0,
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(
+        call(&api, "GET", &actions, owner_token, Value::Null).await,
+        meeting_missing
+    );
+    let remaining = database
+        .query(
+            "SELECT id FROM meeting_action_items WHERE meeting_id = $1",
+            &[Parameter::Uuid(parent_id)],
+        )
+        .await
+        .unwrap();
+    assert!(remaining.rows.is_empty());
+
+    for user in [owner, other] {
+        database
+            .query(
+                "DELETE FROM meetings WHERE owner_id=$1",
+                &[Parameter::Uuid(user)],
+            )
+            .await
+            .unwrap();
+        database
+            .query(
+                "DELETE FROM users WHERE id=$1",
+                &[Parameter::Text(&user.to_string())],
+            )
+            .await
+            .unwrap();
+    }
+    database.close().await;
+}
+
+#[tokio::test]
+async fn sqlite_meetings_scope_records_and_action_items() {
+    let database = Sqlite::open("sqlite::memory:", FailureReporter::default())
+        .await
+        .unwrap();
+    contract(Arc::new(database), Dialect::Sqlite).await;
+}
+
+#[tokio::test]
+#[ignore = "requires a disposable PostgreSQL fixture database named rust-*"]
+async fn postgres_meetings_scope_records_and_action_items() {
+    let url = std::env::var("MOLECULE_TEST_POSTGRESQL_URL").expect("PostgreSQL fixture URL");
+    assert!(
+        url.split('?')
+            .next()
+            .and_then(|url| url.rsplit('/').next())
+            .is_some_and(|database| database.starts_with("rust-"))
+    );
+    let database = Postgres::open(&url, FailureReporter::default())
+        .await
+        .unwrap_or_else(|_| panic!("could not open PostgreSQL fixture"));
+    contract(Arc::new(database), Dialect::Postgres).await;
+}

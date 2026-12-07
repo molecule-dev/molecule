@@ -8722,7 +8722,26 @@
         "@molecule/api-middleware-validation",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "sqlite_meetings_scope_records_and_action_items",
+          "mode": "contract",
+          "path": "rust/crates/meeting/tests/meeting_contract.rs"
+        },
+        {
+          "case": "postgres_meetings_scope_records_and_action_items",
+          "mode": "local-live",
+          "path": "rust/crates/meeting/tests/meeting_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/meeting/src/lib.rs",
+        "rust/crates/meeting/src/routes.rs",
+        "rust/crates/meeting/src/store.rs",
+        "rust/crates/meeting/schema/postgresql.sql",
+        "rust/crates/meeting/schema/sqlite.sql"
+      ]
     },
     "@molecule/api-resource-message": {
       "group": "resources",
