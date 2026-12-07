@@ -61,6 +61,7 @@ from molecule_api.resources.devices import DeviceRoutes
 from molecule_api.resources.event_types import EventTypeRoutes, EventTypes
 from molecule_api.resources.feature_flags import FeatureFlagRoutes, UserFeatureFlags
 from molecule_api.resources.follows import FollowRoutes, Follows
+from molecule_api.resources.forum_threads import ForumRoutes, ForumThreads
 from molecule_api.resources.messages import DirectMessageRoutes, DirectMessages
 from molecule_api.resources.notification_preferences import (
     NotificationPreferenceRoutes,
@@ -118,6 +119,7 @@ SUBSCRIBER = "@molecule/api-resource-subscriber"
 SHARE = "@molecule/api-resource-share"
 WORKSPACE = "@molecule/api-resource-workspace"
 THREAD = "@molecule/api-resource-thread"
+FORUM_THREAD = "@molecule/api-resource-forum-thread"
 MESSAGE = "@molecule/api-resource-message"
 REALTIME_ROOMS = "@molecule/api-realtime-rooms"
 PROJECT = "@molecule/api-resource-project"
@@ -150,6 +152,7 @@ SESSION_RESOURCES = {
     SHARE,
     WORKSPACE,
     THREAD,
+    FORUM_THREAD,
     MESSAGE,
     PROJECT,
     EVENT_TYPE,
@@ -255,6 +258,8 @@ def create_app(
         schemas.append("workspaces.sql")
     if THREAD in selected:
         schemas.append("threads.sql")
+    if FORUM_THREAD in selected:
+        schemas.append("forum_threads.sql")
     if MESSAGE in selected:
         schemas.append("messages.sql")
     if REALTIME_ROOMS in selected:
@@ -508,6 +513,15 @@ def create_app(
             threads = Threads(store)
             bonds.bond("thread", threads)
             app.include_router(ThreadRoutes(threads, sessions).router(), prefix="/api")
+        if FORUM_THREAD in selected:
+            forum = ForumThreads(store)
+            moderator = bonds.get("forum-moderation")
+            if moderator is not None and not callable(moderator):
+                raise TypeError("The forum-moderation bond must be callable")
+            bonds.bond("forum-thread", forum)
+            app.include_router(
+                ForumRoutes(forum, sessions, moderator).router(), prefix="/api"
+            )
         if MESSAGE in selected:
             messages = DirectMessages(store, realtime)
             messages.restrict_realtime(sessions)

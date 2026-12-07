@@ -1585,6 +1585,21 @@
       }
     ]
   },
+  "@molecule/api-resource-forum-thread": {
+    "status": "partial",
+    "implementation": [
+      "python/src/molecule_api/resources/forum_threads.py",
+      "python/src/molecule_api/schemas/forum_threads.sql",
+      "python/src/molecule_api/server.py"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_forum_threads.py",
+        "case": "all ten forum routes, author and opt-in moderator permissions, public filters and ordering, nested replies, state checks, and atomic view, reply, and vote totals on SQLite and PostgreSQL",
+        "mode": "local-live"
+      }
+    ]
+  },
   "@molecule/api-resource-message": {
     "status": "partial",
     "implementation": [

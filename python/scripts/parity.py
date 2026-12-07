@@ -23,6 +23,7 @@ RESOURCE_SCHEMAS = {
     "event-type": ["event_types"],
     "feature-flag": ["feature_flags"],
     "follow": ["follows"],
+    "forum-thread": ["forum_threads"],
     "message": ["messages"],
     "notification": ["notifications"],
     "notifications-preferences": ["notifications_preferences"],

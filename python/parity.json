@@ -7364,7 +7364,19 @@
         "@molecule/api-resource",
         "@molecule/api-slug"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_forum_threads.py",
+          "case": "all ten forum routes, author and opt-in moderator permissions, public filters and ordering, nested replies, state checks, and atomic view, reply, and vote totals on SQLite and PostgreSQL",
+          "mode": "local-live"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/resources/forum_threads.py",
+        "python/src/molecule_api/schemas/forum_threads.sql",
+        "python/src/molecule_api/server.py"
+      ]
     },
     "@molecule/api-resource-grade": {
       "group": "resources",
