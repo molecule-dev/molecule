@@ -8613,6 +8613,12 @@
         "mode": "stub-server",
         "path": "go/bonds/drugdatabase/rxnorm/rxnorm_test.go",
         "case": "TestRxNormInteractionFeedAndDeprecation"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/drugdatabase/rxnorm/rxnorm_test.go",
+        "case": "TestRxNormPublicDrugLookup",
+        "receipt": "go/evidence/vendor-live-rxnorm-1e59974e3d.json"
       }
     ]
   }
