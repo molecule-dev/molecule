@@ -2350,6 +2350,14 @@
       }
     ]
   },
+  "@molecule/api-database-pglite": {
+    "status": "partial",
+    "implementation": [
+      "python/src/molecule_api/bonds/pglite.py",
+      "python/src/molecule_api/bonds/pglite_server.mjs"
+    ],
+    "checks": [{"path": "python/tests/test_database_pglite.py", "case": "the upstream PGlite engine over a private Unix socket, persistent directory ownership, bound JSON and UUID rows, transactional savepoints, and standard ASGI signup and login", "mode": "local-live"}]
+  },
   "@molecule/api-database-remote": {
     "status": "partial",
     "implementation": [

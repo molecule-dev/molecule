@@ -962,6 +962,9 @@ mysql = [
     { name = "aiomysql" },
     { name = "pymysql" },
 ]
+pglite = [
+    { name = "psycopg", extra = ["binary"] },
+]
 postgresql = [
     { name = "asyncpg" },
 ]
@@ -1049,6 +1052,7 @@ requires-dist = [
     { name = "onnxruntime", marker = "extra == 'local-embeddings'", specifier = "==1.32.0" },
     { name = "pillow", marker = "extra == 'local-embeddings'", specifier = "==13.0.0" },
     { name = "psycopg", extras = ["binary"], marker = "extra == 'database-remote'", specifier = "==3.3.2" },
+    { name = "psycopg", extras = ["binary"], marker = "extra == 'pglite'", specifier = "==3.3.2" },
     { name = "psycopg-pool", marker = "extra == 'database-remote'", specifier = "==3.3.0" },
     { name = "pycrdt", marker = "extra == 'realtime-yjs'", specifier = "==0.14.13" },
     { name = "pyjwt", specifier = "==2.15.1" },
@@ -1070,7 +1074,7 @@ requires-dist = [
     { name = "websockets", marker = "extra == 'realtime-socketio'", specifier = "==16.0" },
     { name = "websockets", marker = "extra == 'realtime-ws'", specifier = "==16.0" },
 ]
-provides-extras = ["postgresql", "redis", "redis-queue", "cron", "rabbitmq", "aws", "webhooks", "web-push", "two-factor", "i18n", "memcached", "kandinsky", "uploads", "markdown", "web-content", "local-embeddings", "casbin", "realtime-ws", "realtime-socketio", "realtime-yjs", "document-pdf", "speech-whistle", "imap", "qr-code", "duckdb", "mysql", "database-remote"]
+provides-extras = ["postgresql", "redis", "redis-queue", "cron", "rabbitmq", "aws", "webhooks", "web-push", "two-factor", "i18n", "memcached", "kandinsky", "uploads", "markdown", "web-content", "local-embeddings", "casbin", "realtime-ws", "realtime-socketio", "realtime-yjs", "document-pdf", "speech-whistle", "imap", "qr-code", "duckdb", "mysql", "database-remote", "pglite"]
 
 [package.metadata.requires-dev]
 dev = [

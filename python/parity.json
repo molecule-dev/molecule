@@ -3026,7 +3026,18 @@
         "@molecule/api-database",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_database_pglite.py",
+          "case": "the upstream PGlite engine over a private Unix socket, persistent directory ownership, bound JSON and UUID rows, transactional savepoints, and standard ASGI signup and login",
+          "mode": "local-live"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/pglite.py",
+        "python/src/molecule_api/bonds/pglite_server.mjs"
+      ]
     },
     "@molecule/api-database-postgresql": {
       "group": "bonds",
