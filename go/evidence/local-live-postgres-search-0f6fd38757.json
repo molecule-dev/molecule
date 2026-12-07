@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "0f6fd38757a151b86828fa2dd1562a441e986c34",
+  "mode": "local-live",
+  "recordedAt": "2026-12-07T23:37:35Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/search/postgres/postgres_test.go",
+      "case": "TestPostgreSQLRankedSearchAndLegacyIndex",
+      "status": "passed"
+    }
+  ]
+}

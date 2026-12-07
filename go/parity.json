@@ -11612,6 +11612,12 @@
           "mode": "local-live",
           "path": "go/bonds/search/postgres/postgres_test.go",
           "case": "TestPostgreSQLRankedSearchAndLegacyIndex"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/search/postgres/postgres_test.go",
+          "case": "TestPostgreSQLRankedSearchAndLegacyIndex",
+          "receipt": "go/evidence/local-live-postgres-search-0f6fd38757.json"
         }
       ],
       "implementation": [
