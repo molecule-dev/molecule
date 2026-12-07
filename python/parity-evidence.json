@@ -2350,6 +2350,19 @@
       }
     ]
   },
+  "@molecule/api-database-remote": {
+    "status": "partial",
+    "implementation": [
+      "python/src/molecule_api/database_remote.py",
+      "python/src/molecule_api/bonds/remote_target.py",
+      "python/src/molecule_api/bonds/remote_postgresql.py",
+      "python/src/molecule_api/bonds/remote_mysql.py"
+    ],
+    "checks": [
+      {"path": "python/tests/test_database_remote.py", "case": "allowlisted SQLite file paths, typed read-only failures, connection cleanup, query caps, and SQLite query interruption", "mode": "contract"},
+      {"path": "python/tests/test_database_remote.py", "case": "local PostgreSQL and MySQL target pinning, table and foreign-key inspection, native bind parameters, row caps, and engine-backed read-only behavior", "mode": "local-live"}
+    ]
+  },
   "@molecule/api-database-mysql": {
     "status": "partial",
     "implementation": [
