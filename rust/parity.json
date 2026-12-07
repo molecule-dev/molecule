@@ -1060,6 +1060,18 @@
           "case": "elevenlabs_formats_synthesis_streaming_and_voice_requests",
           "mode": "stub-server",
           "path": "rust/crates/speech-elevenlabs/tests/elevenlabs_contract.rs"
+        },
+        {
+          "case": "elevenlabs_live_synthesis_produces_mp3_audio",
+          "mode": "vendor-live",
+          "path": "rust/crates/speech-elevenlabs/tests/elevenlabs_contract.rs",
+          "receipt": "rust/evidence/elevenlabs-synthesis-live.json"
+        },
+        {
+          "case": "elevenlabs_live_voice_list_returns_configured_account_voices",
+          "mode": "vendor-live",
+          "path": "rust/crates/speech-elevenlabs/tests/elevenlabs_contract.rs",
+          "receipt": "rust/evidence/elevenlabs-voices-live.json"
         }
       ],
       "implementation": [

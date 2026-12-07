@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "case": "elevenlabs_live_synthesis_produces_mp3_audio",
+  "mode": "vendor-live",
+  "result": "passed",
+  "verifiedAt": "2026-12-07T15:24:01Z",
+  "runtimeCommit": "7d1f658d315d99e6d4dc19c5e5dbfff3547e9aee",
+  "sourceTree": "c522ebbe5e90b6ed547cb2a500763af5841853e6",
+  "environment": "Codex Cloud",
+  "command": [
+    "cargo",
+    "test",
+    "--manifest-path",
+    "rust/Cargo.toml",
+    "--locked",
+    "-p",
+    "molecule-api-ai-speech-elevenlabs",
+    "--test",
+    "elevenlabs_contract",
+    "elevenlabs_live_",
+    "--",
+    "--ignored",
+    "--test-threads=1"
+  ],
+  "scope": {
+    "operation": "configured voice rendered a short test phrase to MP3"
+  },
+  "tests": {
+    "passed": 2,
+    "failed": 0,
+    "ignored": 0
+  }
+}
