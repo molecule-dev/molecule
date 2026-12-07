@@ -81,9 +81,11 @@ from molecule_api.resources.payment_methods import PaymentMethodRoutes, PaymentM
 from molecule_api.resources.payment_records import PaymentPlans, PaymentRecords
 from molecule_api.resources.products import ProductRoutes, Products
 from molecule_api.resources.projects import ProjectRoutes, Projects
+from molecule_api.resources.properties import Properties, PropertyRoutes
 from molecule_api.resources.reactions import ReactionRoutes, Reactions
 from molecule_api.resources.reputation import Reputation, ReputationRoutes
 from molecule_api.resources.reviews import ReviewRoutes, Reviews
+from molecule_api.resources.room_types import RoomTypeRoutes, RoomTypes
 from molecule_api.resources.shares import ShareRoutes, Shares
 from molecule_api.resources.status_page import StatusPage, StatusPageRoutes
 from molecule_api.resources.streaks import StreakConfigRegistry, StreakRoutes, Streaks
@@ -139,6 +141,8 @@ REALTIME_ROOMS = "@molecule/api-realtime-rooms"
 INVENTORY = "@molecule/api-resource-inventory"
 INVOICE = "@molecule/api-resource-invoice"
 PRODUCT = "@molecule/api-resource-product"
+PROPERTY = "@molecule/api-resource-property"
+ROOM_TYPE = "@molecule/api-resource-room-type"
 CART = "@molecule/api-resource-cart"
 ORDER = "@molecule/api-resource-order"
 REVIEW = "@molecule/api-resource-review"
@@ -180,6 +184,8 @@ SESSION_RESOURCES = {
     INVENTORY,
     INVOICE,
     PRODUCT,
+    PROPERTY,
+    ROOM_TYPE,
     CART,
     ORDER,
     REVIEW,
@@ -307,6 +313,10 @@ def create_app(
         schemas.append("invoices.sql")
     if BOOKING in selected:
         schemas.append("bookings.sql")
+    if PROPERTY in selected:
+        schemas.append("properties.sql")
+    if ROOM_TYPE in selected:
+        schemas.append("room-types.sql")
     if PRODUCT in selected:
         schemas.append("products.sql")
     if CART in selected:
@@ -770,6 +780,19 @@ def create_app(
             bonds.bond("booking", bookings)
             app.include_router(
                 BookingRoutes(bookings, sessions).router(), prefix="/api"
+            )
+        if PROPERTY in selected:
+            properties = Properties(store)
+            bonds.bond("property", properties)
+            app.include_router(
+                PropertyRoutes(properties, sessions).router(), prefix="/api"
+            )
+        if ROOM_TYPE in selected:
+            room_types = RoomTypes(store)
+            bonds.bond("room-type", room_types)
+            app.include_router(
+                RoomTypeRoutes(room_types, sessions, Permissions(bonds)).router(),
+                prefix="/api",
             )
         if orders is not None:
             app.include_router(OrderRoutes(orders, sessions).router(), prefix="/api")

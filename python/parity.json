@@ -8101,7 +8101,25 @@
         "@molecule/api-resource",
         "@molecule/api-slug"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_property_listing.py",
+          "case": "published visibility, owner-only drafts, nested units, photos, amenities, and soft deletion on SQLite and PostgreSQL",
+          "mode": "local-live"
+        },
+        {
+          "path": "python/tests/test_property_listing.py",
+          "case": "ownerless legacy schema migration, concurrent slug allocation, unit totals, and unique amenity codes",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/server.py",
+        "python/src/molecule_api/resources/properties.py",
+        "python/src/molecule_api/schemas/properties.sql",
+        "python/src/molecule_api/bonds/sqlite.py"
+      ]
     },
     "@molecule/api-resource-reaction": {
       "group": "resources",
@@ -8184,7 +8202,19 @@
         "@molecule/api-resource",
         "@molecule/api-resource-property"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_property_listing.py",
+          "case": "public capacity and availability filters, integer rates, signed-admin writes, metadata serialization, and deletion on SQLite and PostgreSQL",
+          "mode": "local-live"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/server.py",
+        "python/src/molecule_api/resources/room_types.py",
+        "python/src/molecule_api/schemas/room-types.sql"
+      ]
     },
     "@molecule/api-resource-share": {
       "group": "resources",

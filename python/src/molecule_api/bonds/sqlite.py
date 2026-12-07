@@ -22,6 +22,13 @@ _PROTECTED = re.compile(
     r"|(?<![\w$])(?P<tag>\$(?:[^\W\d]\w*)?\$)(?:[\s\S]*?(?P=tag)|[\s\S]*$)"
 )
 _PARAMETER = re.compile(r"(?<![\w$])\$([0-9]+)")
+_SQL_IDENTIFIER = r'(?:"(?:[^"]|"")+"|[A-Za-z_][A-Za-z_0-9]*)'
+_ADD_COLUMN_IF_MISSING = re.compile(
+    r"\s*(?:(?:--[^\n]*\n|/\*.*?\*/)\s*)*"
+    rf"ALTER\s+TABLE\s+(?P<table>{_SQL_IDENTIFIER})\s+ADD\s+COLUMN\s+"
+    rf"(?P<guard>IF\s+NOT\s+EXISTS\s+)(?P<column>{_SQL_IDENTIFIER})(?=\s)",
+    re.IGNORECASE | re.DOTALL,
+)
 
 
 def rewrite_sql_code(sql: str, rewrite: Callable[[str], str]) -> str:
@@ -118,6 +125,22 @@ class _SQLiteConnection(DriverConnection):
         async with self.driver.execute(sql):
             pass
 
+    async def _migrate_statement(self, statement: str) -> None:
+        if match := _ADD_COLUMN_IF_MISSING.match(statement):
+            table, column = (
+                name[1:-1].replace('""', '"') if name.startswith('"') else name
+                for name in match.group("table", "column")
+            )
+            async with self.driver.execute(
+                "SELECT 1 FROM pragma_table_info(?) WHERE name = ? COLLATE NOCASE",
+                (table, column),
+            ) as cursor:
+                if await cursor.fetchone() is not None:
+                    return
+            start, end = match.span("guard")
+            statement = statement[:start] + statement[end:]
+        await self._execute(statement)
+
     @asynccontextmanager
     async def transaction(self) -> AsyncIterator[None]:
         nested = self.driver.in_transaction
@@ -144,10 +167,10 @@ class _SQLiteConnection(DriverConnection):
             for end in (match.end() for match in re.finditer(";", script)):
                 statement = script[start:end]
                 if sqlite3.complete_statement(statement):
-                    await self._execute(statement)
+                    await self._migrate_statement(statement)
                     start = end
             if script[start:].strip():
-                await self._execute(script[start:])
+                await self._migrate_statement(script[start:])
 
 
 class SQLitePool(SqlPool):

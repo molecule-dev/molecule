@@ -28,6 +28,8 @@ RESOURCE_SCHEMAS = {
     "inventory": ["inventory"],
     "invoice": ["invoices"],
     "booking": ["bookings"],
+    "property": ["properties"],
+    "room-type": ["room-types"],
     "journal-entry": ["journal_entries"],
     "message": ["messages"],
     "notification": ["notifications"],
