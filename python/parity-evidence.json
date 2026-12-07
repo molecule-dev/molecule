@@ -1463,6 +1463,21 @@
       }
     ]
   },
+  "@molecule/api-resource-thread": {
+    "status": "partial",
+    "implementation": [
+      "python/src/molecule_api/resources/threads.py",
+      "python/src/molecule_api/schemas/threads.sql",
+      "python/src/molecule_api/server.py"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_threads.py",
+        "case": "all eleven owner-scoped thread and author-scoped message routes, closed writes, paging, unread counts, and concurrent same-thread read markers on SQLite and PostgreSQL",
+        "mode": "local-live"
+      }
+    ]
+  },
   "@molecule/api-resource-workspace": {
     "status": "partial",
     "implementation": [

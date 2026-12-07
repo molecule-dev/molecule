@@ -74,6 +74,7 @@ from molecule_api.resources.subscribers import SubscriberRoutes, Subscribers
 from molecule_api.resources.tags import TagOwnershipResolvers, TagRoutes, Tags
 from molecule_api.resources.tasks import TaskRoutes, Tasks
 from molecule_api.resources.templates import TemplateRoutes, Templates
+from molecule_api.resources.threads import ThreadRoutes, Threads
 from molecule_api.resources.trash import RestoreCallbacks, Trash, TrashRoutes
 from molecule_api.resources.two_factor import UserTwoFactor
 from molecule_api.resources.users import UserRoutes
@@ -108,6 +109,7 @@ STATUS_PAGE = "@molecule/api-resource-status-page"
 SUBSCRIBER = "@molecule/api-resource-subscriber"
 SHARE = "@molecule/api-resource-share"
 WORKSPACE = "@molecule/api-resource-workspace"
+THREAD = "@molecule/api-resource-thread"
 PROJECT = "@molecule/api-resource-project"
 EVENT_TYPE = "@molecule/api-resource-event-type"
 NOTIFICATION = "@molecule/api-resource-notification"
@@ -135,6 +137,7 @@ SESSION_RESOURCES = {
     SUBSCRIBER,
     SHARE,
     WORKSPACE,
+    THREAD,
     PROJECT,
     EVENT_TYPE,
     NOTIFICATION,
@@ -235,6 +238,8 @@ def create_app(
         schemas.extend(("resource-shares.sql", "resource-share-links.sql"))
     if WORKSPACE in selected:
         schemas.append("workspaces.sql")
+    if THREAD in selected:
+        schemas.append("threads.sql")
     if PROJECT in selected:
         schemas.append("projects.sql")
     if EVENT_TYPE in selected:
@@ -467,6 +472,10 @@ def create_app(
             app.include_router(
                 ActivityFeedRoutes(activity_feed, sessions).router(), prefix="/api"
             )
+        if THREAD in selected:
+            threads = Threads(store)
+            bonds.bond("thread", threads)
+            app.include_router(ThreadRoutes(threads, sessions).router(), prefix="/api")
         if STATUS_PAGE in selected:
             status_page = StatusPage(store)
             bonds.bond("status-page", status_page)

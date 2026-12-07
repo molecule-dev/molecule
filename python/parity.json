@@ -7733,7 +7733,19 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_threads.py",
+          "case": "all eleven owner-scoped thread and author-scoped message routes, closed writes, paging, unread counts, and concurrent same-thread read markers on SQLite and PostgreSQL",
+          "mode": "local-live"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/resources/threads.py",
+        "python/src/molecule_api/schemas/threads.sql",
+        "python/src/molecule_api/server.py"
+      ]
     },
     "@molecule/api-resource-user": {
       "group": "resources",
