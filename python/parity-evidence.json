@@ -1463,6 +1463,21 @@
       }
     ]
   },
+  "@molecule/api-resource-subscriber": {
+    "status": "partial",
+    "implementation": [
+      "python/src/molecule_api/resources/subscribers.py",
+      "python/src/molecule_api/schemas/subscribers.sql",
+      "python/src/molecule_api/server.py"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_subscribers.py",
+        "case": "admin-only issuance, atomic duplicate rejection, public confirmation and unsubscribe, metadata decoding, redacted response views and configured rate-limit headers on SQLite and PostgreSQL",
+        "mode": "local-live"
+      }
+    ]
+  },
   "@molecule/api-resource-activity-feed": {
     "status": "partial",
     "implementation": [

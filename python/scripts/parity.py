@@ -31,6 +31,7 @@ RESOURCE_SCHEMAS = {
     "reputation": ["reputation_scores", "reputation_events", "badges"],
     "status-page": ["services", "checks", "incidents", "uptimeWindows"],
     "streak": ["streaks"],
+    "subscriber": ["subscribers"],
     "tag": ["tags"],
     "task": ["tasks"],
     "template": ["resource-templates"],

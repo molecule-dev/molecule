@@ -69,6 +69,7 @@ from molecule_api.resources.reactions import ReactionRoutes, Reactions
 from molecule_api.resources.reputation import Reputation, ReputationRoutes
 from molecule_api.resources.status_page import StatusPage, StatusPageRoutes
 from molecule_api.resources.streaks import StreakConfigRegistry, StreakRoutes, Streaks
+from molecule_api.resources.subscribers import SubscriberRoutes, Subscribers
 from molecule_api.resources.tags import TagOwnershipResolvers, TagRoutes, Tags
 from molecule_api.resources.tasks import TaskRoutes, Tasks
 from molecule_api.resources.templates import TemplateRoutes, Templates
@@ -102,6 +103,7 @@ STREAK = "@molecule/api-streak"
 REPUTATION = "@molecule/api-reputation"
 ACTIVITY_FEED = "@molecule/api-resource-activity-feed"
 STATUS_PAGE = "@molecule/api-resource-status-page"
+SUBSCRIBER = "@molecule/api-resource-subscriber"
 PROJECT = "@molecule/api-resource-project"
 EVENT_TYPE = "@molecule/api-resource-event-type"
 NOTIFICATION = "@molecule/api-resource-notification"
@@ -126,6 +128,7 @@ SESSION_RESOURCES = {
     STREAK,
     ACTIVITY_FEED,
     STATUS_PAGE,
+    SUBSCRIBER,
     PROJECT,
     EVENT_TYPE,
     NOTIFICATION,
@@ -218,6 +221,8 @@ def create_app(
         schemas.extend(
             ("services.sql", "checks.sql", "incidents.sql", "uptimeWindows.sql")
         )
+    if SUBSCRIBER in selected:
+        schemas.append("subscribers.sql")
     if PROJECT in selected:
         if USER not in selected:
             schemas.append("users.sql")
@@ -475,11 +480,20 @@ def create_app(
             )
         rate_limit = (
             bonds.get("rate-limit")
-            if selected & {USER, COMMENT, PAYMENT_METHOD}
+            if selected & {USER, COMMENT, PAYMENT_METHOD, SUBSCRIBER}
             else None
         )
         if rate_limit is not None and not isinstance(rate_limit, RateLimitProvider):
             raise TypeError("The rate-limit bond must implement RateLimitProvider")
+        if SUBSCRIBER in selected:
+            subscribers = Subscribers(store)
+            bonds.bond("subscriber", subscribers)
+            app.include_router(
+                SubscriberRoutes(
+                    subscribers, sessions, Permissions(bonds), rate_limit
+                ).router(),
+                prefix="/api",
+            )
         if PAYMENT_METHOD in selected:
             methods = PaymentMethods(store, bonds)
             bonds.bond("payment-method", methods)
