@@ -21,5 +21,6 @@ pub mod rate_limit;
 pub mod resource;
 pub mod search;
 pub mod server;
+pub mod staging;
 pub mod uploads;
 pub mod vector;

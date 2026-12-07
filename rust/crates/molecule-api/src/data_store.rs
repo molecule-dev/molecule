@@ -42,6 +42,7 @@ pub enum Comparison<'a> {
     NotEqual(Parameter<'a>),
     LessThan(Parameter<'a>),
     GreaterThan(Parameter<'a>),
+    AtLeast(Parameter<'a>),
     In(&'a [Parameter<'a>]),
     IsNull,
     IsNotNull,
@@ -357,14 +358,32 @@ impl<'a> DataStore<'a> {
         table: &Identifier,
         filters: &[Filter<'_>],
     ) -> Result<Vec<Row>, DatabaseError> {
-        if filters.is_empty() {
-            return Err(invalid_parameters());
-        }
-        let mut query = Query::new(format!("DELETE FROM {table}"));
-        query.filters(filters);
+        let mut query = delete(table, filters)?;
         query.sql.push_str(" RETURNING *");
         Ok(query.execute(&self.access).await?.rows)
     }
+
+    /// Delete scoped rows without materializing the removed records.
+    pub async fn delete_count(
+        &self,
+        table: &Identifier,
+        filters: &[Filter<'_>],
+    ) -> Result<u64, DatabaseError> {
+        delete(table, filters)?
+            .execute(&self.access)
+            .await?
+            .row_count
+            .ok_or_else(|| DatabaseError::new(ErrorKind::Decode, None, None))
+    }
+}
+
+fn delete<'a>(table: &Identifier, filters: &[Filter<'a>]) -> Result<Query<'a>, DatabaseError> {
+    if filters.is_empty() {
+        return Err(invalid_parameters());
+    }
+    let mut query = Query::new(format!("DELETE FROM {table}"));
+    query.filters(filters);
+    Ok(query)
 }
 
 fn update<'a>(
@@ -419,6 +438,7 @@ impl<'a> Query<'a> {
                 Comparison::NotEqual(value) => ("<> ", Some(value)),
                 Comparison::LessThan(value) => ("< ", Some(value)),
                 Comparison::GreaterThan(value) => ("> ", Some(value)),
+                Comparison::AtLeast(value) => (">= ", Some(value)),
                 Comparison::In(values) => {
                     self.sql.push_str("IN (");
                     if values.is_empty() {

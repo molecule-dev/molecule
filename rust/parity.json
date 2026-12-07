@@ -724,6 +724,12 @@
           "case": "openai_rejects_foreign_truncated_or_failed_streams_and_cancels_backoff",
           "mode": "stub-server",
           "path": "rust/crates/ai-openai/tests/openai_contract.rs"
+        },
+        {
+          "case": "openai_live_responses_stream_reports_text_and_usage",
+          "mode": "vendor-live",
+          "path": "rust/crates/ai-openai/tests/openai_contract.rs",
+          "receipt": "rust/evidence/openai-chat-live.json"
         }
       ],
       "implementation": [
@@ -3004,7 +3010,27 @@
       "dependencies": [
         "@molecule/api-database"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "leaderboard_utc_windows_aggregation_and_competition_ranking_contract",
+          "mode": "contract",
+          "path": "rust/crates/utilities/tests/leaderboard_contract.rs"
+        },
+        {
+          "case": "leaderboard_sqlite_events_and_concurrent_rollup_contract",
+          "mode": "contract",
+          "path": "rust/crates/utilities/tests/leaderboard_contract.rs"
+        },
+        {
+          "case": "leaderboard_postgres_events_and_concurrent_rollup_contract",
+          "mode": "local-live",
+          "path": "rust/crates/utilities/tests/leaderboard_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/utilities/src/leaderboard.rs"
+      ]
     },
     "@molecule/api-link-preview": {
       "group": "utilities",
@@ -5651,6 +5677,13 @@
           "case": "postgres_comments_threading_numbering_and_access_contract",
           "mode": "local-live",
           "path": "rust/crates/comment/tests/comment_contract.rs"
+        },
+        {
+          "case": "Injected authenticated threaded comments, rate-limit headers, public counts and cascade deletion on all four scaffold cases",
+          "mode": "client-e2e",
+          "run": "https://github.com/molecule-dev/mlcl/actions/runs/47813825544/job/146610778287",
+          "runtimeCommit": "e54561b309f5863e966123f0b79a08b988536d0e",
+          "url": "https://github.com/molecule-dev/mlcl/blob/8aa369b71562e0b2e9744b50776fb57e00416e0b/scripts/verify-rust-backend.mjs"
         }
       ],
       "implementation": [
@@ -6710,7 +6743,17 @@
       "dependencies": [
         "@molecule/api-bond"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "staging_bonds_switch_drivers_and_branch_slugs_are_canonical",
+          "mode": "contract",
+          "path": "rust/crates/molecule-api/tests/staging_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/molecule-api/src/staging.rs"
+      ]
     },
     "@molecule/api-staging-docker-compose": {
       "group": "staging",
@@ -6719,14 +6762,49 @@
       "dependencies": [
         "@molecule/api-staging"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "staging_compose_projects_have_distinct_ports_and_sanitized_runtime_env",
+          "mode": "contract",
+          "path": "rust/crates/staging-compose/tests/staging_compose_contract.rs"
+        },
+        {
+          "case": "staging_compose_version_fallback_and_health_match_upstream_contract",
+          "mode": "contract",
+          "path": "rust/crates/staging-compose/tests/staging_compose_contract.rs"
+        },
+        {
+          "case": "staging_compose_live_cli_validates_standalone_and_react_plans",
+          "mode": "local-live",
+          "path": "rust/crates/staging-compose/tests/staging_compose_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/staging-compose/src/lib.rs"
+      ]
     },
     "@molecule/api-staging-state": {
       "group": "utilities",
       "source": "packages/api/utilities/staging-state",
       "version": "1.0.3",
       "dependencies": [],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "staging_state_roundtrips_typescript_shape_and_refuses_corrupt_updates",
+          "mode": "contract",
+          "path": "rust/crates/utilities/tests/staging_state_contract.rs"
+        },
+        {
+          "case": "staging_reservations_allocate_unique_ports_under_contention",
+          "mode": "contract",
+          "path": "rust/crates/utilities/tests/staging_state_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/utilities/src/staging_state.rs"
+      ]
     },
     "@molecule/api-streak": {
       "group": "resources",

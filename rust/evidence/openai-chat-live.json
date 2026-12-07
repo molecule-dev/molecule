@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "case": "openai_live_responses_stream_reports_text_and_usage",
+  "mode": "vendor-live",
+  "result": "passed",
+  "runtimeCommit": "8ef442f2859360fffd30940f8ac202f037d2ff66",
+  "sourceTree": "80ff943c06acfc30412ba089ac0386da381f43b5",
+  "runDate": "2026-12-07",
+  "environment": "Codex Cloud",
+  "command": [
+    "cargo",
+    "test",
+    "--manifest-path",
+    "rust/Cargo.toml",
+    "-p",
+    "molecule-api-ai-openai",
+    "--locked",
+    "--test",
+    "openai_contract",
+    "openai_live_responses_stream_reports_text_and_usage",
+    "--",
+    "--ignored"
+  ],
+  "scope": {
+    "endpoint": "Responses",
+    "requests": 1,
+    "model": "gpt-4o-mini",
+    "outputTokenLimit": 32,
+    "requestIdPrefix": "rust-",
+    "publicFixture": true
+  },
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

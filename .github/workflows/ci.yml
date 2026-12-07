@@ -152,12 +152,16 @@ jobs:
           cargo +stable test -p molecule-api-notification-resource --locked --test notification_contract postgres -- --ignored
           cargo +stable test -p molecule-api-notification-preferences --locked --test preferences_contract postgres -- --ignored
           cargo +stable test -p molecule-api-reaction --locked --test reaction_contract postgres -- --ignored
+          cargo +stable test -p molecule-api-utilities --locked --test leaderboard_contract postgres -- --ignored
           cargo +stable test -p molecule-api-utilities --locked --test utilities_contract postgres -- --ignored
       - name: Run live MySQL database bond contract
         working-directory: rust
         env:
           MOLECULE_TEST_MYSQL_URL: mysql://root@127.0.0.1:${{ job.services.mysql.ports[3306] }}/rust-conformance?ssl-mode=DISABLED
         run: cargo +stable test -p molecule-api-sqlx --features mysql --locked --test database_contract mysql -- --ignored
+      - name: Validate standalone and React staging plans with Docker Compose
+        working-directory: rust
+        run: cargo +stable test -p molecule-api-staging-docker-compose --locked --test staging_compose_contract staging_compose_live -- --ignored
       - name: Run live cache contracts
         working-directory: rust
         env:
