@@ -3990,7 +3990,7 @@
     "checks": [
       {
         "path": "python/tests/test_request_validation.py",
-        "case": "first failing request part, UUID case and version checks, ECMAScript page coercion, duplicate query protection, localized structured errors, body and path wrappers, and pagination",
+        "case": "First failing request part, UUID case and version checks, localized and custom structured errors, body and path wrappers, and exact standard pagination JSON, coercion and errors against pinned Zod 4.6.7",
         "mode": "contract"
       }
     ]

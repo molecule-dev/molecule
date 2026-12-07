@@ -1,8 +1,13 @@
 """Verify validation dependencies and envelopes on generated ASGI routes."""
 
+import json
+import os
+import subprocess
+from pathlib import Path
 from typing import Annotated
 from uuid import uuid4
 
+import pytest
 from fastapi import Depends, Request
 from fastapi.testclient import TestClient
 from molecule_api.bond import BondRegistry
@@ -80,7 +85,6 @@ def test_route_validation_coerces_inputs_and_supports_custom_errors():
         assert content["query"] == {
             "page": 2,
             "perPage": 20,
-            "sort": None,
             "order": "desc",
             "q": "example",
         }
@@ -129,3 +133,73 @@ def test_resource_response_helpers():
     }
     assert error("Invalid request") == {"error": "Invalid request"}
     assert error("Invalid request", []) == {"error": "Invalid request", "errors": []}
+
+
+def test_pagination_api_outputs_match_pinned_zod():
+    path = os.getenv("MOLECULE_TEST_ZOD_JS_DIR")
+    if path is None:
+        pytest.skip("Set MOLECULE_TEST_ZOD_JS_DIR to Zod 4.6.7")
+    cases = [
+        {},
+        {
+            "page": "0x2",
+            "perPage": "3e1",
+            "sort": "",
+            "order": "asc",
+            "ignored": "extra",
+        },
+        {"page": ""},
+        {"page": "1_1"},
+        {"page": "Infinity"},
+        {"page": "0.5"},
+        {"page": "9007199254740992"},
+        {"page": "-9007199254740992"},
+        {"perPage": "9007199254740992"},
+        {"perPage": "101"},
+        {"page": ["1", "2"], "sort": ["first", "second"]},
+        {"order": "invalid"},
+    ]
+    oracle = """
+import { createRequire } from 'node:module';
+import { readFileSync } from 'node:fs';
+const require = createRequire(process.argv[1]);
+if (require('zod/package.json').version !== '4.6.7') throw new Error('Unexpected Zod version');
+const {z} = require('zod');
+const schema = z.object({
+  page: z.coerce.number().int().positive().default(1),
+  perPage: z.coerce.number().int().positive().max(100).default(20),
+  sort: z.string().optional(), order: z.enum(['asc', 'desc']).default('desc'),
+});
+const cases = JSON.parse(readFileSync(0, 'utf8'));
+console.log(JSON.stringify(cases.map(data => {
+  const result = schema.safeParse(data);
+  if (result.success) return [200, {data: result.data}];
+  return [400, {error: 'Validation failed', errors: result.error.issues.map(issue => ({
+    field: issue.path.join('.'), message: issue.message, code: issue.code,
+  }))}];
+})));
+"""
+    result = subprocess.run(
+        ["node", "--input-type=module", "-e", oracle, str(Path(path) / "oracle.mjs")],
+        input=json.dumps(cases),
+        text=True,
+        capture_output=True,
+        check=True,
+        timeout=15,
+    )
+    bonds = BondRegistry()
+    bonds.bond("database", SQLitePool(":memory:"))
+    app = create_app(bonds)
+
+    @app.get("/paginated")
+    def read(
+        parsed: Annotated[ValidationResult, Depends(validate_query(PaginationQuery))],
+    ):
+        return success(parsed.query)
+
+    with TestClient(app) as client:
+        for inputs, (status, body) in zip(
+            cases, json.loads(result.stdout), strict=True
+        ):
+            response = client.get("/paginated", params=inputs)
+            assert (response.status_code, response.json()) == (status, body)

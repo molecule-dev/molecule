@@ -1,6 +1,7 @@
 """Request validation dependencies and standard resource response envelopes."""
 
 import json
+import math
 import re
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
@@ -12,16 +13,18 @@ from pydantic import (
     BaseModel,
     Field,
     TypeAdapter,
+    ValidationInfo,
     field_validator,
+    model_serializer,
 )
 from pydantic import (
     ValidationError as PydanticValidationError,
 )
-from pydantic_core import PydanticCustomError
+from pydantic_core import ErrorDetails, PydanticCustomError
 
 from molecule_api.bond import BondRegistry
 from molecule_api.config import parse_config_number
-from molecule_api.http import ApiError, json_response
+from molecule_api.http import ApiError, json_response, validation_input_type
 from molecule_api.i18n import I18nProvider
 
 _MAX_SAFE_INTEGER = 2**53 - 1
@@ -48,11 +51,40 @@ _ISSUE_CODES = {
 def coerce_numeric_query(value: object) -> object:
     if value is None:
         return 0
-    if not isinstance(value, str):
-        return value
-    number = None if "_" in value else parse_config_number(value)
-    if number is None:
-        raise PydanticCustomError("invalid_type", "Invalid numeric query value")
+    if isinstance(value, bool):
+        return int(value)
+    if isinstance(value, list):
+        if not value or value == [None]:
+            return 0
+        value = str(value[0]) if len(value) == 1 else None
+    number = parse_config_number(value) if isinstance(value, str) else value
+    if not isinstance(number, (int, float)) or (
+        isinstance(number, float) and math.isnan(number)
+    ):
+        raise PydanticCustomError(
+            "invalid_type", "Invalid input: expected number, received NaN"
+        )
+    if isinstance(number, float) and math.isinf(number):
+        description = "Infinity" if number > 0 else "-Infinity"
+        raise PydanticCustomError(
+            "invalid_type", f"Invalid input: expected number, received {description}"
+        )
+    if isinstance(number, float) and not number.is_integer():
+        raise PydanticCustomError(
+            "invalid_type", "Invalid input: expected int, received number"
+        )
+    if abs(number) > _MAX_SAFE_INTEGER:
+        if number < 0:
+            raise PydanticCustomError(
+                "too_small",
+                f"Too small: expected int to be >=-{_MAX_SAFE_INTEGER}",
+                {"safe_integer_violation": "negative"},
+            )
+        raise PydanticCustomError(
+            "too_big",
+            f"Too big: expected int to be <={_MAX_SAFE_INTEGER}",
+            {"safe_integer_violation": "positive"},
+        )
     return number
 
 
@@ -75,8 +107,56 @@ class PaginationQuery(BaseModel):
 
     @field_validator("page", "perPage", mode="before")
     @classmethod
-    def coerce_number(cls, value: object) -> object:
-        return coerce_numeric_query(value)
+    def coerce_number(cls, value: object, info: ValidationInfo) -> object:
+        try:
+            return coerce_numeric_query(value)
+        except PydanticCustomError as error:
+            overflow = (error.context or {}).get("safe_integer_violation")
+            if overflow == "negative":
+                boundary = PydanticCustomError(
+                    "too_small", "Too small: expected number to be >0"
+                )
+            elif overflow == "positive" and info.field_name == "perPage":
+                boundary = PydanticCustomError(
+                    "too_big", "Too big: expected number to be <=100"
+                )
+            else:
+                raise
+            raise PydanticValidationError.from_exception_data(
+                cls.__name__,
+                [
+                    {"type": issue, "loc": (), "input": value}
+                    for issue in (error, boundary)
+                ],
+            ) from None
+
+    @field_validator("sort", "q", mode="before", check_fields=False)
+    @classmethod
+    def optional_text(cls, value: object) -> object:
+        if value is None:
+            raise PydanticCustomError(
+                "invalid_type", "Invalid input: expected string, received null"
+            )
+        return value
+
+    @field_validator("order", mode="before")
+    @classmethod
+    def valid_order(cls, value: object) -> object:
+        if value not in ("asc", "desc"):
+            raise PydanticCustomError(
+                "invalid_value", 'Invalid option: expected one of "asc"|"desc"'
+            )
+        return value
+
+    @model_serializer(mode="wrap")
+    def serialize(
+        self, serialize: Callable[[object], dict[str, object]]
+    ) -> dict[str, object]:
+        output = serialize(self)
+        for field in ("sort", "q"):
+            if field not in self.model_fields_set:
+                output.pop(field, None)
+        return output
 
 
 class SearchQuery(PaginationQuery):
@@ -95,6 +175,40 @@ class ValidationIssue(TypedDict):
     field: str
     message: str
     code: str
+
+
+def _format_issue(issue: ErrorDetails) -> ValidationIssue:
+    kind = issue["type"]
+    message = issue["msg"]
+    if kind in ("greater_than", "greater_than_equal", "less_than", "less_than_equal"):
+        context = issue.get("ctx", {})
+        context_key, operator = {
+            "greater_than": ("gt", ">"),
+            "greater_than_equal": ("ge", ">="),
+            "less_than": ("lt", "<"),
+            "less_than_equal": ("le", "<="),
+        }[kind]
+        adjective = "small" if operator.startswith(">") else "big"
+        message = (
+            f"Too {adjective}: expected number to be {operator}{context[context_key]}"
+        )
+    expected = {
+        "string_type": "string",
+        "int_type": "number",
+        "int_parsing": "number",
+        "list_type": "array",
+        "bool_type": "boolean",
+    }.get(kind)
+    if expected:
+        received = validation_input_type(issue.get("input"))
+        message = f"Invalid input: expected {expected}, received {received}"
+    return {
+        "field": ".".join(map(str, issue["loc"])),
+        "message": message,
+        "code": _ISSUE_CODES.get(
+            kind, "invalid_type" if kind.endswith("_type") else kind
+        ),
+    }
 
 
 @dataclass(frozen=True)
@@ -196,21 +310,7 @@ def validate(
                 query=query.validate_python(_query(request)) if query else None,
             )
         except PydanticValidationError as error:
-            issues: list[ValidationIssue] = [
-                {
-                    "field": ".".join(map(str, issue["loc"])),
-                    "message": issue["msg"],
-                    "code": _ISSUE_CODES.get(
-                        issue["type"],
-                        "invalid_type"
-                        if issue["type"].endswith("_type")
-                        else issue["type"],
-                    ),
-                }
-                for issue in error.errors(
-                    include_input=False, include_context=False, include_url=False
-                )
-            ]
+            issues = [_format_issue(issue) for issue in error.errors(include_url=False)]
             raise RequestValidationError(
                 issues, configured, _error_message(request)
             ) from None

@@ -85,7 +85,7 @@ def json_response(data: object, status: int = 200) -> JSONResponse:
     )
 
 
-def _input_type(value: object) -> str:
+def validation_input_type(value: object) -> str:
     if value is _UNDEFINED:
         return "undefined"
     if value is None:
@@ -104,7 +104,9 @@ def _input_type(value: object) -> str:
 def _resource_validation_messages(model: type[BaseModel], payload: object) -> list[str]:
     """Describe simple public schema failures without echoing the request values."""
     if not isinstance(payload, dict):
-        return [f": Invalid input: expected object, received {_input_type(payload)}"]
+        return [
+            f": Invalid input: expected object, received {validation_input_type(payload)}"
+        ]
     schema = model.model_json_schema()
     required = set(schema.get("required", []))
     result = []
@@ -126,7 +128,7 @@ def _resource_validation_messages(model: type[BaseModel], payload: object) -> li
                 )
                 result.append(f"{field}: Invalid option: expected one of {values}")
             continue
-        observed = _input_type(value)
+        observed = validation_input_type(value)
         if expected in {"string", "boolean"} and expected != observed:
             result.append(
                 f"{field}: Invalid input: expected {expected}, received {observed}"

@@ -1,17 +1,11 @@
 """Swappable password and session token contracts."""
 
-import math
 import os
-import re
 from collections.abc import Mapping
 from typing import Protocol, runtime_checkable
 
 from molecule_api.bond import BondRegistry
-
-_JS_DECIMAL = re.compile(
-    r"[+-]?(?:(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?|Infinity)"
-)
-_JS_RADIX = re.compile(r"0(?:[xX][0-9a-fA-F]+|[oO][0-7]+|[bB][01]+)")
+from molecule_api.config import parse_config_number
 
 
 class PasswordTooLong(ValueError):
@@ -19,17 +13,8 @@ class PasswordTooLong(ValueError):
 
 
 def password_rounds(*, require_integer: bool = False) -> int | float:
-    raw = os.getenv("SALT_ROUNDS", "12").strip().strip("\ufeff").strip()
-    try:
-        if _JS_RADIX.fullmatch(raw):
-            value = float(int(raw, 0))
-        elif _JS_DECIMAL.fullmatch(raw):
-            value = float(raw)
-        else:
-            return 12
-    except OverflowError:
-        value = math.inf
-    if value == 0 or (require_integer and not value.is_integer()):
+    value = parse_config_number(os.getenv("SALT_ROUNDS", "12"))
+    if not value or (require_integer and not value.is_integer()):
         return 12
     clamped = max(10, min(value, 16))
     return int(clamped) if float(clamped).is_integer() else clamped

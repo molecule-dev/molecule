@@ -2,11 +2,18 @@
 
 import json
 import math
+import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Literal, Protocol, runtime_checkable
 
 from molecule_api.bond import BondRegistry
+
+_NUMBER_WHITESPACE = "\t\n\v\f\r \u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000\ufeff"
+_NUMBER_DECIMAL = re.compile(
+    r"[+-]?(?:(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?|Infinity)"
+)
+_NUMBER_RADIX = re.compile(r"0(?:[xX][0-9a-fA-F]+|[oO][0-7]+|[bB][01]+)")
 
 
 @dataclass(frozen=True)
@@ -54,18 +61,17 @@ class ConfigProvider(Protocol):
 
 def parse_config_number(value: str) -> float | None:
     """Parse the numeric formats accepted by the upstream configuration provider."""
-    value = value.strip()
+    value = value.strip(_NUMBER_WHITESPACE)
     if not value:
-        return 0
-    try:
-        result = (
-            float(int(value, 0))
-            if value.lower().startswith(("0x", "0b", "0o"))
-            else float(value)
-        )
-        return None if math.isnan(result) else result
-    except (ValueError, OverflowError):
-        return None
+        return 0.0
+    if _NUMBER_DECIMAL.fullmatch(value):
+        return float(value)
+    if _NUMBER_RADIX.fullmatch(value):
+        try:
+            return float(int(value, 0))
+        except OverflowError:
+            return math.inf
+    return None
 
 
 def _reject_json_constant(_: str) -> None:
