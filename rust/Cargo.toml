@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/address", "crates/auth", "crates/cache", "crates/catalogs", "crates/email", "crates/http", "crates/molecule-api", "crates/queue", "crates/s3", "crates/search", "crates/sqlx", "crates/sqs", "crates/vector"]
+members = ["crates/address", "crates/auth", "crates/cache", "crates/catalogs", "crates/email", "crates/http", "crates/molecule-api", "crates/queue", "crates/s3", "crates/search", "crates/sqlx", "crates/sqs", "crates/utilities", "crates/vector"]
 resolver = "3"
 
 [workspace.package]
@@ -43,6 +43,7 @@ tokio = { version = "=1.49.0", features = ["io-util", "macros", "net", "rt-multi
 tokio-util = { version = "=0.7.19", features = ["rt"] }
 totp-rs = { version = "=5.7.2", features = ["gen_secret", "otpauth", "qr"] }
 tower = { version = "=0.5.3", features = ["util"] }
+unicode-normalization = "=0.1.26"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

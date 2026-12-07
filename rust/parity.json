@@ -4774,6 +4774,12 @@
           "mode": "stub-server",
           "path": "rust/crates/sqs/tests/sqs_contract.rs",
           "run": "https://github.com/molecule-dev/molecule/actions/runs/47787018469/job/146519807427"
+        },
+        {
+          "case": "sqs_live_dedicated_queue_and_receipts",
+          "mode": "vendor-live",
+          "path": "rust/crates/sqs/tests/sqs_contract.rs",
+          "receipt": "rust/evidence/sqs-live.json"
         }
       ],
       "implementation": [
@@ -4786,14 +4792,34 @@
       "source": "packages/api/utilities/quiz-grading",
       "version": "1.0.4",
       "dependencies": [],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "quiz_matches_typescript_normalization_partial_credit_and_speed",
+          "mode": "contract",
+          "path": "rust/crates/utilities/tests/utilities_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/utilities/src/quiz.rs"
+      ]
     },
     "@molecule/api-rank-score": {
       "group": "utilities",
       "source": "packages/api/utilities/rank-score",
       "version": "1.0.4",
       "dependencies": [],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "rank_matches_every_typescript_algorithm",
+          "mode": "contract",
+          "path": "rust/crates/utilities/tests/utilities_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/utilities/src/rank.rs"
+      ]
     },
     "@molecule/api-rate-limit": {
       "group": "core",
@@ -5959,7 +5985,32 @@
       "dependencies": [
         "@molecule/api-database"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "slug_matches_typescript_normalization_and_boundaries",
+          "mode": "contract",
+          "path": "rust/crates/utilities/tests/utilities_contract.rs"
+        },
+        {
+          "case": "unique_slug_numbers_collisions_and_limits_random_retries",
+          "mode": "contract",
+          "path": "rust/crates/utilities/tests/utilities_contract.rs"
+        },
+        {
+          "case": "sqlite_slug_store_checks_the_correct_column_and_exclusion",
+          "mode": "contract",
+          "path": "rust/crates/utilities/tests/utilities_contract.rs"
+        },
+        {
+          "case": "postgres_slug_store_checks_the_correct_column_and_exclusion",
+          "mode": "local-live",
+          "path": "rust/crates/utilities/tests/utilities_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/utilities/src/slug.rs"
+      ]
     },
     "@molecule/api-sms": {
       "group": "core",
@@ -6024,7 +6075,17 @@
       "source": "packages/api/utilities/spaced-repetition",
       "version": "1.0.3",
       "dependencies": [],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "sm2_matches_typescript_at_each_recall_grade",
+          "mode": "contract",
+          "path": "rust/crates/utilities/tests/utilities_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/utilities/src/spaced_repetition.rs"
+      ]
     },
     "@molecule/api-stack-fingerprint": {
       "group": "utilities",

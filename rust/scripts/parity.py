@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import re
 from collections import Counter
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -88,10 +89,34 @@ def validate_evidence(name: str, port: dict) -> None:
                 raise ValueError(f"Invalid external client verification URL for {name}")
         else:
             raise ValueError(f"A verification case needs a source for {name}")
+        if check["mode"] == "vendor-live" and "receipt" in check:
+            validate_vendor_receipt(name, check)
     for relative in paths:
         path = (ROOT / relative).resolve()
         if not path.is_relative_to(ROOT) or not path.is_file():
             raise ValueError(f"Missing evidence file for {name}: {relative}")
+
+
+def validate_vendor_receipt(name: str, check: dict) -> None:
+    """Verify recorded vendor runs have the named successful test and source commit."""
+    root = RUST / "evidence"
+    path = (ROOT / check["receipt"]).resolve()
+    if not path.is_relative_to(root) or not path.is_file():
+        raise ValueError(f"Missing vendor receipt for {name}")
+    receipt = load_json(path)
+    test_counts = receipt.get("tests", {})
+    if (
+        receipt.get("schemaVersion") != 1
+        or receipt.get("case") != check["case"]
+        or receipt.get("mode") != check["mode"]
+        or receipt.get("result") != "passed"
+        or not re.fullmatch(r"[a-f0-9]{40}", str(receipt.get("runtimeCommit", "")))
+        or not isinstance(test_counts.get("passed"), int)
+        or test_counts["passed"] < 1
+        or test_counts.get("failed") != 0
+        or test_counts.get("ignored") != 0
+    ):
+        raise ValueError(f"Invalid vendor receipt for {name}")
 
 
 def scorecard(packages: dict) -> str:

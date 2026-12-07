@@ -1205,6 +1205,12 @@
         "mode": "stub-server",
         "path": "rust/crates/sqs/tests/sqs_contract.rs",
         "run": "https://github.com/molecule-dev/molecule/actions/runs/47787018469/job/146519807427"
+      },
+      {
+        "case": "sqs_live_dedicated_queue_and_receipts",
+        "mode": "vendor-live",
+        "path": "rust/crates/sqs/tests/sqs_contract.rs",
+        "receipt": "rust/evidence/sqs-live.json"
       }
     ],
     "implementation": [
@@ -1212,6 +1218,32 @@
       "rust/crates/sqs/src/queue.rs"
     ],
     "status": "partial"
+  },
+  "@molecule/api-quiz-grading": {
+    "checks": [
+      {
+        "case": "quiz_matches_typescript_normalization_partial_credit_and_speed",
+        "mode": "contract",
+        "path": "rust/crates/utilities/tests/utilities_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/utilities/src/quiz.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-rank-score": {
+    "checks": [
+      {
+        "case": "rank_matches_every_typescript_algorithm",
+        "mode": "contract",
+        "path": "rust/crates/utilities/tests/utilities_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/utilities/src/rank.rs"
+    ],
+    "status": "verified"
   },
   "@molecule/api-resource-address": {
     "checks": [
@@ -1394,6 +1426,34 @@
     ],
     "status": "partial"
   },
+  "@molecule/api-slug": {
+    "checks": [
+      {
+        "case": "slug_matches_typescript_normalization_and_boundaries",
+        "mode": "contract",
+        "path": "rust/crates/utilities/tests/utilities_contract.rs"
+      },
+      {
+        "case": "unique_slug_numbers_collisions_and_limits_random_retries",
+        "mode": "contract",
+        "path": "rust/crates/utilities/tests/utilities_contract.rs"
+      },
+      {
+        "case": "sqlite_slug_store_checks_the_correct_column_and_exclusion",
+        "mode": "contract",
+        "path": "rust/crates/utilities/tests/utilities_contract.rs"
+      },
+      {
+        "case": "postgres_slug_store_checks_the_correct_column_and_exclusion",
+        "mode": "local-live",
+        "path": "rust/crates/utilities/tests/utilities_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/utilities/src/slug.rs"
+    ],
+    "status": "verified"
+  },
   "@molecule/api-smtp": {
     "checks": [
       {
@@ -1406,6 +1466,19 @@
       "rust/crates/email/src/smtp.rs"
     ],
     "status": "partial"
+  },
+  "@molecule/api-spaced-repetition": {
+    "checks": [
+      {
+        "case": "sm2_matches_typescript_at_each_recall_grade",
+        "mode": "contract",
+        "path": "rust/crates/utilities/tests/utilities_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/utilities/src/spaced_repetition.rs"
+    ],
+    "status": "verified"
   },
   "@molecule/api-two-factor-otplib": {
     "checks": [

@@ -120,6 +120,7 @@ jobs:
       - run: node rust/scripts/sync-locales.mjs --check
       - run: node rust/scripts/sync-ai-models.mjs --check
       - run: node rust/scripts/sync-email-templates.mjs --check
+      - run: node rust/scripts/sync-utility-contracts.mjs --check
       - name: Install Rust toolchain components
         run: rustup toolchain install stable --profile minimal --component rustfmt,clippy
       - name: Format, lint and run Rust contracts
@@ -142,6 +143,7 @@ jobs:
         run: |
           cargo +stable test -p molecule-api-auth --locked --test auth_contract postgres -- --ignored
           cargo +stable test -p molecule-api-address --locked --test address_contract postgres -- --ignored
+          cargo +stable test -p molecule-api-utilities --locked --test utilities_contract postgres -- --ignored
       - name: Run live MySQL database bond contract
         working-directory: rust
         env:

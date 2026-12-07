@@ -1,0 +1,1509 @@
+{
+  "slug": [
+    {
+      "text": "Café au lait: a how-to!",
+      "options": {},
+      "expected": "cafe-au-lait-a-how-to"
+    },
+    {
+      "text": "  Straße über Øresund  ",
+      "options": {},
+      "expected": "strasse-uber-oresund"
+    },
+    {
+      "text": "Hello   World",
+      "options": {},
+      "expected": "hello-world"
+    },
+    {
+      "text": "!!!",
+      "options": {},
+      "expected": ""
+    },
+    {
+      "text": "word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word ",
+      "options": {
+        "maxLength": 22
+      },
+      "expected": "word-word-word-word"
+    },
+    {
+      "text": "A B C",
+      "options": {
+        "separator": "_"
+      },
+      "expected": "a_b_c"
+    },
+    {
+      "text": "Æsir þorn Œuvre Đoro łódź ı",
+      "options": {},
+      "expected": "aesir-thorn-oeuvre-doro-lodz-i"
+    },
+    {
+      "text": "Ｆｕｌｌｗｉｄｔｈ １２３",
+      "options": {},
+      "expected": "fullwidth-123"
+    },
+    {
+      "text": "First second third",
+      "options": {
+        "separator": "💡",
+        "maxLength": 15
+      },
+      "expected": "first💡second"
+    },
+    {
+      "text": "Title with a longword",
+      "options": {
+        "maxLength": 3
+      },
+      "expected": "tit"
+    }
+  ],
+  "rank": [
+    {
+      "algorithm": "hn",
+      "item": {
+        "ups": 20,
+        "downs": 2,
+        "createdAt": "2026-03-08T05:30:00Z"
+      },
+      "context": {
+        "now": "2026-03-08T07:30:00Z"
+      },
+      "expected": 1.4019771551962001
+    },
+    {
+      "algorithm": "hn",
+      "item": {
+        "ups": 20,
+        "downs": 2,
+        "createdAt": "2026-03-08T05:30:00Z"
+      },
+      "context": {
+        "now": 1772955000000,
+        "gravity": 3.2
+      },
+      "expected": 0.20130610648966218
+    },
+    {
+      "algorithm": "hn",
+      "item": {
+        "ups": 0,
+        "downs": 7,
+        "createdAt": 1772861400000
+      },
+      "context": {
+        "now": "2026-03-08T07:30:00Z"
+      },
+      "expected": -0.0024837938280999187
+    },
+    {
+      "algorithm": "hn",
+      "item": {
+        "ups": 0,
+        "downs": 7,
+        "createdAt": 1772861400000
+      },
+      "context": {
+        "now": 1772955000000,
+        "gravity": 3.2
+      },
+      "expected": -0.00002339345132765468
+    },
+    {
+      "algorithm": "hn",
+      "item": {
+        "ups": 6,
+        "downs": 6,
+        "createdAt": "2026-03-08T08:30:00Z"
+      },
+      "context": {
+        "now": "2026-03-08T07:30:00Z"
+      },
+      "expected": -0.2871745887492588
+    },
+    {
+      "algorithm": "hn",
+      "item": {
+        "ups": 6,
+        "downs": 6,
+        "createdAt": "2026-03-08T08:30:00Z"
+      },
+      "context": {
+        "now": 1772955000000,
+        "gravity": 3.2
+      },
+      "expected": -0.10881882041201552
+    },
+    {
+      "algorithm": "hn",
+      "item": {
+        "ups": 0,
+        "downs": 0,
+        "createdAt": "2026-03-03"
+      },
+      "context": {
+        "now": "2026-03-08T07:30:00Z"
+      },
+      "expected": -0.00015773004123277644
+    },
+    {
+      "algorithm": "hn",
+      "item": {
+        "ups": 0,
+        "downs": 0,
+        "createdAt": "2026-03-03"
+      },
+      "context": {
+        "now": 1772955000000,
+        "gravity": 3.2
+      },
+      "expected": -1.740751351642599e-7
+    },
+    {
+      "algorithm": "hn",
+      "item": {
+        "ups": 500,
+        "downs": 20,
+        "createdAt": "2026-03-08T07:00:00+02:00"
+      },
+      "context": {
+        "now": "2026-03-08T07:30:00Z"
+      },
+      "expected": 31.956042392660436
+    },
+    {
+      "algorithm": "hn",
+      "item": {
+        "ups": 500,
+        "downs": 20,
+        "createdAt": "2026-03-08T07:00:00+02:00"
+      },
+      "context": {
+        "now": 1772955000000,
+        "gravity": 3.2
+      },
+      "expected": 3.890948381264119
+    },
+    {
+      "algorithm": "reddit-hot",
+      "item": {
+        "ups": 20,
+        "downs": 2,
+        "createdAt": "2026-03-08T05:30:00Z"
+      },
+      "context": {
+        "now": "2026-03-08T07:30:00Z"
+      },
+      "expected": 1.095272505103306
+    },
+    {
+      "algorithm": "reddit-hot",
+      "item": {
+        "ups": 20,
+        "downs": 2,
+        "createdAt": "2026-03-08T05:30:00Z"
+      },
+      "context": {
+        "now": 1772955000000,
+        "gravity": 3.2
+      },
+      "expected": 1.095272505103306
+    },
+    {
+      "algorithm": "reddit-hot",
+      "item": {
+        "ups": 0,
+        "downs": 7,
+        "createdAt": 1772861400000
+      },
+      "context": {
+        "now": "2026-03-08T07:30:00Z"
+      },
+      "expected": -2.925098040014257
+    },
+    {
+      "algorithm": "reddit-hot",
+      "item": {
+        "ups": 0,
+        "downs": 7,
+        "createdAt": 1772861400000
+      },
+      "context": {
+        "now": 1772955000000,
+        "gravity": 3.2
+      },
+      "expected": -2.925098040014257
+    },
+    {
+      "algorithm": "reddit-hot",
+      "item": {
+        "ups": 6,
+        "downs": 6,
+        "createdAt": "2026-03-08T08:30:00Z"
+      },
+      "context": {
+        "now": "2026-03-08T07:30:00Z"
+      },
+      "expected": 0.08
+    },
+    {
+      "algorithm": "reddit-hot",
+      "item": {
+        "ups": 6,
+        "downs": 6,
+        "createdAt": "2026-03-08T08:30:00Z"
+      },
+      "context": {
+        "now": 1772955000000,
+        "gravity": 3.2
+      },
+      "expected": 0.08
+    },
+    {
+      "algorithm": "reddit-hot",
+      "item": {
+        "ups": 0,
+        "downs": 0,
+        "createdAt": "2026-03-03"
+      },
+      "context": {
+        "now": "2026-03-08T07:30:00Z"
+      },
+      "expected": -10.2
+    },
+    {
+      "algorithm": "reddit-hot",
+      "item": {
+        "ups": 0,
+        "downs": 0,
+        "createdAt": "2026-03-03"
+      },
+      "context": {
+        "now": 1772955000000,
+        "gravity": 3.2
+      },
+      "expected": -10.2
+    },
+    {
+      "algorithm": "reddit-hot",
+      "item": {
+        "ups": 500,
+        "downs": 20,
+        "createdAt": "2026-03-08T07:00:00+02:00"
+      },
+      "context": {
+        "now": "2026-03-08T07:30:00Z"
+      },
+      "expected": 2.481241237375587
+    },
+    {
+      "algorithm": "reddit-hot",
+      "item": {
+        "ups": 500,
+        "downs": 20,
+        "createdAt": "2026-03-08T07:00:00+02:00"
+      },
+      "context": {
+        "now": 1772955000000,
+        "gravity": 3.2
+      },
+      "expected": 2.481241237375587
+    },
+    {
+      "algorithm": "reddit-best",
+      "item": {
+        "ups": 20,
+        "downs": 2,
+        "createdAt": "2026-03-08T05:30:00Z"
+      },
+      "context": {
+        "now": "2026-03-08T07:30:00Z"
+      },
+      "expected": 0.7997482743426642
+    },
+    {
+      "algorithm": "reddit-best",
+      "item": {
+        "ups": 20,
+        "downs": 2,
+        "createdAt": "2026-03-08T05:30:00Z"
+      },
+      "context": {
+        "now": 1772955000000,
+        "gravity": 3.2
+      },
+      "expected": 0.7997482743426642
+    },
+    {
+      "algorithm": "reddit-best",
+      "item": {
+        "ups": 0,
+        "downs": 7,
+        "createdAt": 1772861400000
+      },
+      "context": {
+        "now": "2026-03-08T07:30:00Z"
+      },
+      "expected": 1.124048901241884e-17
+    },
+    {
+      "algorithm": "reddit-best",
+      "item": {
+        "ups": 0,
+        "downs": 7,
+        "createdAt": 1772861400000
+      },
+      "context": {
+        "now": 1772955000000,
+        "gravity": 3.2
+      },
+      "expected": 1.124048901241884e-17
+    },
+    {
+      "algorithm": "reddit-best",
+      "item": {
+        "ups": 6,
+        "downs": 6,
+        "createdAt": "2026-03-08T08:30:00Z"
+      },
+      "context": {
+        "now": "2026-03-08T07:30:00Z"
+      },
+      "expected": 0.3265153287134098
+    },
+    {
+      "algorithm": "reddit-best",
+      "item": {
+        "ups": 6,
+        "downs": 6,
+        "createdAt": "2026-03-08T08:30:00Z"
+      },
+      "context": {
+        "now": 1772955000000,
+        "gravity": 3.2
+      },
+      "expected": 0.3265153287134098
+    },
+    {
+      "algorithm": "reddit-best",
+      "item": {
+        "ups": 0,
+        "downs": 0,
+        "createdAt": "2026-03-03"
+      },
+      "context": {
+        "now": "2026-03-08T07:30:00Z"
+      },
+      "expected": 0
+    },
+    {
+      "algorithm": "reddit-best",
+      "item": {
+        "ups": 0,
+        "downs": 0,
+        "createdAt": "2026-03-03"
+      },
+      "context": {
+        "now": 1772955000000,
+        "gravity": 3.2
+      },
+      "expected": 0
+    },
+    {
+      "algorithm": "reddit-best",
+      "item": {
+        "ups": 500,
+        "downs": 20,
+        "createdAt": "2026-03-08T07:00:00+02:00"
+      },
+      "context": {
+        "now": "2026-03-08T07:30:00Z"
+      },
+      "expected": 0.9491972993291733
+    },
+    {
+      "algorithm": "reddit-best",
+      "item": {
+        "ups": 500,
+        "downs": 20,
+        "createdAt": "2026-03-08T07:00:00+02:00"
+      },
+      "context": {
+        "now": 1772955000000,
+        "gravity": 3.2
+      },
+      "expected": 0.9491972993291733
+    },
+    {
+      "algorithm": "reddit-controversial",
+      "item": {
+        "ups": 20,
+        "downs": 2,
+        "createdAt": "2026-03-08T05:30:00Z"
+      },
+      "context": {
+        "now": "2026-03-08T07:30:00Z"
+      },
+      "expected": 2.2
+    },
+    {
+      "algorithm": "reddit-controversial",
+      "item": {
+        "ups": 20,
+        "downs": 2,
+        "createdAt": "2026-03-08T05:30:00Z"
+      },
+      "context": {
+        "now": 1772955000000,
+        "gravity": 3.2
+      },
+      "expected": 2.2
+    },
+    {
+      "algorithm": "reddit-controversial",
+      "item": {
+        "ups": 0,
+        "downs": 7,
+        "createdAt": 1772861400000
+      },
+      "context": {
+        "now": "2026-03-08T07:30:00Z"
+      },
+      "expected": 0
+    },
+    {
+      "algorithm": "reddit-controversial",
+      "item": {
+        "ups": 0,
+        "downs": 7,
+        "createdAt": 1772861400000
+      },
+      "context": {
+        "now": 1772955000000,
+        "gravity": 3.2
+      },
+      "expected": 0
+    },
+    {
+      "algorithm": "reddit-controversial",
+      "item": {
+        "ups": 6,
+        "downs": 6,
+        "createdAt": "2026-03-08T08:30:00Z"
+      },
+      "context": {
+        "now": "2026-03-08T07:30:00Z"
+      },
+      "expected": 12
+    },
+    {
+      "algorithm": "reddit-controversial",
+      "item": {
+        "ups": 6,
+        "downs": 6,
+        "createdAt": "2026-03-08T08:30:00Z"
+      },
+      "context": {
+        "now": 1772955000000,
+        "gravity": 3.2
+      },
+      "expected": 12
+    },
+    {
+      "algorithm": "reddit-controversial",
+      "item": {
+        "ups": 0,
+        "downs": 0,
+        "createdAt": "2026-03-03"
+      },
+      "context": {
+        "now": "2026-03-08T07:30:00Z"
+      },
+      "expected": 0
+    },
+    {
+      "algorithm": "reddit-controversial",
+      "item": {
+        "ups": 0,
+        "downs": 0,
+        "createdAt": "2026-03-03"
+      },
+      "context": {
+        "now": 1772955000000,
+        "gravity": 3.2
+      },
+      "expected": 0
+    },
+    {
+      "algorithm": "reddit-controversial",
+      "item": {
+        "ups": 500,
+        "downs": 20,
+        "createdAt": "2026-03-08T07:00:00+02:00"
+      },
+      "context": {
+        "now": "2026-03-08T07:30:00Z"
+      },
+      "expected": 20.8
+    },
+    {
+      "algorithm": "reddit-controversial",
+      "item": {
+        "ups": 500,
+        "downs": 20,
+        "createdAt": "2026-03-08T07:00:00+02:00"
+      },
+      "context": {
+        "now": 1772955000000,
+        "gravity": 3.2
+      },
+      "expected": 20.8
+    },
+    {
+      "algorithm": "recency",
+      "item": {
+        "ups": 20,
+        "downs": 2,
+        "createdAt": "2026-03-08T05:30:00Z"
+      },
+      "context": {
+        "now": "2026-03-08T07:30:00Z"
+      },
+      "expected": 0.08246924442330589
+    },
+    {
+      "algorithm": "recency",
+      "item": {
+        "ups": 20,
+        "downs": 2,
+        "createdAt": "2026-03-08T05:30:00Z"
+      },
+      "context": {
+        "now": 1772955000000,
+        "gravity": 3.2
+      },
+      "expected": 0.01184153567586248
+    },
+    {
+      "algorithm": "recency",
+      "item": {
+        "ups": 0,
+        "downs": 7,
+        "createdAt": 1772861400000
+      },
+      "context": {
+        "now": "2026-03-08T07:30:00Z"
+      },
+      "expected": 0.0024837938280999187
+    },
+    {
+      "algorithm": "recency",
+      "item": {
+        "ups": 0,
+        "downs": 7,
+        "createdAt": 1772861400000
+      },
+      "context": {
+        "now": 1772955000000,
+        "gravity": 3.2
+      },
+      "expected": 0.00002339345132765468
+    },
+    {
+      "algorithm": "recency",
+      "item": {
+        "ups": 6,
+        "downs": 6,
+        "createdAt": "2026-03-08T08:30:00Z"
+      },
+      "context": {
+        "now": "2026-03-08T07:30:00Z"
+      },
+      "expected": 0.2871745887492588
+    },
+    {
+      "algorithm": "recency",
+      "item": {
+        "ups": 6,
+        "downs": 6,
+        "createdAt": "2026-03-08T08:30:00Z"
+      },
+      "context": {
+        "now": 1772955000000,
+        "gravity": 3.2
+      },
+      "expected": 0.10881882041201552
+    },
+    {
+      "algorithm": "recency",
+      "item": {
+        "ups": 0,
+        "downs": 0,
+        "createdAt": "2026-03-03"
+      },
+      "context": {
+        "now": "2026-03-08T07:30:00Z"
+      },
+      "expected": 0.00015773004123277644
+    },
+    {
+      "algorithm": "recency",
+      "item": {
+        "ups": 0,
+        "downs": 0,
+        "createdAt": "2026-03-03"
+      },
+      "context": {
+        "now": 1772955000000,
+        "gravity": 3.2
+      },
+      "expected": 1.740751351642599e-7
+    },
+    {
+      "algorithm": "recency",
+      "item": {
+        "ups": 500,
+        "downs": 20,
+        "createdAt": "2026-03-08T07:00:00+02:00"
+      },
+      "context": {
+        "now": "2026-03-08T07:30:00Z"
+      },
+      "expected": 0.06671407597632659
+    },
+    {
+      "algorithm": "recency",
+      "item": {
+        "ups": 500,
+        "downs": 20,
+        "createdAt": "2026-03-08T07:00:00+02:00"
+      },
+      "context": {
+        "now": 1772955000000,
+        "gravity": 3.2
+      },
+      "expected": 0.008123065514121333
+    },
+    {
+      "algorithm": "score",
+      "item": {
+        "ups": 20,
+        "downs": 2,
+        "createdAt": "2026-03-08T05:30:00Z"
+      },
+      "context": {
+        "now": "2026-03-08T07:30:00Z"
+      },
+      "expected": 18
+    },
+    {
+      "algorithm": "score",
+      "item": {
+        "ups": 20,
+        "downs": 2,
+        "createdAt": "2026-03-08T05:30:00Z"
+      },
+      "context": {
+        "now": 1772955000000,
+        "gravity": 3.2
+      },
+      "expected": 18
+    },
+    {
+      "algorithm": "score",
+      "item": {
+        "ups": 0,
+        "downs": 7,
+        "createdAt": 1772861400000
+      },
+      "context": {
+        "now": "2026-03-08T07:30:00Z"
+      },
+      "expected": -7
+    },
+    {
+      "algorithm": "score",
+      "item": {
+        "ups": 0,
+        "downs": 7,
+        "createdAt": 1772861400000
+      },
+      "context": {
+        "now": 1772955000000,
+        "gravity": 3.2
+      },
+      "expected": -7
+    },
+    {
+      "algorithm": "score",
+      "item": {
+        "ups": 6,
+        "downs": 6,
+        "createdAt": "2026-03-08T08:30:00Z"
+      },
+      "context": {
+        "now": "2026-03-08T07:30:00Z"
+      },
+      "expected": 0
+    },
+    {
+      "algorithm": "score",
+      "item": {
+        "ups": 6,
+        "downs": 6,
+        "createdAt": "2026-03-08T08:30:00Z"
+      },
+      "context": {
+        "now": 1772955000000,
+        "gravity": 3.2
+      },
+      "expected": 0
+    },
+    {
+      "algorithm": "score",
+      "item": {
+        "ups": 0,
+        "downs": 0,
+        "createdAt": "2026-03-03"
+      },
+      "context": {
+        "now": "2026-03-08T07:30:00Z"
+      },
+      "expected": 0
+    },
+    {
+      "algorithm": "score",
+      "item": {
+        "ups": 0,
+        "downs": 0,
+        "createdAt": "2026-03-03"
+      },
+      "context": {
+        "now": 1772955000000,
+        "gravity": 3.2
+      },
+      "expected": 0
+    },
+    {
+      "algorithm": "score",
+      "item": {
+        "ups": 500,
+        "downs": 20,
+        "createdAt": "2026-03-08T07:00:00+02:00"
+      },
+      "context": {
+        "now": "2026-03-08T07:30:00Z"
+      },
+      "expected": 480
+    },
+    {
+      "algorithm": "score",
+      "item": {
+        "ups": 500,
+        "downs": 20,
+        "createdAt": "2026-03-08T07:00:00+02:00"
+      },
+      "context": {
+        "now": 1772955000000,
+        "gravity": 3.2
+      },
+      "expected": 480
+    }
+  ],
+  "review": [
+    {
+      "state": {
+        "ease_factor": 2.5,
+        "interval_days": 0,
+        "repetitions": 0,
+        "lapses": 0,
+        "next_review": "2026-03-08T07:30:00.000Z"
+      },
+      "grade": 0,
+      "now": "2026-03-08T07:30:00.000Z",
+      "expected": {
+        "ease_factor": 1.7000000000000002,
+        "interval_days": 1,
+        "repetitions": 0,
+        "lapses": 1,
+        "next_review": "2026-03-09T07:30:00.000Z"
+      }
+    },
+    {
+      "state": {
+        "ease_factor": 2.5,
+        "interval_days": 0,
+        "repetitions": 0,
+        "lapses": 0,
+        "next_review": "2026-03-08T07:30:00.000Z"
+      },
+      "grade": 1,
+      "now": "2026-03-08T07:30:00.000Z",
+      "expected": {
+        "ease_factor": 1.96,
+        "interval_days": 1,
+        "repetitions": 0,
+        "lapses": 1,
+        "next_review": "2026-03-09T07:30:00.000Z"
+      }
+    },
+    {
+      "state": {
+        "ease_factor": 2.5,
+        "interval_days": 0,
+        "repetitions": 0,
+        "lapses": 0,
+        "next_review": "2026-03-08T07:30:00.000Z"
+      },
+      "grade": 2,
+      "now": "2026-03-08T07:30:00.000Z",
+      "expected": {
+        "ease_factor": 2.1799999999999997,
+        "interval_days": 1,
+        "repetitions": 0,
+        "lapses": 1,
+        "next_review": "2026-03-09T07:30:00.000Z"
+      }
+    },
+    {
+      "state": {
+        "ease_factor": 2.5,
+        "interval_days": 0,
+        "repetitions": 0,
+        "lapses": 0,
+        "next_review": "2026-03-08T07:30:00.000Z"
+      },
+      "grade": 3,
+      "now": "2026-03-08T07:30:00.000Z",
+      "expected": {
+        "ease_factor": 2.36,
+        "interval_days": 1,
+        "repetitions": 1,
+        "lapses": 0,
+        "next_review": "2026-03-09T07:30:00.000Z"
+      }
+    },
+    {
+      "state": {
+        "ease_factor": 2.5,
+        "interval_days": 0,
+        "repetitions": 0,
+        "lapses": 0,
+        "next_review": "2026-03-08T07:30:00.000Z"
+      },
+      "grade": 4,
+      "now": "2026-03-08T07:30:00.000Z",
+      "expected": {
+        "ease_factor": 2.5,
+        "interval_days": 1,
+        "repetitions": 1,
+        "lapses": 0,
+        "next_review": "2026-03-09T07:30:00.000Z"
+      }
+    },
+    {
+      "state": {
+        "ease_factor": 2.5,
+        "interval_days": 0,
+        "repetitions": 0,
+        "lapses": 0,
+        "next_review": "2026-03-08T07:30:00.000Z"
+      },
+      "grade": 5,
+      "now": "2026-03-08T07:30:00.000Z",
+      "expected": {
+        "ease_factor": 2.6,
+        "interval_days": 1,
+        "repetitions": 1,
+        "lapses": 0,
+        "next_review": "2026-03-09T07:30:00.000Z"
+      }
+    },
+    {
+      "state": {
+        "ease_factor": 2.6,
+        "interval_days": 1,
+        "repetitions": 1,
+        "lapses": 0,
+        "next_review": "2026-03-08T07:30:00.000Z"
+      },
+      "grade": 0,
+      "now": "2026-03-08T07:30:00.000Z",
+      "expected": {
+        "ease_factor": 1.8000000000000003,
+        "interval_days": 1,
+        "repetitions": 0,
+        "lapses": 1,
+        "next_review": "2026-03-09T07:30:00.000Z"
+      }
+    },
+    {
+      "state": {
+        "ease_factor": 2.6,
+        "interval_days": 1,
+        "repetitions": 1,
+        "lapses": 0,
+        "next_review": "2026-03-08T07:30:00.000Z"
+      },
+      "grade": 1,
+      "now": "2026-03-08T07:30:00.000Z",
+      "expected": {
+        "ease_factor": 2.06,
+        "interval_days": 1,
+        "repetitions": 0,
+        "lapses": 1,
+        "next_review": "2026-03-09T07:30:00.000Z"
+      }
+    },
+    {
+      "state": {
+        "ease_factor": 2.6,
+        "interval_days": 1,
+        "repetitions": 1,
+        "lapses": 0,
+        "next_review": "2026-03-08T07:30:00.000Z"
+      },
+      "grade": 2,
+      "now": "2026-03-08T07:30:00.000Z",
+      "expected": {
+        "ease_factor": 2.2800000000000002,
+        "interval_days": 1,
+        "repetitions": 0,
+        "lapses": 1,
+        "next_review": "2026-03-09T07:30:00.000Z"
+      }
+    },
+    {
+      "state": {
+        "ease_factor": 2.6,
+        "interval_days": 1,
+        "repetitions": 1,
+        "lapses": 0,
+        "next_review": "2026-03-08T07:30:00.000Z"
+      },
+      "grade": 3,
+      "now": "2026-03-08T07:30:00.000Z",
+      "expected": {
+        "ease_factor": 2.46,
+        "interval_days": 6,
+        "repetitions": 2,
+        "lapses": 0,
+        "next_review": "2026-03-14T07:30:00.000Z"
+      }
+    },
+    {
+      "state": {
+        "ease_factor": 2.6,
+        "interval_days": 1,
+        "repetitions": 1,
+        "lapses": 0,
+        "next_review": "2026-03-08T07:30:00.000Z"
+      },
+      "grade": 4,
+      "now": "2026-03-08T07:30:00.000Z",
+      "expected": {
+        "ease_factor": 2.6,
+        "interval_days": 6,
+        "repetitions": 2,
+        "lapses": 0,
+        "next_review": "2026-03-14T07:30:00.000Z"
+      }
+    },
+    {
+      "state": {
+        "ease_factor": 2.6,
+        "interval_days": 1,
+        "repetitions": 1,
+        "lapses": 0,
+        "next_review": "2026-03-08T07:30:00.000Z"
+      },
+      "grade": 5,
+      "now": "2026-03-08T07:30:00.000Z",
+      "expected": {
+        "ease_factor": 2.7,
+        "interval_days": 6,
+        "repetitions": 2,
+        "lapses": 0,
+        "next_review": "2026-03-14T07:30:00.000Z"
+      }
+    },
+    {
+      "state": {
+        "ease_factor": 2.5,
+        "interval_days": 6,
+        "repetitions": 2,
+        "lapses": 0,
+        "next_review": "2026-03-08T07:30:00.000Z"
+      },
+      "grade": 0,
+      "now": "2026-03-08T07:30:00.000Z",
+      "expected": {
+        "ease_factor": 1.7000000000000002,
+        "interval_days": 1,
+        "repetitions": 0,
+        "lapses": 1,
+        "next_review": "2026-03-09T07:30:00.000Z"
+      }
+    },
+    {
+      "state": {
+        "ease_factor": 2.5,
+        "interval_days": 6,
+        "repetitions": 2,
+        "lapses": 0,
+        "next_review": "2026-03-08T07:30:00.000Z"
+      },
+      "grade": 1,
+      "now": "2026-03-08T07:30:00.000Z",
+      "expected": {
+        "ease_factor": 1.96,
+        "interval_days": 1,
+        "repetitions": 0,
+        "lapses": 1,
+        "next_review": "2026-03-09T07:30:00.000Z"
+      }
+    },
+    {
+      "state": {
+        "ease_factor": 2.5,
+        "interval_days": 6,
+        "repetitions": 2,
+        "lapses": 0,
+        "next_review": "2026-03-08T07:30:00.000Z"
+      },
+      "grade": 2,
+      "now": "2026-03-08T07:30:00.000Z",
+      "expected": {
+        "ease_factor": 2.1799999999999997,
+        "interval_days": 1,
+        "repetitions": 0,
+        "lapses": 1,
+        "next_review": "2026-03-09T07:30:00.000Z"
+      }
+    },
+    {
+      "state": {
+        "ease_factor": 2.5,
+        "interval_days": 6,
+        "repetitions": 2,
+        "lapses": 0,
+        "next_review": "2026-03-08T07:30:00.000Z"
+      },
+      "grade": 3,
+      "now": "2026-03-08T07:30:00.000Z",
+      "expected": {
+        "ease_factor": 2.36,
+        "interval_days": 14,
+        "repetitions": 3,
+        "lapses": 0,
+        "next_review": "2026-03-22T07:30:00.000Z"
+      }
+    },
+    {
+      "state": {
+        "ease_factor": 2.5,
+        "interval_days": 6,
+        "repetitions": 2,
+        "lapses": 0,
+        "next_review": "2026-03-08T07:30:00.000Z"
+      },
+      "grade": 4,
+      "now": "2026-03-08T07:30:00.000Z",
+      "expected": {
+        "ease_factor": 2.5,
+        "interval_days": 15,
+        "repetitions": 3,
+        "lapses": 0,
+        "next_review": "2026-03-23T07:30:00.000Z"
+      }
+    },
+    {
+      "state": {
+        "ease_factor": 2.5,
+        "interval_days": 6,
+        "repetitions": 2,
+        "lapses": 0,
+        "next_review": "2026-03-08T07:30:00.000Z"
+      },
+      "grade": 5,
+      "now": "2026-03-08T07:30:00.000Z",
+      "expected": {
+        "ease_factor": 2.6,
+        "interval_days": 16,
+        "repetitions": 3,
+        "lapses": 0,
+        "next_review": "2026-03-24T07:30:00.000Z"
+      }
+    },
+    {
+      "state": {
+        "ease_factor": 1.35,
+        "interval_days": 35,
+        "repetitions": 5,
+        "lapses": 3,
+        "next_review": "2026-03-08T07:30:00.000Z"
+      },
+      "grade": 0,
+      "now": "2026-03-08T07:30:00.000Z",
+      "expected": {
+        "ease_factor": 1.3,
+        "interval_days": 1,
+        "repetitions": 0,
+        "lapses": 4,
+        "next_review": "2026-03-09T07:30:00.000Z"
+      }
+    },
+    {
+      "state": {
+        "ease_factor": 1.35,
+        "interval_days": 35,
+        "repetitions": 5,
+        "lapses": 3,
+        "next_review": "2026-03-08T07:30:00.000Z"
+      },
+      "grade": 1,
+      "now": "2026-03-08T07:30:00.000Z",
+      "expected": {
+        "ease_factor": 1.3,
+        "interval_days": 1,
+        "repetitions": 0,
+        "lapses": 4,
+        "next_review": "2026-03-09T07:30:00.000Z"
+      }
+    },
+    {
+      "state": {
+        "ease_factor": 1.35,
+        "interval_days": 35,
+        "repetitions": 5,
+        "lapses": 3,
+        "next_review": "2026-03-08T07:30:00.000Z"
+      },
+      "grade": 2,
+      "now": "2026-03-08T07:30:00.000Z",
+      "expected": {
+        "ease_factor": 1.3,
+        "interval_days": 1,
+        "repetitions": 0,
+        "lapses": 4,
+        "next_review": "2026-03-09T07:30:00.000Z"
+      }
+    },
+    {
+      "state": {
+        "ease_factor": 1.35,
+        "interval_days": 35,
+        "repetitions": 5,
+        "lapses": 3,
+        "next_review": "2026-03-08T07:30:00.000Z"
+      },
+      "grade": 3,
+      "now": "2026-03-08T07:30:00.000Z",
+      "expected": {
+        "ease_factor": 1.3,
+        "interval_days": 46,
+        "repetitions": 6,
+        "lapses": 3,
+        "next_review": "2026-04-23T07:30:00.000Z"
+      }
+    },
+    {
+      "state": {
+        "ease_factor": 1.35,
+        "interval_days": 35,
+        "repetitions": 5,
+        "lapses": 3,
+        "next_review": "2026-03-08T07:30:00.000Z"
+      },
+      "grade": 4,
+      "now": "2026-03-08T07:30:00.000Z",
+      "expected": {
+        "ease_factor": 1.35,
+        "interval_days": 47,
+        "repetitions": 6,
+        "lapses": 3,
+        "next_review": "2026-04-24T07:30:00.000Z"
+      }
+    },
+    {
+      "state": {
+        "ease_factor": 1.35,
+        "interval_days": 35,
+        "repetitions": 5,
+        "lapses": 3,
+        "next_review": "2026-03-08T07:30:00.000Z"
+      },
+      "grade": 5,
+      "now": "2026-03-08T07:30:00.000Z",
+      "expected": {
+        "ease_factor": 1.4500000000000002,
+        "interval_days": 51,
+        "repetitions": 6,
+        "lapses": 3,
+        "next_review": "2026-04-28T07:30:00.000Z"
+      }
+    }
+  ],
+  "quiz": [
+    {
+      "question": {
+        "kind": "multi-choice",
+        "payload": {
+          "correctIndices": [
+            1
+          ],
+          "optionCount": 4
+        },
+        "points": 10
+      },
+      "answer": [
+        1
+      ],
+      "options": {},
+      "expected": {
+        "is_correct": true,
+        "points_earned": 10,
+        "explanation": "correct"
+      }
+    },
+    {
+      "question": {
+        "kind": "multi-choice",
+        "payload": {
+          "correctIndices": [
+            1,
+            3
+          ],
+          "optionCount": 6,
+          "allowPartial": true
+        },
+        "points": 6,
+        "timeLimitMs": 2000
+      },
+      "answer": [
+        1,
+        2,
+        2,
+        -1,
+        1.5,
+        100
+      ],
+      "options": {
+        "elapsedMs": 1000
+      },
+      "expected": {
+        "is_correct": false,
+        "points_earned": 1.875,
+        "explanation": "partial"
+      }
+    },
+    {
+      "question": {
+        "kind": "true-false",
+        "payload": {
+          "correct": false
+        },
+        "timeLimitMs": 1000
+      },
+      "answer": false,
+      "options": {
+        "elapsedMs": 0
+      },
+      "expected": {
+        "is_correct": true,
+        "points_earned": 1.5,
+        "explanation": "correct"
+      }
+    },
+    {
+      "question": {
+        "kind": "type-answer",
+        "payload": {
+          "acceptedAnswers": [
+            "Café   au lait"
+          ]
+        }
+      },
+      "answer": "  CAFE AU LAIT ",
+      "options": {},
+      "expected": {
+        "is_correct": true,
+        "points_earned": 1,
+        "explanation": "correct"
+      }
+    },
+    {
+      "question": {
+        "kind": "type-answer",
+        "payload": {
+          "acceptedAnswers": [
+            "colour"
+          ],
+          "match": {
+            "maxEditDistance": 1
+          }
+        }
+      },
+      "answer": "color",
+      "options": {},
+      "expected": {
+        "is_correct": true,
+        "points_earned": 1,
+        "explanation": "correct.fuzzy"
+      }
+    },
+    {
+      "question": {
+        "kind": "type-answer",
+        "payload": {
+          "acceptedAnswers": [
+            "a"
+          ],
+          "match": {
+            "maxEditDistance": 1
+          }
+        }
+      },
+      "answer": "🙃",
+      "options": {},
+      "expected": {
+        "is_correct": false,
+        "points_earned": 0,
+        "explanation": "incorrect"
+      }
+    },
+    {
+      "question": {
+        "kind": "fill-blank",
+        "payload": {
+          "blanks": [
+            {
+              "acceptedAnswers": [
+                "Estonia"
+              ]
+            },
+            {
+              "acceptedAnswers": [
+                "Tallinn"
+              ]
+            }
+          ]
+        },
+        "points": 4
+      },
+      "answer": [
+        " estonia "
+      ],
+      "options": {},
+      "expected": {
+        "is_correct": false,
+        "points_earned": 2,
+        "explanation": "partial"
+      }
+    },
+    {
+      "question": {
+        "kind": "fill-blank",
+        "payload": {
+          "blanks": [
+            {
+              "acceptedAnswers": [
+                "Estonia"
+              ]
+            },
+            {
+              "acceptedAnswers": [
+                "Tallinn"
+              ]
+            }
+          ],
+          "allowPartial": false
+        }
+      },
+      "answer": [
+        "estonia",
+        "another"
+      ],
+      "options": {},
+      "expected": {
+        "is_correct": false,
+        "points_earned": 0,
+        "explanation": "incorrect"
+      }
+    },
+    {
+      "question": {
+        "kind": "numeric",
+        "payload": {
+          "correct": 42,
+          "tolerance": 0.125
+        }
+      },
+      "answer": 42.125,
+      "options": {},
+      "expected": {
+        "is_correct": true,
+        "points_earned": 1,
+        "explanation": "correct"
+      }
+    },
+    {
+      "question": {
+        "kind": "numeric",
+        "payload": {
+          "correct": 42,
+          "tolerance": 0.125
+        }
+      },
+      "answer": 42.126,
+      "options": {},
+      "expected": {
+        "is_correct": false,
+        "points_earned": 0,
+        "explanation": "numeric.outOfTolerance"
+      }
+    },
+    {
+      "question": {
+        "kind": "matching",
+        "payload": {
+          "pairs": {
+            "a": "letter",
+            "b": "word"
+          }
+        }
+      },
+      "answer": {
+        "a": "letter"
+      },
+      "options": {},
+      "expected": {
+        "is_correct": false,
+        "points_earned": 0.5,
+        "explanation": "partial"
+      }
+    },
+    {
+      "question": {
+        "kind": "matching",
+        "payload": {
+          "pairs": {
+            "a": "letter"
+          },
+          "allowPartial": false
+        }
+      },
+      "answer": {
+        "a": "word"
+      },
+      "options": {},
+      "expected": {
+        "is_correct": false,
+        "points_earned": 0,
+        "explanation": "incorrect"
+      }
+    }
+  ]
+}
