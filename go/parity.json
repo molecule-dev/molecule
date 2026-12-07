@@ -8,9 +8,17 @@
       "dependencies": [
         "@molecule/api-bond"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/webhook/capture/capture_test.go",
+          "case": "TestWebhookCapturePreservesDispatch"
+        }
+      ],
+      "implementation": [
+        "go/core/activity/activity.go"
+      ]
     },
     "@molecule/api-activity-capture": {
       "group": "utilities",
@@ -8496,9 +8504,33 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/core/webhook/signature_test.go",
+          "case": "TestWebhookSignature"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/webhook/http/http_test.go",
+          "case": "TestWebhookHTTPRetriesAndHistory"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/webhook/queue/queue_test.go",
+          "case": "TestWebhookQueueAcceptanceAndFinalReceipt"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/webhook/capture/capture_test.go",
+          "case": "TestWebhookCapturePreservesDispatch"
+        }
+      ],
+      "implementation": [
+        "go/core/webhook/webhook.go",
+        "go/core/webhook/signature.go"
+      ]
     },
     "@molecule/api-webhook-capture": {
       "group": "bonds",
@@ -8508,9 +8540,17 @@
         "@molecule/api-activity",
         "@molecule/api-webhook"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/webhook/capture/capture_test.go",
+          "case": "TestWebhookCapturePreservesDispatch"
+        }
+      ],
+      "implementation": [
+        "go/bonds/webhook/capture/capture.go"
+      ]
     },
     "@molecule/api-webhook-http": {
       "group": "bonds",
@@ -8520,9 +8560,29 @@
         "@molecule/api-logger",
         "@molecule/api-webhook"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/webhook/http/http_test.go",
+          "case": "TestWebhookHTTPRetriesAndHistory"
+        },
+        {
+          "mode": "contract",
+          "path": "go/internal/webhookwire/transport_test.go",
+          "case": "TestWebhookPublicDialValidation"
+        },
+        {
+          "mode": "contract",
+          "path": "go/internal/webhookwire/transport_test.go",
+          "case": "TestWebhookDoesNotFollowRedirects"
+        }
+      ],
+      "implementation": [
+        "go/bonds/webhook/http/http.go",
+        "go/internal/webhookwire/state.go",
+        "go/internal/webhookwire/transport.go"
+      ]
     },
     "@molecule/api-webhook-queue": {
       "group": "bonds",
@@ -8531,9 +8591,34 @@
       "dependencies": [
         "@molecule/api-webhook"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/webhook/queue/queue_test.go",
+          "case": "TestWebhookQueueAcceptanceAndFinalReceipt"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/webhook/queue/queue_test.go",
+          "case": "TestWebhookQueueCapacityAndShutdown"
+        },
+        {
+          "mode": "contract",
+          "path": "go/internal/webhookwire/transport_test.go",
+          "case": "TestWebhookPublicDialValidation"
+        },
+        {
+          "mode": "contract",
+          "path": "go/internal/webhookwire/transport_test.go",
+          "case": "TestWebhookDoesNotFollowRedirects"
+        }
+      ],
+      "implementation": [
+        "go/bonds/webhook/queue/queue.go",
+        "go/internal/webhookwire/state.go",
+        "go/internal/webhookwire/transport.go"
+      ]
     },
     "@molecule/api-workflow": {
       "group": "core",

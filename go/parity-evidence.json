@@ -1,4 +1,17 @@
 {
+  "@molecule/api-activity": {
+    "status": "partial",
+    "implementation": [
+      "go/core/activity/activity.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/webhook/capture/capture_test.go",
+        "case": "TestWebhookCapturePreservesDispatch"
+      }
+    ]
+  },
   "@molecule/api-ai": {
     "status": "partial",
     "implementation": [
@@ -2979,6 +2992,103 @@
         "mode": "vendor-live",
         "path": "go/bonds/websearch/brave/brave_test.go",
         "case": "TestBraveSearchLive"
+      }
+    ]
+  },
+  "@molecule/api-webhook": {
+    "status": "partial",
+    "implementation": [
+      "go/core/webhook/webhook.go",
+      "go/core/webhook/signature.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/core/webhook/signature_test.go",
+        "case": "TestWebhookSignature"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/webhook/http/http_test.go",
+        "case": "TestWebhookHTTPRetriesAndHistory"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/webhook/queue/queue_test.go",
+        "case": "TestWebhookQueueAcceptanceAndFinalReceipt"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/webhook/capture/capture_test.go",
+        "case": "TestWebhookCapturePreservesDispatch"
+      }
+    ]
+  },
+  "@molecule/api-webhook-capture": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/webhook/capture/capture.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/webhook/capture/capture_test.go",
+        "case": "TestWebhookCapturePreservesDispatch"
+      }
+    ]
+  },
+  "@molecule/api-webhook-http": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/webhook/http/http.go",
+      "go/internal/webhookwire/state.go",
+      "go/internal/webhookwire/transport.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/webhook/http/http_test.go",
+        "case": "TestWebhookHTTPRetriesAndHistory"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/webhookwire/transport_test.go",
+        "case": "TestWebhookPublicDialValidation"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/webhookwire/transport_test.go",
+        "case": "TestWebhookDoesNotFollowRedirects"
+      }
+    ]
+  },
+  "@molecule/api-webhook-queue": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/webhook/queue/queue.go",
+      "go/internal/webhookwire/state.go",
+      "go/internal/webhookwire/transport.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/webhook/queue/queue_test.go",
+        "case": "TestWebhookQueueAcceptanceAndFinalReceipt"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/webhook/queue/queue_test.go",
+        "case": "TestWebhookQueueCapacityAndShutdown"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/webhookwire/transport_test.go",
+        "case": "TestWebhookPublicDialValidation"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/webhookwire/transport_test.go",
+        "case": "TestWebhookDoesNotFollowRedirects"
       }
     ]
   }
