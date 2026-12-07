@@ -3229,9 +3229,27 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/core/featureflags/featureflags_test.go",
+          "case": "TestTargetingContract"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/featureflags/database/database_test.go",
+          "case": "TestSQLiteFeatureFlagBond"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/featureflags/database/database_test.go",
+          "case": "TestPostgreSQLFeatureFlagBond"
+        }
+      ],
+      "implementation": [
+        "go/core/featureflags/featureflags.go"
+      ]
     },
     "@molecule/api-feature-flags-database": {
       "group": "bonds",
@@ -3241,9 +3259,22 @@
         "@molecule/api-database",
         "@molecule/api-feature-flags"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/featureflags/database/database_test.go",
+          "case": "TestSQLiteFeatureFlagBond"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/featureflags/database/database_test.go",
+          "case": "TestPostgreSQLFeatureFlagBond"
+        }
+      ],
+      "implementation": [
+        "go/bonds/featureflags/database/database.go"
+      ]
     },
     "@molecule/api-feed-podcast": {
       "group": "utilities",
@@ -6539,9 +6570,24 @@
         "@molecule/api-middleware-validation",
         "@molecule/api-resource"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/app/feature_flags_test.go",
+          "case": "TestSQLiteFeatureFlagHTTP"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/feature_flags_test.go",
+          "case": "TestPostgreSQLFeatureFlagHTTP"
+        }
+      ],
+      "implementation": [
+        "go/resources/featureflag/service.go",
+        "go/resources/featureflag/validation.go",
+        "go/app/feature_flags.go"
+      ]
     },
     "@molecule/api-resource-firmware": {
       "group": "resources",

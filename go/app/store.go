@@ -116,6 +116,9 @@ func (s store) migrate(ctx context.Context, selected map[Resource]bool, withOAut
 	if selected[ResourceFollow] {
 		schema = append(schema, followSchema...)
 	}
+	if selected[ResourceFeatureFlag] {
+		schema = append(schema, featureFlagSchema...)
+	}
 	if withOAuth {
 		schema = append(schema, oauthSchema...)
 	}

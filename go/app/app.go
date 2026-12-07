@@ -17,6 +17,7 @@ import (
 	"github.com/molecule-dev/molecule/go/bonds/twofactor/totp"
 	"github.com/molecule-dev/molecule/go/core/database"
 	"github.com/molecule-dev/molecule/go/core/emails"
+	"github.com/molecule-dev/molecule/go/core/featureflags"
 	"github.com/molecule-dev/molecule/go/core/i18n"
 	"github.com/molecule-dev/molecule/go/core/jwt"
 	"github.com/molecule-dev/molecule/go/core/logger"
@@ -30,6 +31,7 @@ import (
 	"github.com/molecule-dev/molecule/go/resources/apikey"
 	"github.com/molecule-dev/molecule/go/resources/bookmark"
 	"github.com/molecule-dev/molecule/go/resources/deviceauthtoken"
+	"github.com/molecule-dev/molecule/go/resources/featureflag"
 	"github.com/molecule-dev/molecule/go/resources/follow"
 )
 
@@ -43,6 +45,7 @@ const (
 	ResourceAPIKey          Resource = "@molecule/api-resource-api-key"
 	ResourceBookmark        Resource = "@molecule/api-resource-bookmark"
 	ResourceAddress         Resource = "@molecule/api-resource-address"
+	ResourceFeatureFlag     Resource = "@molecule/api-resource-feature-flag"
 	ResourceFollow          Resource = "@molecule/api-resource-follow"
 )
 
@@ -58,6 +61,7 @@ type Config struct {
 	TwoFactor           twofactor.Provider
 	I18n                i18n.Provider
 	Logger              logger.Logger
+	FeatureFlags        featureflags.Provider
 	OAuthProviders      map[string]oauth.Provider
 	OAuthOrigin         string
 	Emails              emails.Transport
@@ -126,6 +130,14 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 	}
 	if resources[ResourceFollow] && dataStore == nil {
 		return nil, fmt.Errorf("app: follows require a database data store")
+	}
+	if resources[ResourceFeatureFlag] && dataStore == nil {
+		return nil, fmt.Errorf("app: feature flag routes require a database data store")
+	}
+	if cfg.FeatureFlags != nil {
+		if err = bond.Register(registry, featureflags.Category, cfg.FeatureFlags); err != nil {
+			return nil, err
+		}
 	}
 	addressStore, supportsAddress := dataStore.(database.TransactionalDataStore)
 	if resources[ResourceAddress] && !supportsAddress {
@@ -204,6 +216,9 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 		store: s, tokens: tokens, clock: clock, origins: policy,
 		secure: cfg.SecureCookies, partitioned: cfg.PartitionedCookies,
 	}}
+	if resources[ResourceFeatureFlag] {
+		h.featureFlags = featureflag.New(dataStore, clock)
+	}
 	if len(cfg.OAuthProviders) != 0 {
 		h.oauth = oauthConfig{registry: registry, appOrigin: origin, revokeAPI: resources[ResourceAPIKey]}
 	}
@@ -251,13 +266,14 @@ func selectResources(requested []Resource) (map[Resource]bool, error) {
 	selected := make(map[Resource]bool, len(requested))
 	for _, resource := range requested {
 		switch resource {
-		case ResourceUser, ResourceDevice, ResourceDeviceAuthToken, ResourceAPIKey, ResourceBookmark, ResourceAddress, ResourceFollow:
+		case ResourceUser, ResourceDevice, ResourceDeviceAuthToken, ResourceAPIKey, ResourceBookmark, ResourceAddress, ResourceFollow, ResourceFeatureFlag:
 			selected[resource] = true
 		default:
 			return nil, fmt.Errorf("app: unknown resource %q", resource)
 		}
 	}
-	if !selected[ResourceUser] && (selected[ResourceDevice] || selected[ResourceAPIKey] || selected[ResourceBookmark] || selected[ResourceAddress] || selected[ResourceFollow]) ||
+	if !selected[ResourceUser] && (selected[ResourceDevice] || selected[ResourceAPIKey] || selected[ResourceBookmark] ||
+		selected[ResourceAddress] || selected[ResourceFollow] || selected[ResourceFeatureFlag]) ||
 		selected[ResourceDeviceAuthToken] && !selected[ResourceDevice] {
 		return nil, fmt.Errorf("app: selected resources require user and device dependencies")
 	}
@@ -274,6 +290,7 @@ type handlers struct {
 	bookmarks    *bookmark.Service
 	addresses    *address.Service
 	follows      *follow.Service
+	featureFlags *featureflag.Service
 	reset        resetEmail
 	apiKeys      *apikey.Service
 	deviceTokens *deviceauthtoken.Service
@@ -327,6 +344,9 @@ func (h handlers) mount(r chi.Router, resources map[Resource]bool) {
 		r.Get("/{targetType}/{targetID}/followers", h.listFollowers)
 		r.Get("/following", h.auth.require(h.listFollowing))
 		r.Get("/follow/check/{targetType}/{targetID}", h.auth.require(h.checkFollowing))
+	}
+	if resources[ResourceFeatureFlag] {
+		r.Route("/flags", h.mountFeatureFlags)
 	}
 	if resources[ResourceAPIKey] {
 		r.Get("/api-keys", h.auth.require(h.listKeys))

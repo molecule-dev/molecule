@@ -29,10 +29,14 @@ type sessions struct {
 type authenticatedHandler func(http.ResponseWriter, *http.Request, identity)
 
 func (s sessions) require(next authenticatedHandler) http.HandlerFunc {
+	return s.requireWithError(next, unauthorized)
+}
+
+func (s sessions) requireWithError(next authenticatedHandler, reject func(http.ResponseWriter)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		session, ok := s.authenticate(r)
 		if !ok {
-			unauthorized(w)
+			reject(w)
 			return
 		}
 		w.Header().Set("Cache-Control", "no-store")
