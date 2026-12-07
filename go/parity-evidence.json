@@ -1811,6 +1811,26 @@
       }
     ]
   },
+  "@molecule/api-resource-address": {
+    "status": "partial",
+    "implementation": [
+      "go/app/addresses.go",
+      "go/resources/address/address.go",
+      "go/resources/address/input.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/app/addresses_test.go",
+        "case": "TestSQLiteAddressHTTP"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/addresses_test.go",
+        "case": "TestPostgreSQLAddressHTTP"
+      }
+    ]
+  },
   "@molecule/api-resource-ai-models": {
     "status": "partial",
     "implementation": [

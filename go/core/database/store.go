@@ -69,6 +69,13 @@ type DataStore interface {
 	DeleteMany(context.Context, string, []Condition) (Mutation, error)
 }
 
+// TransactionalDataStore runs a sequence of resource operations atomically.
+// The callback must use the supplied context and store.
+type TransactionalDataStore interface {
+	DataStore
+	WithinTransaction(context.Context, func(context.Context, DataStore) error) error
+}
+
 // Stores creates a resource data store backed by a database bond.
 type Stores interface {
 	DataStore() DataStore

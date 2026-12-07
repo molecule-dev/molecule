@@ -9,6 +9,7 @@ import (
 	"unicode/utf16"
 
 	"github.com/molecule-dev/molecule/go/core/database"
+	"github.com/molecule-dev/molecule/go/internal/resourcewire"
 	"github.com/molecule-dev/molecule/go/internal/uuid"
 )
 
@@ -163,40 +164,15 @@ func decode(row database.Record) (Bookmark, error) {
 	if row == nil {
 		return Bookmark{}, errors.New("bookmark: storage returned no record")
 	}
-	id, userID := wireID(row["id"]), wireID(row["userId"])
+	id, userID := resourcewire.ID(row["id"]), resourcewire.ID(row["userId"])
 	if id == "" || userID == "" {
 		return Bookmark{}, errors.New("bookmark: storage returned invalid record identifiers")
 	}
-	result := Bookmark{ID: id, UserID: userID, CreatedAt: wireTime(row["createdAt"]), UpdatedAt: wireTime(row["updatedAt"])}
+	result := Bookmark{ID: id, UserID: userID, CreatedAt: resourcewire.Time(row["createdAt"]), UpdatedAt: resourcewire.Time(row["updatedAt"])}
 	result.ResourceType, _ = row["resourceType"].(string)
 	result.ResourceID, _ = row["resourceId"].(string)
 	if folder, ok := row["folder"].(string); ok {
 		result.Folder = &folder
 	}
 	return result, nil
-}
-
-func wireID(value any) string {
-	switch id := value.(type) {
-	case [16]byte:
-		return uuid.Format(id)
-	case string:
-		return id
-	default:
-		return ""
-	}
-}
-
-func wireTime(value any) string {
-	switch date := value.(type) {
-	case time.Time:
-		return date.UTC().Format("2006-01-02T15:04:05.000Z")
-	case string:
-		if parsed, err := time.Parse(time.RFC3339Nano, date); err == nil {
-			return parsed.UTC().Format("2006-01-02T15:04:05.000Z")
-		}
-		return date
-	default:
-		return ""
-	}
 }

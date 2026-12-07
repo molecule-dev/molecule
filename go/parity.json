@@ -6015,9 +6015,24 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/app/addresses_test.go",
+          "case": "TestSQLiteAddressHTTP"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/addresses_test.go",
+          "case": "TestPostgreSQLAddressHTTP"
+        }
+      ],
+      "implementation": [
+        "go/app/addresses.go",
+        "go/resources/address/address.go",
+        "go/resources/address/input.go"
+      ]
     },
     "@molecule/api-resource-ai-conversation": {
       "group": "resources",
