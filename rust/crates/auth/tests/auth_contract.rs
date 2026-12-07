@@ -47,7 +47,8 @@ async fn browser_session_contract(database: Arc<dyn Database>) {
     let app = auth.router();
     let username = format!("rust-{}", Uuid::new_v4());
     let email = format!("{username}@example.test");
-    let mut password = Uuid::new_v4().to_string();
+    let mut password = format!("{}{}", Uuid::new_v4().simple(), "é".repeat(20));
+    assert_eq!(password.len(), 72);
 
     let (status, headers, registered) = call(
         &app,

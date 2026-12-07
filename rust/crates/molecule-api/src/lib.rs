@@ -23,6 +23,7 @@ pub mod logger;
 pub mod middleware;
 pub mod notification_center;
 pub mod oauth;
+pub mod password;
 pub mod payments;
 pub mod push;
 pub mod queue;

@@ -7,7 +7,6 @@ license.workspace = true
 
 [dependencies]
 axum.workspace = true
-bcrypt.workspace = true
 base64.workspace = true
 getrandom.workspace = true
 sha2.workspace = true
@@ -15,6 +14,7 @@ subtle.workspace = true
 chrono.workspace = true
 jsonwebtoken.workspace = true
 molecule-api = { path = "../molecule-api", version = "=0.1.0" }
+molecule-api-password-bcrypt = { path = "../password-bcrypt", version = "=0.1.0" }
 serde.workspace = true
 serde_json.workspace = true
 tokio.workspace = true

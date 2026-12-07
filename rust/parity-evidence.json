@@ -2182,12 +2182,32 @@
         "case": "postgres_auth_contract",
         "mode": "local-live",
         "path": "rust/crates/auth/tests/auth_contract.rs"
+      },
+      {
+        "case": "verifies_legacy_bcryptjs_hashes_and_bonds_through_the_password_contract",
+        "mode": "contract",
+        "path": "rust/crates/password-bcrypt/tests/password_contract.rs"
+      },
+      {
+        "case": "password_limits_accept_exactly_72_utf8_bytes_and_refuse_truncation",
+        "mode": "contract",
+        "path": "rust/crates/password-bcrypt/tests/password_contract.rs"
+      },
+      {
+        "case": "clamps_environment_cost_before_work_and_defaults_on_invalid_config",
+        "mode": "contract",
+        "path": "rust/crates/password-bcrypt/src/lib.rs"
+      },
+      {
+        "case": "saturated_workers_reject_excess_work_without_starting_hashing",
+        "mode": "contract",
+        "path": "rust/crates/password-bcrypt/src/lib.rs"
       }
     ],
     "implementation": [
-      "rust/crates/auth/src/credentials.rs"
+      "rust/crates/password-bcrypt/src/lib.rs"
     ],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-payments": {
     "checks": [
@@ -3470,5 +3490,24 @@
       "rust/crates/oauth-gitlab/src/lib.rs"
     ],
     "status": "partial"
+  },
+  "@molecule/api-password": {
+    "checks": [
+      {
+        "case": "verifies_legacy_bcryptjs_hashes_and_bonds_through_the_password_contract",
+        "mode": "contract",
+        "path": "rust/crates/password-bcrypt/tests/password_contract.rs"
+      },
+      {
+        "case": "password_limits_accept_exactly_72_utf8_bytes_and_refuse_truncation",
+        "mode": "contract",
+        "path": "rust/crates/password-bcrypt/tests/password_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/molecule-api/src/password.rs",
+      "rust/crates/auth/src/credentials.rs"
+    ],
+    "status": "verified"
   }
 }

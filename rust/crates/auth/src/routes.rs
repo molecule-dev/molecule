@@ -13,6 +13,8 @@ use axum::{Json, Router};
 use chrono::{DateTime, Utc};
 use molecule_api::database::{Database, DatabaseError, ErrorKind};
 use molecule_api::middleware::body::JsonBody;
+use molecule_api::password::PasswordProvider;
+use molecule_api_password_bcrypt::Bcrypt;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use totp_rs::{Algorithm, Secret, TOTP};
@@ -95,11 +97,27 @@ pub enum AuthenticationError {
 }
 
 impl Auth {
-    /// Initialize database tables and bind the app's session signing policy.
+    /// Initialize account storage with the default bcrypt provider and session policy.
     pub async fn new(
         database: Arc<dyn Database>,
         signing_key: &[u8],
         config: AuthConfig,
+    ) -> Result<Self, StartupError> {
+        Self::with_password_provider(
+            database,
+            signing_key,
+            config,
+            Arc::new(Bcrypt::from_environment()),
+        )
+        .await
+    }
+
+    /// Initialize account storage with an explicitly chosen password provider.
+    pub async fn with_password_provider(
+        database: Arc<dyn Database>,
+        signing_key: &[u8],
+        config: AuthConfig,
+        password_provider: Arc<dyn PasswordProvider>,
     ) -> Result<Self, StartupError> {
         if signing_key.len() < 32 {
             return Err(StartupError::InvalidSigningKey);
@@ -107,7 +125,7 @@ impl Auth {
         if config.application_name.contains(':') {
             return Err(StartupError::InvalidApplicationName);
         }
-        let passwords = Passwords::new(12)
+        let passwords = Passwords::new(password_provider)
             .await
             .map_err(|_| StartupError::PasswordProvider)?;
         let store = Store::open(Arc::clone(&database))

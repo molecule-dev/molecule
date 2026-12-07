@@ -2742,11 +2742,11 @@ version = "0.1.0"
 dependencies = [
  "axum",
  "base64 0.22.1",
- "bcrypt",
  "chrono",
  "getrandom 0.4.4",
  "jsonwebtoken",
  "molecule-api",
+ "molecule-api-password-bcrypt",
  "molecule-api-sqlx",
  "serde",
  "serde_json",
@@ -3060,6 +3060,16 @@ dependencies = [
  "serde_json",
  "tokio",
  "url",
+]
+
+[[package]]
+name = "molecule-api-password-bcrypt"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "bcrypt",
+ "molecule-api",
+ "tokio",
 ]
 
 [[package]]
