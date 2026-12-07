@@ -465,6 +465,7 @@ jobs:
       - run: node rust/scripts/sync-ai-models.mjs --check
       - run: node rust/scripts/sync-email-templates.mjs --check
       - run: node rust/scripts/sync-utility-contracts.mjs --check
+      - run: node rust/scripts/sync-ci-workflows.mjs --check
       - name: Install Rust toolchain components
         run: rustup toolchain install stable --profile minimal --component rustfmt,clippy
       - name: Format, lint and run Rust contracts

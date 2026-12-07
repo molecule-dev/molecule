@@ -5616,5 +5616,71 @@
       "rust/crates/tag/schema/sqlite.sql"
     ],
     "status": "partial"
+  },
+  "@molecule/api-ci-github-actions": {
+    "checks": [
+      {
+        "case": "typed_workflow_presets_round_trip_through_yaml",
+        "mode": "contract",
+        "path": "rust/crates/ci-github-actions/tests/workflow_contract.rs"
+      },
+      {
+        "case": "workflow_inputs_preserve_version_strings_command_lines_and_nested_actions",
+        "mode": "contract",
+        "path": "rust/crates/ci-github-actions/tests/workflow_contract.rs"
+      },
+      {
+        "case": "empty_workflows_and_steps_fail_before_a_file_is_generated",
+        "mode": "contract",
+        "path": "rust/crates/ci-github-actions/tests/workflow_contract.rs"
+      },
+      {
+        "case": "project_flags_and_stage_parameters_keep_commands_and_paths_bounded",
+        "mode": "contract",
+        "path": "rust/crates/ci-github-actions/tests/workflow_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/ci-github-actions/src/lib.rs",
+      "rust/crates/ci-github-actions/src/types.rs",
+      "rust/scripts/sync-ci-workflows.mjs"
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-document-text": {
+    "checks": [
+      {
+        "case": "document_text_bond_posts_pdf_base64_and_carries_page_options_and_metadata",
+        "mode": "contract",
+        "path": "rust/crates/document-text/tests/document_contract.rs"
+      },
+      {
+        "case": "document_text_keeps_error_keys_and_omits_upstream_payloads_from_errors",
+        "mode": "contract",
+        "path": "rust/crates/document-text/tests/document_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/molecule-api/src/document_text.rs"
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-document-text-molecule": {
+    "checks": [
+      {
+        "case": "document_text_bond_posts_pdf_base64_and_carries_page_options_and_metadata",
+        "mode": "stub-server",
+        "path": "rust/crates/document-text/tests/document_contract.rs"
+      },
+      {
+        "case": "document_text_keeps_error_keys_and_omits_upstream_payloads_from_errors",
+        "mode": "stub-server",
+        "path": "rust/crates/document-text/tests/document_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/document-text/src/lib.rs"
+    ],
+    "status": "partial"
   }
 }
