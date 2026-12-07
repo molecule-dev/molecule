@@ -42,6 +42,13 @@ env:
   ONNXRUNTIME_NODE_INSTALL: skip
 
 jobs:
+  rust-parity:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check Rust package inventory and evidence
+        run: python3 rust/scripts/parity.py --check
+
   build:
     runs-on: ubuntu-latest
     outputs:
