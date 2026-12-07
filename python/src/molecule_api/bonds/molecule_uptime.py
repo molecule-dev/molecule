@@ -1,16 +1,12 @@
 """Molecule hosted uptime probes and scheduled monitors."""
 
-import os
 from collections.abc import Mapping
 from typing import NotRequired, TypedDict, cast
 
-from molecule_api.bonds.json_http import JsonHttpClient, VendorError
 from molecule_api.bonds.molecule_service import (
-    DEFAULT_SERVICES_URL,
     MOLECULE_API_KEY_DEFINITION,
-    SERVICE_ERROR_KEYS,
+    HostedMoleculeClient,
     MoleculeServiceError,
-    validate_services_url,
 )
 from molecule_api.push_notifications import PushSubscription
 from molecule_api.uptime import (
@@ -113,56 +109,17 @@ class MoleculeUptime:
         services_url: str | None = None,
         timeout_ms: float = 45_000,
     ) -> None:
-        self._api_key = (
-            api_key if api_key is not None else os.getenv("MOLECULE_API_KEY")
+        self._service = HostedMoleculeClient(
+            "uptime",
+            api_key=api_key,
+            services_url=services_url,
+            timeout_ms=timeout_ms,
+            hints=_HINTS,
+            error_keys=(_UPSTREAM_FAILED,),
         )
-        endpoint = (
-            services_url
-            if services_url is not None
-            else os.getenv("MOLECULE_SERVICES_URL", DEFAULT_SERVICES_URL)
-        )
-        self._http = JsonHttpClient(
-            validate_services_url(endpoint),
-            timeout=timeout_ms / 1000,
-            known_error_codes=SERVICE_ERROR_KEYS | {_UPSTREAM_FAILED},
-            error_code_fields=("errorKey", "code"),
-        )
-
-    async def _request(
-        self, path: str, body: Mapping[str, object]
-    ) -> Mapping[str, object]:
-        if not self._api_key:
-            raise MoleculeServiceError(
-                "Set MOLECULE_API_KEY to use hosted uptime.",
-                401,
-                "hostedServices.error.tokenInvalid",
-            )
-        try:
-            _, response = await self._http.post(
-                f"uptime/{path}", body, {"Authorization": f"Bearer {self._api_key}"}
-            )
-        except VendorError as error:
-            status = error.status or 502
-            raise MoleculeServiceError(
-                _HINTS.get(
-                    status, f"The hosted uptime service returned HTTP {status}."
-                ),
-                status,
-                error.vendor_code,
-                retry_after_seconds=error.retry_after_seconds,
-            ) from None
-        except (TypeError, ValueError, RecursionError):
-            raise MoleculeServiceError(
-                "The hosted uptime request could not be sent.", 502, _UPSTREAM_FAILED
-            ) from None
-        if not isinstance(response, Mapping):
-            raise MoleculeServiceError(
-                "The hosted uptime response must be an object.", 502, _UPSTREAM_FAILED
-            )
-        return response
 
     async def probe(self, spec: UptimeProbeSpec) -> UptimeProbeResult:
-        result = await self._request("probe", _probe_spec(spec))
+        result = await self._service.post("probe", _probe_spec(spec))
         if result.get("status") not in (
             "operational",
             "degraded",
@@ -182,7 +139,7 @@ class MoleculeUptime:
         for key in ("id", "alertPush", "paused"):
             if key in spec:
                 payload[key] = spec[key]
-        result = (await self._request("schedule", payload)).get("monitor")
+        result = (await self._service.post("schedule", payload)).get("monitor")
         if not isinstance(result, Mapping) or not result.get("id"):
             raise MoleculeServiceError(
                 "The hosted service returned no monitor.", 502, _UPSTREAM_FAILED
@@ -190,7 +147,7 @@ class MoleculeUptime:
         return cast(UptimeMonitorView, result)
 
     async def list_monitors(self) -> list[UptimeMonitorView]:
-        result = (await self._request("monitors", {})).get("monitors")
+        result = (await self._service.post("monitors", {})).get("monitors")
         if result is None:
             return []
         if not isinstance(result, list):
@@ -209,10 +166,14 @@ class MoleculeUptime:
         limit = _bounded_integer(limit, 1, 500, "limit")
         return cast(
             MonitorHistory,
-            await self._request("history", {"monitorId": monitor_id, "limit": limit}),
+            await self._service.post(
+                "history", {"monitorId": monitor_id, "limit": limit}
+            ),
         )
 
     async def remove_monitor(self, monitor_id: str) -> RemovedMonitor:
         if not isinstance(monitor_id, str) or not monitor_id:
             raise MoleculeServiceError('"id" is required.', 400, _INVALID_INPUT)
-        return cast(RemovedMonitor, await self._request("remove", {"id": monitor_id}))
+        return cast(
+            RemovedMonitor, await self._service.post("remove", {"id": monitor_id})
+        )

@@ -1,8 +1,11 @@
 """Shared URL and error handling for Molecule hosted service bonds."""
 
+import os
+from collections.abc import Iterable, Mapping
 from ipaddress import ip_address, ip_network
 from urllib.parse import urlsplit
 
+from molecule_api.bonds.json_http import JsonHttpClient, VendorError
 from molecule_api.secrets import SecretDefinition
 
 DEFAULT_SERVICES_URL = "https://api.molecule.dev/api/v1/services"
@@ -70,3 +73,74 @@ def validate_services_url(url: str) -> str:
     ):
         return url
     raise ValueError("MOLECULE_SERVICES_URL requires HTTPS or a private HTTP endpoint.")
+
+
+class HostedMoleculeClient:
+    """Send authenticated JSON to a configured Molecule service."""
+
+    def __init__(
+        self,
+        service: str,
+        *,
+        api_key: str | None,
+        services_url: str | None,
+        timeout_ms: float,
+        hints: Mapping[int, str],
+        error_keys: Iterable[str] = (),
+    ) -> None:
+        self._service = service
+        self._api_key = (
+            api_key if api_key is not None else os.getenv("MOLECULE_API_KEY")
+        )
+        endpoint = (
+            services_url
+            if services_url is not None
+            else os.getenv("MOLECULE_SERVICES_URL", DEFAULT_SERVICES_URL)
+        )
+        self._hints = hints
+        self._http = JsonHttpClient(
+            validate_services_url(endpoint),
+            timeout=timeout_ms / 1000,
+            known_error_codes=SERVICE_ERROR_KEYS.union(error_keys),
+            error_code_fields=("errorKey", "code"),
+        )
+
+    async def post(
+        self, operation: str, payload: Mapping[str, object]
+    ) -> Mapping[str, object]:
+        if not self._api_key:
+            raise MoleculeServiceError(
+                f"Set MOLECULE_API_KEY to use hosted {self._service}.",
+                401,
+                "hostedServices.error.tokenInvalid",
+            )
+        try:
+            _, response = await self._http.post(
+                f"{self._service}/{operation}",
+                payload,
+                {"Authorization": f"Bearer {self._api_key}"},
+            )
+        except VendorError as error:
+            status = error.status or 502
+            message = self._hints.get(
+                status, f"The hosted {self._service} service returned HTTP {status}."
+            )
+            raise MoleculeServiceError(
+                message,
+                status,
+                error.vendor_code,
+                retry_after_seconds=error.retry_after_seconds,
+            ) from None
+        except (TypeError, ValueError, RecursionError):
+            raise MoleculeServiceError(
+                f"The hosted {self._service} request could not be sent.",
+                502,
+                "hostedServices.error.upstreamFailed",
+            ) from None
+        if not isinstance(response, Mapping):
+            raise MoleculeServiceError(
+                f"The hosted {self._service} response must be an object.",
+                502,
+                "hostedServices.error.upstreamFailed",
+            )
+        return response
