@@ -1663,12 +1663,19 @@
   "@molecule/api-resource-device-auth-token": {
     "status": "partial",
     "implementation": [
-      "python/src/molecule_api/resources/device_tokens.py"
+      "python/src/molecule_api/resources/device_tokens.py",
+      "python/src/molecule_api/resources/_secret_tokens.py",
+      "python/src/molecule_api/schemas/device_auth_tokens.sql"
     ],
     "checks": [
       {
         "path": "python/tests/test_device_tokens.py",
-        "case": "hashed token issuance and scope, use tracking, expiry, revocation and atomic rotation",
+        "case": "SQLite and live PostgreSQL token issuance, scoped listing, digest verification, use tracking without erasing the last IP, expiry, revocation and atomic active-token rotation",
+        "mode": "local-live"
+      },
+      {
+        "path": "python/tests/test_device_tokens.py",
+        "case": "Published device-token storage schema, strict required metadata, hidden digests and rejection of plaintext fields",
         "mode": "contract"
       }
     ]

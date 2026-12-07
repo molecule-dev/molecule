@@ -7,29 +7,44 @@ from secrets import token_urlsafe
 from uuid import uuid4
 
 from molecule_api.database import DataStore, Row
+from molecule_api.resource import Resource
 from molecule_api.resources._secret_tokens import (
     MASKED_TAIL_LENGTH,
     PLAINTEXT_BYTES,
+    TokenProps,
     constant_time_equal,
     hash_plaintext_token,
     mask_token,
     normalize_token_record,
+    verify_token_record,
 )
 
 __all__ = [
     "DEFAULT_PREFIX",
     "MASKED_TAIL_LENGTH",
     "PLAINTEXT_BYTES",
+    "DeviceTokenProps",
     "DeviceTokens",
     "IssuedDeviceToken",
     "constant_time_equal",
     "generate_plaintext_token",
     "hash_plaintext_token",
     "mask_plaintext_token",
+    "resource",
 ]
 
 DEFAULT_PREFIX = "dvt_"
 _TABLE = "device_auth_tokens"
+
+
+class DeviceTokenProps(TokenProps):
+    """Validate the device credential fields published by the resource."""
+
+    device_id: str
+    last_used_ip: str | None = None
+
+
+resource = Resource("DeviceAuthToken", _TABLE, DeviceTokenProps)
 
 
 @dataclass(frozen=True, repr=False)
@@ -83,19 +98,9 @@ class DeviceTokens:
         """Return a matching live credential or no token."""
         hashed = hash_plaintext_token(plaintext if isinstance(plaintext, str) else "")
         row = await self.store.find_one(_TABLE, hashed_token=hashed)
-        if (
-            row is None
-            or not constant_time_equal(row["hashed_token"], hashed)
-            or row["version"] != 1
-        ):
+        if row is None or row.get("version") != 1:
             return None
-        record = normalize_token_record(row)
-        if record["revoked_at"] is not None or (
-            record["expires_at"] is not None
-            and record["expires_at"] <= datetime.now(UTC)
-        ):
-            return None
-        return record
+        return verify_token_record(row, hashed)
 
     async def revoke(self, token_id: str) -> None:
         """Revoke a token without returning any new credential."""
@@ -106,7 +111,7 @@ class DeviceTokens:
     async def record_use(self, token_id: str, ip: str | None = None) -> None:
         """Record last successful use and an optional IP address."""
         fields = {"last_used_at": datetime.now(UTC)}
-        if ip:
+        if isinstance(ip, str) and ip:
             fields["last_used_ip"] = ip
         await self.store.update(_TABLE, fields, id=token_id)
 
@@ -117,7 +122,7 @@ class DeviceTokens:
             device_id=device_id,
             order_by="created_at",
             descending=True,
-            limit=1000,
+            limit=None,
         )
         return [normalize_token_record(row) for row in rows]
 

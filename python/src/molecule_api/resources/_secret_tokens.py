@@ -6,10 +6,34 @@ import re
 from datetime import UTC, datetime
 from hashlib import sha256
 
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
 from molecule_api.database import Row
 
 PLAINTEXT_BYTES = 32
 MASKED_TAIL_LENGTH = 4
+
+
+class TokenProps(BaseModel):
+    """The common storage schema for hashed user and device credentials."""
+
+    model_config = ConfigDict(extra="forbid", strict=True, hide_input_in_errors=True)
+    id: str | None = None
+    hashed_token: str = Field(repr=False)
+    masked: str
+    scopes: list[str]
+    last_used_at: str | None = None
+    expires_at: str | None = None
+    created_at: str | None = None
+    revoked_at: str | None = None
+    version: int
+
+    @field_validator("id", "created_at")
+    @classmethod
+    def validate_optional_string(cls, value: str | None) -> str:
+        if value is None:
+            raise ValueError("An explicitly supplied field must contain a string")
+        return value
 
 
 def _node_utf8(value: str) -> bytes:
@@ -74,4 +98,24 @@ def normalize_token_record(row: Row) -> Row:
         if value is None and key == "created_at":
             value = datetime.fromtimestamp(0, UTC)
         record[key] = value
+    return record
+
+
+def verify_token_record(row: Row | None, digest: str) -> Row | None:
+    """Recheck the digest and reject revoked, expired or malformed rows."""
+    if row is None:
+        return None
+    stored = row.get("hashed_token")
+    if not isinstance(stored, str) or not constant_time_equal(stored, digest):
+        return None
+    try:
+        record = normalize_token_record(row)
+    except (TypeError, ValueError):
+        # Invalid persisted timestamps cannot grant access.
+        return None
+    expires = record["expires_at"]
+    if record["revoked_at"] is not None or (
+        expires is not None and expires <= datetime.now(UTC)
+    ):
+        return None
     return record
