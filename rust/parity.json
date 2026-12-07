@@ -4915,7 +4915,17 @@
       "source": "packages/api/utilities/recurring-schedule",
       "version": "1.0.3",
       "dependencies": [],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "recurrence_matches_typescript_in_utc_and_rejects_duplicate_selectors",
+          "mode": "contract",
+          "path": "rust/crates/utilities/tests/utilities_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/utilities/src/recurrence.rs"
+      ]
     },
     "@molecule/api-reporting": {
       "group": "core",
@@ -6092,7 +6102,17 @@
       "source": "packages/api/utilities/stack-fingerprint",
       "version": "1.0.4",
       "dependencies": [],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "stack_parser_fingerprints_and_groups_match_typescript",
+          "mode": "contract",
+          "path": "rust/crates/utilities/tests/utilities_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/utilities/src/stack.rs"
+      ]
     },
     "@molecule/api-staging": {
       "group": "core",

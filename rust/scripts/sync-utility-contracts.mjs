@@ -25,12 +25,20 @@ const [
   { rankScore },
   { initialSm2State, reviewSm2 },
   { gradeAnswer },
+  { expandOccurrences, nextOccurrence },
+  { fingerprintError },
+  { groupErrors },
+  { parseStackFrames },
 ] = await Promise.all(
   [
     'slug/src/slugify.ts',
     'rank-score/src/dispatch.ts',
     'spaced-repetition/src/sm2.ts',
     'quiz-grading/src/engine.ts',
+    'recurring-schedule/src/engine.ts',
+    'stack-fingerprint/src/fingerprintError.ts',
+    'stack-fingerprint/src/groupErrors.ts',
+    'stack-fingerprint/src/parseStackFrames.ts',
   ].map((path) => import(new URL(path, upstream))),
 )
 hooks.deregister()
@@ -189,7 +197,126 @@ const quiz = [
   expected: gradeAnswer(question, answer, options),
 }))
 
-const generated = JSON.stringify({ slug, rank, review, quiz }, null, 2) + '\n'
+const recurrence = [
+  [
+    { frequency: 'DAILY', startDate: '2000-01-01T10:30:00Z' },
+    { start: '2026-03-07T00:00:00Z', end: '2026-03-12T00:00:00Z' },
+    { maxOccurrences: 3 },
+  ],
+  [
+    {
+      frequency: 'DAILY',
+      startDate: '2026-03-07T10:30:00+02:00',
+      interval: 2,
+      until: '2026-03-11T08:30:00Z',
+    },
+    { start: '2026-03-07T00:00:00Z', end: '2026-03-12T00:00:00Z' },
+    {},
+  ],
+  [
+    {
+      frequency: 'WEEKLY',
+      startDate: '2026-01-07T09:00:00Z',
+      interval: 2,
+      byDay: ['FR', 'MO', 'WE'],
+      count: 6,
+    },
+    { start: '2026-01-08T00:00:00Z', end: '2026-02-01T00:00:00Z' },
+    {},
+  ],
+  [
+    { frequency: 'WEEKLY', startDate: '2026-01-04T20:30:00Z', count: 4 },
+    { start: '2026-01-04T20:30:00Z', end: '2026-01-25T20:30:00Z' },
+    {},
+  ],
+  [
+    { frequency: 'MONTHLY', startDate: '2026-01-31T11:45:00Z', count: 5 },
+    { start: '2026-01-01T00:00:00Z', end: '2026-08-01T00:00:00Z' },
+    {},
+  ],
+  [
+    {
+      frequency: 'MONTHLY',
+      startDate: '2026-01-01T11:45:00Z',
+      byMonthDay: [-1, 1],
+      byDay: ['MO', 'FR'],
+    },
+    { start: '2026-03-01T00:00:00Z', end: '2026-09-01T00:00:00Z' },
+    {},
+  ],
+  [
+    { frequency: 'YEARLY', startDate: '2024-02-29T11:45:00Z', count: 4 },
+    { start: '2024-01-01T00:00:00Z', end: '2037-01-01T00:00:00Z' },
+    {},
+  ],
+  [
+    {
+      frequency: 'YEARLY',
+      startDate: '2026-01-01T11:45:00Z',
+      byMonth: [4, 2],
+      byMonthDay: [1, -1],
+      count: 5,
+    },
+    { start: '2026-01-01T00:00:00Z', end: '2028-01-01T00:00:00Z' },
+    {},
+  ],
+].map(([rule, window, options]) => ({
+  rule,
+  window,
+  options,
+  expanded: expandOccurrences(rule, window, options),
+  next: nextOccurrence(rule, window.start, options),
+}))
+
+const errors = [
+  {
+    type: 'TypeError',
+    message: 'User 17 not found',
+    stack:
+      'TypeError: fixture\n    at Object.load [as find] (file:///tmp/first/app/src/cache.abc123def.js:17:4)\n    at node:internal/module:4:2',
+  },
+  {
+    type: 'TypeError',
+    message: 'User 42 not found',
+    stack:
+      'TypeError: fixture\n    at Module.load (C:\\work\\src\\cache-aaaa1234.js:72:1)\n    at node:internal/module:4:2',
+  },
+  { type: 'RangeError', message: 'fixture only' },
+  {
+    type: 'SyntaxError',
+    stack:
+      'at eval (eval at outer (file.js:1:1), <anonymous>:1:1)\n  at <anonymous>',
+  },
+  {
+    type: 'TypeError',
+    stack:
+      'load@https://example.test/assets/app.js?t=8:5:8\n@file:///src/app.ts:2:1\nunknown fixture frame',
+  },
+  {
+    stack:
+      'Error\n    at fn (/app/node_modules/@scope/package@3.2.1/lib/x.js:1:2)',
+  },
+]
+const stack = errors.flatMap((input) =>
+  [
+    {},
+    { includeType: false, includeMessage: true, topFrames: 1 },
+    { topFrames: 0 },
+  ].map((options) => ({
+    input,
+    options,
+    frames: parseStackFrames(input.stack),
+    expected: fingerprintError(input, options),
+  })),
+)
+const groups = groupErrors(errors)
+
+const generated =
+  JSON.stringify(
+    { slug, rank, review, quiz, recurrence, stack, groups },
+    null,
+    2,
+  ) + '\n'
 if (process.argv.includes('--check')) {
   if ((await readFile(output, 'utf8')) !== generated) {
     throw new Error(

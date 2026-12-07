@@ -5,7 +5,7 @@ use chrono::{DateTime, Utc};
 use molecule_api::data_store::{DataStore, Identifier};
 use molecule_api::database::Parameter;
 use molecule_api_sqlx::{FailureReporter, Postgres, Sqlite};
-use molecule_api_utilities::{quiz, rank, slug, spaced_repetition};
+use molecule_api_utilities::{quiz, rank, recurrence, slug, spaced_repetition, stack};
 use serde::Deserialize;
 use serde_json::Value;
 use url::Url;
@@ -17,6 +17,9 @@ struct Fixtures {
     rank: Vec<Rank>,
     review: Vec<Review>,
     quiz: Vec<Quiz>,
+    recurrence: Vec<Recurrence>,
+    stack: Vec<Stack>,
+    groups: Value,
 }
 
 #[derive(Deserialize)]
@@ -57,9 +60,85 @@ struct Quiz {
     expected: quiz::Grade,
 }
 
+#[derive(Deserialize)]
+struct Recurrence {
+    rule: recurrence::Rule,
+    window: recurrence::Window,
+    options: recurrence::OccurrenceOptions,
+    expanded: Vec<DateTime<Utc>>,
+    next: Option<DateTime<Utc>>,
+}
+
+#[derive(Deserialize)]
+struct Stack {
+    input: stack::Input,
+    options: StackOptions,
+    frames: Vec<stack::Frame>,
+    expected: String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct StackOptions {
+    top_frames: Option<usize>,
+    include_type: Option<bool>,
+    include_message: Option<bool>,
+}
+
 fn fixtures() -> Fixtures {
     serde_json::from_str(include_str!("../data/contract.json"))
         .expect("valid synced TypeScript cases")
+}
+
+#[test]
+fn recurrence_matches_typescript_in_utc_and_rejects_duplicate_selectors() {
+    for case in fixtures().recurrence {
+        let dates =
+            recurrence::expand_occurrences(&case.rule, &case.window, &case.options).unwrap();
+        assert_eq!(dates, case.expanded, "{:?}", case.rule);
+        let next = recurrence::next_occurrence(&case.rule, Some(case.window.start), &case.options)
+            .unwrap();
+        assert_eq!(next, case.next, "{:?}", case.rule);
+    }
+    let rule: recurrence::Rule = serde_json::from_value(serde_json::json!({
+        "frequency": "WEEKLY", "startDate": "2026-01-05T12:00:00Z", "byDay": ["MO", "MO"],
+    }))
+    .unwrap();
+    assert_eq!(
+        recurrence::validate(&rule),
+        Err(recurrence::RuleError::InvalidWeekdays)
+    );
+}
+
+#[test]
+fn stack_parser_fingerprints_and_groups_match_typescript() {
+    let fixture = fixtures();
+    let defaults = stack::Options::default();
+    let mut inputs = Vec::new();
+    for (index, case) in fixture.stack.into_iter().enumerate() {
+        let options = stack::Options {
+            top_frames: case.options.top_frames.unwrap_or(defaults.top_frames),
+            include_type: case.options.include_type.unwrap_or(defaults.include_type),
+            include_message: case
+                .options
+                .include_message
+                .unwrap_or(defaults.include_message),
+            ..defaults
+        };
+        assert_eq!(
+            stack::parse_frames(case.input.stack.as_deref()),
+            case.frames
+        );
+        assert_eq!(
+            stack::fingerprint_error(&case.input, &options),
+            case.expected
+        );
+        if index % 3 == 0 {
+            inputs.push(case.input);
+        }
+    }
+    let groups = stack::group_errors(&inputs, &defaults);
+    assert_eq!(serde_json::to_value(groups).unwrap(), fixture.groups);
 }
 
 #[test]

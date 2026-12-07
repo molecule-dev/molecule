@@ -1245,6 +1245,19 @@
     ],
     "status": "verified"
   },
+  "@molecule/api-recurring-schedule": {
+    "checks": [
+      {
+        "case": "recurrence_matches_typescript_in_utc_and_rejects_duplicate_selectors",
+        "mode": "contract",
+        "path": "rust/crates/utilities/tests/utilities_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/utilities/src/recurrence.rs"
+    ],
+    "status": "verified"
+  },
   "@molecule/api-resource-address": {
     "checks": [
       {
@@ -1477,6 +1490,19 @@
     ],
     "implementation": [
       "rust/crates/utilities/src/spaced_repetition.rs"
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-stack-fingerprint": {
+    "checks": [
+      {
+        "case": "stack_parser_fingerprints_and_groups_match_typescript",
+        "mode": "contract",
+        "path": "rust/crates/utilities/tests/utilities_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/utilities/src/stack.rs"
     ],
     "status": "verified"
   },

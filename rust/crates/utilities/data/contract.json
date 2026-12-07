@@ -1505,5 +1505,698 @@
         "explanation": "incorrect"
       }
     }
+  ],
+  "recurrence": [
+    {
+      "rule": {
+        "frequency": "DAILY",
+        "startDate": "2000-01-01T10:30:00Z"
+      },
+      "window": {
+        "start": "2026-03-07T00:00:00Z",
+        "end": "2026-03-12T00:00:00Z"
+      },
+      "options": {
+        "maxOccurrences": 3
+      },
+      "expanded": [
+        "2026-03-07T10:30:00.000Z",
+        "2026-03-08T10:30:00.000Z",
+        "2026-03-09T10:30:00.000Z"
+      ],
+      "next": "2026-03-07T10:30:00.000Z"
+    },
+    {
+      "rule": {
+        "frequency": "DAILY",
+        "startDate": "2026-03-07T10:30:00+02:00",
+        "interval": 2,
+        "until": "2026-03-11T08:30:00Z"
+      },
+      "window": {
+        "start": "2026-03-07T00:00:00Z",
+        "end": "2026-03-12T00:00:00Z"
+      },
+      "options": {},
+      "expanded": [
+        "2026-03-07T08:30:00.000Z",
+        "2026-03-09T08:30:00.000Z",
+        "2026-03-11T08:30:00.000Z"
+      ],
+      "next": "2026-03-07T08:30:00.000Z"
+    },
+    {
+      "rule": {
+        "frequency": "WEEKLY",
+        "startDate": "2026-01-07T09:00:00Z",
+        "interval": 2,
+        "byDay": [
+          "FR",
+          "MO",
+          "WE"
+        ],
+        "count": 6
+      },
+      "window": {
+        "start": "2026-01-08T00:00:00Z",
+        "end": "2026-02-01T00:00:00Z"
+      },
+      "options": {},
+      "expanded": [
+        "2026-01-09T09:00:00.000Z",
+        "2026-01-19T09:00:00.000Z",
+        "2026-01-21T09:00:00.000Z",
+        "2026-01-23T09:00:00.000Z"
+      ],
+      "next": "2026-01-09T09:00:00.000Z"
+    },
+    {
+      "rule": {
+        "frequency": "WEEKLY",
+        "startDate": "2026-01-04T20:30:00Z",
+        "count": 4
+      },
+      "window": {
+        "start": "2026-01-04T20:30:00Z",
+        "end": "2026-01-25T20:30:00Z"
+      },
+      "options": {},
+      "expanded": [
+        "2026-01-04T20:30:00.000Z",
+        "2026-01-11T20:30:00.000Z",
+        "2026-01-18T20:30:00.000Z"
+      ],
+      "next": "2026-01-04T20:30:00.000Z"
+    },
+    {
+      "rule": {
+        "frequency": "MONTHLY",
+        "startDate": "2026-01-31T11:45:00Z",
+        "count": 5
+      },
+      "window": {
+        "start": "2026-01-01T00:00:00Z",
+        "end": "2026-08-01T00:00:00Z"
+      },
+      "options": {},
+      "expanded": [
+        "2026-01-31T11:45:00.000Z",
+        "2026-03-31T11:45:00.000Z",
+        "2026-05-31T11:45:00.000Z",
+        "2026-07-31T11:45:00.000Z"
+      ],
+      "next": "2026-01-31T11:45:00.000Z"
+    },
+    {
+      "rule": {
+        "frequency": "MONTHLY",
+        "startDate": "2026-01-01T11:45:00Z",
+        "byMonthDay": [
+          -1,
+          1
+        ],
+        "byDay": [
+          "MO",
+          "FR"
+        ]
+      },
+      "window": {
+        "start": "2026-03-01T00:00:00Z",
+        "end": "2026-09-01T00:00:00Z"
+      },
+      "options": {},
+      "expanded": [
+        "2026-05-01T11:45:00.000Z",
+        "2026-06-01T11:45:00.000Z",
+        "2026-07-31T11:45:00.000Z",
+        "2026-08-31T11:45:00.000Z"
+      ],
+      "next": "2026-05-01T11:45:00.000Z"
+    },
+    {
+      "rule": {
+        "frequency": "YEARLY",
+        "startDate": "2024-02-29T11:45:00Z",
+        "count": 4
+      },
+      "window": {
+        "start": "2024-01-01T00:00:00Z",
+        "end": "2037-01-01T00:00:00Z"
+      },
+      "options": {},
+      "expanded": [
+        "2024-02-29T11:45:00.000Z",
+        "2028-02-29T11:45:00.000Z",
+        "2032-02-29T11:45:00.000Z",
+        "2036-02-29T11:45:00.000Z"
+      ],
+      "next": "2024-02-29T11:45:00.000Z"
+    },
+    {
+      "rule": {
+        "frequency": "YEARLY",
+        "startDate": "2026-01-01T11:45:00Z",
+        "byMonth": [
+          4,
+          2
+        ],
+        "byMonthDay": [
+          1,
+          -1
+        ],
+        "count": 5
+      },
+      "window": {
+        "start": "2026-01-01T00:00:00Z",
+        "end": "2028-01-01T00:00:00Z"
+      },
+      "options": {},
+      "expanded": [
+        "2026-02-01T11:45:00.000Z",
+        "2026-02-28T11:45:00.000Z",
+        "2026-04-01T11:45:00.000Z",
+        "2026-04-30T11:45:00.000Z",
+        "2027-02-01T11:45:00.000Z"
+      ],
+      "next": "2026-02-01T11:45:00.000Z"
+    }
+  ],
+  "stack": [
+    {
+      "input": {
+        "type": "TypeError",
+        "message": "User 17 not found",
+        "stack": "TypeError: fixture\n    at Object.load [as find] (file:///tmp/first/app/src/cache.abc123def.js:17:4)\n    at node:internal/module:4:2"
+      },
+      "options": {},
+      "frames": [
+        {
+          "function": "Object.load",
+          "file": "file:///tmp/first/app/src/cache.abc123def.js",
+          "line": 17,
+          "column": 4,
+          "isEval": false,
+          "isNative": false,
+          "raw": "at Object.load [as find] (file:///tmp/first/app/src/cache.abc123def.js:17:4)"
+        },
+        {
+          "function": "<anonymous>",
+          "file": "node:internal/module",
+          "line": 4,
+          "column": 2,
+          "isEval": false,
+          "isNative": true,
+          "raw": "at node:internal/module:4:2"
+        }
+      ],
+      "expected": "c8c7991f0182b8be1e9ed70ae8dd25eeecba8181"
+    },
+    {
+      "input": {
+        "type": "TypeError",
+        "message": "User 17 not found",
+        "stack": "TypeError: fixture\n    at Object.load [as find] (file:///tmp/first/app/src/cache.abc123def.js:17:4)\n    at node:internal/module:4:2"
+      },
+      "options": {
+        "includeType": false,
+        "includeMessage": true,
+        "topFrames": 1
+      },
+      "frames": [
+        {
+          "function": "Object.load",
+          "file": "file:///tmp/first/app/src/cache.abc123def.js",
+          "line": 17,
+          "column": 4,
+          "isEval": false,
+          "isNative": false,
+          "raw": "at Object.load [as find] (file:///tmp/first/app/src/cache.abc123def.js:17:4)"
+        },
+        {
+          "function": "<anonymous>",
+          "file": "node:internal/module",
+          "line": 4,
+          "column": 2,
+          "isEval": false,
+          "isNative": true,
+          "raw": "at node:internal/module:4:2"
+        }
+      ],
+      "expected": "f63580e307f6b91394b22a5ab3806ce1c81f8cdc"
+    },
+    {
+      "input": {
+        "type": "TypeError",
+        "message": "User 17 not found",
+        "stack": "TypeError: fixture\n    at Object.load [as find] (file:///tmp/first/app/src/cache.abc123def.js:17:4)\n    at node:internal/module:4:2"
+      },
+      "options": {
+        "topFrames": 0
+      },
+      "frames": [
+        {
+          "function": "Object.load",
+          "file": "file:///tmp/first/app/src/cache.abc123def.js",
+          "line": 17,
+          "column": 4,
+          "isEval": false,
+          "isNative": false,
+          "raw": "at Object.load [as find] (file:///tmp/first/app/src/cache.abc123def.js:17:4)"
+        },
+        {
+          "function": "<anonymous>",
+          "file": "node:internal/module",
+          "line": 4,
+          "column": 2,
+          "isEval": false,
+          "isNative": true,
+          "raw": "at node:internal/module:4:2"
+        }
+      ],
+      "expected": "9a118d41ee191f72f7c84b55c477cf5ae5bb1373"
+    },
+    {
+      "input": {
+        "type": "TypeError",
+        "message": "User 42 not found",
+        "stack": "TypeError: fixture\n    at Module.load (C:\\work\\src\\cache-aaaa1234.js:72:1)\n    at node:internal/module:4:2"
+      },
+      "options": {},
+      "frames": [
+        {
+          "function": "Module.load",
+          "file": "C:\\work\\src\\cache-aaaa1234.js",
+          "line": 72,
+          "column": 1,
+          "isEval": false,
+          "isNative": false,
+          "raw": "at Module.load (C:\\work\\src\\cache-aaaa1234.js:72:1)"
+        },
+        {
+          "function": "<anonymous>",
+          "file": "node:internal/module",
+          "line": 4,
+          "column": 2,
+          "isEval": false,
+          "isNative": true,
+          "raw": "at node:internal/module:4:2"
+        }
+      ],
+      "expected": "c8c7991f0182b8be1e9ed70ae8dd25eeecba8181"
+    },
+    {
+      "input": {
+        "type": "TypeError",
+        "message": "User 42 not found",
+        "stack": "TypeError: fixture\n    at Module.load (C:\\work\\src\\cache-aaaa1234.js:72:1)\n    at node:internal/module:4:2"
+      },
+      "options": {
+        "includeType": false,
+        "includeMessage": true,
+        "topFrames": 1
+      },
+      "frames": [
+        {
+          "function": "Module.load",
+          "file": "C:\\work\\src\\cache-aaaa1234.js",
+          "line": 72,
+          "column": 1,
+          "isEval": false,
+          "isNative": false,
+          "raw": "at Module.load (C:\\work\\src\\cache-aaaa1234.js:72:1)"
+        },
+        {
+          "function": "<anonymous>",
+          "file": "node:internal/module",
+          "line": 4,
+          "column": 2,
+          "isEval": false,
+          "isNative": true,
+          "raw": "at node:internal/module:4:2"
+        }
+      ],
+      "expected": "2917b5fa83390eb36ef03cad30aa7d4725da2a8f"
+    },
+    {
+      "input": {
+        "type": "TypeError",
+        "message": "User 42 not found",
+        "stack": "TypeError: fixture\n    at Module.load (C:\\work\\src\\cache-aaaa1234.js:72:1)\n    at node:internal/module:4:2"
+      },
+      "options": {
+        "topFrames": 0
+      },
+      "frames": [
+        {
+          "function": "Module.load",
+          "file": "C:\\work\\src\\cache-aaaa1234.js",
+          "line": 72,
+          "column": 1,
+          "isEval": false,
+          "isNative": false,
+          "raw": "at Module.load (C:\\work\\src\\cache-aaaa1234.js:72:1)"
+        },
+        {
+          "function": "<anonymous>",
+          "file": "node:internal/module",
+          "line": 4,
+          "column": 2,
+          "isEval": false,
+          "isNative": true,
+          "raw": "at node:internal/module:4:2"
+        }
+      ],
+      "expected": "08600ee88f8450f9ba20c9940473ac658ba511de"
+    },
+    {
+      "input": {
+        "type": "RangeError",
+        "message": "fixture only"
+      },
+      "options": {},
+      "frames": [],
+      "expected": "ad4a69c16463d6753026eebd976da9e80919fa5d"
+    },
+    {
+      "input": {
+        "type": "RangeError",
+        "message": "fixture only"
+      },
+      "options": {
+        "includeType": false,
+        "includeMessage": true,
+        "topFrames": 1
+      },
+      "frames": [],
+      "expected": "9607002474d841745b603fd804f2b569174bed67"
+    },
+    {
+      "input": {
+        "type": "RangeError",
+        "message": "fixture only"
+      },
+      "options": {
+        "topFrames": 0
+      },
+      "frames": [],
+      "expected": "ad4a69c16463d6753026eebd976da9e80919fa5d"
+    },
+    {
+      "input": {
+        "type": "SyntaxError",
+        "stack": "at eval (eval at outer (file.js:1:1), <anonymous>:1:1)\n  at <anonymous>"
+      },
+      "options": {},
+      "frames": [
+        {
+          "function": "eval",
+          "file": "<anonymous>",
+          "line": 1,
+          "column": 1,
+          "isEval": true,
+          "isNative": false,
+          "raw": "at eval (eval at outer (file.js:1:1), <anonymous>:1:1)"
+        },
+        {
+          "function": "<anonymous>",
+          "file": "",
+          "isEval": false,
+          "isNative": false,
+          "raw": "at <anonymous>"
+        }
+      ],
+      "expected": "ac6d11962a43a0fc3ee77bc029663afb981cbd19"
+    },
+    {
+      "input": {
+        "type": "SyntaxError",
+        "stack": "at eval (eval at outer (file.js:1:1), <anonymous>:1:1)\n  at <anonymous>"
+      },
+      "options": {
+        "includeType": false,
+        "includeMessage": true,
+        "topFrames": 1
+      },
+      "frames": [
+        {
+          "function": "eval",
+          "file": "<anonymous>",
+          "line": 1,
+          "column": 1,
+          "isEval": true,
+          "isNative": false,
+          "raw": "at eval (eval at outer (file.js:1:1), <anonymous>:1:1)"
+        },
+        {
+          "function": "<anonymous>",
+          "file": "",
+          "isEval": false,
+          "isNative": false,
+          "raw": "at <anonymous>"
+        }
+      ],
+      "expected": "7d178c7e7a39f7adffde8e72b648905362e62b5c"
+    },
+    {
+      "input": {
+        "type": "SyntaxError",
+        "stack": "at eval (eval at outer (file.js:1:1), <anonymous>:1:1)\n  at <anonymous>"
+      },
+      "options": {
+        "topFrames": 0
+      },
+      "frames": [
+        {
+          "function": "eval",
+          "file": "<anonymous>",
+          "line": 1,
+          "column": 1,
+          "isEval": true,
+          "isNative": false,
+          "raw": "at eval (eval at outer (file.js:1:1), <anonymous>:1:1)"
+        },
+        {
+          "function": "<anonymous>",
+          "file": "",
+          "isEval": false,
+          "isNative": false,
+          "raw": "at <anonymous>"
+        }
+      ],
+      "expected": "7d1a32d47e8ff75e58d37a10358857e46128243d"
+    },
+    {
+      "input": {
+        "type": "TypeError",
+        "stack": "load@https://example.test/assets/app.js?t=8:5:8\n@file:///src/app.ts:2:1\nunknown fixture frame"
+      },
+      "options": {},
+      "frames": [
+        {
+          "function": "load",
+          "file": "https://example.test/assets/app.js?t=8",
+          "line": 5,
+          "column": 8,
+          "isEval": false,
+          "isNative": false,
+          "raw": "load@https://example.test/assets/app.js?t=8:5:8"
+        },
+        {
+          "function": "<anonymous>",
+          "file": "file:///src/app.ts",
+          "line": 2,
+          "column": 1,
+          "isEval": false,
+          "isNative": false,
+          "raw": "@file:///src/app.ts:2:1"
+        },
+        {
+          "function": "<unknown>",
+          "file": "unknown fixture frame",
+          "isEval": false,
+          "isNative": false,
+          "raw": "unknown fixture frame"
+        }
+      ],
+      "expected": "b9d67fba2e08b71b74f060a8e85143ccece4c407"
+    },
+    {
+      "input": {
+        "type": "TypeError",
+        "stack": "load@https://example.test/assets/app.js?t=8:5:8\n@file:///src/app.ts:2:1\nunknown fixture frame"
+      },
+      "options": {
+        "includeType": false,
+        "includeMessage": true,
+        "topFrames": 1
+      },
+      "frames": [
+        {
+          "function": "load",
+          "file": "https://example.test/assets/app.js?t=8",
+          "line": 5,
+          "column": 8,
+          "isEval": false,
+          "isNative": false,
+          "raw": "load@https://example.test/assets/app.js?t=8:5:8"
+        },
+        {
+          "function": "<anonymous>",
+          "file": "file:///src/app.ts",
+          "line": 2,
+          "column": 1,
+          "isEval": false,
+          "isNative": false,
+          "raw": "@file:///src/app.ts:2:1"
+        },
+        {
+          "function": "<unknown>",
+          "file": "unknown fixture frame",
+          "isEval": false,
+          "isNative": false,
+          "raw": "unknown fixture frame"
+        }
+      ],
+      "expected": "facc03194c56ce8a5a0851ba10e2872067b3b51a"
+    },
+    {
+      "input": {
+        "type": "TypeError",
+        "stack": "load@https://example.test/assets/app.js?t=8:5:8\n@file:///src/app.ts:2:1\nunknown fixture frame"
+      },
+      "options": {
+        "topFrames": 0
+      },
+      "frames": [
+        {
+          "function": "load",
+          "file": "https://example.test/assets/app.js?t=8",
+          "line": 5,
+          "column": 8,
+          "isEval": false,
+          "isNative": false,
+          "raw": "load@https://example.test/assets/app.js?t=8:5:8"
+        },
+        {
+          "function": "<anonymous>",
+          "file": "file:///src/app.ts",
+          "line": 2,
+          "column": 1,
+          "isEval": false,
+          "isNative": false,
+          "raw": "@file:///src/app.ts:2:1"
+        },
+        {
+          "function": "<unknown>",
+          "file": "unknown fixture frame",
+          "isEval": false,
+          "isNative": false,
+          "raw": "unknown fixture frame"
+        }
+      ],
+      "expected": "86e5e3f4eb8bde28c903ad3df4e52ed1b463478d"
+    },
+    {
+      "input": {
+        "stack": "Error\n    at fn (/app/node_modules/@scope/package@3.2.1/lib/x.js:1:2)"
+      },
+      "options": {},
+      "frames": [
+        {
+          "function": "fn",
+          "file": "/app/node_modules/@scope/package@3.2.1/lib/x.js",
+          "line": 1,
+          "column": 2,
+          "isEval": false,
+          "isNative": false,
+          "raw": "at fn (/app/node_modules/@scope/package@3.2.1/lib/x.js:1:2)"
+        }
+      ],
+      "expected": "8764ab00fd981b456f2b94ae5fcc9d26d3fae1d9"
+    },
+    {
+      "input": {
+        "stack": "Error\n    at fn (/app/node_modules/@scope/package@3.2.1/lib/x.js:1:2)"
+      },
+      "options": {
+        "includeType": false,
+        "includeMessage": true,
+        "topFrames": 1
+      },
+      "frames": [
+        {
+          "function": "fn",
+          "file": "/app/node_modules/@scope/package@3.2.1/lib/x.js",
+          "line": 1,
+          "column": 2,
+          "isEval": false,
+          "isNative": false,
+          "raw": "at fn (/app/node_modules/@scope/package@3.2.1/lib/x.js:1:2)"
+        }
+      ],
+      "expected": "8764ab00fd981b456f2b94ae5fcc9d26d3fae1d9"
+    },
+    {
+      "input": {
+        "stack": "Error\n    at fn (/app/node_modules/@scope/package@3.2.1/lib/x.js:1:2)"
+      },
+      "options": {
+        "topFrames": 0
+      },
+      "frames": [
+        {
+          "function": "fn",
+          "file": "/app/node_modules/@scope/package@3.2.1/lib/x.js",
+          "line": 1,
+          "column": 2,
+          "isEval": false,
+          "isNative": false,
+          "raw": "at fn (/app/node_modules/@scope/package@3.2.1/lib/x.js:1:2)"
+        }
+      ],
+      "expected": "31d9cf5f1fcb8d15c54c38eb93472ca85f267c1e"
+    }
+  ],
+  "groups": [
+    {
+      "fingerprint": "c8c7991f0182b8be1e9ed70ae8dd25eeecba8181",
+      "count": 2,
+      "sampleError": {
+        "type": "TypeError",
+        "message": "User 17 not found",
+        "stack": "TypeError: fixture\n    at Object.load [as find] (file:///tmp/first/app/src/cache.abc123def.js:17:4)\n    at node:internal/module:4:2"
+      }
+    },
+    {
+      "fingerprint": "ad4a69c16463d6753026eebd976da9e80919fa5d",
+      "count": 1,
+      "sampleError": {
+        "type": "RangeError",
+        "message": "fixture only"
+      }
+    },
+    {
+      "fingerprint": "ac6d11962a43a0fc3ee77bc029663afb981cbd19",
+      "count": 1,
+      "sampleError": {
+        "type": "SyntaxError",
+        "stack": "at eval (eval at outer (file.js:1:1), <anonymous>:1:1)\n  at <anonymous>"
+      }
+    },
+    {
+      "fingerprint": "b9d67fba2e08b71b74f060a8e85143ccece4c407",
+      "count": 1,
+      "sampleError": {
+        "type": "TypeError",
+        "stack": "load@https://example.test/assets/app.js?t=8:5:8\n@file:///src/app.ts:2:1\nunknown fixture frame"
+      }
+    },
+    {
+      "fingerprint": "8764ab00fd981b456f2b94ae5fcc9d26d3fae1d9",
+      "count": 1,
+      "sampleError": {
+        "stack": "Error\n    at fn (/app/node_modules/@scope/package@3.2.1/lib/x.js:1:2)"
+      }
+    }
   ]
 }
