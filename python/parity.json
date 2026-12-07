@@ -7920,7 +7920,24 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_orders.py",
+          "case": "catalog-authoritative product and variant amounts, buyer-only reads and cancellation, app-scoped merchant approval, refund records, and persisted line order on SQLite and PostgreSQL",
+          "mode": "local-live"
+        },
+        {
+          "path": "python/tests/test_orders.py",
+          "case": "competing merchant transitions append one event, legacy item positions migrate, and separate product rows cannot inherit another product's variant price",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/server.py",
+        "python/src/molecule_api/resources/orders.py",
+        "python/src/molecule_api/schemas/orders.sql"
+      ]
     },
     "@molecule/api-resource-payment": {
       "group": "resources",
@@ -8102,7 +8119,24 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_reviews.py",
+          "case": "public polymorphic listing and rating statistics, account-scoped review changes, and repeat helpful votes on SQLite and PostgreSQL",
+          "mode": "local-live"
+        },
+        {
+          "path": "python/tests/test_reviews.py",
+          "case": "concurrent review creation and helpful votes maintain author and voter uniqueness and accurate counters",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/server.py",
+        "python/src/molecule_api/resources/reviews.py",
+        "python/src/molecule_api/schemas/reviews.sql"
+      ]
     },
     "@molecule/api-resource-room-type": {
       "group": "resources",

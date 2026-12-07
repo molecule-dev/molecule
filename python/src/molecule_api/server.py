@@ -73,6 +73,7 @@ from molecule_api.resources.notification_preferences import (
     NotificationPreferences,
 )
 from molecule_api.resources.notifications import NotificationRoutes
+from molecule_api.resources.orders import OrderRoutes, Orders
 from molecule_api.resources.password_reset import UserPasswordReset
 from molecule_api.resources.payment_methods import PaymentMethodRoutes, PaymentMethods
 from molecule_api.resources.payment_records import PaymentPlans, PaymentRecords
@@ -80,6 +81,7 @@ from molecule_api.resources.products import ProductRoutes, Products
 from molecule_api.resources.projects import ProjectRoutes, Projects
 from molecule_api.resources.reactions import ReactionRoutes, Reactions
 from molecule_api.resources.reputation import Reputation, ReputationRoutes
+from molecule_api.resources.reviews import ReviewRoutes, Reviews
 from molecule_api.resources.shares import ShareRoutes, Shares
 from molecule_api.resources.status_page import StatusPage, StatusPageRoutes
 from molecule_api.resources.streaks import StreakConfigRegistry, StreakRoutes, Streaks
@@ -134,6 +136,8 @@ REALTIME_ROOMS = "@molecule/api-realtime-rooms"
 INVENTORY = "@molecule/api-resource-inventory"
 PRODUCT = "@molecule/api-resource-product"
 CART = "@molecule/api-resource-cart"
+ORDER = "@molecule/api-resource-order"
+REVIEW = "@molecule/api-resource-review"
 PROJECT = "@molecule/api-resource-project"
 EVENT_TYPE = "@molecule/api-resource-event-type"
 NOTIFICATION = "@molecule/api-resource-notification"
@@ -171,6 +175,8 @@ SESSION_RESOURCES = {
     INVENTORY,
     PRODUCT,
     CART,
+    ORDER,
+    REVIEW,
     PROJECT,
     EVENT_TYPE,
     NOTIFICATION,
@@ -295,6 +301,12 @@ def create_app(
         schemas.append("products.sql")
     if CART in selected:
         schemas.extend(("carts.sql", "cart_coupons.sql"))
+    orders = Orders(store, bonds) if ORDER in selected else None
+    if orders is not None:
+        schemas.append("orders.sql")
+        bonds.bond("order", orders)
+    if REVIEW in selected:
+        schemas.append("reviews.sql")
     if REALTIME_ROOMS in selected:
         schemas.append("realtime_rooms.sql")
         bonds.bond("realtime-rooms", RealtimeRooms(store, bonds))
@@ -377,6 +389,8 @@ def create_app(
                 )
                 if inventory is not None:
                     await inventory.migrate_reservation_ownership()
+                if orders is not None:
+                    await orders.migrate_item_positions()
             for provider in managed_providers:
                 if callable(start := getattr(provider, "start_application", None)):
                     await start()
@@ -735,6 +749,12 @@ def create_app(
             app.include_router(
                 InventoryRoutes(inventory, sessions).router(), prefix="/api"
             )
+        if orders is not None:
+            app.include_router(OrderRoutes(orders, sessions).router(), prefix="/api")
+        if REVIEW in selected:
+            reviews = Reviews(store)
+            bonds.bond("review", reviews)
+            app.include_router(ReviewRoutes(reviews, sessions).router(), prefix="/api")
         if TAG in selected:
             if not bonds.is_bonded("tag-ownership"):
                 bonds.bond("tag-ownership", TagOwnershipResolvers())
