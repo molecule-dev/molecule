@@ -6651,7 +6651,17 @@
       "source": "packages/api/utilities/openapi",
       "version": "1.0.5",
       "dependencies": [],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_openapi.py",
+          "case": "OpenAPI 3.1 document and normalized route paths, Pydantic-to-JSON Schema conversion, local reference and union validation, structured request issues, and GET and HEAD response behavior",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/openapi.py"
+      ]
     },
     "@molecule/api-paracrine": {
       "group": "core",
@@ -10143,7 +10153,17 @@
       "source": "packages/api/utilities/wallet-pass",
       "version": "1.0.6",
       "dependencies": [],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_wallet_pass.py",
+          "case": "Apple archive entries, SHA-1 manifest and detached CMS, encrypted RSA signing keys, all Google Wallet pass categories and JWT claims, and response headers and redirects",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/wallet_pass.py"
+      ]
     },
     "@molecule/api-wearable": {
       "group": "core",
