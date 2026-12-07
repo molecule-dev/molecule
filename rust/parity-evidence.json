@@ -4161,5 +4161,19 @@
       "rust/crates/aws-services/src/translate.rs"
     ],
     "status": "partial"
+  },
+  "@molecule/api-emails-ses": {
+    "checks": [
+      {
+        "case": "ses_sends_rfc5322_with_private_bcc_and_returns_the_envelope",
+        "mode": "stub-server",
+        "path": "rust/crates/aws-services/tests/ses_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/aws-services/src/ses.rs",
+      "rust/crates/email/src/lib.rs"
+    ],
+    "status": "partial"
   }
 }

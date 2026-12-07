@@ -2772,12 +2772,14 @@ dependencies = [
  "base64 0.22.1",
  "http",
  "molecule-api",
+ "molecule-api-email",
  "molecule-api-http",
  "regex-lite",
  "serde",
  "serde_json",
  "tokio",
  "url",
+ "uuid",
 ]
 
 [[package]]
