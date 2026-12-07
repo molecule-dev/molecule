@@ -5484,9 +5484,16 @@
     ],
     "checks": [
       {
-        "mode": "contract",
+        "mode": "local-live",
         "path": "go/app/medications_test.go",
-        "case": "TestSQLiteMedicationHTTP"
+        "case": "TestSQLiteMedicationHTTP",
+        "receipt": "go/evidence/local-live-medication-5f3abd7db3.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/medications_test.go",
+        "case": "TestPostgreSQLMedicationHTTP",
+        "receipt": "go/evidence/local-live-medication-5f3abd7db3.json"
       }
     ]
   },
@@ -5806,9 +5813,16 @@
     ],
     "checks": [
       {
-        "mode": "contract",
+        "mode": "local-live",
         "path": "go/app/shares_test.go",
-        "case": "TestSQLiteShareHTTP"
+        "case": "TestSQLiteShareHTTP",
+        "receipt": "go/evidence/local-live-share-7a2170fad7.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/shares_test.go",
+        "case": "TestPostgreSQLShareHTTP",
+        "receipt": "go/evidence/local-live-share-7a2170fad7.json"
       }
     ]
   },
