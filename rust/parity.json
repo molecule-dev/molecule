@@ -1860,7 +1860,8 @@
         {
           "case": "postgres_audit_bond_persists_and_filters_legacy_record_shape",
           "mode": "local-live",
-          "path": "rust/crates/audit/tests/audit_contract.rs"
+          "path": "rust/crates/audit/tests/audit_contract.rs",
+          "receipt": "rust/evidence/docker-postgres-coordination-live.json"
         }
       ],
       "implementation": [
@@ -4402,7 +4403,8 @@
         {
           "case": "postgres_leadership_fails_over_after_only_the_isolated_owner_session_ends",
           "mode": "local-live",
-          "path": "rust/crates/instance-leadership/tests/leadership_contract.rs"
+          "path": "rust/crates/instance-leadership/tests/leadership_contract.rs",
+          "receipt": "rust/evidence/docker-postgres-coordination-live.json"
         }
       ],
       "implementation": [
@@ -7926,7 +7928,8 @@
         {
           "case": "postgres_device_tokens_cover_hash_only_issuance_expiry_usage_and_atomic_rotation",
           "mode": "local-live",
-          "path": "rust/crates/device-auth-token/tests/device_token_contract.rs"
+          "path": "rust/crates/device-auth-token/tests/device_token_contract.rs",
+          "receipt": "rust/evidence/docker-postgres-coordination-live.json"
         }
       ],
       "implementation": [
@@ -8535,7 +8538,8 @@
         {
           "case": "postgres_tag_routes_cover_admin_taxonomy_and_owner_associations",
           "mode": "local-live",
-          "path": "rust/crates/tag/tests/tag_contract.rs"
+          "path": "rust/crates/tag/tests/tag_contract.rs",
+          "receipt": "rust/evidence/docker-postgres-coordination-live.json"
         },
         {
           "case": "Injected taxonomy HTTP preflight on standalone and React projects with live SQLite and PostgreSQL, including public reads, operator denial and fail-closed ownership",
@@ -8858,12 +8862,14 @@
         {
           "case": "postgres_live_lock_blocks_typescript_sessions_and_other_runners_until_release",
           "mode": "local-live",
-          "path": "rust/crates/scheduler-postgresql/tests/postgres_contract.rs"
+          "path": "rust/crates/scheduler-postgresql/tests/postgres_contract.rs",
+          "receipt": "rust/evidence/docker-postgres-coordination-live.json"
         },
         {
           "case": "postgres_live_lock_releases_failed_runs_and_drops_held_windows_on_close",
           "mode": "local-live",
-          "path": "rust/crates/scheduler-postgresql/tests/postgres_contract.rs"
+          "path": "rust/crates/scheduler-postgresql/tests/postgres_contract.rs",
+          "receipt": "rust/evidence/docker-postgres-coordination-live.json"
         }
       ],
       "implementation": [

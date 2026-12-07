@@ -1,0 +1,43 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "runtimeCommit": "52a2478ad74bd5640747a6ae9c4ad3239ae965a0",
+  "hostedJob": "https://github.com/molecule-dev/molecule/actions/runs/47923123149/job/146991223068",
+  "services": {
+    "PostgreSQL": {
+      "hostedDockerImage": "pgvector/pgvector:pg16",
+      "cases": [
+        {
+          "case": "postgres_live_lock_blocks_typescript_sessions_and_other_runners_until_release",
+          "path": "rust/crates/scheduler-postgresql/tests/postgres_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "postgres_live_lock_releases_failed_runs_and_drops_held_windows_on_close",
+          "path": "rust/crates/scheduler-postgresql/tests/postgres_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "postgres_audit_bond_persists_and_filters_legacy_record_shape",
+          "path": "rust/crates/audit/tests/audit_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "postgres_device_tokens_cover_hash_only_issuance_expiry_usage_and_atomic_rotation",
+          "path": "rust/crates/device-auth-token/tests/device_token_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "postgres_leadership_fails_over_after_only_the_isolated_owner_session_ends",
+          "path": "rust/crates/instance-leadership/tests/leadership_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "postgres_tag_routes_cover_admin_taxonomy_and_owner_associations",
+          "path": "rust/crates/tag/tests/tag_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  }
+}
