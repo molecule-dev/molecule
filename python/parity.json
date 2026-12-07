@@ -1811,7 +1811,18 @@
         "@molecule/api-ai-video-generation",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_hosted_video.py",
+          "case": "local LTX V2 text and image jobs, presigned upload authorization boundary, model and duration validation, poll status and video result, and redacted upstream failure",
+          "mode": "stub-server"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/ltx_video.py",
+        "python/src/molecule_api/bonds/video_http.py"
+      ]
     },
     "@molecule/api-ai-video-generation-minimax": {
       "group": "bonds",
@@ -1821,7 +1832,18 @@
         "@molecule/api-ai-video-generation",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_hosted_video.py",
+          "case": "local MiniMax H3 V2 submission, first-frame data URL, resolution and ratio selection, prompt expansion, validated tier limits, timestamp normalization, completion and cancellation",
+          "mode": "stub-server"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/minimax_video.py",
+        "python/src/molecule_api/bonds/video_http.py"
+      ]
     },
     "@molecule/api-ai-workflow-engine": {
       "group": "ai",
