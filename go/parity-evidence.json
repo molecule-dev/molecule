@@ -3140,7 +3140,8 @@
       {
         "mode": "local-live",
         "path": "go/app/activity_feed_test.go",
-        "case": "TestPostgreSQLActivityFeedHTTP"
+        "case": "TestPostgreSQLActivityFeedHTTP",
+        "receipt": "go/evidence/local-live-activity-c3d7691530.json"
       }
     ]
   },
@@ -4271,6 +4272,42 @@
         "mode": "contract",
         "path": "go/middleware/validation/validation_test.go",
         "case": "TestResourceValidation"
+      }
+    ]
+  },
+  "@molecule/api-video-rooms": {
+    "status": "partial",
+    "implementation": [
+      "go/core/videorooms/videorooms.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/videorooms/daily/daily_test.go",
+        "case": "TestDailyRoomProtocol"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/videorooms/daily/daily_test.go",
+        "case": "TestDailySandboxLive"
+      }
+    ]
+  },
+  "@molecule/api-video-rooms-daily-co": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/videorooms/daily/daily.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/videorooms/daily/daily_test.go",
+        "case": "TestDailyRoomProtocol"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/videorooms/daily/daily_test.go",
+        "case": "TestDailySandboxLive"
       }
     ]
   },
