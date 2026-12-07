@@ -2536,9 +2536,17 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/core/moderation/moderation_test.go",
+          "case": "TestClassifierAndReportBondsAreIndependent"
+        }
+      ],
+      "implementation": [
+        "go/core/moderation/moderation.go"
+      ]
     },
     "@molecule/api-content-moderation-molecule": {
       "group": "bonds",
@@ -2548,9 +2556,18 @@
         "@molecule/api-content-moderation",
         "@molecule/api-secrets"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/moderation/molecule/molecule_test.go",
+          "case": "TestMoleculeModerationProtocol"
+        }
+      ],
+      "implementation": [
+        "go/bonds/moderation/molecule/molecule.go",
+        "go/internal/hostedwire/hostedwire.go"
+      ]
     },
     "@molecule/api-content-moderation-openai": {
       "group": "bonds",
@@ -2560,9 +2577,17 @@
         "@molecule/api-content-moderation",
         "@molecule/api-secrets"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/moderation/openai/openai_test.go",
+          "case": "TestOpenAIModerationProtocol"
+        }
+      ],
+      "implementation": [
+        "go/bonds/moderation/openai/openai.go"
+      ]
     },
     "@molecule/api-cron": {
       "group": "core",

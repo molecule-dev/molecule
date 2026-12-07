@@ -1000,6 +1000,46 @@
       }
     ]
   },
+  "@molecule/api-content-moderation": {
+    "status": "verified",
+    "implementation": [
+      "go/core/moderation/moderation.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/core/moderation/moderation_test.go",
+        "case": "TestClassifierAndReportBondsAreIndependent"
+      }
+    ]
+  },
+  "@molecule/api-content-moderation-molecule": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/moderation/molecule/molecule.go",
+      "go/internal/hostedwire/hostedwire.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/moderation/molecule/molecule_test.go",
+        "case": "TestMoleculeModerationProtocol"
+      }
+    ]
+  },
+  "@molecule/api-content-moderation-openai": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/moderation/openai/openai.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/moderation/openai/openai_test.go",
+        "case": "TestOpenAIModerationProtocol"
+      }
+    ]
+  },
   "@molecule/api-cron": {
     "status": "partial",
     "implementation": [

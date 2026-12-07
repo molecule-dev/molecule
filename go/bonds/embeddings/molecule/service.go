@@ -3,12 +3,10 @@ package molecule
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
 	"os"
-	"strings"
 	"time"
 	"unicode/utf8"
 
@@ -16,6 +14,7 @@ import (
 	"github.com/molecule-dev/molecule/go/core/embeddings"
 	"github.com/molecule-dev/molecule/go/core/httpclient"
 	"github.com/molecule-dev/molecule/go/internal/embeddingwire"
+	"github.com/molecule-dev/molecule/go/internal/hostedwire"
 )
 
 const (
@@ -167,14 +166,5 @@ func batchInputs(inputs []string) ([][]string, error) {
 }
 
 func serviceError(response httpclient.Response) error {
-	var payload struct {
-		Key string `json:"errorKey"`
-	}
-	_ = json.Unmarshal(response.Body, &payload)
-	key := payload.Key
-	if len(key) > 90 || !(strings.HasPrefix(key, "broker.error.") || strings.HasPrefix(key, "hostedServices.error.")) ||
-		strings.IndexFunc(key, func(c rune) bool { return !(c == '.' || c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z') }) >= 0 {
-		key = ""
-	}
-	return &ServiceError{Status: response.Status, Key: key}
+	return &ServiceError{Status: response.Status, Key: hostedwire.ErrorKey(response.Body)}
 }

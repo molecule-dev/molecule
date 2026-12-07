@@ -4,33 +4,25 @@ package embeddingwire
 import (
 	"context"
 	"errors"
-	"net"
-	"net/url"
 	"slices"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/molecule-dev/molecule/go/core/httpclient"
+	"github.com/molecule-dev/molecule/go/internal/hostedwire"
 )
 
 // BaseURL accepts authenticated cloud endpoints and explicit private development gateways.
 func BaseURL(raw string) (string, error) {
-	parsed, err := url.Parse(strings.TrimRight(raw, "/"))
-	if err != nil || parsed.Hostname() == "" || parsed.User != nil || parsed.RawQuery != "" || parsed.Fragment != "" || parsed.ForceQuery {
+	base, err := hostedwire.BaseURL(raw)
+	switch err {
+	case hostedwire.ErrEndpoint:
 		return "", errors.New("embeddings: invalid provider URL")
+	case hostedwire.ErrHTTPS:
+		return "", errors.New("embeddings: provider URL requires HTTPS outside a private network")
+	default:
+		return base, err
 	}
-	if parsed.Scheme == "https" {
-		return parsed.String(), nil
-	}
-	if parsed.Scheme == "http" {
-		host := strings.ToLower(parsed.Hostname())
-		ip := net.ParseIP(host)
-		if host == "localhost" || strings.HasSuffix(host, ".docker.internal") || ip != nil && (ip.IsLoopback() || ip.IsPrivate()) {
-			return parsed.String(), nil
-		}
-	}
-	return "", errors.New("embeddings: provider URL requires HTTPS outside a private network")
 }
 
 // Vectors enforces one nonempty, consistently dimensioned vector per input.
