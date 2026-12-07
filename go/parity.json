@@ -11567,9 +11567,29 @@
         "@molecule/api-secrets",
         "@molecule/api-shipping"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/shipping/easypost/easypost_test.go",
+          "case": "TestEasyPostQuotesAndTrackingProtocol"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/shipping/easypost/easypost_test.go",
+          "case": "TestEasyPostLabelWritesRequireConfigAndExactRate"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/shipping/easypost/easypost_test.go",
+          "case": "TestEasyPostDimensionsAndInvalidMeasurements"
+        }
+      ],
+      "implementation": [
+        "go/bonds/shipping/easypost/easypost.go",
+        "go/bonds/shipping/easypost/shipment.go",
+        "go/bonds/shipping/easypost/tracking.go"
+      ]
     },
     "@molecule/api-shipping-shippo": {
       "group": "bonds",
