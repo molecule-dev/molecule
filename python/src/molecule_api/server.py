@@ -26,6 +26,7 @@ from molecule_api.bonds.asgi_lifecycle import LifecycleMiddleware
 from molecule_api.bonds.database_audit import DatabaseAudit
 from molecule_api.bonds.database_feature_flags import DatabaseFeatureFlags
 from molecule_api.bonds.database_notifications import DatabaseNotificationCenter
+from molecule_api.bonds.workflow_database import DatabaseWorkflow
 from molecule_api.cookie_parser import CookieParser, CookieParserMiddleware
 from molecule_api.cors import CorsOptions, MoleculeCORSMiddleware
 from molecule_api.database import Database, DataStore
@@ -393,6 +394,9 @@ def create_app(
     audit_provider = bonds.get("audit")
     if isinstance(audit_provider, DatabaseAudit) and audit_provider.migration:
         schemas.append(audit_provider.migration)
+    workflow_provider = bonds.get("workflow")
+    if isinstance(workflow_provider, DatabaseWorkflow):
+        schemas.append(workflow_provider.migration)
     moderation = bonds.get("ai-moderation-pipeline")
     if isinstance(moderation, ModerationPipeline):
         moderation.set_default_moderation_bonds(bonds)

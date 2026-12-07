@@ -2350,6 +2350,20 @@
       }
     ]
   },
+  "@molecule/api-workflow": {
+    "status": "verified",
+    "implementation": ["python/src/molecule_api/workflow.py"],
+    "checks": [{"path": "python/tests/test_workflow_database.py", "case": "provider registry, persisted definitions and instances, explicit transitions, history, available actions, and missing-resource errors", "mode": "contract"}]
+  },
+  "@molecule/api-workflow-database": {
+    "status": "partial",
+    "implementation": [
+      "python/src/molecule_api/bonds/workflow_database.py",
+      "python/src/molecule_api/schemas/workflow.sql",
+      "python/src/molecule_api/server.py"
+    ],
+    "checks": [{"path": "python/tests/test_workflow_database.py", "case": "SQLite and PostgreSQL migration, guard and hook order, failed callback rollback, recorded history snapshots, and serialized competing transitions", "mode": "local-live"}]
+  },
   "@molecule/api-video-rooms": {
     "status": "verified",
     "implementation": ["python/src/molecule_api/video_rooms.py"],

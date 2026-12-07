@@ -10387,7 +10387,17 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_workflow_database.py",
+          "case": "provider registry, persisted definitions and instances, explicit transitions, history, available actions, and missing-resource errors",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/workflow.py"
+      ]
     },
     "@molecule/api-workflow-database": {
       "group": "bonds",
@@ -10398,7 +10408,19 @@
         "@molecule/api-i18n",
         "@molecule/api-workflow"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_workflow_database.py",
+          "case": "SQLite and PostgreSQL migration, guard and hook order, failed callback rollback, recorded history snapshots, and serialized competing transitions",
+          "mode": "local-live"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/workflow_database.py",
+        "python/src/molecule_api/schemas/workflow.sql",
+        "python/src/molecule_api/server.py"
+      ]
     }
   }
 }

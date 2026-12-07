@@ -62,6 +62,7 @@ RESOURCE_SCHEMAS = {
     "workspace": ["workspaces"],
 }
 SCHEMA_SOURCES = {
+    "bonds": {"workflow/database": ["workflow"]},
     "resources": RESOURCE_SCHEMAS,
     "utilities": {"leaderboard": ["leaderboard_events"], "realtime-rooms": ["realtime_rooms"]},
 }
