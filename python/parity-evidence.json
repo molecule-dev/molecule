@@ -3648,7 +3648,7 @@
     ]
   },
   "@molecule/api-resource-task": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "python/src/molecule_api/resources/tasks.py",
       "python/src/molecule_api/schemas/tasks.sql"
@@ -3656,7 +3656,7 @@
     "checks": [
       {
         "path": "python/tests/test_addresses_and_tasks.py",
-        "case": "all six task routes, date and parent filters, completion timestamps, priorities, and owner-scoped bulk reorder on SQLite and live PostgreSQL",
+        "case": "owner-scoped CRUD and reorder on SQLite and PostgreSQL, ordering and date filters, position and priority validation, completion timestamps, typed pagination and public validation envelopes",
         "mode": "local-live"
       }
     ]

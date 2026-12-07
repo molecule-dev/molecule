@@ -260,6 +260,13 @@ def test_task_routes_filter_order_complete_and_reorder(resource_database):
         today = datetime.now(UTC).date()
         tomorrow = (today + timedelta(days=1)).isoformat()
         assert client.get(url).status_code == 401
+        assert client.get(f"{url}/not-found").status_code == 401
+        missing_title = client.post(url, headers=owner, json={})
+        assert missing_title.status_code == 400
+        assert missing_title.json()["error"] == "Validation failed"
+        assert [
+            (issue["field"], issue["code"]) for issue in missing_title.json()["errors"]
+        ] == [("title", "invalid_type")]
         assert (
             client.post(
                 url, headers=owner, json={"title": "Bad", "priority": 5}
@@ -273,6 +280,10 @@ def test_task_routes_filter_order_complete_and_reorder(resource_database):
             == 400
         )
         assert client.get(url, headers=owner, params={"limit": 501}).status_code == 400
+        repeated_limit = client.get(
+            url, headers=owner, params=[("limit", "1"), ("limit", "2")]
+        )
+        assert repeated_limit.json()["errors"][0]["field"] == "limit"
         rows = []
         for title, options in (
             (
@@ -298,6 +309,9 @@ def test_task_routes_filter_order_complete_and_reorder(resource_database):
             second["id"],
             first["id"],
             third["id"],
+        ]
+        assert client.get(url, headers=owner, params={"limit": "0x1"}).json() == [
+            second
         ]
         assert [
             row["id"]

@@ -3,24 +3,33 @@
 import re
 from datetime import UTC, date, datetime
 from decimal import Decimal
-from typing import Annotated, Literal
-from uuid import UUID
+from functools import cache, partial
+from typing import Annotated, Literal, cast
 
 from fastapi import APIRouter, Request, Response
 from pydantic import (
+    AfterValidator,
     BaseModel,
     BeforeValidator,
     Field,
     FiniteFloat,
     StringConstraints,
-    ValidationError,
     ValidationInfo,
     field_validator,
 )
+from pydantic_core import PydanticCustomError
 
 from molecule_api.database import DataStore, Row
-from molecule_api.http import ApiError, json_response, parse_resource_input
+from molecule_api.http import ApiError, json_response
+from molecule_api.i18n import I18nProvider
+from molecule_api.request_validation import (
+    UuidString,
+    coerce_numeric_query,
+    validate_body,
+    validate_query,
+)
 from molecule_api.session import Sessions
+from molecule_api.validation import validate_utf16_limit
 
 _TABLE = "tasks"
 _INTERVAL = re.compile(
@@ -28,12 +37,21 @@ _INTERVAL = re.compile(
 )
 _RECURRING = {"day": "daily", "week": "weekly", "month": "monthly", "year": "yearly"}
 _NULLABLE = {"parent_id", "due_date", "due_time", "recurrence_rule"}
-Title = Annotated[str, StringConstraints(min_length=1, max_length=1000)]
+Title = Annotated[
+    str,
+    StringConstraints(min_length=1, max_length=1000),
+    AfterValidator(partial(validate_utf16_limit, maximum=1000)),
+]
+Description = Annotated[
+    str,
+    StringConstraints(max_length=10_000),
+    AfterValidator(partial(validate_utf16_limit, maximum=10_000)),
+]
 
 
 def _json_number(value: object) -> object:
     if type(value) not in (int, float):
-        raise ValueError("A JSON number is required")
+        raise PydanticCustomError("invalid_type", "A JSON number is required")
     return value
 
 
@@ -43,8 +61,8 @@ Priority = Annotated[int, Field(ge=1, le=4), BeforeValidator(_json_number)]
 
 class TaskPatch(BaseModel):
     title: Title | None = None
-    description: Annotated[str, StringConstraints(max_length=10000)] | None = None
-    parent_id: UUID | None = None
+    description: Description | None = None
+    parent_id: UuidString | None = None
     priority: Priority | None = None
     due_date: str | None = None
     due_time: str | None = None
@@ -55,7 +73,9 @@ class TaskPatch(BaseModel):
     @classmethod
     def reject_nulls(cls, value: object, info: ValidationInfo) -> object:
         if value is None and info.field_name not in _NULLABLE:
-            raise ValueError("An explicitly supplied field must contain a value")
+            raise PydanticCustomError(
+                "invalid_type", "An explicitly supplied field must contain a value"
+            )
         return value
 
 
@@ -68,7 +88,7 @@ class TaskUpdate(TaskPatch):
 
 
 class TaskPosition(BaseModel):
-    id: UUID
+    id: UuidString
     position: Position
 
 
@@ -77,12 +97,21 @@ class TaskReorder(BaseModel):
 
 
 class TaskList(BaseModel):
-    parent_id: UUID | None = None
+    parent_id: UuidString | None = None
     completed: Annotated[bool, BeforeValidator(bool)] | None = None
     due_date: str | None = None
     filter: Literal["today", "upcoming"] | None = None
-    limit: Annotated[int, Field(ge=1, le=500)] | None = None
-    offset: Annotated[int, Field(ge=0)] = 0
+    limit: (
+        Annotated[int, Field(ge=1, le=500), BeforeValidator(coerce_numeric_query)]
+        | None
+    ) = None
+    offset: Annotated[
+        int, Field(ge=0, le=2**53 - 1), BeforeValidator(coerce_numeric_query)
+    ] = 0
+
+
+_validate_list = validate_query(TaskList)
+_validate_body = cache(validate_body)
 
 
 def _wire(row: Row) -> Row:
@@ -221,8 +250,14 @@ class Tasks:
         return updated
 
 
-def _not_found() -> Response:
-    return json_response({"error": "Task not found"}, 404)
+def _not_found(request: Request) -> Response:
+    translator = request.app.state.bonds.get("i18n")
+    message = (
+        translator.translate("task.notFound", default="Task not found")
+        if isinstance(translator, I18nProvider)
+        else "Task not found"
+    )
+    return json_response({"error": message}, 404)
 
 
 class TaskRoutes:
@@ -249,21 +284,11 @@ class TaskRoutes:
 
     @staticmethod
     async def _parse[Input: BaseModel](request: Request, model: type[Input]) -> Input:
-        return await parse_resource_input(
-            request,
-            model,
-            validation_key="validation.error.invalidBody",
-            message="Invalid request body.",
-        )
+        return cast(Input, (await _validate_body(model)(request)).body)
 
     async def list(self, request: Request) -> Response:
         owner = await self._owner(request)
-        try:
-            query = TaskList.model_validate(dict(request.query_params))
-        except ValidationError as error:
-            raise ApiError(
-                400, "validation.error.invalidQuery", "Invalid query parameters."
-            ) from error
+        query = cast(TaskList, (await _validate_list(request)).query)
         return json_response(await self.tasks.list_tasks(owner, query))
 
     async def create(self, request: Request) -> Response:
@@ -271,24 +296,24 @@ class TaskRoutes:
         body = await self._parse(request, TaskCreate)
         return json_response(await self.tasks.create(owner, body), 201)
 
-    async def read(self, request: Request, task_id: UUID) -> Response:
-        task = await self.tasks.get(await self._owner(request), str(task_id))
-        return json_response(task) if task is not None else _not_found()
+    async def read(self, request: Request, task_id: str) -> Response:
+        task = await self.tasks.get(await self._owner(request), task_id)
+        return json_response(task) if task is not None else _not_found(request)
 
-    async def update(self, request: Request, task_id: UUID) -> Response:
+    async def update(self, request: Request, task_id: str) -> Response:
         owner = await self._owner(request)
         body = await self._parse(request, TaskUpdate)
-        changed = await self.tasks.update(owner, str(task_id), body)
-        return json_response(changed) if changed is not None else _not_found()
+        changed = await self.tasks.update(owner, task_id, body)
+        return json_response(changed) if changed is not None else _not_found(request)
 
     async def reorder(self, request: Request) -> Response:
         owner = await self._owner(request)
         body = await self._parse(request, TaskReorder)
         return json_response({"updated": await self.tasks.reorder(owner, body.tasks)})
 
-    async def delete(self, request: Request, task_id: UUID) -> Response:
+    async def delete(self, request: Request, task_id: str) -> Response:
         return (
             Response(status_code=204)
-            if await self.tasks.delete(await self._owner(request), str(task_id))
-            else _not_found()
+            if await self.tasks.delete(await self._owner(request), task_id)
+            else _not_found(request)
         )

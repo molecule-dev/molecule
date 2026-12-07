@@ -8,6 +8,7 @@ from typing import Annotated, Literal, TypedDict
 
 from fastapi import Request
 from pydantic import (
+    AfterValidator,
     BaseModel,
     Field,
     TypeAdapter,
@@ -44,6 +45,26 @@ _ISSUE_CODES = {
 }
 
 
+def coerce_numeric_query(value: object) -> object:
+    if value is None:
+        return 0
+    if not isinstance(value, str):
+        return value
+    number = None if "_" in value else parse_config_number(value)
+    if number is None:
+        raise PydanticCustomError("invalid_type", "Invalid numeric query value")
+    return number
+
+
+def _validate_uuid(value: str) -> str:
+    if not _UUID.fullmatch(value):
+        raise PydanticCustomError("invalid_format", "Invalid UUID")
+    return value
+
+
+UuidString = Annotated[str, AfterValidator(_validate_uuid)]
+
+
 class PaginationQuery(BaseModel):
     """Standard positive page parameters with request-query coercion."""
 
@@ -54,15 +75,8 @@ class PaginationQuery(BaseModel):
 
     @field_validator("page", "perPage", mode="before")
     @classmethod
-    def coerce_numeric_query(cls, value: object) -> object:
-        if value is None:
-            return 0
-        if not isinstance(value, str):
-            return value
-        number = None if "_" in value else parse_config_number(value)
-        if number is None:
-            raise PydanticCustomError("invalid_type", "Invalid numeric query value")
-        return number
+    def coerce_number(cls, value: object) -> object:
+        return coerce_numeric_query(value)
 
 
 class SearchQuery(PaginationQuery):
@@ -74,14 +88,7 @@ class SearchQuery(PaginationQuery):
 class IdParams(BaseModel):
     """Validate the resource identifier used by an ID-based route."""
 
-    id: str
-
-    @field_validator("id")
-    @classmethod
-    def validate_uuid(cls, value: str) -> str:
-        if not _UUID.fullmatch(value):
-            raise PydanticCustomError("invalid_format", "Invalid UUID")
-        return value
+    id: UuidString
 
 
 class ValidationIssue(TypedDict):
