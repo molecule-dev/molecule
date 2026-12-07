@@ -48,7 +48,6 @@ import (
 	"github.com/molecule-dev/molecule/go/resources/inventory"
 	"github.com/molecule-dev/molecule/go/resources/notificationpreferences"
 	"github.com/molecule-dev/molecule/go/resources/order"
-	"github.com/molecule-dev/molecule/go/resources/payment"
 	"github.com/molecule-dev/molecule/go/resources/paymentmethod"
 	"github.com/molecule-dev/molecule/go/resources/product"
 	"github.com/molecule-dev/molecule/go/resources/project"
@@ -130,6 +129,9 @@ type Config struct {
 	PaymentMethods payments.MethodProvider
 	// BillingPlans defines the trusted provider identifiers for paid plans.
 	BillingPlans []payments.Plan
+	// BillingProviders verifies hosted subscriptions or native store receipts.
+	BillingProviders map[string]payments.Verifier
+	BillingRedirects payments.RedirectConfig
 	// RateLimiter optionally shares account-route rate limits across app instances.
 	RateLimiter         ratelimit.Provider
 	OAuthProviders      map[string]oauth.Provider
@@ -224,28 +226,23 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 			return nil, err
 		}
 	}
-	if cfg.PaymentMethods != nil {
-		if err = bond.RegisterNamed(registry, payments.Category, paymentmethod.ProviderName, cfg.PaymentMethods); err != nil {
-			return nil, err
-		}
+	cardProvider := cfg.PaymentMethods
+	if verifier := cfg.BillingProviders[paymentmethod.ProviderName]; cardProvider == nil && verifier != nil {
+		cardProvider, _ = verifier.(payments.MethodProvider)
 	}
-	if resources[ResourcePayment] {
-		plans, err := payment.NewCatalog(cfg.BillingPlans...)
-		if err != nil {
-			return nil, err
-		}
-		records, err := payment.NewLedger(dataStore, cfg.Database, cfg.Clock)
-		if err != nil {
-			return nil, err
-		}
-		if err := bond.Register[payments.PlanService](registry, payments.PlanCategory, plans); err != nil {
-			return nil, err
-		}
-		if err := bond.Register[payments.RecordService](registry, payments.RecordCategory, records); err != nil {
+	if cardProvider != nil && (!resources[ResourcePayment] || cfg.BillingProviders[paymentmethod.ProviderName] == nil) {
+		if err = bond.RegisterNamed(registry, payments.Category, paymentmethod.ProviderName, cardProvider); err != nil {
 			return nil, err
 		}
 	}
 	transactionalStore, supportsTransactions := dataStore.(database.TransactionalDataStore)
+	var billing *userBilling
+	if resources[ResourcePayment] {
+		billing, err = newUserBilling(cfg, registry, transactionalStore)
+		if err != nil {
+			return nil, err
+		}
+	}
 	if resources[ResourceProject] && !supportsTransactions {
 		return nil, fmt.Errorf("app: project routes require a transactional database data store")
 	}
@@ -399,7 +396,7 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 		return nil, err
 	}
 	h := handlers{
-		store: s, clock: clock, reset: reset, bookmarks: bookmark.New(dataStore, clock),
+		store: s, clock: clock, reset: reset, billing: billing, bookmarks: bookmark.New(dataStore, clock),
 		addresses: address.New(transactionalStore, clock), follows: follow.New(dataStore, clock),
 		passwords: passwords, secondFactor: twoFactor, limiter: accountLimiter{provider: limiter, log: cfg.Logger},
 		auth: sessions{store: s, tokens: tokens, clock: clock, origins: policy,
@@ -433,7 +430,7 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 		}
 	}
 	if resources[ResourcePaymentMethod] {
-		h.paymentMethods = paymentmethod.New(transactionalStore, cfg.PaymentMethods, clock)
+		h.paymentMethods = paymentmethod.New(transactionalStore, cardProvider, clock)
 	}
 	if resources[ResourceTag] {
 		h.tags = tag.New(tag.Config{Store: dataStore, Database: cfg.Database, Permissions: cfg.Permissions, Owners: cfg.TagOwners, Clock: clock})
@@ -587,6 +584,7 @@ type handlers struct {
 	inventory               *inventory.Service
 	orders                  *order.Service
 	paymentMethods          *paymentmethod.Service
+	billing                 *userBilling
 	statusPage              *statuspage.Page
 	subscribers             *subscriber.Service
 	resourceEvents          *requestanalytics.Middleware
@@ -615,6 +613,9 @@ func (h handlers) mount(r chi.Router, resources map[Resource]bool) {
 		r.Delete("/users/{id}", h.auth.self(h.deleteUser))
 		r.Patch("/users/{id}/password", h.limiter.wrap("password", 10, h.auth.self(h.updatePassword)))
 		r.Post("/users/{id}/verify-two-factor", h.limiter.wrap("totp", 10, h.auth.self(h.twoFactor)))
+		if h.billing != nil {
+			h.mountUserBilling(r)
+		}
 		if h.reset.transport != nil {
 			r.Post("/users/forgot-password", h.limiter.wrap("forgot-password", 10, h.forgotPassword))
 			r.Post("/users/reset-password", h.limiter.wrap("reset-password", 10, h.resetPassword))

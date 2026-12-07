@@ -64,22 +64,30 @@ func (l *Ledger) StoreIn(ctx context.Context, store database.DataStore, record p
 }
 
 func (l *Ledger) FindByTransaction(ctx context.Context, platform, transaction string) (*payments.Record, error) {
+	return l.FindByTransactionIn(ctx, l.store, platform, transaction)
+}
+
+func (l *Ledger) FindByTransactionIn(ctx context.Context, store database.DataStore, platform, transaction string) (*payments.Record, error) {
 	if platform == "" || transaction == "" {
 		return nil, nil
 	}
-	return l.find(ctx, []database.Condition{equal("platformKey", platform), equal("transactionId", transaction)})
+	return find(ctx, store, []database.Condition{equal("platformKey", platform), equal("transactionId", transaction)})
 }
 
 func (l *Ledger) FindByUser(ctx context.Context, user, platform string) (*payments.Record, error) {
+	return l.FindByUserIn(ctx, l.store, user, platform)
+}
+
+func (l *Ledger) FindByUserIn(ctx context.Context, store database.DataStore, user, platform string) (*payments.Record, error) {
 	if !uuid.Valid(user) || platform == "" {
 		return nil, nil
 	}
-	return l.find(ctx, []database.Condition{equal("userId", user), equal("platformKey", platform)})
+	return find(ctx, store, []database.Condition{equal("userId", user), equal("platformKey", platform)})
 }
 
-func (l *Ledger) find(ctx context.Context, where []database.Condition) (*payments.Record, error) {
+func find(ctx context.Context, store database.DataStore, where []database.Condition) (*payments.Record, error) {
 	limit := 1
-	rows, err := l.store.FindMany(ctx, table, database.FindOptions{Select: columns, AsText: []string{"data"}, Where: where, Limit: &limit,
+	rows, err := store.FindMany(ctx, table, database.FindOptions{Select: columns, AsText: []string{"data"}, Where: where, Limit: &limit,
 		Order: []database.Order{{Field: "updatedAt", Descending: true}, {Field: "id"}}})
 	if err != nil || len(rows) == 0 {
 		return nil, err

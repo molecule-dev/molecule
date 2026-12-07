@@ -5947,11 +5947,17 @@
           "mode": "vendor-live",
           "path": "go/bonds/payments/stripe/stripe_test.go",
           "case": "TestStripeSavedCardSandbox"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/app/user_billing_test.go",
+          "case": "TestSQLiteUserBillingHTTP"
         }
       ],
       "implementation": [
         "go/bonds/payments/stripe/stripe.go",
-        "go/bonds/payments/stripe/webhook.go"
+        "go/bonds/payments/stripe/webhook.go",
+        "go/bonds/payments/stripe/verify.go"
       ]
     },
     "@molecule/api-payroll-tax-us": {
@@ -7751,6 +7757,21 @@
           "mode": "local-live",
           "path": "go/app/oauth_test.go",
           "case": "TestPostgreSQLOAuthHTTP"
+        },
+        {
+          "mode": "contract",
+          "path": "go/app/user_billing_test.go",
+          "case": "TestSQLiteUserBillingHTTP"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/app/user_billing_test.go",
+          "case": "TestSQLiteUserBillingHTTP"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/user_billing_test.go",
+          "case": "TestPostgreSQLUserBillingHTTP"
         }
       ],
       "implementation": [
@@ -7760,7 +7781,9 @@
         "go/app/totp.go",
         "go/app/password_reset.go",
         "go/app/oauth.go",
-        "go/app/oauth_store.go"
+        "go/app/oauth_store.go",
+        "go/app/user_billing.go",
+        "go/app/payment_notifications.go"
       ]
     },
     "@molecule/api-resource-version-history": {

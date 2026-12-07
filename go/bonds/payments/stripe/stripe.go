@@ -33,6 +33,7 @@ type Provider struct {
 var (
 	_ payments.SubscriptionProvider = (*Provider)(nil)
 	_ payments.MethodProvider       = (*Provider)(nil)
+	_ payments.Verifier             = (*Provider)(nil)
 )
 
 // New creates a transport. Keys are only sent to the configured endpoint.
@@ -54,16 +55,20 @@ func New(cfg Config) (*Provider, error) {
 }
 
 type object struct {
-	ID                 string `json:"id"`
-	URL                string `json:"url"`
-	Customer           string `json:"customer"`
-	ClientSecret       string `json:"client_secret"`
-	Status             string `json:"status"`
-	LiveMode           bool   `json:"livemode"`
-	CurrentPeriodStart int64  `json:"current_period_start"`
-	CurrentPeriodEnd   int64  `json:"current_period_end"`
-	CancelAtPeriodEnd  bool   `json:"cancel_at_period_end"`
-	CanceledAt         int64  `json:"canceled_at"`
+	ID                 string          `json:"id"`
+	URL                string          `json:"url"`
+	Customer           string          `json:"customer"`
+	ClientReference    string          `json:"client_reference_id"`
+	Mode               string          `json:"mode"`
+	PaymentStatus      string          `json:"payment_status"`
+	Subscription       json.RawMessage `json:"subscription"`
+	ClientSecret       string          `json:"client_secret"`
+	Status             string          `json:"status"`
+	LiveMode           bool            `json:"livemode"`
+	CurrentPeriodStart int64           `json:"current_period_start"`
+	CurrentPeriodEnd   int64           `json:"current_period_end"`
+	CancelAtPeriodEnd  bool            `json:"cancel_at_period_end"`
+	CanceledAt         int64           `json:"canceled_at"`
 	Card               *struct {
 		Last4    string `json:"last4"`
 		Brand    string `json:"brand"`
@@ -74,7 +79,10 @@ type object struct {
 		Data []struct {
 			CurrentPeriodStart int64 `json:"current_period_start"`
 			CurrentPeriodEnd   int64 `json:"current_period_end"`
-			Price              struct{ Product json.RawMessage }
+			Price              struct {
+				ID      string
+				Product json.RawMessage
+			}
 		}
 	} `json:"items"`
 }

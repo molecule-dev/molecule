@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"net/http"
 	"time"
 )
 
@@ -15,6 +16,7 @@ var (
 	ErrProviderConfig   = errors.New("payments: provider configuration is incomplete")
 	ErrInvalidSignature = errors.New("payments: webhook signature is invalid")
 	ErrMethodMissing    = errors.New("payments: saved payment method does not exist")
+	ErrInvalidProof     = errors.New("payments: payment could not be verified")
 )
 
 // SubscriptionStatus is a normalized billing state.
@@ -118,4 +120,67 @@ type MethodProvider interface {
 	CreateCustomer(context.Context, CustomerInput) (string, error)
 	Card(context.Context, string) (Card, error)
 	DetachCard(context.Context, string) error
+}
+
+type VerificationFlow string
+
+const (
+	HostedSubscription VerificationFlow = "subscription"
+	StoreReceipt       VerificationFlow = "receipt"
+)
+
+// Proof contains an opaque provider identifier or a store receipt, never
+// amounts or subscription state obtained from the client.
+type Proof struct {
+	Reference string
+	Receipt   string
+	ProductID string
+}
+
+type Verified struct {
+	ProductID     string
+	PriceID       string
+	TransactionID string
+	CustomerID    string
+	BuyerRef      string
+	ViaCheckout   bool
+	ExpiresAt     *time.Time
+	AutoRenews    *bool
+}
+
+// Verifier checks entitlement using the payment provider's authenticated API.
+type Verifier interface {
+	VerificationFlow() VerificationFlow
+	VerifyPayment(context.Context, Proof) (Verified, error)
+}
+
+type CheckoutProvider interface {
+	CreateCheckout(context.Context, Checkout) (HostedSession, error)
+}
+
+type PortalProvider interface {
+	Portal(context.Context, string, string) (HostedSession, error)
+}
+
+type CancellationProvider interface {
+	CancelSubscription(context.Context, string) (Subscription, error)
+}
+
+type Notification struct {
+	ID            string
+	TransactionID string
+	CustomerID    string
+	ProductID     string
+	PriceID       string
+	OccurredAt    time.Time
+	ExpiresAt     *time.Time
+	AutoRenews    bool
+	Status        SubscriptionStatus
+	Revoked       bool
+}
+
+// NotificationVerifier authenticates the original request before returning a
+// subscription lifecycle event. A zero value without an error is ignored.
+type NotificationVerifier interface {
+	VerifyNotification(context.Context, http.Header, []byte, time.Time) (Notification, error)
 }
