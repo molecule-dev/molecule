@@ -2,6 +2,7 @@
 
 import asyncio
 import fcntl
+import json
 import os
 import shutil
 from collections.abc import AsyncIterator, Sequence
@@ -119,9 +120,7 @@ class PGlitePool(SqlPool):
                 raise RuntimeError(
                     "PGlite requires Node.js and the PGlite socket package"
                 )
-            packages = (
-                self._packages or os.getenv("PGLITE_NODE_PACKAGES") or os.getcwd()
-            )
+            packages = self.node_packages
             try:
                 storage = self._storage()
                 self._socket_dir = TemporaryDirectory(prefix="mol-pg-")
@@ -141,6 +140,7 @@ class PGlitePool(SqlPool):
                         stdout=asyncio.subprocess.PIPE,
                         stderr=asyncio.subprocess.DEVNULL,
                         env={"PATH": os.environ.get("PATH", os.defpath), "TZ": "UTC"},
+                        limit=1024 * 1024,
                     )
                     if (
                         self._server.stdout is None
@@ -207,6 +207,75 @@ class PGlitePool(SqlPool):
             if self._connection is not None:
                 connection, self._connection = self._connection, None
                 await connection.close()
+
+    @property
+    def active_data_directory(self) -> Path | None:
+        lock = self._directory_lock
+        return Path(lock.name).parent if lock is not None else None
+
+    @property
+    def node_packages(self) -> str:
+        return self._packages or os.getenv("PGLITE_NODE_PACKAGES") or os.getcwd()
+
+    async def capture_data_directory(self, destination: Path, timeout: float) -> object:
+        if self._transaction.get() is not None:
+            raise RuntimeError(
+                "Finish the PGlite transaction before taking an archive."
+            )
+        async with self._lifecycle:
+            async with asyncio.timeout(timeout):
+                await self._lease.acquire()
+            try:
+                server = self._server
+                if (
+                    server is None
+                    or server.returncode is not None
+                    or server.stdin is None
+                    or server.stdout is None
+                ):
+                    raise RuntimeError(
+                        "The PGlite process is unavailable for archive capture."
+                    )
+                writer, reader = server.stdin, server.stdout
+
+                async def request() -> bytes:
+                    try:
+                        async with asyncio.timeout(timeout):
+                            message = json.dumps(
+                                {"action": "archive", "destination": str(destination)}
+                            )
+                            writer.write(message.encode() + b"\n")
+                            await writer.drain()
+                            return await reader.readline()
+                    except TimeoutError:
+                        connection, self._connection = self._connection, None
+                        try:
+                            if connection is not None:
+                                await connection.close()
+                        finally:
+                            await self._stop()
+                        raise RuntimeError(
+                            "PGlite archive capture timed out."
+                        ) from None
+
+                task = asyncio.create_task(request())
+                try:
+                    response = await asyncio.shield(task)
+                except asyncio.CancelledError:
+                    with suppress(Exception):
+                        await task
+                    raise
+                try:
+                    result = json.loads(response)
+                except (ValueError, UnicodeError):
+                    raise RuntimeError(
+                        "PGlite returned an invalid archive response."
+                    ) from None
+                if not isinstance(result, dict) or "error" in result:
+                    raise RuntimeError("PGlite could not capture its data directory.")
+                return result
+            finally:
+                self._lease.release()
 
     async def close(self) -> None:
         async with self._lifecycle:

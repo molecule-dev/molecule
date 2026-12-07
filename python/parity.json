@@ -7413,7 +7413,19 @@
         "@molecule/api-database-pglite",
         "@molecule/api-project-archive"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_archive_pglite.py",
+          "case": "live PGlite snapshot through the application's shared engine, standalone closed-database snapshot, reload and sequence verification, checksum enforcement, and isolated restoration",
+          "mode": "local-live"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/archive_pglite.py",
+        "python/src/molecule_api/bonds/pglite_archive.mjs",
+        "python/src/molecule_api/bonds/pglite.py"
+      ]
     },
     "@molecule/api-project-archive-external-state-postgresql": {
       "group": "bonds",

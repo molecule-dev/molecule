@@ -1,4 +1,9 @@
 {
+  "@molecule/api-project-archive-external-state-pglite": {
+    "status": "verified",
+    "implementation": ["python/src/molecule_api/bonds/archive_pglite.py", "python/src/molecule_api/bonds/pglite_archive.mjs", "python/src/molecule_api/bonds/pglite.py"],
+    "checks": [{"path": "python/tests/test_archive_pglite.py", "case": "live PGlite snapshot through the application's shared engine, standalone closed-database snapshot, reload and sequence verification, checksum enforcement, and isolated restoration", "mode": "local-live"}]
+  },
   "@molecule/api-project-archive-external-state-d1": {
     "status": "partial",
     "implementation": ["python/src/molecule_api/bonds/archive_d1_database.py", "python/src/molecule_api/bonds/archive_database_config.py"],
