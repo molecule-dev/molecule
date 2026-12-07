@@ -10,6 +10,12 @@
         "case": "alibaba_responses_preserves_search_and_meters_authoritative_usage",
         "mode": "stub-server",
         "path": "rust/crates/ai-openai/src/alibaba.rs"
+      },
+      {
+        "case": "alibaba_live_chat_reports_text_and_usage",
+        "mode": "vendor-live",
+        "path": "rust/crates/ai-openai/tests/alibaba_contract.rs",
+        "receipt": "rust/evidence/alibaba-chat-live.json"
       }
     ],
     "implementation": [
@@ -335,7 +341,8 @@
       {
         "case": "chroma_live_vector_contract",
         "mode": "local-live",
-        "path": "rust/crates/vector/tests/vector_contract.rs"
+        "path": "rust/crates/vector/tests/vector_contract.rs",
+        "receipt": "rust/evidence/docker-live.json"
       }
     ],
     "implementation": [
@@ -348,7 +355,8 @@
       {
         "case": "chroma_live_vector_contract",
         "mode": "local-live",
-        "path": "rust/crates/vector/tests/vector_contract.rs"
+        "path": "rust/crates/vector/tests/vector_contract.rs",
+        "receipt": "rust/evidence/docker-live.json"
       }
     ],
     "implementation": [
@@ -374,7 +382,8 @@
       {
         "case": "pgvector_live_collection_and_similarity_contract",
         "mode": "local-live",
-        "path": "rust/crates/vector/tests/pgvector_contract.rs"
+        "path": "rust/crates/vector/tests/pgvector_contract.rs",
+        "receipt": "rust/evidence/docker-live.json"
       }
     ],
     "implementation": [
@@ -625,7 +634,8 @@
       {
         "case": "memcached_live_contract",
         "mode": "local-live",
-        "path": "rust/crates/cache/tests/cache_contract.rs"
+        "path": "rust/crates/cache/tests/cache_contract.rs",
+        "receipt": "rust/evidence/docker-live.json"
       }
     ],
     "implementation": [
@@ -651,7 +661,8 @@
       {
         "case": "redis_live_contract",
         "mode": "local-live",
-        "path": "rust/crates/cache/tests/cache_contract.rs"
+        "path": "rust/crates/cache/tests/cache_contract.rs",
+        "receipt": "rust/evidence/docker-live.json"
       }
     ],
     "implementation": [
@@ -696,7 +707,8 @@
       {
         "case": "postgres_bindings_metadata_errors_and_rollback",
         "mode": "local-live",
-        "path": "rust/crates/sqlx/tests/database_contract.rs"
+        "path": "rust/crates/sqlx/tests/database_contract.rs",
+        "receipt": "rust/evidence/docker-live.json"
       },
       {
         "case": "sqlite_store_contract",
@@ -720,7 +732,8 @@
       {
         "case": "mysql_bindings_session_modes_errors_and_rollback",
         "mode": "local-live",
-        "path": "rust/crates/sqlx/tests/database_contract.rs"
+        "path": "rust/crates/sqlx/tests/database_contract.rs",
+        "receipt": "rust/evidence/docker-live.json"
       }
     ],
     "implementation": [
@@ -735,7 +748,8 @@
       {
         "case": "postgres_bindings_metadata_errors_and_rollback",
         "mode": "local-live",
-        "path": "rust/crates/sqlx/tests/database_contract.rs"
+        "path": "rust/crates/sqlx/tests/database_contract.rs",
+        "receipt": "rust/evidence/docker-live.json"
       }
     ],
     "implementation": [
@@ -766,7 +780,8 @@
       {
         "case": "minio_live_static_release_contract",
         "mode": "local-live",
-        "path": "rust/crates/s3/tests/s3_contract.rs"
+        "path": "rust/crates/s3/tests/s3_contract.rs",
+        "receipt": "rust/evidence/docker-live.json"
       }
     ],
     "implementation": [
@@ -779,7 +794,8 @@
       {
         "case": "minio_live_static_release_contract",
         "mode": "local-live",
-        "path": "rust/crates/s3/tests/s3_contract.rs"
+        "path": "rust/crates/s3/tests/s3_contract.rs",
+        "receipt": "rust/evidence/docker-live.json"
       },
       {
         "case": "s3_configured_loopback_uses_deployment_credentials",
@@ -2095,7 +2111,8 @@
       {
         "case": "rabbitmq_live_queue_contract",
         "mode": "local-live",
-        "path": "rust/crates/queue/tests/queue_contract.rs"
+        "path": "rust/crates/queue/tests/queue_contract.rs",
+        "receipt": "rust/evidence/docker-live.json"
       }
     ],
     "implementation": [
@@ -2181,7 +2198,8 @@
       {
         "case": "redis_live_sliding_window_is_atomic_and_honors_failure_policy",
         "mode": "local-live",
-        "path": "rust/crates/rate-limit/tests/rate_limit_contract.rs"
+        "path": "rust/crates/rate-limit/tests/rate_limit_contract.rs",
+        "receipt": "rust/evidence/docker-live.json"
       }
     ],
     "implementation": [
@@ -2583,12 +2601,14 @@
       {
         "case": "meilisearch_live_search_contract",
         "mode": "local-live",
-        "path": "rust/crates/search/tests/search_contract.rs"
+        "path": "rust/crates/search/tests/search_contract.rs",
+        "receipt": "rust/evidence/docker-live.json"
       },
       {
         "case": "typesense_live_search_contract",
         "mode": "local-live",
-        "path": "rust/crates/search/tests/search_contract.rs"
+        "path": "rust/crates/search/tests/search_contract.rs",
+        "receipt": "rust/evidence/docker-live.json"
       }
     ],
     "implementation": [
@@ -2601,7 +2621,8 @@
       {
         "case": "meilisearch_live_search_contract",
         "mode": "local-live",
-        "path": "rust/crates/search/tests/search_contract.rs"
+        "path": "rust/crates/search/tests/search_contract.rs",
+        "receipt": "rust/evidence/docker-live.json"
       }
     ],
     "implementation": [
@@ -2614,7 +2635,8 @@
       {
         "case": "typesense_live_search_contract",
         "mode": "local-live",
-        "path": "rust/crates/search/tests/search_contract.rs"
+        "path": "rust/crates/search/tests/search_contract.rs",
+        "receipt": "rust/evidence/docker-live.json"
       }
     ],
     "implementation": [
@@ -2695,7 +2717,8 @@
       {
         "case": "mailpit_captures_smtp_delivery_with_mime_and_recipients",
         "mode": "local-live",
-        "path": "rust/crates/email/tests/email_contract.rs"
+        "path": "rust/crates/email/tests/email_contract.rs",
+        "receipt": "rust/evidence/docker-live.json"
       }
     ],
     "implementation": [
@@ -2819,7 +2842,8 @@
       {
         "case": "minio_live_upload_contract",
         "mode": "local-live",
-        "path": "rust/crates/s3/tests/s3_contract.rs"
+        "path": "rust/crates/s3/tests/s3_contract.rs",
+        "receipt": "rust/evidence/docker-live.json"
       }
     ],
     "implementation": [
@@ -2832,7 +2856,8 @@
       {
         "case": "minio_live_upload_contract",
         "mode": "local-live",
-        "path": "rust/crates/s3/tests/s3_contract.rs"
+        "path": "rust/crates/s3/tests/s3_contract.rs",
+        "receipt": "rust/evidence/docker-live.json"
       }
     ],
     "implementation": [

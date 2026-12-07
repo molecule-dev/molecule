@@ -95,12 +95,16 @@ def validate_evidence(name: str, port: dict) -> None:
                 or not re.fullmatch(r"[a-f0-9]{40}", str(check.get("runtimeCommit", "")))
             ):
                 raise ValueError(f"Invalid external client verification URL for {name}")
+            if "receipt" in check:
+                validate_browser_receipt(name, check, source.path)
         else:
             raise ValueError(f"A verification case needs a source for {name}")
         if check["mode"] == "vendor-live":
             if "receipt" not in check:
                 raise ValueError(f"A live vendor check needs a run receipt for {name}")
             validate_vendor_receipt(name, check)
+        if check["mode"] == "local-live" and "receipt" in check:
+            validate_service_receipt(name, check)
 
 
 def evidence_path(name: str, relative: str) -> Path:
@@ -141,6 +145,80 @@ def validate_vendor_receipt(name: str, check: dict) -> None:
         or test_counts.get("ignored") != 0
     ):
         raise ValueError(f"Invalid vendor receipt for {name}")
+
+
+def validate_browser_receipt(name: str, check: dict, source_path: str) -> None:
+    """Require both live Chromium journeys and match the exact runtime and CLI sources."""
+    path = evidence_path(name, check["receipt"])
+    if not path.is_relative_to(RUST / "evidence"):
+        raise ValueError(f"Missing browser receipt for {name}")
+    receipt = load_json(path)
+    cases = receipt.get("cases", [])
+    cli_commit = receipt.get("cliCommit", "")
+    expected = {
+        "apiServer": "axum",
+        "appServer": "vite",
+        "framework": "react",
+        "meilisearchHealth": "passed",
+        "mode": "client-e2e",
+        "run": check["run"],
+        "runtimeCommit": check["runtimeCommit"],
+        "schemaVersion": 1,
+    }
+    if (
+        receipt.keys() != expected.keys() | {"cases", "cliCommit", "playwrightVersion"}
+        or any(receipt[key] != value for key, value in expected.items())
+        or not re.fullmatch(r"[a-f0-9]{40}", cli_commit)
+        or not source_path.startswith(f"/molecule-dev/mlcl/blob/{cli_commit}/")
+        or not re.fullmatch(r"\d+\.\d+\.\d+", receipt.get("playwrightVersion", ""))
+        or [case.get("database") for case in cases] != ["sqlite", "postgresql"]
+    ):
+        raise ValueError(f"Invalid browser receipt for {name}")
+    for case in cases:
+        required = {
+            "browser": "chromium",
+            "failed": 0,
+            "uncaughtPageErrors": 0,
+            "unexpectedApiServerErrors": 0,
+            "redisCommentCrud": "passed",
+            "authJourney": "passed",
+        }
+        if (
+            case.keys() != required.keys() | {"database", "browserVersion", "passed"}
+            or any(case[key] != value for key, value in required.items())
+            or not re.fullmatch(r"\d+\.\d+\.\d+\.\d+", case.get("browserVersion", ""))
+            or type(case.get("passed")) is not int
+            or case["passed"] < 1
+        ):
+            raise ValueError(f"Invalid Chromium case in browser receipt for {name}")
+
+
+def validate_service_receipt(name: str, check: dict) -> None:
+    """Tie an isolated service receipt to the named test and the hosted Rust job."""
+    path = evidence_path(name, check["receipt"])
+    receipt = load_json(path)
+    run = urlsplit(receipt.get("hostedJob", ""))
+    cases = (
+        case
+        for service in receipt.get("services", {}).values()
+        for case in service.get("cases", [])
+    )
+    if (
+        not path.is_relative_to(RUST / "evidence")
+        or receipt.get("schemaVersion") != 1
+        or receipt.get("mode") != "local-live"
+        or not re.fullmatch(r"[a-f0-9]{40}", receipt.get("runtimeCommit", ""))
+        or run.scheme != "https"
+        or run.netloc != "github.com"
+        or not re.fullmatch(r"/molecule-dev/molecule/actions/runs/\d+/job/\d+", run.path)
+        or not any(
+            case.get("result") == "passed"
+            and case.get("case") == check["case"]
+            and case.get("path") == check["path"]
+            for case in cases
+        )
+    ):
+        raise ValueError(f"Invalid service receipt for {name}")
 
 
 def scorecard(packages: dict) -> str:

@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "case": "alibaba_live_chat_reports_text_and_usage",
+  "mode": "vendor-live",
+  "result": "passed",
+  "verifiedAt": "2026-12-07T14:29:58Z",
+  "runtimeCommit": "30c49eee180b1bea67a6552d1dbdf61fee4125bc",
+  "sourceTree": "fbfa57df70c55629de3e51be5e37e423e5db5199",
+  "environment": "Codex Cloud",
+  "command": [
+    "cargo",
+    "test",
+    "--manifest-path",
+    "rust/Cargo.toml",
+    "--locked",
+    "-p",
+    "molecule-api-ai-openai",
+    "--test",
+    "alibaba_contract",
+    "alibaba_live_chat_reports_text_and_usage",
+    "--",
+    "--ignored",
+    "--exact"
+  ],
+  "scope": {
+    "transport": "chat-completions",
+    "model": "qwen4-max",
+    "checks": [
+      "live streamed text",
+      "native token usage"
+    ]
+  },
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}
