@@ -154,6 +154,8 @@ class TranslationHttp:
         timeout_ms: float,
         require_key: bool = True,
         retry_after_cap_seconds: int = 30,
+        rate_limit_body_matchers: Mapping[int, re.Pattern[bytes]] | None = None,
+        honor_retry_after: bool = True,
     ) -> None:
         self._vendor = vendor
         self._key_var = key_var
@@ -164,9 +166,13 @@ class TranslationHttp:
         self._retry_statuses = retry_statuses
         self._require_key = require_key
         self._retry_after_cap = retry_after_cap_seconds
+        self._rate_limit_body_matchers = rate_limit_body_matchers or {}
+        self._honor_retry_after = honor_retry_after
         try:
             self._http = JsonHttpClient(
-                validate_services_url(base_url), timeout=timeout_ms / 1000
+                validate_services_url(base_url),
+                timeout=timeout_ms / 1000,
+                rate_limit_body_matchers=self._rate_limit_body_matchers,
             )
         except ValueError:
             raise ValueError(
@@ -198,7 +204,13 @@ class TranslationHttp:
                 )
                 return result
             except VendorError as error:
-                if attempt == self._retries or error.status not in self._retry_statuses:
+                rate_limited = (
+                    error.status in self._rate_limit_body_matchers
+                    and error.code == "RATE_LIMITED"
+                )
+                if attempt == self._retries or (
+                    error.status not in self._retry_statuses and not rate_limited
+                ):
                     status = (
                         f" (HTTP {error.status})" if error.status is not None else ""
                     )
@@ -206,7 +218,9 @@ class TranslationHttp:
                         f"{self._vendor} translation request failed{status}.",
                         error.status,
                     ) from None
-                retry_after = error.retry_after_seconds
+                retry_after = (
+                    error.retry_after_seconds if self._honor_retry_after else None
+                )
                 delay = (
                     min(retry_after, self._retry_after_cap)
                     if retry_after is not None

@@ -637,7 +637,7 @@
         "mode": "browser-e2e"
       },
       {
-        "path": "python/evidence/browser-e2e-local-57ebf1bd.json",
+        "path": "python/evidence/browser-e2e-local-8ad7d71b.json",
         "case": "Live local Chromium with the exact 516-package CLI and Python request analytics shutdown fix",
         "mode": "browser-e2e"
       }
@@ -671,7 +671,7 @@
         "mode": "browser-e2e"
       },
       {
-        "path": "python/evidence/browser-e2e-local-57ebf1bd.json",
+        "path": "python/evidence/browser-e2e-local-8ad7d71b.json",
         "case": "Live local Chromium with the exact 516-package CLI and Python request analytics shutdown fix",
         "mode": "browser-e2e"
       }
@@ -1682,7 +1682,7 @@
         "mode": "browser-e2e"
       },
       {
-        "path": "python/evidence/browser-e2e-local-57ebf1bd.json",
+        "path": "python/evidence/browser-e2e-local-8ad7d71b.json",
         "case": "Live local Chromium with the exact 516-package CLI and Python request analytics shutdown fix",
         "mode": "browser-e2e"
       }
@@ -1754,7 +1754,7 @@
         "mode": "browser-e2e"
       },
       {
-        "path": "python/evidence/browser-e2e-local-57ebf1bd.json",
+        "path": "python/evidence/browser-e2e-local-8ad7d71b.json",
         "case": "Live local Chromium with the exact 516-package CLI and Python request analytics shutdown fix",
         "mode": "browser-e2e"
       }
@@ -1782,7 +1782,7 @@
         "mode": "browser-e2e"
       },
       {
-        "path": "python/evidence/browser-e2e-local-57ebf1bd.json",
+        "path": "python/evidence/browser-e2e-local-8ad7d71b.json",
         "case": "Live local Chromium with the exact 516-package CLI and Python request analytics shutdown fix",
         "mode": "browser-e2e"
       }
@@ -5446,9 +5446,9 @@
     "checks": [{"path": "python/tests/test_ai_translation.py", "case": "Pinned DeepL adapter HTTP and result equivalence for translation batching, protected XML and HTML, formality, formatting, model options, glossary, language and usage endpoints, gateway path rules, rate-limit retry, and credential-safe quota diagnostics", "mode": "stub-server"}]
   },
   "@molecule/api-ai-translation-google": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["python/src/molecule_api/bonds/google_translation.py", "python/src/molecule_api/bonds/translation_wire.py"],
-    "checks": [{"path": "python/tests/test_ai_translation.py", "case": "Cloud Translation Basic header authentication, count and size batching, HTML protection and entity restoration, language discovery and character accounting", "mode": "stub-server"}]
+    "checks": [{"path": "python/tests/test_ai_translation.py", "case": "Pinned Cloud Translation Basic adapter HTTP and result equivalence, header authentication, rooted paths, count and size batching, HTML protection and entity restoration, rate-limited versus forbidden responses, language discovery, and character accounting", "mode": "stub-server"}]
   },
   "@molecule/api-ai-translation-amazon": {
     "status": "partial",

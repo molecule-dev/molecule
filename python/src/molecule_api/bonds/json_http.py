@@ -6,6 +6,8 @@ import math
 from collections.abc import Callable, Mapping
 from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
+from http.client import HTTPException
+from re import Pattern
 from types import MappingProxyType
 from typing import Literal
 from urllib.error import HTTPError, URLError
@@ -70,6 +72,7 @@ class JsonHttpClient:
         max_bytes: int = 8_388_608,
         known_error_codes: frozenset[str] = frozenset(),
         error_code_fields: tuple[str, ...] = ("code",),
+        rate_limit_body_matchers: Mapping[int, Pattern[bytes]] | None = None,
         numeric_retry_rounding: Callable[[float], int] = math.ceil,
     ) -> None:
         parsed = urlsplit(base_url)
@@ -89,6 +92,7 @@ class JsonHttpClient:
         self._max_bytes = max_bytes
         self._known_error_codes = known_error_codes
         self._error_code_fields = error_code_fields
+        self._rate_limit_body_matchers = dict(rate_limit_body_matchers or {})
         self._numeric_retry_rounding = numeric_retry_rounding
         self._transport = build_opener(_NoRedirect())
 
@@ -197,9 +201,19 @@ class JsonHttpClient:
             retry_after = _retry_after(
                 error.headers.get("Retry-After"), self._numeric_retry_rounding
             )
-            vendor_code = self._vendor_error_code(error)
+            matcher = self._rate_limit_body_matchers.get(status)
+            body = b""
+            if self._known_error_codes or matcher is not None:
+                try:
+                    body = error.read(8192)
+                except (OSError, HTTPException):
+                    # A remote error without readable details still has its HTTP status.
+                    pass
+            vendor_code = self._vendor_error_code(body)
             error.close()
-            if status in self._rate_limits:
+            if status in self._rate_limits or (
+                matcher is not None and matcher.search(body)
+            ):
                 raise VendorError(
                     "RATE_LIMITED",
                     f"Vendor rate limit (HTTP {status}).",
@@ -233,12 +247,12 @@ class JsonHttpClient:
                 "UPSTREAM_ERROR", "Vendor returned invalid JSON."
             ) from None
 
-    def _vendor_error_code(self, error: HTTPError) -> str | None:
+    def _vendor_error_code(self, body: bytes) -> str | None:
         if not self._known_error_codes:
             return None
         try:
-            payload = json.loads(error.read(8192))
-        except (OSError, ValueError):
+            payload = json.loads(body)
+        except (ValueError, RecursionError):
             return None
         code = None
         if isinstance(payload, dict):

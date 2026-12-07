@@ -12,7 +12,6 @@ from urllib.parse import parse_qs, urlsplit
 from uuid import uuid4
 
 import pytest
-
 from molecule_api.ai_translation import AITranslation
 from molecule_api.bond import BondRegistry
 from molecule_api.bonds.amazon_translation import AmazonTranslation
@@ -139,6 +138,19 @@ def translation_receiver():
                 )
             elif path == "/language/translate/v2":
                 assert self.headers.get("X-Goog-Api-Key") == key
+                if (
+                    payload["q"] == ["rate limited"]
+                    and calls.count((path, payload)) == 1
+                ):
+                    self.respond(
+                        403, {"error": {"message": f"User Rate Limit Exceeded: {key}"}}
+                    )
+                    return
+                if payload["q"] == ["declined"]:
+                    self.respond(
+                        403, {"error": {"message": f"Permission denied: {key}"}}
+                    )
+                    return
                 self.respond(
                     200,
                     {
@@ -345,6 +357,77 @@ process.stdout.write(JSON.stringify([translated, languages, usage]));
         "/v2/languages",
         "/gateway/v2/usage",
     ]
+
+
+async def test_google_matches_the_pinned_typescript_provider(translation_receiver):
+    node, oracle = (
+        shutil.which("node"),
+        os.getenv("MOLECULE_TEST_GOOGLE_TRANSLATION_JS_DIR"),
+    )
+    if node is None or not oracle:
+        pytest.skip("The pinned Google translation adapter is unavailable")
+    origin, key, calls = translation_receiver
+    package = Path(oracle) / "node_modules/@molecule/api-ai-translation-google"
+    assert json.loads((package / "package.json").read_text())["version"] == "1.0.3"
+    base_url = origin + "/gateway"
+    params = {
+        "text": [f"Fixture {index} with {{name}}" for index in range(130)],
+        "targetLang": "et",
+        "sourceLang": "en",
+        "protect": ["{name}"],
+    }
+    script = """
+import {readFileSync} from 'node:fs';
+const {createProvider} = await import(process.argv[1]);
+const {baseUrl, params} = JSON.parse(readFileSync(0, 'utf8'));
+const provider = createProvider({
+  apiKey: process.env.MOLECULE_TEST_GOOGLE_FIXTURE_KEY,
+  baseUrl
+});
+const translated = await provider.translate(params);
+const languages = await provider.getSupportedLanguages('source');
+const usage = await provider.getUsage();
+process.stdout.write(JSON.stringify([translated, languages, usage]));
+"""
+    result = await asyncio.to_thread(
+        subprocess.run,
+        [
+            node,
+            "--input-type=module",
+            "-e",
+            script,
+            (package / "dist/provider.js").as_uri(),
+        ],
+        input=json.dumps({"baseUrl": base_url, "params": params}),
+        env={**os.environ, "MOLECULE_TEST_GOOGLE_FIXTURE_KEY": key},
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=15,
+    )
+    expected, languages, usage = json.loads(result.stdout)
+    provider = GoogleTranslation(base_url=base_url, api_key=key)
+    assert await provider.translate(params) == expected
+    assert await provider.get_supported_languages("source") == languages
+    count = await provider.get_usage()
+    assert count["characterCount"] == usage["characterCount"]
+    assert count["characterLimit"] == float("inf") and usage["characterLimit"] is None
+    assert calls[:3] == calls[3:]
+
+
+async def test_google_retries_only_rate_limited_forbidden_requests(
+    translation_receiver,
+):
+    origin, key, calls = translation_receiver
+    provider = GoogleTranslation(base_url=origin, api_key=key)
+    result = await provider.translate({"text": "rate limited", "targetLang": "et"})
+    assert result["translations"][0]["text"] == "ET rate limited"
+    assert len(calls) == 2 and calls[0] == calls[1]
+    with pytest.raises(TranslationRequestError) as refused:
+        await provider.translate({"text": "declined", "targetLang": "et"})
+    assert refused.value.status == 403 and len(calls) == 3
+    if key in str(refused.value):
+        pytest.fail("The translation diagnostic repeated a private fixture key")
 
 
 async def test_google_translation_api_batching_and_usage(translation_receiver):

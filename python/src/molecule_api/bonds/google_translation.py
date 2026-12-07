@@ -1,7 +1,9 @@
 """Google Cloud Translation Basic with HTML-mode literal preservation."""
 
 import os
+import re
 from collections.abc import Mapping
+from urllib.parse import urlsplit
 
 from molecule_api.ai_translation import (
     LanguageType,
@@ -50,17 +52,28 @@ class GoogleTranslation:
         base_url: str | None = None,
         timeout_ms: float = 15_000,
     ) -> None:
+        target = (
+            base_url
+            or os.getenv("GOOGLE_TRANSLATE_BASE_URL")
+            or "https://translation.googleapis.com"
+        )
+        try:
+            origin = urlsplit(target)._replace(path="").geturl()
+        except ValueError:
+            raise ValueError(
+                "Google translation requires an HTTPS or private HTTP endpoint."
+            ) from None
         self._http = TranslationHttp(
             "Google",
             key=api_key,
             key_var="GOOGLE_TRANSLATE_API_KEY",
             header="X-goog-api-key",
-            base_url=base_url
-            or os.getenv("GOOGLE_TRANSLATE_BASE_URL")
-            or "https://translation.googleapis.com",
+            base_url=origin,
             timeout_ms=timeout_ms,
             retries=5,
             retry_statuses=frozenset({429, 500, 502, 503, 504}),
+            rate_limit_body_matchers={403: re.compile(rb"rate ?limit", re.IGNORECASE)},
+            honor_retry_after=False,
         )
         self._characters = 0
 
