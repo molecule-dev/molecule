@@ -7,14 +7,13 @@ from uuid import uuid4
 
 import httpx
 import pytest
-
 from molecule_api.bond import BondRegistry
 from molecule_api.bonds.console_logger import ConsoleLogger
 from molecule_api.bonds.loglevel_logger import LoglevelLogger
 from molecule_api.bonds.pino_logger import PinoLogger
 from molecule_api.bonds.sqlite import SQLitePool
 from molecule_api.bonds.winston_logger import WinstonLogger, WinstonTransport
-from molecule_api.logger import Logs
+from molecule_api.logger import Logger, Logs
 from molecule_api.project import from_environment
 
 
@@ -44,9 +43,47 @@ def test_log_registry_environment_gate_console_and_provider_swap(monkeypatch, ca
     logs.error("muted")
     assert "muted" not in second.getvalue()
     logs.reset_logger()
+    assert isinstance(bonds.get("logger"), Logger)
     logs.set_level("error")
-    logs.error("fallback diagnostic")
+    logs.error(  # noqa: PLE1205 - Molecule's logger accepts variadic arguments
+        "fallback diagnostic", {"status": 503, "access_token": "sensitive-fixture"}
+    )
     assert not logs.has_logger() and "fallback diagnostic" in caplog.text
+    assert (
+        '"status": 503' in caplog.text and '"access_token": "[redacted]"' in caplog.text
+    )
+    assert "sensitive-fixture" not in caplog.text
+
+
+def test_logger_proxy_preserves_order_and_resolves_direct_bonds_at_call_time():
+    class CapturingLogger(ConsoleLogger):
+        def __init__(self):
+            super().__init__()
+            self.records = []
+
+        def _output(self, level, args):
+            self.records.append((level, args))
+
+    bonds = BondRegistry()
+    proxy = Logs(bonds)
+    payload = {"name": "demo"}
+    first, second = CapturingLogger(), CapturingLogger()
+    bonds.bond("logger", first)
+    proxy.set_level("trace")
+    for level in ("trace", "debug", "info", "warn", "error"):
+        getattr(proxy, level)(level, payload, 0)
+    assert first.records == [
+        (level, (level, payload, 0))
+        for level in ("trace", "debug", "info", "warn", "error")
+    ]
+    assert all(record[1][1] is payload for record in first.records)
+    assert not Logs(BondRegistry()).has_logger()
+    bonds.bond("logger", second)
+    proxy.info("new provider")
+    assert second.records == [("info", ("new provider",))]
+    proxy.reset_logger()
+    assert not proxy.has_logger()
+    assert bonds.get("logger") is not second
 
 
 def test_pino_records_child_bindings_and_private_fields():

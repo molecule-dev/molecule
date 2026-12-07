@@ -33,7 +33,6 @@ class RequestLoggingMiddleware:
     ) -> None:
         self.app = app
         self.options = options or RequestLogOptions()
-        self.bonds = bonds
         self.bonded_log = bonds.get_logger() if bonds is not None else None
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
@@ -83,11 +82,7 @@ class RequestLoggingMiddleware:
             if status >= 400
             else logging.INFO
         )
-        if (
-            self.bonded_log is not None
-            and self.bonds is not None
-            and self.bonds.is_bonded("logger")
-        ):
+        if self.bonded_log is not None and self.bonded_log.has_logger():
             methods = {
                 logging.ERROR: self.bonded_log.error,
                 logging.WARNING: self.bonded_log.warn,

@@ -3,18 +3,21 @@
 import json
 import logging
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from io import StringIO
 from threading import Thread
 from uuid import uuid4
 
 import pytest
-
 from molecule_api.activity import Activity, ActivityEvent
 from molecule_api.bond import BondRegistry
 from molecule_api.bonds.console_activity import ConsoleActivity
+from molecule_api.bonds.console_logger import ConsoleLogger
 from molecule_api.bonds.email_capture import EmailCapture
 from molecule_api.bonds.http_activity import HttpActivity
 from molecule_api.bonds.sqlite import SQLitePool
+from molecule_api.default_bonds import DefaultBonds
 from molecule_api.emails import Address, Attachment, EmailMessage, EmailSendResult
+from molecule_api.logger import Logs
 from molecule_api.project import from_environment
 
 
@@ -50,6 +53,40 @@ async def test_activity_is_optional_and_keeps_captured_contents_out_of_logs(capl
         raise AssertionError(
             "The activity logger exposed private event or failure data"
         )
+
+
+async def test_console_activity_routes_to_the_active_application_logger():
+    first_output, second_output = StringIO(), StringIO()
+    app = DefaultBonds(SQLitePool(":memory:")).setup("activity-console").app()
+    logs = Logs(app.state.bonds)
+    logs.set_level("info")
+    activity = Activity(app.state.bonds)
+    logs.set_logger(ConsoleLogger(stream=first_output))
+    event: ActivityEvent = {
+        "id": "event-1",
+        "type": "email",
+        "status": "sent",
+        "timestamp": "2026-01-01T10:00:00Z",
+        "recipient": "recipient@example.test",
+        "summary": "nonpublic summary",
+        "payload": {"setupToken": "private fixture"},
+    }
+    await activity.record(event)
+    logs.set_logger(ConsoleLogger(stream=second_output))
+    await activity.record({**event, "id": "event-2", "status": "failed"})
+    for output, event_id, status in (
+        (first_output, "event-1", "sent"),
+        (second_output, "event-2", "failed"),
+    ):
+        message = output.getvalue()
+        prefix = f"[activity] email {status} "
+        assert message.startswith(prefix)
+        assert json.loads(message.removeprefix(prefix)) == {
+            "id": event_id,
+            "type": "email",
+            "status": status,
+            "timestamp": event["timestamp"],
+        }
 
 
 async def test_http_activity_forwards_only_to_configured_endpoint(monkeypatch, caplog):

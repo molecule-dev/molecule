@@ -29,7 +29,6 @@ class RequestAnalyticsMiddleware:
         options: AnalyticsMiddlewareOptions | None = None,
     ) -> None:
         self.app = app
-        self.bonds = bonds
         self.analytics = bonds.get_analytics()
         self.bonded_log = bonds.get_logger()
         self._pending: set[asyncio.Task[None]] = set()
@@ -98,7 +97,7 @@ class RequestAnalyticsMiddleware:
             )
         except Exception as error:  # noqa: BLE001 - request analytics is best effort
             error_name = type(error).__name__
-            if self.bonds.is_bonded("logger"):
+            if self.bonded_log.has_logger():
                 try:
                     self.bonded_log.debug(
                         "api.request analytics track failed",

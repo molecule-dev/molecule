@@ -1,7 +1,11 @@
 """Application-scoped logger selection and minimum-level filtering."""
 
+import json
 import logging
 import os
+from collections.abc import Mapping, Sequence
+from datetime import datetime
+from math import isfinite
 from typing import Literal, Protocol, runtime_checkable
 
 from molecule_api.bond import BondRegistry
@@ -18,6 +22,44 @@ LEVELS: dict[LogLevel, int] = {
     "error": 50,
     "silent": 60,
 }
+_PRIVATE = {
+    "authorization",
+    "apikey",
+    "authtoken",
+    "accesstoken",
+    "refreshtoken",
+    "cookie",
+    "setcookie",
+    "password",
+    "secret",
+    "clientsecret",
+    "privatekey",
+    "token",
+    "xapikey",
+    "xauthtoken",
+}
+
+
+def safe_log_value(value: object, depth: int = 0) -> object:
+    """Normalize structured log arguments without leaking credential fields."""
+    if isinstance(value, float) and not isfinite(value):
+        return None
+    if isinstance(value, (str, int, float, bool)) or value is None:
+        return value
+    if isinstance(value, datetime):
+        return value.isoformat()
+    if depth >= 12:
+        return "[omitted]"
+    if isinstance(value, Mapping):
+        return {
+            str(name): "[redacted]"
+            if str(name).translate(str.maketrans("", "", "_- ")).lower() in _PRIVATE
+            else safe_log_value(item, depth + 1)
+            for name, item in value.items()
+        }
+    if isinstance(value, Sequence) and not isinstance(value, bytes):
+        return [safe_log_value(item, depth + 1) for item in value]
+    return {"type": type(value).__name__}
 
 
 @runtime_checkable
@@ -45,9 +87,9 @@ class _FallbackLogger:
             level,
             "%s",
             " ".join(
-                str(arg)
-                if isinstance(arg, (str, bool, int, float))
-                else type(arg).__name__
+                arg
+                if isinstance(arg, str)
+                else json.dumps(safe_log_value(arg), ensure_ascii=False)
                 for arg in args
             ),
         )
@@ -82,10 +124,11 @@ class Logs:
         self.bonds.bond(BOND_TYPE, logger)
 
     def has_logger(self) -> bool:
-        return self.bonds.is_bonded(BOND_TYPE)
+        provider = self.bonds.get(BOND_TYPE)
+        return provider is not None and provider is not _FALLBACK
 
     def reset_logger(self) -> None:
-        self.bonds.unbond(BOND_TYPE)
+        self.bonds.bond(BOND_TYPE, _FALLBACK)
 
     def set_level(self, level: LogLevel) -> None:
         if level not in LEVELS:

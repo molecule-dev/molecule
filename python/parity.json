@@ -67,12 +67,14 @@
       "evidence": [
         {
           "path": "python/tests/test_activity.py",
-          "case": "activity outcome logging with captured contents omitted",
+          "case": "Application-scoped logger selection and swaps, activity outcome and safe metadata, and omission of captured content and recipient addresses",
           "mode": "contract"
         }
       ],
       "implementation": [
-        "python/src/molecule_api/bonds/console_activity.py"
+        "python/src/molecule_api/bonds/console_activity.py",
+        "python/src/molecule_api/default_bonds.py",
+        "python/src/molecule_api/project.py"
       ]
     },
     "@molecule/api-activity-http": {
@@ -6203,11 +6205,11 @@
       "dependencies": [
         "@molecule/api-bond"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_logger.py",
-          "case": "app-scoped provider selection and reset, lazy environment level gate, fallback logging, and sanitized FastAPI failures",
+          "case": "All five variadic proxy methods, immediate direct bond and setter swaps, reset to a bonded fallback, lazy per-app level gating, safe structured fallback logs, and sanitized FastAPI failures",
           "mode": "contract"
         }
       ],

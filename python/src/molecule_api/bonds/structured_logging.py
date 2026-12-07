@@ -1,48 +1,9 @@
 """Portable log argument normalization and structured credential redaction."""
 
-from collections.abc import Mapping, Sequence
-from datetime import datetime
-from math import isfinite
+from collections.abc import Mapping
 
 from molecule_api.logger import LEVELS, LogLevel, MessageLevel
-
-_PRIVATE = {
-    "authorization",
-    "apikey",
-    "authtoken",
-    "accesstoken",
-    "refreshtoken",
-    "cookie",
-    "setcookie",
-    "password",
-    "secret",
-    "clientsecret",
-    "privatekey",
-    "token",
-    "xapikey",
-    "xauthtoken",
-}
-
-
-def safe_value(value: object, depth: int = 0) -> object:
-    if isinstance(value, float) and not isfinite(value):
-        return None
-    if isinstance(value, (str, int, float, bool)) or value is None:
-        return value
-    if isinstance(value, datetime):
-        return value.isoformat()
-    if depth >= 12:
-        return "[omitted]"
-    if isinstance(value, Mapping):
-        return {
-            str(name): "[redacted]"
-            if str(name).translate(str.maketrans("", "", "_- ")).lower() in _PRIVATE
-            else safe_value(item, depth + 1)
-            for name, item in value.items()
-        }
-    if isinstance(value, Sequence) and not isinstance(value, bytes):
-        return [safe_value(item, depth + 1) for item in value]
-    return {"type": type(value).__name__}
+from molecule_api.logger import safe_log_value as safe_value
 
 
 def split_arguments(args: tuple[object, ...]) -> tuple[str, dict[str, object]]:
