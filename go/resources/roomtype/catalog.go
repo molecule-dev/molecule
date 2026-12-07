@@ -203,7 +203,7 @@ func (input Input) record(create bool) (database.Record, error) {
 		name  string
 		input resourcewire.Optional[*string]
 	}{{"name", input.Name}, {"currency", input.Currency}} {
-		if field.input.Set {
+		if create || field.input.Set {
 			if !validText(field.input.Value) {
 				return nil, ErrFields
 			}
