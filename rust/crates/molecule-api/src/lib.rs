@@ -40,6 +40,7 @@ pub mod server;
 pub mod shipping;
 pub mod sms;
 pub mod staging;
+pub mod two_factor;
 pub mod uploads;
 pub mod vector;
 pub mod video_rooms;

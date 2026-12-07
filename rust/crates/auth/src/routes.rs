@@ -10,14 +10,16 @@ use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, patch, post};
 use axum::{Json, Router};
-use chrono::{DateTime, Utc};
+use chrono::DateTime;
 use molecule_api::database::{Database, DatabaseError, ErrorKind};
 use molecule_api::middleware::body::JsonBody;
 use molecule_api::password::PasswordProvider;
+use molecule_api::secrets::SecretValue;
+use molecule_api::two_factor::{Enrollment, TwoFactorProvider, Verification, Verify};
 use molecule_api_password_bcrypt::Bcrypt;
+use molecule_api_two_factor::Totp;
 use serde::Deserialize;
 use serde_json::{Value, json};
-use totp_rs::{Algorithm, Secret, TOTP};
 use uuid::Uuid;
 
 use crate::api_key::ApiKeys;
@@ -74,6 +76,7 @@ struct Inner {
     store: Store,
     api_keys: ApiKeys,
     passwords: Passwords,
+    two_factor: Arc<dyn TwoFactorProvider>,
     sessions: Sessions,
     application_name: String,
     attempts: Mutex<HashMap<IpAddr, (Instant, u16)>>,
@@ -119,6 +122,24 @@ impl Auth {
         config: AuthConfig,
         password_provider: Arc<dyn PasswordProvider>,
     ) -> Result<Self, StartupError> {
+        Self::with_providers(
+            database,
+            signing_key,
+            config,
+            password_provider,
+            Arc::new(Totp),
+        )
+        .await
+    }
+
+    /// Initialize account storage with the supplied password and TOTP providers.
+    pub async fn with_providers(
+        database: Arc<dyn Database>,
+        signing_key: &[u8],
+        config: AuthConfig,
+        password_provider: Arc<dyn PasswordProvider>,
+        two_factor: Arc<dyn TwoFactorProvider>,
+    ) -> Result<Self, StartupError> {
         if signing_key.len() < 32 {
             return Err(StartupError::InvalidSigningKey);
         }
@@ -139,6 +160,7 @@ impl Auth {
             store,
             api_keys,
             passwords,
+            two_factor,
             sessions,
             application_name: config.application_name,
             attempts: Mutex::default(),
@@ -494,7 +516,14 @@ async fn login(
             ));
         };
         let secret = user.two_factor_secret.as_deref().ok_or_else(unavailable)?;
-        let step = totp_step(secret, token, "user.error.invalidTwoFactorToken")?;
+        let step = totp_step(
+            &*state.two_factor,
+            secret,
+            token,
+            user.last_two_factor_step,
+            "user.error.invalidTwoFactorToken",
+        )
+        .await?;
         if !state
             .store
             .consume_two_factor(user.user.id, secret, step)
@@ -822,27 +851,27 @@ async fn logout(State(state): State<Arc<Inner>>, headers: HeaderMap) -> ResultRe
     Ok(response)
 }
 
-fn new_totp(secret: &str, issuer: Option<String>, account: String) -> Result<TOTP, ApiFailure> {
-    let secret = Secret::Encoded(secret.to_owned())
-        .to_bytes()
+async fn totp_step(
+    provider: &dyn TwoFactorProvider,
+    secret: &str,
+    token: &str,
+    after_time_step: Option<u64>,
+    key: &'static str,
+) -> Result<i64, ApiFailure> {
+    let secret = SecretValue::new(secret);
+    let result = provider
+        .verify(Verify {
+            secret: &secret,
+            token,
+            after_time_step,
+            epoch_tolerance: None,
+        })
+        .await
         .map_err(|_| unavailable())?;
-    TOTP::new(Algorithm::SHA1, 6, 0, 30, secret, issuer, account).map_err(|_| unavailable())
-}
-
-fn totp_step(secret: &str, token: &str, key: &'static str) -> Result<i64, ApiFailure> {
-    let token: String = token
-        .chars()
-        .filter(|character| !character.is_whitespace())
-        .collect();
-    if token.len() != 6 || !token.bytes().all(|byte| byte.is_ascii_digit()) {
-        return Err(invalid_code(key));
+    match result {
+        Verification::Accepted(step) => i64::try_from(step).map_err(|_| unavailable()),
+        Verification::Rejected(_) => Err(invalid_code(key)),
     }
-    let totp = new_totp(secret, None, String::new())?;
-    let step = Utc::now().timestamp() / 30;
-    [step, step - 1, step + 1]
-        .into_iter()
-        .find(|step| *step >= 0 && totp.check(&token, (*step * 30) as u64))
-        .ok_or_else(|| invalid_code(key))
 }
 
 async fn two_factor(
@@ -855,22 +884,34 @@ async fn two_factor(
     let user = owned(&state, credential, &id).await?;
     let enable = match value.action.as_deref() {
         Some("setup") => {
-            let secret = Secret::generate_secret().to_encoded().to_string();
-            let totp = new_totp(
-                &secret,
-                Some(state.application_name.clone()),
-                user.user
-                    .username
-                    .unwrap_or_else(|| user.user.id.to_string()),
-            )?;
-            let image = totp.get_qr_base64().map_err(|_| unavailable())?;
+            let secret = state
+                .two_factor
+                .generate_secret()
+                .map_err(|_| unavailable())?;
+            let username = user
+                .user
+                .username
+                .unwrap_or_else(|| user.user.id.to_string());
+            let urls = state
+                .two_factor
+                .get_urls(Enrollment {
+                    username: &username,
+                    service: &state.application_name,
+                    secret: &secret,
+                })
+                .await
+                .map_err(|_| unavailable())?;
             state
                 .store
-                .prepare_two_factor(user.user.id, &secret)
+                .prepare_two_factor(user.user.id, secret.expose())
                 .await?;
             return Ok(response(
                 StatusCode::OK,
-                json!({ "keyUrl": totp.get_url(), "QRImageUrl": format!("data:image/png;base64,{image}"), "secret": secret }),
+                json!({
+                    "keyUrl": urls.key_url.expose(),
+                    "QRImageUrl": urls.qr_image_url.expose(),
+                    "secret": secret.expose(),
+                }),
             ));
         }
         Some("enable") => true,
@@ -905,7 +946,14 @@ async fn two_factor(
             "Two-factor is not enabled.",
         ))?
     };
-    let step = totp_step(secret, token, "user.error.invalidToken")?;
+    let step = totp_step(
+        &*state.two_factor,
+        secret,
+        token,
+        user.last_two_factor_step,
+        "user.error.invalidToken",
+    )
+    .await?;
     if !state
         .store
         .change_two_factor(user.user.id, secret, step, enable)

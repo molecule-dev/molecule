@@ -8229,17 +8229,18 @@
       "dependencies": [
         "@molecule/api-bond"
       ],
-      "status": "unported"
-    },
-    "@molecule/api-two-factor-otplib": {
-      "group": "bonds",
-      "source": "packages/api/bonds/two-factor/otplib",
-      "version": "1.0.4",
-      "dependencies": [
-        "@molecule/api-two-factor"
-      ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
+        {
+          "case": "totp_enrollment_encodes_reference_uri_and_redacts_enrollment_material",
+          "mode": "contract",
+          "path": "rust/crates/two-factor/tests/totp_contract.rs"
+        },
+        {
+          "case": "totp_verifies_rfc_values_bounded_windows_and_replay_cursors",
+          "mode": "contract",
+          "path": "rust/crates/two-factor/tests/totp_contract.rs"
+        },
         {
           "case": "sqlite_auth_contract",
           "mode": "contract",
@@ -8249,18 +8250,44 @@
           "case": "postgres_auth_contract",
           "mode": "local-live",
           "path": "rust/crates/auth/tests/auth_contract.rs"
-        },
-        {
-          "case": "TOTP enrollment, login challenge and replay rejection over HTTP on both scaffold shapes and databases",
-          "mode": "client-e2e",
-          "run": "https://github.com/molecule-dev/mlcl/actions/runs/47778741932/job/146492411543",
-          "runtimeCommit": "b0af89af7c99963ea1ec3ca3580ada764dcef6d4",
-          "url": "https://github.com/molecule-dev/mlcl/blob/f467aae242ae7d42d664af6f7b70aef8aa55ca74/scripts/verify-rust-backend.mjs"
         }
       ],
       "implementation": [
-        "rust/crates/auth/src/routes.rs",
-        "rust/crates/auth/src/store.rs"
+        "rust/crates/molecule-api/src/two_factor.rs"
+      ]
+    },
+    "@molecule/api-two-factor-otplib": {
+      "group": "bonds",
+      "source": "packages/api/bonds/two-factor/otplib",
+      "version": "1.0.4",
+      "dependencies": [
+        "@molecule/api-two-factor"
+      ],
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "totp_enrollment_encodes_reference_uri_and_redacts_enrollment_material",
+          "mode": "contract",
+          "path": "rust/crates/two-factor/tests/totp_contract.rs"
+        },
+        {
+          "case": "totp_verifies_rfc_values_bounded_windows_and_replay_cursors",
+          "mode": "contract",
+          "path": "rust/crates/two-factor/tests/totp_contract.rs"
+        },
+        {
+          "case": "sqlite_auth_contract",
+          "mode": "contract",
+          "path": "rust/crates/auth/tests/auth_contract.rs"
+        },
+        {
+          "case": "postgres_auth_contract",
+          "mode": "local-live",
+          "path": "rust/crates/auth/tests/auth_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/two-factor/src/lib.rs"
       ]
     },
     "@molecule/api-uploads": {
