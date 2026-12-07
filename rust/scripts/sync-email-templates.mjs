@@ -11,10 +11,9 @@ const target = new URL('../crates/catalogs/data/email-templates.json', import.me
 const content =
   JSON.stringify({ keys: TEMPLATE_KEYS, templates: defaultTemplates }, null, 2) + '\n'
 if (process.argv.includes('--check')) {
-  if ((await readFile(target, 'utf8')) !== content)
-    throw new Error(
-      'Stale Rust email templates. Run node rust/scripts/sync-email-templates.mjs.',
-    )
+  if ((await readFile(target, 'utf8')) !== content) {
+    throw new Error('Stale Rust email templates. Run node rust/scripts/sync-email-templates.mjs.')
+  }
 } else {
   await writeFile(target, content, 'utf8')
 }

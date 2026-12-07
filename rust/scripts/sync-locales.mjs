@@ -55,8 +55,9 @@ for (const name of packageDirectories) {
   }
   bundles += languages.length
 }
-if (unexpected.size)
+if (unexpected.size) {
   throw new Error(`Obsolete Rust locale catalogs: ${[...unexpected].join(', ')}`)
+}
 console.log(
   `Checked ${packageDirectories.length} locale packages, ${bundles} dictionaries, and ${messages} messages.`,
 )
