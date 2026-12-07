@@ -3305,6 +3305,19 @@
     "implementation": ["python/src/molecule_api/bonds/pgvector_store.py"],
     "checks": [{"path": "python/tests/test_vector_store.py", "case": "live pgvector HNSW collection lifecycle, PostgreSQL JSONB predicates, transactional rollback, persisted cross-pool records, concurrent setup and safe collision handling", "mode": "local-live"}]
   },
+  "@molecule/api-ai-vector-store-chroma": {
+    "status": "partial",
+    "implementation": ["python/src/molecule_api/bonds/chroma_vector_store.py", "python/src/molecule_api/bonds/vector_wire.py"],
+    "checks": [
+      {"path": "python/tests/test_vector_services.py", "case": "live Chroma v2 collection lifecycle, filtered queries with all three distance metrics, metadata and content, dimension validation, fetch and deletion", "mode": "local-live"},
+      {"path": "python/tests/test_vector_services.py", "case": "authenticated request path, tenant encoding, and private failure diagnostics", "mode": "stub-server"}
+    ]
+  },
+  "@molecule/api-ai-vector-store-pinecone": {
+    "status": "partial",
+    "implementation": ["python/src/molecule_api/bonds/pinecone_vector_store.py", "python/src/molecule_api/bonds/vector_wire.py"],
+    "checks": [{"path": "python/tests/test_vector_services.py", "case": "versioned serverless control and data API, bounded readiness polling, 100-record batches, filters, fetch and delete, credential redaction and safe handling of returned endpoints", "mode": "stub-server"}]
+  },
   "@molecule/api-uploads-filesystem": {
     "status": "partial",
     "implementation": ["python/src/molecule_api/bonds/filesystem_uploads.py"],

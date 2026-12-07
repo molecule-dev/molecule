@@ -1266,7 +1266,23 @@
       "dependencies": [
         "@molecule/api-ai-vector-store"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_vector_services.py",
+          "case": "live Chroma v2 collection lifecycle, filtered queries with all three distance metrics, metadata and content, dimension validation, fetch and deletion",
+          "mode": "local-live"
+        },
+        {
+          "path": "python/tests/test_vector_services.py",
+          "case": "authenticated request path, tenant encoding, and private failure diagnostics",
+          "mode": "stub-server"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/chroma_vector_store.py",
+        "python/src/molecule_api/bonds/vector_wire.py"
+      ]
     },
     "@molecule/api-ai-vector-store-memory": {
       "group": "bonds",
@@ -1313,7 +1329,18 @@
       "dependencies": [
         "@molecule/api-ai-vector-store"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_vector_services.py",
+          "case": "versioned serverless control and data API, bounded readiness polling, 100-record batches, filters, fetch and delete, credential redaction and safe handling of returned endpoints",
+          "mode": "stub-server"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/pinecone_vector_store.py",
+        "python/src/molecule_api/bonds/vector_wire.py"
+      ]
     },
     "@molecule/api-ai-video-generation": {
       "group": "core",
