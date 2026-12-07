@@ -2106,9 +2106,37 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/channel/conformance/channel_test.go",
+          "case": "TestSlackChannelProtocol"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/channel/conformance/channel_test.go",
+          "case": "TestDiscordChannelProtocol"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/channel/conformance/channel_test.go",
+          "case": "TestTelegramChannelProtocol"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/channel/conformance/channel_test.go",
+          "case": "TestWhatsAppChannelProtocol"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/channel/conformance/channel_test.go",
+          "case": "TestMessengerChannelProtocol"
+        }
+      ],
+      "implementation": [
+        "go/core/channel/channel.go"
+      ]
     },
     "@molecule/api-channel-capture": {
       "group": "bonds",
@@ -2118,9 +2146,17 @@
         "@molecule/api-activity",
         "@molecule/api-channel"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/channel/conformance/channel_test.go",
+          "case": "TestChannelCapture"
+        }
+      ],
+      "implementation": [
+        "go/bonds/channel/capture/capture.go"
+      ]
     },
     "@molecule/api-channel-discord": {
       "group": "bonds",
@@ -2130,9 +2166,22 @@
         "@molecule/api-channel",
         "@molecule/api-secrets"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/channel/conformance/channel_test.go",
+          "case": "TestDiscordChannelProtocol"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/channel/conformance/channel_test.go",
+          "case": "TestChannelCredentialsLive/discord"
+        }
+      ],
+      "implementation": [
+        "go/bonds/channel/discord/discord.go"
+      ]
     },
     "@molecule/api-channel-messenger": {
       "group": "bonds",
@@ -2142,9 +2191,17 @@
         "@molecule/api-channel",
         "@molecule/api-secrets"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/channel/conformance/channel_test.go",
+          "case": "TestMessengerChannelProtocol"
+        }
+      ],
+      "implementation": [
+        "go/bonds/channel/messenger/messenger.go"
+      ]
     },
     "@molecule/api-channel-slack": {
       "group": "bonds",
@@ -2154,9 +2211,22 @@
         "@molecule/api-channel",
         "@molecule/api-secrets"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/channel/conformance/channel_test.go",
+          "case": "TestSlackChannelProtocol"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/channel/conformance/channel_test.go",
+          "case": "TestChannelCredentialsLive/slack"
+        }
+      ],
+      "implementation": [
+        "go/bonds/channel/slack/slack.go"
+      ]
     },
     "@molecule/api-channel-telegram": {
       "group": "bonds",
@@ -2166,9 +2236,22 @@
         "@molecule/api-channel",
         "@molecule/api-secrets"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/channel/conformance/channel_test.go",
+          "case": "TestTelegramChannelProtocol"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/channel/conformance/channel_test.go",
+          "case": "TestChannelCredentialsLive/telegram"
+        }
+      ],
+      "implementation": [
+        "go/bonds/channel/telegram/telegram.go"
+      ]
     },
     "@molecule/api-channel-whatsapp": {
       "group": "bonds",
@@ -2178,9 +2261,17 @@
         "@molecule/api-channel",
         "@molecule/api-secrets"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/channel/conformance/channel_test.go",
+          "case": "TestWhatsAppChannelProtocol"
+        }
+      ],
+      "implementation": [
+        "go/bonds/channel/whatsapp/whatsapp.go"
+      ]
     },
     "@molecule/api-ci-github-actions": {
       "group": "ci",
