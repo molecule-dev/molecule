@@ -2107,6 +2107,87 @@
       }
     ]
   },
+  "@molecule/api-flights": {
+    "status": "verified",
+    "implementation": [
+      "python/src/molecule_api/flights.py"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_amadeus_bonds.py",
+        "case": "flight search, provider selection, cached offer lookup, and repricing",
+        "mode": "contract"
+      }
+    ]
+  },
+  "@molecule/api-flights-amadeus": {
+    "status": "verified",
+    "implementation": [
+      "python/src/molecule_api/bonds/flights_amadeus.py",
+      "python/src/molecule_api/bonds/amadeus_http.py"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_amadeus_bonds.py",
+        "case": "OAuth form minting, normalized itineraries and fares, capacity-bounded offer cache, pricing body, and retry-after",
+        "mode": "stub-server"
+      }
+    ]
+  },
+  "@molecule/api-hotels": {
+    "status": "verified",
+    "implementation": [
+      "python/src/molecule_api/hotels.py"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_amadeus_bonds.py",
+        "case": "hotel search, rate lookups, and provider-declared direct booking support",
+        "mode": "contract"
+      }
+    ]
+  },
+  "@molecule/api-hotels-amadeus": {
+    "status": "verified",
+    "implementation": [
+      "python/src/molecule_api/bonds/hotels_amadeus.py",
+      "python/src/molecule_api/bonds/amadeus_http.py"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_amadeus_bonds.py",
+        "case": "city and geocode discovery, 20-hotel batches, cheapest rates, partial enrichment, and cancellation policies",
+        "mode": "stub-server"
+      }
+    ]
+  },
+  "@molecule/api-travel": {
+    "status": "verified",
+    "implementation": [
+      "python/src/molecule_api/travel.py"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_amadeus_bonds.py",
+        "case": "composed trip search, activities, and unsupported cars contract",
+        "mode": "contract"
+      }
+    ]
+  },
+  "@molecule/api-travel-amadeus": {
+    "status": "verified",
+    "implementation": [
+      "python/src/molecule_api/bonds/travel_amadeus.py",
+      "python/src/molecule_api/bonds/amadeus_http.py"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_amadeus_bonds.py",
+        "case": "concurrent category lookup, different normalized price shapes, optional activities, city geocoding, and category limits",
+        "mode": "stub-server"
+      }
+    ]
+  },
   "@molecule/api-ocr": {
     "status": "verified",
     "implementation": [

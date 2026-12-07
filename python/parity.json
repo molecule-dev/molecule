@@ -3764,7 +3764,17 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_amadeus_bonds.py",
+          "case": "flight search, provider selection, cached offer lookup, and repricing",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/flights.py"
+      ]
     },
     "@molecule/api-flights-amadeus": {
       "group": "bonds",
@@ -3774,7 +3784,18 @@
         "@molecule/api-flights",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_amadeus_bonds.py",
+          "case": "OAuth form minting, normalized itineraries and fares, capacity-bounded offer cache, pricing body, and retry-after",
+          "mode": "stub-server"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/flights_amadeus.py",
+        "python/src/molecule_api/bonds/amadeus_http.py"
+      ]
     },
     "@molecule/api-formula-engine": {
       "group": "utilities",
@@ -4048,7 +4069,17 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_amadeus_bonds.py",
+          "case": "hotel search, rate lookups, and provider-declared direct booking support",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/hotels.py"
+      ]
     },
     "@molecule/api-hotels-amadeus": {
       "group": "bonds",
@@ -4058,7 +4089,18 @@
         "@molecule/api-hotels",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_amadeus_bonds.py",
+          "case": "city and geocode discovery, 20-hotel batches, cheapest rates, partial enrichment, and cancellation policies",
+          "mode": "stub-server"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/hotels_amadeus.py",
+        "python/src/molecule_api/bonds/amadeus_http.py"
+      ]
     },
     "@molecule/api-http": {
       "group": "core",
@@ -9407,7 +9449,17 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_amadeus_bonds.py",
+          "case": "composed trip search, activities, and unsupported cars contract",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/travel.py"
+      ]
     },
     "@molecule/api-travel-amadeus": {
       "group": "bonds",
@@ -9417,7 +9469,18 @@
         "@molecule/api-secrets",
         "@molecule/api-travel"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_amadeus_bonds.py",
+          "case": "concurrent category lookup, different normalized price shapes, optional activities, city geocoding, and category limits",
+          "mode": "stub-server"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/travel_amadeus.py",
+        "python/src/molecule_api/bonds/amadeus_http.py"
+      ]
     },
     "@molecule/api-two-factor": {
       "group": "core",
