@@ -7000,7 +7000,8 @@
         {
           "case": "postgres_receipt_verification_grants_one_account",
           "mode": "local-live",
-          "path": "rust/crates/payment-resource/tests/verification_contract.rs"
+          "path": "rust/crates/payment-resource/tests/verification_contract.rs",
+          "receipt": "rust/evidence/docker-postgres-payment-live.json"
         }
       ],
       "implementation": [
@@ -8644,7 +8645,8 @@
         {
           "case": "postgres_verification_binds_customer_and_grants_verified_prices",
           "mode": "local-live",
-          "path": "rust/crates/payment-resource/tests/verification_contract.rs"
+          "path": "rust/crates/payment-resource/tests/verification_contract.rs",
+          "receipt": "rust/evidence/docker-postgres-payment-live.json"
         },
         {
           "case": "sqlite_receipt_verification_grants_one_account",
@@ -8654,7 +8656,8 @@
         {
           "case": "postgres_receipt_verification_grants_one_account",
           "mode": "local-live",
-          "path": "rust/crates/payment-resource/tests/verification_contract.rs"
+          "path": "rust/crates/payment-resource/tests/verification_contract.rs",
+          "receipt": "rust/evidence/docker-postgres-payment-live.json"
         },
         {
           "case": "Credential-cleared fail-closed mobile receipt endpoints on standalone and React scaffolds with both live databases",
@@ -9101,7 +9104,8 @@
         {
           "case": "postgres_verification_binds_customer_and_grants_verified_prices",
           "mode": "local-live",
-          "path": "rust/crates/payment-resource/tests/verification_contract.rs"
+          "path": "rust/crates/payment-resource/tests/verification_contract.rs",
+          "receipt": "rust/evidence/docker-postgres-payment-live.json"
         },
         {
           "case": "Chromium signup, cookie-backed session restoration, profile update, logout and login on both scaffold databases",
@@ -9161,7 +9165,8 @@
         {
           "case": "postgres_receipt_verification_grants_one_account",
           "mode": "local-live",
-          "path": "rust/crates/payment-resource/tests/verification_contract.rs"
+          "path": "rust/crates/payment-resource/tests/verification_contract.rs",
+          "receipt": "rust/evidence/docker-postgres-payment-live.json"
         }
       ],
       "implementation": [
