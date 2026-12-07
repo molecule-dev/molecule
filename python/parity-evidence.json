@@ -1855,6 +1855,26 @@
       }
     ]
   },
+  "@molecule/api-resource-inventory": {
+    "status": "partial",
+    "implementation": [
+      "python/src/molecule_api/server.py",
+      "python/src/molecule_api/resources/inventory.py",
+      "python/src/molecule_api/schemas/inventory.sql"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_inventory.py",
+        "case": "SQLite and PostgreSQL stock adjustments, alerts, bulk results, reservation ownership, legacy-row migration, and movement pagination",
+        "mode": "local-live"
+      },
+      {
+        "path": "python/tests/test_inventory.py",
+        "case": "parallel reservations enforce available stock and competing confirmations produce one settlement and one missing-reservation result",
+        "mode": "contract"
+      }
+    ]
+  },
   "@molecule/api-ocr": {
     "status": "verified",
     "implementation": [

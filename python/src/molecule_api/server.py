@@ -64,6 +64,7 @@ from molecule_api.resources.event_types import EventTypeRoutes, EventTypes
 from molecule_api.resources.feature_flags import FeatureFlagRoutes, UserFeatureFlags
 from molecule_api.resources.follows import FollowRoutes, Follows
 from molecule_api.resources.forum_threads import ForumRoutes, ForumThreads
+from molecule_api.resources.inventory import Inventory, InventoryRoutes
 from molecule_api.resources.journal_entries import JournalEntries, JournalRoutes
 from molecule_api.resources.messages import DirectMessageRoutes, DirectMessages
 from molecule_api.resources.notification_preferences import (
@@ -129,6 +130,7 @@ WIKI_PAGE = "@molecule/api-resource-wiki-page"
 JOURNAL_ENTRY = "@molecule/api-resource-journal-entry"
 MESSAGE = "@molecule/api-resource-message"
 REALTIME_ROOMS = "@molecule/api-realtime-rooms"
+INVENTORY = "@molecule/api-resource-inventory"
 PRODUCT = "@molecule/api-resource-product"
 PROJECT = "@molecule/api-resource-project"
 EVENT_TYPE = "@molecule/api-resource-event-type"
@@ -164,6 +166,7 @@ SESSION_RESOURCES = {
     WIKI_PAGE,
     JOURNAL_ENTRY,
     MESSAGE,
+    INVENTORY,
     PRODUCT,
     PROJECT,
     EVENT_TYPE,
@@ -281,6 +284,10 @@ def create_app(
         schemas.append("journal_entries.sql")
     if MESSAGE in selected:
         schemas.append("messages.sql")
+    inventory = Inventory(store) if INVENTORY in selected else None
+    if inventory is not None:
+        schemas.append("inventory.sql")
+        bonds.bond("inventory", inventory)
     if PRODUCT in selected:
         schemas.append("products.sql")
     if REALTIME_ROOMS in selected:
@@ -363,6 +370,8 @@ def create_app(
                         for name in schemas
                     ]
                 )
+                if inventory is not None:
+                    await inventory.migrate_reservation_ownership()
             for provider in managed_providers:
                 if callable(start := getattr(provider, "start_application", None)):
                     await start()
@@ -709,6 +718,10 @@ def create_app(
             app.include_router(
                 ProductRoutes(products, sessions, Permissions(bonds)).router(),
                 prefix="/api",
+            )
+        if inventory is not None:
+            app.include_router(
+                InventoryRoutes(inventory, sessions).router(), prefix="/api"
             )
         if TAG in selected:
             if not bonds.is_bonded("tag-ownership"):
