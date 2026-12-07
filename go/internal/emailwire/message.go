@@ -8,6 +8,8 @@ import (
 	"slices"
 	"strings"
 
+	"golang.org/x/net/http/httpguts"
+
 	"github.com/molecule-dev/molecule/go/core/emails"
 )
 
@@ -33,6 +35,26 @@ func Validate(message emails.Message) error {
 				return errors.New("email: invalid attachment MIME type")
 			}
 		}
+	}
+	return ValidateHeaders(message.Headers)
+}
+
+// ValidateHeaders rejects conflicting transport-generated headers and control characters.
+func ValidateHeaders(headers map[string]string) error {
+	seen := make(map[string]bool, len(headers))
+	for key, value := range headers {
+		name := strings.ToLower(key)
+		if !httpguts.ValidHeaderFieldName(key) || !httpguts.ValidHeaderFieldValue(value) || len(key)+len(value)+2 > 998 || seen[name] {
+			return errors.New("email: invalid additional header")
+		}
+		switch name {
+		case "from", "sender", "to", "cc", "bcc", "reply-to", "subject", "date", "return-path", "message-id", "mime-version", "received":
+			return errors.New("email: additional header conflicts with transport headers")
+		}
+		if strings.HasPrefix(name, "content-") || strings.HasPrefix(name, "resent-") {
+			return errors.New("email: additional header conflicts with transport headers")
+		}
+		seen[name] = true
 	}
 	return nil
 }

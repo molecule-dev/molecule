@@ -6,11 +6,13 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"mime"
 	"mime/multipart"
 	"mime/quotedprintable"
 	"net/mail"
 	"net/textproto"
+	"slices"
 	"strings"
 	"time"
 
@@ -22,6 +24,9 @@ func MIMEMessage(message emails.Message, id string) (*bytes.Buffer, error) {
 	if strings.ContainsAny(message.Subject, "\r\n\x00") || message.Text == "" && message.HTML == "" {
 		return nil, errors.New("email: invalid subject or empty body")
 	}
+	if err := ValidateHeaders(message.Headers); err != nil {
+		return nil, err
+	}
 	out := new(bytes.Buffer)
 	fmt.Fprintf(out, "From: %s\r\n", message.From.String())
 	addressHeader(out, "To", message.To)
@@ -31,6 +36,9 @@ func MIMEMessage(message emails.Message, id string) (*bytes.Buffer, error) {
 	}
 	fmt.Fprintf(out, "Subject: %s\r\nDate: %s\r\nMessage-ID: %s\r\nMIME-Version: 1.0\r\n",
 		mime.QEncoding.Encode("utf-8", message.Subject), time.Now().Format(time.RFC1123Z), id)
+	for _, key := range slices.Sorted(maps.Keys(message.Headers)) {
+		fmt.Fprintf(out, "%s: %s\r\n", key, mime.QEncoding.Encode("utf-8", message.Headers[key]))
+	}
 	if len(message.Attachments) == 0 {
 		body, header, err := bodyPart(message.Text, message.HTML)
 		if err != nil {

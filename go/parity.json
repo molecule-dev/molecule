@@ -3572,9 +3572,18 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/emailsinbound/mailgun/mailgun_test.go",
+          "case": "TestMailgunReceiveAndThreadedReply"
+        }
+      ],
+      "implementation": [
+        "go/core/emailsinbound/inbound.go",
+        "go/internal/inboundmail/inbound.go"
+      ]
     },
     "@molecule/api-emails-inbound-agentmail": {
       "group": "bonds",
@@ -3597,9 +3606,23 @@
         "@molecule/api-emails-inbound",
         "@molecule/api-secrets"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/emailsinbound/mailgun/mailgun_test.go",
+          "case": "TestMailgunReceiveAndThreadedReply"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/emailsinbound/mailgun/mailgun_test.go",
+          "case": "TestMailgunSignatureTimeBoundAndConfiguration"
+        }
+      ],
+      "implementation": [
+        "go/bonds/emailsinbound/mailgun/mailgun.go",
+        "go/internal/inboundmail/inbound.go"
+      ]
     },
     "@molecule/api-emails-inbound-ses": {
       "group": "bonds",
@@ -3610,9 +3633,24 @@
         "@molecule/api-emails-inbound",
         "@molecule/api-secrets"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/emailsinbound/ses/ses_test.go",
+          "case": "TestSESVerifiesPinnedSNSAndCachesCertificates"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/emailsinbound/ses/ses_test.go",
+          "case": "TestSESParsesMIMEHeadersOnlyAndSubscriptions"
+        }
+      ],
+      "implementation": [
+        "go/bonds/emailsinbound/ses/sns.go",
+        "go/bonds/emailsinbound/ses/parse.go",
+        "go/internal/inboundmail/inbound.go"
+      ]
     },
     "@molecule/api-emails-mailgun": {
       "group": "bonds",

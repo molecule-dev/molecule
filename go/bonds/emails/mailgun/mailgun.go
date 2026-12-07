@@ -7,6 +7,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"maps"
 	"mime"
 	"mime/multipart"
 	"net/http"
@@ -141,6 +142,11 @@ func multipartMessage(message emails.Message, sandbox bool) ([]byte, string, err
 	}
 	if message.ReplyTo != nil {
 		if err := writer.WriteField("h:Reply-To", message.ReplyTo.String()); err != nil {
+			return nil, "", err
+		}
+	}
+	for _, key := range slices.Sorted(maps.Keys(message.Headers)) {
+		if err := writer.WriteField("h:"+key, message.Headers[key]); err != nil {
 			return nil, "", err
 		}
 	}

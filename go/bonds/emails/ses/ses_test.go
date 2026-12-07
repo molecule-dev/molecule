@@ -66,7 +66,7 @@ func TestSESUsesSignedRawMIMEAndPreservesEnvelope(t *testing.T) {
 	wantRecipients := []string{primary.Address, copy.Address, blind.Address}
 	result, err := provider.SendMail(t.Context(), emails.Message{From: from, To: []mail.Address{primary},
 		CC: []mail.Address{primary, copy}, BCC: []mail.Address{blind}, ReplyTo: &replyTo, Subject: "go-SES café",
-		Text: "Hello plain", HTML: "<p>Hello HTML</p>",
+		Text: "Hello plain", HTML: "<p>Hello HTML</p>", Headers: map[string]string{"References": "<go-first@example.test>"},
 		Attachments: []emails.Attachment{{Filename: "test.txt", Content: []byte("test fixture"), MIMEType: "text/plain", ContentID: "asset"}}})
 	if err != nil || !reflect.DeepEqual(result.Accepted, wantRecipients) || result.Rejected == nil || len(result.Rejected) > 0 ||
 		result.MessageID != "<go-fixture@us-west-2.amazonses.com>" || result.Response != "go-fixture" {
@@ -81,7 +81,8 @@ func TestSESUsesSignedRawMIMEAndPreservesEnvelope(t *testing.T) {
 		t.Fatal("could not read raw MIME")
 	}
 	if message.Header.Get("Bcc") != "" || strings.Contains(string(payload.Content.Raw.Data), blind.Address) ||
-		message.Header.Get("Reply-To") != replyTo.String() || message.Header.Get("From") != from.String() {
+		message.Header.Get("Reply-To") != replyTo.String() || message.Header.Get("From") != from.String() ||
+		message.Header.Get("References") != "<go-first@example.test>" {
 		t.Fatal("unexpected MIME address headers")
 	}
 	subject, _ := new(mime.WordDecoder).DecodeHeader(message.Header.Get("Subject"))

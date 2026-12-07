@@ -22,6 +22,7 @@ func exampleMessage() emails.Message {
 		To:   []mail.Address{{Address: "go-to@example.com"}}, CC: []mail.Address{{Address: "go-cc@example.com"}},
 		BCC: []mail.Address{{Address: "go-bcc@example.com"}}, ReplyTo: &mail.Address{Address: "go-reply@example.com"},
 		Subject: "go-email-verification", Text: "go-text", HTML: "<p>go-html</p>",
+		Headers:     map[string]string{"In-Reply-To": "<go-thread@example.com>"},
 		Attachments: []emails.Attachment{{Filename: "go-attachment.txt", ContentID: "go-inline", Content: []byte("go-data"), MIMEType: "text/plain"}},
 	}
 }
@@ -37,7 +38,8 @@ func TestMailgunProtocol(t *testing.T) {
 			w.WriteHeader(200)
 		case "POST /v3/go-mail.example.com/messages":
 			if r.ParseMultipartForm(1<<20) != nil || r.FormValue("o:testmode") != "yes" || r.FormValue("subject") != "go-email-verification" ||
-				!strings.Contains(r.FormValue("bcc"), "go-bcc@example.com") || !strings.Contains(r.FormValue("h:Reply-To"), "go-reply@example.com") {
+				!strings.Contains(r.FormValue("bcc"), "go-bcc@example.com") || !strings.Contains(r.FormValue("h:Reply-To"), "go-reply@example.com") ||
+				r.FormValue("h:In-Reply-To") != "<go-thread@example.com>" {
 				t.Error("Mailgun fields, recipient routing or sandbox mode did not match")
 			}
 			file, header, err := r.FormFile("inline")
@@ -79,6 +81,7 @@ func TestSendGridProtocol(t *testing.T) {
 				ContentID   string `json:"content_id"`
 			}
 			ReplyTo      struct{ Email string } `json:"reply_to"`
+			Headers      map[string]string
 			MailSettings struct {
 				SandboxMode struct{ Enable bool } `json:"sandbox_mode"`
 			} `json:"mail_settings"`
@@ -88,7 +91,8 @@ func TestSendGridProtocol(t *testing.T) {
 			len(request.Personalizations) != 1 || len(request.Personalizations[0].BCC) != 1 || request.Personalizations[0].BCC[0].Email != "go-bcc@example.com" ||
 			len(request.Content) != 2 || request.Content[0].Type != "text/plain" || request.Content[1].Type != "text/html" ||
 			len(request.Attachments) != 1 || string(request.Attachments[0].Content) != "go-data" || request.Attachments[0].Disposition != "inline" ||
-			request.Attachments[0].ContentID != "go-inline" || request.ReplyTo.Email != "go-reply@example.com" || !request.MailSettings.SandboxMode.Enable {
+			request.Attachments[0].ContentID != "go-inline" || request.ReplyTo.Email != "go-reply@example.com" || !request.MailSettings.SandboxMode.Enable ||
+			request.Headers["In-Reply-To"] != "<go-thread@example.com>" {
 			t.Error("SendGrid body, attachment, header, or sandbox mode did not match")
 		}
 		w.Header().Set("X-Message-Id", "go-sendgrid-message")

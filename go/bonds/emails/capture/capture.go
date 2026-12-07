@@ -3,6 +3,7 @@ package capture
 
 import (
 	"context"
+	"maps"
 	"net/mail"
 	"slices"
 	"sync"
@@ -58,6 +59,7 @@ func clone(message emails.Message) emails.Message {
 	message.To = slices.Clone(message.To)
 	message.CC = slices.Clone(message.CC)
 	message.BCC = slices.Clone(message.BCC)
+	message.Headers = maps.Clone(message.Headers)
 	if message.ReplyTo != nil {
 		address := *message.ReplyTo
 		message.ReplyTo = &address

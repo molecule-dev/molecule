@@ -24,6 +24,7 @@ type Message struct {
 	ReplyTo                      *mail.Address
 	Subject, Text, HTML          string
 	Attachments                  []Attachment
+	Headers                      map[string]string
 	SubjectKey, TextKey, HTMLKey string
 }
 

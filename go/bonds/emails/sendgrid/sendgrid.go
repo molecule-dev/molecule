@@ -97,6 +97,7 @@ type request struct {
 	Personalizations []personalization `json:"personalizations"`
 	Content          []content         `json:"content"`
 	Attachments      []attachment      `json:"attachments,omitempty"`
+	Headers          map[string]string `json:"headers,omitempty"`
 	MailSettings     *settings         `json:"mail_settings,omitempty"`
 }
 
@@ -112,7 +113,7 @@ func (p *Provider) SendMail(ctx context.Context, message emails.Message) (emails
 	if err := emailwire.Validate(message); err != nil {
 		return emails.Result{}, err
 	}
-	input := request{From: asAddress(message.From), Subject: message.Subject,
+	input := request{From: asAddress(message.From), Subject: message.Subject, Headers: message.Headers,
 		Personalizations: []personalization{{To: asAddresses(message.To), CC: asAddresses(message.CC), BCC: asAddresses(message.BCC)}}}
 	if message.ReplyTo != nil {
 		value := asAddress(*message.ReplyTo)

@@ -1831,6 +1831,59 @@
       }
     ]
   },
+  "@molecule/api-emails-inbound": {
+    "status": "partial",
+    "implementation": [
+      "go/core/emailsinbound/inbound.go",
+      "go/internal/inboundmail/inbound.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/emailsinbound/mailgun/mailgun_test.go",
+        "case": "TestMailgunReceiveAndThreadedReply"
+      }
+    ]
+  },
+  "@molecule/api-emails-inbound-mailgun": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/emailsinbound/mailgun/mailgun.go",
+      "go/internal/inboundmail/inbound.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/emailsinbound/mailgun/mailgun_test.go",
+        "case": "TestMailgunReceiveAndThreadedReply"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/emailsinbound/mailgun/mailgun_test.go",
+        "case": "TestMailgunSignatureTimeBoundAndConfiguration"
+      }
+    ]
+  },
+  "@molecule/api-emails-inbound-ses": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/emailsinbound/ses/sns.go",
+      "go/bonds/emailsinbound/ses/parse.go",
+      "go/internal/inboundmail/inbound.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/emailsinbound/ses/ses_test.go",
+        "case": "TestSESVerifiesPinnedSNSAndCachesCertificates"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/emailsinbound/ses/ses_test.go",
+        "case": "TestSESParsesMIMEHeadersOnlyAndSubscriptions"
+      }
+    ]
+  },
   "@molecule/api-emails-mailgun": {
     "status": "partial",
     "implementation": [
