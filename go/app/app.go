@@ -55,6 +55,7 @@ import (
 	"github.com/molecule-dev/molecule/go/resources/deviceauthtoken"
 	"github.com/molecule-dev/molecule/go/resources/eventtype"
 	"github.com/molecule-dev/molecule/go/resources/featureflag"
+	"github.com/molecule-dev/molecule/go/resources/firmware"
 	"github.com/molecule-dev/molecule/go/resources/follow"
 	"github.com/molecule-dev/molecule/go/resources/forumthread"
 	"github.com/molecule-dev/molecule/go/resources/grade"
@@ -103,6 +104,7 @@ const (
 	ResourceCourse                  Resource = "@molecule/api-resource-course"
 	ResourceEventType               Resource = "@molecule/api-resource-event-type"
 	ResourceFeatureFlag             Resource = "@molecule/api-resource-feature-flag"
+	ResourceFirmware                Resource = "@molecule/api-resource-firmware"
 	ResourceFollow                  Resource = "@molecule/api-resource-follow"
 	ResourceForumThread             Resource = "@molecule/api-resource-forum-thread"
 	ResourceGrade                   Resource = "@molecule/api-resource-grade"
@@ -149,6 +151,10 @@ type Config struct {
 	Logger    logger.Logger
 	// Encryption protects bodies written by resources that support encryption at rest.
 	Encryption encryption.Provider
+	// FirmwareInventory resolves owned IoT devices and persists their update commands.
+	FirmwareInventory firmware.Inventory
+	// FirmwareDeviceAuth resolves the owner and device authorized to report update status.
+	FirmwareDeviceAuth func(*http.Request) (firmware.DeviceIdentity, error)
 	// Analytics is caller-owned. AnalyticsMiddleware enables API request events.
 	Analytics           analytics.Provider
 	AnalyticsMiddleware *requestanalytics.Config
@@ -657,6 +663,13 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 			return nil, err
 		}
 	}
+	if resources[ResourceFirmware] {
+		h.firmware, err = firmware.New(transactionalStore, cfg.FirmwareInventory, cfg.Realtime, clock)
+		if err != nil {
+			return nil, err
+		}
+		h.firmwareDeviceAuth = cfg.FirmwareDeviceAuth
+	}
 	if resources[ResourceReaction] || resources[ResourceComment] || resources[ResourceReview] {
 		access := parentAccess(cfg.ResourceAccess, resources)
 		if resources[ResourceReaction] {
@@ -800,7 +813,7 @@ func selectResources(requested []Resource) (map[Resource]bool, error) {
 	for _, resource := range requested {
 		switch resource {
 		case ResourceUser, ResourceDevice, ResourceDeviceAuthToken, ResourceAPIKey, ResourceBookmark, ResourceAddress, ResourceBooking,
-			ResourceFollow, ResourceFeatureFlag, ResourceNotification, ResourceNotificationPreferences, ResourceTag, ResourceGrade, ResourceReadings,
+			ResourceFollow, ResourceFeatureFlag, ResourceFirmware, ResourceNotification, ResourceNotificationPreferences, ResourceTag, ResourceGrade, ResourceReadings,
 			ResourceVersionHistory, ResourceTrash, ResourceProject, ResourceProperty, ResourceTask, ResourceSubscriber, ResourceStatusPage, ResourceJournalEntry, ResourceCourse,
 			ResourceProduct, ResourceCart, ResourceInventory, ResourceOrder, ResourcePayment, ResourcePaymentMethod, ResourceReaction, ResourceComment, ResourceThread, ResourceForumThread, ResourceMessage, ResourceArticle, ResourceActivityFeed, ResourceReputation, ResourceWikiPage, ResourceStreak, ResourceReview, ResourceWorkspace, ResourceMeeting, ResourceEventType, ResourceRoomType:
 			selected[resource] = true
@@ -810,7 +823,7 @@ func selectResources(requested []Resource) (map[Resource]bool, error) {
 	}
 	if !selected[ResourceUser] && (selected[ResourceDevice] || selected[ResourceAPIKey] || selected[ResourceBookmark] ||
 		selected[ResourceAddress] || selected[ResourceArticle] || selected[ResourceBooking] || selected[ResourceActivityFeed] || selected[ResourceReputation] || selected[ResourceWikiPage] || selected[ResourceStreak] || selected[ResourceFollow] || selected[ResourceFeatureFlag] ||
-		selected[ResourceNotification] || selected[ResourceNotificationPreferences] || selected[ResourceTag] || selected[ResourceGrade] || selected[ResourceReadings] ||
+		selected[ResourceNotification] || selected[ResourceNotificationPreferences] || selected[ResourceTag] || selected[ResourceGrade] || selected[ResourceReadings] || selected[ResourceFirmware] ||
 		selected[ResourceVersionHistory] || selected[ResourceTrash] || selected[ResourceProject] || selected[ResourceProperty] || selected[ResourceTask] || selected[ResourceJournalEntry] ||
 		selected[ResourceSubscriber] || selected[ResourceStatusPage] || selected[ResourceProduct] || selected[ResourceCart] ||
 		selected[ResourceInventory] || selected[ResourceOrder] || selected[ResourcePayment] || selected[ResourcePaymentMethod] || selected[ResourceReaction] || selected[ResourceComment] || selected[ResourceThread] || selected[ResourceForumThread] || selected[ResourceMessage] || selected[ResourceReview] || selected[ResourceWorkspace] || selected[ResourceMeeting] || selected[ResourceEventType] || selected[ResourceRoomType]) ||
@@ -851,6 +864,8 @@ type handlers struct {
 	journal                 *journal.Service
 	grades                  *grade.Catalog
 	readings                *readings.Service
+	firmware                *firmware.Service
+	firmwareDeviceAuth      func(*http.Request) (firmware.DeviceIdentity, error)
 	comments                *comment.Service
 	products                *product.Catalog
 	carts                   *cart.Service
@@ -974,6 +989,9 @@ func (h handlers) mount(r chi.Router, resources map[Resource]bool) {
 	}
 	if resources[ResourceReadings] {
 		h.mountReadings(r)
+	}
+	if resources[ResourceFirmware] {
+		h.mountFirmware(r)
 	}
 	if resources[ResourceArticle] {
 		h.mountArticles(r, resources)

@@ -9002,9 +9002,21 @@
         "@molecule/api-realtime",
         "@molecule/api-resource"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/app/firmware_test.go",
+          "case": "TestSQLiteFirmwareHTTP"
+        }
+      ],
+      "implementation": [
+        "go/resources/firmware/types.go",
+        "go/resources/firmware/versions.go",
+        "go/resources/firmware/rollouts.go",
+        "go/resources/firmware/inventory.go",
+        "go/app/firmware.go"
+      ]
     },
     "@molecule/api-resource-follow": {
       "group": "resources",

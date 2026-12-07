@@ -5335,6 +5335,23 @@
       }
     ]
   },
+  "@molecule/api-resource-firmware": {
+    "status": "partial",
+    "implementation": [
+      "go/resources/firmware/types.go",
+      "go/resources/firmware/versions.go",
+      "go/resources/firmware/rollouts.go",
+      "go/resources/firmware/inventory.go",
+      "go/app/firmware.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/app/firmware_test.go",
+        "case": "TestSQLiteFirmwareHTTP"
+      }
+    ]
+  },
   "@molecule/api-resource-follow": {
     "status": "partial",
     "implementation": [
