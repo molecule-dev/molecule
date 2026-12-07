@@ -3998,5 +3998,36 @@
       "rust/crates/video-rooms/src/livekit.rs"
     ],
     "status": "verified"
+  },
+  "@molecule/api-code-sandbox": {
+    "checks": [
+      {
+        "case": "e2b_inventory_is_passive_and_exactly_scopes_all_cursor_pages",
+        "mode": "contract",
+        "path": "rust/crates/code-sandbox-e2b/tests/e2b_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/molecule-api/src/code_sandbox.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-code-sandbox-e2b": {
+    "checks": [
+      {
+        "case": "e2b_inventory_is_passive_and_exactly_scopes_all_cursor_pages",
+        "mode": "stub-server",
+        "path": "rust/crates/code-sandbox-e2b/tests/e2b_contract.rs"
+      },
+      {
+        "case": "e2b_create_uses_an_idempotency_key_and_private_default_network",
+        "mode": "stub-server",
+        "path": "rust/crates/code-sandbox-e2b/tests/e2b_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/code-sandbox-e2b/src/lib.rs"
+    ],
+    "status": "partial"
   }
 }
