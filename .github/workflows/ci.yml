@@ -84,6 +84,16 @@ jobs:
         options: >-
           --health-cmd pg_isready
           --health-interval 5s --health-timeout 5s --health-retries 10
+      pgvector:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_DB: molecule_parity
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
       - uses: actions/checkout@v7
       - run: python3 python/scripts/parity.py --check
@@ -100,6 +110,7 @@ jobs:
         env:
           MOLECULE_TEST_MEILISEARCH_URL: http://127.0.0.1:${{ job.services.meilisearch.ports[7700] }}
           MOLECULE_TEST_MEMCACHED_SERVERS: 127.0.0.1:${{ job.services.memcached.ports[11211] }}
+          MOLECULE_TEST_PGVECTOR_URL: postgresql://postgres@127.0.0.1:${{ job.services.pgvector.ports[5432] }}/molecule_parity
           MOLECULE_TEST_POSTGRESQL_URL: postgresql://postgres@127.0.0.1:${{ job.services.postgres.ports[5432] }}/molecule_parity
           MOLECULE_TEST_RABBITMQ_URL: amqp://127.0.0.1:${{ job.services.rabbitmq.ports[5672] }}
           MOLECULE_TEST_REDIS_URL: redis://127.0.0.1:${{ job.services.redis.ports[6379] }}/0

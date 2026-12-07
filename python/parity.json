@@ -1247,7 +1247,17 @@
       "dependencies": [
         "@molecule/api-bond"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_vector_store.py",
+          "case": "app-scoped provider registration and shared collection, metadata filter and distance contract",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/ai_vector_store.py"
+      ]
     },
     "@molecule/api-ai-vector-store-chroma": {
       "group": "bonds",
@@ -1265,7 +1275,17 @@
       "dependencies": [
         "@molecule/api-ai-vector-store"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_vector_store.py",
+          "case": "all distance metrics compared with the original TypeScript provider, stable ranking and filters, isolated metadata, atomic upserts and collection lifecycle",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/memory_vector_store.py"
+      ]
     },
     "@molecule/api-ai-vector-store-pgvector": {
       "group": "bonds",
@@ -1274,7 +1294,17 @@
       "dependencies": [
         "@molecule/api-ai-vector-store"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_vector_store.py",
+          "case": "live pgvector HNSW collection lifecycle, PostgreSQL JSONB predicates, transactional rollback, persisted cross-pool records, concurrent setup and safe collision handling",
+          "mode": "local-live"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/pgvector_store.py"
+      ]
     },
     "@molecule/api-ai-vector-store-pinecone": {
       "group": "bonds",

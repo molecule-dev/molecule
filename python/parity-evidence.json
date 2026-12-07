@@ -3290,6 +3290,21 @@
       {"path": "python/tests/test_native_ai.py", "case": "Messages wire requests, prompt cache, fast and adaptive thinking flags, legacy budget, streamed tool input and usage, request trace and sanitized stream errors", "mode": "stub-server"}
     ]
   },
+  "@molecule/api-ai-vector-store": {
+    "status": "verified",
+    "implementation": ["python/src/molecule_api/ai_vector_store.py"],
+    "checks": [{"path": "python/tests/test_vector_store.py", "case": "app-scoped provider registration and shared collection, metadata filter and distance contract", "mode": "contract"}]
+  },
+  "@molecule/api-ai-vector-store-memory": {
+    "status": "verified",
+    "implementation": ["python/src/molecule_api/bonds/memory_vector_store.py"],
+    "checks": [{"path": "python/tests/test_vector_store.py", "case": "all distance metrics compared with the original TypeScript provider, stable ranking and filters, isolated metadata, atomic upserts and collection lifecycle", "mode": "contract"}]
+  },
+  "@molecule/api-ai-vector-store-pgvector": {
+    "status": "partial",
+    "implementation": ["python/src/molecule_api/bonds/pgvector_store.py"],
+    "checks": [{"path": "python/tests/test_vector_store.py", "case": "live pgvector HNSW collection lifecycle, PostgreSQL JSONB predicates, transactional rollback, persisted cross-pool records, concurrent setup and safe collision handling", "mode": "local-live"}]
+  },
   "@molecule/api-uploads-filesystem": {
     "status": "partial",
     "implementation": ["python/src/molecule_api/bonds/filesystem_uploads.py"],
