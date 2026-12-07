@@ -8951,5 +8951,83 @@
         "case": "TestFitbitPKCEAndNormalizedActivity"
       }
     ]
+  },
+  "@molecule/api-semantic-search": {
+    "status": "verified",
+    "implementation": [
+      "go/utilities/semanticsearch/search.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/airag/llm/llm_test.go",
+        "case": "TestLLMRAGGroundedRetrieval"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/airag/llm/llm_test.go",
+        "case": "TestPGVectorSemanticSearchLive"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/airag/llm/llm_test.go",
+        "case": "TestOpenAIPGVectorRAGLive"
+      }
+    ]
+  },
+  "@molecule/api-ai-rag": {
+    "status": "verified",
+    "implementation": [
+      "go/core/airag/rag.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/airag/llm/llm_test.go",
+        "case": "TestLLMRAGGroundedRetrieval"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/airag/llm/llm_test.go",
+        "case": "TestOpenAIPGVectorRAGLive"
+      }
+    ]
+  },
+  "@molecule/api-ai-rag-llm": {
+    "status": "verified",
+    "implementation": [
+      "go/bonds/airag/llm/llm.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/airag/llm/llm_test.go",
+        "case": "TestLLMRAGGroundedRetrieval"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/airag/llm/llm_test.go",
+        "case": "TestOpenAIPGVectorRAGLive"
+      }
+    ]
+  },
+  "@molecule/api-ai-rag-qa": {
+    "status": "partial",
+    "implementation": [
+      "go/ai/ragqa/chunk.go",
+      "go/ai/ragqa/pipeline.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/ai/ragqa/pipeline_test.go",
+        "case": "TestChunkTextBoundariesAndUnicode"
+      },
+      {
+        "mode": "contract",
+        "path": "go/ai/ragqa/pipeline_test.go",
+        "case": "TestRAGQARetrievesCitesAndDeletesChunks"
+      }
+    ]
   }
 }

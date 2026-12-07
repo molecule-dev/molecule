@@ -1602,9 +1602,22 @@
         "@molecule/api-i18n",
         "@molecule/api-semantic-search"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/airag/llm/llm_test.go",
+          "case": "TestLLMRAGGroundedRetrieval"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/airag/llm/llm_test.go",
+          "case": "TestOpenAIPGVectorRAGLive"
+        }
+      ],
+      "implementation": [
+        "go/core/airag/rag.go"
+      ]
     },
     "@molecule/api-ai-rag-llm": {
       "group": "bonds",
@@ -1616,9 +1629,22 @@
         "@molecule/api-i18n",
         "@molecule/api-semantic-search"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/airag/llm/llm_test.go",
+          "case": "TestLLMRAGGroundedRetrieval"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/airag/llm/llm_test.go",
+          "case": "TestOpenAIPGVectorRAGLive"
+        }
+      ],
+      "implementation": [
+        "go/bonds/airag/llm/llm.go"
+      ]
     },
     "@molecule/api-ai-rag-qa": {
       "group": "ai",
@@ -1632,9 +1658,23 @@
         "@molecule/api-i18n",
         "@molecule/api-middleware-validation"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/ai/ragqa/pipeline_test.go",
+          "case": "TestChunkTextBoundariesAndUnicode"
+        },
+        {
+          "mode": "contract",
+          "path": "go/ai/ragqa/pipeline_test.go",
+          "case": "TestRAGQARetrievesCitesAndDeletesChunks"
+        }
+      ],
+      "implementation": [
+        "go/ai/ragqa/chunk.go",
+        "go/ai/ragqa/pipeline.go"
+      ]
     },
     "@molecule/api-ai-speech": {
       "group": "core",
@@ -11791,9 +11831,27 @@
         "@molecule/api-ai-embeddings",
         "@molecule/api-ai-vector-store"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/airag/llm/llm_test.go",
+          "case": "TestLLMRAGGroundedRetrieval"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/airag/llm/llm_test.go",
+          "case": "TestPGVectorSemanticSearchLive"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/airag/llm/llm_test.go",
+          "case": "TestOpenAIPGVectorRAGLive"
+        }
+      ],
+      "implementation": [
+        "go/utilities/semanticsearch/search.go"
+      ]
     },
     "@molecule/api-server-default-express": {
       "group": "infrastructure",
