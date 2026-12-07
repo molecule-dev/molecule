@@ -7062,6 +7062,7 @@
       ],
       "implementation": [
         "python/src/molecule_api/bonds/chromium_pdf.py",
+        "python/src/molecule_api/bonds/chromium.py",
         "python/src/molecule_api/bonds/pdf_document.py",
         "python/src/molecule_api/bonds/public_network.py"
       ]
@@ -9174,7 +9175,17 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_screenshot_providers.py",
+          "case": "application-local screenshot registration, missing-provider error, HTML and URL capture dispatch, and binary return values",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/screenshots.py"
+      ]
     },
     "@molecule/api-screenshots-molecule": {
       "group": "bonds",
@@ -9184,7 +9195,19 @@
         "@molecule/api-screenshots",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_screenshot_providers.py",
+          "case": "bearer authorization and request paths, URL and HTML payloads, decoded bytes and image metadata, UTF-16 and raster limits, and redacted quota errors",
+          "mode": "stub-server"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/molecule_screenshots.py",
+        "python/src/molecule_api/bonds/screenshot_capture.py",
+        "python/src/molecule_api/bonds/molecule_service.py"
+      ]
     },
     "@molecule/api-screenshots-puppeteer": {
       "group": "bonds",
@@ -9194,7 +9217,19 @@
         "@molecule/api-screenshots",
         "@molecule/api-uptime"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_screenshot_providers.py",
+          "case": "real Chromium PNG and full-page JPEG dimensions, device scaling, script-rendered pixels, bounded rasters, and local URL redirects and stylesheet isolation",
+          "mode": "local-live"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/puppeteer_screenshots.py",
+        "python/src/molecule_api/bonds/chromium.py",
+        "python/src/molecule_api/bonds/screenshot_capture.py"
+      ]
     },
     "@molecule/api-search": {
       "group": "core",

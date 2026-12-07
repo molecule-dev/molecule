@@ -1226,6 +1226,10 @@ redis-queue = [
     { name = "bullmq" },
     { name = "redis" },
 ]
+screenshots-browser = [
+    { name = "httpcore" },
+    { name = "playwright" },
+]
 speech-whistle = [
     { name = "cactus-compute" },
 ]
@@ -1286,6 +1290,7 @@ requires-dist = [
     { name = "fastapi", specifier = "==0.165.2" },
     { name = "http-ece", marker = "extra == 'web-push'", specifier = "==1.2.1" },
     { name = "httpcore", marker = "extra == 'pdf-browser'", specifier = "==1.0.9" },
+    { name = "httpcore", marker = "extra == 'screenshots-browser'", specifier = "==1.0.9" },
     { name = "httpcore", marker = "extra == 'web-push'", specifier = "==1.0.9" },
     { name = "httpcore", marker = "extra == 'webhooks'", specifier = "==1.0.9" },
     { name = "httpx", specifier = "==0.29.0" },
@@ -1301,6 +1306,7 @@ requires-dist = [
     { name = "pillow", marker = "extra == 'image-sharp'", specifier = "==13.0.0" },
     { name = "pillow", marker = "extra == 'local-embeddings'", specifier = "==13.0.0" },
     { name = "playwright", marker = "extra == 'pdf-browser'", specifier = "==1.65.3" },
+    { name = "playwright", marker = "extra == 'screenshots-browser'", specifier = "==1.65.3" },
     { name = "psycopg", extras = ["binary"], marker = "extra == 'database-remote'", specifier = "==3.3.2" },
     { name = "psycopg", extras = ["binary"], marker = "extra == 'pglite'", specifier = "==3.3.2" },
     { name = "psycopg-pool", marker = "extra == 'database-remote'", specifier = "==3.3.0" },
@@ -1333,7 +1339,7 @@ requires-dist = [
     { name = "websockets", marker = "extra == 'realtime-socketio'", specifier = "==16.0" },
     { name = "websockets", marker = "extra == 'realtime-ws'", specifier = "==16.0" },
 ]
-provides-extras = ["postgresql", "redis", "redis-queue", "cron", "rabbitmq", "aws", "webhooks", "web-push", "two-factor", "i18n", "memcached", "kandinsky", "uploads", "markdown", "web-content", "local-embeddings", "casbin", "realtime-ws", "realtime-socketio", "realtime-yjs", "document-pdf", "speech-whistle", "imap", "qr-code", "duckdb", "mysql", "database-remote", "pglite", "image-sharp", "image-jimp", "templating-handlebars", "templating-mjml", "image-compositor", "pdf-local", "pdf-browser"]
+provides-extras = ["postgresql", "redis", "redis-queue", "cron", "rabbitmq", "aws", "webhooks", "web-push", "two-factor", "i18n", "memcached", "kandinsky", "uploads", "markdown", "web-content", "local-embeddings", "casbin", "realtime-ws", "realtime-socketio", "realtime-yjs", "document-pdf", "speech-whistle", "imap", "qr-code", "duckdb", "mysql", "database-remote", "pglite", "image-sharp", "image-jimp", "templating-handlebars", "templating-mjml", "image-compositor", "pdf-local", "pdf-browser", "screenshots-browser"]
 
 [package.metadata.requires-dev]
 dev = [
