@@ -706,6 +706,18 @@
           "case": "gemini_replays_tool_signatures_and_accounts_for_search_thinking_and_cache",
           "mode": "stub-server",
           "path": "rust/crates/ai-google/tests/google_contract.rs"
+        },
+        {
+          "case": "gemini_live_chat_reports_text_and_usage",
+          "mode": "vendor-live",
+          "path": "rust/crates/ai-google/tests/google_contract.rs",
+          "receipt": "rust/evidence/gemini-chat-live.json"
+        },
+        {
+          "case": "gemini_live_search_reports_grounding_and_usage",
+          "mode": "vendor-live",
+          "path": "rust/crates/ai-google/tests/google_contract.rs",
+          "receipt": "rust/evidence/gemini-grounding-live.json"
         }
       ],
       "implementation": [
