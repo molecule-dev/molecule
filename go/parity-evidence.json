@@ -7566,5 +7566,53 @@
         "case": "TestGoProjectCI"
       }
     ]
+  },
+  "@molecule/api-import-export": {
+    "status": "verified",
+    "implementation": [
+      "go/core/importexport/import.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/importexport/csv/contract_test.go",
+        "case": "TestSQLiteImportExport"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/importexport/csv/contract_test.go",
+        "case": "TestPostgreSQLImportExport"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/importexport/csv/contract_test.go",
+        "case": "TestCSVDoesNotEscapeGenuineNumbers"
+      }
+    ]
+  },
+  "@molecule/api-import-export-csv": {
+    "status": "verified",
+    "implementation": [
+      "go/bonds/importexport/csv/provider.go",
+      "go/bonds/importexport/csv/format.go",
+      "go/bonds/importexport/csv/export.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/importexport/csv/contract_test.go",
+        "case": "TestSQLiteImportExport"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/importexport/csv/contract_test.go",
+        "case": "TestPostgreSQLImportExport"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/importexport/csv/contract_test.go",
+        "case": "TestCSVDoesNotEscapeGenuineNumbers"
+      }
+    ]
   }
 }

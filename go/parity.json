@@ -5136,9 +5136,27 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/importexport/csv/contract_test.go",
+          "case": "TestSQLiteImportExport"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/importexport/csv/contract_test.go",
+          "case": "TestPostgreSQLImportExport"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/importexport/csv/contract_test.go",
+          "case": "TestCSVDoesNotEscapeGenuineNumbers"
+        }
+      ],
+      "implementation": [
+        "go/core/importexport/import.go"
+      ]
     },
     "@molecule/api-import-export-csv": {
       "group": "bonds",
@@ -5148,9 +5166,29 @@
         "@molecule/api-database",
         "@molecule/api-import-export"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/importexport/csv/contract_test.go",
+          "case": "TestSQLiteImportExport"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/importexport/csv/contract_test.go",
+          "case": "TestPostgreSQLImportExport"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/importexport/csv/contract_test.go",
+          "case": "TestCSVDoesNotEscapeGenuineNumbers"
+        }
+      ],
+      "implementation": [
+        "go/bonds/importexport/csv/provider.go",
+        "go/bonds/importexport/csv/format.go",
+        "go/bonds/importexport/csv/export.go"
+      ]
     },
     "@molecule/api-instance-leadership": {
       "group": "core",
