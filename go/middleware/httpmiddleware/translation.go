@@ -16,8 +16,8 @@ type translatedResponse struct {
 
 func (w translatedResponse) Unwrap() http.ResponseWriter { return w.ResponseWriter }
 
-func (w translatedResponse) translate(key, fallback string) string {
-	return i18n.Translate(w.provider, key, nil, i18n.Options{Languages: w.locales, Fallback: fallback})
+func (w translatedResponse) translate(key, fallback string, params map[string]any) string {
+	return i18n.Translate(w.provider, key, params, i18n.Options{Languages: w.locales, Fallback: fallback})
 }
 
 // TranslateErrors chooses the request locale for errors written by WriteError.

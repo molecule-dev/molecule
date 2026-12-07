@@ -107,17 +107,8 @@ func New(store database.TransactionalDataStore, access permissions.Provider, clo
 // Manager is usable only after the actor passes the subscriber policy.
 type Manager struct{ service *Service }
 
-func (s *Service) Manager(ctx context.Context, actor string) (manager *Manager, err error) {
-	if s.access == nil || !uuid.Valid(actor) {
-		return nil, ErrForbidden
-	}
-	defer func() {
-		if recover() != nil {
-			manager, err = nil, ErrForbidden
-		}
-	}()
-	allowed, err := s.access.Can(ctx, "user:"+actor, "manage", "subscriber", permissions.Evaluation{})
-	if err != nil || !allowed {
+func (s *Service) Manager(ctx context.Context, actor string) (*Manager, error) {
+	if !uuid.Valid(actor) || !permissions.UserAllowed(ctx, s.access, actor, "manage", "subscriber") {
 		return nil, ErrForbidden
 	}
 	return &Manager{service: s}, nil

@@ -12,6 +12,21 @@ import (
 
 const Category = "permissions"
 
+// UserAllowed checks a Molecule user subject and denies access when the
+// provider is absent, unavailable, or rejects the requested permission.
+func UserAllowed(ctx context.Context, provider Provider, userID, action, resource string) (allowed bool) {
+	if provider == nil || userID == "" {
+		return false
+	}
+	defer func() {
+		if recover() != nil {
+			allowed = false
+		}
+	}()
+	allowed, err := provider.Can(ctx, "user:"+userID, action, resource, Evaluation{})
+	return err == nil && allowed
+}
+
 var ErrRoleNotFound = errors.New("permissions: role not found")
 var ErrRoleExists = errors.New("permissions: role already exists")
 var ErrPermissionExists = errors.New("permissions: permission already exists")

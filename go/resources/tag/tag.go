@@ -93,16 +93,8 @@ func New(config Config) *Service {
 // Editor is scoped to a verified administrator and exposes taxonomy mutations.
 type Editor struct{ service *Service }
 
-func (s *Service) Editor(ctx context.Context, userID string) (editor *Editor, err error) {
-	if s.permissions == nil || userID == "" {
-		return nil, ErrForbidden
-	}
-	defer func() {
-		if recover() != nil {
-			editor, err = nil, ErrForbidden
-		}
-	}()
-	if allowed, err := s.permissions.Can(ctx, "user:"+userID, "manage", "tag", permissions.Evaluation{}); err != nil || !allowed {
+func (s *Service) Editor(ctx context.Context, userID string) (*Editor, error) {
+	if !permissions.UserAllowed(ctx, s.permissions, userID, "manage", "tag") {
 		return nil, ErrForbidden
 	}
 	return &Editor{service: s}, nil

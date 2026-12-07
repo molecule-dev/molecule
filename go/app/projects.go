@@ -43,7 +43,7 @@ func (h handlers) createProject(w http.ResponseWriter, r *http.Request, viewer i
 		return
 	}
 	result, err := h.projects.Create(r.Context(), viewer.UserID, input)
-	if err == nil && h.projectEvents != nil {
+	if err == nil && h.resourceEvents != nil {
 		var framework, template any
 		if input.Framework != nil {
 			framework = *input.Framework
@@ -51,7 +51,7 @@ func (h handlers) createProject(w http.ResponseWriter, r *http.Request, viewer i
 		if input.Template != nil {
 			template = *input.Template
 		}
-		h.projectEvents.Record(analytics.Event{Name: "project.created", UserID: viewer.UserID, Properties: analytics.Properties{
+		h.resourceEvents.Record(analytics.Event{Name: "project.created", UserID: viewer.UserID, Properties: analytics.Properties{
 			"projectType": string(input.Type), "framework": framework, "template": template,
 			"packages": strings.Join(input.Packages[:min(10, len(input.Packages))], ","),
 		}})
@@ -81,8 +81,8 @@ func (h handlers) updateProject(w http.ResponseWriter, r *http.Request, viewer i
 func (h handlers) deleteProject(w http.ResponseWriter, r *http.Request, viewer identity) {
 	id := chi.URLParam(r, "id")
 	err := h.projects.Delete(r.Context(), viewer.UserID, id)
-	if err == nil && h.projectEvents != nil {
-		h.projectEvents.Record(analytics.Event{Name: "project.deleted", UserID: viewer.UserID, Properties: analytics.Properties{"projectId": id}})
+	if err == nil && h.resourceEvents != nil {
+		h.resourceEvents.Record(analytics.Event{Name: "project.deleted", UserID: viewer.UserID, Properties: analytics.Properties{"projectId": id}})
 	}
 	projectResponse(w, 204, nil, err, "deleteFailed", "Failed to delete project")
 }

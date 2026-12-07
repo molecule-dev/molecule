@@ -7455,9 +7455,23 @@
         "@molecule/api-permissions",
         "@molecule/api-resource"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/app/status_page_test.go",
+          "case": "TestSQLiteStatusPageHTTP"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/status_page_test.go",
+          "case": "TestPostgreSQLStatusPageHTTP"
+        }
+      ],
+      "implementation": [
+        "go/resources/statuspage/statuspage.go",
+        "go/app/status_page.go"
+      ]
     },
     "@molecule/api-resource-subscriber": {
       "group": "resources",

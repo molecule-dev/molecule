@@ -3035,6 +3035,25 @@
       }
     ]
   },
+  "@molecule/api-resource-status-page": {
+    "status": "partial",
+    "implementation": [
+      "go/resources/statuspage/statuspage.go",
+      "go/app/status_page.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/app/status_page_test.go",
+        "case": "TestSQLiteStatusPageHTTP"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/status_page_test.go",
+        "case": "TestPostgreSQLStatusPageHTTP"
+      }
+    ]
+  },
   "@molecule/api-resource-subscriber": {
     "status": "partial",
     "implementation": [

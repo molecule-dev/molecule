@@ -36,10 +36,16 @@ func WriteError(w http.ResponseWriter, status int, key, message string) {
 }
 
 // ErrorMessage resolves the active request's translation or returns the fallback.
-func ErrorMessage(w http.ResponseWriter, key, fallback string) string {
+func ErrorMessage(w http.ResponseWriter, key, fallback string, params ...map[string]any) string {
+	var values map[string]any
+	if len(params) != 0 {
+		values = params[0]
+	}
 	for writer := w; writer != nil; {
-		if translator, ok := writer.(interface{ translate(string, string) string }); ok {
-			return translator.translate(key, fallback)
+		if translator, ok := writer.(interface {
+			translate(string, string, map[string]any) string
+		}); ok {
+			return translator.translate(key, fallback, values)
 		}
 		wrapper, ok := writer.(interface{ Unwrap() http.ResponseWriter })
 		if !ok {
