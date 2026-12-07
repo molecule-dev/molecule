@@ -5,6 +5,20 @@ import (
 	"errors"
 )
 
+// Optional distinguishes an absent request field from one explicitly sent as null.
+type Optional[T any] struct {
+	Value T
+	Set   bool
+}
+
+func (field *Optional[T]) UnmarshalJSON(data []byte) error {
+	if err := json.Unmarshal(data, &field.Value); err != nil {
+		return err
+	}
+	field.Set = true
+	return nil
+}
+
 // DecodeJSON normalizes native database JSON and textual JSON values.
 func DecodeJSON[T any](value any) (T, error) {
 	var result T

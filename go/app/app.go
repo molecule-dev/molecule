@@ -46,6 +46,7 @@ import (
 	"github.com/molecule-dev/molecule/go/resources/notificationpreferences"
 	"github.com/molecule-dev/molecule/go/resources/project"
 	"github.com/molecule-dev/molecule/go/resources/tag"
+	"github.com/molecule-dev/molecule/go/resources/task"
 	"github.com/molecule-dev/molecule/go/resources/trash"
 	"github.com/molecule-dev/molecule/go/resources/versionhistory"
 )
@@ -66,6 +67,7 @@ const (
 	ResourceNotificationPreferences Resource = "@molecule/api-notifications-preferences"
 	ResourceProject                 Resource = "@molecule/api-resource-project"
 	ResourceTag                     Resource = "@molecule/api-resource-tag"
+	ResourceTask                    Resource = "@molecule/api-resource-task"
 	ResourceTrash                   Resource = "@molecule/api-trash"
 	ResourceVersionHistory          Resource = "@molecule/api-resource-version-history"
 )
@@ -189,6 +191,9 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 	transactionalStore, supportsTransactions := dataStore.(database.TransactionalDataStore)
 	if resources[ResourceProject] && !supportsTransactions {
 		return nil, fmt.Errorf("app: project routes require a transactional database data store")
+	}
+	if resources[ResourceTask] && !supportsTransactions {
+		return nil, fmt.Errorf("app: task routes require a transactional database data store")
 	}
 	if resources[ResourceTrash] && !supportsTransactions {
 		return nil, fmt.Errorf("app: trash routes require a transactional database data store")
@@ -316,6 +321,9 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 	if resources[ResourceTag] {
 		h.tags = tag.New(tag.Config{Store: dataStore, Database: cfg.Database, Permissions: cfg.Permissions, Owners: cfg.TagOwners, Clock: clock})
 	}
+	if resources[ResourceTask] {
+		h.tasks = task.New(transactionalStore, clock)
+	}
 	if resources[ResourceVersionHistory] {
 		h.versions = versionhistory.New(dataStore, cfg.VersionOwners, clock)
 	}
@@ -418,7 +426,7 @@ func selectResources(requested []Resource) (map[Resource]bool, error) {
 		switch resource {
 		case ResourceUser, ResourceDevice, ResourceDeviceAuthToken, ResourceAPIKey, ResourceBookmark, ResourceAddress,
 			ResourceFollow, ResourceFeatureFlag, ResourceNotification, ResourceNotificationPreferences, ResourceTag,
-			ResourceVersionHistory, ResourceTrash, ResourceProject:
+			ResourceVersionHistory, ResourceTrash, ResourceProject, ResourceTask:
 			selected[resource] = true
 		default:
 			return nil, fmt.Errorf("app: unknown resource %q", resource)
@@ -427,7 +435,7 @@ func selectResources(requested []Resource) (map[Resource]bool, error) {
 	if !selected[ResourceUser] && (selected[ResourceDevice] || selected[ResourceAPIKey] || selected[ResourceBookmark] ||
 		selected[ResourceAddress] || selected[ResourceFollow] || selected[ResourceFeatureFlag] ||
 		selected[ResourceNotification] || selected[ResourceNotificationPreferences] || selected[ResourceTag] ||
-		selected[ResourceVersionHistory] || selected[ResourceTrash] || selected[ResourceProject]) ||
+		selected[ResourceVersionHistory] || selected[ResourceTrash] || selected[ResourceProject] || selected[ResourceTask]) ||
 		selected[ResourceDeviceAuthToken] && !selected[ResourceDevice] {
 		return nil, fmt.Errorf("app: selected resources require user and device dependencies")
 	}
@@ -450,6 +458,7 @@ type handlers struct {
 	projects                *project.Service
 	projectEvents           *requestanalytics.Middleware
 	tags                    *tag.Service
+	tasks                   *task.Service
 	versions                *versionhistory.Service
 	trash                   *trash.Service
 	reset                   resetEmail
@@ -516,6 +525,9 @@ func (h handlers) mount(r chi.Router, resources map[Resource]bool) {
 		r.Route("/tags", h.mountTags)
 		r.Post("/{resourceType}/{resourceId}/tags", h.auth.require(h.attachTag))
 		r.Delete("/{resourceType}/{resourceId}/tags/{tagID}", h.auth.require(h.detachTag))
+	}
+	if resources[ResourceTask] {
+		h.mountTasks(r)
 	}
 	if resources[ResourceVersionHistory] {
 		h.mountVersions(r)

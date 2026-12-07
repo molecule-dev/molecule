@@ -2949,6 +2949,25 @@
       }
     ]
   },
+  "@molecule/api-resource-task": {
+    "status": "partial",
+    "implementation": [
+      "go/resources/task/task.go",
+      "go/app/tasks.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/app/tasks_test.go",
+        "case": "TestSQLiteTasksHTTP"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/tasks_test.go",
+        "case": "TestPostgreSQLTasksHTTP"
+      }
+    ]
+  },
   "@molecule/api-resource-user": {
     "status": "partial",
     "implementation": [

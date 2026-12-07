@@ -139,7 +139,7 @@ func records(rows database.Rows) []database.Record {
 	return result
 }
 
-func sortOrder(order []database.Order) (string, error) {
+func sortOrder(table string, order []database.Order) (string, error) {
 	if len(order) == 0 {
 		return "", nil
 	}
@@ -153,7 +153,7 @@ func sortOrder(order []database.Order) (string, error) {
 		if item.Descending {
 			direction = " DESC"
 		}
-		clauses[i] = field + direction
+		clauses[i] = table + "." + field + direction
 	}
 	return " ORDER BY " + strings.Join(clauses, ", "), nil
 }
@@ -205,7 +205,7 @@ func (s *Store) FindMany(ctx context.Context, table string, options database.Fin
 	if err != nil {
 		return nil, err
 	}
-	order, err := sortOrder(options.Order)
+	order, err := sortOrder(table, options.Order)
 	if err != nil {
 		return nil, err
 	}

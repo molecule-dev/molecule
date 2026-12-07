@@ -7440,9 +7440,23 @@
         "@molecule/api-middleware-validation",
         "@molecule/api-resource"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/app/tasks_test.go",
+          "case": "TestSQLiteTasksHTTP"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/tasks_test.go",
+          "case": "TestPostgreSQLTasksHTTP"
+        }
+      ],
+      "implementation": [
+        "go/resources/task/task.go",
+        "go/app/tasks.go"
+      ]
     },
     "@molecule/api-resource-template": {
       "group": "resources",

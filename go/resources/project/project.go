@@ -74,18 +74,7 @@ type CreateInput struct {
 }
 
 // Optional records whether a PATCH supplied a field, including a null value.
-type Optional[T any] struct {
-	Value T
-	Set   bool
-}
-
-func (field *Optional[T]) UnmarshalJSON(data []byte) error {
-	if err := json.Unmarshal(data, &field.Value); err != nil {
-		return err
-	}
-	field.Set = true
-	return nil
-}
+type Optional[T any] = resourcewire.Optional[T]
 
 type UpdateInput struct {
 	Name          Optional[*string]                    `json:"name"`
