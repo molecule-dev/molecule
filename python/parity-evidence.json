@@ -2068,6 +2068,45 @@
       }
     ]
   },
+  "@molecule/api-shipping": {
+    "status": "verified",
+    "implementation": ["python/src/molecule_api/shipping.py"],
+    "checks": [
+      {
+        "path": "python/tests/test_shipping_bonds.py",
+        "case": "registry-backed carrier discovery, shipment creation, rates, labels, refunds, tracking, and tenant-independent provider replacement",
+        "mode": "contract"
+      }
+    ]
+  },
+  "@molecule/api-shipping-easypost": {
+    "status": "verified",
+    "implementation": [
+      "python/src/molecule_api/bonds/shipping_easypost.py",
+      "python/src/molecule_api/bonds/shipping_http.py"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_shipping_bonds.py",
+        "case": "EasyPost Basic authentication, canonical inch and ounce conversion, single-parcel shipment, label purchase, refund, and normalized tracking",
+        "mode": "stub-server"
+      }
+    ]
+  },
+  "@molecule/api-shipping-shippo": {
+    "status": "verified",
+    "implementation": [
+      "python/src/molecule_api/bonds/shipping_shippo.py",
+      "python/src/molecule_api/bonds/shipping_http.py"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_shipping_bonds.py",
+        "case": "Shippo token authentication, multiple parcel units, transaction and refund requests, encoded tracking paths, and secret-free error responses",
+        "mode": "stub-server"
+      }
+    ]
+  },
   "@molecule/api-ocr": {
     "status": "verified",
     "implementation": [

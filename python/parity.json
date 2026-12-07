@@ -8988,7 +8988,17 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_shipping_bonds.py",
+          "case": "registry-backed carrier discovery, shipment creation, rates, labels, refunds, tracking, and tenant-independent provider replacement",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/shipping.py"
+      ]
     },
     "@molecule/api-shipping-easypost": {
       "group": "bonds",
@@ -8999,7 +9009,18 @@
         "@molecule/api-secrets",
         "@molecule/api-shipping"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_shipping_bonds.py",
+          "case": "EasyPost Basic authentication, canonical inch and ounce conversion, single-parcel shipment, label purchase, refund, and normalized tracking",
+          "mode": "stub-server"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/shipping_easypost.py",
+        "python/src/molecule_api/bonds/shipping_http.py"
+      ]
     },
     "@molecule/api-shipping-shippo": {
       "group": "bonds",
@@ -9010,7 +9031,18 @@
         "@molecule/api-secrets",
         "@molecule/api-shipping"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_shipping_bonds.py",
+          "case": "Shippo token authentication, multiple parcel units, transaction and refund requests, encoded tracking paths, and secret-free error responses",
+          "mode": "stub-server"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/shipping_shippo.py",
+        "python/src/molecule_api/bonds/shipping_http.py"
+      ]
     },
     "@molecule/api-sitemap": {
       "group": "core",
