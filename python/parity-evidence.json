@@ -2350,6 +2350,22 @@
       }
     ]
   },
+  "@molecule/api-imap": {
+    "status": "partial",
+    "implementation": ["python/src/molecule_api/imap.py"],
+    "checks": [
+      {
+        "path": "python/tests/test_imap.py",
+        "case": "password and OAuth sessions, folder metadata, UID-based search and paging, MIME and flags, moves, and message-specific deletion",
+        "mode": "stub-server"
+      },
+      {
+        "path": "python/tests/test_imap.py",
+        "case": "SMTP delivery followed by IMAP authentication, discovery, MIME retrieval, and flag persistence on local GreenMail",
+        "mode": "local-live"
+      }
+    ]
+  },
   "@molecule/api-resource-readings": {
     "status": "partial",
     "implementation": [

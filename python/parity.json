@@ -4363,7 +4363,22 @@
       "source": "packages/api/utilities/imap",
       "version": "1.0.5",
       "dependencies": [],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_imap.py",
+          "case": "password and OAuth sessions, folder metadata, UID-based search and paging, MIME and flags, moves, and message-specific deletion",
+          "mode": "stub-server"
+        },
+        {
+          "path": "python/tests/test_imap.py",
+          "case": "SMTP delivery followed by IMAP authentication, discovery, MIME retrieval, and flag persistence on local GreenMail",
+          "mode": "local-live"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/imap.py"
+      ]
     },
     "@molecule/api-import-export": {
       "group": "core",

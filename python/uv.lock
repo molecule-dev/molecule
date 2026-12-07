@@ -693,6 +693,15 @@ wheels = [
 ]
 
 [[package]]
+name = "imapclient"
+version = "4.3.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/ad/d1/32440f5e80d5b7bff1c56c5f6d37bd7d78d045a05cef64d6325ca88dd94b/imapclient-4.3.0.tar.gz", hash = "sha256:71c9cb3e8ee0835bcae79b49c9059ef26901a308c94261f7a7002bd76ada5ad8", size = 74087, upload-time = "2026-11-17T17:43:34.032Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/a1/69/000aac3d3da7ec9cca0648c29fc4db2a139908ac4d427894936d7cefba91/imapclient-4.3.0-py3-none-any.whl", hash = "sha256:8341a0db668ab0aa5aad4b0526d059d0e21f03b0a943c4bb6d01083518eaaed2", size = 56787, upload-time = "2026-11-17T17:43:32.868Z" },
+]
+
+[[package]]
 name = "iniconfig"
 version = "2.3.1"
 source = { registry = "https://pypi.org/simple" }
@@ -879,6 +888,9 @@ document-pdf = [
 i18n = [
     { name = "babel" },
 ]
+imap = [
+    { name = "imapclient" },
+]
 kandinsky = [
     { name = "httpx" },
 ]
@@ -970,6 +982,7 @@ requires-dist = [
     { name = "httpx", specifier = "==0.29.0" },
     { name = "httpx", marker = "extra == 'kandinsky'", specifier = "==0.29.0" },
     { name = "huggingface-hub", marker = "extra == 'local-embeddings'", specifier = "==2.6.0" },
+    { name = "imapclient", marker = "extra == 'imap'", specifier = "==4.3.0" },
     { name = "markdownify", marker = "extra == 'web-content'", specifier = "==1.2.4" },
     { name = "numpy", marker = "extra == 'local-embeddings'", specifier = "==2.5.5" },
     { name = "onnxruntime", marker = "extra == 'local-embeddings'", specifier = "==1.32.0" },
@@ -990,7 +1003,7 @@ requires-dist = [
     { name = "websockets", marker = "extra == 'realtime-socketio'", specifier = "==16.0" },
     { name = "websockets", marker = "extra == 'realtime-ws'", specifier = "==16.0" },
 ]
-provides-extras = ["postgresql", "redis", "redis-queue", "cron", "rabbitmq", "aws", "webhooks", "web-push", "two-factor", "i18n", "memcached", "kandinsky", "uploads", "markdown", "web-content", "local-embeddings", "casbin", "realtime-ws", "realtime-socketio", "realtime-yjs", "document-pdf", "speech-whistle"]
+provides-extras = ["postgresql", "redis", "redis-queue", "cron", "rabbitmq", "aws", "webhooks", "web-push", "two-factor", "i18n", "memcached", "kandinsky", "uploads", "markdown", "web-content", "local-embeddings", "casbin", "realtime-ws", "realtime-socketio", "realtime-yjs", "document-pdf", "speech-whistle", "imap"]
 
 [package.metadata.requires-dev]
 dev = [
