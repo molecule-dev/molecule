@@ -5,14 +5,16 @@
  * A tool that moves class text into ClassMap calls (a lint rule's message or fix, a migration)
  * asks this, so what it writes can never disagree with what the class map returns: every call is
  * made on the real map and must give back the class it was read from, or the class is `unread`.
- * The spelling of a utility is read in {@link parsePrimitive}; this module adds the members older
- * than that table and writes the result as a component writes a call.
+ * What can be read is what {@link parsePrimitive} reads, the table and nothing beside it: a class
+ * some other member happens to return (a component's own class string) is not a style primitive,
+ * and is left unread.
  *
  * @module
  */
 
 import { classMap } from './classMap.js'
 import { type ParsedPrimitive, parsePrimitive } from './primitives.js'
+import { type ArgSpec, PRIMITIVE_SPECS, type PrimitiveSpec } from './primitiveSpecs.js'
 
 /** A class list as the calls that return it. */
 export interface ClassListCalls {
@@ -39,25 +41,6 @@ function said(condition: ParsedPrimitive['condition']): [string, unknown][] {
 }
 
 /**
- * Writes a call the way a component writes it: `cm.gap(1)`, or `cm.when({ on: 'hover' }).textColor('primary', 10)`.
- *
- * @param call - A class read into a call.
- * @returns The call as source text.
- */
-export function callSource(call: ParsedPrimitive): string {
-  // The arguments up to the last one given: a left-out trailing argument is left out in the call.
-  const last = call.args.reduce<number>((at, arg, index) => (arg === undefined ? at : index), -1)
-  const args = call.args
-    .slice(0, last + 1)
-    .map((arg) => (arg === undefined ? 'undefined' : shown(arg)))
-  const condition = said(call.condition)
-  const head = condition.length
-    ? `cm.when({ ${condition.map(([key, value]) => `${key}: ${shown(value)}`).join(', ')} }).`
-    : 'cm.'
-  return `${head}${call.method}(${args.join(', ')})`
-}
-
-/**
  * What a call returns through the real class map.
  *
  * @param call - The call.
@@ -74,91 +57,75 @@ function emitted(call: ParsedPrimitive): string | null {
   }
 }
 
-/** The values tried as the one argument of a member older than the table, to find the class it returns. */
-const ONE_ARGUMENTS: readonly unknown[] = [
-  'primary',
-  'secondary',
-  'success',
-  'warning',
-  'error',
-  'danger',
-  'info',
-  'neutral',
-  'xs',
-  'sm',
-  'md',
-  'lg',
-  'xl',
-  '2xl',
-  '3xl',
-  '4xl',
-  '5xl',
-  '6xl',
-  'sans',
-  'serif',
-  'mono',
-  'normal',
-  'bold',
-  'medium',
-  'semibold',
-  'light',
-  'extrabold',
-  'black',
-  'thin',
-  'left',
-  'center',
-  'right',
-  'start',
-  'end',
-  'baseline',
-  'auto',
-  'full',
-  'none',
-  '0',
-  '1',
-  '2',
-  '3',
-  'solid',
-  'outline',
-  'ghost',
-  'link',
-  'elevated',
-  'flat',
-  'row',
-  'col',
-  'column',
-  'wrap',
-  'nowrap',
-]
-const SIDES: readonly string[] = ['t', 'r', 'b', 'l', 'x', 'y']
-const STEPS: readonly number[] = [0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 5, 6, 8, 10, 12, 16, 20, 24]
-
-/** The members older than the table, by the class they return, once they are found. */
-let olderByClass: ReadonlyMap<string, ParsedPrimitive> | null = null
+/**
+ * The option that stands for a value a class leaves out, when the argument has one: `default`
+ * for `rounded`, `both` for `resize`. A member that is a class of its own has the empty name.
+ *
+ * @param arg - The argument's entry in the table.
+ * @returns The option, or `null` when the argument has none.
+ */
+function omittedOption(arg: ArgSpec): string | null {
+  const parts: readonly ArgSpec[] = arg.kind === 'enum' ? [arg] : arg.kind === 'one' ? arg.of : []
+  const options = parts.flatMap((part) =>
+    part.kind === 'enum' ? Object.entries(part.options) : [],
+  )
+  const option = options.find(([name, text]) => text === '' || name === '')
+  return option ? option[0] : null
+}
 
 /**
- * The members older than the table that are one class of their own (`cm.textPrimary`, `cm.flex1`),
- * by the class they return. Built on first use, and only from calls the real map answers.
+ * The arguments of a call as the interface takes them.
+ *
+ * @remarks
+ * A class leaves out what an argument's default stands for. The interface may make that argument
+ * optional (`shadow()`), or require the option itself (`cornerRadius('default')` for `rounded`):
+ * the table says which, and a call the interface cannot take is not written.
+ *
+ * @param call - A class read into a call.
+ * @returns Each argument as source text, in order; or `null` when the interface takes no such call.
  */
-function olderMembers(): ReadonlyMap<string, ParsedPrimitive> {
-  if (olderByClass) return olderByClass
-  const found = new Map<string, ParsedPrimitive>()
-  const record = (call: ParsedPrimitive): void => {
-    const token = emitted(call)
-    // A class the table already reads is read as a primitive: one way to write a class.
-    if (token && !/\s/.test(token) && parsePrimitive(token) === null && !found.has(token))
-      found.set(token, call)
+function writtenArgs(call: ParsedPrimitive): string[] | null {
+  const spec = (PRIMITIVE_SPECS as Record<string, PrimitiveSpec | undefined>)[call.method]
+  // `sp` and the members older than the table are written as they were read.
+  if (!spec) return call.args.map(shown)
+  const written: string[] = []
+  for (const [index, arg] of spec.args.entries()) {
+    const value = call.args[index]
+    if (value !== undefined) written.push(shown(value))
+    else if ('optional' in arg) {
+      // Left out, unless an argument after it is given.
+      if (call.args.slice(index + 1).some((later) => later !== undefined)) written.push('undefined')
+      else break
+    } else {
+      const option = omittedOption(arg)
+      if (option === null) return null
+      // A member that is a class of its own takes no argument at all.
+      if (option === '') break
+      written.push(shown(option))
+    }
   }
-  for (const method of Object.keys(classMap)) {
-    if (method === 'when' || method === 'cn') continue
-    const member: unknown = Reflect.get(classMap, method)
-    if (typeof member !== 'function') record({ method, args: [], condition: {} })
-    for (const value of ONE_ARGUMENTS) record({ method, args: [value], condition: {} })
-    for (const side of SIDES)
-      for (const step of STEPS) record({ method, args: [side, step], condition: {} })
-  }
-  olderByClass = found
-  return found
+  return written
+}
+
+/**
+ * Writes a call the way a component writes it: `cm.gap(1)`, `cm.prose`, or
+ * `cm.when({ on: 'hover' }).textColor('primary', 10)`.
+ *
+ * @param call - A class read into a call.
+ * @returns The call as source text, or `null` when the interface takes no such call.
+ */
+export function callSource(call: ParsedPrimitive): string | null {
+  const args = writtenArgs(call)
+  if (args === null) return null
+  // A member that is a class of its own is read, not called.
+  const member: unknown = Reflect.get(classMap, call.method)
+  if (typeof member !== 'function' && args.length) return null
+  const access = `${call.method}${typeof member === 'function' ? `(${args.join(', ')})` : ''}`
+  const condition = said(call.condition)
+  const head = condition.length
+    ? `cm.when({ ${condition.map(([key, value]) => `${key}: ${shown(value)}`).join(', ')} }).`
+    : 'cm.'
+  return `${head}${access}`
 }
 
 /**
@@ -170,9 +137,8 @@ function olderMembers(): ReadonlyMap<string, ParsedPrimitive> {
  */
 export function classCallOf(token: string): ParsedPrimitive | null {
   const parsed = parsePrimitive(token)
-  if (parsed && emitted(parsed) === token) return parsed
-  const call = olderMembers().get(token)
-  return call && emitted(call) === token ? call : null
+  // Made on the real map, the call must give back the very class.
+  return parsed && emitted(parsed) === token ? parsed : null
 }
 
 /**
@@ -186,6 +152,7 @@ export function classCallOf(token: string): ParsedPrimitive | null {
  * @example
  * ```ts
  * classCallSource('p-4') // "cm.sp('p', 4)"
+ * classCallSource('rounded') // "cm.cornerRadius('default')"
  * classCallSource('hover:bg-primary/10') // "cm.when({ on: 'hover' }).bgColor('primary', 10)"
  * ```
  *

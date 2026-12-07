@@ -83,6 +83,16 @@ describe('the class-map calls of a file', () => {
     expect(used.unseen).toEqual([])
   })
 
+  it('reads an argument written `undefined` as an optional argument left out', () => {
+    // A typed call skips an optional argument by writing `undefined` where it stands.
+    expect(
+      classes(
+        'Card.tsx',
+        `${SETUP}export const card = cm.cn(cm.borderWidth(undefined, 'bottom'), cm.borderColor('primary', undefined, 20), cm.shadow(undefined))\n`,
+      ),
+    ).toEqual(['border-b', 'border-primary/20', 'shadow'])
+  })
+
   it('follows the map under another name, through a getter, a namespace import and a member taken out', () => {
     expect(
       classes(

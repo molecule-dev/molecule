@@ -8,4 +8,6 @@
 The class map gains typed style primitives for spacing, layout, size, type, theme colours, surfaces, effects and motion, each available under a condition through `cm.when(...)`.
 `classesUsedIn` reads the classes a source file's class-map calls return, for a build that hands them to its styling tool.
 `classCallSource` reads a class back into the call that returns it, so a lint rule can name that call for a class written as text and write it in its place.
+`classesUsedIn` reads an argument written `undefined` as the optional argument it stands for, so a call like `cm.borderWidth(undefined, 'bottom')` builds.
+A negative fraction of the parent's size (`-top-1/5`) is a length the typed primitives take.
 `theme.css` is the molecule theme on its own; `base.css` imports it and adds the list of every value a primitive can return, which only a build that cannot read the calls needs.

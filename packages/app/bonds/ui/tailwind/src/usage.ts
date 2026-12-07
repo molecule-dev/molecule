@@ -98,7 +98,10 @@ type SourceFile = TypeScript.SourceFile
 
 /** An argument as the call writes it: a value the build can read, a choice between two, or one it cannot. */
 type Argument =
-  | { readonly kind: 'value'; readonly value: string | number | boolean | null }
+  | {
+      readonly kind: 'value'
+      readonly value: string | number | boolean | null | undefined
+    }
   | { readonly kind: 'list'; readonly items: readonly Argument[] }
   | { readonly kind: 'object'; readonly entries: readonly (readonly [string, Argument])[] }
   | { readonly kind: 'choice'; readonly of: readonly Argument[] }
@@ -489,7 +492,7 @@ class Reader {
     const again = (child: Node): Argument => this.argument(child, file, depth + 1)
     const value = (item: unknown): Argument => ({
       kind: 'value',
-      value: item as string | number | boolean | null,
+      value: item as string | number | boolean | null | undefined,
     })
     switch (node.kind) {
       case ts.SyntaxKind.StringLiteral:
@@ -503,6 +506,9 @@ class Reader {
         return value(false)
       case ts.SyntaxKind.NullKeyword:
         return value(null)
+      // An optional argument skipped for one after it: `cm.borderWidth(undefined, 'bottom')`.
+      case ts.SyntaxKind.UndefinedKeyword:
+        return value(undefined)
       case ts.SyntaxKind.PrefixUnaryExpression: {
         const unary = node as TypeScript.PrefixUnaryExpression
         return unary.operator === ts.SyntaxKind.MinusToken && ts.isNumericLiteral(unary.operand)
@@ -517,6 +523,8 @@ class Reader {
         return again((node as TypeScript.ParenthesizedExpression).expression)
       case ts.SyntaxKind.Identifier: {
         const name = (node as TypeScript.Identifier).text
+        // A parser that writes `undefined` as an identifier, as the newest do.
+        if (name === 'undefined' && !this.shared.has(name)) return value(undefined)
         const init = this.shared.has(name) ? undefined : this.constants.get(name)
         return init ? again(init) : UNKNOWN
       }

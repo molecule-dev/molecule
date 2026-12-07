@@ -10,7 +10,7 @@ import { describe, expect, it } from 'vitest'
 import { classMap } from '../classMap.js'
 import { emitPrimitive, type ParsedPrimitive, parsePrimitive, sampleCalls } from '../primitives.js'
 import { PRIMITIVE_SPECS } from '../primitiveSpecs.js'
-import { classCallOf, classCallSource, classListCalls } from '../rewrite.js'
+import { callSource, classCallOf, classCallSource, classListCalls } from '../rewrite.js'
 
 /** What a call returns through the real class map. */
 function emitted(call: ParsedPrimitive): unknown {
@@ -31,19 +31,57 @@ describe('classCallSource', () => {
     )
     // A value the table takes as an argument is read too.
     expect(classCallSource('text-[18px]')).toBe('cm.textSize({ px: 18 })')
+    expect(classCallSource('-top-1/5')).toBe("cm.offset('top', '-1/5')")
+  })
+
+  it('writes a member that is a class of its own without calling it, under a condition too', () => {
+    expect(classCallSource('tabular-nums')).toBe('cm.tabularNumbers')
+    expect(classCallSource('antialiased')).toBe('cm.antialiased')
+    expect(classCallSource('truncate')).toBe('cm.textTruncate')
+    expect(classCallSource('appearance-none')).toBe('cm.appearance')
+    expect(classCallSource('sr-only')).toBe('cm.srOnly')
+    expect(classCallSource('dark:antialiased')).toBe('cm.when({ dark: true }).antialiased')
+  })
+
+  it('writes the option a required argument stands for when the class leaves its value out', () => {
+    expect(classCallSource('rounded')).toBe("cm.cornerRadius('default')")
+    expect(classCallSource('rounded-t')).toBe("cm.cornerRadius('default', 'top')")
+    expect(classCallSource('resize')).toBe("cm.resize('both')")
+  })
+
+  it('leaves out an optional argument the class leaves out', () => {
+    expect(classCallSource('shadow')).toBe('cm.shadow()')
+    expect(classCallSource('border-b')).toBe("cm.borderWidth(undefined, 'bottom')")
+    expect(classCallSource('border-error/50')).toBe("cm.borderColor('error', undefined, 50)")
   })
 
   it('gives nothing for a class the interface does not express', () => {
+    // `prose` is not `cm.prose`: that member is a whole list of classes for prose content.
     for (const token of [
       'chart-tooltip',
       'bg-accent',
       'emerald-500',
       'text-[var(--muted)]',
       'after:absolute',
+      'prose',
+      'hover:sr-only',
       'p-',
       '',
     ])
       expect(classCallSource(token), token).toBeNull()
+  })
+
+  it('gives nothing for a class only some other member happens to return', () => {
+    // A component's class string is that component's, not a style primitive to reuse.
+    const own = classMap.transactionsTableDateCell
+    expect(own).toBe('text-slate-500')
+    expect(classCallSource(own)).toBeNull()
+  })
+})
+
+describe('callSource', () => {
+  it('gives nothing for a call that leaves out an argument the interface requires and no option stands for', () => {
+    expect(callSource({ method: 'display', args: [], condition: {} })).toBeNull()
   })
 })
 
@@ -64,24 +102,14 @@ describe('classCallOf', () => {
     expect(read).toBeGreaterThan(100)
   })
 
-  it('reads a member older than the table by the class it returns', () => {
-    const call = classCallOf(classMap.textPrimary)
-    expect(call).not.toBeNull()
-    if (!call) return
-    expect(emitted(call)).toBe(classMap.textPrimary)
-  })
-
-  it('reads the same class the table reads as a primitive, never as an older member', () => {
+  it('reads the same class the table reads as a primitive', () => {
     for (const token of ['bg-surface', 'text-primary', 'p-4', 'flex-1', 'rounded-full']) {
-      const call = classCallOf(token)
-      expect(call, token).not.toBeNull()
+      expect(classCallOf(token), token).not.toBeNull()
       expect(parsePrimitive(token), token).not.toBeNull()
     }
   })
 
   it('reads no class the real map does not return for the call', () => {
-    // `cm.sp('p', '4')` is not a call the map takes as written: the class is `p-4`, not what a
-    // string argument gives.
     expect(classCallOf('p-04')).toBeNull()
     expect(classCallOf('p-4 ')).toBeNull()
   })
