@@ -2860,6 +2860,14 @@
           "runtimeCommit": "d2df8a5af82b30bd3bcf90543f429de2d68b0487",
           "url": "https://github.com/molecule-dev/mlcl/blob/ad2b555ff1021a744e57517e113674e1a2ead486/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
           "receipt": "rust/evidence/playwright-oauth-verified-live.json"
+        },
+        {
+          "case": "Generated React Chromium signup, hard reload, settings update, logout, and valid and invalid login on both running databases",
+          "mode": "client-e2e",
+          "run": "https://github.com/molecule-dev/mlcl/actions/runs/47914639571/job/146961070622",
+          "runtimeCommit": "6a61e9f1d7df6082a537fee1258af5b440ef0b15",
+          "url": "https://github.com/molecule-dev/mlcl/blob/6b6b6a8c176e4def69b367c230c49ab6b8130551/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
+          "receipt": "rust/evidence/playwright-status-page-live.json"
         }
       ],
       "implementation": [
@@ -2923,6 +2931,14 @@
           "runtimeCommit": "d2df8a5af82b30bd3bcf90543f429de2d68b0487",
           "url": "https://github.com/molecule-dev/mlcl/blob/ad2b555ff1021a744e57517e113674e1a2ead486/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
           "receipt": "rust/evidence/playwright-oauth-verified-live.json"
+        },
+        {
+          "case": "Generated React Chromium signup, hard reload, settings update, logout, and valid and invalid login on both running databases",
+          "mode": "client-e2e",
+          "run": "https://github.com/molecule-dev/mlcl/actions/runs/47914639571/job/146961070622",
+          "runtimeCommit": "6a61e9f1d7df6082a537fee1258af5b440ef0b15",
+          "url": "https://github.com/molecule-dev/mlcl/blob/6b6b6a8c176e4def69b367c230c49ab6b8130551/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
+          "receipt": "rust/evidence/playwright-status-page-live.json"
         }
       ],
       "implementation": [
@@ -8239,6 +8255,14 @@
           "case": "postgres_status_page_roles_snapshots_incidents_and_cascading_delete",
           "mode": "local-live",
           "path": "rust/crates/status-page/tests/status_contract.rs"
+        },
+        {
+          "case": "Injected status page HTTP preflight on standalone and React projects with SQLite and PostgreSQL, including public reads and write authorization errors",
+          "mode": "client-e2e",
+          "run": "https://github.com/molecule-dev/mlcl/actions/runs/47914639571/job/146961070622",
+          "runtimeCommit": "6a61e9f1d7df6082a537fee1258af5b440ef0b15",
+          "url": "https://github.com/molecule-dev/mlcl/blob/6b6b6a8c176e4def69b367c230c49ab6b8130551/scripts/verify-rust-backend.mjs",
+          "receipt": "rust/evidence/playwright-status-page-live.json"
         }
       ],
       "implementation": [
