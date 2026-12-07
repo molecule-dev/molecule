@@ -2876,6 +2876,12 @@
           "mode": "contract",
           "path": "go/bonds/codesandbox/e2b/protocol_test.go",
           "case": "TestE2BBondScopeAndSanitizedVendorFailure"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/codesandbox/e2b/live_test.go",
+          "case": "TestE2BIsolatedSandboxLive",
+          "receipt": "go/evidence/vendor-live-sandbox-and-ses-ff7060417f.json"
         }
       ],
       "implementation": [
@@ -2915,6 +2921,12 @@
           "mode": "stub-server",
           "path": "go/bonds/codesandbox/e2b/protocol_test.go",
           "case": "TestE2BBondScopeAndSanitizedVendorFailure"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/codesandbox/e2b/live_test.go",
+          "case": "TestE2BIsolatedSandboxLive",
+          "receipt": "go/evidence/vendor-live-sandbox-and-ses-ff7060417f.json"
         }
       ],
       "implementation": [
@@ -4014,6 +4026,12 @@
           "mode": "stub-server",
           "path": "go/bonds/emails/ses/ses_test.go",
           "case": "TestSESRejectsInvalidMessagesAndDoesNotRetryDelivery"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/emails/ses/ses_test.go",
+          "case": "TestSESMailboxSimulatorLive",
+          "receipt": "go/evidence/vendor-live-sandbox-and-ses-ff7060417f.json"
         }
       ],
       "implementation": [
