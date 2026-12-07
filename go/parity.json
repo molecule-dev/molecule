@@ -9307,9 +9307,16 @@
       "status": "partial",
       "evidence": [
         {
-          "mode": "contract",
+          "mode": "local-live",
           "path": "go/app/properties_test.go",
-          "case": "TestSQLitePropertyHTTP"
+          "case": "TestSQLitePropertyHTTP",
+          "receipt": "go/evidence/local-live-properties-7a6ba7ed16.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/properties_test.go",
+          "case": "TestPostgreSQLPropertyHTTP",
+          "receipt": "go/evidence/local-live-properties-7a6ba7ed16.json"
         }
       ],
       "implementation": [
