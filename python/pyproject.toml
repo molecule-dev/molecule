@@ -61,6 +61,10 @@ qr-code = [
 duckdb = [
     "duckdb==1.4.4",
 ]
+mysql = [
+    "aiomysql==0.3.2",
+    "pymysql==1.2.4",
+]
 
 [dependency-groups]
 dev = ["httpx==0.29.0", "pytest==9.2.0", "pytest-asyncio==1.5.0"]

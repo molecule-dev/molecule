@@ -13,7 +13,7 @@ from uuid import UUID
 import duckdb
 
 from molecule_api.bonds.sql_pool import DriverConnection, FailureSink, SqlPool
-from molecule_api.bonds.sqlite import rewrite_sql_code, sql_code_mask
+from molecule_api.bonds.sqlite import rewrite_sql_code, split_sql, sql_code_mask
 from molecule_api.database import Field, QueryResult, Row, Values
 
 _REF_ACTION = re.compile(
@@ -35,22 +35,6 @@ _LEDGER = "_molecule_migrations"
 
 class UnsupportedDuckDbSchema(ValueError):
     """A migration requires semantics DuckDB does not support."""
-
-
-def _split(text: str, separator: str) -> list[str]:
-    parts = []
-    first = depth = 0
-    for index, char in enumerate(sql_code_mask(text)):
-        match char:
-            case "(":
-                depth += 1
-            case ")":
-                depth -= 1
-        if char == separator and depth == 0:
-            parts.append(text[first:index])
-            first = index + 1
-    parts.append(text[first:])
-    return parts
 
 
 def _index_ddl(sql: str) -> str:
@@ -90,7 +74,7 @@ def _index_ddl(sql: str) -> str:
         # A newline keeps end-of-line comments in the source predicate scoped.
         columns = ", ".join(
             f"(CASE WHEN ({condition}\n) THEN ({column.strip()}\n) END)"
-            for column in _split(columns, ",")
+            for column in split_sql(columns, ",")
         )
     return f"{prefix}({columns})"
 
@@ -102,7 +86,7 @@ def translate_ddl(sql: str) -> list[str]:
             "DuckDB does not support cascading, nulling, or defaulting foreign-key actions"
         )
     statements = [
-        statement for statement in _split(sql, ";") if sql_code_mask(statement).strip()
+        statement for statement in split_sql(sql) if sql_code_mask(statement).strip()
     ]
     if (
         statements

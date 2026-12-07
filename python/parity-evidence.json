@@ -2350,6 +2350,19 @@
       }
     ]
   },
+  "@molecule/api-database-mysql": {
+    "status": "partial",
+    "implementation": [
+      "python/src/molecule_api/bonds/mysql.py",
+      "python/src/molecule_api/bonds/mysql_ddl.py",
+      "python/src/molecule_api/database.py",
+      "python/src/molecule_api/bonds/sqlite.py"
+    ],
+    "checks": [
+      {"path": "python/tests/test_database_mysql.py", "case": "parameter quoting, portable DDL and JSON defaults, preserved foreign-key actions, and unsupported unique partial index checks", "mode": "contract"},
+      {"path": "python/tests/test_database_mysql.py", "case": "real MySQL 8.4 migration, returned rows and upsert, nested savepoints, constraints and redacted failures, and unchanged session routes", "mode": "local-live"}
+    ]
+  },
   "@molecule/api-database-d1": {
     "status": "partial",
     "implementation": ["python/src/molecule_api/bonds/d1.py"],

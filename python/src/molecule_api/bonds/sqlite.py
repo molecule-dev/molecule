@@ -47,6 +47,23 @@ def sql_code_mask(sql: str) -> str:
     return _PROTECTED.sub(lambda match: " " * len(match[0]), sql)
 
 
+def split_sql(sql: str, separator: str = ";") -> list[str]:
+    """Split top-level statements or columns while preserving source text."""
+    parts = []
+    first = depth = 0
+    for index, char in enumerate(sql_code_mask(sql)):
+        match char:
+            case "(":
+                depth += 1
+            case ")":
+                depth -= 1
+        if char == separator and depth == 0:
+            parts.append(sql[first:index])
+            first = index + 1
+    parts.append(sql[first:])
+    return parts
+
+
 def convert_placeholders(sql: str, values: Values) -> tuple[str, tuple]:
     """Convert Molecule's numbered placeholders to SQLite bind order."""
     positions: list[int] = []

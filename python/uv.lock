@@ -30,6 +30,18 @@ wheels = [
 ]
 
 [[package]]
+name = "aiomysql"
+version = "0.3.2"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "pymysql" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/29/e0/302aeffe8d90853556f47f3106b89c16cc2ec2a4d269bdfd82e3f4ae12cc/aiomysql-0.3.2.tar.gz", hash = "sha256:72d15ef5cfc34c03468eb41e1b90adb9fd9347b0b589114bd23ead569a02ac1a", size = 108311, upload-time = "2025-10-22T00:15:21.278Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/4c/af/aae0153c3e28712adaf462328f6c7a3c196a1c1c27b491de4377dd3e6b52/aiomysql-0.3.2-py3-none-any.whl", hash = "sha256:c82c5ba04137d7afd5c693a258bea8ead2aad77101668044143a991e04632eb2", size = 71834, upload-time = "2025-10-22T00:15:15.905Z" },
+]
+
+[[package]]
 name = "aiormq"
 version = "7.2.6"
 source = { registry = "https://pypi.org/simple" }
@@ -939,6 +951,10 @@ markdown = [
 memcached = [
     { name = "aiomcache" },
 ]
+mysql = [
+    { name = "aiomysql" },
+    { name = "pymysql" },
+]
 postgresql = [
     { name = "asyncpg" },
 ]
@@ -999,6 +1015,7 @@ dev = [
 requires-dist = [
     { name = "aio-pika", marker = "extra == 'rabbitmq'", specifier = "==10.2.3" },
     { name = "aiomcache", marker = "extra == 'memcached'", specifier = "==0.8.2" },
+    { name = "aiomysql", marker = "extra == 'mysql'", specifier = "==0.3.2" },
     { name = "aiosqlite", specifier = "==0.22.1" },
     { name = "asyncpg", marker = "extra == 'postgresql'", specifier = "==0.32.0" },
     { name = "babel", marker = "extra == 'i18n'", specifier = "==2.19.0" },
@@ -1025,6 +1042,7 @@ requires-dist = [
     { name = "pillow", marker = "extra == 'local-embeddings'", specifier = "==13.0.0" },
     { name = "pycrdt", marker = "extra == 'realtime-yjs'", specifier = "==0.14.13" },
     { name = "pyjwt", specifier = "==2.15.1" },
+    { name = "pymysql", marker = "extra == 'mysql'", specifier = "==1.2.4" },
     { name = "pyotp", marker = "extra == 'two-factor'", specifier = "==2.9.0" },
     { name = "pypdf", marker = "extra == 'document-pdf'", specifier = "==7.3.0" },
     { name = "python-multipart", marker = "extra == 'uploads'", specifier = "==0.0.34" },
@@ -1040,7 +1058,7 @@ requires-dist = [
     { name = "websockets", marker = "extra == 'realtime-socketio'", specifier = "==16.0" },
     { name = "websockets", marker = "extra == 'realtime-ws'", specifier = "==16.0" },
 ]
-provides-extras = ["postgresql", "redis", "redis-queue", "cron", "rabbitmq", "aws", "webhooks", "web-push", "two-factor", "i18n", "memcached", "kandinsky", "uploads", "markdown", "web-content", "local-embeddings", "casbin", "realtime-ws", "realtime-socketio", "realtime-yjs", "document-pdf", "speech-whistle", "imap", "qr-code", "duckdb"]
+provides-extras = ["postgresql", "redis", "redis-queue", "cron", "rabbitmq", "aws", "webhooks", "web-push", "two-factor", "i18n", "memcached", "kandinsky", "uploads", "markdown", "web-content", "local-embeddings", "casbin", "realtime-ws", "realtime-socketio", "realtime-yjs", "document-pdf", "speech-whistle", "imap", "qr-code", "duckdb", "mysql"]
 
 [package.metadata.requires-dev]
 dev = [
@@ -1778,6 +1796,15 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/43/ea/5194e52748b0da83d71e082d75496eaec6e58f419f5e184786ded517e6a9/pyjwt-2.15.1.tar.gz", hash = "sha256:4f259e80cdfb6b3fc18a7de51fd1ef9ec79652f25019bae68975ca2468a34df8", size = 121252, upload-time = "2026-09-28T18:40:42.598Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/50/ca/44de4e75f8aadc457f0634be3b542815078ded46dca30efb960edeecad6e/pyjwt-2.15.1-py3-none-any.whl", hash = "sha256:42d59d631f7768a1028a64c7ff581a9bf7519804daf91fc5b6c56e30eec5e193", size = 33860, upload-time = "2026-09-28T18:40:41.429Z" },
+]
+
+[[package]]
+name = "pymysql"
+version = "1.2.4"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/c8/69/808dc3d9bcc7d2841cdc2909b978c64eb1c450b7cd7b42d5907f7de7567d/pymysql-1.2.4.tar.gz", hash = "sha256:491558165b8e11f3644c5f9cfb30cc9c9111ffd54e53d3aa91b9a0a20be2294f", size = 51598, upload-time = "2026-11-09T09:37:09.356Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/a3/60/acffa1e7261fdc68fadf6f196b66058e03dcb3df239f2c0acbfd11165845/pymysql-1.2.4-py3-none-any.whl", hash = "sha256:e169bed906168fffd0088925f45b3df024c2775c6fd128da0df773d47c458840", size = 46892, upload-time = "2026-11-09T09:37:07.987Z" },
 ]
 
 [[package]]

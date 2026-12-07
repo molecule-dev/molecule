@@ -65,6 +65,18 @@ def json_object(value: object) -> dict:
     return value if isinstance(value, dict) else {}
 
 
+@runtime_checkable
+class ReturnedMutations(Protocol):
+    """Provider-specific rows for databases without DML RETURNING."""
+
+    async def insert_row(
+        self, table: str, fields: Mapping[str, object], unique: Sequence[str]
+    ) -> Row: ...
+    async def update_row(
+        self, table: str, fields: Mapping[str, object], filters: Mapping[str, object]
+    ) -> Row | None: ...
+
+
 class DataStore:
     """Read and mutate resource rows without coupling callers to a SQL driver."""
 
@@ -165,6 +177,8 @@ class DataStore:
         self, table: str, fields: Mapping[str, object], *, unique: Sequence[str] = ()
     ) -> Row:
         """Insert a resource and return its database representation."""
+        if isinstance(self.database, ReturnedMutations):
+            return await self.database.insert_row(table, fields, unique)
         columns = ", ".join(map(identifier, fields))
         parameters = ", ".join(f"${index}" for index in range(1, len(fields) + 1))
         conflict = ""
@@ -198,6 +212,8 @@ class DataStore:
             raise ValueError("An update requires filters")
         if not fields:
             return await self.find_one(table, **filters)
+        if isinstance(self.database, ReturnedMutations):
+            return await self.database.update_row(table, fields, filters)
         where, values = self._where(filters, start=len(fields))
         assignments = ", ".join(
             f"{identifier(field)} = ${index}" for index, field in enumerate(fields, 1)
