@@ -11,6 +11,7 @@ import (
 	"github.com/molecule-dev/molecule/go/bonds/agenttranscript/codex"
 	"github.com/molecule-dev/molecule/go/bonds/agenttranscript/copilotchat"
 	"github.com/molecule-dev/molecule/go/bonds/agenttranscript/cursor"
+	"github.com/molecule-dev/molecule/go/bonds/agenttranscript/geminicli"
 	"github.com/molecule-dev/molecule/go/bonds/agenttranscript/markdownchat"
 	"github.com/molecule-dev/molecule/go/bonds/agenttranscript/moleculeide"
 	"github.com/molecule-dev/molecule/go/bonds/agenttranscript/opencode"
@@ -36,8 +37,16 @@ func New(readers ...agenttranscript.Reader) *Reader {
 	return result
 }
 
+// HarnessReaders returns the supported harnesses in detection order.
+func HarnessReaders() []agenttranscript.Reader {
+	return []agenttranscript.Reader{
+		claudecode.Reader{}, codex.Reader{}, moleculeide.Reader{}, geminicli.Reader{}, cline.Reader{},
+		opencode.Reader{}, pi.Reader{}, copilotchat.Reader{}, cursor.Reader{}, aider.Reader{},
+	}
+}
+
 func Default() *Reader {
-	return New(claudecode.Reader{}, codex.Reader{}, moleculeide.Reader{}, cline.Reader{}, opencode.Reader{}, pi.Reader{}, copilotchat.Reader{}, cursor.Reader{}, aider.Reader{}, markdownchat.Reader{})
+	return New(append(HarnessReaders(), markdownchat.Reader{})...)
 }
 
 func (*Reader) Format() string  { return "autodetect" }

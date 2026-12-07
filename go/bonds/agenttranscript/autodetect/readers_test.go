@@ -2,6 +2,7 @@ package autodetect
 
 import (
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 
@@ -97,6 +98,35 @@ func TestTranscriptAutodetectComposition(t *testing.T) {
 	}
 	if _, err := reader.Read(agenttranscript.Input{Text: "go invalid transcript"}); !errors.Is(err, agenttranscript.ErrUnrecognized) {
 		t.Fatal("autodetect guessed an unsupported source format")
+	}
+}
+
+func TestTranscriptAutodetectHarnessOrder(t *testing.T) {
+	want := []string{"claude-code", "codex", "molecule-ide", "gemini-cli", "cline", "opencode", "pi", "copilot-chat", "cursor", "aider"}
+	harnesses := HarnessReaders()
+	var formats []string
+	for _, reader := range harnesses {
+		formats = append(formats, reader.Format())
+	}
+	if !slices.Equal(want, formats) {
+		t.Fatalf("unexpected harness detection order: %v", formats)
+	}
+	harnesses[0] = markdownchat.Reader{}
+	if HarnessReaders()[0].Format() != "claude-code" {
+		t.Fatal("changing one caller's harness list mutated the defaults")
+	}
+	generic := agenttranscript.Input{Text: "## User\nGo question\n\n## Assistant\nGo reply"}
+	if New(HarnessReaders()...).Detect(generic) {
+		t.Fatal("the harness-only reader accepted generic Markdown")
+	}
+	value, err := Default().Read(generic)
+	if err != nil || value.Format != "markdown-chat" {
+		t.Fatal("standard reader did not fall back to generic Markdown")
+	}
+	codex := agenttranscript.Input{Text: "# Codex conversation\n\n## User\nGo question\n\n## Assistant\nGo reply"}
+	value, err = Default().Read(codex)
+	if err != nil || value.Format != "codex" {
+		t.Fatal("generic Markdown preempted the Codex harness")
 	}
 }
 

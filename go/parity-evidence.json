@@ -60,7 +60,7 @@
     ]
   },
   "@molecule/api-agent-transcript-autodetect": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/bonds/agenttranscript/autodetect/autodetect.go"
     ],
@@ -74,6 +74,11 @@
         "mode": "contract",
         "path": "go/bonds/agenttranscript/autodetect/readers_test.go",
         "case": "TestCursorChatExport"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/agenttranscript/autodetect/readers_test.go",
+        "case": "TestTranscriptAutodetectHarnessOrder"
       }
     ]
   },
@@ -8110,6 +8115,31 @@
         "mode": "contract",
         "path": "go/bonds/agenttranscript/pi/pi_test.go",
         "case": "TestPiJSONModeAndDetection"
+      }
+    ]
+  },
+  "@molecule/api-agent-transcript-gemini-cli": {
+    "status": "verified",
+    "implementation": [
+      "go/bonds/agenttranscript/geminicli/gemini.go",
+      "go/bonds/agenttranscript/geminicli/log.go",
+      "go/bonds/agenttranscript/geminicli/parts.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/agenttranscript/geminicli/gemini_test.go",
+        "case": "TestGeminiSessionRecordContracts"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/agenttranscript/geminicli/gemini_test.go",
+        "case": "TestGeminiChatCheckpoints"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/agenttranscript/geminicli/gemini_test.go",
+        "case": "TestGeminiDetectionAndPartialRecords"
       }
     ]
   }
