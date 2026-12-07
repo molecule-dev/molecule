@@ -8290,7 +8290,17 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "openweather_normalizes_current_hourly_and_daily_weather_into_metric_units",
+          "mode": "contract",
+          "path": "rust/crates/weather/tests/openweather_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/molecule-api/src/weather.rs"
+      ]
     },
     "@molecule/api-weather-open-meteo": {
       "group": "bonds",
@@ -8299,7 +8309,17 @@
       "dependencies": [
         "@molecule/api-weather"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "open_meteo_preserves_location_config_and_converts_local_forecast_times",
+          "mode": "stub-server",
+          "path": "rust/crates/weather/tests/open_meteo_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/weather/src/open_meteo.rs"
+      ]
     },
     "@molecule/api-weather-openweather": {
       "group": "bonds",
@@ -8309,7 +8329,22 @@
         "@molecule/api-secrets",
         "@molecule/api-weather"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "openweather_normalizes_current_hourly_and_daily_weather_into_metric_units",
+          "mode": "stub-server",
+          "path": "rust/crates/weather/tests/openweather_contract.rs"
+        },
+        {
+          "case": "openweather_condition_categories_use_the_same_wmo_summary_table",
+          "mode": "stub-server",
+          "path": "rust/crates/weather/tests/openweather_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/weather/src/openweather.rs"
+      ]
     },
     "@molecule/api-web-content": {
       "group": "core",

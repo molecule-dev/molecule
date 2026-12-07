@@ -3644,5 +3644,49 @@
       "rust/crates/geolocation-google/src/wire.rs"
     ],
     "status": "partial"
+  },
+  "@molecule/api-weather": {
+    "checks": [
+      {
+        "case": "openweather_normalizes_current_hourly_and_daily_weather_into_metric_units",
+        "mode": "contract",
+        "path": "rust/crates/weather/tests/openweather_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/molecule-api/src/weather.rs"
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-weather-openweather": {
+    "checks": [
+      {
+        "case": "openweather_normalizes_current_hourly_and_daily_weather_into_metric_units",
+        "mode": "stub-server",
+        "path": "rust/crates/weather/tests/openweather_contract.rs"
+      },
+      {
+        "case": "openweather_condition_categories_use_the_same_wmo_summary_table",
+        "mode": "stub-server",
+        "path": "rust/crates/weather/tests/openweather_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/weather/src/openweather.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-weather-open-meteo": {
+    "checks": [
+      {
+        "case": "open_meteo_preserves_location_config_and_converts_local_forecast_times",
+        "mode": "stub-server",
+        "path": "rust/crates/weather/tests/open_meteo_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/weather/src/open_meteo.rs"
+    ],
+    "status": "partial"
   }
 }
