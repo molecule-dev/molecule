@@ -5185,9 +5185,16 @@
     ],
     "checks": [
       {
-        "mode": "contract",
+        "mode": "local-live",
         "path": "go/app/meetings_test.go",
-        "case": "TestSQLiteMeetingHTTP"
+        "case": "TestSQLiteMeetingHTTP",
+        "receipt": "go/evidence/local-live-meetings-b03dcb5a8d.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/meetings_test.go",
+        "case": "TestPostgreSQLMeetingHTTP",
+        "receipt": "go/evidence/local-live-meetings-b03dcb5a8d.json"
       }
     ]
   },
