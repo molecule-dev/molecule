@@ -1,0 +1,162 @@
+// Package sendgrid implements the SendGrid v3 Mail Send transport.
+package sendgrid
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"net/mail"
+	"os"
+	"strconv"
+	"time"
+
+	"github.com/molecule-dev/molecule/go/bonds/http/nethttp"
+	"github.com/molecule-dev/molecule/go/core/emails"
+	"github.com/molecule-dev/molecule/go/core/httpclient"
+	"github.com/molecule-dev/molecule/go/core/secrets"
+	"github.com/molecule-dev/molecule/go/internal/emailwire"
+	"github.com/molecule-dev/molecule/go/internal/vendorwire"
+)
+
+type Config struct {
+	APIKey, BaseURL string
+	Sandbox         bool
+	Timeout         time.Duration
+	HTTP            httpclient.Client
+}
+
+type Provider struct {
+	wire    vendorwire.Transport
+	apiKey  string
+	sandbox bool
+}
+
+var _ emails.Transport = (*Provider)(nil)
+
+func New(cfg Config) (*Provider, error) {
+	if cfg.APIKey == "" {
+		cfg.APIKey = os.Getenv("SENDGRID_API_KEY")
+	}
+	if cfg.APIKey == "" {
+		return nil, secrets.New(nil).NotConfigured("SENDGRID_API_KEY", "email sending")
+	}
+	if !emailwire.OneLine(cfg.APIKey) {
+		return nil, errors.New("sendgrid: invalid provider configuration")
+	}
+	if cfg.BaseURL == "" {
+		cfg.BaseURL = os.Getenv("SENDGRID_BASE_URL")
+	}
+	if cfg.BaseURL == "" {
+		cfg.BaseURL = "https://api.sendgrid.com"
+	}
+	if cfg.HTTP == nil {
+		var err error
+		cfg.HTTP, err = nethttp.New(nethttp.Config{BaseURL: cfg.BaseURL, Timeout: cfg.Timeout, MaxResponseBytes: 1 << 20, RejectRedirects: true})
+		if err != nil {
+			return nil, err
+		}
+	}
+	wire, err := vendorwire.New(cfg.BaseURL, cfg.Timeout, cfg.HTTP)
+	if err != nil {
+		return nil, err
+	}
+	return &Provider{wire: wire, apiKey: cfg.APIKey, sandbox: cfg.Sandbox || os.Getenv("SENDGRID_TEST_MODE") == "true"}, nil
+}
+
+func (*Provider) String() string     { return "SendGrid email transport" }
+func (p *Provider) GoString() string { return p.String() }
+
+type address struct {
+	Email string `json:"email"`
+	Name  string `json:"name,omitempty"`
+}
+
+type personalization struct {
+	To  []address `json:"to"`
+	CC  []address `json:"cc,omitempty"`
+	BCC []address `json:"bcc,omitempty"`
+}
+
+type content struct {
+	Type  string `json:"type"`
+	Value string `json:"value"`
+}
+
+type attachment struct {
+	Filename    string `json:"filename"`
+	Content     []byte `json:"content"`
+	Type        string `json:"type,omitempty"`
+	Disposition string `json:"disposition"`
+	ContentID   string `json:"content_id,omitempty"`
+}
+
+type request struct {
+	From             address           `json:"from"`
+	ReplyTo          *address          `json:"reply_to,omitempty"`
+	Subject          string            `json:"subject"`
+	Personalizations []personalization `json:"personalizations"`
+	Content          []content         `json:"content"`
+	Attachments      []attachment      `json:"attachments,omitempty"`
+	MailSettings     *settings         `json:"mail_settings,omitempty"`
+}
+
+type settings struct {
+	SandboxMode sandboxMode `json:"sandbox_mode"`
+}
+
+type sandboxMode struct {
+	Enable bool `json:"enable"`
+}
+
+func (p *Provider) SendMail(ctx context.Context, message emails.Message) (emails.Result, error) {
+	if err := emailwire.Validate(message); err != nil {
+		return emails.Result{}, err
+	}
+	input := request{From: asAddress(message.From), Subject: message.Subject,
+		Personalizations: []personalization{{To: asAddresses(message.To), CC: asAddresses(message.CC), BCC: asAddresses(message.BCC)}}}
+	if message.ReplyTo != nil {
+		value := asAddress(*message.ReplyTo)
+		input.ReplyTo = &value
+	}
+	if message.Text != "" {
+		input.Content = append(input.Content, content{Type: "text/plain", Value: message.Text})
+	}
+	if message.HTML != "" {
+		input.Content = append(input.Content, content{Type: "text/html", Value: message.HTML})
+	}
+	for _, file := range message.Attachments {
+		disposition := "attachment"
+		if file.ContentID != "" {
+			disposition = "inline"
+		}
+		input.Attachments = append(input.Attachments, attachment{Filename: file.Filename, Content: file.Content,
+			Type: file.MIMEType, Disposition: disposition, ContentID: file.ContentID})
+	}
+	if p.sandbox {
+		input.MailSettings = &settings{SandboxMode: sandboxMode{Enable: true}}
+	}
+	response, err := p.wire.Do(ctx, httpclient.Request{Method: http.MethodPost, URL: "/v3/mail/send",
+		Header: http.Header{"Authorization": {"Bearer " + p.apiKey}}, Body: input})
+	if err != nil {
+		return emails.Result{}, err
+	}
+	return emails.Result{Accepted: emailwire.Recipients(message.To), Rejected: []string{},
+		MessageID: response.Header.Get("X-Message-Id"), Response: strconv.Itoa(response.Status)}, nil
+}
+
+// Probe checks key scope access without sending mail.
+func (p *Provider) Probe(ctx context.Context) error {
+	_, err := p.wire.Do(ctx, httpclient.Request{Method: http.MethodGet, URL: "/v3/scopes",
+		Header: http.Header{"Authorization": {"Bearer " + p.apiKey}}})
+	return err
+}
+
+func asAddress(value mail.Address) address { return address{Email: value.Address, Name: value.Name} }
+
+func asAddresses(values []mail.Address) []address {
+	result := make([]address, len(values))
+	for i, value := range values {
+		result[i] = asAddress(value)
+	}
+	return result
+}

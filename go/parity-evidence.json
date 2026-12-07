@@ -1194,6 +1194,44 @@
       }
     ]
   },
+  "@molecule/api-emails-mailgun": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/emails/mailgun/mailgun.go",
+      "go/internal/emailwire/message.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/emails/conformance/http_test.go",
+        "case": "TestMailgunProtocol"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/emails/conformance/http_test.go",
+        "case": "TestMailgunCredentialLive"
+      }
+    ]
+  },
+  "@molecule/api-emails-sendgrid": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/emails/sendgrid/sendgrid.go",
+      "go/internal/emailwire/message.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/emails/conformance/http_test.go",
+        "case": "TestSendGridProtocol"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/emails/conformance/http_test.go",
+        "case": "TestSendGridCredentialLive"
+      }
+    ]
+  },
   "@molecule/api-encryption": {
     "status": "partial",
     "implementation": [

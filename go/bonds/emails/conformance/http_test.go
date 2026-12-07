@@ -1,0 +1,169 @@
+package conformance_test
+
+import (
+	"encoding/json"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"net/mail"
+	"os"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/molecule-dev/molecule/go/bonds/emails/mailgun"
+	"github.com/molecule-dev/molecule/go/bonds/emails/sendgrid"
+	"github.com/molecule-dev/molecule/go/core/emails"
+)
+
+func exampleMessage() emails.Message {
+	return emails.Message{
+		From: mail.Address{Name: "Go sender", Address: "go-sender@example.com"},
+		To:   []mail.Address{{Address: "go-to@example.com"}}, CC: []mail.Address{{Address: "go-cc@example.com"}},
+		BCC: []mail.Address{{Address: "go-bcc@example.com"}}, ReplyTo: &mail.Address{Address: "go-reply@example.com"},
+		Subject: "go-email-verification", Text: "go-text", HTML: "<p>go-html</p>",
+		Attachments: []emails.Attachment{{Filename: "go-attachment.txt", ContentID: "go-inline", Content: []byte("go-data"), MIMEType: "text/plain"}},
+	}
+}
+
+func TestMailgunProtocol(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		username, fixture, ok := r.BasicAuth()
+		if !ok || username != "api" || fixture != "go-fixture" {
+			t.Error("Mailgun authorization wire did not match")
+		}
+		switch r.Method + " " + r.URL.Path {
+		case "GET /v4/domains/go-mail.example.com":
+			w.WriteHeader(200)
+		case "POST /v3/go-mail.example.com/messages":
+			if r.ParseMultipartForm(1<<20) != nil || r.FormValue("o:testmode") != "yes" || r.FormValue("subject") != "go-email-verification" ||
+				!strings.Contains(r.FormValue("bcc"), "go-bcc@example.com") || !strings.Contains(r.FormValue("h:Reply-To"), "go-reply@example.com") {
+				t.Error("Mailgun fields, recipient routing or sandbox mode did not match")
+			}
+			file, header, err := r.FormFile("inline")
+			if err != nil {
+				t.Error("Mailgun inline attachment was missing")
+			} else {
+				data, _ := io.ReadAll(file)
+				_ = file.Close()
+				if string(data) != "go-data" || header.Filename != "go-inline" || header.Header.Get("Content-Type") != "text/plain" {
+					t.Error("Mailgun inline attachment metadata changed")
+				}
+			}
+			_, _ = w.Write([]byte(`{"id":"go-mailgun-message","message":"Queued. Thank you."}`))
+		default:
+			t.Error("unexpected Mailgun endpoint")
+			w.WriteHeader(404)
+		}
+	}))
+	defer server.Close()
+	p, err := mailgun.New(mailgun.Config{APIKey: "go-fixture", BaseURL: server.URL, Domain: "go-mail.example.com", Sandbox: true})
+	if err != nil || p.Probe(t.Context()) != nil {
+		t.Fatal("Mailgun domain probe did not authenticate")
+	}
+	result, err := p.SendMail(t.Context(), exampleMessage())
+	if err != nil || !slices.Equal(result.Accepted, []string{"go-to@example.com", "go-cc@example.com", "go-bcc@example.com"}) || result.MessageID != "go-mailgun-message" {
+		t.Fatal("Mailgun did not map successful delivery acceptance")
+	}
+}
+
+func TestSendGridProtocol(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var request struct {
+			From             struct{ Email, Name string }
+			Personalizations []struct{ To, CC, BCC []struct{ Email string } }
+			Content          []struct{ Type, Value string }
+			Attachments      []struct {
+				Content     []byte
+				Disposition string
+				ContentID   string `json:"content_id"`
+			}
+			ReplyTo      struct{ Email string } `json:"reply_to"`
+			MailSettings struct {
+				SandboxMode struct{ Enable bool } `json:"sandbox_mode"`
+			} `json:"mail_settings"`
+		}
+		if r.Method != "POST" || r.URL.Path != "/v3/mail/send" || r.Header.Get("Authorization") != "Bearer go-fixture" ||
+			json.NewDecoder(r.Body).Decode(&request) != nil || request.From.Email != "go-sender@example.com" || request.From.Name != "Go sender" ||
+			len(request.Personalizations) != 1 || len(request.Personalizations[0].BCC) != 1 || request.Personalizations[0].BCC[0].Email != "go-bcc@example.com" ||
+			len(request.Content) != 2 || request.Content[0].Type != "text/plain" || request.Content[1].Type != "text/html" ||
+			len(request.Attachments) != 1 || string(request.Attachments[0].Content) != "go-data" || request.Attachments[0].Disposition != "inline" ||
+			request.Attachments[0].ContentID != "go-inline" || request.ReplyTo.Email != "go-reply@example.com" || !request.MailSettings.SandboxMode.Enable {
+			t.Error("SendGrid body, attachment, header, or sandbox mode did not match")
+		}
+		w.Header().Set("X-Message-Id", "go-sendgrid-message")
+		w.WriteHeader(202)
+	}))
+	defer server.Close()
+	p, err := sendgrid.New(sendgrid.Config{APIKey: "go-fixture", BaseURL: server.URL, Sandbox: true})
+	if err != nil {
+		t.Fatal("SendGrid fixture could not initialize")
+	}
+	result, err := p.SendMail(t.Context(), exampleMessage())
+	if err != nil || !slices.Equal(result.Accepted, []string{"go-to@example.com"}) || result.MessageID != "go-sendgrid-message" || result.Response != "202" {
+		t.Fatal("SendGrid did not map successful delivery acceptance")
+	}
+	invalid := exampleMessage()
+	invalid.Subject = "go-subject\r\nInjected: go-invalid"
+	if _, err := p.SendMail(t.Context(), invalid); err == nil {
+		t.Fatal("SendGrid accepted an invalid subject")
+	}
+}
+
+func TestMailgunCredentialLive(t *testing.T) {
+	if os.Getenv("MOLECULE_TEST_EMAIL_VENDORS") != "1" || os.Getenv("MAILGUN_API_KEY") == "" {
+		t.Skip("Mailgun live credentials are opt-in")
+	}
+	provider, err := mailgun.New(mailgun.Config{Sandbox: true})
+	if err != nil {
+		t.Fatal("configured Mailgun fixture could not initialize")
+	}
+	if err := provider.Probe(t.Context()); err != nil {
+		t.Fatalf("Mailgun domain credential check failed: %v", err)
+	}
+}
+
+func TestMailgunSandboxLive(t *testing.T) {
+	domain := os.Getenv("MAILGUN_DOMAIN")
+	if os.Getenv("MOLECULE_TEST_EMAIL_VENDORS") != "1" || os.Getenv("MAILGUN_API_KEY") == "" || domain == "" {
+		t.Skip("Mailgun sandbox verification is opt-in")
+	}
+	provider, err := mailgun.New(mailgun.Config{Domain: domain, Sandbox: true})
+	if err != nil {
+		t.Fatal("configured Mailgun fixture could not initialize")
+	}
+	message := emails.Message{From: mail.Address{Address: "postmaster@" + domain},
+		To: []mail.Address{{Address: "go-sandbox@example.com"}}, Subject: "go-mailgun-sandbox-verification", Text: "go-testmode-fixture"}
+	result, err := provider.SendMail(t.Context(), message)
+	if err != nil || len(result.Accepted) != 1 || result.MessageID == "" {
+		t.Fatalf("Mailgun test-mode validation failed: %v", err)
+	}
+}
+
+func TestSendGridSandboxLive(t *testing.T) {
+	if os.Getenv("MOLECULE_TEST_EMAIL_VENDORS") != "1" || os.Getenv("SENDGRID_API_KEY") == "" {
+		t.Skip("SendGrid sandbox verification is opt-in")
+	}
+	provider, err := sendgrid.New(sendgrid.Config{Sandbox: true})
+	if err != nil {
+		t.Fatal("configured SendGrid fixture could not initialize")
+	}
+	message := exampleMessage()
+	result, err := provider.SendMail(t.Context(), message)
+	if err != nil || result.Response != "200" || len(result.Accepted) != 1 || result.MessageID != "" {
+		t.Fatalf("SendGrid sandbox request was not validated: %v", err)
+	}
+}
+
+func TestSendGridCredentialLive(t *testing.T) {
+	if os.Getenv("MOLECULE_TEST_EMAIL_VENDORS") != "1" || os.Getenv("SENDGRID_API_KEY") == "" {
+		t.Skip("SendGrid live credentials are opt-in")
+	}
+	provider, err := sendgrid.New(sendgrid.Config{Sandbox: true})
+	if err != nil {
+		t.Fatal("configured SendGrid fixture could not initialize")
+	}
+	if err := provider.Probe(t.Context()); err != nil {
+		t.Fatalf("SendGrid scope credential verification failed: %v", err)
+	}
+}

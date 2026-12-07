@@ -3127,9 +3127,23 @@
         "@molecule/api-emails",
         "@molecule/api-secrets"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/emails/conformance/http_test.go",
+          "case": "TestMailgunProtocol"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/emails/conformance/http_test.go",
+          "case": "TestMailgunCredentialLive"
+        }
+      ],
+      "implementation": [
+        "go/bonds/emails/mailgun/mailgun.go",
+        "go/internal/emailwire/message.go"
+      ]
     },
     "@molecule/api-emails-resend": {
       "group": "bonds",
@@ -3155,9 +3169,23 @@
         "@molecule/api-emails",
         "@molecule/api-secrets"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/emails/conformance/http_test.go",
+          "case": "TestSendGridProtocol"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/emails/conformance/http_test.go",
+          "case": "TestSendGridCredentialLive"
+        }
+      ],
+      "implementation": [
+        "go/bonds/emails/sendgrid/sendgrid.go",
+        "go/internal/emailwire/message.go"
+      ]
     },
     "@molecule/api-emails-sendmail": {
       "group": "bonds",

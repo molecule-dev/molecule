@@ -1,0 +1,181 @@
+// Package mailgun implements the Mailgun email transport.
+package mailgun
+
+import (
+	"bytes"
+	"context"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"mime"
+	"mime/multipart"
+	"net/http"
+	"net/mail"
+	"net/textproto"
+	"net/url"
+	"os"
+	"regexp"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/molecule-dev/molecule/go/bonds/http/nethttp"
+	"github.com/molecule-dev/molecule/go/core/emails"
+	"github.com/molecule-dev/molecule/go/core/httpclient"
+	"github.com/molecule-dev/molecule/go/core/secrets"
+	"github.com/molecule-dev/molecule/go/internal/emailwire"
+	"github.com/molecule-dev/molecule/go/internal/vendorwire"
+)
+
+var domainPattern = regexp.MustCompile(`^[A-Za-z0-9](?:[A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$`)
+
+type Config struct {
+	APIKey, Domain, BaseURL string
+	Sandbox                 bool
+	Timeout                 time.Duration
+	HTTP                    httpclient.Client
+}
+
+type Provider struct {
+	wire    vendorwire.Transport
+	auth    string
+	domain  string
+	sandbox bool
+}
+
+var _ emails.Transport = (*Provider)(nil)
+
+func New(cfg Config) (*Provider, error) {
+	if cfg.APIKey == "" {
+		cfg.APIKey = os.Getenv("MAILGUN_API_KEY")
+	}
+	if cfg.APIKey == "" {
+		return nil, secrets.New(nil).NotConfigured("MAILGUN_API_KEY", "email sending")
+	}
+	if cfg.Domain == "" {
+		cfg.Domain = os.Getenv("MAILGUN_DOMAIN")
+	}
+	if cfg.Domain == "" {
+		return nil, secrets.New(nil).NotConfigured("MAILGUN_DOMAIN", "email sending")
+	}
+	if !domainPattern.MatchString(cfg.Domain) || strings.Contains(cfg.Domain, "..") || !emailwire.OneLine(cfg.APIKey) {
+		return nil, errors.New("mailgun: invalid provider configuration")
+	}
+	if cfg.BaseURL == "" {
+		cfg.BaseURL = os.Getenv("MAILGUN_API_HOST")
+		if cfg.BaseURL != "" && !strings.Contains(cfg.BaseURL, "://") {
+			cfg.BaseURL = "https://" + cfg.BaseURL
+		}
+	}
+	if cfg.BaseURL == "" {
+		cfg.BaseURL = "https://api.mailgun.net"
+	}
+	if cfg.HTTP == nil {
+		var err error
+		cfg.HTTP, err = nethttp.New(nethttp.Config{BaseURL: cfg.BaseURL, Timeout: cfg.Timeout, MaxResponseBytes: 1 << 20, RejectRedirects: true})
+		if err != nil {
+			return nil, err
+		}
+	}
+	wire, err := vendorwire.New(cfg.BaseURL, cfg.Timeout, cfg.HTTP)
+	if err != nil {
+		return nil, err
+	}
+	domain := strings.ToLower(cfg.Domain)
+	isSandbox := strings.HasPrefix(domain, "sandbox") && strings.HasSuffix(domain, ".mailgun.org")
+	return &Provider{wire: wire, auth: "Basic " + base64.StdEncoding.EncodeToString([]byte("api:"+cfg.APIKey)),
+		domain: domain, sandbox: cfg.Sandbox || isSandbox || os.Getenv("MAILGUN_TEST_MODE") == "true"}, nil
+}
+
+func (*Provider) String() string     { return "Mailgun email transport" }
+func (p *Provider) GoString() string { return p.String() }
+
+func (p *Provider) SendMail(ctx context.Context, message emails.Message) (emails.Result, error) {
+	if err := emailwire.Validate(message); err != nil {
+		return emails.Result{}, err
+	}
+	body, mediaType, err := multipartMessage(message, p.sandbox)
+	if err != nil {
+		return emails.Result{}, err
+	}
+	response, err := p.wire.Do(ctx, httpclient.Request{Method: http.MethodPost, URL: "/v3/" + p.domain + "/messages",
+		Header: http.Header{"Authorization": {p.auth}, "Content-Type": {mediaType}}, Body: body})
+	if err != nil {
+		return emails.Result{}, err
+	}
+	var result struct{ ID, Message string }
+	if json.Unmarshal(response.Body, &result) != nil || result.ID == "" {
+		return emails.Result{}, errors.New("mailgun: invalid send response")
+	}
+	return emails.Result{Accepted: emailwire.Recipients(slices.Concat(message.To, message.CC, message.BCC)), Rejected: []string{},
+		MessageID: result.ID, Response: result.Message}, nil
+}
+
+// Probe checks access to the configured sending domain without sending mail.
+func (p *Provider) Probe(ctx context.Context) error {
+	_, err := p.wire.Do(ctx, httpclient.Request{Method: http.MethodGet, URL: "/v4/domains/" + url.PathEscape(p.domain),
+		Header: http.Header{"Authorization": {p.auth}}})
+	return err
+}
+
+func multipartMessage(message emails.Message, sandbox bool) ([]byte, string, error) {
+	var body bytes.Buffer
+	writer := multipart.NewWriter(&body)
+	for _, field := range []struct{ name, value string }{{"from", message.From.String()}, {"subject", message.Subject}, {"text", message.Text}, {"html", message.HTML}} {
+		if field.value == "" && field.name != "subject" {
+			continue
+		}
+		if err := writer.WriteField(field.name, field.value); err != nil {
+			return nil, "", err
+		}
+	}
+	for _, field := range []struct {
+		name   string
+		values []mail.Address
+	}{{"to", message.To}, {"cc", message.CC}, {"bcc", message.BCC}} {
+		for _, value := range field.values {
+			if err := writer.WriteField(field.name, value.String()); err != nil {
+				return nil, "", err
+			}
+		}
+	}
+	if message.ReplyTo != nil {
+		if err := writer.WriteField("h:Reply-To", message.ReplyTo.String()); err != nil {
+			return nil, "", err
+		}
+	}
+	if sandbox {
+		if err := writer.WriteField("o:testmode", "yes"); err != nil {
+			return nil, "", err
+		}
+	}
+	for _, attachment := range message.Attachments {
+		if err := writeAttachment(writer, attachment); err != nil {
+			return nil, "", err
+		}
+	}
+	if err := writer.Close(); err != nil {
+		return nil, "", err
+	}
+	return body.Bytes(), writer.FormDataContentType(), nil
+}
+
+func writeAttachment(writer *multipart.Writer, attachment emails.Attachment) error {
+	kind, filename := "attachment", attachment.Filename
+	if attachment.ContentID != "" {
+		kind, filename = "inline", strings.Trim(attachment.ContentID, "<>")
+	}
+	mediaType := attachment.MIMEType
+	if mediaType == "" {
+		mediaType = "application/octet-stream"
+	}
+	part, err := writer.CreatePart(textproto.MIMEHeader{
+		"Content-Disposition": {mime.FormatMediaType("form-data", map[string]string{"name": kind, "filename": filename})},
+		"Content-Type":        {mediaType},
+	})
+	if err != nil {
+		return err
+	}
+	_, err = part.Write(attachment.Content)
+	return err
+}

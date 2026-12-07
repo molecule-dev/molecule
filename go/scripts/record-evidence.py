@@ -34,6 +34,21 @@ def named_checks(root, mode):
     return checks
 
 
+def extra_check(root, reference):
+    source, separator, case = reference.partition(":")
+    path = Path(source)
+    if not separator or not TEST_NAME.fullmatch(case) or not path.name.endswith("_test.go") or not path.is_relative_to("go"):
+        raise ValueError("Expected a repository-relative Go test file and a named case")
+    file = (root / path.relative_to("go")).resolve()
+    if not file.is_relative_to(root) or not file.is_file():
+        raise ValueError("The test file is absent from the source archive")
+    package = MODULE
+    directory = file.parent.relative_to(root)
+    if directory.parts:
+        package += "/" + directory.as_posix()
+    return (package, case), path.as_posix()
+
+
 def run_checks(root, checks):
     packages = sorted({"." + package.removeprefix(MODULE) for package, _ in checks})
     names = sorted({name.split("/", 1)[0] for _, name in checks})
@@ -59,6 +74,7 @@ def main():
     parser.add_argument("--mode", choices=MODES, required=True)
     parser.add_argument("--revision", default="HEAD", help="Git revision to test")
     parser.add_argument("--case", action="append", help="run only this exact test name, repeat to select multiple cases")
+    parser.add_argument("--test", action="append", help="record an extra test as go/path/file_test.go:TestName")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
     revision = subprocess.check_output(
@@ -70,6 +86,8 @@ def main():
         subprocess.run(["tar", "-xf", str(archive), "-C", temporary], check=True)
         go_root = Path(temporary) / "go"
         checks = named_checks(go_root, args.mode)
+        if args.test:
+            checks.update(dict(extra_check(go_root, ref) for ref in args.test))
         if args.case:
             selected = set(args.case)
             checks = {key: path for key, path in checks.items() if key[1] in selected}

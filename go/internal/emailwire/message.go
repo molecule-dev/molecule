@@ -1,0 +1,56 @@
+// Package emailwire validates vendor-bound message fields before serialization.
+package emailwire
+
+import (
+	"errors"
+	"mime"
+	"net/mail"
+	"slices"
+	"strings"
+
+	"github.com/molecule-dev/molecule/go/core/emails"
+)
+
+func Validate(message emails.Message) error {
+	if len(message.To) == 0 || !OneLine(message.Subject) || message.Text == "" && message.HTML == "" {
+		return errors.New("email: recipient, single-line subject and body are required")
+	}
+	addresses := slices.Concat([]mail.Address{message.From}, message.To, message.CC, message.BCC)
+	if message.ReplyTo != nil {
+		addresses = append(addresses, *message.ReplyTo)
+	}
+	for _, address := range addresses {
+		if !ValidAddress(address) {
+			return errors.New("email: invalid address")
+		}
+	}
+	for _, file := range message.Attachments {
+		if file.Filename == "" || !OneLine(file.Filename) || !OneLine(file.ContentID) {
+			return errors.New("email: invalid attachment metadata")
+		}
+		if file.MIMEType != "" {
+			if _, _, err := mime.ParseMediaType(file.MIMEType); err != nil {
+				return errors.New("email: invalid attachment MIME type")
+			}
+		}
+	}
+	return nil
+}
+
+func OneLine(value string) bool { return !strings.ContainsAny(value, "\x00\r\n") }
+
+func ValidAddress(address mail.Address) bool {
+	if !OneLine(address.Address) || !OneLine(address.Name) {
+		return false
+	}
+	parsed, err := mail.ParseAddress(address.Address)
+	return err == nil && parsed.Address == address.Address
+}
+
+func Recipients(addresses []mail.Address) []string {
+	result := make([]string, len(addresses))
+	for i, address := range addresses {
+		result[i] = address.Address
+	}
+	return result
+}
