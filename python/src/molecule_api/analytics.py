@@ -56,6 +56,11 @@ class AnalyticsProvider(Protocol):
     async def page(self, page: AnalyticsPage) -> None: ...
 
 
+@runtime_checkable
+class AnalyticsAware(Protocol):
+    def set_default_analytics(self, analytics: "Analytics") -> None: ...
+
+
 class _NoopAnalytics:
     async def identify(self, user: AnalyticsUser) -> None:
         pass

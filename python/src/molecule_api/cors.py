@@ -4,10 +4,12 @@ import os
 import re
 from collections.abc import Callable
 from dataclasses import dataclass
+from ipaddress import IPv6Address
 from re import Pattern
-from typing import cast
+from typing import Protocol, cast, runtime_checkable
 from urllib.parse import urlsplit
 
+import httpx
 from starlette.datastructures import Headers, MutableHeaders
 from starlette.middleware.cors import CORSMiddleware
 from starlette.responses import Response
@@ -34,6 +36,11 @@ class CorsOptions:
 
 
 type CorsFactory = Callable[[CorsOptions], CorsMiddleware]
+
+
+@runtime_checkable
+class CorsFactoryProvider(Protocol):
+    def create_cors(self, options: CorsOptions) -> CorsMiddleware: ...
 
 
 def create_cors(options: CorsOptions) -> CorsMiddleware:
@@ -84,15 +91,15 @@ def parse_origins(raw: str) -> tuple[str, ...]:
             if parsed.scheme in {"http", "https"} and parsed.hostname:
                 default_port = 80 if parsed.scheme == "http" else 443
                 host = (
-                    f"[{parsed.hostname}]"
+                    f"[{IPv6Address(parsed.hostname).compressed}]"
                     if ":" in parsed.hostname
-                    else parsed.hostname
+                    else httpx.URL(item).raw_host.decode("ascii")
                 )
                 port = (
                     f":{parsed.port}" if parsed.port not in (None, default_port) else ""
                 )
                 item = f"{parsed.scheme}://{host}{port}"
-        except ValueError:
+        except (ValueError, httpx.InvalidURL):
             # Preserve a configured nonstandard origin for exact matching.
             pass
         origins.append(item)

@@ -1,11 +1,19 @@
 """Verify browser and mobile CORS behavior at the ASGI boundary."""
 
+import json
+import os
+import re
+import subprocess
+from pathlib import Path
+
 import pytest
 from fastapi import FastAPI, Response
 from fastapi.testclient import TestClient
 from molecule_api.bond import BondRegistry
+from molecule_api.bonds.express_cors import ExpressCorsOptions, create_express_cors
 from molecule_api.bonds.sqlite import SQLitePool
 from molecule_api.cors import Cors, CorsOptions, create_cors, parse_origins
+from molecule_api.default_bonds import DefaultBonds
 from molecule_api.project import from_environment
 
 
@@ -58,8 +66,13 @@ def test_configured_origins_match_browser_origins_and_keep_credentials(monkeypat
 def test_cors_override_and_origin_normalization(monkeypatch):
     monkeypatch.setenv("NODE_ENV", "production")
     assert parse_origins(
-        "http://[::1]:80/foo, https://demo.example.test:443, capacitor://-"
-    ) == ("http://[::1]", "https://demo.example.test", "capacitor://-")
+        "http://[0:0::1]:80/foo, https://demo.example.test:443, capacitor://-, https://bücher.example.test/"
+    ) == (
+        "http://[::1]",
+        "https://demo.example.test",
+        "capacitor://-",
+        "https://xn--bcher-kva.example.test",
+    )
     configuration = CorsOptions(
         origins=("https://allowed.example.test",),
         methods=("GET",),
@@ -125,3 +138,195 @@ def test_independent_cors_factory_and_continuing_preflight():
             {"Access-Control-Request-Method": "GET", "Origin": "http://127.0.0.1:5173"}
         )
         assert client.options("/health", headers=headers).status_code == 400
+
+
+def test_installed_express_cors_bond_reads_env_lazily_per_application(monkeypatch):
+    monkeypatch.setenv("NODE_ENV", "production")
+    monkeypatch.delenv("SITE_ORIGIN", raising=False)
+    monkeypatch.delenv("CORS_ORIGIN", raising=False)
+    monkeypatch.delenv("APP_URL", raising=False)
+    first = DefaultBonds(SQLitePool(":memory:")).setup("middleware-cors-express").app()
+    monkeypatch.setenv("APP_ORIGIN", "https://first.example.test/settings")
+    allowed = {"Origin": "https://first.example.test"}
+    with TestClient(first) as client:
+        assert (
+            client.get("/health", headers=allowed).headers[
+                "access-control-allow-origin"
+            ]
+            == allowed["Origin"]
+        )
+        monkeypatch.setenv("APP_ORIGIN", "https://next.example.test")
+        blocked = client.options("/health", headers={"Origin": "http://localhost:5173"})
+        assert blocked.status_code == 204
+        assert blocked.headers["content-length"] == "0"
+        assert "access-control-max-age" not in blocked.headers
+        assert "access-control-allow-origin" not in blocked.headers
+        assert (
+            client.get("/health", headers=allowed).headers[
+                "access-control-allow-origin"
+            ]
+            == allowed["Origin"]
+        )
+    second = DefaultBonds(SQLitePool(":memory:")).setup("middleware-cors-express").app()
+    with TestClient(second) as client:
+        assert (
+            "access-control-allow-origin"
+            not in client.get("/health", headers=allowed).headers
+        )
+        assert (
+            client.get("/health", headers={"Origin": "capacitor://localhost"}).headers[
+                "access-control-allow-origin"
+            ]
+            == "capacitor://localhost"
+        )
+    configured = Cors(second.state.bonds).create_cors_middleware(
+        CorsOptions(origins=("https://next.example.test",), methods=("GET",))
+    )
+    local = FastAPI()
+    local.add_middleware(configured)
+    with TestClient(local) as client:
+        response = client.options(
+            "/",
+            headers={
+                "Origin": "https://next.example.test",
+                "Access-Control-Request-Method": "PATCH",
+            },
+        )
+        assert response.status_code == 204
+        assert response.headers["access-control-allow-methods"] == "GET"
+
+
+def test_express_cors_factory_matches_pinned_cors_over_http():
+    path = os.getenv("MOLECULE_TEST_CORS_JS_DIR")
+    if path is None:
+        pytest.skip("Set MOLECULE_TEST_CORS_JS_DIR to a pinned cors installation")
+
+    async def allow(origin):
+        return origin == "https://dynamic.example.test"
+
+    options = (
+        ExpressCorsOptions(),
+        ExpressCorsOptions(
+            origin=("https://allow.example.test", re.compile(r"\.test-shell$"), None),
+            methods=("PATCH", "HEAD"),
+            credentials=True,
+            exposed_headers=("authorization", "x-pagination"),
+            max_age=0,
+            preflight_continue=True,
+        ),
+        ExpressCorsOptions(
+            origin=allow, allowed_headers="x-static", options_success_status=200
+        ),
+        ExpressCorsOptions(origin="https://fixed.example.test"),
+        ExpressCorsOptions(origin=False),
+    )
+    requests = [
+        (0, "GET", {}),
+        (0, "OPTIONS", {"access-control-request-headers": "x-one, x-two"}),
+        (
+            1,
+            "OPTIONS",
+            {
+                "origin": "https://allow.example.test",
+                "access-control-request-method": "DELETE",
+            },
+        ),
+        (
+            1,
+            "OPTIONS",
+            {
+                "origin": "https://allow.test-shell",
+                "access-control-request-headers": "x-requested",
+            },
+        ),
+        (1, "GET", {"origin": "https://bad.example.test"}),
+        (2, "OPTIONS", {"origin": "https://dynamic.example.test"}),
+        (2, "OPTIONS", {"origin": "https://bad.example.test"}),
+        (3, "GET", {"origin": "https://bad.example.test"}),
+        (4, "OPTIONS", {"origin": "https://allow.example.test"}),
+    ]
+    node_source = """
+import { createServer } from 'node:http';
+import { createRequire } from 'node:module';
+import { readFileSync } from 'node:fs';
+const require = createRequire(process.argv[1]);
+const cors = require('cors');
+if (require('cors/package.json').version !== '2.8.6') throw new Error('Unexpected cors version');
+const middlewares = [
+  cors(),
+  cors({origin: ['https://allow.example.test', /\\.test-shell$/, null], methods: ['PATCH', 'HEAD'],
+    credentials: true, exposedHeaders: ['authorization', 'x-pagination'], maxAge: 0,
+    preflightContinue: true}),
+  cors({origin: (value, done) => done(null, value === 'https://dynamic.example.test'),
+    allowedHeaders: 'x-static', optionsSuccessStatus: 200}),
+  cors({origin: 'https://fixed.example.test'}),
+  cors({origin: false}),
+];
+const server = createServer((req, res) => {
+  res.setHeader('Vary', 'Accept');
+  middlewares[Number(req.url.slice(1))](req, res, () => {
+    res.statusCode = 202;
+    res.setHeader('x-downstream', 'yes');
+    res.end();
+  });
+});
+await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+try {
+  const results = [];
+  for (const [index, method, headers] of JSON.parse(readFileSync(0, 'utf8'))) {
+    const response = await fetch(`http://127.0.0.1:${server.address().port}/${index}`, {method, headers});
+    await response.arrayBuffer();
+    results.push([response.status, Object.fromEntries([...response.headers].filter(([name]) =>
+      name.startsWith('access-control-') || ['vary', 'x-downstream'].includes(name)))]);
+  }
+  console.log(JSON.stringify(results));
+} finally {
+  server.closeAllConnections();
+  server.close();
+}
+"""
+    node = subprocess.run(
+        [
+            "node",
+            "--input-type=module",
+            "-e",
+            node_source,
+            str(Path(path) / "oracle.mjs"),
+        ],
+        input=json.dumps(requests),
+        text=True,
+        capture_output=True,
+        check=True,
+        timeout=15,
+    )
+    expected = json.loads(node.stdout)
+    for (index, method, headers), (status, expected_headers) in zip(
+        requests, expected, strict=True
+    ):
+        app = FastAPI()
+        app.add_middleware(create_express_cors(options[index]))
+
+        @app.api_route("/", methods=["OPTIONS", "GET"])
+        def downstream():
+            return Response(
+                status_code=202, headers={"Vary": "Accept", "x-downstream": "yes"}
+            )
+
+        # Model the pre-existing Express Vary header only after the CORS handler
+        # delegates. A handled preflight bypasses the route wholly in ASGI.
+        with TestClient(app) as client:
+            response = client.request(method, "/", headers=headers)
+        if status != 202:
+            expected_vary = (
+                expected_headers.get("vary", "").removeprefix("Accept").lstrip(", ")
+            )
+            if expected_vary:
+                expected_headers["vary"] = expected_vary
+            else:
+                del expected_headers["vary"]
+        actual_headers = {
+            key: value
+            for key, value in response.headers.items()
+            if key.startswith("access-control-") or key in {"vary", "x-downstream"}
+        }
+        assert (response.status_code, actual_headers) == (status, expected_headers)

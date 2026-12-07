@@ -7,6 +7,7 @@ import subprocess
 from pathlib import Path
 from uuid import uuid4
 
+import bcrypt
 import pytest
 from fastapi.testclient import TestClient
 from molecule_api.bond import BondRegistry
@@ -35,11 +36,24 @@ async def test_password_bond_and_salt_rounds_contract(monkeypatch):
     first.set_provider(provider)
     assert first.get_provider() is provider
     assert not second.has_provider()
-    for raw in ("", "stale", "4", "32", "11.5", "13"):
+    for raw in (
+        "",
+        "stale",
+        "4",
+        "32",
+        "11.5",
+        "13",
+        "0xE",
+        "0o17",
+        "0b1101",
+        "1_3",
+        "Infinity",
+        "inf",
+    ):
         monkeypatch.setenv("SALT_ROUNDS", raw)
         assert await first.hash("fixture") == "stored"
     await first.hash("fixture", 6)
-    assert values == [12, 12, 10, 16, 11.5, 13, 6]
+    assert values == [12, 12, 10, 16, 11.5, 13, 14, 15, 13, 12, 16, 12, 6]
     assert await first.compare("fixture", "stored")
 
 
@@ -59,19 +73,21 @@ async def test_bcrypt_write_limits_and_existing_multibyte_passwords(monkeypatch)
     for candidate in ("a" * 73, "🔒" * 19):
         with pytest.raises(PasswordTooLong, match="72 UTF-8 bytes"):
             await provider.hash(candidate, 4)
-    for invalid in (3, 17, 10.5, True):
+    for invalid in (3, 17, 10.5, True, "04", float("inf"), float("nan")):
         with pytest.raises(ValueError, match="integer from 4 to 16"):
             await provider.hash("fixture", invalid)
     with pytest.raises(TypeError, match="stored hash"):
         await provider.compare("fixture", None)
 
 
-async def test_bcrypt_round_trips_with_bcryptjs():
+@pytest.mark.parametrize(
+    "credential", ["sample 🔒 " + "a" * 60, "sample\udbff \ud83d\udd12"]
+)
+async def test_bcrypt_round_trips_with_bcryptjs(credential):
     path = os.getenv("MOLECULE_TEST_BCRYPT_JS_DIR")
     if path is None:
         pytest.skip("Set MOLECULE_TEST_BCRYPT_JS_DIR to a pinned bcryptjs installation")
     provider = BcryptPassword(4)
-    credential = "sample 🔒 " + "a" * 60
     digest = await provider.hash(credential)
     source = (
         "import { createRequire } from 'node:module';"
@@ -95,6 +111,49 @@ async def test_bcrypt_round_trips_with_bcryptjs():
     assert accepted
     assert await provider.compare(credential, previous)
     assert not await provider.compare("wrong fixture", previous)
+
+
+async def test_bcrypt_reports_engine_failures_without_password_or_hash(monkeypatch):
+    events = []
+
+    class AnalyticsCapture:
+        async def identify(self, user):
+            pass
+
+        async def track(self, event):
+            events.append(event)
+
+        async def page(self, page):
+            pass
+
+    def fail(*args):
+        raise RuntimeError("bcrypt engine failed with sensitive input")
+
+    bonds = BondRegistry()
+    bonds.bond("database", SQLitePool(":memory:"))
+    provider = BcryptPassword(4)
+    bonds.bond("password", provider)
+    bonds.bond("analytics", AnalyticsCapture())
+    create_app(bonds)
+    assert await provider.compare("fixture", "invalid-format") is False
+    monkeypatch.setattr(bcrypt, "hashpw", fail)
+    monkeypatch.setattr(bcrypt, "checkpw", fail)
+    with pytest.raises(RuntimeError):
+        await provider.hash("fixture")
+    with pytest.raises(RuntimeError):
+        await provider.compare("fixture", "stored")
+    await asyncio.sleep(0)
+    assert events == [
+        {
+            "name": "bond.failure",
+            "properties": {
+                "bond": "password-bcrypt",
+                "operation": operation,
+                "errorName": "RuntimeError",
+            },
+        }
+        for operation in ("hash", "compare")
+    ]
 
 
 def test_signup_rejects_overlength_bcrypt_without_creating_an_account():

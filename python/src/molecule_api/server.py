@@ -14,7 +14,7 @@ from molecule_api.ai import AI
 from molecule_api.ai_rag import RagBondsAware
 from molecule_api.ai_text_tasks import TextTaskBondsAware
 from molecule_api.ai_translation import TranslationBondsAware
-from molecule_api.analytics import Analytics
+from molecule_api.analytics import Analytics, AnalyticsAware
 from molecule_api.analytics_middleware import (
     AnalyticsMiddlewareOptions,
     create_analytics_middleware,
@@ -244,6 +244,9 @@ def create_app(
     database = bonds.require("database", as_type=Database)
     app_logs = Logs(bonds)
     app_errors = ErrorTracking(bonds)
+    password = bonds.get("password")
+    if isinstance(password, AnalyticsAware):
+        password.set_default_analytics(Analytics(bonds))
     process = ProcessLifecycle(bonds)
     lifecycle = process.get_provider() if process.has_provider() else None
     store = DataStore(database)

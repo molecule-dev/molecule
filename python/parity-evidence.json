@@ -615,8 +615,8 @@
         "mode": "browser-e2e"
       },
       {
-        "path": "python/evidence/browser-e2e-local-516.json",
-        "case": "live local Chromium against the complete 516-package CLI pin",
+        "path": "python/evidence/browser-e2e-local-71072abd.json",
+        "case": "Live local Chromium with the 516-package CLI and Python runtime checkpoint containing the verified JWT bond",
         "mode": "browser-e2e"
       }
     ]
@@ -643,8 +643,8 @@
         "mode": "browser-e2e"
       },
       {
-        "path": "python/evidence/browser-e2e-local-516.json",
-        "case": "live local Chromium against the complete 516-package CLI pin",
+        "path": "python/evidence/browser-e2e-local-71072abd.json",
+        "case": "Live local Chromium with the 516-package CLI and Python runtime checkpoint containing the verified JWT bond",
         "mode": "browser-e2e"
       }
     ]
@@ -1520,12 +1520,14 @@
   "@molecule/api-password-bcrypt": {
     "status": "partial",
     "implementation": [
-      "python/src/molecule_api/bonds/credentials.py"
+      "python/src/molecule_api/bonds/credentials.py",
+      "python/src/molecule_api/security.py",
+      "python/src/molecule_api/server.py"
     ],
     "checks": [
       {
         "path": "python/tests/test_passwords.py",
-        "case": "upstream cost and UTF-8 length controls, old truncated credential verification, bidirectional real bcryptjs and native Python bcrypt format checks including $2a$ credentials, and signup refusal without a partial account",
+        "case": "Upstream numeric cost parsing and byte limits, older truncated credentials, malformed hashes, app-scoped sanitized engine-failure analytics, and bidirectional native Python bcrypt and published bcryptjs checks including $2a$ credentials and UTF-16 edge cases",
         "mode": "contract"
       }
     ]
@@ -1645,8 +1647,8 @@
         "mode": "browser-e2e"
       },
       {
-        "path": "python/evidence/browser-e2e-local-516.json",
-        "case": "live local Chromium against the complete 516-package CLI pin",
+        "path": "python/evidence/browser-e2e-local-71072abd.json",
+        "case": "Live local Chromium with the 516-package CLI and Python runtime checkpoint containing the verified JWT bond",
         "mode": "browser-e2e"
       }
     ]
@@ -1710,8 +1712,8 @@
         "mode": "browser-e2e"
       },
       {
-        "path": "python/evidence/browser-e2e-local-516.json",
-        "case": "live local Chromium against the complete 516-package CLI pin",
+        "path": "python/evidence/browser-e2e-local-71072abd.json",
+        "case": "Live local Chromium with the 516-package CLI and Python runtime checkpoint containing the verified JWT bond",
         "mode": "browser-e2e"
       }
     ]
@@ -1738,8 +1740,8 @@
         "mode": "browser-e2e"
       },
       {
-        "path": "python/evidence/browser-e2e-local-516.json",
-        "case": "live local Chromium against the complete 516-package CLI pin",
+        "path": "python/evidence/browser-e2e-local-71072abd.json",
+        "case": "Live local Chromium with the 516-package CLI and Python runtime checkpoint containing the verified JWT bond",
         "mode": "browser-e2e"
       }
     ]
@@ -1958,16 +1960,17 @@
     ]
   },
   "@molecule/api-middleware-cors-express": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
+      "python/src/molecule_api/bonds/express_cors.py",
       "python/src/molecule_api/cors.py",
-      "python/src/molecule_api/project.py",
-      "python/src/molecule_api/server.py"
+      "python/src/molecule_api/default_bonds.py",
+      "python/src/molecule_api/project.py"
     ],
     "checks": [
       {
         "path": "python/tests/test_cors.py",
-        "case": "configured origin normalization, mobile defaults, development loopback handling, and auth response headers via the native ASGI provider",
+        "case": "Lazy environment policy and project-specific factory wiring, browser origin normalization and mobile defaults, and live HTTP response parity against pinned cors 2.8.6 for wildcard, exact, regex, static, asynchronous dynamic and disabled origins plus reflected/preconfigured headers and continuing or handled preflights",
         "mode": "contract"
       }
     ]

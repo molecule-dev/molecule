@@ -68,7 +68,9 @@ _PROVIDERS = {
     "middleware-cookie-parser-express": _Provider(
         "cookie-parser", "cookie_parser", "CookieParser"
     ),
-    "middleware-cors-express": _Provider("cors", "cors", "from_environment"),
+    "middleware-cors-express": _Provider(
+        "cors", "bonds.express_cors", "ExpressCorsBinding"
+    ),
     "password-bcrypt": _Provider("password", "bonds.credentials", "BcryptPassword"),
     "secrets-env": _Provider("secrets", "bonds.env_secrets", "EnvSecrets"),
     "two-factor-otplib": _Provider("two-factor", "bonds.totp", "Totp"),

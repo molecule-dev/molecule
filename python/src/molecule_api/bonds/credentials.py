@@ -7,6 +7,7 @@ from collections.abc import Mapping
 import bcrypt
 import jwt
 
+from molecule_api.analytics import Analytics
 from molecule_api.bonds.jsonwebtoken import JsonWebTokens, prepare_jwt_key
 from molecule_api.jwt import (
     ALGORITHMS,
@@ -21,9 +22,25 @@ from molecule_api.security import PasswordTooLong, password_rounds
 
 
 def _bcrypt_cost(rounds: float) -> int:
-    if isinstance(rounds, bool) or not (4 <= rounds <= 16 and int(rounds) == rounds):
+    if (
+        not isinstance(rounds, (int, float))
+        or isinstance(rounds, bool)
+        or not (4 <= rounds <= 16 and int(rounds) == rounds)
+    ):
         raise ValueError("Explicit bcrypt cost must be an integer from 4 to 16")
     return int(rounds)
+
+
+def _bcrypt_password_bytes(password: str) -> bytes:
+    try:
+        return password.encode()
+    except UnicodeEncodeError:
+        # bcryptjs combines surrogate pairs and preserves standalone code units.
+        return (
+            password.encode("utf-16-le", "surrogatepass")
+            .decode("utf-16-le", "surrogatepass")
+            .encode("utf-8", "surrogatepass")
+        )
 
 
 class BcryptPassword:
@@ -32,6 +49,10 @@ class BcryptPassword:
     def __init__(self, rounds: int | None = None) -> None:
         self._explicit_rounds = _bcrypt_cost(rounds) if rounds is not None else None
         self._dummy = bcrypt.hashpw(b"placeholder", bcrypt.gensalt(self.rounds))
+        self._analytics: Analytics | None = None
+
+    def set_default_analytics(self, analytics: Analytics) -> None:
+        self._analytics = analytics
 
     @property
     def rounds(self) -> int:
@@ -41,13 +62,21 @@ class BcryptPassword:
 
     async def hash(self, password: str, salt_rounds: float | None = None) -> str:
         """Reject overlength inputs when creating a new bcrypt credential."""
-        encoded = password.encode()
+        encoded = _bcrypt_password_bytes(password)
         if len(encoded) > 72:
             raise PasswordTooLong("bcrypt passwords must be at most 72 UTF-8 bytes")
         rounds = self.rounds if salt_rounds is None else _bcrypt_cost(salt_rounds)
-        return (
-            await asyncio.to_thread(bcrypt.hashpw, encoded, bcrypt.gensalt(rounds))
-        ).decode()
+        try:
+            digest = await asyncio.to_thread(
+                bcrypt.hashpw, encoded, bcrypt.gensalt(rounds)
+            )
+        except Exception:
+            if self._analytics is not None:
+                self._analytics.track_bond_failure(
+                    "password-bcrypt", "hash", RuntimeError()
+                )
+            raise
+        return digest.decode("ascii")
 
     async def compare(self, password: str, digest: str) -> bool:
         """Compare an existing bcrypt credential with the Node byte-limit behavior."""
@@ -57,7 +86,15 @@ class BcryptPassword:
 
     async def verify(self, password: str, digest: str | None) -> bool:
         """Perform comparable password work for known and unknown accounts."""
-        return await asyncio.to_thread(self._verify, password.encode()[:72], digest)
+        encoded = _bcrypt_password_bytes(password)[:72]
+        try:
+            return await asyncio.to_thread(self._verify, encoded, digest)
+        except Exception:
+            if self._analytics is not None:
+                self._analytics.track_bond_failure(
+                    "password-bcrypt", "compare", RuntimeError()
+                )
+            raise
 
     def _verify(self, encoded: bytes, digest: str | None) -> bool:
         try:
