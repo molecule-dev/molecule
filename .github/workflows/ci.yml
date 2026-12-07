@@ -103,11 +103,13 @@ jobs:
         run: |
           cargo +stable test -p molecule-api-sqlx --locked --test database_contract postgres -- --ignored
           cargo +stable test -p molecule-api-sqlx --locked --test store_contract postgres -- --ignored
-      - name: Run PostgreSQL account contract
+      - name: Run PostgreSQL resource contracts
         working-directory: rust
         env:
           MOLECULE_TEST_POSTGRESQL_URL: postgres://postgres@127.0.0.1:${{ job.services.postgres.ports[5432] }}/rust-conformance?sslmode=disable
-        run: cargo +stable test -p molecule-api-auth --locked --test auth_contract postgres -- --ignored
+        run: |
+          cargo +stable test -p molecule-api-auth --locked --test auth_contract postgres -- --ignored
+          cargo +stable test -p molecule-api-address --locked --test address_contract postgres -- --ignored
       - name: Run live cache contracts
         working-directory: rust
         env:

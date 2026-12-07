@@ -136,25 +136,25 @@ impl<'a> DataStore<'a> {
         order: &[Order],
         page: Page,
     ) -> Result<Vec<Row>, DatabaseError> {
-        let mut query = Query::new(format!("SELECT * FROM {table}"));
-        query.filters(filters);
-        for (index, order) in order.iter().enumerate() {
-            query
-                .sql
-                .push_str(if index == 0 { " ORDER BY " } else { ", " });
-            write!(
-                query.sql,
-                "{}{}",
-                order.column,
-                if order.descending { " DESC" } else { " ASC" }
-            )
-            .expect("writing SQL into a string cannot fail");
-        }
+        let mut query = select(table, filters, order);
         query.sql.push_str(" LIMIT ");
         query.bind(Parameter::Integer(i64::from(page.limit.get())));
         query.sql.push_str(" OFFSET ");
         query.bind(Parameter::Integer(i64::from(page.offset)));
         Ok(query.execute(&self.access).await?.rows)
+    }
+
+    /// Return the complete ordered result when the resource contract exposes an unpaged list.
+    pub async fn find_all(
+        &self,
+        table: &Identifier,
+        filters: &[Filter<'_>],
+        order: &[Order],
+    ) -> Result<Vec<Row>, DatabaseError> {
+        Ok(select(table, filters, order)
+            .execute(&self.access)
+            .await?
+            .rows)
     }
 
     pub async fn count(
@@ -344,4 +344,22 @@ fn join_columns<'a>(sql: &mut String, columns: impl IntoIterator<Item = &'a Iden
 
 fn invalid_parameters() -> DatabaseError {
     DatabaseError::new(ErrorKind::InvalidParameters, None, None)
+}
+
+fn select<'a>(table: &Identifier, filters: &[Filter<'a>], order: &[Order]) -> Query<'a> {
+    let mut query = Query::new(format!("SELECT * FROM {table}"));
+    query.filters(filters);
+    for (index, order) in order.iter().enumerate() {
+        query
+            .sql
+            .push_str(if index == 0 { " ORDER BY " } else { ", " });
+        write!(
+            query.sql,
+            "{}{}",
+            order.column,
+            if order.descending { " DESC" } else { " ASC" }
+        )
+        .expect("writing SQL into a string cannot fail");
+    }
+    query
 }

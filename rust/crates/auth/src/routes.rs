@@ -78,7 +78,21 @@ struct Inner {
 }
 
 /// Database-backed signup, current user, login, devices and TOTP endpoints.
+#[derive(Clone)]
 pub struct Auth(Arc<Inner>);
+
+/// The identity of a currently active device-backed session.
+pub struct AuthenticatedSession {
+    pub user_id: Uuid,
+    pub device_id: Uuid,
+}
+
+/// A session lookup failed or its backing store is unavailable.
+#[derive(Debug, Eq, PartialEq)]
+pub enum AuthenticationError {
+    Unauthorized,
+    Unavailable,
+}
 
 impl Auth {
     /// Initialize database tables and bind the app's session signing policy.
@@ -111,6 +125,27 @@ impl Auth {
             application_name: config.application_name,
             attempts: Mutex::default(),
         })))
+    }
+
+    /// Authenticate a request from another resource using the same cookie and bearer policy.
+    pub async fn verify_session(
+        &self,
+        headers: &HeaderMap,
+        method: &Method,
+    ) -> Result<AuthenticatedSession, AuthenticationError> {
+        let credential = authenticate(&self.0, headers, method)
+            .await
+            .map_err(|error| {
+                if error.0 == StatusCode::UNAUTHORIZED {
+                    AuthenticationError::Unauthorized
+                } else {
+                    AuthenticationError::Unavailable
+                }
+            })?;
+        Ok(AuthenticatedSession {
+            user_id: credential.claims.user_id,
+            device_id: credential.claims.device_id,
+        })
     }
 
     /// Add the user resource routes to the API router mounted under `/api`.

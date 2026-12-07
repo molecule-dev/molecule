@@ -7,4 +7,4 @@ mod session;
 mod store;
 
 pub use api_key::{ApiKey, ApiKeys, IssuedKey};
-pub use routes::{Auth, AuthConfig, StartupError};
+pub use routes::{Auth, AuthConfig, AuthenticatedSession, AuthenticationError, StartupError};

@@ -3,6 +3,7 @@
 use std::str::FromStr;
 use std::time::Duration;
 
+use chrono::SecondsFormat;
 use futures_util::TryStreamExt;
 use molecule_api::database::{Cell, DatabaseError, Field, Parameter, QueryResult, Row};
 use sqlx::sqlite::{
@@ -78,6 +79,10 @@ async fn query_on<'a>(
             Parameter::Float(value) => query.bind(value),
             Parameter::Text(value) => query.bind(value),
             Parameter::Bytes(value) => query.bind(value),
+            Parameter::Uuid(value) => query.bind(value.to_string()),
+            Parameter::Timestamp(value) => {
+                query.bind(value.to_rfc3339_opts(SecondsFormat::Millis, true))
+            }
             Parameter::Json(value) => query.bind(sqlx::types::Json(value)),
         };
     }

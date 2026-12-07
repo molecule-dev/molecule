@@ -50,6 +50,8 @@ async fn query_on<'a>(
             Parameter::Null(ParameterType::Float) => query.bind(None::<f64>),
             Parameter::Null(ParameterType::Text) => query.bind(None::<&str>),
             Parameter::Null(ParameterType::Bytes) => query.bind(None::<&[u8]>),
+            Parameter::Null(ParameterType::Uuid) => query.bind(None::<Uuid>),
+            Parameter::Null(ParameterType::Timestamp) => query.bind(None::<DateTime<Utc>>),
             Parameter::Null(ParameterType::Json) => {
                 query.bind(None::<sqlx::types::Json<serde_json::Value>>)
             }
@@ -58,6 +60,8 @@ async fn query_on<'a>(
             Parameter::Float(value) => query.bind(value),
             Parameter::Text(value) => query.bind(value),
             Parameter::Bytes(value) => query.bind(value),
+            Parameter::Uuid(value) => query.bind(value),
+            Parameter::Timestamp(value) => query.bind(value),
             Parameter::Json(value) => query.bind(sqlx::types::Json(value)),
         };
     }
