@@ -8972,6 +8972,18 @@
         "mode": "vendor-live",
         "path": "go/bonds/airag/llm/llm_test.go",
         "case": "TestOpenAIPGVectorRAGLive"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/airag/llm/llm_test.go",
+        "case": "TestPGVectorSemanticSearchLive",
+        "receipt": "go/evidence/local-live-semantic-search-535b9390a3.json"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/airag/llm/llm_test.go",
+        "case": "TestOpenAIPGVectorRAGLive",
+        "receipt": "go/evidence/vendor-live-openai-rag-535b9390a3.json"
       }
     ]
   },
@@ -8990,6 +9002,12 @@
         "mode": "vendor-live",
         "path": "go/bonds/airag/llm/llm_test.go",
         "case": "TestOpenAIPGVectorRAGLive"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/airag/llm/llm_test.go",
+        "case": "TestOpenAIPGVectorRAGLive",
+        "receipt": "go/evidence/vendor-live-openai-rag-535b9390a3.json"
       }
     ]
   },
@@ -9008,6 +9026,12 @@
         "mode": "vendor-live",
         "path": "go/bonds/airag/llm/llm_test.go",
         "case": "TestOpenAIPGVectorRAGLive"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/airag/llm/llm_test.go",
+        "case": "TestOpenAIPGVectorRAGLive",
+        "receipt": "go/evidence/vendor-live-openai-rag-535b9390a3.json"
       }
     ]
   },
