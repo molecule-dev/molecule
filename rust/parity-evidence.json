@@ -4643,6 +4643,12 @@
         "case": "oauth_providers_form_encode_exchange_and_verify_profiles_with_correct_email_trust",
         "mode": "stub-server",
         "path": "rust/crates/oauth-external/tests/oauth_contract.rs"
+      },
+      {
+        "case": "google_live_rejects_a_synthetic_grant_with_configured_application",
+        "mode": "vendor-live",
+        "path": "rust/crates/oauth-external/tests/oauth_contract.rs",
+        "receipt": "rust/evidence/google-oauth-grant-live.json"
       }
     ],
     "implementation": [
@@ -4656,6 +4662,12 @@
         "case": "oauth_providers_form_encode_exchange_and_verify_profiles_with_correct_email_trust",
         "mode": "stub-server",
         "path": "rust/crates/oauth-external/tests/oauth_contract.rs"
+      },
+      {
+        "case": "github_live_rejects_a_synthetic_grant_with_configured_application",
+        "mode": "vendor-live",
+        "path": "rust/crates/oauth-external/tests/oauth_contract.rs",
+        "receipt": "rust/evidence/github-oauth-grant-live.json"
       }
     ],
     "implementation": [
@@ -4674,6 +4686,12 @@
         "case": "microsoft_jwks_validates_signature_audience_expiry_and_pinned_tenant",
         "mode": "stub-server",
         "path": "rust/crates/oauth-external/tests/oauth_contract.rs"
+      },
+      {
+        "case": "microsoft_live_rejects_a_synthetic_grant_with_configured_application",
+        "mode": "vendor-live",
+        "path": "rust/crates/oauth-external/tests/oauth_contract.rs",
+        "receipt": "rust/evidence/microsoft-oauth-grant-live.json"
       }
     ],
     "implementation": [

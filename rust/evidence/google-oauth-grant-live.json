@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "case": "google_live_rejects_a_synthetic_grant_with_configured_application",
+  "mode": "vendor-live",
+  "result": "passed",
+  "verifiedAt": "2026-12-07T18:48:43Z",
+  "runtimeCommit": "8d20babc7e66077aa0fb151a73ef9045aafe258f",
+  "sourceTree": "2fa6f117c4d3fc76e757a5af110fedd1e25e636a",
+  "environment": "Codex Cloud",
+  "command": [
+    "cargo",
+    "test",
+    "--manifest-path",
+    "rust/Cargo.toml",
+    "--locked",
+    "-p",
+    "molecule-api-oauth-external",
+    "--test",
+    "oauth_contract",
+    "google_live_rejects_a_synthetic_grant_with_configured_application",
+    "--",
+    "--exact",
+    "--ignored"
+  ],
+  "scope": {
+    "operation": "submitted one synthetic invalid authorization code with configured application credentials",
+    "fixturePrefix": "rust-",
+    "oauthGrantResult": "invalid_grant",
+    "accessTokensIssued": 0
+  },
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}
