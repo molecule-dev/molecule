@@ -278,6 +278,18 @@
         "case": "minimax_responses_validates_request_metadata_and_counts_searches",
         "mode": "stub-server",
         "path": "rust/crates/ai-openai/src/minimax.rs"
+      },
+      {
+        "case": "minimax_live_chat_reports_text_and_usage",
+        "mode": "vendor-live",
+        "path": "rust/crates/ai-openai/tests/minimax_contract.rs",
+        "receipt": "rust/evidence/minimax-chat-live.json"
+      },
+      {
+        "case": "minimax_live_responses_reports_web_search_and_usage",
+        "mode": "vendor-live",
+        "path": "rust/crates/ai-openai/tests/minimax_contract.rs",
+        "receipt": "rust/evidence/minimax-responses-live.json"
       }
     ],
     "implementation": [

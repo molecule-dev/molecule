@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 1,
+  "case": "minimax_live_responses_reports_web_search_and_usage",
+  "mode": "vendor-live",
+  "result": "passed",
+  "verifiedAt": "2026-12-07T14:45:36Z",
+  "runtimeCommit": "5674af6373cba4894e09bff41c7f6cb22767d548",
+  "sourceTree": "93b80ae5f10fcb4c13ea78bfe0dd8abe4edc516d",
+  "environment": "Codex Cloud",
+  "command": [
+    "cargo",
+    "test",
+    "--manifest-path",
+    "rust/Cargo.toml",
+    "--locked",
+    "-p",
+    "molecule-api-ai-openai",
+    "--test",
+    "minimax_contract",
+    "minimax_live_",
+    "--",
+    "--ignored",
+    "--test-threads=1"
+  ],
+  "scope": {
+    "transport": "responses",
+    "model": "minimax-m4",
+    "checks": [
+      "live streamed text",
+      "native token usage",
+      "positive metered public web search"
+    ]
+  },
+  "tests": {
+    "passed": 2,
+    "failed": 0,
+    "ignored": 0
+  }
+}
