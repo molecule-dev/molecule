@@ -1,0 +1,344 @@
+use std::sync::{Arc, Mutex};
+
+use async_trait::async_trait;
+use axum::Router;
+use axum::body::{Body, to_bytes};
+use axum::http::{Request, StatusCode, header};
+use molecule_api::bond::Registry;
+use molecule_api::database::{DATABASE, Database, Parameter};
+use molecule_api::payments::{
+    AppOrigin, BillingCancellation, BillingCheckout, BillingOperations, BillingPortal, PAYMENTS,
+    PaymentError, PaymentProvider, PortalSession, SubscriptionChange,
+};
+use molecule_api_auth::{Auth, AuthConfig};
+use molecule_api_billing_routes::{Options, TierError, Tiers, router};
+use molecule_api_sqlx::{FailureReporter, Postgres, Sqlite};
+use serde_json::{Value, json};
+use tower::ServiceExt;
+use uuid::Uuid;
+
+#[derive(Default)]
+struct Provider {
+    calls: Mutex<Vec<(Uuid, String)>>,
+}
+
+#[async_trait]
+impl BillingCheckout for Provider {
+    async fn checkout(
+        &self,
+        user: Uuid,
+        product: &str,
+    ) -> Result<SubscriptionChange, PaymentError> {
+        self.calls.lock().unwrap().push((user, product.to_owned()));
+        Ok(SubscriptionChange::Checkout {
+            url: "https://checkout.example/rust-checkout".to_owned(),
+        })
+    }
+}
+
+#[async_trait]
+impl BillingCancellation for Provider {
+    async fn cancel(&self, user: Uuid) -> Result<bool, PaymentError> {
+        self.calls
+            .lock()
+            .unwrap()
+            .push((user, "rust-cancel".to_owned()));
+        Ok(true)
+    }
+}
+
+#[async_trait]
+impl BillingPortal for Provider {
+    async fn portal(
+        &self,
+        user: Uuid,
+        return_url: &str,
+    ) -> Result<Option<PortalSession>, PaymentError> {
+        self.calls
+            .lock()
+            .unwrap()
+            .push((user, return_url.to_owned()));
+        Ok(Some(PortalSession {
+            id: "rust-portal".to_owned(),
+            url: "https://portal.example/rust-portal".to_owned(),
+        }))
+    }
+}
+
+impl PaymentProvider for Provider {
+    fn provider_name(&self) -> &'static str {
+        "stripe"
+    }
+
+    fn billing(&self) -> BillingOperations<'_> {
+        BillingOperations {
+            checkout: Some(self),
+            cancellation: Some(self),
+            portal: Some(self),
+        }
+    }
+}
+
+struct ReceiptOnly;
+
+impl PaymentProvider for ReceiptOnly {
+    fn provider_name(&self) -> &'static str {
+        "receipt"
+    }
+}
+
+fn tiers() -> Tiers {
+    Tiers::new(serde_json::from_value(json!([
+        {"id":"free", "name":"Free", "features": []},
+        {"id":"rust-pro", "name":"Pro", "features": ["rust-feature"], "priceYearly": 12_050, "stripePriceId":"price_rust_pro", "limits":{"seats":5}}
+    ])).unwrap()).unwrap()
+}
+
+async fn request(
+    app: &Router,
+    method: &str,
+    path: &str,
+    token: Option<&str>,
+    body: Value,
+) -> (StatusCode, Value) {
+    let mut request = Request::builder()
+        .method(method)
+        .uri(path)
+        .header(header::CONTENT_TYPE, "application/json");
+    if let Some(token) = token {
+        request = request.header(header::AUTHORIZATION, format!("Bearer {token}"));
+    }
+    let response = app
+        .clone()
+        .oneshot(request.body(Body::from(body.to_string())).unwrap())
+        .await
+        .unwrap();
+    let status = response.status();
+    let bytes = to_bytes(response.into_body(), 64 * 1024).await.unwrap();
+    (status, serde_json::from_slice(&bytes).unwrap())
+}
+
+#[test]
+fn tier_validation_and_upgrade_order_match_declared_catalog() {
+    let tiers = tiers();
+    let paid = tiers.require_tier("rust-pro").unwrap();
+    assert_eq!(paid.price_yearly, Some(12_050));
+    assert!(
+        matches!(Tiers::new(vec![paid.clone(), paid.clone()]), Err(TierError::Duplicate(id)) if id == "rust-pro")
+    );
+    assert!(matches!(
+        Tiers::<()>::new(Vec::new()),
+        Err(TierError::Empty)
+    ));
+    assert!(matches!(
+        tiers.require_tier("rust-unknown"),
+        Err(TierError::Unknown(_))
+    ));
+    assert!(tiers.tier_at_least("rust-pro", "free"));
+    assert!(!tiers.tier_at_least("free", "rust-pro"));
+    assert!(!tiers.tier_at_least("rust-pro", "rust-unknown"));
+}
+
+#[tokio::test]
+async fn billing_routes_sqlite_match_pricing_status_and_payment_contracts() {
+    let database = Arc::new(
+        Sqlite::open("sqlite::memory:", FailureReporter::default())
+            .await
+            .unwrap(),
+    );
+    billing_contract(database, false).await;
+}
+
+#[tokio::test]
+#[ignore = "requires an isolated rust-* PostgreSQL database"]
+async fn billing_routes_postgresql_match_pricing_status_and_payment_contracts() {
+    let url =
+        std::env::var("MOLECULE_TEST_POSTGRESQL_URL").expect("set the PostgreSQL fixture URL");
+    assert!(url.split('?').next().is_some_and(|url| {
+        url.rsplit('/')
+            .next()
+            .is_some_and(|db| db.starts_with("rust-"))
+    }));
+    let database = Arc::new(
+        Postgres::open(&url, FailureReporter::default())
+            .await
+            .unwrap_or_else(|_| panic!("could not open PostgreSQL fixture")),
+    );
+    billing_contract(database, true).await;
+}
+
+async fn billing_contract(database: Arc<dyn Database>, postgres: bool) {
+    let key = [*Uuid::new_v4().as_bytes(), *Uuid::new_v4().as_bytes()].concat();
+    let auth = Auth::new(database.clone(), &key, AuthConfig::default())
+        .await
+        .unwrap();
+    if postgres {
+        // The reused contract database may have an older Rust auth schema.
+        database.query(r#"ALTER TABLE users ADD COLUMN IF NOT EXISTS "planKey" TEXT, ADD COLUMN IF NOT EXISTS "planExpiresAt" TEXT"#, &[]).await.unwrap();
+    }
+    let bonds = Arc::new(Registry::default());
+    bonds.bond(DATABASE, database.clone());
+    let app = auth.router().nest(
+        "/billing",
+        router(
+            auth,
+            bonds.clone(),
+            Options::new(tiers(), AppOrigin::new("https://app.example").unwrap()),
+        ),
+    );
+    let (status, pricing) = request(&app, "GET", "/billing/tiers", None, Value::Null).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(
+        pricing,
+        json!({"data":[
+            {"key":"free", "name":"Free", "limits":{}, "prices":[{"period":"month", "price":"$0", "stripePriceId":null}]},
+            {"key":"rust-pro", "name":"Pro", "limits":{"seats":5}, "prices":[{"period":"year", "price":"$120.50/yr", "stripePriceId":null}]}
+        ]})
+    );
+    for (method, path) in [
+        ("GET", "status"),
+        ("POST", "checkout"),
+        ("POST", "cancel"),
+        ("POST", "portal"),
+    ] {
+        assert_eq!(
+            request(&app, method, &format!("/billing/{path}"), None, Value::Null).await,
+            (
+                StatusCode::UNAUTHORIZED,
+                json!({"code":"auth.unauthorized","message":"Authentication required."})
+            )
+        );
+    }
+    let (status, account) = request(&app, "POST", "/users", None, json!({"username":format!("rust-{}", Uuid::new_v4()), "password":Uuid::new_v4().to_string()})).await;
+    assert_eq!(status, StatusCode::CREATED);
+    let token = account["accessToken"].as_str().unwrap();
+    let user = account["user"]["id"].as_str().unwrap();
+    let authenticated = Some(token);
+    assert_eq!(
+        request(&app, "GET", "/billing/status", authenticated, Value::Null)
+            .await
+            .1,
+        json!({"planKey":"free","category":"free","name":"Free","limits":{},"isFree":true})
+    );
+    for (expected, expiry) in [
+        ("rust-pro", "2099-01-01T00:00:00Z"),
+        ("free", "2000-01-01T00:00:00Z"),
+    ] {
+        database
+            .query(
+                r#"UPDATE users SET "planKey" = $1, "planExpiresAt" = $2 WHERE id = $3"#,
+                &[
+                    Parameter::Text("rust-pro"),
+                    Parameter::Text(expiry),
+                    Parameter::Text(user),
+                ],
+            )
+            .await
+            .unwrap();
+        assert_eq!(
+            request(&app, "GET", "/billing/status", authenticated, Value::Null)
+                .await
+                .1["planKey"],
+            expected
+        );
+    }
+    let (status, missing) = request(
+        &app,
+        "POST",
+        "/billing/checkout",
+        authenticated,
+        json!({"priceId":45}),
+    )
+    .await;
+    assert_eq!(
+        (status, missing["code"].as_str()),
+        (StatusCode::BAD_REQUEST, Some("billing.invalidPriceId"))
+    );
+    let (status, unknown) = request(
+        &app,
+        "POST",
+        "/billing/checkout",
+        authenticated,
+        json!({"priceId":"rust-unknown"}),
+    )
+    .await;
+    assert_eq!(
+        (status, unknown["code"].as_str()),
+        (StatusCode::BAD_REQUEST, Some("billing.unknownPriceId"))
+    );
+    bonds.bond_named(PAYMENTS, "receipt", Arc::new(ReceiptOnly));
+    for (route, expected) in [
+        ("checkout", StatusCode::SERVICE_UNAVAILABLE),
+        ("cancel", StatusCode::SERVICE_UNAVAILABLE),
+        ("portal", StatusCode::NOT_IMPLEMENTED),
+    ] {
+        assert_eq!(
+            request(
+                &app,
+                "POST",
+                &format!("/billing/{route}"),
+                authenticated,
+                json!({"priceId":"price_rust_pro"})
+            )
+            .await
+            .0,
+            expected
+        );
+    }
+    let provider = Arc::new(Provider::default());
+    bonds.bond_named(
+        PAYMENTS,
+        "stripe",
+        Arc::clone(&provider) as Arc<dyn PaymentProvider>,
+    );
+    assert_eq!(
+        request(&app, "GET", "/billing/tiers", None, Value::Null)
+            .await
+            .1["data"][1]["prices"][0]["stripePriceId"],
+        "price_rust_pro"
+    );
+    assert_eq!(
+        request(
+            &app,
+            "POST",
+            "/billing/checkout",
+            authenticated,
+            json!({"priceId":"price_rust_pro", "userId":"rust-not-the-session-owner"})
+        )
+        .await,
+        (
+            StatusCode::OK,
+            json!({"checkoutUrl":"https://checkout.example/rust-checkout"})
+        )
+    );
+    assert_eq!(
+        request(&app, "POST", "/billing/cancel", authenticated, Value::Null).await,
+        (StatusCode::OK, json!({"canceled":true}))
+    );
+    for body in [
+        json!({"returnPath":"//rust-off-origin.example"}),
+        json!({"returnUrl":"https://app.example/billing"}),
+    ] {
+        assert_eq!(
+            request(&app, "POST", "/billing/portal", authenticated, body).await,
+            (
+                StatusCode::OK,
+                json!({"url":"https://portal.example/rust-portal"})
+            )
+        );
+    }
+    let owner = Uuid::parse_str(user).unwrap();
+    assert_eq!(
+        provider.calls.lock().unwrap().as_slice(),
+        [
+            (owner, "price_rust_pro".to_owned()),
+            (owner, "rust-cancel".to_owned()),
+            (owner, "https://app.example".to_owned()),
+            (owner, "https://app.example/billing".to_owned())
+        ]
+    );
+    database
+        .query("DELETE FROM users WHERE id = $1", &[Parameter::Text(user)])
+        .await
+        .unwrap();
+}

@@ -1,18 +1,20 @@
 //! Stripe checkout, subscriptions, stored cards, and verified webhook envelopes.
 
+mod billing;
 mod subscription;
 mod webhook;
 
 use std::collections::BTreeMap;
 use std::num::NonZeroU32;
+use std::sync::Arc;
 use std::time::Duration;
 
 use async_trait::async_trait;
 use http::{HeaderValue, Method, header};
 use molecule_api::http::HttpError;
 use molecule_api::payments::{
-    PaymentError, PaymentMethod, PaymentProvider, SetupIntent, SetupIntentParams,
-    VerifiedSubscription,
+    BillingOperations, PaymentError, PaymentMethod, PaymentProvider, SetupIntent,
+    SetupIntentParams, VerifiedSubscription,
 };
 use molecule_api_http::{ServiceClient, accepted, json, send};
 use serde::{Deserialize, Serialize};
@@ -20,6 +22,7 @@ use serde_json::json as value;
 use url::Url;
 use uuid::Uuid;
 
+pub use billing::{BillingAccounts, StripeAccount};
 pub use subscription::{Price, Subscription, SubscriptionItem, SubscriptionItems, status};
 pub use webhook::{WebhookData, WebhookEvent, verify_webhook};
 
@@ -31,6 +34,7 @@ type Result<T> = std::result::Result<T, PaymentError>;
 /// A checked Stripe transport with credentials pinned to its API origin.
 pub struct Stripe {
     client: ServiceClient,
+    billing: Option<billing::Config>,
 }
 
 /// Fields required for a subscription checkout session.
@@ -94,7 +98,25 @@ impl Stripe {
                 Some((header::AUTHORIZATION, format!("Bearer {key}"))),
                 TIMEOUT,
             )?,
+            billing: None,
         })
+    }
+
+    /// Enable authenticated billing using the application's verified customer records.
+    pub fn with_billing(
+        mut self,
+        accounts: Arc<dyn BillingAccounts>,
+        origin: molecule_api::payments::AppOrigin,
+        updated_path: Option<&str>,
+        cancel_path: Option<&str>,
+    ) -> Result<Self> {
+        self.billing = Some(billing::Config::new(
+            accounts,
+            origin,
+            updated_path,
+            cancel_path,
+        )?);
+        Ok(self)
     }
 
     /// Create a recurring checkout session and copy its metadata onto the resulting subscription.
@@ -237,6 +259,17 @@ impl Stripe {
 impl PaymentProvider for Stripe {
     fn provider_name(&self) -> &'static str {
         "stripe"
+    }
+
+    fn billing(&self) -> BillingOperations<'_> {
+        if self.billing.is_none() {
+            return BillingOperations::default();
+        }
+        BillingOperations {
+            checkout: Some(self),
+            cancellation: Some(self),
+            portal: Some(self),
+        }
     }
 
     async fn verify_subscription(&self, id: &str) -> Result<Option<VerifiedSubscription>> {

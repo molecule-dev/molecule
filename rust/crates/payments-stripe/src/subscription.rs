@@ -72,7 +72,7 @@ impl Subscription {
         self.items.data.first().and_then(|item| item.price.as_ref())
     }
 
-    fn period_end(&self) -> Option<i64> {
+    pub(crate) fn period_end(&self) -> Option<i64> {
         self.items
             .data
             .first()

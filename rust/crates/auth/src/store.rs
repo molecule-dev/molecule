@@ -17,7 +17,10 @@ const USERS: &str = r#"CREATE TABLE IF NOT EXISTS users (
     "emailVerified" BOOLEAN NOT NULL DEFAULT FALSE,
     "twoFactorEnabled" BOOLEAN NOT NULL DEFAULT FALSE,
     avatar TEXT,
-    bio TEXT
+    bio TEXT,
+    "planKey" TEXT,
+    "planExpiresAt" TEXT,
+    "planAutoRenews" BOOLEAN NOT NULL DEFAULT FALSE
 )"#;
 const SECRETS: &str = r#"CREATE TABLE IF NOT EXISTS "usersSecrets" (
     id TEXT PRIMARY KEY REFERENCES users (id) ON DELETE CASCADE,

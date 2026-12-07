@@ -1,7 +1,9 @@
 use std::collections::BTreeMap;
 use std::num::NonZeroU32;
+use std::sync::Arc;
 use std::time::Duration;
 
+use async_trait::async_trait;
 use axum::body::to_bytes;
 use axum::extract::{Request, State};
 use axum::http::{Method, StatusCode, header};
@@ -10,9 +12,12 @@ use chrono::{DateTime, Utc};
 use hmac::{Hmac, Mac};
 use molecule_api::http::HttpError;
 use molecule_api::payments::{
-    PaymentError, PaymentProvider, SetupIntentParams, SubscriptionStatus,
+    AppOrigin, PaymentError, PaymentProvider, SetupIntentParams, SubscriptionChange,
+    SubscriptionStatus,
 };
-use molecule_api_payments_stripe::{CheckoutOptions, Stripe, Subscription, status, verify_webhook};
+use molecule_api_payments_stripe::{
+    BillingAccounts, CheckoutOptions, Stripe, StripeAccount, Subscription, status, verify_webhook,
+};
 use serde_json::{Value, json};
 use sha2::Sha256;
 use tokio::net::TcpListener;
@@ -26,6 +31,128 @@ struct Recorded {
     path: String,
     key: Option<String>,
     fields: BTreeMap<String, String>,
+}
+
+struct Accounts {
+    active: Uuid,
+    unpaid: Uuid,
+    mismatched: Uuid,
+}
+
+#[async_trait]
+impl BillingAccounts for Accounts {
+    async fn lookup(&self, user: Uuid) -> Result<Option<StripeAccount>, PaymentError> {
+        let (customer, subscription) = if user == self.active {
+            ("cus_rust_fixture", "sub_rust_fixture")
+        } else if user == self.unpaid {
+            ("cus_rust_fixture", "sub_rust_unpaid")
+        } else if user == self.mismatched {
+            ("cus_rust_other_tenant", "sub_rust_fixture")
+        } else {
+            return Ok(None);
+        };
+        Ok(Some(StripeAccount {
+            customer_id: customer.to_owned(),
+            subscription_id: Some(subscription.to_owned()),
+        }))
+    }
+}
+
+#[tokio::test]
+async fn stripe_billing_changes_only_owned_paid_subscriptions_and_uses_same_origin_links() {
+    let (observed, mut requests) = mpsc::unbounded_channel::<Recorded>();
+    let app = Router::new().fallback(serve).with_state(observed);
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let provider = Stripe::with_endpoint(
+        "sk_test_rust_fixture",
+        &format!("http://{}", listener.local_addr().unwrap()),
+    )
+    .unwrap();
+    let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    assert!(provider.billing().checkout.is_none());
+    let accounts = Accounts {
+        active: Uuid::new_v4(),
+        unpaid: Uuid::new_v4(),
+        mismatched: Uuid::new_v4(),
+    };
+    let (active, unpaid, mismatched) = (accounts.active, accounts.unpaid, accounts.mismatched);
+    let provider = provider
+        .with_billing(
+            Arc::new(accounts),
+            AppOrigin::new("https://app.example").unwrap(),
+            None,
+            Some("billing"),
+        )
+        .unwrap();
+    let operations = provider.billing();
+    let checkout = operations.checkout.unwrap();
+    let new_user = Uuid::new_v4();
+    let price = "price_rust_fixture";
+    assert!(matches!(
+        checkout.checkout(new_user, price).await.unwrap(),
+        SubscriptionChange::Checkout { .. }
+    ));
+    let new = requests.try_recv().unwrap();
+    assert_eq!(
+        new.fields["success_url"],
+        "https://app.example/plan-updated?provider=stripe&sessionId={CHECKOUT_SESSION_ID}"
+    );
+    assert_eq!(new.fields["cancel_url"], "https://app.example/billing");
+    assert_eq!(new.fields["client_reference_id"], new_user.to_string());
+    assert_eq!(new.key.as_ref().map(String::len), Some(64));
+    assert!(
+        matches!(checkout.checkout(active, price).await.unwrap(), SubscriptionChange::Updated { subscription: Some(update) } if update.auto_renews == Some(true) && update.expires_at.is_some())
+    );
+    assert_eq!(requests.try_recv().unwrap().method, Method::GET);
+    let changed = requests.try_recv().unwrap();
+    assert_eq!(changed.method, Method::POST);
+    assert_eq!(changed.fields["proration_behavior"], "always_invoice");
+    assert_eq!(changed.fields["payment_behavior"], "error_if_incomplete");
+    assert_eq!(changed.fields["items[0][price]"], price);
+    assert_eq!(changed.fields["items[0][quantity]"], "1");
+    assert!(matches!(
+        checkout.checkout(unpaid, price).await.unwrap(),
+        SubscriptionChange::Unchanged
+    ));
+    assert_eq!(requests.try_recv().unwrap().method, Method::GET);
+    assert!(matches!(
+        checkout.checkout(mismatched, price).await,
+        Err(PaymentError::InvalidInput)
+    ));
+    assert_eq!(requests.try_recv().unwrap().method, Method::GET);
+    assert!(
+        operations
+            .cancellation
+            .unwrap()
+            .cancel(active)
+            .await
+            .unwrap()
+    );
+    assert_eq!(requests.try_recv().unwrap().method, Method::GET);
+    assert_eq!(
+        requests.try_recv().unwrap().fields["cancel_at_period_end"],
+        "true"
+    );
+    let portal = operations.portal.unwrap();
+    assert!(
+        portal
+            .portal(new_user, "https://app.example/billing")
+            .await
+            .unwrap()
+            .is_none()
+    );
+    assert!(
+        portal
+            .portal(active, "https://elsewhere.example/billing")
+            .await
+            .unwrap()
+            .is_some()
+    );
+    let request = requests.try_recv().unwrap();
+    assert_eq!(request.fields["customer"], "cus_rust_fixture");
+    assert_eq!(request.fields["return_url"], "https://app.example/");
+    assert!(requests.try_recv().is_err());
+    server.abort();
 }
 
 #[tokio::test]
@@ -187,7 +314,7 @@ async fn serve(
     } else {
         &body
     };
-    let fields = url::form_urlencoded::parse(encoded).into_owned().collect();
+    let fields: BTreeMap<_, _> = url::form_urlencoded::parse(encoded).into_owned().collect();
     let path = parts.uri.path();
     let reply = match (parts.method.clone(), path) {
         (Method::POST, "/v1/checkout/sessions") => {
@@ -199,7 +326,21 @@ async fn serve(
         (Method::GET, "/v1/subscriptions/sub_rust_fixture") => {
             subscription("active", 2_500_000_000)
         }
-        (Method::GET, "/v1/subscriptions/sub_rust_unpaid") => subscription("unpaid", 2_500_000_000),
+        (Method::GET, "/v1/subscriptions/sub_rust_unpaid") => {
+            let mut item = subscription("unpaid", 2_500_000_000);
+            item["id"] = json!("sub_rust_unpaid");
+            item
+        }
+        (Method::POST, "/v1/subscriptions/sub_rust_fixture") => {
+            let mut item = subscription("active", 2_500_000_000);
+            if fields
+                .get("cancel_at_period_end")
+                .is_some_and(|value| value == "true")
+            {
+                item["cancel_at_period_end"] = json!(true);
+            }
+            item
+        }
         (Method::DELETE, "/v1/subscriptions/sub_rust_fixture") => {
             subscription("canceled", 2_500_000_000)
         }

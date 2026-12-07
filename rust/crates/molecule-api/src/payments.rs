@@ -6,9 +6,13 @@ use std::fmt;
 use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use uuid::Uuid;
 
 use crate::bond::Category;
 use crate::http::HttpError;
+
+mod redirect;
+pub use redirect::{AppOrigin, CheckoutRedirects, DEFAULT_PLAN_UPDATED_PATH, InvalidRedirect};
 
 /// Application category for named payment providers.
 pub const PAYMENTS: Category<dyn PaymentProvider> = Category::new("payments");
@@ -96,6 +100,64 @@ pub struct PaymentMethod {
     pub exp_year: u16,
 }
 
+/// A subscription change either starts hosted checkout or applies immediately.
+pub enum SubscriptionChange {
+    Checkout {
+        url: String,
+    },
+    Updated {
+        subscription: Option<UpdatedSubscription>,
+    },
+    Unchanged,
+}
+
+/// Entitlement fields returned after an in-place subscription update.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UpdatedSubscription {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub expires_at: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub auto_renews: Option<bool>,
+}
+
+/// A customer portal session at the provider.
+pub struct PortalSession {
+    pub id: String,
+    pub url: String,
+}
+
+/// Hosted checkout capability. Resolve any payment details by the authenticated user ID.
+#[async_trait]
+pub trait BillingCheckout: Send + Sync {
+    async fn checkout(&self, user: Uuid, product: &str)
+    -> Result<SubscriptionChange, PaymentError>;
+}
+
+/// Subscription cancellation capability.
+#[async_trait]
+pub trait BillingCancellation: Send + Sync {
+    async fn cancel(&self, user: Uuid) -> Result<bool, PaymentError>;
+}
+
+/// Customer portal capability with a validated application return URL.
+#[async_trait]
+pub trait BillingPortal: Send + Sync {
+    async fn portal(
+        &self,
+        user: Uuid,
+        return_url: &str,
+    ) -> Result<Option<PortalSession>, PaymentError>;
+}
+
+/// Billing operations supported by a payment bond. Receipt-only providers can omit them.
+#[derive(Default)]
+pub struct BillingOperations<'a> {
+    pub checkout: Option<&'a dyn BillingCheckout>,
+    pub cancellation: Option<&'a dyn BillingCancellation>,
+    pub portal: Option<&'a dyn BillingPortal>,
+}
+
 /// Redacted operation failures for payment providers.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum PaymentError {
@@ -136,6 +198,10 @@ impl std::error::Error for PaymentError {}
 #[async_trait]
 pub trait PaymentProvider: Send + Sync {
     fn provider_name(&self) -> &'static str;
+
+    fn billing(&self) -> BillingOperations<'_> {
+        BillingOperations::default()
+    }
 
     async fn verify_subscription(
         &self,

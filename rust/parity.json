@@ -1454,7 +1454,33 @@
         "@molecule/api-payments",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "tier_validation_and_upgrade_order_match_declared_catalog",
+          "mode": "contract",
+          "path": "rust/crates/billing-routes/tests/billing_contract.rs"
+        },
+        {
+          "case": "billing_routes_sqlite_match_pricing_status_and_payment_contracts",
+          "mode": "contract",
+          "path": "rust/crates/billing-routes/tests/billing_contract.rs"
+        },
+        {
+          "case": "billing_routes_postgresql_match_pricing_status_and_payment_contracts",
+          "mode": "local-live",
+          "path": "rust/crates/billing-routes/tests/billing_contract.rs"
+        },
+        {
+          "case": "stripe_billing_changes_only_owned_paid_subscriptions_and_uses_same_origin_links",
+          "mode": "stub-server",
+          "path": "rust/crates/payments-stripe/tests/stripe_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/billing-routes/src/lib.rs",
+        "rust/crates/billing-routes/src/tiers.rs"
+      ]
     },
     "@molecule/api-bond": {
       "group": "infrastructure",
@@ -4888,10 +4914,21 @@
           "case": "stripe_status_and_webhook_contract",
           "mode": "contract",
           "path": "rust/crates/payments-stripe/tests/stripe_contract.rs"
+        },
+        {
+          "case": "checkout_redirects_use_the_app_origin_and_keep_the_provider_placeholder",
+          "mode": "contract",
+          "path": "rust/crates/molecule-api/src/payments/redirect.rs"
+        },
+        {
+          "case": "portal_redirects_only_accept_same_origin_absolute_paths",
+          "mode": "contract",
+          "path": "rust/crates/molecule-api/src/payments/redirect.rs"
         }
       ],
       "implementation": [
-        "rust/crates/molecule-api/src/payments.rs"
+        "rust/crates/molecule-api/src/payments.rs",
+        "rust/crates/molecule-api/src/payments/redirect.rs"
       ]
     },
     "@molecule/api-payments-apple": {
@@ -4981,12 +5018,18 @@
           "mode": "vendor-live",
           "path": "rust/crates/payments-stripe/tests/stripe_contract.rs",
           "receipt": "rust/evidence/stripe-live.json"
+        },
+        {
+          "case": "stripe_billing_changes_only_owned_paid_subscriptions_and_uses_same_origin_links",
+          "mode": "stub-server",
+          "path": "rust/crates/payments-stripe/tests/stripe_contract.rs"
         }
       ],
       "implementation": [
         "rust/crates/payments-stripe/src/lib.rs",
         "rust/crates/payments-stripe/src/webhook.rs",
-        "rust/crates/payments-stripe/src/subscription.rs"
+        "rust/crates/payments-stripe/src/subscription.rs",
+        "rust/crates/payments-stripe/src/billing.rs"
       ]
     },
     "@molecule/api-payroll-tax-us": {

@@ -2646,6 +2646,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "molecule-api-billing-routes"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "axum",
+ "chrono",
+ "molecule-api",
+ "molecule-api-auth",
+ "molecule-api-sqlx",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tower",
+ "uuid",
+]
+
+[[package]]
 name = "molecule-api-bookmark"
 version = "0.1.0"
 dependencies = [
