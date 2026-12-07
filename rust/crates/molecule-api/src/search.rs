@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use crate::bond::Category;
+use crate::http::HttpError;
 
 /// The application search provider.
 pub const SEARCH: Category<dyn SearchProvider> = Category::new("search");
@@ -203,6 +204,19 @@ impl fmt::Display for SearchError {
 }
 
 impl std::error::Error for SearchError {}
+
+impl From<HttpError> for SearchError {
+    fn from(error: HttpError) -> Self {
+        match error {
+            HttpError::InvalidConfiguration => Self::InvalidConfiguration,
+            HttpError::InvalidRequest => Self::InvalidInput,
+            HttpError::Unavailable => Self::Unavailable,
+            HttpError::TimedOut => Self::TimedOut,
+            HttpError::Rejected(status) => Self::Rejected(status),
+            HttpError::InvalidResponse => Self::InvalidResponse,
+        }
+    }
+}
 
 /// A swappable backend for search indexes, lookups, and autocomplete.
 #[async_trait]

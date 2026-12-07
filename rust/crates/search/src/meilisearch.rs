@@ -79,7 +79,7 @@ impl Meilisearch {
             .http
             .request(Method::POST, &["indexes", name, "search"])?
             .json(params);
-        json(accepted(send(request).await?)?).await
+        Ok(json(accepted(send(request).await?)?).await?)
     }
 }
 

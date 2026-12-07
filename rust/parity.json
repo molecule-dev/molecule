@@ -891,7 +891,22 @@
       "dependencies": [
         "@molecule/api-bond"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "memory_vector_contract",
+          "mode": "contract",
+          "path": "rust/crates/vector/tests/vector_contract.rs"
+        },
+        {
+          "case": "chroma_live_vector_contract",
+          "mode": "local-live",
+          "path": "rust/crates/vector/tests/vector_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/molecule-api/src/vector.rs"
+      ]
     },
     "@molecule/api-ai-vector-store-chroma": {
       "group": "bonds",
@@ -900,7 +915,17 @@
       "dependencies": [
         "@molecule/api-ai-vector-store"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "chroma_live_vector_contract",
+          "mode": "local-live",
+          "path": "rust/crates/vector/tests/vector_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/vector/src/chroma.rs"
+      ]
     },
     "@molecule/api-ai-vector-store-memory": {
       "group": "bonds",
@@ -909,7 +934,17 @@
       "dependencies": [
         "@molecule/api-ai-vector-store"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "memory_vector_contract",
+          "mode": "contract",
+          "path": "rust/crates/vector/tests/vector_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/vector/src/memory.rs"
+      ]
     },
     "@molecule/api-ai-vector-store-pgvector": {
       "group": "bonds",
@@ -2459,7 +2494,17 @@
       "dependencies": [
         "@molecule/api-bond"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "requests_keep_methods_bytes_status_and_path_segments",
+          "mode": "stub-server",
+          "path": "rust/crates/http/tests/http_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/molecule-api/src/http.rs"
+      ]
     },
     "@molecule/api-http-axios": {
       "group": "bonds",
@@ -2477,7 +2522,17 @@
       "dependencies": [
         "@molecule/api-http"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "requests_keep_methods_bytes_status_and_path_segments",
+          "mode": "stub-server",
+          "path": "rust/crates/http/tests/http_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/http/src/lib.rs"
+      ]
     },
     "@molecule/api-http-relay": {
       "group": "bonds",

@@ -44,6 +44,10 @@ env:
 jobs:
   rust-parity:
     runs-on: ubuntu-latest
+    env:
+      CARGO_INCREMENTAL: '0'
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      CARGO_PROFILE_TEST_DEBUG: '0'
     services:
       redis:
         image: redis:7-alpine
@@ -92,6 +96,10 @@ jobs:
           TYPESENSE_DATA_DIR: /tmp
         ports:
           - 8108/tcp
+      chroma:
+        image: chromadb/chroma:1.0.20
+        ports:
+          - 8000/tcp
       postgres:
         image: pgvector/pgvector:pg16
         env:
@@ -167,6 +175,13 @@ jobs:
           curl --silent --fail --retry 30 --retry-connrefused --retry-delay 1 "$MEILISEARCH_URL/health" > /dev/null
           curl --silent --fail --retry 30 --retry-connrefused --retry-delay 1 "$TYPESENSE_URL/health" > /dev/null
           cargo +stable test -p molecule-api-search --locked --test search_contract -- --ignored
+      - name: Run live Chroma contract
+        working-directory: rust
+        env:
+          CHROMA_URL: http://127.0.0.1:${{ job.services.chroma.ports[8000] }}
+        run: |
+          curl --silent --fail --retry 30 --retry-connrefused --retry-delay 1 "$CHROMA_URL/api/v2/heartbeat" > /dev/null
+          cargo +stable test -p molecule-api-vector --locked --test vector_contract -- --ignored
 
   build:
     runs-on: ubuntu-latest

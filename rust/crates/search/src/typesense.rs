@@ -71,7 +71,7 @@ impl Typesense {
             .http
             .request(Method::GET, &["collections", name, "documents", "search"])?
             .query(&params);
-        json(accepted(send(request).await?)?).await
+        Ok(json(accepted(send(request).await?)?).await?)
     }
 }
 

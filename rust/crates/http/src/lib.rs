@@ -1,0 +1,168 @@
+//! Bounded HTTP transport with credential redaction and origin-pinned requests.
+
+use std::time::Duration;
+
+use async_trait::async_trait;
+use http::{Request, Response};
+use molecule_api::http::{HttpClient, HttpError};
+use reqwest::header::{HeaderMap, HeaderName, HeaderValue};
+use reqwest::{Client, Method, RequestBuilder, Response as Incoming, Url};
+use serde::de::DeserializeOwned;
+
+const MAX_RESPONSE: usize = 16 * 1024 * 1024;
+type Result<T> = std::result::Result<T, HttpError>;
+
+/// A fetch-style HTTP bond that accepts absolute HTTP or HTTPS addresses.
+pub struct Fetch(Client);
+
+impl Fetch {
+    /// Create a client with a default deadline and bounded response bodies.
+    pub fn new(timeout: Duration) -> Result<Self> {
+        Ok(Self(client(HeaderMap::new(), timeout)?))
+    }
+}
+
+#[async_trait]
+impl HttpClient for Fetch {
+    async fn request(
+        &self,
+        request: Request<Vec<u8>>,
+        timeout: Option<Duration>,
+    ) -> Result<Response<Vec<u8>>> {
+        let (parts, bytes) = request.into_parts();
+        let url = Url::parse(&parts.uri.to_string()).map_err(|_| HttpError::InvalidRequest)?;
+        check_url(&url).map_err(|_| HttpError::InvalidRequest)?;
+        let mut request = self.0.request(parts.method, url).headers(parts.headers);
+        if !bytes.is_empty() {
+            request = request.body(bytes);
+        }
+        if let Some(timeout) = timeout {
+            request = request.timeout(timeout);
+        }
+        let reply = accepted(send(request).await?)?;
+        let mut response = Response::builder()
+            .status(reply.status())
+            .version(reply.version());
+        *response.headers_mut().ok_or(HttpError::InvalidResponse)? = reply.headers().clone();
+        response
+            .body(body(reply).await?)
+            .map_err(|_| HttpError::InvalidResponse)
+    }
+}
+
+/// A client pinned to one provider endpoint with optional sensitive credentials.
+pub struct ServiceClient {
+    client: Client,
+    endpoint: Url,
+}
+
+impl ServiceClient {
+    /// Validate the endpoint and install the provider credential as a sensitive header.
+    pub fn new(
+        endpoint: &str,
+        credential: Option<(HeaderName, String)>,
+        timeout: Duration,
+    ) -> Result<Self> {
+        let endpoint = Url::parse(endpoint).map_err(|_| HttpError::InvalidConfiguration)?;
+        check_url(&endpoint)?;
+        if endpoint.query().is_some() {
+            return Err(HttpError::InvalidConfiguration);
+        }
+        let mut headers = HeaderMap::new();
+        if let Some((name, value)) = credential {
+            let mut value =
+                HeaderValue::from_str(&value).map_err(|_| HttpError::InvalidConfiguration)?;
+            value.set_sensitive(true);
+            headers.insert(name, value);
+        }
+        Ok(Self {
+            client: client(headers, timeout)?,
+            endpoint,
+        })
+    }
+
+    /// Build a request beneath the configured endpoint with encoded path segments.
+    pub fn request(&self, method: Method, path: &[&str]) -> Result<RequestBuilder> {
+        if path
+            .iter()
+            .any(|segment| matches!(*segment, "" | "." | ".."))
+        {
+            return Err(HttpError::InvalidRequest);
+        }
+        let mut url = self.endpoint.clone();
+        url.path_segments_mut()
+            .map_err(|_| HttpError::InvalidConfiguration)?
+            .pop_if_empty()
+            .extend(path);
+        Ok(self.client.request(method, url))
+    }
+}
+
+fn check_url(endpoint: &Url) -> Result<()> {
+    if !matches!(endpoint.scheme(), "http" | "https")
+        || endpoint.host().is_none()
+        || !endpoint.username().is_empty()
+        || endpoint.password().is_some()
+        || endpoint.fragment().is_some()
+    {
+        return Err(HttpError::InvalidConfiguration);
+    }
+    Ok(())
+}
+
+fn client(headers: HeaderMap, timeout: Duration) -> Result<Client> {
+    if timeout.is_zero() {
+        return Err(HttpError::InvalidConfiguration);
+    }
+    Client::builder()
+        .timeout(timeout)
+        .redirect(reqwest::redirect::Policy::none())
+        .default_headers(headers)
+        .build()
+        .map_err(|_| HttpError::InvalidConfiguration)
+}
+
+fn transport_error(error: reqwest::Error) -> HttpError {
+    if error.is_timeout() {
+        HttpError::TimedOut
+    } else {
+        HttpError::Unavailable
+    }
+}
+
+/// Send a request and classify any network failure without the original URL.
+pub async fn send(request: RequestBuilder) -> Result<Incoming> {
+    request.send().await.map_err(transport_error)
+}
+
+/// Accept a successful response and classify other status codes.
+pub fn accepted(response: Incoming) -> Result<Incoming> {
+    if response.status().is_success() {
+        Ok(response)
+    } else {
+        Err(HttpError::Rejected(response.status().as_u16()))
+    }
+}
+
+/// Read a response while enforcing the transport's body limit.
+pub async fn body(mut response: Incoming) -> Result<Vec<u8>> {
+    if response
+        .content_length()
+        .is_some_and(|length| length > MAX_RESPONSE as u64)
+    {
+        return Err(HttpError::InvalidResponse);
+    }
+    let mut bytes = Vec::new();
+    while let Some(chunk) = response.chunk().await.map_err(transport_error)? {
+        if chunk.len() > MAX_RESPONSE - bytes.len() {
+            return Err(HttpError::InvalidResponse);
+        }
+        bytes.extend_from_slice(&chunk);
+    }
+    Ok(bytes)
+}
+
+/// Read a bounded JSON response into its provider-specific type.
+pub async fn json<T: DeserializeOwned>(response: Incoming) -> Result<T> {
+    serde_json::from_slice(&body(response).await?).map_err(|_| HttpError::InvalidResponse)
+}

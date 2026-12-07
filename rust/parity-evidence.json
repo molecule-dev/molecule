@@ -12,6 +12,50 @@
     ],
     "status": "verified"
   },
+  "@molecule/api-ai-vector-store": {
+    "checks": [
+      {
+        "case": "memory_vector_contract",
+        "mode": "contract",
+        "path": "rust/crates/vector/tests/vector_contract.rs"
+      },
+      {
+        "case": "chroma_live_vector_contract",
+        "mode": "local-live",
+        "path": "rust/crates/vector/tests/vector_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/molecule-api/src/vector.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-ai-vector-store-chroma": {
+    "checks": [
+      {
+        "case": "chroma_live_vector_contract",
+        "mode": "local-live",
+        "path": "rust/crates/vector/tests/vector_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/vector/src/chroma.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-ai-vector-store-memory": {
+    "checks": [
+      {
+        "case": "memory_vector_contract",
+        "mode": "contract",
+        "path": "rust/crates/vector/tests/vector_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/vector/src/memory.rs"
+    ],
+    "status": "partial"
+  },
   "@molecule/api-bond": {
     "checks": [
       {
@@ -191,6 +235,32 @@
       "rust/crates/email/src/capture.rs"
     ],
     "status": "verified"
+  },
+  "@molecule/api-http": {
+    "checks": [
+      {
+        "case": "requests_keep_methods_bytes_status_and_path_segments",
+        "mode": "stub-server",
+        "path": "rust/crates/http/tests/http_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/molecule-api/src/http.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-http-fetch": {
+    "checks": [
+      {
+        "case": "requests_keep_methods_bytes_status_and_path_segments",
+        "mode": "stub-server",
+        "path": "rust/crates/http/tests/http_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/http/src/lib.rs"
+    ],
+    "status": "partial"
   },
   "@molecule/api-jwt-jsonwebtoken": {
     "checks": [

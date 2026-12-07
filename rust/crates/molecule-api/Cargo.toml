@@ -12,6 +12,7 @@ base64.workspace = true
 hmac.workspace = true
 sha2.workspace = true
 chrono.workspace = true
+http.workspace = true
 http-body-util.workspace = true
 percent-encoding.workspace = true
 serde_path_to_error.workspace = true
