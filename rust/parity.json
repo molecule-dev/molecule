@@ -422,7 +422,22 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "jev_systemone_retries_and_preserves_typed_answer_shapes",
+          "mode": "contract",
+          "path": "rust/crates/ai-decisions/tests/decisions_contract.rs"
+        },
+        {
+          "case": "laya_keyless_fixture_and_named_default_rules",
+          "mode": "contract",
+          "path": "rust/crates/ai-decisions/tests/decisions_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/molecule-api/src/ai_decisions.rs"
+      ]
     },
     "@molecule/api-ai-decisions-intern-decision": {
       "group": "bonds",
@@ -452,7 +467,23 @@
         "@molecule/api-ai-decisions",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "jev_systemone_retries_and_preserves_typed_answer_shapes",
+          "mode": "stub-server",
+          "path": "rust/crates/ai-decisions/tests/decisions_contract.rs"
+        },
+        {
+          "case": "decisions_reject_unsupported_inputs_and_cancel_during_retry",
+          "mode": "stub-server",
+          "path": "rust/crates/ai-decisions/tests/decisions_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/ai-decisions/src/lib.rs",
+        "rust/crates/ai-decisions/src/wire.rs"
+      ]
     },
     "@molecule/api-ai-decisions-kev": {
       "group": "bonds",
@@ -472,7 +503,23 @@
         "@molecule/api-ai-decisions",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "laya_keyless_fixture_and_named_default_rules",
+          "mode": "stub-server",
+          "path": "rust/crates/ai-decisions/tests/decisions_contract.rs"
+        },
+        {
+          "case": "decisions_reject_unsupported_inputs_and_cancel_during_retry",
+          "mode": "stub-server",
+          "path": "rust/crates/ai-decisions/tests/decisions_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/ai-decisions/src/lib.rs",
+        "rust/crates/ai-decisions/src/wire.rs"
+      ]
     },
     "@molecule/api-ai-decisions-liquid-d1": {
       "group": "bonds",

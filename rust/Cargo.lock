@@ -2826,6 +2826,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "molecule-api-ai-decisions-providers"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "axum",
+ "http",
+ "indexmap",
+ "molecule-api",
+ "molecule-api-http",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tokio-util",
+ "url",
+]
+
+[[package]]
 name = "molecule-api-ai-google"
 version = "0.1.0"
 dependencies = [

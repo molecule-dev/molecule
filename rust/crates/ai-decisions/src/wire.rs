@@ -1,0 +1,269 @@
+use indexmap::IndexMap;
+use molecule_api::ai_decisions::{
+    Answer, Confidence, DecisionError, Input, Outcome, Question, State, Usage,
+};
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+
+const MAX_QUESTIONS: usize = 64;
+const MAX_CRITERIA: usize = 64;
+
+#[derive(Serialize)]
+pub(super) struct Request<'a> {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    model: Option<&'a str>,
+    state: &'a State,
+    questions: IndexMap<&'a str, WireQuestion<'a>>,
+}
+
+#[derive(Serialize)]
+#[serde(tag = "type", rename_all = "lowercase")]
+enum WireQuestion<'a> {
+    Choice {
+        instructions: &'a str,
+        criteria: &'a IndexMap<String, String>,
+    },
+    Score {
+        instructions: &'a str,
+        criteria: &'a [String],
+    },
+    Noul {
+        instructions: &'a str,
+        #[serde(skip_serializing_if = "IndexMap::is_empty")]
+        criteria: IndexMap<&'static str, &'a str>,
+    },
+}
+
+impl<'a> Request<'a> {
+    pub(super) fn from_input(
+        input: &'a Input,
+        default_model: Option<&'a str>,
+    ) -> Result<Self, DecisionError> {
+        if !input.images.is_empty() {
+            return Err(DecisionError::ImagesUnsupported);
+        }
+        if input
+            .min_confidence
+            .is_some_and(|threshold| !(0.0..=1.0).contains(&threshold))
+        {
+            return Err(DecisionError::InvalidThreshold);
+        }
+        if input.questions.is_empty() || input.questions.len() > MAX_QUESTIONS {
+            return Err(DecisionError::InvalidQuestions);
+        }
+        let model = input.model.as_deref().or(default_model);
+        if model.is_some_and(|model| model.trim().is_empty() || model.len() > 128) {
+            return Err(DecisionError::InvalidModel);
+        }
+        let questions = input
+            .questions
+            .iter()
+            .map(|(id, question)| {
+                if id.trim().is_empty() || id.len() > 128 {
+                    return Err(DecisionError::InvalidQuestions);
+                }
+                Ok((id.as_str(), convert_question(question)?))
+            })
+            .collect::<Result<_, _>>()?;
+        Ok(Self {
+            model,
+            state: &input.state,
+            questions,
+        })
+    }
+}
+
+fn convert_question(question: &Question) -> Result<WireQuestion<'_>, DecisionError> {
+    match question {
+        Question::Choice {
+            instructions,
+            criteria,
+        } => {
+            if instructions.trim().is_empty()
+                || !(2..=MAX_CRITERIA).contains(&criteria.len())
+                || criteria.keys().any(|key| key.trim().is_empty())
+            {
+                return Err(DecisionError::InvalidQuestions);
+            }
+            Ok(WireQuestion::Choice {
+                instructions,
+                criteria,
+            })
+        }
+        Question::Score {
+            instructions,
+            criteria,
+        } => {
+            if instructions.trim().is_empty() || !(2..=MAX_CRITERIA).contains(&criteria.len()) {
+                return Err(DecisionError::InvalidQuestions);
+            }
+            Ok(WireQuestion::Score {
+                instructions,
+                criteria,
+            })
+        }
+        Question::YesNo {
+            instructions,
+            criteria,
+        } => {
+            if instructions.trim().is_empty() {
+                return Err(DecisionError::InvalidQuestions);
+            }
+            let mut wire = IndexMap::new();
+            if let Some(criteria) = criteria {
+                wire.extend(
+                    [
+                        ("true", criteria.yes.as_deref()),
+                        ("false", criteria.no.as_deref()),
+                    ]
+                    .into_iter()
+                    .filter_map(|(key, value)| {
+                        value
+                            .filter(|value| !value.is_empty())
+                            .map(|value| (key, value))
+                    }),
+                );
+            }
+            Ok(WireQuestion::Noul {
+                instructions,
+                criteria: wire,
+            })
+        }
+    }
+}
+
+#[derive(Deserialize)]
+pub(super) struct Response {
+    model: Option<String>,
+    answers: IndexMap<String, WireAnswer>,
+    usage: Option<WireUsage>,
+}
+
+#[derive(Deserialize)]
+struct WireAnswer {
+    choice: Option<Value>,
+    score: Option<Value>,
+    noul: Option<Value>,
+    probabilities: Option<IndexMap<String, Value>>,
+}
+
+#[derive(Deserialize)]
+struct WireUsage {
+    input_tokens: Option<u64>,
+    output_tokens: Option<u64>,
+}
+
+pub(super) fn decode(
+    questions: &IndexMap<String, Question>,
+    response: Response,
+    threshold: Option<f64>,
+) -> Result<Outcome, DecisionError> {
+    let answers = questions
+        .iter()
+        .map(|(id, question)| {
+            let answer = response
+                .answers
+                .get(id)
+                .ok_or(DecisionError::InvalidAnswer)?;
+            Ok((id.clone(), decode_answer(question, answer, threshold)?))
+        })
+        .collect::<Result<_, DecisionError>>()?;
+    let usage = response.usage.map(|usage| Usage {
+        input_tokens: usage.input_tokens.unwrap_or_default(),
+        output_tokens: usage.output_tokens.unwrap_or_default(),
+    });
+    Ok(Outcome {
+        answers,
+        model: response.model,
+        usage,
+    })
+}
+
+fn decode_answer(
+    question: &Question,
+    answer: &WireAnswer,
+    threshold: Option<f64>,
+) -> Result<Answer, DecisionError> {
+    match question {
+        Question::Choice { criteria, .. } => {
+            let probabilities: IndexMap<_, _> = criteria
+                .keys()
+                .map(|key| (key.clone(), probability(answer, key)))
+                .collect();
+            let (top, _) = probabilities
+                .get_index(max_position(probabilities.values().copied()))
+                .ok_or(DecisionError::InvalidAnswer)?;
+            let choice = answer
+                .choice
+                .as_ref()
+                .and_then(Value::as_str)
+                .filter(|choice| probabilities.contains_key(*choice))
+                .unwrap_or(top)
+                .to_owned();
+            let confidence = Confidence::new(probabilities[&choice], threshold);
+            Ok(Answer::Choice {
+                choice,
+                probabilities,
+                confidence,
+            })
+        }
+        Question::Score { criteria, .. } => {
+            let probabilities: Vec<_> = (0..criteria.len())
+                .map(|index| probability(answer, &index.to_string()))
+                .collect();
+            let level = max_position(probabilities.iter().copied());
+            let score = answer
+                .score
+                .as_ref()
+                .and_then(Value::as_f64)
+                .unwrap_or_else(|| {
+                    probabilities
+                        .iter()
+                        .enumerate()
+                        .map(|(index, probability)| index as f64 * probability)
+                        .sum()
+                });
+            let confidence = Confidence::new(probabilities[level], threshold);
+            Ok(Answer::Score {
+                score,
+                level,
+                probabilities,
+                confidence,
+            })
+        }
+        Question::YesNo { .. } => {
+            let probability = answer
+                .noul
+                .as_ref()
+                .and_then(Value::as_f64)
+                .ok_or(DecisionError::InvalidAnswer)?
+                .clamp(0.0, 1.0);
+            let confidence = Confidence::new(probability.max(1.0 - probability), threshold);
+            Ok(Answer::YesNo {
+                probability,
+                answer: probability >= 0.5,
+                confidence,
+            })
+        }
+    }
+}
+
+fn probability(answer: &WireAnswer, key: &str) -> f64 {
+    answer
+        .probabilities
+        .as_ref()
+        .and_then(|items| items.get(key))
+        .and_then(Value::as_f64)
+        .unwrap_or_default()
+        .clamp(0.0, 1.0)
+}
+
+fn max_position(probabilities: impl IntoIterator<Item = f64>) -> usize {
+    let mut top = (0, 0.0);
+    for (position, probability) in probabilities.into_iter().enumerate() {
+        if probability > top.1 {
+            top = (position, probability);
+        }
+    }
+    top.0
+}
