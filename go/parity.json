@@ -5916,9 +5916,23 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/permissions/conformance/permissions_test.go",
+          "case": "TestCustomScopeAndAttributeConditions"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/permissions/conformance/permissions_test.go",
+          "case": "TestPermissionEnginesRejectUnsafeGrants"
+        }
+      ],
+      "implementation": [
+        "go/core/permissions/permissions.go",
+        "go/app/app.go"
+      ]
     },
     "@molecule/api-permissions-casbin": {
       "group": "bonds",
@@ -5927,9 +5941,22 @@
       "dependencies": [
         "@molecule/api-permissions"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/permissions/conformance/permissions_test.go",
+          "case": "TestPermissionEnginesRejectUnsafeGrants"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/permissions/conformance/permissions_test.go",
+          "case": "TestCasbinPolicyFileSurvivesPersistenceFailure"
+        }
+      ],
+      "implementation": [
+        "go/bonds/permissions/casbin/casbin.go"
+      ]
     },
     "@molecule/api-permissions-custom": {
       "group": "bonds",
@@ -5938,9 +5965,17 @@
       "dependencies": [
         "@molecule/api-permissions"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/permissions/conformance/permissions_test.go",
+          "case": "TestCustomScopeAndAttributeConditions"
+        }
+      ],
+      "implementation": [
+        "go/bonds/permissions/custom/custom.go"
+      ]
     },
     "@molecule/api-process-lifecycle": {
       "group": "core",

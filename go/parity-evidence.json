@@ -2345,6 +2345,56 @@
       }
     ]
   },
+  "@molecule/api-permissions": {
+    "status": "partial",
+    "implementation": [
+      "go/core/permissions/permissions.go",
+      "go/app/app.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/permissions/conformance/permissions_test.go",
+        "case": "TestCustomScopeAndAttributeConditions"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/permissions/conformance/permissions_test.go",
+        "case": "TestPermissionEnginesRejectUnsafeGrants"
+      }
+    ]
+  },
+  "@molecule/api-permissions-casbin": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/permissions/casbin/casbin.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/permissions/conformance/permissions_test.go",
+        "case": "TestPermissionEnginesRejectUnsafeGrants"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/permissions/conformance/permissions_test.go",
+        "case": "TestCasbinPolicyFileSurvivesPersistenceFailure"
+      }
+    ]
+  },
+  "@molecule/api-permissions-custom": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/permissions/custom/custom.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/permissions/conformance/permissions_test.go",
+        "case": "TestCustomScopeAndAttributeConditions"
+      }
+    ]
+  },
   "@molecule/api-qr-code": {
     "status": "partial",
     "implementation": [

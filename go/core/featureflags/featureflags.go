@@ -3,11 +3,12 @@ package featureflags
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"reflect"
 	"time"
 	"unicode/utf16"
+
+	"github.com/molecule-dev/molecule/go/internal/attribute"
 )
 
 // Category identifies the application-scoped feature flag provider.
@@ -96,64 +97,25 @@ func matches(rule Rule, attributes map[string]any) bool {
 	actual, present := attributes[rule.Attribute]
 	switch rule.Operator {
 	case Equal:
-		return present && equal(actual, rule.Value)
+		return present && attribute.Equal(actual, rule.Value)
 	case NotEqual:
-		return !present || !equal(actual, rule.Value)
+		return !present || !attribute.Equal(actual, rule.Value)
 	case In, NotIn:
 		values := reflect.ValueOf(rule.Value)
 		if values.Kind() != reflect.Array && values.Kind() != reflect.Slice {
 			return false
 		}
 		for i := range values.Len() {
-			if present && equal(actual, values.Index(i).Interface()) {
+			if present && attribute.Equal(actual, values.Index(i).Interface()) {
 				return rule.Operator == In
 			}
 		}
 		return rule.Operator == NotIn
 	case Greater, Less:
-		left, leftNumber := number(actual)
-		right, rightNumber := number(rule.Value)
+		left, leftNumber := attribute.Number(actual)
+		right, rightNumber := attribute.Number(rule.Value)
 		return leftNumber && rightNumber && (rule.Operator == Greater && left > right || rule.Operator == Less && left < right)
 	default:
 		return false
-	}
-}
-
-func equal(left, right any) bool {
-	if a, ok := number(left); ok {
-		b, ok := number(right)
-		return ok && a == b
-	}
-	switch left := left.(type) {
-	case nil:
-		return right == nil
-	case string:
-		right, ok := right.(string)
-		return ok && left == right
-	case bool:
-		right, ok := right.(bool)
-		return ok && left == right
-	default:
-		// JSON arrays and objects in persisted rules are separate objects from
-		// request attributes. JavaScript strict equality does not match them.
-		return false
-	}
-}
-
-func number(input any) (float64, bool) {
-	if value, ok := input.(json.Number); ok {
-		n, err := value.Float64()
-		return n, err == nil
-	}
-	value := reflect.ValueOf(input)
-	switch value.Kind() {
-	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
-		return float64(value.Int()), true
-	case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64:
-		return float64(value.Uint()), true
-	case reflect.Float32, reflect.Float64:
-		return value.Float(), true
-	default:
-		return 0, false
 	}
 }

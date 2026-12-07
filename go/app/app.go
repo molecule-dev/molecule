@@ -28,6 +28,7 @@ import (
 	"github.com/molecule-dev/molecule/go/core/notificationcenter"
 	"github.com/molecule-dev/molecule/go/core/oauth"
 	"github.com/molecule-dev/molecule/go/core/password"
+	"github.com/molecule-dev/molecule/go/core/permissions"
 	"github.com/molecule-dev/molecule/go/core/ratelimit"
 	"github.com/molecule-dev/molecule/go/core/twofactor"
 	"github.com/molecule-dev/molecule/go/infrastructure/bond"
@@ -76,6 +77,7 @@ type Config struct {
 	AnalyticsMiddleware *requestanalytics.Config
 	FeatureFlags        featureflags.Provider
 	NotificationCenter  notificationcenter.Provider
+	Permissions         permissions.Provider
 	// RateLimiter optionally shares account-route rate limits across app instances.
 	RateLimiter         ratelimit.Provider
 	OAuthProviders      map[string]oauth.Provider
@@ -153,6 +155,11 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 	}
 	if cfg.FeatureFlags != nil {
 		if err = bond.Register(registry, featureflags.Category, cfg.FeatureFlags); err != nil {
+			return nil, err
+		}
+	}
+	if cfg.Permissions != nil {
+		if err = bond.Register(registry, permissions.Category, cfg.Permissions); err != nil {
 			return nil, err
 		}
 	}
