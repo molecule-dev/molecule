@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "case": "minimax_live_generates_one_short_synthetic_video",
+  "mode": "vendor-live",
+  "result": "passed",
+  "verifiedAt": "2026-12-07T19:25:17Z",
+  "runtimeCommit": "12a7934a19046c843bbb6b409b697002831cc8b6",
+  "sourceTree": "60d36382bc051e87cf0efb54d6b287f95e59a951",
+  "environment": "Codex Cloud",
+  "command": [
+    "cargo",
+    "test",
+    "--manifest-path",
+    "rust/Cargo.toml",
+    "--locked",
+    "-p",
+    "molecule-api-video-generation",
+    "--test",
+    "minimax_contract",
+    "minimax_live_generates_one_short_synthetic_video",
+    "--",
+    "--exact",
+    "--ignored"
+  ],
+  "scope": {
+    "operation": "submitted one synthetic video job, polled its terminal state and verified the downloaded MP4 signature",
+    "model": "MiniMax-H3-Lite",
+    "durationSeconds": 4,
+    "fixturePrefix": "rust-",
+    "videosVerified": 1
+  },
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

@@ -4862,6 +4862,12 @@
         "case": "minimax_video_validates_inputs_and_normalizes_async_task_lifecycle",
         "mode": "stub-server",
         "path": "rust/crates/video-generation/tests/minimax_contract.rs"
+      },
+      {
+        "case": "minimax_live_generates_one_short_synthetic_video",
+        "mode": "vendor-live",
+        "path": "rust/crates/video-generation/tests/minimax_contract.rs",
+        "receipt": "rust/evidence/minimax-video-generation-live.json"
       }
     ],
     "implementation": [
