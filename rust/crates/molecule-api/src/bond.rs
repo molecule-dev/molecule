@@ -43,6 +43,11 @@ impl<T: ?Sized + 'static> Category<T> {
         }
     }
 
+    /// The stable configuration name used to identify this category.
+    pub const fn name(self) -> &'static str {
+        self.name
+    }
+
     fn key(self) -> CategoryKey {
         CategoryKey {
             name: self.name,

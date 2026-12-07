@@ -5713,7 +5713,22 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "builtin_monitoring_probes_database_cache_bonds_and_http_status",
+          "mode": "contract",
+          "path": "rust/crates/monitoring/tests/monitoring_contract.rs"
+        },
+        {
+          "case": "monitoring_live_checks_rust_postgres_and_redis",
+          "mode": "local-live",
+          "path": "rust/crates/monitoring/tests/monitoring_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/molecule-api/src/monitoring.rs"
+      ]
     },
     "@molecule/api-monitoring-default": {
       "group": "bonds",
@@ -5724,7 +5739,22 @@
         "@molecule/api-i18n",
         "@molecule/api-monitoring"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "monitoring_runs_concurrently_retains_snapshots_and_logs_transitions",
+          "mode": "contract",
+          "path": "rust/crates/monitoring/tests/monitoring_contract.rs"
+        },
+        {
+          "case": "monitoring_live_checks_rust_postgres_and_redis",
+          "mode": "local-live",
+          "path": "rust/crates/monitoring/tests/monitoring_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/monitoring/src/lib.rs"
+      ]
     },
     "@molecule/api-multi-tenancy": {
       "group": "core",

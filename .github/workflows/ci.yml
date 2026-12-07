@@ -508,6 +508,12 @@ jobs:
           cargo +stable test -p molecule-api-task --locked --test task_contract postgres -- --ignored
           cargo +stable test -p molecule-api-utilities --locked --test leaderboard_contract postgres -- --ignored
           cargo +stable test -p molecule-api-utilities --locked --test utilities_contract postgres -- --ignored
+      - name: Probe PostgreSQL and Redis through the monitoring bond
+        working-directory: rust
+        env:
+          MOLECULE_TEST_POSTGRESQL_URL: postgres://postgres@127.0.0.1:${{ job.services.postgres.ports[5432] }}/rust-conformance?sslmode=disable
+          REDIS_URL: redis://127.0.0.1:${{ job.services.redis.ports[6379] }}
+        run: cargo +stable test -p molecule-api-monitoring-default --locked --test monitoring_contract monitoring_live_checks_rust_postgres_and_redis -- --exact --ignored
       - name: Run live MySQL database bond contract
         working-directory: rust
         env:
