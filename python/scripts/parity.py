@@ -11,6 +11,7 @@ PYTHON = ROOT / "python"
 STATUSES = ("unported", "partial", "verified")
 MODES = {"contract", "stub-server", "local-live", "vendor-live", "client-e2e"}
 RESOURCE_SCHEMAS = {
+    "ai-conversation": ["conversations"],
     "activity-feed": ["activity-feeds"],
     "address": ["addresses"],
     "api-key": ["api_keys"],

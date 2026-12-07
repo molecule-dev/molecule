@@ -1549,6 +1549,21 @@
       }
     ]
   },
+  "@molecule/api-resource-ai-conversation": {
+    "status": "partial",
+    "implementation": [
+      "python/src/molecule_api/resources/conversations.py",
+      "python/src/molecule_api/schemas/conversations.sql",
+      "python/src/molecule_api/server.py"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_ai_conversations.py",
+        "case": "project owner checks, scoped rate limiting, original SSE event shape, multimodal attachment mapping, model configuration errors, and atomic conversation history and targeted clearing on SQLite and PostgreSQL",
+        "mode": "local-live"
+      }
+    ]
+  },
   "@molecule/api-resource-ai-models": {
     "status": "verified",
     "implementation": [

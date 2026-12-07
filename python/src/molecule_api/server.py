@@ -10,6 +10,7 @@ from inspect import isawaitable
 from fastapi import FastAPI, Request, Response
 from fastapi.exceptions import RequestValidationError
 
+from molecule_api.ai import AI
 from molecule_api.ai_rag import RagBondsAware
 from molecule_api.ai_translation import TranslationBondsAware
 from molecule_api.analytics import Analytics
@@ -54,6 +55,7 @@ from molecule_api.resources.articles import ARTICLE_RESOURCE_TYPE, ArticleRoutes
 from molecule_api.resources.bookmarks import BookmarkRoutes, Bookmarks
 from molecule_api.resources.comment_service import Comments
 from molecule_api.resources.comments import CommentRoutes
+from molecule_api.resources.conversations import ConversationRoutes, Conversations
 from molecule_api.resources.device_tokens import DeviceTokens
 from molecule_api.resources.devices import DeviceRoutes
 from molecule_api.resources.event_types import EventTypeRoutes, EventTypes
@@ -92,6 +94,7 @@ from molecule_api.two_factor import TwoFactorProvider
 logger = logging.getLogger(__name__)
 USER = "@molecule/api-resource-user"
 AI_MODELS = "@molecule/api-resource-ai-models"
+AI_CONVERSATION = "@molecule/api-resource-ai-conversation"
 DEVICE = "@molecule/api-resource-device"
 ARTICLE = "@molecule/api-resource-article"
 DEVICE_TOKEN = "@molecule/api-resource-device-auth-token"
@@ -126,6 +129,7 @@ PAYMENT_METHOD = "@molecule/api-resource-payment-method"
 SESSION_RESOURCES = {
     USER,
     AI_MODELS,
+    AI_CONVERSATION,
     DEVICE,
     ARTICLE,
     FOLLOW,
@@ -198,7 +202,7 @@ def create_app(
         schemas.append("devices.sql")
     if USER in selected:
         schemas.extend(("users.sql", "usersSecrets.sql"))
-    elif selected & {PROJECT, WORKSPACE}:
+    elif selected & {PROJECT, WORKSPACE, AI_CONVERSATION}:
         schemas.append("users.sql")
     if PAYMENT in selected:
         schemas.append("payments.sql")
@@ -256,8 +260,10 @@ def create_app(
     if REALTIME_ROOMS in selected:
         schemas.append("realtime_rooms.sql")
         bonds.bond("realtime-rooms", RealtimeRooms(store, bonds))
-    if PROJECT in selected:
+    if selected & {PROJECT, AI_CONVERSATION}:
         schemas.append("projects.sql")
+    if AI_CONVERSATION in selected:
+        schemas.append("conversations.sql")
     if EVENT_TYPE in selected:
         schemas.append("event_types.sql")
     center = NotificationCenter(bonds)
@@ -532,7 +538,16 @@ def create_app(
             )
         rate_limit = (
             bonds.get("rate-limit")
-            if selected & {USER, COMMENT, PAYMENT_METHOD, SHARE, SUBSCRIBER, WORKSPACE}
+            if selected
+            & {
+                USER,
+                COMMENT,
+                PAYMENT_METHOD,
+                SHARE,
+                SUBSCRIBER,
+                WORKSPACE,
+                AI_CONVERSATION,
+            }
             else None
         )
         if rate_limit is not None and not isinstance(rate_limit, RateLimitProvider):
@@ -552,6 +567,15 @@ def create_app(
             bonds.bond("workspace", workspaces)
             app.include_router(
                 WorkspaceRoutes(workspaces, sessions, rate_limit).router(),
+                prefix="/api",
+            )
+        if AI_CONVERSATION in selected:
+            conversations = Conversations(store, Analytics(bonds))
+            bonds.bond("ai-conversation", conversations)
+            app.include_router(
+                ConversationRoutes(
+                    conversations, sessions, AI(bonds), rate_limit
+                ).router(),
                 prefix="/api",
             )
         if SUBSCRIBER in selected:
