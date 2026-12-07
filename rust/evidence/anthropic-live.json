@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "case": "anthropic_live_messages_stream_reports_text_and_usage",
+  "mode": "vendor-live",
+  "result": "passed",
+  "runtimeCommit": "b98387e038140a175e5f176e227e681f07edec9f",
+  "sourceTree": "4b998e555dbd42fd83beec4dd103c3219460c1eb",
+  "runDate": "2026-12-07",
+  "environment": "Codex Cloud",
+  "command": [
+    "cargo",
+    "test",
+    "--manifest-path",
+    "rust/Cargo.toml",
+    "-p",
+    "molecule-api-ai-anthropic",
+    "--locked",
+    "--test",
+    "anthropic_contract",
+    "anthropic_live_messages_stream_reports_text_and_usage",
+    "--",
+    "--ignored"
+  ],
+  "scope": {
+    "endpoint": "Messages",
+    "requests": 1,
+    "model": "claude-haiku-5-5",
+    "outputTokenLimit": 32,
+    "requestIdPrefix": "rust-",
+    "publicFixture": true
+  },
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

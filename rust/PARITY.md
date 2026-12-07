@@ -28,6 +28,6 @@ Evidence modes count packages and may overlap.
 | contract | 102 |
 | local-live | 38 |
 | stub-server | 18 |
-| vendor-live | 9 |
+| vendor-live | 10 |
 
 Package-level implementation and test references are in [parity.json](parity.json).

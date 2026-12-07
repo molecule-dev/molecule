@@ -42,184 +42,6 @@ env:
   ONNXRUNTIME_NODE_INSTALL: skip
 
 jobs:
-  rust-parity:
-    runs-on: ubuntu-latest
-    env:
-      CARGO_INCREMENTAL: '0'
-      CARGO_PROFILE_DEV_DEBUG: '0'
-      CARGO_PROFILE_TEST_DEBUG: '0'
-    services:
-      redis:
-        image: redis:7-alpine
-        ports:
-          - 6379/tcp
-        options: >-
-          --health-cmd "redis-cli ping"
-          --health-interval 5s --health-timeout 5s --health-retries 10
-      memcached:
-        image: memcached:1.6-alpine
-        ports:
-          - 11211/tcp
-      mailpit:
-        image: axllent/mailpit:v1.24.0
-        ports:
-          - 1025/tcp
-          - 8025/tcp
-      rabbitmq:
-        image: rabbitmq:3-alpine
-        ports:
-          - 5672/tcp
-        options: >-
-          --health-cmd "rabbitmq-diagnostics -q ping"
-          --health-interval 5s --health-timeout 5s --health-retries 10
-      mysql:
-        image: mysql:8.4
-        env:
-          MYSQL_ALLOW_EMPTY_PASSWORD: 'yes'
-          MYSQL_DATABASE: rust-conformance
-        ports:
-          - 3306/tcp
-        options: >-
-          --health-cmd "mysqladmin ping --host=127.0.0.1 --silent"
-          --health-interval 5s --health-timeout 5s --health-retries 15
-      meilisearch:
-        image: getmeili/meilisearch:v1.13
-        env:
-          MEILI_MASTER_KEY: rust-conformance
-          MEILI_NO_ANALYTICS: 'true'
-        ports:
-          - 7700/tcp
-      typesense:
-        image: typesense/typesense:28.0
-        env:
-          TYPESENSE_API_KEY: rust-conformance
-          TYPESENSE_DATA_DIR: /tmp
-        ports:
-          - 8108/tcp
-      chroma:
-        image: chromadb/chroma:1.0.20
-        ports:
-          - 8000/tcp
-      postgres:
-        image: pgvector/pgvector:pg16
-        env:
-          POSTGRES_HOST_AUTH_METHOD: trust
-          POSTGRES_DB: rust-conformance
-        ports:
-          - 5432/tcp
-        options: >-
-          --health-cmd pg_isready
-          --health-interval 5s --health-timeout 5s --health-retries 10
-    steps:
-      - uses: actions/checkout@v7
-      - name: Check Rust package inventory and evidence
-        run: python3 rust/scripts/parity.py --check
-      - uses: actions/setup-node@v7
-        with:
-          node-version: '24.22.3'
-      - run: node rust/scripts/sync-locales.mjs --check
-      - run: node rust/scripts/sync-ai-models.mjs --check
-      - run: node rust/scripts/sync-email-templates.mjs --check
-      - run: node rust/scripts/sync-utility-contracts.mjs --check
-      - name: Install Rust toolchain components
-        run: rustup toolchain install stable --profile minimal --component rustfmt,clippy
-      - name: Format, lint and run Rust contracts
-        working-directory: rust
-        run: |
-          cargo +stable fmt --all --check
-          cargo +stable clippy --workspace --all-targets --all-features --locked -- -D warnings
-          cargo +stable test --workspace --all-features --locked
-      - name: Run PostgreSQL database bond contract
-        working-directory: rust
-        env:
-          MOLECULE_TEST_POSTGRESQL_URL: postgres://postgres@127.0.0.1:${{ job.services.postgres.ports[5432] }}/rust-conformance?sslmode=disable
-        run: |
-          cargo +stable test -p molecule-api-sqlx --locked --test database_contract postgres -- --ignored
-          cargo +stable test -p molecule-api-sqlx --locked --test store_contract postgres -- --ignored
-          cargo +stable test -p molecule-api-feature-flags-database --locked --test feature_flag_contract postgres -- --ignored
-          cargo +stable test -p molecule-api-vector --locked --test pgvector_contract -- --ignored
-      - name: Run PostgreSQL resource contracts
-        working-directory: rust
-        env:
-          MOLECULE_TEST_POSTGRESQL_URL: postgres://postgres@127.0.0.1:${{ job.services.postgres.ports[5432] }}/rust-conformance?sslmode=disable
-        run: |
-          cargo +stable test -p molecule-api-auth --locked --test auth_contract postgres -- --ignored
-          cargo +stable test -p molecule-api-address --locked --test address_contract postgres -- --ignored
-          cargo +stable test -p molecule-api-bookmark --locked --test bookmark_contract postgres -- --ignored
-          cargo +stable test -p molecule-api-comment --locked --test comment_contract postgres -- --ignored
-          cargo +stable test -p molecule-api-feature-flag-resource --locked --test feature_flag_resource_contract postgres -- --ignored
-          cargo +stable test -p molecule-api-follow --locked --test follow_contract postgres -- --ignored
-          cargo +stable test -p molecule-api-notification-resource --locked --test notification_contract postgres -- --ignored
-          cargo +stable test -p molecule-api-notification-preferences --locked --test preferences_contract postgres -- --ignored
-          cargo +stable test -p molecule-api-reaction --locked --test reaction_contract postgres -- --ignored
-          cargo +stable test -p molecule-api-utilities --locked --test leaderboard_contract postgres -- --ignored
-          cargo +stable test -p molecule-api-utilities --locked --test utilities_contract postgres -- --ignored
-      - name: Run live MySQL database bond contract
-        working-directory: rust
-        env:
-          MOLECULE_TEST_MYSQL_URL: mysql://root@127.0.0.1:${{ job.services.mysql.ports[3306] }}/rust-conformance?ssl-mode=DISABLED
-        run: cargo +stable test -p molecule-api-sqlx --features mysql --locked --test database_contract mysql -- --ignored
-      - name: Validate standalone and React staging plans with Docker Compose
-        working-directory: rust
-        run: cargo +stable test -p molecule-api-staging-docker-compose --locked --test staging_compose_contract staging_compose_live -- --ignored
-      - name: Run live cache contracts
-        working-directory: rust
-        env:
-          REDIS_URL: redis://127.0.0.1:${{ job.services.redis.ports[6379] }}
-          MEMCACHED_SERVERS: 127.0.0.1:${{ job.services.memcached.ports[11211] }}
-        run: |
-          cargo +stable test -p molecule-api-cache --locked --test cache_contract -- --ignored
-          cargo +stable test -p molecule-api-rate-limit --locked --test rate_limit_contract redis -- --ignored
-      - name: Run SMTP and Mailpit contract
-        working-directory: rust
-        env:
-          MOLECULE_TEST_SMTP_PORT: ${{ job.services.mailpit.ports[1025] }}
-          MOLECULE_TEST_MAILPIT_PORT: ${{ job.services.mailpit.ports[8025] }}
-        run: cargo +stable test -p molecule-api-email --locked --test email_contract -- --ignored
-      - name: Run live RabbitMQ contract
-        working-directory: rust
-        env:
-          RABBITMQ_URL: amqp://127.0.0.1:${{ job.services.rabbitmq.ports[5672] }}/%2f
-        run: cargo +stable test -p molecule-api-queue --locked --test queue_contract -- --ignored
-      - name: Run live search contracts
-        working-directory: rust
-        env:
-          MEILISEARCH_URL: http://127.0.0.1:${{ job.services.meilisearch.ports[7700] }}
-          MEILISEARCH_API_KEY: rust-conformance
-          TYPESENSE_URL: http://127.0.0.1:${{ job.services.typesense.ports[8108] }}
-          TYPESENSE_API_KEY: rust-conformance
-        run: |
-          curl --silent --fail --retry 30 --retry-connrefused --retry-delay 1 "$MEILISEARCH_URL/health" > /dev/null
-          curl --silent --fail --retry 30 --retry-connrefused --retry-delay 1 "$TYPESENSE_URL/health" > /dev/null
-          cargo +stable test -p molecule-api-search --locked --test search_contract -- --ignored
-      - name: Run live Chroma contract
-        working-directory: rust
-        env:
-          CHROMA_URL: http://127.0.0.1:${{ job.services.chroma.ports[8000] }}
-        run: |
-          curl --silent --fail --retry 30 --retry-connrefused --retry-delay 1 "$CHROMA_URL/api/v2/heartbeat" > /dev/null
-          cargo +stable test -p molecule-api-vector --locked --test vector_contract -- --ignored
-      - name: Run live MinIO upload and deployment contracts
-        working-directory: rust
-        env:
-          MOLECULE_TEST_MINIO_URL: http://127.0.0.1:19000
-          MINIO_BINARY_URL: https://github.com/minio/minio/releases/download/RELEASE.2025-09-07T16-13-09Z/minio.linux-amd64.RELEASE.2025-09-07T16-13-09Z
-          MINIO_BINARY_SHA256: 7c5bd8512c6e966455b1d198209358b2d191c77a83ab377c4073281065fb855f
-        run: |
-          fixture=$(mktemp -d "$RUNNER_TEMP/rust-minio.XXXXXX")
-          curl --fail --silent --show-error --location --retry 3 "$MINIO_BINARY_URL" --output "$fixture/minio"
-          echo "$MINIO_BINARY_SHA256  $fixture/minio" | sha256sum --check --status
-          chmod +x "$fixture/minio"
-          export MINIO_ROOT_USER=rust-conformance
-          MINIO_ROOT_PASSWORD=$(openssl rand -hex 32)
-          export MINIO_ROOT_PASSWORD
-          export MOLECULE_TEST_MINIO_ACCESS_KEY="$MINIO_ROOT_USER" MOLECULE_TEST_MINIO_SECRET_KEY="$MINIO_ROOT_PASSWORD"
-          "$fixture/minio" server "$fixture/data" --address 127.0.0.1:19000 --console-address 127.0.0.1:19001 >/dev/null 2>&1 &
-          minio_pid=$!
-          trap 'kill "$minio_pid" 2>/dev/null || true' EXIT
-          curl --fail --silent --show-error --retry 30 --retry-connrefused --retry-delay 1 "$MOLECULE_TEST_MINIO_URL/minio/health/ready" >/dev/null
-          cargo +stable test -p molecule-api-s3 --locked --test s3_contract minio_live_ -- --ignored
-
   build:
     runs-on: ubuntu-latest
     outputs:
@@ -563,3 +385,181 @@ jobs:
         run: >-
           docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:latest
           detect --source=/repo --no-git --redact --verbose
+
+  rust-parity:
+    runs-on: ubuntu-latest
+    env:
+      CARGO_INCREMENTAL: '0'
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      CARGO_PROFILE_TEST_DEBUG: '0'
+    services:
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379/tcp
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+      memcached:
+        image: memcached:1.6-alpine
+        ports:
+          - 11211/tcp
+      mailpit:
+        image: axllent/mailpit:v1.24.0
+        ports:
+          - 1025/tcp
+          - 8025/tcp
+      rabbitmq:
+        image: rabbitmq:3-alpine
+        ports:
+          - 5672/tcp
+        options: >-
+          --health-cmd "rabbitmq-diagnostics -q ping"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ALLOW_EMPTY_PASSWORD: 'yes'
+          MYSQL_DATABASE: rust-conformance
+        ports:
+          - 3306/tcp
+        options: >-
+          --health-cmd "mysqladmin ping --host=127.0.0.1 --silent"
+          --health-interval 5s --health-timeout 5s --health-retries 15
+      meilisearch:
+        image: getmeili/meilisearch:v1.13
+        env:
+          MEILI_MASTER_KEY: rust-conformance
+          MEILI_NO_ANALYTICS: 'true'
+        ports:
+          - 7700/tcp
+      typesense:
+        image: typesense/typesense:28.0
+        env:
+          TYPESENSE_API_KEY: rust-conformance
+          TYPESENSE_DATA_DIR: /tmp
+        ports:
+          - 8108/tcp
+      chroma:
+        image: chromadb/chroma:1.0.20
+        ports:
+          - 8000/tcp
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_DB: rust-conformance
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check Rust package inventory and evidence
+        run: python3 rust/scripts/parity.py --check
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24.22.3'
+      - run: node rust/scripts/sync-locales.mjs --check
+      - run: node rust/scripts/sync-ai-models.mjs --check
+      - run: node rust/scripts/sync-email-templates.mjs --check
+      - run: node rust/scripts/sync-utility-contracts.mjs --check
+      - name: Install Rust toolchain components
+        run: rustup toolchain install stable --profile minimal --component rustfmt,clippy
+      - name: Format, lint and run Rust contracts
+        working-directory: rust
+        run: |
+          cargo +stable fmt --all --check
+          cargo +stable clippy --workspace --all-targets --all-features --locked -- -D warnings
+          cargo +stable test --workspace --all-features --locked
+      - name: Run PostgreSQL database bond contract
+        working-directory: rust
+        env:
+          MOLECULE_TEST_POSTGRESQL_URL: postgres://postgres@127.0.0.1:${{ job.services.postgres.ports[5432] }}/rust-conformance?sslmode=disable
+        run: |
+          cargo +stable test -p molecule-api-sqlx --locked --test database_contract postgres -- --ignored
+          cargo +stable test -p molecule-api-sqlx --locked --test store_contract postgres -- --ignored
+          cargo +stable test -p molecule-api-feature-flags-database --locked --test feature_flag_contract postgres -- --ignored
+          cargo +stable test -p molecule-api-vector --locked --test pgvector_contract -- --ignored
+      - name: Run PostgreSQL resource contracts
+        working-directory: rust
+        env:
+          MOLECULE_TEST_POSTGRESQL_URL: postgres://postgres@127.0.0.1:${{ job.services.postgres.ports[5432] }}/rust-conformance?sslmode=disable
+        run: |
+          cargo +stable test -p molecule-api-auth --locked --test auth_contract postgres -- --ignored
+          cargo +stable test -p molecule-api-address --locked --test address_contract postgres -- --ignored
+          cargo +stable test -p molecule-api-bookmark --locked --test bookmark_contract postgres -- --ignored
+          cargo +stable test -p molecule-api-comment --locked --test comment_contract postgres -- --ignored
+          cargo +stable test -p molecule-api-feature-flag-resource --locked --test feature_flag_resource_contract postgres -- --ignored
+          cargo +stable test -p molecule-api-follow --locked --test follow_contract postgres -- --ignored
+          cargo +stable test -p molecule-api-notification-resource --locked --test notification_contract postgres -- --ignored
+          cargo +stable test -p molecule-api-notification-preferences --locked --test preferences_contract postgres -- --ignored
+          cargo +stable test -p molecule-api-reaction --locked --test reaction_contract postgres -- --ignored
+          cargo +stable test -p molecule-api-utilities --locked --test leaderboard_contract postgres -- --ignored
+          cargo +stable test -p molecule-api-utilities --locked --test utilities_contract postgres -- --ignored
+      - name: Run live MySQL database bond contract
+        working-directory: rust
+        env:
+          MOLECULE_TEST_MYSQL_URL: mysql://root@127.0.0.1:${{ job.services.mysql.ports[3306] }}/rust-conformance?ssl-mode=DISABLED
+        run: cargo +stable test -p molecule-api-sqlx --features mysql --locked --test database_contract mysql -- --ignored
+      - name: Validate standalone and React staging plans with Docker Compose
+        working-directory: rust
+        run: cargo +stable test -p molecule-api-staging-docker-compose --locked --test staging_compose_contract staging_compose_live -- --ignored
+      - name: Run live cache contracts
+        working-directory: rust
+        env:
+          REDIS_URL: redis://127.0.0.1:${{ job.services.redis.ports[6379] }}
+          MEMCACHED_SERVERS: 127.0.0.1:${{ job.services.memcached.ports[11211] }}
+        run: |
+          cargo +stable test -p molecule-api-cache --locked --test cache_contract -- --ignored
+          cargo +stable test -p molecule-api-rate-limit --locked --test rate_limit_contract redis -- --ignored
+      - name: Run SMTP and Mailpit contract
+        working-directory: rust
+        env:
+          MOLECULE_TEST_SMTP_PORT: ${{ job.services.mailpit.ports[1025] }}
+          MOLECULE_TEST_MAILPIT_PORT: ${{ job.services.mailpit.ports[8025] }}
+        run: cargo +stable test -p molecule-api-email --locked --test email_contract -- --ignored
+      - name: Run live RabbitMQ contract
+        working-directory: rust
+        env:
+          RABBITMQ_URL: amqp://127.0.0.1:${{ job.services.rabbitmq.ports[5672] }}/%2f
+        run: cargo +stable test -p molecule-api-queue --locked --test queue_contract -- --ignored
+      - name: Run live search contracts
+        working-directory: rust
+        env:
+          MEILISEARCH_URL: http://127.0.0.1:${{ job.services.meilisearch.ports[7700] }}
+          MEILISEARCH_API_KEY: rust-conformance
+          TYPESENSE_URL: http://127.0.0.1:${{ job.services.typesense.ports[8108] }}
+          TYPESENSE_API_KEY: rust-conformance
+        run: |
+          curl --silent --fail --retry 30 --retry-connrefused --retry-delay 1 "$MEILISEARCH_URL/health" > /dev/null
+          curl --silent --fail --retry 30 --retry-connrefused --retry-delay 1 "$TYPESENSE_URL/health" > /dev/null
+          cargo +stable test -p molecule-api-search --locked --test search_contract -- --ignored
+      - name: Run live Chroma contract
+        working-directory: rust
+        env:
+          CHROMA_URL: http://127.0.0.1:${{ job.services.chroma.ports[8000] }}
+        run: |
+          curl --silent --fail --retry 30 --retry-connrefused --retry-delay 1 "$CHROMA_URL/api/v2/heartbeat" > /dev/null
+          cargo +stable test -p molecule-api-vector --locked --test vector_contract -- --ignored
+      - name: Run live MinIO upload and deployment contracts
+        working-directory: rust
+        env:
+          MOLECULE_TEST_MINIO_URL: http://127.0.0.1:19000
+          MINIO_BINARY_URL: https://github.com/minio/minio/releases/download/RELEASE.2025-09-07T16-13-09Z/minio.linux-amd64.RELEASE.2025-09-07T16-13-09Z
+          MINIO_BINARY_SHA256: 7c5bd8512c6e966455b1d198209358b2d191c77a83ab377c4073281065fb855f
+        run: |
+          fixture=$(mktemp -d "$RUNNER_TEMP/rust-minio.XXXXXX")
+          curl --fail --silent --show-error --location --retry 3 "$MINIO_BINARY_URL" --output "$fixture/minio"
+          echo "$MINIO_BINARY_SHA256  $fixture/minio" | sha256sum --check --status
+          chmod +x "$fixture/minio"
+          export MINIO_ROOT_USER=rust-conformance
+          MINIO_ROOT_PASSWORD=$(openssl rand -hex 32)
+          export MINIO_ROOT_PASSWORD
+          export MOLECULE_TEST_MINIO_ACCESS_KEY="$MINIO_ROOT_USER" MOLECULE_TEST_MINIO_SECRET_KEY="$MINIO_ROOT_PASSWORD"
+          "$fixture/minio" server "$fixture/data" --address 127.0.0.1:19000 --console-address 127.0.0.1:19001 >/dev/null 2>&1 &
+          minio_pid=$!
+          trap 'kill "$minio_pid" 2>/dev/null || true' EXIT
+          curl --fail --silent --show-error --retry 30 --retry-connrefused --retry-delay 1 "$MOLECULE_TEST_MINIO_URL/minio/health/ready" >/dev/null
+          cargo +stable test -p molecule-api-s3 --locked --test s3_contract minio_live_ -- --ignored

@@ -71,6 +71,12 @@
         "case": "anthropic_truncation_overload_and_cancellation_keep_usage_and_redact_errors",
         "mode": "stub-server",
         "path": "rust/crates/ai-anthropic/tests/anthropic_contract.rs"
+      },
+      {
+        "case": "anthropic_live_messages_stream_reports_text_and_usage",
+        "mode": "vendor-live",
+        "path": "rust/crates/ai-anthropic/tests/anthropic_contract.rs",
+        "receipt": "rust/evidence/anthropic-live.json"
       }
     ],
     "implementation": [
