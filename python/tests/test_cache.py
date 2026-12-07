@@ -252,3 +252,102 @@ async def test_redis_clear_is_prefix_scoped_and_ping_is_strict():
             await unavailable.ping()
     finally:
         await unavailable.close()
+
+
+async def test_redis_reads_legacy_tags_and_preserves_prefix_like_user_keys():
+    url = os.getenv("MOLECULE_TEST_REDIS_URL")
+    if not url:
+        pytest.skip("MOLECULE_TEST_REDIS_URL is required for tag compatibility")
+    from redis.asyncio import Redis
+
+    from molecule_api.bonds.redis_cache import RedisCache
+
+    prefix = f"parity:{uuid4().hex}:"
+    redis = Redis.from_url(url)
+    cache = RedisCache(redis, prefix=prefix)
+    try:
+        await redis.set(prefix + "legacy", '"old"')
+        await redis.set(prefix + "_tags:legacy", '["team"]')
+        await redis.sadd(prefix + "_tag:team", prefix + "legacy")
+        await cache.set(
+            prefix + "legacy", "prefix-like key", CacheOptions(tags=("team",))
+        )
+        await cache.set("legacy", "updated")
+        await cache.set("other", "new membership", CacheOptions(tags=("team",)))
+        assert await redis.smembers(prefix + "_tag:team") == {
+            (prefix + "legacy").encode(),
+            b"other",
+        }
+        await cache.invalidate_tag("team")
+        assert await cache.get_many(["legacy", prefix + "legacy", "other"]) == {
+            "legacy": "updated"
+        }
+        await redis.set(prefix + "plain", b"obsolete\xff")
+        await redis.set(prefix + "not-json", "NaN")
+        assert await cache.get("plain") == "obsolete\ufffd"
+        assert await cache.get("not-json") == "NaN"
+        await cache.set("corrupt", "old")
+        await redis.set(prefix + "_tags:corrupt", '{"78":null}')
+        await cache.set("corrupt", "repaired", CacheOptions(tags=("repair",)))
+        await cache.invalidate_tag("repair")
+        assert not await cache.has("corrupt")
+    finally:
+        await cache.clear()
+        await cache.close()
+
+
+async def test_redis_tag_index_interoperates_with_pinned_node_provider():
+    url = os.getenv("MOLECULE_TEST_REDIS_URL")
+    root = os.environ.get("MOLECULE_TEST_REDIS_CACHE_JS_DIR")
+    if not url or not root:
+        pytest.skip("Live Redis and the pinned Node cache oracle are required")
+    from molecule_api.bonds.redis_cache import RedisCache
+
+    package = Path(root) / "node_modules/@molecule/api-cache-redis"
+    assert json.loads((package / "package.json").read_text())["version"] == "1.1.3"
+    prefix = f"interop:{uuid4().hex}:"
+    cache = RedisCache.from_url(url, prefix=prefix)
+    script = """
+const {createProvider} = await import(process.argv[1]);
+const provider = createProvider({
+  url: process.env.MOLECULE_TEST_REDIS_URL,
+  keyPrefix: process.argv[2],
+  maxRetriesPerRequest: 0,
+  commandTimeout: 2000
+});
+try {
+  const value = await provider.get('python');
+  await provider.invalidateTag('python-group');
+  await provider.set('node', {source: 'node'}, {tags: ['node-group']});
+  process.stdout.write(JSON.stringify(value));
+} finally {
+  await provider.close();
+}
+"""
+    try:
+        await cache.set(
+            "python", {"source": "python"}, CacheOptions(tags=("python-group",))
+        )
+        node = await asyncio.to_thread(
+            subprocess.run,
+            [
+                "node",
+                "--input-type=module",
+                "-e",
+                script,
+                (package / "dist/provider.js").as_uri(),
+                prefix,
+            ],
+            capture_output=True,
+            text=True,
+            check=True,
+            timeout=15,
+        )
+        assert json.loads(node.stdout) == {"source": "python"}
+        assert not await cache.has("python")
+        assert await cache.get("node") == {"source": "node"}
+        await cache.invalidate_tag("node-group")
+        assert not await cache.has("node")
+    finally:
+        await cache.clear()
+        await cache.close()

@@ -10,16 +10,40 @@ from redis.asyncio import Redis
 from redis.exceptions import RedisError
 
 from molecule_api.cache import DEFAULT_CACHE_OPTIONS, CacheOptions
+from molecule_api.config import parse_config_json
 
 logger = logging.getLogger(__name__)
 T = TypeVar("T")
 
 _DETACH = """
+local function tags_for(index)
+    local raw = redis.pcall('GET', index)
+    if type(raw) ~= 'string' then return {} end
+    local decoded, tags = pcall(cjson.decode, raw)
+    if decoded and type(tags) == 'table' then return tags end
+    return {}
+end
+
+local function has_tag(index, tag)
+    for _, current in ipairs(tags_for(index)) do
+        if current == tag then return true end
+    end
+    return false
+end
+
 local function detach(data, index, prefix)
-    local old = redis.call('GET', index)
-    if old then
-        for _, tag in ipairs(cjson.decode(old)) do
-            redis.call('SREM', prefix .. '_tag:' .. tag, data)
+    local logical = string.sub(data, #prefix + 1)
+    for _, tag in ipairs(tags_for(index)) do
+        if type(tag) == 'string' then
+            local tags = prefix .. '_tag:' .. tag
+            -- Older Python writers stored full keys. A prefix-like logical
+            -- key may share a member with another key using the old format.
+            local legacy_alias = string.sub(logical, 1, #prefix) == prefix
+                and has_tag(prefix .. '_tags:' .. string.sub(logical, #prefix + 1), tag)
+            if not legacy_alias then redis.call('SREM', tags, logical) end
+            if not has_tag(prefix .. '_tags:' .. data, tag) then
+                redis.call('SREM', tags, data)
+            end
         end
     end
     redis.call('DEL', index)
@@ -35,7 +59,8 @@ if ttl > 0 then redis.call('PSETEX', data, ttl, value)
 else redis.call('SET', data, value) end
 local members = cjson.decode(tags)
 if #members > 0 then
-    for _, tag in ipairs(members) do redis.call('SADD', prefix .. '_tag:' .. tag, data) end
+    local logical = string.sub(data, #prefix + 1)
+    for _, tag in ipairs(members) do redis.call('SADD', prefix .. '_tag:' .. tag, logical) end
     if ttl > 0 then redis.call('PSETEX', index, ttl, tags)
     else redis.call('SET', index, tags) end
 end
@@ -53,17 +78,16 @@ _INVALIDATE = (
     _DETACH
     + """
 local prefix, tag = ARGV[1], ARGV[2]
-for _, key in ipairs(redis.call('SMEMBERS', KEYS[1])) do
-    local index = prefix .. '_tags:' .. string.sub(key, #prefix + 1)
-    local old = redis.call('GET', index)
-    if old then
-        for _, member in ipairs(cjson.decode(old)) do
-            if member == tag then
-                detach(key, index, prefix)
-                redis.call('DEL', key)
-                break
-            end
-        end
+local function invalidate(data, index)
+    if has_tag(index, tag) then
+        detach(data, index, prefix)
+        redis.call('DEL', data)
+    end
+end
+for _, member in ipairs(redis.call('SMEMBERS', KEYS[1])) do
+    invalidate(prefix .. member, prefix .. '_tags:' .. member)
+    if string.sub(member, 1, #prefix) == prefix then
+        invalidate(member, prefix .. '_tags:' .. string.sub(member, #prefix + 1))
     end
 end
 return redis.call('DEL', KEYS[1])
@@ -97,11 +121,12 @@ class RedisCache:
 
     @staticmethod
     def _decode(raw: bytes | str) -> Any:
+        value = raw.decode(errors="replace") if isinstance(raw, bytes) else raw
         try:
-            return json.loads(raw)
-        except ValueError:
+            return parse_config_json(value)
+        except (ValueError, RecursionError):
             # The TypeScript Redis bond leaves existing non-JSON values readable.
-            return raw.decode() if isinstance(raw, bytes) else raw
+            return value
 
     @staticmethod
     def _log(operation: str, error: RedisError) -> None:

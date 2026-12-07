@@ -2559,7 +2559,7 @@
       "evidence": [
         {
           "path": "python/tests/test_cache.py",
-          "case": "live Redis prefix isolation, expiry, failure handling and bulk tag operations",
+          "case": "live Redis prefix isolation, expiry, failure handling, legacy and canonical tag membership, colliding prefix-like keys, and cross-language reads and tag invalidation with the pinned Node provider",
           "mode": "local-live"
         },
         {
