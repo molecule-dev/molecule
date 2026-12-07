@@ -2494,6 +2494,12 @@
           "mode": "stub-server",
           "path": "go/bonds/calendar/conformance/calendar_test.go",
           "case": "TestCalendarProactiveRefreshRetainsRotationOnFailure/google"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/calendar/conformance/calendar_test.go",
+          "case": "TestCalendarClientCredentialsLive/google",
+          "receipt": "go/evidence/vendor-live-calendar-2093c50f52.json"
         }
       ],
       "implementation": [
@@ -2522,6 +2528,12 @@
           "mode": "stub-server",
           "path": "go/bonds/calendar/conformance/calendar_test.go",
           "case": "TestCalendarProactiveRefreshRetainsRotationOnFailure/microsoft"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/calendar/conformance/calendar_test.go",
+          "case": "TestCalendarClientCredentialsLive/microsoft",
+          "receipt": "go/evidence/vendor-live-calendar-2093c50f52.json"
         }
       ],
       "implementation": [
