@@ -4393,7 +4393,29 @@
       "source": "packages/api/utilities/link-preview",
       "version": "1.0.6",
       "dependencies": [],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_site_metadata.py",
+          "case": "normalized Open Graph and Twitter metadata and discovery URL differential against the published package",
+          "mode": "contract"
+        },
+        {
+          "path": "python/tests/test_site_metadata.py",
+          "case": "local HTTP redirects, compressed body caps, headers, content-type rejection, TTL caching, total timeout, and default private-network refusal",
+          "mode": "stub-server"
+        },
+        {
+          "path": "python/tests/test_site_metadata.py",
+          "case": "keyless request to the public IANA reserved domains document through the configured cloud proxy",
+          "mode": "vendor-live"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/link_preview.py",
+        "python/src/molecule_api/site_metadata.py",
+        "python/src/molecule_api/bonds/public_network.py"
+      ]
     },
     "@molecule/api-locales-ai": {
       "group": "locales",
@@ -6310,7 +6332,23 @@
       "source": "packages/api/utilities/oembed",
       "version": "1.0.6",
       "dependencies": [],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_site_metadata.py",
+          "case": "original provider URL construction and sanitizer comparison, discovered relative URL and dimensions, override priority, normalization, and typed JSON failures against a local receiver",
+          "mode": "stub-server"
+        },
+        {
+          "path": "python/tests/test_site_metadata.py",
+          "case": "keyless Vimeo and Spotify oEmbed requests through the configured cloud proxy",
+          "mode": "vendor-live"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/oembed.py",
+        "python/src/molecule_api/site_metadata.py"
+      ]
     },
     "@molecule/api-openapi": {
       "group": "utilities",
