@@ -6231,7 +6231,17 @@
         "@molecule/api-model-hosting",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_cloud_run_model_hosting.py",
+          "case": "Cloud Run Admin API fixture for RS256 service-account exchange and cached ID tokens, GPU settings, create and update, public and private access, scaling, paginated listing, and deletion",
+          "mode": "stub-server"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/cloud_run_model_hosting.py"
+      ]
     },
     "@molecule/api-model-hosting-docker": {
       "group": "bonds",
@@ -6252,8 +6262,13 @@
         },
         {
           "path": "python/tests/test_model_hosting.py",
-          "case": "GPU device request and authenticated-environment isolation in the Docker Engine fixture",
+          "case": "GPU device request, secret environment forwarding, and redacted Docker Engine failures",
           "mode": "stub-server"
+        },
+        {
+          "path": "python/evidence/local-docker-model-hosting.json",
+          "case": "secret-free live Docker Engine lifecycle receipt for a content-addressed CPU image",
+          "mode": "local-live"
         }
       ],
       "implementation": [
