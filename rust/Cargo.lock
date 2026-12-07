@@ -2750,6 +2750,7 @@ dependencies = [
  "molecule-api",
  "molecule-api-password-bcrypt",
  "molecule-api-sqlx",
+ "molecule-api-two-factor",
  "serde",
  "serde_json",
  "sha2 0.10.9",
@@ -2757,6 +2758,27 @@ dependencies = [
  "tokio",
  "totp-rs",
  "tower",
+ "uuid",
+]
+
+[[package]]
+name = "molecule-api-aws-services"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "aws-credential-types",
+ "aws-sigv4",
+ "axum",
+ "base64 0.22.1",
+ "http",
+ "molecule-api",
+ "molecule-api-email",
+ "molecule-api-http",
+ "regex-lite",
+ "serde",
+ "serde_json",
+ "tokio",
+ "url",
  "uuid",
 ]
 
@@ -3067,6 +3089,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "molecule-api-medication"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "chrono",
+ "molecule-api",
+ "molecule-api-auth",
+ "molecule-api-password-bcrypt",
+ "molecule-api-sqlx",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tower",
+ "url",
+ "uuid",
+]
+
+[[package]]
 name = "molecule-api-moderation"
 version = "0.1.0"
 dependencies = [
@@ -3128,6 +3168,25 @@ dependencies = [
  "tower",
  "url",
  "uuid",
+]
+
+[[package]]
+name = "molecule-api-notifications"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "axum",
+ "chrono",
+ "hex",
+ "hmac 0.12.1",
+ "http",
+ "molecule-api",
+ "molecule-api-http",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "tokio",
+ "url",
 ]
 
 [[package]]
@@ -3425,6 +3484,21 @@ dependencies = [
  "serde",
  "serde_json",
  "tokio",
+ "url",
+]
+
+[[package]]
+name = "molecule-api-two-factor"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "getrandom 0.4.4",
+ "molecule-api",
+ "percent-encoding",
+ "qrcodegen-image",
+ "serde_json",
+ "tokio",
+ "totp-rs",
  "url",
 ]
 

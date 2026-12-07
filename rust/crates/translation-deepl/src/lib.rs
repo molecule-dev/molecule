@@ -258,7 +258,7 @@ impl Translator for DeepL {
         let usage: WireUsage = self.request(Method::GET, "usage", &[], None).await?;
         Ok(TranslationUsage {
             character_count: usage.character_count,
-            character_limit: usage.character_limit,
+            character_limit: Some(usage.character_limit),
         })
     }
 }

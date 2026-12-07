@@ -7,6 +7,8 @@ use std::fmt;
 use std::marker::PhantomData;
 use std::sync::{Arc, RwLock};
 
+use indexmap::IndexMap;
+
 /// The identity and Rust interface of a provider category.
 ///
 /// Declare this once in the crate that owns the interface. Use the same
@@ -60,7 +62,7 @@ type ErasedProvider = Box<dyn Any + Send + Sync>;
 #[derive(Default)]
 struct Providers {
     singleton: Option<ErasedProvider>,
-    named: BTreeMap<String, ErasedProvider>,
+    named: IndexMap<String, ErasedProvider>,
 }
 
 /// A missing provider required by a consumer or startup validation.
@@ -204,9 +206,17 @@ impl Registry {
         &self,
         category: Category<T>,
     ) -> BTreeMap<String, Arc<T>> {
+        self.named_in_order(category).into_iter().collect()
+    }
+
+    /// Copy named providers in registration order for order-sensitive consumers.
+    pub fn named_in_order<T: ?Sized + Send + Sync + 'static>(
+        &self,
+        category: Category<T>,
+    ) -> Vec<(String, Arc<T>)> {
         let providers = self.providers.read().expect("bond registry lock poisoned");
         let Some(category) = providers.get(&category.key()) else {
-            return BTreeMap::new();
+            return Vec::new();
         };
         category
             .named
@@ -244,7 +254,7 @@ impl Registry {
             .expect("bond registry lock poisoned")
             .get_mut(&category.key())?
             .named
-            .remove(name);
+            .shift_remove(name);
         previous.and_then(owned_provider)
     }
 

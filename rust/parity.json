@@ -1199,7 +1199,23 @@
         "@molecule/api-proxy-agent",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "amazon_translate_preserves_order_placeholders_settings_and_usage",
+          "mode": "stub-server",
+          "path": "rust/crates/aws-services/tests/aws_contract.rs"
+        },
+        {
+          "case": "amazon_translate_live_lists_languages_and_translates_synthetic_text",
+          "mode": "vendor-live",
+          "path": "rust/crates/aws-services/tests/aws_contract.rs",
+          "receipt": "rust/evidence/amazon-translate-live.json"
+        }
+      ],
+      "implementation": [
+        "rust/crates/aws-services/src/translate.rs"
+      ]
     },
     "@molecule/api-ai-translation-bergamot": {
       "group": "bonds",
@@ -2997,7 +3013,18 @@
         "@molecule/api-proxy-agent",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "ses_sends_rfc5322_with_private_bcc_and_returns_the_envelope",
+          "mode": "stub-server",
+          "path": "rust/crates/aws-services/tests/ses_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/aws-services/src/ses.rs",
+        "rust/crates/email/src/lib.rs"
+      ]
     },
     "@molecule/api-encryption": {
       "group": "core",
@@ -5298,7 +5325,17 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "notify_all_runs_channels_concurrently_in_registration_order",
+          "mode": "contract",
+          "path": "rust/crates/notifications/tests/notifications_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/molecule-api/src/notifications.rs"
+      ]
     },
     "@molecule/api-notifications-preferences": {
       "group": "resources",
@@ -5343,7 +5380,23 @@
         "@molecule/api-notifications",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "slack_formats_notifications_and_reports_status_without_echoing_credentials",
+          "mode": "stub-server",
+          "path": "rust/crates/notifications/tests/notifications_contract.rs"
+        },
+        {
+          "case": "slack_notifications_live_sends_one_prefixed_sandbox_record",
+          "mode": "vendor-live",
+          "path": "rust/crates/notifications/tests/notifications_contract.rs",
+          "receipt": "rust/evidence/slack-notifications-webhook-live.json"
+        }
+      ],
+      "implementation": [
+        "rust/crates/notifications/src/lib.rs"
+      ]
     },
     "@molecule/api-notifications-webhook": {
       "group": "bonds",
@@ -5353,7 +5406,17 @@
         "@molecule/api-notifications",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "webhook_signs_exact_envelope_bytes_and_nests_metadata",
+          "mode": "stub-server",
+          "path": "rust/crates/notifications/tests/notifications_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/notifications/src/lib.rs"
+      ]
     },
     "@molecule/api-nutrition-database": {
       "group": "core",
@@ -5516,7 +5579,17 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "textract_uses_document_bytes_and_only_line_confidence",
+          "mode": "contract",
+          "path": "rust/crates/aws-services/tests/aws_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/molecule-api/src/ocr.rs"
+      ]
     },
     "@molecule/api-ocr-llm": {
       "group": "bonds",
@@ -5568,7 +5641,23 @@
         "@molecule/api-proxy-agent",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "textract_uses_document_bytes_and_only_line_confidence",
+          "mode": "stub-server",
+          "path": "rust/crates/aws-services/tests/aws_contract.rs"
+        },
+        {
+          "case": "textract_live_recognizes_synthetic_printed_text",
+          "mode": "vendor-live",
+          "path": "rust/crates/aws-services/tests/aws_contract.rs",
+          "receipt": "rust/evidence/textract-live.json"
+        }
+      ],
+      "implementation": [
+        "rust/crates/aws-services/src/textract.rs"
+      ]
     },
     "@molecule/api-oembed": {
       "group": "utilities",
@@ -6966,7 +7055,24 @@
         "@molecule/api-middleware-validation",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "sqlite_medications_preserve_schedules_dose_history_ownership_and_adherence",
+          "mode": "contract",
+          "path": "rust/crates/medication/tests/medication_contract.rs"
+        },
+        {
+          "case": "postgres_medications_preserve_schedules_dose_history_ownership_and_adherence",
+          "mode": "local-live",
+          "path": "rust/crates/medication/tests/medication_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/medication/src/routes.rs",
+        "rust/crates/medication/src/store.rs",
+        "rust/crates/medication/src/schema.sql"
+      ]
     },
     "@molecule/api-resource-meeting": {
       "group": "resources",
@@ -8243,17 +8349,18 @@
       "dependencies": [
         "@molecule/api-bond"
       ],
-      "status": "unported"
-    },
-    "@molecule/api-two-factor-otplib": {
-      "group": "bonds",
-      "source": "packages/api/bonds/two-factor/otplib",
-      "version": "1.0.4",
-      "dependencies": [
-        "@molecule/api-two-factor"
-      ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
+        {
+          "case": "totp_enrollment_encodes_reference_uri_and_redacts_enrollment_material",
+          "mode": "contract",
+          "path": "rust/crates/two-factor/tests/totp_contract.rs"
+        },
+        {
+          "case": "totp_verifies_rfc_values_bounded_windows_and_replay_cursors",
+          "mode": "contract",
+          "path": "rust/crates/two-factor/tests/totp_contract.rs"
+        },
         {
           "case": "sqlite_auth_contract",
           "mode": "contract",
@@ -8263,18 +8370,44 @@
           "case": "postgres_auth_contract",
           "mode": "local-live",
           "path": "rust/crates/auth/tests/auth_contract.rs"
-        },
-        {
-          "case": "TOTP enrollment, login challenge and replay rejection over HTTP on both scaffold shapes and databases",
-          "mode": "client-e2e",
-          "run": "https://github.com/molecule-dev/mlcl/actions/runs/47778741932/job/146492411543",
-          "runtimeCommit": "b0af89af7c99963ea1ec3ca3580ada764dcef6d4",
-          "url": "https://github.com/molecule-dev/mlcl/blob/f467aae242ae7d42d664af6f7b70aef8aa55ca74/scripts/verify-rust-backend.mjs"
         }
       ],
       "implementation": [
-        "rust/crates/auth/src/routes.rs",
-        "rust/crates/auth/src/store.rs"
+        "rust/crates/molecule-api/src/two_factor.rs"
+      ]
+    },
+    "@molecule/api-two-factor-otplib": {
+      "group": "bonds",
+      "source": "packages/api/bonds/two-factor/otplib",
+      "version": "1.0.4",
+      "dependencies": [
+        "@molecule/api-two-factor"
+      ],
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "totp_enrollment_encodes_reference_uri_and_redacts_enrollment_material",
+          "mode": "contract",
+          "path": "rust/crates/two-factor/tests/totp_contract.rs"
+        },
+        {
+          "case": "totp_verifies_rfc_values_bounded_windows_and_replay_cursors",
+          "mode": "contract",
+          "path": "rust/crates/two-factor/tests/totp_contract.rs"
+        },
+        {
+          "case": "sqlite_auth_contract",
+          "mode": "contract",
+          "path": "rust/crates/auth/tests/auth_contract.rs"
+        },
+        {
+          "case": "postgres_auth_contract",
+          "mode": "local-live",
+          "path": "rust/crates/auth/tests/auth_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/two-factor/src/lib.rs"
       ]
     },
     "@molecule/api-uploads": {

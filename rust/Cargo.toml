@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/activity-capture", "crates/address", "crates/ai-anthropic", "crates/ai-google", "crates/ai-models-resource", "crates/ai-openai", "crates/analytics-axiom", "crates/analytics-http", "crates/analytics-mixpanel", "crates/analytics-posthog", "crates/auth", "crates/billing-routes", "crates/bookmark", "crates/cache", "crates/catalogs", "crates/channels", "crates/code-sandbox-e2b", "crates/comment", "crates/crypto-prices", "crates/email", "crates/embeddings", "crates/equity-prices", "crates/feature-flag-resource", "crates/feature-flags", "crates/follow", "crates/geolocation-google", "crates/geolocation-mapbox", "crates/git-hosting", "crates/http", "crates/i18n", "crates/moderation", "crates/molecule-api", "crates/notification-center", "crates/notification-preferences", "crates/notification-resource", "crates/oauth-gitlab", "crates/password-bcrypt", "crates/payment-resource", "crates/payments-stripe", "crates/queue", "crates/rate-limit", "crates/reaction", "crates/readings", "crates/reputation", "crates/s3", "crates/search", "crates/secrets-doppler", "crates/shipping", "crates/sms-twilio", "crates/speech-elevenlabs", "crates/sqlx", "crates/sqs", "crates/staging-compose", "crates/streak", "crates/translation-deepl", "crates/utilities", "crates/vector", "crates/video-rooms", "crates/weather", "crates/web-search"]
+members = ["crates/activity-capture", "crates/address", "crates/ai-anthropic", "crates/ai-google", "crates/ai-models-resource", "crates/ai-openai", "crates/analytics-axiom", "crates/analytics-http", "crates/analytics-mixpanel", "crates/analytics-posthog", "crates/auth", "crates/aws-services", "crates/billing-routes", "crates/bookmark", "crates/cache", "crates/catalogs", "crates/channels", "crates/code-sandbox-e2b", "crates/comment", "crates/crypto-prices", "crates/email", "crates/embeddings", "crates/equity-prices", "crates/feature-flag-resource", "crates/feature-flags", "crates/follow", "crates/geolocation-google", "crates/geolocation-mapbox", "crates/git-hosting", "crates/http", "crates/i18n", "crates/medication", "crates/moderation", "crates/molecule-api", "crates/notification-center", "crates/notification-preferences", "crates/notification-resource", "crates/notifications", "crates/oauth-gitlab", "crates/password-bcrypt", "crates/payment-resource", "crates/payments-stripe", "crates/queue", "crates/rate-limit", "crates/reaction", "crates/readings", "crates/reputation", "crates/s3", "crates/search", "crates/secrets-doppler", "crates/shipping", "crates/sms-twilio", "crates/speech-elevenlabs", "crates/sqlx", "crates/sqs", "crates/staging-compose", "crates/streak", "crates/translation-deepl", "crates/two-factor", "crates/utilities", "crates/vector", "crates/video-rooms", "crates/weather", "crates/web-search"]
 resolver = "3"
 
 [workspace.package]
@@ -10,6 +10,8 @@ license = "MIT"
 [workspace.dependencies]
 axum = "=0.8.8"
 async-trait = "=0.1.92"
+aws-credential-types = "=1.3.1"
+aws-sigv4 = { version = "=1.6.6", default-features = false, features = ["sign-http", "http1"] }
 aws-sdk-sqs = { version = "=1.123.0", default-features = false, features = ["rt-tokio"] }
 aws-sdk-s3 = { version = "=1.163.0", default-features = false, features = ["http-1x", "rt-tokio"] }
 aws-smithy-http-client = { version = "=1.5.3", default-features = false, features = ["rustls-aws-lc", "rt-tokio"] }
@@ -27,6 +29,7 @@ include_dir = "=0.7.4"
 lettre = { version = "=0.11.22", default-features = false, features = ["builder", "pool", "ring", "smtp-transport", "tokio1-rustls-tls", "webpki-roots"] }
 lapin = { version = "=3.7.2", default-features = false, features = ["default-runtime", "rustls--ring", "rustls-webpki-roots-certs"] }
 lru = "=0.16.2"
+qrcodegen-image = "=1.5.1"
 redis = { version = "=1.2.0", default-features = false, features = ["connection-manager", "script", "tokio-rustls-comp", "tls-rustls-webpki-roots"] }
 memcache = { version = "=0.20.0", default-features = false }
 hmac = "=0.12.1"

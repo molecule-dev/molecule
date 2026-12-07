@@ -76,6 +76,7 @@ pub(crate) struct PrivateUser {
     pub(crate) password_hash: String,
     pub(crate) two_factor_secret: Option<String>,
     pub(crate) pending_two_factor_secret: Option<String>,
+    pub(crate) last_two_factor_step: Option<u64>,
 }
 
 #[derive(Serialize)]
@@ -150,9 +151,9 @@ impl Store {
         email: Option<&str>,
     ) -> Result<Option<PrivateUser>, DatabaseError> {
         let result = if let Some(username) = username {
-            self.0.query(r#"SELECT users.*, secrets."passwordHash", secrets."twoFactorSecret", secrets."pendingTwoFactorSecret" FROM users INNER JOIN "usersSecrets" secrets USING (id) WHERE username = $1"#, &[Parameter::Text(username)]).await?
+            self.0.query(r#"SELECT users.*, secrets."passwordHash", secrets."twoFactorSecret", secrets."pendingTwoFactorSecret", secrets."lastTwoFactorTimeStep" FROM users INNER JOIN "usersSecrets" secrets USING (id) WHERE username = $1"#, &[Parameter::Text(username)]).await?
         } else if let Some(email) = email {
-            self.0.query(r#"SELECT users.*, secrets."passwordHash", secrets."twoFactorSecret", secrets."pendingTwoFactorSecret" FROM users INNER JOIN "usersSecrets" secrets USING (id) WHERE email = $1"#, &[Parameter::Text(email)]).await?
+            self.0.query(r#"SELECT users.*, secrets."passwordHash", secrets."twoFactorSecret", secrets."pendingTwoFactorSecret", secrets."lastTwoFactorTimeStep" FROM users INNER JOIN "usersSecrets" secrets USING (id) WHERE email = $1"#, &[Parameter::Text(email)]).await?
         } else {
             return Ok(None);
         };
@@ -161,7 +162,7 @@ impl Store {
 
     pub(crate) async fn find(&self, id: Uuid) -> Result<Option<PrivateUser>, DatabaseError> {
         let id = id.to_string();
-        let result = self.0.query(r#"SELECT users.*, secrets."passwordHash", secrets."twoFactorSecret", secrets."pendingTwoFactorSecret" FROM users INNER JOIN "usersSecrets" secrets USING (id) WHERE users.id = $1"#, &[Parameter::Text(&id)]).await?;
+        let result = self.0.query(r#"SELECT users.*, secrets."passwordHash", secrets."twoFactorSecret", secrets."pendingTwoFactorSecret", secrets."lastTwoFactorTimeStep" FROM users INNER JOIN "usersSecrets" secrets USING (id) WHERE users.id = $1"#, &[Parameter::Text(&id)]).await?;
         result.rows.first().map(PrivateUser::try_from).transpose()
     }
 
@@ -507,6 +508,10 @@ impl TryFrom<&Row> for PrivateUser {
             password_hash: required(row, "passwordHash")?,
             two_factor_secret: text(row, "twoFactorSecret"),
             pending_two_factor_secret: text(row, "pendingTwoFactorSecret"),
+            last_two_factor_step: match row.get("lastTwoFactorTimeStep") {
+                Some(Cell::Integer(value)) => u64::try_from(*value).ok(),
+                _ => None,
+            },
         })
     }
 }

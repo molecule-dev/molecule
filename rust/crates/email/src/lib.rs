@@ -10,3 +10,31 @@ pub use sendgrid::{SendGrid, SendGridOptions};
 mod smtp;
 
 pub use smtp::{Authentication, Security, Smtp, SmtpConfig};
+
+/// Render the same MIME document and recipient envelope used by SMTP.
+pub fn render_mime(
+    message: molecule_api::email::Message,
+    message_id: &str,
+) -> Result<MimeEnvelope, molecule_api::email::EmailError> {
+    let encoded = smtp::mime_message(message, message_id)?;
+    let envelope = encoded.envelope();
+    let from = envelope
+        .from()
+        .ok_or(molecule_api::email::EmailError::InvalidMessage)?;
+    let from = encoded
+        .headers()
+        .get_raw("From")
+        .map_or_else(|| from.to_string(), str::to_owned);
+    Ok(MimeEnvelope {
+        from,
+        recipients: envelope.to().iter().map(ToString::to_string).collect(),
+        bytes: encoded.formatted(),
+    })
+}
+
+/// Validated SMTP envelope and RFC 5322 data for transports that accept raw mail.
+pub struct MimeEnvelope {
+    pub from: String,
+    pub recipients: Vec<String>,
+    pub bytes: Vec<u8>,
+}
