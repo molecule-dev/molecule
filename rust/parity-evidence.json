@@ -12,6 +12,58 @@
     ],
     "status": "partial"
   },
+  "@molecule/api-cache": {
+    "checks": [
+      {
+        "case": "memory_contract_and_lru_eviction",
+        "mode": "contract",
+        "path": "rust/crates/cache/tests/cache_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/molecule-api/src/cache.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-cache-memcached": {
+    "checks": [
+      {
+        "case": "memcached_live_contract",
+        "mode": "local-live",
+        "path": "rust/crates/cache/tests/cache_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/cache/src/memcached.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-cache-memory": {
+    "checks": [
+      {
+        "case": "memory_contract_and_lru_eviction",
+        "mode": "contract",
+        "path": "rust/crates/cache/tests/cache_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/cache/src/memory.rs"
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-cache-redis": {
+    "checks": [
+      {
+        "case": "redis_live_contract",
+        "mode": "local-live",
+        "path": "rust/crates/cache/tests/cache_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/cache/src/redis.rs"
+    ],
+    "status": "partial"
+  },
   "@molecule/api-database": {
     "checks": [
       {

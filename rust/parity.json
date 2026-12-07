@@ -1237,7 +1237,17 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "memory_contract_and_lru_eviction",
+          "mode": "contract",
+          "path": "rust/crates/cache/tests/cache_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/molecule-api/src/cache.rs"
+      ]
     },
     "@molecule/api-cache-memcached": {
       "group": "bonds",
@@ -1248,7 +1258,17 @@
         "@molecule/api-cache",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "memcached_live_contract",
+          "mode": "local-live",
+          "path": "rust/crates/cache/tests/cache_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/cache/src/memcached.rs"
+      ]
     },
     "@molecule/api-cache-memory": {
       "group": "bonds",
@@ -1257,7 +1277,17 @@
       "dependencies": [
         "@molecule/api-cache"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "memory_contract_and_lru_eviction",
+          "mode": "contract",
+          "path": "rust/crates/cache/tests/cache_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/cache/src/memory.rs"
+      ]
     },
     "@molecule/api-cache-redis": {
       "group": "bonds",
@@ -1268,7 +1298,17 @@
         "@molecule/api-cache",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "redis_live_contract",
+          "mode": "local-live",
+          "path": "rust/crates/cache/tests/cache_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/cache/src/redis.rs"
+      ]
     },
     "@molecule/api-calendar": {
       "group": "core",

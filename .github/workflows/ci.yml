@@ -45,6 +45,17 @@ jobs:
   rust-parity:
     runs-on: ubuntu-latest
     services:
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379/tcp
+        options: >-
+          --health-cmd 'redis-cli ping'
+          --health-interval 5s --health-timeout 5s --health-retries 10
+      memcached:
+        image: memcached:1.6-alpine
+        ports:
+          - 11211/tcp
       postgres:
         image: pgvector/pgvector:pg16
         env:
@@ -83,6 +94,12 @@ jobs:
         env:
           MOLECULE_TEST_POSTGRESQL_URL: postgres://postgres@127.0.0.1:${{ job.services.postgres.ports[5432] }}/rust-conformance?sslmode=disable
         run: cargo +stable test -p molecule-api-auth --locked --test auth_contract postgres -- --ignored
+      - name: Run live cache contracts
+        working-directory: rust
+        env:
+          REDIS_URL: redis://127.0.0.1:${{ job.services.redis.ports[6379] }}
+          MEMCACHED_SERVERS: 127.0.0.1:${{ job.services.memcached.ports[11211] }}
+        run: cargo +stable test -p molecule-api-cache --locked --test cache_contract -- --ignored
 
   build:
     runs-on: ubuntu-latest
