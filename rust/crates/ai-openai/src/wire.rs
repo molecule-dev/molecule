@@ -203,7 +203,9 @@ fn chat_usage(usage: &ChatUsage, vendor: Vendor) -> Usage {
         output_tokens: completion.saturating_add(reasoning_extra),
         reasoning_output_tokens: reasoning,
         metered_output_tokens: (reasoning_extra > 0).then_some(completion),
-        cache_read_input_tokens: (cached > 0 || vendor != Vendor::Zhipu).then_some(cached),
+        cache_read_input_tokens: (cached > 0
+            || !matches!(vendor, Vendor::Moonshot | Vendor::Zhipu))
+        .then_some(cached),
         web_search_requests: searches,
         ..Usage::default()
     }
@@ -381,6 +383,9 @@ impl State {
                         }
                         let id = string(item, "call_id");
                         let name = string(item, "name");
+                        if self.vendor == Vendor::Moonshot && (id.is_empty() || name.is_empty()) {
+                            return Err(HttpError::InvalidResponse);
+                        }
                         self.response_calls
                             .insert(string(item, "id"), (id.clone(), name.clone()));
                         events.push(Event::ToolUseStart { id, name });
@@ -503,10 +508,16 @@ impl State {
             }
             self.replay.push(item.clone());
         } else if item["type"] == "function_call" {
+            let id = string(item, "call_id");
+            let name = string(item, "name");
+            let input = tool_args(item["arguments"].as_str(), self.vendor)?;
+            if self.vendor == Vendor::Moonshot && (id.is_empty() || name.is_empty()) {
+                return Err(HttpError::InvalidResponse);
+            }
             events.push(Event::ToolUse {
-                id: string(item, "call_id"),
-                name: string(item, "name"),
-                input: args(item["arguments"].as_str()),
+                id,
+                name,
+                input,
                 signature: signature(&self.model, &mut self.replay, self.vendor),
             });
         } else if full && item["type"] == "message" {

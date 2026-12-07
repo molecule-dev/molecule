@@ -2,6 +2,7 @@
 
 mod deepseek;
 mod local;
+mod moonshot;
 mod request;
 mod wire;
 mod xai;
@@ -26,6 +27,7 @@ use uuid::Uuid;
 
 pub use deepseek::{DeepSeek, DeepSeekOptions};
 pub use local::{Local, LocalOptions};
+pub use moonshot::{Moonshot, MoonshotOptions};
 pub use xai::{Xai, XaiOptions};
 pub use zhipu::{Zhipu, ZhipuOptions};
 
@@ -49,6 +51,7 @@ enum Vendor {
     Xai,
     DeepSeek,
     Local,
+    Moonshot,
     Zhipu,
 }
 
@@ -59,12 +62,13 @@ impl Vendor {
             Self::Xai => "api.x.ai",
             Self::DeepSeek => "api.deepseek.com",
             Self::Local => "localhost",
+            Self::Moonshot => "api.moonshot.ai",
             Self::Zhipu => "api.z.ai",
         }
     }
 
     fn checked_tools(self) -> bool {
-        matches!(self, Self::DeepSeek | Self::Zhipu)
+        matches!(self, Self::DeepSeek | Self::Moonshot | Self::Zhipu)
     }
 }
 
@@ -119,6 +123,7 @@ pub struct OpenAi {
     deepseek: Option<deepseek::Transport>,
     completions: Option<Completions>,
     supports_server_tools: bool,
+    max_retries: u64,
 }
 
 struct Completions {
@@ -156,13 +161,15 @@ impl OpenAi {
     fn for_vendor(key: Option<&str>, options: Options, vendor: Vendor) -> Result<Self, HttpError> {
         let url = Url::parse(&options.base_url).map_err(|_| HttpError::InvalidConfiguration)?;
         let host = url.host_str().ok_or(HttpError::InvalidConfiguration)?;
-        let official = host.trim_end_matches('.') == vendor.host();
+        let host = host.trim_end_matches('.');
+        let official =
+            host == vendor.host() || vendor == Vendor::Moonshot && host == "api.moonshot.cn";
         let key = key.filter(|value| !value.is_empty());
         if !secure_endpoint(&url)
             || options.model.is_empty()
             || options.max_tokens == 0
             || (official && vendor != Vendor::Local
-                || matches!(vendor, Vendor::DeepSeek | Vendor::Zhipu))
+                || matches!(vendor, Vendor::DeepSeek | Vendor::Moonshot | Vendor::Zhipu))
                 && key.is_none()
         {
             return Err(HttpError::InvalidConfiguration);
@@ -194,6 +201,7 @@ impl OpenAi {
             deepseek: None,
             completions: None,
             supports_server_tools: true,
+            max_retries: MAX_RETRIES,
         })
     }
 
@@ -257,6 +265,9 @@ impl OpenAi {
             // Zhipu allocates an upstream request ID unless the body supplies the caller ID.
             body["request_id"] = request_id.clone().into();
         }
+        if self.vendor == Vendor::Moonshot && api == Api::ChatCompletions {
+            moonshot::configure_chat(&mut body, &model, &params);
+        }
         let endpoint = format!("{}/{}", self.origin, path.join("/"));
         let first = transport
             .filter(|_| params.stream)
@@ -271,20 +282,24 @@ impl OpenAi {
                 }
             };
             let mut state = wire::State::new(
-                model.clone(),
+                remote_model.clone(),
                 request_id.clone(),
                 params.end_user_id.clone(),
                 endpoint.clone(),
                 self.vendor,
             );
-            state.trace(["x-request-id", "request-id"].iter().find_map(|name| {
-                response
-                    .headers()
-                    .get(*name)
-                    .and_then(|value| value.to_str().ok())
-                    .filter(|value| value.len() <= 200)
-                    .map(str::to_owned)
-            }));
+            state.trace(
+                ["x-request-id", "request-id", "x-ds-trace-id"]
+                    .iter()
+                    .find_map(|name| {
+                        response
+                            .headers()
+                            .get(*name)
+                            .and_then(|value| value.to_str().ok())
+                            .filter(|value| value.len() <= 200)
+                            .map(str::to_owned)
+                    }),
+            );
             if params.stream {
                 let bounds = transport.map(|settings| StreamBounds {
                     first_token_deadline: started + settings.first_token_timeout,
@@ -314,7 +329,10 @@ impl OpenAi {
     }
 
     fn api_for(&self, params: &Chat) -> Api {
-        if self.vendor == Vendor::Xai && self.official && !params.server_tools.is_empty() {
+        if matches!(self.vendor, Vendor::Xai | Vendor::Moonshot)
+            && self.official
+            && !params.server_tools.is_empty()
+        {
             Api::Responses
         } else {
             self.api
@@ -328,7 +346,7 @@ impl OpenAi {
         request_id: &HeaderValue,
         first_token_timeout: Option<Duration>,
     ) -> Result<(Incoming, Instant), RequestError> {
-        for attempt in 0..=MAX_RETRIES {
+        for attempt in 0..=self.max_retries {
             let request = self
                 .http
                 .request(Method::POST, path)
@@ -351,7 +369,7 @@ impl OpenAi {
             let quota = self.native_quota
                 && status == 429
                 && quota_exhausted(&detail["error"], self.vendor);
-            if attempt < MAX_RETRIES && matches!(status, 429 | 503) && !quota {
+            if attempt < self.max_retries && matches!(status, 429 | 503) && !quota {
                 tokio::time::sleep(delay).await;
                 continue;
             }
@@ -468,6 +486,10 @@ fn error_code(error: &Value) -> Option<&str> {
 }
 
 fn quota_exhausted(error: &Value, vendor: Vendor) -> bool {
+    if vendor == Vendor::Moonshot {
+        return error["type"] == "exceeded_current_quota_error"
+            || error["code"] == "exceeded_current_quota_error";
+    }
     if vendor == Vendor::Zhipu {
         return matches!(
             error_code(error),

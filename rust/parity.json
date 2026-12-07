@@ -809,7 +809,25 @@
         "@molecule/api-i18n",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "moonshot_compatible_chat_respects_model_families_and_rejects_exhausted_quota",
+          "mode": "stub-server",
+          "path": "rust/crates/ai-openai/tests/moonshot_contract.rs"
+        },
+        {
+          "case": "moonshot_official_responses_replays_reasoning_and_meters_searches",
+          "mode": "stub-server",
+          "path": "rust/crates/ai-openai/src/moonshot.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/ai-openai/src/moonshot.rs",
+        "rust/crates/ai-openai/src/lib.rs",
+        "rust/crates/ai-openai/src/request.rs",
+        "rust/crates/ai-openai/src/wire.rs"
+      ]
     },
     "@molecule/api-ai-openai": {
       "group": "bonds",

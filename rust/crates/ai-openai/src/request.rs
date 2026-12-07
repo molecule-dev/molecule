@@ -12,6 +12,7 @@ fn replay_prefix(vendor: Vendor) -> &'static str {
             "openai-responses-items:v1:"
         }
         Vendor::Xai => "xai-responses-items:v1:",
+        Vendor::Moonshot => "moonshot-responses-items:v1:",
     }
 }
 
@@ -95,11 +96,17 @@ pub(crate) fn body(
     {
         let field = match vendor {
             Vendor::OpenAi => "safety_identifier",
-            Vendor::Xai | Vendor::DeepSeek | Vendor::Local | Vendor::Zhipu => "user",
+            Vendor::Moonshot if api == Api::Responses => "safety_identifier",
+            Vendor::Xai | Vendor::DeepSeek | Vendor::Local | Vendor::Moonshot | Vendor::Zhipu => {
+                "user"
+            }
         };
         body.insert(field.to_owned(), user.into());
     }
     if let Some(temperature) = params.temperature.filter(|_| {
+        if vendor == Vendor::Moonshot && api == Api::Responses {
+            return false;
+        }
         !(matches!(vendor, Vendor::Xai | Vendor::DeepSeek | Vendor::Zhipu)
             && api == Api::ChatCompletions
             && params.thinking.is_some())
@@ -127,6 +134,11 @@ pub(crate) fn body(
             {
                 body.insert("instructions".to_owned(), system.into());
             }
+            let effort = if vendor == Vendor::Moonshot {
+                crate::moonshot::model_effort(params)
+            } else {
+                effort
+            };
             if let Some(effort) = effort {
                 body.insert("reasoning".to_owned(), json!({"effort":effort}));
             }
@@ -151,7 +163,7 @@ pub(crate) fn body(
             body.insert(token_field.to_owned(), max_tokens.into());
             let effort = effort.or_else(|| {
                 params.thinking.as_ref().and_then(|value| match vendor {
-                    Vendor::OpenAi | Vendor::Local => None,
+                    Vendor::OpenAi | Vendor::Local | Vendor::Moonshot => None,
                     Vendor::Xai | Vendor::Zhipu => Some(if value.budget_tokens >= 8_000 {
                         "high"
                     } else {
@@ -233,14 +245,19 @@ pub(crate) fn body(
             }
         };
         if let Some(choice) = choice.filter(|_| {
+            if vendor == Vendor::Moonshot && api == Api::Responses {
+                return false;
+            }
             vendor != Vendor::DeepSeek || !params.tools.is_empty() && params.thinking.is_none()
         }) {
             body.insert("tool_choice".to_owned(), choice);
         }
     }
     if params.stream
-        || matches!(vendor, Vendor::Xai | Vendor::DeepSeek | Vendor::Zhipu)
-            && api == Api::ChatCompletions
+        || matches!(
+            vendor,
+            Vendor::Xai | Vendor::DeepSeek | Vendor::Moonshot | Vendor::Zhipu
+        ) && api == Api::ChatCompletions
     {
         body.insert("stream".to_owned(), params.stream.into());
     }
@@ -304,10 +321,10 @@ fn chat_messages(params: &Chat, vendor: Vendor) -> Vec<Value> {
     for message in &params.messages {
         let role = message.role;
         let add_reasoning = |mut value: Value| {
-            if vendor == Vendor::DeepSeek
-                && params.thinking.is_some()
-                && matches!(role, Role::Assistant)
-            {
+            let deepseek_reasoning = vendor == Vendor::DeepSeek && params.thinking.is_some();
+            let moonshot_reasoning = vendor == Vendor::Moonshot
+                && (message.reasoning.is_some() || !value["tool_calls"].is_null());
+            if matches!(role, Role::Assistant) && (deepseek_reasoning || moonshot_reasoning) {
                 value["reasoning_content"] =
                     message.reasoning.as_deref().unwrap_or_default().into();
             }
@@ -333,9 +350,11 @@ fn chat_messages(params: &Chat, vendor: Vendor) -> Vec<Value> {
                 } => {
                     let input = match vendor {
                         Vendor::Xai => input.to_string(),
-                        Vendor::OpenAi | Vendor::DeepSeek | Vendor::Local | Vendor::Zhipu => {
-                            arguments(input)
-                        }
+                        Vendor::OpenAi
+                        | Vendor::DeepSeek
+                        | Vendor::Local
+                        | Vendor::Moonshot
+                        | Vendor::Zhipu => arguments(input),
                     };
                     calls.push(json!({"id":id,"type":"function","function":{"name":name,"arguments":input}}));
                 }
