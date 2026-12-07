@@ -33,6 +33,7 @@ pub mod queue;
 pub mod rate_limit;
 pub mod resource;
 pub mod search;
+pub mod secrets;
 pub mod server;
 pub mod sms;
 pub mod staging;

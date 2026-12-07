@@ -3808,5 +3808,36 @@
       "rust/crates/equity-prices/src/iex.rs"
     ],
     "status": "verified"
+  },
+  "@molecule/api-secrets": {
+    "checks": [
+      {
+        "case": "doppler_caches_reads_and_invalidates_on_scoped_fixture_writes_without_leaking_values",
+        "mode": "contract",
+        "path": "rust/crates/secrets-doppler/tests/doppler_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/molecule-api/src/secrets.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-secrets-doppler": {
+    "checks": [
+      {
+        "case": "doppler_caches_reads_and_invalidates_on_scoped_fixture_writes_without_leaking_values",
+        "mode": "stub-server",
+        "path": "rust/crates/secrets-doppler/tests/doppler_contract.rs"
+      },
+      {
+        "case": "doppler_denial_discards_cache_and_blocks_environment_fallback_until_recovery",
+        "mode": "stub-server",
+        "path": "rust/crates/secrets-doppler/tests/doppler_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/secrets-doppler/src/lib.rs"
+    ],
+    "status": "partial"
   }
 }

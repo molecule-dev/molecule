@@ -2543,7 +2543,9 @@ dependencies = [
  "http",
  "http-body",
  "http-body-util",
+ "indexmap",
  "percent-encoding",
+ "regex-lite",
  "serde",
  "serde_json",
  "serde_path_to_error",
@@ -3269,6 +3271,21 @@ dependencies = [
  "serde_json",
  "tokio",
  "uuid",
+]
+
+[[package]]
+name = "molecule-api-secrets-doppler"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "axum",
+ "http",
+ "molecule-api",
+ "molecule-api-http",
+ "serde",
+ "serde_json",
+ "tokio",
+ "url",
 ]
 
 [[package]]
