@@ -9026,9 +9026,16 @@
       "status": "partial",
       "evidence": [
         {
-          "mode": "contract",
+          "mode": "local-live",
           "path": "go/app/journal_test.go",
-          "case": "TestSQLiteJournalHTTP"
+          "case": "TestSQLiteJournalHTTP",
+          "receipt": "go/evidence/local-live-journal-5ac3049aae.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/journal_test.go",
+          "case": "TestPostgreSQLJournalHTTP",
+          "receipt": "go/evidence/local-live-journal-5ac3049aae.json"
         }
       ],
       "implementation": [
