@@ -645,9 +645,37 @@
       "dependencies": [
         "@molecule/api-bond"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/embeddings/conformance/embeddings_test.go",
+          "case": "TestOpenAIProtocol"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/embeddings/conformance/embeddings_test.go",
+          "case": "TestEmbeddingsVendorsLive/openai"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/embeddings/conformance/embeddings_test.go",
+          "case": "TestGeminiProtocol"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/embeddings/conformance/embeddings_test.go",
+          "case": "TestEmbeddingsVendorsLive/gemini"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/embeddings/conformance/embeddings_test.go",
+          "case": "TestMoleculeProtocol"
+        }
+      ],
+      "implementation": [
+        "go/core/embeddings/embeddings.go"
+      ]
     },
     "@molecule/api-ai-embeddings-embeddinggemma": {
       "group": "bonds",
@@ -668,9 +696,22 @@
         "@molecule/api-ai-embeddings",
         "@molecule/api-secrets"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/embeddings/conformance/embeddings_test.go",
+          "case": "TestGeminiProtocol"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/embeddings/conformance/embeddings_test.go",
+          "case": "TestEmbeddingsVendorsLive/gemini"
+        }
+      ],
+      "implementation": [
+        "go/bonds/embeddings/gemini/gemini.go"
+      ]
     },
     "@molecule/api-ai-embeddings-local": {
       "group": "bonds",
@@ -691,9 +732,17 @@
         "@molecule/api-ai-embeddings",
         "@molecule/api-secrets"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/embeddings/conformance/embeddings_test.go",
+          "case": "TestMoleculeProtocol"
+        }
+      ],
+      "implementation": [
+        "go/bonds/embeddings/molecule/service.go"
+      ]
     },
     "@molecule/api-ai-embeddings-openai": {
       "group": "bonds",
@@ -703,9 +752,22 @@
         "@molecule/api-ai-embeddings",
         "@molecule/api-secrets"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/embeddings/conformance/embeddings_test.go",
+          "case": "TestOpenAIProtocol"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/embeddings/conformance/embeddings_test.go",
+          "case": "TestEmbeddingsVendorsLive/openai"
+        }
+      ],
+      "implementation": [
+        "go/bonds/embeddings/openai/openai.go"
+      ]
     },
     "@molecule/api-ai-google": {
       "group": "bonds",

@@ -165,6 +165,88 @@
       }
     ]
   },
+  "@molecule/api-ai-embeddings": {
+    "status": "partial",
+    "implementation": [
+      "go/core/embeddings/embeddings.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/embeddings/conformance/embeddings_test.go",
+        "case": "TestOpenAIProtocol"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/embeddings/conformance/embeddings_test.go",
+        "case": "TestEmbeddingsVendorsLive/openai"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/embeddings/conformance/embeddings_test.go",
+        "case": "TestGeminiProtocol"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/embeddings/conformance/embeddings_test.go",
+        "case": "TestEmbeddingsVendorsLive/gemini"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/embeddings/conformance/embeddings_test.go",
+        "case": "TestMoleculeProtocol"
+      }
+    ]
+  },
+  "@molecule/api-ai-embeddings-gemini": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/embeddings/gemini/gemini.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/embeddings/conformance/embeddings_test.go",
+        "case": "TestGeminiProtocol"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/embeddings/conformance/embeddings_test.go",
+        "case": "TestEmbeddingsVendorsLive/gemini"
+      }
+    ]
+  },
+  "@molecule/api-ai-embeddings-molecule": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/embeddings/molecule/service.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/embeddings/conformance/embeddings_test.go",
+        "case": "TestMoleculeProtocol"
+      }
+    ]
+  },
+  "@molecule/api-ai-embeddings-openai": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/embeddings/openai/openai.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/embeddings/conformance/embeddings_test.go",
+        "case": "TestOpenAIProtocol"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/embeddings/conformance/embeddings_test.go",
+        "case": "TestEmbeddingsVendorsLive/openai"
+      }
+    ]
+  },
   "@molecule/api-ai-google": {
     "status": "partial",
     "implementation": [
