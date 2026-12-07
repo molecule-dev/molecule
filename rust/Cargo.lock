@@ -2517,6 +2517,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "molecule-api-bookmark"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "chrono",
+ "molecule-api",
+ "molecule-api-auth",
+ "molecule-api-sqlx",
+ "serde",
+ "serde_json",
+ "serde_urlencoded",
+ "tokio",
+ "tower",
+ "url",
+ "uuid",
+]
+
+[[package]]
 name = "molecule-api-cache"
 version = "0.1.0"
 dependencies = [
@@ -2565,6 +2583,23 @@ dependencies = [
  "serde",
  "serde_json",
  "tokio",
+]
+
+[[package]]
+name = "molecule-api-notification-preferences"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "chrono",
+ "molecule-api",
+ "molecule-api-auth",
+ "molecule-api-sqlx",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tower",
+ "url",
+ "uuid",
 ]
 
 [[package]]

@@ -2,9 +2,11 @@
 
 mod api_key;
 mod credentials;
+mod resource;
 mod routes;
 mod session;
 mod store;
 
 pub use api_key::{ApiKey, ApiKeys, IssuedKey};
+pub use resource::{ResourceUser, authenticate_resource};
 pub use routes::{Auth, AuthConfig, AuthenticatedSession, AuthenticationError, StartupError};

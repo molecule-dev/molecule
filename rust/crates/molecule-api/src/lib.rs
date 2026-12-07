@@ -10,6 +10,7 @@ pub mod email;
 pub mod http;
 pub mod middleware;
 pub mod queue;
+pub mod resource;
 pub mod search;
 pub mod server;
 pub mod uploads;

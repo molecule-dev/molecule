@@ -4101,7 +4101,23 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "sqlite_preferences_default_on_and_merge_concurrently",
+          "mode": "contract",
+          "path": "rust/crates/notification-preferences/tests/preferences_contract.rs"
+        },
+        {
+          "case": "postgres_preferences_default_on_and_merge_concurrently",
+          "mode": "local-live",
+          "path": "rust/crates/notification-preferences/tests/preferences_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/notification-preferences/src/lib.rs",
+        "rust/crates/notification-preferences/src/store.rs"
+      ]
     },
     "@molecule/api-notifications-slack": {
       "group": "bonds",
@@ -4970,7 +4986,23 @@
         "@molecule/api-locales-resource",
         "@molecule/api-utilities-validation"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "sqlite_bookmark_lifecycle_and_owner_isolation",
+          "mode": "contract",
+          "path": "rust/crates/bookmark/tests/bookmark_contract.rs"
+        },
+        {
+          "case": "sqlite_preferences_default_on_and_merge_concurrently",
+          "mode": "contract",
+          "path": "rust/crates/notification-preferences/tests/preferences_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/molecule-api/src/resource.rs",
+        "rust/crates/auth/src/resource.rs"
+      ]
     },
     "@molecule/api-resource-activity-feed": {
       "group": "resources",
@@ -5134,7 +5166,23 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "sqlite_bookmark_lifecycle_and_owner_isolation",
+          "mode": "contract",
+          "path": "rust/crates/bookmark/tests/bookmark_contract.rs"
+        },
+        {
+          "case": "postgres_bookmark_lifecycle_and_owner_isolation",
+          "mode": "local-live",
+          "path": "rust/crates/bookmark/tests/bookmark_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/bookmark/src/routes.rs",
+        "rust/crates/bookmark/src/store.rs"
+      ]
     },
     "@molecule/api-resource-cart": {
       "group": "resources",
