@@ -3793,9 +3793,17 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/core/fxrates/fxrates_test.go",
+          "case": "TestCrossRatesAndMinorUnits"
+        }
+      ],
+      "implementation": [
+        "go/core/fxrates/fxrates.go"
+      ]
     },
     "@molecule/api-fx-rates-ecb": {
       "group": "bonds",
@@ -3805,9 +3813,18 @@
         "@molecule/api-bond",
         "@molecule/api-fx-rates"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/fxrates/ecb/ecb_test.go",
+          "case": "TestECBReferenceFeeds"
+        }
+      ],
+      "implementation": [
+        "go/bonds/fxrates/ecb/ecb.go",
+        "go/bonds/fxrates/internal/fxwire/cache.go"
+      ]
     },
     "@molecule/api-fx-rates-openexchange": {
       "group": "bonds",
@@ -3818,9 +3835,18 @@
         "@molecule/api-fx-rates",
         "@molecule/api-secrets"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/fxrates/openexchange/openexchange_test.go",
+          "case": "TestOpenExchangeContract"
+        }
+      ],
+      "implementation": [
+        "go/bonds/fxrates/openexchange/openexchange.go",
+        "go/bonds/fxrates/internal/fxwire/cache.go"
+      ]
     },
     "@molecule/api-geolocation": {
       "group": "core",
@@ -8591,6 +8617,12 @@
           "mode": "contract",
           "path": "go/app/wiki_pages_test.go",
           "case": "TestWikiDeletionPreservesLegacyForeignPage"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/wiki_pages_test.go",
+          "case": "TestPostgreSQLWikiPagesHTTP",
+          "receipt": "go/evidence/local-live-wiki-pages-cba442eded.json"
         }
       ],
       "implementation": [

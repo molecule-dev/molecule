@@ -1614,6 +1614,47 @@
       }
     ]
   },
+  "@molecule/api-fx-rates": {
+    "status": "partial",
+    "implementation": [
+      "go/core/fxrates/fxrates.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/core/fxrates/fxrates_test.go",
+        "case": "TestCrossRatesAndMinorUnits"
+      }
+    ]
+  },
+  "@molecule/api-fx-rates-ecb": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/fxrates/ecb/ecb.go",
+      "go/bonds/fxrates/internal/fxwire/cache.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/fxrates/ecb/ecb_test.go",
+        "case": "TestECBReferenceFeeds"
+      }
+    ]
+  },
+  "@molecule/api-fx-rates-openexchange": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/fxrates/openexchange/openexchange.go",
+      "go/bonds/fxrates/internal/fxwire/cache.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/fxrates/openexchange/openexchange_test.go",
+        "case": "TestOpenExchangeContract"
+      }
+    ]
+  },
   "@molecule/api-geolocation": {
     "status": "partial",
     "implementation": [
@@ -4249,6 +4290,12 @@
         "mode": "contract",
         "path": "go/app/wiki_pages_test.go",
         "case": "TestWikiDeletionPreservesLegacyForeignPage"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/wiki_pages_test.go",
+        "case": "TestPostgreSQLWikiPagesHTTP",
+        "receipt": "go/evidence/local-live-wiki-pages-cba442eded.json"
       }
     ]
   },
