@@ -5227,7 +5227,24 @@
         "@molecule/api-payments",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_apple_iap_payments.py",
+          "case": "legacy App Store receipt verification, production-to-sandbox retry with explicit opt-in, product and bundle matching, paid-through status, refund rejection, and server-to-server receipt re-verification",
+          "mode": "stub-server"
+        },
+        {
+          "path": "python/tests/test_apple_iap_payments.py",
+          "case": "App Store V2 ES256 chain, purpose, validity, and nested signature verification, bundle and environment binding, and public Apple Root CA G3 pin",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/apple_iap_payments.py",
+        "python/src/molecule_api/bonds/apple_iap_signatures.py",
+        "python/src/molecule_api/certificates/apple-root-ca-g3.pem"
+      ]
     },
     "@molecule/api-payments-capture": {
       "group": "bonds",

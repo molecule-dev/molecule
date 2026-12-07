@@ -2890,6 +2890,14 @@
       {"path": "python/tests/test_google_play_payments.py", "case": "Pub/Sub envelope validation, one-time and voided purchases, authenticated renewal and refund notifications, and durable ownership across renewed order ids on SQLite and PostgreSQL", "mode": "stub-server"}
     ]
   },
+  "@molecule/api-payments-apple": {
+    "status": "partial",
+    "implementation": ["python/src/molecule_api/bonds/apple_iap_payments.py", "python/src/molecule_api/bonds/apple_iap_signatures.py", "python/src/molecule_api/certificates/apple-root-ca-g3.pem"],
+    "checks": [
+      {"path": "python/tests/test_apple_iap_payments.py", "case": "legacy App Store receipt verification, production-to-sandbox retry with explicit opt-in, product and bundle matching, paid-through status, refund rejection, and server-to-server receipt re-verification", "mode": "stub-server"},
+      {"path": "python/tests/test_apple_iap_payments.py", "case": "App Store V2 ES256 chain, purpose, validity, and nested signature verification, bundle and environment binding, and public Apple Root CA G3 pin", "mode": "contract"}
+    ]
+  },
   "@molecule/api-resource-payment": {
     "status": "partial",
     "implementation": ["python/src/molecule_api/resources/payment_records.py", "python/src/molecule_api/schemas/payments.sql", "python/src/molecule_api/resources/user_payments.py"],

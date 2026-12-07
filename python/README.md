@@ -73,3 +73,5 @@ The RevenueCat bond reads entitlements with `REVENUECAT_SECRET_API_KEY`. It uses
 Use the PayPal bond with `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET`, and `PAYPAL_WEBHOOK_ID`. Its API endpoint defaults to the sandbox. Set `PAYPAL_BASE_URL=https://api-m.paypal.com` when using live credentials. The User route verifies approved subscriptions and one-time orders, and checks account ownership before capturing an order.
 
 The Google Play bond uses `GOOGLE_API_SERVICE_KEY_OBJECT` and `GOOGLE_PLAY_PACKAGE_NAME` to verify purchases with Android Publisher. It acknowledges verified subscriptions and checks Pub/Sub notifications against the authoritative purchase. Paid-through cancellations retain access through the verified expiry. Renewals preserve the recorded account when Google issues a new order ID.
+
+The Apple in-app purchase bond uses `APPLE_SHARED_SECRET` to verify App Store receipts. Set `APPLE_IAP_BUNDLE_ID` to tie V2 notifications to the app. Their nested ES256 payloads are verified against Apple Root CA G3. Set `APPLE_ALLOW_SANDBOX_RECEIPTS=true` for local receipt and notification testing.
