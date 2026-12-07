@@ -3169,7 +3169,8 @@
       {
         "mode": "local-live",
         "path": "go/app/articles_test.go",
-        "case": "TestPostgreSQLArticlesHTTP"
+        "case": "TestPostgreSQLArticlesHTTP",
+        "receipt": "go/evidence/local-live-articles-ca45287693.json"
       }
     ]
   },
@@ -3879,7 +3880,8 @@
       {
         "mode": "vendor-live",
         "path": "go/bonds/secrets/doppler/doppler_test.go",
-        "case": "TestDopplerCredentialLive"
+        "case": "TestDopplerCredentialLive",
+        "receipt": "go/evidence/vendor-live-doppler-762df799f7.json"
       }
     ]
   },
