@@ -3833,6 +3833,12 @@
         "case": "doppler_denial_discards_cache_and_blocks_environment_fallback_until_recovery",
         "mode": "stub-server",
         "path": "rust/crates/secrets-doppler/tests/doppler_contract.rs"
+      },
+      {
+        "case": "doppler_live_authenticates_metadata_without_retrieving_secret_values",
+        "mode": "vendor-live",
+        "path": "rust/crates/secrets-doppler/tests/doppler_contract.rs",
+        "receipt": "rust/evidence/doppler-names-metadata-live.json"
       }
     ],
     "implementation": [
