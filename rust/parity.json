@@ -6974,7 +6974,24 @@
         "@molecule/api-middleware-validation",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "sqlite_readings_persist_scoped_batches_and_compute_time_buckets",
+          "mode": "contract",
+          "path": "rust/crates/readings/tests/readings_contract.rs"
+        },
+        {
+          "case": "postgres_readings_persist_scoped_batches_and_compute_time_buckets",
+          "mode": "local-live",
+          "path": "rust/crates/readings/tests/readings_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/readings/src/lib.rs",
+        "rust/crates/readings/src/routes.rs",
+        "rust/crates/readings/src/store.rs"
+      ]
     },
     "@molecule/api-resource-review": {
       "group": "resources",

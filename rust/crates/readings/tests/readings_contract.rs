@@ -1,0 +1,248 @@
+use std::sync::Arc;
+
+use axum::Router;
+use axum::body::{Body, to_bytes};
+use axum::extract::Request;
+use axum::http::{StatusCode, header};
+use molecule_api::database::{Database, Parameter};
+use molecule_api_auth::{Auth, AuthConfig};
+use molecule_api_password_bcrypt::Bcrypt;
+use molecule_api_readings::{AggregationDialect, ReadingInput, ReadingStore, Readings};
+use molecule_api_sqlx::{FailureReporter, Postgres, Sqlite};
+use serde_json::{Value, json};
+use tower::ServiceExt;
+use uuid::Uuid;
+
+async fn call(
+    router: &Router,
+    method: &str,
+    path: &str,
+    token: Option<&str>,
+    body: Value,
+) -> (StatusCode, Value) {
+    let mut request = Request::builder()
+        .method(method)
+        .uri(path)
+        .header(header::CONTENT_TYPE, "application/json");
+    if let Some(token) = token {
+        request = request.header(header::AUTHORIZATION, format!("Bearer {token}"));
+    }
+    let response = router
+        .clone()
+        .oneshot(request.body(Body::from(body.to_string())).unwrap())
+        .await
+        .unwrap();
+    let status = response.status();
+    let body = to_bytes(response.into_body(), 1_000_000).await.unwrap();
+    (status, serde_json::from_slice(&body).unwrap())
+}
+
+async fn register(api: &Router) -> (Uuid, String) {
+    let username = format!("rust-{}", Uuid::new_v4());
+    let (status,body) = call(api,"POST","/users",None,json!({
+        "username": username, "email": format!("{username}@example.test"), "password": Uuid::new_v4().to_string()
+    })).await;
+    assert_eq!(status, StatusCode::CREATED);
+    (
+        body["user"]["id"].as_str().unwrap().parse().unwrap(),
+        body["accessToken"].as_str().unwrap().to_owned(),
+    )
+}
+
+async fn exercise(database: Arc<dyn Database>, dialect: AggregationDialect) {
+    let mut key = Vec::new();
+    key.extend_from_slice(Uuid::new_v4().as_bytes());
+    key.extend_from_slice(Uuid::new_v4().as_bytes());
+    let auth = Auth::with_password_provider(
+        database.clone(),
+        &key,
+        AuthConfig::default(),
+        Arc::new(Bcrypt::new(4).unwrap()),
+    )
+    .await
+    .unwrap();
+    let store = ReadingStore::open(database.clone(), dialect).await.unwrap();
+    let app = auth
+        .router()
+        .merge(Readings::new(store.clone(), auth.clone()).router());
+    let (user, token) = register(&app).await;
+    let (other, other_token) = register(&app).await;
+    let (status, body) = call(&app, "GET", "/readings", None, Value::Null).await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+    assert_eq!(body, json!({"error":"Unauthorized."}));
+    let reading = |value: f64, time: &str| json!({"sensor_id":"rust-sensor", "metric":"rust-energy", "value":value,"unit":"kwh", "recorded_at":time});
+    let mut first = reading(1.5, "2026-01-02T00:02:00Z");
+    first["owner_id"] = json!(other);
+    first["metadata"] = json!({"source":"rust-reading-fixture"});
+    let (status, row) = call(&app, "POST", "/readings", Some(&token), first).await;
+    assert_eq!(
+        (status, row["owner_id"].clone()),
+        (StatusCode::CREATED, json!(user))
+    );
+    assert!(
+        row["id"]
+            .as_str()
+            .is_some_and(|id| id.parse::<Uuid>().is_ok())
+    );
+    assert_eq!(row["value"], 1.5);
+    assert_eq!(row["unit"], "kwh");
+    assert_eq!(row["recorded_at"], "2026-01-02T00:02:00.000Z");
+    assert_eq!(row["metadata"], json!({"source":"rust-reading-fixture"}));
+    let middle = reading(4.5, "2026-01-02T00:04:59Z");
+    let later = reading(10.0, "2026-01-02T00:05:00Z");
+    assert_eq!(
+        call(
+            &app,
+            "POST",
+            "/readings/bulk",
+            Some(&token),
+            json!({"readings":[later,middle]})
+        )
+        .await,
+        (StatusCode::CREATED, json!({"inserted":2}))
+    );
+    assert_eq!(
+        call(
+            &app,
+            "POST",
+            "/readings",
+            Some(&other_token),
+            reading(999.0, "2026-01-02T00:04:00Z")
+        )
+        .await
+        .0,
+        StatusCode::CREATED
+    );
+    let (status, raw) = call(&app,"GET","/readings?sensor_id=rust-sensor&metric=rust-energy&from=2026-01-02T00%3A02%3A00Z&to=2026-01-02T00%3A04%3A59Z",Some(&token),Value::Null).await;
+    assert_eq!(status, StatusCode::OK, "{raw}");
+    assert_eq!(
+        raw,
+        json!([
+            {"recorded_at":"2026-01-02T00:02:00.000Z","value":1.5,"sensor_id":"rust-sensor","metric":"rust-energy","unit":"kwh"},
+            {"recorded_at":"2026-01-02T00:04:59.000Z","value":4.5,"sensor_id":"rust-sensor","metric":"rust-energy","unit":"kwh"},
+        ])
+    );
+    let (status, raw) = call(
+        &app,
+        "GET",
+        "/readings?limit=1",
+        Some(&other_token),
+        Value::Null,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{raw}");
+    assert_eq!(raw[0]["value"], 999.0);
+    let (status, output) = call(
+        &app,
+        "GET",
+        "/readings?granularity=5min",
+        Some(&token),
+        Value::Null,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{output}");
+    assert_eq!(
+        output,
+        json!([
+            {"bucket_at":"2026-01-02T00:00:00.000Z","sensor_id":"rust-sensor","metric":"rust-energy","min":1.5,"max":4.5,"avg":3.0,"sum":6.0,"count":2},
+            {"bucket_at":"2026-01-02T00:05:00.000Z","sensor_id":"rust-sensor","metric":"rust-energy","min":10.0,"max":10.0,"avg":10.0,"sum":10.0,"count":1},
+        ])
+    );
+    for unit in ["hour", "day"] {
+        let (status, data) = call(
+            &app,
+            "GET",
+            &format!("/readings?granularity={unit}&limit=1"),
+            Some(&token),
+            Value::Null,
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK, "{data}");
+        assert_eq!(data.as_array().unwrap().len(), 1);
+        assert_eq!(data[0]["count"], 3);
+        assert_eq!(data[0]["sum"], 16.0);
+        assert_eq!(data[0]["bucket_at"], "2026-01-02T00:00:00.000Z");
+    }
+    let (status, body) = call(
+        &app,
+        "POST",
+        "/readings/bulk",
+        Some(&token),
+        json!({"readings":[{"sensor_id":"","metric":"rust-energy","value":1.0}]}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(body["errors"][0]["field"], "readings.0.sensor_id");
+    assert_eq!(body["errors"][0]["code"], "too_small");
+    let (status, body) = call(
+        &app,
+        "GET",
+        "/readings?granularity=weeks&limit=10001",
+        Some(&token),
+        Value::Null,
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(body["errors"][0]["field"], "granularity");
+    assert_eq!(body["errors"][1]["code"], "too_big");
+    let bad_batch: Vec<ReadingInput> = serde_json::from_value(json!([
+        reading(55.0, "2026-01-02T00:08:00Z"),
+        reading(56.0, "invalid-timestamp")
+    ]))
+    .unwrap();
+    assert!(store.ingest_bulk(user, &bad_batch).await.is_err());
+    assert_eq!(store.count(user).await.unwrap(), 3);
+    assert_eq!(store.count(other).await.unwrap(), 1);
+    assert_eq!(
+        call(
+            &app,
+            "GET",
+            "/readings?sensor_id=rust-missing",
+            Some(&token),
+            Value::Null
+        )
+        .await,
+        (StatusCode::OK, json!([]))
+    );
+    for owner in [user, other] {
+        database
+            .query(
+                "DELETE FROM readings WHERE owner_id = $1",
+                &[Parameter::Uuid(owner)],
+            )
+            .await
+            .unwrap();
+        database
+            .query(
+                "DELETE FROM users WHERE id = $1",
+                &[Parameter::Text(&owner.to_string())],
+            )
+            .await
+            .unwrap();
+    }
+    database.close().await;
+}
+
+#[tokio::test]
+async fn sqlite_readings_persist_scoped_batches_and_compute_time_buckets() {
+    let database = Sqlite::open("sqlite::memory:", FailureReporter::default())
+        .await
+        .unwrap();
+    exercise(Arc::new(database), AggregationDialect::Sqlite).await;
+}
+
+#[tokio::test]
+#[ignore = "requires a disposable PostgreSQL database named rust-* in MOLECULE_TEST_POSTGRESQL_URL"]
+async fn postgres_readings_persist_scoped_batches_and_compute_time_buckets() {
+    let url = std::env::var("MOLECULE_TEST_POSTGRESQL_URL")
+        .expect("set the disposable PostgreSQL database URL");
+    let parsed = url::Url::parse(&url).unwrap_or_else(|_| panic!("Invalid PostgreSQL fixture URL"));
+    assert!(
+        parsed.path().starts_with("/rust-"),
+        "database name must start with rust-"
+    );
+    let database = Postgres::open(&url, FailureReporter::default())
+        .await
+        .unwrap();
+    exercise(Arc::new(database), AggregationDialect::Postgres).await;
+}

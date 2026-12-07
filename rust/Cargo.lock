@@ -3156,6 +3156,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "molecule-api-readings"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "chrono",
+ "molecule-api",
+ "molecule-api-auth",
+ "molecule-api-password-bcrypt",
+ "molecule-api-sqlx",
+ "serde",
+ "serde_json",
+ "serde_urlencoded",
+ "tokio",
+ "tower",
+ "url",
+ "uuid",
+]
+
+[[package]]
 name = "molecule-api-reputation"
 version = "0.1.0"
 dependencies = [
