@@ -42,6 +42,13 @@ env:
   ONNXRUNTIME_NODE_INSTALL: skip
 
 jobs:
+  go-parity:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check Go package inventory and evidence
+        run: python3 go/scripts/parity.py --check
+
   build:
     runs-on: ubuntu-latest
     outputs:

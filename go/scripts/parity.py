@@ -1,0 +1,141 @@
+"""Generate the Go parity inventory from the same API workspaces as npm."""
+
+import argparse
+import json
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+GO = ROOT / "go"
+MODES = {"contract", "local-live", "vendor-live", "stub-server", "client-e2e"}
+
+
+def read_json(path):
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def existing_file(path):
+    if not isinstance(path, str) or not path or Path(path).is_absolute():
+        return False
+    target = (ROOT / path).resolve()
+    return target.is_relative_to(ROOT) and target.is_file()
+
+
+def package_evidence(name, record):
+    if not isinstance(record, dict) or record.get("status") not in ("partial", "verified"):
+        raise ValueError(f"{name}: expected partial or verified status")
+    implementation = record.get("implementation")
+    if not isinstance(implementation, list) or not implementation or not all(
+        existing_file(path) for path in implementation
+    ):
+        raise ValueError(f"{name}: missing implementation files")
+    checks = record.get("checks")
+    if not isinstance(checks, list) or not checks:
+        raise ValueError(f"{name}: missing test cases")
+    for check in checks:
+        if (
+            not isinstance(check, dict)
+            or not existing_file(check.get("path"))
+            or check.get("mode") not in MODES
+            or not isinstance(check.get("case"), str)
+            or not check["case"].strip()
+        ):
+            raise ValueError(f"{name}: invalid test case or verification mode")
+    return record["status"], checks, implementation
+
+
+def inventory():
+    evidence = read_json(GO / "parity-evidence.json")
+    if not isinstance(evidence, dict):
+        raise ValueError("Expected parity evidence keyed by package name")
+    paths = {
+        path
+        for pattern in read_json(ROOT / "package.json")["workspaces"]
+        if pattern.startswith("packages/api/")
+        for path in ROOT.glob(f"{pattern}/package.json")
+    }
+    if not paths:
+        raise ValueError("No API package manifests found")
+
+    packages = {}
+    for path in sorted(paths):
+        source = path.parent.relative_to(ROOT)
+        manifest = read_json(path)
+        name = manifest["name"]
+        if not name.startswith("@molecule/api-") or name in packages:
+            raise ValueError(f"Invalid or duplicate API package {name} in {source}")
+        dependencies = {
+            dependency
+            for field in ("dependencies", "optionalDependencies", "peerDependencies")
+            for dependency in manifest.get(field, {})
+            if dependency.startswith("@molecule/api-")
+        }
+        status, checks, implementation = (
+            package_evidence(name, evidence[name]) if name in evidence else ("unported", [], [])
+        )
+        packages[name] = {
+            "group": source.parts[2],
+            "source": source.as_posix(),
+            "version": manifest["version"],
+            "dependencies": sorted(dependencies),
+            "status": status,
+            "evidence": checks,
+            "implementation": implementation,
+        }
+    unknown = evidence.keys() - packages.keys()
+    if unknown:
+        raise ValueError(f"Evidence for unknown packages: {', '.join(sorted(unknown))}")
+    return {"schemaVersion": 1, "packages": dict(sorted(packages.items()))}
+
+
+def scorecard(packages):
+    groups = {}
+    for entry in packages.values():
+        groups.setdefault(entry["group"], []).append(entry)
+    lines = [
+        "# Go API parity",
+        "",
+        "Run `python3 go/scripts/parity.py` from the repository root to regenerate this scorecard "
+        "and `go/parity.json`. CI runs the same command with `--check`.",
+        "",
+        "<!-- prettier-ignore -->",
+        "| API package group | Total | Verified | Partial | Unported |",
+        "| --- | ---: | ---: | ---: | ---: |",
+    ]
+    for label, entries in [*sorted(groups.items()), ("**All packages**", packages.values())]:
+        counts = [sum(e["status"] == status for e in entries) for status in ("verified", "partial", "unported")]
+        lines.append("| " + " | ".join(map(str, (label, len(entries), *counts))) + " |")
+    lines.extend([
+        "",
+        "Every row in [the inventory](parity.json) comes from an API package in the root npm "
+        "workspaces. Packages start as unported. Add implementation files, named test cases and "
+        "verification modes to [the evidence file](parity-evidence.json) as contracts pass. Use "
+        "partial for a subset of a public contract and verified for its complete contract.",
+        "",
+    ])
+    return "\n".join(lines)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--check", action="store_true", help="fail if generated files have drifted")
+    args = parser.parse_args()
+    data = inventory()
+    files = {
+        "parity.json": json.dumps(data, ensure_ascii=False, indent=2) + "\n",
+        "PARITY.md": scorecard(data["packages"]),
+    }
+    stale = []
+    for name, content in files.items():
+        path = GO / name
+        if args.check:
+            if not path.is_file() or path.read_bytes() != content.encode("utf-8"):
+                stale.append(name)
+        else:
+            path.write_bytes(content.encode("utf-8"))
+    if stale:
+        raise SystemExit(f"Stale {', '.join(stale)}. Run python3 go/scripts/parity.py")
+    print(f"Checked {len(data['packages'])} API packages.")
+
+
+if __name__ == "__main__":
+    main()
