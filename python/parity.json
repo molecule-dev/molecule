@@ -6869,7 +6869,17 @@
       "dependencies": [
         "@molecule/api-realtime"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_yjs_realtime.py",
+          "case": "room lifecycle, transport injection, byte-level interoperability with original Yjs, out-of-order document updates, and peer awareness snapshots and removal",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/yjs_realtime.py"
+      ]
     },
     "@molecule/api-recurring-schedule": {
       "group": "utilities",

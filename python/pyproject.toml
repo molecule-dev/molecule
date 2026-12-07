@@ -43,6 +43,9 @@ realtime-socketio = [
     "python-socketio==5.19.0",
     "websockets==16.0",
 ]
+realtime-yjs = [
+    "pycrdt==0.14.13",
+]
 
 [dependency-groups]
 dev = ["httpx==0.29.0", "pytest==9.2.0", "pytest-asyncio==1.5.0"]

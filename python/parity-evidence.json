@@ -1506,6 +1506,19 @@
       }
     ]
   },
+  "@molecule/api-realtime-yjs": {
+    "status": "verified",
+    "implementation": [
+      "python/src/molecule_api/bonds/yjs_realtime.py"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_yjs_realtime.py",
+        "case": "room lifecycle, transport injection, byte-level interoperability with original Yjs, out-of-order document updates, and peer awareness snapshots and removal",
+        "mode": "contract"
+      }
+    ]
+  },
   "@molecule/api-realtime-ws": {
     "status": "partial",
     "implementation": [
