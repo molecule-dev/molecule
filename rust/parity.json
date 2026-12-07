@@ -7769,7 +7769,29 @@
         "@molecule/api-database",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "sqlite_device_tokens_cover_hash_only_issuance_expiry_usage_and_atomic_rotation",
+          "mode": "contract",
+          "path": "rust/crates/device-auth-token/tests/device_token_contract.rs"
+        },
+        {
+          "case": "sqlite_token_rotation_rolls_back_when_the_new_insert_fails",
+          "mode": "contract",
+          "path": "rust/crates/device-auth-token/tests/device_token_contract.rs"
+        },
+        {
+          "case": "postgres_device_tokens_cover_hash_only_issuance_expiry_usage_and_atomic_rotation",
+          "mode": "local-live",
+          "path": "rust/crates/device-auth-token/tests/device_token_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/device-auth-token/src/lib.rs",
+        "rust/crates/device-auth-token/schema/postgresql.sql",
+        "rust/crates/device-auth-token/schema/sqlite.sql"
+      ]
     },
     "@molecule/api-resource-event-type": {
       "group": "resources",

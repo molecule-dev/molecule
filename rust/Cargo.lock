@@ -3126,6 +3126,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "molecule-api-device-auth-token"
+version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "chrono",
+ "getrandom 0.4.4",
+ "molecule-api",
+ "molecule-api-sqlx",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "subtle",
+ "tokio",
+ "uuid",
+]
+
+[[package]]
 name = "molecule-api-email"
 version = "0.1.0"
 dependencies = [
