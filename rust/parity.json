@@ -7240,6 +7240,18 @@
           "mode": "local-live",
           "path": "rust/crates/search/tests/search_contract.rs",
           "receipt": "rust/evidence/docker-live.json"
+        },
+        {
+          "case": "meilisearch_live_search_contract",
+          "mode": "local-live",
+          "path": "rust/crates/search/tests/search_contract.rs",
+          "receipt": "rust/evidence/search-configured-docker-live.json"
+        },
+        {
+          "case": "typesense_live_search_contract",
+          "mode": "local-live",
+          "path": "rust/crates/search/tests/search_contract.rs",
+          "receipt": "rust/evidence/search-configured-docker-live.json"
         }
       ],
       "implementation": [
@@ -7271,6 +7283,12 @@
           "mode": "local-live",
           "path": "rust/crates/search/tests/search_contract.rs",
           "receipt": "rust/evidence/docker-live.json"
+        },
+        {
+          "case": "meilisearch_live_search_contract",
+          "mode": "local-live",
+          "path": "rust/crates/search/tests/search_contract.rs",
+          "receipt": "rust/evidence/search-configured-docker-live.json"
         }
       ],
       "implementation": [
@@ -7313,6 +7331,12 @@
           "mode": "local-live",
           "path": "rust/crates/search/tests/search_contract.rs",
           "receipt": "rust/evidence/docker-live.json"
+        },
+        {
+          "case": "typesense_live_search_contract",
+          "mode": "local-live",
+          "path": "rust/crates/search/tests/search_contract.rs",
+          "receipt": "rust/evidence/search-configured-docker-live.json"
         }
       ],
       "implementation": [

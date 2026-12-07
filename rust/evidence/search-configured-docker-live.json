@@ -1,0 +1,54 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "runtimeCommit": "8c9304fdbd9f665c8e35d0a8531a561bb1a22adf",
+  "hostedJob": "https://github.com/molecule-dev/molecule/actions/runs/47848779568/job/146731609891",
+  "configuredRun": {
+    "runtimeCommit": "de5855772aee6f151b3ad50bd02880a03de71dfa",
+    "sourceTree": "ccce7fe8b123baa8b4b3e69d601198dfb9399e13",
+    "environment": "Codex Cloud",
+    "verifiedAt": "2026-12-07T15:43:33Z",
+    "command": [
+      "cargo",
+      "test",
+      "--locked",
+      "-p",
+      "molecule-api-search",
+      "--test",
+      "search_contract",
+      "--",
+      "--ignored",
+      "--test-threads=1"
+    ],
+    "scope": "Loopback Docker containers using configured application keys and disposable rust- indexes",
+    "tests": {
+      "passed": 2,
+      "failed": 0,
+      "ignored": 0
+    }
+  },
+  "services": {
+    "Meilisearch": {
+      "hostedDockerImage": "getmeili/meilisearch:v1.13",
+      "localDockerImage": "getmeili/meilisearch:v1.13",
+      "cases": [
+        {
+          "case": "meilisearch_live_search_contract",
+          "path": "rust/crates/search/tests/search_contract.rs",
+          "result": "passed"
+        }
+      ]
+    },
+    "Typesense": {
+      "hostedDockerImage": "typesense/typesense:28.0",
+      "localDockerImage": "typesense/typesense:28.0",
+      "cases": [
+        {
+          "case": "typesense_live_search_contract",
+          "path": "rust/crates/search/tests/search_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  }
+}
