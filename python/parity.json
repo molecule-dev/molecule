@@ -2621,7 +2621,17 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_docker_sandbox.py",
+          "case": "isolated named and default provider selection and feature detection for optional capabilities",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/code_sandbox.py"
+      ]
     },
     "@molecule/api-code-sandbox-docker": {
       "group": "bonds",
@@ -2632,7 +2642,18 @@
         "@molecule/api-code-sandbox",
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_docker_sandbox.py",
+          "case": "live Docker socket, scoped container and volume lifecycle, real loopback preview, command exit status and separate streams, binary files, tar transfer, passive reads, and explicit failure or cold restart when cgroups cannot enforce a requested feature",
+          "mode": "local-live"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/docker_sandbox.py",
+        "python/src/molecule_api/bonds/docker_sandbox_engine.py"
+      ]
     },
     "@molecule/api-code-sandbox-e2b": {
       "group": "bonds",

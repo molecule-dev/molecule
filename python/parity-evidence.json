@@ -119,6 +119,16 @@
     "implementation": ["python/src/molecule_api/bonds/minimax_video.py", "python/src/molecule_api/bonds/video_http.py"],
     "checks": [{"path": "python/tests/test_hosted_video.py", "case": "local MiniMax H3 V2 submission, first-frame data URL, resolution and ratio selection, prompt expansion, validated tier limits, timestamp normalization, completion and cancellation", "mode": "stub-server"}]
   },
+  "@molecule/api-code-sandbox": {
+    "status": "verified",
+    "implementation": ["python/src/molecule_api/code_sandbox.py"],
+    "checks": [{"path": "python/tests/test_docker_sandbox.py", "case": "isolated named and default provider selection and feature detection for optional capabilities", "mode": "contract"}]
+  },
+  "@molecule/api-code-sandbox-docker": {
+    "status": "partial",
+    "implementation": ["python/src/molecule_api/bonds/docker_sandbox.py", "python/src/molecule_api/bonds/docker_sandbox_engine.py"],
+    "checks": [{"path": "python/tests/test_docker_sandbox.py", "case": "live Docker socket, scoped container and volume lifecycle, real loopback preview, command exit status and separate streams, binary files, tar transfer, passive reads, and explicit failure or cold restart when cgroups cannot enforce a requested feature", "mode": "local-live"}]
+  },
   "@molecule/api-deploy-rollout": {
     "status": "verified",
     "implementation": ["python/src/molecule_api/deploy_rollout.py"],
