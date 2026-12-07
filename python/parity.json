@@ -445,7 +445,18 @@
         "@molecule/api-i18n",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_vendor_ai.py",
+          "case": "DashScope routing, system prompt cache hint, thinking budget and forced-tool compatibility, mapped model identifiers and streamed usage",
+          "mode": "stub-server"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/vendor_ai.py",
+        "python/src/molecule_api/bonds/openai_compatible.py"
+      ]
     },
     "@molecule/api-ai-anthropic": {
       "group": "bonds",
@@ -581,7 +592,18 @@
         "@molecule/api-i18n",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_vendor_ai.py",
+          "case": "DeepSeek max_tokens and stop fields, native enabled and disabled thinking, compatible tool-choice fallback, assistant reasoning replay, and stream usage",
+          "mode": "stub-server"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/vendor_ai.py",
+        "python/src/molecule_api/bonds/openai_compatible.py"
+      ]
     },
     "@molecule/api-ai-document-extraction": {
       "group": "ai",
@@ -780,7 +802,18 @@
         "@molecule/api-i18n",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_vendor_ai.py",
+          "case": "MiniMax canonical model mapping, M3 adaptive and disabled modes, routing hint for compatible rehosts, cache control and separated thinking stream",
+          "mode": "stub-server"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/vendor_ai.py",
+        "python/src/molecule_api/bonds/openai_compatible.py"
+      ]
     },
     "@molecule/api-ai-moderation-pipeline": {
       "group": "ai",
@@ -805,7 +838,18 @@
         "@molecule/api-i18n",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_vendor_ai.py",
+          "case": "Kimi model mapping, K3 default and K2.6 optional thinking, preservation of assistant reasoning, and chat streaming metering",
+          "mode": "stub-server"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/vendor_ai.py",
+        "python/src/molecule_api/bonds/openai_compatible.py"
+      ]
     },
     "@molecule/api-ai-openai": {
       "group": "bonds",
@@ -1295,7 +1339,18 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_vendor_ai.py",
+          "case": "xAI endpoint and Bearer auth, merged tool definitions, model alias, native reasoning fallback, streamed metering, and missing-credential handling",
+          "mode": "stub-server"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/vendor_ai.py",
+        "python/src/molecule_api/bonds/openai_compatible.py"
+      ]
     },
     "@molecule/api-ai-zhipu": {
       "group": "bonds",
@@ -1307,7 +1362,18 @@
         "@molecule/api-i18n",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_vendor_ai.py",
+          "case": "Zhipu v4 endpoint, native nested search configuration, model mapping, reasoning depth and streamed usage",
+          "mode": "stub-server"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/vendor_ai.py",
+        "python/src/molecule_api/bonds/openai_compatible.py"
+      ]
     },
     "@molecule/api-analytics": {
       "group": "core",

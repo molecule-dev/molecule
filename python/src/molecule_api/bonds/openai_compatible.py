@@ -63,7 +63,7 @@ class OpenAICompatible:
         timeout_ms: float = 300_000,
         on_rate_limit: AiRateLimitCallback | None = None,
         official: bool = False,
-        require_key: bool = False,
+        required_key: str | None = None,
         use_responses: bool = False,
         check_openai_quota: bool = False,
     ) -> None:
@@ -86,7 +86,7 @@ class OpenAICompatible:
         self._max_tokens = max_tokens
         self._on_limit = on_rate_limit
         self._official = official
-        self._require_key = require_key
+        self._required_key = required_key
         self._use_responses = use_responses
         self._check_openai_quota = check_openai_quota
         self._http = PrivateEndpoint(timeout_ms / 1000)
@@ -179,10 +179,10 @@ class OpenAICompatible:
         if signal is not None and signal.is_set():
             yield {"type": "error", "message": "The model request was cancelled."}
             return
-        if self._require_key and not self._key:
+        if self._required_key and not self._key:
             yield {
                 "type": "error",
-                "message": "Set OPENAI_API_KEY to use the OpenAI endpoint.",
+                "message": f"Set {self._required_key} to use the {self.name} endpoint.",
             }
             return
         model, stream = params.get("model", self._model), params.get("stream", True)

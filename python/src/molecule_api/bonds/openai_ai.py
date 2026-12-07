@@ -66,7 +66,7 @@ class OpenAIChat(OpenAICompatible):
             timeout_ms=timeout_ms,
             on_rate_limit=on_rate_limit,
             official=True,
-            require_key=official_host,
+            required_key="OPENAI_API_KEY" if official_host else None,
             use_responses=mode == "responses",
             check_openai_quota=official_host or mode == "responses",
         )

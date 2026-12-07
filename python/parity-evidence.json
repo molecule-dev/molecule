@@ -3247,6 +3247,36 @@
     "implementation": ["python/src/molecule_api/bonds/openai_ai.py", "python/src/molecule_api/bonds/openai_responses.py", "python/src/molecule_api/bonds/openai_compatible.py"],
     "checks": [{"path": "python/tests/test_openai_ai.py", "case": "Responses and Chat Completions mode selection, scoped tool and server search requests, encrypted reasoning replay bound to the producing model, streamed usage and function calls, private quota errors, and truncated stream detection", "mode": "stub-server"}]
   },
+  "@molecule/api-ai-xai": {
+    "status": "partial",
+    "implementation": ["python/src/molecule_api/bonds/vendor_ai.py", "python/src/molecule_api/bonds/openai_compatible.py"],
+    "checks": [{"path": "python/tests/test_vendor_ai.py", "case": "xAI endpoint and Bearer auth, merged tool definitions, model alias, native reasoning fallback, streamed metering, and missing-credential handling", "mode": "stub-server"}]
+  },
+  "@molecule/api-ai-alibaba": {
+    "status": "partial",
+    "implementation": ["python/src/molecule_api/bonds/vendor_ai.py", "python/src/molecule_api/bonds/openai_compatible.py"],
+    "checks": [{"path": "python/tests/test_vendor_ai.py", "case": "DashScope routing, system prompt cache hint, thinking budget and forced-tool compatibility, mapped model identifiers and streamed usage", "mode": "stub-server"}]
+  },
+  "@molecule/api-ai-minimax": {
+    "status": "partial",
+    "implementation": ["python/src/molecule_api/bonds/vendor_ai.py", "python/src/molecule_api/bonds/openai_compatible.py"],
+    "checks": [{"path": "python/tests/test_vendor_ai.py", "case": "MiniMax canonical model mapping, M3 adaptive and disabled modes, routing hint for compatible rehosts, cache control and separated thinking stream", "mode": "stub-server"}]
+  },
+  "@molecule/api-ai-zhipu": {
+    "status": "partial",
+    "implementation": ["python/src/molecule_api/bonds/vendor_ai.py", "python/src/molecule_api/bonds/openai_compatible.py"],
+    "checks": [{"path": "python/tests/test_vendor_ai.py", "case": "Zhipu v4 endpoint, native nested search configuration, model mapping, reasoning depth and streamed usage", "mode": "stub-server"}]
+  },
+  "@molecule/api-ai-moonshot": {
+    "status": "partial",
+    "implementation": ["python/src/molecule_api/bonds/vendor_ai.py", "python/src/molecule_api/bonds/openai_compatible.py"],
+    "checks": [{"path": "python/tests/test_vendor_ai.py", "case": "Kimi model mapping, K3 default and K2.6 optional thinking, preservation of assistant reasoning, and chat streaming metering", "mode": "stub-server"}]
+  },
+  "@molecule/api-ai-deepseek": {
+    "status": "partial",
+    "implementation": ["python/src/molecule_api/bonds/vendor_ai.py", "python/src/molecule_api/bonds/openai_compatible.py"],
+    "checks": [{"path": "python/tests/test_vendor_ai.py", "case": "DeepSeek max_tokens and stop fields, native enabled and disabled thinking, compatible tool-choice fallback, assistant reasoning replay, and stream usage", "mode": "stub-server"}]
+  },
   "@molecule/api-uploads-filesystem": {
     "status": "partial",
     "implementation": ["python/src/molecule_api/bonds/filesystem_uploads.py"],

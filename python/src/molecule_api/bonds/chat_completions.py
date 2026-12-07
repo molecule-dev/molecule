@@ -28,8 +28,8 @@ def objects(value: object) -> list[Mapping[str, object]]:
     )
 
 
-def _media(block: MediaBlock) -> dict[str, object]:
-    if block["type"] == "image":
+def _media(block: MediaBlock, supports_images: bool = True) -> dict[str, object]:
+    if block["type"] == "image" and supports_images:
         return {
             "type": "image_url",
             "image_url": {"url": f"data:{block['mediaType']};base64,{block['data']}"},
@@ -46,15 +46,30 @@ def _json(value: object) -> str:
 
 
 def chat_messages(
-    messages: Sequence[ChatMessage], system: str | None
+    messages: Sequence[ChatMessage],
+    system: str | None,
+    *,
+    preserve_reasoning: bool = False,
+    cache_system: bool = False,
+    supports_images: bool = True,
 ) -> list[dict[str, object]]:
-    output: list[dict[str, object]] = (
-        [{"role": "system", "content": system}] if system else []
-    )
+    output: list[dict[str, object]] = []
+    if system:
+        contents = (
+            [{"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}]
+            if cache_system
+            else system
+        )
+        output.append({"role": "system", "content": contents})
     for message in messages:
         role, content = message["role"], message["content"]
+        reasoning = (
+            {"reasoning_content": message["reasoning"]}
+            if preserve_reasoning and role == "assistant" and "reasoning" in message
+            else {}
+        )
         if isinstance(content, str):
-            output.append({"role": role, "content": content})
+            output.append({"role": role, "content": content, **reasoning})
             continue
         tool_calls: list[dict[str, object]] = []
         tool_results: list[dict[str, object]] = []
@@ -88,7 +103,7 @@ def chat_messages(
                 case "text":
                     parts.append({"type": "text", "text": block["text"]})
                 case _:
-                    parts.append(_media(block))
+                    parts.append(_media(block, supports_images))
         if tool_results:
             output.extend(tool_results)
             if parts:
@@ -99,6 +114,7 @@ def chat_messages(
                     "role": "assistant",
                     "content": parts or None,
                     "tool_calls": tool_calls,
+                    **reasoning,
                 }
             )
         else:
@@ -108,6 +124,7 @@ def chat_messages(
                     "content": parts[0]["text"]
                     if len(parts) == 1 and parts[0]["type"] == "text"
                     else parts,
+                    **reasoning,
                 }
             )
     return output
@@ -120,6 +137,9 @@ def chat_body(
     *,
     stream: bool,
     official: bool,
+    preserve_reasoning: bool = False,
+    cache_system: bool = False,
+    supports_images: bool = True,
 ) -> dict[str, object]:
     body = dict(params.get("extraBody", {}))
     for key in (
@@ -132,7 +152,13 @@ def chat_body(
         body.pop(key, None)
     body.update(
         model=model,
-        messages=chat_messages(params["messages"], params.get("system")),
+        messages=chat_messages(
+            params["messages"],
+            params.get("system"),
+            preserve_reasoning=preserve_reasoning,
+            cache_system=cache_system,
+            supports_images=supports_images,
+        ),
         stream=stream,
     )
     body["max_completion_tokens" if official else "max_tokens"] = max_tokens
