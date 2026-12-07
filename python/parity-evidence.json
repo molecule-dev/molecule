@@ -1,8 +1,13 @@
 {
-  "@molecule/api-project-archive": {
+  "@molecule/api-project-archive-object-storage": {
     "status": "partial",
+    "implementation": ["python/src/molecule_api/bonds/object_storage_archive.py", "python/src/molecule_api/bonds/archive_artifact.py"],
+    "checks": [{"path": "python/tests/test_object_storage_archive.py", "case": "two-way interop with published TypeScript format-3 archives, manifest and part digest validation, read-back failure and cleanup, storage limits, and app registry wiring", "mode": "contract"}, {"path": "python/tests/test_object_storage_archive.py", "case": "live verified archive publication, status, restore, and removal on Garage", "mode": "local-live"}]
+  },
+  "@molecule/api-project-archive": {
+    "status": "verified",
     "implementation": ["python/src/molecule_api/project_archive.py"],
-    "checks": [{"path": "python/tests/test_archive_local_databases.py", "case": "external-state named registration and app-local archive provider configuration, versioned archive and database record types", "mode": "contract"}]
+    "checks": [{"path": "python/tests/test_archive_local_databases.py", "case": "external-state named registration and app-local archive provider configuration, versioned archive and database record types", "mode": "contract"}, {"path": "python/tests/test_object_storage_archive.py", "case": "application-scoped archive, restore, validated status and removal, storage and external-state provider registration", "mode": "contract"}]
   },
   "@molecule/api-project-archive-external-state-sqlite": {
     "status": "verified",

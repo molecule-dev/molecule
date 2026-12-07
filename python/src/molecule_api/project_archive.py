@@ -94,6 +94,11 @@ class ProjectArchiveProvider(Protocol):
     async def remove(self, storage_id: str) -> None: ...
 
 
+@runtime_checkable
+class ArchiveBondsAware(Protocol):
+    def set_default_archive_bonds(self, bonds: BondRegistry) -> None: ...
+
+
 class ProjectExternalStateRecord(TypedDict):
     kind: str
     id: str

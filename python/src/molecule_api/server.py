@@ -46,6 +46,7 @@ from molecule_api.oauth import OAuth
 from molecule_api.payments import PaymentBondsAware, Payments
 from molecule_api.permissions import Permissions
 from molecule_api.process_lifecycle import LifecycleCheck, ProcessLifecycle
+from molecule_api.project_archive import ArchiveBondsAware
 from molecule_api.rate_limit import RateLimitProvider
 from molecule_api.realtime import ASGIRealtimeProvider, Realtime
 from molecule_api.realtime_rooms import RealtimeRooms
@@ -248,6 +249,9 @@ def create_app(
     inbound_email = bonds.get("emails-inbound")
     if isinstance(inbound_email, InboundEmailBondsAware):
         inbound_email.set_default_inbound_email_bonds(bonds)
+    archive = bonds.get("project-archive")
+    if isinstance(archive, ArchiveBondsAware):
+        archive.set_default_archive_bonds(bonds)
     translation = bonds.get("ai-translation")
     if isinstance(translation, TranslationBondsAware):
         translation.set_default_translation_bonds(bonds)

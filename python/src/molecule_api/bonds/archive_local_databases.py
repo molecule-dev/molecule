@@ -8,9 +8,10 @@ from contextlib import closing, contextmanager
 from pathlib import Path
 from stat import S_ISREG
 from tempfile import NamedTemporaryFile
-from typing import BinaryIO
+from typing import BinaryIO, Self
 from urllib.parse import quote
 
+from molecule_api.bonds.archive_database_config import database_entries_from_environment
 from molecule_api.project_archive import (
     ArchivePart,
     ProjectExternalStateCapture,
@@ -61,6 +62,10 @@ class _LocalDatabaseArchive:
 
     def __init__(self, database_paths: DatabasePaths) -> None:
         self._database_paths = database_paths
+
+    @classmethod
+    def from_environment(cls) -> Self:
+        return cls(database_entries_from_environment(cls.kind))
 
     async def _paths(self, project_id: str) -> list[str]:
         paths = self._database_paths(project_id)

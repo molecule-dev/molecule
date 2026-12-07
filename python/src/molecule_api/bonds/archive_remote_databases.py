@@ -8,9 +8,10 @@ from contextlib import suppress
 from dataclasses import dataclass, field
 from pathlib import Path
 from tempfile import TemporaryFile
-from typing import BinaryIO
+from typing import BinaryIO, Self
 from urllib.parse import parse_qsl, quote, unquote, urlsplit
 
+from molecule_api.bonds.archive_database_config import database_entries_from_environment
 from molecule_api.project_archive import (
     ArchivePart,
     ProjectExternalStateCapture,
@@ -255,6 +256,10 @@ class PostgreSQLExternalState(_RemoteDatabaseArchive):
     kind = "postgresql"
     _suffix = ".dump"
 
+    @classmethod
+    def from_environment(cls) -> Self:
+        return cls(database_entries_from_environment(cls.kind))
+
     def __init__(
         self,
         database_urls: DatabaseURLs,
@@ -292,6 +297,10 @@ class PostgreSQLExternalState(_RemoteDatabaseArchive):
 class MySQLExternalState(_RemoteDatabaseArchive):
     kind = "mysql"
     _suffix = ".sql"
+
+    @classmethod
+    def from_environment(cls) -> Self:
+        return cls(database_entries_from_environment(cls.kind))
 
     def __init__(
         self,
