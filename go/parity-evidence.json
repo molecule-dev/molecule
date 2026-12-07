@@ -5346,9 +5346,16 @@
     ],
     "checks": [
       {
-        "mode": "contract",
+        "mode": "local-live",
         "path": "go/app/firmware_test.go",
-        "case": "TestSQLiteFirmwareHTTP"
+        "case": "TestSQLiteFirmwareHTTP",
+        "receipt": "go/evidence/local-live-firmware-2f50aeb937.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/firmware_test.go",
+        "case": "TestPostgreSQLFirmwareHTTP",
+        "receipt": "go/evidence/local-live-firmware-2f50aeb937.json"
       }
     ]
   },
