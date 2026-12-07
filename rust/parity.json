@@ -1182,7 +1182,12 @@
       "status": "partial",
       "evidence": [
         {
-          "case": "typed singleton and named registry, application scope and concurrent replacement",
+          "case": "resolves_singletons_and_named_bonds_with_independent_category_and_app_scope",
+          "mode": "contract",
+          "path": "rust/crates/molecule-api/tests/bond_contract.rs"
+        },
+        {
+          "case": "readers_keep_their_provider_when_other_threads_replace_it",
           "mode": "contract",
           "path": "rust/crates/molecule-api/tests/bond_contract.rs"
         }
@@ -1302,7 +1307,22 @@
       "source": "packages/api/utilities/breach-check",
       "version": "1.0.3",
       "dependencies": [],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "range_hash_and_count_match_typescript",
+          "mode": "contract",
+          "path": "rust/crates/utilities/tests/utilities_contract.rs"
+        },
+        {
+          "case": "range_protocol_uses_only_prefix_and_separates_padded_cache_entries",
+          "mode": "stub-server",
+          "path": "rust/crates/utilities/tests/breach_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/utilities/src/breach_check.rs"
+      ]
     },
     "@molecule/api-cache": {
       "group": "core",
@@ -6610,7 +6630,17 @@
       "source": "packages/api/utilities/validation",
       "version": "1.0.4",
       "dependencies": [],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "validation_predicates_match_typescript",
+          "mode": "contract",
+          "path": "rust/crates/utilities/tests/utilities_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/utilities/src/validation.rs"
+      ]
     },
     "@molecule/api-video-meetings": {
       "group": "core",

@@ -2740,12 +2740,17 @@ dependencies = [
 name = "molecule-api-utilities"
 version = "0.1.0"
 dependencies = [
+ "axum",
  "chrono",
+ "http",
  "molecule-api",
+ "molecule-api-cache",
+ "molecule-api-http",
  "molecule-api-sqlx",
  "regex-lite",
  "serde",
  "serde_json",
+ "serde_path_to_error",
  "sha1 0.10.7",
  "tokio",
  "unicode-normalization",

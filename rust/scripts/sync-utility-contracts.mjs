@@ -29,6 +29,10 @@ const [
   { fingerprintError },
   { groupErrors },
   { parseStackFrames },
+  { isUuid },
+  { isEmail },
+  { sha1Split },
+  { findCountForSuffix },
 ] = await Promise.all(
   [
     'slug/src/slugify.ts',
@@ -39,6 +43,10 @@ const [
     'stack-fingerprint/src/fingerprintError.ts',
     'stack-fingerprint/src/groupErrors.ts',
     'stack-fingerprint/src/parseStackFrames.ts',
+    'validation/src/isUuid.ts',
+    'validation/src/isEmail.ts',
+    'breach-check/src/sha1Prefix.ts',
+    'breach-check/src/checkPassword.ts',
   ].map((path) => import(new URL(path, upstream))),
 )
 hooks.deregister()
@@ -311,9 +319,51 @@ const stack = errors.flatMap((input) =>
 )
 const groups = groupErrors(errors)
 
+const validation = {
+  uuid: [
+    '00000000-0000-0000-0000-000000000000',
+    'a1234567-B123-4ABC-A456-a123456789ab',
+    '01234567-0123-7000-8000-0123456789ab',
+    '01234567-0123-5000-7000-0123456789ab',
+    '01234567-0123-5000-8000-0123456789ab\n',
+    '012345670123500080000123456789ab',
+    '',
+  ].map((input) => ({ input, expected: isUuid(input) })),
+  email: [
+    'a@b.c',
+    'Alice.Bob+test@sub.example.test',
+    '"quoted@local"@example.test',
+    '""@example.test',
+    '"x\ny"@example.test',
+    'alice..bob@example.test',
+    'alice@[192.0.2.1]',
+    'alice@[999.1.1.1',
+    'alice@192.0.2.1]',
+    'zoë@exämple.test',
+    'alice\ufeff@example.test',
+    'alice\u0085@example.test',
+    'alice@example.test\n',
+    'alice@.example',
+    'alice@example.',
+    'alice@example.test@other.test',
+  ].flatMap((input) => [false, true].map((strict) => ({ input, strict, expected: isEmail(input, strict) }))),
+}
+const breach = ['rust-contract', 'rust-café🔐', 'rust-\u0000fixture'].map((input) => {
+  const { prefix, suffix } = sha1Split(input)
+  return {
+    input,
+    prefix,
+    suffix,
+    cases: [`other:3\r\n${suffix.toLowerCase()}: 108junk\r\n`, `${suffix}:0`, `${suffix}:-1`, 'bad line'].map((body) => ({
+      body,
+      expected: findCountForSuffix(body, suffix),
+    })),
+  }
+})
+
 const generated =
   JSON.stringify(
-    { slug, rank, review, quiz, recurrence, stack, groups },
+    { slug, rank, review, quiz, recurrence, stack, groups, validation, breach },
     null,
     2,
   ) + '\n'

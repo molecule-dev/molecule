@@ -5,7 +5,9 @@ use chrono::{DateTime, Utc};
 use molecule_api::data_store::{DataStore, Identifier};
 use molecule_api::database::Parameter;
 use molecule_api_sqlx::{FailureReporter, Postgres, Sqlite};
-use molecule_api_utilities::{quiz, rank, recurrence, slug, spaced_repetition, stack};
+use molecule_api_utilities::{
+    breach_check, quiz, rank, recurrence, slug, spaced_repetition, stack, validation,
+};
 use serde::Deserialize;
 use serde_json::Value;
 use url::Url;
@@ -20,6 +22,36 @@ struct Fixtures {
     recurrence: Vec<Recurrence>,
     stack: Vec<Stack>,
     groups: Value,
+    validation: Validation,
+    breach: Vec<Breach>,
+}
+
+#[derive(Deserialize)]
+struct Validation {
+    uuid: Vec<ValidationCase>,
+    email: Vec<ValidationCase>,
+}
+
+#[derive(Deserialize)]
+struct ValidationCase {
+    input: String,
+    #[serde(default)]
+    strict: bool,
+    expected: bool,
+}
+
+#[derive(Deserialize)]
+struct Breach {
+    input: String,
+    prefix: String,
+    suffix: String,
+    cases: Vec<RangeResponse>,
+}
+
+#[derive(Deserialize)]
+struct RangeResponse {
+    body: String,
+    expected: u64,
 }
 
 #[derive(Deserialize)]
@@ -88,6 +120,62 @@ struct StackOptions {
 fn fixtures() -> Fixtures {
     serde_json::from_str(include_str!("../data/contract.json"))
         .expect("valid synced TypeScript cases")
+}
+
+#[test]
+fn validation_predicates_match_typescript() {
+    let validation = fixtures().validation;
+    for case in validation.uuid {
+        assert_eq!(
+            validation::is_uuid(&case.input),
+            case.expected,
+            "{:?}",
+            case.input
+        );
+    }
+    for case in validation.email {
+        assert_eq!(
+            validation::is_email(&case.input, case.strict),
+            case.expected,
+            "{:?} strict={}",
+            case.input,
+            case.strict
+        );
+    }
+    #[derive(Debug, Deserialize)]
+    struct Props {
+        name: String,
+        tags: Vec<String>,
+    }
+    let props: Props = validation::get_valid_props(
+        "Article",
+        serde_json::json!({"name":"rust-example","tags":["rust-new"]}),
+    )
+    .unwrap();
+    assert_eq!(props.name, "rust-example");
+    assert_eq!(props.tags, ["rust-new"]);
+    let rejected = validation::get_valid_props::<Props>(
+        "Article",
+        serde_json::json!({"name":"rust-example","tags":[false]}),
+    )
+    .unwrap_err();
+    assert_eq!(rejected.resource, "Article");
+    assert_eq!(rejected.field, "tags.[0]");
+}
+
+#[test]
+fn range_hash_and_count_match_typescript() {
+    for case in fixtures().breach {
+        let hash = breach_check::sha1_split(&case.input);
+        assert_eq!(hash.prefix, case.prefix);
+        assert_eq!(hash.suffix, case.suffix);
+        for reply in case.cases {
+            assert_eq!(
+                breach_check::find_count(&reply.body, &hash.suffix),
+                reply.expected
+            );
+        }
+    }
 }
 
 #[test]

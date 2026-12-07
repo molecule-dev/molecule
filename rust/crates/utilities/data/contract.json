@@ -2198,5 +2198,270 @@
         "stack": "Error\n    at fn (/app/node_modules/@scope/package@3.2.1/lib/x.js:1:2)"
       }
     }
+  ],
+  "validation": {
+    "uuid": [
+      {
+        "input": "00000000-0000-0000-0000-000000000000",
+        "expected": true
+      },
+      {
+        "input": "a1234567-B123-4ABC-A456-a123456789ab",
+        "expected": true
+      },
+      {
+        "input": "01234567-0123-7000-8000-0123456789ab",
+        "expected": false
+      },
+      {
+        "input": "01234567-0123-5000-7000-0123456789ab",
+        "expected": false
+      },
+      {
+        "input": "01234567-0123-5000-8000-0123456789ab\n",
+        "expected": false
+      },
+      {
+        "input": "012345670123500080000123456789ab",
+        "expected": false
+      },
+      {
+        "input": "",
+        "expected": false
+      }
+    ],
+    "email": [
+      {
+        "input": "a@b.c",
+        "strict": false,
+        "expected": true
+      },
+      {
+        "input": "a@b.c",
+        "strict": true,
+        "expected": false
+      },
+      {
+        "input": "Alice.Bob+test@sub.example.test",
+        "strict": false,
+        "expected": true
+      },
+      {
+        "input": "Alice.Bob+test@sub.example.test",
+        "strict": true,
+        "expected": true
+      },
+      {
+        "input": "\"quoted@local\"@example.test",
+        "strict": false,
+        "expected": false
+      },
+      {
+        "input": "\"quoted@local\"@example.test",
+        "strict": true,
+        "expected": true
+      },
+      {
+        "input": "\"\"@example.test",
+        "strict": false,
+        "expected": true
+      },
+      {
+        "input": "\"\"@example.test",
+        "strict": true,
+        "expected": false
+      },
+      {
+        "input": "\"x\ny\"@example.test",
+        "strict": false,
+        "expected": false
+      },
+      {
+        "input": "\"x\ny\"@example.test",
+        "strict": true,
+        "expected": false
+      },
+      {
+        "input": "alice..bob@example.test",
+        "strict": false,
+        "expected": true
+      },
+      {
+        "input": "alice..bob@example.test",
+        "strict": true,
+        "expected": false
+      },
+      {
+        "input": "alice@[192.0.2.1]",
+        "strict": false,
+        "expected": true
+      },
+      {
+        "input": "alice@[192.0.2.1]",
+        "strict": true,
+        "expected": true
+      },
+      {
+        "input": "alice@[999.1.1.1",
+        "strict": false,
+        "expected": true
+      },
+      {
+        "input": "alice@[999.1.1.1",
+        "strict": true,
+        "expected": true
+      },
+      {
+        "input": "alice@192.0.2.1]",
+        "strict": false,
+        "expected": true
+      },
+      {
+        "input": "alice@192.0.2.1]",
+        "strict": true,
+        "expected": true
+      },
+      {
+        "input": "zoë@exämple.test",
+        "strict": false,
+        "expected": true
+      },
+      {
+        "input": "zoë@exämple.test",
+        "strict": true,
+        "expected": false
+      },
+      {
+        "input": "alice﻿@example.test",
+        "strict": false,
+        "expected": false
+      },
+      {
+        "input": "alice﻿@example.test",
+        "strict": true,
+        "expected": false
+      },
+      {
+        "input": "alice@example.test",
+        "strict": false,
+        "expected": true
+      },
+      {
+        "input": "alice@example.test",
+        "strict": true,
+        "expected": true
+      },
+      {
+        "input": "alice@example.test\n",
+        "strict": false,
+        "expected": false
+      },
+      {
+        "input": "alice@example.test\n",
+        "strict": true,
+        "expected": false
+      },
+      {
+        "input": "alice@.example",
+        "strict": false,
+        "expected": false
+      },
+      {
+        "input": "alice@.example",
+        "strict": true,
+        "expected": false
+      },
+      {
+        "input": "alice@example.",
+        "strict": false,
+        "expected": false
+      },
+      {
+        "input": "alice@example.",
+        "strict": true,
+        "expected": false
+      },
+      {
+        "input": "alice@example.test@other.test",
+        "strict": false,
+        "expected": false
+      },
+      {
+        "input": "alice@example.test@other.test",
+        "strict": true,
+        "expected": false
+      }
+    ]
+  },
+  "breach": [
+    {
+      "input": "rust-contract",
+      "prefix": "800BD",
+      "suffix": "D687EE7B2303FA1AB89688D496346218BB0",
+      "cases": [
+        {
+          "body": "other:3\r\nd687ee7b2303fa1ab89688d496346218bb0: 108junk\r\n",
+          "expected": 108
+        },
+        {
+          "body": "D687EE7B2303FA1AB89688D496346218BB0:0",
+          "expected": 0
+        },
+        {
+          "body": "D687EE7B2303FA1AB89688D496346218BB0:-1",
+          "expected": 0
+        },
+        {
+          "body": "bad line",
+          "expected": 0
+        }
+      ]
+    },
+    {
+      "input": "rust-café🔐",
+      "prefix": "2DAE8",
+      "suffix": "0D7C1DC643E40AAAB21EEFAC82D6471EDC0",
+      "cases": [
+        {
+          "body": "other:3\r\n0d7c1dc643e40aaab21eefac82d6471edc0: 108junk\r\n",
+          "expected": 108
+        },
+        {
+          "body": "0D7C1DC643E40AAAB21EEFAC82D6471EDC0:0",
+          "expected": 0
+        },
+        {
+          "body": "0D7C1DC643E40AAAB21EEFAC82D6471EDC0:-1",
+          "expected": 0
+        },
+        {
+          "body": "bad line",
+          "expected": 0
+        }
+      ]
+    },
+    {
+      "input": "rust-\u0000fixture",
+      "prefix": "ECD95",
+      "suffix": "120F21EA636C5C06D192EFE0E6FAEDE1D90",
+      "cases": [
+        {
+          "body": "other:3\r\n120f21ea636c5c06d192efe0e6faede1d90: 108junk\r\n",
+          "expected": 108
+        },
+        {
+          "body": "120F21EA636C5C06D192EFE0E6FAEDE1D90:0",
+          "expected": 0
+        },
+        {
+          "body": "120F21EA636C5C06D192EFE0E6FAEDE1D90:-1",
+          "expected": 0
+        },
+        {
+          "body": "bad line",
+          "expected": 0
+        }
+      ]
+    }
   ]
 }

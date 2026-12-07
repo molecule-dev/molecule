@@ -73,28 +73,52 @@ def validate_evidence(name: str, port: dict) -> None:
         or not port["implementation"]
     ):
         raise ValueError(f"Incomplete evidence for {name}")
-    paths = list(port["implementation"])
+    for relative in port["implementation"]:
+        evidence_path(name, relative)
     for check in port["checks"]:
         if check["mode"] not in MODES or not check["case"].strip():
             raise ValueError(f"Invalid verification evidence for {name}")
         if "path" in check:
-            paths.append(check["path"])
+            path = evidence_path(name, check["path"])
+            if path.suffix == ".rs":
+                validate_rust_test(name, path, check["case"])
         elif check["mode"] == "client-e2e" and "url" in check:
             source = urlsplit(check["url"])
+            run = urlsplit(check.get("run", ""))
             if (
                 source.scheme != "https"
                 or source.netloc != "github.com"
                 or not source.path.startswith("/molecule-dev/mlcl/")
+                or run.scheme != "https"
+                or run.netloc != "github.com"
+                or not re.fullmatch(r"/molecule-dev/mlcl/actions/runs/\d+(?:/job/\d+)?", run.path)
+                or not re.fullmatch(r"[a-f0-9]{40}", str(check.get("runtimeCommit", "")))
             ):
                 raise ValueError(f"Invalid external client verification URL for {name}")
         else:
             raise ValueError(f"A verification case needs a source for {name}")
-        if check["mode"] == "vendor-live" and "receipt" in check:
+        if check["mode"] == "vendor-live":
+            if "receipt" not in check:
+                raise ValueError(f"A live vendor check needs a run receipt for {name}")
             validate_vendor_receipt(name, check)
-    for relative in paths:
-        path = (ROOT / relative).resolve()
-        if not path.is_relative_to(ROOT) or not path.is_file():
-            raise ValueError(f"Missing evidence file for {name}: {relative}")
+
+
+def evidence_path(name: str, relative: str) -> Path:
+    path = (ROOT / relative).resolve()
+    if not path.is_relative_to(ROOT) or not path.is_file():
+        raise ValueError(f"Missing evidence file for {name}: {relative}")
+    return path
+
+
+def validate_rust_test(name: str, path: Path, case: str) -> None:
+    """Require Rust evidence to name a real test rather than a helper or description."""
+    annotated_test = (
+        r"^[ \t]*#\[(?:[\w]+::)*test(?:\([^\n]*\))?\][ \t]*\n"
+        r"(?:[ \t]*#\[[^\n]*\][ \t]*\n)*"
+        rf"[ \t]*(?:async[ \t]+)?fn[ \t]+{re.escape(case)}[ \t]*\("
+    )
+    if not re.search(annotated_test, path.read_text(encoding="utf-8"), re.MULTILINE):
+        raise ValueError(f"Missing Rust test {case} in {path.relative_to(ROOT)} for {name}")
 
 
 def validate_vendor_receipt(name: str, check: dict) -> None:

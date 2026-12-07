@@ -95,7 +95,12 @@
   "@molecule/api-bond": {
     "checks": [
       {
-        "case": "typed singleton and named registry, application scope and concurrent replacement",
+        "case": "resolves_singletons_and_named_bonds_with_independent_category_and_app_scope",
+        "mode": "contract",
+        "path": "rust/crates/molecule-api/tests/bond_contract.rs"
+      },
+      {
+        "case": "readers_keep_their_provider_when_other_threads_replace_it",
         "mode": "contract",
         "path": "rust/crates/molecule-api/tests/bond_contract.rs"
       }
@@ -104,6 +109,24 @@
       "rust/crates/molecule-api/src/bond.rs"
     ],
     "status": "partial"
+  },
+  "@molecule/api-breach-check": {
+    "checks": [
+      {
+        "case": "range_hash_and_count_match_typescript",
+        "mode": "contract",
+        "path": "rust/crates/utilities/tests/utilities_contract.rs"
+      },
+      {
+        "case": "range_protocol_uses_only_prefix_and_separates_padded_cache_entries",
+        "mode": "stub-server",
+        "path": "rust/crates/utilities/tests/breach_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/utilities/src/breach_check.rs"
+    ],
+    "status": "verified"
   },
   "@molecule/api-cache": {
     "checks": [
@@ -1788,6 +1811,19 @@
     "implementation": [
       "rust/crates/s3/src/upload.rs",
       "rust/crates/s3/src/storage.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-utilities-validation": {
+    "checks": [
+      {
+        "case": "validation_predicates_match_typescript",
+        "mode": "contract",
+        "path": "rust/crates/utilities/tests/utilities_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/utilities/src/validation.rs"
     ],
     "status": "partial"
   }

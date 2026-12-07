@@ -7,18 +7,23 @@ license.workspace = true
 
 [dependencies]
 chrono = { workspace = true, features = ["serde"] }
+http.workspace = true
 molecule-api = { path = "../molecule-api", version = "=0.1.0" }
 regex-lite.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+serde_path_to_error.workspace = true
 sha1.workspace = true
 unicode-normalization.workspace = true
+url.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]
+axum.workspace = true
+molecule-api-cache = { path = "../cache", version = "=0.1.0" }
+molecule-api-http = { path = "../http", version = "=0.1.0" }
 molecule-api-sqlx = { path = "../sqlx", version = "=0.1.0" }
 tokio.workspace = true
-url.workspace = true
 
 [lints]
 workspace = true
