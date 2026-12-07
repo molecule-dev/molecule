@@ -2205,6 +2205,12 @@
           "case": "e2b_create_uses_an_idempotency_key_and_private_default_network",
           "mode": "stub-server",
           "path": "rust/crates/code-sandbox-e2b/tests/e2b_contract.rs"
+        },
+        {
+          "case": "e2b_live_creates_describes_lists_and_removes_an_isolated_sandbox",
+          "mode": "vendor-live",
+          "path": "rust/crates/code-sandbox-e2b/tests/e2b_contract.rs",
+          "receipt": "rust/evidence/e2b-sandbox-lifecycle-live.json"
         }
       ],
       "implementation": [
