@@ -2,6 +2,7 @@
 
 mod request;
 mod wire;
+mod xai;
 
 use std::time::Duration;
 
@@ -18,8 +19,25 @@ use serde_json::Value;
 use url::Url;
 use uuid::Uuid;
 
+pub use xai::{Xai, XaiOptions};
+
 const DEFAULT_URL: &str = "https://api.openai.com";
 const MAX_RETRIES: u64 = 3;
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum Vendor {
+    OpenAi,
+    Xai,
+}
+
+impl Vendor {
+    fn host(self) -> &'static str {
+        match self {
+            Self::OpenAi => "api.openai.com",
+            Self::Xai => "api.x.ai",
+        }
+    }
+}
 
 /// OpenAI wire protocol. OpenAI's own host defaults to Responses.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -67,14 +85,20 @@ pub struct OpenAi {
     options: Options,
     api: Api,
     native_quota: bool,
+    vendor: Vendor,
+    official: bool,
 }
 
 impl OpenAi {
     /// Bond an explicit key. A local or compatible service may accept keyless requests.
     pub fn new(key: Option<&str>, options: Options) -> Result<Self, HttpError> {
+        Self::for_vendor(key, options, Vendor::OpenAi)
+    }
+
+    fn for_vendor(key: Option<&str>, options: Options, vendor: Vendor) -> Result<Self, HttpError> {
         let url = Url::parse(&options.base_url).map_err(|_| HttpError::InvalidConfiguration)?;
         let host = url.host_str().ok_or(HttpError::InvalidConfiguration)?;
-        let official = host == "api.openai.com";
+        let official = host.trim_end_matches('.') == vendor.host();
         let key = key.filter(|value| !value.is_empty());
         if !secure_endpoint(&url)
             || options.model.is_empty()
@@ -83,14 +107,16 @@ impl OpenAi {
         {
             return Err(HttpError::InvalidConfiguration);
         }
-        let api = options.api.unwrap_or(if official {
-            Api::Responses
-        } else {
-            Api::ChatCompletions
-        });
-        let native_quota = options
-            .native_quota_semantics
-            .unwrap_or(official || host.ends_with(".openai.azure.com"));
+        let api = options
+            .api
+            .unwrap_or(if official && vendor == Vendor::OpenAi {
+                Api::Responses
+            } else {
+                Api::ChatCompletions
+            });
+        let native_quota = options.native_quota_semantics.unwrap_or(
+            vendor == Vendor::OpenAi && (official || host.ends_with(".openai.azure.com")),
+        );
         let credential = key.map(|value| (header::AUTHORIZATION, format!("Bearer {value}")));
         let http = ServiceClient::new(url.as_str(), credential, options.timeout)?;
         Ok(Self {
@@ -99,6 +125,8 @@ impl OpenAi {
             options,
             api,
             native_quota,
+            vendor,
+            official,
         })
     }
 
@@ -133,10 +161,12 @@ impl OpenAi {
         }
         let request_header =
             HeaderValue::from_str(&request_id).map_err(|_| HttpError::InvalidRequest)?;
-        let body = request::body(&mut params, &model, max_tokens, self.api);
-        let endpoint = format!("{}/{}", self.origin, self.api.path().join("/"));
-        let mut state = wire::State::new(model, request_id, params.end_user_id, endpoint);
-        let response = match self.post(&body, &request_header).await {
+        let api = self.api_for(&params);
+        let body = request::body(&mut params, &model, max_tokens, api, self.vendor);
+        let endpoint = format!("{}/{}", self.origin, api.path().join("/"));
+        let mut state =
+            wire::State::new(model, request_id, params.end_user_id, endpoint, self.vendor);
+        let response = match self.post(api, &body, &request_header).await {
             Ok(response) => response,
             Err(message) => return emit(tx, api_error(message)).await,
         };
@@ -149,14 +179,14 @@ impl OpenAi {
                 .map(str::to_owned)
         }));
         if params.stream {
-            receive(self.api, response, &mut state, tx).await
+            receive(api, response, &mut state, tx).await
         } else {
             let result = match json::<Value>(response).await {
                 Ok(data) => {
                     if let Some(error) = provider_error(&data) {
                         return emit(tx, error).await;
                     }
-                    state.non_streaming(self.api, data)
+                    state.non_streaming(api, data)
                 }
                 Err(error) => Err(error),
             };
@@ -167,11 +197,24 @@ impl OpenAi {
         }
     }
 
-    async fn post(&self, body: &Value, request_id: &HeaderValue) -> Result<Incoming, &'static str> {
+    fn api_for(&self, params: &Chat) -> Api {
+        if self.vendor == Vendor::Xai && self.official && !params.server_tools.is_empty() {
+            Api::Responses
+        } else {
+            self.api
+        }
+    }
+
+    async fn post(
+        &self,
+        api: Api,
+        body: &Value,
+        request_id: &HeaderValue,
+    ) -> Result<Incoming, &'static str> {
         for attempt in 0..=MAX_RETRIES {
             let request = self
                 .http
-                .request(Method::POST, self.api.path())
+                .request(Method::POST, api.path())
                 .map_err(|_| GENERAL_ERROR)?;
             let response = send(request.header("x-mol-request-id", request_id).json(body))
                 .await

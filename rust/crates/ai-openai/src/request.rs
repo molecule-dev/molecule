@@ -2,10 +2,16 @@ use molecule_api::ai::{Block, Chat, Content, Role, ToolChoice};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use crate::Api;
+use crate::{Api, Vendor};
 
-const REPLAY_PREFIX: &str = "openai-responses-items:v1:";
 const MAX_REPLAY_BYTES: usize = 1024 * 1024;
+
+fn replay_prefix(vendor: Vendor) -> &'static str {
+    match vendor {
+        Vendor::OpenAi => "openai-responses-items:v1:",
+        Vendor::Xai => "xai-responses-items:v1:",
+    }
+}
 
 #[derive(Deserialize, Serialize)]
 struct Replay {
@@ -17,7 +23,7 @@ pub(crate) fn replayable(item: &Value) -> bool {
     matches!(item["type"].as_str(), Some("reasoning" | "web_search_call"))
 }
 
-pub(crate) fn signature(model: &str, items: &mut Vec<Value>) -> Option<String> {
+pub(crate) fn signature(model: &str, items: &mut Vec<Value>, vendor: Vendor) -> Option<String> {
     if items.is_empty() {
         return None;
     }
@@ -26,11 +32,12 @@ pub(crate) fn signature(model: &str, items: &mut Vec<Value>) -> Option<String> {
         items: std::mem::take(items),
     })
     .ok()?;
-    (payload.len() <= MAX_REPLAY_BYTES).then(|| format!("{REPLAY_PREFIX}{payload}"))
+    (payload.len() <= MAX_REPLAY_BYTES).then(|| format!("{}{payload}", replay_prefix(vendor)))
 }
 
-fn replayed(signature: Option<&str>, model: &str) -> Vec<Value> {
-    let Some(payload) = signature.and_then(|signature| signature.strip_prefix(REPLAY_PREFIX))
+fn replayed(signature: Option<&str>, model: &str, vendor: Vendor) -> Vec<Value> {
+    let Some(payload) =
+        signature.and_then(|signature| signature.strip_prefix(replay_prefix(vendor)))
     else {
         return Vec::new();
     };
@@ -47,8 +54,18 @@ fn replayed(signature: Option<&str>, model: &str) -> Vec<Value> {
         .collect()
 }
 
-pub(crate) fn body(params: &mut Chat, model: &str, max_tokens: u32, api: Api) -> Value {
-    let mut body = std::mem::take(&mut params.extra_body);
+pub(crate) fn body(
+    params: &mut Chat,
+    model: &str,
+    max_tokens: u32,
+    api: Api,
+    vendor: Vendor,
+) -> Value {
+    let mut body = if vendor == Vendor::Xai && api == Api::ChatCompletions {
+        serde_json::Map::new()
+    } else {
+        std::mem::take(&mut params.extra_body)
+    };
     for managed in [
         "model",
         "input",
@@ -65,15 +82,24 @@ pub(crate) fn body(params: &mut Chat, model: &str, max_tokens: u32, api: Api) ->
     ] {
         body.remove(managed);
     }
+    if vendor == Vendor::Xai {
+        body.remove("user");
+    }
     body.insert("model".to_owned(), model.into());
     if let Some(user) = params
         .end_user_id
         .as_deref()
         .filter(|user| !user.is_empty())
     {
-        body.insert("safety_identifier".to_owned(), user.into());
+        let field = match vendor {
+            Vendor::OpenAi => "safety_identifier",
+            Vendor::Xai => "user",
+        };
+        body.insert(field.to_owned(), user.into());
     }
-    if let Some(temperature) = params.temperature {
+    if let Some(temperature) = params.temperature.filter(|_| {
+        !(vendor == Vendor::Xai && api == Api::ChatCompletions && params.thinking.is_some())
+    }) {
         body.insert("temperature".to_owned(), json!(temperature));
     }
     let effort = params
@@ -86,11 +112,17 @@ pub(crate) fn body(params: &mut Chat, model: &str, max_tokens: u32, api: Api) ->
         Api::Responses => {
             body.insert(
                 "input".to_owned(),
-                Value::Array(responses_input(params, model)),
+                Value::Array(responses_input(params, model, vendor)),
             );
             body.insert("max_output_tokens".to_owned(), max_tokens.into());
             body.insert("store".to_owned(), false.into());
-            body.insert("include".to_owned(), json!(["reasoning.encrypted_content"]));
+            if vendor == Vendor::OpenAi {
+                body.insert("include".to_owned(), json!(["reasoning.encrypted_content"]));
+            } else if let Some(system) =
+                params.system.as_deref().filter(|system| !system.is_empty())
+            {
+                body.insert("instructions".to_owned(), system.into());
+            }
             if let Some(effort) = effort {
                 body.insert("reasoning".to_owned(), json!({"effort":effort}));
             }
@@ -103,8 +135,24 @@ pub(crate) fn body(params: &mut Chat, model: &str, max_tokens: u32, api: Api) ->
             }));
         }
         Api::ChatCompletions => {
-            body.insert("messages".to_owned(), Value::Array(chat_messages(params)));
+            body.insert(
+                "messages".to_owned(),
+                Value::Array(chat_messages(params, vendor)),
+            );
             body.insert("max_completion_tokens".to_owned(), max_tokens.into());
+            let effort = effort.or_else(|| {
+                params
+                    .thinking
+                    .as_ref()
+                    .filter(|_| vendor == Vendor::Xai)
+                    .map(|value| {
+                        if value.budget_tokens >= 8_000 {
+                            "high"
+                        } else {
+                            "low"
+                        }
+                    })
+            });
             if let Some(effort) = effort {
                 body.insert("reasoning_effort".to_owned(), effort.into());
             }
@@ -130,15 +178,19 @@ pub(crate) fn body(params: &mut Chat, model: &str, max_tokens: u32, api: Api) ->
             body.insert("tool_choice".to_owned(), choice);
         }
     }
-    if params.stream {
-        body.insert("stream".to_owned(), true.into());
+    if params.stream || vendor == Vendor::Xai && api == Api::ChatCompletions {
+        body.insert("stream".to_owned(), params.stream.into());
     }
     Value::Object(body)
 }
 
-fn responses_input(params: &Chat, model: &str) -> Vec<Value> {
+fn responses_input(params: &Chat, model: &str, vendor: Vendor) -> Vec<Value> {
     let mut items = Vec::new();
-    if let Some(system) = params.system.as_deref().filter(|value| !value.is_empty()) {
+    if let Some(system) = params
+        .system
+        .as_deref()
+        .filter(|value| vendor == Vendor::OpenAi && !value.is_empty())
+    {
         items.push(json!({"role":"developer","content":system}));
     }
     for message in &params.messages {
@@ -157,7 +209,7 @@ fn responses_input(params: &Chat, model: &str) -> Vec<Value> {
                     signature,
                 } => {
                     flush(role, &mut parts, &mut items);
-                    items.extend(replayed(signature.as_deref(), model));
+                    items.extend(replayed(signature.as_deref(), model, vendor));
                     items.push(json!({"type":"function_call","call_id":id,"name":name,"arguments":arguments(input)}));
                 }
                 Block::ToolResult {
@@ -181,7 +233,7 @@ fn flush(role: Role, parts: &mut Vec<Value>, output: &mut Vec<Value>) {
     }
 }
 
-fn chat_messages(params: &Chat) -> Vec<Value> {
+fn chat_messages(params: &Chat, vendor: Vendor) -> Vec<Value> {
     let mut messages = Vec::new();
     if let Some(system) = params.system.as_deref().filter(|value| !value.is_empty()) {
         messages.push(json!({"role":"system","content":system}));
@@ -192,7 +244,7 @@ fn chat_messages(params: &Chat) -> Vec<Value> {
             messages.push(json!({"role":role,"content":message.content}));
             continue;
         };
-        if matches!(role, Role::System) {
+        if matches!(role, Role::System) && vendor == Vendor::OpenAi {
             messages.push(json!({"role":"system","content":""}));
             continue;
         }
@@ -201,8 +253,21 @@ fn chat_messages(params: &Chat) -> Vec<Value> {
         let mut results = Vec::new();
         for block in blocks {
             match block {
-                Block::ToolUse { id, name, input, .. } => calls.push(json!({"id":id,"type":"function","function":{"name":name,"arguments":arguments(input)}})),
-                Block::ToolResult { tool_use_id, content } => results.push(json!({"role":"tool","tool_call_id":tool_use_id,"content":stringify(content)})),
+                Block::ToolUse {
+                    id, name, input, ..
+                } => {
+                    let input = match vendor {
+                        Vendor::Xai => input.to_string(),
+                        Vendor::OpenAi => arguments(input),
+                    };
+                    calls.push(json!({"id":id,"type":"function","function":{"name":name,"arguments":input}}));
+                }
+                Block::ToolResult {
+                    tool_use_id,
+                    content,
+                } => results.push(
+                    json!({"role":"tool","tool_call_id":tool_use_id,"content":stringify(content)}),
+                ),
                 _ => parts.push(part(block, role, Api::ChatCompletions)),
             }
         }

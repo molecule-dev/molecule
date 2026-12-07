@@ -5,8 +5,8 @@ use molecule_api::http::HttpError;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use crate::Api;
 use crate::request::{replayable, signature};
+use crate::{Api, Vendor};
 
 const MAX_TOOL_CALLS: usize = 64;
 const MAX_TOOL_INPUT: usize = 1024 * 1024;
@@ -110,6 +110,12 @@ struct ResponseUsage {
     output_tokens: u64,
     input_tokens_details: Option<InputDetails>,
     output_tokens_details: Option<OutputDetails>,
+    server_side_tool_usage_details: Option<ToolUsage>,
+}
+
+#[derive(Deserialize)]
+struct ToolUsage {
+    web_search_calls: Option<u64>,
 }
 
 #[derive(Default, Deserialize)]
@@ -124,23 +130,30 @@ struct OutputDetails {
     reasoning_tokens: Option<u64>,
 }
 
-fn chat_usage(usage: ChatUsage) -> Usage {
+fn chat_usage(usage: ChatUsage, vendor: Vendor) -> Usage {
     let cached = usage
         .prompt_tokens_details
         .unwrap_or_default()
         .cached_tokens;
+    let reasoning = usage
+        .completion_tokens_details
+        .and_then(|details| details.reasoning_tokens);
+    let reasoning_extra = if vendor == Vendor::Xai {
+        reasoning.unwrap_or_default()
+    } else {
+        0
+    };
     Usage {
         input_tokens: usage.prompt_tokens.saturating_sub(cached),
-        output_tokens: usage.completion_tokens,
-        reasoning_output_tokens: usage
-            .completion_tokens_details
-            .and_then(|details| details.reasoning_tokens),
+        output_tokens: usage.completion_tokens.saturating_add(reasoning_extra),
+        reasoning_output_tokens: reasoning,
+        metered_output_tokens: (reasoning_extra > 0).then_some(usage.completion_tokens),
         cache_read_input_tokens: Some(cached),
         ..Usage::default()
     }
 }
 
-fn response_usage(value: &Value, searches: u64) -> Result<Usage, HttpError> {
+fn response_usage(value: &Value, searches: u64, vendor: Vendor) -> Result<Usage, HttpError> {
     let usage = if value.is_null() {
         ResponseUsage::default()
     } else {
@@ -148,8 +161,17 @@ fn response_usage(value: &Value, searches: u64) -> Result<Usage, HttpError> {
     };
     let InputDetails {
         cached_tokens,
-        cache_write_tokens,
+        mut cache_write_tokens,
     } = usage.input_tokens_details.unwrap_or_default();
+    let searches = if vendor == Vendor::Xai {
+        cache_write_tokens = 0;
+        usage
+            .server_side_tool_usage_details
+            .and_then(|usage| usage.web_search_calls)
+            .unwrap_or_default()
+    } else {
+        searches
+    };
     Ok(Usage {
         input_tokens: usage
             .input_tokens
@@ -168,6 +190,7 @@ fn response_usage(value: &Value, searches: u64) -> Result<Usage, HttpError> {
 
 pub(crate) struct State {
     model: String,
+    vendor: Vendor,
     end_user: Option<String>,
     provider: ResponseMeta,
     chat_calls: BTreeMap<u32, Pending>,
@@ -184,9 +207,11 @@ impl State {
         request_id: String,
         end_user: Option<String>,
         endpoint: String,
+        vendor: Vendor,
     ) -> Self {
         Self {
             model,
+            vendor,
             end_user,
             provider: ResponseMeta {
                 request_id: Some(request_id),
@@ -236,7 +261,7 @@ impl State {
                 self.metadata(&event, &event)?;
                 let reply: ChatReply = parse(event)?;
                 if let Some(usage) = reply.usage {
-                    self.usage = Some(chat_usage(usage));
+                    self.usage = Some(chat_usage(usage, self.vendor));
                 }
                 for choice in reply.choices {
                     self.terminal |= choice.finish_reason.is_some();
@@ -301,7 +326,11 @@ impl State {
                         self.response_item(item, &mut events, false)?;
                     }
                     Some("response.completed" | "response.incomplete") => {
-                        self.usage = Some(response_usage(&response["usage"], self.searches)?);
+                        self.usage = Some(response_usage(
+                            &response["usage"],
+                            self.searches,
+                            self.vendor,
+                        )?);
                         self.terminal = true;
                     }
                     _ => {}
@@ -341,7 +370,7 @@ impl State {
                         });
                     }
                 }
-                self.usage = Some(chat_usage(reply.usage.unwrap_or_default()));
+                self.usage = Some(chat_usage(reply.usage.unwrap_or_default(), self.vendor));
             }
             Api::Responses => {
                 let items = data["output"]
@@ -350,7 +379,7 @@ impl State {
                 for item in items {
                     self.response_item(item, &mut events, true)?;
                 }
-                self.usage = Some(response_usage(&data["usage"], self.searches)?);
+                self.usage = Some(response_usage(&data["usage"], self.searches, self.vendor)?);
             }
         }
         self.terminal = true;
@@ -377,7 +406,7 @@ impl State {
                 id: string(item, "call_id"),
                 name: string(item, "name"),
                 input: args(item["arguments"].as_str()),
-                signature: signature(&self.model, &mut self.replay),
+                signature: signature(&self.model, &mut self.replay, self.vendor),
             });
         } else if full && item["type"] == "message" {
             for part in item["content"].as_array().into_iter().flatten() {
@@ -414,7 +443,7 @@ impl State {
         let usage = self
             .usage
             .take()
-            .unwrap_or_else(|| chat_usage(ChatUsage::default()));
+            .unwrap_or_else(|| chat_usage(ChatUsage::default(), self.vendor));
         events.push(Event::Done {
             usage,
             provider: streaming.then(|| self.provider.clone()),
