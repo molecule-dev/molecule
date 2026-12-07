@@ -866,9 +866,22 @@
       "dependencies": [
         "@molecule/api-bond"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/aiimage/openai/openai_test.go",
+          "case": "TestOpenAIImageGenerationAndEdits"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/aiimage/minimax/minimax_test.go",
+          "case": "TestMiniMaxImageReferencesAndPartialOutcomes"
+        }
+      ],
+      "implementation": [
+        "go/core/aiimage/image.go"
+      ]
     },
     "@molecule/api-ai-image-generation-minimax": {
       "group": "bonds",
@@ -879,9 +892,18 @@
         "@molecule/api-bond",
         "@molecule/api-secrets"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/aiimage/minimax/minimax_test.go",
+          "case": "TestMiniMaxImageReferencesAndPartialOutcomes"
+        }
+      ],
+      "implementation": [
+        "go/bonds/aiimage/minimax/minimax.go",
+        "go/bonds/aiimage/internal/imagewire/wire.go"
+      ]
     },
     "@molecule/api-ai-image-generation-molecule": {
       "group": "bonds",
@@ -903,9 +925,23 @@
         "@molecule/api-ai-image-generation",
         "@molecule/api-secrets"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/aiimage/openai/openai_test.go",
+          "case": "TestOpenAIImageGenerationAndEdits"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/aiimage/openai/openai_test.go",
+          "case": "TestOpenAIImageErrorsDoNotExposeProviderBody"
+        }
+      ],
+      "implementation": [
+        "go/bonds/aiimage/openai/openai.go",
+        "go/bonds/aiimage/internal/imagewire/wire.go"
+      ]
     },
     "@molecule/api-ai-image-generation-pipeline": {
       "group": "ai",
@@ -915,9 +951,22 @@
         "@molecule/api-ai",
         "@molecule/api-ai-image-generation"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/ai/imagepipeline/pipeline_test.go",
+          "case": "TestImagePipelineDefaultsAndNamedProvider"
+        },
+        {
+          "mode": "contract",
+          "path": "go/ai/imagepipeline/pipeline_test.go",
+          "case": "TestImagePipelinePromptEnhancementFallback"
+        }
+      ],
+      "implementation": [
+        "go/ai/imagepipeline/pipeline.go"
+      ]
     },
     "@molecule/api-ai-image-generation-stability": {
       "group": "bonds",

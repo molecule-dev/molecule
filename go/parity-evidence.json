@@ -348,6 +348,75 @@
       }
     ]
   },
+  "@molecule/api-ai-image-generation": {
+    "status": "partial",
+    "implementation": [
+      "go/core/aiimage/image.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/aiimage/openai/openai_test.go",
+        "case": "TestOpenAIImageGenerationAndEdits"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/aiimage/minimax/minimax_test.go",
+        "case": "TestMiniMaxImageReferencesAndPartialOutcomes"
+      }
+    ]
+  },
+  "@molecule/api-ai-image-generation-minimax": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/aiimage/minimax/minimax.go",
+      "go/bonds/aiimage/internal/imagewire/wire.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/aiimage/minimax/minimax_test.go",
+        "case": "TestMiniMaxImageReferencesAndPartialOutcomes"
+      }
+    ]
+  },
+  "@molecule/api-ai-image-generation-openai": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/aiimage/openai/openai.go",
+      "go/bonds/aiimage/internal/imagewire/wire.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/aiimage/openai/openai_test.go",
+        "case": "TestOpenAIImageGenerationAndEdits"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/aiimage/openai/openai_test.go",
+        "case": "TestOpenAIImageErrorsDoNotExposeProviderBody"
+      }
+    ]
+  },
+  "@molecule/api-ai-image-generation-pipeline": {
+    "status": "partial",
+    "implementation": [
+      "go/ai/imagepipeline/pipeline.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/ai/imagepipeline/pipeline_test.go",
+        "case": "TestImagePipelineDefaultsAndNamedProvider"
+      },
+      {
+        "mode": "contract",
+        "path": "go/ai/imagepipeline/pipeline_test.go",
+        "case": "TestImagePipelinePromptEnhancementFallback"
+      }
+    ]
+  },
   "@molecule/api-ai-local": {
     "status": "partial",
     "implementation": [
