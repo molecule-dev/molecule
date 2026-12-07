@@ -48,6 +48,7 @@ import (
 	"github.com/molecule-dev/molecule/go/resources/deviceauthtoken"
 	"github.com/molecule-dev/molecule/go/resources/featureflag"
 	"github.com/molecule-dev/molecule/go/resources/follow"
+	"github.com/molecule-dev/molecule/go/resources/forumthread"
 	"github.com/molecule-dev/molecule/go/resources/inventory"
 	"github.com/molecule-dev/molecule/go/resources/notificationpreferences"
 	"github.com/molecule-dev/molecule/go/resources/order"
@@ -78,6 +79,7 @@ const (
 	ResourceComment                 Resource = "@molecule/api-resource-comment"
 	ResourceFeatureFlag             Resource = "@molecule/api-resource-feature-flag"
 	ResourceFollow                  Resource = "@molecule/api-resource-follow"
+	ResourceForumThread             Resource = "@molecule/api-resource-forum-thread"
 	ResourceInventory               Resource = "@molecule/api-resource-inventory"
 	ResourceNotification            Resource = "@molecule/api-resource-notification"
 	ResourceNotificationPreferences Resource = "@molecule/api-notifications-preferences"
@@ -116,6 +118,8 @@ type Config struct {
 	Permissions         permissions.Provider
 	// ResourceAccess configures explicit read and write policies for polymorphic parents.
 	ResourceAccess map[string]resource.AccessPolicy
+	// ForumThreadPath overrides the public forum router mount path.
+	ForumThreadPath string
 	// TagOwners grants tag association writes to owners of explicitly registered resource types.
 	TagOwners map[string]tag.OwnerResolver
 	// VersionOwners authorizes access to snapshots for explicitly registered resource types.
@@ -264,8 +268,15 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 	if resources[ResourceProduct] && !supportsTransactions {
 		return nil, fmt.Errorf("app: product routes require a transactional database data store")
 	}
-	if resources[ResourceThread] && !supportsTransactions {
+	if (resources[ResourceThread] || resources[ResourceForumThread]) && !supportsTransactions {
 		return nil, fmt.Errorf("app: threads require a transactional database data store")
+	}
+	forumPath := ""
+	if resources[ResourceForumThread] {
+		forumPath, err = forumThreadPath(cfg.ForumThreadPath, resources[ResourceThread])
+		if err != nil {
+			return nil, err
+		}
 	}
 	if resources[ResourceTask] && !supportsTransactions {
 		return nil, fmt.Errorf("app: task routes require a transactional database data store")
@@ -481,6 +492,9 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 	if resources[ResourceThread] {
 		h.threads = thread.New(transactionalStore, cfg.Database, clock)
 	}
+	if resources[ResourceForumThread] {
+		h.forum, h.forumPath = forumthread.New(transactionalStore, cfg.Permissions, clock), forumPath
+	}
 	if resources[ResourceSubscriber] {
 		h.subscribers = subscriber.New(transactionalStore, cfg.Permissions, clock)
 	}
@@ -590,7 +604,7 @@ func selectResources(requested []Resource) (map[Resource]bool, error) {
 		case ResourceUser, ResourceDevice, ResourceDeviceAuthToken, ResourceAPIKey, ResourceBookmark, ResourceAddress,
 			ResourceFollow, ResourceFeatureFlag, ResourceNotification, ResourceNotificationPreferences, ResourceTag,
 			ResourceVersionHistory, ResourceTrash, ResourceProject, ResourceTask, ResourceSubscriber, ResourceStatusPage,
-			ResourceProduct, ResourceCart, ResourceInventory, ResourceOrder, ResourcePayment, ResourcePaymentMethod, ResourceReaction, ResourceComment, ResourceThread:
+			ResourceProduct, ResourceCart, ResourceInventory, ResourceOrder, ResourcePayment, ResourcePaymentMethod, ResourceReaction, ResourceComment, ResourceThread, ResourceForumThread:
 			selected[resource] = true
 		default:
 			return nil, fmt.Errorf("app: unknown resource %q", resource)
@@ -601,7 +615,7 @@ func selectResources(requested []Resource) (map[Resource]bool, error) {
 		selected[ResourceNotification] || selected[ResourceNotificationPreferences] || selected[ResourceTag] ||
 		selected[ResourceVersionHistory] || selected[ResourceTrash] || selected[ResourceProject] || selected[ResourceTask] ||
 		selected[ResourceSubscriber] || selected[ResourceStatusPage] || selected[ResourceProduct] || selected[ResourceCart] ||
-		selected[ResourceInventory] || selected[ResourceOrder] || selected[ResourcePayment] || selected[ResourcePaymentMethod] || selected[ResourceReaction] || selected[ResourceComment] || selected[ResourceThread]) ||
+		selected[ResourceInventory] || selected[ResourceOrder] || selected[ResourcePayment] || selected[ResourcePaymentMethod] || selected[ResourceReaction] || selected[ResourceComment] || selected[ResourceThread] || selected[ResourceForumThread]) ||
 		selected[ResourceDeviceAuthToken] && !selected[ResourceDevice] {
 		return nil, fmt.Errorf("app: selected resources require user and device dependencies")
 	}
@@ -637,6 +651,8 @@ type handlers struct {
 	tags                    *tag.Service
 	tasks                   *task.Service
 	threads                 *thread.Service
+	forum                   *forumthread.Service
+	forumPath               string
 	versions                *versionhistory.Service
 	trash                   *trash.Service
 	reset                   resetEmail
@@ -733,6 +749,9 @@ func (h handlers) mount(r chi.Router, resources map[Resource]bool) {
 	}
 	if resources[ResourceThread] {
 		h.mountThreads(r)
+	}
+	if resources[ResourceForumThread] {
+		h.mountForumThreads(r)
 	}
 	if resources[ResourceSubscriber] {
 		h.mountSubscribers(r)

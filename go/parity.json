@@ -7216,9 +7216,25 @@
         "@molecule/api-resource",
         "@molecule/api-slug"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/app/forum_threads_test.go",
+          "case": "TestSQLiteForumThreadsHTTP"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/forum_threads_test.go",
+          "case": "TestPostgreSQLForumThreadsHTTP"
+        }
+      ],
+      "implementation": [
+        "go/resources/forumthread/types.go",
+        "go/resources/forumthread/forum.go",
+        "go/resources/forumthread/replies.go",
+        "go/app/forum_threads.go"
+      ]
     },
     "@molecule/api-resource-grade": {
       "group": "resources",

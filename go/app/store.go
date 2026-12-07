@@ -130,6 +130,9 @@ func (s store) migrate(ctx context.Context, selected map[Resource]bool, withOAut
 	if selected[ResourceThread] {
 		schema = append(schema, threadSchema...)
 	}
+	if selected[ResourceForumThread] {
+		schema = append(schema, forumThreadSchema...)
+	}
 	if selected[ResourceSubscriber] {
 		schema = append(schema, subscriberSchema...)
 	}
