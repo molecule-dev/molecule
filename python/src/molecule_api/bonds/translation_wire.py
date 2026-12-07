@@ -119,10 +119,16 @@ def protect_text(
 ) -> ProtectedText:
     markup = markup or style in ("amazon", "llm")
     opening, closing = _TAGS[style]
-    pattern = re.compile(
-        re.escape(opening) + r"(\s*)([0-9]{1,12})(\s*)" + re.escape(closing)
-    )
-    offset = max((int(match[2]) for match in pattern.finditer(text)), default=-1) + 1
+    if style == "llm":
+        pattern = re.compile(r"⟦()([0-9]{1,12})()⟧")
+        offset = 0
+    else:
+        pattern = re.compile(
+            re.escape(opening) + r"(\s*)([0-9]{1,12})(\s*)" + re.escape(closing)
+        )
+        offset = (
+            max((int(match[2]) for match in pattern.finditer(text)), default=-1) + 1
+        )
     pieces, originals = split_protected(text, tokens)
     if not markup:
         pieces = [escape(piece) for piece in pieces]

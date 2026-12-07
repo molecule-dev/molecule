@@ -1,9 +1,12 @@
 """Verify API-level AI registration and language-model translation."""
 
 import json
+import os
+import shutil
+import subprocess
+from pathlib import Path
 
 import pytest
-
 from molecule_api.ai import AI, estimate_image_input_tokens
 from molecule_api.ai_translation import AITranslation
 from molecule_api.bond import BondRegistry
@@ -72,7 +75,7 @@ def test_ai_app_scoped_provider_selection_and_bounds():
         ) == {"known": False}
 
 
-async def test_llm_translation_splits_batches_and_preserves_literals_in_generated_app():
+async def test_llm_translation_splits_batches_and_reports_the_last_attempt():
     model = ModelFixture(
         "fixture",
         ["model text without JSON", ["Hallo ⟦0⟧"], ["missing"], ["still missing"]],
@@ -101,7 +104,7 @@ async def test_llm_translation_splits_batches_and_preserves_literals_in_generate
         ) == {
             "translations": [
                 {"text": "Hallo {{name}}", "detectedSourceLang": "en"},
-                {"text": "Fallback {{name}}", "detectedSourceLang": "en"},
+                {"text": "still missing", "detectedSourceLang": "en"},
             ],
         }
         assert await translation.get_usage() == {
@@ -129,6 +132,97 @@ async def test_llm_translation_splits_batches_and_preserves_literals_in_generate
     assert "English into German" in model.requests[0]["system"]
     assert "Menu labels" in model.requests[0]["system"]
     assert "Keep product names." in model.requests[0]["system"]
+
+
+@pytest.fixture
+def llm_translation_reference():
+    node, oracle = (
+        shutil.which("node"),
+        os.getenv("MOLECULE_TEST_LLM_TRANSLATION_JS_DIR"),
+    )
+    if node is None or not oracle:
+        pytest.skip("The pinned LLM translation adapter is unavailable")
+    params = [
+        {
+            "text": ["Hello {{name}} 🙂", "Dropped {{name}}", "Malformed {{name}}"],
+            "targetLang": "PT-BR",
+            "sourceLang": "EN",
+            "protect": ["{{name}}"],
+            "context": "Localization keys",
+        },
+        {
+            "text": "Prefer ⟦7⟧ and {{name}}",
+            "targetLang": "ZH-HANT",
+            "protect": ["{{name}}"],
+        },
+        {"text": [], "targetLang": "de"},
+    ]
+    responses = [
+        ["T ⟦0⟧", "dropped", "⟦0⟧ ⟦0⟧"],
+        ["first candidate"],
+        ["last candidate"],
+        "invalid JSON",
+        "invalid again",
+        ["保持 ⟦0⟧"],
+    ]
+    package = Path(oracle) / "node_modules/@molecule/api-ai-translation-llm"
+    completed = subprocess.run(
+        [
+            node,
+            "--input-type=module",
+            "-e",
+            """
+import { readFileSync } from 'node:fs';
+const { params, responses } = JSON.parse(readFileSync(0, 'utf8'));
+const { createProvider } = await import(`${process.argv[1]}/dist/index.js`);
+const requests = [];
+const ai = { async *chat(request) {
+  requests.push(request);
+  if (!responses.length) throw new Error('Unexpected model call');
+  const response = responses.shift();
+  const text = typeof response === 'string' ? response : JSON.stringify({ translations: response });
+  yield { type: 'keep_alive' };
+  yield { type: 'text', content: text.slice(0, 8) };
+  yield { type: 'text', content: text.slice(8) };
+}};
+const provider = createProvider({ ai, model: 'translator', batchSize: 3, temperature: 0.2, instructions: 'Keep product names.' });
+const results = [];
+for (const fixture of params) results.push(await provider.translate(fixture));
+const usage = await provider.getUsage();
+console.log(JSON.stringify({ requests, results, languages: await provider.getSupportedLanguages('target'), count: usage.characterCount }));
+""",
+            package.as_uri(),
+        ],
+        input=json.dumps({"params": params, "responses": responses}),
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=15,
+    )
+    return params, responses, json.loads(completed.stdout)
+
+
+async def test_llm_matches_published_batch_and_prompt_contract(
+    llm_translation_reference,
+):
+    params, responses, expected = llm_translation_reference
+    model = ModelFixture("fixture", responses)
+    translation = LlmTranslation(
+        ai=model,
+        model="translator",
+        batch_size=3,
+        temperature=0.2,
+        instructions="Keep product names.",
+    )
+    assert [await translation.translate(fixture) for fixture in params] == expected[
+        "results"
+    ]
+    assert model.requests == expected["requests"]
+    assert await translation.get_supported_languages("target") == expected["languages"]
+    assert await translation.get_usage() == {
+        "characterCount": expected["count"],
+        "characterLimit": float("inf"),
+    }
 
 
 async def test_llm_translation_preserves_model_error_key():

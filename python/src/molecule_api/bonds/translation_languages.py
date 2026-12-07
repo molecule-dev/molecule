@@ -1,5 +1,7 @@
 """Default translation language catalog and English display names."""
 
+from babel import Locale, UnknownLocaleError
+
 from molecule_api.ai_translation import SupportedLanguage
 
 # Code order and English names follow the original provider's language picker.
@@ -85,6 +87,23 @@ LANGUAGE_NAMES = {
     "zh-TW": "Chinese (Taiwan)",
     "zu": "Zulu",
 }
+
+_CASE_INSENSITIVE_NAMES = {
+    **{tag.lower(): name for tag, name in LANGUAGE_NAMES.items()},
+    "pt-pt": "European Portuguese",
+    "zh-hans": "Simplified Chinese",
+    "zh-hant": "Traditional Chinese",
+}
+
+
+def language_name(code: str) -> str:
+    if name := _CASE_INSENSITIVE_NAMES.get(code.lower()):
+        return name
+    try:
+        locale = Locale.parse(code, sep="-", resolve_likely_subtags=False)
+        return locale.get_display_name("en") or code
+    except (UnknownLocaleError, ValueError):
+        return code
 
 
 def language_catalog() -> list[SupportedLanguage]:

@@ -14,7 +14,7 @@ from molecule_api.ai_translation import (
     TranslationUsage,
 )
 from molecule_api.bond import BondRegistry
-from molecule_api.bonds.translation_languages import LANGUAGE_NAMES, language_catalog
+from molecule_api.bonds.translation_languages import language_catalog, language_name
 from molecule_api.bonds.translation_wire import (
     ProtectedText,
     char_count,
@@ -26,19 +26,17 @@ from molecule_api.bonds.translation_wire import (
 def system_prompt(
     target: str, source: str = "", context: str = "", instructions: str = ""
 ) -> str:
-    origin = (
-        LANGUAGE_NAMES.get(source, source)
-        if source
-        else "the source language (detect it)"
-    )
-    heading = f'You are a professional software localizer. Translate every string from {origin} into {LANGUAGE_NAMES.get(target, target)} (language code "{target}").'
+    origin = language_name(source) if source else "the source language (detect it)"
+    heading = f'You are a professional software localizer. Translate every string from {origin} into {language_name(target)} (language code "{target}").'
     lines = [
         heading,
-        'The input is a JSON object {"strings": [...]}. Answer with only a JSON object {"translations": [...]} with one translation per input in the same order.',
-        "Copy numbered placeholders such as ⟦0⟧ exactly once. You may move them to match the grammar of the target language.",
-        r"Keep literal escape sequences such as \n exactly as written and preserve leading and trailing spaces.",
-        "Use natural wording for buttons, labels and messages. Keep product names, code, filenames and URLs unchanged.",
-        "Return text already in the target language, numbers and symbols unchanged.",
+        'The input is a JSON object {"strings": [...]}. Answer with ONLY a JSON object {"translations": [...]} holding exactly one translation per input string, in the same order — no commentary, no code fences.',
+        "Rules:",
+        "- Tokens like ⟦0⟧ are placeholders for values filled in later. Copy each one exactly, once. You may move a token to where the grammar of the target language needs it. Never translate, renumber, drop or add a token.",
+        r"- Keep literal escape sequences such as \n exactly as written, and keep any leading or trailing spaces.",
+        "- These are short user-interface texts: buttons, labels, messages. Use the wording a native app in that language would use, and match the tone and length of the source.",
+        "- Keep product names, brand names, code, file names and URLs unchanged.",
+        "- If a string is already in the target language, or cannot be translated (a number, a symbol), return it unchanged.",
     ]
     if context:
         lines.append("Context about these texts: " + context)
@@ -139,7 +137,7 @@ class LlmTranslation:
         provider: AIProvider,
         inputs: list[ProtectedText],
         indices: list[int],
-        output: list[str],
+        output: list[str | None],
         prompt: str,
     ) -> None:
         if not indices:
@@ -149,16 +147,19 @@ class LlmTranslation:
         )
         pending = []
         for position, index in enumerate(indices):
-            if result is not None and inputs[index].intact(result[position]):
-                output[index] = inputs[index].restore(result[position])
-            else:
+            if result is None:
+                pending.append(index)
+                continue
+            translated = result[position]
+            output[index] = inputs[index].restore(translated)
+            if not inputs[index].intact(translated):
                 pending.append(index)
         if not pending:
             return
         if len(indices) == 1:
             index = indices[0]
             result = await self._ask(provider, [inputs[index].masked], prompt)
-            if result is not None and inputs[index].intact(result[0]):
+            if result is not None:
                 output[index] = inputs[index].restore(result[0])
             return
         middle = (len(pending) + 1) // 2
@@ -178,13 +179,17 @@ class LlmTranslation:
             protect_text(text, params.get("protect", ()), "llm", markup=False)
             for text in texts
         ]
-        output = list(texts)
+        output: list[str | None] = [None] * len(texts)
         for start in range(0, len(texts), self._batch_size):
             indices = list(range(start, min(start + self._batch_size, len(texts))))
             await self._translate(provider, protected, indices, output, prompt)
         self._characters += sum(map(char_count, texts))
         results: list[TranslatedText] = [
-            {"text": text, "detectedSourceLang": origin} for text in output
+            {
+                "text": text if text is not None else item.masked,
+                "detectedSourceLang": origin,
+            }
+            for text, item in zip(output, protected, strict=True)
         ]
         return {"translations": results}
 

@@ -1785,17 +1785,18 @@
         "@molecule/api-ai",
         "@molecule/api-ai-translation"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_ai.py",
-          "case": "AI provider selection through app composition, streamed JSON assembly, mandatory literal checks, failed batch splitting, source fallback and sanitized model errors",
+          "case": "Pinned TypeScript model request and result equivalence, exact prompts, streamed JSON assembly, scoped provider selection, literal checks, selective retries, last-attempt fallback, language metadata, UTF-16 metering and credential-safe model errors",
           "mode": "contract"
         }
       ],
       "implementation": [
         "python/src/molecule_api/bonds/llm_translation.py",
         "python/src/molecule_api/bonds/translation_wire.py",
+        "python/src/molecule_api/bonds/translation_languages.py",
         "python/src/molecule_api/server.py"
       ]
     },

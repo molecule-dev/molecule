@@ -5471,9 +5471,9 @@
     "checks": [{"path": "python/tests/test_ai.py", "case": "app-scoped named and explicit default selection, ambiguous provider detection, direct single-named fallback, and validated image token estimation", "mode": "contract"}]
   },
   "@molecule/api-ai-translation-llm": {
-    "status": "partial",
-    "implementation": ["python/src/molecule_api/bonds/llm_translation.py", "python/src/molecule_api/bonds/translation_wire.py", "python/src/molecule_api/server.py"],
-    "checks": [{"path": "python/tests/test_ai.py", "case": "AI provider selection through app composition, streamed JSON assembly, mandatory literal checks, failed batch splitting, source fallback and sanitized model errors", "mode": "contract"}]
+    "status": "verified",
+    "implementation": ["python/src/molecule_api/bonds/llm_translation.py", "python/src/molecule_api/bonds/translation_wire.py", "python/src/molecule_api/bonds/translation_languages.py", "python/src/molecule_api/server.py"],
+    "checks": [{"path": "python/tests/test_ai.py", "case": "Pinned TypeScript model request and result equivalence, exact prompts, streamed JSON assembly, scoped provider selection, literal checks, selective retries, last-attempt fallback, language metadata, UTF-16 metering and credential-safe model errors", "mode": "contract"}]
   },
   "@molecule/api-ai-local": {
     "status": "partial",
