@@ -1583,6 +1583,11 @@
         "path": "python/tests/test_rate_limit.py",
         "case": "Live Redis URL and host configuration, namespaced budgets, concurrent atomic admission across two clients, overrides, refunds, resets, bounded costs, and explicit outage budgets with sanitized diagnostics",
         "mode": "local-live"
+      },
+      {
+        "path": "python/evidence/local-redis-rate-limit.json",
+        "case": "Secret-free live Redis receipt for the URL and host factories sharing one isolated rate-limit window",
+        "mode": "local-live"
       }
     ]
   },
@@ -1864,6 +1869,11 @@
         "path": "python/tests/test_api_keys.py",
         "case": "hashing, masked metadata, scopes, expiry, revocation, use recording, and atomic active-key rotation on SQLite and PostgreSQL",
         "mode": "local-live"
+      },
+      {
+        "path": "python/tests/test_api_keys.py",
+        "case": "Storage resource descriptor and validation, original TypeScript SHA-256 and masking comparisons including UTF-16 boundaries, and safe denial for corrupted persisted expiry",
+        "mode": "contract"
       }
     ]
   },

@@ -12,23 +12,39 @@ PLAINTEXT_BYTES = 32
 MASKED_TAIL_LENGTH = 4
 
 
+def _node_utf8(value: str) -> bytes:
+    try:
+        return value.encode()
+    except UnicodeEncodeError:
+        return (
+            value.encode("utf-16-le", "surrogatepass")
+            .decode("utf-16-le", "replace")
+            .encode()
+        )
+
+
 def hash_plaintext_token(plaintext: str) -> str:
     """Derive the SHA-256 digest that is stored in the database."""
-    return sha256(plaintext.encode()).hexdigest()
+    return sha256(_node_utf8(plaintext)).hexdigest()
 
 
 def mask_token(plaintext: str, prefix: str | None, default: str) -> str:
     """Return the prefix and final four characters for safe display."""
-    match = re.match(r"^([a-z]+(?:_[a-z]+)*_)", plaintext)
-    inferred = match[1] if match else default
-    return (
-        (inferred if prefix is None else prefix) + "…" + plaintext[-MASKED_TAIL_LENGTH:]
-    )
+    if prefix is None:
+        match = re.match(r"^([a-z]+(?:_[a-z]+)*_)", plaintext)
+        prefix = match[1] if match else default
+    if plaintext.isascii():
+        tail = plaintext[-MASKED_TAIL_LENGTH:]
+    else:
+        tail = plaintext.encode("utf-16-le", "surrogatepass")[
+            -2 * MASKED_TAIL_LENGTH :
+        ].decode("utf-16-le", "surrogatepass")
+    return prefix + "…" + tail
 
 
 def constant_time_equal(left: str, right: str) -> bool:
     """Compare UTF-8 bytes after padding both arrays to the same length."""
-    first, second = left.encode(), right.encode()
+    first, second = _node_utf8(left), _node_utf8(right)
     size = max(len(first), len(second))
     equal = hmac.compare_digest(first.ljust(size, b"\x00"), second.ljust(size, b"\x00"))
     return equal and len(first) == len(second)
@@ -48,10 +64,14 @@ def normalize_token_record(row: Row) -> Row:
         [str(scope) for scope in scopes] if isinstance(scopes, list) else []
     )
     for key in ("created_at", "expires_at", "last_used_at", "revoked_at"):
-        value = record[key]
+        value = record.get(key)
         if isinstance(value, str):
             value = datetime.fromisoformat(value)
+        if value is not None and not isinstance(value, datetime):
+            raise ValueError("Expected a token timestamp")
         if isinstance(value, datetime) and value.tzinfo is None:
             value = value.replace(tzinfo=UTC)
+        if value is None and key == "created_at":
+            value = datetime.fromtimestamp(0, UTC)
         record[key] = value
     return record

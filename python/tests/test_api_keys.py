@@ -1,18 +1,106 @@
 """Exercise API-key storage and rotation through the registered ASGI resource."""
 
 import asyncio
+import json
+import subprocess
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from shutil import which
 from uuid import uuid4
 
 import pytest
-
 from molecule_api.bond import BondRegistry
 from molecule_api.resources.api_keys import (
     ApiKeys,
     constant_time_equal,
     hash_plaintext_token,
+    mask_plaintext_token,
+    resource,
 )
 from molecule_api.server import API_KEY, create_app
+from pydantic import ValidationError
+
+
+def test_api_key_resource_schema_requires_metadata_and_hides_digests():
+    assert (resource.name, resource.table_name) == ("ApiKey", "api_keys")
+    schema = resource.schema.model_json_schema()
+    assert set(schema["required"]) == {
+        "user_id",
+        "name",
+        "hashed_token",
+        "masked",
+        "scopes",
+        "version",
+    }
+    assert schema["additionalProperties"] is False
+    data = {
+        "user_id": "owner",
+        "name": "Fixture",
+        "hashed_token": "example-digest",
+        "masked": "sk_…abcd",
+        "scopes": ["build"],
+        "version": 1,
+        "expires_at": None,
+    }
+    assert "example-digest" not in repr(resource.schema.model_validate(data))
+    for extra in (
+        {"id": None},
+        {"created_at": None},
+        {"extra": "unknown"},
+        {"version": True},
+    ):
+        with pytest.raises(ValidationError):
+            resource.schema.model_validate({**data, **extra})
+
+
+def test_api_key_utility_bytes_match_original_typescript():
+    node = which("node")
+    source = (
+        Path(__file__).resolve().parents[2]
+        / "packages/api/resources/api-key/src/utilities.ts"
+    )
+    if not node or not source.is_file():
+        pytest.skip(
+            "Node and the original Molecule API key utility source are required"
+        )
+    fixtures = ["fixture-public", "sk_stage_a🌐😃💡", "pretend_\ud800"]
+    oracle = """
+import { readFileSync } from 'node:fs';
+const {hashPlaintextToken, maskPlaintextToken, constantTimeEqual} = await import(process.argv[1]);
+const fixtures = JSON.parse(readFileSync(0, 'utf8'));
+console.log(JSON.stringify(fixtures.map(value => [
+  hashPlaintextToken(value), maskPlaintextToken(value), constantTimeEqual(value, value + '\\0')
+])));
+"""
+    run = subprocess.run(
+        [node, "--input-type=module", "-e", oracle, source.as_uri()],
+        input=json.dumps(fixtures),
+        text=True,
+        capture_output=True,
+        check=True,
+        timeout=15,
+    )
+    assert [
+        [
+            hash_plaintext_token(value),
+            mask_plaintext_token(value),
+            constant_time_equal(value, value + "\0"),
+        ]
+        for value in fixtures
+    ] == json.loads(run.stdout)
+
+
+async def test_corrupted_api_key_expiry_cannot_grant_access():
+    fixture = "sk_nonsecret_test_fixture"
+
+    class OldStore:
+        async def find_one(self, table, **where):
+            return {
+                "hashed_token": hash_plaintext_token(fixture),
+                "expires_at": "bad timestamp",
+            }
+
+    assert await ApiKeys(OldStore()).verify(fixture) is None
 
 
 async def test_key_lifecycle_and_concurrent_rotation(resource_database):
