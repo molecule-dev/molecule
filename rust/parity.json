@@ -1266,7 +1266,22 @@
         "@molecule/api-ai-translation",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "google_translate_redacts_credentials_preserves_markup_and_retries_rate_limited_lists",
+          "mode": "stub-server",
+          "path": "rust/crates/translation-google/tests/google_contract.rs"
+        },
+        {
+          "case": "google_translate_splits_by_count_and_utf16_length",
+          "mode": "stub-server",
+          "path": "rust/crates/translation-google/tests/google_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/translation-google/src/lib.rs"
+      ]
     },
     "@molecule/api-ai-translation-llm": {
       "group": "bonds",
@@ -2282,7 +2297,22 @@
       "dependencies": [
         "@molecule/api-bond"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "env_config_keeps_overrides_scoped_and_provides_exact_typed_casts",
+          "mode": "contract",
+          "path": "rust/crates/config-env/tests/config_contract.rs"
+        },
+        {
+          "case": "env_config_validates_required_bounds_patterns_and_enums_without_secret_echo",
+          "mode": "contract",
+          "path": "rust/crates/config-env/tests/config_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/molecule-api/src/config.rs"
+      ]
     },
     "@molecule/api-config-env": {
       "group": "bonds",
@@ -2292,7 +2322,22 @@
         "@molecule/api-config",
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "env_config_keeps_overrides_scoped_and_provides_exact_typed_casts",
+          "mode": "contract",
+          "path": "rust/crates/config-env/tests/config_contract.rs"
+        },
+        {
+          "case": "env_config_validates_required_bounds_patterns_and_enums_without_secret_echo",
+          "mode": "contract",
+          "path": "rust/crates/config-env/tests/config_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/config-env/src/lib.rs"
+      ]
     },
     "@molecule/api-content": {
       "group": "core",
@@ -3216,7 +3261,17 @@
       "dependencies": [
         "@molecule/api-bond"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "supabase_verifies_only_through_the_bonded_project_and_separates_admin_credentials",
+          "mode": "contract",
+          "path": "rust/crates/external-auth-supabase/tests/supabase_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/molecule-api/src/external_auth.rs"
+      ]
     },
     "@molecule/api-external-auth-supabase": {
       "group": "bonds",
@@ -3225,7 +3280,17 @@
       "dependencies": [
         "@molecule/api-external-auth"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "supabase_verifies_only_through_the_bonded_project_and_separates_admin_credentials",
+          "mode": "stub-server",
+          "path": "rust/crates/external-auth-supabase/tests/supabase_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/external-auth-supabase/src/lib.rs"
+      ]
     },
     "@molecule/api-feature-flags": {
       "group": "core",
@@ -3849,7 +3914,22 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "stripe_identity_creates_reads_and_cancels_with_scoped_metadata",
+          "mode": "contract",
+          "path": "rust/crates/kyc-stripe-identity/tests/stripe_identity_contract.rs"
+        },
+        {
+          "case": "stripe_identity_checks_raw_signature_and_maps_signed_events",
+          "mode": "contract",
+          "path": "rust/crates/kyc-stripe-identity/tests/stripe_identity_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/molecule-api/src/kyc.rs"
+      ]
     },
     "@molecule/api-kyc-stripe-identity": {
       "group": "bonds",
@@ -3860,7 +3940,22 @@
         "@molecule/api-kyc",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "stripe_identity_creates_reads_and_cancels_with_scoped_metadata",
+          "mode": "stub-server",
+          "path": "rust/crates/kyc-stripe-identity/tests/stripe_identity_contract.rs"
+        },
+        {
+          "case": "stripe_identity_checks_raw_signature_and_maps_signed_events",
+          "mode": "stub-server",
+          "path": "rust/crates/kyc-stripe-identity/tests/stripe_identity_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/kyc-stripe-identity/src/lib.rs"
+      ]
     },
     "@molecule/api-leaderboard": {
       "group": "utilities",
@@ -5965,7 +6060,22 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "scoped_role_lifecycle_enforces_wildcards_and_attribute_conditions",
+          "mode": "contract",
+          "path": "rust/crates/permissions-custom/tests/permissions_contract.rs"
+        },
+        {
+          "case": "disabled_wildcards_and_structured_attributes_never_broaden_access",
+          "mode": "contract",
+          "path": "rust/crates/permissions-custom/tests/permissions_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/molecule-api/src/permissions.rs"
+      ]
     },
     "@molecule/api-permissions-casbin": {
       "group": "bonds",
@@ -5983,7 +6093,22 @@
       "dependencies": [
         "@molecule/api-permissions"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "scoped_role_lifecycle_enforces_wildcards_and_attribute_conditions",
+          "mode": "contract",
+          "path": "rust/crates/permissions-custom/tests/permissions_contract.rs"
+        },
+        {
+          "case": "disabled_wildcards_and_structured_attributes_never_broaden_access",
+          "mode": "contract",
+          "path": "rust/crates/permissions-custom/tests/permissions_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/permissions-custom/src/lib.rs"
+      ]
     },
     "@molecule/api-process-lifecycle": {
       "group": "core",

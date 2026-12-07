@@ -2912,6 +2912,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "molecule-api-config-env"
+version = "0.1.0"
+dependencies = [
+ "molecule-api",
+ "regex-lite",
+ "serde_json",
+]
+
+[[package]]
 name = "molecule-api-crypto-prices"
 version = "0.1.0"
 dependencies = [
@@ -2972,6 +2981,22 @@ dependencies = [
  "http",
  "molecule-api",
  "molecule-api-http",
+ "serde_json",
+ "tokio",
+ "url",
+]
+
+[[package]]
+name = "molecule-api-external-auth-supabase"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "axum",
+ "http",
+ "molecule-api",
+ "molecule-api-http",
+ "reqwest",
+ "serde",
  "serde_json",
  "tokio",
  "url",
@@ -3099,6 +3124,27 @@ dependencies = [
  "molecule-api",
  "molecule-api-catalogs",
  "serde",
+]
+
+[[package]]
+name = "molecule-api-kyc-stripe-identity"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "axum",
+ "chrono",
+ "hex",
+ "hmac 0.12.1",
+ "http",
+ "molecule-api",
+ "molecule-api-http",
+ "molecule-api-payments-stripe",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "tokio",
+ "url",
+ "uuid",
 ]
 
 [[package]]
@@ -3263,6 +3309,17 @@ dependencies = [
  "sha2 0.10.9",
  "tokio",
  "url",
+ "uuid",
+]
+
+[[package]]
+name = "molecule-api-permissions-custom"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "molecule-api",
+ "serde_json",
+ "tokio",
  "uuid",
 ]
 
@@ -3513,6 +3570,23 @@ dependencies = [
  "molecule-api",
  "molecule-api-http",
  "regex-lite",
+ "serde",
+ "serde_json",
+ "tokio",
+ "url",
+]
+
+[[package]]
+name = "molecule-api-translation-google"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "axum",
+ "http",
+ "molecule-api",
+ "molecule-api-http",
+ "regex-lite",
+ "reqwest",
  "serde",
  "serde_json",
  "tokio",
