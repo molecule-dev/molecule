@@ -58,6 +58,15 @@ func ErrorMessage(w http.ResponseWriter, key, fallback string, params ...map[str
 
 // ParseJSON reads exactly one JSON object with a bounded body.
 func ParseJSON(r *http.Request, w http.ResponseWriter, target any) bool {
+	return parseJSONContainer(r, w, target, '{')
+}
+
+// ParseJSONArray reads exactly one JSON array with the normal body limit.
+func ParseJSONArray(r *http.Request, w http.ResponseWriter, target any) bool {
+	return parseJSONContainer(r, w, target, '[')
+}
+
+func parseJSONContainer(r *http.Request, w http.ResponseWriter, target any, opening byte) bool {
 	mediaType, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
 	if r.Header.Get("Content-Type") != "" && (err != nil || mediaType != "application/json" && !strings.HasSuffix(mediaType, "+json")) {
 		WriteError(w, http.StatusUnsupportedMediaType, "middleware.bodyParser.unsupportedMediaType", "Expected a JSON body.")
@@ -66,8 +75,8 @@ func ParseJSON(r *http.Request, w http.ResponseWriter, target any) bool {
 	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20))
 	var object json.RawMessage
 	if err = decoder.Decode(&object); err == nil {
-		if len(object) == 0 || object[0] != '{' {
-			err = errors.New("expected an object")
+		if len(object) == 0 || object[0] != opening {
+			err = errors.New("unexpected JSON container")
 		} else if err = decoder.Decode(new(any)); errors.Is(err, io.EOF) {
 			err = json.Unmarshal(object, target)
 		} else if err == nil {

@@ -5086,6 +5086,22 @@
       }
     ]
   },
+  "@molecule/api-resource-event-type": {
+    "status": "partial",
+    "implementation": [
+      "go/resources/eventtype/types.go",
+      "go/resources/eventtype/eventtype.go",
+      "go/resources/eventtype/rules.go",
+      "go/app/event_types.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/app/event_types_test.go",
+        "case": "TestSQLiteEventTypeHTTP"
+      }
+    ]
+  },
   "@molecule/api-resource-feature-flag": {
     "status": "partial",
     "implementation": [
