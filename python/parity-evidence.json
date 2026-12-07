@@ -5441,9 +5441,9 @@
     "checks": [{"path": "python/tests/test_ai_translation.py", "case": "app-scoped provider access, translation and language contracts, reported usage, and literal restoration matches the original TypeScript provider helpers", "mode": "contract"}]
   },
   "@molecule/api-ai-translation-deepl": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["python/src/molecule_api/bonds/deepl_translation.py", "python/src/molecule_api/bonds/translation_wire.py"],
-    "checks": [{"path": "python/tests/test_ai_translation.py", "case": "DeepL v2 key authentication, 50-text batching, protected XML, formality and glossary mapping, rate-limit retry, language and usage endpoints, and private diagnostics", "mode": "stub-server"}]
+    "checks": [{"path": "python/tests/test_ai_translation.py", "case": "Pinned DeepL adapter HTTP and result equivalence for translation batching, protected XML and HTML, formality, formatting, model options, glossary, language and usage endpoints, gateway path rules, rate-limit retry, and credential-safe quota diagnostics", "mode": "stub-server"}]
   },
   "@molecule/api-ai-translation-google": {
     "status": "partial",

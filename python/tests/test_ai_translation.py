@@ -1,5 +1,6 @@
 """Verify provider wire contracts, protected literals, retry, and usage."""
 
+import asyncio
 import json
 import os
 import shutil
@@ -91,7 +92,7 @@ def translation_receiver():
             if url.path == "/languages":
                 assert self.headers.get("Authorization") == f"Bearer {key}"
                 result = {"languages": ["et", "zh_Hant", "no"]}
-            elif url.path.startswith("/v2/"):
+            elif url.path.removeprefix("/gateway").startswith("/v2/"):
                 assert self.headers.get("Authorization") == f"DeepL-Auth-Key {key}"
                 result = (
                     {"character_count": 16, "character_limit": 300_000}
@@ -116,7 +117,7 @@ def translation_receiver():
             path = self.path
             payload = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
             calls.append((path, payload))
-            if path == "/v2/translate":
+            if path.removeprefix("/gateway") == "/v2/translate":
                 assert self.headers.get("Authorization") == f"DeepL-Auth-Key {key}"
                 if (
                     payload["text"] == ["retry"]
@@ -278,6 +279,72 @@ async def test_deepl_translation_api_batching_and_usage(translation_receiver):
     assert await translation.translate({"text": [], "targetLang": "ET"}) == {
         "translations": []
     }
+
+
+async def test_deepl_matches_the_pinned_typescript_provider(translation_receiver):
+    node, oracle = shutil.which("node"), os.getenv("MOLECULE_TEST_DEEPL_JS_DIR")
+    if node is None or not oracle:
+        pytest.skip("The pinned DeepL translation adapter is unavailable")
+    origin, key, calls = translation_receiver
+    package = Path(oracle) / "node_modules/@molecule/api-ai-translation-deepl"
+    assert json.loads((package / "package.json").read_text())["version"] == "1.1.2"
+    base_url = origin + "/gateway"
+    options = {
+        "text": [f"Fixture {index} with <b>{{{{name}}}}</b>" for index in range(52)],
+        "targetLang": "ET",
+        "sourceLang": "EN",
+        "protect": ["{{name}}"],
+        "tagHandling": "html",
+        "modelType": "prefer_quality_optimized",
+        "preserveFormatting": True,
+        "context": "Support request",
+    }
+    script = """
+import {readFileSync} from 'node:fs';
+const {createProvider} = await import(process.argv[1]);
+const {baseUrl, params} = JSON.parse(readFileSync(0, 'utf8'));
+const translation = createProvider({
+  apiKey: process.env.MOLECULE_TEST_DEEPL_FIXTURE_KEY,
+  baseUrl,
+  defaultFormality: 'prefer_more'
+});
+const translated = await translation.translate(params);
+const languages = await translation.getSupportedLanguages('target');
+const usage = await translation.getUsage();
+process.stdout.write(JSON.stringify([translated, languages, usage]));
+"""
+    expected = await asyncio.to_thread(
+        subprocess.run,
+        [
+            node,
+            "--input-type=module",
+            "-e",
+            script,
+            (package / "dist/provider.js").as_uri(),
+        ],
+        input=json.dumps({"baseUrl": base_url, "params": options}),
+        env={**os.environ, "MOLECULE_TEST_DEEPL_FIXTURE_KEY": key},
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=15,
+    )
+    provider = DeepLTranslation(
+        base_url=base_url, api_key=key, default_formality="prefer_more"
+    )
+    actual = [
+        await provider.translate(options),
+        await provider.get_supported_languages("target"),
+        await provider.get_usage(),
+    ]
+    assert actual == json.loads(expected.stdout)
+    assert calls[:4] == calls[4:]
+    assert [path for path, _ in calls[:4]] == [
+        "/gateway/v2/translate",
+        "/gateway/v2/translate",
+        "/v2/languages",
+        "/gateway/v2/usage",
+    ]
 
 
 async def test_google_translation_api_batching_and_usage(translation_receiver):

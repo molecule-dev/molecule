@@ -1742,11 +1742,11 @@
         "@molecule/api-ai-translation",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_ai_translation.py",
-          "case": "DeepL v2 key authentication, 50-text batching, protected XML, formality and glossary mapping, rate-limit retry, language and usage endpoints, and private diagnostics",
+          "case": "Pinned DeepL adapter HTTP and result equivalence for translation batching, protected XML and HTML, formality, formatting, model options, glossary, language and usage endpoints, gateway path rules, rate-limit retry, and credential-safe quota diagnostics",
           "mode": "stub-server"
         }
       ],

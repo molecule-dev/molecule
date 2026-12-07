@@ -2,6 +2,7 @@
 
 import os
 from collections.abc import Mapping
+from urllib.parse import urljoin
 
 from molecule_api.ai_translation import (
     Formality,
@@ -49,16 +50,28 @@ class DeepLTranslation:
             if key.endswith(":fx")
             else "https://api.deepl.com"
         )
-        self._http = TranslationHttp(
-            "DeepL",
-            key=key,
-            key_var="DEEPL_API_KEY",
-            header="Authorization",
-            prefix="DeepL-Auth-Key ",
-            base_url=base_url or os.getenv("DEEPL_BASE_URL") or default_base,
-            timeout_ms=timeout_ms,
-            retries=3,
-            retry_statuses=frozenset({429, 500, 502, 503, 504, 529}),
+        target = base_url or os.getenv("DEEPL_BASE_URL") or default_base
+
+        def connect(endpoint: str) -> TranslationHttp:
+            return TranslationHttp(
+                "DeepL",
+                key=key,
+                key_var="DEEPL_API_KEY",
+                header="Authorization",
+                prefix="DeepL-Auth-Key ",
+                base_url=endpoint,
+                timeout_ms=timeout_ms,
+                retries=3,
+                retry_statuses=frozenset({429, 500, 502, 503, 504, 529}),
+                retry_after_cap_seconds=60,
+            )
+
+        self._http = connect(target)
+        language_origin = urljoin(target, "/")
+        self._languages = (
+            self._http
+            if target.rstrip("/") == language_origin.rstrip("/")
+            else connect(language_origin)
         )
         self._formality = default_formality
         self._model_type = default_model_type
@@ -134,7 +147,7 @@ class DeepLTranslation:
     async def get_supported_languages(
         self, type: LanguageType | None = None
     ) -> list[SupportedLanguage]:
-        raw = await self._http.request(
+        raw = await self._languages.request(
             "GET", "v2/languages", query={"type": type} if type is not None else None
         )
         if not isinstance(raw, list):

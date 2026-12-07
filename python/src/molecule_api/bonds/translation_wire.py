@@ -153,6 +153,7 @@ class TranslationHttp:
         retry_statuses: frozenset[int | None],
         timeout_ms: float,
         require_key: bool = True,
+        retry_after_cap_seconds: int = 30,
     ) -> None:
         self._vendor = vendor
         self._key_var = key_var
@@ -162,6 +163,7 @@ class TranslationHttp:
         self._retries = retries
         self._retry_statuses = retry_statuses
         self._require_key = require_key
+        self._retry_after_cap = retry_after_cap_seconds
         try:
             self._http = JsonHttpClient(
                 validate_services_url(base_url), timeout=timeout_ms / 1000
@@ -204,10 +206,11 @@ class TranslationHttp:
                         f"{self._vendor} translation request failed{status}.",
                         error.status,
                     ) from None
+                retry_after = error.retry_after_seconds
                 delay = (
-                    error.retry_after_seconds
-                    if error.retry_after_seconds is not None
-                    else 2**attempt
+                    min(retry_after, self._retry_after_cap)
+                    if retry_after is not None
+                    else min(2**attempt, 30)
                 )
-                await asyncio.sleep(min(delay, 30))
+                await asyncio.sleep(delay)
         raise RuntimeError("The translation request completed without a response.")
