@@ -5095,6 +5095,27 @@
       }
     ]
   },
+  "@molecule/api-resource-ai-conversation": {
+    "status": "partial",
+    "implementation": [
+      "go/resources/aiconversation/types.go",
+      "go/resources/aiconversation/history.go",
+      "go/resources/aiconversation/chat.go",
+      "go/app/conversations.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/app/conversations_test.go",
+        "case": "TestSQLiteConversationHTTP"
+      },
+      {
+        "mode": "contract",
+        "path": "go/app/conversations_test.go",
+        "case": "TestSQLiteConversationUnconfigured"
+      }
+    ]
+  },
   "@molecule/api-resource-api-key": {
     "status": "partial",
     "implementation": [

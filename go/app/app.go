@@ -19,6 +19,7 @@ import (
 	memorylimit "github.com/molecule-dev/molecule/go/bonds/ratelimit/memory"
 	chiserver "github.com/molecule-dev/molecule/go/bonds/server/chi"
 	"github.com/molecule-dev/molecule/go/bonds/twofactor/totp"
+	"github.com/molecule-dev/molecule/go/core/ai"
 	"github.com/molecule-dev/molecule/go/core/analytics"
 	"github.com/molecule-dev/molecule/go/core/database"
 	"github.com/molecule-dev/molecule/go/core/emails"
@@ -45,6 +46,7 @@ import (
 	"github.com/molecule-dev/molecule/go/middleware/httpmiddleware"
 	"github.com/molecule-dev/molecule/go/resources/activityfeed"
 	"github.com/molecule-dev/molecule/go/resources/address"
+	"github.com/molecule-dev/molecule/go/resources/aiconversation"
 	"github.com/molecule-dev/molecule/go/resources/apikey"
 	"github.com/molecule-dev/molecule/go/resources/article"
 	"github.com/molecule-dev/molecule/go/resources/booking"
@@ -94,6 +96,7 @@ import (
 type Resource string
 
 const (
+	ResourceAIConversation          Resource = "@molecule/api-resource-ai-conversation"
 	ResourceUser                    Resource = "@molecule/api-resource-user"
 	ResourceDevice                  Resource = "@molecule/api-resource-device"
 	ResourceDeviceAuthToken         Resource = "@molecule/api-resource-device-auth-token"
@@ -166,8 +169,12 @@ type Config struct {
 	// Analytics is caller-owned. AnalyticsMiddleware enables API request events.
 	Analytics           analytics.Provider
 	AnalyticsMiddleware *requestanalytics.Config
-	FeatureFlags        featureflags.Provider
-	NotificationCenter  notificationcenter.Provider
+	// ChatProvider enables generation for project conversations.
+	ChatProvider ai.Provider
+	// ConversationModels lists models that authenticated callers may request by name.
+	ConversationModels []string
+	FeatureFlags       featureflags.Provider
+	NotificationCenter notificationcenter.Provider
 	// Realtime optionally broadcasts events to the app's authorized rooms.
 	Realtime    realtime.Publisher
 	Permissions permissions.Provider
@@ -314,6 +321,11 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 	}
 	if cfg.Permissions != nil {
 		if err = bond.Register(registry, permissions.Category, cfg.Permissions); err != nil {
+			return nil, err
+		}
+	}
+	if cfg.ChatProvider != nil {
+		if err = bond.Register(registry, ai.Category, cfg.ChatProvider); err != nil {
 			return nil, err
 		}
 	}
@@ -714,6 +726,15 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 			return nil, err
 		}
 	}
+	if resources[ResourceAIConversation] {
+		h.conversations, err = aiconversation.New(transactionalStore, cfg.ChatProvider, cfg.ConversationModels, cfg.Analytics, clock)
+		if err != nil {
+			return nil, err
+		}
+		if err := bond.Register(registry, aiconversation.Category, h.conversations); err != nil {
+			return nil, err
+		}
+	}
 	if resources[ResourceReaction] || resources[ResourceComment] || resources[ResourceReview] {
 		access := parentAccess(cfg.ResourceAccess, resources)
 		if resources[ResourceReaction] {
@@ -858,7 +879,7 @@ func selectResources(requested []Resource) (map[Resource]bool, error) {
 		switch resource {
 		case ResourceUser, ResourceDevice, ResourceDeviceAuthToken, ResourceAPIKey, ResourceBookmark, ResourceAddress, ResourceBooking,
 			ResourceFollow, ResourceFeatureFlag, ResourceFirmware, ResourceNotification, ResourceNotificationPreferences, ResourceTag, ResourceGrade, ResourceReadings, ResourceMedication, ResourceShare, ResourceTemplate,
-			ResourceVersionHistory, ResourceTrash, ResourceProject, ResourceProperty, ResourceTask, ResourceSubscriber, ResourceStatusPage, ResourceJournalEntry, ResourceCourse,
+			ResourceVersionHistory, ResourceTrash, ResourceProject, ResourceAIConversation, ResourceProperty, ResourceTask, ResourceSubscriber, ResourceStatusPage, ResourceJournalEntry, ResourceCourse,
 			ResourceProduct, ResourceCart, ResourceInventory, ResourceInvoice, ResourceOrder, ResourcePayment, ResourcePaymentMethod, ResourceReaction, ResourceComment, ResourceThread, ResourceForumThread, ResourceMessage, ResourceArticle, ResourceActivityFeed, ResourceReputation, ResourceWikiPage, ResourceStreak, ResourceReview, ResourceWorkspace, ResourceMeeting, ResourceEventType, ResourceRoomType:
 			selected[resource] = true
 		default:
@@ -873,6 +894,9 @@ func selectResources(requested []Resource) (map[Resource]bool, error) {
 		selected[ResourceInventory] || selected[ResourceInvoice] || selected[ResourceOrder] || selected[ResourcePayment] || selected[ResourcePaymentMethod] || selected[ResourceReaction] || selected[ResourceComment] || selected[ResourceThread] || selected[ResourceForumThread] || selected[ResourceMessage] || selected[ResourceReview] || selected[ResourceWorkspace] || selected[ResourceMeeting] || selected[ResourceEventType] || selected[ResourceRoomType]) ||
 		selected[ResourceDeviceAuthToken] && !selected[ResourceDevice] {
 		return nil, fmt.Errorf("app: selected resources require user and device dependencies")
+	}
+	if selected[ResourceAIConversation] && !selected[ResourceProject] {
+		return nil, fmt.Errorf("app: AI conversations require the project resource")
 	}
 	return selected, nil
 }
@@ -914,6 +938,7 @@ type handlers struct {
 	shares                  *share.Service
 	templates               *template.Service
 	invoices                *invoice.Service
+	conversations           *aiconversation.Service
 	comments                *comment.Service
 	products                *product.Catalog
 	carts                   *cart.Service
@@ -1052,6 +1077,9 @@ func (h handlers) mount(r chi.Router, resources map[Resource]bool) {
 	}
 	if resources[ResourceInvoice] {
 		h.mountInvoices(r)
+	}
+	if resources[ResourceAIConversation] {
+		h.mountConversations(r)
 	}
 	if resources[ResourceArticle] {
 		h.mountArticles(r, resources)

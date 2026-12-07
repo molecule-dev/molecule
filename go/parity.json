@@ -8622,9 +8622,25 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/app/conversations_test.go",
+          "case": "TestSQLiteConversationHTTP"
+        },
+        {
+          "mode": "contract",
+          "path": "go/app/conversations_test.go",
+          "case": "TestSQLiteConversationUnconfigured"
+        }
+      ],
+      "implementation": [
+        "go/resources/aiconversation/types.go",
+        "go/resources/aiconversation/history.go",
+        "go/resources/aiconversation/chat.go",
+        "go/app/conversations.go"
+      ]
     },
     "@molecule/api-resource-ai-models": {
       "group": "resources",
