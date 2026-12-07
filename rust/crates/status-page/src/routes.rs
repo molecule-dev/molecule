@@ -18,10 +18,9 @@ use molecule_api::{
         body::JsonBody,
         validation::{Schema, SerdeSchema},
     },
-    permissions::{Context, PERMISSIONS},
     resource::Error,
 };
-use molecule_api_auth::{Auth, ResourceUser, authenticate_resource};
+use molecule_api_auth::{Auth, ResourceUser, authenticate_resource, can_manage_resource};
 use serde::{Deserialize, de::DeserializeOwned};
 use serde_json::{Map, Value, json};
 use uuid::Uuid;
@@ -180,18 +179,7 @@ impl App {
         }) {
             return true;
         }
-        let Some(provider) = self.registry.get(PERMISSIONS) else {
-            return false;
-        };
-        provider
-            .can(
-                &format!("user:{user}"),
-                STATUS_ACTION,
-                STATUS_RESOURCE,
-                Context::default(),
-            )
-            .await
-            .unwrap_or(false)
+        can_manage_resource(&self.registry, *user, STATUS_RESOURCE).await
     }
 
     fn track(&self, name: &str, properties: Map<String, Value>) {

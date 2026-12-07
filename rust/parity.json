@@ -8443,7 +8443,26 @@
         "@molecule/api-permissions",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "sqlite_subscribers_verify_private_admin_crud_and_replay_safe_capabilities",
+          "mode": "contract",
+          "path": "rust/crates/subscriber/tests/subscriber_contract.rs"
+        },
+        {
+          "case": "postgres_subscribers_verify_private_admin_crud_and_replay_safe_capabilities",
+          "mode": "local-live",
+          "path": "rust/crates/subscriber/tests/subscriber_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/subscriber/src/lib.rs",
+        "rust/crates/subscriber/src/routes.rs",
+        "rust/crates/subscriber/src/store.rs",
+        "rust/crates/subscriber/schema/postgresql.sql",
+        "rust/crates/subscriber/schema/sqlite.sql"
+      ]
     },
     "@molecule/api-resource-tag": {
       "group": "resources",

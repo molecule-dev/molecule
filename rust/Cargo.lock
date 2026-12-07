@@ -3972,6 +3972,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "molecule-api-subscriber"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "base64 0.22.1",
+ "chrono",
+ "getrandom 0.4.4",
+ "molecule-api",
+ "molecule-api-auth",
+ "molecule-api-rate-limit",
+ "molecule-api-sqlx",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "tokio",
+ "tower",
+ "url",
+ "uuid",
+]
+
+[[package]]
 name = "molecule-api-tag"
 version = "0.1.0"
 dependencies = [

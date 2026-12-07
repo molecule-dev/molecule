@@ -12,10 +12,9 @@ use molecule_api::{
     bond::Registry,
     i18n::{TranslateOptions, translate},
     middleware::body::JsonBody,
-    permissions::{Context, PERMISSIONS},
     resource::Error,
 };
-use molecule_api_auth::{Auth, ResourceUser, authenticate_resource};
+use molecule_api_auth::{Auth, ResourceUser, authenticate_resource, can_manage_resource};
 use molecule_api_utilities::slug::slugify;
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -165,15 +164,7 @@ async fn require_admin(
                         .iter()
                         .any(|value| matches!(value.as_str(), "admin" | "tag:manage")))
         });
-    let granted = if let Some(provider) = app.registry.get(PERMISSIONS) {
-        claimed
-            || provider
-                .can(&format!("user:{user}"), "manage", "tag", Context::default())
-                .await
-                .unwrap_or(false)
-    } else {
-        claimed
-    };
+    let granted = claimed || can_manage_resource(&app.registry, user, "tag").await;
     if !granted {
         return Err(app.error(
             StatusCode::FORBIDDEN,
