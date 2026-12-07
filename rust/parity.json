@@ -828,7 +828,18 @@
         "@molecule/api-ai-image-generation",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "stability_posts_model_specific_multipart_and_reads_json_and_binary_images",
+          "mode": "stub-server",
+          "path": "rust/crates/image-generation/tests/stability_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/image-generation/src/stability.rs",
+        "rust/crates/image-generation/src/lib.rs"
+      ]
     },
     "@molecule/api-ai-image-generation-vllm-omni": {
       "group": "bonds",

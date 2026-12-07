@@ -2,6 +2,7 @@
 
 mod minimax;
 mod openai;
+mod stability;
 
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use molecule_api::ai_image_generation::ImageInput;
@@ -9,6 +10,7 @@ use molecule_api::http::HttpError;
 
 pub use minimax::{MINIMAX_MAX_REFERENCES, MINIMAX_MODELS, MiniMax, MiniMaxConfig};
 pub use openai::{OpenAi, OpenAiConfig};
+pub use stability::{Stability, StabilityConfig};
 
 fn decode_image(input: ImageInput<'_>, limit: usize) -> Result<Vec<u8>, HttpError> {
     let encoded_limit = limit.div_ceil(3).saturating_mul(4);

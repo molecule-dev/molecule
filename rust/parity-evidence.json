@@ -4759,5 +4759,19 @@
       "rust/crates/image-generation/src/lib.rs"
     ],
     "status": "partial"
+  },
+  "@molecule/api-ai-image-generation-stability": {
+    "checks": [
+      {
+        "case": "stability_posts_model_specific_multipart_and_reads_json_and_binary_images",
+        "mode": "stub-server",
+        "path": "rust/crates/image-generation/tests/stability_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/image-generation/src/stability.rs",
+      "rust/crates/image-generation/src/lib.rs"
+    ],
+    "status": "partial"
   }
 }
