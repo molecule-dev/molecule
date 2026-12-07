@@ -7310,7 +7310,17 @@
       "dependencies": [
         "@molecule/api-bond"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_archive_local_databases.py",
+          "case": "external-state named registration and app-local archive provider configuration, versioned archive and database record types",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/project_archive.py"
+      ]
     },
     "@molecule/api-project-archive-external-state-d1": {
       "group": "bonds",
@@ -7328,7 +7338,17 @@
       "dependencies": [
         "@molecule/api-project-archive"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_archive_local_databases.py",
+          "case": "live DuckDB file and WAL capture, replay of uncheckpointed data, checkpoint-only restoration and stale WAL removal",
+          "mode": "local-live"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/archive_local_databases.py"
+      ]
     },
     "@molecule/api-project-archive-external-state-motherduck": {
       "group": "bonds",
@@ -7346,7 +7366,17 @@
       "dependencies": [
         "@molecule/api-project-archive"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_archive_remote_databases.py",
+          "case": "native MySQL 8.4 archive and restore of tables and triggers in an isolated database, streaming over 2 MB and password-free argument lists",
+          "mode": "local-live"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/archive_remote_databases.py"
+      ]
     },
     "@molecule/api-project-archive-external-state-pglite": {
       "group": "bonds",
@@ -7365,7 +7395,17 @@
       "dependencies": [
         "@molecule/api-project-archive"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_archive_remote_databases.py",
+          "case": "native PostgreSQL 17 custom-format dump and transactional restoration in an isolated database, plus credentials and failure lifecycle",
+          "mode": "local-live"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/archive_remote_databases.py"
+      ]
     },
     "@molecule/api-project-archive-external-state-sqlite": {
       "group": "bonds",
@@ -7374,7 +7414,17 @@
       "dependencies": [
         "@molecule/api-project-archive"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_archive_local_databases.py",
+          "case": "live SQLite consistent WAL snapshot, portable SQL, BLOBs and triggers, repeatable restore, destination validation, and rollback on invalid dumps",
+          "mode": "local-live"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/archive_local_databases.py"
+      ]
     },
     "@molecule/api-project-archive-object-storage": {
       "group": "bonds",
