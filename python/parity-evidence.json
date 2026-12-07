@@ -1616,6 +1616,74 @@
       }
     ]
   },
+  "@molecule/api-ai-speech": {
+    "status": "verified",
+    "implementation": [
+      "python/src/molecule_api/ai_speech.py",
+      "python/src/molecule_api/server.py"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_speech_providers.py",
+        "case": "app-scoped speech provider registration, capability protocols, and generated wiring for a model-backed provider",
+        "mode": "contract"
+      }
+    ]
+  },
+  "@molecule/api-ai-speech-openai": {
+    "status": "partial",
+    "implementation": [
+      "python/src/molecule_api/bonds/speech_transports.py"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_speech_providers.py",
+        "case": "authenticated binary synthesis, retried rate limits, multipart transcription with repeated timestamp fields, Whisper translation, and subtitle responses against a protocol receiver",
+        "mode": "stub-server"
+      }
+    ]
+  },
+  "@molecule/api-ai-speech-elevenlabs": {
+    "status": "partial",
+    "implementation": [
+      "python/src/molecule_api/bonds/elevenlabs_speech.py"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_speech_providers.py",
+        "case": "voice-specific synthesis and binary streaming, format and voice settings, optional voice discovery, and retry on rate limits through a protocol receiver",
+        "mode": "stub-server"
+      }
+    ]
+  },
+  "@molecule/api-ai-speech-llm": {
+    "status": "partial",
+    "implementation": [
+      "python/src/molecule_api/bonds/llm_speech.py",
+      "python/src/molecule_api/server.py"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_speech_providers.py",
+        "case": "original TypeScript filename and speaker parsing plus app-scoped model calls, audio blocks, transcription prompts, and subtitle refusal",
+        "mode": "contract"
+      }
+    ]
+  },
+  "@molecule/api-ai-speech-molecule": {
+    "status": "partial",
+    "implementation": [
+      "python/src/molecule_api/bonds/speech_transports.py",
+      "python/src/molecule_api/bonds/molecule_service.py"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_speech_providers.py",
+        "case": "authenticated synthesis and transcription, nested audio base64, optional language fields, and 12 MB upload caps against a protocol receiver",
+        "mode": "stub-server"
+      }
+    ]
+  },
   "@molecule/api-ocr": {
     "status": "verified",
     "implementation": [
