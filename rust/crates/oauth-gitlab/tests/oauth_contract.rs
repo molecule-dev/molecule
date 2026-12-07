@@ -1,0 +1,241 @@
+use std::collections::BTreeMap;
+use std::sync::Arc;
+
+use axum::extract::State;
+use axum::response::{IntoResponse, Response};
+use axum::routing::{get, post};
+use axum::{Json, Router};
+use http::header::{ACCEPT, AUTHORIZATION, CONTENT_TYPE, LOCATION};
+use http::{HeaderMap, StatusCode};
+use molecule_api::bond::Registry;
+use molecule_api::http::HttpError;
+use molecule_api::oauth::{AuthorizeParams, OAUTH, OAuthProvider, PkceMethod, VerifyParams};
+use molecule_api_oauth_gitlab::{GitLab, Options};
+use serde_json::json;
+use tokio::net::TcpListener;
+use tokio::sync::mpsc;
+use url::{Url, form_urlencoded};
+
+const REDIRECT: &str = "https://rust-app.example/auth/callback?test=1&fixture=2";
+const FALLBACK: &str = "https://rust-app.example";
+
+#[derive(Debug)]
+enum Call {
+    Token(HeaderMap, BTreeMap<String, String>),
+    User(HeaderMap),
+}
+
+type Observer = mpsc::UnboundedSender<Call>;
+
+async fn token(State(observed): State<Observer>, headers: HeaderMap, body: String) -> Response {
+    let form: BTreeMap<_, _> = form_urlencoded::parse(body.as_bytes())
+        .into_owned()
+        .collect();
+    let response = match form.get("code").map(String::as_str) {
+        Some("rust-invalid") => (
+            StatusCode::BAD_REQUEST,
+            Json(json!({"error":"invalid_grant"})),
+        )
+            .into_response(),
+        Some("rust-client-error") => (
+            StatusCode::UNAUTHORIZED,
+            Json(json!({"error":"invalid_client"})),
+        )
+            .into_response(),
+        Some("rust-empty-token") => Json(json!({})).into_response(),
+        Some("rust-redirect-token") => {
+            (StatusCode::TEMPORARY_REDIRECT, [(LOCATION, "/unexpected")]).into_response()
+        }
+        Some("rust-unverified-email") => {
+            Json(json!({"access_token":"rust-unverified-token"})).into_response()
+        }
+        Some("rust-invalid-identity") => {
+            Json(json!({"access_token":"rust-invalid-user-token"})).into_response()
+        }
+        Some("rust-invalid-token") => {
+            Json(json!({"access_token":"rust-token\r\nproblem"})).into_response()
+        }
+        Some("rust-authorization + code") => {
+            Json(json!({"access_token":"rust-valid-token","token_type":"Bearer"})).into_response()
+        }
+        _ => StatusCode::SERVICE_UNAVAILABLE.into_response(),
+    };
+    observed.send(Call::Token(headers, form)).unwrap();
+    response
+}
+
+async fn user(State(observed): State<Observer>, headers: HeaderMap) -> Response {
+    let response = match headers.get(AUTHORIZATION).and_then(|value| value.to_str().ok()) {
+        Some("Bearer rust-valid-token") => Json(json!({
+            "id":42, "username":"rust-fixture", "name":"Rust Fixture", "email":"rust-test@example.test",
+            "bio":"fixture bio", "avatar_url":"https://rust-app.example/avatar", "confirmed_at":"2026-01-02T00:00:00Z"
+        })).into_response(),
+        Some("Bearer rust-unverified-token") => Json(json!({"id":"rust-opaque-id","username":"rust-fixture","email":"rust-test@example.test","confirmed_at":"invalid-date"})).into_response(),
+        Some("Bearer rust-invalid-user-token") => Json(json!({"id":9_007_199_254_740_992_u64,"username":"rust-fixture"})).into_response(),
+        _ => StatusCode::UNAUTHORIZED.into_response(),
+    };
+    observed.send(Call::User(headers)).unwrap();
+    response
+}
+
+async fn fixture() -> (
+    Arc<GitLab>,
+    mpsc::UnboundedReceiver<Call>,
+    tokio::task::JoinHandle<()>,
+) {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let base = format!("http://{}", listener.local_addr().unwrap());
+    let (observed, requests) = mpsc::unbounded_channel();
+    let router = Router::new()
+        .route("/oauth/token", post(token))
+        .route("/api/v4/user", get(user))
+        .with_state(observed);
+    let server = tokio::spawn(async move { axum::serve(listener, router).await.unwrap() });
+    let provider = GitLab::new(Some("rust-client".to_owned()), Some("rust-secret & +".to_owned()), Options {
+        authorize_endpoint: format!("{base}/oauth/authorize?keep=rust-value&state=stale&redirect_uri=https%3A%2F%2Fstale.example"),
+        token_endpoint: format!("{base}/oauth/token"),
+        user_endpoint: format!("{base}/api/v4/user"),
+        redirect_uri: Some(FALLBACK.to_owned()),
+    }).unwrap();
+    (Arc::new(provider), requests, server)
+}
+
+fn params(code: &str) -> VerifyParams<'_> {
+    VerifyParams {
+        code,
+        code_verifier: None,
+        redirect_uri: None,
+    }
+}
+
+#[tokio::test]
+async fn gitlab_authorization_and_pkce_exchange_use_the_named_oauth_contract() {
+    let (provider, mut requests, server) = fixture().await;
+    let registry = Registry::default();
+    registry.bond_named(OAUTH, provider.server_name(), provider.clone());
+    let provider = registry.require_named(OAUTH, "gitlab").unwrap();
+    let url = Url::parse(
+        &provider
+            .authorize_url(AuthorizeParams {
+                redirect_uri: Some(REDIRECT),
+                state: "rust-state &",
+                code_challenge: Some("rust-challenge"),
+                code_challenge_method: PkceMethod::default(),
+            })
+            .unwrap()
+            .unwrap(),
+    )
+    .unwrap();
+    let query: BTreeMap<_, _> = url.query_pairs().into_owned().collect();
+    assert_eq!(url.path(), "/oauth/authorize");
+    assert_eq!(query["client_id"], "rust-client");
+    assert_eq!(query["state"], "rust-state &");
+    assert_eq!(query["scope"], "read_user");
+    assert_eq!(query["response_type"], "code");
+    assert_eq!(query["redirect_uri"], REDIRECT);
+    assert_eq!(query["code_challenge"], "rust-challenge");
+    assert_eq!(query["code_challenge_method"], "S256");
+    assert_eq!(query["keep"], "rust-value");
+    assert!(!query.contains_key("client_secret"));
+    assert_eq!(
+        provider.authorize_url(AuthorizeParams {
+            redirect_uri: None,
+            state: " ",
+            code_challenge: None,
+            code_challenge_method: PkceMethod::default()
+        }),
+        Err(HttpError::InvalidRequest)
+    );
+    let profile = provider
+        .verify(VerifyParams {
+            code: "rust-authorization + code",
+            code_verifier: Some("rust-verifier & +"),
+            redirect_uri: Some(REDIRECT),
+        })
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(profile.oauth_id, "42");
+    assert_eq!(profile.oauth_server, "gitlab");
+    assert_eq!(profile.username, "rust-fixture@gitlab");
+    assert_eq!(profile.name.as_deref(), Some("Rust Fixture"));
+    assert_eq!(profile.email_verified, Some(true));
+    assert_eq!(profile.email.as_deref(), Some("rust-test@example.test"));
+    assert_eq!(profile.bio.as_deref(), Some("fixture bio"));
+    assert_eq!(
+        profile.avatar.as_deref(),
+        Some("https://rust-app.example/avatar")
+    );
+    assert_eq!(profile.oauth_data["id"], 42);
+    let Call::Token(headers, form) = requests.try_recv().unwrap() else {
+        panic!("expected token request")
+    };
+    assert_eq!(headers[ACCEPT], "application/json");
+    assert_eq!(headers[CONTENT_TYPE], "application/x-www-form-urlencoded");
+    assert_eq!(form["code"], "rust-authorization + code");
+    assert_eq!(form["client_id"], "rust-client");
+    assert_eq!(form["client_secret"], "rust-secret & +");
+    assert_eq!(form["code_verifier"], "rust-verifier & +");
+    assert_eq!(form["redirect_uri"], REDIRECT);
+    assert_eq!(form["grant_type"], "authorization_code");
+    let Call::User(headers) = requests.try_recv().unwrap() else {
+        panic!("expected user request")
+    };
+    assert_eq!(headers[AUTHORIZATION], "Bearer rust-valid-token");
+    server.abort();
+}
+
+#[tokio::test]
+async fn gitlab_rejects_bad_codes_and_unverified_mailboxes_and_keeps_failures_distinct() {
+    let (provider, mut requests, server) = fixture().await;
+    for code in ["rust-invalid", "rust-empty-token"] {
+        assert!(provider.verify(params(code)).await.unwrap().is_none());
+        let Call::Token(_, form) = requests.try_recv().unwrap() else {
+            panic!("expected token request")
+        };
+        assert_eq!(form["redirect_uri"], FALLBACK);
+        assert!(!form.contains_key("code_verifier"));
+        assert!(requests.try_recv().is_err());
+    }
+    for (code, error) in [
+        ("rust-client-error", HttpError::Rejected(401)),
+        ("rust-offline", HttpError::Rejected(503)),
+        ("rust-redirect-token", HttpError::Rejected(307)),
+        ("rust-invalid-token", HttpError::InvalidResponse),
+    ] {
+        assert!(matches!(provider.verify(params(code)).await, Err(actual) if actual == error));
+        assert!(matches!(requests.try_recv().unwrap(), Call::Token(_, _)));
+        assert!(requests.try_recv().is_err());
+    }
+    let profile = provider
+        .verify(params("rust-unverified-email"))
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(profile.oauth_id, "rust-opaque-id");
+    assert_eq!(profile.email_verified, Some(false));
+    assert!(matches!(
+        provider.verify(params("rust-invalid-identity")).await,
+        Err(HttpError::InvalidResponse)
+    ));
+    server.abort();
+}
+
+#[test]
+fn unconfigured_gitlab_oauth_cannot_issue_authorization_redirects() {
+    let provider = GitLab::new(None, None, Options::default()).unwrap();
+    let result = provider
+        .authorize_url(AuthorizeParams {
+            redirect_uri: None,
+            state: "rust-state",
+            code_challenge: None,
+            code_challenge_method: PkceMethod::default(),
+        })
+        .unwrap();
+    assert!(result.is_none());
+    let insecure = Options {
+        token_endpoint: "http://rust-gitlab.example/oauth/token".to_owned(),
+        ..Options::default()
+    };
+    assert!(GitLab::new(None, None, insecure).is_err());
+}

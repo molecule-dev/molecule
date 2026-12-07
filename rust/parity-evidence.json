@@ -3434,5 +3434,41 @@
       "rust/crates/git-hosting/src/forge.rs"
     ],
     "status": "verified"
+  },
+  "@molecule/api-oauth": {
+    "checks": [
+      {
+        "case": "gitlab_authorization_and_pkce_exchange_use_the_named_oauth_contract",
+        "mode": "contract",
+        "path": "rust/crates/oauth-gitlab/tests/oauth_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/molecule-api/src/oauth.rs"
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-oauth-gitlab": {
+    "checks": [
+      {
+        "case": "gitlab_authorization_and_pkce_exchange_use_the_named_oauth_contract",
+        "mode": "stub-server",
+        "path": "rust/crates/oauth-gitlab/tests/oauth_contract.rs"
+      },
+      {
+        "case": "gitlab_rejects_bad_codes_and_unverified_mailboxes_and_keeps_failures_distinct",
+        "mode": "stub-server",
+        "path": "rust/crates/oauth-gitlab/tests/oauth_contract.rs"
+      },
+      {
+        "case": "unconfigured_gitlab_oauth_cannot_issue_authorization_redirects",
+        "mode": "stub-server",
+        "path": "rust/crates/oauth-gitlab/tests/oauth_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/oauth-gitlab/src/lib.rs"
+    ],
+    "status": "partial"
   }
 }
