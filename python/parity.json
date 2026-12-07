@@ -5030,7 +5030,17 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_oauth_client.py",
+          "case": "app-scoped OAuth client selection and delegation of authorization, token exchange, authenticated requests, refresh, and revocation",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/oauth_client.py"
+      ]
     },
     "@molecule/api-oauth-client-generic": {
       "group": "bonds",
@@ -5039,7 +5049,18 @@
       "dependencies": [
         "@molecule/api-oauth-client"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_oauth_client.py",
+          "case": "OAuth 2.0 authorization parameters, PKCE and client authentication in form or Basic header, JSON and form responses, token refresh and revocation, authenticated PATCH and GET, and credential-safe HTTP failure handling without redirects",
+          "mode": "stub-server"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/generic_oauth_client.py",
+        "python/src/molecule_api/bonds/private_endpoint.py"
+      ]
     },
     "@molecule/api-oauth-github": {
       "group": "bonds",

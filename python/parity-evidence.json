@@ -3010,6 +3010,16 @@
       {"path": "python/tests/test_scheduler.py", "case": "two live PostgreSQL sessions, concurrent distinct tasks, hold windows, release after a failed run, handler cancellation after losing a connection, and reacquisition", "mode": "local-live"}
     ]
   },
+  "@molecule/api-oauth-client": {
+    "status": "verified",
+    "implementation": ["python/src/molecule_api/oauth_client.py"],
+    "checks": [{"path": "python/tests/test_oauth_client.py", "case": "app-scoped OAuth client selection and delegation of authorization, token exchange, authenticated requests, refresh, and revocation", "mode": "contract"}]
+  },
+  "@molecule/api-oauth-client-generic": {
+    "status": "partial",
+    "implementation": ["python/src/molecule_api/bonds/generic_oauth_client.py", "python/src/molecule_api/bonds/private_endpoint.py"],
+    "checks": [{"path": "python/tests/test_oauth_client.py", "case": "OAuth 2.0 authorization parameters, PKCE and client authentication in form or Basic header, JSON and form responses, token refresh and revocation, authenticated PATCH and GET, and credential-safe HTTP failure handling without redirects", "mode": "stub-server"}]
+  },
   "@molecule/api-uploads-filesystem": {
     "status": "partial",
     "implementation": ["python/src/molecule_api/bonds/filesystem_uploads.py"],

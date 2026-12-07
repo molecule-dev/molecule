@@ -38,12 +38,12 @@ class PrivateEndpoint:
         *,
         read_body: bool = True,
     ) -> httpx.Response:
-        return await self._request(
+        return await self.request(
             "POST",
             url,
             body,
             {"Content-Type": "application/json", **(headers or {})},
-            read_body,
+            read_body=read_body,
         )
 
     async def get(
@@ -53,15 +53,16 @@ class PrivateEndpoint:
         *,
         read_body: bool = True,
     ) -> httpx.Response:
-        return await self._request("GET", url, None, headers or {}, read_body)
+        return await self.request("GET", url, None, headers or {}, read_body=read_body)
 
-    async def _request(
+    async def request(
         self,
         method: str,
         url: str,
         body: bytes | None,
         headers: Mapping[str, str],
-        read_body: bool,
+        *,
+        read_body: bool = True,
     ) -> httpx.Response:
         endpoint = httpx.URL(url)
         if endpoint.scheme not in {"http", "https"} or not endpoint.host:
