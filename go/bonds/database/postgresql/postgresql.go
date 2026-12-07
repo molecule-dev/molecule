@@ -50,6 +50,8 @@ func (*Pool) CalendarBucketExpression(column, interval string) (string, error) {
 	}
 }
 
+func (*Pool) ForUpdateClause() string { return " FOR UPDATE" }
+
 // Open opens and validates the PostgreSQL connection pool.
 func Open(ctx context.Context, url string) (database.Pool, error) {
 	return OpenConfig(ctx, Config{URL: url})

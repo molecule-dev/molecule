@@ -112,6 +112,9 @@ func (*Pool) CalendarBucketExpression(column, interval string) (string, error) {
 	}
 }
 
+// ForUpdateClause is empty because the pool reserves the write lock at BEGIN.
+func (*Pool) ForUpdateClause() string { return "" }
+
 // Ping verifies database availability.
 func (p *Pool) Ping(ctx context.Context) error {
 	if transaction.PoolInContext(ctx, p) {

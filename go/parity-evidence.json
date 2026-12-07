@@ -8771,5 +8771,43 @@
         "receipt": "go/evidence/local-live-reporting-c7ac0bd34d.json"
       }
     ]
+  },
+  "@molecule/api-workflow": {
+    "status": "verified",
+    "implementation": [
+      "go/core/workflow/workflow.go"
+    ],
+    "checks": [
+      {
+        "mode": "local-live",
+        "path": "go/bonds/workflow/database/workflow_test.go",
+        "case": "TestSQLiteWorkflow"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/workflow/database/workflow_test.go",
+        "case": "TestPostgreSQLWorkflow"
+      }
+    ]
+  },
+  "@molecule/api-workflow-database": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/workflow/database/provider.go",
+      "go/bonds/workflow/database/handlers.go",
+      "go/bonds/workflow/database/transition.go"
+    ],
+    "checks": [
+      {
+        "mode": "local-live",
+        "path": "go/bonds/workflow/database/workflow_test.go",
+        "case": "TestSQLiteWorkflow"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/workflow/database/workflow_test.go",
+        "case": "TestPostgreSQLWorkflow"
+      }
+    ]
   }
 }

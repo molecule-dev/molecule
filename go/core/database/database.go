@@ -89,6 +89,13 @@ type CalendarBucketSQL interface {
 	CalendarBucketExpression(column, interval string) (string, error)
 }
 
+// RowLockSQL supplies the clause for reading a row under a write lock inside
+// the current transaction. Pools that reserve writes when the transaction
+// begins, such as SQLite with BEGIN IMMEDIATE, may return an empty clause.
+type RowLockSQL interface {
+	ForUpdateClause() string
+}
+
 // TimestampExpression preserves native timestamp comparisons when the SQL bond
 // does not require normalization.
 func TimestampExpression(bond any, column string) string {
