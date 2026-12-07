@@ -1,4 +1,14 @@
 {
+  "@molecule/api-deploy-target": {
+    "status": "verified",
+    "implementation": ["python/src/molecule_api/deploy_target.py"],
+    "checks": [{"path": "python/tests/test_deploy_target.py", "case": "application-level names, explicit target selection, release manifests, and removal options", "mode": "contract"}]
+  },
+  "@molecule/api-deploy-target-s3": {
+    "status": "partial",
+    "implementation": ["python/src/molecule_api/bonds/s3_deploy_target.py", "python/src/molecule_api/bonds/s3_uploads.py"],
+    "checks": [{"path": "python/tests/test_deploy_target.py", "case": "live Garage static release publication and selective removal, conditional writes, manifest-last ordering, MIME and hash metadata, validation, cancellation, and failed-upload cleanup", "mode": "local-live"}]
+  },
   "@molecule/api-payroll-tax-us": {
     "status": "verified",
     "implementation": ["python/src/molecule_api/payroll_tax_us.py"],

@@ -3194,7 +3194,17 @@
       "dependencies": [
         "@molecule/api-bond"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_deploy_target.py",
+          "case": "application-level names, explicit target selection, release manifests, and removal options",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/deploy_target.py"
+      ]
     },
     "@molecule/api-deploy-target-s3": {
       "group": "bonds",
@@ -3204,7 +3214,18 @@
         "@molecule/api-deploy-target",
         "@molecule/api-proxy-agent"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_deploy_target.py",
+          "case": "live Garage static release publication and selective removal, conditional writes, manifest-last ordering, MIME and hash metadata, validation, cancellation, and failed-upload cleanup",
+          "mode": "local-live"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/s3_deploy_target.py",
+        "python/src/molecule_api/bonds/s3_uploads.py"
+      ]
     },
     "@molecule/api-document-text": {
       "group": "core",
