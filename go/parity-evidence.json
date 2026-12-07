@@ -7954,5 +7954,40 @@
         "case": "TestParagraphProvenanceContract"
       }
     ]
+  },
+  "@molecule/api-testing": {
+    "status": "partial",
+    "implementation": [
+      "go/testing/providers.go",
+      "go/testing/database.go",
+      "go/testing/helpers.go",
+      "go/testing/fixtures.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/testing/testkit_test.go",
+        "case": "TestIsolatedProviderFixtures"
+      },
+      {
+        "mode": "contract",
+        "path": "go/testing/testkit_test.go",
+        "case": "TestPortableFixturesAndHelpers"
+      }
+    ]
+  },
+  "@molecule/api-mock-server": {
+    "status": "partial",
+    "implementation": [
+      "go/testing/mockserver/routes.go",
+      "go/testing/mockserver/server.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/testing/mockserver/server_test.go",
+        "case": "TestFixtureServerStatesOverHTTP"
+      }
+    ]
   }
 }
