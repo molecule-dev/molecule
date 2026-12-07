@@ -9,7 +9,10 @@
  *    `setupJwtJsonwebtoken`, `setupEmailsMailgun`, `setupUploadsS3`,
  *    `setupRealtimeSocketio`, `setupAiAnthropic`, …) so per-app
  *    `api/src/bonds/<name>.ts` files are 1-line re-exports and
- *    `bonds/index.ts` just calls them in order.
+ *    `bonds/index.ts` just awaits them in order. Await every call, a
+ *    synchronous setup's too: a setup may bond its provider only after
+ *    its own `await` (the lazily loaded ones do), so an un-awaited call
+ *    lets `setupBonds()` resolve before that provider exists.
  * 2. **Shared Express plumbing**: `createBillingRouter` (the fleet's
  *    Stripe billing endpoints), the `mountDefaultUserAuthRoutes` /
  *    `mountDefaultDeviceRoutes` / other `mountDefault*Routes` helpers,
@@ -30,11 +33,11 @@
  * } from '@molecule/api-bonds-default-express'
  *
  * async function setupBonds(): Promise<void> {
- *   setupConfigEnv()
- *   setupSecretsEnv()
- *   setupDatabasePostgresql()
- *   setupJwtJsonwebtoken()
- *   setupEmailsMailgun()
+ *   await setupConfigEnv()
+ *   await setupSecretsEnv()
+ *   await setupDatabasePostgresql()
+ *   await setupJwtJsonwebtoken()
+ *   await setupEmailsMailgun()
  *   validateBonds()
  * }
  * ```
