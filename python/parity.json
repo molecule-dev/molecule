@@ -155,7 +155,17 @@
       "dependencies": [
         "@molecule/api-agent-transcript"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_ide_transcripts.py",
+          "case": "original Aider multi-session history matches TypeScript, including model changes, multiline prompts, SEARCH and REPLACE blocks, whole file content, and incomplete applied edits",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/aider_transcript.py"
+      ]
     },
     "@molecule/api-agent-transcript-autodetect": {
       "group": "bonds",
@@ -175,7 +185,17 @@
         "@molecule/api-agent-transcript-opencode",
         "@molecule/api-agent-transcript-pi"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_ide_transcripts.py",
+          "case": "delegation for original exported sessions, specific reader precedence, Markdown fallback, custom reader order, and unsupported input errors",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/autodetect_transcript.py"
+      ]
     },
     "@molecule/api-agent-transcript-claude-code": {
       "group": "bonds",
@@ -203,7 +223,18 @@
       "dependencies": [
         "@molecule/api-agent-transcript"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_ide_transcripts.py",
+          "case": "original Cline and Roo Code task exports match TypeScript with partial and injected message handling, distinct prompt conventions, JSON questions and plans, and file edit attribution",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/cline_transcript.py",
+        "python/src/molecule_api/bonds/transcript_export.py"
+      ]
     },
     "@molecule/api-agent-transcript-codex": {
       "group": "bonds",
@@ -231,7 +262,18 @@
       "dependencies": [
         "@molecule/api-agent-transcript"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_ide_transcripts.py",
+          "case": "original VS Code export fixtures match TypeScript for Copilot and another participant, with system rows, inline references, and text edit groups",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/copilot_chat_transcript.py",
+        "python/src/molecule_api/bonds/transcript_export.py"
+      ]
     },
     "@molecule/api-agent-transcript-cursor": {
       "group": "bonds",
@@ -259,7 +301,18 @@
       "dependencies": [
         "@molecule/api-agent-transcript"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_ide_transcripts.py",
+          "case": "original Gemini CLI JSONL log, legacy JSON, and both checkpoint fixtures match TypeScript after rewinds and checkpoints, with thought exclusion and successful tool edits",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/gemini_cli_transcript.py",
+        "python/src/molecule_api/bonds/transcript_export.py"
+      ]
     },
     "@molecule/api-agent-transcript-markdown-chat": {
       "group": "bonds",
@@ -306,7 +359,19 @@
       "dependencies": [
         "@molecule/api-agent-transcript"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_ide_transcripts.py",
+          "case": "original OpenCode export matches TypeScript for timestamped turns, synthetic and reasoning part exclusions, completed write and edit tools, and apply-patch file attribution",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/opencode_transcript.py",
+        "python/src/molecule_api/bonds/transcript_export.py",
+        "python/src/molecule_api/bonds/codex_transcript.py"
+      ]
     },
     "@molecule/api-agent-transcript-pi": {
       "group": "bonds",
@@ -315,7 +380,18 @@
       "dependencies": [
         "@molecule/api-agent-transcript"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_ide_transcripts.py",
+          "case": "original Pi session tree and JSON stream match TypeScript for active branch selection, timestamps, captured tool successes, and write and edit attribution",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/pi_transcript.py",
+        "python/src/molecule_api/bonds/transcript_export.py"
+      ]
     },
     "@molecule/api-ai": {
       "group": "core",

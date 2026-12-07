@@ -2949,6 +2949,41 @@
     "implementation": ["python/src/molecule_api/bonds/molecule_ide_transcript.py"],
     "checks": [{"path": "python/tests/test_ide_transcripts.py", "case": "original stored conversation matches TypeScript, with platform prompt filtering, transcript and turn model metadata, incomplete writes and file edits", "mode": "contract"}]
   },
+  "@molecule/api-agent-transcript-aider": {
+    "status": "verified",
+    "implementation": ["python/src/molecule_api/bonds/aider_transcript.py"],
+    "checks": [{"path": "python/tests/test_ide_transcripts.py", "case": "original Aider multi-session history matches TypeScript, including model changes, multiline prompts, SEARCH and REPLACE blocks, whole file content, and incomplete applied edits", "mode": "contract"}]
+  },
+  "@molecule/api-agent-transcript-copilot-chat": {
+    "status": "verified",
+    "implementation": ["python/src/molecule_api/bonds/copilot_chat_transcript.py", "python/src/molecule_api/bonds/transcript_export.py"],
+    "checks": [{"path": "python/tests/test_ide_transcripts.py", "case": "original VS Code export fixtures match TypeScript for Copilot and another participant, with system rows, inline references, and text edit groups", "mode": "contract"}]
+  },
+  "@molecule/api-agent-transcript-cline": {
+    "status": "verified",
+    "implementation": ["python/src/molecule_api/bonds/cline_transcript.py", "python/src/molecule_api/bonds/transcript_export.py"],
+    "checks": [{"path": "python/tests/test_ide_transcripts.py", "case": "original Cline and Roo Code task exports match TypeScript with partial and injected message handling, distinct prompt conventions, JSON questions and plans, and file edit attribution", "mode": "contract"}]
+  },
+  "@molecule/api-agent-transcript-opencode": {
+    "status": "verified",
+    "implementation": ["python/src/molecule_api/bonds/opencode_transcript.py", "python/src/molecule_api/bonds/transcript_export.py", "python/src/molecule_api/bonds/codex_transcript.py"],
+    "checks": [{"path": "python/tests/test_ide_transcripts.py", "case": "original OpenCode export matches TypeScript for timestamped turns, synthetic and reasoning part exclusions, completed write and edit tools, and apply-patch file attribution", "mode": "contract"}]
+  },
+  "@molecule/api-agent-transcript-gemini-cli": {
+    "status": "verified",
+    "implementation": ["python/src/molecule_api/bonds/gemini_cli_transcript.py", "python/src/molecule_api/bonds/transcript_export.py"],
+    "checks": [{"path": "python/tests/test_ide_transcripts.py", "case": "original Gemini CLI JSONL log, legacy JSON, and both checkpoint fixtures match TypeScript after rewinds and checkpoints, with thought exclusion and successful tool edits", "mode": "contract"}]
+  },
+  "@molecule/api-agent-transcript-pi": {
+    "status": "verified",
+    "implementation": ["python/src/molecule_api/bonds/pi_transcript.py", "python/src/molecule_api/bonds/transcript_export.py"],
+    "checks": [{"path": "python/tests/test_ide_transcripts.py", "case": "original Pi session tree and JSON stream match TypeScript for active branch selection, timestamps, captured tool successes, and write and edit attribution", "mode": "contract"}]
+  },
+  "@molecule/api-agent-transcript-autodetect": {
+    "status": "verified",
+    "implementation": ["python/src/molecule_api/bonds/autodetect_transcript.py"],
+    "checks": [{"path": "python/tests/test_ide_transcripts.py", "case": "delegation for original exported sessions, specific reader precedence, Markdown fallback, custom reader order, and unsupported input errors", "mode": "contract"}]
+  },
   "@molecule/api-text-provenance": {
     "status": "verified",
     "implementation": ["python/src/molecule_api/text_provenance.py"],

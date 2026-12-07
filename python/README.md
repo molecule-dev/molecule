@@ -86,6 +86,10 @@ The Codex and Claude Code readers accept both their JSONL logs and their exporte
 
 The Cursor reader accepts Export Chat Markdown from different locales. The Molecule IDE reader accepts stored JSON conversations and records file writes and edits, including incomplete writes when the export elides the file content.
 
+The Aider, VS Code Chat, OpenCode, Cline, and Roo Code readers preserve the prompts and file edits recorded in their exports, along with model metadata when the format includes it.
+
+The Gemini CLI reader replays session rewinds and recognizes saved checkpoints. The Pi reader follows the active branch of a session or reads its JSON event stream. Select the autodetect bond to choose among the harness-specific readers and fall back to Markdown chat.
+
 Select the XML sitemap bond and use `Sitemaps(app.state.bonds)` to generate a sitemap, sitemap index, RSS feed, or Atom feed. The renderer supports stylesheets, alternate language URLs, and image metadata.
 
 Select the request analytics middleware with an analytics provider to record `api.request` events for completed responses. Events contain the HTTP method, route template, status, and timing. The default exclusion is `/health`.

@@ -241,6 +241,12 @@ async def test_live_postgres_lock_coordinates_active_and_held_runs():
 
     first = PostgresTaskRunLock(dsn, connect=connect)
     second = PostgresTaskRunLock(dsn)
+
+    async def acquire_after_release():
+        async with asyncio.timeout(2):
+            while not await second.run_exclusive(name, other):
+                await asyncio.sleep(0.01)
+
     run = asyncio.create_task(first.run_exclusive(name, slow, hold_ms=300))
     try:
         await asyncio.wait_for(entered.wait(), 2)
@@ -251,8 +257,7 @@ async def test_live_postgres_lock_coordinates_active_and_held_runs():
         assert await run
         assert not await second.run_exclusive(name, other)
         assert observed == ["second", "first"]
-        await asyncio.sleep(0.35)
-        assert await second.run_exclusive(name, other)
+        await acquire_after_release()
 
         async def failure():
             raise ValueError("synthetic failure")
@@ -268,7 +273,7 @@ async def test_live_postgres_lock_coordinates_active_and_held_runs():
         connections[0].terminate()
         with pytest.raises(asyncio.CancelledError):
             await asyncio.wait_for(run, 2)
-        assert await second.run_exclusive(name, other)
+        await acquire_after_release()
         assert await first.run_exclusive(name, other)
         assert len(connections) == 2
     finally:

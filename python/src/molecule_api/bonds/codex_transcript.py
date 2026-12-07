@@ -76,17 +76,19 @@ def find_patches(input_text: str) -> list[str]:
     return patches or _PATCH.findall(input_text)
 
 
-def writes_of_patch(patch: str) -> list[AgentFileWrite]:
+def writes_of_patch(
+    patch: str, *, include_move_lines: bool = True
+) -> list[AgentFileWrite]:
     writes: list[_Write] = []
     current = None
-    for line in patch.split("\n"):
+    for line in patch.replace("\r\n", "\n").replace("\r", "\n").split("\n"):
         if match := _PATCH_FILE.match(line):
             current = _Write(
                 match[2].strip(), "create" if match[1] == "Add" else "edit"
             )
             writes.append(current)
         elif line.startswith("***"):
-            if not line.startswith("*** Move to:"):
+            if not include_move_lines or not line.startswith("*** Move to:"):
                 current = None
         elif current is not None and line.startswith("+"):
             current.lines.append(line[1:])
