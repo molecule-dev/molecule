@@ -2262,9 +2262,32 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/cryptoprices/conformance/vendors_test.go",
+          "case": "TestCoinGeckoWire"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/cryptoprices/conformance/vendors_test.go",
+          "case": "TestCryptoVendorsLive/coingecko"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/cryptoprices/conformance/vendors_test.go",
+          "case": "TestCoinMarketCapWire"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/cryptoprices/conformance/vendors_test.go",
+          "case": "TestCryptoVendorsLive/coinmarketcap"
+        }
+      ],
+      "implementation": [
+        "go/core/cryptoprices/prices.go"
+      ]
     },
     "@molecule/api-crypto-prices-coingecko": {
       "group": "bonds",
@@ -2273,9 +2296,22 @@
       "dependencies": [
         "@molecule/api-crypto-prices"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/cryptoprices/conformance/vendors_test.go",
+          "case": "TestCoinGeckoWire"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/cryptoprices/conformance/vendors_test.go",
+          "case": "TestCryptoVendorsLive/coingecko"
+        }
+      ],
+      "implementation": [
+        "go/bonds/cryptoprices/coingecko/provider.go"
+      ]
     },
     "@molecule/api-crypto-prices-coinmarketcap": {
       "group": "bonds",
@@ -2285,9 +2321,22 @@
         "@molecule/api-crypto-prices",
         "@molecule/api-secrets"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/cryptoprices/conformance/vendors_test.go",
+          "case": "TestCoinMarketCapWire"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/cryptoprices/conformance/vendors_test.go",
+          "case": "TestCryptoVendorsLive/coinmarketcap"
+        }
+      ],
+      "implementation": [
+        "go/bonds/cryptoprices/coinmarketcap/provider.go"
+      ]
     },
     "@molecule/api-database": {
       "group": "core",
@@ -2893,6 +2942,26 @@
           "mode": "stub-server",
           "path": "go/bonds/equityprices/iex/iex_test.go",
           "case": "TestIEXRetiredProtocol"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/equityprices/conformance/providers_test.go",
+          "case": "TestAlphaVantageWire"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/equityprices/conformance/providers_test.go",
+          "case": "TestEquityVendorsLive/alpha-vantage"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/equityprices/conformance/providers_test.go",
+          "case": "TestPolygonWire"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/equityprices/conformance/providers_test.go",
+          "case": "TestEquityVendorsLive/polygon"
         }
       ],
       "implementation": [
@@ -2907,9 +2976,22 @@
         "@molecule/api-equity-prices",
         "@molecule/api-secrets"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/equityprices/conformance/providers_test.go",
+          "case": "TestAlphaVantageWire"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/equityprices/conformance/providers_test.go",
+          "case": "TestEquityVendorsLive/alpha-vantage"
+        }
+      ],
+      "implementation": [
+        "go/bonds/equityprices/alphavantage/provider.go"
+      ]
     },
     "@molecule/api-equity-prices-iex": {
       "group": "bonds",
@@ -2939,9 +3021,22 @@
         "@molecule/api-equity-prices",
         "@molecule/api-secrets"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/equityprices/conformance/providers_test.go",
+          "case": "TestPolygonWire"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/equityprices/conformance/providers_test.go",
+          "case": "TestEquityVendorsLive/polygon"
+        }
+      ],
+      "implementation": [
+        "go/bonds/equityprices/polygon/provider.go"
+      ]
     },
     "@molecule/api-error-tracking": {
       "group": "core",
