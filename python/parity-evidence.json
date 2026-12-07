@@ -3131,6 +3131,24 @@
       {"path": "python/tests/test_csv_import_export.py", "case": "UTF-8 stream import, column mapping, duplicate skipping, sanitized row failures, typed JSON, job progress, and filtered exports on both SQL engines", "mode": "local-live"}
     ]
   },
+  "@molecule/api-uptime": {
+    "status": "partial",
+    "implementation": ["python/src/molecule_api/uptime.py", "python/src/molecule_api/public_ip.py"],
+    "checks": [{"path": "python/tests/test_uptime.py", "case": "application registry, input bounds and verdict comparison with original TypeScript, public IPv4 and IPv6 classification, and resolver output", "mode": "contract"}]
+  },
+  "@molecule/api-uptime-fetch": {
+    "status": "partial",
+    "implementation": ["python/src/molecule_api/bonds/fetch_uptime.py", "python/src/molecule_api/bonds/public_network.py"],
+    "checks": [
+      {"path": "python/tests/test_uptime.py", "case": "loopback-only fixture with trusted TLS certificate details, HEAD and redirects, body size and whole-probe timeout, strict destination defaults, and response header allowlist", "mode": "stub-server"},
+      {"path": "python/tests/test_webhook.py", "case": "shared transport verifies every DNS result before dialing and preserves the hostname as the origin", "mode": "contract"}
+    ]
+  },
+  "@molecule/api-uptime-molecule": {
+    "status": "partial",
+    "implementation": ["python/src/molecule_api/bonds/molecule_uptime.py", "python/src/molecule_api/bonds/molecule_service.py"],
+    "checks": [{"path": "python/tests/test_uptime.py", "case": "authenticated hosted probe and monitor schedule, list, history and remove contracts, local bounds, rate limits and private diagnostics", "mode": "stub-server"}]
+  },
   "@molecule/api-uploads-filesystem": {
     "status": "partial",
     "implementation": ["python/src/molecule_api/bonds/filesystem_uploads.py"],

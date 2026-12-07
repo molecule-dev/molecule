@@ -1,19 +1,12 @@
 """Exercise SMTP and STARTTLS against a local relay with test-only credentials."""
 
 import asyncio
-import ipaddress
-import ssl
 from base64 import b64decode
-from datetime import UTC, datetime, timedelta
 from email import policy
 from email.parser import BytesParser
 from uuid import uuid4
 
 import pytest
-from cryptography import x509
-from cryptography.hazmat.primitives import hashes, serialization
-from cryptography.hazmat.primitives.asymmetric import ec
-from cryptography.x509.oid import NameOID
 
 from molecule_api.smtp import (
     SmtpAttachment,
@@ -26,47 +19,11 @@ from molecule_api.smtp import (
 )
 
 
-@pytest.fixture
-def smtp_tls(tmp_path):
-    key = ec.generate_private_key(ec.SECP256R1())
-    name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "SMTP Test Relay")])
-    now = datetime.now(UTC)
-    certificate = (
-        x509.CertificateBuilder()
-        .subject_name(name)
-        .issuer_name(name)
-        .public_key(key.public_key())
-        .serial_number(x509.random_serial_number())
-        .not_valid_before(now - timedelta(minutes=5))
-        .not_valid_after(now + timedelta(minutes=10))
-        .add_extension(
-            x509.SubjectAlternativeName(
-                [x509.IPAddress(ipaddress.ip_address("127.0.0.1"))]
-            ),
-            critical=False,
-        )
-        .sign(key, hashes.SHA256())
-    )
-    certificate_file, key_file = tmp_path / "relay.crt", tmp_path / "relay.key"
-    certificate_file.write_bytes(certificate.public_bytes(serialization.Encoding.PEM))
-    key_file.write_bytes(
-        key.private_bytes(
-            serialization.Encoding.PEM,
-            serialization.PrivateFormat.PKCS8,
-            serialization.NoEncryption(),
-        )
-    )
-    key_file.chmod(0o600)
-    server = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
-    server.load_cert_chain(certificate_file, key_file)
-    return server, ssl.create_default_context(cafile=str(certificate_file))
-
-
 @pytest.mark.parametrize(("secure", "require_tls"), [(True, False), (False, True)])
 async def test_smtp_auth_tls_and_partial_recipients(
-    smtp_tls, tmp_path, secure, require_tls
+    loopback_tls, tmp_path, secure, require_tls
 ):
-    server_tls, client_tls = smtp_tls
+    server_tls, client_tls = loopback_tls
     credential = uuid4().hex
     mailbox = "sender@example.test"
     verified, delivered = [], []
