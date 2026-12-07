@@ -3741,6 +3741,32 @@ dependencies = [
 ]
 
 [[package]]
+name = "molecule-api-scheduler-default"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "chrono",
+ "futures-util",
+ "indexmap",
+ "molecule-api",
+ "serde_json",
+ "tokio",
+ "tokio-util",
+]
+
+[[package]]
+name = "molecule-api-scheduler-postgresql"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "molecule-api",
+ "molecule-api-scheduler-default",
+ "sqlx",
+ "tokio",
+ "tokio-util",
+]
+
+[[package]]
 name = "molecule-api-search"
 version = "0.1.0"
 dependencies = [

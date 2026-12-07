@@ -482,6 +482,7 @@ jobs:
           cargo +stable test -p molecule-api-sqlx --locked --test store_contract postgres -- --ignored
           cargo +stable test -p molecule-api-feature-flags-database --locked --test feature_flag_contract postgres -- --ignored
           cargo +stable test -p molecule-api-vector --locked --test pgvector_contract -- --ignored
+          cargo +stable test -p molecule-api-scheduler-postgresql --locked --test postgres_contract -- --ignored
       - name: Run PostgreSQL resource contracts
         working-directory: rust
         env:

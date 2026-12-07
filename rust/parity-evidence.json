@@ -5333,5 +5333,79 @@
       "rust/crates/qr-code/src/lib.rs"
     ],
     "status": "partial"
+  },
+  "@molecule/api-scheduler": {
+    "checks": [
+      {
+        "case": "scheduler_bond_preserves_registration_order_disabled_status_and_restart",
+        "mode": "contract",
+        "path": "rust/crates/scheduler/tests/scheduler_contract.rs"
+      },
+      {
+        "case": "tasks_reject_empty_names_and_intervals_outside_timer_bounds",
+        "mode": "contract",
+        "path": "rust/crates/scheduler/tests/scheduler_contract.rs"
+      },
+      {
+        "case": "skipped_lock_ticks_do_not_change_run_counts_or_invoke_handler",
+        "mode": "contract",
+        "path": "rust/crates/scheduler/tests/scheduler_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/molecule-api/src/scheduler.rs"
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-scheduler-default": {
+    "checks": [
+      {
+        "case": "scheduler_bond_preserves_registration_order_disabled_status_and_restart",
+        "mode": "contract",
+        "path": "rust/crates/scheduler/tests/scheduler_contract.rs"
+      },
+      {
+        "case": "replaced_and_unscheduled_staggers_never_create_orphan_timers",
+        "mode": "contract",
+        "path": "rust/crates/scheduler/tests/scheduler_contract.rs"
+      },
+      {
+        "case": "tasks_never_overlap_and_finished_failures_are_reflected_in_status",
+        "mode": "contract",
+        "path": "rust/crates/scheduler/tests/scheduler_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/scheduler/src/lib.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-scheduler-postgresql": {
+    "checks": [
+      {
+        "case": "scheduler_lock_keys_match_typescript_utf16_fixtures",
+        "mode": "contract",
+        "path": "rust/crates/scheduler-postgresql/tests/postgres_contract.rs"
+      },
+      {
+        "case": "unreachable_postgresql_lock_store_skips_handlers_by_default",
+        "mode": "contract",
+        "path": "rust/crates/scheduler-postgresql/tests/postgres_contract.rs"
+      },
+      {
+        "case": "postgres_live_lock_blocks_typescript_sessions_and_other_runners_until_release",
+        "mode": "local-live",
+        "path": "rust/crates/scheduler-postgresql/tests/postgres_contract.rs"
+      },
+      {
+        "case": "postgres_live_lock_releases_failed_runs_and_drops_held_windows_on_close",
+        "mode": "local-live",
+        "path": "rust/crates/scheduler-postgresql/tests/postgres_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/scheduler-postgresql/src/lib.rs"
+    ],
+    "status": "partial"
   }
 }

@@ -47,6 +47,7 @@ pub mod push;
 pub mod queue;
 pub mod rate_limit;
 pub mod resource;
+pub mod scheduler;
 pub mod search;
 pub mod secrets;
 pub mod server;
