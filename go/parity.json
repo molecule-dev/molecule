@@ -1248,6 +1248,16 @@
           "mode": "vendor-live",
           "path": "go/bonds/translation/conformance/translation_test.go",
           "case": "TestTranslationVendorsLive/google"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/translation/amazon/amazon_test.go",
+          "case": "TestAmazonProtocol"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/translation/amazon/amazon_test.go",
+          "case": "TestAmazonTranslationLive"
         }
       ],
       "implementation": [
@@ -1265,9 +1275,22 @@
         "@molecule/api-proxy-agent",
         "@molecule/api-secrets"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/translation/amazon/amazon_test.go",
+          "case": "TestAmazonProtocol"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/translation/amazon/amazon_test.go",
+          "case": "TestAmazonTranslationLive"
+        }
+      ],
+      "implementation": [
+        "go/bonds/translation/amazon/amazon.go"
+      ]
     },
     "@molecule/api-ai-translation-bergamot": {
       "group": "bonds",

@@ -365,6 +365,34 @@
         "mode": "vendor-live",
         "path": "go/bonds/translation/conformance/translation_test.go",
         "case": "TestTranslationVendorsLive/google"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/translation/amazon/amazon_test.go",
+        "case": "TestAmazonProtocol"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/translation/amazon/amazon_test.go",
+        "case": "TestAmazonTranslationLive"
+      }
+    ]
+  },
+  "@molecule/api-ai-translation-amazon": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/translation/amazon/amazon.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/translation/amazon/amazon_test.go",
+        "case": "TestAmazonProtocol"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/translation/amazon/amazon_test.go",
+        "case": "TestAmazonTranslationLive"
       }
     ]
   },
