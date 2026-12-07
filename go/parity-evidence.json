@@ -3364,6 +3364,20 @@
       }
     ]
   },
+  "@molecule/api-reputation": {
+    "status": "partial",
+    "implementation": [
+      "go/resources/reputation/reputation.go",
+      "go/app/reputation.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/app/reputation_test.go",
+        "case": "TestSQLiteReputationHTTP"
+      }
+    ]
+  },
   "@molecule/api-resource": {
     "status": "partial",
     "implementation": [
@@ -4230,6 +4244,24 @@
         "mode": "contract",
         "path": "go/bonds/secrets/env/env_test.go",
         "case": "TestEnvWritableSymlink"
+      }
+    ]
+  },
+  "@molecule/api-secrets-molecule": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/secrets/molecule/vault.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/secrets/molecule/vault_test.go",
+        "case": "TestMoleculeVaultProtocol"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/secrets/molecule/vault_test.go",
+        "case": "TestMoleculeVaultRetriesAReadOvertakenByUpdate"
       }
     ]
   },

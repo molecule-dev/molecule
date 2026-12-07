@@ -7180,9 +7180,18 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/app/reputation_test.go",
+          "case": "TestSQLiteReputationHTTP"
+        }
+      ],
+      "implementation": [
+        "go/resources/reputation/reputation.go",
+        "go/app/reputation.go"
+      ]
     },
     "@molecule/api-resource": {
       "group": "infrastructure",
@@ -8782,9 +8791,22 @@
         "@molecule/api-i18n",
         "@molecule/api-secrets"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/secrets/molecule/vault_test.go",
+          "case": "TestMoleculeVaultProtocol"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/secrets/molecule/vault_test.go",
+          "case": "TestMoleculeVaultRetriesAReadOvertakenByUpdate"
+        }
+      ],
+      "implementation": [
+        "go/bonds/secrets/molecule/vault.go"
+      ]
     },
     "@molecule/api-semantic-search": {
       "group": "utilities",
