@@ -6309,7 +6309,17 @@
         "@molecule/api-model-hosting",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_runpod_model_hosting.py",
+          "case": "RunPod REST and GraphQL fixture for GPU pool selection, template create and update, load-balancing deployment, authenticated health and invocation, scaling, and worker drain and teardown",
+          "mode": "stub-server"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/runpod_model_hosting.py"
+      ]
     },
     "@molecule/api-monitoring": {
       "group": "core",

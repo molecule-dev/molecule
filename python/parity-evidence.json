@@ -94,6 +94,11 @@
     "implementation": ["python/src/molecule_api/bonds/cloud_run_model_hosting.py"],
     "checks": [{"path": "python/tests/test_cloud_run_model_hosting.py", "case": "Cloud Run Admin API fixture for RS256 service-account exchange and cached ID tokens, GPU settings, create and update, public and private access, scaling, paginated listing, and deletion", "mode": "stub-server"}]
   },
+  "@molecule/api-model-hosting-runpod": {
+    "status": "partial",
+    "implementation": ["python/src/molecule_api/bonds/runpod_model_hosting.py"],
+    "checks": [{"path": "python/tests/test_runpod_model_hosting.py", "case": "RunPod REST and GraphQL fixture for GPU pool selection, template create and update, load-balancing deployment, authenticated health and invocation, scaling, and worker drain and teardown", "mode": "stub-server"}]
+  },
   "@molecule/api-formula-engine": {
     "status": "verified",
     "implementation": ["python/src/molecule_api/formula_engine.py", "python/src/molecule_api/formula_syntax.py", "python/src/molecule_api/formula_values.py", "python/src/molecule_api/formula_functions.py"],
