@@ -3289,6 +3289,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "molecule-api-calendar-providers"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "axum",
+ "chrono",
+ "http",
+ "molecule-api",
+ "molecule-api-http",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "serde_urlencoded",
+ "tokio",
+ "url",
+]
+
+[[package]]
 name = "molecule-api-catalogs"
 version = "0.1.0"
 dependencies = [

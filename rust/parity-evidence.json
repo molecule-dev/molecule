@@ -1177,6 +1177,67 @@
     ],
     "status": "partial"
   },
+  "@molecule/api-calendar": {
+    "checks": [
+      {
+        "case": "free_slots_clip_and_coalesce_busy_times_without_leaking_partial_slots",
+        "mode": "contract",
+        "path": "rust/crates/calendar/tests/calendar_contract.rs"
+      },
+      {
+        "case": "google_calendar_contract_isolates_users_and_retries_unauthorized_once",
+        "mode": "stub-server",
+        "path": "rust/crates/calendar/tests/calendar_contract.rs"
+      },
+      {
+        "case": "microsoft_calendar_contract_refreshes_early_and_preserves_graph_status",
+        "mode": "stub-server",
+        "path": "rust/crates/calendar/tests/calendar_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/molecule-api/src/calendar.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-calendar-google": {
+    "checks": [
+      {
+        "case": "google_calendar_contract_isolates_users_and_retries_unauthorized_once",
+        "mode": "stub-server",
+        "path": "rust/crates/calendar/tests/calendar_contract.rs"
+      },
+      {
+        "case": "calendar_errors_are_redacted_and_retry_is_bounded",
+        "mode": "stub-server",
+        "path": "rust/crates/calendar/tests/calendar_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/calendar/src/lib.rs",
+      "rust/crates/calendar/src/google.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-calendar-microsoft": {
+    "checks": [
+      {
+        "case": "microsoft_calendar_contract_refreshes_early_and_preserves_graph_status",
+        "mode": "stub-server",
+        "path": "rust/crates/calendar/tests/calendar_contract.rs"
+      },
+      {
+        "case": "calendar_errors_are_redacted_and_retry_is_bounded",
+        "mode": "stub-server",
+        "path": "rust/crates/calendar/tests/calendar_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/calendar/src/lib.rs",
+      "rust/crates/calendar/src/microsoft.rs"
+    ],
+    "status": "partial"
+  },
   "@molecule/api-channel": {
     "checks": [
       {

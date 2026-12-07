@@ -13,6 +13,7 @@ pub mod analytics;
 pub mod audit;
 pub mod bond;
 pub mod cache;
+pub mod calendar;
 pub mod channel;
 pub mod code_sandbox;
 pub mod config;
