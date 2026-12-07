@@ -16,6 +16,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use url::{Host, Url};
 
+use crate::reference::{image_type, pollable};
+
 pub const MINIMAX_MODELS: [&str; 4] = [
     "MiniMax-H3",
     "MiniMax-H3-Highspeed",
@@ -419,17 +421,6 @@ fn nearest_ratio(width: u32, height: u32) -> &'static str {
         .map_or("16:9", |(name, _)| name)
 }
 
-fn pollable(id: &str) -> bool {
-    !id.is_empty()
-        && id.len() <= 2048
-        && !id.contains(['?', '#', '\\'])
-        && !id.chars().any(char::is_control)
-        && id.split('/').all(|segment| {
-            let decoded = segment.to_ascii_lowercase().replace("%2e", ".");
-            !matches!(decoded.as_str(), "" | "." | "..")
-        })
-}
-
 fn reference_url(input: ImageInput<'_>) -> Result<String, HttpError> {
     let bytes = match input {
         ImageInput::Bytes(bytes) if !bytes.is_empty() && bytes.len() <= MAX_REFERENCE_BYTES => {
@@ -473,13 +464,7 @@ fn reference_url(input: ImageInput<'_>) -> Result<String, HttpError> {
         }
         _ => return Err(HttpError::InvalidRequest),
     };
-    let mime = if bytes.starts_with(&[0xff, 0xd8, 0xff]) {
-        "image/jpeg"
-    } else if bytes.starts_with(b"RIFF") && bytes.get(8..12) == Some(b"WEBP") {
-        "image/webp"
-    } else {
-        "image/png"
-    };
+    let (mime, _) = image_type(&bytes);
     Ok(format!("data:{mime};base64,{}", STANDARD.encode(bytes)))
 }
 

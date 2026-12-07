@@ -1539,7 +1539,18 @@
         "@molecule/api-ai-video-generation",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "ltx_async_contract_validates_jobs_uploads_and_provider_failures",
+          "mode": "stub-server",
+          "path": "rust/crates/video-generation/tests/ltx_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/video-generation/src/ltx.rs",
+        "rust/crates/video-generation/src/reference.rs"
+      ]
     },
     "@molecule/api-ai-video-generation-minimax": {
       "group": "bonds",

@@ -4874,5 +4874,19 @@
       "rust/crates/video-generation/src/minimax.rs"
     ],
     "status": "partial"
+  },
+  "@molecule/api-ai-video-generation-ltx": {
+    "checks": [
+      {
+        "case": "ltx_async_contract_validates_jobs_uploads_and_provider_failures",
+        "mode": "stub-server",
+        "path": "rust/crates/video-generation/tests/ltx_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/video-generation/src/ltx.rs",
+      "rust/crates/video-generation/src/reference.rs"
+    ],
+    "status": "partial"
   }
 }
