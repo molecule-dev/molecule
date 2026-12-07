@@ -60,6 +60,7 @@ class VerifiedSubscription(TypedDict):
 
 class WebhookSubscription(TypedDict, total=False):
     customerId: str
+    transactionId: str
     productId: str
     priceId: str
     expiresAt: str
@@ -128,6 +129,7 @@ class Plan(TypedDict):
     capabilities: Mapping[str, bool]
 
 
+@runtime_checkable
 class PlanService(Protocol):
     def find_plan(self, plan_key: str) -> Plan | None: ...
     def find_plan_by_product_id(self, product_id: str) -> Plan | None: ...
@@ -153,6 +155,7 @@ class StoredPayment(TypedDict):
     transactionId: NotRequired[str]
 
 
+@runtime_checkable
 class PaymentRecordService(Protocol):
     async def store(self, record: PaymentRecord) -> None: ...
     async def find_by_transaction(

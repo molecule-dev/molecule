@@ -6393,7 +6393,24 @@
         "@molecule/api-payments",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_payment_records.py",
+          "case": "platform and price resolution with catalog defaults and calendar-based billing periods",
+          "mode": "contract"
+        },
+        {
+          "path": "python/tests/test_payment_records.py",
+          "case": "transaction claims and concurrent conflict handling, customer metadata lookup, account and platform isolation, and deletion on SQLite and live PostgreSQL",
+          "mode": "local-live"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/resources/payment_records.py",
+        "python/src/molecule_api/schemas/payments.sql",
+        "python/src/molecule_api/resources/user_payments.py"
+      ]
     },
     "@molecule/api-resource-payment-method": {
       "group": "resources",
@@ -6677,6 +6694,11 @@
           "mode": "local-live"
         },
         {
+          "path": "python/tests/test_user_payments.py",
+          "case": "owner-scoped hosted checkout and portal, subscription and receipt verification, payment ownership, signed notification handling, refund and renewal gates, and immediate plan cache invalidation on SQLite and PostgreSQL",
+          "mode": "local-live"
+        },
+        {
           "mode": "client-e2e",
           "case": "published Molecule auth client against an mlcl-generated Python API",
           "url": "https://github.com/molecule-dev/mlcl/actions/runs/47676892095/job/146168661153"
@@ -6686,7 +6708,8 @@
         "python/src/molecule_api/resources/users.py",
         "python/src/molecule_api/resources/password_reset.py",
         "python/src/molecule_api/resources/two_factor.py",
-        "python/src/molecule_api/resources/user_oauth.py"
+        "python/src/molecule_api/resources/user_oauth.py",
+        "python/src/molecule_api/resources/user_payments.py"
       ]
     },
     "@molecule/api-resource-version-history": {

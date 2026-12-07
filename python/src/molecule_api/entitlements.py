@@ -240,6 +240,12 @@ class Entitlements[Limits]:
     def set_plan_cache(self, cache: PlanCache) -> None:
         self.bonds.bond(_CACHE_KEY, cache)
 
+    def invalidate_plan(self, user_id: str) -> None:
+        """Drop a changed user's entry if this application has created the cache."""
+        cache = self.bonds.get(_CACHE_KEY)
+        if isinstance(cache, PlanCache):
+            cache.invalidate(user_id)
+
     def get_plan_cache(self) -> PlanCache:
         existing = self.bonds.get(_CACHE_KEY)
         if isinstance(existing, PlanCache):

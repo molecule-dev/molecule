@@ -23,6 +23,7 @@ RESOURCE_SCHEMAS = {
     "follow": ["follows"],
     "notification": ["notifications"],
     "notifications-preferences": ["notifications_preferences"],
+    "payment": ["payments"],
     "project": ["projects"],
     "reaction": ["reactions"],
     "task": ["tasks"],

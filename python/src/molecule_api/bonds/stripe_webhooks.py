@@ -159,6 +159,8 @@ def normalize_subscription_event(event: Mapping[str, object]) -> WebhookEvent:
     }
     if (customer := _id(subscription.get("customer"))) is not None:
         data["customerId"] = customer
+    if (transaction := _id(subscription.get("id"))) is not None:
+        data["transactionId"] = transaction
     if (product := _id(price.get("product"))) is not None:
         data["productId"] = product
     if (price_id := _id(price.get("id"))) is not None:

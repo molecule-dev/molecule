@@ -7,6 +7,7 @@ from uuid import uuid4
 from fastapi import APIRouter, Request, Response
 from pydantic import BaseModel, Field
 
+from molecule_api.bond import BondRegistry
 from molecule_api.bonds.memory_rate_limit import MemoryRateLimit
 from molecule_api.database import DataStore, Row
 from molecule_api.http import ApiError, json_response
@@ -21,6 +22,7 @@ from molecule_api.resources.password_reset import (
 )
 from molecule_api.resources.two_factor import TwoFactorAction, UserTwoFactor
 from molecule_api.resources.user_oauth import UserOAuth
+from molecule_api.resources.user_payments import UserPayments
 from molecule_api.security import PasswordProvider
 from molecule_api.session import Session, Sessions, unauthorized
 from molecule_api.validation import is_email
@@ -149,6 +151,7 @@ class UserRoutes:
         *,
         oauth: OAuth | None = None,
         oauth_origin: str = "",
+        payment_bonds: BondRegistry | None = None,
     ) -> None:
         self.store = store
         self.sessions = sessions
@@ -159,6 +162,13 @@ class UserRoutes:
         self.oauth = (
             UserOAuth(store, sessions, oauth, self._sign_in, self._limit, oauth_origin)
             if oauth is not None
+            else None
+        )
+        self.billing = (
+            UserPayments(
+                store, payment_bonds, self._self, _public_user, self.rate_limit
+            )
+            if payment_bonds is not None
             else None
         )
 
@@ -187,6 +197,8 @@ class UserRoutes:
             router.add_api_route(
                 "/users/log-in/oauth", self.oauth.login, methods=["POST"]
             )
+        if self.billing is not None:
+            self.billing.add_routes(router)
         router.add_api_route("/users/logout", self.logout, methods=["POST"])
         if self.password_reset is not None:
             router.add_api_route(

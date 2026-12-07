@@ -23,9 +23,11 @@ from molecule_api.emails import EmailTransport
 from molecule_api.entitlements import EntitlementError
 from molecule_api.error_tracking import ErrorRequest, ErrorTracking
 from molecule_api.http import ApiError, json_response
+from molecule_api.i18n import I18nProvider
 from molecule_api.logger import Logs
 from molecule_api.notification_center import NotificationCenter
 from molecule_api.oauth import OAuth
+from molecule_api.payments import Payments
 from molecule_api.process_lifecycle import LifecycleCheck, ProcessLifecycle
 from molecule_api.rate_limit import RateLimitProvider
 from molecule_api.request_logging import RequestLoggingMiddleware, RequestLogOptions
@@ -48,6 +50,7 @@ from molecule_api.resources.notification_preferences import (
 )
 from molecule_api.resources.notifications import NotificationRoutes
 from molecule_api.resources.password_reset import UserPasswordReset
+from molecule_api.resources.payment_records import PaymentPlans, PaymentRecords
 from molecule_api.resources.projects import ProjectRoutes, Projects
 from molecule_api.resources.reactions import ReactionRoutes, Reactions
 from molecule_api.resources.tasks import TaskRoutes, Tasks
@@ -75,6 +78,7 @@ PROJECT = "@molecule/api-resource-project"
 EVENT_TYPE = "@molecule/api-resource-event-type"
 NOTIFICATION = "@molecule/api-resource-notification"
 NOTIFICATION_PREFERENCES = "@molecule/api-notifications-preferences"
+PAYMENT = "@molecule/api-resource-payment"
 SESSION_RESOURCES = {
     USER,
     DEVICE,
@@ -114,7 +118,7 @@ def create_app(
     lifecycle = process.get_provider() if process.has_provider() else None
     store = DataStore(database)
     selected = set(resources)
-    unknown = selected - SESSION_RESOURCES - {DEVICE_TOKEN, API_KEY}
+    unknown = selected - SESSION_RESOURCES - {DEVICE_TOKEN, API_KEY, PAYMENT}
     if unknown:
         raise ValueError(f"Unsupported Python resources: {', '.join(sorted(unknown))}")
 
@@ -123,6 +127,16 @@ def create_app(
         schemas.append("devices.sql")
     if USER in selected:
         schemas.extend(("users.sql", "usersSecrets.sql"))
+    if PAYMENT in selected:
+        schemas.append("payments.sql")
+        if not bonds.is_bonded("paymentRecords"):
+            bonds.bond("paymentRecords", PaymentRecords(store))
+        if not bonds.is_bonded("plans"):
+            i18n = bonds.get("i18n")
+            bonds.bond(
+                "plans",
+                PaymentPlans(i18n=i18n if isinstance(i18n, I18nProvider) else None),
+            )
     if ARTICLE in selected:
         schemas.append("articles.sql")
     if BOOKMARK in selected:
@@ -386,6 +400,7 @@ def create_app(
                     rate_limit,
                     oauth=oauth if oauth.has_providers() else None,
                     oauth_origin=oauth_origin,
+                    payment_bonds=bonds if Payments(bonds).get_providers() else None,
                 ).router(),
                 prefix="/api",
             )

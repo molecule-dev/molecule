@@ -1127,7 +1127,8 @@
       "python/src/molecule_api/resources/users.py",
       "python/src/molecule_api/resources/password_reset.py",
       "python/src/molecule_api/resources/two_factor.py",
-      "python/src/molecule_api/resources/user_oauth.py"
+      "python/src/molecule_api/resources/user_oauth.py",
+      "python/src/molecule_api/resources/user_payments.py"
     ],
     "checks": [
       {
@@ -1148,6 +1149,11 @@
       {
         "path": "python/tests/test_user_oauth.py",
         "case": "OAuth initiation, protected session state, PKCE with the original redirect URI, named provider routing, repeated identity, verified account linking, prior credential revocation, and two-factor checks on SQLite and PostgreSQL",
+        "mode": "local-live"
+      },
+      {
+        "path": "python/tests/test_user_payments.py",
+        "case": "owner-scoped hosted checkout and portal, subscription and receipt verification, payment ownership, signed notification handling, refund and renewal gates, and immediate plan cache invalidation on SQLite and PostgreSQL",
         "mode": "local-live"
       },
       {
@@ -2851,6 +2857,14 @@
     "status": "partial",
     "implementation": ["python/src/molecule_api/bonds/capture_payments.py", "python/src/molecule_api/bonds/stripe_webhooks.py"],
     "checks": [{"path": "python/tests/test_capture_payments.py", "case": "simulated checkout, retry, plan changes, refunds, renewal failures, SetupIntent and card lifecycle, exact ASGI webhook bytes, and two-way signature verification against the original TypeScript bond", "mode": "contract"}]
+  },
+  "@molecule/api-resource-payment": {
+    "status": "partial",
+    "implementation": ["python/src/molecule_api/resources/payment_records.py", "python/src/molecule_api/schemas/payments.sql", "python/src/molecule_api/resources/user_payments.py"],
+    "checks": [
+      {"path": "python/tests/test_payment_records.py", "case": "platform and price resolution with catalog defaults and calendar-based billing periods", "mode": "contract"},
+      {"path": "python/tests/test_payment_records.py", "case": "transaction claims and concurrent conflict handling, customer metadata lookup, account and platform isolation, and deletion on SQLite and live PostgreSQL", "mode": "local-live"}
+    ]
   },
   "@molecule/api-uploads-filesystem": {
     "status": "partial",
