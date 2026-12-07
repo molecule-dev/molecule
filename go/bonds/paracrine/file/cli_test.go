@@ -12,7 +12,7 @@ import (
 
 func TestParacrineCLIUsesSharedStore(t *testing.T) {
 	ctx := t.Context()
-	root := t.TempDir()
+	root := privateTestDir(t)
 	provider := openTestStore(t, root, nil)
 	config := Config{RootDir: root}
 	original := mustSend(t, provider, paracrine.SendInput{From: "go-provider", To: "go-cli", Body: "go-provider-body"})

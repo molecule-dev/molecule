@@ -24,7 +24,7 @@ func writeFixture(t *testing.T, root, relative, body string) string {
 }
 
 func TestParacrineLegacyImportAndRetry(t *testing.T) {
-	root := t.TempDir()
+	root := privateTestDir(t)
 	clock := time.Now().UTC().Truncate(time.Millisecond)
 	now := func() time.Time { return clock }
 	if err := os.MkdirAll(filepath.Join(root, "pending", "go-reader"), 0o700); err != nil {
@@ -90,7 +90,7 @@ func TestParacrineLegacyImportAndRetry(t *testing.T) {
 }
 
 func TestParacrineLegacyQuarantineDoesNotOverwrite(t *testing.T) {
-	root := t.TempDir()
+	root := privateTestDir(t)
 	old := time.Now().Add(-time.Hour)
 	const originalBody = "go-old-bad"
 	const retainedBody = "go-different-bad"
