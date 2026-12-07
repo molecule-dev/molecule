@@ -2464,6 +2464,7 @@ dependencies = [
  "chrono",
  "hmac 0.12.1",
  "http",
+ "http-body",
  "http-body-util",
  "percent-encoding",
  "serde",
@@ -2492,6 +2493,22 @@ dependencies = [
  "tower",
  "url",
  "uuid",
+]
+
+[[package]]
+name = "molecule-api-analytics-http"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "axum",
+ "chrono",
+ "http",
+ "molecule-api",
+ "molecule-api-http",
+ "serde",
+ "serde_json",
+ "tokio",
+ "url",
 ]
 
 [[package]]

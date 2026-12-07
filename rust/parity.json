@@ -1047,7 +1047,17 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "request_analytics_is_bounded_safe_and_independent_of_response",
+          "mode": "contract",
+          "path": "rust/crates/molecule-api/tests/analytics_middleware_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/molecule-api/src/analytics.rs"
+      ]
     },
     "@molecule/api-analytics-axiom": {
       "group": "bonds",
@@ -1065,7 +1075,27 @@
       "dependencies": [
         "@molecule/api-analytics"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "http_analytics_preserves_wire_events_and_absorbs_delivery_errors",
+          "mode": "stub-server",
+          "path": "rust/crates/analytics-http/tests/analytics_contract.rs"
+        },
+        {
+          "case": "analytics_deadline_releases_a_stalled_request",
+          "mode": "stub-server",
+          "path": "rust/crates/analytics-http/tests/analytics_contract.rs"
+        },
+        {
+          "case": "disabled_analytics_and_invalid_config_never_send",
+          "mode": "contract",
+          "path": "rust/crates/analytics-http/tests/analytics_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/analytics-http/src/lib.rs"
+      ]
     },
     "@molecule/api-analytics-mixpanel": {
       "group": "bonds",
@@ -3722,7 +3752,17 @@
       "dependencies": [
         "@molecule/api-bond"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "logger_filters_levels_and_uses_the_current_bond",
+          "mode": "contract",
+          "path": "rust/crates/molecule-api/tests/request_logging_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/molecule-api/src/logger.rs"
+      ]
     },
     "@molecule/api-logger-axiom": {
       "group": "bonds",
@@ -3796,7 +3836,17 @@
       "dependencies": [
         "@molecule/api-bond"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "request_analytics_is_bounded_safe_and_independent_of_response",
+          "mode": "contract",
+          "path": "rust/crates/molecule-api/tests/analytics_middleware_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/molecule-api/src/middleware/analytics.rs"
+      ]
     },
     "@molecule/api-middleware-body-parser": {
       "group": "middleware",
@@ -3958,7 +4008,17 @@
       "dependencies": [
         "@molecule/api-logger"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "request_logging_preserves_response_and_records_safe_completion",
+          "mode": "contract",
+          "path": "rust/crates/molecule-api/tests/request_logging_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/molecule-api/src/middleware/request_logging.rs"
+      ]
     },
     "@molecule/api-middleware-validation": {
       "group": "middleware",

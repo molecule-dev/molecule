@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/address", "crates/auth", "crates/bookmark", "crates/cache", "crates/catalogs", "crates/email", "crates/feature-flags", "crates/http", "crates/molecule-api", "crates/notification-center", "crates/notification-preferences", "crates/notification-resource", "crates/queue", "crates/s3", "crates/search", "crates/sqlx", "crates/sqs", "crates/utilities", "crates/vector"]
+members = ["crates/address", "crates/analytics-http", "crates/auth", "crates/bookmark", "crates/cache", "crates/catalogs", "crates/email", "crates/feature-flags", "crates/http", "crates/molecule-api", "crates/notification-center", "crates/notification-preferences", "crates/notification-resource", "crates/queue", "crates/s3", "crates/search", "crates/sqlx", "crates/sqs", "crates/utilities", "crates/vector"]
 resolver = "3"
 
 [workspace.package]
@@ -30,6 +30,7 @@ redis = { version = "=1.2.0", default-features = false, features = ["connection-
 memcache = { version = "=0.20.0", default-features = false }
 hmac = "=0.12.1"
 http = "=1.6.0"
+http-body = "=1.1.0"
 http-body-util = "=0.1.5"
 percent-encoding = "=2.3.2"
 futures-util = "=0.3.34"

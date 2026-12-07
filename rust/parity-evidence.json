@@ -56,6 +56,42 @@
     ],
     "status": "partial"
   },
+  "@molecule/api-analytics": {
+    "checks": [
+      {
+        "case": "request_analytics_is_bounded_safe_and_independent_of_response",
+        "mode": "contract",
+        "path": "rust/crates/molecule-api/tests/analytics_middleware_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/molecule-api/src/analytics.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-analytics-http": {
+    "checks": [
+      {
+        "case": "http_analytics_preserves_wire_events_and_absorbs_delivery_errors",
+        "mode": "stub-server",
+        "path": "rust/crates/analytics-http/tests/analytics_contract.rs"
+      },
+      {
+        "case": "analytics_deadline_releases_a_stalled_request",
+        "mode": "stub-server",
+        "path": "rust/crates/analytics-http/tests/analytics_contract.rs"
+      },
+      {
+        "case": "disabled_analytics_and_invalid_config_never_send",
+        "mode": "contract",
+        "path": "rust/crates/analytics-http/tests/analytics_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/analytics-http/src/lib.rs"
+    ],
+    "status": "verified"
+  },
   "@molecule/api-bond": {
     "checks": [
       {
@@ -1056,6 +1092,32 @@
     ],
     "status": "verified"
   },
+  "@molecule/api-logger": {
+    "checks": [
+      {
+        "case": "logger_filters_levels_and_uses_the_current_bond",
+        "mode": "contract",
+        "path": "rust/crates/molecule-api/tests/request_logging_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/molecule-api/src/logger.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-middleware-analytics": {
+    "checks": [
+      {
+        "case": "request_analytics_is_bounded_safe_and_independent_of_response",
+        "mode": "contract",
+        "path": "rust/crates/molecule-api/tests/analytics_middleware_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/molecule-api/src/middleware/analytics.rs"
+    ],
+    "status": "partial"
+  },
   "@molecule/api-middleware-body-parser": {
     "checks": [
       {
@@ -1166,6 +1228,19 @@
     ],
     "implementation": [
       "rust/crates/molecule-api/src/middleware/cors.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-middleware-request-logging": {
+    "checks": [
+      {
+        "case": "request_logging_preserves_response_and_records_safe_completion",
+        "mode": "contract",
+        "path": "rust/crates/molecule-api/tests/request_logging_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/molecule-api/src/middleware/request_logging.rs"
     ],
     "status": "partial"
   },
