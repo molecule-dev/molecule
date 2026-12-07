@@ -1915,6 +1915,13 @@
         "case": "postgres_flag_resource_owner_rules_and_wire_contract",
         "mode": "local-live",
         "path": "rust/crates/feature-flag-resource/tests/feature_flag_resource_contract.rs"
+      },
+      {
+        "case": "Injected flag creation, ownership, default state, rule creation, listing and flag deletion in all four scaffold cases",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/47806841248/job/146586842907",
+        "runtimeCommit": "5764d4dd52eb7aed6b69e595ac7f9a207b42c60f",
+        "url": "https://github.com/molecule-dev/mlcl/blob/78fdb7447457bd21d8c36bee00f9173aecfa2fdc/scripts/verify-rust-backend.mjs"
       }
     ],
     "implementation": [
@@ -1934,6 +1941,13 @@
         "case": "postgres_follow_idempotence_pagination_and_viewer_scope",
         "mode": "local-live",
         "path": "rust/crates/follow/tests/follow_contract.rs"
+      },
+      {
+        "case": "Injected follow creation, public follower listing and removal in all four scaffold cases",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/47806841248/job/146586842907",
+        "runtimeCommit": "5764d4dd52eb7aed6b69e595ac7f9a207b42c60f",
+        "url": "https://github.com/molecule-dev/mlcl/blob/78fdb7447457bd21d8c36bee00f9173aecfa2fdc/scripts/verify-rust-backend.mjs"
       }
     ],
     "implementation": [
@@ -1978,6 +1992,13 @@
         "case": "postgres_reaction_policy_counts_and_owner_contract",
         "mode": "local-live",
         "path": "rust/crates/reaction/tests/reaction_contract.rs"
+      },
+      {
+        "case": "Injected reaction creation, counts, caller reactions and removal in all four scaffold cases",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/47806841248/job/146586842907",
+        "runtimeCommit": "5764d4dd52eb7aed6b69e595ac7f9a207b42c60f",
+        "url": "https://github.com/molecule-dev/mlcl/blob/78fdb7447457bd21d8c36bee00f9173aecfa2fdc/scripts/verify-rust-backend.mjs"
       }
     ],
     "implementation": [
