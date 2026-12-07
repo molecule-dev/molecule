@@ -4918,6 +4918,13 @@
           "case": "postgres_auth_contract",
           "mode": "local-live",
           "path": "rust/crates/auth/tests/auth_contract.rs"
+        },
+        {
+          "case": "Key issuance, rotation and revocation over HTTP on both scaffold shapes and databases",
+          "mode": "client-e2e",
+          "run": "https://github.com/molecule-dev/mlcl/actions/runs/47778741932/job/146492411543",
+          "runtimeCommit": "b0af89af7c99963ea1ec3ca3580ada764dcef6d4",
+          "url": "https://github.com/molecule-dev/mlcl/blob/f467aae242ae7d42d664af6f7b70aef8aa55ca74/scripts/verify-rust-backend.mjs"
         }
       ],
       "implementation": [
@@ -5023,6 +5030,13 @@
           "case": "postgres_auth_contract",
           "mode": "local-live",
           "path": "rust/crates/auth/tests/auth_contract.rs"
+        },
+        {
+          "case": "Current-device listing with a client-issued bearer token on both scaffold shapes and databases",
+          "mode": "client-e2e",
+          "run": "https://github.com/molecule-dev/mlcl/actions/runs/47778741932/job/146492411543",
+          "runtimeCommit": "b0af89af7c99963ea1ec3ca3580ada764dcef6d4",
+          "url": "https://github.com/molecule-dev/mlcl/blob/f467aae242ae7d42d664af6f7b70aef8aa55ca74/scripts/verify-rust-backend.mjs"
         }
       ],
       "implementation": [
@@ -5461,6 +5475,13 @@
           "case": "postgres_auth_contract",
           "mode": "local-live",
           "path": "rust/crates/auth/tests/auth_contract.rs"
+        },
+        {
+          "case": "Published client registration, profile update, login, refresh and logout on both generated scaffold shapes and databases",
+          "mode": "client-e2e",
+          "run": "https://github.com/molecule-dev/mlcl/actions/runs/47778741932/job/146492411543",
+          "runtimeCommit": "b0af89af7c99963ea1ec3ca3580ada764dcef6d4",
+          "url": "https://github.com/molecule-dev/mlcl/blob/f467aae242ae7d42d664af6f7b70aef8aa55ca74/scripts/verify-rust-backend.mjs"
         }
       ],
       "implementation": [
@@ -6008,6 +6029,13 @@
           "case": "postgres_auth_contract",
           "mode": "local-live",
           "path": "rust/crates/auth/tests/auth_contract.rs"
+        },
+        {
+          "case": "TOTP enrollment, login challenge and replay rejection over HTTP on both scaffold shapes and databases",
+          "mode": "client-e2e",
+          "run": "https://github.com/molecule-dev/mlcl/actions/runs/47778741932/job/146492411543",
+          "runtimeCommit": "b0af89af7c99963ea1ec3ca3580ada764dcef6d4",
+          "url": "https://github.com/molecule-dev/mlcl/blob/f467aae242ae7d42d664af6f7b70aef8aa55ca74/scripts/verify-rust-backend.mjs"
         }
       ],
       "implementation": [
