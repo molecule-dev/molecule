@@ -7,6 +7,7 @@
  * @module
  */
 
+import { applyMode } from '@molecule/app-styling'
 import type { Theme, ThemeProvider } from '@molecule/app-theme'
 
 import { darkTheme, lightTheme } from './themes.js'
@@ -117,12 +118,10 @@ function applyThemeToDocument(themes: Theme[], activeTheme: Theme, prefix: strin
   root.setAttribute(`data-${prefix}-theme`, activeTheme.name)
   root.setAttribute(`data-${prefix}-mode`, activeTheme.mode)
 
-  // Also toggle a `.dark` class on <html>. Many app templates rely on the
-  // Tailwind `dark:` modifier — which the generator wires via
-  // `@custom-variant dark (&:where(.dark, .dark *))` in index.css — so
-  // without this class on the root, every `dark:bg-*` / `dark:text-*` etc.
-  // utility silently no-ops on theme toggle.
-  root.classList.toggle('dark', activeTheme.mode === 'dark')
+  // Tell the styling the mode. Many app stylesheets read it from a class on the root rather
+  // than from the attribute above (an app's own `dark` variant); the Tailwind bonds mark that
+  // class when a theme announces its mode here, so this bond names no class of its own.
+  applyMode(root, activeTheme.mode)
 }
 
 /**

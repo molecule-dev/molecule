@@ -60,6 +60,7 @@
     "@molecule/app-routing": "^1.4.0",
     "@molecule/app-routing-solid-router": ">=1.4.0",
     "@molecule/app-state": "^1.2.0",
+    "@molecule/app-styling": "^1.1.0",
     "@molecule/app-storage": "^1.1.1",
     "@molecule/app-theme": "^1.0.1",
     "@molecule/app-ui": "^1.0.1",

@@ -27,6 +27,22 @@ export type ClassValue =
 export type ClassMerger = (className: string) => string
 
 /**
+ * The element a colour mode is marked on: a document root, as far as a {@link ModeMarker}
+ * needs it. A stylesheet that reads the mode from a class finds it on the class list.
+ */
+export interface ModeRoot {
+  /** The root's class list. */
+  readonly classList: { toggle(token: string, force?: boolean): void }
+}
+
+/**
+ * Marks a document root as being in a colour mode (`'light'`, `'dark'`) the way one styling
+ * library reads it. Registered by a styling bond via `setModeMarker`, so a theme names no
+ * class of the styling library.
+ */
+export type ModeMarker = (root: ModeRoot, mode: string) => void
+
+/**
  * Configuration for a class-variance-authority (`cva`) function: the variant
  * definitions, default selections, and compound variants used to resolve a
  * component's final class string from its props.

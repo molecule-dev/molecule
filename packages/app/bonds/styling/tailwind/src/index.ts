@@ -42,3 +42,5 @@ export * from './responsive.js'
 export * from './theme.js'
 export * from './types.js'
 export * from './utilities.js'
+// How a theme's colour mode reaches Tailwind: registered when this package is loaded.
+import './mode.js'

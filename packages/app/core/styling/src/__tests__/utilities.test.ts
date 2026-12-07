@@ -1,9 +1,39 @@
-import { afterEach, describe, expect, expectTypeOf, it } from 'vitest'
+import { afterEach, describe, expect, expectTypeOf, it, vi } from 'vitest'
 
 import { themeToCSS } from '../theme.js'
-import { camelToKebab, cn, cva, setClassMerger } from '../utilities.js'
+import { applyMode, camelToKebab, cn, cva, setClassMerger, setModeMarker } from '../utilities.js'
 
 describe('@molecule/app-styling', () => {
+  describe('colour mode', () => {
+    afterEach(() => {
+      setModeMarker(null)
+    })
+
+    it('tells the styling nothing until a bond registers how it reads the mode', () => {
+      setModeMarker(null)
+      expect(() => applyMode({ classList: { toggle: vi.fn() } }, 'dark')).not.toThrow()
+    })
+
+    it('hands the root and the mode to the registered marker', () => {
+      const marker = vi.fn()
+      setModeMarker(marker)
+      const root = { classList: { toggle: vi.fn() } }
+      applyMode(root, 'dark')
+      applyMode(root, 'light')
+      expect(marker.mock.calls).toEqual([
+        [root, 'dark'],
+        [root, 'light'],
+      ])
+    })
+
+    it('stops telling a marker once it is cleared', () => {
+      const marker = vi.fn()
+      setModeMarker(marker)
+      setModeMarker(null)
+      applyMode({ classList: { toggle: vi.fn() } }, 'dark')
+      expect(marker).not.toHaveBeenCalled()
+    })
+  })
   describe('cn', () => {
     it('should join class names', () => {
       expect(cn('a', 'b', 'c')).toBe('a b c')
@@ -57,12 +87,12 @@ describe('@molecule/app-styling', () => {
 
   describe('cva', () => {
     it('looks up explicitly selected numeric variants and numeric defaults', () => {
-      const layout = cva('grid', {
-        variants: { cols: { 1: 'grid-cols-1', 2: 'grid-cols-2' } },
+      const layout = cva('layout', {
+        variants: { cols: { 1: 'layout-one', 2: 'layout-two' } },
         defaultVariants: { cols: 1 },
       })
-      expect(layout()).toBe('grid grid-cols-1')
-      expect(layout({ cols: 2 })).toBe('grid grid-cols-2')
+      expect(layout()).toBe('layout layout-one')
+      expect(layout({ cols: 2 })).toBe('layout layout-two')
     })
 
     it('should return base class when no variants', () => {
