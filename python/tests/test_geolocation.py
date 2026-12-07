@@ -1,5 +1,6 @@
 """Verify five geolocation bonds against upstream-compatible HTTP fixtures."""
 
+import asyncio
 import json
 import os
 import secrets
@@ -350,8 +351,18 @@ async def test_molecule_geolocation_request_refusals_and_cleartext_rules(geo_stu
 @pytest.mark.parametrize("provider_type", [Nominatim, Photon])
 async def test_openstreetmap_live(provider_type):
     provider = provider_type.from_environment()
-    assert await provider.geocode("Tallinn, Estonia")
-    assert await provider.reverse_geocode(**_POINT)
+    for lookup in (
+        lambda: provider.geocode("Tallinn, Estonia"),
+        lambda: provider.reverse_geocode(**_POINT),
+    ):
+        for attempt in range(3):
+            try:
+                assert await lookup()
+                break
+            except VendorError as error:
+                if error.status not in {502, 503, 504} or attempt == 2:
+                    raise
+                await asyncio.sleep(2**attempt)
 
 
 @pytest.mark.parametrize(

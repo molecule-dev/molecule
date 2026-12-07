@@ -46,6 +46,9 @@ realtime-socketio = [
 realtime-yjs = [
     "pycrdt==0.14.13",
 ]
+document-pdf = [
+    "pypdf==7.3.0",
+]
 
 [dependency-groups]
 dev = ["httpx==0.29.0", "pytest==9.2.0", "pytest-asyncio==1.5.0"]

@@ -1616,6 +1616,46 @@
       }
     ]
   },
+  "@molecule/api-document-text": {
+    "status": "verified",
+    "implementation": [
+      "python/src/molecule_api/document_text.py"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_document_text.py",
+        "case": "app-scoped provider registration, required-provider errors, and document extraction options and result structure",
+        "mode": "contract"
+      }
+    ]
+  },
+  "@molecule/api-document-text-pdfjs": {
+    "status": "partial",
+    "implementation": [
+      "python/src/molecule_api/bonds/pdf_document_text.py"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_document_text.py",
+        "case": "original PDF.js invoice and multipage fixtures, exact text and metadata projection, page suppression, text cap, and AES-encrypted PDF password handling",
+        "mode": "contract"
+      }
+    ]
+  },
+  "@molecule/api-document-text-molecule": {
+    "status": "partial",
+    "implementation": [
+      "python/src/molecule_api/bonds/pdf_document_text.py",
+      "python/src/molecule_api/bonds/molecule_service.py"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_document_text.py",
+        "case": "authenticated base64 PDF submission, nested options including password, normalized extraction result, and local byte limits",
+        "mode": "stub-server"
+      }
+    ]
+  },
   "@molecule/api-content-moderation": {
     "status": "verified",
     "implementation": [

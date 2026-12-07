@@ -1,0 +1,223 @@
+"""Bounded local PDF text extraction and the hosted extraction wire contract."""
+
+import asyncio
+from base64 import b64encode
+from collections.abc import Mapping
+from contextlib import suppress
+from io import BytesIO
+from typing import cast
+
+from molecule_api.bonds.molecule_service import (
+    MOLECULE_API_KEY_DEFINITION,
+    HostedMoleculeClient,
+    MoleculeServiceError,
+)
+from molecule_api.document_text import (
+    DocumentTextInfo,
+    DocumentTextInput,
+    DocumentTextOptions,
+    DocumentTextPage,
+    DocumentTextResult,
+)
+
+DOCUMENT_TEXT_LIMITS = {
+    "maxTextChars": 500_000,
+    "maxPages": 500,
+    "maxPasswordChars": 256,
+}
+DOCUMENT_TEXT_SERVICE_LIMITS = {**DOCUMENT_TEXT_LIMITS, "maxPdfBytes": 8 * 1024 * 1024}
+_HINTS = {
+    401: "Check MOLECULE_API_KEY and its broker or broker:pdf scope.",
+    402: "The project's included document-text allowance is exhausted.",
+    413: "The PDF is limited to 8 MB per request.",
+    429: "The project is making too many requests. Retry after the rate limit.",
+    503: "The document text service is temporarily unavailable.",
+}
+_METADATA = {
+    "title": "/Title",
+    "author": "/Author",
+    "subject": "/Subject",
+    "creator": "/Creator",
+    "producer": "/Producer",
+}
+
+
+def _utf16(value: str) -> bytes:
+    return value.encode("utf-16-le", errors="surrogatepass")
+
+
+def _validated(
+    data: DocumentTextInput,
+    options: DocumentTextOptions | None,
+    default_pages: int,
+) -> tuple[bytes, str | None, int, bool]:
+    if not isinstance(data, Mapping):
+        raise TypeError("PDF input requires document bytes")
+    incoming = data.get("data")
+    if not isinstance(incoming, (bytes, bytearray, memoryview)) or not incoming:
+        raise ValueError("PDF input requires non-empty document bytes")
+    password = data.get("password")
+    if "password" in data and (
+        not isinstance(password, str)
+        or not password
+        or len(_utf16(password)) // 2 > DOCUMENT_TEXT_LIMITS["maxPasswordChars"]
+    ):
+        raise ValueError("A PDF password must have between 1 and 256 characters")
+    if options is not None and not isinstance(options, Mapping):
+        raise ValueError("PDF extraction options require an object")
+    params = options or {}
+    maximum = params.get("maxPages", default_pages)
+    if type(maximum) is not int or not 1 <= maximum <= DOCUMENT_TEXT_LIMITS["maxPages"]:
+        raise ValueError("maxPages must be an integer from 1 to 500")
+    include = params.get("includePages", True)
+    if not isinstance(include, bool):
+        raise TypeError("includePages must be a boolean")
+    return bytes(incoming), password, maximum, include
+
+
+class LocalPDFDocumentText:
+    name = "pdfjs"
+
+    def __init__(
+        self,
+        *,
+        max_text_chars: int = DOCUMENT_TEXT_LIMITS["maxTextChars"],
+        max_pages: int = DOCUMENT_TEXT_LIMITS["maxPages"],
+    ) -> None:
+        if max_text_chars < 0:
+            raise ValueError("max_text_chars cannot be negative")
+        self._max_text_chars, self._max_pages = max_text_chars, max_pages
+
+    def _parse(
+        self,
+        pdf: bytes,
+        password: str | None,
+        max_pages: int,
+        include_pages: bool,
+    ) -> DocumentTextResult:
+        from pypdf import PdfReader
+        from pypdf.errors import PdfReadError
+
+        with BytesIO(pdf) as stream:
+            try:
+                reader = PdfReader(stream)
+                if reader.is_encrypted and (
+                    password is None or not reader.decrypt(password)
+                ):
+                    raise ValueError("The PDF requires a valid password")
+                total = len(reader.pages)
+                pages: list[DocumentTextPage] = [
+                    {
+                        "pageNumber": number + 1,
+                        "text": reader.pages[number].extract_text().rstrip("\r\n"),
+                    }
+                    for number in range(min(total, max_pages))
+                ]
+            except PdfReadError:
+                raise ValueError("The PDF document could not be read") from None
+            info: DocumentTextInfo = {}
+            with suppress(PdfReadError, ValueError, TypeError):
+                info = self._info(reader.metadata)
+        joined = "\n\n".join(page["text"] for page in pages)
+        utf16 = _utf16(joined)
+        cap = 2 * self._max_text_chars
+        truncated = len(utf16) > cap
+        returned = pages if include_pages else []
+        result: DocumentTextResult = {
+            "text": utf16[:cap].decode("utf-16-le", errors="ignore")
+            if truncated
+            else joined,
+            "pages": returned,
+            "pageCount": total,
+            "truncated": truncated,
+            "pagesOmitted": total - len(returned),
+        }
+        if info:
+            result["info"] = info
+        return result
+
+    @staticmethod
+    def _info(metadata: Mapping[str, object] | None) -> DocumentTextInfo:
+        values = {}
+        for field, source in _METADATA.items():
+            text = (
+                metadata[source]
+                if metadata is not None and source in metadata
+                else None
+            )
+            if isinstance(text, str) and text.strip():
+                values[field] = _utf16(text.strip())[:4000].decode(
+                    "utf-16-le", errors="ignore"
+                )
+        return cast(DocumentTextInfo, values)
+
+    async def extract(
+        self,
+        data: DocumentTextInput,
+        options: DocumentTextOptions | None = None,
+    ) -> DocumentTextResult:
+        arguments = _validated(data, options, self._max_pages)
+        return await asyncio.to_thread(self._parse, *arguments)
+
+
+class MoleculeDocumentText:
+    name = "molecule"
+    secret_definitions = (MOLECULE_API_KEY_DEFINITION,)
+
+    def __init__(
+        self,
+        api_key: str | None = None,
+        *,
+        services_url: str | None = None,
+        timeout_ms: float = 60_000,
+    ) -> None:
+        self._client = HostedMoleculeClient(
+            "pdf",
+            api_key=api_key,
+            services_url=services_url,
+            timeout_ms=timeout_ms,
+            hints=_HINTS,
+        )
+
+    async def extract(
+        self,
+        data: DocumentTextInput,
+        options: DocumentTextOptions | None = None,
+    ) -> DocumentTextResult:
+        try:
+            pdf, password, max_pages, include_pages = _validated(
+                data,
+                options,
+                DOCUMENT_TEXT_LIMITS["maxPages"],
+            )
+        except (TypeError, ValueError) as error:
+            raise MoleculeServiceError(
+                str(error),
+                400,
+                "hostedServices.error.invalidInput",
+            ) from None
+        if len(pdf) > DOCUMENT_TEXT_SERVICE_LIMITS["maxPdfBytes"]:
+            raise MoleculeServiceError(
+                _HINTS[413], 413, "hostedServices.error.inputTooLarge"
+            )
+        body: dict[str, object] = {"pdf": b64encode(pdf).decode("ascii")}
+        fields: dict[str, object] = {}
+        if password is not None:
+            fields["password"] = password
+        if options is not None and "maxPages" in options:
+            fields["maxPages"] = max_pages
+        if options is not None and "includePages" in options:
+            fields["includePages"] = include_pages
+        if fields:
+            body["options"] = fields
+        response = await self._client.post("to-text", body)
+        if (
+            not isinstance(response.get("text"), str)
+            or type(response.get("pageCount")) is not int
+        ):
+            raise MoleculeServiceError(
+                "The service returned no extracted text.",
+                502,
+                "hostedServices.error.upstreamFailed",
+            )
+        return cast(DocumentTextResult, response)

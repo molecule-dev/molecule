@@ -2991,7 +2991,17 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_document_text.py",
+          "case": "app-scoped provider registration, required-provider errors, and document extraction options and result structure",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/document_text.py"
+      ]
     },
     "@molecule/api-document-text-molecule": {
       "group": "bonds",
@@ -3001,7 +3011,18 @@
         "@molecule/api-document-text",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_document_text.py",
+          "case": "authenticated base64 PDF submission, nested options including password, normalized extraction result, and local byte limits",
+          "mode": "stub-server"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/pdf_document_text.py",
+        "python/src/molecule_api/bonds/molecule_service.py"
+      ]
     },
     "@molecule/api-document-text-pdfjs": {
       "group": "bonds",
@@ -3010,7 +3031,17 @@
       "dependencies": [
         "@molecule/api-document-text"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_document_text.py",
+          "case": "original PDF.js invoice and multipage fixtures, exact text and metadata projection, page suppression, text cap, and AES-encrypted PDF password handling",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/pdf_document_text.py"
+      ]
     },
     "@molecule/api-drug-database": {
       "group": "core",
