@@ -40,7 +40,8 @@
  *     `{ color: 'text-violet-300' }`), and a free string that is a class list
  *     (`{ success: 'bg-success' }` in a tone map);
  *   - a test's class assertion (`expect(el.className).toContain('flex')`, `toHaveClass`) and a class
- *     list inside a test body;
+ *     list inside a test body; never an assertion on a style (`expect(style).toContain('flex')`),
+ *     and never an attribute matcher (`querySelector('[data-id="flex"]')`);
  *   - a class selector (`querySelector('.md\\:hidden')`);
  *   - a class name glued together at runtime (`` `text-${size}` ``, `` `hover:${state}` ``).
  *
@@ -436,6 +437,22 @@ const PARAM_BAD =
   /(id|key|uuid|slug|name|label|title|href|url|path|type|kind|code|mime|hash|token)$/i
 
 /**
+ * A test assertion whose subject is plainly a style value says nothing about classes, whatever its
+ * expected word is: `expect(style).not.toContain('backdrop-filter')`,
+ * `expect(icon.getAttribute('fill')).toBe('currentColor')`,
+ * `expect(defaultTransitions.fast).toContain('ease-in-out')`. Each expected word is also a utility's
+ * name, and the rule has only the words to go by.
+ */
+const STYLE_SUBJECT =
+  /transition|animation|easing|timing|(?:^|[.(\s'"])(?:style|styles|fill|stroke)(?:$|[.)\s'"])/i
+/**
+ * An attribute matcher (`[data-id="x"]`, `[aria-expanded]`) names an attribute, never a class.
+ * Tailwind writes a rule for any bracketed word (`[data-id="x"]` becomes an invalid property), so
+ * the oracle alone cannot tell the two apart.
+ */
+const ATTRIBUTE_MATCHER = /^\[[^\]\s=]+[\^$*~|]?=?[^\]\s]*\]$/
+
+/**
  * Whether an interpolated expression is plausibly a class parameter: `p-${a.id}` is an element id,
  * `text-${size}` a class.
  *
@@ -578,6 +595,8 @@ export const noRawClassNames = {
     function offendersOf(tokens, verdict) {
       if (!tokens.length) return []
       if (!tailwindMode) return verdict.kind === 'weak' ? [] : tokens
+      // An attribute matcher names an attribute, not a class.
+      if (tokens.length === 1 && ATTRIBUTE_MATCHER.test(tokens[0])) return []
       const classes = tokens.filter(isClass)
       if (!classes.length) return []
       // Where class text only may sit, every token must be a class and one must be more than a
@@ -742,7 +761,8 @@ export const noRawClassNames = {
                 if (ASSERT_CLASS.has(name) || classSubject(n)) return STRONG
                 return isClassList(text) &&
                   !isRecordIdString(text) &&
-                  !ID_SUBJECT.test(assertionSubject(n))
+                  !ID_SUBJECT.test(assertionSubject(n)) &&
+                  !STYLE_SUBJECT.test(assertionSubject(n))
                   ? WEAK
                   : null
               }

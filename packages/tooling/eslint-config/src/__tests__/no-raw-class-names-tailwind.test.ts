@@ -125,6 +125,26 @@ ruleTester.run('no-raw-class-names (tailwind)', noRawClassNames, {
       options: tailwindMode,
     },
     {
+      name: "a test's assertion on a style value, whose expected word is also a utility's name",
+      code: `expect(style).not.toContain('bg-error'); expect(icon.getAttribute('fill')).toBe('bg-error'); expect(defaultTransitions.fast).toContain('bg-error')`,
+      filename: TEST_FILE,
+      options: tailwindMode,
+    },
+    {
+      name: 'an attribute matcher, in a build that writes a rule for any bracketed word',
+      // The real build does: `[data-id="x"]` becomes an (invalid) property, so the oracle calls it a class.
+      code: `one(root, '[data-id="bg-error"]'); page.locator('[aria-expanded]')`,
+      options: tailwindMode,
+      settings: {
+        'molecule-local': {
+          tailwind: {
+            isClass: (token: string) => CLASSES.includes(token) || token.startsWith('['),
+            isUtilityPrefix: tailwind.isUtilityPrefix,
+          },
+        },
+      },
+    },
+    {
       name: 'a selector by a plain class name, and an id built from text',
       code: "document.querySelector('.is-open'); const id = `row-${row.id}`",
       options: tailwindMode,
