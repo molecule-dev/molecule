@@ -5826,7 +5826,18 @@
         "@molecule/api-push-notifications",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_web_push.py",
+          "case": "RFC 8291 AES-128-GCM payload decryption using browser keys, ES256 VAPID claims and key pairing, TTL and urgency and topic headers, ordered batch outcomes and expired endpoints, and public-only default transport",
+          "mode": "stub-server"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/web_push.py",
+        "python/src/molecule_api/bonds/webhook_transport.py"
+      ]
     },
     "@molecule/api-qr-code": {
       "group": "utilities",

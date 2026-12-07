@@ -3035,6 +3035,11 @@
     "implementation": ["python/src/molecule_api/bonds/molecule_push.py", "python/src/molecule_api/bonds/molecule_service.py"],
     "checks": [{"path": "python/tests/test_molecule_push.py", "case": "hosted push request format, Bearer project authorization, TTL and topic forwarding, relayed expired-subscription status, input size limits, rate-limit metadata, and synchronized retryable VAPID public key reads", "mode": "stub-server"}]
   },
+  "@molecule/api-push-notifications-web-push": {
+    "status": "partial",
+    "implementation": ["python/src/molecule_api/bonds/web_push.py", "python/src/molecule_api/bonds/webhook_transport.py"],
+    "checks": [{"path": "python/tests/test_web_push.py", "case": "RFC 8291 AES-128-GCM payload decryption using browser keys, ES256 VAPID claims and key pairing, TTL and urgency and topic headers, ordered batch outcomes and expired endpoints, and public-only default transport", "mode": "stub-server"}]
+  },
   "@molecule/api-activity-capture": {
     "status": "partial",
     "implementation": ["python/src/molecule_api/activity_capture.py", "python/src/molecule_api/project.py", "python/src/molecule_api/bonds/capture_channel.py"],

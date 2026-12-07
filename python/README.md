@@ -102,4 +102,6 @@ Use `PushNotifications(app.state.bonds)` to send a notification or load the publ
 
 The hosted Molecule push bond uses `MOLECULE_API_KEY` with a broker push scope and optionally `MOLECULE_SERVICES_URL`. Fetch the browser's VAPID public key with `fetch_public_key()`. A delivery status of 404 or 410 is reported as a failed subscription so the application can remove it.
 
+The direct Web Push bond uses `VAPID_EMAIL`, `VAPID_PUBLIC_KEY`, and `VAPID_PRIVATE_KEY`, or a VAPID configuration supplied by the application. It encrypts push payloads with RFC 8291 and sends to public HTTPS subscriptions with TTL, urgency, and topic options.
+
 Select the activity-capture package and configure `MOLECULE_ACTIVITY_URL` to record bonded email, SMS, webhook, channel, and push operations. Capture mode intercepts the send. `MOLECULE_ACTIVITY_MODE=tee` delivers through the configured provider and records the outcome.

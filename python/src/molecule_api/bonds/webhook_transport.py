@@ -3,7 +3,8 @@
 import asyncio
 import ipaddress
 import socket
-from collections.abc import Mapping
+from collections.abc import AsyncIterator, Mapping
+from contextlib import asynccontextmanager
 
 import httpcore
 import httpx
@@ -58,9 +59,10 @@ class PublicWebhookTransport:
     def __init__(self) -> None:
         self._pool = httpcore.AsyncConnectionPool(network_backend=_PublicNetwork())
 
-    async def post(
+    @asynccontextmanager
+    async def _post(
         self, url: str, body: bytes, headers: Mapping[str, str], timeout: float
-    ) -> int:
+    ) -> AsyncIterator[httpcore.Response]:
         destination = httpx.URL(url)
         if (
             destination.scheme not in {"http", "https"}
@@ -74,7 +76,26 @@ class PublicWebhookTransport:
             async with self._pool.stream(
                 "POST", str(destination), headers=headers, content=body
             ) as response:
-                return response.status
+                yield response
+
+    async def post(
+        self, url: str, body: bytes, headers: Mapping[str, str], timeout: float
+    ) -> int:
+        async with self._post(url, body, headers, timeout) as response:
+            return response.status
+
+    async def post_response(
+        self, url: str, body: bytes, headers: Mapping[str, str], timeout: float
+    ) -> httpx.Response:
+        async with self._post(url, body, headers, timeout) as response:
+            data = bytearray()
+            async for chunk in response.aiter_stream():
+                data.extend(chunk[: 65_536 - len(data)])
+                if len(data) == 65_536:
+                    break
+            return httpx.Response(
+                response.status, headers=response.headers, content=bytes(data)
+            )
 
     async def close(self) -> None:
         await self._pool.aclose()

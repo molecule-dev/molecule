@@ -484,6 +484,15 @@ wheels = [
 ]
 
 [[package]]
+name = "http-ece"
+version = "1.2.1"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "cryptography" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/7c/af/249d1576653b69c20b9ac30e284b63bd94af6a175d72d87813235caf2482/http_ece-1.2.1.tar.gz", hash = "sha256:8c6ab23116bbf6affda894acfd5f2ca0fb8facbcbb72121c11c75c33e7ce8cff", size = 8830, upload-time = "2024-08-08T00:10:47.301Z" }
+
+[[package]]
 name = "httpcore"
 version = "1.0.9"
 source = { registry = "https://pypi.org/simple" }
@@ -594,6 +603,10 @@ two-factor = [
 uploads = [
     { name = "python-multipart" },
 ]
+web-push = [
+    { name = "http-ece" },
+    { name = "httpcore" },
+]
 webhooks = [
     { name = "httpcore" },
 ]
@@ -619,6 +632,8 @@ requires-dist = [
     { name = "croniter", marker = "extra == 'cron'", specifier = "==2.0.7" },
     { name = "cryptography", specifier = "==51.0.1" },
     { name = "fastapi", specifier = "==0.165.2" },
+    { name = "http-ece", marker = "extra == 'web-push'", specifier = "==1.2.1" },
+    { name = "httpcore", marker = "extra == 'web-push'", specifier = "==1.0.9" },
     { name = "httpcore", marker = "extra == 'webhooks'", specifier = "==1.0.9" },
     { name = "httpx", specifier = "==0.29.0" },
     { name = "httpx", marker = "extra == 'kandinsky'", specifier = "==0.29.0" },
@@ -631,7 +646,7 @@ requires-dist = [
     { name = "ruamel-yaml", marker = "extra == 'markdown'", specifier = "==0.19.1" },
     { name = "uvicorn", specifier = "==0.55.0" },
 ]
-provides-extras = ["postgresql", "redis", "redis-queue", "cron", "rabbitmq", "aws", "webhooks", "two-factor", "i18n", "memcached", "kandinsky", "uploads", "markdown", "casbin"]
+provides-extras = ["postgresql", "redis", "redis-queue", "cron", "rabbitmq", "aws", "webhooks", "web-push", "two-factor", "i18n", "memcached", "kandinsky", "uploads", "markdown", "casbin"]
 
 [package.metadata.requires-dev]
 dev = [
