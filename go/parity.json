@@ -9539,9 +9539,22 @@
         "@molecule/api-middleware-validation",
         "@molecule/api-resource"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/app/readings_test.go",
+          "case": "TestSQLiteReadingsHTTP"
+        }
+      ],
+      "implementation": [
+        "go/resources/readings/readings.go",
+        "go/resources/readings/queries.go",
+        "go/app/readings.go",
+        "go/core/database/database.go",
+        "go/bonds/database/postgresql/postgresql.go",
+        "go/bonds/database/sqlite/sqlite.go"
+      ]
     },
     "@molecule/api-resource-review": {
       "group": "resources",

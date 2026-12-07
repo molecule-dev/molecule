@@ -31,9 +31,14 @@ type Pool struct {
 }
 
 var (
-	_ database.Pool   = (*Pool)(nil)
-	_ database.Stores = (*Pool)(nil)
+	_ database.Pool          = (*Pool)(nil)
+	_ database.Stores        = (*Pool)(nil)
+	_ database.TimeBucketSQL = (*Pool)(nil)
 )
+
+func (*Pool) TimeBucketExpression(column string, widthSeconds int) string {
+	return fmt.Sprintf("date_bin(INTERVAL '%d seconds', %s, TIMESTAMPTZ '1970-01-01 00:00:00+00')", widthSeconds, column)
+}
 
 // Open opens and validates the PostgreSQL connection pool.
 func Open(ctx context.Context, url string) (database.Pool, error) {

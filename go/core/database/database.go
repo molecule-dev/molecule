@@ -77,6 +77,12 @@ type TimestampSQL interface {
 	TimestampExpression(column string) string
 }
 
+// TimeBucketSQL implements fixed-width UTC buckets with the Unix epoch as origin.
+// The column must be a trusted SQL expression and widthSeconds must be positive.
+type TimeBucketSQL interface {
+	TimeBucketExpression(column string, widthSeconds int) string
+}
+
 // TimestampExpression preserves native timestamp comparisons when the SQL bond
 // does not require normalization.
 func TimestampExpression(bond any, column string) string {

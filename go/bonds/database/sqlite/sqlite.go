@@ -33,8 +33,9 @@ type Pool struct {
 }
 
 var (
-	_ database.Pool   = (*Pool)(nil)
-	_ database.Stores = (*Pool)(nil)
+	_ database.Pool          = (*Pool)(nil)
+	_ database.Stores        = (*Pool)(nil)
+	_ database.TimeBucketSQL = (*Pool)(nil)
 )
 
 // Open opens and validates a SQLite database.
@@ -86,6 +87,12 @@ func (p *Pool) DataStore() database.DataStore { return sqlstore.New(p, " LIMIT -
 // TimestampExpression normalizes SQLite timestamps, whose textual fractional
 // fields may have unequal widths even when stored in RFC 3339 format.
 func (p *Pool) TimestampExpression(column string) string { return "julianday(" + column + ")" }
+
+func (p *Pool) TimeBucketExpression(column string, widthSeconds int) string {
+	epoch := "CAST(strftime('%s', " + column + ") AS INTEGER)"
+	width := strconv.Itoa(widthSeconds)
+	return "strftime('%Y-%m-%dT%H:%M:%fZ', (" + epoch + " - ((" + epoch + " % " + width + " + " + width + ") % " + width + ")), 'unixepoch')"
+}
 
 // Ping verifies database availability.
 func (p *Pool) Ping(ctx context.Context) error {
