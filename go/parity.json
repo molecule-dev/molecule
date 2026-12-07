@@ -4329,9 +4329,24 @@
       "dependencies": [
         "@molecule/api-database"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/utilities/leaderboard/leaderboard_test.go",
+          "case": "TestLeaderboardRankingAndWindows"
+        },
+        {
+          "mode": "contract",
+          "path": "go/utilities/leaderboard/leaderboard_test.go",
+          "case": "TestSQLiteLeaderboardStore"
+        }
+      ],
+      "implementation": [
+        "go/utilities/leaderboard/leaderboard.go",
+        "go/utilities/leaderboard/store.go",
+        "go/utilities/leaderboard/schema.sql"
+      ]
     },
     "@molecule/api-link-preview": {
       "group": "utilities",

@@ -1778,6 +1778,26 @@
       }
     ]
   },
+  "@molecule/api-leaderboard": {
+    "status": "partial",
+    "implementation": [
+      "go/utilities/leaderboard/leaderboard.go",
+      "go/utilities/leaderboard/store.go",
+      "go/utilities/leaderboard/schema.sql"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/utilities/leaderboard/leaderboard_test.go",
+        "case": "TestLeaderboardRankingAndWindows"
+      },
+      {
+        "mode": "contract",
+        "path": "go/utilities/leaderboard/leaderboard_test.go",
+        "case": "TestSQLiteLeaderboardStore"
+      }
+    ]
+  },
   "@molecule/api-locales-ai": {
     "status": "verified",
     "implementation": [
