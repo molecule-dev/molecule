@@ -1,0 +1,267 @@
+use std::{fs, path::PathBuf, sync::Arc};
+
+use molecule_api::bond::Registry;
+use molecule_api::content::{
+    CONTENT, CONTENT_VALIDATION, ContentProvider, ContentReadOptions, ContentSource,
+};
+use molecule_api_content_markdown::{
+    Markdown, MarkdownConfig, SlugSource, parse_front_matter, split_front_matter, valid_slug,
+};
+use serde_json::json;
+use uuid::Uuid;
+
+const POST: &str = "---\ntitle: Hello\ndate: 2026-09-07\ndescription: The first post.\ntags: [intro]\n---\n\nThe body.\n\nMore body.\n";
+
+#[test]
+fn content_records_and_validation_errors_match_the_public_markdown_contract() {
+    let registry = Registry::default();
+    assert!(registry.require(CONTENT).is_err());
+    registry.bond(CONTENT, Arc::new(Markdown::default()));
+    let provider = registry.require(CONTENT).expect("registered provider");
+    assert_eq!(provider.name(), "markdown");
+    let options = ContentReadOptions::default();
+    let record = provider
+        .parse(
+            ContentSource {
+                source: POST,
+                path: "/posts/Hello-World.md",
+            },
+            &options,
+        )
+        .expect("parsed post");
+    assert_eq!(
+        serde_json::to_value(record).expect("serialized record"),
+        json!({
+            "slug":"hello-world","path":"/posts/Hello-World.md",
+            "frontMatter":{"title":"Hello","date":"2026-09-07","description":"The first post.","tags":["intro"]},
+            "body":"The body.\n\nMore body.\n","draft":false,
+            "date":"2026-09-07T00:00:00.000Z","title":"Hello"
+        })
+    );
+    let plain = provider
+        .parse(
+            ContentSource {
+                source: "# Heading\r\n",
+                path: "/posts/Plain.md",
+            },
+            &options,
+        )
+        .expect("plain body");
+    assert!(plain.front_matter.is_empty());
+    assert_eq!(plain.body, "# Heading\r\n");
+    assert!(plain.date.is_none());
+    assert!(plain.title.is_none());
+
+    let source = "\u{feff}---\r\nslug: custom-slug\r\nhidden: true\r\npublished: 2026-09-07T03:00:00+03:00\r\n---\r\n\r\nbody";
+    let draft = Markdown::new(MarkdownConfig {
+        slug_from: SlugSource::Filename,
+        draft_field: "hidden".to_owned(),
+        date_field: "published".to_owned(),
+        ..MarkdownConfig::default()
+    });
+    let draft = draft
+        .parse(
+            ContentSource {
+                source,
+                path: "/posts/File-Name.md",
+            },
+            &options,
+        )
+        .expect("metadata overrides");
+    assert_eq!(draft.slug, "file-name");
+    assert_eq!(draft.body, "body");
+    assert_eq!(draft.date.as_deref(), Some("2026-09-07T00:00:00.000Z"));
+    assert!(draft.draft);
+    assert!(valid_slug("abc-1"));
+    assert!(!valid_slug("Abc"));
+    assert!(!valid_slug("-abc"));
+    assert_eq!(
+        split_front_matter("---\na: 1\n---\n\nbody", "/x.md")
+            .expect("split")
+            .body_line,
+        5
+    );
+    assert_eq!(
+        parse_front_matter("a: [1, 2]\nb: text", "/x.md").expect("mapping")["a"],
+        json!([1, 2])
+    );
+    assert!(
+        parse_front_matter("  ", "/x.md")
+            .expect("empty mapping")
+            .is_empty()
+    );
+
+    for (source, reason, line) in [
+        (
+            "---\ntitle: x\nno end",
+            "opened with --- but never closed",
+            Some(1),
+        ),
+        (
+            "---\n- a\n- b\n---\nbody",
+            "must be a YAML mapping",
+            Some(2),
+        ),
+        ("---\nslug: -leading\n---\nbody", "is not lowercase", None),
+        ("---\nslug: 123\n---\nbody", "slug must be a string", None),
+        (
+            "---\ndraft: yes please\n---\nbody",
+            "draft must be true or false",
+            None,
+        ),
+        (
+            "---\ndate: not a date\n---\nbody",
+            "date is not a date",
+            None,
+        ),
+    ] {
+        let error = provider
+            .parse(
+                ContentSource {
+                    source,
+                    path: "/posts/invalid.md",
+                },
+                &options,
+            )
+            .expect_err("invalid fields");
+        assert_eq!(error.code(), CONTENT_VALIDATION);
+        assert_eq!(error.path, "/posts/invalid.md");
+        assert!(error.reason.contains(reason), "{}", error.reason);
+        assert_eq!(error.line, line);
+    }
+    let yaml = parse_front_matter("title: x\ntags: [a, b", "/x.md").expect_err("malformed YAML");
+    assert!(yaml.reason.contains("not valid YAML"));
+    assert!(yaml.line.is_some());
+    let duplicate_key =
+        parse_front_matter("title: x\ntitle: y", "/x.md").expect_err("duplicate key");
+    assert!(duplicate_key.reason.contains("not valid YAML"));
+    let required = ContentReadOptions {
+        required_fields: vec!["title".to_owned(), "description".to_owned()],
+        ..ContentReadOptions::default()
+    };
+    for source in [
+        "---\ntitle: x\n---\nbody",
+        "---\ntitle: x\ndescription: '  '\n---\nbody",
+    ] {
+        let error = provider
+            .parse(
+                ContentSource {
+                    source,
+                    path: "/posts/required.md",
+                },
+                &required,
+            )
+            .expect_err("missing field");
+        assert!(
+            error
+                .reason
+                .contains("required front-matter field \"description\" is missing or empty")
+        );
+    }
+}
+
+struct Fixture(PathBuf);
+
+impl Fixture {
+    fn new() -> Self {
+        let path = std::env::temp_dir().join(format!("rust-content-{}", Uuid::new_v4()));
+        fs::create_dir(&path).expect("fixture directory");
+        Self(path)
+    }
+
+    fn write(&self, name: &str, content: &str) {
+        let target = self.0.join(name);
+        fs::create_dir_all(target.parent().expect("fixture parent"))
+            .expect("fixture parent directory");
+        fs::write(target, content).expect("fixture file");
+    }
+
+    fn directory(&self) -> &str {
+        self.0.to_str().expect("UTF-8 fixture path")
+    }
+}
+
+impl Drop for Fixture {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+#[tokio::test]
+async fn directory_scan_is_sorted_recursive_and_fails_on_duplicate_or_malformed_content() {
+    let root = Fixture::new();
+    let provider = Markdown::default();
+    let options = ContentReadOptions::default();
+    root.write("old.md", "---\ntitle: Old\ndate: 2024-01-01\n---\nold");
+    root.write("new.MD", "---\ntitle: New\ndate: 2026-09-07\n---\nnew");
+    root.write(
+        "nested/mid.markdown",
+        "---\ntitle: Mid\ndate: 2025-06-01\n---\nmid",
+    );
+    root.write(
+        "draft.md",
+        "---\ntitle: Draft\ndate: 2026-12-31\ndraft: true\n---\ndraft",
+    );
+    root.write("notes.txt", "ignored");
+    root.write("undated.md", "body");
+    let records = provider
+        .read_directory(root.directory(), &options)
+        .await
+        .expect("directory records");
+    assert_eq!(
+        records
+            .iter()
+            .map(|record| record.slug.as_str())
+            .collect::<Vec<_>>(),
+        ["new", "mid", "old", "undated"]
+    );
+    let all = provider
+        .read_directory(
+            root.directory(),
+            &ContentReadOptions {
+                include_drafts: true,
+                ..options.clone()
+            },
+        )
+        .await
+        .expect("records with drafts");
+    assert_eq!(all[0].slug, "draft");
+    let flat = Markdown::new(MarkdownConfig {
+        recursive: false,
+        ..MarkdownConfig::default()
+    });
+    assert_eq!(
+        flat.read_directory(root.directory(), &options)
+            .await
+            .expect("non-recursive records")
+            .len(),
+        3
+    );
+
+    root.write(
+        "nested/priority.md",
+        "---\nslug: draft\n---\nduplicate filtered draft",
+    );
+    let duplicate = provider
+        .read_directory(root.directory(), &options)
+        .await
+        .expect_err("duplicate slug must fail even when draft is filtered");
+    assert!(
+        duplicate
+            .reason
+            .contains("slug \"draft\" is already used by")
+    );
+    root.write("a-malformed.md", "---\ntitle: unclosed\n");
+    let malformed = provider
+        .read_directory(root.directory(), &options)
+        .await
+        .expect_err("first error in deterministic path order");
+    assert!(malformed.path.ends_with("a-malformed.md"));
+    assert_eq!(malformed.line, Some(1));
+    let missing = root.0.join("no-such-directory");
+    let absent = provider
+        .read_directory(missing.to_str().expect("path"), &options)
+        .await
+        .expect_err("missing directory");
+    assert!(absent.reason.contains("content directory cannot be read"));
+}

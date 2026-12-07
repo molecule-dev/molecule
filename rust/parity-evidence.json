@@ -4938,5 +4938,41 @@
       "rust/crates/utilities/src/sitemap_xml.rs"
     ],
     "status": "verified"
+  },
+  "@molecule/api-content": {
+    "checks": [
+      {
+        "case": "content_records_and_validation_errors_match_the_public_markdown_contract",
+        "mode": "contract",
+        "path": "rust/crates/content-markdown/tests/content_contract.rs"
+      },
+      {
+        "case": "directory_scan_is_sorted_recursive_and_fails_on_duplicate_or_malformed_content",
+        "mode": "contract",
+        "path": "rust/crates/content-markdown/tests/content_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/molecule-api/src/content.rs"
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-content-markdown": {
+    "checks": [
+      {
+        "case": "content_records_and_validation_errors_match_the_public_markdown_contract",
+        "mode": "contract",
+        "path": "rust/crates/content-markdown/tests/content_contract.rs"
+      },
+      {
+        "case": "directory_scan_is_sorted_recursive_and_fails_on_duplicate_or_malformed_content",
+        "mode": "contract",
+        "path": "rust/crates/content-markdown/tests/content_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/content-markdown/src/lib.rs"
+    ],
+    "status": "partial"
   }
 }

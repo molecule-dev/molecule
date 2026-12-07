@@ -14,6 +14,7 @@ pub mod cache;
 pub mod channel;
 pub mod code_sandbox;
 pub mod config;
+pub mod content;
 pub mod crypto_prices;
 pub mod data_store;
 pub mod database;

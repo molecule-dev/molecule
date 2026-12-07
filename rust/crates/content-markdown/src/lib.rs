@@ -1,0 +1,373 @@
+//! Markdown content files with validated YAML front matter.
+
+use std::{
+    collections::BTreeMap,
+    fs,
+    io::Read,
+    path::{Path, PathBuf},
+};
+
+use async_trait::async_trait;
+use chrono::{DateTime, NaiveDate, SecondsFormat, Utc};
+use molecule_api::content::{
+    ContentProvider, ContentReadOptions, ContentRecord, ContentSource, ContentValidationError,
+};
+use serde_json::{Map, Value};
+use serde_saphyr::{MergeKeyPolicy, Options};
+
+const FENCE: &str = "---";
+const MAX_FILE_BYTES: usize = 16 * 1024 * 1024;
+
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum SlugSource {
+    #[default]
+    FrontMatter,
+    Filename,
+}
+
+#[derive(Clone, Debug)]
+pub struct MarkdownConfig {
+    pub extensions: Vec<String>,
+    pub recursive: bool,
+    pub slug_from: SlugSource,
+    pub draft_field: String,
+    pub date_field: String,
+}
+
+impl Default for MarkdownConfig {
+    fn default() -> Self {
+        Self {
+            extensions: vec![".md".to_owned(), ".markdown".to_owned()],
+            recursive: true,
+            slug_from: SlugSource::FrontMatter,
+            draft_field: "draft".to_owned(),
+            date_field: "date".to_owned(),
+        }
+    }
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct Markdown {
+    config: MarkdownConfig,
+}
+
+impl Markdown {
+    pub fn new(mut config: MarkdownConfig) -> Self {
+        for extension in &mut config.extensions {
+            extension.make_ascii_lowercase();
+        }
+        Self { config }
+    }
+
+    fn read_directory_sync(
+        &self,
+        directory: &str,
+        options: &ContentReadOptions,
+    ) -> Result<Vec<ContentRecord>, ContentValidationError> {
+        let root = Path::new(directory);
+        let metadata = fs::metadata(root).map_err(|error| directory_error(root, error))?;
+        if !metadata.is_dir() {
+            return Err(ContentValidationError::new(
+                directory,
+                "content path is not a directory",
+                None,
+            ));
+        }
+        let mut paths = self.list_files(root)?;
+        paths.sort();
+        let mut records = Vec::new();
+        let mut seen = BTreeMap::new();
+        for path in paths {
+            let name = path.to_string_lossy();
+            let source = read_file(&path, &name)?;
+            let record = self.parse(
+                ContentSource {
+                    source: &source,
+                    path: &name,
+                },
+                options,
+            )?;
+            if let Some(prior) = seen.insert(record.slug.clone(), record.path.clone()) {
+                return Err(ContentValidationError::new(
+                    &name,
+                    format!("slug \"{}\" is already used by {prior}", record.slug),
+                    None,
+                ));
+            }
+            if !record.draft || options.include_drafts {
+                records.push(record);
+            }
+        }
+        records.sort_by(|left, right| {
+            right
+                .date
+                .cmp(&left.date)
+                .then_with(|| left.slug.cmp(&right.slug))
+        });
+        Ok(records)
+    }
+
+    fn list_files(&self, root: &Path) -> Result<Vec<PathBuf>, ContentValidationError> {
+        let mut pending = vec![root.to_path_buf()];
+        let mut paths = Vec::new();
+        while let Some(directory) = pending.pop() {
+            for entry in
+                fs::read_dir(&directory).map_err(|error| directory_error(&directory, error))?
+            {
+                let entry = entry.map_err(|error| directory_error(&directory, error))?;
+                let path = entry.path();
+                let kind = entry
+                    .file_type()
+                    .map_err(|error| directory_error(&path, error))?;
+                if kind.is_dir() && self.config.recursive {
+                    pending.push(path);
+                } else if kind.is_file()
+                    && path
+                        .extension()
+                        .and_then(|value| value.to_str())
+                        .is_some_and(|extension| {
+                            let extension = format!(".{}", extension.to_ascii_lowercase());
+                            self.config.extensions.contains(&extension)
+                        })
+                {
+                    paths.push(path);
+                }
+            }
+        }
+        Ok(paths)
+    }
+}
+
+#[async_trait]
+impl ContentProvider for Markdown {
+    fn name(&self) -> &'static str {
+        "markdown"
+    }
+
+    fn parse(
+        &self,
+        input: ContentSource<'_>,
+        options: &ContentReadOptions,
+    ) -> Result<ContentRecord, ContentValidationError> {
+        let parts = split_front_matter(input.source, input.path)?;
+        let front_matter = parts
+            .yaml
+            .as_deref()
+            .map(|yaml| parse_front_matter(yaml, input.path))
+            .transpose()?
+            .unwrap_or_default();
+        let error = |reason| ContentValidationError::new(input.path, reason, None);
+        for field in &options.required_fields {
+            let missing = front_matter.get(field).is_none_or(|value| {
+                value.is_null() || value.as_str().is_some_and(|text| text.trim().is_empty())
+            });
+            if missing {
+                return Err(error(format!(
+                    "required front-matter field \"{field}\" is missing or empty"
+                )));
+            }
+        }
+        let slug = match (self.config.slug_from, front_matter.get("slug")) {
+            (SlugSource::FrontMatter, Some(value)) => value
+                .as_str()
+                .map(str::to_owned)
+                .ok_or_else(|| error("slug must be a string".to_owned()))?,
+            _ => Path::new(input.path)
+                .file_stem()
+                .and_then(|stem| stem.to_str())
+                .unwrap_or_default()
+                .to_lowercase(),
+        };
+        if !valid_slug(&slug) {
+            return Err(error(format!(
+                "slug \"{slug}\" is not lowercase letters, digits and hyphens starting with a letter or digit"
+            )));
+        }
+        let draft = front_matter
+            .get(&self.config.draft_field)
+            .map(|value| {
+                value.as_bool().ok_or_else(|| {
+                    error(format!("{} must be true or false", self.config.draft_field))
+                })
+            })
+            .transpose()?
+            .unwrap_or(false);
+        let date = normalized_date(&front_matter, &self.config.date_field, input.path)?;
+        let title = front_matter
+            .get("title")
+            .and_then(Value::as_str)
+            .map(str::to_owned);
+        Ok(ContentRecord {
+            slug,
+            path: input.path.to_owned(),
+            front_matter,
+            body: parts.body,
+            draft,
+            date,
+            title,
+        })
+    }
+
+    async fn read_directory(
+        &self,
+        directory: &str,
+        options: &ContentReadOptions,
+    ) -> Result<Vec<ContentRecord>, ContentValidationError> {
+        let provider = self.clone();
+        let path = directory.to_owned();
+        let options = options.clone();
+        tokio::task::spawn_blocking(move || provider.read_directory_sync(&path, &options))
+            .await
+            .map_err(|_| {
+                ContentValidationError::new(
+                    directory,
+                    "content directory read was interrupted",
+                    None,
+                )
+            })?
+    }
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub struct FrontMatter {
+    pub yaml: Option<String>,
+    pub body: String,
+    pub body_line: usize,
+}
+
+pub fn split_front_matter(source: &str, path: &str) -> Result<FrontMatter, ContentValidationError> {
+    if source.len() > MAX_FILE_BYTES {
+        return Err(ContentValidationError::new(
+            path,
+            "content file exceeds the supported size",
+            None,
+        ));
+    }
+    let source = source.strip_prefix('\u{feff}').unwrap_or(source);
+    if source
+        .split('\n')
+        .next()
+        .is_none_or(|line| line.trim() != FENCE)
+    {
+        return Ok(FrontMatter {
+            yaml: None,
+            body: source.to_owned(),
+            body_line: 1,
+        });
+    }
+    let normalized = source.replace("\r\n", "\n");
+    let lines: Vec<_> = normalized.split('\n').collect();
+    let end = lines
+        .iter()
+        .enumerate()
+        .skip(1)
+        .find_map(|(index, line)| (line.trim() == FENCE).then_some(index))
+        .ok_or_else(|| {
+            ContentValidationError::new(
+                path,
+                "front matter opened with --- but never closed",
+                Some(1),
+            )
+        })?;
+    let yaml = lines[1..end].join("\n");
+    let mut body_start = end + 1;
+    if lines.get(body_start) == Some(&"") {
+        body_start += 1;
+    }
+    Ok(FrontMatter {
+        yaml: Some(yaml),
+        body: lines[body_start..].join("\n"),
+        body_line: body_start + 1,
+    })
+}
+
+pub fn parse_front_matter(
+    yaml: &str,
+    path: &str,
+) -> Result<Map<String, Value>, ContentValidationError> {
+    if yaml.trim().is_empty() {
+        return Ok(Map::new());
+    }
+    if yaml.len() > MAX_FILE_BYTES {
+        return Err(ContentValidationError::new(
+            path,
+            "front matter exceeds the supported size",
+            Some(2),
+        ));
+    }
+    let mut options = Options::default();
+    options.merge_keys = MergeKeyPolicy::AsOrdinary;
+    let parsed: Value = serde_saphyr::from_str_with_options(yaml, options).map_err(|error| {
+        let line = error
+            .location()
+            .and_then(|position| usize::try_from(position.line()).ok())
+            .map(|line| line.saturating_add(1))
+            .or(Some(2));
+        ContentValidationError::new(path, "front matter is not valid YAML", line)
+    })?;
+    if let Value::Object(mapping) = parsed {
+        Ok(mapping)
+    } else {
+        Err(ContentValidationError::new(
+            path,
+            "front matter must be a YAML mapping (key: value lines)",
+            Some(2),
+        ))
+    }
+}
+
+pub fn valid_slug(slug: &str) -> bool {
+    let allowed = |byte: u8| byte.is_ascii_lowercase() || byte.is_ascii_digit();
+    let mut bytes = slug.bytes();
+    bytes.next().is_some_and(allowed) && bytes.all(|byte| allowed(byte) || byte == b'-')
+}
+
+fn normalized_date(
+    mapping: &Map<String, Value>,
+    field: &str,
+    path: &str,
+) -> Result<Option<String>, ContentValidationError> {
+    let Some(raw) = mapping
+        .get(field)
+        .filter(|value| !value.is_null() && value.as_str() != Some(""))
+    else {
+        return Ok(None);
+    };
+    let date = raw.as_str().and_then(|value| {
+        DateTime::parse_from_rfc3339(value)
+            .or_else(|_| DateTime::parse_from_rfc2822(value))
+            .ok()
+            .map(|value| value.with_timezone(&Utc))
+            .or_else(|| {
+                NaiveDate::parse_from_str(value, "%Y-%m-%d")
+                    .ok()
+                    .and_then(|day| day.and_hms_opt(0, 0, 0))
+                    .map(|date| date.and_utc())
+            })
+    });
+    date.map(|date| Some(date.to_rfc3339_opts(SecondsFormat::Millis, true)))
+        .ok_or_else(|| {
+            ContentValidationError::new(path, format!("{field} is not a date: {raw}"), None)
+        })
+}
+
+fn directory_error(path: &Path, error: std::io::Error) -> ContentValidationError {
+    ContentValidationError::new(
+        &path.to_string_lossy(),
+        format!("content directory cannot be read: {error}"),
+        None,
+    )
+}
+
+fn read_file(path: &Path, name: &str) -> Result<String, ContentValidationError> {
+    let mut source = String::new();
+    fs::File::open(path)
+        .and_then(|file| {
+            file.take(MAX_FILE_BYTES as u64 + 1)
+                .read_to_string(&mut source)
+        })
+        .map_err(|error| {
+            ContentValidationError::new(name, format!("content file cannot be read: {error}"), None)
+        })?;
+    Ok(source)
+}
