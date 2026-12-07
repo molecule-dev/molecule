@@ -1,0 +1,250 @@
+use std::net::IpAddr;
+use std::sync::Mutex;
+use std::time::Duration;
+
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
+use lettre::message::{Attachment, Mailbox, MultiPart, SinglePart, header::ContentType};
+use lettre::transport::smtp::authentication::{Credentials, Mechanism};
+use lettre::transport::smtp::client::{Tls, TlsParameters};
+use lettre::{AsyncSmtpTransport, AsyncTransport, Tokio1Executor};
+use molecule_api::email::{
+    Address, Attachment as EmailAttachment, Content, EmailError, EmailTransport, Message,
+    SendFuture, SendResult,
+};
+use uuid::Uuid;
+
+/// The SMTP connection's encryption policy.
+#[derive(Clone, Copy, Eq, PartialEq)]
+pub enum Security {
+    StartTls,
+    ImplicitTls,
+    PlaintextLoopback,
+}
+
+/// Password or XOAUTH2 credentials, without debug or serialization output.
+pub enum Authentication {
+    Password { user: String, password: String },
+    OAuth2 { user: String, access_token: String },
+}
+
+/// Connection parameters for a user-supplied SMTP relay.
+pub struct SmtpConfig {
+    pub host: String,
+    pub port: u16,
+    pub security: Security,
+    pub auth: Option<Authentication>,
+    pub timeout: Duration,
+}
+
+/// Direct SMTP mail delivery with bounded timeouts and explicit TLS policy.
+pub struct Smtp {
+    connection: Mutex<Option<AsyncSmtpTransport<Tokio1Executor>>>,
+}
+
+impl Smtp {
+    /// Prepare a transport. Call `verify` for a dry handshake before sending.
+    pub fn new(config: SmtpConfig) -> Result<Self, EmailError> {
+        if config.host.is_empty()
+            || config
+                .host
+                .chars()
+                .any(|value| value.is_whitespace() || value.is_control())
+            || config.port == 0
+            || config.timeout.is_zero()
+        {
+            return Err(EmailError::InvalidConfig);
+        }
+        let mut builder = AsyncSmtpTransport::<Tokio1Executor>::builder_dangerous(&config.host)
+            .port(config.port)
+            .timeout(Some(config.timeout));
+        let tls = match config.security {
+            Security::PlaintextLoopback => {
+                let loopback = config.host.eq_ignore_ascii_case("localhost")
+                    || config
+                        .host
+                        .parse::<IpAddr>()
+                        .is_ok_and(|value| value.is_loopback());
+                if !loopback || config.auth.is_some() {
+                    return Err(EmailError::TlsRequired);
+                }
+                Tls::None
+            }
+            Security::StartTls => Tls::Required(
+                TlsParameters::new(config.host).map_err(|_| EmailError::InvalidConfig)?,
+            ),
+            Security::ImplicitTls => Tls::Wrapper(
+                TlsParameters::new(config.host).map_err(|_| EmailError::InvalidConfig)?,
+            ),
+        };
+        builder = builder.tls(tls);
+        if let Some(auth) = config.auth {
+            builder = match auth {
+                Authentication::Password { user, password } => {
+                    builder.credentials(Credentials::new(user, password))
+                }
+                Authentication::OAuth2 { user, access_token } => builder
+                    .authentication(vec![Mechanism::Xoauth2])
+                    .credentials(Credentials::new(user, access_token)),
+            };
+        }
+        Ok(Self {
+            connection: Mutex::new(Some(builder.build())),
+        })
+    }
+
+    /// Check the relay and any credentials without submitting an email.
+    pub async fn verify(&self) -> Result<(), EmailError> {
+        let usable = self
+            .connection()?
+            .test_connection()
+            .await
+            .map_err(|error| classify(&error, EmailError::ConnectionFailed))?;
+        if usable {
+            Ok(())
+        } else {
+            Err(EmailError::ConnectionFailed)
+        }
+    }
+
+    /// Close pooled sockets. Repeated disconnects are harmless.
+    pub async fn disconnect(&self) {
+        let transport = self
+            .connection
+            .lock()
+            .expect("SMTP transport lock poisoned")
+            .take();
+        if let Some(transport) = transport {
+            transport.shutdown().await;
+        }
+    }
+
+    fn connection(&self) -> Result<AsyncSmtpTransport<Tokio1Executor>, EmailError> {
+        self.connection
+            .lock()
+            .expect("SMTP transport lock poisoned")
+            .clone()
+            .ok_or(EmailError::Disconnected)
+    }
+}
+
+impl EmailTransport for Smtp {
+    fn send_mail(&self, message: Message) -> SendFuture<'_> {
+        Box::pin(async move {
+            let transport = self.connection()?;
+            let message_id = format!("<{}@molecule.local>", Uuid::new_v4());
+            let encoded = mime_message(message, &message_id)?;
+            let accepted = encoded
+                .envelope()
+                .to()
+                .iter()
+                .map(ToString::to_string)
+                .collect();
+            let result = transport
+                .send(encoded)
+                .await
+                .map_err(|error| classify(&error, EmailError::SendFailed))?;
+            let response = format!(
+                "{} {}",
+                result.code(),
+                result.message().collect::<Vec<_>>().join(" ")
+            );
+            Ok(SendResult {
+                accepted,
+                rejected: Vec::new(),
+                message_id: Some(message_id),
+                response: Some(response),
+            })
+        })
+    }
+}
+
+fn classify(error: &lettre::transport::smtp::Error, fallback: EmailError) -> EmailError {
+    if matches!(error.status().map(u16::from), Some(530 | 535)) {
+        return EmailError::AuthFailed;
+    }
+    if error.is_transport_shutdown() {
+        return EmailError::Disconnected;
+    }
+    if error.is_timeout() {
+        return EmailError::Timeout;
+    }
+    if error.is_tls() {
+        return EmailError::TlsRequired;
+    }
+    if error.is_client() || error.is_response() {
+        return EmailError::ConnectionFailed;
+    }
+    fallback
+}
+
+fn address(address: &Address) -> Result<Mailbox, EmailError> {
+    match address {
+        Address::Plain(value) => value.parse().map_err(|_| EmailError::InvalidMessage),
+        Address::Named { name, address } => Ok(Mailbox::new(
+            name.clone(),
+            address.parse().map_err(|_| EmailError::InvalidMessage)?,
+        )),
+    }
+}
+
+fn mime_message(message: Message, message_id: &str) -> Result<lettre::Message, EmailError> {
+    let mut builder = lettre::Message::builder()
+        .from(address(&message.from)?)
+        .subject(message.subject)
+        .message_id(Some(message_id.to_owned()));
+    for recipient in message.to.as_slice() {
+        builder = builder.to(address(recipient)?);
+    }
+    if let Some(cc) = message.cc {
+        for recipient in cc.as_slice() {
+            builder = builder.cc(address(recipient)?);
+        }
+    }
+    if let Some(bcc) = message.bcc {
+        for recipient in bcc.as_slice() {
+            builder = builder.bcc(address(recipient)?);
+        }
+    }
+    if let Some(reply) = message.reply_to {
+        builder = builder.reply_to(address(&reply)?);
+    }
+    let mut parts = MultiPart::mixed().build();
+    match (message.text, message.html) {
+        (Some(text), Some(html)) => {
+            parts = parts.multipart(MultiPart::alternative_plain_html(text, html))
+        }
+        (Some(text), None) => parts = parts.singlepart(SinglePart::plain(text)),
+        (None, Some(html)) => parts = parts.singlepart(SinglePart::html(html)),
+        (None, None) => parts = parts.singlepart(SinglePart::plain(String::new())),
+    }
+    for attachment in message.attachments {
+        parts = parts.singlepart(encode_attachment(attachment)?);
+    }
+    builder
+        .multipart(parts)
+        .map_err(|_| EmailError::InvalidMessage)
+}
+
+fn encode_attachment(attachment: EmailAttachment) -> Result<SinglePart, EmailError> {
+    let media = ContentType::parse(
+        attachment
+            .content_type
+            .as_deref()
+            .unwrap_or("application/octet-stream"),
+    )
+    .map_err(|_| EmailError::InvalidMessage)?;
+    let content = match (attachment.content, attachment.encoding.as_deref()) {
+        (Content::Bytes(bytes), _) => bytes,
+        (Content::Text(text), Some("base64")) => STANDARD
+            .decode(text.trim())
+            .map_err(|_| EmailError::InvalidMessage)?,
+        (Content::Text(text), None | Some("utf8" | "utf-8")) => text.into_bytes(),
+        (Content::Text(_), _) => return Err(EmailError::InvalidMessage),
+    };
+    let part = match attachment.cid {
+        Some(cid) => Attachment::new_inline_with_name(cid, attachment.filename),
+        None => Attachment::new(attachment.filename),
+    };
+    Ok(part.body(content, media))
+}

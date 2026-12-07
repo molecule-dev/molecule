@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/auth", "crates/cache", "crates/catalogs", "crates/molecule-api", "crates/sqlx"]
+members = ["crates/auth", "crates/cache", "crates/catalogs", "crates/email", "crates/molecule-api", "crates/sqlx"]
 resolver = "3"
 
 [workspace.package]
@@ -17,6 +17,7 @@ subtle = "=2.6.1"
 jsonwebtoken = { version = "=10.3.0", default-features = false, features = ["rust_crypto"] }
 chrono = { version = "=0.4.42", default-features = false, features = ["clock"] }
 include_dir = "=0.7.4"
+lettre = { version = "=0.11.22", default-features = false, features = ["builder", "pool", "ring", "smtp-transport", "tokio1-rustls-tls", "webpki-roots"] }
 lru = "=0.16.2"
 redis = { version = "=1.2.0", default-features = false, features = ["connection-manager", "script", "tokio-rustls-comp", "tls-rustls-webpki-roots"] }
 memcache = { version = "=0.20.0", default-features = false }

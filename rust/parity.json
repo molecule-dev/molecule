@@ -8,7 +8,17 @@
       "dependencies": [
         "@molecule/api-bond"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "capture_preserves_delivery_outcomes_when_the_sink_fails",
+          "mode": "contract",
+          "path": "rust/crates/email/tests/email_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/molecule-api/src/activity.rs"
+      ]
     },
     "@molecule/api-activity-capture": {
       "group": "utilities",
@@ -1904,7 +1914,17 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "capture_preserves_delivery_outcomes_when_the_sink_fails",
+          "mode": "contract",
+          "path": "rust/crates/email/tests/email_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/molecule-api/src/email.rs"
+      ]
     },
     "@molecule/api-emails-capture": {
       "group": "bonds",
@@ -1915,7 +1935,17 @@
         "@molecule/api-analytics",
         "@molecule/api-emails"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "capture_preserves_delivery_outcomes_when_the_sink_fails",
+          "mode": "contract",
+          "path": "rust/crates/email/tests/email_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/email/src/capture.rs"
+      ]
     },
     "@molecule/api-emails-inbound": {
       "group": "core",
@@ -5752,7 +5782,17 @@
       "source": "packages/api/utilities/smtp",
       "version": "1.0.6",
       "dependencies": [],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "mailpit_captures_smtp_delivery_with_mime_and_recipients",
+          "mode": "local-live",
+          "path": "rust/crates/email/tests/email_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/email/src/smtp.rs"
+      ]
     },
     "@molecule/api-spaced-repetition": {
       "group": "utilities",

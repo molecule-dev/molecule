@@ -50,12 +50,17 @@ jobs:
         ports:
           - 6379/tcp
         options: >-
-          --health-cmd 'redis-cli ping'
+          --health-cmd "redis-cli ping"
           --health-interval 5s --health-timeout 5s --health-retries 10
       memcached:
         image: memcached:1.6-alpine
         ports:
           - 11211/tcp
+      mailpit:
+        image: axllent/mailpit:v1.24.0
+        ports:
+          - 1025/tcp
+          - 8025/tcp
       postgres:
         image: pgvector/pgvector:pg16
         env:
@@ -100,6 +105,12 @@ jobs:
           REDIS_URL: redis://127.0.0.1:${{ job.services.redis.ports[6379] }}
           MEMCACHED_SERVERS: 127.0.0.1:${{ job.services.memcached.ports[11211] }}
         run: cargo +stable test -p molecule-api-cache --locked --test cache_contract -- --ignored
+      - name: Run SMTP and Mailpit contract
+        working-directory: rust
+        env:
+          MOLECULE_TEST_SMTP_PORT: ${{ job.services.mailpit.ports[1025] }}
+          MOLECULE_TEST_MAILPIT_PORT: ${{ job.services.mailpit.ports[8025] }}
+        run: cargo +stable test -p molecule-api-email --locked --test email_contract -- --ignored
 
   build:
     runs-on: ubuntu-latest

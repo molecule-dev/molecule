@@ -1,0 +1,20 @@
+[package]
+name = "molecule-api-email"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+base64.workspace = true
+chrono.workspace = true
+lettre.workspace = true
+molecule-api = { path = "../molecule-api", version = "=0.1.0" }
+serde_json.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+tokio.workspace = true
+
+[lints]
+workspace = true

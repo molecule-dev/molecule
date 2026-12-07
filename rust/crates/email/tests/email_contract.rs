@@ -1,0 +1,158 @@
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use molecule_api::activity::{
+    ACTIVITY, ActivityEvent, ActivityFuture, ActivityStatus, ActivityUnavailable,
+};
+use molecule_api::bond::Registry;
+use molecule_api::email::{EmailError, EmailTransport, Message, SendFuture, SendResult};
+use molecule_api_email::{Capture, Security, Smtp, SmtpConfig};
+use serde_json::{Value, json};
+use uuid::Uuid;
+
+fn message(subject: &str) -> Message {
+    serde_json::from_value(json!({
+        "from": "rust-sender@example.test",
+        "to": { "name": "Rust recipient", "address": "rust-recipient@example.test" },
+        "cc": ["rust-cc@example.test"],
+        "bcc": "rust-bcc@example.test",
+        "subject": subject,
+        "text": "Rust email delivery test",
+        "html": "<p>Rust email delivery test</p>",
+        "attachments": [{ "filename": "rust.txt", "content": "fixture", "contentType": "text/plain" }]
+    })).unwrap()
+}
+
+#[derive(Default)]
+struct Sink {
+    events: Mutex<Vec<ActivityEvent>>,
+    fail: bool,
+}
+
+impl molecule_api::activity::ActivitySink for Sink {
+    fn record(&self, event: ActivityEvent) -> ActivityFuture<'_> {
+        Box::pin(async move {
+            self.events.lock().unwrap().push(event);
+            if self.fail {
+                Err(ActivityUnavailable)
+            } else {
+                Ok(())
+            }
+        })
+    }
+}
+
+#[derive(Default)]
+struct Delivery {
+    sends: AtomicUsize,
+    fail: bool,
+}
+
+impl EmailTransport for Delivery {
+    fn send_mail(&self, _message: Message) -> SendFuture<'_> {
+        Box::pin(async move {
+            self.sends.fetch_add(1, Ordering::Relaxed);
+            if self.fail {
+                return Err(EmailError::SendFailed);
+            }
+            Ok(SendResult {
+                accepted: vec!["rust-recipient@example.test".into()],
+                rejected: vec![],
+                message_id: Some("rust-delivered".into()),
+                response: None,
+            })
+        })
+    }
+}
+
+#[tokio::test]
+async fn capture_preserves_delivery_outcomes_when_the_sink_fails() {
+    let registry = Arc::new(Registry::default());
+    let sink = Arc::new(Sink {
+        fail: true,
+        ..Sink::default()
+    });
+    registry.bond(ACTIVITY, sink.clone());
+    let intercept = Capture::new(registry.clone(), None);
+    let result = intercept
+        .send_mail(message("rust-intercept"))
+        .await
+        .unwrap();
+    assert!(result.message_id.unwrap().starts_with("captured-"));
+    assert_eq!(intercept.failed_capture_count(), 1);
+    assert!(matches!(
+        sink.events.lock().unwrap()[0].status,
+        ActivityStatus::Captured
+    ));
+
+    let delivery = Arc::new(Delivery::default());
+    let tee = Capture::new(registry.clone(), Some(delivery.clone()));
+    let result = tee.send_mail(message("rust-delivery")).await.unwrap();
+    assert_eq!(result.message_id.as_deref(), Some("rust-delivered"));
+    assert_eq!(delivery.sends.load(Ordering::Relaxed), 1);
+    assert!(matches!(
+        sink.events.lock().unwrap()[1].status,
+        ActivityStatus::Sent
+    ));
+
+    let failure = Arc::new(Delivery {
+        fail: true,
+        ..Delivery::default()
+    });
+    let tee = Capture::new(registry, Some(failure));
+    assert!(matches!(
+        tee.send_mail(message("rust-failure")).await,
+        Err(EmailError::SendFailed)
+    ));
+    let events = sink.events.lock().unwrap();
+    assert!(matches!(events[2].status, ActivityStatus::Failed));
+    assert_eq!(
+        events[2].result.as_ref().unwrap()["error"],
+        "Email delivery failed"
+    );
+}
+
+#[tokio::test]
+#[ignore = "requires isolated Mailpit SMTP and HTTP ports"]
+async fn mailpit_captures_smtp_delivery_with_mime_and_recipients() {
+    let port = std::env::var("MOLECULE_TEST_SMTP_PORT")
+        .unwrap()
+        .parse::<u16>()
+        .unwrap();
+    let dashboard = std::env::var("MOLECULE_TEST_MAILPIT_PORT")
+        .unwrap()
+        .parse::<u16>()
+        .unwrap();
+    let client = Smtp::new(SmtpConfig {
+        host: "127.0.0.1".to_owned(),
+        port,
+        security: Security::PlaintextLoopback,
+        auth: None,
+        timeout: Duration::from_secs(5),
+    })
+    .unwrap();
+    client.verify().await.unwrap();
+    let subject = format!("rust-{}", Uuid::new_v4());
+    let sent = client.send_mail(message(&subject)).await.unwrap();
+    assert_eq!(sent.accepted.len(), 3);
+    assert!(
+        sent.response
+            .as_deref()
+            .is_some_and(|response| response.starts_with("250"))
+    );
+    let url = format!("http://127.0.0.1:{dashboard}/api/v1/search?query=subject:{subject}");
+    let output = std::process::Command::new("curl")
+        .args(["--fail", "--silent", "--max-time", "10", &url])
+        .output()
+        .unwrap();
+    assert!(output.status.success());
+    let inbox: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert!(inbox["messages"].as_array().is_some_and(|messages| {
+        messages
+            .iter()
+            .any(|message| message["Subject"] == subject && message["Attachments"] == 1)
+    }));
+    client.disconnect().await;
+    assert_eq!(client.verify().await, Err(EmailError::Disconnected));
+}
