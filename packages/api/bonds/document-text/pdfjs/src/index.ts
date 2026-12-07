@@ -27,6 +27,12 @@
  * - Caps applied to the result: 500,000 characters of joined text
  *   (`truncated`), the returned pages at `maxPages` (default 500;
  *   `pagesOmitted` reports the rest — a bound never silently drops pages).
+ *   Only the pages that can be returned are read: a longer document costs no
+ *   more than its first `maxPages` pages.
+ * - **A document is untrusted input.** It is opened with pdf.js's WebAssembly
+ *   image decoders off, since reading text needs none of them. The parser
+ *   still runs in your process, so an app that takes documents from strangers
+ *   should keep the input small and parse it off its main event loop.
  * - CJK and other non-Latin text decodes through the `pdfjs-dist` package
  *   this bond installs (its packed CMaps load from disk, not the network).
  * - The extracted text is untrusted input: it is content parsed out of an
