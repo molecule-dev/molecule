@@ -64,6 +64,11 @@
     "implementation": ["python/src/molecule_api/github_actions.py"],
     "checks": [{"path": "python/tests/test_github_actions.py", "case": "published TypeScript workflow presets and generated YAML, nested literals and preserved scalar types, long matrix arrays, and quoted environment-variable arguments for staging commands", "mode": "contract"}]
   },
+  "@molecule/api-testing": {
+    "status": "verified",
+    "implementation": ["python/src/molecule_api/testing.py", "python/src/molecule_api/testing_mocks.py"],
+    "checks": [{"path": "python/tests/test_testing_helpers.py", "case": "user, device and session fixtures, async waits, deferred values, spies, and database, cache, mail, logger and queue test doubles", "mode": "contract"}]
+  },
   "@molecule/api-git-provider": {
     "status": "verified",
     "implementation": ["python/src/molecule_api/git_provider.py"],
@@ -72,7 +77,7 @@
   "@molecule/api-git-provider-github": {
     "status": "verified",
     "implementation": ["python/src/molecule_api/bonds/git_hosts.py"],
-    "checks": [{"path": "python/tests/test_git_providers.py", "case": "GitHub Enterprise routes, pagination filters, bearer authorization, segment encoding, normalization, missing and unavailable responses", "mode": "stub-server"}, {"path": "python/tests/test_git_providers.py", "case": "authenticated GitHub REST lookups of molecule-dev/molecule and molecule-dev/mlcl", "mode": "vendor-live"}]
+    "checks": [{"path": "python/tests/test_git_providers.py", "case": "GitHub Enterprise routes, pagination filters, bearer authorization, segment encoding, normalization, missing and unavailable responses", "mode": "stub-server"}, {"path": "python/tests/test_git_providers.py", "case": "authenticated GitHub REST lookups of molecule-dev/molecule and molecule-dev/mlcl", "mode": "vendor-live"}, {"path": "python/evidence/vendor-github.json", "case": "secret-free receipt for authenticated GitHub REST lookups in both public repositories", "mode": "vendor-live"}]
   },
   "@molecule/api-git-provider-gitlab": {
     "status": "verified",

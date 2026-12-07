@@ -2,14 +2,35 @@
 
 import argparse
 import json
+import re
 from collections import Counter
+from functools import cache
 from pathlib import Path
 from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parents[2]
 PYTHON = ROOT / "python"
 STATUSES = ("unported", "partial", "verified")
-MODES = {"contract", "stub-server", "local-live", "vendor-live", "client-e2e"}
+MODES = {
+    "contract",
+    "stub-server",
+    "local-live",
+    "vendor-live",
+    "client-e2e",
+    "browser-e2e",
+}
+BROWSER_CHECKS = {
+    "signup",
+    "database-backed-session-reload",
+    "profile-update",
+    "signout",
+    "private-route-redirect",
+    "invalid-login",
+    "valid-login",
+    "mlcl-check",
+    "database-swap",
+}
+BROWSER_SERVICES = {"redis", "meilisearch", "chroma"}
 RESOURCE_SCHEMAS = {
     "ai-conversation": ["conversations"],
     "activity-feed": ["activity-feeds"],
@@ -65,7 +86,10 @@ RESOURCE_SCHEMAS = {
 SCHEMA_SOURCES = {
     "bonds": {"workflow/database": ["workflow"]},
     "resources": RESOURCE_SCHEMAS,
-    "utilities": {"leaderboard": ["leaderboard_events"], "realtime-rooms": ["realtime_rooms"]},
+    "utilities": {
+        "leaderboard": ["leaderboard_events"],
+        "realtime-rooms": ["realtime_rooms"],
+    },
 }
 
 
@@ -135,6 +159,8 @@ def validate_evidence(name: str, port: dict) -> None:
             raise ValueError(f"Invalid verification evidence for {name}")
         if "path" in check:
             paths.append(check["path"])
+            if check["mode"] == "browser-e2e":
+                validate_browser_receipt(check["path"])
         elif check["mode"] == "client-e2e" and "url" in check:
             source = urlsplit(check["url"])
             if (
@@ -149,6 +175,43 @@ def validate_evidence(name: str, port: dict) -> None:
         path = (ROOT / relative).resolve()
         if not path.is_relative_to(ROOT) or not path.is_file():
             raise ValueError(f"Missing evidence file for {name}: {relative}")
+
+
+@cache
+def validate_browser_receipt(relative: str) -> None:
+    """Require a complete Chromium matrix with passing scaffold smoke tests."""
+    path = (ROOT / relative).resolve()
+    if not path.is_relative_to(PYTHON / "evidence") or path.suffix != ".json":
+        raise ValueError(
+            f"Browser verification requires a receipt in python/evidence: {relative}"
+        )
+    receipt = load_json(path)
+    versions = (receipt.get("backendRevision", ""), receipt.get("cliRevision", ""))
+    if (
+        receipt.get("schemaVersion") != 1
+        or receipt.get("mode") != "browser-e2e"
+        or any(not re.fullmatch(r"[0-9a-f]{40}", version) for version in versions)
+        or set(receipt.get("checks", [])) != BROWSER_CHECKS
+    ):
+        raise ValueError(f"Incomplete browser verification receipt: {relative}")
+
+    runs = set()
+    for run in receipt.get("runs", []):
+        if (
+            not re.fullmatch(r"\d+(\.\d+){3}", run["chromium"])
+            or run["pageErrors"] != 0
+            or run["api5xx"] != 0
+            or run["scaffoldPlaywrightPassed"] != 2
+        ):
+            raise ValueError(f"Unsuccessful browser verification run: {relative}")
+        runs.add((run["database"], frozenset(run["services"])))
+    expected = {
+        ("sqlite", frozenset()),
+        ("postgresql", frozenset(BROWSER_SERVICES | {"rabbitmq"})),
+        ("postgresql", frozenset(BROWSER_SERVICES | {"sqs-emulator"})),
+    }
+    if runs != expected:
+        raise ValueError(f"Incomplete browser service matrix: {relative}")
 
 
 def scorecard(packages: dict) -> str:

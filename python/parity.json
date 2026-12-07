@@ -4309,6 +4309,11 @@
           "path": "python/tests/test_git_providers.py",
           "case": "authenticated GitHub REST lookups of molecule-dev/molecule and molecule-dev/mlcl",
           "mode": "vendor-live"
+        },
+        {
+          "path": "python/evidence/vendor-github.json",
+          "case": "secret-free receipt for authenticated GitHub REST lookups in both public repositories",
+          "mode": "vendor-live"
         }
       ],
       "implementation": [
@@ -10146,7 +10151,18 @@
         "@molecule/api-logger",
         "@molecule/api-queue"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_testing_helpers.py",
+          "case": "user, device and session fixtures, async waits, deferred values, spies, and database, cache, mail, logger and queue test doubles",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/testing.py",
+        "python/src/molecule_api/testing_mocks.py"
+      ]
     },
     "@molecule/api-text-provenance": {
       "group": "core",
