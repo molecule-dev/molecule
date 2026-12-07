@@ -11161,9 +11161,25 @@
       "dependencies": [
         "@molecule/api-staging"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/staging/dockercompose/driver_test.go",
+          "case": "TestStagingComposeArtifacts"
+        },
+        {
+          "mode": "contract",
+          "path": "go/staging/dockercompose/driver_test.go",
+          "case": "TestStagingComposeLifecycleContract"
+        }
+      ],
+      "implementation": [
+        "go/staging/dockercompose/artifacts.go",
+        "go/staging/dockercompose/driver.go",
+        "go/staging/dockercompose/lifecycle.go",
+        "go/staging/dockercompose/inspect.go"
+      ]
     },
     "@molecule/api-staging-state": {
       "group": "utilities",

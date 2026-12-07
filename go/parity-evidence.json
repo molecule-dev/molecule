@@ -7455,6 +7455,27 @@
       }
     ]
   },
+  "@molecule/api-staging-docker-compose": {
+    "status": "partial",
+    "implementation": [
+      "go/staging/dockercompose/artifacts.go",
+      "go/staging/dockercompose/driver.go",
+      "go/staging/dockercompose/lifecycle.go",
+      "go/staging/dockercompose/inspect.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/staging/dockercompose/driver_test.go",
+        "case": "TestStagingComposeArtifacts"
+      },
+      {
+        "mode": "contract",
+        "path": "go/staging/dockercompose/driver_test.go",
+        "case": "TestStagingComposeLifecycleContract"
+      }
+    ]
+  },
   "@molecule/api-staging-state": {
     "status": "verified",
     "implementation": [
