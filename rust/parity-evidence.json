@@ -268,6 +268,47 @@
     ],
     "status": "verified"
   },
+  "@molecule/api-feature-flags": {
+    "checks": [
+      {
+        "case": "targeting_matches_typescript_rules_and_utf16_rollout",
+        "mode": "contract",
+        "path": "rust/crates/feature-flags/tests/feature_flag_contract.rs"
+      },
+      {
+        "case": "sqlite_flag_provider_contract",
+        "mode": "contract",
+        "path": "rust/crates/feature-flags/tests/feature_flag_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/molecule-api/src/feature_flags.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-feature-flags-database": {
+    "checks": [
+      {
+        "case": "targeting_matches_typescript_rules_and_utf16_rollout",
+        "mode": "contract",
+        "path": "rust/crates/feature-flags/tests/feature_flag_contract.rs"
+      },
+      {
+        "case": "sqlite_flag_provider_contract",
+        "mode": "contract",
+        "path": "rust/crates/feature-flags/tests/feature_flag_contract.rs"
+      },
+      {
+        "case": "postgres_flag_provider_contract",
+        "mode": "local-live",
+        "path": "rust/crates/feature-flags/tests/feature_flag_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/feature-flags/src/lib.rs"
+    ],
+    "status": "partial"
+  },
   "@molecule/api-http": {
     "checks": [
       {

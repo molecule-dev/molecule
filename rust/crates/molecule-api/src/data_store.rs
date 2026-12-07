@@ -41,6 +41,7 @@ pub enum Comparison<'a> {
     NotEqual(Parameter<'a>),
     LessThan(Parameter<'a>),
     GreaterThan(Parameter<'a>),
+    In(&'a [Parameter<'a>]),
     IsNull,
     IsNotNull,
 }
@@ -311,6 +312,20 @@ impl<'a> Query<'a> {
                 Comparison::NotEqual(value) => ("<> ", Some(value)),
                 Comparison::LessThan(value) => ("< ", Some(value)),
                 Comparison::GreaterThan(value) => ("> ", Some(value)),
+                Comparison::In(values) => {
+                    self.sql.push_str("IN (");
+                    if values.is_empty() {
+                        self.sql.push_str("NULL");
+                    }
+                    for (index, value) in values.iter().enumerate() {
+                        if index > 0 {
+                            self.sql.push_str(", ");
+                        }
+                        self.bind(*value);
+                    }
+                    self.sql.push(')');
+                    continue;
+                }
             };
             self.sql.push_str(operator);
             if let Some(value) = value {
