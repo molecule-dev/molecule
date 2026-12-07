@@ -35,12 +35,21 @@ def package_evidence(name, record):
     for check in checks:
         if (
             not isinstance(check, dict)
-            or not existing_file(check.get("path"))
             or check.get("mode") not in MODES
             or not isinstance(check.get("case"), str)
             or not check["case"].strip()
         ):
             raise ValueError(f"{name}: invalid test case or verification mode")
+        if "url" in check:
+            url = check["url"]
+            if check["mode"] != "client-e2e" or "path" in check or not isinstance(url, str) or not re.fullmatch(
+                r"https://github\.com/molecule-dev/mlcl/blob/[0-9a-f]{40}/scripts/verify-go-backend\.mjs",
+                url,
+            ):
+                raise ValueError(f"{name}: invalid published client test reference")
+            continue
+        if not existing_file(check.get("path")):
+            raise ValueError(f"{name}: missing test file")
         path = ROOT / check["path"]
         if path.suffix == ".go":
             test = check["case"].split("/", 1)[0]

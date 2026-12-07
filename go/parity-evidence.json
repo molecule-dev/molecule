@@ -1,4 +1,30 @@
 {
+  "@molecule/api-ai-vector-store": {
+    "status": "partial",
+    "implementation": [
+      "go/core/vectorstore/store.go"
+    ],
+    "checks": [
+      {
+        "mode": "local-live",
+        "path": "go/bonds/vectorstore/chroma/chroma_test.go",
+        "case": "TestChromaLive"
+      }
+    ]
+  },
+  "@molecule/api-ai-vector-store-chroma": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/vectorstore/chroma/chroma.go"
+    ],
+    "checks": [
+      {
+        "mode": "local-live",
+        "path": "go/bonds/vectorstore/chroma/chroma_test.go",
+        "case": "TestChromaLive"
+      }
+    ]
+  },
   "@molecule/api-bond": {
     "status": "partial",
     "implementation": [
@@ -164,6 +190,11 @@
         "mode": "local-live",
         "path": "go/bonds/database/conformance/store_test.go",
         "case": "TestPostgreSQLDataStore"
+      },
+      {
+        "mode": "client-e2e",
+        "url": "https://github.com/molecule-dev/mlcl/blob/13176ac56092e4790ecd4217d3e7b9651f8f4ea8/scripts/verify-go-backend.mjs",
+        "case": "Published auth client against standalone and React PostgreSQL projects"
       }
     ]
   },
@@ -184,6 +215,11 @@
         "mode": "local-live",
         "path": "go/bonds/database/conformance/store_test.go",
         "case": "TestSQLiteDataStore"
+      },
+      {
+        "mode": "client-e2e",
+        "url": "https://github.com/molecule-dev/mlcl/blob/13176ac56092e4790ecd4217d3e7b9651f8f4ea8/scripts/verify-go-backend.mjs",
+        "case": "Published auth client against standalone and React SQLite projects"
       }
     ]
   },
@@ -198,6 +234,102 @@
         "mode": "contract",
         "path": "go/core/emailtemplates/defaults_test.go",
         "case": "TestEmbeddedEmailTemplates"
+      }
+    ]
+  },
+  "@molecule/api-emails": {
+    "status": "partial",
+    "implementation": [
+      "go/core/emails/emails.go"
+    ],
+    "checks": [
+      {
+        "mode": "local-live",
+        "path": "go/utilities/smtp/smtp_test.go",
+        "case": "TestMailpitLive"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/emails/capture/capture_test.go",
+        "case": "TestCapture"
+      }
+    ]
+  },
+  "@molecule/api-emails-capture": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/emails/capture/capture.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/emails/capture/capture_test.go",
+        "case": "TestCapture"
+      }
+    ]
+  },
+  "@molecule/api-equity-prices": {
+    "status": "partial",
+    "implementation": [
+      "go/core/equityprices/equity.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/equityprices/iex/iex_test.go",
+        "case": "TestIEXRetiredProtocol"
+      }
+    ]
+  },
+  "@molecule/api-equity-prices-iex": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/equityprices/iex/iex.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/equityprices/iex/iex_test.go",
+        "case": "TestIEXRetiredProtocol"
+      }
+    ]
+  },
+  "@molecule/api-http": {
+    "status": "partial",
+    "implementation": [
+      "go/core/httpclient/http.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/http/nethttp/client_test.go",
+        "case": "TestHTTPContract"
+      }
+    ]
+  },
+  "@molecule/api-http-axios": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/http/nethttp/client.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/http/nethttp/client_test.go",
+        "case": "TestHTTPContract"
+      }
+    ]
+  },
+  "@molecule/api-http-fetch": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/http/nethttp/client.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/http/nethttp/client_test.go",
+        "case": "TestHTTPContract"
       }
     ]
   },
@@ -1041,6 +1173,11 @@
         "mode": "local-live",
         "path": "go/app/app_test.go",
         "case": "TestPostgreSQLHTTPContract"
+      },
+      {
+        "mode": "client-e2e",
+        "url": "https://github.com/molecule-dev/mlcl/blob/13176ac56092e4790ecd4217d3e7b9651f8f4ea8/scripts/verify-go-backend.mjs",
+        "case": "Authenticated API-key creation, ownership, and revocation"
       }
     ]
   },
@@ -1079,6 +1216,11 @@
         "mode": "local-live",
         "path": "go/app/app_test.go",
         "case": "TestPostgreSQLHTTPContract"
+      },
+      {
+        "mode": "client-e2e",
+        "url": "https://github.com/molecule-dev/mlcl/blob/13176ac56092e4790ecd4217d3e7b9651f8f4ea8/scripts/verify-go-backend.mjs",
+        "case": "Listing current device and session revocation"
       }
     ]
   },
@@ -1100,6 +1242,55 @@
         "mode": "local-live",
         "path": "go/app/app_test.go",
         "case": "TestPostgreSQLHTTPContract"
+      },
+      {
+        "mode": "client-e2e",
+        "url": "https://github.com/molecule-dev/mlcl/blob/13176ac56092e4790ecd4217d3e7b9651f8f4ea8/scripts/verify-go-backend.mjs",
+        "case": "Sign-up, sign-in, self profile, refresh, sign-out, and TOTP"
+      }
+    ]
+  },
+  "@molecule/api-search": {
+    "status": "partial",
+    "implementation": [
+      "go/core/search/search.go"
+    ],
+    "checks": [
+      {
+        "mode": "local-live",
+        "path": "go/bonds/search/conformance/search_test.go",
+        "case": "TestMeilisearchLive"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/search/conformance/search_test.go",
+        "case": "TestTypesenseLive"
+      }
+    ]
+  },
+  "@molecule/api-search-meilisearch": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/search/meilisearch/meili.go"
+    ],
+    "checks": [
+      {
+        "mode": "local-live",
+        "path": "go/bonds/search/conformance/search_test.go",
+        "case": "TestMeilisearchLive"
+      }
+    ]
+  },
+  "@molecule/api-search-typesense": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/search/typesense/typesense.go"
+    ],
+    "checks": [
+      {
+        "mode": "local-live",
+        "path": "go/bonds/search/conformance/search_test.go",
+        "case": "TestTypesenseLive"
       }
     ]
   },
@@ -1119,6 +1310,30 @@
         "mode": "local-live",
         "path": "go/app/app_test.go",
         "case": "TestPostgreSQLHTTPContract"
+      },
+      {
+        "mode": "client-e2e",
+        "url": "https://github.com/molecule-dev/mlcl/blob/13176ac56092e4790ecd4217d3e7b9651f8f4ea8/scripts/verify-go-backend.mjs",
+        "case": "Standalone HTTP and React Vite proxy against the Go server"
+      }
+    ]
+  },
+  "@molecule/api-smtp": {
+    "status": "partial",
+    "implementation": [
+      "go/utilities/smtp/smtp.go",
+      "go/utilities/smtp/mime.go"
+    ],
+    "checks": [
+      {
+        "mode": "local-live",
+        "path": "go/utilities/smtp/smtp_test.go",
+        "case": "TestMailpitLive"
+      },
+      {
+        "mode": "contract",
+        "path": "go/utilities/smtp/smtp_test.go",
+        "case": "TestSMTPRejectsInvalidMessage"
       }
     ]
   },
