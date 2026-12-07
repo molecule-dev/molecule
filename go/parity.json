@@ -3617,6 +3617,12 @@
           "mode": "contract",
           "path": "go/bonds/emailsinbound/mailgun/mailgun_test.go",
           "case": "TestMailgunSignatureTimeBoundAndConfiguration"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/emailsinbound/mailgun/mailgun_test.go",
+          "case": "TestMailgunInboundCredentialLive",
+          "receipt": "go/evidence/vendor-live-mailgun-inbound-00c2e8570a.json"
         }
       ],
       "implementation": [
