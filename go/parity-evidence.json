@@ -2832,6 +2832,12 @@
         "mode": "vendor-live",
         "path": "go/bonds/oauth/apple/jwks_test.go",
         "case": "TestAppleSigningKeysLive"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/oauth/apple/jwks_test.go",
+        "case": "TestAppleSigningKeysLive",
+        "receipt": "go/evidence/vendor-live-apple-public-jwks-5794668408.json"
       }
     ]
   },
