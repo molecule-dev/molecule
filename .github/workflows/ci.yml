@@ -54,6 +54,14 @@ jobs:
       - run: node rust/scripts/sync-locales.mjs --check
       - run: node rust/scripts/sync-ai-models.mjs --check
       - run: node rust/scripts/sync-email-templates.mjs --check
+      - name: Install Rust toolchain components
+        run: rustup toolchain install stable --profile minimal --component rustfmt,clippy
+      - name: Format, lint and run Rust contracts
+        working-directory: rust
+        run: |
+          cargo +stable fmt --all --check
+          cargo +stable clippy --workspace --all-targets --locked -- -D warnings
+          cargo +stable test --workspace --locked
 
   build:
     runs-on: ubuntu-latest

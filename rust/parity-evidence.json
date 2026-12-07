@@ -1,1 +1,860 @@
-{}
+{
+  "@molecule/api-bond": {
+    "checks": [
+      {
+        "case": "typed singleton and named registry, application scope and concurrent replacement",
+        "mode": "contract",
+        "path": "rust/crates/molecule-api/tests/bond_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/molecule-api/src/bond.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-email-templates": {
+    "checks": [
+      {
+        "case": "bundled definitions match the TypeScript source",
+        "mode": "contract",
+        "path": "rust/scripts/sync-email-templates.mjs"
+      },
+      {
+        "case": "bundles_upstream_model_definitions_and_email_keys",
+        "mode": "contract",
+        "path": "rust/crates/catalogs/tests/catalog_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/catalogs/src/lib.rs",
+      "rust/crates/catalogs/data/email-templates.json"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-locales-ai": {
+    "checks": [
+      {
+        "case": "upstream ai TypeScript export names, language tags and translation strings",
+        "mode": "contract",
+        "path": "rust/scripts/sync-locales.mjs"
+      },
+      {
+        "case": "every_locale_package_exposes_its_synced_dictionaries",
+        "mode": "contract",
+        "path": "rust/crates/catalogs/tests/catalog_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/catalogs/src/lib.rs",
+      "rust/crates/catalogs/data/locales/ai.json"
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-locales-ai-anthropic": {
+    "checks": [
+      {
+        "case": "upstream ai-anthropic TypeScript export names, language tags and translation strings",
+        "mode": "contract",
+        "path": "rust/scripts/sync-locales.mjs"
+      },
+      {
+        "case": "every_locale_package_exposes_its_synced_dictionaries",
+        "mode": "contract",
+        "path": "rust/crates/catalogs/tests/catalog_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/catalogs/src/lib.rs",
+      "rust/crates/catalogs/data/locales/ai-anthropic.json"
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-locales-ai-conversation": {
+    "checks": [
+      {
+        "case": "upstream ai-conversation TypeScript export names, language tags and translation strings",
+        "mode": "contract",
+        "path": "rust/scripts/sync-locales.mjs"
+      },
+      {
+        "case": "every_locale_package_exposes_its_synced_dictionaries",
+        "mode": "contract",
+        "path": "rust/crates/catalogs/tests/catalog_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/catalogs/src/lib.rs",
+      "rust/crates/catalogs/data/locales/ai-conversation.json"
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-locales-analytics": {
+    "checks": [
+      {
+        "case": "upstream analytics TypeScript export names, language tags and translation strings",
+        "mode": "contract",
+        "path": "rust/scripts/sync-locales.mjs"
+      },
+      {
+        "case": "every_locale_package_exposes_its_synced_dictionaries",
+        "mode": "contract",
+        "path": "rust/crates/catalogs/tests/catalog_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/catalogs/src/lib.rs",
+      "rust/crates/catalogs/data/locales/analytics.json"
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-locales-body-parser": {
+    "checks": [
+      {
+        "case": "upstream body-parser TypeScript export names, language tags and translation strings",
+        "mode": "contract",
+        "path": "rust/scripts/sync-locales.mjs"
+      },
+      {
+        "case": "every_locale_package_exposes_its_synced_dictionaries",
+        "mode": "contract",
+        "path": "rust/crates/catalogs/tests/catalog_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/catalogs/src/lib.rs",
+      "rust/crates/catalogs/data/locales/body-parser.json"
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-locales-cache": {
+    "checks": [
+      {
+        "case": "upstream cache TypeScript export names, language tags and translation strings",
+        "mode": "contract",
+        "path": "rust/scripts/sync-locales.mjs"
+      },
+      {
+        "case": "every_locale_package_exposes_its_synced_dictionaries",
+        "mode": "contract",
+        "path": "rust/crates/catalogs/tests/catalog_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/catalogs/src/lib.rs",
+      "rust/crates/catalogs/data/locales/cache.json"
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-locales-code-sandbox": {
+    "checks": [
+      {
+        "case": "upstream code-sandbox TypeScript export names, language tags and translation strings",
+        "mode": "contract",
+        "path": "rust/scripts/sync-locales.mjs"
+      },
+      {
+        "case": "every_locale_package_exposes_its_synced_dictionaries",
+        "mode": "contract",
+        "path": "rust/crates/catalogs/tests/catalog_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/catalogs/src/lib.rs",
+      "rust/crates/catalogs/data/locales/code-sandbox.json"
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-locales-code-sandbox-docker": {
+    "checks": [
+      {
+        "case": "upstream code-sandbox-docker TypeScript export names, language tags and translation strings",
+        "mode": "contract",
+        "path": "rust/scripts/sync-locales.mjs"
+      },
+      {
+        "case": "every_locale_package_exposes_its_synced_dictionaries",
+        "mode": "contract",
+        "path": "rust/crates/catalogs/tests/catalog_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/catalogs/src/lib.rs",
+      "rust/crates/catalogs/data/locales/code-sandbox-docker.json"
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-locales-config": {
+    "checks": [
+      {
+        "case": "upstream config TypeScript export names, language tags and translation strings",
+        "mode": "contract",
+        "path": "rust/scripts/sync-locales.mjs"
+      },
+      {
+        "case": "every_locale_package_exposes_its_synced_dictionaries",
+        "mode": "contract",
+        "path": "rust/crates/catalogs/tests/catalog_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/catalogs/src/lib.rs",
+      "rust/crates/catalogs/data/locales/config.json"
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-locales-database": {
+    "checks": [
+      {
+        "case": "upstream database TypeScript export names, language tags and translation strings",
+        "mode": "contract",
+        "path": "rust/scripts/sync-locales.mjs"
+      },
+      {
+        "case": "every_locale_package_exposes_its_synced_dictionaries",
+        "mode": "contract",
+        "path": "rust/crates/catalogs/tests/catalog_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/catalogs/src/lib.rs",
+      "rust/crates/catalogs/data/locales/database.json"
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-locales-device": {
+    "checks": [
+      {
+        "case": "upstream device TypeScript export names, language tags and translation strings",
+        "mode": "contract",
+        "path": "rust/scripts/sync-locales.mjs"
+      },
+      {
+        "case": "every_locale_package_exposes_its_synced_dictionaries",
+        "mode": "contract",
+        "path": "rust/crates/catalogs/tests/catalog_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/catalogs/src/lib.rs",
+      "rust/crates/catalogs/data/locales/device.json"
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-locales-emails": {
+    "checks": [
+      {
+        "case": "upstream emails TypeScript export names, language tags and translation strings",
+        "mode": "contract",
+        "path": "rust/scripts/sync-locales.mjs"
+      },
+      {
+        "case": "every_locale_package_exposes_its_synced_dictionaries",
+        "mode": "contract",
+        "path": "rust/crates/catalogs/tests/catalog_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/catalogs/src/lib.rs",
+      "rust/crates/catalogs/data/locales/emails.json"
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-locales-monitoring": {
+    "checks": [
+      {
+        "case": "upstream monitoring TypeScript export names, language tags and translation strings",
+        "mode": "contract",
+        "path": "rust/scripts/sync-locales.mjs"
+      },
+      {
+        "case": "every_locale_package_exposes_its_synced_dictionaries",
+        "mode": "contract",
+        "path": "rust/crates/catalogs/tests/catalog_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/catalogs/src/lib.rs",
+      "rust/crates/catalogs/data/locales/monitoring.json"
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-locales-notifications": {
+    "checks": [
+      {
+        "case": "upstream notifications TypeScript export names, language tags and translation strings",
+        "mode": "contract",
+        "path": "rust/scripts/sync-locales.mjs"
+      },
+      {
+        "case": "every_locale_package_exposes_its_synced_dictionaries",
+        "mode": "contract",
+        "path": "rust/crates/catalogs/tests/catalog_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/catalogs/src/lib.rs",
+      "rust/crates/catalogs/data/locales/notifications.json"
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-locales-payment": {
+    "checks": [
+      {
+        "case": "upstream payment TypeScript export names, language tags and translation strings",
+        "mode": "contract",
+        "path": "rust/scripts/sync-locales.mjs"
+      },
+      {
+        "case": "every_locale_package_exposes_its_synced_dictionaries",
+        "mode": "contract",
+        "path": "rust/crates/catalogs/tests/catalog_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/catalogs/src/lib.rs",
+      "rust/crates/catalogs/data/locales/payment.json"
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-locales-payments-google": {
+    "checks": [
+      {
+        "case": "upstream payments-google TypeScript export names, language tags and translation strings",
+        "mode": "contract",
+        "path": "rust/scripts/sync-locales.mjs"
+      },
+      {
+        "case": "every_locale_package_exposes_its_synced_dictionaries",
+        "mode": "contract",
+        "path": "rust/crates/catalogs/tests/catalog_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/catalogs/src/lib.rs",
+      "rust/crates/catalogs/data/locales/payments-google.json"
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-locales-payments-stripe": {
+    "checks": [
+      {
+        "case": "upstream payments-stripe TypeScript export names, language tags and translation strings",
+        "mode": "contract",
+        "path": "rust/scripts/sync-locales.mjs"
+      },
+      {
+        "case": "every_locale_package_exposes_its_synced_dictionaries",
+        "mode": "contract",
+        "path": "rust/crates/catalogs/tests/catalog_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/catalogs/src/lib.rs",
+      "rust/crates/catalogs/data/locales/payments-stripe.json"
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-locales-product": {
+    "checks": [
+      {
+        "case": "upstream product TypeScript export names, language tags and translation strings",
+        "mode": "contract",
+        "path": "rust/scripts/sync-locales.mjs"
+      },
+      {
+        "case": "every_locale_package_exposes_its_synced_dictionaries",
+        "mode": "contract",
+        "path": "rust/crates/catalogs/tests/catalog_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/catalogs/src/lib.rs",
+      "rust/crates/catalogs/data/locales/product.json"
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-locales-project": {
+    "checks": [
+      {
+        "case": "upstream project TypeScript export names, language tags and translation strings",
+        "mode": "contract",
+        "path": "rust/scripts/sync-locales.mjs"
+      },
+      {
+        "case": "every_locale_package_exposes_its_synced_dictionaries",
+        "mode": "contract",
+        "path": "rust/crates/catalogs/tests/catalog_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/catalogs/src/lib.rs",
+      "rust/crates/catalogs/data/locales/project.json"
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-locales-property": {
+    "checks": [
+      {
+        "case": "upstream property TypeScript export names, language tags and translation strings",
+        "mode": "contract",
+        "path": "rust/scripts/sync-locales.mjs"
+      },
+      {
+        "case": "every_locale_package_exposes_its_synced_dictionaries",
+        "mode": "contract",
+        "path": "rust/crates/catalogs/tests/catalog_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/catalogs/src/lib.rs",
+      "rust/crates/catalogs/data/locales/property.json"
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-locales-queue": {
+    "checks": [
+      {
+        "case": "upstream queue TypeScript export names, language tags and translation strings",
+        "mode": "contract",
+        "path": "rust/scripts/sync-locales.mjs"
+      },
+      {
+        "case": "every_locale_package_exposes_its_synced_dictionaries",
+        "mode": "contract",
+        "path": "rust/crates/catalogs/tests/catalog_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/catalogs/src/lib.rs",
+      "rust/crates/catalogs/data/locales/queue.json"
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-locales-queue-rabbitmq": {
+    "checks": [
+      {
+        "case": "upstream queue-rabbitmq TypeScript export names, language tags and translation strings",
+        "mode": "contract",
+        "path": "rust/scripts/sync-locales.mjs"
+      },
+      {
+        "case": "every_locale_package_exposes_its_synced_dictionaries",
+        "mode": "contract",
+        "path": "rust/crates/catalogs/tests/catalog_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/catalogs/src/lib.rs",
+      "rust/crates/catalogs/data/locales/queue-rabbitmq.json"
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-locales-resource": {
+    "checks": [
+      {
+        "case": "upstream resource TypeScript export names, language tags and translation strings",
+        "mode": "contract",
+        "path": "rust/scripts/sync-locales.mjs"
+      },
+      {
+        "case": "every_locale_package_exposes_its_synced_dictionaries",
+        "mode": "contract",
+        "path": "rust/crates/catalogs/tests/catalog_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/catalogs/src/lib.rs",
+      "rust/crates/catalogs/data/locales/resource.json"
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-locales-resource-api-key": {
+    "checks": [
+      {
+        "case": "upstream resource-api-key TypeScript export names, language tags and translation strings",
+        "mode": "contract",
+        "path": "rust/scripts/sync-locales.mjs"
+      },
+      {
+        "case": "every_locale_package_exposes_its_synced_dictionaries",
+        "mode": "contract",
+        "path": "rust/crates/catalogs/tests/catalog_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/catalogs/src/lib.rs",
+      "rust/crates/catalogs/data/locales/resource-api-key.json"
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-locales-resource-course": {
+    "checks": [
+      {
+        "case": "upstream resource-course TypeScript export names, language tags and translation strings",
+        "mode": "contract",
+        "path": "rust/scripts/sync-locales.mjs"
+      },
+      {
+        "case": "every_locale_package_exposes_its_synced_dictionaries",
+        "mode": "contract",
+        "path": "rust/crates/catalogs/tests/catalog_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/catalogs/src/lib.rs",
+      "rust/crates/catalogs/data/locales/resource-course.json"
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-locales-resource-grade": {
+    "checks": [
+      {
+        "case": "upstream resource-grade TypeScript export names, language tags and translation strings",
+        "mode": "contract",
+        "path": "rust/scripts/sync-locales.mjs"
+      },
+      {
+        "case": "every_locale_package_exposes_its_synced_dictionaries",
+        "mode": "contract",
+        "path": "rust/crates/catalogs/tests/catalog_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/catalogs/src/lib.rs",
+      "rust/crates/catalogs/data/locales/resource-grade.json"
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-locales-resource-message": {
+    "checks": [
+      {
+        "case": "upstream resource-message TypeScript export names, language tags and translation strings",
+        "mode": "contract",
+        "path": "rust/scripts/sync-locales.mjs"
+      },
+      {
+        "case": "every_locale_package_exposes_its_synced_dictionaries",
+        "mode": "contract",
+        "path": "rust/crates/catalogs/tests/catalog_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/catalogs/src/lib.rs",
+      "rust/crates/catalogs/data/locales/resource-message.json"
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-locales-resource-version-history": {
+    "checks": [
+      {
+        "case": "upstream resource-version-history TypeScript export names, language tags and translation strings",
+        "mode": "contract",
+        "path": "rust/scripts/sync-locales.mjs"
+      },
+      {
+        "case": "every_locale_package_exposes_its_synced_dictionaries",
+        "mode": "contract",
+        "path": "rust/crates/catalogs/tests/catalog_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/catalogs/src/lib.rs",
+      "rust/crates/catalogs/data/locales/resource-version-history.json"
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-locales-scheduler": {
+    "checks": [
+      {
+        "case": "upstream scheduler TypeScript export names, language tags and translation strings",
+        "mode": "contract",
+        "path": "rust/scripts/sync-locales.mjs"
+      },
+      {
+        "case": "every_locale_package_exposes_its_synced_dictionaries",
+        "mode": "contract",
+        "path": "rust/crates/catalogs/tests/catalog_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/catalogs/src/lib.rs",
+      "rust/crates/catalogs/data/locales/scheduler.json"
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-locales-secrets": {
+    "checks": [
+      {
+        "case": "upstream secrets TypeScript export names, language tags and translation strings",
+        "mode": "contract",
+        "path": "rust/scripts/sync-locales.mjs"
+      },
+      {
+        "case": "every_locale_package_exposes_its_synced_dictionaries",
+        "mode": "contract",
+        "path": "rust/crates/catalogs/tests/catalog_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/catalogs/src/lib.rs",
+      "rust/crates/catalogs/data/locales/secrets.json"
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-locales-secrets-doppler": {
+    "checks": [
+      {
+        "case": "upstream secrets-doppler TypeScript export names, language tags and translation strings",
+        "mode": "contract",
+        "path": "rust/scripts/sync-locales.mjs"
+      },
+      {
+        "case": "every_locale_package_exposes_its_synced_dictionaries",
+        "mode": "contract",
+        "path": "rust/crates/catalogs/tests/catalog_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/catalogs/src/lib.rs",
+      "rust/crates/catalogs/data/locales/secrets-doppler.json"
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-locales-status-page": {
+    "checks": [
+      {
+        "case": "upstream status-page TypeScript export names, language tags and translation strings",
+        "mode": "contract",
+        "path": "rust/scripts/sync-locales.mjs"
+      },
+      {
+        "case": "every_locale_package_exposes_its_synced_dictionaries",
+        "mode": "contract",
+        "path": "rust/crates/catalogs/tests/catalog_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/catalogs/src/lib.rs",
+      "rust/crates/catalogs/data/locales/status-page.json"
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-locales-tag": {
+    "checks": [
+      {
+        "case": "upstream tag TypeScript export names, language tags and translation strings",
+        "mode": "contract",
+        "path": "rust/scripts/sync-locales.mjs"
+      },
+      {
+        "case": "every_locale_package_exposes_its_synced_dictionaries",
+        "mode": "contract",
+        "path": "rust/crates/catalogs/tests/catalog_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/catalogs/src/lib.rs",
+      "rust/crates/catalogs/data/locales/tag.json"
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-locales-trash": {
+    "checks": [
+      {
+        "case": "upstream trash TypeScript export names, language tags and translation strings",
+        "mode": "contract",
+        "path": "rust/scripts/sync-locales.mjs"
+      },
+      {
+        "case": "every_locale_package_exposes_its_synced_dictionaries",
+        "mode": "contract",
+        "path": "rust/crates/catalogs/tests/catalog_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/catalogs/src/lib.rs",
+      "rust/crates/catalogs/data/locales/trash.json"
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-locales-uploads": {
+    "checks": [
+      {
+        "case": "upstream uploads TypeScript export names, language tags and translation strings",
+        "mode": "contract",
+        "path": "rust/scripts/sync-locales.mjs"
+      },
+      {
+        "case": "every_locale_package_exposes_its_synced_dictionaries",
+        "mode": "contract",
+        "path": "rust/crates/catalogs/tests/catalog_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/catalogs/src/lib.rs",
+      "rust/crates/catalogs/data/locales/uploads.json"
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-locales-user": {
+    "checks": [
+      {
+        "case": "upstream user TypeScript export names, language tags and translation strings",
+        "mode": "contract",
+        "path": "rust/scripts/sync-locales.mjs"
+      },
+      {
+        "case": "every_locale_package_exposes_its_synced_dictionaries",
+        "mode": "contract",
+        "path": "rust/crates/catalogs/tests/catalog_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/catalogs/src/lib.rs",
+      "rust/crates/catalogs/data/locales/user.json"
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-locales-user-payments": {
+    "checks": [
+      {
+        "case": "upstream user-payments TypeScript export names, language tags and translation strings",
+        "mode": "contract",
+        "path": "rust/scripts/sync-locales.mjs"
+      },
+      {
+        "case": "every_locale_package_exposes_its_synced_dictionaries",
+        "mode": "contract",
+        "path": "rust/crates/catalogs/tests/catalog_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/catalogs/src/lib.rs",
+      "rust/crates/catalogs/data/locales/user-payments.json"
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-middleware-body-parser": {
+    "checks": [
+      {
+        "case": "parsing_preserves_json_bytes_cookies_and_response_shapes",
+        "mode": "contract",
+        "path": "rust/crates/molecule-api/tests/server_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/molecule-api/src/middleware/body.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-middleware-body-parser-express": {
+    "checks": [
+      {
+        "case": "parsing_preserves_json_bytes_cookies_and_response_shapes",
+        "mode": "contract",
+        "path": "rust/crates/molecule-api/tests/server_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/molecule-api/src/middleware/body.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-middleware-cookie-parser": {
+    "checks": [
+      {
+        "case": "parsing_preserves_json_bytes_cookies_and_response_shapes",
+        "mode": "contract",
+        "path": "rust/crates/molecule-api/tests/server_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/molecule-api/src/middleware/cookies.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-middleware-cookie-parser-express": {
+    "checks": [
+      {
+        "case": "parsing_preserves_json_bytes_cookies_and_response_shapes",
+        "mode": "contract",
+        "path": "rust/crates/molecule-api/tests/server_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/molecule-api/src/middleware/cookies.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-middleware-cors": {
+    "checks": [
+      {
+        "case": "credentialed_cors_accepts_exact_origins_and_exposes_authorization",
+        "mode": "contract",
+        "path": "rust/crates/molecule-api/tests/server_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/molecule-api/src/middleware/cors.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-middleware-cors-express": {
+    "checks": [
+      {
+        "case": "credentialed_cors_accepts_exact_origins_and_exposes_authorization",
+        "mode": "contract",
+        "path": "rust/crates/molecule-api/tests/server_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/molecule-api/src/middleware/cors.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-middleware-validation": {
+    "checks": [
+      {
+        "case": "parsing_preserves_json_bytes_cookies_and_response_shapes",
+        "mode": "contract",
+        "path": "rust/crates/molecule-api/tests/server_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/molecule-api/src/middleware/body.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-resource-ai-models": {
+    "checks": [
+      {
+        "case": "bundled definitions match the TypeScript source",
+        "mode": "contract",
+        "path": "rust/scripts/sync-ai-models.mjs"
+      },
+      {
+        "case": "bundles_upstream_model_definitions_and_email_keys",
+        "mode": "contract",
+        "path": "rust/crates/catalogs/tests/catalog_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/catalogs/src/lib.rs",
+      "rust/crates/catalogs/data/ai-models.json"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-server-default-express": {
+    "checks": [
+      {
+        "case": "health_uses_injected_readiness_but_keeps_liveness_independent",
+        "mode": "contract",
+        "path": "rust/crates/molecule-api/tests/server_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/molecule-api/src/server.rs"
+    ],
+    "status": "partial"
+  }
+}
