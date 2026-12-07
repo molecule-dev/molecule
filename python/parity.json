@@ -6267,11 +6267,11 @@
       "dependencies": [
         "@molecule/api-logger"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_logger.py",
-          "case": "named console logger output and explicit per-instance minimum level",
+          "case": "Named instance reuse and reconfiguration, independent default and named thresholds, safe trace stacks, and all level mappings and ordered arguments checked against pinned loglevel 1.9.2",
           "mode": "contract"
         }
       ],

@@ -2,14 +2,25 @@
 
 import asyncio
 import json
+import os
+import subprocess
 from io import StringIO
+from pathlib import Path
 from uuid import uuid4
 
 import httpx
 import pytest
 from molecule_api.bond import BondRegistry
 from molecule_api.bonds.console_logger import ConsoleLogger
-from molecule_api.bonds.loglevel_logger import LoglevelLogger
+from molecule_api.bonds.loglevel_logger import (
+    LEVEL_MAP,
+    LoglevelLogger,
+    create_logger,
+    get_level,
+    log,
+    loglevel,
+    set_level,
+)
 from molecule_api.bonds.pino_logger import PinoLogger
 from molecule_api.bonds.sqlite import SQLitePool
 from molecule_api.bonds.winston_logger import WinstonLogger, WinstonTransport
@@ -84,6 +95,77 @@ def test_logger_proxy_preserves_order_and_resolves_direct_bonds_at_call_time():
     proxy.reset_logger()
     assert not proxy.has_logger()
     assert bonds.get("logger") is not second
+
+
+def test_loglevel_factory_has_named_thresholds_and_secret_safe_traces():
+    assert log is loglevel and create_logger() is log
+    set_level("warn")
+    try:
+        assert get_level() == "warn"
+        first = create_logger("parity-named", level="info")
+        second = create_logger("parity-named", level="error")
+        assert first is second and first.get_level() == "error"
+        assert get_level() == "warn"
+    finally:
+        set_level("trace")
+    stream = StringIO()
+    named = LoglevelLogger(stream=stream)
+    named.trace("fixture log", {"token": "secret-fixture"})
+    recorded = stream.getvalue()
+    assert recorded.startswith('Trace: fixture log {"token": "[redacted]"}\n')
+    assert (
+        "    at test_loglevel_factory_has_named_thresholds_and_secret_safe_traces"
+        in recorded
+    )
+    assert "secret-fixture" not in recorded
+
+
+def test_loglevel_gates_match_pinned_native_library():
+    path = os.getenv("MOLECULE_TEST_LOGLEVEL_JS_DIR")
+    if path is None:
+        pytest.skip("Set MOLECULE_TEST_LOGLEVEL_JS_DIR to loglevel 1.9.2")
+    oracle = """
+import { createRequire } from 'node:module';
+const require = createRequire(process.argv[1]);
+if (require('loglevel/package.json').version !== '1.9.2') throw new Error('Unexpected loglevel version');
+const records = [];
+const levels = ['trace','debug','info','warn','error','silent'];
+for (const level of levels.slice(0, 5)) {
+  console[level] = (...args) => records.push([level, args]);
+}
+console.log = (...args) => records.push(['debug', args]);
+const loglevel = require('loglevel');
+const named = loglevel.getLogger('parity-fixture');
+for (const threshold of levels) {
+  named.setLevel(threshold, false);
+  for (const level of levels.slice(0, 5)) named[level](threshold, 7, false);
+}
+process.stdout.write(JSON.stringify({levels: Object.values(loglevel.levels), records}));
+"""
+    node = subprocess.run(
+        ["node", "--input-type=module", "-e", oracle, str(Path(path) / "oracle.mjs")],
+        text=True,
+        capture_output=True,
+        check=True,
+        timeout=15,
+    )
+    expected = json.loads(node.stdout)
+
+    class Observer(LoglevelLogger):
+        def __init__(self):
+            super().__init__()
+            self.records = []
+
+        def _output(self, level, args):
+            self.records.append([level, list(args)])
+
+    observer = Observer()
+    for threshold in LEVEL_MAP:
+        observer.set_level(threshold)
+        for level in ("trace", "debug", "info", "warn", "error"):
+            getattr(observer, level)(threshold, 7, False)
+    assert list(LEVEL_MAP.values()) == expected["levels"]
+    assert observer.records == expected["records"]
 
 
 def test_pino_records_child_bindings_and_private_fields():

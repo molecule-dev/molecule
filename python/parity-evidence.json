@@ -4762,12 +4762,12 @@
     ]
   },
   "@molecule/api-logger-loglevel": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["python/src/molecule_api/bonds/loglevel_logger.py", "python/src/molecule_api/bonds/structured_logging.py"],
     "checks": [
       {
         "path": "python/tests/test_logger.py",
-        "case": "named console logger output and explicit per-instance minimum level",
+        "case": "Named instance reuse and reconfiguration, independent default and named thresholds, safe trace stacks, and all level mappings and ordered arguments checked against pinned loglevel 1.9.2",
         "mode": "contract"
       }
     ]
