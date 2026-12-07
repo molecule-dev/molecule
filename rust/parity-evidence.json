@@ -4888,5 +4888,19 @@
       "rust/crates/video-generation/src/reference.rs"
     ],
     "status": "partial"
+  },
+  "@molecule/api-ai-video-generation-kandinsky": {
+    "checks": [
+      {
+        "case": "kandinsky_video_contract_covers_geometry_auth_and_bounded_content_reuse",
+        "mode": "stub-server",
+        "path": "rust/crates/video-generation/tests/kandinsky_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/video-generation/src/kandinsky.rs",
+      "rust/crates/video-generation/src/reference.rs"
+    ],
+    "status": "partial"
   }
 }

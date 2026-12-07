@@ -1,9 +1,11 @@
 //! Provider implementations for asynchronous video jobs.
 
+mod kandinsky;
 mod ltx;
 mod minimax;
 mod reference;
 
+pub use kandinsky::{KANDINSKY_MODEL, Kandinsky, KandinskyConfig};
 pub use ltx::{LTX_MODELS, Ltx, LtxConfig};
 
 pub use minimax::{
