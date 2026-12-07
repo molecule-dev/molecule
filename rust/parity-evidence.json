@@ -252,6 +252,18 @@
         "case": "moonshot_official_responses_replays_reasoning_and_meters_searches",
         "mode": "stub-server",
         "path": "rust/crates/ai-openai/src/moonshot.rs"
+      },
+      {
+        "case": "moonshot_live_chat_reports_text_and_usage",
+        "mode": "vendor-live",
+        "path": "rust/crates/ai-openai/tests/moonshot_contract.rs",
+        "receipt": "rust/evidence/moonshot-chat-live.json"
+      },
+      {
+        "case": "moonshot_live_responses_reports_text_and_native_usage",
+        "mode": "vendor-live",
+        "path": "rust/crates/ai-openai/tests/moonshot_contract.rs",
+        "receipt": "rust/evidence/moonshot-responses-live.json"
       }
     ],
     "implementation": [
