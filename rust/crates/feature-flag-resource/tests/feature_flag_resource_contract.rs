@@ -1,0 +1,286 @@
+use std::sync::Arc;
+
+use axum::Router;
+use axum::body::{Body, to_bytes};
+use axum::http::{Request, StatusCode, header};
+use molecule_api::database::{Cell, Database, Parameter};
+use molecule_api_auth::{Auth, AuthConfig};
+use molecule_api_feature_flag_resource::FeatureFlagResource;
+use molecule_api_sqlx::{FailureReporter, Postgres, Sqlite};
+use serde_json::{Value, json};
+use tower::ServiceExt;
+use url::Url;
+use uuid::Uuid;
+
+async fn request(
+    app: &Router,
+    method: &str,
+    path: &str,
+    token: Option<&str>,
+    body: Value,
+) -> (StatusCode, Value) {
+    let mut request = Request::builder()
+        .method(method)
+        .uri(path)
+        .header(header::CONTENT_TYPE, "application/json");
+    if let Some(token) = token {
+        request = request.header(header::AUTHORIZATION, format!("Bearer {token}"));
+    }
+    let reply = app
+        .clone()
+        .oneshot(request.body(Body::from(body.to_string())).unwrap())
+        .await
+        .unwrap();
+    let (meta, body) = reply.into_parts();
+    let bytes = to_bytes(body, 1024 * 1024).await.unwrap();
+    (
+        meta.status,
+        serde_json::from_slice(&bytes).unwrap_or(Value::Null),
+    )
+}
+
+async fn account(app: &Router) -> (Uuid, String) {
+    let (status, body) = request(
+        app,
+        "POST",
+        "/users",
+        None,
+        json!({
+            "username": format!("rust-{}", Uuid::new_v4()), "password": Uuid::new_v4().to_string(),
+        }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED);
+    (
+        Uuid::parse_str(body["user"]["id"].as_str().unwrap()).unwrap(),
+        body["accessToken"].as_str().unwrap().to_owned(),
+    )
+}
+
+async fn flag_resource_contract(database: Arc<dyn Database>) {
+    let key = [*Uuid::new_v4().as_bytes(), *Uuid::new_v4().as_bytes()].concat();
+    let auth = Auth::new(database.clone(), &key, AuthConfig::default())
+        .await
+        .unwrap();
+    let resource = FeatureFlagResource::new(database.clone(), auth.clone())
+        .await
+        .unwrap();
+    let app = auth.router().nest("/flags", resource.router());
+    let (owner, token) = account(&app).await;
+    let (stranger, stranger_token) = account(&app).await;
+    let token = Some(token.as_str());
+    let stranger_token = Some(stranger_token.as_str());
+    let name = format!("rust-{}", Uuid::new_v4());
+    let flag = json!({"key":name,"name":"Rust feature flag","user_id":stranger});
+
+    assert_eq!(
+        request(&app, "POST", "/flags", None, flag.clone()).await.0,
+        StatusCode::UNAUTHORIZED
+    );
+    let (status, invalid) = request(
+        &app,
+        "POST",
+        "/flags",
+        token,
+        json!({"key":"space not allowed","name":"Rust feature flag"}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(invalid["errors"][0]["field"], "key");
+    let (status, created) = request(&app, "POST", "/flags", token, flag.clone()).await;
+    assert_eq!(status, StatusCode::CREATED);
+    assert_eq!(created["user_id"], owner.to_string());
+    assert_eq!(created["project_id"], Value::Null);
+    assert_eq!(created["description"], Value::Null);
+    assert_eq!(created["flag_type"], "boolean");
+    assert_eq!(created["rollout_percentage"], 0);
+    assert_eq!(created["default_value"], false);
+    assert_eq!(created["is_enabled"], false);
+    assert_eq!(created["environment"], "production");
+    assert_eq!(created["state"], "off");
+    assert_eq!(created["stale_days"], 30);
+    assert!(created["created_at"].as_str().unwrap().ends_with('Z'));
+    let id = Uuid::parse_str(created["id"].as_str().unwrap()).unwrap();
+    let path = format!("/flags/{id}");
+    let rules = format!("{path}/rules");
+    let (status, _) = request(&app, "POST", "/flags", token, flag.clone()).await;
+    assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
+    let (status, outsider_flag) = request(&app, "POST", "/flags", stranger_token, flag).await;
+    assert_eq!(status, StatusCode::CREATED);
+    assert_eq!(outsider_flag["user_id"], stranger.to_string());
+    let project = Uuid::new_v4();
+    let scoped = request(&app, "POST", "/flags", token, json!({"key":name,"name":"Rust project flag","project_id":project,"flag_type":"number","default_value":17.5})).await;
+    assert_eq!(scoped.0, StatusCode::CREATED);
+    assert_eq!(scoped.1["default_value"], 17.5);
+    let filtered = request(
+        &app,
+        "GET",
+        &format!("/flags?project_id={project}&limit=1"),
+        token,
+        Value::Null,
+    )
+    .await;
+    assert_eq!(
+        filtered,
+        (
+            StatusCode::OK,
+            json!({"data":[scoped.1],"total":1,"page":1,"limit":1})
+        )
+    );
+    assert_eq!(
+        request(&app, "GET", "/flags?limit=201", token, Value::Null)
+            .await
+            .0,
+        StatusCode::BAD_REQUEST
+    );
+
+    let missing = (StatusCode::NOT_FOUND, json!({"error":"Flag not found"}));
+    assert_eq!(
+        request(&app, "GET", &path, stranger_token, Value::Null).await,
+        missing
+    );
+    assert_eq!(
+        request(
+            &app,
+            "PUT",
+            &path,
+            stranger_token,
+            json!({"state":"killed"})
+        )
+        .await,
+        missing
+    );
+    assert_eq!(
+        request(&app, "DELETE", &path, stranger_token, Value::Null).await,
+        missing
+    );
+    assert_eq!(
+        request(&app, "GET", &rules, stranger_token, Value::Null).await,
+        missing
+    );
+    assert_eq!(
+        request(
+            &app,
+            "POST",
+            &rules,
+            stranger_token,
+            json!({"attribute":"plan","operator":"eq"})
+        )
+        .await,
+        missing
+    );
+    let patch = json!({"state":"on","is_enabled":true,"default_value":null,"rollout_percentage":80,"user_id":stranger,"name":"Rust updated name"});
+    let (status, updated) = request(&app, "PUT", &path, token, patch).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(updated["user_id"], owner.to_string());
+    assert_eq!(updated["state"], "on");
+    assert_eq!(updated["is_enabled"], true);
+    assert_eq!(updated["rollout_percentage"], 80);
+    assert_eq!(updated["default_value"], Value::Null);
+    assert_eq!(updated["updated_at"], created["updated_at"]);
+    assert_eq!(
+        request(&app, "GET", &path, token, Value::Null).await.1,
+        updated
+    );
+
+    let a = request(&app, "POST", &rules, token, json!({"attribute":"plan","operator":"eq","value":"rust-paid","serve_value":{"enabled":true}})).await;
+    let b = request(
+        &app,
+        "POST",
+        &rules,
+        token,
+        json!({"attribute":"rank","operator":"gt","value":17.5,"priority":9}),
+    )
+    .await;
+    assert_eq!(a.0, StatusCode::CREATED);
+    assert_eq!(b.0, StatusCode::CREATED);
+    assert_eq!(a.1["flag_id"], id.to_string());
+    assert_eq!(a.1["priority"], 100);
+    assert_eq!(b.1["value"], 17.5);
+    assert_eq!(
+        request(&app, "GET", &rules, token, Value::Null).await.1,
+        json!([b.1, a.1])
+    );
+    let rule_id = a.1["id"].as_str().unwrap();
+    let wrong = scoped.1["id"].as_str().unwrap();
+    assert_eq!(
+        request(
+            &app,
+            "DELETE",
+            &format!("/flags/{wrong}/rules/{rule_id}"),
+            token,
+            Value::Null
+        )
+        .await,
+        (StatusCode::NOT_FOUND, json!({"error":"Rule not found"}))
+    );
+    assert_eq!(
+        request(
+            &app,
+            "DELETE",
+            &format!("{rules}/{rule_id}"),
+            token,
+            Value::Null
+        )
+        .await
+        .0,
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(
+        request(&app, "DELETE", &path, token, Value::Null).await.0,
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(
+        request(&app, "GET", &path, token, Value::Null).await,
+        missing
+    );
+    let leftovers = database
+        .query(
+            "SELECT COUNT(*) AS count FROM feature_flag_targeting_rules WHERE flag_id = $1",
+            &[Parameter::Uuid(id)],
+        )
+        .await
+        .unwrap();
+    assert_eq!(leftovers.rows[0]["count"], Cell::Integer(0));
+    for user in [owner, stranger] {
+        database
+            .query(
+                "DELETE FROM feature_flags WHERE user_id = $1",
+                &[Parameter::Uuid(user)],
+            )
+            .await
+            .unwrap();
+        database
+            .query(
+                "DELETE FROM users WHERE id = $1",
+                &[Parameter::Text(&user.to_string())],
+            )
+            .await
+            .unwrap();
+    }
+    database.close().await;
+}
+
+#[tokio::test]
+async fn sqlite_flag_resource_owner_rules_and_wire_contract() {
+    let database = Sqlite::open("sqlite::memory:", FailureReporter::default())
+        .await
+        .unwrap();
+    flag_resource_contract(Arc::new(database)).await;
+}
+
+#[tokio::test]
+#[ignore = "requires a disposable PostgreSQL database named rust-* in MOLECULE_TEST_POSTGRESQL_URL"]
+async fn postgres_flag_resource_owner_rules_and_wire_contract() {
+    let url =
+        std::env::var("MOLECULE_TEST_POSTGRESQL_URL").expect("set the disposable PostgreSQL URL");
+    let parsed = Url::parse(&url).unwrap_or_else(|_| panic!("the PostgreSQL test URL is invalid"));
+    assert!(
+        parsed.path().starts_with("/rust-"),
+        "database name must start with rust-"
+    );
+    let database = Postgres::open(&url, FailureReporter::default())
+        .await
+        .unwrap();
+    flag_resource_contract(Arc::new(database)).await;
+}

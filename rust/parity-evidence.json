@@ -1690,6 +1690,25 @@
     ],
     "status": "partial"
   },
+  "@molecule/api-resource-feature-flag": {
+    "checks": [
+      {
+        "case": "sqlite_flag_resource_owner_rules_and_wire_contract",
+        "mode": "contract",
+        "path": "rust/crates/feature-flag-resource/tests/feature_flag_resource_contract.rs"
+      },
+      {
+        "case": "postgres_flag_resource_owner_rules_and_wire_contract",
+        "mode": "local-live",
+        "path": "rust/crates/feature-flag-resource/tests/feature_flag_resource_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/feature-flag-resource/src/routes.rs",
+      "rust/crates/feature-flag-resource/src/store.rs"
+    ],
+    "status": "partial"
+  },
   "@molecule/api-resource-follow": {
     "checks": [
       {

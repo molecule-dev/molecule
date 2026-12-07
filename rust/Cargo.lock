@@ -2639,6 +2639,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "molecule-api-feature-flag-resource"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "chrono",
+ "molecule-api",
+ "molecule-api-auth",
+ "molecule-api-sqlx",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tower",
+ "url",
+ "uuid",
+]
+
+[[package]]
 name = "molecule-api-feature-flags-database"
 version = "0.1.0"
 dependencies = [
