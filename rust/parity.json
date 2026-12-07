@@ -7335,7 +7335,25 @@
         "@molecule/api-middleware-validation",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "sqlite_journal_scopes_crud_and_preserves_encryption_mood_streaks_and_exports",
+          "mode": "contract",
+          "path": "rust/crates/journal-entry/tests/journal_contract.rs"
+        },
+        {
+          "case": "postgres_journal_scopes_crud_and_preserves_encryption_mood_streaks_and_exports",
+          "mode": "local-live",
+          "path": "rust/crates/journal-entry/tests/journal_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/journal-entry/src/lib.rs",
+        "rust/crates/journal-entry/src/routes.rs",
+        "rust/crates/journal-entry/src/store.rs",
+        "rust/crates/journal-entry/src/schema.sql"
+      ]
     },
     "@molecule/api-resource-medication": {
       "group": "resources",

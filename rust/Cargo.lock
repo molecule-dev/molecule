@@ -3137,6 +3137,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "molecule-api-journal-entry"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "chrono",
+ "molecule-api",
+ "molecule-api-auth",
+ "molecule-api-password-bcrypt",
+ "molecule-api-sqlx",
+ "molecule-encryption-aes",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tower",
+ "url",
+ "uuid",
+]
+
+[[package]]
 name = "molecule-api-kyc-stripe-identity"
 version = "0.1.0"
 dependencies = [
