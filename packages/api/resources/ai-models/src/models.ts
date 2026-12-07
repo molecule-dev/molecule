@@ -601,6 +601,21 @@ const CHINA_PUBLIC_HOLIDAYS = [
  *   "Knowledge cutoff: January 2026"). DeepInfra lists no M4 re-host
  *   (api.deepinfra.com/models/list, 2026-12-04), so M4 is native-only.
  *   faq/models now lists M2.7 and M2.5 under "Retired Models".)
+ *   (re-verified 2026-12-07 on platform.minimax.io/docs/faq/models and
+ *   pricing-paygo, and live on both hosts: M2.5 and M2.7 are GONE, not just
+ *   closed. The FAQ's "MiniMax M2.5 and M2.7 Model Retirement Notice" says
+ *   "Once retired, API requests to these models will no longer work", and
+ *   api.minimax.io/v1/chat/completions answers 404 'The model "MiniMax-M2.5"'
+ *   and '"MiniMax-M2.7" is no longer available. (2069)' (MiniMax-M3.1-Flash on
+ *   the same key: 200); pricing-paygo lists only M4, M3.1-Flash and M3. The US
+ *   re-host of M2.7 is no honest substitute: DeepInfra deprecated
+ *   MiniMaxAI/MiniMax-M2.7 (`replaced_by: MiniMaxAI/MiniMax-M3`), and a
+ *   one-token call to the old id returned 200 labelled MiniMaxAI/MiniMax-M3 —
+ *   the replacement served under the retired id's rate card. Both entries are
+ *   now `disabled`, the state each said it was waiting for ("kept priceable
+ *   until calls stop answering"); their rates and regions stay so historical
+ *   usage prices. M3.1-Flash, the successor both point at, answered 200 live
+ *   and is unchanged.)
  * - Alibaba: https://www.alibabacloud.com/help/en/model-studio/deep-thinking
  *   (qwen3.8-max GA'd 2026-08-03 on the pay-as-you-go international API and is
  *   IN the catalog — verified 2026-08-04: flat $2/$6 per MTok on
@@ -676,6 +691,60 @@ const CHINA_PUBLIC_HOLIDAYS = [
  *   natively-retired id will never appear under models.dev's alibaba
  *   provider, so the freshness check now suppresses that model's
  *   "not found" warning as re-host-only.)
+ *   (re-verified 2026-12-07 on the model-pricing page, the qwen4-max model
+ *   page, context-cache, regions and explicit-cache-qwen4 — EN and ZH; all
+ *   last-updated that day but explicit-cache-qwen4, 2026-12-03: the NATIVE
+ *   Alibaba cards above were the wrong scope's. Alibaba prices each model
+ *   twice, once per service deployment scope, and a workspace's scope — not
+ *   the endpoint — picks the row (regions: the Virginia region "use[s]
+ *   Workspaces to distinguish service deployment scopes", Global and United
+ *   States). The alibaba bond's default host has been
+ *   dashscope-us.aliyuncs.com (US Virginia) since 2026-04-09 and production
+ *   sets no DASHSCOPE_BASE_URL, so `cn` never reached the Singapore
+ *   international endpoint these notes assumed; and production's workspace is
+ *   in the Global scope — read live from inside the production API process:
+ *   its key is served the ids the pricing page offers in Virginia only under
+ *   Global (qwen3.8-max-0902, qwen3.7-max-2026-05-20, qwen3.7-max-2026-06-08,
+ *   qwen-plus, kimi-k3.1-pro, glm-5.1, …) and a one-token call to
+ *   qwen3.8-max-0902 completed. The Global rows are now the native cards of
+ *   qwen4-max ($1.413/$4.24), qwen3.8-max ($1.650/$4.951) and qwen3.8-flash
+ *   ($0.113/$0.382); the region-pinned rows stay $1.5/$4.5, $2/$6 and
+ *   $0.15/$0.47. qwen3.7-max's Global row ($1.65/$4.951) was verified the
+ *   same way but is NOT carried: it beats both this card and the US re-host
+ *   on every axis, so the catalog's cheapest-region-leads rule would move
+ *   `cn` to the default — a default-region change, which is an owner
+ *   decision. models.dev moved qwen4-max to the Global card between
+ *   2026-12-04 and 2026-12-07 — Alibaba did not reprice (the 2026-11-27
+ *   archived pricing page shows both rows) — which is the drift the gate
+ *   flagged; it still mirrors the region-pinned card for the other three, so
+ *   those disagreements are recorded in check-model-freshness.mjs's
+ *   KNOWN_DIVERGENCES.
+ *   CACHE, the same day: a request carrying the alibaba bond's system-block
+ *   cache_control marker is billed on Alibaba's EXPLICIT cache — live on
+ *   dashscope-us for qwen4-max, qwen3.8-max, qwen3.8-flash and qwen3.7-max
+ *   (first request: usage.prompt_tokens_details = { cached_tokens: 0,
+ *   cache_type: "ephemeral", cache_creation_input_tokens: 6025,
+ *   cache_write_tokens: 6025, cache_creation: { ephemeral_5m_input_tokens:
+ *   6025 } }; repeat: cached_tokens 6025), as explicit-cache-qwen4 says it
+ *   will ("The existing cache_control content block marker remains compatible
+ *   and works the same way as prompt_cache_breakpoint"). The 2026-11-24 probe
+ *   above no longer holds, so the four cache_write rows in KNOWN_DIVERGENCES
+ *   that rested on it were hiding real drift: writes are NOT free. The bond
+ *   now reports the written tokens (cacheCreationInputTokens, both transports)
+ *   and the corrected native cards carry the published explicit write price —
+ *   125% of input for qwen3.8-max (context-cache), "approximately 125%" for
+ *   the Qwen4 series (explicit-cache-qwen4; $1.767, see the entry).
+ *   NOT published, so left as they were and still open in the gate: Alibaba
+ *   prints no dollar cache price for qwen4-max, qwen3.8-max or qwen3.8-flash
+ *   (context-cache: "for the specific prices, see the Bailian console"; the
+ *   price tables exclude cache prices — checked EN, ZH, a browser render and
+ *   the 2026-11-27 archived copy). qwen4-max's read stays $0.075 against
+ *   models.dev's $0.071, and qwen3.8-flash's write stays 1× input against
+ *   models.dev's $0.20, until those Virginia/Global figures are read off the
+ *   console. qwen3.7-max's cache_write row went with the other three — its
+ *   premise was just as false — so that model's drift (a card held at the
+ *   region-pinned rates against models.dev's explicit 1.25×) is left visible
+ *   rather than suppressed.)
  * - Zhipu: https://docs.z.ai/guides/overview/pricing + docs.z.ai/guides/llm/
  *   glm-5.3 (verified 2026-08-26: glm-5.3 shipped 2026-08-14 and IS in the
  *   catalog — $1.40/$4.40, cached $0.26, i.e. glm-5.2's card unchanged, 1M ctx,
@@ -3388,8 +3457,22 @@ export const MODELS: readonly ModelDefinition[] = [
     knowledgeCutoff: '2025-09-01',
     // Superseded by minimax-m3.1-flash — MiniMax's own successor for the M2.x
     // line (M/Token plan traffic to M2.5/M2.7 is auto-routed there). Closed to
-    // new users 2026-10-19; retired upstream 2026-11-18. Kept priceable until
-    // calls stop answering.
+    // new users 2026-10-19; retired upstream 2026-11-18.
+    // DISABLED 2026-12-07: no region serves M2.7 any more. Native: MiniMax's
+    // FAQ (platform.minimax.io/docs/faq/models) carries a "MiniMax M2.5 and
+    // M2.7 Model Retirement Notice" — "Once retired, API requests to these
+    // models will no longer work" — and lists MiniMax-M2.7 under "Retired
+    // Models"; live the same day api.minimax.io/v1/chat/completions answers 404
+    // 'The model "MiniMax-M2.7" is no longer available. (2069)'. US: DeepInfra
+    // has deprecated the mapped deployment — api.deepinfra.com/models/
+    // MiniMaxAI/MiniMax-M2.7 reports `replaced_by: MiniMaxAI/MiniMax-M3`, and a
+    // one-token call to the M2.7 id returned 200 labelled
+    // `MiniMaxAI/MiniMax-M3`, the replacement served under the retired id and
+    // its rate card (the kimi-k2.7-code shape of 2026-10-11). Regions and
+    // rates stay so historical usage prices; the model itself is gone.
+    // disabled, not deleted. Found while committing an unrelated catalog
+    // change: the pre-commit dispatch probe failed minimax-m2.5 next to it.
+    disabled: true,
     deprecatedAt: '2026-07-28',
     supersededBy: 'minimax-m3.1-flash',
   },
@@ -3416,7 +3499,20 @@ export const MODELS: readonly ModelDefinition[] = [
     knowledgeCutoff: '2025-01-01',
     // Superseded by minimax-m3.1-flash (same hand-off as m2.7 — MiniMax routes
     // retired M2.x plan traffic there; closed to new users 2026-10-19, retired
-    // upstream 2026-11-18). Kept priceable until calls stop answering.
+    // upstream 2026-11-18).
+    // DISABLED 2026-12-07: the calls it was kept priceable for have stopped
+    // answering. platform.minimax.io/docs/faq/models carries a "MiniMax M2.5
+    // and M2.7 Model Retirement Notice" — "Once retired, API requests to these
+    // models will no longer work" — and lists MiniMax-M2.5 under "Retired
+    // Models"; live the same day api.minimax.io/v1/chat/completions answers 404
+    // 'The model "MiniMax-M2.5" is no longer available. (2069)', while a
+    // one-token call to MiniMax-M3.1-Flash on the same key returned 200, and
+    // the pay-as-you-go price page (pricing-paygo) no longer lists it.
+    // Native-only — no US re-host exists — so no region serves it. disabled,
+    // not deleted: getModel() still prices its historical usage. Found by the
+    // pre-commit dispatch probe of an unrelated catalog commit, which probes
+    // the entry nearest a staged hunk.
+    disabled: true,
     deprecatedAt: '2026-03-18',
     supersededBy: 'minimax-m3.1-flash',
   },
@@ -3425,6 +3521,8 @@ export const MODELS: readonly ModelDefinition[] = [
   // Alibaba (Qwen)
   // Verified: https://www.alibabacloud.com/help/en/model-studio/deep-thinking
   //           https://www.alibabacloud.com/help/en/model-studio/qwen-coder
+  //           https://www.alibabacloud.com/help/en/model-studio/model-pricing
+  //           https://www.alibabacloud.com/help/en/model-studio/regions
   //           https://openrouter.ai/qwen/qwen3.7-max
   // qwen4-max (2026-11-16) is the agentic flagship, succeeding qwen3.8-max —
   // multimodal (Text+Image+Video input) on BOTH hosts this generation. Hybrid
@@ -3433,14 +3531,22 @@ export const MODELS: readonly ModelDefinition[] = [
   // native reasoning_effort low|high|xhigh, but the alibaba bond speaks only
   // the budget form, so the catalog models effort as scaled budgets like the
   // 3.x flagships.) The qwen3-coder models are NON-thinking.
-  // Prices are DashScope international list rates (the bond calls DashScope,
-  // not OpenRouter; bill at list).
+  // NATIVE prices — the card billed for region `cn` — are the US (Virginia)
+  // region's GLOBAL-deployment-scope rows of Alibaba's model-pricing page.
+  // That is where a `cn` turn runs: the alibaba bond's default host is
+  // dashscope-us.aliyuncs.com (Virginia) and production's workspace is in the
+  // Global service deployment scope — both read live 2026-12-07; the evidence
+  // is on the qwen4-max entry. Alibaba publishes a second, region-pinned card
+  // per model (Singapore "International" / Virginia "United States", about 6%
+  // to 33% higher): the catalog carried it for every model until 2026-12-07,
+  // qwen3.7-max still does (see its entry — correcting it needs a
+  // default-region decision), and models.dev still mirrors it for the three
+  // Qwen3 models. Bill at list; the 50% qwen3.7-max promo is not priced.
   // ---------------------------------------------------------------------------
   // qwen4-max (2026-11-16) succeeds qwen3.8-max as the agentic flagship,
-  // priced BELOW it at $1.5/$4.5 on the Singapore international card (every
-  // other native region and the US re-host bill $1.413/$4.24). Same hybrid
-  // thinking mechanism as the 3.x series. Cache rates are published per region
-  // on the model-pricing page — see the Sources block for the citation.
+  // priced BELOW it: $1.413/$4.24 on the Global card every native region bills
+  // under (the US re-host bills the same; the region-pinned card is
+  // $1.5/$4.5). Same hybrid thinking mechanism as the 3.x series.
   {
     id: 'qwen4-max',
     provider: 'alibaba',
@@ -3465,30 +3571,55 @@ export const MODELS: readonly ModelDefinition[] = [
     supportsVision: true,
     supportsPromptCaching: true,
     supportsTools: true,
-    // Singapore international list card (model page + model-pricing page,
-    // verified 2026-11-17). The ZH context-cache doc lists qwen4-max among the
-    // models OUTSIDE the standard 20% cache-read table and defers to the
-    // console, whose figures the pricing page publishes per region: cache read
-    // $0.075 in Singapore (5% of input; $0.071 in every Global region).
-    // Implicit creation is billed at plain input (write 1×); the explicit 5m
-    // creation premium is 125% = $1.875, which implicit-mode billing never
-    // charges.
-    // Re-verified 2026-11-24 (models.dev indexed qwen4-max that day carrying
-    // the EXPLICIT 5m rate $1.875 as its cache_write): the split still holds
-    // on the provider's own pages — context-cache (EN) says "No additional
-    // fees are charged for enabling the implicit cache mode" with non-hit
-    // input billed as standard input_token, and explicit-cache-qwen4
-    // publishes 5m creation ~125%, 1h ~200%. Live probe the same day: the
-    // alibaba bond's system-block cache_control marker does NOT put a Chat
-    // Completions request into explicit mode (usage carries no
-    // cache_creation/cache_type fields; an explicit prompt_cache_breakpoint
-    // request does) — so our traffic's cache writes bill at plain input and
-    // $1.5 stands. Recorded as a KNOWN_DIVERGENCES entry in
-    // check-model-freshness.mjs, like the qwen3.x siblings.
-    inputPricePerMTok: 1.5,
-    outputPricePerMTok: 4.5,
+    // Native card = the US (Virginia) region's GLOBAL-scope row of the
+    // model-pricing page, verified 2026-12-07 (model page + pricing page, EN
+    // and ZH; the ZH page shows the same split in yuan — 10/30 Global against
+    // 10.938/32.813 region-pinned). Why that row: a `cn` turn dispatches to
+    // the alibaba bond's default host dashscope-us.aliyuncs.com (US Virginia;
+    // production sets no DASHSCOPE_BASE_URL), and the deployment scope of the
+    // workspace behind the key decides which row it is billed at. Production's
+    // workspace is Global — read live from inside the production API process
+    // the same day: its key is served the ids the pricing page offers in
+    // Virginia only under Global (qwen3.8-max-0902, qwen3.7-max-2026-05-20,
+    // qwen3.7-max-2026-06-08, qwen-plus, kimi-k3.1-pro, glm-5.1, …) and a
+    // one-token call to qwen3.8-max-0902 completed. Until 2026-12-07 this
+    // entry carried the region-pinned Singapore "International" card
+    // ($1.5/$4.5) on the belief that the bond called that endpoint; it never
+    // did — the bond's default has been the Virginia host since 2026-04-09 —
+    // so every native turn was metered about 6% above Alibaba's bill.
+    // models.dev moved to the Global card between 2026-12-04 and 2026-12-07
+    // (Alibaba did not reprice: the 2026-11-27 archived pricing page shows
+    // both rows), which is the drift the model-health gate flagged.
+    //
+    // Cache: a request carrying the bond's system-block cache_control marker
+    // is billed on Alibaba's EXPLICIT cache — live 2026-12-07 on this model
+    // and the three Qwen3 siblings below (usage reports cache_type
+    // "ephemeral" and cache_creation_input_tokens on the first request,
+    // cached_tokens on the repeat). explicit-cache-qwen4, rewritten
+    // 2026-12-03, says so: the marker "works the same way as
+    // prompt_cache_breakpoint". The 2026-11-24 probe that found the marker
+    // staying in implicit mode no longer holds, so writes are NOT free.
+    //  - Write: the Qwen4 series' 5-minute entry is "approximately 125% of
+    //    the input token price" (explicit-cache-qwen4 Billing). Carried as
+    //    $1.767 — 125% of the Global input before the page rounds it: its yuan
+    //    list (10 → $1.413 and 30 → $4.24) pins the conversion at
+    //    0.14133–0.14135, so 12.5 yuan is $1.7667. models.dev carries the
+    //    same figure.
+    //  - Read: NOT published for any scope. The context-cache doc names
+    //    qwen4-max among the models whose cached_token price is "not 20% of
+    //    the unit price of input_token; for the specific prices, see the
+    //    Bailian console", and the pricing page prints no cache prices
+    //    (checked EN, ZH, a browser render and the 2026-11-27 archived copy).
+    //    $0.075 is left as the 2026-11-17 reading — 5% of the region-pinned
+    //    input. models.dev carries $0.071, 5% of the Global input. The gate
+    //    keeps that row open until the Virginia/Global figure is read off the
+    //    console; until then it over-states the read line, never under.
+    // The alibaba bond reports the written tokens (cacheCreationInputTokens)
+    // since 2026-12-07, so the write price is what a native turn is metered at.
+    inputPricePerMTok: 1.413,
+    outputPricePerMTok: 4.24,
     cacheReadPricePerMTok: 0.075,
-    cacheWritePricePerMTok: 1.5,
+    cacheWritePricePerMTok: 1.767,
     regions: ['us', 'cn'],
     // US = DeepInfra (Qwen/Qwen4-Max), verified 2026-11-17 against
     // api.deepinfra.com/models/Qwen/Qwen4-Max: $1.413/$4.24, cache read
@@ -3496,7 +3627,9 @@ export const MODELS: readonly ModelDefinition[] = [
     // The host's live model list carries exactly one qwen4 id — no dated
     // snapshot sibling — and the entry is not deprecated.
     // Re-verified 2026-11-24: same card live ($1.413/$4.24, read $0.071, no
-    // write premium, not deprecated, multimodal + input-video tags).
+    // write premium, not deprecated, multimodal + input-video tags). The
+    // native card now shares its input/output rates; only the read differs
+    // (DeepInfra's is live-verified by the model-health gate every run).
     regionPricing: {
       us: { inputPricePerMTok: 1.413, outputPricePerMTok: 4.24, cacheReadPricePerMTok: 0.071 },
     },
@@ -3505,10 +3638,11 @@ export const MODELS: readonly ModelDefinition[] = [
     knowledgeCutoff: '2026-08-01',
   },
   // qwen3.8-max (GA 2026-08-03) succeeded qwen3.7-max as the agentic flagship,
-  // priced BELOW it at $2/$6 (intl CNY 14.988/44.965, same fixed conversion).
-  // Same hybrid thinking mechanism as the 3.7 series (enable_thinking default
-  // ON + thinking_budget; preserve_thinking supported). Context cache uses the
-  // standard implicit rates — see the Sources block for the ZH-doc citation.
+  // priced BELOW it at $2/$6 on the Singapore international card (CNY
+  // 14.988/44.965; $1.65/$4.951 on the Global card the native region bills
+  // under since 2026-12-07). Same hybrid thinking mechanism as the 3.7 series
+  // (enable_thinking default ON + thinking_budget; preserve_thinking
+  // supported). Cache: explicit-cache billing, per the entry.
   // Superseded by qwen4-max (2026-11-16): same tier at a LOWER list price on
   // both hosts. Still served upstream, so it stays priceable — just not
   // offered.
@@ -3537,16 +3671,27 @@ export const MODELS: readonly ModelDefinition[] = [
     supportsVision: false,
     supportsPromptCaching: true,
     supportsTools: true,
-    inputPricePerMTok: 2,
-    outputPricePerMTok: 6,
-    // Implicit context cache. The ZH cache doc's standard 20% does NOT apply
-    // here: that doc names qwen3.8-max as an exception and points at the
-    // console, and the model page publishes the real Singapore rate — $0.25,
-    // i.e. 12.5% of input (verified 2026-08-28 on
-    // alibabacloud.com/help/en/model-studio/qwen3-8-max). Implicit creation is
-    // not billed beyond input, so write stays 1× input.
+    // Native card = the US (Virginia) region's GLOBAL-scope row of the
+    // model-pricing page, verified 2026-12-07 (yuan 12/36 on the ZH page; the
+    // region-pinned rows are $2/$6, yuan 14.988/44.965 — the card this entry
+    // carried until that day as "Singapore international"). The `cn` region
+    // bills here because it dispatches to the bond's default host
+    // dashscope-us.aliyuncs.com under production's Global-scope workspace; the
+    // evidence is on the qwen4-max entry.
+    inputPricePerMTok: 1.65,
+    outputPricePerMTok: 4.951,
+    // Cache: the bond's system-block cache_control marker is billed on the
+    // EXPLICIT cache (live 2026-12-07, see qwen4-max).
+    //  - Write: "Cache creation is billed at 125% of the standard input unit
+    //    price" (context-cache doc) → 125% of $1.65 = $2.063.
+    //  - Read: "the cache hit price is not 10% of the standard input unit
+    //    price", and the figure is in the console only — no public page prints
+    //    it for this scope. $0.25 is left as the 2026-08-28 reading, the
+    //    Singapore International rate the model page published then (that
+    //    table is gone today). models.dev carries the same $0.25, so the gate
+    //    cannot see whether the Virginia/Global read differs.
     cacheReadPricePerMTok: 0.25,
-    cacheWritePricePerMTok: 2,
+    cacheWritePricePerMTok: 2.063,
     regions: ['us', 'cn'],
     // US = DeepInfra (Qwen/Qwen3.8-Max), verified 2026-08-14 against
     // api.deepinfra.com/models/ (cache read = 0.1248 x input). ABSENT until then:
@@ -3585,16 +3730,32 @@ export const MODELS: readonly ModelDefinition[] = [
     supportsVision: true,
     supportsPromptCaching: true,
     supportsTools: true,
-    // Singapore International list card, published in USD on the model page:
-    // $0.15 / $0.47, implicit cache $0.016. (Beijing is cheaper at
-    // $0.113/$0.382/$0.014; the bond calls the international endpoint.)
-    inputPricePerMTok: 0.15,
-    outputPricePerMTok: 0.47,
-    // Implicit context cache. Like qwen3.8-max this model is an explicit
-    // exception to the ZH doc's standard 20%; the published rate is $0.016
-    // (~10.7% of input). Creation is not billed beyond input → write = 1×.
+    // Native card = the US (Virginia) region's GLOBAL-scope row of the
+    // model-pricing page, verified 2026-12-07: $0.113 / $0.382 (the
+    // region-pinned "United States" row is $0.15 / $0.47, the card this entry
+    // carried until that day as "Singapore international"). This model has
+    // only the native region, so every turn bills here — on the bond's default
+    // host dashscope-us.aliyuncs.com under production's Global-scope
+    // workspace; the evidence is on the qwen4-max entry. Until 2026-12-07
+    // each turn was metered about a third above Alibaba's input bill.
+    inputPricePerMTok: 0.113,
+    outputPricePerMTok: 0.382,
+    // Cache: the bond's system-block cache_control marker is billed on the
+    // EXPLICIT cache (live 2026-12-07, see qwen4-max), and for this model the
+    // context-cache doc publishes NEITHER ratio: "The cache creation price is
+    // not 125% of the standard input unit price, and the cache hit price is
+    // not 10% of the standard input unit price either; the ratios also vary by
+    // region" — the figures are in the console only.
+    //  - Write: no published price for this scope, so it stays at 1× input,
+    //    the catalog's no-premium default. models.dev carries $0.20, the
+    //    Singapore International creation price. The gate keeps that row open
+    //    until the Virginia/Global figure is read off the console; until then
+    //    it under-states the write line by the creation premium.
+    //  - Read: $0.016 is left as the 2026-08-28 reading (Singapore
+    //    International). models.dev carries the same figure, so the gate
+    //    cannot see whether the Virginia/Global read differs.
     cacheReadPricePerMTok: 0.016,
-    cacheWritePricePerMTok: 0.15,
+    cacheWritePricePerMTok: 0.113,
     // No US re-host exists — DeepInfra serves Qwen3.8-Max, Qwen3.8-27B and
     // Qwen3.8-2.4T-A95B but returns "model not found" for Qwen/Qwen3.8-Flash
     // (checked 2026-08-28), so this is pinned to the native host and bills the
@@ -3622,13 +3783,29 @@ export const MODELS: readonly ModelDefinition[] = [
     supportsVision: false,
     supportsPromptCaching: true,
     supportsTools: true,
+    // NOT corrected on 2026-12-07, deliberately. Verified that day on the
+    // model-pricing page: the Global-scope row a `cn` turn actually bills
+    // under is $1.65 / $4.951, with explicit cache hit $0.165 (10% of input)
+    // and creation $2.063 (125%) — below this card on every axis, and below
+    // the US re-host's too (api.deepinfra.com/models/Qwen/Qwen3.7-Max, read
+    // the same day: $2.5 / $7.5 / $0.5). The catalog's rule is that the
+    // cheapest region leads (`regions[0]`), so carrying those rates means
+    // moving `cn` ahead of `us`, which changes where the model dispatches by
+    // default — an owner decision (every default-region change in this file's
+    // history was made on its own rationale), not a price fix's side effect.
+    // Until it is made this stays the region-pinned card ($2.5 / $7.5, read
+    // 2026-08-01 as "Singapore international"). Every column of it is above
+    // what a native turn is billed: the entry is deprecated and not offered,
+    // its default region is the US re-host, and a `cn` turn is billed on the
+    // explicit cache (live 2026-12-07, see qwen4-max), where creation is 125%
+    // of the Global input.
     inputPricePerMTok: 2.5,
     outputPricePerMTok: 7.5,
-    // Implicit context cache: read ≈0.2× input, no write premium.
+    // The region-pinned card's implicit read (20% of input), as carried since
+    // 2026-08-01. The explicit hit a native turn is billed at is $0.165.
     cacheReadPricePerMTok: 0.5,
     cacheWritePricePerMTok: 2.5,
-    // US default. DeepInfra bills identical rates (no regionPricing needed).
-    // Verified 2026-08-01.
+    // US default; `regionPricing.us` below is that host's card.
     regions: ['us', 'cn'],
     // US = DeepInfra, verified 2026-08-14 (cache read = 0.2 x input). Superseded,
     // but still priceable for historical usage, so its region rates must be real.
@@ -3639,9 +3816,11 @@ export const MODELS: readonly ModelDefinition[] = [
     knowledgeCutoff: '2026-01-01',
     // Superseded (GA 2026-08-03) and now pointed one hop forward at qwen4-max
     // (2026-11-16): same tier and mechanism, each generation CHEAPER at list
-    // ($2/$6 then $1.5/$4.5, vs this id's $2.50/$7.50). Still served upstream
-    // (the 50%-off promo runs on this id), so it stays priceable — it is just
-    // not offered.
+    // ($2/$6 then $1.413/$4.24 on the Global card the native region bills
+    // under, against this id's region-pinned $2.50/$7.50 — see the price
+    // comment for why its own Global card is not carried). Still served
+    // upstream (the 50%-off promo runs on this id), so it stays priceable — it
+    // is just not offered.
     deprecatedAt: '2026-08-03',
     supersededBy: 'qwen4-max',
   },

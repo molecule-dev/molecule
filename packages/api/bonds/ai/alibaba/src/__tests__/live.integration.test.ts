@@ -193,6 +193,53 @@ describe('Alibaba live integration (real API)', () => {
     if (done?.type === 'done') console.log('qwen4-max usage:', JSON.stringify(done.usage))
   })
 
+  it.each([MODEL, MODEL_FLAGSHIP])(
+    'bills a system-block cache_control marker as an explicit cache write, then a read (%s)',
+    async (model) => {
+      // The system-block marker puts the request on Alibaba's EXPLICIT cache: the
+      // first request that carries a prefix pays to write it (about 125% of the
+      // input price for the 5-minute entry), the next one reads it. The bond
+      // must report both, each under its own price. A fresh prefix well over the
+      // explicit cache's 1,024-token minimum, so the first request writes.
+      const lines: string[] = []
+      for (let i = 0; i < 220; i++)
+        lines.push(`Line ${i}: the quarterly ledger for region ${i} lists ${i * 7} items.`)
+      const system = `Reference ledger ${Date.now().toString(36)}.\n${lines.join('\n')}`
+      const turn = () =>
+        drain(
+          provider.chat({
+            model,
+            system,
+            cacheControl: { type: 'ephemeral' },
+            messages: [{ role: 'user', content: 'Reply with exactly one word: ok' }],
+            stream: true,
+            maxTokens: 16,
+            extraBody: NO_THINKING,
+          }),
+        )
+
+      const firstEvents = await timed(`cache write ${model} round-trip`, turn)
+      expectNoError(firstEvents)
+      const first = firstEvents.find((event) => event.type === 'done')
+      if (first?.type !== 'done') throw new Error('first request yielded no done event')
+      console.log(`cache write ${model} usage:`, JSON.stringify(first.usage))
+      // The written tokens are reported separately — never folded into plain input.
+      expect(first.usage.cacheCreationInputTokens ?? 0).toBeGreaterThan(1024)
+      expect(first.usage.cacheReadInputTokens ?? 0).toBe(0)
+      expect(first.usage.inputTokens).toBeGreaterThan(0)
+      expect(first.usage.inputTokens).toBeLessThan(1024)
+
+      const secondEvents = await timed(`cache read ${model} round-trip`, turn)
+      expectNoError(secondEvents)
+      const second = secondEvents.find((event) => event.type === 'done')
+      if (second?.type !== 'done') throw new Error('second request yielded no done event')
+      console.log(`cache read ${model} usage:`, JSON.stringify(second.usage))
+      // The repeat reads the entry back: a read, no second write.
+      expect(second.usage.cacheReadInputTokens ?? 0).toBeGreaterThan(1024)
+      expect(second.usage.cacheCreationInputTokens ?? 0).toBe(0)
+    },
+  )
+
   it('answers a non-streaming call with text and done (check b)', async () => {
     const events = await timed('check b round-trip', () =>
       drain(
