@@ -6940,7 +6940,17 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_scheduler.py",
+          "case": "app-scoped scheduler selection, scheduled and unscheduled task status, start and stop, and optional provider access",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/scheduler.py"
+      ]
     },
     "@molecule/api-scheduler-cloudflare": {
       "group": "bonds",
@@ -6950,7 +6960,18 @@
         "@molecule/api-bond",
         "@molecule/api-scheduler"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_scheduler.py",
+          "case": "simulated Cloudflare scheduled callback, sequential dispatch, optional interval gate, disabled tasks, and exception isolation within an isolate",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/cloudflare_scheduler.py",
+        "python/src/molecule_api/bonds/scheduler_runtime.py"
+      ]
     },
     "@molecule/api-scheduler-default": {
       "group": "bonds",
@@ -6960,7 +6981,18 @@
         "@molecule/api-bond",
         "@molecule/api-scheduler"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_scheduler.py",
+          "case": "immediate and staggered starts, replacement of pending timers, skip overlapping runs, restart, failure counters, and exception-class diagnostics",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/default_scheduler.py",
+        "python/src/molecule_api/bonds/scheduler_runtime.py"
+      ]
     },
     "@molecule/api-scheduler-postgresql": {
       "group": "bonds",
@@ -6970,7 +7002,24 @@
         "@molecule/api-bond",
         "@molecule/api-scheduler"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_scheduler.py",
+          "case": "TypeScript-compatible UTF-16 task lock hashes, contended tick accounting, and skip on missing lock configuration",
+          "mode": "contract"
+        },
+        {
+          "path": "python/tests/test_scheduler.py",
+          "case": "two live PostgreSQL sessions, concurrent distinct tasks, hold windows, release after a failed run, handler cancellation after losing a connection, and reacquisition",
+          "mode": "local-live"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/postgres_scheduler.py",
+        "python/src/molecule_api/bonds/default_scheduler.py",
+        "python/src/molecule_api/bonds/scheduler_runtime.py"
+      ]
     },
     "@molecule/api-screenshots": {
       "group": "core",

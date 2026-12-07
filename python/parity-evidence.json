@@ -2979,6 +2979,29 @@
     "implementation": ["python/src/molecule_api/stack_fingerprint.py"],
     "checks": [{"path": "python/tests/test_stack_fingerprint.py", "case": "original TypeScript frame and hash comparison for V8 and Firefox stack formats, anonymous and eval frames, Windows and build paths, custom path normalization, and stable error grouping", "mode": "contract"}]
   },
+  "@molecule/api-scheduler": {
+    "status": "verified",
+    "implementation": ["python/src/molecule_api/scheduler.py"],
+    "checks": [{"path": "python/tests/test_scheduler.py", "case": "app-scoped scheduler selection, scheduled and unscheduled task status, start and stop, and optional provider access", "mode": "contract"}]
+  },
+  "@molecule/api-scheduler-default": {
+    "status": "partial",
+    "implementation": ["python/src/molecule_api/bonds/default_scheduler.py", "python/src/molecule_api/bonds/scheduler_runtime.py"],
+    "checks": [{"path": "python/tests/test_scheduler.py", "case": "immediate and staggered starts, replacement of pending timers, skip overlapping runs, restart, failure counters, and exception-class diagnostics", "mode": "contract"}]
+  },
+  "@molecule/api-scheduler-cloudflare": {
+    "status": "partial",
+    "implementation": ["python/src/molecule_api/bonds/cloudflare_scheduler.py", "python/src/molecule_api/bonds/scheduler_runtime.py"],
+    "checks": [{"path": "python/tests/test_scheduler.py", "case": "simulated Cloudflare scheduled callback, sequential dispatch, optional interval gate, disabled tasks, and exception isolation within an isolate", "mode": "contract"}]
+  },
+  "@molecule/api-scheduler-postgresql": {
+    "status": "partial",
+    "implementation": ["python/src/molecule_api/bonds/postgres_scheduler.py", "python/src/molecule_api/bonds/default_scheduler.py", "python/src/molecule_api/bonds/scheduler_runtime.py"],
+    "checks": [
+      {"path": "python/tests/test_scheduler.py", "case": "TypeScript-compatible UTF-16 task lock hashes, contended tick accounting, and skip on missing lock configuration", "mode": "contract"},
+      {"path": "python/tests/test_scheduler.py", "case": "two live PostgreSQL sessions, concurrent distinct tasks, hold windows, release after a failed run, handler cancellation after losing a connection, and reacquisition", "mode": "local-live"}
+    ]
+  },
   "@molecule/api-uploads-filesystem": {
     "status": "partial",
     "implementation": ["python/src/molecule_api/bonds/filesystem_uploads.py"],

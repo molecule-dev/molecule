@@ -1,0 +1,278 @@
+"""Exercise scheduler lifecycle, platform callbacks, and live advisory locks."""
+
+import asyncio
+import json
+import os
+import shutil
+import subprocess
+from pathlib import Path
+from uuid import uuid4
+
+import pytest
+
+from molecule_api.bond import BondRegistry
+from molecule_api.bonds.cloudflare_scheduler import CloudflareScheduler
+from molecule_api.bonds.default_scheduler import DefaultScheduler
+from molecule_api.scheduler import ScheduledTask, Scheduler
+
+
+async def test_default_scheduler_records_failure_and_skips_overlapping_ticks(caplog):
+    registry = Scheduler(BondRegistry())
+    assert registry.get_optional_provider() is None
+    provider = DefaultScheduler(stagger_ms=0)
+    registry.set_provider(provider)
+    assert registry.get_optional_provider() is provider
+    started = asyncio.Event()
+    release = asyncio.Event()
+    succeeded = asyncio.Event()
+    calls = 0
+    private = uuid4().hex
+
+    async def work():
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            started.set()
+            await release.wait()
+            raise RuntimeError(private)
+        registry.stop()
+        succeeded.set()
+
+    registry.schedule(ScheduledTask("work", 10, work))
+    assert registry.get_status("work")["nextRunAt"] is None
+    registry.start()
+    try:
+        await asyncio.wait_for(started.wait(), 1)
+        await asyncio.sleep(0.04)
+        assert registry.get_status("work")["isRunning"]
+        assert calls == 1
+        release.set()
+        await asyncio.wait_for(succeeded.wait(), 1)
+        state = registry.get_status("work")
+        assert state["totalRuns"] == 2 and state["totalFailures"] == 1
+        assert state["lastSuccessAt"] and state["lastRunAt"]
+        assert state["durationMs"] >= 0 and state["lastError"] is None
+        assert state["nextRunAt"] is None and not state["isRunning"]
+        assert registry.unschedule("work")
+        assert registry.get_all_statuses() == []
+        if private in caplog.text:
+            raise AssertionError("The scheduler logged a private handler error")
+    finally:
+        await provider.close()
+
+
+async def test_default_scheduler_replaces_pending_timers_and_supports_one_off():
+    provider = DefaultScheduler(stagger_ms=40)
+    calls = []
+    completed = asyncio.Event()
+
+    async def one_off():
+        calls.append("run")
+        assert provider.unschedule("second")
+        completed.set()
+
+    async def obsolete():
+        calls.append("obsolete")
+
+    async def first():
+        pass
+
+    provider.schedule(ScheduledTask("first", 1000, first))
+    provider.schedule(ScheduledTask("second", 5, obsolete))
+    provider.schedule(ScheduledTask("disabled", 5, obsolete, enabled=False))
+    provider.start()
+    try:
+        provider.schedule(ScheduledTask("second", 5, one_off))
+        await asyncio.wait_for(completed.wait(), 1)
+        await asyncio.sleep(0.07)
+        assert calls == ["run"]
+        assert [state["name"] for state in provider.get_all_statuses()] == [
+            "first",
+            "disabled",
+        ]
+        provider.stop()
+        assert provider.get_status("first")["nextRunAt"] is None
+        provider.start()
+        assert provider.get_status("first")["nextRunAt"] is not None
+    finally:
+        await provider.close()
+
+
+async def test_cloudflare_cron_dispatch_runs_tasks_sequentially_and_isolates_failures():
+    provider = CloudflareScheduler(respect_interval_within_isolate=True)
+    calls = []
+
+    async def failing():
+        calls.append("failing")
+        raise ValueError("synthetic task failure")
+
+    async def succeeds():
+        calls.append("succeeded")
+
+    provider.schedule(ScheduledTask("failing", 60_000, failing))
+    provider.schedule(ScheduledTask("succeeds", 60_000, succeeds))
+    provider.schedule(ScheduledTask("disabled", 60_000, succeeds, enabled=False))
+    assert await provider.run_due_tasks() == []
+    provider.start()
+    state = await provider.run_due_tasks()
+    assert await provider.run_due_tasks() == state
+    assert [item["totalRuns"] for item in state] == [1, 1, 0]
+    assert [item["lastError"] for item in state] == ["ValueError", None, None]
+    assert all(item["nextRunAt"] is None for item in state)
+    assert calls == ["failing", "succeeded"]
+    provider.stop()
+    assert await provider.run_due_tasks() == []
+
+
+async def test_postgres_scheduler_fails_closed_and_reports_only_won_runs(monkeypatch):
+    pytest.importorskip("asyncpg")
+    from molecule_api.bonds.postgres_scheduler import (
+        PostgresScheduler,
+        PostgresTaskRunLock,
+    )
+
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    unavailable = PostgresTaskRunLock()
+    fallback = PostgresTaskRunLock(run_uncoordinated_on_lock_error=True)
+    performed = asyncio.Event()
+
+    async def run():
+        performed.set()
+
+    try:
+        assert not await unavailable.run_exclusive("one", run)
+        assert not performed.is_set()
+        assert await fallback.run_exclusive("one", run)
+        assert performed.is_set()
+    finally:
+        await unavailable.close()
+        await fallback.close()
+
+    class ContendedLock:
+        attempts = 0
+
+        async def run_exclusive(self, name, handler, *, hold_ms):
+            assert name == "one" and hold_ms == 18
+            self.attempts += 1
+            if self.attempts == 1:
+                return False
+            await handler()
+            return True
+
+    lock = ContendedLock()
+    scheduler = PostgresScheduler(lock=lock)
+    performed.clear()
+
+    async def run_once():
+        scheduler.stop()
+        performed.set()
+
+    scheduler.schedule(ScheduledTask("one", 20, run_once))
+    scheduler.start()
+    try:
+        await asyncio.wait_for(performed.wait(), 1)
+        assert scheduler.get_status("one")["totalRuns"] == 1
+        assert scheduler.get_status("one")["nextRunAt"] is None
+        assert lock.attempts == 2
+    finally:
+        await scheduler.close()
+
+
+def test_postgres_lock_hash_matches_original_typescript():
+    pytest.importorskip("asyncpg")
+    from molecule_api.bonds.postgres_scheduler import advisory_key_for_task
+
+    node = shutil.which("node")
+    source = (
+        Path(__file__).resolve().parents[2]
+        / "packages/api/bonds/scheduler/postgresql/src/lock.ts"
+    )
+    if node is None or not source.is_file():
+        pytest.skip(
+            "Node and the TypeScript scheduler lock are required for interoperability"
+        )
+    names = ["", "renew-subscriptions", "東京🦔", "cleanup / workspace"]
+    script = """
+import { registerHooks } from 'node:module';
+registerHooks({ resolve(specifier, context, next) {
+  if (specifier === 'pg') return {url: 'data:text/javascript,export default {}', shortCircuit: true};
+  if (specifier === '@molecule/api-bond') return {url: 'data:text/javascript,export const getLogger = () => ({})', shortCircuit: true};
+  return next(specifier, context);
+}});
+const { advisoryKeyForTask } = await import(process.argv[1]);
+console.log(JSON.stringify(JSON.parse(process.argv[2]).map(advisoryKeyForTask)));
+"""
+    result = subprocess.run(
+        [node, "--input-type=module", "-e", script, source.as_uri(), json.dumps(names)],
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=10,
+    )
+    assert [advisory_key_for_task(name) for name in names] == json.loads(result.stdout)
+
+
+async def test_live_postgres_lock_coordinates_active_and_held_runs():
+    asyncpg = pytest.importorskip("asyncpg")
+    from molecule_api.bonds.postgres_scheduler import PostgresTaskRunLock
+
+    dsn = os.getenv("MOLECULE_TEST_POSTGRESQL_URL")
+    if not dsn:
+        pytest.skip("Live PostgreSQL is required for scheduler lock coordination")
+
+    entered = asyncio.Event()
+    release = asyncio.Event()
+    observed = []
+    connections = []
+    name = f"scheduler-parity-{uuid4().hex}"
+
+    async def connect(value):
+        connection = await asyncpg.connect(value)
+        connections.append(connection)
+        return connection
+
+    async def slow():
+        entered.set()
+        await release.wait()
+        observed.append("first")
+
+    async def other():
+        observed.append("second")
+
+    first = PostgresTaskRunLock(dsn, connect=connect)
+    second = PostgresTaskRunLock(dsn)
+    run = asyncio.create_task(first.run_exclusive(name, slow, hold_ms=300))
+    try:
+        await asyncio.wait_for(entered.wait(), 2)
+        assert not await first.run_exclusive(name, other)
+        assert not await second.run_exclusive(name, other)
+        assert await first.run_exclusive(f"{name}-distinct", other)
+        release.set()
+        assert await run
+        assert not await second.run_exclusive(name, other)
+        assert observed == ["second", "first"]
+        await asyncio.sleep(0.35)
+        assert await second.run_exclusive(name, other)
+
+        async def failure():
+            raise ValueError("synthetic failure")
+
+        with pytest.raises(ValueError, match="synthetic failure"):
+            await first.run_exclusive(name, failure, hold_ms=300)
+        assert await second.run_exclusive(name, other)
+
+        entered.clear()
+        release.clear()
+        run = asyncio.create_task(first.run_exclusive(name, slow))
+        await asyncio.wait_for(entered.wait(), 2)
+        connections[0].terminate()
+        with pytest.raises(asyncio.CancelledError):
+            await asyncio.wait_for(run, 2)
+        assert await second.run_exclusive(name, other)
+        assert await first.run_exclusive(name, other)
+        assert len(connections) == 2
+    finally:
+        release.set()
+        await asyncio.gather(run, return_exceptions=True)
+        await first.close()
+        await second.close()

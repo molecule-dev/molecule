@@ -91,3 +91,5 @@ Select the XML sitemap bond and use `Sitemaps(app.state.bonds)` to generate a si
 Select the request analytics middleware with an analytics provider to record `api.request` events for completed responses. Events contain the HTTP method, route template, status, and timing. The default exclusion is `/health`.
 
 Use `fingerprint_error` and `group_errors` to aggregate V8 and Firefox stack traces using the same group identifiers as the TypeScript utility.
+
+Select a scheduler bond and register interval tasks through `Scheduler(app.state.bonds)`. Call `start()` from the application event loop. The default bond runs timers locally. The PostgreSQL bond uses `DATABASE_URL` and per-task advisory locks shared with TypeScript. The Cloudflare bond runs tasks when the Worker's scheduled handler calls `run_due_tasks()`. Scheduler diagnostics report exception class names. `stop()` disarms timers and the application's provider shutdown closes PostgreSQL sessions.
