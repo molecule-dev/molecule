@@ -9674,9 +9674,21 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/app/shares_test.go",
+          "case": "TestSQLiteShareHTTP"
+        }
+      ],
+      "implementation": [
+        "go/resources/share/types.go",
+        "go/resources/share/catalog.go",
+        "go/resources/share/roles.go",
+        "go/resources/share/links.go",
+        "go/app/shares.go"
+      ]
     },
     "@molecule/api-resource-status-page": {
       "group": "resources",

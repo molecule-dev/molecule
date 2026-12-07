@@ -5795,6 +5795,23 @@
       }
     ]
   },
+  "@molecule/api-resource-share": {
+    "status": "partial",
+    "implementation": [
+      "go/resources/share/types.go",
+      "go/resources/share/catalog.go",
+      "go/resources/share/roles.go",
+      "go/resources/share/links.go",
+      "go/app/shares.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/app/shares_test.go",
+        "case": "TestSQLiteShareHTTP"
+      }
+    ]
+  },
   "@molecule/api-resource-status-page": {
     "status": "partial",
     "implementation": [

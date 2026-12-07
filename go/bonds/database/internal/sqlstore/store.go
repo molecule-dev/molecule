@@ -37,6 +37,14 @@ func (s *Store) WithinTransaction(ctx context.Context, fn func(context.Context, 
 }
 
 var sqlIdentifier = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
+var sqlTableIdentifier = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_-]*$`)
+
+func tableIdentifier(table string) (string, error) {
+	if !sqlTableIdentifier.MatchString(table) {
+		return "", errors.New("data store: invalid table identifier")
+	}
+	return `"` + table + `"`, nil
+}
 
 func identifier(field string) (string, error) {
 	if !sqlIdentifier.MatchString(field) {
@@ -192,7 +200,7 @@ func (s *Store) FindOne(ctx context.Context, table string, where []database.Cond
 
 // FindMany reads projected records with optional filtering and pagination.
 func (s *Store) FindMany(ctx context.Context, table string, options database.FindOptions) ([]database.Record, error) {
-	table, err := identifier(table)
+	table, err := tableIdentifier(table)
 	if err != nil {
 		return nil, err
 	}
@@ -244,7 +252,7 @@ func (s *Store) FindMany(ctx context.Context, table string, options database.Fin
 
 // Count counts records matching the filters.
 func (s *Store) Count(ctx context.Context, table string, filters []database.Condition) (int64, error) {
-	table, err := identifier(table)
+	table, err := tableIdentifier(table)
 	if err != nil {
 		return 0, err
 	}
@@ -269,7 +277,7 @@ func (s *Store) Count(ctx context.Context, table string, filters []database.Cond
 
 // Create inserts a record and returns the actual database row.
 func (s *Store) Create(ctx context.Context, table string, data database.Record) (database.Mutation, error) {
-	table, err := identifier(table)
+	table, err := tableIdentifier(table)
 	if err != nil {
 		return database.Mutation{}, err
 	}
@@ -319,7 +327,7 @@ func (s *Store) UpdateMany(ctx context.Context, table string, where []database.C
 
 func (s *Store) update(table string, where []database.Condition, data database.Record) (string, statement, error) {
 	stmt := statement{db: s.db}
-	table, err := identifier(table)
+	table, err := tableIdentifier(table)
 	if err != nil {
 		return "", stmt, err
 	}
@@ -356,7 +364,7 @@ func (s *Store) DeleteByID(ctx context.Context, table string, id any) (database.
 
 // DeleteMany removes a filtered set and returns its affected count.
 func (s *Store) DeleteMany(ctx context.Context, table string, filters []database.Condition) (database.Mutation, error) {
-	table, err := identifier(table)
+	table, err := tableIdentifier(table)
 	if err != nil {
 		return database.Mutation{}, err
 	}

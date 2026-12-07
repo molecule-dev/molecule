@@ -75,6 +75,7 @@ import (
 	"github.com/molecule-dev/molecule/go/resources/reputation"
 	"github.com/molecule-dev/molecule/go/resources/review"
 	"github.com/molecule-dev/molecule/go/resources/roomtype"
+	"github.com/molecule-dev/molecule/go/resources/share"
 	"github.com/molecule-dev/molecule/go/resources/statuspage"
 	"github.com/molecule-dev/molecule/go/resources/streak"
 	"github.com/molecule-dev/molecule/go/resources/subscriber"
@@ -127,6 +128,7 @@ const (
 	ResourceReputation              Resource = "@molecule/api-reputation"
 	ResourceReview                  Resource = "@molecule/api-resource-review"
 	ResourceRoomType                Resource = "@molecule/api-resource-room-type"
+	ResourceShare                   Resource = "@molecule/api-resource-share"
 	ResourceStatusPage              Resource = "@molecule/api-resource-status-page"
 	ResourceStreak                  Resource = "@molecule/api-streak"
 	ResourceSubscriber              Resource = "@molecule/api-resource-subscriber"
@@ -167,6 +169,9 @@ type Config struct {
 	Permissions permissions.Provider
 	// ResourceAccess configures explicit read and write policies for polymorphic parents.
 	ResourceAccess map[string]resource.AccessPolicy
+	// ShareOwners authorizes only callers who can administer the specified parent.
+	ShareOwners map[string]resource.AccessPolicy
+	ShareTeams  share.TeamResolver
 	// ForumThreadPath overrides the public forum router mount path.
 	ForumThreadPath string
 	// TagOwners grants tag association writes to owners of explicitly registered resource types.
@@ -678,6 +683,15 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 			return nil, err
 		}
 	}
+	if resources[ResourceShare] {
+		h.shares, err = share.New(transactionalStore, resource.NewAccess(cfg.ShareOwners), cfg.ShareTeams, clock)
+		if err != nil {
+			return nil, err
+		}
+		if err := bond.Register(registry, share.Category, h.shares); err != nil {
+			return nil, err
+		}
+	}
 	if resources[ResourceReaction] || resources[ResourceComment] || resources[ResourceReview] {
 		access := parentAccess(cfg.ResourceAccess, resources)
 		if resources[ResourceReaction] {
@@ -821,7 +835,7 @@ func selectResources(requested []Resource) (map[Resource]bool, error) {
 	for _, resource := range requested {
 		switch resource {
 		case ResourceUser, ResourceDevice, ResourceDeviceAuthToken, ResourceAPIKey, ResourceBookmark, ResourceAddress, ResourceBooking,
-			ResourceFollow, ResourceFeatureFlag, ResourceFirmware, ResourceNotification, ResourceNotificationPreferences, ResourceTag, ResourceGrade, ResourceReadings, ResourceMedication,
+			ResourceFollow, ResourceFeatureFlag, ResourceFirmware, ResourceNotification, ResourceNotificationPreferences, ResourceTag, ResourceGrade, ResourceReadings, ResourceMedication, ResourceShare,
 			ResourceVersionHistory, ResourceTrash, ResourceProject, ResourceProperty, ResourceTask, ResourceSubscriber, ResourceStatusPage, ResourceJournalEntry, ResourceCourse,
 			ResourceProduct, ResourceCart, ResourceInventory, ResourceOrder, ResourcePayment, ResourcePaymentMethod, ResourceReaction, ResourceComment, ResourceThread, ResourceForumThread, ResourceMessage, ResourceArticle, ResourceActivityFeed, ResourceReputation, ResourceWikiPage, ResourceStreak, ResourceReview, ResourceWorkspace, ResourceMeeting, ResourceEventType, ResourceRoomType:
 			selected[resource] = true
@@ -831,7 +845,7 @@ func selectResources(requested []Resource) (map[Resource]bool, error) {
 	}
 	if !selected[ResourceUser] && (selected[ResourceDevice] || selected[ResourceAPIKey] || selected[ResourceBookmark] ||
 		selected[ResourceAddress] || selected[ResourceArticle] || selected[ResourceBooking] || selected[ResourceActivityFeed] || selected[ResourceReputation] || selected[ResourceWikiPage] || selected[ResourceStreak] || selected[ResourceFollow] || selected[ResourceFeatureFlag] ||
-		selected[ResourceNotification] || selected[ResourceNotificationPreferences] || selected[ResourceTag] || selected[ResourceGrade] || selected[ResourceReadings] || selected[ResourceFirmware] || selected[ResourceMedication] ||
+		selected[ResourceNotification] || selected[ResourceNotificationPreferences] || selected[ResourceTag] || selected[ResourceGrade] || selected[ResourceReadings] || selected[ResourceFirmware] || selected[ResourceMedication] || selected[ResourceShare] ||
 		selected[ResourceVersionHistory] || selected[ResourceTrash] || selected[ResourceProject] || selected[ResourceProperty] || selected[ResourceTask] || selected[ResourceJournalEntry] ||
 		selected[ResourceSubscriber] || selected[ResourceStatusPage] || selected[ResourceProduct] || selected[ResourceCart] ||
 		selected[ResourceInventory] || selected[ResourceOrder] || selected[ResourcePayment] || selected[ResourcePaymentMethod] || selected[ResourceReaction] || selected[ResourceComment] || selected[ResourceThread] || selected[ResourceForumThread] || selected[ResourceMessage] || selected[ResourceReview] || selected[ResourceWorkspace] || selected[ResourceMeeting] || selected[ResourceEventType] || selected[ResourceRoomType]) ||
@@ -875,6 +889,7 @@ type handlers struct {
 	firmware                *firmware.Service
 	firmwareDeviceAuth      func(*http.Request) (firmware.DeviceIdentity, error)
 	medications             *medication.Service
+	shares                  *share.Service
 	comments                *comment.Service
 	products                *product.Catalog
 	carts                   *cart.Service
@@ -1004,6 +1019,9 @@ func (h handlers) mount(r chi.Router, resources map[Resource]bool) {
 	}
 	if resources[ResourceMedication] {
 		h.mountMedications(r)
+	}
+	if resources[ResourceShare] {
+		h.mountShares(r)
 	}
 	if resources[ResourceArticle] {
 		h.mountArticles(r, resources)
