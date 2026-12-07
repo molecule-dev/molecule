@@ -33,6 +33,7 @@ from molecule_api.http import ApiError, json_response
 from molecule_api.i18n import I18nProvider
 from molecule_api.import_export import ImportExportStoreAware
 from molecule_api.logger import Logs
+from molecule_api.moderation_pipeline import ModerationPipeline
 from molecule_api.notification_center import NotificationCenter
 from molecule_api.oauth import OAuth
 from molecule_api.payments import PaymentBondsAware, Payments
@@ -193,6 +194,10 @@ def create_app(
     audit_provider = bonds.get("audit")
     if isinstance(audit_provider, DatabaseAudit) and audit_provider.migration:
         schemas.append(audit_provider.migration)
+    moderation = bonds.get("ai-moderation-pipeline")
+    if isinstance(moderation, ModerationPipeline):
+        moderation.set_default_moderation_bonds(bonds)
+        schemas.append(moderation.migration)
     if FOLLOW in selected:
         schemas.append("follows.sql")
     if REACTION in selected:

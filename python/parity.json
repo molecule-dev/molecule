@@ -631,7 +631,18 @@
         "@molecule/api-i18n",
         "@molecule/api-middleware-validation"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_structured_ai.py",
+          "case": "field schema prompts, streamed structured output, per-field confidence, required null and missing checks, and malformed document output fallback",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/document_extraction.py",
+        "python/src/molecule_api/structured_chat.py"
+      ]
     },
     "@molecule/api-ai-email-composer": {
       "group": "ai",
@@ -643,7 +654,18 @@
         "@molecule/api-i18n",
         "@molecule/api-middleware-validation"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_structured_ai.py",
+          "case": "app-scoped email drafting, tone and length presets, prior-message reply context and recoverable malformed or interrupted completion",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/email_composer.py",
+        "python/src/molecule_api/structured_chat.py"
+      ]
     },
     "@molecule/api-ai-embeddings": {
       "group": "core",
@@ -945,7 +967,24 @@
         "@molecule/api-logger",
         "@molecule/api-middleware-validation"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_moderation_pipeline.py",
+          "case": "threshold margins, tie-breaking, malformed and interrupted classifier calls, configurable fail-safe action, and sanitized diagnostics",
+          "mode": "contract"
+        },
+        {
+          "path": "python/tests/test_moderation_pipeline.py",
+          "case": "generated audit table migration and matching moderation decisions, JSON scores, UTF-16 excerpts, owner and resource references on SQLite and live PostgreSQL",
+          "mode": "local-live"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/moderation_pipeline.py",
+        "python/src/molecule_api/schemas/moderation_audit_log.sql",
+        "python/src/molecule_api/server.py"
+      ]
     },
     "@molecule/api-ai-moonshot": {
       "group": "bonds",
@@ -1003,7 +1042,18 @@
         "@molecule/api-i18n",
         "@molecule/api-middleware-validation"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_structured_ai.py",
+          "case": "question configuration and defaults, streamed fenced JSON, grading answer-key format, total and percentage rounding, and malformed output fallback",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/quiz_generation.py",
+        "python/src/molecule_api/structured_chat.py"
+      ]
     },
     "@molecule/api-ai-rag": {
       "group": "core",
