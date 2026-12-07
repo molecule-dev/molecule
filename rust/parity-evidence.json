@@ -4130,6 +4130,12 @@
         "case": "textract_uses_document_bytes_and_only_line_confidence",
         "mode": "stub-server",
         "path": "rust/crates/aws-services/tests/aws_contract.rs"
+      },
+      {
+        "case": "textract_live_recognizes_synthetic_printed_text",
+        "mode": "vendor-live",
+        "path": "rust/crates/aws-services/tests/aws_contract.rs",
+        "receipt": "rust/evidence/textract-live.json"
       }
     ],
     "implementation": [
@@ -4143,6 +4149,12 @@
         "case": "amazon_translate_preserves_order_placeholders_settings_and_usage",
         "mode": "stub-server",
         "path": "rust/crates/aws-services/tests/aws_contract.rs"
+      },
+      {
+        "case": "amazon_translate_live_lists_languages_and_translates_synthetic_text",
+        "mode": "vendor-live",
+        "path": "rust/crates/aws-services/tests/aws_contract.rs",
+        "receipt": "rust/evidence/amazon-translate-live.json"
       }
     ],
     "implementation": [

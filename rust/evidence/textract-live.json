@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "case": "textract_live_recognizes_synthetic_printed_text",
+  "mode": "vendor-live",
+  "result": "passed",
+  "verifiedAt": "2026-12-07T17:30:40Z",
+  "runtimeCommit": "33cd0423dfe568bc3ac6e3070c02496ff97e66b0",
+  "sourceTree": "b9d01364f9cbdc5406fa9d721e82a8c3d8a1c298",
+  "environment": "Codex Cloud",
+  "command": [
+    "cargo",
+    "test",
+    "--manifest-path",
+    "rust/Cargo.toml",
+    "--locked",
+    "-p",
+    "molecule-api-aws-services",
+    "--test",
+    "aws_contract",
+    "--",
+    "--ignored",
+    "--test-threads=1"
+  ],
+  "scope": {
+    "operation": "recognized printed text and scored a generated single-page PNG"
+  },
+  "tests": {
+    "passed": 2,
+    "failed": 0,
+    "ignored": 0
+  }
+}
