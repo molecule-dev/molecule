@@ -3711,6 +3711,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "molecule-api-process-lifecycle-axum"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "axum",
+ "futures-util",
+ "indexmap",
+ "molecule-api",
+ "serde_json",
+ "tokio",
+ "tower",
+]
+
+[[package]]
 name = "molecule-api-product"
 version = "0.1.0"
 dependencies = [

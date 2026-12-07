@@ -6997,7 +6997,22 @@
       "dependencies": [
         "@molecule/api-bond"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "bounded_parallel_warmup_and_readiness_streak",
+          "mode": "contract",
+          "path": "rust/crates/process-lifecycle/tests/lifecycle_contract.rs"
+        },
+        {
+          "case": "shutdown_runs_ordered_hooks_once_and_keeps_liveness_during_drain",
+          "mode": "contract",
+          "path": "rust/crates/process-lifecycle/tests/lifecycle_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/molecule-api/src/process_lifecycle.rs"
+      ]
     },
     "@molecule/api-process-lifecycle-express": {
       "group": "bonds",
@@ -7007,7 +7022,34 @@
         "@molecule/api-bond",
         "@molecule/api-process-lifecycle"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "bounded_parallel_warmup_and_readiness_streak",
+          "mode": "contract",
+          "path": "rust/crates/process-lifecycle/tests/lifecycle_contract.rs"
+        },
+        {
+          "case": "shutdown_runs_ordered_hooks_once_and_keeps_liveness_during_drain",
+          "mode": "contract",
+          "path": "rust/crates/process-lifecycle/tests/lifecycle_contract.rs"
+        },
+        {
+          "case": "bonded_axum_health_routes_report_real_in_flight_responses",
+          "mode": "contract",
+          "path": "rust/crates/process-lifecycle/tests/lifecycle_contract.rs"
+        },
+        {
+          "case": "tcp_shutdown_keeps_health_available_before_graceful_close",
+          "mode": "local-live",
+          "path": "rust/crates/process-lifecycle/tests/lifecycle_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/process-lifecycle/src/lib.rs",
+        "rust/crates/molecule-api/src/process_lifecycle/web.rs",
+        "rust/crates/molecule-api/src/server.rs"
+      ]
     },
     "@molecule/api-project-archive": {
       "group": "core",

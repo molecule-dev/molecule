@@ -18,6 +18,7 @@ use tokio::net::TcpListener;
 use crate::bond::Registry;
 use crate::middleware::body::BODY_PARSER;
 use crate::middleware::cors::{CORS, Cors, apply};
+use crate::process_lifecycle::{self, PROCESS_LIFECYCLE};
 
 /// Application-specific check for accepting new requests.
 pub trait Readiness: Send + Sync {
@@ -36,12 +37,16 @@ pub fn router(
         Some(parser) => parser.mount(api),
         None => api,
     };
-    Router::new()
+    let app = Router::new()
         .nest("/api", api)
-        .route("/health", get(health))
-        .route("/health/live", get(live))
-        .route("/health/ready", get(ready))
-        .layer(Extension(bonds))
+        .route("/health", get(health));
+    let app = match bonds.get(PROCESS_LIFECYCLE) {
+        Some(lifecycle) => process_lifecycle::mount(app, lifecycle),
+        None => app
+            .route("/health/live", get(live))
+            .route("/health/ready", get(ready)),
+    };
+    app.layer(Extension(bonds))
         .layer(Extension(readiness))
         .layer(middleware::from_fn_with_state(cors, apply))
 }

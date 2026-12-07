@@ -1,0 +1,327 @@
+use std::{
+    convert::Infallible,
+    future::pending,
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicBool, Ordering},
+    },
+    time::Duration,
+};
+
+use axum::{
+    Router,
+    body::{Body, Bytes, to_bytes},
+    http::{Request, StatusCode, header},
+    routing::get,
+};
+use futures_util::stream;
+use molecule_api::{
+    bond::Registry,
+    middleware::cors::Cors,
+    process_lifecycle::{self, Check, Hook, PROCESS_LIFECYCLE, Phase, ProcessLifecycle},
+    server::{self, Readiness},
+};
+use molecule_api_process_lifecycle_axum::{Lifecycle, serve};
+use serde_json::Value;
+use tokio::{
+    io::{AsyncReadExt, AsyncWriteExt},
+    net::{TcpListener, TcpStream},
+    sync::{Barrier, Notify, oneshot},
+    time::timeout,
+};
+use tower::ServiceExt;
+
+const SHORT: Duration = Duration::from_millis(15);
+const FIXTURE_DEADLINE: Duration = Duration::from_secs(3);
+
+#[tokio::test]
+async fn bounded_parallel_warmup_and_readiness_streak() {
+    let lifecycle = Arc::new(Lifecycle::default());
+    let barrier = Arc::new(Barrier::new(3));
+    for name in ["rust-first", "rust-second"] {
+        let barrier = barrier.clone();
+        let _unregister = lifecycle.register_warmup_step(Hook {
+            name: name.to_owned(),
+            order: 0,
+            timeout: Some(FIXTURE_DEADLINE),
+            run: Arc::new(move |_| {
+                let barrier = barrier.clone();
+                Box::pin(async move {
+                    barrier.wait().await;
+                    Ok(())
+                })
+            }),
+        });
+    }
+    let _unregister = lifecycle.register_warmup_step(Hook {
+        name: "rust-timeout".into(),
+        order: 0,
+        timeout: Some(SHORT),
+        run: Arc::new(|_| Box::pin(pending())),
+    });
+    let healthy = Arc::new(AtomicBool::new(true));
+    let checked = healthy.clone();
+    let _unregister = lifecycle.register_readiness_check(Check {
+        name: "rust-database".into(),
+        critical: true,
+        timeout: None,
+        run: Arc::new(move || {
+            let ok = checked.load(Ordering::SeqCst);
+            Box::pin(async move { ok.into() })
+        }),
+    });
+    let _unregister = lifecycle.register_readiness_check(Check {
+        name: "rust-optional".into(),
+        critical: false,
+        timeout: Some(SHORT),
+        run: Arc::new(|| Box::pin(pending())),
+    });
+    assert_eq!(lifecycle.phase(), Phase::Starting);
+    lifecycle.mark_ready();
+    assert!(!lifecycle.readiness().await.ready);
+    assert!(!lifecycle.is_warm());
+    timeout(FIXTURE_DEADLINE, barrier.wait())
+        .await
+        .expect("both warm-up steps started concurrently");
+    let (report, retry) = tokio::join!(lifecycle.run_warmup(), lifecycle.run_warmup());
+    assert_eq!(report, retry);
+    assert!(!report.ok);
+    assert_eq!(report.steps[2].timed_out, Some(true));
+    assert!(lifecycle.is_warm());
+    assert!(!lifecycle.readiness().await.ready);
+    let report = lifecycle.readiness().await;
+    assert!(report.ready);
+    assert_eq!(report.checks[1].timed_out, Some(true));
+    healthy.store(false, Ordering::SeqCst);
+    assert!(!lifecycle.readiness().await.ready);
+    healthy.store(true, Ordering::SeqCst);
+    assert!(!lifecycle.readiness().await.ready);
+    assert!(lifecycle.readiness().await.ready);
+}
+
+#[tokio::test]
+async fn shutdown_runs_ordered_hooks_once_and_keeps_liveness_during_drain() {
+    let lifecycle = Lifecycle::default();
+    let registry = Registry::default();
+    assert!(process_lifecycle::require(&registry).is_err());
+    let lifecycle = Arc::new(lifecycle);
+    registry.bond(PROCESS_LIFECYCLE, lifecycle.clone());
+    let provider = process_lifecycle::require(&registry).expect("registered lifecycle");
+    let entered = Arc::new(Notify::new());
+    let release = Arc::new(Notify::new());
+    let steps = Arc::new(Mutex::new(Vec::new()));
+    let superseded = provider.register_shutdown_hook(Hook {
+        name: "rust-second".into(),
+        order: 10,
+        timeout: None,
+        run: Arc::new(|_| Box::pin(async { panic!("superseded fixture") })),
+    });
+    let _unregister = provider.register_shutdown_hook(Hook {
+        name: "rust-second".into(),
+        order: 10,
+        timeout: None,
+        run: Arc::new({
+            let steps = steps.clone();
+            move |_| {
+                steps.lock().expect("steps").push("second");
+                Box::pin(async { Ok(()) })
+            }
+        }),
+    });
+    superseded();
+    let _unregister = provider.register_shutdown_hook(Hook {
+        name: "rust-first".into(),
+        order: 0,
+        timeout: Some(FIXTURE_DEADLINE),
+        run: Arc::new({
+            let steps = steps.clone();
+            let entered = entered.clone();
+            let release = release.clone();
+            move |reason| {
+                assert_eq!(reason.as_deref(), Some("rust-signal"));
+                steps.lock().expect("steps").push("first");
+                entered.notify_one();
+                let release = release.clone();
+                Box::pin(async move {
+                    release.notified().await;
+                    Err("rust-fixture-failure".into())
+                })
+            }
+        }),
+    });
+    let request = provider.begin_request();
+    provider.mark_ready();
+    provider.start_draining(Some(Arc::from("rust-signal")));
+    assert!(!provider.readiness().await.ready);
+    assert!(provider.liveness().await.live);
+    assert!(!provider.wait_for_requests_to_drain(SHORT).await);
+    let early = tokio::spawn({
+        let provider = provider.clone();
+        async move { provider.run_shutdown_hooks(None).await }
+    });
+    timeout(FIXTURE_DEADLINE, entered.notified())
+        .await
+        .expect("first hook started");
+    early.abort();
+    drop(request);
+    assert!(provider.wait_for_requests_to_drain(SHORT).await);
+    release.notify_one();
+    let report = timeout(FIXTURE_DEADLINE, provider.run_shutdown_hooks(None))
+        .await
+        .expect("shared shutdown pass");
+    assert_eq!(report.in_flight_at_start, 1);
+    assert_eq!(report.state, Phase::Stopped);
+    assert_eq!(report.reason.as_deref(), Some("rust-signal"));
+    assert_eq!(
+        report.hooks[0].error.as_deref(),
+        Some("rust-fixture-failure")
+    );
+    assert!(report.hooks[1].ok);
+    assert_eq!(report, provider.run_shutdown_hooks(None).await);
+    assert_eq!(*steps.lock().expect("steps"), ["first", "second"]);
+    assert!(!provider.liveness().await.live);
+}
+
+struct LegacyReadiness;
+
+impl Readiness for LegacyReadiness {
+    fn is_ready(&self) -> std::pin::Pin<Box<dyn std::future::Future<Output = bool> + Send + '_>> {
+        Box::pin(async { true })
+    }
+}
+
+fn app(lifecycle: Arc<Lifecycle>) -> Router {
+    let registry = Arc::new(Registry::default());
+    registry.bond(PROCESS_LIFECYCLE, lifecycle);
+    let api = Router::new().route(
+        "/rust-stream",
+        get(|| async { Body::from_stream(stream::once(pending::<Result<Bytes, Infallible>>())) }),
+    );
+    server::router(api, registry, Arc::new(LegacyReadiness), Cors::default())
+}
+
+#[tokio::test]
+async fn bonded_axum_health_routes_report_real_in_flight_responses() {
+    let lifecycle = Arc::new(Lifecycle::default());
+    lifecycle.mark_ready();
+    lifecycle.run_warmup().await;
+    let app = app(lifecycle.clone());
+    let streaming = app
+        .clone()
+        .oneshot(request("/api/rust-stream"))
+        .await
+        .expect("streamed response");
+    assert_eq!(lifecycle.in_flight_requests(), 1);
+    let first = app
+        .clone()
+        .oneshot(request("/health/ready"))
+        .await
+        .expect("first probe");
+    assert_eq!(first.status(), StatusCode::SERVICE_UNAVAILABLE);
+    let ready = app
+        .clone()
+        .oneshot(request("/health/ready"))
+        .await
+        .expect("ready probe");
+    assert_eq!(ready.status(), StatusCode::OK);
+    assert_eq!(ready.headers()[header::CACHE_CONTROL], "no-store");
+    let bytes = to_bytes(ready.into_body(), 4096)
+        .await
+        .expect("probe bytes");
+    let body: Value = serde_json::from_slice(&bytes).expect("readiness JSON");
+    assert_eq!(
+        body,
+        serde_json::json!({"status":"ready", "state":"ready", "warm":true, "inFlightRequests":1, "checks":[]})
+    );
+    drop(streaming);
+    assert!(lifecycle.wait_for_requests_to_drain(SHORT).await);
+    lifecycle.start_draining(Some(Arc::from("rust-signal")));
+    let draining = app
+        .clone()
+        .oneshot(request("/health/ready"))
+        .await
+        .expect("draining probe");
+    assert_eq!(draining.status(), StatusCode::SERVICE_UNAVAILABLE);
+    assert_eq!(draining.headers()[header::CONNECTION], "close");
+    assert_eq!(
+        app.oneshot(request("/health/live"))
+            .await
+            .expect("liveness probe")
+            .status(),
+        StatusCode::OK
+    );
+    assert_eq!(lifecycle.in_flight_requests(), 0);
+}
+
+fn request(path: &str) -> Request<Body> {
+    Request::builder()
+        .uri(path)
+        .body(Body::empty())
+        .expect("fixture request")
+}
+
+#[tokio::test]
+async fn tcp_shutdown_keeps_health_available_before_graceful_close() {
+    let lifecycle = Arc::new(Lifecycle::default());
+    let hook_started = Arc::new(Notify::new());
+    let hook_release = Arc::new(Notify::new());
+    let _unregister = lifecycle.register_drain_hook(Hook {
+        name: "rust-checkpoint".into(),
+        order: 0,
+        timeout: Some(FIXTURE_DEADLINE),
+        run: Arc::new({
+            let started = hook_started.clone();
+            let release = hook_release.clone();
+            move |reason| {
+                assert_eq!(reason.as_deref(), Some("rust-signal"));
+                started.notify_one();
+                let release = release.clone();
+                Box::pin(async move {
+                    release.notified().await;
+                    Ok(())
+                })
+            }
+        }),
+    });
+    let listener = TcpListener::bind("127.0.0.1:0")
+        .await
+        .expect("bound socket");
+    let addr = listener.local_addr().expect("local socket");
+    let (shutdown, signal) = oneshot::channel();
+    let task = tokio::spawn(serve(
+        listener,
+        app(lifecycle.clone()),
+        lifecycle,
+        async move { signal.await.ok() },
+        Duration::ZERO,
+    ));
+    shutdown
+        .send(Arc::from("rust-signal"))
+        .expect("sender delivered");
+    timeout(FIXTURE_DEADLINE, hook_started.notified())
+        .await
+        .expect("drain hook started");
+    let mut client = TcpStream::connect(addr)
+        .await
+        .expect("health connection during drain");
+    client
+        .write_all(b"GET /health/ready HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n")
+        .await
+        .expect("sent health probe");
+    let mut response = String::new();
+    timeout(FIXTURE_DEADLINE, client.read_to_string(&mut response))
+        .await
+        .expect("probe completed")
+        .expect("HTTP response");
+    assert!(response.starts_with("HTTP/1.1 503"));
+    assert!(response.contains("\"status\":\"draining\""));
+    hook_release.notify_one();
+    let report = timeout(FIXTURE_DEADLINE, task)
+        .await
+        .expect("closed server")
+        .expect("joined server")
+        .expect("graceful report");
+    assert_eq!(report.state, Phase::Stopped);
+    assert_eq!(report.reason.as_deref(), Some("rust-signal"));
+    assert!(TcpStream::connect(addr).await.is_err());
+}
