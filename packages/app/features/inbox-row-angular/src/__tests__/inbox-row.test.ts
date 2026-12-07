@@ -24,9 +24,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { provideDomPlacement } from '@molecule/app-angular'
 
-// A ClassMap proxy echoing each accessed member back as its token (e.g.
-// `cursorPointer`), so tests can assert which cm.* class was applied without a
-// real bond — the same mock the React tests use.
+// A ClassMap proxy echoing each accessed member back as its `cm-` token (e.g.
+// `cm-cursorPointer`), so tests can assert which cm.* class was applied without a
+// real bond — the same mock the React tests use. The prefix keeps a member whose
+// name is also a class (`cm-flex`) apart from it.
+/** The ClassMap members the component reads as a class, without a call. */
+const CLASS_MEMBERS = vi.hoisted(
+  () => new Set(['inset0', 'cursorPointer', 'touchTarget', 'textMuted', 'flex1', 'shrink0']),
+)
 vi.mock('@molecule/app-ui', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   getClassMap: () => {
@@ -40,8 +45,10 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
               .filter((c) => typeof c === 'string' && c.length > 0)
               .join(' ')
         }
-        const token = String(prop)
-        return (..._args: unknown[]) => token
+        const token = `cm-${String(prop)}`
+        // The dot test tells the bgTone calls apart by their tone argument.
+        if (prop === 'bgTone') return (tone: string) => `${token}-${tone}`
+        return CLASS_MEMBERS.has(String(prop)) ? token : (..._args: unknown[]) => token
       },
     }
     return new Proxy({}, handler)
@@ -210,7 +217,7 @@ describe('InboxRow', () => {
     expect(rowEl(unread.host).style.fontWeight).toBe('600')
     const dot = rowEl(unread.host).querySelector('span[aria-hidden="true"]')
     // The dot's colour is the ClassMap's info tone (theme-owned), not a hex literal.
-    expect(dot?.getAttribute('class')).toContain('bgTone')
+    expect(dot?.getAttribute('class')).toContain('cm-bgTone-info')
     const read = await render({ sender: 'A', subject: 'S' })
     expect(rowEl(read.host).style.fontWeight).toBe('')
   })
@@ -248,10 +255,10 @@ describe('InboxRow', () => {
     // the pointer cursor lives there, and the row is its positioning context.
     expect(
       rowEl(clickable.host).querySelector('button[data-mol-id="inbox-row-open"]')?.className,
-    ).toContain('cursorPointer')
+    ).toContain('cm-cursorPointer')
     const plain = await render({ sender: 'A', subject: 'S', className: 'ir-cls' })
     expect(rowEl(plain.host).querySelector('button[data-mol-id="inbox-row-open"]')).toBeNull()
-    expect(rowEl(plain.host).className).not.toContain('cursorPointer')
+    expect(rowEl(plain.host).className).not.toContain('cm-cursorPointer')
     expect(rowEl(plain.host).className).toContain('ir-cls')
   })
 
@@ -279,7 +286,7 @@ describe('InboxRow', () => {
     expect(labels()).toBeNull()
     await m.setProps({ on: true })
     expect(labels()).not.toBeNull()
-    expect(labels()?.parentElement?.getAttribute('class')).toContain('flex')
+    expect(labels()?.parentElement?.getAttribute('class')).toContain('cm-flex')
     await m.setProps({ on: false })
     expect(labels()).toBeNull()
   })

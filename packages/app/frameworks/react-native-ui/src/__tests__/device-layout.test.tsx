@@ -209,6 +209,29 @@ function carries(element: Element | undefined, classes: string): void {
   for (const cls of device.plain(classes).split(' ')) expect(applied, cls).toContain(cls)
 }
 
+/**
+ * What the split gives an element and its Text for a ClassMap value in a state.
+ *
+ * @param classes - The ClassMap's classes for the element.
+ * @param state - The element's state, when it has one.
+ * @returns The element's classes and its Text's.
+ */
+function deviceClasses(classes: string, state?: string): { view: string[]; text: string[] } {
+  const split = device.split(classes, '', state ? { state } : {})
+  const tokens = (value: unknown): string[] =>
+    String(value ?? '')
+      .split(/\s+/)
+      .filter(Boolean)
+  return { view: tokens(split.view), text: tokens(split.text) }
+}
+
+/** The classes of an element, as a list. */
+const classesOf = (element: Element | undefined | null): string[] =>
+  (element?.className ?? '').split(/\s+/).filter(Boolean)
+
+/** The class the split adds to a flex container that names no direction: a row. */
+const ROW_CLASS = deviceClasses('flex').view.at(-1)
+
 beforeAll(() => setProvider(createSimpleI18nProvider()))
 beforeEach(() => {
   device.calls.length = 0
@@ -231,7 +254,7 @@ describe('Card on a device', () => {
     expect(card.getAttribute('data-kind')).toBe('view')
     const text = one<HTMLElement>(card, ':scope > span')
     expect(text.textContent).toBe('Hello')
-    expect(text.className).toContain('text-foreground')
+    expect(classesOf(text)).toEqual(deviceClasses(classMap.card({ variant: 'elevated' })).text)
     carries(card, classMap.card({ variant: 'elevated' }))
   })
 
@@ -254,17 +277,20 @@ describe('Checkbox on a device', () => {
     const { container } = render(<Checkbox checked label="Accept" testId="check" />)
     const box = one<HTMLElement>(container, '[data-testid="check"]')
     const label = box.parentElement
-    expect(label?.className).toContain('flex-row')
+    expect(label?.className).toContain(ROW_CLASS)
     if (!label) throw new Error('Missing the checkbox label')
-    carries(box, classMap.checkbox({ error: false }))
-    expect(box.className).toContain('bg-primary')
-    expect(box.className).toContain('border-primary')
+    const checkbox = classMap.checkbox({ error: false })
+    carries(box, checkbox)
+    expect(classesOf(box)).toEqual(deviceClasses(checkbox, 'checked').view)
     expect(one(box, 'svg path').getAttribute('d')).toBe(classMap.checkFieldMark?.('checked').path)
-    expect(box.className).toContain('text-white')
     const text = one<HTMLElement>(label, ':scope > span')
     expect(text.textContent).toBe('Accept')
-    expect(text.className).toContain(classMap.controlText)
-    expect(text.className).not.toContain('text-white')
+    expect(classesOf(text)).toContain(classMap.controlText)
+    // The label's text takes none of the classes only the checked state gives the box.
+    const checkedOnly = deviceClasses(checkbox, 'checked').view.filter(
+      (cls) => !deviceClasses(checkbox, 'unchecked').view.includes(cls),
+    )
+    expect(classesOf(text)).not.toEqual(expect.arrayContaining(checkedOnly))
   })
 
   it('asks the ClassMap for the classes of an unchecked and a disabled box', () => {
@@ -272,8 +298,9 @@ describe('Checkbox on a device', () => {
     const box = one<HTMLElement>(container, '[data-testid="check"]')
     const label = box.parentElement
     if (!label) throw new Error('Missing the checkbox label')
-    carries(box, classMap.checkbox({ error: false }))
-    expect(box.className).not.toContain('bg-primary')
+    expect(classesOf(box)).toEqual(
+      deviceClasses(classMap.checkbox({ error: false }), 'unchecked').view,
+    )
     expect(box.querySelector('svg')).toBeNull()
     expect(box.getAttribute('aria-disabled')).toBe('true')
     expect(one<HTMLElement>(label, ':scope > span').className).toContain(classMap.controlDisabled)
@@ -298,14 +325,20 @@ describe('RadioGroup on a device', () => {
     const radios = [...container.querySelectorAll<HTMLElement>('[role="radio"]')]
     expect(radios.map((radio) => radio.getAttribute('aria-checked'))).toEqual(['true', 'false'])
     const [chosen, other] = radios
-    carries(chosen, classMap.radio({ error: false }))
-    expect(chosen.className).toContain('border-primary')
-    expect(other.className).not.toContain('border-primary')
-    for (const radio of radios) {
-      const label = radio.parentElement
+    const radio = classMap.radio({ error: false })
+    const checked = deviceClasses(radio, 'checked').view
+    const unchecked = deviceClasses(radio, 'unchecked').view
+    expect(classesOf(chosen)).toEqual(expect.arrayContaining(checked))
+    expect(classesOf(other)).toEqual(expect.arrayContaining(unchecked))
+    // The classes only the checked state gives, the other circle does not carry.
+    expect(classesOf(other)).not.toEqual(
+      expect.arrayContaining(checked.filter((cls) => !unchecked.includes(cls))),
+    )
+    for (const option of radios) {
+      const label = option.parentElement
       if (!label) throw new Error('Missing the option label')
-      expect(label.className).toContain('flex-row')
-      expect(one<HTMLElement>(label, ':scope > span').className).toContain(classMap.controlText)
+      expect(classesOf(label)).toContain(ROW_CLASS)
+      expect(classesOf(one<HTMLElement>(label, ':scope > span'))).toContain(classMap.controlText)
     }
     const second = radios[1]
     if (!second) throw new Error('Missing the second radio')
@@ -320,7 +353,7 @@ describe('Switch on a device', () => {
     const input = one<HTMLElement>(container, 'input[data-testid="switch"]')
     const row = input.parentElement
     if (!row) throw new Error('Missing the switch label')
-    expect(row.className).toContain('flex-row')
+    expect(classesOf(row)).toContain(ROW_CLASS)
     expect(input.getAttribute('role')).toBe('switch')
     const text = one<HTMLElement>(row, ':scope > span')
     expect(text.textContent).toBe('Sync')
@@ -337,18 +370,24 @@ describe('Tabs on a device', () => {
   it('lays its tabs out in a row and gives the active one the classes of its state', () => {
     const { container } = render(<Tabs items={items} variant="enclosed" size="lg" />)
     const list = one<HTMLElement>(container, '[role="tablist"]')
-    expect(list.className).toContain('flex-row')
+    expect(classesOf(list)).toContain(ROW_CLASS)
     carries(list, classMap.tabsList({ variant: 'enclosed', size: 'lg' }))
     const tabs = [...list.querySelectorAll<HTMLElement>('[role="tab"]')]
-    expect(tabs[0]?.className).toContain('bg-background')
-    expect(tabs[0]?.className).toContain('text-foreground')
-    expect(tabs[1]?.className).not.toContain('bg-background')
+    expect(classesOf(tabs[0])).toEqual(
+      deviceClasses(classMap.tabsTrigger({ variant: 'enclosed', size: 'lg' }), 'active').view,
+    )
+    expect(classesOf(tabs[1])).toEqual(
+      deviceClasses(classMap.tabsTrigger({ variant: 'enclosed', size: 'lg' }), 'inactive').view,
+    )
     for (const tab of tabs) {
-      expect(tab.className).toContain('flex-row')
+      expect(classesOf(tab)).toContain(ROW_CLASS)
       carries(tab, classMap.tabsTrigger({ variant: 'enclosed', size: 'lg' }))
       const label = one<HTMLElement>(tab, ':scope > span')
-      expect(label.className).toContain('text-base')
-      expect(label.className).toContain('text-foreground-secondary')
+      // A tab's label carries the text classes of its trigger.
+      for (const cls of deviceClasses(classMap.tabsTrigger({ variant: 'enclosed', size: 'lg' }))
+        .text)
+        expect(classesOf(label)).toContain(cls)
+      expect(classesOf(label)).toContain(classMap.textMuted)
     }
     expect(device.calls).toContainEqual(
       expect.objectContaining({
@@ -392,13 +431,13 @@ describe('Accordion on a device', () => {
     const { container } = render(<Accordion items={sections} defaultValue="one" />)
     const [trigger] = [...container.querySelectorAll<HTMLElement>('[role="button"]')]
     if (!trigger) throw new Error('Missing the first trigger')
-    expect(trigger.className).toContain('flex-row')
+    expect(classesOf(trigger)).toContain(ROW_CLASS)
     carries(trigger, classMap.accordion({ variant: 'default' }))
     expect(trigger.getAttribute('aria-expanded')).toBe('true')
     const [header, chevron] = trigger.children
     expect(header?.getAttribute('data-kind')).toBe('text')
     expect(header?.textContent).toBe('Section 1')
-    expect(header?.className).toContain('font-medium')
+    expect(classesOf(header)).toContain(classMap.fontWeight('medium'))
     expect(chevron?.className).toContain(classMap.accordionChevron)
     const panel = one<HTMLElement>(container, '[role="region"]')
     expect(one<HTMLElement>(panel, ':scope > div > span').textContent).toBe('Content 1')
@@ -424,13 +463,13 @@ describe('Toast on a device', () => {
     const { container } = render(<Toast title="Saved" description="It is done." testId="toast" />)
     const toast = one<HTMLElement>(container, '[data-testid="toast"]')
     carries(toast, classMap.toast({ variant: 'info' }))
-    expect(toast.className).toContain('flex-row')
+    expect(classesOf(toast)).toContain(ROW_CLASS)
     const content = one<HTMLElement>(toast, ':scope > div')
     const [title, description] = content.children
     expect(title?.textContent).toBe('Saved')
     expect(title?.className).toContain(classMap.toastTitle)
     if (!title) throw new Error('Missing the toast title')
-    expect(one(title, 'span').className).toContain('text-info')
+    expect(classesOf(one(title, 'span'))).toContain(classMap.textTone('info'))
     expect(description?.textContent).toBe('It is done.')
     expect(description?.className).toContain(classMap.toastDescription)
     expect(one(toast, ':scope > [data-kind="pressable"]').className).toContain(classMap.toastClose)

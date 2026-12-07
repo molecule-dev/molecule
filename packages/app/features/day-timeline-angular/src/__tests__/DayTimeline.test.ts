@@ -23,18 +23,19 @@ import {
 import { createApplication } from '@angular/platform-browser'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+// The ClassMap stub hands back `cm-` and the member's own name, a token no styling library gives.
 vi.mock('@molecule/app-ui', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   getClassMap: () => ({
     cn: (...args: unknown[]) => args.flat().filter(Boolean).join(' '),
-    textSize: () => 'text',
-    fontWeight: () => 'fw',
-    accentCard: () => 'accent-card',
-    accentCardLabel: () => 'accent-card-label',
-    textMuted: 'muted',
-    borderL: 'border-l',
-    bgBorder: 'bg-border',
-    surfaceSecondary: 'surface-secondary',
+    textSize: () => 'cm-textSize',
+    fontWeight: () => 'cm-fontWeight',
+    accentCard: () => 'cm-accentCard',
+    accentCardLabel: () => 'cm-accentCardLabel',
+    textMuted: 'cm-textMuted',
+    borderL: 'cm-borderL',
+    bgBorder: 'cm-bgBorder',
+    surfaceSecondary: 'cm-surfaceSecondary',
   }),
 }))
 
@@ -193,11 +194,11 @@ describe('<DayTimeline>', () => {
     // Neutral surfaces come from the theme: muted tick text, a theme-border
     // gridline, and the rail divider only while the axis shows.
     const tick = m.host.querySelector('[data-axis-tick]') as HTMLElement
-    expect(tick.className).toContain('muted')
+    expect(tick.className).toContain('cm-textMuted')
     const rail = m.host.querySelector('[data-mol-id="day-timeline-rail"]') as HTMLElement
-    expect(rail.className).toContain('border-l')
+    expect(rail.className).toContain('cm-borderL')
     const gridline = rail.querySelector('[aria-hidden]') as HTMLElement
-    expect(gridline.className).toContain('bg-border')
+    expect(gridline.className).toContain('cm-bgBorder')
   })
 
   it('hides axis labels when showAxisLabels=false', async () => {
@@ -205,7 +206,7 @@ describe('<DayTimeline>', () => {
     expect(m.host.querySelectorAll('[data-axis-tick]')).toHaveLength(0)
     // No axis, no rail divider.
     const rail = m.host.querySelector('[data-mol-id="day-timeline-rail"]') as HTMLElement
-    expect(rail.className).not.toContain('border-l')
+    expect(rail.className).not.toContain('cm-borderL')
   })
 
   it('honors the startHour/endHour viewport when positioning events', async () => {
@@ -272,18 +273,18 @@ describe('<DayTimeline>', () => {
       ],
     })
     const red = m.host.querySelector('[data-event-id="red"]') as HTMLElement
-    expect(red.className).toContain('accent-card')
-    expect(red.className).toContain('surface-secondary')
+    expect(red.className).toContain('cm-accentCard')
+    expect(red.className).toContain('cm-surfaceSecondary')
     expect(red.style.getPropertyValue('--mol-accent')).toBe('#ff0000')
     expect(red.style.borderLeft).toBe('')
     // The caption takes the bar's color through the label recipe.
-    expect(red.querySelector('.accent-card-label')?.textContent).toBe('Room 4')
+    expect(red.querySelector('.cm-accentCardLabel')?.textContent).toBe('Room 4')
     // Without an accent color the bar is the brand primary: the recipe's
     // primary tone, and no data color is set.
     const plain = m.host.querySelector('[data-event-id="plain"]') as HTMLElement
     expect(plain.style.getPropertyValue('--mol-accent')).toBe('')
-    expect(plain.className).toContain('accent-card')
-    expect(plain.className).toContain('surface-secondary')
+    expect(plain.className).toContain('cm-accentCard')
+    expect(plain.className).toContain('cm-surfaceSecondary')
   })
 
   it('translates the event aria-label with title and times', async () => {

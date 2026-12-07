@@ -15,9 +15,9 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
               .filter((c) => typeof c === 'string' && c.length > 0)
               .join(' ')
         }
-        const token = String(prop)
+        const token = `cm-${String(prop)}`
         // Tone resolvers echo their argument, so assertions can tell which
-        // semantic tone (`textTone-success`) the row picked.
+        // semantic tone (`cm-textTone-success`) the row picked.
         return (...args: unknown[]) => (args.length > 0 ? `${token}-${String(args[0])}` : token)
       },
     }
@@ -41,16 +41,17 @@ describe('ComparisonRow', () => {
       createElement(ComparisonRow, { label: 'R', current: '$100', previous: '$80' }),
     )
     expect(withPrev).toContain('$80')
-    expect(withPrev).toContain('line-through')
+    // The strikethrough is an inline style, so the assertion reads the style text.
+    expect(withPrev).toContain('text-decoration:line-through')
     const without = html(createElement(ComparisonRow, { label: 'R', current: '$100' }))
-    expect(without).not.toContain('line-through')
+    expect(without).not.toContain('text-decoration:line-through')
   })
 
   it('renders an up arrow + percentage for a positive delta', () => {
     const markup = html(createElement(ComparisonRow, { label: 'R', current: '$1', deltaPct: 12.5 }))
     expect(markup).toContain('▲')
     expect(markup).toContain('12.5%')
-    expect(markup).toContain('textTone-success')
+    expect(markup).toContain('cm-textTone-success')
     expect(markup).not.toContain('style=')
   })
 
@@ -58,13 +59,13 @@ describe('ComparisonRow', () => {
     const markup = html(createElement(ComparisonRow, { label: 'R', current: '$1', deltaPct: -8 }))
     expect(markup).toContain('▼')
     expect(markup).toContain('8.0%')
-    expect(markup).toContain('textTone-error')
+    expect(markup).toContain('cm-textTone-error')
   })
 
   it('renders the neutral dash for a zero delta', () => {
     const markup = html(createElement(ComparisonRow, { label: 'R', current: '$1', deltaPct: 0 }))
     expect(markup).toContain('–')
-    expect(markup).toContain('textTone-secondary')
+    expect(markup).toContain('cm-textTone-secondary')
   })
 
   it('uses a custom formatDelta when supplied', () => {

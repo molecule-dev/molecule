@@ -5,6 +5,8 @@
  * @module
  */
 
+import { classMap } from '@molecule/app-ui-tailwind'
+
 import type { FeatureCases } from '../spec.js'
 
 const brandTranslations = {
@@ -160,12 +162,16 @@ export const authBrandHeaderFeature: FeatureCases = {
       cases: [
         { name: 'text children', children: ['Ship faster'] },
         { name: 'node children', children: [{ tag: 'em', children: ['Ship faster'] }] },
-        { name: 'extra classes', props: { className: 'font-mono' }, children: ['Ship faster'] },
+        {
+          name: 'extra classes',
+          props: { className: classMap.fontFamily('mono') },
+          children: ['Ship faster'],
+        },
         { name: 'default treatment', children: ['Ship faster'] },
         {
           name: 'className change',
           children: ['Ship faster'],
-          interactions: [{ type: 'props', props: { className: 'font-mono' } }],
+          interactions: [{ type: 'props', props: { className: classMap.fontFamily('mono') } }],
         },
       ],
     },

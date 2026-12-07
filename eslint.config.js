@@ -1,5 +1,6 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { fileURLToPath, URL } from 'node:url'
 
 import eslint from '@eslint/js'
 import prettier from 'eslint-config-prettier'
@@ -19,7 +20,9 @@ import noIntrinsicJsx from './eslint-rules/no-intrinsic-jsx.mjs'
 import noOnceReadResolvedNode from './eslint-rules/no-once-read-resolved-node.mjs'
 import noRequiredSnippetRender from './eslint-rules/no-required-snippet-render.mjs'
 import viMockKeepsActual from './eslint-rules/vi-mock-keeps-actual.mjs'
+import { loadClassCallReader } from './packages/tooling/eslint-config/src/class-calls.mjs'
 import { moleculeLocalPlugin } from './packages/tooling/eslint-config/src/plugin.mjs'
+import { tailwindOracleForStylesheets } from './packages/tooling/eslint-config/src/tailwind.mjs'
 import {
   ROUTER_LIBRARY_FIX,
   ROUTER_LIBRARY_IMPORTS,
@@ -43,8 +46,11 @@ import {
  * hand-rolled inline `style` rather than `cm.button()`.
  *
  * `no-raw-class-names` enforces Rule 5 itself (CSS class names only in ClassMap
- * bonds) where every framework must render the same classes: the framework UI
- * packages.
+ * bonds) across every app package: a source may write no class name at all, with
+ * the Tailwind build also answering for the strings that may or may not be class
+ * text (the values of a tone map), and tests report the names that build turns
+ * into CSS, since a test may hand a component the app's own class names. A report
+ * names the calls that return its classes, by the Tailwind bond's own reading.
  *
  * `no-literal-ui-text` enforces Rule 8 for JSX attributes a user reads or hears (`aria-label`,
  * `title`, `placeholder`, `alt`, …): their text goes through `t()` and a locale bond.
@@ -245,6 +251,53 @@ const SVELTE_NAMING_CONVENTION = NAMING_CONVENTION.map((entry) =>
     : entry,
 )
 
+const REPO_ROOT = fileURLToPath(new URL('.', import.meta.url))
+const TAILWIND_BOND_STYLESHEET = join(REPO_ROOT, 'packages/app/bonds/ui/tailwind/theme.css')
+/**
+ * Which class names the Tailwind build turns into CSS here: stock Tailwind with the Tailwind
+ * bond's theme, the build every app starts from. Only tests are judged by it (they may hand a
+ * component the app's own class names); a source file may write no class name at all.
+ */
+const TAILWIND = await tailwindOracleForStylesheets(
+  [
+    {
+      css: `@import "tailwindcss";\n${readFileSync(TAILWIND_BOND_STYLESHEET, 'utf8')}`,
+      base: REPO_ROOT,
+      source: TAILWIND_BOND_STYLESHEET,
+    },
+  ],
+  REPO_ROOT,
+)
+
+/**
+ * Which call returns a class, by the repo's own Tailwind bond (its built entry, as a workspace's
+ * installed one is read): a report on a class written as text names the call, and `--fix` writes it.
+ * `null` until that bond is built with the reading.
+ */
+const CLASS_CALLS = await loadClassCallReader(import.meta.url)
+
+/**
+ * The five packages whose job is to hold class names: the styling bonds that render the ClassMap
+ * with Tailwind. Rule 5 exempts exactly these.
+ */
+const TAILWIND_BOND_SOURCES = [
+  'packages/app/bonds/ui/tailwind/src/**',
+  'packages/app/bonds/ui/tailwind-glass/src/**',
+  'packages/app/bonds/ui/nativewind/src/**',
+  'packages/app/bonds/styling/tailwind/src/**',
+  'packages/app/bonds/theme/nativewind/src/**',
+]
+const APP_PACKAGE_SOURCES = ['packages/app/**/src/**/*.{ts,tsx,mts,cts,svelte}']
+const APP_PACKAGE_TESTS = [
+  'packages/app/**/__tests__/**/*.{ts,tsx,svelte}',
+  'packages/app/**/*.{test,spec}.{ts,tsx,svelte}',
+]
+/**
+ * Kits that hand a component a consumer's own class names on purpose (the conformance cases pass
+ * `parity-token` to see it forwarded). Like a test, they are judged by the Tailwind build.
+ */
+const CLASS_FIXTURE_KITS = ['packages/app/frameworks/conformance/src/**']
+
 export default tseslint.config(
   eslint.configs.recommended,
   ...tseslint.configs.recommended,
@@ -260,6 +313,11 @@ export default tseslint.config(
   },
   prettier,
   ...svelte.configs.prettier,
+  {
+    // The Tailwind build `no-raw-class-names` answers to in tests: stock Tailwind with the theme
+    // the Tailwind bond defines (the build every app starts from), read once per lint run.
+    settings: { 'molecule-local': { tailwind: TAILWIND, classCallSource: CLASS_CALLS } },
+  },
   {
     // A cast through `unknown` (`x as unknown as T`) switches the compiler off for that value; source
     // narrows with a type guard, accepts only the fields it uses, or declares the global instead. Tests
@@ -549,17 +607,93 @@ export default tseslint.config(
     },
   },
   {
-    // Rule 5 for the framework UI packages and the feature components built on
-    // them: each one styles through ClassMap tokens, so React, Vue, Solid, Svelte,
-    // Angular and React Native render the same classes from the same bond and a
-    // styling swap is one bond change.
-    files: [
-      'packages/app/frameworks/*-ui/src/**/*.{ts,tsx}',
-      'packages/app/features/*/src/**/*.{ts,tsx}',
-    ],
-    ignores: ['**/__tests__/**', '**/*.test.{ts,tsx}', '**/*.spec.{ts,tsx}'],
+    // Rule 5 for every app package outside the five Tailwind bonds: each one styles through
+    // ClassMap calls, so React, Vue, Solid, Svelte, Angular and React Native render the same
+    // styles from the same bond, a styling swap is one bond change, and a renderer without CSS
+    // has no class name to map. A source file may write no class name at all. The Tailwind build
+    // also answers for the strings that may or may not be class text (the values of a tone map),
+    // where a class of that build can otherwise hide.
+    files: APP_PACKAGE_SOURCES,
+    ignores: [...TAILWIND_BOND_SOURCES, ...APP_PACKAGE_TESTS, ...CLASS_FIXTURE_KITS],
     rules: {
-      'molecule-local/no-raw-class-names': 'error',
+      'molecule-local/no-raw-class-names': ['error', { classes: 'all-and-tailwind' }],
+    },
+  },
+  {
+    // The same rule for tests and fixture kits, judged by the Tailwind build: a test may hand a
+    // component the app's own class names, so only the class names Tailwind turns into CSS count.
+    files: [...APP_PACKAGE_TESTS, ...CLASS_FIXTURE_KITS],
+    ignores: TAILWIND_BOND_SOURCES,
+    rules: {
+      'molecule-local/no-raw-class-names': ['error', { classes: 'tailwind' }],
+    },
+  },
+  {
+    // The one kind of class a test may still write as text: the input of a prop that parses a
+    // legacy class by contract. The sidebar layout's deprecated `sidebarWidthClass` turns a
+    // Tailwind width into pixels and never emits the class, so a test of it must pass one.
+    files: ['packages/app/features/sidebar-layout-*/src/__tests__/**/*.{ts,tsx}'],
+    rules: {
+      'molecule-local/no-raw-class-names': ['error', { classes: 'tailwind', allow: ['w-64'] }],
+    },
+  },
+  {
+    // The same for the conformance cases of that prop, which cover the fractional, the
+    // unrecognized and the narrower legacy widths.
+    files: ['packages/app/frameworks/conformance/src/features/cases/sidebar-layout.ts'],
+    rules: {
+      'molecule-local/no-raw-class-names': [
+        'error',
+        { classes: 'tailwind', allow: ['w-64', 'w-62.5', 'w-full', 'w-52'] },
+      ],
+    },
+  },
+  {
+    // The pixel-parity harness keeps the search panel's border off the column whose antialiased
+    // corner Chromium captures nondeterministically (the case file says why) with this one class.
+    files: ['packages/app/frameworks/conformance/src/features/cases/search-ui.ts'],
+    rules: {
+      'molecule-local/no-raw-class-names': [
+        'error',
+        { classes: 'tailwind', allow: ['max-w-[calc(100%_-_4px)]'] },
+      ],
+    },
+  },
+  {
+    // Tests of the React Native kit's use of the device ClassMap's split stand in for that split,
+    // which reads and writes the classes a device recognises: a flex container with no direction is
+    // laid out in a row, a contents box's children take its place, and a flex box lays out its
+    // children. These three are the contract's own words.
+    files: [
+      'packages/app/frameworks/react-native-ui/src/__tests__/device-layout.test.tsx',
+      'packages/app/frameworks/react-native-ui/src/__tests__/forms.test.tsx',
+    ],
+    rules: {
+      'molecule-local/no-raw-class-names': [
+        'error',
+        { classes: 'tailwind', allow: ['flex-row', 'flex', 'contents'] },
+      ],
+    },
+  },
+  {
+    // A measurement target is named `'content-start'` (the frame, or the start of the registered
+    // element's content): an option's value that is also a utility's name, handed to a call.
+    files: ['packages/app/features/margin-notes-react/src/useReadingPosition.ts'],
+    rules: {
+      'molecule-local/no-raw-class-names': [
+        'error',
+        { classes: 'all-and-tailwind', allow: ['content-start'] },
+      ],
+    },
+  },
+  {
+    // The same measurement target, in a test of the React Native kit.
+    files: ['packages/app/frameworks/react-native-ui/src/__tests__/viewport.test.ts'],
+    rules: {
+      'molecule-local/no-raw-class-names': [
+        'error',
+        { classes: 'tailwind', allow: ['content-start'] },
+      ],
     },
   },
   {

@@ -3,16 +3,20 @@
  * Unit tests for the Svelte `ComparisonRow` — a port of
  * `@molecule/app-comparison-row-react/src/__tests__/comparison-row.test.tsx`:
  * the same behavioral assertions, rendered with a real mount (jsdom) and the
- * bonded ClassMap. The delta's tone is a ClassMap class, so the assertions
- * check which tone class (`text-success`, `text-error`, `text-secondary`) the
- * row picked.
+ * bonded ClassMap. The delta's tone is a ClassMap call, so the assertions
+ * check which tone the row picked by what `classMap.textTone` gives for it.
  */
 import '@molecule/app-framework-conformance/ui/setup'
 import { createRawSnippet, flushSync, mount, type Snippet, unmount } from 'svelte'
 import { afterEach, describe, expect, it } from 'vitest'
 
+import { getClassMap } from '@molecule/app-ui'
+
 import ComparisonRow from '../ComparisonRow.svelte'
 import type { ComparisonRowProps } from '../types.js'
+
+/** The bonded ClassMap: what it gives for a tone is what the delta must carry. */
+const classMap = getClassMap()
 
 /** A snippet rendering the given markup, the way a caller fills a slot. */
 const raw = (html: string): Snippet => createRawSnippet(() => ({ render: () => html }))
@@ -63,29 +67,30 @@ describe('ComparisonRow', () => {
   it('renders the previous value (struck through) when present and omits it otherwise', () => {
     const withPrev = render({ label: 'R', current: '$100', previous: '$80' })
     expect(withPrev).toContain('$80')
-    expect(withPrev).toContain('line-through')
+    // The strikethrough is an inline style, so the assertion reads the style text.
+    expect(withPrev).toContain('text-decoration: line-through')
     const without = render({ label: 'R', current: '$100' })
-    expect(without).not.toContain('line-through')
+    expect(without).not.toContain('text-decoration: line-through')
   })
 
   it('renders an up arrow + percentage for a positive delta', () => {
     const markup = render({ label: 'R', current: '$1', deltaPct: 12.5 })
     expect(markup).toContain('▲')
     expect(markup).toContain('12.5%')
-    expect(markup).toContain('text-success')
+    expect(markup).toContain(classMap.textTone('success'))
   })
 
   it('renders a down arrow for a negative delta', () => {
     const markup = render({ label: 'R', current: '$1', deltaPct: -8 })
     expect(markup).toContain('▼')
     expect(markup).toContain('8.0%')
-    expect(markup).toContain('text-error')
+    expect(markup).toContain(classMap.textTone('error'))
   })
 
   it('renders the neutral dash for a zero delta', () => {
     const markup = render({ label: 'R', current: '$1', deltaPct: 0 })
     expect(markup).toContain('–')
-    expect(markup).toContain('text-secondary')
+    expect(markup).toContain(classMap.textTone('secondary'))
   })
 
   it('uses a custom formatDelta when supplied', () => {

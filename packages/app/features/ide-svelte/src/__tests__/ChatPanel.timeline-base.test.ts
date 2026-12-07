@@ -157,6 +157,6 @@ describe('ChatPanel timeline base (P5)', () => {
     let block: HTMLElement | null = composer.parentElement
     while (block && block.style.position !== 'relative') block = block.parentElement
     expect(block, 'the input area is the position-relative block').not.toBeNull()
-    expect(block?.classList.contains('shrink-0'), 'the block does not shrink').toBe(true)
+    expect(block?.classList.contains(classMap.shrink0), 'the block does not shrink').toBe(true)
   })
 })

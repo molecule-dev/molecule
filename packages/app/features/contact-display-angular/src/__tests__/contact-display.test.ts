@@ -24,11 +24,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { provideDomPlacement } from '@molecule/app-angular'
 
-// A ClassMap proxy echoing each accessed member back as its token (e.g.
-// `flex`), so tests can assert which cm.* class was applied without a real
-// bond — the same mock the React tests use. `flex` encodes its direction so
-// the tests can distinguish the card (column) layout from the row/compact
-// (row) layouts.
+// A ClassMap proxy giving each accessed member a `cm-` token (e.g.
+// `cm-flex`, `cm-position`), so tests can assert which cm.* class was applied
+// without a real bond — the same mock the React tests use. `flex` names its
+// direction argument (`cm-flex-col` / `cm-flex-row`) so the tests can
+// distinguish the card (column) layout from the row/compact (row) layouts.
 vi.mock('@molecule/app-ui', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   getClassMap: () => {
@@ -44,9 +44,9 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
         }
         if (prop === 'flex') {
           return (opts?: { direction?: string }) =>
-            `flex${opts?.direction ? ` flex-${opts.direction}` : ''}`
+            opts?.direction ? `cm-flex-${opts.direction}` : 'cm-flex'
         }
-        const token = String(prop)
+        const token = `cm-${String(prop)}`
         return (..._args: unknown[]) => token
       },
     }
@@ -192,25 +192,25 @@ describe('ContactDisplay', () => {
 
   it('marks the row clickable only when onClick is supplied', async () => {
     const clickable = (await render({ contact, onClick: () => {} })).host.innerHTML
-    expect(clickable).toContain('position')
+    expect(clickable).toContain('cm-position')
     const plain = (await render({ contact })).host.innerHTML
-    expect(plain).not.toContain('position')
+    expect(plain).not.toContain('cm-position')
   })
 
   it('lays the card layout out as a column and row/compact as a row', async () => {
     // Regression: the outer flex direction used to be `col ? 'row' : 'row'`
     // (both branches 'row'), so the card layout never became a column.
     const card = (await render({ contact, layout: 'card' })).host.innerHTML
-    expect(card).toContain('flex-col')
-    expect(card).not.toContain('flex-row')
+    expect(card).toContain('cm-flex-col')
+    expect(card).not.toContain('cm-flex-row')
 
     const row = (await render({ contact, layout: 'row' })).host.innerHTML
-    expect(row).toContain('flex-row')
-    expect(row).not.toContain('flex-col')
+    expect(row).toContain('cm-flex-row')
+    expect(row).not.toContain('cm-flex-col')
 
     const compact = (await render({ contact, layout: 'compact' })).host.innerHTML
-    expect(compact).toContain('flex-row')
-    expect(compact).not.toContain('flex-col')
+    expect(compact).toContain('cm-flex-row')
+    expect(compact).not.toContain('cm-flex-col')
   })
 
   it('renders the actions slot and forwards className', async () => {
@@ -284,7 +284,7 @@ describe('ContactDisplay', () => {
     expect(action()).toBeNull()
     await m.setProps({ on: true })
     expect(action()).not.toBeNull()
-    expect(action()?.parentElement?.getAttribute('class')).toBe('position')
+    expect(action()?.parentElement?.getAttribute('class')).toBe('cm-position')
     await m.setProps({ on: false })
     expect(action()).toBeNull()
   })
@@ -301,7 +301,7 @@ describe('ContactDisplay', () => {
     await m.setProps({ onClick: () => {} })
     // With onClick React renders them inside the `position: relative` wrapper.
     expect(action().parentElement).not.toBe(root())
-    expect(action().parentElement?.getAttribute('class')).toBe('position')
+    expect(action().parentElement?.getAttribute('class')).toBe('cm-position')
     expect(action()).not.toBeNull()
   })
 })

@@ -95,7 +95,8 @@ describe('renderIcon', () => {
 
   it('forwards className to the svg', () => {
     getIconMock.mockReturnValue(minimalIcon)
-    expect(svgOf(renderIcon('home', 'w-5 h-5')).getAttribute('class')).toBe('w-5 h-5')
+    // A caller's own token, not one any styling library owns.
+    expect(svgOf(renderIcon('home', 'caller-size')).getAttribute('class')).toBe('caller-size')
   })
 
   it('honours icon-supplied viewBox, fill, stroke, and stroke options', () => {

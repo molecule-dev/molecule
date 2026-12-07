@@ -22,10 +22,15 @@ import {
 import { createApplication } from '@angular/platform-browser'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-// `getClassMap()` → a Proxy: every access yields its key as a token — callable
-// for method-style props (`cm.flex({...})`) and also usable bare
-// (`cm.textMuted`). `cn(...)` joins tokens, calling any function-valued args
-// first — the same mock the React package's own tests use.
+// `getClassMap()` → a Proxy: every access yields `cm-<member>` as its token —
+// callable for method-style props (`cm.flex({...})`) and also usable bare
+// (`cm.textMuted`) — so tests can assert *which* cm.* member produced a class
+// without naming the class of any styling library: the prefix keeps a member
+// whose name is also a class (`cm-uppercase`) apart from it. It also records
+// every token it handed out: a class in the markup that is not one of them was
+// written by the component itself, which `ownClasses` finds. `cn(...)`
+// joins tokens, calling any function-valued args first.
+const given = vi.hoisted(() => new Set<string>())
 vi.mock('@molecule/app-ui', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   getClassMap: () => {
@@ -39,7 +44,8 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
               .filter((c) => typeof c === 'string' && c.length > 0)
               .join(' ')
         }
-        const token = String(prop)
+        const token = `cm-${String(prop)}`
+        given.add(token)
         return (..._args: unknown[]) => token
       },
     }
@@ -181,6 +187,24 @@ function allClasses(container: HTMLElement): string {
     .join(' ')
 }
 
+/**
+ * The distinct class tokens the markup carries that the ClassMap never gave, in order: with the
+ * echoing ClassMap every `cm.*` call comes back as a member's name, so each of these the component
+ * wrote itself.
+ *
+ * @param container - The mounted host.
+ * @returns The component's own class tokens.
+ */
+function ownClasses(container: HTMLElement): string[] {
+  return Array.from(
+    new Set(
+      allClasses(container)
+        .split(/\s+/)
+        .filter((token) => token && !given.has(token)),
+    ),
+  )
+}
+
 const rows: Row[] = [
   { id: 'a', name: 'Alpha' },
   { id: 'b', name: 'Beta' },
@@ -218,52 +242,27 @@ afterEach(async () => {
   for (const m of mounted.splice(0)) await m.destroy()
 })
 
-// Light-only / raw Tailwind literals this migration removed. `material-symbols-outlined`
-// (icon font) is intentionally not in this list.
-const RAW_TAILWIND = [
-  'bg-white',
-  'rounded-xl',
-  'shadow-sm',
-  'slate',
-  'bg-gray',
-  'text-gray',
-  'border-gray',
-  'green-',
-  'text-red',
-  'red-6',
-  'ring-black',
-  'ring-1',
-  'divide-',
-  'animate-pulse',
-  'hover:bg-',
-  'tracking-wide',
-  'text-left',
-]
-
 describe('AdminTable (theme-aware surfaces)', () => {
-  it('wraps in the cm.card() surface token, not bg-white/rounded-xl/shadow-sm', async () => {
+  it('wraps in the cm.card() surface token', async () => {
     const m = await render(tableTemplate, AdminTable as Type<unknown>, { rows, rowKey })
     const cls = m.host.firstElementChild?.getAttribute('class') ?? ''
-    expect(cls).toContain('card')
-    expect(cls).not.toContain('bg-white')
-    expect(cls).not.toContain('rounded-xl')
+    expect(cls).toContain('cm-card')
   })
 
-  it('styles the header row from surfaceSecondary + textMuted, not slate literals', async () => {
+  it('styles the header row from the cm.surfaceSecondary + cm.textMuted tokens', async () => {
     const m = await render(tableTemplate, AdminTable as Type<unknown>, { rows, rowKey })
     const headRow = m.host.querySelector('thead tr')
     const cls = headRow?.getAttribute('class') ?? ''
-    expect(cls).toContain('surfaceSecondary')
-    expect(cls).toContain('textMuted')
-    expect(cls).not.toContain('slate')
+    expect(cls).toContain('cm-surfaceSecondary')
+    expect(cls).toContain('cm-textMuted')
   })
 
-  it('gives header cells the uppercase + trackingWide tokens (not raw tracking-wide)', async () => {
+  it('gives header cells the cm.uppercase + cm.trackingWide tokens', async () => {
     const m = await render(tableTemplate, AdminTable as Type<unknown>, { rows, rowKey })
     const th = m.host.querySelector('thead th')
     const cls = th?.getAttribute('class') ?? ''
-    expect(cls).toContain('uppercase')
-    expect(cls).toContain('trackingWide')
+    expect(cls).toContain('cm-uppercase')
+    expect(cls).toContain('cm-trackingWide')
   })
 
   it('renders data rows from the cm.tableRow token and marks clickable rows', async () => {
@@ -274,46 +273,43 @@ describe('AdminTable (theme-aware surfaces)', () => {
     })
     const dataRow = m.host.querySelector('tbody tr')
     const cls = dataRow?.getAttribute('class') ?? ''
-    expect(cls).toContain('tableRow')
-    expect(cls).toContain('tableRowClickable')
+    expect(cls).toContain('cm-tableRow')
+    expect(cls).toContain('cm-tableRowClickable')
     // data-mol-id present for automation/AI.
     expect(dataRow?.getAttribute('data-mol-id')).toBe('admin-table-row-a')
   })
 
-  it('styles the bulk-select checkbox from cm.checkbox() with a data-mol-id, no green/gray literals', async () => {
+  it('styles the bulk-select checkbox from cm.checkbox() with a data-mol-id', async () => {
     const m = await render(tableTemplate, AdminTable as Type<unknown>, {
       rows,
       rowKey,
       bulkSelect: true,
     })
     const box = m.host.querySelector('input[type="checkbox"]')
-    expect(box?.getAttribute('class')).toContain('checkbox')
+    expect(box?.getAttribute('class')).toContain('cm-checkbox')
     expect(box?.getAttribute('data-mol-id')).toBe('admin-table-select-a')
-    expect(box?.getAttribute('class') ?? '').not.toContain('green')
+    expect(ownClasses(m.host)).toEqual([])
   })
 
-  it('renders skeleton bars from cm.skeleton(), not bg-gray/animate-pulse literals', async () => {
+  it('renders skeleton bars from the cm.skeleton() token', async () => {
     const m = await render(tableTemplate, AdminTable as Type<unknown>, {
       rows: [],
       rowKey,
       loading: true,
       skeletonRowCount: 2,
     })
-    const classes = allClasses(m.host)
-    expect(classes).toContain('skeleton')
-    expect(classes).not.toContain('bg-gray')
-    expect(classes).not.toContain('animate-pulse')
+    expect(allClasses(m.host)).toContain('cm-skeleton')
+    expect(ownClasses(m.host)).toEqual([])
   })
 
-  it('emits no raw Tailwind / light-only class anywhere (full table variant)', async () => {
+  it('writes no class outside the ClassMap on any element (full table variant)', async () => {
     const m = await render(tableTemplate, AdminTable as Type<unknown>, {
       rows,
       rowKey,
       bulkSelect: true,
       onRowClick: () => {},
     })
-    const classes = allClasses(m.host)
-    for (const raw of RAW_TAILWIND) expect(classes).not.toContain(raw)
+    expect(ownClasses(m.host)).toEqual([])
   })
 })
 
@@ -342,8 +338,8 @@ describe('AdminTable (accessible names and row keys)', () => {
     expect(heads[0]?.textContent).toBe('Select')
     expect(heads[2]?.textContent).toBe('Actions')
     // Both names are visually hidden spans, not visible header text.
-    expect(heads[0]?.querySelector('span')?.getAttribute('class')).toContain('srOnly')
-    expect(heads[2]?.querySelector('span')?.getAttribute('class')).toContain('srOnly')
+    expect(heads[0]?.querySelector('span')?.getAttribute('class')).toContain('cm-srOnly')
+    expect(heads[2]?.querySelector('span')?.getAttribute('class')).toContain('cm-srOnly')
   })
 
   it('a clickable row keeps the row role instead of link', async () => {
@@ -455,33 +451,30 @@ describe('AdminTableRowActions (kebab menu)', () => {
     expect(trigger?.getAttribute('aria-label')).toBe('Row actions')
   })
 
-  it('styles the popover from surface + border tokens, not bg-white / ring-black', async () => {
+  it('styles the popover from the cm.surface + cm.borderAll tokens', async () => {
     const m = await renderOpen()
     const popover = m.host
       .querySelector('[data-mol-id="row-action-edit"]')
       ?.closest('div')?.parentElement
     const cls = popover?.getAttribute('class') ?? ''
-    expect(cls).toContain('surface')
-    expect(cls).toContain('borderAll')
-    const classes = allClasses(m.host)
-    expect(classes).not.toContain('bg-white')
-    expect(classes).not.toContain('ring-black')
+    expect(cls).toContain('cm-surface')
+    expect(cls).toContain('cm-borderAll')
+    expect(ownClasses(m.host)).toEqual([])
   })
 
   it('renders a destructive item in the theme error color; a normal item does not', async () => {
     const m = await renderOpen()
     const del = m.host.querySelector('[data-mol-id="row-action-delete"]')
     const edit = m.host.querySelector('[data-mol-id="row-action-edit"]')
-    expect(del?.getAttribute('class')).toContain('textError')
-    expect(edit?.getAttribute('class')).not.toContain('textError')
+    expect(del?.getAttribute('class')).toContain('cm-textError')
+    expect(edit?.getAttribute('class')).not.toContain('cm-textError')
   })
 
-  it('uses a theme hover token on items, not hover:bg-gray-100', async () => {
+  it('uses the cm.tableRowHoverable hover token on items', async () => {
     const m = await renderOpen()
     const edit = m.host.querySelector('[data-mol-id="row-action-edit"]')
-    expect(edit?.getAttribute('class')).toContain('tableRowHoverable')
-    expect(allClasses(m.host)).not.toContain('hover:bg-')
-    expect(allClasses(m.host)).not.toContain('text-gray')
+    expect(edit?.getAttribute('class')).toContain('cm-tableRowHoverable')
+    expect(ownClasses(m.host)).toEqual([])
   })
 
   it('runs the action and closes the menu when an item is activated', async () => {

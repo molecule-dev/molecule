@@ -3,9 +3,9 @@
  * Unit tests for the Solid `ComparisonRow` — a port of
  * `@molecule/app-comparison-row-react/src/__tests__/comparison-row.test.tsx`:
  * the same behavioral assertions, rendered with Solid in jsdom and asserted
- * on the markup the component produces. The delta's tone is a ClassMap class,
- * so the assertions check which `textTone-<tone>` class the row picked (the
- * same mock the React tests use).
+ * on the markup the component produces. The delta's tone is a ClassMap call,
+ * so the assertions check which `cm-textTone-<tone>` token the row picked
+ * (the same mock the React tests use).
  *
  * @module
  */
@@ -13,9 +13,10 @@
 import { render } from 'solid-js/web'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-// A ClassMap proxy echoing each accessed member back as its token (e.g.
-// `flex`), so tests can assert which cm.* class was applied without a real
-// bond — the same mock the React tests use.
+// A ClassMap proxy echoing each accessed member back as its `cm-<member>`
+// token (e.g. `cm-flex`), so tests can assert which cm.* class was applied
+// without a real bond, and a member whose name is also a class
+// (`cm-uppercase`) stays apart from it — the same mock the React tests use.
 vi.mock('@molecule/app-ui', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   getClassMap: () => {
@@ -29,9 +30,9 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
               .filter((c) => typeof c === 'string' && c.length > 0)
               .join(' ')
         }
-        const token = String(prop)
+        const token = `cm-${String(prop)}`
         // Tone resolvers echo their argument, so assertions can tell which
-        // semantic tone (`textTone-success`) the row picked.
+        // semantic tone (`cm-textTone-success`) the row picked.
         return (...args: unknown[]) => (args.length > 0 ? `${token}-${String(args[0])}` : token)
       },
     }
@@ -68,9 +69,10 @@ describe('ComparisonRow', () => {
   it('renders the previous value (struck through) when present and omits it otherwise', () => {
     const withPrev = mount(() => <ComparisonRow label="R" current="$100" previous="$80" />)
     expect(withPrev.innerHTML).toContain('$80')
-    expect(withPrev.innerHTML).toContain('line-through')
+    // The strikethrough is an inline style, so the assertion reads the style text.
+    expect(withPrev.innerHTML).toContain('text-decoration:line-through')
     const without = mount(() => <ComparisonRow label="R" current="$100" />)
-    expect(without.innerHTML).not.toContain('line-through')
+    expect(without.innerHTML).not.toContain('text-decoration:line-through')
   })
 
   it('renders an up arrow + percentage for a positive delta', () => {
@@ -78,7 +80,7 @@ describe('ComparisonRow', () => {
     const markup = container.innerHTML
     expect(markup).toContain('▲')
     expect(markup).toContain('12.5%')
-    expect(markup).toContain('textTone-success')
+    expect(markup).toContain('cm-textTone-success')
     expect(markup).not.toContain('style=')
   })
 
@@ -87,13 +89,13 @@ describe('ComparisonRow', () => {
     const markup = container.innerHTML
     expect(markup).toContain('▼')
     expect(markup).toContain('8.0%')
-    expect(markup).toContain('textTone-error')
+    expect(markup).toContain('cm-textTone-error')
   })
 
   it('renders the neutral dash for a zero delta', () => {
     const container = mount(() => <ComparisonRow label="R" current="$1" deltaPct={0} />)
     expect(container.innerHTML).toContain('–')
-    expect(container.innerHTML).toContain('textTone-secondary')
+    expect(container.innerHTML).toContain('cm-textTone-secondary')
   })
 
   it('uses a custom formatDelta when supplied', () => {

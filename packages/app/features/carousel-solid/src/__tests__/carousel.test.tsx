@@ -12,9 +12,15 @@ import { createSignal, For, type JSX } from 'solid-js'
 import { render } from 'solid-js/web'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-// A ClassMap proxy echoing each accessed member back as its token (e.g.
-// `position`), so tests can assert which cm.* class was applied without a real
-// bond — the same mock the React tests use.
+// A Proxy ClassMap that echoes each accessed member name back as its token, so
+// tests can assert *which* cm.* member a class came from (e.g. `cm-position`)
+// without naming the class of any styling library: the prefix keeps a member
+// whose name is also a class (`cm-flex`) apart from it. It also records every
+// token it handed out: a class in the markup that is not one of them was
+// written by the component itself.
+const given = vi.hoisted(() => new Set<string>())
+/** The ClassMap members the component reads as a class, without a call. */
+const CLASS_MEMBERS = vi.hoisted(() => new Set(['touchTargetCompact', 'cursorPointer']))
 vi.mock('@molecule/app-ui', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   getClassMap: () => {
@@ -28,8 +34,9 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
               .filter((c) => typeof c === 'string' && c.length > 0)
               .join(' ')
         }
-        const token = String(prop)
-        return (..._args: unknown[]) => token
+        const token = `cm-${String(prop)}`
+        given.add(token)
+        return CLASS_MEMBERS.has(String(prop)) ? token : (..._args: unknown[]) => token
       },
     }
     return new Proxy({}, handler)
