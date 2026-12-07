@@ -121,7 +121,7 @@ from molecule_api.resources.workspaces import WorkspaceRoutes, Workspaces
 from molecule_api.search import Search
 from molecule_api.security import PasswordProvider, TokenProvider
 from molecule_api.session import DEFAULT_AUTH_OPTIONS, AuthOptions, Sessions
-from molecule_api.two_factor import TwoFactorProvider
+from molecule_api.two_factor import TwoFactor, TwoFactorProvider
 
 logger = logging.getLogger(__name__)
 USER = "@molecule/api-resource-user"
@@ -803,7 +803,7 @@ def create_app(
             if provider is not None and not isinstance(provider, TwoFactorProvider):
                 raise TypeError("The two-factor bond must implement TwoFactorProvider")
             two_factor = (
-                UserTwoFactor(store, provider, app_name)
+                UserTwoFactor(store, TwoFactor(bonds), app_name)
                 if provider is not None
                 else None
             )

@@ -615,8 +615,8 @@
         "mode": "browser-e2e"
       },
       {
-        "path": "python/evidence/browser-e2e-local-5feb1584.json",
-        "case": "Live local Chromium with the 516-package CLI pinned to the Python CORS and password verification checkpoint",
+        "path": "python/evidence/browser-e2e-local-67c5bcbb.json",
+        "case": "Live local Chromium with the 516-package CLI pinned to the verified Python rate-limit checkpoint",
         "mode": "browser-e2e"
       }
     ]
@@ -643,8 +643,8 @@
         "mode": "browser-e2e"
       },
       {
-        "path": "python/evidence/browser-e2e-local-5feb1584.json",
-        "case": "Live local Chromium with the 516-package CLI pinned to the Python CORS and password verification checkpoint",
+        "path": "python/evidence/browser-e2e-local-67c5bcbb.json",
+        "case": "Live local Chromium with the 516-package CLI pinned to the verified Python rate-limit checkpoint",
         "mode": "browser-e2e"
       }
     ]
@@ -1654,8 +1654,8 @@
         "mode": "browser-e2e"
       },
       {
-        "path": "python/evidence/browser-e2e-local-5feb1584.json",
-        "case": "Live local Chromium with the 516-package CLI pinned to the Python CORS and password verification checkpoint",
+        "path": "python/evidence/browser-e2e-local-67c5bcbb.json",
+        "case": "Live local Chromium with the 516-package CLI pinned to the verified Python rate-limit checkpoint",
         "mode": "browser-e2e"
       }
     ]
@@ -1719,8 +1719,8 @@
         "mode": "browser-e2e"
       },
       {
-        "path": "python/evidence/browser-e2e-local-5feb1584.json",
-        "case": "Live local Chromium with the 516-package CLI pinned to the Python CORS and password verification checkpoint",
+        "path": "python/evidence/browser-e2e-local-67c5bcbb.json",
+        "case": "Live local Chromium with the 516-package CLI pinned to the verified Python rate-limit checkpoint",
         "mode": "browser-e2e"
       }
     ]
@@ -1747,8 +1747,8 @@
         "mode": "browser-e2e"
       },
       {
-        "path": "python/evidence/browser-e2e-local-5feb1584.json",
-        "case": "Live local Chromium with the 516-package CLI pinned to the Python CORS and password verification checkpoint",
+        "path": "python/evidence/browser-e2e-local-67c5bcbb.json",
+        "case": "Live local Chromium with the 516-package CLI pinned to the verified Python rate-limit checkpoint",
         "mode": "browser-e2e"
       }
     ]
@@ -1787,20 +1787,20 @@
     "checks": [
       {
         "path": "python/tests/test_two_factor.py",
-        "case": "provider abstraction and replay-aware verification contract",
+        "case": "Application-scoped provider registration, missing and independent bonds, delegated secret generation, PNG enrollment and replay-aware verification through authenticated SQLite and PostgreSQL routes",
         "mode": "contract"
       }
     ]
   },
   "@molecule/api-two-factor-otplib": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "python/src/molecule_api/bonds/totp.py"
     ],
     "checks": [
       {
         "path": "python/tests/test_two_factor.py",
-        "case": "RFC 6238 enrollment and replay protection in the Python provider",
+        "case": "RFC 6238 enrollment and login with native PNG QR output, sanitized malformed-secret errors, and exact checks against pinned otplib 13.5.0 for provisioning URI encoding, time windows, pasted codes and replay cursors",
         "mode": "contract"
       }
     ]
