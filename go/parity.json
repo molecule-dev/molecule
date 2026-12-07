@@ -6379,16 +6379,22 @@
       "dependencies": [
         "@molecule/api-bond"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "contract",
           "path": "go/middleware/httpmiddleware/translation_test.go",
           "case": "TestLocalizedErrorsAndRequestLogging"
+        },
+        {
+          "mode": "contract",
+          "path": "go/core/logger/proxy_test.go",
+          "case": "TestProxyLoggingContract"
         }
       ],
       "implementation": [
-        "go/core/logger/logger.go"
+        "go/core/logger/logger.go",
+        "go/core/logger/proxy.go"
       ]
     },
     "@molecule/api-logger-axiom": {
@@ -6450,9 +6456,17 @@
       "dependencies": [
         "@molecule/api-logger"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/logger/loglevel/loglevel_test.go",
+          "case": "TestNamedLoggerLevelContract"
+        }
+      ],
+      "implementation": [
+        "go/bonds/logger/loglevel/loglevel.go"
+      ]
     },
     "@molecule/api-logger-pino": {
       "group": "bonds",
@@ -6461,9 +6475,23 @@
       "dependencies": [
         "@molecule/api-logger"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/logger/pino/pino_test.go",
+          "case": "TestPinoJSONChildAndDestination"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/logger/pino/pino_test.go",
+          "case": "TestPinoTransportThresholdAndFailure"
+        }
+      ],
+      "implementation": [
+        "go/bonds/logger/pino/pino.go",
+        "go/bonds/logger/internal/structured/fields.go"
+      ]
     },
     "@molecule/api-logger-winston": {
       "group": "bonds",
@@ -6472,9 +6500,23 @@
       "dependencies": [
         "@molecule/api-logger"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/logger/winston/winston_test.go",
+          "case": "TestWinstonLiveTransportsAndErrorShape"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/logger/winston/winston_test.go",
+          "case": "TestWinstonConsoleAndSilentContract"
+        }
+      ],
+      "implementation": [
+        "go/bonds/logger/winston/winston.go",
+        "go/bonds/logger/internal/structured/fields.go"
+      ]
     },
     "@molecule/api-media-streaming": {
       "group": "core",

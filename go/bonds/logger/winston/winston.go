@@ -1,0 +1,231 @@
+// Package winston provides Winston-compatible JSON and console transports.
+package winston
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"net/url"
+	"os"
+	"sync"
+	"time"
+
+	"github.com/molecule-dev/molecule/go/bonds/logger/internal/structured"
+	"github.com/molecule-dev/molecule/go/core/logger"
+)
+
+type Transport struct {
+	Type     string
+	Minimum  *logger.Level
+	Writer   io.Writer
+	Filename string
+	Endpoint string
+	Client   *http.Client
+}
+
+type Options struct {
+	Minimum    *logger.Level
+	Format     string
+	Transports []Transport
+	Clock      func() time.Time
+	OnError    func(error)
+	Color      bool
+}
+
+type destination struct {
+	minimum logger.Level
+	writer  io.Writer
+	closer  io.Closer
+	client  *http.Client
+	url     *url.URL
+}
+
+type Provider struct {
+	mu      sync.Mutex
+	closed  bool
+	minimum logger.Level
+	console bool
+	color   bool
+	outputs []destination
+	now     func() time.Time
+	onError func(error)
+}
+
+var _ logger.Logger = (*Provider)(nil)
+
+func New(options Options) (*Provider, error) {
+	minimum := logger.Trace
+	if options.Minimum != nil {
+		minimum = *options.Minimum
+	}
+	if !minimum.Valid() {
+		return nil, fmt.Errorf("winston: invalid log level %d", minimum)
+	}
+	now := options.Clock
+	if now == nil {
+		now = time.Now
+	}
+	provider := &Provider{minimum: minimum, console: options.Format == "console", color: options.Color, now: now, onError: options.OnError}
+	transports := options.Transports
+	if transports == nil {
+		transports = []Transport{{Type: "console"}}
+	}
+	for _, transport := range transports {
+		dest, err := newDestination(transport, minimum)
+		if err != nil {
+			return nil, errors.Join(err, provider.Close())
+		}
+		provider.outputs = append(provider.outputs, dest)
+	}
+	return provider, nil
+}
+
+func newDestination(config Transport, parent logger.Level) (destination, error) {
+	result := destination{minimum: parent}
+	if config.Minimum != nil {
+		result.minimum = *config.Minimum
+	}
+	if !result.minimum.Valid() {
+		return destination{}, fmt.Errorf("winston: invalid transport log level")
+	}
+	switch config.Type {
+	case "file":
+		file, err := os.OpenFile(config.Filename, os.O_WRONLY|os.O_APPEND|os.O_CREATE, 0o600)
+		if err != nil {
+			return destination{}, err
+		}
+		result.writer, result.closer = file, file
+	case "http":
+		endpoint, err := url.Parse(config.Endpoint)
+		if err != nil || endpoint.Host == "" || endpoint.User != nil || endpoint.Fragment != "" ||
+			(endpoint.Scheme != "http" && endpoint.Scheme != "https") {
+			return destination{}, fmt.Errorf("winston: HTTP transport requires an HTTP or HTTPS endpoint")
+		}
+		result.url, result.client = endpoint, config.Client
+		if result.client == nil {
+			result.client = &http.Client{
+				CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+			}
+		}
+	case "stream":
+		if config.Writer == nil {
+			return destination{}, fmt.Errorf("winston: stream transport requires a writer")
+		}
+		result.writer = config.Writer
+	default:
+		result.writer = config.Writer
+		if result.writer == nil {
+			result.writer = os.Stderr
+		}
+	}
+	return result, nil
+}
+
+func (d destination) write(ctx context.Context, json, line []byte) error {
+	if d.url == nil {
+		written, err := d.writer.Write(line)
+		if err == nil && written != len(line) {
+			return io.ErrShortWrite
+		}
+		return err
+	}
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	request, err := http.NewRequestWithContext(ctx, http.MethodPost, d.url.String(), bytes.NewReader(json))
+	if err != nil {
+		return err
+	}
+	request.Header.Set("Content-Type", "application/json")
+	response, err := d.client.Do(request)
+	if err != nil {
+		return err
+	}
+	defer response.Body.Close()
+	if response.StatusCode < 200 || response.StatusCode >= 300 {
+		return fmt.Errorf("winston: HTTP transport returned status %d", response.StatusCode)
+	}
+	_, err = io.Copy(io.Discard, io.LimitReader(response.Body, 4096))
+	return err
+}
+
+func (p *Provider) Log(ctx context.Context, level logger.Level, message string, fields ...logger.Field) {
+	if !logger.Enabled(level, logger.Trace) || p.minimum == logger.Silent {
+		return
+	}
+	name := level.String()
+	if level == logger.Trace {
+		name = "silly"
+	}
+	now := p.now()
+	record := structured.Fields(nil, fields)
+	var pretty []byte
+	if p.console {
+		label := name
+		if p.color {
+			label = color(level) + label + "\x1b[0m"
+		}
+		line := now.Format("15:04:05") + " " + label + ": " + message
+		if len(record) > 0 {
+			line += " " + string(structured.Encode(record))
+		}
+		pretty = []byte(line + "\n")
+	}
+	record["level"] = structured.Encode(name)
+	record["message"] = structured.Encode(message)
+	record["timestamp"] = structured.Encode(now.UTC().Format("2006-01-02T15:04:05.000Z"))
+	json := structured.Encode(record)
+	if pretty == nil {
+		pretty = append(json, '\n')
+	}
+	var failures []error
+	p.mu.Lock()
+	if !p.closed {
+		for _, output := range p.outputs {
+			if logger.Enabled(level, output.minimum) {
+				if err := output.write(ctx, json, pretty); err != nil {
+					failures = append(failures, err)
+				}
+			}
+		}
+	}
+	p.mu.Unlock()
+	if p.onError != nil {
+		for _, err := range failures {
+			p.onError(err)
+		}
+	}
+}
+
+func color(level logger.Level) string {
+	switch level {
+	case logger.Error:
+		return "\x1b[31m"
+	case logger.Warn:
+		return "\x1b[33m"
+	case logger.Info:
+		return "\x1b[32m"
+	case logger.Debug:
+		return "\x1b[34m"
+	default:
+		return "\x1b[35m"
+	}
+}
+
+func (p *Provider) Close() error {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.closed {
+		return nil
+	}
+	p.closed = true
+	var failures []error
+	for _, output := range p.outputs {
+		if output.closer != nil {
+			failures = append(failures, output.closer.Close())
+		}
+	}
+	return errors.Join(failures...)
+}

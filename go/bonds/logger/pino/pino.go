@@ -1,0 +1,145 @@
+// Package pino emits Pino-compatible structured log records.
+package pino
+
+import (
+	"context"
+	"fmt"
+	"io"
+	"os"
+	"slices"
+	"sync"
+	"time"
+
+	"github.com/molecule-dev/molecule/go/bonds/logger/internal/structured"
+	"github.com/molecule-dev/molecule/go/core/logger"
+)
+
+type Target struct {
+	Writer  io.Writer
+	Minimum *logger.Level
+}
+
+type Options struct {
+	Name        string
+	Minimum     *logger.Level
+	Pretty      bool
+	Transport   []Target
+	Destination io.Writer
+	Clock       func() time.Time
+	OnError     func(error)
+}
+
+type target struct {
+	writer  io.Writer
+	minimum logger.Level
+}
+
+type pipeline struct {
+	mu      sync.Mutex
+	name    string
+	minimum logger.Level
+	pretty  bool
+	targets []target
+	now     func() time.Time
+	onError func(error)
+	host    string
+	pid     int
+}
+
+type Provider struct {
+	shared   *pipeline
+	bindings []logger.Field
+}
+
+var _ logger.Logger = (*Provider)(nil)
+
+func New(options Options) (*Provider, error) {
+	minimum := logger.Trace
+	if options.Minimum != nil {
+		minimum = *options.Minimum
+	}
+	if !minimum.Valid() {
+		return nil, fmt.Errorf("pino: invalid log level %d", minimum)
+	}
+	now := options.Clock
+	if now == nil {
+		now = time.Now
+	}
+	host, _ := os.Hostname()
+	p := &pipeline{
+		name: options.Name, minimum: minimum, pretty: options.Pretty, now: now,
+		host: host, pid: os.Getpid(), onError: options.OnError,
+	}
+	switch {
+	case options.Destination != nil:
+		p.pretty = false
+		p.targets = []target{{writer: options.Destination, minimum: minimum}}
+	case options.Pretty || options.Transport == nil:
+		p.targets = []target{{writer: os.Stdout, minimum: minimum}}
+	default:
+		for _, destination := range options.Transport {
+			level := minimum
+			if destination.Minimum != nil {
+				level = *destination.Minimum
+			}
+			if !level.Valid() || destination.Writer == nil {
+				return nil, fmt.Errorf("pino: transport needs a writer and valid log level")
+			}
+			p.targets = append(p.targets, target{writer: destination.Writer, minimum: level})
+		}
+	}
+	return &Provider{shared: p}, nil
+}
+
+func (p *Provider) Child(bindings ...logger.Field) *Provider {
+	return &Provider{shared: p.shared, bindings: append(slices.Clone(p.bindings), bindings...)}
+}
+
+func (p *Provider) Log(_ context.Context, level logger.Level, message string, fields ...logger.Field) {
+	shared := p.shared
+	if !logger.Enabled(level, shared.minimum) {
+		return
+	}
+	record := structured.Fields(p.bindings, fields)
+	now := shared.now()
+	var line []byte
+	if shared.pretty {
+		delete(record, "pid")
+		delete(record, "hostname")
+		pretty := fmt.Sprintf("[%s] %s: %s", now.Format("15:04:05"), level.String(), message)
+		if len(record) > 0 {
+			pretty += " " + string(structured.Encode(record))
+		}
+		line = []byte(pretty + "\n")
+	} else {
+		// Molecule and Pino both space adjacent levels by a fixed amount.
+		record["level"] = structured.Encode(int(level)*5/2 + 30)
+		record["time"] = structured.Encode(now.UnixMilli())
+		record["pid"] = structured.Encode(shared.pid)
+		record["hostname"] = structured.Encode(shared.host)
+		record["msg"] = structured.Encode(message)
+		if shared.name != "" {
+			record["name"] = structured.Encode(shared.name)
+		}
+		line = append(structured.Encode(record), '\n')
+	}
+	var failures []error
+	shared.mu.Lock()
+	for _, target := range shared.targets {
+		if logger.Enabled(level, target.minimum) {
+			n, err := target.writer.Write(line)
+			if err == nil && n != len(line) {
+				err = io.ErrShortWrite
+			}
+			if err != nil {
+				failures = append(failures, err)
+			}
+		}
+	}
+	shared.mu.Unlock()
+	if shared.onError != nil {
+		for _, err := range failures {
+			shared.onError(err)
+		}
+	}
+}

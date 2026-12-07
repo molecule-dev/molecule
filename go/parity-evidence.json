@@ -3712,15 +3712,21 @@
     ]
   },
   "@molecule/api-logger": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
-      "go/core/logger/logger.go"
+      "go/core/logger/logger.go",
+      "go/core/logger/proxy.go"
     ],
     "checks": [
       {
         "mode": "contract",
         "path": "go/middleware/httpmiddleware/translation_test.go",
         "case": "TestLocalizedErrorsAndRequestLogging"
+      },
+      {
+        "mode": "contract",
+        "path": "go/core/logger/proxy_test.go",
+        "case": "TestProxyLoggingContract"
       }
     ]
   },
@@ -8262,6 +8268,57 @@
         "path": "go/bonds/paracrine/file/store_test.go",
         "case": "TestParacrinePublishedTypeScriptInteroperability",
         "receipt": "go/evidence/local-live-paracrine-9678aee6.json"
+      }
+    ]
+  },
+  "@molecule/api-logger-loglevel": {
+    "status": "verified",
+    "implementation": [
+      "go/bonds/logger/loglevel/loglevel.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/logger/loglevel/loglevel_test.go",
+        "case": "TestNamedLoggerLevelContract"
+      }
+    ]
+  },
+  "@molecule/api-logger-pino": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/logger/pino/pino.go",
+      "go/bonds/logger/internal/structured/fields.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/logger/pino/pino_test.go",
+        "case": "TestPinoJSONChildAndDestination"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/logger/pino/pino_test.go",
+        "case": "TestPinoTransportThresholdAndFailure"
+      }
+    ]
+  },
+  "@molecule/api-logger-winston": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/logger/winston/winston.go",
+      "go/bonds/logger/internal/structured/fields.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/logger/winston/winston_test.go",
+        "case": "TestWinstonLiveTransportsAndErrorShape"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/logger/winston/winston_test.go",
+        "case": "TestWinstonConsoleAndSilentContract"
       }
     ]
   }
