@@ -22,6 +22,7 @@ import type {
 } from './elements.js'
 import type { KitFieldChangeEvent } from './field-change.js'
 import type { OverlayTarget } from './overlay.js'
+import type { UIClassMapPrimitives } from './primitives.js'
 
 // ============================================================================
 // FRAMEWORK-AGNOSTIC BASE TYPES
@@ -1823,8 +1824,46 @@ export type ClassMapValue =
 /**
  * Abstract spacing scale. Each styling library maps these to its own units.
  * For Tailwind: 0 → 0, 1 → 0.25rem, 4 → 1rem, 8 → 2rem, etc.
+ *
+ * A step is the theme's base spacing unit (4 px on the web). The steps are the
+ * ones every styling bond provides: a value a bond did not list would resolve to
+ * nothing, so pass a step from this scale, never a number outside it.
  */
-export type SpacingScale = 0 | 0.5 | 1 | 1.5 | 2 | 2.5 | 3 | 4 | 5 | 6 | 8 | 10 | 12 | 16 | 20 | 24
+export type SpacingScale =
+  | 0
+  | 0.5
+  | 1
+  | 1.5
+  | 2
+  | 2.5
+  | 3
+  | 3.5
+  | 4
+  | 5
+  | 6
+  | 7
+  | 8
+  | 9
+  | 10
+  | 11
+  | 12
+  | 14
+  | 16
+  | 20
+  | 24
+  | 28
+  | 32
+  | 36
+  | 40
+  | 44
+  | 48
+  | 52
+  | 56
+  | 60
+  | 64
+  | 72
+  | 80
+  | 96
 
 /**
  * Tailwind arbitrary value in bracket notation (e.g. `[440px]`, `[65%]`).
@@ -1864,14 +1903,25 @@ export type SpacingOverrides = Partial<Record<SpacingProperty, SpacingScale>>
 export type ResponsiveBreakpoint = 'sm' | 'md' | 'lg' | 'xl'
 
 /**
- * Text size scale from extra-small to 4xl.
+ * Text size scale from extra-small to 9xl. A size outside it is a length:
+ * `textSize({ px: 13 })`.
  */
-export type TextScale = 'xs' | 'sm' | 'base' | 'lg' | 'xl' | '2xl' | '3xl' | '4xl' | '5xl' | '6xl'
+export type TextScale =
+  'xs' | 'sm' | 'base' | 'lg' | 'xl' | '2xl' | '3xl' | '4xl' | '5xl' | '6xl' | '7xl' | '8xl' | '9xl'
 
 /**
  * Font weight scale.
  */
-export type FontWeightScale = 'normal' | 'medium' | 'semibold' | 'bold' | 'extrabold'
+export type FontWeightScale =
+  | 'thin'
+  | 'extralight'
+  | 'light'
+  | 'normal'
+  | 'medium'
+  | 'semibold'
+  | 'bold'
+  | 'extrabold'
+  | 'black'
 
 /**
  * Max-width scale for constraining content.
@@ -1889,6 +1939,11 @@ export type MaxWidthScale =
   | '5xl'
   | '6xl'
   | '7xl'
+  | 'prose'
+  | 'screen-sm'
+  | 'screen-md'
+  | 'screen-lg'
+  | 'screen-xl'
   | 'full'
   | 'screen-2xl'
   | TailwindArbitraryBracket
@@ -1906,13 +1961,26 @@ export type WidthValue =
   | 'auto'
   | 'screen'
   | 'fit'
+  | 'min'
+  | 'max'
+  | 'px'
   | TailwindArbitraryBracket
 
 /**
  * Height value — fractional, keyword, or numeric (mapped to spacing scale).
  */
 export type HeightValue =
-  'full' | 'screen' | 'auto' | '1/2' | '1/3' | '2/3' | '1/4' | '3/4' | TailwindArbitraryBracket
+  | 'full'
+  | 'screen'
+  | 'auto'
+  | '1/2'
+  | '1/3'
+  | '2/3'
+  | '1/4'
+  | '3/4'
+  | 'px'
+  | 'fit'
+  | TailwindArbitraryBracket
 
 /**
  * Options for resolving button CSS classes via UIClassMap.
@@ -2151,8 +2219,12 @@ export type AccentTone = 'default' | 'primary' | 'info' | 'success' | 'warning' 
  * const cm = getClassMap()
  * const classes = cm.cn(cm.button({ variant: 'solid', size: 'md' }), className)
  * ```
+ *
+ * The style primitives (spacing, size, colour, type, surfaces, motion and the
+ * conditions they apply under) are declared in {@link UIClassMapPrimitives}, which
+ * this interface includes and which `cm.when(…)` returns.
  */
-export interface UIClassMap extends UIClassMapNativeSplit {
+export interface UIClassMap extends UIClassMapNativeSplit, UIClassMapPrimitives {
   /**
    * Merges class names with library-specific conflict resolution
    * (e.g. tailwind-merge for Tailwind).
@@ -2691,72 +2763,10 @@ export interface UIClassMap extends UIClassMapNativeSplit {
   /** Trigger button for `<LanguagePicker />` (globe icon + current locale name). */
   languagePickerTrigger: string
 
-  // ---- Spacing utilities ----
-
-  /**
-   * Returns a spacing class for the given property and scale.
-   */
-  sp(property: SpacingProperty, scale: SpacingScale): string
-  /**
-   * Returns a spacing class for a margin. In addition to the spacing scale, margins accept
-   * `'auto'` to take up available space.
-   */
-  sp(property: 'm' | 'mx' | 'my' | 'mt' | 'mb' | 'ml' | 'mr', scale: SpacingScale | 'auto'): string
-  /**
-   * Returns a style object resolved from a compound spacing spec.
-   * Use on the `style` prop — avoids CSS class ordering conflicts entirely.
-   * More specific properties override less specific ones (e.g. `pr` overrides `px` overrides `p`).
-   */
-  sp(overrides: SpacingOverrides): Record<string, string>
-  /**
-   * Returns vertical space-between class (e.g. `space-y-*` in Tailwind).
-   */
-  stack(scale: SpacingScale): string
-
   // ---- Typography utilities ----
 
-  /**
-   * Returns font size class for the given scale.
-   */
-  textSize(size: TextScale): string
-  /**
-   * Returns font weight class for the given weight.
-   */
-  fontWeight(weight: FontWeightScale): string
   /** Center-aligned text. */
   textCenter: string
-
-  // ---- Sizing utilities ----
-
-  /**
-   * Returns width class — fractional (`'1/2'`), keyword (`'full'`), or numeric.
-   */
-  w(value: WidthValue | number): string
-  /**
-   * Returns height class — keyword (`'full'`, `'screen'`) or numeric.
-   */
-  h(value: HeightValue | number): string
-  /**
-   * Returns minimum height class (a number is a spacing-scale step).
-   */
-  minH(value: HeightValue | number): string
-  /**
-   * Returns minimum width class (a number is a spacing-scale step; `0` lets a
-   * flex child shrink below its content width so its text can truncate).
-   */
-  minW(value: WidthValue | number): string
-  /**
-   * Returns maximum width constraint class.
-   */
-  maxW(value: MaxWidthScale): string
-  /** Prevent flex shrinking. */
-  shrink0: string
-  /** An image or video fills its box, cropped, keeping its aspect ratio. */
-  objectCover: string
-  /** One line of text, cut with an ellipsis when it overflows. */
-  textTruncate: string
-  /** The element receives pointer/touch events (re-enables them inside a parent that turned them off). */
-  pointerEventsAuto: string
 
   // ---- Touch / pointer utilities ----
 
@@ -2780,51 +2790,6 @@ export interface UIClassMap extends UIClassMapNativeSplit {
    * only on coarse-pointer devices (unconditionally on React Native).
    */
   touchTargetCompact: string
-
-  // ---- Position utilities ----
-
-  // ---- Display utilities ----
-
-  /** Block display. */
-  displayBlock: string
-  /** Inline-block display. */
-  displayInlineBlock: string
-  /** Contents display (invisible wrapper). */
-  displayContents: string
-  /**
-   * Hidden on viewports NARROWER than the breakpoint; the element keeps its
-   * own display from the breakpoint up. Pair with {@link UIClassMap.hiddenFrom}
-   * to swap a desktop surface (a side column) for a phone one (a bottom bar)
-   * in CSS alone — correct in server-rendered HTML before any JavaScript runs.
-   */
-  hiddenBelow(breakpoint: ResponsiveBreakpoint): string
-  /** Hidden on viewports AT OR WIDER than the breakpoint (the phone-only half of the pair). */
-  hiddenFrom(breakpoint: ResponsiveBreakpoint): string
-
-  // ---- Layout utilities ----
-
-  /** Horizontal auto margin (centering). */
-  mxAuto: string
-  /** Pointer cursor. */
-  cursorPointer: string
-  /** Full border radius (circle). */
-  roundedFull: string
-
-  // ---- Grid utilities ----
-
-  /**
-   * Returns grid-template-rows class for the given row count.
-   */
-  gridRows(rows: number): string
-
-  // ---- Position utilities ----
-
-  /**
-   * Returns CSS position class for the given value.
-   */
-  position(value: 'relative' | 'absolute' | 'fixed' | 'sticky'): string
-  /** Full inset (inset: 0). */
-  inset0: string
 
   // ---- Logo / brand identity tokens ----
 

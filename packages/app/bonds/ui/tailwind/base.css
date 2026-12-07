@@ -45,6 +45,15 @@
 @source inline("text-{5xl,6xl}");
 @source inline("font-extrabold");
 
+/* Full-range fills (continued). The spacing scale now runs to 96 (3.5, 7, 9, 11, 14, 28,
+ * 32, 36, 40 … 96), TextScale goes to 9xl and FontWeightScale runs thin to black, and
+ * cm.sp, cm.stack, cm.textSize and cm.fontWeight write the value straight into the class.
+ * Same drift as above: cm.sp('p', 3.5) or cm.textSize('7xl') renders nothing without these.
+ * Additive lines; the rows above are untouched. */
+@source inline("{p,px,py,pt,pb,pl,pr,m,mx,my,mt,mb,ml,mr,gap}-{3.5,7,9,11,14,28,32,36,40,44,48,52,56,60,64,72,80,96}");
+@source inline("text-{7xl,8xl,9xl}");
+@source inline("font-{thin,extralight,light,black}");
+
 /* cm.w(value) → w-{value} */
 @source inline("w-{full,auto,screen,1/2,1/3,2/3,1/4,3/4}");
 

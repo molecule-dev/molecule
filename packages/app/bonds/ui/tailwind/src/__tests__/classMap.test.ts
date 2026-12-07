@@ -639,9 +639,36 @@ describe('base.css @source inline safelist renders every cm.* dynamic value', ()
   // can emit actually generates, so the safelist can't silently drift behind the
   // value ranges again. The value lists mirror the unions in @molecule/app-ui;
   // if one is wrong tsc fails here (the resolver args are typed).
-  const SPACING = [0, 0.5, 1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10, 12, 16, 20, 24] as const
-  const TEXT = ['xs', 'sm', 'base', 'lg', 'xl', '2xl', '3xl', '4xl', '5xl', '6xl'] as const
-  const FONT = ['normal', 'medium', 'semibold', 'bold', 'extrabold'] as const
+  const SPACING = [
+    0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 16, 20, 24, 28, 32, 36, 40,
+    44, 48, 52, 56, 60, 64, 72, 80, 96,
+  ] as const
+  const TEXT = [
+    'xs',
+    'sm',
+    'base',
+    'lg',
+    'xl',
+    '2xl',
+    '3xl',
+    '4xl',
+    '5xl',
+    '6xl',
+    '7xl',
+    '8xl',
+    '9xl',
+  ] as const
+  const FONT = [
+    'thin',
+    'extralight',
+    'light',
+    'normal',
+    'medium',
+    'semibold',
+    'bold',
+    'extrabold',
+    'black',
+  ] as const
   const WIDTH = ['full', 'auto', 'screen', 'fit', '1/2', '1/3', '2/3', '1/4', '3/4'] as const
   const HEIGHT = ['full', 'screen', 'auto', '1/2', '1/3', '2/3', '1/4', '3/4'] as const
   const NUMERIC = [0, 0.5, 1.5, 2.5, 3.5, ...Array.from({ length: 96 }, (_v, i) => i + 1)]

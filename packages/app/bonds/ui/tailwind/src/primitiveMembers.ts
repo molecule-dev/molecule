@@ -1,0 +1,323 @@
+/**
+ * The style primitives of the Tailwind class map as the interface's members: one line each
+ * over the table, and the same members under a condition.
+ *
+ * @remarks
+ * The members are listed by hand, so the compiler holds them to the interface: a member the
+ * interface gains fails to build until it is here, and an argument in the wrong order does
+ * not type-check. The spelling of every class stays in the table.
+ *
+ * @module
+ */
+
+import type {
+  NegativeSpacingScale,
+  SpacingOverrides,
+  SpacingProperty,
+  SpacingScale,
+  StyleCondition,
+  UIClassMapPrimitives,
+} from '@molecule/app-ui'
+
+import {
+  checkSpacing,
+  conditionPrefix,
+  emitPrimitive,
+  type PrimitiveName,
+  rejected,
+} from './primitives.js'
+import { PRIMITIVE_SPECS } from './primitiveSpecs.js'
+
+/** One spacing step in rem, for the style object `sp` returns from several values. */
+const STEP_REM: Record<SpacingScale, string> = {
+  0: '0px',
+  0.5: '0.125rem',
+  1: '0.25rem',
+  1.5: '0.375rem',
+  2: '0.5rem',
+  2.5: '0.625rem',
+  3: '0.75rem',
+  3.5: '0.875rem',
+  4: '1rem',
+  5: '1.25rem',
+  6: '1.5rem',
+  7: '1.75rem',
+  8: '2rem',
+  9: '2.25rem',
+  10: '2.5rem',
+  11: '2.75rem',
+  12: '3rem',
+  14: '3.5rem',
+  16: '4rem',
+  20: '5rem',
+  24: '6rem',
+  28: '7rem',
+  32: '8rem',
+  36: '9rem',
+  40: '10rem',
+  44: '11rem',
+  48: '12rem',
+  52: '13rem',
+  56: '14rem',
+  60: '15rem',
+  64: '16rem',
+  72: '18rem',
+  80: '20rem',
+  96: '24rem',
+}
+const SPACING_CSS_PROP: Record<string, string> = {
+  pt: 'paddingTop',
+  pb: 'paddingBottom',
+  pl: 'paddingLeft',
+  pr: 'paddingRight',
+  mt: 'marginTop',
+  mb: 'marginBottom',
+  ml: 'marginLeft',
+  mr: 'marginRight',
+}
+type MarginProperty = 'm' | 'mx' | 'my' | 'mt' | 'mb' | 'ml' | 'mr'
+
+/**
+ * `sp` with a condition in front of each class. The style object `sp` returns from several
+ * values has no class to put a condition in front of, and comes back as it is.
+ */
+function spUnder(prefix: string): UIClassMapPrimitives['sp'] {
+  function sp(property: SpacingProperty, scale: SpacingScale): string
+  function sp(property: MarginProperty, scale: SpacingScale | NegativeSpacingScale | 'auto'): string
+  function sp(overrides: SpacingOverrides): Record<string, string>
+  /**
+   * The class for a property and a step, or the style object for several values.
+   *
+   * @param propertyOrOverrides - A property name, or several values.
+   * @param scale - The spacing step, for a property name.
+   * @returns The class, or the style object.
+   */
+  function sp(
+    propertyOrOverrides: SpacingProperty | SpacingOverrides,
+    scale?: SpacingScale | NegativeSpacingScale | 'auto',
+  ): string | Record<string, string> {
+    if (typeof propertyOrOverrides !== 'string') return spStyle(propertyOrOverrides)
+    checkSpacing(propertyOrOverrides, scale ?? 0)
+    if (scale === 'auto') return `${prefix}${propertyOrOverrides}-auto`
+    const step = scale ?? 0
+    return `${prefix}${step < 0 ? '-' : ''}${propertyOrOverrides}-${Math.abs(step)}`
+  }
+  return sp
+}
+
+/** The style object for several spacing values: more specific sides override less specific ones. */
+function spStyle(overrides: SpacingOverrides): Record<string, string> {
+  type Side = 'pt' | 'pb' | 'pl' | 'pr' | 'mt' | 'mb' | 'ml' | 'mr'
+  const sides: Partial<Record<Side, SpacingScale | NegativeSpacingScale>> = {}
+  const { p, px, py, pt, pb, pl, pr, m, mx, my, mt, mb, ml, mr } = overrides
+  // A side (`pr`) over a pair (`px`) over all of them (`p`), so the pairs and the whole come first.
+  if (p !== undefined) sides.pt = sides.pb = sides.pl = sides.pr = p
+  if (px !== undefined) sides.pl = sides.pr = px
+  if (py !== undefined) sides.pt = sides.pb = py
+  if (pt !== undefined) sides.pt = pt
+  if (pb !== undefined) sides.pb = pb
+  if (pl !== undefined) sides.pl = pl
+  if (pr !== undefined) sides.pr = pr
+  if (m !== undefined) sides.mt = sides.mb = sides.ml = sides.mr = m
+  if (mx !== undefined) sides.ml = sides.mr = mx
+  if (my !== undefined) sides.mt = sides.mb = my
+  if (mt !== undefined) sides.mt = mt
+  if (mb !== undefined) sides.mb = mb
+  if (ml !== undefined) sides.ml = ml
+  if (mr !== undefined) sides.mr = mr
+  const result: Record<string, string> = {}
+  for (const [side, scale] of Object.entries(sides) as [
+    Side,
+    SpacingScale | NegativeSpacingScale,
+  ][]) {
+    const rem = STEP_REM[Math.abs(scale) as SpacingScale]
+    if (rem) result[SPACING_CSS_PROP[side]] = scale < 0 ? `-${rem}` : rem
+  }
+  return result
+}
+
+/** The primitives written by hand, which a condition is put in front of. */
+export interface HandWrittenPrimitives {
+  stack(scale: SpacingScale): string
+  hiddenBelow(breakpoint: 'sm' | 'md' | 'lg' | 'xl'): string
+  hiddenFrom(breakpoint: 'sm' | 'md' | 'lg' | 'xl'): string
+}
+
+/**
+ * Builds the primitives for a class map.
+ *
+ * @param hand - The three primitives whose classes are written out by hand.
+ * @returns The primitives with no condition, which `when` narrows to those under one.
+ */
+export function createPrimitives(hand: HandWrittenPrimitives): UIClassMapPrimitives {
+  const views = new Map<string, UIClassMapPrimitives>()
+  const under = (prefix: string): UIClassMapPrimitives => {
+    const cached = views.get(prefix)
+    if (cached) return cached
+    const emit = (method: PrimitiveName, ...args: unknown[]): string => {
+      const written = emitPrimitive(PRIMITIVE_SPECS[method], args)
+      // A class for an argument the member does not take gets no rule, so a development build says so.
+      return written === null ? rejected(method, args) : prefix + written
+    }
+    const view: UIClassMapPrimitives = {
+      when: (condition: StyleCondition) => under(prefix + conditionPrefix(condition)),
+      sp: spUnder(prefix),
+      // The stack is several classes, and each one goes under the condition.
+      stack: (scale) => hand.stack(scale).replace(/\S+/g, (className) => prefix + className),
+      hiddenBelow: (breakpoint) => prefix + hand.hiddenBelow(breakpoint),
+      hiddenFrom: (breakpoint) => prefix + hand.hiddenFrom(breakpoint),
+
+      // ---- Colour ----
+
+      textColor: (color, alpha) => emit('textColor', color, alpha),
+      bgColor: (color, alpha) => emit('bgColor', color, alpha),
+      borderColor: (color, side, alpha) => emit('borderColor', color, side, alpha),
+      ringColor: (color, alpha) => emit('ringColor', color, alpha),
+      ringOffsetColor: (color) => emit('ringOffsetColor', color),
+      outlineColor: (color, alpha) => emit('outlineColor', color, alpha),
+      shadowColor: (color, alpha) => emit('shadowColor', color, alpha),
+      dividerColor: (color, alpha) => emit('dividerColor', color, alpha),
+      decorationColor: (color, alpha) => emit('decorationColor', color, alpha),
+      accentColor: (color) => emit('accentColor', color),
+      caretColor: (color) => emit('caretColor', color),
+      fillColor: (color) => emit('fillColor', color),
+      strokeColor: (color) => emit('strokeColor', color),
+      gradientFrom: (color, alpha) => emit('gradientFrom', color, alpha),
+      gradientVia: (color, alpha) => emit('gradientVia', color, alpha),
+      gradientTo: (color, alpha) => emit('gradientTo', color, alpha),
+      bgPosition: (value) => emit('bgPosition', value),
+
+      // ---- Layout ----
+
+      display: (value) => emit('display', value),
+      displayBlock: emit('displayBlock'),
+      displayInlineBlock: emit('displayInlineBlock'),
+      displayContents: emit('displayContents'),
+      flexDirection: (value) => emit('flexDirection', value),
+      flexWrap: (value) => emit('flexWrap', value),
+      alignItems: (value) => emit('alignItems', value),
+      justifyContent: (value) => emit('justifyContent', value),
+      alignSelf: (value) => emit('alignSelf', value),
+      flexFactor: (value) => emit('flexFactor', value),
+      flexShrink: (value) => emit('flexShrink', value),
+      flexGrow: (value) => emit('flexGrow', value),
+      gap: (scale) => emit('gap', scale),
+      rowGap: (scale) => emit('rowGap', scale),
+      columnGap: (scale) => emit('columnGap', scale),
+      spaceBetween: (scale, axis) => emit('spaceBetween', scale, axis),
+      gridColumns: (columns) => emit('gridColumns', columns),
+      gridRows: (rows) => emit('gridRows', rows),
+      columnSpan: (columns) => emit('columnSpan', columns),
+      rowSpan: (rows) => emit('rowSpan', rows),
+      columnStart: (column) => emit('columnStart', column),
+      columnEnd: (column) => emit('columnEnd', column),
+      order: (value) => emit('order', value),
+      placeItems: (value) => emit('placeItems', value),
+      mxAuto: emit('mxAuto'),
+
+      // ---- Size ----
+
+      w: (value) => emit('w', value),
+      h: (value) => emit('h', value),
+      minW: (value) => emit('minW', value),
+      minH: (value) => emit('minH', value),
+      maxW: (value) => emit('maxW', value),
+      maxH: (value) => emit('maxH', value),
+      flexBasis: (value) => emit('flexBasis', value),
+      aspectRatio: (value) => emit('aspectRatio', value),
+      shrink0: emit('shrink0'),
+
+      // ---- Position ----
+
+      position: (value) => emit('position', value),
+      offset: (side, value) => emit('offset', side, value),
+      inset: (value, axis) => emit('inset', value, axis),
+      zIndex: (value) => emit('zIndex', value),
+      inset0: emit('inset0'),
+
+      // ---- Typography ----
+
+      textSize: (size) => emit('textSize', size),
+      fontWeight: (weight) => emit('fontWeight', weight),
+      fontFamily: (family) => emit('fontFamily', family),
+      letterSpacing: (value) => emit('letterSpacing', value),
+      lineHeight: (value) => emit('lineHeight', value),
+      textAlign: (value) => emit('textAlign', value),
+      textTransform: (value) => emit('textTransform', value),
+      textDecoration: (value) => emit('textDecoration', value),
+      underlineOffset: (value) => emit('underlineOffset', value),
+      decorationThickness: (value) => emit('decorationThickness', value),
+      whiteSpace: (value) => emit('whiteSpace', value),
+      wordBreak: (value) => emit('wordBreak', value),
+      lineClamp: (lines) => emit('lineClamp', lines),
+      textTruncate: emit('textTruncate'),
+      tabularNumbers: emit('tabularNumbers'),
+      antialiased: emit('antialiased'),
+      verticalAlign: (value) => emit('verticalAlign', value),
+
+      // ---- Surfaces ----
+
+      cornerRadius: (value, corners) => emit('cornerRadius', value, corners),
+      roundedFull: emit('roundedFull'),
+      borderWidth: (width, side) => emit('borderWidth', width, side),
+      borderStyle: (value) => emit('borderStyle', value),
+      divider: (axis) => emit('divider', axis),
+      shadow: (value) => emit('shadow', value),
+      dropShadow: (value) => emit('dropShadow', value),
+      ring: (width) => emit('ring', width),
+      ringOffset: (width) => emit('ringOffset', width),
+      outline: (value) => emit('outline', value),
+      outlineOffset: (width) => emit('outlineOffset', width),
+      opacity: (percent) => emit('opacity', percent),
+      mixBlend: (value) => emit('mixBlend', value),
+      isolate: emit('isolate'),
+      overflow: (value, axis) => emit('overflow', value, axis),
+
+      // ---- Background ----
+
+      gradientDirection: (value) => emit('gradientDirection', value),
+      bgClip: (value) => emit('bgClip', value),
+      bgSize: (value) => emit('bgSize', value),
+      bgRepeat: (value) => emit('bgRepeat', value),
+      bgAttachment: (value) => emit('bgAttachment', value),
+
+      // ---- Effects ----
+
+      blur: (value) => emit('blur', value),
+      backdropBlur: (value) => emit('backdropBlur', value),
+      brightness: (percent) => emit('brightness', percent),
+      grayscale: emit('grayscale'),
+      invert: emit('invert'),
+
+      // ---- Motion ----
+
+      transition: (value) => emit('transition', value),
+      duration: (milliseconds) => emit('duration', milliseconds),
+      ease: (value) => emit('ease', value),
+      animation: (value) => emit('animation', value),
+      scale: (value) => emit('scale', value),
+      rotate: (degrees) => emit('rotate', degrees),
+      translateX: (value) => emit('translateX', value),
+      translateY: (value) => emit('translateY', value),
+      transformOrigin: (value) => emit('transformOrigin', value),
+
+      // ---- Interaction and media ----
+
+      cursor: (value) => emit('cursor', value),
+      cursorPointer: emit('cursorPointer'),
+      pointerEvents: (value) => emit('pointerEvents', value),
+      pointerEventsAuto: emit('pointerEventsAuto'),
+      userSelect: (value) => emit('userSelect', value),
+      touchAction: (value) => emit('touchAction', value),
+      resize: (value) => emit('resize', value),
+      appearance: emit('appearance'),
+      objectFit: (value) => emit('objectFit', value),
+      objectCover: emit('objectCover'),
+      objectPosition: (value) => emit('objectPosition', value),
+      listStyle: (value) => emit('listStyle', value),
+    }
+    views.set(prefix, view)
+    return view
+  }
+  return under('')
+}

@@ -56,6 +56,11 @@
 export * from './classMap.js'
 export * from './components.js'
 export * from './layout.js'
+// The table the primitives are written from, and the reading of a class back into a call: the
+// lint rule's suggestion and the build step that tells Tailwind which classes an app uses read
+// them here, so neither can disagree with what the class map returns.
+export * from './primitives.js'
+export * from './primitiveSpecs.js'
 export * from './tokens.generated.js'
 export * from './tokens.js'
 export * from './types.js'
