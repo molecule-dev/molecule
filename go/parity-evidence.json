@@ -2472,6 +2472,26 @@
       }
     ]
   },
+  "@molecule/api-link-preview": {
+    "status": "partial",
+    "implementation": [
+      "go/utilities/linkpreview/preview.go",
+      "go/internal/webfetch/fetch.go",
+      "go/internal/webfetch/head.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/utilities/linkpreview/preview_test.go",
+        "case": "TestLinkPreviewParsesMetadataAfterRedirectAndHonorsCache"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/utilities/linkpreview/preview_test.go",
+        "case": "TestLinkPreviewBoundsRedirectsAndContentTypes"
+      }
+    ]
+  },
   "@molecule/api-locales-ai": {
     "status": "verified",
     "implementation": [
@@ -3669,6 +3689,27 @@
         "path": "go/bonds/ocr/textract/textract_test.go",
         "case": "TestTextractLive",
         "receipt": "go/evidence/vendor-live-ocr-58cf7bf2d2.json"
+      }
+    ]
+  },
+  "@molecule/api-oembed": {
+    "status": "partial",
+    "implementation": [
+      "go/utilities/oembed/oembed.go",
+      "go/utilities/oembed/sanitize.go",
+      "go/internal/webfetch/fetch.go",
+      "go/internal/webfetch/head.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/utilities/oembed/oembed_test.go",
+        "case": "TestOEmbedUsesProviderOverridesAndNormalizesMedia"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/utilities/oembed/oembed_test.go",
+        "case": "TestOEmbedDiscoversEndpointAndRejectsUnsupportedReplies"
       }
     ]
   },

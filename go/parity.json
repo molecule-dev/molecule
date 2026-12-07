@@ -4872,9 +4872,24 @@
       "source": "packages/api/utilities/link-preview",
       "version": "1.0.6",
       "dependencies": [],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/utilities/linkpreview/preview_test.go",
+          "case": "TestLinkPreviewParsesMetadataAfterRedirectAndHonorsCache"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/utilities/linkpreview/preview_test.go",
+          "case": "TestLinkPreviewBoundsRedirectsAndContentTypes"
+        }
+      ],
+      "implementation": [
+        "go/utilities/linkpreview/preview.go",
+        "go/internal/webfetch/fetch.go",
+        "go/internal/webfetch/head.go"
+      ]
     },
     "@molecule/api-locales-ai": {
       "group": "locales",
@@ -6763,9 +6778,25 @@
       "source": "packages/api/utilities/oembed",
       "version": "1.0.6",
       "dependencies": [],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/utilities/oembed/oembed_test.go",
+          "case": "TestOEmbedUsesProviderOverridesAndNormalizesMedia"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/utilities/oembed/oembed_test.go",
+          "case": "TestOEmbedDiscoversEndpointAndRejectsUnsupportedReplies"
+        }
+      ],
+      "implementation": [
+        "go/utilities/oembed/oembed.go",
+        "go/utilities/oembed/sanitize.go",
+        "go/internal/webfetch/fetch.go",
+        "go/internal/webfetch/head.go"
+      ]
     },
     "@molecule/api-openapi": {
       "group": "utilities",
