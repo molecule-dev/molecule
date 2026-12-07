@@ -2509,6 +2509,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "molecule-api-ai-anthropic"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "futures-util",
+ "http",
+ "molecule-api",
+ "molecule-api-http",
+ "serde_json",
+ "tokio",
+ "url",
+ "uuid",
+]
+
+[[package]]
 name = "molecule-api-ai-models-resource"
 version = "0.1.0"
 dependencies = [
@@ -2531,7 +2546,6 @@ name = "molecule-api-ai-openai"
 version = "0.1.0"
 dependencies = [
  "axum",
- "chrono",
  "futures-util",
  "http",
  "molecule-api",
@@ -2776,12 +2790,15 @@ version = "0.1.0"
 dependencies = [
  "async-trait",
  "axum",
+ "chrono",
+ "futures-util",
  "http",
  "molecule-api",
  "reqwest",
  "serde",
  "serde_json",
  "tokio",
+ "uuid",
 ]
 
 [[package]]

@@ -3,25 +3,23 @@
 mod request;
 mod wire;
 
-use std::net::IpAddr;
 use std::time::Duration;
 
-use chrono::{DateTime, Utc};
-use futures_util::{StreamExt, stream};
 use http::{HeaderValue, Method, header};
 use molecule_api::ai::{AiProvider, Chat, ChatError, ChatStream, Event};
 use molecule_api::http::HttpError;
+use molecule_api_http::ai_transport::{
+    GENERAL_ERROR, OVERLOADED, RATE_LIMITED, Sender, api_error, chat_stream, emit, forward,
+    retry_after, secure_endpoint,
+};
 use molecule_api_http::sse::{Frame, Reader};
 use molecule_api_http::{Incoming, ServiceClient, json, send};
 use serde_json::Value;
-use tokio::sync::mpsc;
 use url::Url;
 use uuid::Uuid;
 
 const DEFAULT_URL: &str = "https://api.openai.com";
 const MAX_RETRIES: u64 = 3;
-const API_ERROR: &str = "ai.error.apiError";
-const GENERAL_ERROR: &str = "AI service error. Please try again.";
 
 /// OpenAI wire protocol. OpenAI's own host defaults to Responses.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -71,22 +69,14 @@ pub struct OpenAi {
     native_quota: bool,
 }
 
-type EventResult = Result<Event, ChatError>;
-type Sender = mpsc::Sender<EventResult>;
-
 impl OpenAi {
     /// Bond an explicit key. A local or compatible service may accept keyless requests.
     pub fn new(key: Option<&str>, options: Options) -> Result<Self, HttpError> {
         let url = Url::parse(&options.base_url).map_err(|_| HttpError::InvalidConfiguration)?;
         let host = url.host_str().ok_or(HttpError::InvalidConfiguration)?;
         let official = host == "api.openai.com";
-        let private = host == "localhost"
-            || host
-                .trim_matches(['[', ']'])
-                .parse::<IpAddr>()
-                .is_ok_and(|address| address.is_loopback());
         let key = key.filter(|value| !value.is_empty());
-        if !(url.scheme() == "https" || url.scheme() == "http" && private)
+        if !secure_endpoint(&url)
             || options.model.is_empty()
             || options.max_tokens == 0
             || official && key.is_none()
@@ -209,29 +199,9 @@ impl AiProvider for OpenAi {
     }
 
     fn chat(&self, params: Chat) -> ChatStream<'_> {
-        // The caller starts the HTTP request by polling the stream.
-        let cancel = params.cancellation.clone();
-        let (tx, rx) = mpsc::channel(16);
-        let drive = async move {
-            let result = tokio::select! {
-                biased;
-                _ = tx.closed() => return,
-                _ = cancel.cancelled() => Err(ChatError::Cancelled),
-                result = tokio::time::timeout(self.options.timeout, self.run(params, &tx)) => {
-                    match result { Ok(result) => result, Err(_) => emit(&tx, api_error(GENERAL_ERROR)).await }
-                }
-            };
-            if let Err(error) = result {
-                let _accepted = tx.send(Err(error)).await;
-            }
-        };
-        let events = stream::unfold(rx, |mut rx| async move {
-            rx.recv().await.map(|event| (event, rx))
-        });
-        // Drive the request on the same task as the consumer. Dropping this stream also drops the
-        // pending HTTP future, so no task can outlive a provider borrow or a disconnected client.
-        let driver = stream::once(drive).filter_map(|()| async { None });
-        Box::pin(stream::select(events, driver))
+        chat_stream(params, self.options.timeout, move |params, tx| async move {
+            self.run(params, &tx).await
+        })
     }
 }
 
@@ -271,39 +241,6 @@ async fn receive(
     }
 }
 
-async fn forward(tx: &Sender, events: Vec<Event>) -> Result<(), ChatError> {
-    for event in events {
-        emit(tx, event).await?;
-    }
-    Ok(())
-}
-
-async fn emit(tx: &Sender, event: Event) -> Result<(), ChatError> {
-    tx.send(Ok(event)).await.map_err(|_| ChatError::Cancelled)
-}
-
-fn api_error(message: &str) -> Event {
-    Event::Error {
-        message: message.to_owned(),
-        error_key: Some(API_ERROR.to_owned()),
-    }
-}
-
-fn retry_after(value: Option<&HeaderValue>, attempt: u64) -> Duration {
-    let requested = value
-        .and_then(|value| value.to_str().ok())
-        .and_then(|value| {
-            value.parse::<u64>().ok().or_else(|| {
-                DateTime::parse_from_rfc2822(value).ok().map(|date| {
-                    u64::try_from((date.to_utc() - Utc::now()).num_seconds()).unwrap_or(0)
-                })
-            })
-        });
-    let base = requested.map_or(1 << attempt, |value| value.min(60));
-    let jitter = u64::from(Uuid::new_v4().as_bytes()[0]);
-    Duration::from_millis(base * 1_000 + jitter)
-}
-
 fn error_code(error: &Value) -> Option<&str> {
     error["code"].as_str().or_else(|| error["type"].as_str())
 }
@@ -324,11 +261,11 @@ fn quota_exhausted(error: &Value) -> bool {
 fn rejection_message(status: u16, quota: bool, error: &Value) -> &'static str {
     match status {
         429 if quota => "AI service is unavailable right now. Please try again later.",
-        429 => "AI rate limit exceeded. Please try again shortly.",
+        429 => RATE_LIMITED,
         401 => "AI service configuration error.",
         400 if context_limit(error) => "Conversation too long for the model's context window.",
         400 => "AI request was invalid — check the model and request parameters.",
-        502 | 503 => "AI service is temporarily overloaded. Please try again in a moment.",
+        502 | 503 => OVERLOADED,
         _ => GENERAL_ERROR,
     }
 }

@@ -1,5 +1,6 @@
 //! Bounded HTTP transport with credential redaction and origin-pinned requests.
 
+pub mod ai_transport;
 pub mod sse;
 
 use std::time::Duration;

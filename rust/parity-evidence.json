@@ -33,10 +33,50 @@
         "case": "openai_rejects_foreign_truncated_or_failed_streams_and_cancels_backoff",
         "mode": "stub-server",
         "path": "rust/crates/ai-openai/tests/openai_contract.rs"
+      },
+      {
+        "case": "anthropic_streaming_preserves_request_shape_usage_and_tool_blocks",
+        "mode": "stub-server",
+        "path": "rust/crates/ai-anthropic/tests/anthropic_contract.rs"
+      },
+      {
+        "case": "anthropic_nonstreaming_maps_cross_provider_tool_ids_and_legacy_thinking",
+        "mode": "stub-server",
+        "path": "rust/crates/ai-anthropic/tests/anthropic_contract.rs"
+      },
+      {
+        "case": "anthropic_truncation_overload_and_cancellation_keep_usage_and_redact_errors",
+        "mode": "stub-server",
+        "path": "rust/crates/ai-anthropic/tests/anthropic_contract.rs"
       }
     ],
     "implementation": [
       "rust/crates/molecule-api/src/ai.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-ai-anthropic": {
+    "checks": [
+      {
+        "case": "anthropic_streaming_preserves_request_shape_usage_and_tool_blocks",
+        "mode": "stub-server",
+        "path": "rust/crates/ai-anthropic/tests/anthropic_contract.rs"
+      },
+      {
+        "case": "anthropic_nonstreaming_maps_cross_provider_tool_ids_and_legacy_thinking",
+        "mode": "stub-server",
+        "path": "rust/crates/ai-anthropic/tests/anthropic_contract.rs"
+      },
+      {
+        "case": "anthropic_truncation_overload_and_cancellation_keep_usage_and_redact_errors",
+        "mode": "stub-server",
+        "path": "rust/crates/ai-anthropic/tests/anthropic_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/ai-anthropic/src/lib.rs",
+      "rust/crates/ai-anthropic/src/request.rs",
+      "rust/crates/ai-anthropic/src/wire.rs"
     ],
     "status": "partial"
   },

@@ -127,6 +127,14 @@ pub enum ToolChoice {
     Named(String),
 }
 
+/// Optional lifetime for an ephemeral provider prompt-cache breakpoint.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum CacheTtl {
+    Default,
+    FiveMinutes,
+    OneHour,
+}
+
 /// Parameters of a single provider chat call.
 #[derive(Clone)]
 pub struct Chat {
@@ -143,6 +151,7 @@ pub struct Chat {
     pub request_id: Option<String>,
     pub end_user_id: Option<String>,
     pub tool_choice: ToolChoice,
+    pub cache_ttl: Option<CacheTtl>,
     pub extra_body: Map<String, Value>,
     pub cancellation: CancellationToken,
 }
@@ -163,6 +172,7 @@ impl Default for Chat {
             request_id: None,
             end_user_id: None,
             tool_choice: ToolChoice::Auto,
+            cache_ttl: None,
             extra_body: Map::new(),
             cancellation: CancellationToken::new(),
         }
