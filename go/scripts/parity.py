@@ -1,13 +1,14 @@
 """Generate the Go parity inventory from the same API workspaces as npm."""
 
 import argparse
+from functools import lru_cache
 import json
 import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 GO = ROOT / "go"
-MODES = {"contract", "local-live", "vendor-live", "stub-server", "client-e2e"}
+MODES = {"contract", "local-live", "vendor-live", "stub-server", "client-e2e", "browser-e2e"}
 
 
 def read_json(path):
@@ -19,6 +20,44 @@ def existing_file(path):
         return False
     target = (ROOT / path).resolve()
     return target.is_relative_to(ROOT) and target.is_file()
+
+
+@lru_cache(maxsize=None)
+def live_receipt(path):
+    if not existing_file(path):
+        raise ValueError(f"{path}: missing verification receipt")
+    target = (ROOT / path).resolve()
+    if target.parent != GO / "evidence" or target.suffix != ".json":
+        raise ValueError(f"{path}: evidence receipts must be JSON files under go/evidence")
+    data = read_json(target)
+    if not isinstance(data, dict) or data.get("schemaVersion") != 1:
+        raise ValueError(f"{path}: invalid receipt schema")
+    if data.get("mode") not in {"local-live", "vendor-live", "browser-e2e"}:
+        raise ValueError(f"{path}: invalid receipt verification mode")
+    if not isinstance(data.get("revision"), str) or not re.fullmatch(r"[a-f0-9]{40}", data["revision"]):
+        raise ValueError(f"{path}: receipt requires an immutable Git revision")
+    if not isinstance(data.get("checks"), list) or not data["checks"]:
+        raise ValueError(f"{path}: receipt has no named outcomes")
+    return data
+
+
+def verify_receipt(name, check):
+    path = check.get("receipt")
+    if not isinstance(path, str):
+        raise ValueError(f"{name}: missing receipt path")
+    receipt = live_receipt(path)
+    if receipt["mode"] != check["mode"]:
+        raise ValueError(f"{name}: receipt mode does not match the cited check")
+    field = "url" if "url" in check else "path"
+    if not any(
+        isinstance(case, dict)
+        and case.get("case") == check["case"]
+        and case.get(field) == check.get(field)
+        and case.get("status") == "passed"
+        for case in receipt["checks"]
+    ):
+        raise ValueError(f"{name}: {check['case']} is absent from {path} or did not pass")
+    return receipt
 
 
 def package_evidence(name, record):
@@ -40,14 +79,21 @@ def package_evidence(name, record):
             or not check["case"].strip()
         ):
             raise ValueError(f"{name}: invalid test case or verification mode")
+        receipt = verify_receipt(name, check) if "receipt" in check else None
         if "url" in check:
             url = check["url"]
-            if check["mode"] != "client-e2e" or "path" in check or not isinstance(url, str) or not re.fullmatch(
+            if check["mode"] not in {"client-e2e", "browser-e2e"} or "path" in check or not isinstance(url, str) or not re.fullmatch(
                 r"https://github\.com/molecule-dev/mlcl/blob/[0-9a-f]{40}/scripts/verify-go-backend\.mjs",
                 url,
             ):
                 raise ValueError(f"{name}: invalid published client test reference")
+            if check["mode"] == "browser-e2e" and (
+                receipt is None or receipt.get("repository") != "molecule-dev/mlcl" or receipt["revision"] != url.split("/")[6]
+            ):
+                raise ValueError(f"{name}: browser evidence must name a receipt matching the MLCL commit")
             continue
+        if check["mode"] == "browser-e2e":
+            raise ValueError(f"{name}: browser evidence must link to the published MLCL verifier")
         if not existing_file(check.get("path")):
             raise ValueError(f"{name}: missing test file")
         path = ROOT / check["path"]

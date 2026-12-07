@@ -43,6 +43,7 @@ import (
 	"github.com/molecule-dev/molecule/go/middleware/httpmiddleware"
 	"github.com/molecule-dev/molecule/go/resources/address"
 	"github.com/molecule-dev/molecule/go/resources/apikey"
+	"github.com/molecule-dev/molecule/go/resources/article"
 	"github.com/molecule-dev/molecule/go/resources/bookmark"
 	"github.com/molecule-dev/molecule/go/resources/cart"
 	"github.com/molecule-dev/molecule/go/resources/comment"
@@ -77,6 +78,7 @@ const (
 	ResourceAPIKey                  Resource = "@molecule/api-resource-api-key"
 	ResourceBookmark                Resource = "@molecule/api-resource-bookmark"
 	ResourceAddress                 Resource = "@molecule/api-resource-address"
+	ResourceArticle                 Resource = "@molecule/api-resource-article"
 	ResourceCart                    Resource = "@molecule/api-resource-cart"
 	ResourceComment                 Resource = "@molecule/api-resource-comment"
 	ResourceFeatureFlag             Resource = "@molecule/api-resource-feature-flag"
@@ -272,6 +274,9 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 	if (resources[ResourceReaction] || resources[ResourceComment]) && !supportsTransactions {
 		return nil, fmt.Errorf("app: comments and reactions require a transactional database data store")
 	}
+	if resources[ResourceArticle] && !supportsTransactions {
+		return nil, fmt.Errorf("app: articles require a transactional database data store")
+	}
 	if resources[ResourceProject] && !supportsTransactions {
 		return nil, fmt.Errorf("app: project routes require a transactional database data store")
 	}
@@ -419,7 +424,7 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 		}
 	}
 	s := store{db: cfg.Database, paymentRecords: resources[ResourcePayment], paymentMethods: resources[ResourcePaymentMethod]}
-	if err = s.migrate(ctx, resources, len(cfg.OAuthProviders) != 0); err != nil {
+	if err = s.migrate(ctx, resources, len(cfg.OAuthProviders) != 0, cfg.ResourceAccess); err != nil {
 		// Driver errors may contain private server details.
 		return nil, fmt.Errorf("app: database schema setup failed")
 	}
@@ -489,6 +494,11 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 	}
 	if resources[ResourcePaymentMethod] {
 		h.paymentMethods = paymentmethod.New(transactionalStore, cardProvider, clock)
+	}
+	if resources[ResourceArticle] {
+		h.articles = article.New(transactionalStore, article.Options{
+			Follows: resources[ResourceFollow], Reactions: resources[ResourceReaction], Comments: resources[ResourceComment], Clock: clock,
+		})
 	}
 	if resources[ResourceReaction] || resources[ResourceComment] {
 		access := parentAccess(cfg.ResourceAccess, resources)
@@ -620,14 +630,14 @@ func selectResources(requested []Resource) (map[Resource]bool, error) {
 		case ResourceUser, ResourceDevice, ResourceDeviceAuthToken, ResourceAPIKey, ResourceBookmark, ResourceAddress,
 			ResourceFollow, ResourceFeatureFlag, ResourceNotification, ResourceNotificationPreferences, ResourceTag,
 			ResourceVersionHistory, ResourceTrash, ResourceProject, ResourceTask, ResourceSubscriber, ResourceStatusPage,
-			ResourceProduct, ResourceCart, ResourceInventory, ResourceOrder, ResourcePayment, ResourcePaymentMethod, ResourceReaction, ResourceComment, ResourceThread, ResourceForumThread, ResourceMessage:
+			ResourceProduct, ResourceCart, ResourceInventory, ResourceOrder, ResourcePayment, ResourcePaymentMethod, ResourceReaction, ResourceComment, ResourceThread, ResourceForumThread, ResourceMessage, ResourceArticle:
 			selected[resource] = true
 		default:
 			return nil, fmt.Errorf("app: unknown resource %q", resource)
 		}
 	}
 	if !selected[ResourceUser] && (selected[ResourceDevice] || selected[ResourceAPIKey] || selected[ResourceBookmark] ||
-		selected[ResourceAddress] || selected[ResourceFollow] || selected[ResourceFeatureFlag] ||
+		selected[ResourceAddress] || selected[ResourceArticle] || selected[ResourceFollow] || selected[ResourceFeatureFlag] ||
 		selected[ResourceNotification] || selected[ResourceNotificationPreferences] || selected[ResourceTag] ||
 		selected[ResourceVersionHistory] || selected[ResourceTrash] || selected[ResourceProject] || selected[ResourceTask] ||
 		selected[ResourceSubscriber] || selected[ResourceStatusPage] || selected[ResourceProduct] || selected[ResourceCart] ||
@@ -647,6 +657,7 @@ type handlers struct {
 	secondFactor            twofactor.Provider
 	bookmarks               *bookmark.Service
 	addresses               *address.Service
+	articles                *article.Service
 	follows                 *follow.Service
 	featureFlags            *featureflag.Service
 	notifications           notificationcenter.Provider
@@ -737,6 +748,9 @@ func (h handlers) mount(r chi.Router, resources map[Resource]bool) {
 	}
 	if resources[ResourceReaction] {
 		h.mountReactions(r)
+	}
+	if resources[ResourceArticle] {
+		h.mountArticles(r, resources)
 	}
 	if resources[ResourceComment] {
 		h.mountComments(r)

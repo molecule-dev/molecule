@@ -263,6 +263,21 @@ type txHandle struct {
 	stop func() bool
 }
 
+func (t *txHandle) TableColumns(ctx context.Context, table string) ([]string, error) {
+	rows, err := t.Query(ctx, `SELECT "column_name" FROM "information_schema"."columns"
+		WHERE "table_schema" = current_schema() AND "table_name" = $1 ORDER BY "ordinal_position"`, table)
+	if err != nil {
+		return nil, err
+	}
+	columns := make([]string, 0, len(rows.Values))
+	for _, row := range rows.Values {
+		if name, ok := row[0].(string); ok {
+			columns = append(columns, name)
+		}
+	}
+	return columns, nil
+}
+
 func (t *txHandle) Exec(ctx context.Context, statement string, args ...any) (int64, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()

@@ -13,6 +13,7 @@ import (
 	"github.com/molecule-dev/molecule/go/infrastructure/resource"
 	"github.com/molecule-dev/molecule/go/internal/resourcewire"
 	"github.com/molecule-dev/molecule/go/middleware/httpmiddleware"
+	"github.com/molecule-dev/molecule/go/resources/article"
 	"github.com/molecule-dev/molecule/go/resources/reaction"
 )
 
@@ -33,6 +34,11 @@ func parentAccess(config map[string]resource.AccessPolicy, selected map[Resource
 	}
 	if _, supplied := policies["project"]; selected[ResourceProject] && !supplied {
 		policies["project"] = projectParentAccess
+	}
+	if selected[ResourceArticle] {
+		return resource.NewAccess(policies).WithCanonicalPolicies(map[string]resource.CanonicalPolicy{
+			"article": article.AuthorizeParent, "articles": article.AuthorizeParent,
+		})
 	}
 	return resource.NewAccess(policies)
 }

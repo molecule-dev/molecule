@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/molecule-dev/molecule/go/core/database"
+	"github.com/molecule-dev/molecule/go/infrastructure/resource"
 	"github.com/molecule-dev/molecule/go/internal/uuid"
 )
 
@@ -98,7 +99,7 @@ var followSchema = []string{
 	`CREATE INDEX IF NOT EXISTS "idx_follows_target" ON "follows" ("targetType", "targetId")`,
 }
 
-func (s store) migrate(ctx context.Context, selected map[Resource]bool, withOAuth bool) error {
+func (s store) migrate(ctx context.Context, selected map[Resource]bool, withOAuth bool, access map[string]resource.AccessPolicy) error {
 	if !selected[ResourceUser] {
 		return s.db.Ping(ctx)
 	}
@@ -114,6 +115,9 @@ func (s store) migrate(ctx context.Context, selected map[Resource]bool, withOAut
 	}
 	if selected[ResourceAddress] {
 		schema = append(schema, addressSchema...)
+	}
+	if selected[ResourceArticle] {
+		schema = append(schema, articleSchema...)
 	}
 	if selected[ResourceFollow] {
 		schema = append(schema, followSchema...)
@@ -188,7 +192,12 @@ func (s store) migrate(ctx context.Context, selected map[Resource]bool, withOAut
 			}
 		}
 		if selected[ResourceOrder] {
-			return migrateOrderPositions(ctx, tx)
+			if err := migrateOrderPositions(ctx, tx); err != nil {
+				return err
+			}
+		}
+		if selected[ResourceArticle] {
+			return migrateArticles(ctx, tx, selected, access)
 		}
 		return nil
 	})
@@ -204,6 +213,21 @@ func (s store) atomic(ctx context.Context, fn func(database.Transaction) error) 
 		return err
 	}
 	return tx.Commit(ctx)
+}
+
+func schemaColumns(ctx context.Context, tx database.Transaction, table string, emptyQuery string) ([]string, error) {
+	if inspector, ok := tx.(database.SchemaInspector); ok {
+		return inspector.TableColumns(ctx, table)
+	}
+	rows, err := tx.Query(ctx, emptyQuery)
+	if err != nil {
+		return nil, err
+	}
+	columns := make([]string, 0, len(rows.Fields))
+	for _, field := range rows.Fields {
+		columns = append(columns, field.Name)
+	}
+	return columns, nil
 }
 
 func randomID() string { return uuid.New() }

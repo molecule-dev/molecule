@@ -63,11 +63,12 @@ func (s *Service) Create(ctx context.Context, parent resource.AccessRequest, inp
 					return ErrUnauthorized
 				}
 			}
-			if !s.access.Allows(ctx, tx, parent) {
+			scope, allowed := s.access.Authorize(ctx, tx, parent)
+			if !allowed {
 				return ErrNotFound
 			}
 			if input.ParentID != nil {
-				exists, err := tx.UpdateMany(ctx, table, append(parentScope(parent), equal("id", *input.ParentID)), database.Record{"id": *input.ParentID})
+				exists, err := tx.UpdateMany(ctx, table, append(parentScope(scope), equal("id", *input.ParentID)), database.Record{"id": *input.ParentID})
 				if err != nil {
 					return err
 				}
@@ -76,7 +77,7 @@ func (s *Service) Create(ctx context.Context, parent resource.AccessRequest, inp
 				}
 			}
 			id, now := uuid.New(), s.clock().UTC()
-			row, err := tx.Create(ctx, table, database.Record{"id": id, "resourceType": parent.ResourceType, "resourceId": parent.ResourceID,
+			row, err := tx.Create(ctx, table, database.Record{"id": id, "resourceType": scope.ResourceType, "resourceId": scope.ResourceID,
 				"userId": user, "authorName": author, "parentId": input.ParentID, "body": body, "createdAt": now, "updatedAt": now})
 			if err != nil {
 				return err
@@ -115,7 +116,7 @@ func (s *Service) read(ctx context.Context, tx database.DataStore, viewer, id st
 	if err != nil {
 		return Comment{}, err
 	}
-	if !s.access.Allows(ctx, tx, entry.parent(viewer, resource.Read)) {
+	if !s.access.AllowsStored(ctx, tx, entry.parent(viewer, resource.Read)) {
 		return Comment{}, ErrNotFound
 	}
 	return entry, nil
@@ -168,7 +169,7 @@ func (s *Service) Delete(ctx context.Context, viewer, id string) error {
 		if err != nil {
 			return err
 		}
-		if (entry.UserID == nil || *entry.UserID != viewer) && !s.access.Allows(ctx, tx, entry.parent(viewer, resource.Moderate)) {
+		if (entry.UserID == nil || *entry.UserID != viewer) && !s.access.AllowsStored(ctx, tx, entry.parent(viewer, resource.Moderate)) {
 			return ErrNotFound
 		}
 		out, err := tx.DeleteMany(ctx, table, []database.Condition{equal("id", id)})
@@ -183,11 +184,12 @@ func (s *Service) List(ctx context.Context, parent resource.AccessRequest, limit
 	parent.Action = resource.Read
 	var result Page
 	err := s.store.WithinTransaction(ctx, func(ctx context.Context, tx database.DataStore) error {
-		if !s.access.Allows(ctx, tx, parent) {
+		scope, allowed := s.access.Authorize(ctx, tx, parent)
+		if !allowed {
 			return ErrNotFound
 		}
 		var err error
-		result, err = s.page(ctx, tx, append(parentScope(parent), database.Condition{Field: "parentId", Operator: database.IsNull}), limit, offset, true)
+		result, err = s.page(ctx, tx, append(parentScope(scope), database.Condition{Field: "parentId", Operator: database.IsNull}), limit, offset, true)
 		return err
 	})
 	return result, err
@@ -211,11 +213,12 @@ func (s *Service) Count(ctx context.Context, parent resource.AccessRequest) (int
 	parent.Action = resource.Read
 	var value int64
 	err := s.store.WithinTransaction(ctx, func(ctx context.Context, tx database.DataStore) error {
-		if !s.access.Allows(ctx, tx, parent) {
+		scope, allowed := s.access.Authorize(ctx, tx, parent)
+		if !allowed {
 			return ErrNotFound
 		}
 		var err error
-		value, err = tx.Count(ctx, table, parentScope(parent))
+		value, err = tx.Count(ctx, table, parentScope(scope))
 		return err
 	})
 	return value, err

@@ -1,0 +1,194 @@
+package app
+
+import (
+	"encoding/json"
+	"fmt"
+	"path/filepath"
+	"slices"
+	"strings"
+	"sync"
+	"testing"
+
+	"github.com/molecule-dev/molecule/go/bonds/database/postgresql"
+	"github.com/molecule-dev/molecule/go/bonds/database/sqlite"
+	"github.com/molecule-dev/molecule/go/core/database"
+	"github.com/molecule-dev/molecule/go/internal/dbtest"
+	"github.com/molecule-dev/molecule/go/internal/uuid"
+	"github.com/molecule-dev/molecule/go/resources/article"
+)
+
+func TestSQLiteArticlesHTTP(t *testing.T) {
+	pool, err := sqlite.Open(t.Context(), filepath.Join(t.TempDir(), "go-articles.sqlite"))
+	if err != nil {
+		t.Fatal("could not open SQLite article fixture")
+	}
+	t.Cleanup(func() { _ = pool.Close() })
+	articleHTTP(t, pool)
+}
+
+func TestPostgreSQLArticlesHTTP(t *testing.T) {
+	pool, err := postgresql.Open(t.Context(), dbtest.PostgreSQLURL(t))
+	if err != nil {
+		t.Fatal("could not open PostgreSQL article fixture")
+	}
+	t.Cleanup(func() { _ = pool.Close() })
+	articleHTTP(t, pool)
+}
+
+func articleHTTP(t *testing.T, pool database.Pool) {
+	const path = "/api/articles"
+	for _, statement := range []string{
+		`CREATE TABLE "articles" ("id" UUID PRIMARY KEY, "slug" VARCHAR(255) NOT NULL UNIQUE, "title" VARCHAR(300) NOT NULL, "description" TEXT NOT NULL DEFAULT '', "body" TEXT NOT NULL, "tagList" TEXT NOT NULL DEFAULT '[]', "authorId" UUID NOT NULL, "createdAt" TIMESTAMPTZ NOT NULL, "updatedAt" TIMESTAMPTZ NOT NULL)`,
+		`CREATE TABLE "article_tags" ("id" UUID PRIMARY KEY, "articleId" UUID NOT NULL REFERENCES "articles" ("id") ON DELETE CASCADE, "tag" VARCHAR(100) NOT NULL, "createdAt" TIMESTAMPTZ NOT NULL, UNIQUE ("articleId", "tag"))`,
+	} {
+		if _, err := pool.Exec(t.Context(), statement); err != nil {
+			t.Fatal("could not set up legacy article tables")
+		}
+	}
+	legacyID := uuid.New()
+	if _, err := pool.Exec(t.Context(), `INSERT INTO "articles" ("id", "slug", "title", "body", "authorId", "createdAt", "updatedAt") VALUES ($1,'go-legacy','Go Legacy','Go legacy',$2,'2024-01-19T16:30:25Z','2024-01-19T16:30:25Z')`, legacyID, uuid.New()); err != nil {
+		t.Fatal("could not seed legacy article")
+	}
+	cfg := Config{Database: pool, Resources: []Resource{ResourceUser, ResourceArticle, ResourceFollow, ResourceReaction, ResourceComment}}
+	f := newResourceFixture(t, cfg)
+	author, authorID := f.signup("go-article-author")
+	reader, readerID := f.signup("go-article-reader")
+	decode := func(payload []byte) article.Article {
+		t.Helper()
+		var entry article.Article
+		if json.Unmarshal(payload, &entry) != nil || !isID(entry.ID) || entry.TagList == nil {
+			t.Fatal("article response did not follow its public shape")
+		}
+		return entry
+	}
+	page := func(path, token string) article.Page {
+		t.Helper()
+		var result article.Page
+		if json.Unmarshal(f.call(200, "GET", path, token, "").Body.Bytes(), &result) != nil || result.Data == nil {
+			t.Fatal("article listing did not return a page")
+		}
+		return result
+	}
+	if got := decode(f.call(200, "GET", path+"/go-legacy", "", "").Body.Bytes()); got.Status != article.Published || got.PublishedAt == nil || *got.PublishedAt != got.CreatedAt {
+		t.Fatal("legacy rows were made private or lost timestamp fallback")
+	}
+	f.call(401, "POST", path, "", `{"title":"Go denied","body":"Go body"}`)
+	f.call(400, "POST", path, author, `{"title":"Go missing body"}`)
+	f.call(400, "POST", path, author, `{"title":"Go invalid tag","body":"Text","tagList":[" "]}`)
+	f.call(400, "POST", path, author, `{"title":"Go invalid metadata","body":"Text","metadata":null}`)
+	f.call(400, "GET", path+"?status=unknown", "", "")
+	draft := decode(f.call(201, "POST", path, author, `{"title":" Feed ","body":" A go-draft ","status":"draft","tagList":["go-secret"],"metadata":{"label":"go-meta"}}`).Body.Bytes())
+	if draft.Slug != "feed-2" || draft.AuthorID != authorID || draft.Author == nil || draft.Author.ID != authorID || draft.PublishedAt != nil || draft.Body != "A go-draft" || draft.Metadata["label"] != "go-meta" {
+		t.Fatal("draft creation lost timestamp, identity, slug reservation or metadata")
+	}
+	draftPath := path + "/" + draft.Slug
+	f.call(404, "GET", draftPath, "", "")
+	f.call(404, "PUT", draftPath, reader, `{"body":"go-forbidden"}`)
+	f.call(404, "DELETE", draftPath, reader, "")
+	f.call(404, "POST", draftPath+"/favorite", author, "")
+	f.call(404, "POST", "/api/article/"+draft.ID+"/comments", reader, `{"body":"Go blocked"}`)
+	if page(path+"?status=draft", "").Total != 0 || page(path+"?status=all&authorId="+authorID, reader).Total != 0 || page(path+"?status=draft", author).Total != 1 {
+		t.Fatal("article listing leaked a draft or hid it from its author")
+	}
+	if tags := f.call(200, "GET", path+"/tags", "", "").Body.String(); strings.Contains(tags, "go-secret") {
+		t.Fatal("public tags disclosed a draft")
+	}
+	published := f.call(200, "PUT", draftPath, author, `{"title":"Go Public Article","body":"Go body with LITERAL%_match","status":"published","tagList":["go-two", "go-one", " go-two "]}`)
+	entry := decode(published.Body.Bytes())
+	if entry.ID != draft.ID || entry.Slug != "go-public-article" || !slices.Equal(entry.TagList, []string{"go-two", "go-one"}) || entry.PublishedAt == nil || entry.UpdatedAt <= draft.UpdatedAt {
+		t.Fatal("publication lost ownership, tag order, slug or date")
+	}
+	for _, key := range []string{`"email"`, `"oauthId"`, `"passwordHash"`} {
+		if strings.Contains(published.Body.String(), key) {
+			t.Fatal("public article profile disclosed a private field")
+		}
+	}
+	if got := page(path+"?q=literal%25_match&tag=go-one&author="+authorID+"&limit=0", ""); got.Total != 1 || got.Limit != 1 || got.Data[0].ID != entry.ID {
+		t.Fatal("article combined filters or literal search failed")
+	}
+	if got := page(path+"?q=literalZmatch", ""); got.Total != 0 {
+		t.Fatal("literal search produced a false match")
+	}
+	public := path + "/" + entry.Slug
+	f.call(403, "PUT", public, reader, `{"title":"Go unauthorized"}`)
+	f.call(403, "DELETE", public, reader, "")
+	f.call(401, "GET", path+"/feed", "", "")
+	f.call(201, "POST", "/api/follow/user/"+authorID, reader, "")
+	if got := page(path+"/feed", reader); got.Total != 1 || got.Data[0].ID != entry.ID {
+		t.Fatal("feed did not resolve the followed user identity")
+	}
+	for range 2 {
+		favorite := decode(f.call(200, "POST", public+"/favorite", reader, "").Body.Bytes())
+		if favorite.FavoritesCount != 1 || !favorite.Favorited {
+			t.Fatal("favoriting twice changed the count or lost the viewer")
+		}
+	}
+	if got := page(path+"?favoritedBy="+readerID, ""); got.Total != 1 || got.Data[0].Favorited {
+		t.Fatal("favoritedBy filter or anonymous viewer state did not match")
+	}
+	commentPath := "/api/article/" + entry.Slug + "/comments"
+	f.call(201, "POST", commentPath, reader, `{"body":"Go comment via current slug"}`)
+	legacyComment := uuid.New()
+	if _, err := pool.Exec(t.Context(), `INSERT INTO "comments" ("id", "resourceType", "resourceId", "body", "createdAt", "updatedAt")
+		VALUES ($1, 'article', $2, 'Go legacy comment', '2024-01-19T16:30:25Z', '2024-01-19T16:30:25Z')`, legacyComment, entry.Slug); err != nil {
+		t.Fatal("could not seed legacy comment attached by slug")
+	}
+	if _, err := pool.Exec(t.Context(), `INSERT INTO "reactions" ("id", "resourceType", "resourceId", "userId", "type", "createdAt", "updatedAt")
+		VALUES ($1, 'article', $2, $3, 'favorite', '2024-01-19T16:30:25Z', '2024-01-19T16:30:25Z')`, uuid.New(), entry.Slug, readerID); err != nil {
+		t.Fatal("could not seed duplicate legacy favorite attached by slug")
+	}
+	f = newResourceFixture(t, cfg)
+	if got := decode(f.call(200, "GET", public, reader, "").Body.Bytes()); got.FavoritesCount != 1 || !got.Favorited {
+		t.Fatal("legacy slug migration duplicated the same viewer's favorite")
+	}
+	renamed := decode(f.call(200, "PUT", public, author, `{"title":"Go new article permalink"}`).Body.Bytes())
+	f.call(404, "GET", commentPath, "", "")
+	attachedPath := "/api/article/" + renamed.Slug + "/comments"
+	if !strings.Contains(f.call(200, "GET", attachedPath, "", "").Body.String(), "Go comment via current slug") {
+		t.Fatal("changing the permalink orphaned its comments")
+	}
+	if !strings.Contains(f.call(200, "GET", "/api/comments/"+legacyComment, "", "").Body.String(), "Go legacy comment") {
+		t.Fatal("changing the permalink orphaned a migrated comment")
+	}
+	public = path + "/" + renamed.Slug
+	stable := decode(f.call(200, "PUT", public, author, `{"title":"Go front page","preserveSlug":"published"}`).Body.Bytes())
+	if stable.Slug != renamed.Slug {
+		t.Fatal("a published permalink changed despite the preservation policy")
+	}
+	for range 2 {
+		favorite := decode(f.call(200, "DELETE", public+"/favorite", reader, "").Body.Bytes())
+		if favorite.FavoritesCount != 0 || favorite.Favorited {
+			t.Fatal("removing a favorite twice left a stale association")
+		}
+	}
+	f.call(200, "POST", public+"/favorite", reader, "")
+	f.call(204, "DELETE", public, author, "")
+	f.call(404, "GET", public, "", "")
+	f.call(404, "GET", attachedPath, "", "")
+	store := pool.(database.Stores).DataStore()
+	for _, table := range []string{"article_tags", "comments", "reactions"} {
+		if count, err := store.Count(t.Context(), table, nil); err != nil || count != 0 {
+			t.Fatalf("article deletion left rows in %s", table)
+		}
+	}
+	var wg sync.WaitGroup
+	for range 3 {
+		wg.Go(func() {
+			f.call(201, "POST", path, author, `{"title":"Go duplicated title","body":"Go concurrent slug"}`)
+		})
+	}
+	wg.Wait()
+	entries := page(path+"?q=Go+duplicated+title", "")
+	if entries.Total != 3 || entries.Data[0].CreatedAt <= entries.Data[1].CreatedAt || entries.Data[1].CreatedAt <= entries.Data[2].CreatedAt {
+		t.Fatal("concurrent creation failed to produce distinct, ordered entries")
+	}
+	for i, item := range entries.Data {
+		want := "go-duplicated-title"
+		if n := len(entries.Data) - i; n > 1 {
+			want = fmt.Sprintf("%s-%d", want, n)
+		}
+		if item.Slug != want {
+			t.Fatal("concurrent creation failed to assign stable unique slugs")
+		}
+	}
+}

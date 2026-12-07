@@ -1,0 +1,97 @@
+"""Run named Go verification cases and record only structured test outcomes."""
+
+import argparse
+import json
+import re
+import subprocess
+import tempfile
+from datetime import datetime, timezone
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+MODULE = "github.com/molecule-dev/molecule/go"
+MODES = ("local-live", "vendor-live")
+STATUS = {"pass": "passed", "fail": "failed", "skip": "skipped"}
+TEST_NAME = re.compile(r"Test[A-Za-z0-9_]+(?:/[A-Za-z0-9_.-]+)*")
+
+
+def named_checks(root, mode):
+    inventory = json.loads((root / "parity-evidence.json").read_text(encoding="utf-8"))
+    checks = {}
+    for record in inventory.values():
+        for check in record["checks"]:
+            if check["mode"] != mode or not check.get("path", "").endswith("_test.go"):
+                continue
+            path, case = Path(check["path"]), check["case"]
+            directory = path.parent.relative_to("go")
+            if not TEST_NAME.fullmatch(case) or not (root / path.relative_to("go")).is_file():
+                raise ValueError(f"Invalid test reference {path} {case}")
+            package = f"{MODULE}/{directory.as_posix()}" if directory.parts else MODULE
+            key = (package, case)
+            if key in checks and checks[key] != path.as_posix():
+                raise ValueError(f"Duplicate test reference {package} {case}")
+            checks[key] = path.as_posix()
+    return checks
+
+
+def run_checks(root, checks):
+    packages = sorted({"." + package.removeprefix(MODULE) for package, _ in checks})
+    names = sorted({name.split("/", 1)[0] for _, name in checks})
+    selector = "^(" + "|".join(re.escape(name) for name in names) + ")$"
+    command = ["go", "test", "-race", "-count=1", "-json", "-timeout=8m", "-run", selector, *packages]
+    results = {}
+    with subprocess.Popen(command, cwd=root, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True) as test:
+        for line in test.stdout:
+            try:
+                event = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            action = event.get("Action")
+            key = (event.get("Package"), event.get("Test"))
+            if key in checks and action in STATUS:
+                results[key] = STATUS[action]
+        code = test.wait()
+    return code, results
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--mode", choices=MODES, required=True)
+    parser.add_argument("--revision", default="HEAD", help="Git revision to test")
+    parser.add_argument("--output", type=Path, required=True)
+    args = parser.parse_args()
+    revision = subprocess.check_output(
+        ["git", "rev-parse", "--verify", "--end-of-options", args.revision + "^{commit}"], cwd=ROOT, text=True
+    ).strip()
+    with tempfile.TemporaryDirectory(prefix="go-parity-evidence-") as temporary:
+        archive = Path(temporary) / "source.tar"
+        subprocess.run(["git", "archive", "--output", str(archive), revision, "go"], cwd=ROOT, check=True)
+        subprocess.run(["tar", "-xf", str(archive), "-C", temporary], check=True)
+        go_root = Path(temporary) / "go"
+        checks = named_checks(go_root, args.mode)
+        if not checks:
+            raise SystemExit("No named verification cases found.")
+        code, results = run_checks(go_root, checks)
+    cases = [
+        {"path": path, "case": name, "status": results.get((package, name), "missing")}
+        for (package, name), path in sorted(checks.items())
+    ]
+    receipt = {
+        "schemaVersion": 1,
+        "repository": "molecule-dev/molecule",
+        "revision": revision,
+        "mode": args.mode,
+        "recordedAt": datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z"),
+        "exitCode": code,
+        "checks": cases,
+    }
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    args.output.write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
+    for status in ("passed", "failed", "skipped", "missing"):
+        print(f"{status}: {sum(case['status'] == status for case in cases)}")
+    if code or any(case["status"] != "passed" for case in cases):
+        raise SystemExit(1)
+
+
+if __name__ == "__main__":
+    main()

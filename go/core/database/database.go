@@ -55,6 +55,12 @@ type Transaction interface {
 	Close() error
 }
 
+// SchemaInspector reads column names without preparing a query whose result
+// shape changes when a migration adds or removes columns.
+type SchemaInspector interface {
+	TableColumns(ctx context.Context, table string) ([]string, error)
+}
+
 // Pool owns database connections. Parameters use PostgreSQL-style $N
 // placeholders. Implementations may additionally support native binding.
 type Pool interface {

@@ -31,7 +31,8 @@
       {
         "mode": "vendor-live",
         "path": "go/bonds/ai/opencompat/client_test.go",
-        "case": "TestCompatibleVendorsLive/openai"
+        "case": "TestCompatibleVendorsLive/openai",
+        "receipt": "go/evidence/vendor-live-fe85d1d113de.json"
       },
       {
         "mode": "stub-server",
@@ -41,7 +42,8 @@
       {
         "mode": "vendor-live",
         "path": "go/bonds/ai/opencompat/client_test.go",
-        "case": "TestCompatibleVendorsLive/deepseek"
+        "case": "TestCompatibleVendorsLive/deepseek",
+        "receipt": "go/evidence/vendor-live-fe85d1d113de.json"
       },
       {
         "mode": "stub-server",
@@ -51,7 +53,8 @@
       {
         "mode": "vendor-live",
         "path": "go/bonds/ai/opencompat/client_test.go",
-        "case": "TestCompatibleVendorsLive/moonshot"
+        "case": "TestCompatibleVendorsLive/moonshot",
+        "receipt": "go/evidence/vendor-live-fe85d1d113de.json"
       },
       {
         "mode": "stub-server",
@@ -61,7 +64,8 @@
       {
         "mode": "vendor-live",
         "path": "go/bonds/ai/opencompat/client_test.go",
-        "case": "TestCompatibleVendorsLive/alibaba"
+        "case": "TestCompatibleVendorsLive/alibaba",
+        "receipt": "go/evidence/vendor-live-fe85d1d113de.json"
       },
       {
         "mode": "stub-server",
@@ -71,7 +75,8 @@
       {
         "mode": "vendor-live",
         "path": "go/bonds/ai/opencompat/client_test.go",
-        "case": "TestCompatibleVendorsLive/xai"
+        "case": "TestCompatibleVendorsLive/xai",
+        "receipt": "go/evidence/vendor-live-fe85d1d113de.json"
       },
       {
         "mode": "stub-server",
@@ -81,7 +86,8 @@
       {
         "mode": "vendor-live",
         "path": "go/bonds/ai/opencompat/client_test.go",
-        "case": "TestCompatibleVendorsLive/zhipu"
+        "case": "TestCompatibleVendorsLive/zhipu",
+        "receipt": "go/evidence/vendor-live-fe85d1d113de.json"
       },
       {
         "mode": "stub-server",
@@ -91,7 +97,8 @@
       {
         "mode": "vendor-live",
         "path": "go/bonds/ai/opencompat/client_test.go",
-        "case": "TestCompatibleVendorsLive/minimax"
+        "case": "TestCompatibleVendorsLive/minimax",
+        "receipt": "go/evidence/vendor-live-fe85d1d113de.json"
       },
       {
         "mode": "stub-server",
@@ -106,7 +113,8 @@
       {
         "mode": "vendor-live",
         "path": "go/bonds/ai/conformance/native_test.go",
-        "case": "TestNativeVendorsLive/anthropic"
+        "case": "TestNativeVendorsLive/anthropic",
+        "receipt": "go/evidence/vendor-live-fe85d1d113de.json"
       },
       {
         "mode": "stub-server",
@@ -116,7 +124,8 @@
       {
         "mode": "vendor-live",
         "path": "go/bonds/ai/conformance/native_test.go",
-        "case": "TestNativeVendorsLive/google"
+        "case": "TestNativeVendorsLive/google",
+        "receipt": "go/evidence/vendor-live-fe85d1d113de.json"
       }
     ]
   },
@@ -136,7 +145,8 @@
       {
         "mode": "vendor-live",
         "path": "go/bonds/ai/opencompat/client_test.go",
-        "case": "TestCompatibleVendorsLive/alibaba"
+        "case": "TestCompatibleVendorsLive/alibaba",
+        "receipt": "go/evidence/vendor-live-fe85d1d113de.json"
       }
     ]
   },
@@ -154,7 +164,8 @@
       {
         "mode": "vendor-live",
         "path": "go/bonds/ai/conformance/native_test.go",
-        "case": "TestNativeVendorsLive/anthropic"
+        "case": "TestNativeVendorsLive/anthropic",
+        "receipt": "go/evidence/vendor-live-fe85d1d113de.json"
       }
     ]
   },
@@ -174,7 +185,8 @@
       {
         "mode": "vendor-live",
         "path": "go/bonds/ai/opencompat/client_test.go",
-        "case": "TestCompatibleVendorsLive/deepseek"
+        "case": "TestCompatibleVendorsLive/deepseek",
+        "receipt": "go/evidence/vendor-live-fe85d1d113de.json"
       }
     ]
   },
@@ -192,7 +204,8 @@
       {
         "mode": "vendor-live",
         "path": "go/bonds/embeddings/conformance/embeddings_test.go",
-        "case": "TestEmbeddingsVendorsLive/openai"
+        "case": "TestEmbeddingsVendorsLive/openai",
+        "receipt": "go/evidence/vendor-live-fe85d1d113de.json"
       },
       {
         "mode": "stub-server",
@@ -202,7 +215,8 @@
       {
         "mode": "vendor-live",
         "path": "go/bonds/embeddings/conformance/embeddings_test.go",
-        "case": "TestEmbeddingsVendorsLive/gemini"
+        "case": "TestEmbeddingsVendorsLive/gemini",
+        "receipt": "go/evidence/vendor-live-fe85d1d113de.json"
       },
       {
         "mode": "stub-server",
@@ -225,7 +239,8 @@
       {
         "mode": "vendor-live",
         "path": "go/bonds/embeddings/conformance/embeddings_test.go",
-        "case": "TestEmbeddingsVendorsLive/gemini"
+        "case": "TestEmbeddingsVendorsLive/gemini",
+        "receipt": "go/evidence/vendor-live-fe85d1d113de.json"
       }
     ]
   },
@@ -256,7 +271,8 @@
       {
         "mode": "vendor-live",
         "path": "go/bonds/embeddings/conformance/embeddings_test.go",
-        "case": "TestEmbeddingsVendorsLive/openai"
+        "case": "TestEmbeddingsVendorsLive/openai",
+        "receipt": "go/evidence/vendor-live-fe85d1d113de.json"
       }
     ]
   },
@@ -274,7 +290,8 @@
       {
         "mode": "vendor-live",
         "path": "go/bonds/ai/conformance/native_test.go",
-        "case": "TestNativeVendorsLive/google"
+        "case": "TestNativeVendorsLive/google",
+        "receipt": "go/evidence/vendor-live-fe85d1d113de.json"
       }
     ]
   },
@@ -309,7 +326,8 @@
       {
         "mode": "vendor-live",
         "path": "go/bonds/ai/opencompat/client_test.go",
-        "case": "TestCompatibleVendorsLive/minimax"
+        "case": "TestCompatibleVendorsLive/minimax",
+        "receipt": "go/evidence/vendor-live-fe85d1d113de.json"
       }
     ]
   },
@@ -329,7 +347,8 @@
       {
         "mode": "vendor-live",
         "path": "go/bonds/ai/opencompat/client_test.go",
-        "case": "TestCompatibleVendorsLive/moonshot"
+        "case": "TestCompatibleVendorsLive/moonshot",
+        "receipt": "go/evidence/vendor-live-fe85d1d113de.json"
       }
     ]
   },
@@ -349,7 +368,8 @@
       {
         "mode": "vendor-live",
         "path": "go/bonds/ai/opencompat/client_test.go",
-        "case": "TestCompatibleVendorsLive/openai"
+        "case": "TestCompatibleVendorsLive/openai",
+        "receipt": "go/evidence/vendor-live-fe85d1d113de.json"
       }
     ]
   },
@@ -367,7 +387,8 @@
       {
         "mode": "vendor-live",
         "path": "go/bonds/translation/conformance/translation_test.go",
-        "case": "TestDeepLUsageLive"
+        "case": "TestDeepLUsageLive",
+        "receipt": "go/evidence/vendor-live-fe85d1d113de.json"
       },
       {
         "mode": "stub-server",
@@ -377,7 +398,8 @@
       {
         "mode": "vendor-live",
         "path": "go/bonds/translation/conformance/translation_test.go",
-        "case": "TestTranslationVendorsLive/google"
+        "case": "TestTranslationVendorsLive/google",
+        "receipt": "go/evidence/vendor-live-fe85d1d113de.json"
       },
       {
         "mode": "stub-server",
@@ -387,7 +409,8 @@
       {
         "mode": "vendor-live",
         "path": "go/bonds/translation/amazon/amazon_test.go",
-        "case": "TestAmazonTranslationLive"
+        "case": "TestAmazonTranslationLive",
+        "receipt": "go/evidence/vendor-live-fe85d1d113de.json"
       }
     ]
   },
@@ -405,7 +428,8 @@
       {
         "mode": "vendor-live",
         "path": "go/bonds/translation/amazon/amazon_test.go",
-        "case": "TestAmazonTranslationLive"
+        "case": "TestAmazonTranslationLive",
+        "receipt": "go/evidence/vendor-live-fe85d1d113de.json"
       }
     ]
   },
@@ -423,7 +447,8 @@
       {
         "mode": "vendor-live",
         "path": "go/bonds/translation/conformance/translation_test.go",
-        "case": "TestDeepLUsageLive"
+        "case": "TestDeepLUsageLive",
+        "receipt": "go/evidence/vendor-live-fe85d1d113de.json"
       }
     ]
   },
@@ -441,7 +466,8 @@
       {
         "mode": "vendor-live",
         "path": "go/bonds/translation/conformance/translation_test.go",
-        "case": "TestTranslationVendorsLive/google"
+        "case": "TestTranslationVendorsLive/google",
+        "receipt": "go/evidence/vendor-live-fe85d1d113de.json"
       }
     ]
   },
@@ -454,7 +480,8 @@
       {
         "mode": "local-live",
         "path": "go/bonds/vectorstore/chroma/chroma_test.go",
-        "case": "TestChromaLive"
+        "case": "TestChromaLive",
+        "receipt": "go/evidence/local-live-369b0b9d75.json"
       },
       {
         "mode": "contract",
@@ -464,7 +491,8 @@
       {
         "mode": "local-live",
         "path": "go/bonds/vectorstore/conformance/conformance_test.go",
-        "case": "TestPGVectorLive"
+        "case": "TestPGVectorLive",
+        "receipt": "go/evidence/local-live-369b0b9d75.json"
       }
     ]
   },
@@ -477,7 +505,8 @@
       {
         "mode": "local-live",
         "path": "go/bonds/vectorstore/chroma/chroma_test.go",
-        "case": "TestChromaLive"
+        "case": "TestChromaLive",
+        "receipt": "go/evidence/local-live-369b0b9d75.json"
       }
     ]
   },
@@ -504,7 +533,8 @@
       {
         "mode": "local-live",
         "path": "go/bonds/vectorstore/conformance/conformance_test.go",
-        "case": "TestPGVectorLive"
+        "case": "TestPGVectorLive",
+        "receipt": "go/evidence/local-live-369b0b9d75.json"
       }
     ]
   },
@@ -524,7 +554,8 @@
       {
         "mode": "vendor-live",
         "path": "go/bonds/ai/opencompat/client_test.go",
-        "case": "TestCompatibleVendorsLive/xai"
+        "case": "TestCompatibleVendorsLive/xai",
+        "receipt": "go/evidence/vendor-live-fe85d1d113de.json"
       }
     ]
   },
@@ -544,7 +575,8 @@
       {
         "mode": "vendor-live",
         "path": "go/bonds/ai/opencompat/client_test.go",
-        "case": "TestCompatibleVendorsLive/zhipu"
+        "case": "TestCompatibleVendorsLive/zhipu",
+        "receipt": "go/evidence/vendor-live-fe85d1d113de.json"
       }
     ]
   },
@@ -581,7 +613,8 @@
       {
         "mode": "vendor-live",
         "path": "go/bonds/analytics/conformance/analytics_test.go",
-        "case": "TestAnalyticsVendorsLive/axiom"
+        "case": "TestAnalyticsVendorsLive/axiom",
+        "receipt": "go/evidence/vendor-live-fe85d1d113de.json"
       }
     ]
   },
@@ -612,7 +645,8 @@
       {
         "mode": "vendor-live",
         "path": "go/bonds/analytics/conformance/analytics_test.go",
-        "case": "TestAnalyticsVendorsLive/mixpanel"
+        "case": "TestAnalyticsVendorsLive/mixpanel",
+        "receipt": "go/evidence/vendor-live-fe85d1d113de.json"
       }
     ]
   },
@@ -630,7 +664,8 @@
       {
         "mode": "vendor-live",
         "path": "go/bonds/analytics/conformance/analytics_test.go",
-        "case": "TestAnalyticsVendorsLive/posthog"
+        "case": "TestAnalyticsVendorsLive/posthog",
+        "receipt": "go/evidence/vendor-live-fe85d1d113de.json"
       }
     ]
   },
@@ -671,7 +706,8 @@
       {
         "mode": "vendor-live",
         "path": "go/utilities/breachcheck/check_test.go",
-        "case": "TestPublicPasswordRangeLive"
+        "case": "TestPublicPasswordRangeLive",
+        "receipt": "go/evidence/vendor-live-fe85d1d113de.json"
       }
     ]
   },
@@ -689,12 +725,14 @@
       {
         "mode": "local-live",
         "path": "go/bonds/cache/conformance/conformance_test.go",
-        "case": "TestRedisCacheLive"
+        "case": "TestRedisCacheLive",
+        "receipt": "go/evidence/local-live-369b0b9d75.json"
       },
       {
         "mode": "local-live",
         "path": "go/bonds/cache/conformance/conformance_test.go",
-        "case": "TestMemcachedLive"
+        "case": "TestMemcachedLive",
+        "receipt": "go/evidence/local-live-369b0b9d75.json"
       }
     ]
   },
@@ -707,7 +745,8 @@
       {
         "mode": "local-live",
         "path": "go/bonds/cache/conformance/conformance_test.go",
-        "case": "TestMemcachedLive"
+        "case": "TestMemcachedLive",
+        "receipt": "go/evidence/local-live-369b0b9d75.json"
       }
     ]
   },
@@ -733,7 +772,8 @@
       {
         "mode": "local-live",
         "path": "go/bonds/cache/conformance/conformance_test.go",
-        "case": "TestRedisCacheLive"
+        "case": "TestRedisCacheLive",
+        "receipt": "go/evidence/local-live-369b0b9d75.json"
       }
     ]
   },
@@ -797,7 +837,8 @@
       {
         "mode": "vendor-live",
         "path": "go/bonds/channel/conformance/channel_test.go",
-        "case": "TestChannelCredentialsLive/discord"
+        "case": "TestChannelCredentialsLive/discord",
+        "receipt": "go/evidence/vendor-live-fe85d1d113de.json"
       }
     ]
   },
@@ -828,7 +869,8 @@
       {
         "mode": "vendor-live",
         "path": "go/bonds/channel/conformance/channel_test.go",
-        "case": "TestChannelCredentialsLive/slack"
+        "case": "TestChannelCredentialsLive/slack",
+        "receipt": "go/evidence/vendor-live-fe85d1d113de.json"
       }
     ]
   },
@@ -846,7 +888,8 @@
       {
         "mode": "vendor-live",
         "path": "go/bonds/channel/conformance/channel_test.go",
-        "case": "TestChannelCredentialsLive/telegram"
+        "case": "TestChannelCredentialsLive/telegram",
+        "receipt": "go/evidence/vendor-live-fe85d1d113de.json"
       }
     ]
   },
@@ -950,7 +993,8 @@
       {
         "mode": "vendor-live",
         "path": "go/bonds/cryptoprices/conformance/vendors_test.go",
-        "case": "TestCryptoVendorsLive/coingecko"
+        "case": "TestCryptoVendorsLive/coingecko",
+        "receipt": "go/evidence/vendor-live-fe85d1d113de.json"
       },
       {
         "mode": "stub-server",
@@ -960,7 +1004,8 @@
       {
         "mode": "vendor-live",
         "path": "go/bonds/cryptoprices/conformance/vendors_test.go",
-        "case": "TestCryptoVendorsLive/coinmarketcap"
+        "case": "TestCryptoVendorsLive/coinmarketcap",
+        "receipt": "go/evidence/vendor-live-fe85d1d113de.json"
       }
     ]
   },
@@ -978,7 +1023,8 @@
       {
         "mode": "vendor-live",
         "path": "go/bonds/cryptoprices/conformance/vendors_test.go",
-        "case": "TestCryptoVendorsLive/coingecko"
+        "case": "TestCryptoVendorsLive/coingecko",
+        "receipt": "go/evidence/vendor-live-fe85d1d113de.json"
       }
     ]
   },
@@ -996,7 +1042,8 @@
       {
         "mode": "vendor-live",
         "path": "go/bonds/cryptoprices/conformance/vendors_test.go",
-        "case": "TestCryptoVendorsLive/coinmarketcap"
+        "case": "TestCryptoVendorsLive/coinmarketcap",
+        "receipt": "go/evidence/vendor-live-fe85d1d113de.json"
       }
     ]
   },
@@ -1010,22 +1057,26 @@
       {
         "mode": "local-live",
         "path": "go/bonds/database/conformance/conformance_test.go",
-        "case": "TestSQLiteConformance"
+        "case": "TestSQLiteConformance",
+        "receipt": "go/evidence/local-live-369b0b9d75.json"
       },
       {
         "mode": "local-live",
         "path": "go/bonds/database/conformance/conformance_test.go",
-        "case": "TestPostgreSQLConformance"
+        "case": "TestPostgreSQLConformance",
+        "receipt": "go/evidence/local-live-369b0b9d75.json"
       },
       {
         "mode": "local-live",
         "path": "go/bonds/database/conformance/store_test.go",
-        "case": "TestSQLiteDataStore"
+        "case": "TestSQLiteDataStore",
+        "receipt": "go/evidence/local-live-369b0b9d75.json"
       },
       {
         "mode": "local-live",
         "path": "go/bonds/database/conformance/store_test.go",
-        "case": "TestPostgreSQLDataStore"
+        "case": "TestPostgreSQLDataStore",
+        "receipt": "go/evidence/local-live-369b0b9d75.json"
       }
     ]
   },
@@ -1039,7 +1090,8 @@
       {
         "mode": "local-live",
         "path": "go/bonds/database/mysql/mysql_test.go",
-        "case": "TestMySQLConformance"
+        "case": "TestMySQLConformance",
+        "receipt": "go/evidence/local-live-369b0b9d75.json"
       }
     ]
   },
@@ -1053,12 +1105,14 @@
       {
         "mode": "local-live",
         "path": "go/bonds/database/conformance/conformance_test.go",
-        "case": "TestPostgreSQLConformance"
+        "case": "TestPostgreSQLConformance",
+        "receipt": "go/evidence/local-live-369b0b9d75.json"
       },
       {
         "mode": "local-live",
         "path": "go/bonds/database/conformance/store_test.go",
-        "case": "TestPostgreSQLDataStore"
+        "case": "TestPostgreSQLDataStore",
+        "receipt": "go/evidence/local-live-369b0b9d75.json"
       },
       {
         "mode": "client-e2e",
@@ -1078,12 +1132,14 @@
       {
         "mode": "local-live",
         "path": "go/bonds/database/conformance/conformance_test.go",
-        "case": "TestSQLiteConformance"
+        "case": "TestSQLiteConformance",
+        "receipt": "go/evidence/local-live-369b0b9d75.json"
       },
       {
         "mode": "local-live",
         "path": "go/bonds/database/conformance/store_test.go",
-        "case": "TestSQLiteDataStore"
+        "case": "TestSQLiteDataStore",
+        "receipt": "go/evidence/local-live-369b0b9d75.json"
       },
       {
         "mode": "client-e2e",
@@ -1115,7 +1171,8 @@
       {
         "mode": "local-live",
         "path": "go/utilities/smtp/smtp_test.go",
-        "case": "TestMailpitLive"
+        "case": "TestMailpitLive",
+        "receipt": "go/evidence/local-live-369b0b9d75.json"
       },
       {
         "mode": "contract",
@@ -1221,7 +1278,8 @@
       {
         "mode": "local-live",
         "path": "go/app/user_billing_test.go",
-        "case": "TestPostgreSQLUserBillingHTTP"
+        "case": "TestPostgreSQLUserBillingHTTP",
+        "receipt": "go/evidence/local-live-369b0b9d75.json"
       }
     ]
   },
@@ -1244,7 +1302,8 @@
       {
         "mode": "vendor-live",
         "path": "go/bonds/equityprices/conformance/providers_test.go",
-        "case": "TestEquityVendorsLive/alpha-vantage"
+        "case": "TestEquityVendorsLive/alpha-vantage",
+        "receipt": "go/evidence/vendor-live-fe85d1d113de.json"
       },
       {
         "mode": "stub-server",
@@ -1254,7 +1313,8 @@
       {
         "mode": "vendor-live",
         "path": "go/bonds/equityprices/conformance/providers_test.go",
-        "case": "TestEquityVendorsLive/polygon"
+        "case": "TestEquityVendorsLive/polygon",
+        "receipt": "go/evidence/vendor-live-fe85d1d113de.json"
       }
     ]
   },
@@ -1272,7 +1332,8 @@
       {
         "mode": "vendor-live",
         "path": "go/bonds/equityprices/conformance/providers_test.go",
-        "case": "TestEquityVendorsLive/alpha-vantage"
+        "case": "TestEquityVendorsLive/alpha-vantage",
+        "receipt": "go/evidence/vendor-live-fe85d1d113de.json"
       }
     ]
   },
@@ -1303,7 +1364,8 @@
       {
         "mode": "vendor-live",
         "path": "go/bonds/equityprices/conformance/providers_test.go",
-        "case": "TestEquityVendorsLive/polygon"
+        "case": "TestEquityVendorsLive/polygon",
+        "receipt": "go/evidence/vendor-live-fe85d1d113de.json"
       }
     ]
   },
@@ -1326,7 +1388,8 @@
       {
         "mode": "local-live",
         "path": "go/bonds/featureflags/database/database_test.go",
-        "case": "TestPostgreSQLFeatureFlagBond"
+        "case": "TestPostgreSQLFeatureFlagBond",
+        "receipt": "go/evidence/local-live-369b0b9d75.json"
       }
     ]
   },
@@ -1344,7 +1407,8 @@
       {
         "mode": "local-live",
         "path": "go/bonds/featureflags/database/database_test.go",
-        "case": "TestPostgreSQLFeatureFlagBond"
+        "case": "TestPostgreSQLFeatureFlagBond",
+        "receipt": "go/evidence/local-live-369b0b9d75.json"
       }
     ]
   },
@@ -1367,7 +1431,8 @@
       {
         "mode": "vendor-live",
         "path": "go/bonds/geolocation/conformance/geolocation_test.go",
-        "case": "TestGeolocationVendorsLive/mapbox"
+        "case": "TestGeolocationVendorsLive/mapbox",
+        "receipt": "go/evidence/vendor-live-fe85d1d113de.json"
       }
     ]
   },
@@ -1398,7 +1463,8 @@
       {
         "mode": "vendor-live",
         "path": "go/bonds/geolocation/conformance/geolocation_test.go",
-        "case": "TestGeolocationVendorsLive/mapbox"
+        "case": "TestGeolocationVendorsLive/mapbox",
+        "receipt": "go/evidence/vendor-live-fe85d1d113de.json"
       }
     ]
   },
@@ -1486,7 +1552,8 @@
       {
         "mode": "local-live",
         "path": "go/bonds/instanceleadership/postgresql/postgresql_test.go",
-        "case": "TestPostgreSQLLeadershipFailover"
+        "case": "TestPostgreSQLLeadershipFailover",
+        "receipt": "go/evidence/local-live-369b0b9d75.json"
       }
     ]
   },
@@ -1499,7 +1566,8 @@
       {
         "mode": "local-live",
         "path": "go/bonds/instanceleadership/postgresql/postgresql_test.go",
-        "case": "TestPostgreSQLLeadershipFailover"
+        "case": "TestPostgreSQLLeadershipFailover",
+        "receipt": "go/evidence/local-live-369b0b9d75.json"
       }
     ]
   },
@@ -2111,7 +2179,8 @@
       {
         "mode": "local-live",
         "path": "go/app/app_test.go",
-        "case": "TestPostgreSQLHTTPContract"
+        "case": "TestPostgreSQLHTTPContract",
+        "receipt": "go/evidence/local-live-369b0b9d75.json"
       }
     ]
   },
@@ -2129,7 +2198,8 @@
       {
         "mode": "local-live",
         "path": "go/app/app_test.go",
-        "case": "TestPostgreSQLHTTPContract"
+        "case": "TestPostgreSQLHTTPContract",
+        "receipt": "go/evidence/local-live-369b0b9d75.json"
       }
     ]
   },
@@ -2147,7 +2217,8 @@
       {
         "mode": "local-live",
         "path": "go/app/app_test.go",
-        "case": "TestPostgreSQLHTTPContract"
+        "case": "TestPostgreSQLHTTPContract",
+        "receipt": "go/evidence/local-live-369b0b9d75.json"
       }
     ]
   },
@@ -2165,7 +2236,8 @@
       {
         "mode": "local-live",
         "path": "go/app/app_test.go",
-        "case": "TestPostgreSQLHTTPContract"
+        "case": "TestPostgreSQLHTTPContract",
+        "receipt": "go/evidence/local-live-369b0b9d75.json"
       }
     ]
   },
@@ -2183,7 +2255,8 @@
       {
         "mode": "local-live",
         "path": "go/app/app_test.go",
-        "case": "TestPostgreSQLHTTPContract"
+        "case": "TestPostgreSQLHTTPContract",
+        "receipt": "go/evidence/local-live-369b0b9d75.json"
       }
     ]
   },
@@ -2201,7 +2274,8 @@
       {
         "mode": "local-live",
         "path": "go/app/app_test.go",
-        "case": "TestPostgreSQLHTTPContract"
+        "case": "TestPostgreSQLHTTPContract",
+        "receipt": "go/evidence/local-live-369b0b9d75.json"
       }
     ]
   },
@@ -2246,7 +2320,8 @@
       {
         "mode": "local-live",
         "path": "go/bonds/monitoring/inprocess/inprocess_test.go",
-        "case": "TestMonitoringPostgreSQLAndRedisLive"
+        "case": "TestMonitoringPostgreSQLAndRedisLive",
+        "receipt": "go/evidence/local-live-369b0b9d75.json"
       }
     ]
   },
@@ -2264,7 +2339,8 @@
       {
         "mode": "local-live",
         "path": "go/bonds/monitoring/inprocess/inprocess_test.go",
-        "case": "TestMonitoringPostgreSQLAndRedisLive"
+        "case": "TestMonitoringPostgreSQLAndRedisLive",
+        "receipt": "go/evidence/local-live-369b0b9d75.json"
       }
     ]
   },
@@ -2282,7 +2358,8 @@
       {
         "mode": "local-live",
         "path": "go/app/notifications_test.go",
-        "case": "TestPostgreSQLNotificationsHTTP"
+        "case": "TestPostgreSQLNotificationsHTTP",
+        "receipt": "go/evidence/local-live-369b0b9d75.json"
       }
     ]
   },
@@ -2301,7 +2378,8 @@
       {
         "mode": "local-live",
         "path": "go/app/notifications_test.go",
-        "case": "TestPostgreSQLNotificationsHTTP"
+        "case": "TestPostgreSQLNotificationsHTTP",
+        "receipt": "go/evidence/local-live-369b0b9d75.json"
       }
     ]
   },
@@ -2333,7 +2411,8 @@
       {
         "mode": "local-live",
         "path": "go/app/notifications_test.go",
-        "case": "TestPostgreSQLNotificationsHTTP"
+        "case": "TestPostgreSQLNotificationsHTTP",
+        "receipt": "go/evidence/local-live-369b0b9d75.json"
       }
     ]
   },
@@ -2351,7 +2430,8 @@
       {
         "mode": "vendor-live",
         "path": "go/bonds/notifications/conformance/notifications_test.go",
-        "case": "TestNotificationsVendorsLive/slack"
+        "case": "TestNotificationsVendorsLive/slack",
+        "receipt": "go/evidence/vendor-live-fe85d1d113de.json"
       }
     ]
   },
@@ -2383,7 +2463,8 @@
       {
         "mode": "local-live",
         "path": "go/app/oauth_test.go",
-        "case": "TestPostgreSQLOAuthHTTP"
+        "case": "TestPostgreSQLOAuthHTTP",
+        "receipt": "go/evidence/local-live-369b0b9d75.json"
       },
       {
         "mode": "stub-server",
@@ -2470,7 +2551,8 @@
       {
         "mode": "vendor-live",
         "path": "go/bonds/payments/stripe/stripe_test.go",
-        "case": "TestStripeSandboxLive"
+        "case": "TestStripeSandboxLive",
+        "receipt": "go/evidence/vendor-live-fe85d1d113de.json"
       },
       {
         "mode": "contract",
@@ -2500,12 +2582,14 @@
       {
         "mode": "vendor-live",
         "path": "go/bonds/payments/stripe/stripe_test.go",
-        "case": "TestStripeSandboxLive"
+        "case": "TestStripeSandboxLive",
+        "receipt": "go/evidence/vendor-live-fe85d1d113de.json"
       },
       {
         "mode": "vendor-live",
         "path": "go/bonds/payments/stripe/stripe_test.go",
-        "case": "TestStripeSavedCardSandbox"
+        "case": "TestStripeSavedCardSandbox",
+        "receipt": "go/evidence/vendor-live-fe85d1d113de.json"
       },
       {
         "mode": "stub-server",
@@ -2539,7 +2623,8 @@
       {
         "mode": "local-live",
         "path": "go/app/tags_test.go",
-        "case": "TestPostgreSQLTagsHTTP"
+        "case": "TestPostgreSQLTagsHTTP",
+        "receipt": "go/evidence/local-live-369b0b9d75.json"
       }
     ]
   },
@@ -2638,7 +2723,8 @@
       {
         "mode": "local-live",
         "path": "go/bonds/pushnotifications/webpush/webpush_test.go",
-        "case": "TestConfiguredVAPIDKeysSignLocalPush"
+        "case": "TestConfiguredVAPIDKeysSignLocalPush",
+        "receipt": "go/evidence/local-live-369b0b9d75.json"
       }
     ]
   },
@@ -2675,12 +2761,14 @@
       {
         "mode": "vendor-live",
         "path": "go/bonds/queue/sqs/sqs_test.go",
-        "case": "TestSQSLive"
+        "case": "TestSQSLive",
+        "receipt": "go/evidence/vendor-live-fe85d1d113de.json"
       },
       {
         "mode": "local-live",
         "path": "go/bonds/queue/rabbitmq/rabbitmq_test.go",
-        "case": "TestRabbitMQLive"
+        "case": "TestRabbitMQLive",
+        "receipt": "go/evidence/local-live-369b0b9d75.json"
       },
       {
         "mode": "contract",
@@ -2695,7 +2783,8 @@
       {
         "mode": "local-live",
         "path": "go/bonds/queue/redis/redis_test.go",
-        "case": "TestRedisQueueLive"
+        "case": "TestRedisQueueLive",
+        "receipt": "go/evidence/local-live-369b0b9d75.json"
       }
     ]
   },
@@ -2726,7 +2815,8 @@
       {
         "mode": "local-live",
         "path": "go/bonds/queue/rabbitmq/rabbitmq_test.go",
-        "case": "TestRabbitMQLive"
+        "case": "TestRabbitMQLive",
+        "receipt": "go/evidence/local-live-369b0b9d75.json"
       }
     ]
   },
@@ -2740,7 +2830,8 @@
       {
         "mode": "local-live",
         "path": "go/bonds/queue/redis/redis_test.go",
-        "case": "TestRedisQueueLive"
+        "case": "TestRedisQueueLive",
+        "receipt": "go/evidence/local-live-369b0b9d75.json"
       }
     ]
   },
@@ -2758,7 +2849,8 @@
       {
         "mode": "vendor-live",
         "path": "go/bonds/queue/sqs/sqs_test.go",
-        "case": "TestSQSLive"
+        "case": "TestSQSLive",
+        "receipt": "go/evidence/vendor-live-fe85d1d113de.json"
       }
     ]
   },
@@ -2816,7 +2908,8 @@
       {
         "mode": "local-live",
         "path": "go/bonds/ratelimit/conformance/ratelimit_test.go",
-        "case": "TestRedisSlidingWindowLive"
+        "case": "TestRedisSlidingWindowLive",
+        "receipt": "go/evidence/local-live-369b0b9d75.json"
       },
       {
         "mode": "contract",
@@ -2853,7 +2946,8 @@
       {
         "mode": "local-live",
         "path": "go/bonds/ratelimit/conformance/ratelimit_test.go",
-        "case": "TestRedisSlidingWindowLive"
+        "case": "TestRedisSlidingWindowLive",
+        "receipt": "go/evidence/local-live-369b0b9d75.json"
       }
     ]
   },
@@ -2872,22 +2966,26 @@
       {
         "mode": "local-live",
         "path": "go/app/direct_messages_test.go",
-        "case": "TestPostgreSQLDirectMessagesHTTP"
+        "case": "TestPostgreSQLDirectMessagesHTTP",
+        "receipt": "go/evidence/local-live-369b0b9d75.json"
       },
       {
         "mode": "local-live",
         "path": "go/bonds/realtime/conformance/realtime_test.go",
-        "case": "TestSSEProtocol"
+        "case": "TestSSEProtocol",
+        "receipt": "go/evidence/local-live-369b0b9d75.json"
       },
       {
         "mode": "local-live",
         "path": "go/bonds/realtime/conformance/realtime_test.go",
-        "case": "TestWebSocketProtocol"
+        "case": "TestWebSocketProtocol",
+        "receipt": "go/evidence/local-live-369b0b9d75.json"
       },
       {
         "mode": "local-live",
         "path": "go/bonds/realtime/conformance/realtime_test.go",
-        "case": "TestSocketIOProtocol"
+        "case": "TestSocketIOProtocol",
+        "receipt": "go/evidence/local-live-369b0b9d75.json"
       },
       {
         "mode": "contract",
@@ -2912,12 +3010,14 @@
       {
         "mode": "local-live",
         "path": "go/bonds/realtime/conformance/realtime_test.go",
-        "case": "TestSocketIOProtocol"
+        "case": "TestSocketIOProtocol",
+        "receipt": "go/evidence/local-live-369b0b9d75.json"
       },
       {
         "mode": "local-live",
         "path": "go/bonds/realtime/conformance/realtime_test.go",
-        "case": "TestSocketIOPolling"
+        "case": "TestSocketIOPolling",
+        "receipt": "go/evidence/local-live-369b0b9d75.json"
       }
     ]
   },
@@ -2932,7 +3032,8 @@
       {
         "mode": "local-live",
         "path": "go/bonds/realtime/conformance/realtime_test.go",
-        "case": "TestSSEProtocol"
+        "case": "TestSSEProtocol",
+        "receipt": "go/evidence/local-live-369b0b9d75.json"
       }
     ]
   },
@@ -2947,7 +3048,8 @@
       {
         "mode": "local-live",
         "path": "go/bonds/realtime/conformance/realtime_test.go",
-        "case": "TestWebSocketProtocol"
+        "case": "TestWebSocketProtocol",
+        "receipt": "go/evidence/local-live-369b0b9d75.json"
       }
     ]
   },
@@ -2978,7 +3080,8 @@
       {
         "mode": "local-live",
         "path": "go/app/reactions_test.go",
-        "case": "TestPostgreSQLReactionsHTTP"
+        "case": "TestPostgreSQLReactionsHTTP",
+        "receipt": "go/evidence/local-live-369b0b9d75.json"
       }
     ]
   },
@@ -2998,7 +3101,8 @@
       {
         "mode": "local-live",
         "path": "go/app/addresses_test.go",
-        "case": "TestPostgreSQLAddressHTTP"
+        "case": "TestPostgreSQLAddressHTTP",
+        "receipt": "go/evidence/local-live-369b0b9d75.json"
       },
       {
         "mode": "client-e2e",
@@ -3038,12 +3142,34 @@
       {
         "mode": "local-live",
         "path": "go/app/app_test.go",
-        "case": "TestPostgreSQLHTTPContract"
+        "case": "TestPostgreSQLHTTPContract",
+        "receipt": "go/evidence/local-live-369b0b9d75.json"
       },
       {
         "mode": "client-e2e",
         "url": "https://github.com/molecule-dev/mlcl/blob/13176ac56092e4790ecd4217d3e7b9651f8f4ea8/scripts/verify-go-backend.mjs",
         "case": "Authenticated API-key creation, ownership, and revocation"
+      }
+    ]
+  },
+  "@molecule/api-resource-article": {
+    "status": "partial",
+    "implementation": [
+      "go/app/articles.go",
+      "go/resources/article/article.go",
+      "go/resources/article/list.go",
+      "go/resources/article/types.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/app/articles_test.go",
+        "case": "TestSQLiteArticlesHTTP"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/articles_test.go",
+        "case": "TestPostgreSQLArticlesHTTP"
       }
     ]
   },
@@ -3062,7 +3188,8 @@
       {
         "mode": "local-live",
         "path": "go/app/app_test.go",
-        "case": "TestPostgreSQLHTTPContract"
+        "case": "TestPostgreSQLHTTPContract",
+        "receipt": "go/evidence/local-live-369b0b9d75.json"
       },
       {
         "mode": "client-e2e",
@@ -3086,7 +3213,8 @@
       {
         "mode": "local-live",
         "path": "go/app/cart_test.go",
-        "case": "TestPostgreSQLCartHTTP"
+        "case": "TestPostgreSQLCartHTTP",
+        "receipt": "go/evidence/local-live-369b0b9d75.json"
       }
     ]
   },
@@ -3107,7 +3235,8 @@
       {
         "mode": "local-live",
         "path": "go/app/comments_test.go",
-        "case": "TestPostgreSQLCommentsHTTP"
+        "case": "TestPostgreSQLCommentsHTTP",
+        "receipt": "go/evidence/local-live-369b0b9d75.json"
       }
     ]
   },
@@ -3126,7 +3255,8 @@
       {
         "mode": "local-live",
         "path": "go/app/app_test.go",
-        "case": "TestPostgreSQLHTTPContract"
+        "case": "TestPostgreSQLHTTPContract",
+        "receipt": "go/evidence/local-live-369b0b9d75.json"
       },
       {
         "mode": "client-e2e",
@@ -3151,7 +3281,8 @@
       {
         "mode": "local-live",
         "path": "go/app/app_test.go",
-        "case": "TestPostgreSQLHTTPContract"
+        "case": "TestPostgreSQLHTTPContract",
+        "receipt": "go/evidence/local-live-369b0b9d75.json"
       }
     ]
   },
@@ -3171,7 +3302,8 @@
       {
         "mode": "local-live",
         "path": "go/app/feature_flags_test.go",
-        "case": "TestPostgreSQLFeatureFlagHTTP"
+        "case": "TestPostgreSQLFeatureFlagHTTP",
+        "receipt": "go/evidence/local-live-369b0b9d75.json"
       }
     ]
   },
@@ -3190,7 +3322,8 @@
       {
         "mode": "local-live",
         "path": "go/app/app_test.go",
-        "case": "TestPostgreSQLHTTPContract"
+        "case": "TestPostgreSQLHTTPContract",
+        "receipt": "go/evidence/local-live-369b0b9d75.json"
       },
       {
         "mode": "client-e2e",
@@ -3216,7 +3349,8 @@
       {
         "mode": "local-live",
         "path": "go/app/forum_threads_test.go",
-        "case": "TestPostgreSQLForumThreadsHTTP"
+        "case": "TestPostgreSQLForumThreadsHTTP",
+        "receipt": "go/evidence/local-live-369b0b9d75.json"
       }
     ]
   },
@@ -3235,7 +3369,8 @@
       {
         "mode": "local-live",
         "path": "go/app/inventory_test.go",
-        "case": "TestPostgreSQLInventoryHTTP"
+        "case": "TestPostgreSQLInventoryHTTP",
+        "receipt": "go/evidence/local-live-369b0b9d75.json"
       }
     ]
   },
@@ -3255,7 +3390,8 @@
       {
         "mode": "local-live",
         "path": "go/app/direct_messages_test.go",
-        "case": "TestPostgreSQLDirectMessagesHTTP"
+        "case": "TestPostgreSQLDirectMessagesHTTP",
+        "receipt": "go/evidence/local-live-369b0b9d75.json"
       }
     ]
   },
@@ -3273,7 +3409,8 @@
       {
         "mode": "local-live",
         "path": "go/app/notifications_test.go",
-        "case": "TestPostgreSQLNotificationsHTTP"
+        "case": "TestPostgreSQLNotificationsHTTP",
+        "receipt": "go/evidence/local-live-369b0b9d75.json"
       }
     ]
   },
@@ -3293,7 +3430,8 @@
       {
         "mode": "local-live",
         "path": "go/app/orders_test.go",
-        "case": "TestPostgreSQLOrdersHTTP"
+        "case": "TestPostgreSQLOrdersHTTP",
+        "receipt": "go/evidence/local-live-369b0b9d75.json"
       }
     ]
   },
@@ -3318,7 +3456,8 @@
       {
         "mode": "local-live",
         "path": "go/app/payment_records_test.go",
-        "case": "TestPostgreSQLPaymentRecords"
+        "case": "TestPostgreSQLPaymentRecords",
+        "receipt": "go/evidence/local-live-369b0b9d75.json"
       }
     ]
   },
@@ -3337,7 +3476,8 @@
       {
         "mode": "local-live",
         "path": "go/app/payment_methods_test.go",
-        "case": "TestPostgreSQLPaymentMethodsHTTP"
+        "case": "TestPostgreSQLPaymentMethodsHTTP",
+        "receipt": "go/evidence/local-live-369b0b9d75.json"
       },
       {
         "mode": "stub-server",
@@ -3366,7 +3506,8 @@
       {
         "mode": "local-live",
         "path": "go/app/products_test.go",
-        "case": "TestPostgreSQLProductsHTTP"
+        "case": "TestPostgreSQLProductsHTTP",
+        "receipt": "go/evidence/local-live-369b0b9d75.json"
       }
     ]
   },
@@ -3385,7 +3526,8 @@
       {
         "mode": "local-live",
         "path": "go/app/projects_test.go",
-        "case": "TestPostgreSQLProjectsHTTP"
+        "case": "TestPostgreSQLProjectsHTTP",
+        "receipt": "go/evidence/local-live-369b0b9d75.json"
       }
     ]
   },
@@ -3404,7 +3546,8 @@
       {
         "mode": "local-live",
         "path": "go/app/reactions_test.go",
-        "case": "TestPostgreSQLReactionsHTTP"
+        "case": "TestPostgreSQLReactionsHTTP",
+        "receipt": "go/evidence/local-live-369b0b9d75.json"
       }
     ]
   },
@@ -3423,7 +3566,8 @@
       {
         "mode": "local-live",
         "path": "go/app/status_page_test.go",
-        "case": "TestPostgreSQLStatusPageHTTP"
+        "case": "TestPostgreSQLStatusPageHTTP",
+        "receipt": "go/evidence/local-live-369b0b9d75.json"
       }
     ]
   },
@@ -3442,7 +3586,8 @@
       {
         "mode": "local-live",
         "path": "go/app/subscribers_test.go",
-        "case": "TestPostgreSQLSubscribersHTTP"
+        "case": "TestPostgreSQLSubscribersHTTP",
+        "receipt": "go/evidence/local-live-369b0b9d75.json"
       }
     ]
   },
@@ -3461,7 +3606,8 @@
       {
         "mode": "local-live",
         "path": "go/app/tags_test.go",
-        "case": "TestPostgreSQLTagsHTTP"
+        "case": "TestPostgreSQLTagsHTTP",
+        "receipt": "go/evidence/local-live-369b0b9d75.json"
       }
     ]
   },
@@ -3480,7 +3626,8 @@
       {
         "mode": "local-live",
         "path": "go/app/tasks_test.go",
-        "case": "TestPostgreSQLTasksHTTP"
+        "case": "TestPostgreSQLTasksHTTP",
+        "receipt": "go/evidence/local-live-369b0b9d75.json"
       }
     ]
   },
@@ -3500,7 +3647,8 @@
       {
         "mode": "local-live",
         "path": "go/app/threads_test.go",
-        "case": "TestPostgreSQLThreadsHTTP"
+        "case": "TestPostgreSQLThreadsHTTP",
+        "receipt": "go/evidence/local-live-369b0b9d75.json"
       }
     ]
   },
@@ -3526,7 +3674,8 @@
       {
         "mode": "local-live",
         "path": "go/app/app_test.go",
-        "case": "TestPostgreSQLHTTPContract"
+        "case": "TestPostgreSQLHTTPContract",
+        "receipt": "go/evidence/local-live-369b0b9d75.json"
       },
       {
         "mode": "client-e2e",
@@ -3541,7 +3690,8 @@
       {
         "mode": "local-live",
         "path": "go/app/oauth_test.go",
-        "case": "TestPostgreSQLOAuthHTTP"
+        "case": "TestPostgreSQLOAuthHTTP",
+        "receipt": "go/evidence/local-live-369b0b9d75.json"
       },
       {
         "mode": "contract",
@@ -3556,7 +3706,8 @@
       {
         "mode": "local-live",
         "path": "go/app/user_billing_test.go",
-        "case": "TestPostgreSQLUserBillingHTTP"
+        "case": "TestPostgreSQLUserBillingHTTP",
+        "receipt": "go/evidence/local-live-369b0b9d75.json"
       }
     ]
   },
@@ -3576,7 +3727,8 @@
       {
         "mode": "local-live",
         "path": "go/app/version_history_test.go",
-        "case": "TestPostgreSQLVersionHistoryHTTP"
+        "case": "TestPostgreSQLVersionHistoryHTTP",
+        "receipt": "go/evidence/local-live-369b0b9d75.json"
       }
     ]
   },
@@ -3594,7 +3746,8 @@
       {
         "mode": "local-live",
         "path": "go/bonds/scheduler/postgresql/postgresql_test.go",
-        "case": "TestPostgreSQLSchedulerRunLock"
+        "case": "TestPostgreSQLSchedulerRunLock",
+        "receipt": "go/evidence/local-live-369b0b9d75.json"
       }
     ]
   },
@@ -3620,7 +3773,8 @@
       {
         "mode": "local-live",
         "path": "go/bonds/scheduler/postgresql/postgresql_test.go",
-        "case": "TestPostgreSQLSchedulerRunLock"
+        "case": "TestPostgreSQLSchedulerRunLock",
+        "receipt": "go/evidence/local-live-369b0b9d75.json"
       },
       {
         "mode": "contract",
@@ -3638,12 +3792,14 @@
       {
         "mode": "local-live",
         "path": "go/bonds/search/conformance/search_test.go",
-        "case": "TestMeilisearchLive"
+        "case": "TestMeilisearchLive",
+        "receipt": "go/evidence/local-live-369b0b9d75.json"
       },
       {
         "mode": "local-live",
         "path": "go/bonds/search/conformance/search_test.go",
-        "case": "TestTypesenseLive"
+        "case": "TestTypesenseLive",
+        "receipt": "go/evidence/local-live-369b0b9d75.json"
       },
       {
         "mode": "stub-server",
@@ -3661,7 +3817,8 @@
       {
         "mode": "local-live",
         "path": "go/bonds/search/conformance/search_test.go",
-        "case": "TestMeilisearchLive"
+        "case": "TestMeilisearchLive",
+        "receipt": "go/evidence/local-live-369b0b9d75.json"
       },
       {
         "mode": "stub-server",
@@ -3679,7 +3836,8 @@
       {
         "mode": "local-live",
         "path": "go/bonds/search/conformance/search_test.go",
-        "case": "TestTypesenseLive"
+        "case": "TestTypesenseLive",
+        "receipt": "go/evidence/local-live-369b0b9d75.json"
       }
     ]
   },
@@ -3698,7 +3856,8 @@
       {
         "mode": "local-live",
         "path": "go/app/app_test.go",
-        "case": "TestPostgreSQLHTTPContract"
+        "case": "TestPostgreSQLHTTPContract",
+        "receipt": "go/evidence/local-live-369b0b9d75.json"
       },
       {
         "mode": "client-e2e",
@@ -3770,7 +3929,8 @@
       {
         "mode": "vendor-live",
         "path": "go/bonds/sms/twilio/twilio_test.go",
-        "case": "TestTwilioSMSCredentialsLive"
+        "case": "TestTwilioSMSCredentialsLive",
+        "receipt": "go/evidence/vendor-live-fe85d1d113de.json"
       }
     ]
   },
@@ -3797,7 +3957,8 @@
       {
         "mode": "local-live",
         "path": "go/utilities/smtp/smtp_test.go",
-        "case": "TestMailpitLive"
+        "case": "TestMailpitLive",
+        "receipt": "go/evidence/local-live-369b0b9d75.json"
       },
       {
         "mode": "contract",
@@ -3852,7 +4013,8 @@
       {
         "mode": "local-live",
         "path": "go/app/trash_test.go",
-        "case": "TestPostgreSQLTrashHTTP"
+        "case": "TestPostgreSQLTrashHTTP",
+        "receipt": "go/evidence/local-live-369b0b9d75.json"
       }
     ]
   },
@@ -3896,7 +4058,8 @@
       {
         "mode": "local-live",
         "path": "go/bonds/uploads/conformance/conformance_test.go",
-        "case": "TestMinIOUploadsLive"
+        "case": "TestMinIOUploadsLive",
+        "receipt": "go/evidence/local-live-369b0b9d75.json"
       }
     ]
   },
@@ -3922,7 +4085,8 @@
       {
         "mode": "local-live",
         "path": "go/bonds/uploads/conformance/conformance_test.go",
-        "case": "TestMinIOUploadsLive"
+        "case": "TestMinIOUploadsLive",
+        "receipt": "go/evidence/local-live-369b0b9d75.json"
       }
     ]
   },
@@ -4013,7 +4177,8 @@
       {
         "mode": "vendor-live",
         "path": "go/bonds/weather/openmeteo/openmeteo_test.go",
-        "case": "TestOpenMeteoLive"
+        "case": "TestOpenMeteoLive",
+        "receipt": "go/evidence/vendor-live-fe85d1d113de.json"
       }
     ]
   },
@@ -4031,7 +4196,8 @@
       {
         "mode": "vendor-live",
         "path": "go/bonds/weather/openmeteo/openmeteo_test.go",
-        "case": "TestOpenMeteoLive"
+        "case": "TestOpenMeteoLive",
+        "receipt": "go/evidence/vendor-live-fe85d1d113de.json"
       }
     ]
   },
@@ -4067,7 +4233,8 @@
       {
         "mode": "vendor-live",
         "path": "go/bonds/websearch/brave/brave_test.go",
-        "case": "TestBraveSearchLive"
+        "case": "TestBraveSearchLive",
+        "receipt": "go/evidence/vendor-live-fe85d1d113de.json"
       }
     ]
   },
@@ -4085,7 +4252,8 @@
       {
         "mode": "vendor-live",
         "path": "go/bonds/websearch/brave/brave_test.go",
-        "case": "TestBraveSearchLive"
+        "case": "TestBraveSearchLive",
+        "receipt": "go/evidence/vendor-live-fe85d1d113de.json"
       }
     ]
   },

@@ -68,10 +68,10 @@ func (s *Service) Number(ctx context.Context, viewer, id string) (int64, error) 
 			if err != nil {
 				return err
 			}
-			if (entry.UserID == nil || *entry.UserID != viewer) && !s.access.Allows(ctx, tx, entry.parent(viewer, resource.Moderate)) {
+			if (entry.UserID == nil || *entry.UserID != viewer) && !s.access.AllowsStored(ctx, tx, entry.parent(viewer, resource.Moderate)) {
 				return ErrNotFound
 			}
-			if !s.access.Allows(ctx, tx, entry.parent(viewer, resource.Read)) {
+			if !s.access.AllowsStored(ctx, tx, entry.parent(viewer, resource.Read)) {
 				return ErrNotFound
 			}
 			lock, err := tx.UpdateMany(ctx, table, []database.Condition{equal("id", id)}, database.Record{"id": id})

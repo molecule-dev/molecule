@@ -63,7 +63,6 @@ func (s *Service) Add(ctx context.Context, parent resource.AccessRequest, kind s
 		return Reaction{}, ErrKind
 	}
 	parent.Action = resource.Create
-	where := append(conditions(parent), equal("userId", parent.ViewerID), equal("type", kind))
 	for range 3 {
 		var result Reaction
 		err := s.store.WithinTransaction(ctx, func(ctx context.Context, tx database.DataStore) error {
@@ -74,17 +73,19 @@ func (s *Service) Add(ctx context.Context, parent resource.AccessRequest, kind s
 			if !locked {
 				return ErrUnauthorized
 			}
-			if !s.access.Allows(ctx, tx, parent) {
+			scope, allowed := s.access.Authorize(ctx, tx, parent)
+			if !allowed {
 				return ErrParent
 			}
+			where := append(conditions(scope), equal("userId", scope.ViewerID), equal("type", kind))
 			row, err := tx.FindOne(ctx, table, where)
 			if err != nil {
 				return err
 			}
 			if row == nil {
 				now := s.clock().UTC()
-				created, err := tx.Create(ctx, table, database.Record{"id": uuid.New(), "resourceType": parent.ResourceType, "resourceId": parent.ResourceID,
-					"userId": parent.ViewerID, "type": kind, "createdAt": now, "updatedAt": now})
+				created, err := tx.Create(ctx, table, database.Record{"id": uuid.New(), "resourceType": scope.ResourceType, "resourceId": scope.ResourceID,
+					"userId": scope.ViewerID, "type": kind, "createdAt": now, "updatedAt": now})
 				if err != nil {
 					return err
 				}
@@ -110,10 +111,11 @@ func (s *Service) Remove(ctx context.Context, parent resource.AccessRequest, kin
 	}
 	parent.Action = resource.Read
 	return s.store.WithinTransaction(ctx, func(ctx context.Context, tx database.DataStore) error {
-		if !s.access.Allows(ctx, tx, parent) {
+		scope, allowed := s.access.Authorize(ctx, tx, parent)
+		if !allowed {
 			return ErrParent
 		}
-		where := append(conditions(parent), equal("userId", parent.ViewerID))
+		where := append(conditions(scope), equal("userId", scope.ViewerID))
 		if kind != "" {
 			where = append(where, equal("type", kind))
 		}
@@ -126,10 +128,11 @@ func (s *Service) Summary(ctx context.Context, parent resource.AccessRequest) (S
 	parent.Action = resource.Read
 	var result Summary
 	err := s.store.WithinTransaction(ctx, func(ctx context.Context, tx database.DataStore) error {
-		if !s.access.Allows(ctx, tx, parent) {
+		scope, allowed := s.access.Authorize(ctx, tx, parent)
+		if !allowed {
 			return ErrParent
 		}
-		rows, err := tx.FindMany(ctx, table, database.FindOptions{Select: []string{"userId", "type"}, Where: conditions(parent),
+		rows, err := tx.FindMany(ctx, table, database.FindOptions{Select: []string{"userId", "type"}, Where: conditions(scope),
 			Order: []database.Order{{Field: "createdAt", Chronological: true}, {Field: "id"}}})
 		if err != nil {
 			return err
@@ -154,10 +157,11 @@ func (s *Service) ForUser(ctx context.Context, parent resource.AccessRequest) ([
 	parent.Action = resource.Read
 	var result []Reaction
 	err := s.store.WithinTransaction(ctx, func(ctx context.Context, tx database.DataStore) error {
-		if !s.access.Allows(ctx, tx, parent) {
+		scope, allowed := s.access.Authorize(ctx, tx, parent)
+		if !allowed {
 			return ErrParent
 		}
-		rows, err := tx.FindMany(ctx, table, database.FindOptions{Where: append(conditions(parent), equal("userId", parent.ViewerID)),
+		rows, err := tx.FindMany(ctx, table, database.FindOptions{Where: append(conditions(scope), equal("userId", scope.ViewerID)),
 			Order: []database.Order{{Field: "createdAt", Chronological: true}, {Field: "id"}}})
 		if err != nil {
 			return err

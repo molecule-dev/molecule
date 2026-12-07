@@ -42,12 +42,12 @@ var orderSchema = []string{
 }
 
 func migrateOrderPositions(ctx context.Context, tx database.Transaction) error {
-	columns, err := tx.Query(ctx, `SELECT * FROM "order_items" WHERE 1 = 0`)
+	columns, err := schemaColumns(ctx, tx, "order_items", `SELECT * FROM "order_items" WHERE 1 = 0`)
 	if err != nil {
 		return err
 	}
-	for _, field := range columns.Fields {
-		if field.Name == "position" {
+	for _, name := range columns {
+		if name == "position" {
 			return nil
 		}
 	}

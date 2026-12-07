@@ -262,6 +262,20 @@ type txHandle struct {
 	tx *sql.Tx
 }
 
+func (t *txHandle) TableColumns(ctx context.Context, table string) ([]string, error) {
+	rows, err := t.Query(ctx, `SELECT "name" FROM pragma_table_info($1) ORDER BY "cid"`, table)
+	if err != nil {
+		return nil, err
+	}
+	columns := make([]string, 0, len(rows.Values))
+	for _, row := range rows.Values {
+		if name, ok := row[0].(string); ok {
+			columns = append(columns, name)
+		}
+	}
+	return columns, nil
+}
+
 func (t *txHandle) Commit(ctx context.Context) error {
 	if err := ctx.Err(); err != nil {
 		return errors.Join(err, t.Close())
