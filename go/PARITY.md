@@ -24,10 +24,10 @@ Evidence modes count packages and may overlap.
 | Verification mode | Packages with evidence |
 | --- | ---: |
 | browser-e2e | 5 |
-| client-e2e | 9 |
+| client-e2e | 10 |
 | contract | 166 |
-| local-live | 85 |
+| local-live | 86 |
 | stub-server | 97 |
-| vendor-live | 60 |
+| vendor-live | 62 |
 
 Every row in [the inventory](parity.json) comes from an API package in the root npm workspaces. Packages start as unported. Add implementation files, named test cases and verification modes to [the evidence file](parity-evidence.json) as contracts pass. Use partial for a subset of a public contract and verified for its complete contract.

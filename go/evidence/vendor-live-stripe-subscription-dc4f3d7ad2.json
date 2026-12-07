@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "dc4f3d7ad242b7e4d68ae5dfe5e9cd05b918a326",
+  "mode": "vendor-live",
+  "recordedAt": "2026-12-07T16:10:42Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/payments/stripe/subscription_live_test.go",
+      "case": "TestStripeSandboxPlanChangeAndCancellation",
+      "status": "passed"
+    }
+  ]
+}

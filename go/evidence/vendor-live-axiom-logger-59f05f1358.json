@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "59f05f1358ad8d4ede90e0226c1d962ce0070707",
+  "mode": "vendor-live",
+  "recordedAt": "2026-12-07T16:13:31Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/logger/axiom/axiom_test.go",
+      "case": "TestAxiomLoggerLive",
+      "status": "passed"
+    }
+  ]
+}
