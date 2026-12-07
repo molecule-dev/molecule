@@ -2969,6 +2969,14 @@
           "runtimeCommit": "6a61e9f1d7df6082a537fee1258af5b440ef0b15",
           "url": "https://github.com/molecule-dev/mlcl/blob/6b6b6a8c176e4def69b367c230c49ab6b8130551/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
           "receipt": "rust/evidence/playwright-status-page-live.json"
+        },
+        {
+          "case": "Generated React Chromium flow on both live databases with tag scaffold HTTP checks",
+          "mode": "client-e2e",
+          "run": "https://github.com/molecule-dev/mlcl/actions/runs/47923173888/job/146991403454",
+          "runtimeCommit": "0d1494ba4d4861718a0d2bd3c5c068e02438dbbd",
+          "url": "https://github.com/molecule-dev/mlcl/blob/8fceb631590f82f472fc4124900e4938e6c1ea28/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
+          "receipt": "rust/evidence/playwright-tags-live.json"
         }
       ],
       "implementation": [
@@ -3040,6 +3048,14 @@
           "runtimeCommit": "6a61e9f1d7df6082a537fee1258af5b440ef0b15",
           "url": "https://github.com/molecule-dev/mlcl/blob/6b6b6a8c176e4def69b367c230c49ab6b8130551/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
           "receipt": "rust/evidence/playwright-status-page-live.json"
+        },
+        {
+          "case": "Generated React Chromium flow on both live databases with tag scaffold HTTP checks",
+          "mode": "client-e2e",
+          "run": "https://github.com/molecule-dev/mlcl/actions/runs/47923173888/job/146991403454",
+          "runtimeCommit": "0d1494ba4d4861718a0d2bd3c5c068e02438dbbd",
+          "url": "https://github.com/molecule-dev/mlcl/blob/8fceb631590f82f472fc4124900e4938e6c1ea28/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
+          "receipt": "rust/evidence/playwright-tags-live.json"
         }
       ],
       "implementation": [
@@ -8520,6 +8536,14 @@
           "case": "postgres_tag_routes_cover_admin_taxonomy_and_owner_associations",
           "mode": "local-live",
           "path": "rust/crates/tag/tests/tag_contract.rs"
+        },
+        {
+          "case": "Injected taxonomy HTTP preflight on standalone and React projects with live SQLite and PostgreSQL, including public reads, operator denial and fail-closed ownership",
+          "mode": "client-e2e",
+          "run": "https://github.com/molecule-dev/mlcl/actions/runs/47923173888/job/146991403454",
+          "runtimeCommit": "0d1494ba4d4861718a0d2bd3c5c068e02438dbbd",
+          "url": "https://github.com/molecule-dev/mlcl/blob/8fceb631590f82f472fc4124900e4938e6c1ea28/scripts/verify-rust-backend.mjs",
+          "receipt": "rust/evidence/playwright-tags-live.json"
         }
       ],
       "implementation": [
