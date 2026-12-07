@@ -1,0 +1,107 @@
+// Package vendorwire handles bounded authenticated HTTP reads.
+package vendorwire
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"math"
+	"net"
+	"net/http"
+	"net/url"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/molecule-dev/molecule/go/bonds/http/nethttp"
+	"github.com/molecule-dev/molecule/go/core/httpclient"
+)
+
+// Transport scopes market requests to the configured endpoint.
+type Transport struct {
+	base    string
+	client  httpclient.Client
+	timeout time.Duration
+}
+
+// New validates the endpoint and permits plain HTTP for local fixtures only.
+func New(base string, timeout time.Duration, client httpclient.Client) (Transport, error) {
+	base = strings.TrimRight(base, "/")
+	target, err := url.Parse(base)
+	if err != nil || target.Hostname() == "" || target.User != nil || target.RawQuery != "" || target.ForceQuery || target.Fragment != "" || timeout < 0 {
+		return Transport{}, errors.New("provider HTTP: invalid endpoint or timeout")
+	}
+	host := target.Hostname()
+	ip := net.ParseIP(host)
+	allowed := target.Scheme == "https" || target.Scheme == "http" && (strings.EqualFold(host, "localhost") || ip != nil && ip.IsLoopback())
+	if !allowed {
+		return Transport{}, errors.New("provider HTTP: HTTPS is required outside loopback")
+	}
+	if timeout == 0 {
+		timeout = 10 * time.Second
+	}
+	if client == nil {
+		client, err = nethttp.New(nethttp.Config{BaseURL: base, Timeout: timeout, MaxResponseBytes: 16 << 20})
+		if err != nil {
+			return Transport{}, err
+		}
+	}
+	return Transport{base: base, client: client, timeout: timeout}, nil
+}
+
+// Failure preserves a safe HTTP status and caller-visible classification.
+type Failure struct {
+	Status int
+	Cause  error
+}
+
+func (e *Failure) Error() string {
+	if e.Status != 0 {
+		return fmt.Sprintf("%s (HTTP %d)", e.Cause, e.Status)
+	}
+	return e.Cause.Error()
+}
+
+func (e *Failure) Unwrap() error { return e.Cause }
+
+// Read returns typed JSON without retaining arbitrary vendor error messages.
+func Read[T any](ctx context.Context, transport Transport, path string, query url.Values, header http.Header, upstream error, limited error) (T, http.Header, error) {
+	var zero T
+	if transport.client == nil {
+		return zero, nil, upstream
+	}
+	if header == nil {
+		header = make(http.Header)
+	}
+	header.Set("Accept", "application/json")
+	value, response, err := httpclient.JSON[T](ctx, transport.client, httpclient.Request{
+		Method: http.MethodGet, URL: transport.base + path, Query: query, Header: header, Timeout: transport.timeout,
+	})
+	if err == nil && response.Status >= 200 && response.Status < 300 {
+		return value, response.Header, nil
+	}
+	if ctx.Err() != nil {
+		return zero, nil, ctx.Err()
+	}
+	if response.Status == http.StatusTooManyRequests {
+		return zero, response.Header, &Failure{Status: response.Status, Cause: limited}
+	}
+	return zero, response.Header, &Failure{Status: response.Status, Cause: upstream}
+}
+
+// RetryAfter parses delta seconds or an HTTP date from a vendor rate limit.
+func RetryAfter(raw string, now time.Time) *time.Duration {
+	raw = strings.TrimSpace(raw)
+	if seconds, err := strconv.ParseFloat(raw, 64); err == nil && seconds >= 0 && seconds < float64(math.MaxInt64)/float64(time.Second) {
+		delay := time.Duration(math.Ceil(seconds)) * time.Second
+		return &delay
+	}
+	if date, err := http.ParseTime(raw); err == nil {
+		duration := max(0, date.Sub(now))
+		if duration%time.Second != 0 && duration < time.Duration(math.MaxInt64)-time.Second {
+			duration = (duration/time.Second + 1) * time.Second
+		}
+		return &duration
+	}
+	return nil
+}

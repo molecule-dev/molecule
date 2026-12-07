@@ -14,7 +14,7 @@ import (
 
 	"github.com/molecule-dev/molecule/go/core/equityprices"
 	"github.com/molecule-dev/molecule/go/core/httpclient"
-	"github.com/molecule-dev/molecule/go/internal/marketwire"
+	"github.com/molecule-dev/molecule/go/internal/vendorwire"
 )
 
 type Config struct {
@@ -25,7 +25,7 @@ type Config struct {
 }
 
 type Provider struct {
-	transport marketwire.Transport
+	transport vendorwire.Transport
 	key       string
 	clock     func() time.Time
 }
@@ -45,7 +45,7 @@ func New(config Config) (*Provider, error) {
 	if config.Clock == nil {
 		config.Clock = time.Now
 	}
-	transport, err := marketwire.New(config.BaseURL, config.Timeout, config.Client)
+	transport, err := vendorwire.New(config.BaseURL, config.Timeout, config.Client)
 	if err != nil {
 		return nil, err
 	}
@@ -59,7 +59,7 @@ func query[T any](ctx context.Context, p *Provider, function string, params url.
 	}
 	params.Set("function", function)
 	params.Set("apikey", p.key)
-	body, _, err := marketwire.Read[json.RawMessage](ctx, p.transport, "/query", params, nil, equityprices.ErrUpstream, equityprices.ErrRateLimited)
+	body, _, err := vendorwire.Read[json.RawMessage](ctx, p.transport, "/query", params, nil, equityprices.ErrUpstream, equityprices.ErrRateLimited)
 	if err != nil {
 		return result, err
 	}

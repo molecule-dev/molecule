@@ -2317,5 +2317,105 @@
         "case": "TestResourceValidation"
       }
     ]
+  },
+  "@molecule/api-weather": {
+    "status": "partial",
+    "implementation": [
+      "go/core/weather/weather.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/weather/openweather/openweather_test.go",
+        "case": "TestOneCallProtocol"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/weather/openweather/openweather_test.go",
+        "case": "TestOneCallErrorsAreSanitized"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/weather/openmeteo/openmeteo_test.go",
+        "case": "TestOpenMeteoProtocol"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/weather/openmeteo/openmeteo_test.go",
+        "case": "TestOpenMeteoLive"
+      }
+    ]
+  },
+  "@molecule/api-weather-open-meteo": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/weather/openmeteo/openmeteo.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/weather/openmeteo/openmeteo_test.go",
+        "case": "TestOpenMeteoProtocol"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/weather/openmeteo/openmeteo_test.go",
+        "case": "TestOpenMeteoLive"
+      }
+    ]
+  },
+  "@molecule/api-weather-openweather": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/weather/openweather/openweather.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/weather/openweather/openweather_test.go",
+        "case": "TestOneCallProtocol"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/weather/openweather/openweather_test.go",
+        "case": "TestOneCallErrorsAreSanitized"
+      }
+    ]
+  },
+  "@molecule/api-web-search": {
+    "status": "partial",
+    "implementation": [
+      "go/core/websearch/search.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/websearch/brave/brave_test.go",
+        "case": "TestBraveProtocol"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/websearch/brave/brave_test.go",
+        "case": "TestBraveSearchLive"
+      }
+    ]
+  },
+  "@molecule/api-web-search-brave": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/websearch/brave/brave.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/websearch/brave/brave_test.go",
+        "case": "TestBraveProtocol"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/websearch/brave/brave_test.go",
+        "case": "TestBraveSearchLive"
+      }
+    ]
   }
 }

@@ -15,7 +15,7 @@ import (
 
 	"github.com/molecule-dev/molecule/go/core/equityprices"
 	"github.com/molecule-dev/molecule/go/core/httpclient"
-	"github.com/molecule-dev/molecule/go/internal/marketwire"
+	"github.com/molecule-dev/molecule/go/internal/vendorwire"
 )
 
 type Config struct {
@@ -26,7 +26,7 @@ type Config struct {
 }
 
 type Provider struct {
-	transport marketwire.Transport
+	transport vendorwire.Transport
 	key       string
 	clock     func() time.Time
 }
@@ -46,7 +46,7 @@ func New(config Config) (*Provider, error) {
 	if config.Clock == nil {
 		config.Clock = time.Now
 	}
-	transport, err := marketwire.New(config.BaseURL, config.Timeout, config.Client)
+	transport, err := vendorwire.New(config.BaseURL, config.Timeout, config.Client)
 	if err != nil {
 		return nil, err
 	}
@@ -69,9 +69,9 @@ func read[T any](ctx context.Context, p *Provider, path string, params url.Value
 		params = make(url.Values)
 	}
 	params.Set("apiKey", p.key)
-	body, header, err := marketwire.Read[json.RawMessage](ctx, p.transport, path, params, nil, equityprices.ErrUpstream, equityprices.ErrRateLimited)
+	body, header, err := vendorwire.Read[json.RawMessage](ctx, p.transport, path, params, nil, equityprices.ErrUpstream, equityprices.ErrRateLimited)
 	if errors.Is(err, equityprices.ErrRateLimited) {
-		return result, &RateLimitError{RetryAfter: marketwire.RetryAfter(header.Get("Retry-After"), p.clock())}
+		return result, &RateLimitError{RetryAfter: vendorwire.RetryAfter(header.Get("Retry-After"), p.clock())}
 	}
 	if err != nil {
 		return result, err

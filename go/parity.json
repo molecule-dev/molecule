@@ -7895,9 +7895,32 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/weather/openweather/openweather_test.go",
+          "case": "TestOneCallProtocol"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/weather/openweather/openweather_test.go",
+          "case": "TestOneCallErrorsAreSanitized"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/weather/openmeteo/openmeteo_test.go",
+          "case": "TestOpenMeteoProtocol"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/weather/openmeteo/openmeteo_test.go",
+          "case": "TestOpenMeteoLive"
+        }
+      ],
+      "implementation": [
+        "go/core/weather/weather.go"
+      ]
     },
     "@molecule/api-weather-open-meteo": {
       "group": "bonds",
@@ -7906,9 +7929,22 @@
       "dependencies": [
         "@molecule/api-weather"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/weather/openmeteo/openmeteo_test.go",
+          "case": "TestOpenMeteoProtocol"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/weather/openmeteo/openmeteo_test.go",
+          "case": "TestOpenMeteoLive"
+        }
+      ],
+      "implementation": [
+        "go/bonds/weather/openmeteo/openmeteo.go"
+      ]
     },
     "@molecule/api-weather-openweather": {
       "group": "bonds",
@@ -7918,9 +7954,22 @@
         "@molecule/api-secrets",
         "@molecule/api-weather"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/weather/openweather/openweather_test.go",
+          "case": "TestOneCallProtocol"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/weather/openweather/openweather_test.go",
+          "case": "TestOneCallErrorsAreSanitized"
+        }
+      ],
+      "implementation": [
+        "go/bonds/weather/openweather/openweather.go"
+      ]
     },
     "@molecule/api-web-content": {
       "group": "core",
@@ -7966,9 +8015,22 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/websearch/brave/brave_test.go",
+          "case": "TestBraveProtocol"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/websearch/brave/brave_test.go",
+          "case": "TestBraveSearchLive"
+        }
+      ],
+      "implementation": [
+        "go/core/websearch/search.go"
+      ]
     },
     "@molecule/api-web-search-brave": {
       "group": "bonds",
@@ -7978,9 +8040,22 @@
         "@molecule/api-secrets",
         "@molecule/api-web-search"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/websearch/brave/brave_test.go",
+          "case": "TestBraveProtocol"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/websearch/brave/brave_test.go",
+          "case": "TestBraveSearchLive"
+        }
+      ],
+      "implementation": [
+        "go/bonds/websearch/brave/brave.go"
+      ]
     },
     "@molecule/api-web-search-molecule": {
       "group": "bonds",

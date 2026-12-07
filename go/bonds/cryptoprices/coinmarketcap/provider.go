@@ -18,6 +18,7 @@ import (
 	"github.com/molecule-dev/molecule/go/core/cryptoprices"
 	"github.com/molecule-dev/molecule/go/core/httpclient"
 	"github.com/molecule-dev/molecule/go/internal/marketwire"
+	"github.com/molecule-dev/molecule/go/internal/vendorwire"
 )
 
 const listingLimit = 5000
@@ -30,7 +31,7 @@ type Config struct {
 }
 
 type Provider struct {
-	transport marketwire.Transport
+	transport vendorwire.Transport
 	key       string
 	clock     func() time.Time
 }
@@ -50,7 +51,7 @@ func New(config Config) (*Provider, error) {
 	if config.Clock == nil {
 		config.Clock = time.Now
 	}
-	transport, err := marketwire.New(config.BaseURL, config.Timeout, config.Client)
+	transport, err := vendorwire.New(config.BaseURL, config.Timeout, config.Client)
 	if err != nil {
 		return nil, err
 	}
@@ -70,9 +71,9 @@ func read[T any](ctx context.Context, p *Provider, path string, params url.Value
 			Code int `json:"error_code"`
 		}
 	}
-	value, headers, err := marketwire.Read[envelope](ctx, p.transport, "/cryptocurrency/"+path, params, header, cryptoprices.ErrUpstream, cryptoprices.ErrRateLimit)
+	value, headers, err := vendorwire.Read[envelope](ctx, p.transport, "/cryptocurrency/"+path, params, header, cryptoprices.ErrUpstream, cryptoprices.ErrRateLimit)
 	if errors.Is(err, cryptoprices.ErrRateLimit) {
-		return zero, &cryptoprices.RateLimitError{RetryAfter: marketwire.RetryAfter(headers.Get("Retry-After"), p.clock())}
+		return zero, &cryptoprices.RateLimitError{RetryAfter: vendorwire.RetryAfter(headers.Get("Retry-After"), p.clock())}
 	}
 	if err != nil {
 		return zero, err
