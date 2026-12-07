@@ -3,10 +3,13 @@
 import json
 import logging
 import math
+import os
 from collections.abc import Awaitable, Callable, Iterable
 from typing import Any, TypeVar
 
 from redis.asyncio import Redis
+from redis.asyncio.retry import Retry
+from redis.backoff import ExponentialBackoff
 from redis.exceptions import RedisError
 
 from molecule_api.cache import DEFAULT_CACHE_OPTIONS, CacheOptions
@@ -95,6 +98,45 @@ return redis.call('DEL', KEYS[1])
 )
 
 
+def create_client(
+    url: str | None = None,
+    *,
+    host: str | None = None,
+    port: int | None = None,
+    password: str | None = None,
+    db: int | None = None,
+    timeout: float = 5,
+    command_timeout_ms: float | None = None,
+    max_retries_per_request: int | None = None,
+    enable_offline_queue: bool = True,
+) -> Redis:
+    """Create an unprefixed Redis client using explicit connection settings first."""
+    manual_target = any(value is not None for value in (host, port, password, db))
+    target = url
+    if target is None and not manual_target:
+        target = os.getenv("REDIS_URL")
+    if max_retries_per_request is not None and max_retries_per_request < 0:
+        raise ValueError("The Redis retry count must be nonnegative.")
+    options: dict[str, Any] = {
+        "socket_connect_timeout": timeout,
+        "socket_timeout": timeout
+        if command_timeout_ms is None
+        else command_timeout_ms / 1000,
+    }
+    if not enable_offline_queue or max_retries_per_request is not None:
+        retries = (max_retries_per_request or 0) if enable_offline_queue else 0
+        options["retry"] = Retry(ExponentialBackoff(cap=2, base=0.05), retries)
+    if target:
+        return Redis.from_url(target, **options)
+    return Redis(
+        host=os.getenv("REDIS_HOST", "localhost") if host is None else host,
+        port=int(os.getenv("REDIS_PORT", "6379")) if port is None else port,
+        password=os.getenv("REDIS_PASSWORD") if password is None else password,
+        db=0 if db is None else db,
+        **options,
+    )
+
+
 class RedisCache:
     """Store JSON entries with TTL and scope all operations to one key prefix."""
 
@@ -109,10 +151,14 @@ class RedisCache:
         cls, url: str, *, prefix: str = "molecule:", timeout: float = 5
     ) -> "RedisCache":
         """Create a Redis bond from an application-provided connection URL."""
-        return cls(
-            Redis.from_url(url, socket_timeout=timeout, socket_connect_timeout=timeout),
-            prefix=prefix,
-        )
+        return cls(create_client(url, timeout=timeout), prefix=prefix)
+
+    @classmethod
+    def from_environment(
+        cls, url: str | None = None, *, prefix: str = "molecule:", **options: Any
+    ) -> "RedisCache":
+        """Build an isolated cache from a URL, individual settings or the environment."""
+        return cls(create_client(url, **options), prefix=prefix)
 
     def _keys(self, key: str) -> tuple[str, str]:
         if key.startswith(("_tag:", "_tags:")):

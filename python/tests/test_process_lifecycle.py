@@ -143,12 +143,12 @@ async def test_asgi_health_and_drain_track_an_in_flight_stream():
     bonds.bond("database", database)
     lifecycle = ProcessLifecycle(bonds)
 
-    class FailedQueue:
+    class FailedProbe:
         async def ping(self):
             raise RuntimeError("private connection detail")
 
-    queue = FailedQueue()
-    bonds.bond("queue", queue)
+    bonds.bond("cache", FailedProbe())
+    bonds.bond("queue", FailedProbe())
     lifecycle.set_provider(ASGILifecycle())
     app = create_app(bonds)
     start = asyncio.Event()
@@ -185,8 +185,10 @@ async def test_asgi_health_and_drain_track_an_in_flight_stream():
         ready = await client.get("/health/ready")
         assert ready.status_code == 200 and ready.headers["Cache-Control"] == "no-store"
         assert ready.json()["inFlightRequests"] == 0
-        database_health, queue_health = ready.json()["checks"]
+        database_health, cache_health, queue_health = ready.json()["checks"]
         assert database_health["name"] == "database" and database_health["ok"]
+        assert cache_health["name"] == "cache" and not cache_health["critical"]
+        assert cache_health["detail"] == "RuntimeError"
         assert queue_health["name"] == "queue" and not queue_health["critical"]
         assert queue_health["detail"] == "RuntimeError"
         stream_task = asyncio.create_task(client.get("/stream"))

@@ -544,7 +544,7 @@
     "checks": [
       {
         "path": "python/tests/test_cache.py",
-        "case": "live Redis prefix isolation, expiry, failure handling, legacy and canonical tag membership, colliding prefix-like keys, and cross-language reads and tag invalidation with the pinned Node provider",
+        "case": "live Redis connection option precedence and raw client access, prefix isolation, expiry, failure handling, legacy and canonical tag membership, colliding prefix-like keys, and cross-language reads and tag invalidation with the pinned Node provider",
         "mode": "local-live"
       },
       {
@@ -556,6 +556,11 @@
         "path": "python/evidence/local-redis-cache.json",
         "case": "The pinned Node and Python cache providers read and invalidate each other's tagged entries on Redis 7.4.12",
         "mode": "local-live"
+      },
+      {
+        "path": "python/tests/test_process_lifecycle.py",
+        "case": "An unavailable cache reports noncritical readiness without exposing connection details",
+        "mode": "contract"
       }
     ]
   },

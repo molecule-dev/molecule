@@ -51,6 +51,8 @@ def test_default_bonds_select_dev_fallbacks_and_production_provider_types(monkey
         "MAPBOX_ACCESS_TOKEN",
         "GOOGLE_MAPS_API_KEY",
         "REDIS_URL",
+        "REDIS_HOST",
+        "REDIS_PORT",
         "OPENAI_TEXT_MODEL",
     ):
         monkeypatch.delenv(key, raising=False)
@@ -82,6 +84,10 @@ def test_default_bonds_select_dev_fallbacks_and_production_provider_types(monkey
     monkeypatch.setenv("OPENAI_TEXT_MODEL", "test-model")
     custom = DefaultBonds(SQLitePool(":memory:")).setup("ai-openai").app()
     assert custom.state.bonds.get("ai")._model == "test-model"
+    monkeypatch.setenv("NODE_ENV", "test")
+    monkeypatch.setenv("REDIS_HOST", "127.0.0.1")
+    configured = DefaultBonds(SQLitePool(":memory:")).setup("cache-redis").app()
+    assert type(configured.state.bonds.require("cache")).__name__ == "RedisCache"
 
 
 async def test_default_bonds_use_selected_auth_and_mount_order(

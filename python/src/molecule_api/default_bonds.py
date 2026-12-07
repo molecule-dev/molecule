@@ -151,7 +151,9 @@ _PROVIDERS = {
     "error-tracking-console": _Provider(
         "error-tracking", "bonds.console_error_tracking", "ConsoleErrorTracking"
     ),
-    "cache-redis": _Provider("cache", "bonds.redis_cache", "RedisCache.from_url"),
+    "cache-redis": _Provider(
+        "cache", "bonds.redis_cache", "RedisCache.from_environment"
+    ),
     "cache-memory": _Provider("cache", "bonds.memory_cache", "MemoryCache"),
     "queue-memory": _Provider("queue", "bonds.memory_queue", "MemoryQueues"),
     "queue-redis": _Provider(
@@ -204,7 +206,6 @@ _FALLBACKS = {
 _ENVIRONMENT_ARGS = {
     "database-postgresql": ("DATABASE_URL", None),
     "database-sqlite": ("MOLECULE_SQLITE_PATH", "molecule.sqlite"),
-    "cache-redis": ("REDIS_URL", "redis://127.0.0.1:6379/0"),
 }
 _MODEL_DEFAULTS = {
     "ai-openai": {"default_model": ("OPENAI_TEXT_MODEL", "gpt-4o-mini")},
@@ -254,7 +255,15 @@ class DefaultBonds:
             and (fallback := _FALLBACKS.get(package))
         ):
             backup, keys = fallback
-            missing = [key for key in keys if not os.getenv(key)]
+            missing = [
+                key
+                for key in keys
+                if not os.getenv(key)
+                and not (
+                    key == "REDIS_URL"
+                    and (os.getenv("REDIS_HOST") or os.getenv("REDIS_PORT"))
+                )
+            ]
             if missing:
                 _LOGGER.info(
                     "Selecting %s for %s in development because %s is unset",

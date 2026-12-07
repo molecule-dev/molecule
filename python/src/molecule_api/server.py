@@ -451,10 +451,11 @@ def create_app(
 
     if lifecycle is not None:
         lifecycle.register_readiness_check(LifecycleCheck("database", check_database))
-        if callable(ping := getattr(bonds.get("queue"), "ping", None)):
-            lifecycle.register_readiness_check(
-                LifecycleCheck("queue", ping, timeout_ms=1000, critical=False)
-            )
+        for name in ("cache", "queue"):
+            if callable(ping := getattr(bonds.get(name), "ping", None)):
+                lifecycle.register_readiness_check(
+                    LifecycleCheck(name, ping, timeout_ms=1000, critical=False)
+                )
 
     realtime = Realtime(bonds)
     realtime_provider = realtime.get_provider() if realtime.has_provider() else None

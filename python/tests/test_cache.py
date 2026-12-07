@@ -5,6 +5,7 @@ import json
 import os
 import subprocess
 from pathlib import Path
+from urllib.parse import unquote, urlsplit
 from uuid import uuid4
 
 import pytest
@@ -351,3 +352,36 @@ try {
     finally:
         await cache.clear()
         await cache.close()
+
+
+async def test_redis_cache_prefers_explicit_target_and_exposes_unprefixed_client(
+    monkeypatch,
+):
+    url = os.getenv("MOLECULE_TEST_REDIS_URL")
+    if not url:
+        pytest.skip("MOLECULE_TEST_REDIS_URL is required for connection options")
+    from molecule_api.bonds.redis_cache import RedisCache, create_client
+
+    monkeypatch.setenv("REDIS_URL", "redis://127.0.0.1:1/0")
+    target = urlsplit(url)
+    prefix = f"explicit:{uuid4().hex}:"
+    provider = RedisCache.from_environment(
+        host=target.hostname,
+        port=target.port,
+        password=unquote(target.password) if target.password else None,
+        db=int(target.path.lstrip("/") or 0),
+        prefix=prefix,
+        enable_offline_queue=False,
+        command_timeout_ms=1000,
+    )
+    raw = create_client(url, host="127.0.0.1", port=1, max_retries_per_request=0)
+    key = uuid4().hex
+    try:
+        await provider.ping()
+        await provider.set(key, "fixture")
+        assert await raw.get(prefix + key) == b'"fixture"'
+        assert not await raw.exists(key)
+    finally:
+        await provider.clear()
+        await provider.close()
+        await raw.aclose()

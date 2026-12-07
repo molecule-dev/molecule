@@ -10,7 +10,7 @@ from redis.backoff import NoBackoff
 
 def redis_url() -> str:
     url = os.environ.get("REDIS_URL")
-    if url is not None:
+    if url:
         return url
     host = os.environ.get("REDIS_HOST", "localhost")
     if ":" in host and not host.startswith("["):
