@@ -2320,6 +2320,18 @@
           "case": "openai_classifier_applies_filter_threshold_and_image_data_url",
           "mode": "stub-server",
           "path": "rust/crates/moderation/tests/classifier_contract.rs"
+        },
+        {
+          "case": "openai_moderation_live_classifies_synthetic_text",
+          "mode": "vendor-live",
+          "path": "rust/crates/moderation/tests/classifier_contract.rs",
+          "receipt": "rust/evidence/openai-moderation-text-live.json"
+        },
+        {
+          "case": "openai_moderation_live_classifies_a_synthetic_image",
+          "mode": "vendor-live",
+          "path": "rust/crates/moderation/tests/classifier_contract.rs",
+          "receipt": "rust/evidence/openai-moderation-image-live.json"
         }
       ],
       "implementation": [
