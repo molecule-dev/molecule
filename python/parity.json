@@ -2923,7 +2923,22 @@
         "@molecule/api-database",
         "@molecule/api-database-sqlite"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_database_d1.py",
+          "case": "Worker-compatible prepared statement binding on SQLite, numbered and ordinal parameters, JSON and timestamp wire values, and explicit interactive transaction refusal",
+          "mode": "contract"
+        },
+        {
+          "path": "python/tests/test_database_d1.py",
+          "case": "Cloudflare REST endpoint encoding, authorization, single-statement envelopes and error redaction, and externally prepared schema checks",
+          "mode": "stub-server"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/d1.py"
+      ]
     },
     "@molecule/api-database-duckdb": {
       "group": "bonds",
