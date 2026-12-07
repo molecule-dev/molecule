@@ -125,7 +125,17 @@
         "@molecule/api-ai-tools",
         "@molecule/api-code-sandbox"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_agent_cli.py",
+          "case": "pinned Claude Code CLI launch in an application-owned sandbox, separate input and credentials, restricted editing tools, JSON usage, redacted logs, and patch handling",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/agent_cli.py"
+      ]
     },
     "@molecule/api-agent-runtime-pi": {
       "group": "bonds",
@@ -136,7 +146,17 @@
         "@molecule/api-ai-tools",
         "@molecule/api-code-sandbox"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_agent_cli.py",
+          "case": "pinned Pi CLI protocol against shared JSONL fixtures, provider-specific credentials, tool selection, UTF-8 framing, cache metering, 401 classification, timeout and cancellation cleanup",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/agent_cli.py"
+      ]
     },
     "@molecule/api-agent-transcript": {
       "group": "core",
@@ -1619,7 +1639,17 @@
       "dependencies": [
         "@molecule/api-ai"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_ai_tools.py",
+          "case": "tool input aliases, type normalization, redacted callback errors, and original TypeScript line-count parity including large input bounds",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/ai_tools.py"
+      ]
     },
     "@molecule/api-ai-translation": {
       "group": "core",

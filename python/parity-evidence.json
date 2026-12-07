@@ -1,4 +1,19 @@
 {
+  "@molecule/api-agent-runtime-claude-code": {
+    "status": "partial",
+    "implementation": ["python/src/molecule_api/bonds/agent_cli.py"],
+    "checks": [{"path": "python/tests/test_agent_cli.py", "case": "pinned Claude Code CLI launch in an application-owned sandbox, separate input and credentials, restricted editing tools, JSON usage, redacted logs, and patch handling", "mode": "contract"}]
+  },
+  "@molecule/api-agent-runtime-pi": {
+    "status": "partial",
+    "implementation": ["python/src/molecule_api/bonds/agent_cli.py"],
+    "checks": [{"path": "python/tests/test_agent_cli.py", "case": "pinned Pi CLI protocol against shared JSONL fixtures, provider-specific credentials, tool selection, UTF-8 framing, cache metering, 401 classification, timeout and cancellation cleanup", "mode": "contract"}]
+  },
+  "@molecule/api-ai-tools": {
+    "status": "partial",
+    "implementation": ["python/src/molecule_api/ai_tools.py"],
+    "checks": [{"path": "python/tests/test_ai_tools.py", "case": "tool input aliases, type normalization, redacted callback errors, and original TypeScript line-count parity including large input bounds", "mode": "contract"}]
+  },
   "@molecule/api-code-sandbox-flyio": {
     "status": "partial",
     "implementation": ["python/src/molecule_api/bonds/fly_machines_sandbox.py"],
