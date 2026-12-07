@@ -2822,6 +2822,11 @@
         "mode": "local-live",
         "path": "go/bonds/search/conformance/search_test.go",
         "case": "TestTypesenseLive"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/search/meilisearch/meili_test.go",
+        "case": "TestBulkIndexDistinguishesUnconfirmedTasks"
       }
     ]
   },
@@ -2835,6 +2840,11 @@
         "mode": "local-live",
         "path": "go/bonds/search/conformance/search_test.go",
         "case": "TestMeilisearchLive"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/search/meilisearch/meili_test.go",
+        "case": "TestBulkIndexDistinguishesUnconfirmedTasks"
       }
     ]
   },

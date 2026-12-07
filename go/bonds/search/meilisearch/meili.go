@@ -174,8 +174,14 @@ func (p *Provider) BulkIndex(ctx context.Context, name string, docs []search.Doc
 	}
 	err = p.work(ctx, httpclient.Request{Method: "POST", URL: path + "/documents", Query: url.Values{"primaryKey": {"id"}}, Body: payload})
 	if err != nil {
+		var failure taskFailed
+		if !errors.As(err, &failure) {
+			// A transport or polling failure does not establish whether an
+			// accepted asynchronous indexing task succeeded.
+			return result, err
+		}
 		for _, item := range docs {
-			result.Errors[item.ID] = err.Error()
+			result.Errors[item.ID] = failure.Error()
 		}
 		result.Failed = len(docs)
 		return result, nil

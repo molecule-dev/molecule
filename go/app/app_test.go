@@ -53,16 +53,16 @@ func TestPostgreSQLHTTPContract(t *testing.T) {
 
 func httpContract(t *testing.T, pool database.Pool) {
 	t.Helper()
-	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
-	defer cancel()
+	startup, cancel := context.WithTimeout(t.Context(), 15*time.Second)
 	now := time.Unix(1_750_000_001, 0).UTC()
 	outbox := new(capture.Provider)
-	application, err := New(ctx, Config{
+	application, err := New(startup, Config{
 		Emails: outbox, EmailFrom: mail.Address{Address: "go-reset@example.test"}, PasswordResetOrigin: "https://app.example.test",
 		Database: pool, JWTSecret: strings.Repeat("x", 40), Clock: func() time.Time { return now },
 		AllowedOrigins: []string{"https://app.example.test"},
 		Resources:      []Resource{ResourceUser, ResourceDevice, ResourceDeviceAuthToken, ResourceAPIKey, ResourceBookmark, ResourceFollow},
 	})
+	cancel()
 	if err != nil {
 		pool.Close()
 		t.Fatal(err)
@@ -267,9 +267,12 @@ func httpContract(t *testing.T, pool database.Pool) {
 		t.Fatal("private following list omitted the viewer's relationship")
 	}
 	follows := follow.New(pool.(database.Stores).DataStore(), nil)
-	if ids, err := follows.FollowedIDs(ctx, firstID, "project", []string{"go-reference", "go-reference", "go-missing"}); err != nil ||
-		len(ids) != 1 {
-		t.Fatal("batch follow lookup returned duplicate or unrelated targets")
+	lookup, endLookup := context.WithTimeout(t.Context(), 5*time.Second)
+	ids, err := follows.FollowedIDs(lookup, firstID, "project", []string{"go-reference", "go-reference", "go-missing"})
+	endLookup()
+	_, found := ids["go-reference"]
+	if err != nil || len(ids) != 1 || !found {
+		t.Fatalf("batch follow lookup returned the wrong targets: %v", err)
 	}
 	call("DELETE", followPath, secondToken, "", 204)
 	if response := call("GET", followCheck, firstToken, "", 200); response.body["following"] != true {

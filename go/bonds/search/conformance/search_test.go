@@ -20,7 +20,7 @@ func TestMeilisearchLive(t *testing.T) {
 	if address == "" || key == "" {
 		t.Skip("set the Meilisearch service bindings for live contract checks")
 	}
-	p, err := meilisearch.New(meilisearch.Config{URL: address, APIKey: key, Prefix: "go-search-"})
+	p, err := meilisearch.New(meilisearch.Config{URL: address, APIKey: key, Prefix: "go-search-", TaskTimeout: 40 * time.Second})
 	if err != nil {
 		t.Fatal("could not initialize Meilisearch provider")
 	}
@@ -55,7 +55,7 @@ func TestTypesenseLive(t *testing.T) {
 
 func exercise(t *testing.T, p search.Provider) {
 	t.Helper()
-	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 60*time.Second)
 	defer cancel()
 	name := "contract-" + strings.ToLower(rand.Text())
 	schema := search.Schema{
@@ -80,7 +80,7 @@ func exercise(t *testing.T, p search.Provider) {
 	}
 	bulk, err := p.BulkIndex(ctx, name, []search.Document{second, third})
 	if err != nil || bulk.Indexed != 2 || bulk.Failed != 0 {
-		t.Fatalf("bulk indexing failed: %v", err)
+		t.Fatalf("bulk indexing acknowledged %d documents and reported %d failures: %v", bulk.Indexed, bulk.Failed, err)
 	}
 	if err = p.Delete(ctx, name, ""); err == nil {
 		t.Fatal("unsafe empty document delete accepted")
