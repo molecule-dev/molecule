@@ -502,6 +502,12 @@
           "mode": "contract",
           "path": "go/bonds/aiclassification/llm/llm_test.go",
           "case": "TestLLMClassificationRestrictsAndRanksLabels"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/aiclassification/llm/llm_test.go",
+          "case": "TestOpenAIClassificationLive",
+          "receipt": "go/evidence/vendor-live-openai-composition-6c67c6851c.json"
         }
       ],
       "implementation": [
@@ -677,6 +683,12 @@
           "mode": "contract",
           "path": "go/ai/emailcomposer/compose_test.go",
           "case": "TestEmailDraftComposition"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/ai/emailcomposer/compose_test.go",
+          "case": "TestOpenAIEmailDraftLive",
+          "receipt": "go/evidence/vendor-live-openai-composition-6c67c6851c.json"
         }
       ],
       "implementation": [
@@ -1319,6 +1331,12 @@
           "mode": "contract",
           "path": "go/bonds/aisummary/llm/llm_test.go",
           "case": "TestSummaryCachePersistsOnlyUsableResults"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/aisummary/llm/llm_test.go",
+          "case": "TestOpenAISummarizationLive",
+          "receipt": "go/evidence/vendor-live-openai-composition-6c67c6851c.json"
         }
       ],
       "implementation": [
