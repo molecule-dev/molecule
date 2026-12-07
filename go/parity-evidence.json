@@ -1684,6 +1684,41 @@
       }
     ]
   },
+  "@molecule/api-content": {
+    "status": "verified",
+    "implementation": ["go/core/content/content.go"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/content/markdown/markdown_test.go",
+        "case": "TestMarkdownFrontMatterContract"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/content/markdown/markdown_test.go",
+        "case": "TestMarkdownDirectoryContract"
+      }
+    ]
+  },
+  "@molecule/api-content-markdown": {
+    "status": "verified",
+    "implementation": [
+      "go/bonds/content/markdown/markdown.go",
+      "go/bonds/content/markdown/frontmatter.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/content/markdown/markdown_test.go",
+        "case": "TestMarkdownFrontMatterContract"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/content/markdown/markdown_test.go",
+        "case": "TestMarkdownDirectoryContract"
+      }
+    ]
+  },
   "@molecule/api-content-moderation": {
     "status": "verified",
     "implementation": [

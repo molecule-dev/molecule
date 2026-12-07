@@ -3032,9 +3032,22 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/content/markdown/markdown_test.go",
+          "case": "TestMarkdownFrontMatterContract"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/content/markdown/markdown_test.go",
+          "case": "TestMarkdownDirectoryContract"
+        }
+      ],
+      "implementation": [
+        "go/core/content/content.go"
+      ]
     },
     "@molecule/api-content-markdown": {
       "group": "bonds",
@@ -3043,9 +3056,23 @@
       "dependencies": [
         "@molecule/api-content"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/content/markdown/markdown_test.go",
+          "case": "TestMarkdownFrontMatterContract"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/content/markdown/markdown_test.go",
+          "case": "TestMarkdownDirectoryContract"
+        }
+      ],
+      "implementation": [
+        "go/bonds/content/markdown/markdown.go",
+        "go/bonds/content/markdown/frontmatter.go"
+      ]
     },
     "@molecule/api-content-moderation": {
       "group": "core",
