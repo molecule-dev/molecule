@@ -2715,7 +2715,22 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "manual_cron_run_and_init_share_a_concurrent_execution_cap",
+          "mode": "contract",
+          "path": "rust/crates/cron/tests/cron_contract.rs"
+        },
+        {
+          "case": "cron_validates_expressions_timezones_and_date_windows",
+          "mode": "contract",
+          "path": "rust/crates/cron/tests/cron_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/molecule-api/src/cron.rs"
+      ]
     },
     "@molecule/api-cron-bullmq": {
       "group": "bonds",
@@ -2735,7 +2750,32 @@
         "@molecule/api-cron",
         "@molecule/api-logger"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "manual_cron_run_and_init_share_a_concurrent_execution_cap",
+          "mode": "contract",
+          "path": "rust/crates/cron/tests/cron_contract.rs"
+        },
+        {
+          "case": "cron_validates_expressions_timezones_and_date_windows",
+          "mode": "contract",
+          "path": "rust/crates/cron/tests/cron_contract.rs"
+        },
+        {
+          "case": "live_cron_tick_recovers_and_honors_pause_resume_and_cancel",
+          "mode": "local-live",
+          "path": "rust/crates/cron/tests/cron_contract.rs"
+        },
+        {
+          "case": "overlapping_natural_ticks_are_skipped_when_requested",
+          "mode": "local-live",
+          "path": "rust/crates/cron/tests/cron_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/cron/src/lib.rs"
+      ]
     },
     "@molecule/api-crypto-prices": {
       "group": "core",

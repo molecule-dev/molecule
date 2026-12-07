@@ -1399,6 +1399,52 @@
     ],
     "status": "verified"
   },
+  "@molecule/api-cron": {
+    "checks": [
+      {
+        "case": "manual_cron_run_and_init_share_a_concurrent_execution_cap",
+        "mode": "contract",
+        "path": "rust/crates/cron/tests/cron_contract.rs"
+      },
+      {
+        "case": "cron_validates_expressions_timezones_and_date_windows",
+        "mode": "contract",
+        "path": "rust/crates/cron/tests/cron_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/molecule-api/src/cron.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-cron-node-cron": {
+    "checks": [
+      {
+        "case": "manual_cron_run_and_init_share_a_concurrent_execution_cap",
+        "mode": "contract",
+        "path": "rust/crates/cron/tests/cron_contract.rs"
+      },
+      {
+        "case": "cron_validates_expressions_timezones_and_date_windows",
+        "mode": "contract",
+        "path": "rust/crates/cron/tests/cron_contract.rs"
+      },
+      {
+        "case": "live_cron_tick_recovers_and_honors_pause_resume_and_cancel",
+        "mode": "local-live",
+        "path": "rust/crates/cron/tests/cron_contract.rs"
+      },
+      {
+        "case": "overlapping_natural_ticks_are_skipped_when_requested",
+        "mode": "local-live",
+        "path": "rust/crates/cron/tests/cron_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/cron/src/lib.rs"
+    ],
+    "status": "partial"
+  },
   "@molecule/api-crypto-prices": {
     "checks": [
       {
