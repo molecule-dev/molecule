@@ -481,6 +481,12 @@
           "case": "gemini_prefixes_tasks_and_embeds_multimodal_parts_together",
           "mode": "stub-server",
           "path": "rust/crates/embeddings/tests/embedding_contract.rs"
+        },
+        {
+          "case": "gemini_embeddings_live_rust_inputs",
+          "mode": "vendor-live",
+          "path": "rust/crates/embeddings/tests/embedding_contract.rs",
+          "receipt": "rust/evidence/gemini-embeddings-live.json"
         }
       ],
       "implementation": [
@@ -504,7 +510,22 @@
         "@molecule/api-ai-embeddings",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "molecule_hosted_batches_by_count_and_utf16_and_validates_before_sending",
+          "mode": "stub-server",
+          "path": "rust/crates/embeddings/tests/embedding_contract.rs"
+        },
+        {
+          "case": "molecule_hosted_rejects_public_cleartext_and_preserves_service_error_keys",
+          "mode": "stub-server",
+          "path": "rust/crates/embeddings/tests/embedding_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/embeddings/src/molecule.rs"
+      ]
     },
     "@molecule/api-ai-embeddings-openai": {
       "group": "bonds",
@@ -520,6 +541,12 @@
           "case": "openai_orders_batches_retries_and_checks_vector_shape",
           "mode": "stub-server",
           "path": "rust/crates/embeddings/tests/embedding_contract.rs"
+        },
+        {
+          "case": "openai_embeddings_live_rust_inputs",
+          "mode": "vendor-live",
+          "path": "rust/crates/embeddings/tests/embedding_contract.rs",
+          "receipt": "rust/evidence/openai-embeddings-live.json"
         }
       ],
       "implementation": [

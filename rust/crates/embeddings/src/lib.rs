@@ -1,6 +1,7 @@
-//! OpenAI and Gemini embedding providers over bounded HTTPS transport.
+//! OpenAI, Gemini, and hosted Molecule embedding providers.
 
 mod gemini;
+mod molecule;
 mod openai;
 
 use std::num::NonZeroUsize;
@@ -16,6 +17,7 @@ use serde::de::DeserializeOwned;
 use url::Url;
 
 pub use gemini::{Gemini, GeminiOptions, prefix};
+pub use molecule::{Molecule, MoleculeError, MoleculeOptions};
 pub use openai::{OpenAi, OpenAiOptions};
 
 type Result<T> = std::result::Result<T, HttpError>;

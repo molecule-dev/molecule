@@ -10,7 +10,9 @@ use molecule_api::embeddings::{
     Content, Embedder, InputType, Media, MediaSource, Modality, Options, Task,
 };
 use molecule_api::http::HttpError;
-use molecule_api_embeddings::{Gemini, GeminiOptions, OpenAi, OpenAiOptions, prefix};
+use molecule_api_embeddings::{
+    Gemini, GeminiOptions, Molecule, MoleculeOptions, OpenAi, OpenAiOptions, prefix,
+};
 use serde_json::{Value, json};
 use tokio::net::TcpListener;
 use tokio::sync::mpsc;
@@ -22,6 +24,169 @@ async fn serve(app: Router) -> (String, JoinHandle<()>) {
     let address = format!("http://{}", listener.local_addr().unwrap());
     let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
     (address, server)
+}
+
+async fn molecule(
+    State(published): State<mpsc::UnboundedSender<Value>>,
+    headers: HeaderMap,
+    Json(body): Json<Value>,
+) -> Response {
+    assert_eq!(
+        headers[header::AUTHORIZATION],
+        "Bearer rust-molecule-fixture"
+    );
+    let count = body["input"].as_array().unwrap().len();
+    let first = body["input"][0].as_str().unwrap();
+    let response = match first {
+        "rust-budget-refusal" => (
+            StatusCode::PAYMENT_REQUIRED,
+            Json(json!({"errorKey":"broker.error.budgetExceeded","error":"rust-private-body"})),
+        )
+            .into_response(),
+        "rust-proxy-refusal" => {
+            (StatusCode::SERVICE_UNAVAILABLE, "rust-proxy-page").into_response()
+        }
+        _ => Json(json!({
+            "embeddings":vec![[1.0,0.0];count], "model":body["model"],
+            "usage":{"promptTokens":count*2,"totalTokens":count*3}
+        }))
+        .into_response(),
+    };
+    published.send(body).unwrap();
+    response
+}
+
+#[tokio::test]
+async fn molecule_hosted_batches_by_count_and_utf16_and_validates_before_sending() {
+    let (observed, mut requests) = mpsc::unbounded_channel();
+    let app = Router::new()
+        .route("/api/v1/services/embeddings/embed", post(molecule))
+        .with_state(observed);
+    let (base_url, worker) = serve(app).await;
+    let provider = Molecule::new(
+        Some("rust-molecule-fixture"),
+        MoleculeOptions {
+            services_url: format!("{base_url}/api/v1/services/"),
+            dimensions: NonZeroUsize::new(2),
+            ..MoleculeOptions::default()
+        },
+    )
+    .unwrap();
+    let empty = provider.embed(&[], Options::default()).await.unwrap();
+    assert!(empty.embeddings.is_empty());
+    assert!(requests.try_recv().is_err());
+
+    let inputs = (0..257)
+        .map(|index| format!("rust-input-{index}"))
+        .collect::<Vec<_>>();
+    let batch = provider.embed(&inputs, Options::default()).await.unwrap();
+    assert_eq!(batch.embeddings.len(), 257);
+    assert_eq!(batch.usage.prompt_tokens, 514);
+    assert_eq!(batch.usage.total_tokens, 771);
+    let first = requests.try_recv().unwrap();
+    assert_eq!(first["input"], json!(&inputs[..256]));
+    assert_eq!(first["model"], "text-embedding-3-small");
+    assert_eq!(first["dimensions"], 2);
+    assert_eq!(requests.try_recv().unwrap()["input"], json!(&inputs[256..]));
+
+    let long = "🦀".repeat(16_000);
+    let inputs = vec![long; 13];
+    provider.embed(&inputs, Options::default()).await.unwrap();
+    assert_eq!(
+        requests.try_recv().unwrap()["input"]
+            .as_array()
+            .unwrap()
+            .len(),
+        12
+    );
+    assert_eq!(
+        requests.try_recv().unwrap()["input"]
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
+
+    let error = provider
+        .embed_text(
+            &["rust-first".to_owned(), "🦀".repeat(16_001)],
+            Options::default(),
+        )
+        .await
+        .unwrap_err();
+    assert_eq!(error.status(), Some(413));
+    assert_eq!(
+        error.error_key(),
+        Some("hostedServices.error.inputTooLarge")
+    );
+    assert!(requests.try_recv().is_err());
+    worker.abort();
+}
+
+#[tokio::test]
+async fn molecule_hosted_rejects_public_cleartext_and_preserves_service_error_keys() {
+    for services_url in ["http://127.attacker.example", "http://172.32.0.1"] {
+        let result = Molecule::new(
+            Some("rust-molecule-fixture"),
+            MoleculeOptions {
+                services_url: services_url.to_owned(),
+                ..MoleculeOptions::default()
+            },
+        );
+        assert!(matches!(result, Err(HttpError::InvalidConfiguration)));
+    }
+    for services_url in [
+        "http://10.0.0.1",
+        "http://host.docker.internal",
+        "http://[::1]",
+    ] {
+        assert!(
+            Molecule::new(
+                Some("rust-molecule-fixture"),
+                MoleculeOptions {
+                    services_url: services_url.to_owned(),
+                    ..MoleculeOptions::default()
+                },
+            )
+            .is_ok()
+        );
+    }
+    let (observed, mut requests) = mpsc::unbounded_channel();
+    let app = Router::new()
+        .route("/embeddings/embed", post(molecule))
+        .with_state(observed);
+    let (base_url, worker) = serve(app).await;
+    let options = || MoleculeOptions {
+        services_url: base_url.clone(),
+        ..MoleculeOptions::default()
+    };
+    let missing = Molecule::new(None, options()).unwrap();
+    let error = missing
+        .embed_text(&[], Options::default())
+        .await
+        .unwrap_err();
+    assert_eq!(error.status(), Some(401));
+    assert_eq!(error.error_key(), Some("hostedServices.error.tokenInvalid"));
+    assert!(requests.try_recv().is_err());
+
+    let provider = Molecule::new(Some("rust-molecule-fixture"), options()).unwrap();
+    let error = provider
+        .embed_text(&["rust-budget-refusal".to_owned()], Options::default())
+        .await
+        .unwrap_err();
+    assert_eq!(error.status(), Some(402));
+    assert_eq!(error.error_key(), Some("broker.error.budgetExceeded"));
+    assert!(!format!("{error} {error:?}").contains("rust-private-body"));
+    assert!(requests.try_recv().unwrap().get("dimensions").is_none());
+
+    let error = provider
+        .embed_text(&["rust-proxy-refusal".to_owned()], Options::default())
+        .await
+        .unwrap_err();
+    assert_eq!(error.status(), Some(503));
+    assert_eq!(error.error_key(), None);
+    assert!(!format!("{error} {error:?}").contains("rust-proxy-page"));
+    worker.abort();
 }
 
 #[derive(Clone)]
