@@ -100,4 +100,6 @@ Select the generic external OAuth client and use `OAuthClients(app.state.bonds)`
 
 Use `PushNotifications(app.state.bonds)` to send a notification or load the public VAPID key. The capture bond records outcomes and delivery options and omits subscription credentials and private endpoint paths.
 
+The hosted Molecule push bond uses `MOLECULE_API_KEY` with a broker push scope and optionally `MOLECULE_SERVICES_URL`. Fetch the browser's VAPID public key with `fetch_public_key()`. A delivery status of 404 or 410 is reported as a failed subscription so the application can remove it.
+
 Select the activity-capture package and configure `MOLECULE_ACTIVITY_URL` to record bonded email, SMS, webhook, channel, and push operations. Capture mode intercepts the send. `MOLECULE_ACTIVITY_MODE=tee` delivers through the configured provider and records the outcome.
