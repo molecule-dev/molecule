@@ -2,9 +2,10 @@
 
 import asyncio
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Coroutine
 from dataclasses import dataclass
 from time import monotonic_ns
+from typing import Any
 
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
@@ -19,6 +20,24 @@ class AnalyticsMiddlewareOptions:
     exclude_paths: tuple[str, ...] = ("/health",)
 
 
+class RequestAnalyticsTasks:
+    """Keep nonblocking request events alive until application shutdown."""
+
+    def __init__(self) -> None:
+        self._pending: set[asyncio.Task[None]] = set()
+
+    def schedule(self, event: Coroutine[Any, Any, None]) -> None:
+        task = asyncio.create_task(event)
+        self._pending.add(task)
+        task.add_done_callback(self._pending.discard)
+
+    async def drain(self) -> None:
+        if self._pending:
+            _, pending = await asyncio.wait(tuple(self._pending), timeout=2)
+            for task in pending:
+                task.cancel()
+
+
 class RequestAnalyticsMiddleware:
     """Measure ASGI response completion with route templates and no query data."""
 
@@ -28,11 +47,12 @@ class RequestAnalyticsMiddleware:
         *,
         bonds: BondRegistry,
         options: AnalyticsMiddlewareOptions | None = None,
+        tasks: RequestAnalyticsTasks | None = None,
     ) -> None:
         self.app = app
         self.analytics = bonds.get_analytics()
         self.bonded_log = bonds.get_logger()
-        self._pending: set[asyncio.Task[None]] = set()
+        self._tasks = tasks if tasks is not None else RequestAnalyticsTasks()
         self.options = options if options is not None else AnalyticsMiddlewareOptions()
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
@@ -67,9 +87,7 @@ class RequestAnalyticsMiddleware:
         if route in self.options.exclude_paths or not self.analytics.has_provider():
             return
         method = scope.get("method") or "UNKNOWN"
-        task = asyncio.create_task(self._track(method, route, status, duration_ms))
-        self._pending.add(task)
-        task.add_done_callback(self._pending.discard)
+        self._tasks.schedule(self._track(method, route, status, duration_ms))
 
     async def _track(
         self, method: str, route: str, status: int, duration_ms: int
@@ -101,6 +119,10 @@ class RequestAnalyticsMiddleware:
 
 
 def create_analytics_middleware(
-    bonds: BondRegistry, options: AnalyticsMiddlewareOptions | None = None
+    bonds: BondRegistry,
+    options: AnalyticsMiddlewareOptions | None = None,
+    tasks: RequestAnalyticsTasks | None = None,
 ) -> Callable[[ASGIApp], ASGIApp]:
-    return lambda app: RequestAnalyticsMiddleware(app, bonds=bonds, options=options)
+    return lambda app: RequestAnalyticsMiddleware(
+        app, bonds=bonds, options=options, tasks=tasks
+    )

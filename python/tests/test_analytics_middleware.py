@@ -7,12 +7,13 @@ from uuid import uuid4
 import httpx
 from fastapi.responses import Response, StreamingResponse
 from fastapi.testclient import TestClient
+from starlette.background import BackgroundTask
+
 from molecule_api.analytics import Analytics
 from molecule_api.analytics_middleware import AnalyticsMiddlewareOptions
 from molecule_api.bond import BondRegistry
 from molecule_api.bonds.sqlite import SQLitePool
 from molecule_api.server import create_app
-from starlette.background import BackgroundTask
 
 
 class RecordingAnalytics:
@@ -167,3 +168,33 @@ async def test_analytics_dispatches_when_body_completes_before_background_work()
         (event["properties"]["path"], event["properties"]["status"])
         for event in provider.events
     ] == [("/complete", 200)]
+
+
+async def test_shutdown_drains_request_events_before_closing_managed_analytics():
+    operations = []
+
+    class Provider(RecordingAnalytics):
+        async def track(self, event):
+            await asyncio.sleep(0.01)
+            operations.append("track")
+            await super().track(event)
+
+        async def close(self):
+            operations.append("close")
+
+    bonds = BondRegistry()
+    bonds.bond("database", SQLitePool(":memory:"))
+    bonds.bond("analytics-middleware", AnalyticsMiddlewareOptions())
+    provider = Provider()
+    Analytics(bonds).set_provider(provider)
+    app = create_app(bonds, close_providers=[provider])
+    async with (
+        app.router.lifespan_context(app),
+        httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://test"
+        ) as client,
+    ):
+        assert (await client.get("/health/live")).status_code == 200
+        assert operations == []
+    assert operations == ["track", "close"]
+    assert [event["name"] for event in provider.events] == ["api.request"]

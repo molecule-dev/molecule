@@ -5209,7 +5209,7 @@
     "checks": [
       {
         "path": "python/tests/test_analytics_middleware.py",
-        "case": "App-scoped factory and lazy provider, exact exclusions, dispatch at final ASGI body or trailers before background work, nonblocking delivery, and sanitized route templates and failure reporting",
+        "case": "App-scoped factory and lazy provider, exact exclusions, nonblocking dispatch at final ASGI body or trailers, graceful shutdown before the analytics provider closes, and sanitized route templates and failure reporting",
         "mode": "contract"
       }
     ]

@@ -17,6 +17,7 @@ from molecule_api.ai_translation import TranslationBondsAware
 from molecule_api.analytics import Analytics, AnalyticsAware
 from molecule_api.analytics_middleware import (
     AnalyticsMiddlewareOptions,
+    RequestAnalyticsTasks,
     create_analytics_middleware,
 )
 from molecule_api.billing_routes import BillingRoutesOptions, create_billing_routes
@@ -457,6 +458,14 @@ def create_app(
 
     realtime = Realtime(bonds)
     realtime_provider = realtime.get_provider() if realtime.has_provider() else None
+    request_analytics = bonds.get("analytics-middleware")
+    if request_analytics is not None and not isinstance(
+        request_analytics, AnalyticsMiddlewareOptions
+    ):
+        raise TypeError(
+            "The analytics-middleware bond must contain AnalyticsMiddlewareOptions"
+        )
+    analytics_tasks = RequestAnalyticsTasks() if request_analytics is not None else None
     managed_providers = tuple(close_providers)
     if realtime_provider is not None and all(
         provider is not realtime_provider for provider in managed_providers
@@ -493,6 +502,8 @@ def create_app(
                     await start()
             if lifecycle is not None:
                 lifecycle.mark_ready()
+            if analytics_tasks is not None:
+                stack.push_async_callback(analytics_tasks.drain)
             try:
                 yield
             finally:
@@ -575,13 +586,10 @@ def create_app(
         app.add_middleware(
             create_request_logging_middleware(request_logging, bonds=bonds)
         )
-    request_analytics = bonds.get("analytics-middleware")
     if request_analytics is not None:
-        if not isinstance(request_analytics, AnalyticsMiddlewareOptions):
-            raise TypeError(
-                "The analytics-middleware bond must contain AnalyticsMiddlewareOptions"
-            )
-        app.add_middleware(create_analytics_middleware(bonds, request_analytics))
+        app.add_middleware(
+            create_analytics_middleware(bonds, request_analytics, analytics_tasks)
+        )
     if lifecycle is not None:
         app.add_middleware(LifecycleMiddleware, provider=lifecycle)
 
