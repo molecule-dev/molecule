@@ -6571,6 +6571,24 @@
           "mode": "contract",
           "path": "go/bonds/ocr/llm/llm_test.go",
           "case": "TestLLMOCRUsesNamedVisionBondAndReturnsOnlyTranscription"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/ocr/llm/llm_test.go",
+          "case": "TestOpenAIOCRLive",
+          "receipt": "go/evidence/vendor-live-ocr-58cf7bf2d2.json"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/ocr/textract/textract_test.go",
+          "case": "TestTextractLive",
+          "receipt": "go/evidence/vendor-live-ocr-58cf7bf2d2.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/ocr/tesseract/tesseract_test.go",
+          "case": "TestNativeTesseractLive",
+          "receipt": "go/evidence/local-live-ocr-58cf7bf2d2.json"
         }
       ],
       "implementation": [
@@ -6591,6 +6609,12 @@
           "mode": "contract",
           "path": "go/bonds/ocr/llm/llm_test.go",
           "case": "TestLLMOCRUsesNamedVisionBondAndReturnsOnlyTranscription"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/ocr/llm/llm_test.go",
+          "case": "TestOpenAIOCRLive",
+          "receipt": "go/evidence/vendor-live-ocr-58cf7bf2d2.json"
         }
       ],
       "implementation": [
@@ -6663,6 +6687,12 @@
           "mode": "contract",
           "path": "go/bonds/ocr/tesseract/tesseract_test.go",
           "case": "TestTesseractTSVPreservesReadingOrderAndConfidence"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/ocr/tesseract/tesseract_test.go",
+          "case": "TestNativeTesseractLive",
+          "receipt": "go/evidence/local-live-ocr-58cf7bf2d2.json"
         }
       ],
       "implementation": [
@@ -6686,6 +6716,12 @@
           "mode": "stub-server",
           "path": "go/bonds/ocr/textract/textract_test.go",
           "case": "TestTextractSendsSignedDocumentAndUsesOnlyLineBlocks"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/ocr/textract/textract_test.go",
+          "case": "TestTextractLive",
+          "receipt": "go/evidence/vendor-live-ocr-58cf7bf2d2.json"
         }
       ],
       "implementation": [
