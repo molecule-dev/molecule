@@ -957,6 +957,60 @@
       }
     ]
   },
+  "@molecule/api-queue": {
+    "status": "partial",
+    "implementation": [
+      "go/core/queue/queue.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/queue/sqs/sqs_test.go",
+        "case": "TestSQSProtocol"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/queue/sqs/sqs_test.go",
+        "case": "TestSQSLive"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/queue/rabbitmq/rabbitmq_test.go",
+        "case": "TestRabbitMQLive"
+      }
+    ]
+  },
+  "@molecule/api-queue-rabbitmq": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/queue/rabbitmq/rabbitmq.go"
+    ],
+    "checks": [
+      {
+        "mode": "local-live",
+        "path": "go/bonds/queue/rabbitmq/rabbitmq_test.go",
+        "case": "TestRabbitMQLive"
+      }
+    ]
+  },
+  "@molecule/api-queue-sqs": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/queue/sqs/sqs.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/queue/sqs/sqs_test.go",
+        "case": "TestSQSProtocol"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/queue/sqs/sqs_test.go",
+        "case": "TestSQSLive"
+      }
+    ]
+  },
   "@molecule/api-resource-ai-models": {
     "status": "partial",
     "implementation": [
@@ -1091,6 +1145,50 @@
         "mode": "contract",
         "path": "go/bonds/twofactor/totp/totp_test.go",
         "case": "TestTOTPContract"
+      }
+    ]
+  },
+  "@molecule/api-uploads": {
+    "status": "partial",
+    "implementation": [
+      "go/core/uploads/uploads.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/uploads/conformance/conformance_test.go",
+        "case": "TestFilesystemUploads"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/uploads/conformance/conformance_test.go",
+        "case": "TestMinIOUploadsLive"
+      }
+    ]
+  },
+  "@molecule/api-uploads-filesystem": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/uploads/filesystem/filesystem.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/uploads/conformance/conformance_test.go",
+        "case": "TestFilesystemUploads"
+      }
+    ]
+  },
+  "@molecule/api-uploads-s3": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/uploads/s3/s3.go"
+    ],
+    "checks": [
+      {
+        "mode": "local-live",
+        "path": "go/bonds/uploads/conformance/conformance_test.go",
+        "case": "TestMinIOUploadsLive"
       }
     ]
   },

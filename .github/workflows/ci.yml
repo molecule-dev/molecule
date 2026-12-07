@@ -97,11 +97,24 @@ jobs:
         image: memcached:1.6-alpine
         ports:
           - 11211:11211
+      rabbitmq:
+        image: rabbitmq:3-alpine
+        env:
+          RABBITMQ_DEFAULT_USER: molecule_go
+          RABBITMQ_DEFAULT_PASS: molecule_go_ci
+        ports:
+          - 5672:5672
+        options: >-
+          --health-cmd "rabbitmq-diagnostics -q ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     env:
       MOLECULE_TEST_POSTGRESQL_URL: postgresql://molecule_go:molecule_go_ci@localhost:5432/postgres?sslmode=disable
       MOLECULE_TEST_MYSQL_URL: mysql://root:molecule_go_ci@localhost:3306/
       REDIS_URL: redis://localhost:6379/0
       MEMCACHED_SERVERS: localhost:11211
+      RABBITMQ_URL: amqp://molecule_go:molecule_go_ci@localhost:5672/
     defaults:
       run:
         working-directory: go

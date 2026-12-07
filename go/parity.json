@@ -5093,9 +5093,27 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/queue/sqs/sqs_test.go",
+          "case": "TestSQSProtocol"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/queue/sqs/sqs_test.go",
+          "case": "TestSQSLive"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/queue/rabbitmq/rabbitmq_test.go",
+          "case": "TestRabbitMQLive"
+        }
+      ],
+      "implementation": [
+        "go/core/queue/queue.go"
+      ]
     },
     "@molecule/api-queue-memory": {
       "group": "bonds",
@@ -5119,9 +5137,17 @@
         "@molecule/api-queue",
         "@molecule/api-secrets"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "local-live",
+          "path": "go/bonds/queue/rabbitmq/rabbitmq_test.go",
+          "case": "TestRabbitMQLive"
+        }
+      ],
+      "implementation": [
+        "go/bonds/queue/rabbitmq/rabbitmq.go"
+      ]
     },
     "@molecule/api-queue-redis": {
       "group": "bonds",
@@ -5146,9 +5172,22 @@
         "@molecule/api-queue",
         "@molecule/api-secrets"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/queue/sqs/sqs_test.go",
+          "case": "TestSQSProtocol"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/queue/sqs/sqs_test.go",
+          "case": "TestSQSLive"
+        }
+      ],
+      "implementation": [
+        "go/bonds/queue/sqs/sqs.go"
+      ]
     },
     "@molecule/api-quiz-grading": {
       "group": "utilities",
@@ -6714,9 +6753,22 @@
         "@molecule/api-i18n",
         "@molecule/api-middleware-body-parser"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/uploads/conformance/conformance_test.go",
+          "case": "TestFilesystemUploads"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/uploads/conformance/conformance_test.go",
+          "case": "TestMinIOUploadsLive"
+        }
+      ],
+      "implementation": [
+        "go/core/uploads/uploads.go"
+      ]
     },
     "@molecule/api-uploads-encrypted": {
       "group": "bonds",
@@ -6740,9 +6792,17 @@
         "@molecule/api-i18n",
         "@molecule/api-uploads"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/uploads/conformance/conformance_test.go",
+          "case": "TestFilesystemUploads"
+        }
+      ],
+      "implementation": [
+        "go/bonds/uploads/filesystem/filesystem.go"
+      ]
     },
     "@molecule/api-uploads-mirror": {
       "group": "bonds",
@@ -6768,9 +6828,17 @@
         "@molecule/api-secrets",
         "@molecule/api-uploads"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "local-live",
+          "path": "go/bonds/uploads/conformance/conformance_test.go",
+          "case": "TestMinIOUploadsLive"
+        }
+      ],
+      "implementation": [
+        "go/bonds/uploads/s3/s3.go"
+      ]
     },
     "@molecule/api-upstream-balancer": {
       "group": "core",
