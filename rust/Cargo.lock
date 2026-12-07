@@ -3050,6 +3050,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "molecule-api-moderation"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "axum",
+ "base64 0.22.1",
+ "http",
+ "indexmap",
+ "molecule-api",
+ "molecule-api-http",
+ "serde",
+ "serde_json",
+ "tokio",
+ "url",
+]
+
+[[package]]
 name = "molecule-api-notification-center-database"
 version = "0.1.0"
 dependencies = [

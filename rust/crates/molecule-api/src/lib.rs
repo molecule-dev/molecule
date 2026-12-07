@@ -24,6 +24,7 @@ pub mod http;
 pub mod i18n;
 pub mod logger;
 pub mod middleware;
+pub mod moderation;
 pub mod notification_center;
 pub mod oauth;
 pub mod password;

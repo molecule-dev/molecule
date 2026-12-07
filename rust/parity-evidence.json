@@ -3845,5 +3845,44 @@
       "rust/crates/secrets-doppler/src/lib.rs"
     ],
     "status": "partial"
+  },
+  "@molecule/api-content-moderation": {
+    "checks": [
+      {
+        "case": "openai_classifier_applies_filter_threshold_and_image_data_url",
+        "mode": "contract",
+        "path": "rust/crates/moderation/tests/classifier_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/molecule-api/src/moderation.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-content-moderation-openai": {
+    "checks": [
+      {
+        "case": "openai_classifier_applies_filter_threshold_and_image_data_url",
+        "mode": "stub-server",
+        "path": "rust/crates/moderation/tests/classifier_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/moderation/src/openai.rs"
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-content-moderation-molecule": {
+    "checks": [
+      {
+        "case": "hosted_classifier_preserves_wire_options_size_limits_and_service_error_keys",
+        "mode": "stub-server",
+        "path": "rust/crates/moderation/tests/classifier_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/moderation/src/molecule.rs"
+    ],
+    "status": "partial"
   }
 }

@@ -2274,7 +2274,17 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "openai_classifier_applies_filter_threshold_and_image_data_url",
+          "mode": "contract",
+          "path": "rust/crates/moderation/tests/classifier_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/molecule-api/src/moderation.rs"
+      ]
     },
     "@molecule/api-content-moderation-molecule": {
       "group": "bonds",
@@ -2284,7 +2294,17 @@
         "@molecule/api-content-moderation",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "hosted_classifier_preserves_wire_options_size_limits_and_service_error_keys",
+          "mode": "stub-server",
+          "path": "rust/crates/moderation/tests/classifier_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/moderation/src/molecule.rs"
+      ]
     },
     "@molecule/api-content-moderation-openai": {
       "group": "bonds",
@@ -2294,7 +2314,17 @@
         "@molecule/api-content-moderation",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "openai_classifier_applies_filter_threshold_and_image_data_url",
+          "mode": "stub-server",
+          "path": "rust/crates/moderation/tests/classifier_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/moderation/src/openai.rs"
+      ]
     },
     "@molecule/api-cron": {
       "group": "core",
