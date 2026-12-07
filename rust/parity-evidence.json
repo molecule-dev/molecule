@@ -1213,6 +1213,50 @@
     ],
     "status": "partial"
   },
+  "@molecule/api-search": {
+    "checks": [
+      {
+        "case": "meilisearch_live_search_contract",
+        "mode": "local-live",
+        "path": "rust/crates/search/tests/search_contract.rs"
+      },
+      {
+        "case": "typesense_live_search_contract",
+        "mode": "local-live",
+        "path": "rust/crates/search/tests/search_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/molecule-api/src/search.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-search-meilisearch": {
+    "checks": [
+      {
+        "case": "meilisearch_live_search_contract",
+        "mode": "local-live",
+        "path": "rust/crates/search/tests/search_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/search/src/meilisearch.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-search-typesense": {
+    "checks": [
+      {
+        "case": "typesense_live_search_contract",
+        "mode": "local-live",
+        "path": "rust/crates/search/tests/search_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/search/src/typesense.rs"
+    ],
+    "status": "partial"
+  },
   "@molecule/api-server-default-express": {
     "checks": [
       {

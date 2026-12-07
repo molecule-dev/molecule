@@ -78,6 +78,20 @@ jobs:
         options: >-
           --health-cmd "mysqladmin ping --host=127.0.0.1 --silent"
           --health-interval 5s --health-timeout 5s --health-retries 15
+      meilisearch:
+        image: getmeili/meilisearch:v1.13
+        env:
+          MEILI_MASTER_KEY: rust-conformance
+          MEILI_NO_ANALYTICS: 'true'
+        ports:
+          - 7700/tcp
+      typesense:
+        image: typesense/typesense:28.0
+        env:
+          TYPESENSE_API_KEY: rust-conformance
+          TYPESENSE_DATA_DIR: /tmp
+        ports:
+          - 8108/tcp
       postgres:
         image: pgvector/pgvector:pg16
         env:
@@ -142,6 +156,17 @@ jobs:
         env:
           RABBITMQ_URL: amqp://127.0.0.1:${{ job.services.rabbitmq.ports[5672] }}/%2f
         run: cargo +stable test -p molecule-api-queue --locked --test queue_contract -- --ignored
+      - name: Run live search contracts
+        working-directory: rust
+        env:
+          MEILISEARCH_URL: http://127.0.0.1:${{ job.services.meilisearch.ports[7700] }}
+          MEILISEARCH_API_KEY: rust-conformance
+          TYPESENSE_URL: http://127.0.0.1:${{ job.services.typesense.ports[8108] }}
+          TYPESENSE_API_KEY: rust-conformance
+        run: |
+          curl --silent --fail --retry 30 --retry-connrefused --retry-delay 1 "$MEILISEARCH_URL/health" > /dev/null
+          curl --silent --fail --retry 30 --retry-connrefused --retry-delay 1 "$TYPESENSE_URL/health" > /dev/null
+          cargo +stable test -p molecule-api-search --locked --test search_contract -- --ignored
 
   build:
     runs-on: ubuntu-latest

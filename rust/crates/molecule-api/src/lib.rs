@@ -8,4 +8,5 @@ pub mod database;
 pub mod email;
 pub mod middleware;
 pub mod queue;
+pub mod search;
 pub mod server;

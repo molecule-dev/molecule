@@ -5635,7 +5635,22 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "meilisearch_live_search_contract",
+          "mode": "local-live",
+          "path": "rust/crates/search/tests/search_contract.rs"
+        },
+        {
+          "case": "typesense_live_search_contract",
+          "mode": "local-live",
+          "path": "rust/crates/search/tests/search_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/molecule-api/src/search.rs"
+      ]
     },
     "@molecule/api-search-elasticsearch": {
       "group": "bonds",
@@ -5655,7 +5670,17 @@
         "@molecule/api-search",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "meilisearch_live_search_contract",
+          "mode": "local-live",
+          "path": "rust/crates/search/tests/search_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/search/src/meilisearch.rs"
+      ]
     },
     "@molecule/api-search-postgres": {
       "group": "bonds",
@@ -5686,7 +5711,17 @@
         "@molecule/api-search",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "typesense_live_search_contract",
+          "mode": "local-live",
+          "path": "rust/crates/search/tests/search_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/search/src/typesense.rs"
+      ]
     },
     "@molecule/api-secrets": {
       "group": "core",
