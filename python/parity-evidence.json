@@ -1616,6 +1616,46 @@
       }
     ]
   },
+  "@molecule/api-content-moderation": {
+    "status": "verified",
+    "implementation": [
+      "python/src/molecule_api/content_moderation.py"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_content_classifiers.py",
+        "case": "app-scoped and independent classifier and full moderation provider contracts and unconfigured lookups",
+        "mode": "contract"
+      }
+    ]
+  },
+  "@molecule/api-content-moderation-openai": {
+    "status": "partial",
+    "implementation": [
+      "python/src/molecule_api/bonds/content_classifiers.py"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_content_classifiers.py",
+        "case": "original TypeScript category and threshold normalization plus authenticated OpenAI text and image endpoints and redacted refusals through a local wire receiver",
+        "mode": "stub-server"
+      }
+    ]
+  },
+  "@molecule/api-content-moderation-molecule": {
+    "status": "partial",
+    "implementation": [
+      "python/src/molecule_api/bonds/content_classifiers.py",
+      "python/src/molecule_api/bonds/molecule_service.py"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_content_classifiers.py",
+        "case": "authenticated hosted text and image moderation, local size checks, and project rate-limit metadata through a protocol receiver",
+        "mode": "stub-server"
+      }
+    ]
+  },
   "@molecule/api-ai-classification": {
     "status": "verified",
     "implementation": [
