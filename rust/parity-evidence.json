@@ -5794,5 +5794,37 @@
       "rust/crates/product/schema/sqlite.sql"
     ],
     "status": "partial"
+  },
+  "@molecule/api-testing": {
+    "checks": [
+      {
+        "case": "fixtures_are_independent_and_support_typed_overrides_and_indexed_batches",
+        "mode": "contract",
+        "path": "rust/crates/testing/tests/testing_contract.rs"
+      },
+      {
+        "case": "awaitable_helpers_poll_the_deadline_and_keep_calls_that_panic",
+        "mode": "contract",
+        "path": "rust/crates/testing/tests/testing_contract.rs"
+      },
+      {
+        "case": "mock_database_uses_one_fifo_for_pool_connections_and_nested_transactions",
+        "mode": "contract",
+        "path": "rust/crates/testing/tests/testing_contract.rs"
+      },
+      {
+        "case": "test_bonds_isolate_email_logs_queues_and_cache_between_registries",
+        "mode": "contract",
+        "path": "rust/crates/testing/tests/testing_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/testing/src/lib.rs",
+      "rust/crates/testing/src/database.rs",
+      "rust/crates/testing/src/fixtures.rs",
+      "rust/crates/testing/src/helpers.rs",
+      "rust/crates/testing/src/recording.rs"
+    ],
+    "status": "partial"
   }
 }
