@@ -3995,6 +3995,51 @@
         "mode": "contract",
         "path": "go/core/payments/redirect_test.go",
         "case": "TestHostedPaymentRedirects"
+      },
+      {
+        "mode": "contract",
+        "path": "go/app/user_billing_test.go",
+        "case": "TestPostgreSQLUserBillingHTTP"
+      }
+    ]
+  },
+  "@molecule/api-payments-apple": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/payments/apple/receipt.go",
+      "go/bonds/payments/apple/notifications.go",
+      "go/bonds/payments/apple/signatures.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/payments/apple/apple_test.go",
+        "case": "TestAppleReceiptSandboxOptInAndEntitlementChecks"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/payments/apple/apple_test.go",
+        "case": "TestAppleSignedNotificationsPinChainAndApplication"
+      }
+    ]
+  },
+  "@molecule/api-payments-google": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/payments/google/auth.go",
+      "go/bonds/payments/google/purchases.go",
+      "go/bonds/payments/google/notifications.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/payments/google/google_test.go",
+        "case": "TestGooglePlayPurchaseVerificationAndAcknowledgement"
+      },
+      {
+        "mode": "contract",
+        "path": "go/app/user_billing_test.go",
+        "case": "TestSQLiteUserBillingHTTP"
       }
     ]
   },

@@ -155,6 +155,11 @@ type Verifier interface {
 	VerifyPayment(context.Context, Proof) (Verified, error)
 }
 
+// ReceiptAcknowledger lets a store confirm delivery after the grant is durable.
+type ReceiptAcknowledger interface {
+	AcknowledgeReceipt(context.Context, Proof) error
+}
+
 type CheckoutProvider interface {
 	CreateCheckout(context.Context, Checkout) (HostedSession, error)
 }

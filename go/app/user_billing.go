@@ -11,6 +11,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"github.com/molecule-dev/molecule/go/core/database"
+	"github.com/molecule-dev/molecule/go/core/logger"
 	"github.com/molecule-dev/molecule/go/core/payments"
 	"github.com/molecule-dev/molecule/go/infrastructure/bond"
 	"github.com/molecule-dev/molecule/go/internal/resourcewire"
@@ -296,6 +297,13 @@ func (h handlers) verifyUserPayment(w http.ResponseWriter, r *http.Request, view
 	var props object
 	if err == nil {
 		h.invalidatePlan(viewer.UserID)
+		if acknowledger, supported := provider.(payments.ReceiptAcknowledger); supported && flow == payments.StoreReceipt {
+			if acknowledgeErr := acknowledger.AcknowledgeReceipt(ctx, proof); acknowledgeErr != nil {
+				if log, ok := bond.Get[logger.Logger](h.billing.registry, logger.Category); ok {
+					log.Log(ctx, logger.Warn, "Payment store acknowledgement failed", logger.Field{Key: "provider", Value: platform})
+				}
+			}
+		}
 		props, err = h.store.user(ctx, viewer.UserID)
 	}
 	billingResult(w, err, 200, object{"props": props}, "user.payment.verificationFailed", "Could not verify the payment.")

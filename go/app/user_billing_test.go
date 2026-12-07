@@ -41,7 +41,9 @@ func TestPostgreSQLUserBillingHTTP(t *testing.T) {
 	userBillingHTTP(t, pool)
 }
 
-type receiptFixture struct{}
+type receiptFixture struct {
+	acknowledge func(context.Context, payments.Proof) error
+}
 
 func (receiptFixture) VerificationFlow() payments.VerificationFlow { return payments.StoreReceipt }
 
@@ -50,6 +52,10 @@ func (receiptFixture) VerifyPayment(_ context.Context, input payments.Proof) (pa
 		return payments.Verified{}, payments.ErrInvalidProof
 	}
 	return payments.Verified{TransactionID: "go-native-transaction", ProductID: input.ProductID}, nil
+}
+
+func (fixture receiptFixture) AcknowledgeReceipt(ctx context.Context, proof payments.Proof) error {
+	return fixture.acknowledge(ctx, proof)
 }
 
 func userBillingHTTP(t *testing.T, pool database.Pool) {
@@ -109,8 +115,17 @@ func userBillingHTTP(t *testing.T, pool database.Pool) {
 	if err != nil {
 		t.Fatal("could not initialize the Stripe protocol provider")
 	}
+	acknowledgements := 0
+	receipts := receiptFixture{acknowledge: func(ctx context.Context, proof payments.Proof) error {
+		acknowledgements++
+		rows, err := pool.Query(ctx, `SELECT "transactionId" FROM "payments" WHERE "transactionId"=$1`, "go-native-transaction")
+		if err != nil || len(rows.Values) != 1 || proof.Receipt != "go-native-receipt" || proof.ProductID != "go-native-product" {
+			t.Error("receipt was acknowledged before its payment was durably stored")
+		}
+		return fmt.Errorf("store endpoint unavailable in the fixture")
+	}}
 	f := newResourceFixture(t, Config{Database: pool, Clock: func() time.Time { return now }, Resources: []Resource{ResourceUser, ResourcePayment},
-		BillingProviders: map[string]payments.Verifier{"stripe": provider, "go-store": receiptFixture{}},
+		BillingProviders: map[string]payments.Verifier{"stripe": provider, "go-store": receipts},
 		BillingRedirects: payments.RedirectConfig{AppOrigin: "https://example.test", BillingReturn: "/go-billing"},
 		BillingPlans: []payments.Plan{
 			{Key: "go-pro", Platform: "stripe", PriceIDs: []string{"price_go_plan"}},
@@ -225,4 +240,7 @@ func userBillingHTTP(t *testing.T, pool database.Pool) {
 	assertPlan(f.call(200, "POST", otherPath+"/verify-payment/go-store", other, `{"planKey":"go-native","receipt":"go-native-receipt"}`).Body.String(), "go-native", false)
 	assertKey(f.call(403, "POST", thirdPath+"/verify-payment/go-store", third, `{"planKey":"go-native","receipt":"go-native-receipt"}`).Body.String(),
 		"user.payment.transactionAlreadyClaimed")
+	if acknowledgements != 1 {
+		t.Fatal("only the accepted owner should trigger receipt acknowledgement")
+	}
 }
