@@ -3725,6 +3725,18 @@
         "case": "coinmarketcap_paginates_provider_ids_and_preserves_rate_limit_interval",
         "mode": "stub-server",
         "path": "rust/crates/crypto-prices/tests/coinmarketcap_contract.rs"
+      },
+      {
+        "case": "coinmarketcap_live_history_returns_public_price_points",
+        "mode": "vendor-live",
+        "path": "rust/crates/crypto-prices/tests/coinmarketcap_contract.rs",
+        "receipt": "rust/evidence/coinmarketcap-history-live.json"
+      },
+      {
+        "case": "coinmarketcap_live_list_and_price_return_public_market_data",
+        "mode": "vendor-live",
+        "path": "rust/crates/crypto-prices/tests/coinmarketcap_contract.rs",
+        "receipt": "rust/evidence/coinmarketcap-spot-live.json"
       }
     ],
     "implementation": [
