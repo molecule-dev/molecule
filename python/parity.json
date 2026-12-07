@@ -4443,7 +4443,19 @@
         "@molecule/api-image",
         "@molecule/api-image-sharp"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_image_compositor.py",
+          "case": "exact decoded RGBA matrix against the TypeScript compositor for clipping, masks, gradients, alpha, and blend modes, plus Pillow raster encoding and binary HTTP responses",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/image_compositor.py",
+        "python/src/molecule_api/image_compositor_handler.py",
+        "python/src/molecule_api/bonds/pillow_raster.py"
+      ]
     },
     "@molecule/api-image-jimp": {
       "group": "bonds",

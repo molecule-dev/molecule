@@ -91,6 +91,9 @@ templating-mjml = [
     "mjml-python==1.5.0",
     "pybars3==0.9.7",
 ]
+image-compositor = [
+    "pillow==13.0.0",
+]
 
 [dependency-groups]
 dev = ["httpx==0.29.0", "pytest==9.2.0", "pytest-asyncio==1.5.0"]

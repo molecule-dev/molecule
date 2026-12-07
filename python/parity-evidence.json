@@ -1,4 +1,9 @@
 {
+  "@molecule/api-image-compositor": {
+    "status": "partial",
+    "implementation": ["python/src/molecule_api/image_compositor.py", "python/src/molecule_api/image_compositor_handler.py", "python/src/molecule_api/bonds/pillow_raster.py"],
+    "checks": [{"path": "python/tests/test_image_compositor.py", "case": "exact decoded RGBA matrix against the TypeScript compositor for clipping, masks, gradients, alpha, and blend modes, plus Pillow raster encoding and binary HTTP responses", "mode": "contract"}]
+  },
   "@molecule/api-templating": {
     "status": "verified",
     "implementation": ["python/src/molecule_api/templating.py"],
