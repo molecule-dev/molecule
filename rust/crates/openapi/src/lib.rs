@@ -1,5 +1,9 @@
 //! Typed OpenAPI 3.1 documents from Rust schemas and an Axum document endpoint.
 
+mod validation;
+
+pub use validation::{RequestPayload, RequestValidator, Section, ValidationIssue};
+
 use std::{
     collections::BTreeMap,
     fmt,

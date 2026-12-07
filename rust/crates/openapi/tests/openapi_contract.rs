@@ -3,8 +3,9 @@ use axum::{
     http::{Method, Request, StatusCode, header},
 };
 use molecule_api_openapi::{
-    BuildError, Builder, HandlerOptions, HttpMethod, Info, JsonSchema, ResponseSpec, Route, Spec,
-    normalize_path, resolve_ref, router,
+    BuildError, Builder, HandlerOptions, HttpMethod, Info, JsonSchema, RequestPayload,
+    RequestValidator, ResponseSpec, Route, Schema, Section, Spec, normalize_path, resolve_ref,
+    router,
 };
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -213,4 +214,88 @@ async fn axum_serves_openapi_json_get_head_and_method_refusal() {
             _ => unreachable!(),
         }
     }
+}
+
+#[test]
+fn openapi_compiled_validation_uses_local_refs_and_checks_all_sections() {
+    let mut builder = Builder::new(spec()).expect("document");
+    let mut route = Route::new(HttpMethod::Post, "/rust-owners/{id}");
+    route.request.params = Some(builder.parameter_object::<Owner>());
+    route.request.query = Some(builder.parameter_object::<Filter>());
+    route.request.headers = Some(Schema::try_from(json!({
+        "type":"object","properties":{"X-Rust-Request":{"type":"string","minLength":2}}, "required":["X-Rust-Request"]
+    })).expect("header schema"));
+    route.request.body = Some(builder.schema::<Publication>());
+    builder.add(route).expect("registered route");
+    let doc = builder.build().expect("OpenAPI document");
+    let operation = &doc.spec().paths["/rust-owners/{id}"].operations[&HttpMethod::Post];
+    let validator = RequestValidator::new(&doc, operation).expect("compile local definitions");
+    let invalid = RequestPayload {
+        params: Some(serde_json::from_value(json!({})).expect("missing params object")),
+        query: Some(serde_json::from_value(json!({"limit":"rust-opaque"})).expect("fixture query")),
+        headers: Some(
+            serde_json::from_value(json!({"X-Rust-Request":"ok","x-rust-request":"duplicate"}))
+                .expect("duplicate headers"),
+        ),
+        body: Some(json!({"label":"rust-fixture","owner":{}})),
+    };
+    let errors = validator
+        .validate(invalid)
+        .expect_err("validation rejects invalid inputs");
+    assert!(errors.iter().any(|issue| issue.section == Section::Params
+        && issue.path == "id"
+        && issue.code == "invalid_type"));
+    assert!(errors.iter().any(|issue| issue.section == Section::Query
+        && issue.path == "limit"
+        && issue.code == "invalid_type"));
+    assert!(
+        errors
+            .iter()
+            .any(|issue| issue.section == Section::Headers
+                && issue.message == "duplicate HTTP header")
+    );
+    assert!(
+        errors
+            .iter()
+            .any(|issue| issue.section == Section::Body && issue.path == "owner.id")
+    );
+    assert!(
+        !serde_json::to_string(&errors)
+            .expect("error envelope")
+            .contains("rust-opaque")
+    );
+    let good = RequestPayload {
+        params: Some(serde_json::from_value(json!({"id":"rust-entry"})).expect("params")),
+        query: Some(
+            serde_json::from_value(json!({"group":"rust-fixture","limit":8})).expect("query"),
+        ),
+        headers: Some(
+            serde_json::from_value(json!({"X-Rust-Request":"rust-header"})).expect("headers"),
+        ),
+        body: Some(json!({"label":"rust-fixture","owner":{"id":"rust-owner"}})),
+    };
+    let validated = validator
+        .validate(good)
+        .expect("accepted Rust schema input");
+    assert_eq!(
+        validated.headers.expect("canonical headers")["x-rust-request"],
+        "rust-header"
+    );
+}
+
+#[test]
+fn openapi_validation_refuses_external_schema_resolution() {
+    let mut builder = Builder::new(spec()).expect("document");
+    let mut route = Route::new(HttpMethod::Post, "/rust-external-ref");
+    route.request.body = Some(
+        Schema::try_from(json!({"$ref":"https://example.invalid/rust-not-fetched"}))
+            .expect("external reference shape"),
+    );
+    builder.add(route).expect("documented route");
+    let doc = builder.build().expect("OpenAPI document");
+    let operation = &doc.spec().paths["/rust-external-ref"].operations[&HttpMethod::Post];
+    assert!(matches!(
+        RequestValidator::new(&doc, operation),
+        Err(BuildError::InvalidSchema)
+    ));
 }

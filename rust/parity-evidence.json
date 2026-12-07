@@ -4062,10 +4062,21 @@
         "case": "axum_serves_openapi_json_get_head_and_method_refusal",
         "mode": "contract",
         "path": "rust/crates/openapi/tests/openapi_contract.rs"
+      },
+      {
+        "case": "openapi_compiled_validation_uses_local_refs_and_checks_all_sections",
+        "mode": "contract",
+        "path": "rust/crates/openapi/tests/openapi_contract.rs"
+      },
+      {
+        "case": "openapi_validation_refuses_external_schema_resolution",
+        "mode": "contract",
+        "path": "rust/crates/openapi/tests/openapi_contract.rs"
       }
     ],
     "implementation": [
-      "rust/crates/openapi/src/lib.rs"
+      "rust/crates/openapi/src/lib.rs",
+      "rust/crates/openapi/src/validation.rs"
     ],
     "status": "partial"
   },
