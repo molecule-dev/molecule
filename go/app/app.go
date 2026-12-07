@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/mail"
 	"net/url"
@@ -32,6 +33,7 @@ import (
 	"github.com/molecule-dev/molecule/go/core/ratelimit"
 	"github.com/molecule-dev/molecule/go/core/twofactor"
 	"github.com/molecule-dev/molecule/go/infrastructure/bond"
+	"github.com/molecule-dev/molecule/go/internal/resourcewire"
 	"github.com/molecule-dev/molecule/go/locales"
 	requestanalytics "github.com/molecule-dev/molecule/go/middleware/analytics"
 	"github.com/molecule-dev/molecule/go/middleware/httpmiddleware"
@@ -42,6 +44,7 @@ import (
 	"github.com/molecule-dev/molecule/go/resources/featureflag"
 	"github.com/molecule-dev/molecule/go/resources/follow"
 	"github.com/molecule-dev/molecule/go/resources/notificationpreferences"
+	"github.com/molecule-dev/molecule/go/resources/project"
 	"github.com/molecule-dev/molecule/go/resources/tag"
 	"github.com/molecule-dev/molecule/go/resources/trash"
 	"github.com/molecule-dev/molecule/go/resources/versionhistory"
@@ -61,6 +64,7 @@ const (
 	ResourceFollow                  Resource = "@molecule/api-resource-follow"
 	ResourceNotification            Resource = "@molecule/api-resource-notification"
 	ResourceNotificationPreferences Resource = "@molecule/api-notifications-preferences"
+	ResourceProject                 Resource = "@molecule/api-resource-project"
 	ResourceTag                     Resource = "@molecule/api-resource-tag"
 	ResourceTrash                   Resource = "@molecule/api-trash"
 	ResourceVersionHistory          Resource = "@molecule/api-resource-version-history"
@@ -183,6 +187,9 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 		}
 	}
 	transactionalStore, supportsTransactions := dataStore.(database.TransactionalDataStore)
+	if resources[ResourceProject] && !supportsTransactions {
+		return nil, fmt.Errorf("app: project routes require a transactional database data store")
+	}
 	if resources[ResourceTrash] && !supportsTransactions {
 		return nil, fmt.Errorf("app: trash routes require a transactional database data store")
 	}
@@ -221,7 +228,16 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 	}
 	translator := cfg.I18n
 	if translator == nil {
-		translator, err = locales.New("resource", "user", "device", "resource-api-key", "body-parser")
+		modules := []string{"resource", "user", "device", "resource-api-key", "body-parser"}
+		for _, localized := range []struct {
+			resource Resource
+			catalog  string
+		}{{ResourceProject, "project"}, {ResourceTag, "tag"}, {ResourceTrash, "trash"}, {ResourceVersionHistory, "resource-version-history"}} {
+			if resources[localized.resource] {
+				modules = append(modules, localized.catalog)
+			}
+		}
+		translator, err = locales.New(modules...)
 		if err != nil {
 			return nil, err
 		}
@@ -291,6 +307,12 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 	if resources[ResourceFeatureFlag] {
 		h.featureFlags = featureflag.New(dataStore, clock)
 	}
+	if resources[ResourceProject] {
+		h.projects = project.New(transactionalStore, clock)
+		cfg.TagOwners = registerProjectOwner(cfg.TagOwners, h.projects.Owns)
+		cfg.VersionOwners = registerProjectOwner(cfg.VersionOwners, h.projects.Owns)
+		cfg.TrashOwners = registerProjectOwner(cfg.TrashOwners, h.projects.Owns)
+	}
 	if resources[ResourceTag] {
 		h.tags = tag.New(tag.Config{Store: dataStore, Database: cfg.Database, Permissions: cfg.Permissions, Owners: cfg.TagOwners, Clock: clock})
 	}
@@ -336,8 +358,11 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 		router.Use(httpmiddleware.RequestLog(cfg.Logger))
 	}
 	var metrics *requestanalytics.Middleware
-	if cfg.AnalyticsMiddleware != nil {
-		opts := *cfg.AnalyticsMiddleware
+	if cfg.AnalyticsMiddleware != nil || h.projects != nil && cfg.Analytics != nil {
+		var opts requestanalytics.Config
+		if cfg.AnalyticsMiddleware != nil {
+			opts = *cfg.AnalyticsMiddleware
+		}
 		if opts.Logger == nil {
 			opts.Logger = cfg.Logger
 		}
@@ -345,7 +370,10 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 		if err != nil {
 			return nil, err
 		}
-		router.Use(metrics.Wrap)
+		h.projectEvents = metrics
+		if cfg.AnalyticsMiddleware != nil {
+			router.Use(metrics.Wrap)
+		}
 	}
 	router.Use(policy.Wrap)
 	router.NotFound(func(w http.ResponseWriter, _ *http.Request) {
@@ -375,6 +403,12 @@ func (a *Application) Close() error {
 // ServeHTTP serves a Molecule route.
 func (a *Application) ServeHTTP(w http.ResponseWriter, r *http.Request) { a.handler.ServeHTTP(w, r) }
 
+func registerProjectOwner(configured map[string]resourcewire.OwnerResolver, owner resourcewire.OwnerResolver) map[string]resourcewire.OwnerResolver {
+	owners := map[string]resourcewire.OwnerResolver{"project": owner, "projects": owner}
+	maps.Copy(owners, configured)
+	return owners
+}
+
 func selectResources(requested []Resource) (map[Resource]bool, error) {
 	if requested == nil {
 		requested = []Resource{ResourceUser, ResourceDevice, ResourceDeviceAuthToken, ResourceAPIKey}
@@ -384,7 +418,7 @@ func selectResources(requested []Resource) (map[Resource]bool, error) {
 		switch resource {
 		case ResourceUser, ResourceDevice, ResourceDeviceAuthToken, ResourceAPIKey, ResourceBookmark, ResourceAddress,
 			ResourceFollow, ResourceFeatureFlag, ResourceNotification, ResourceNotificationPreferences, ResourceTag,
-			ResourceVersionHistory, ResourceTrash:
+			ResourceVersionHistory, ResourceTrash, ResourceProject:
 			selected[resource] = true
 		default:
 			return nil, fmt.Errorf("app: unknown resource %q", resource)
@@ -393,7 +427,7 @@ func selectResources(requested []Resource) (map[Resource]bool, error) {
 	if !selected[ResourceUser] && (selected[ResourceDevice] || selected[ResourceAPIKey] || selected[ResourceBookmark] ||
 		selected[ResourceAddress] || selected[ResourceFollow] || selected[ResourceFeatureFlag] ||
 		selected[ResourceNotification] || selected[ResourceNotificationPreferences] || selected[ResourceTag] ||
-		selected[ResourceVersionHistory] || selected[ResourceTrash]) ||
+		selected[ResourceVersionHistory] || selected[ResourceTrash] || selected[ResourceProject]) ||
 		selected[ResourceDeviceAuthToken] && !selected[ResourceDevice] {
 		return nil, fmt.Errorf("app: selected resources require user and device dependencies")
 	}
@@ -413,6 +447,8 @@ type handlers struct {
 	featureFlags            *featureflag.Service
 	notifications           notificationcenter.Provider
 	notificationPreferences *notificationpreferences.Service
+	projects                *project.Service
+	projectEvents           *requestanalytics.Middleware
 	tags                    *tag.Service
 	versions                *versionhistory.Service
 	trash                   *trash.Service
@@ -472,6 +508,9 @@ func (h handlers) mount(r chi.Router, resources map[Resource]bool) {
 	}
 	if resources[ResourceFeatureFlag] {
 		r.Route("/flags", h.mountFeatureFlags)
+	}
+	if resources[ResourceProject] {
+		h.mountProjects(r)
 	}
 	if resources[ResourceTag] {
 		r.Route("/tags", h.mountTags)

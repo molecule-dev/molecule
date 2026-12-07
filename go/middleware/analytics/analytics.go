@@ -87,7 +87,7 @@ func (m *Middleware) Wrap(next http.Handler) http.Handler {
 		if method == "" {
 			method = "UNKNOWN"
 		}
-		m.enqueue(analytics.Event{Name: "api.request", Properties: analytics.Properties{
+		m.Record(analytics.Event{Name: "api.request", Properties: analytics.Properties{
 			"method": method, "path": pattern, "status": status, "duration_ms": time.Since(start).Milliseconds(),
 		}})
 	})
@@ -115,7 +115,8 @@ func (m *Middleware) Shutdown(ctx context.Context) error {
 	}
 }
 
-func (m *Middleware) enqueue(event analytics.Event) {
+// Record adds a best-effort event without blocking a request on the provider.
+func (m *Middleware) Record(event analytics.Event) {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 	if !m.closed {
@@ -141,10 +142,7 @@ func (m *Middleware) send() {
 		if err != nil {
 			m.dropped.Add(1)
 			if m.config.Logger != nil {
-				m.config.Logger.Log(m.life, logger.Debug, "api.request analytics track failed",
-					logger.Field{Key: "method", Value: event.Properties["method"]},
-					logger.Field{Key: "path", Value: event.Properties["path"]},
-				)
+				m.config.Logger.Log(m.life, logger.Debug, "analytics track failed", logger.Field{Key: "event", Value: event.Name})
 			}
 		}
 	}

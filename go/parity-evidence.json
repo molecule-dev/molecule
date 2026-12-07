@@ -2828,6 +2828,25 @@
       }
     ]
   },
+  "@molecule/api-resource-project": {
+    "status": "partial",
+    "implementation": [
+      "go/resources/project/project.go",
+      "go/app/projects.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/app/projects_test.go",
+        "case": "TestSQLiteProjectsHTTP"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/projects_test.go",
+        "case": "TestPostgreSQLProjectsHTTP"
+      }
+    ]
+  },
   "@molecule/api-resource-tag": {
     "status": "partial",
     "implementation": [
