@@ -3500,6 +3500,97 @@
       }
     ]
   },
+  "@molecule/api-ocr": {
+    "status": "verified",
+    "implementation": [
+      "go/core/ocr/ocr.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/ocr/llm/llm_test.go",
+        "case": "TestLLMOCRUsesNamedVisionBondAndReturnsOnlyTranscription"
+      }
+    ]
+  },
+  "@molecule/api-ocr-llm": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/ocr/llm/llm.go",
+      "go/bonds/ocr/internal/vision/vision.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/ocr/llm/llm_test.go",
+        "case": "TestLLMOCRUsesNamedVisionBondAndReturnsOnlyTranscription"
+      }
+    ]
+  },
+  "@molecule/api-ocr-molecule": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/ocr/molecule/molecule.go",
+      "go/internal/hostedwire/client.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/ocr/molecule/molecule_test.go",
+        "case": "TestHostedOCRWireContractAndRedactedFailures"
+      }
+    ]
+  },
+  "@molecule/api-ocr-teleocr": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/ocr/teleocr/teleocr.go",
+      "go/bonds/ocr/teleocr/table.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/ocr/teleocr/teleocr_test.go",
+        "case": "TestTeleOCRVerbatimTextPromptAndTruncation"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/ocr/teleocr/teleocr_test.go",
+        "case": "TestTeleOCRTableSpansAndFormulaFormatting"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/ocr/teleocr/teleocr_test.go",
+        "case": "TestTeleOCROpenCompatibleProtocol"
+      }
+    ]
+  },
+  "@molecule/api-ocr-tesseract": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/ocr/tesseract/tesseract.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/ocr/tesseract/tesseract_test.go",
+        "case": "TestTesseractTSVPreservesReadingOrderAndConfidence"
+      }
+    ]
+  },
+  "@molecule/api-ocr-textract": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/ocr/textract/textract.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/ocr/textract/textract_test.go",
+        "case": "TestTextractSendsSignedDocumentAndUsesOnlyLineBlocks"
+      }
+    ]
+  },
   "@molecule/api-password": {
     "status": "partial",
     "implementation": [

@@ -1,0 +1,92 @@
+package hostedwire
+
+import (
+	"context"
+	"fmt"
+	"net/http"
+	"os"
+	"strings"
+	"time"
+
+	"github.com/molecule-dev/molecule/go/bonds/http/nethttp"
+	"github.com/molecule-dev/molecule/go/core/httpclient"
+)
+
+const DefaultServicesURL = "https://api.molecule.dev/api/v1/services"
+
+type Config struct {
+	APIKey, ServicesURL string
+	Timeout             time.Duration
+	Client              httpclient.Client
+}
+
+type Client struct {
+	config Config
+}
+
+type ServiceError struct {
+	Status int
+	Key    string
+}
+
+func (e *ServiceError) Error() string {
+	if e.Key == "" {
+		return fmt.Sprintf("Molecule hosted service: HTTP %d", e.Status)
+	}
+	return fmt.Sprintf("Molecule hosted service: %s (HTTP %d)", e.Key, e.Status)
+}
+
+func NewClient(cfg Config, maxResponseBytes int64) (Client, error) {
+	if cfg.APIKey == "" {
+		cfg.APIKey = os.Getenv("MOLECULE_API_KEY")
+	}
+	if cfg.ServicesURL == "" {
+		cfg.ServicesURL = os.Getenv("MOLECULE_SERVICES_URL")
+	}
+	if cfg.ServicesURL == "" {
+		cfg.ServicesURL = DefaultServicesURL
+	}
+	base, err := BaseURL(cfg.ServicesURL)
+	if err != nil {
+		return Client{}, err
+	}
+	cfg.ServicesURL = base
+	if cfg.Timeout == 0 {
+		cfg.Timeout = time.Minute
+	}
+	if cfg.Timeout < 0 {
+		return Client{}, ErrEndpoint
+	}
+	if cfg.Client == nil {
+		cfg.Client, err = nethttp.New(nethttp.Config{BaseURL: base, Timeout: cfg.Timeout, MaxResponseBytes: maxResponseBytes, RejectRedirects: true})
+		if err != nil {
+			return Client{}, err
+		}
+	}
+	return Client{config: cfg}, nil
+}
+
+func Post[T any](ctx context.Context, client Client, path string, input any) (T, error) {
+	var zero T
+	cfg := client.config
+	if cfg.APIKey == "" {
+		return zero, &ServiceError{Status: http.StatusUnauthorized, Key: "hostedServices.error.tokenInvalid"}
+	}
+	if cfg.Client == nil || !strings.HasPrefix(path, "/") || strings.HasPrefix(path, "//") {
+		return zero, ErrEndpoint
+	}
+	value, response, err := httpclient.JSON[T](ctx, cfg.Client, httpclient.Request{
+		Method: http.MethodPost, URL: cfg.ServicesURL + path, Timeout: cfg.Timeout,
+		Header: http.Header{"Authorization": {"Bearer " + cfg.APIKey}, "Accept": {"application/json"}}, Body: input,
+	})
+	if ctx.Err() != nil {
+		return zero, ctx.Err()
+	}
+	if response.Status < 200 || response.Status > 299 {
+		return zero, &ServiceError{Status: response.Status, Key: ErrorKey(response.Body)}
+	}
+	if err != nil {
+		return zero, &ServiceError{Status: http.StatusBadGateway}
+	}
+	return value, nil
+}

@@ -6565,9 +6565,17 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/ocr/llm/llm_test.go",
+          "case": "TestLLMOCRUsesNamedVisionBondAndReturnsOnlyTranscription"
+        }
+      ],
+      "implementation": [
+        "go/core/ocr/ocr.go"
+      ]
     },
     "@molecule/api-ocr-llm": {
       "group": "bonds",
@@ -6577,9 +6585,18 @@
         "@molecule/api-ai",
         "@molecule/api-ocr"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/ocr/llm/llm_test.go",
+          "case": "TestLLMOCRUsesNamedVisionBondAndReturnsOnlyTranscription"
+        }
+      ],
+      "implementation": [
+        "go/bonds/ocr/llm/llm.go",
+        "go/bonds/ocr/internal/vision/vision.go"
+      ]
     },
     "@molecule/api-ocr-molecule": {
       "group": "bonds",
@@ -6589,9 +6606,18 @@
         "@molecule/api-ocr",
         "@molecule/api-secrets"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/ocr/molecule/molecule_test.go",
+          "case": "TestHostedOCRWireContractAndRedactedFailures"
+        }
+      ],
+      "implementation": [
+        "go/bonds/ocr/molecule/molecule.go",
+        "go/internal/hostedwire/client.go"
+      ]
     },
     "@molecule/api-ocr-teleocr": {
       "group": "bonds",
@@ -6601,9 +6627,28 @@
         "@molecule/api-ai",
         "@molecule/api-ocr"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/ocr/teleocr/teleocr_test.go",
+          "case": "TestTeleOCRVerbatimTextPromptAndTruncation"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/ocr/teleocr/teleocr_test.go",
+          "case": "TestTeleOCRTableSpansAndFormulaFormatting"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/ocr/teleocr/teleocr_test.go",
+          "case": "TestTeleOCROpenCompatibleProtocol"
+        }
+      ],
+      "implementation": [
+        "go/bonds/ocr/teleocr/teleocr.go",
+        "go/bonds/ocr/teleocr/table.go"
+      ]
     },
     "@molecule/api-ocr-tesseract": {
       "group": "bonds",
@@ -6612,9 +6657,17 @@
       "dependencies": [
         "@molecule/api-ocr"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/ocr/tesseract/tesseract_test.go",
+          "case": "TestTesseractTSVPreservesReadingOrderAndConfidence"
+        }
+      ],
+      "implementation": [
+        "go/bonds/ocr/tesseract/tesseract.go"
+      ]
     },
     "@molecule/api-ocr-textract": {
       "group": "bonds",
@@ -6627,9 +6680,17 @@
         "@molecule/api-proxy-agent",
         "@molecule/api-secrets"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/ocr/textract/textract_test.go",
+          "case": "TestTextractSendsSignedDocumentAndUsesOnlyLineBlocks"
+        }
+      ],
+      "implementation": [
+        "go/bonds/ocr/textract/textract.go"
+      ]
     },
     "@molecule/api-oembed": {
       "group": "utilities",

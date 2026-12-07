@@ -40,6 +40,8 @@ github.com/aws/aws-sdk-go-v2/service/ssooidc v1.44.8 h1:SDuU4vlszzKfTlvNejSjcP1b
 github.com/aws/aws-sdk-go-v2/service/ssooidc v1.44.8/go.mod h1:Un05dkqLD6qwNJCHqtXiAWkj+2lKJ4aeXaAy/3fdrEA=
 github.com/aws/aws-sdk-go-v2/service/sts v1.54.0 h1:DU77JKbCAMbgk/02a25f+TNk+t6PoR3K7bhOXKULeDM=
 github.com/aws/aws-sdk-go-v2/service/sts v1.54.0/go.mod h1:3skcGfglqLhKpz95YNfXrpAZAFZz8OYkj/MH5JxDxkI=
+github.com/aws/aws-sdk-go-v2/service/textract v1.51.3 h1:qjYrw82B8slrdmh7XjK6ZooemxwEbm+raJYe2B8WACo=
+github.com/aws/aws-sdk-go-v2/service/textract v1.51.3/go.mod h1:ihEZCtcuDnedtbKtw+duRBOyPF8bg+M6VZ4+ZsOULy4=
 github.com/aws/aws-sdk-go-v2/service/translate v1.43.12 h1:AeYSXUv/z3GxvLk+WPlJaDZ7pZ4fY5y+hXWBPBodKjk=
 github.com/aws/aws-sdk-go-v2/service/translate v1.43.12/go.mod h1:rG5tLqBWLyA83C9DhJeQ4FhAfwBseYw1lndD4voMuJc=
 github.com/aws/smithy-go v1.28.11 h1:2aArhkXe0dFld6IFMlaVy47SbSdU/ZGbDaE7X2DjZkI=

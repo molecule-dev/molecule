@@ -64,10 +64,13 @@ func Complete(ctx context.Context, provider ai.Provider, input ai.Chat) (string,
 				return ErrResponse
 			}
 			text.WriteString(event.Content)
-		case "done":
-			done = true
+		case "usage", "done":
+			done = event.Type == "done"
 			if event.Usage != nil {
 				value := *event.Usage
+				if usage != nil && value.OutputTokens < usage.OutputTokens {
+					value.OutputTokens = usage.OutputTokens
+				}
 				usage = &value
 			}
 		case "error":
