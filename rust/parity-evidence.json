@@ -3745,6 +3745,13 @@
         "runtimeCommit": "d2df8a5af82b30bd3bcf90543f429de2d68b0487",
         "url": "https://github.com/molecule-dev/mlcl/blob/ad2b555ff1021a744e57517e113674e1a2ead486/scripts/verify-rust-backend.mjs",
         "receipt": "rust/evidence/playwright-oauth-verified-live.json"
+      },
+      {
+        "case": "Generated scaffold OAuth flow with loopback provider, state rejection, session access and logout on both project shapes and databases",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/47905179370/job/146927977801",
+        "runtimeCommit": "d2df8a5af82b30bd3bcf90543f429de2d68b0487",
+        "url": "https://github.com/molecule-dev/mlcl/blob/ad2b555ff1021a744e57517e113674e1a2ead486/scripts/verify-rust-backend.mjs"
       }
     ],
     "implementation": [
@@ -4808,6 +4815,13 @@
         "runtimeCommit": "d2df8a5af82b30bd3bcf90543f429de2d68b0487",
         "url": "https://github.com/molecule-dev/mlcl/blob/ad2b555ff1021a744e57517e113674e1a2ead486/scripts/verify-rust-backend.mjs",
         "receipt": "rust/evidence/playwright-oauth-verified-live.json"
+      },
+      {
+        "case": "Injected Google OAuth flow completes PKCE exchange and session creation with a loopback provider on all four scaffold cases",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/47905179370/job/146927977801",
+        "runtimeCommit": "d2df8a5af82b30bd3bcf90543f429de2d68b0487",
+        "url": "https://github.com/molecule-dev/mlcl/blob/ad2b555ff1021a744e57517e113674e1a2ead486/scripts/verify-rust-backend.mjs"
       }
     ],
     "implementation": [
@@ -4835,6 +4849,13 @@
         "runtimeCommit": "d2df8a5af82b30bd3bcf90543f429de2d68b0487",
         "url": "https://github.com/molecule-dev/mlcl/blob/ad2b555ff1021a744e57517e113674e1a2ead486/scripts/verify-rust-backend.mjs",
         "receipt": "rust/evidence/playwright-oauth-verified-live.json"
+      },
+      {
+        "case": "Injected GitHub OAuth start route redirects to the configured fixture authorization path with its client ID on all four scaffold cases",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/47905179370/job/146927977801",
+        "runtimeCommit": "d2df8a5af82b30bd3bcf90543f429de2d68b0487",
+        "url": "https://github.com/molecule-dev/mlcl/blob/ad2b555ff1021a744e57517e113674e1a2ead486/scripts/verify-rust-backend.mjs"
       }
     ],
     "implementation": [
@@ -4867,6 +4888,13 @@
         "runtimeCommit": "d2df8a5af82b30bd3bcf90543f429de2d68b0487",
         "url": "https://github.com/molecule-dev/mlcl/blob/ad2b555ff1021a744e57517e113674e1a2ead486/scripts/verify-rust-backend.mjs",
         "receipt": "rust/evidence/playwright-oauth-verified-live.json"
+      },
+      {
+        "case": "Injected Microsoft OAuth start route redirects to the configured fixture authorization path with its client ID on all four scaffold cases",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/47905179370/job/146927977801",
+        "runtimeCommit": "d2df8a5af82b30bd3bcf90543f429de2d68b0487",
+        "url": "https://github.com/molecule-dev/mlcl/blob/ad2b555ff1021a744e57517e113674e1a2ead486/scripts/verify-rust-backend.mjs"
       }
     ],
     "implementation": [
