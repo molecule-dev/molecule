@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/activity-capture", "crates/address", "crates/ai-anthropic", "crates/ai-google", "crates/ai-models-resource", "crates/ai-openai", "crates/analytics-axiom", "crates/analytics-http", "crates/analytics-mixpanel", "crates/analytics-posthog", "crates/auth", "crates/billing-routes", "crates/bookmark", "crates/cache", "crates/catalogs", "crates/comment", "crates/email", "crates/embeddings", "crates/feature-flag-resource", "crates/feature-flags", "crates/follow", "crates/http", "crates/i18n", "crates/molecule-api", "crates/notification-center", "crates/notification-preferences", "crates/notification-resource", "crates/payment-resource", "crates/payments-stripe", "crates/queue", "crates/rate-limit", "crates/reaction", "crates/s3", "crates/search", "crates/sqlx", "crates/sqs", "crates/staging-compose", "crates/streak", "crates/utilities", "crates/vector"]
+members = ["crates/activity-capture", "crates/address", "crates/ai-anthropic", "crates/ai-google", "crates/ai-models-resource", "crates/ai-openai", "crates/analytics-axiom", "crates/analytics-http", "crates/analytics-mixpanel", "crates/analytics-posthog", "crates/auth", "crates/billing-routes", "crates/bookmark", "crates/cache", "crates/catalogs", "crates/channels", "crates/comment", "crates/email", "crates/embeddings", "crates/feature-flag-resource", "crates/feature-flags", "crates/follow", "crates/http", "crates/i18n", "crates/molecule-api", "crates/notification-center", "crates/notification-preferences", "crates/notification-resource", "crates/payment-resource", "crates/payments-stripe", "crates/queue", "crates/rate-limit", "crates/reaction", "crates/reputation", "crates/s3", "crates/search", "crates/sqlx", "crates/sqs", "crates/staging-compose", "crates/streak", "crates/utilities", "crates/vector"]
 resolver = "3"
 
 [workspace.package]
@@ -22,6 +22,7 @@ sha2 = "=0.10.9"
 subtle = "=2.6.1"
 jsonwebtoken = { version = "=10.3.0", default-features = false, features = ["rust_crypto"] }
 chrono = { version = "=0.4.42", default-features = false, features = ["clock"] }
+ed25519-dalek = "=2.2.0"
 include_dir = "=0.7.4"
 lettre = { version = "=0.11.22", default-features = false, features = ["builder", "pool", "ring", "smtp-transport", "tokio1-rustls-tls", "webpki-roots"] }
 lapin = { version = "=3.7.2", default-features = false, features = ["default-runtime", "rustls--ring", "rustls-webpki-roots-certs"] }

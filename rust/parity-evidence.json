@@ -756,6 +756,54 @@
     ],
     "status": "partial"
   },
+  "@molecule/api-channel-discord": {
+    "checks": [
+      {
+        "case": "discord_verifies_signed_raw_interactions_and_normalizes_messages",
+        "mode": "contract",
+        "path": "rust/crates/channels/tests/discord_contract.rs"
+      },
+      {
+        "case": "discord_formats_bot_components_embeds_and_threads_for_rest",
+        "mode": "stub-server",
+        "path": "rust/crates/channels/tests/discord_contract.rs"
+      }
+    ],
+    "implementation": ["rust/crates/channels/src/discord.rs"],
+    "status": "partial"
+  },
+  "@molecule/api-channel-slack": {
+    "checks": [
+      {
+        "case": "slack_signatures_enforce_freshness_and_normalize_events_and_commands",
+        "mode": "contract",
+        "path": "rust/crates/channels/tests/slack_contract.rs"
+      },
+      {
+        "case": "slack_formats_blocks_threads_and_attachments_at_chat_post_message",
+        "mode": "stub-server",
+        "path": "rust/crates/channels/tests/slack_contract.rs"
+      }
+    ],
+    "implementation": ["rust/crates/channels/src/slack.rs"],
+    "status": "partial"
+  },
+  "@molecule/api-channel-telegram": {
+    "checks": [
+      {
+        "case": "telegram_webhook_secret_and_inbound_updates_are_checked",
+        "mode": "contract",
+        "path": "rust/crates/channels/tests/telegram_contract.rs"
+      },
+      {
+        "case": "telegram_formats_messages_buttons_topics_and_media_calls",
+        "mode": "stub-server",
+        "path": "rust/crates/channels/tests/telegram_contract.rs"
+      }
+    ],
+    "implementation": ["rust/crates/channels/src/telegram.rs"],
+    "status": "partial"
+  },
   "@molecule/api-database": {
     "checks": [
       {
@@ -2334,6 +2382,31 @@
       "rust/crates/auth/src/resource.rs"
     ],
     "status": "partial"
+  },
+  "@molecule/api-reputation": {
+    "checks": [
+      {
+        "case": "reputation_levels_use_inclusive_ascending_thresholds",
+        "mode": "contract",
+        "path": "rust/crates/reputation/tests/reputation_contract.rs"
+      },
+      {
+        "case": "sqlite_reputation_persists_atomic_scores_and_idempotent_badges",
+        "mode": "contract",
+        "path": "rust/crates/reputation/tests/reputation_contract.rs"
+      },
+      {
+        "case": "postgres_reputation_persists_atomic_scores_and_idempotent_badges",
+        "mode": "local-live",
+        "path": "rust/crates/reputation/tests/reputation_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/reputation/src/lib.rs",
+      "rust/crates/reputation/src/routes.rs",
+      "rust/crates/reputation/src/store.rs"
+    ],
+    "status": "verified"
   },
   "@molecule/api-resource-address": {
     "checks": [

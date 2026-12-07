@@ -2794,6 +2794,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "molecule-api-channels"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "axum",
+ "chrono",
+ "ed25519-dalek",
+ "hex",
+ "hmac 0.12.1",
+ "http",
+ "molecule-api",
+ "molecule-api-http",
+ "serde_json",
+ "sha2 0.10.9",
+ "subtle",
+ "tokio",
+ "url",
+]
+
+[[package]]
 name = "molecule-api-comment"
 version = "0.1.0"
 dependencies = [
@@ -3040,6 +3060,22 @@ dependencies = [
  "chrono",
  "molecule-api",
  "molecule-api-auth",
+ "molecule-api-sqlx",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tower",
+ "url",
+ "uuid",
+]
+
+[[package]]
+name = "molecule-api-reputation"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "chrono",
+ "molecule-api",
  "molecule-api-sqlx",
  "serde",
  "serde_json",
