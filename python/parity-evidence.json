@@ -2350,6 +2350,24 @@
       }
     ]
   },
+  "@molecule/api-video-rooms": {
+    "status": "verified",
+    "implementation": ["python/src/molecule_api/video_rooms.py"],
+    "checks": [{"path": "python/tests/test_video_rooms.py", "case": "validated application-scoped provider selection, room lifecycle, signed meeting tokens, and normalized recording lists", "mode": "contract"}]
+  },
+  "@molecule/api-video-rooms-daily-co": {
+    "status": "partial",
+    "implementation": ["python/src/molecule_api/bonds/video_rooms_daily.py"],
+    "checks": [{"path": "python/tests/test_video_rooms.py", "case": "Bearer authorization, room privacy and limits, expiring join tokens, recording statuses and download fields, and redacted failures", "mode": "stub-server"}]
+  },
+  "@molecule/api-video-rooms-livekit": {
+    "status": "partial",
+    "implementation": ["python/src/molecule_api/bonds/video_rooms_livekit.py"],
+    "checks": [
+      {"path": "python/tests/test_video_rooms.py", "case": "service-scoped Twirp grants, owner and guest room join claims, configured auto-egress, and recording normalization", "mode": "stub-server"},
+      {"path": "python/tests/test_video_rooms.py", "case": "create, inspect, issue and verify a room token, and idempotently delete a room on self-hosted LiveKit", "mode": "local-live"}
+    ]
+  },
   "@molecule/api-resource-meeting": {
     "status": "partial",
     "implementation": [

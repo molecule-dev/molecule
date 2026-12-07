@@ -9997,7 +9997,17 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_video_rooms.py",
+          "case": "validated application-scoped provider selection, room lifecycle, signed meeting tokens, and normalized recording lists",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/video_rooms.py"
+      ]
     },
     "@molecule/api-video-rooms-daily-co": {
       "group": "bonds",
@@ -10007,7 +10017,17 @@
         "@molecule/api-secrets",
         "@molecule/api-video-rooms"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_video_rooms.py",
+          "case": "Bearer authorization, room privacy and limits, expiring join tokens, recording statuses and download fields, and redacted failures",
+          "mode": "stub-server"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/video_rooms_daily.py"
+      ]
     },
     "@molecule/api-video-rooms-livekit": {
       "group": "bonds",
@@ -10017,7 +10037,22 @@
         "@molecule/api-secrets",
         "@molecule/api-video-rooms"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_video_rooms.py",
+          "case": "service-scoped Twirp grants, owner and guest room join claims, configured auto-egress, and recording normalization",
+          "mode": "stub-server"
+        },
+        {
+          "path": "python/tests/test_video_rooms.py",
+          "case": "create, inspect, issue and verify a room token, and idempotently delete a room on self-hosted LiveKit",
+          "mode": "local-live"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/video_rooms_livekit.py"
+      ]
     },
     "@molecule/api-wallet-pass": {
       "group": "utilities",
