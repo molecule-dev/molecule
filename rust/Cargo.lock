@@ -2659,6 +2659,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "molecule-api-embeddings"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "axum",
+ "base64 0.22.1",
+ "http",
+ "molecule-api",
+ "molecule-api-http",
+ "regex-lite",
+ "serde",
+ "serde_json",
+ "tokio",
+ "url",
+]
+
+[[package]]
 name = "molecule-api-feature-flag-resource"
 version = "0.1.0"
 dependencies = [

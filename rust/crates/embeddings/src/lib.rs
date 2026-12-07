@@ -1,0 +1,93 @@
+//! OpenAI and Gemini embedding providers over bounded HTTPS transport.
+
+mod gemini;
+mod openai;
+
+use std::num::NonZeroUsize;
+use std::time::Duration;
+
+use http::{HeaderName, Method, header};
+use molecule_api::embeddings::Batch;
+use molecule_api::http::HttpError;
+use molecule_api::vector::Embedding;
+use molecule_api_http::{ServiceClient, accepted, json, send};
+use serde::Serialize;
+use serde::de::DeserializeOwned;
+use url::Url;
+
+pub use gemini::{Gemini, GeminiOptions, prefix};
+pub use openai::{OpenAi, OpenAiOptions};
+
+type Result<T> = std::result::Result<T, HttpError>;
+
+fn client(
+    endpoint: &str,
+    credential: Option<(HeaderName, String)>,
+    timeout: Duration,
+) -> Result<ServiceClient> {
+    let url = Url::parse(endpoint).map_err(|_| HttpError::InvalidConfiguration)?;
+    let local = matches!(url.host_str(), Some("localhost" | "127.0.0.1" | "[::1]"));
+    if !(url.scheme() == "https" || local && url.scheme() == "http") {
+        return Err(HttpError::InvalidConfiguration);
+    }
+    ServiceClient::new(url.as_str(), credential, timeout)
+}
+
+async fn post<T: DeserializeOwned>(
+    client: &ServiceClient,
+    path: &[&str],
+    body: &impl Serialize,
+    retryable: &[u16],
+) -> Result<T> {
+    let mut attempt = 0;
+    loop {
+        let response = send(client.request(Method::POST, path)?.json(body)).await?;
+        if attempt >= 3 || !retryable.contains(&response.status().as_u16()) {
+            return json(accepted(response)?).await;
+        }
+        let delay = response
+            .headers()
+            .get(header::RETRY_AFTER)
+            .and_then(|value| value.to_str().ok())
+            .and_then(|value| value.parse::<u64>().ok())
+            .map_or(1 << attempt, |value| value.min(60));
+        drop(response);
+        tokio::time::sleep(Duration::from_secs(delay)).await;
+        attempt += 1;
+    }
+}
+
+fn add(
+    batch: &mut Batch,
+    vectors: Vec<Embedding>,
+    expected: usize,
+    dims: Option<NonZeroUsize>,
+    prompt: u64,
+    total: u64,
+) -> Result<()> {
+    let inferred = batch
+        .embeddings
+        .first()
+        .or_else(|| vectors.first())
+        .and_then(|e| NonZeroUsize::new(e.as_slice().len()));
+    if vectors.len() != expected
+        || vectors.iter().any(|vector| {
+            dims.or(inferred)
+                .is_some_and(|dimension| vector.validate_dimension(dimension).is_err())
+        })
+    {
+        return Err(HttpError::InvalidResponse);
+    }
+    batch.usage.prompt_tokens = batch
+        .usage
+        .prompt_tokens
+        .checked_add(prompt)
+        .ok_or(HttpError::InvalidResponse)?;
+    batch.usage.total_tokens = batch
+        .usage
+        .total_tokens
+        .checked_add(total)
+        .ok_or(HttpError::InvalidResponse)?;
+    batch.embeddings.extend(vectors);
+    Ok(())
+}

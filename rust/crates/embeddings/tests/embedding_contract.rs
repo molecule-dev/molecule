@@ -1,0 +1,296 @@
+use std::num::NonZeroUsize;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+use axum::extract::State;
+use axum::http::{HeaderMap, StatusCode, header};
+use axum::response::{IntoResponse, Response};
+use axum::{Json, Router, routing::post};
+use molecule_api::embeddings::{
+    Content, Embedder, InputType, Media, MediaSource, Modality, Options, Task,
+};
+use molecule_api::http::HttpError;
+use molecule_api_embeddings::{Gemini, GeminiOptions, OpenAi, OpenAiOptions, prefix};
+use serde_json::{Value, json};
+use tokio::net::TcpListener;
+use tokio::sync::mpsc;
+use tokio::task::JoinHandle;
+use url::Url;
+
+async fn serve(app: Router) -> (String, JoinHandle<()>) {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = format!("http://{}", listener.local_addr().unwrap());
+    let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    (address, server)
+}
+
+#[derive(Clone)]
+struct OpenAiFixture {
+    requests: mpsc::UnboundedSender<Value>,
+    attempts: Arc<AtomicUsize>,
+}
+
+async fn openai(
+    State(state): State<OpenAiFixture>,
+    headers: HeaderMap,
+    Json(body): Json<Value>,
+) -> Response {
+    assert_eq!(headers[header::AUTHORIZATION], "Bearer rust-openai-fixture");
+    state.requests.send(body.clone()).unwrap();
+    if state.attempts.fetch_add(1, Ordering::Relaxed) == 0 {
+        return (
+            StatusCode::TOO_MANY_REQUESTS,
+            [(header::RETRY_AFTER, "0")],
+            Json(json!({})),
+        )
+            .into_response();
+    }
+    let inputs = body["input"].as_array().unwrap();
+    let vectors = inputs
+        .iter()
+        .enumerate()
+        .rev()
+        .map(|(index, text)| {
+            let value = match text.as_str().unwrap() {
+                "rust-one" => 1.0,
+                "rust-two" => 2.0,
+                "rust-three" => 3.0,
+                _ => 0.0,
+            };
+            json!({"index":index,"embedding":[value,0.0]})
+        })
+        .collect::<Vec<_>>();
+    let vectors = if inputs[0] == "rust-broken" {
+        vec![json!({"index":1,"embedding":[1.0,0.0]})]
+    } else {
+        vectors
+    };
+    Json(json!({"data":vectors,"model":"text-embedding-3-small","usage":{"prompt_tokens":inputs.len(),"total_tokens":inputs.len()+1}})).into_response()
+}
+
+#[tokio::test]
+async fn openai_orders_batches_retries_and_checks_vector_shape() {
+    let (observed, mut requests) = mpsc::unbounded_channel();
+    let app = Router::new()
+        .route("/v1/embeddings", post(openai))
+        .with_state(OpenAiFixture {
+            requests: observed,
+            attempts: Arc::new(AtomicUsize::new(0)),
+        });
+    let (base_url, worker) = serve(app).await;
+    let provider = OpenAi::new(
+        Some("rust-openai-fixture"),
+        OpenAiOptions {
+            base_url,
+            batch_size: NonZeroUsize::new(2).unwrap(),
+            dimensions: NonZeroUsize::new(2),
+            ..OpenAiOptions::default()
+        },
+    )
+    .unwrap();
+    let empty = provider.embed(&[], Options::default()).await.unwrap();
+    assert!(empty.embeddings.is_empty());
+    assert!(requests.try_recv().is_err());
+    let inputs = [
+        "rust-one".to_owned(),
+        "rust-two".to_owned(),
+        "rust-three".to_owned(),
+    ];
+    let batch = provider.embed(&inputs, Options::default()).await.unwrap();
+    assert_eq!(
+        batch
+            .embeddings
+            .iter()
+            .map(|vector| vector.as_slice()[0])
+            .collect::<Vec<_>>(),
+        [1.0, 2.0, 3.0]
+    );
+    assert_eq!(
+        (batch.usage.prompt_tokens, batch.usage.total_tokens),
+        (3, 5)
+    );
+    let first = requests.try_recv().unwrap();
+    assert_eq!(
+        first,
+        json!({"model":"text-embedding-3-small","input":["rust-one","rust-two"],"encoding_format":"float","dimensions":2})
+    );
+    assert_eq!(requests.try_recv().unwrap(), first);
+    assert_eq!(requests.try_recv().unwrap()["input"], json!(["rust-three"]));
+    assert!(matches!(
+        provider.embed_query("rust-broken".to_owned()).await,
+        Err(HttpError::InvalidResponse)
+    ));
+    worker.abort();
+}
+
+async fn gemini(
+    State(published): State<mpsc::UnboundedSender<Value>>,
+    headers: HeaderMap,
+    Json(body): Json<Value>,
+) -> Json<Value> {
+    assert_eq!(headers["x-goog-api-key"], "rust-gemini-fixture");
+    let expected = body["requests"].as_array().unwrap().len();
+    published.send(body).unwrap();
+    let vectors = (0..expected)
+        .map(|_| json!({"values":vec![0.1_f32;128]}))
+        .collect::<Vec<_>>();
+    Json(json!({"embeddings":vectors,"usageMetadata":{"promptTokenCount":expected*3}}))
+}
+
+#[tokio::test]
+async fn gemini_prefixes_tasks_and_embeds_multimodal_parts_together() {
+    let (observed, mut requests) = mpsc::unbounded_channel();
+    let app = Router::new()
+        .route(
+            "/v1beta/models/gemini-embedding-2:batchEmbedContents",
+            post(gemini),
+        )
+        .with_state(observed);
+    let (base_url, worker) = serve(app).await;
+    let provider = Gemini::new(
+        Some("rust-gemini-fixture"),
+        GeminiOptions {
+            base_url: format!("{base_url}/v1beta"),
+            dimensions: NonZeroUsize::new(128),
+            batch_size: NonZeroUsize::MIN,
+            ..GeminiOptions::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(
+        provider.modalities(),
+        [
+            Modality::Text,
+            Modality::Image,
+            Modality::Audio,
+            Modality::Video
+        ]
+    );
+    assert_eq!(
+        prefix("task: existing", Task::Search, InputType::Document),
+        "task: existing"
+    );
+    assert_eq!(
+        prefix("rust-label", Task::Classification, InputType::Document),
+        "task: classification | query: rust-label"
+    );
+    let query = provider.embed_query("rust-query".to_owned()).await.unwrap();
+    assert_eq!(query.as_slice().len(), 128);
+    let wire = requests.try_recv().unwrap();
+    assert_eq!(
+        wire["requests"][0]["content"]["parts"][0]["text"],
+        "task: search result | query: rust-query"
+    );
+    assert_eq!(wire["requests"][0]["output_dimensionality"], 128);
+
+    let input = Content {
+        text: Some("rust-caption <|image|> <|audio|>".to_owned()),
+        image: Some(Media {
+            mime_type: "image/png".to_owned(),
+            source: MediaSource::Bytes(vec![1, 2, 3]),
+        }),
+        audio: Some(Media {
+            mime_type: "audio/wav".to_owned(),
+            source: MediaSource::Uri(Url::parse("gs://rust-fixture/rust-sample.wav").unwrap()),
+        }),
+        video: None,
+    };
+    let batch = provider
+        .embed_content(&[input], Options::default())
+        .await
+        .unwrap();
+    assert_eq!(batch.embeddings.len(), 1);
+    assert_eq!(batch.usage.prompt_tokens, 3);
+    let wire = requests.try_recv().unwrap();
+    assert_eq!(
+        wire["requests"][0]["content"]["parts"],
+        json!([
+            {"text":"title: none | text: rust-caption"},
+            {"inline_data":{"mime_type":"image/png","data":"AQID"}},
+            {"file_data":{"mime_type":"audio/wav","file_uri":"gs://rust-fixture/rust-sample.wav"}}
+        ])
+    );
+    assert!(matches!(
+        provider
+            .embed_content(&[Content::default()], Options::default())
+            .await,
+        Err(HttpError::InvalidRequest)
+    ));
+    assert!(matches!(
+        provider
+            .embed(
+                &["rust-invalid".to_owned()],
+                Options {
+                    dimensions: NonZeroUsize::new(127),
+                    ..Options::default()
+                }
+            )
+            .await,
+        Err(HttpError::InvalidRequest)
+    ));
+    assert!(requests.try_recv().is_err());
+    worker.abort();
+}
+
+#[tokio::test]
+#[ignore = "requires configured OpenAI sandbox credentials"]
+async fn openai_embeddings_live_rust_inputs() {
+    assert!(
+        std::env::var("OPENAI_API_KEY").is_ok_and(|key| !key.is_empty()),
+        "OpenAI sandbox key is missing"
+    );
+    let provider = OpenAi::from_env().unwrap();
+    let batch = provider
+        .embed(
+            &[
+                "rust conformance fixture".to_owned(),
+                "rust document fixture".to_owned(),
+            ],
+            Options {
+                dimensions: NonZeroUsize::new(32),
+                ..Options::default()
+            },
+        )
+        .await
+        .unwrap();
+    assert_eq!(batch.embeddings.len(), 2);
+    assert!(
+        batch
+            .embeddings
+            .iter()
+            .all(|vector| vector.as_slice().len() == 32)
+    );
+    assert!(batch.usage.total_tokens > 0);
+}
+
+#[tokio::test]
+#[ignore = "requires configured Google AI sandbox credentials"]
+async fn gemini_embeddings_live_rust_inputs() {
+    assert!(
+        ["GOOGLE_AI_API_KEY", "GEMINI_API_KEY"]
+            .into_iter()
+            .any(|name| std::env::var(name).is_ok_and(|key| !key.is_empty())),
+        "Gemini sandbox key is missing"
+    );
+    let provider = Gemini::from_env().unwrap();
+    let batch = provider
+        .embed(
+            &[
+                "rust conformance fixture".to_owned(),
+                "rust document fixture".to_owned(),
+            ],
+            Options {
+                dimensions: NonZeroUsize::new(128),
+                ..Options::default()
+            },
+        )
+        .await
+        .unwrap();
+    assert_eq!(batch.embeddings.len(), 2);
+    assert!(
+        batch
+            .embeddings
+            .iter()
+            .all(|vector| vector.as_slice().len() == 128)
+    );
+}

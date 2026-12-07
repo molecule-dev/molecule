@@ -9,6 +9,7 @@ pub mod data_store;
 pub mod database;
 pub mod deploy_target;
 pub mod email;
+pub mod embeddings;
 pub mod feature_flags;
 pub mod http;
 pub mod logger;
