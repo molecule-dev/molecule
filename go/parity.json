@@ -9404,9 +9404,16 @@
       "status": "partial",
       "evidence": [
         {
-          "mode": "contract",
+          "mode": "local-live",
           "path": "go/app/room_types_test.go",
-          "case": "TestSQLiteRoomTypeHTTP"
+          "case": "TestSQLiteRoomTypeHTTP",
+          "receipt": "go/evidence/local-live-room-types-420353b7f3.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/room_types_test.go",
+          "case": "TestPostgreSQLRoomTypeHTTP",
+          "receipt": "go/evidence/local-live-room-types-420353b7f3.json"
         }
       ],
       "implementation": [
