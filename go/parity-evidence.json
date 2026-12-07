@@ -3771,9 +3771,11 @@
     ]
   },
   "@molecule/api-middleware-body-parser": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
-      "go/middleware/httpmiddleware/http.go"
+      "go/middleware/httpmiddleware/http.go",
+      "go/middleware/httpmiddleware/body.go",
+      "go/middleware/httpmiddleware/upload.go"
     ],
     "checks": [
       {
@@ -3786,13 +3788,35 @@
         "path": "go/app/app_test.go",
         "case": "TestPostgreSQLHTTPContract",
         "receipt": "go/evidence/local-live-369b0b9d75.json"
+      },
+      {
+        "mode": "contract",
+        "path": "go/middleware/httpmiddleware/body_test.go",
+        "case": "TestNativeBodyParser"
+      },
+      {
+        "mode": "contract",
+        "path": "go/middleware/httpmiddleware/body_test.go",
+        "case": "TestNativeStreamingUpload"
+      },
+      {
+        "mode": "contract",
+        "path": "go/middleware/httpmiddleware/body_test.go",
+        "case": "TestCanceledUploadRollsBackBeforeHandler"
+      },
+      {
+        "mode": "contract",
+        "path": "go/app/middleware_bonds_test.go",
+        "case": "TestDefaultHTTPMiddlewareBonds"
       }
     ]
   },
   "@molecule/api-middleware-body-parser-express": {
     "status": "partial",
     "implementation": [
-      "go/middleware/httpmiddleware/http.go"
+      "go/middleware/httpmiddleware/http.go",
+      "go/middleware/httpmiddleware/body.go",
+      "go/middleware/httpmiddleware/upload.go"
     ],
     "checks": [
       {
@@ -3805,13 +3829,34 @@
         "path": "go/app/app_test.go",
         "case": "TestPostgreSQLHTTPContract",
         "receipt": "go/evidence/local-live-369b0b9d75.json"
+      },
+      {
+        "mode": "contract",
+        "path": "go/middleware/httpmiddleware/body_test.go",
+        "case": "TestNativeBodyParser"
+      },
+      {
+        "mode": "contract",
+        "path": "go/middleware/httpmiddleware/body_test.go",
+        "case": "TestNativeStreamingUpload"
+      },
+      {
+        "mode": "contract",
+        "path": "go/middleware/httpmiddleware/body_test.go",
+        "case": "TestCanceledUploadRollsBackBeforeHandler"
+      },
+      {
+        "mode": "contract",
+        "path": "go/app/middleware_bonds_test.go",
+        "case": "TestDefaultHTTPMiddlewareBonds"
       }
     ]
   },
   "@molecule/api-middleware-cookie-parser": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
-      "go/middleware/httpmiddleware/http.go"
+      "go/middleware/httpmiddleware/http.go",
+      "go/middleware/httpmiddleware/cookies.go"
     ],
     "checks": [
       {
@@ -3944,13 +3989,24 @@
         "url": "https://github.com/molecule-dev/mlcl/blob/c411e12314e4666ebac64eed2f9c9a8732f86637/scripts/verify-go-backend.mjs",
         "case": "Generated React Chromium journey on PostgreSQL",
         "receipt": "go/evidence/browser-e2e-c411e12314.json"
+      },
+      {
+        "mode": "contract",
+        "path": "go/middleware/httpmiddleware/body_test.go",
+        "case": "TestSignedCookieCompatibility"
+      },
+      {
+        "mode": "contract",
+        "path": "go/app/middleware_bonds_test.go",
+        "case": "TestDefaultHTTPMiddlewareBonds"
       }
     ]
   },
   "@molecule/api-middleware-cookie-parser-express": {
     "status": "partial",
     "implementation": [
-      "go/middleware/httpmiddleware/http.go"
+      "go/middleware/httpmiddleware/http.go",
+      "go/middleware/httpmiddleware/cookies.go"
     ],
     "checks": [
       {
@@ -3963,13 +4019,24 @@
         "path": "go/app/app_test.go",
         "case": "TestPostgreSQLHTTPContract",
         "receipt": "go/evidence/local-live-369b0b9d75.json"
+      },
+      {
+        "mode": "contract",
+        "path": "go/middleware/httpmiddleware/body_test.go",
+        "case": "TestSignedCookieCompatibility"
+      },
+      {
+        "mode": "contract",
+        "path": "go/app/middleware_bonds_test.go",
+        "case": "TestDefaultHTTPMiddlewareBonds"
       }
     ]
   },
   "@molecule/api-middleware-cors": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
-      "go/middleware/httpmiddleware/http.go"
+      "go/middleware/httpmiddleware/http.go",
+      "go/middleware/httpmiddleware/cors.go"
     ],
     "checks": [
       {
@@ -3982,13 +4049,24 @@
         "path": "go/app/app_test.go",
         "case": "TestPostgreSQLHTTPContract",
         "receipt": "go/evidence/local-live-369b0b9d75.json"
+      },
+      {
+        "mode": "contract",
+        "path": "go/middleware/httpmiddleware/cors_requestlog_test.go",
+        "case": "TestCustomCORSContract"
+      },
+      {
+        "mode": "contract",
+        "path": "go/app/middleware_bonds_test.go",
+        "case": "TestDefaultHTTPMiddlewareBonds"
       }
     ]
   },
   "@molecule/api-middleware-cors-express": {
     "status": "partial",
     "implementation": [
-      "go/middleware/httpmiddleware/http.go"
+      "go/middleware/httpmiddleware/http.go",
+      "go/middleware/httpmiddleware/cors.go"
     ],
     "checks": [
       {
@@ -4001,11 +4079,21 @@
         "path": "go/app/app_test.go",
         "case": "TestPostgreSQLHTTPContract",
         "receipt": "go/evidence/local-live-369b0b9d75.json"
+      },
+      {
+        "mode": "contract",
+        "path": "go/middleware/httpmiddleware/cors_requestlog_test.go",
+        "case": "TestCustomCORSContract"
+      },
+      {
+        "mode": "contract",
+        "path": "go/app/middleware_bonds_test.go",
+        "case": "TestDefaultHTTPMiddlewareBonds"
       }
     ]
   },
   "@molecule/api-middleware-request-logging": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/middleware/httpmiddleware/requestlog.go"
     ],
@@ -4014,6 +4102,16 @@
         "mode": "contract",
         "path": "go/middleware/httpmiddleware/translation_test.go",
         "case": "TestLocalizedErrorsAndRequestLogging"
+      },
+      {
+        "mode": "contract",
+        "path": "go/middleware/httpmiddleware/cors_requestlog_test.go",
+        "case": "TestRequestLoggingFactory"
+      },
+      {
+        "mode": "contract",
+        "path": "go/app/middleware_bonds_test.go",
+        "case": "TestDefaultHTTPMiddlewareBonds"
       }
     ]
   },

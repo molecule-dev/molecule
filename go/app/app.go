@@ -265,6 +265,30 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 		return nil, fmt.Errorf("app: billing tiers require the payment resource")
 	}
 	registry := new(bond.Registry)
+	if err := bond.Register(registry, httpmiddleware.BodyParserCategory, httpmiddleware.BodyParser); err != nil {
+		return nil, err
+	}
+	if err := bond.Register(registry, httpmiddleware.JSONParserCategory, httpmiddleware.NewJSONBodyParser); err != nil {
+		return nil, err
+	}
+	if err := bond.Register(registry, httpmiddleware.UploadParserCategory, httpmiddleware.NewUploadParser); err != nil {
+		return nil, err
+	}
+	if err := bond.Register(registry, httpmiddleware.CookieParserCategory, httpmiddleware.CookieParser); err != nil {
+		return nil, err
+	}
+	if err := bond.Register(registry, httpmiddleware.CookieFactoryCategory, httpmiddleware.NewCookieParser); err != nil {
+		return nil, err
+	}
+	if err := bond.Register(registry, httpmiddleware.CORSCategory, policy.Wrap); err != nil {
+		return nil, err
+	}
+	if err := bond.Register(registry, httpmiddleware.CORSFactoryCategory, httpmiddleware.NewCORS); err != nil {
+		return nil, err
+	}
+	if err := bond.Register(registry, httpmiddleware.RequestLoggingCategory, httpmiddleware.NewRequestLog); err != nil {
+		return nil, err
+	}
 	origin, err := configuredOrigin(cfg.OAuthOrigin)
 	if err != nil {
 		return nil, err
