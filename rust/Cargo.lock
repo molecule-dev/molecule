@@ -3301,6 +3301,7 @@ dependencies = [
 name = "molecule-api-utilities"
 version = "0.1.0"
 dependencies = [
+ "async-trait",
  "axum",
  "chrono",
  "fs2",
@@ -3310,6 +3311,7 @@ dependencies = [
  "molecule-api-cache",
  "molecule-api-http",
  "molecule-api-sqlx",
+ "molecule-api-vector",
  "regex-lite",
  "serde",
  "serde_json",

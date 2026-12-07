@@ -3529,5 +3529,23 @@
       "rust/crates/readings/src/store.rs"
     ],
     "status": "partial"
+  },
+  "@molecule/api-semantic-search": {
+    "checks": [
+      {
+        "case": "semantic_search_ranks_and_filters_original_content_and_applies_overrides",
+        "mode": "contract",
+        "path": "rust/crates/utilities/tests/semantic_search_contract.rs"
+      },
+      {
+        "case": "semantic_search_short_circuits_empty_batches_and_rejects_malformed_vectors",
+        "mode": "contract",
+        "path": "rust/crates/utilities/tests/semantic_search_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/utilities/src/semantic_search.rs"
+    ],
+    "status": "verified"
   }
 }
