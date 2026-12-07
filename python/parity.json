@@ -10255,7 +10255,17 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_wearable.py",
+          "case": "named provider lookup, stable normalized daily records, separate provider credential stores and user-scoped operation contracts",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/wearable.py"
+      ]
     },
     "@molecule/api-wearable-fitbit": {
       "group": "bonds",
@@ -10267,7 +10277,25 @@
         "@molecule/api-secrets",
         "@molecule/api-wearable"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_wearable.py",
+          "case": "PKCE code challenge, form-encoded OAuth, one refresh under concurrent 401s, metric activity, sleep, heart-rate zones, weight, and revocation failure cleanup",
+          "mode": "stub-server"
+        },
+        {
+          "path": "python/tests/test_wearable.py",
+          "case": "SQLite and PostgreSQL application startup, encrypted token persistence, and atomic single-use code verifier consumption",
+          "mode": "local-live"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/fitbit_wearable.py",
+        "python/src/molecule_api/bonds/wearable_oauth.py",
+        "python/src/molecule_api/bonds/wearable_store.py",
+        "python/src/molecule_api/bonds/managed_wearables.py"
+      ]
     },
     "@molecule/api-wearable-oura": {
       "group": "bonds",
@@ -10279,7 +10307,20 @@
         "@molecule/api-secrets",
         "@molecule/api-wearable"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_wearable.py",
+          "case": "Basic OAuth, proactive refresh, exact date and datetime queries, normalized activity and sleep phase runs, resting heart-rate estimate, and revocation cleanup",
+          "mode": "stub-server"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/oura_wearable.py",
+        "python/src/molecule_api/bonds/wearable_oauth.py",
+        "python/src/molecule_api/bonds/wearable_store.py",
+        "python/src/molecule_api/bonds/managed_wearables.py"
+      ]
     },
     "@molecule/api-weather": {
       "group": "core",

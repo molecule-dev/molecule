@@ -84,7 +84,7 @@ class SupabaseClient:
 class SupabaseExternalAuth:
     """Verify Supabase sessions using the public project key."""
 
-    secrets = (
+    secret_definitions = (
         SecretDefinition(
             "SUPABASE_URL", "Supabase project URL used by external authentication."
         ),
