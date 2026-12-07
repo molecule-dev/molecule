@@ -1105,7 +1105,17 @@
         "@molecule/api-analytics",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "mixpanel_normalizes_events_profiles_and_groups",
+          "mode": "stub-server",
+          "path": "rust/crates/analytics-mixpanel/tests/mixpanel_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/analytics-mixpanel/src/lib.rs"
+      ]
     },
     "@molecule/api-analytics-posthog": {
       "group": "bonds",
@@ -1318,6 +1328,12 @@
           "case": "range_protocol_uses_only_prefix_and_separates_padded_cache_entries",
           "mode": "stub-server",
           "path": "rust/crates/utilities/tests/breach_contract.rs"
+        },
+        {
+          "case": "pwned_passwords_live_known_public_fixture",
+          "mode": "vendor-live",
+          "path": "rust/crates/utilities/tests/breach_contract.rs",
+          "receipt": "rust/evidence/pwned-passwords-live.json"
         }
       ],
       "implementation": [
