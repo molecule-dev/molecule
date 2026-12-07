@@ -4719,9 +4719,22 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/esign/hellosign/hellosign_test.go",
+          "case": "TestHelloSignDocumentModesAndRegistry"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/esign/hellosign/hellosign_test.go",
+          "case": "TestHelloSignLifecycleAndSignedWebhook"
+        }
+      ],
+      "implementation": [
+        "go/core/esign/esign.go"
+      ]
     },
     "@molecule/api-esign-hellosign": {
       "group": "bonds",
@@ -4732,9 +4745,24 @@
         "@molecule/api-esign",
         "@molecule/api-secrets"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/esign/hellosign/hellosign_test.go",
+          "case": "TestHelloSignDocumentModesAndRegistry"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/esign/hellosign/hellosign_test.go",
+          "case": "TestHelloSignLifecycleAndSignedWebhook"
+        }
+      ],
+      "implementation": [
+        "go/bonds/esign/hellosign/hellosign.go",
+        "go/bonds/esign/hellosign/create.go",
+        "go/bonds/esign/hellosign/webhook.go"
+      ]
     },
     "@molecule/api-export-pptx": {
       "group": "utilities",

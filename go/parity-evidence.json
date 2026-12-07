@@ -8450,5 +8450,43 @@
         "case": "TestEasyPostDimensionsAndInvalidMeasurements"
       }
     ]
+  },
+  "@molecule/api-esign": {
+    "status": "verified",
+    "implementation": [
+      "go/core/esign/esign.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/esign/hellosign/hellosign_test.go",
+        "case": "TestHelloSignDocumentModesAndRegistry"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/esign/hellosign/hellosign_test.go",
+        "case": "TestHelloSignLifecycleAndSignedWebhook"
+      }
+    ]
+  },
+  "@molecule/api-esign-hellosign": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/esign/hellosign/hellosign.go",
+      "go/bonds/esign/hellosign/create.go",
+      "go/bonds/esign/hellosign/webhook.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/esign/hellosign/hellosign_test.go",
+        "case": "TestHelloSignDocumentModesAndRegistry"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/esign/hellosign/hellosign_test.go",
+        "case": "TestHelloSignLifecycleAndSignedWebhook"
+      }
+    ]
   }
 }
