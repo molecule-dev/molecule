@@ -6,6 +6,7 @@ from uuid import uuid4
 
 from fastapi import APIRouter, Request, Response
 from pydantic import BaseModel, Field
+from starlette.background import BackgroundTask
 
 from molecule_api.bond import BondRegistry
 from molecule_api.bonds.memory_rate_limit import MemoryRateLimit
@@ -13,6 +14,7 @@ from molecule_api.database import DataStore, Row
 from molecule_api.http import ApiError, json_response
 from molecule_api.oauth import OAuth
 from molecule_api.rate_limit import RateLimitProvider
+from molecule_api.resources.device_service import DeviceService
 from molecule_api.resources.password_reset import (
     ForgotPassword,
     ResetPassword,
@@ -152,6 +154,7 @@ class UserRoutes:
         oauth: OAuth | None = None,
         oauth_origin: str = "",
         payment_bonds: BondRegistry | None = None,
+        device_service: DeviceService | None = None,
     ) -> None:
         self.store = store
         self.sessions = sessions
@@ -159,6 +162,7 @@ class UserRoutes:
         self.two_factor = two_factor
         self.password_reset = password_reset
         self.rate_limit = rate_limit if rate_limit is not None else MemoryRateLimit()
+        self.device_service = device_service or DeviceService(store, BondRegistry())
         self.oauth = (
             UserOAuth(store, sessions, oauth, self._sign_in, self._limit, oauth_origin)
             if oauth is not None
@@ -222,21 +226,10 @@ class UserRoutes:
             )
         return router
 
-    async def _device(self, user_id: str, name: str) -> str:
-        device = await self.store.find_one("devices", userId=user_id, name=name)
-        if device is not None:
-            await self.store.update(
-                "devices", {"updatedAt": datetime.now(UTC)}, id=device["id"]
-            )
-            return device["id"]
-        device_id = str(uuid4())
-        await self.store.create(
-            "devices", {"id": device_id, "userId": user_id, "name": name}
-        )
-        return device_id
-
     async def _sign_in(self, user: Row, device_name: str, status: int) -> Response:
-        device_id = await self._device(user["id"], device_name or "Unknown")
+        device_id, created = await self.device_service.register(
+            user["id"], device_name or "Unknown"
+        )
         claims = self.sessions.claims(user["id"], device_id)
         token = self.sessions.issue(claims)
         props = _public_user(user)
@@ -244,6 +237,10 @@ class UserRoutes:
             {"props": props, "user": props, "accessToken": token}, status
         )
         self.sessions.write(response, token, claims["id"])
+        if created:
+            response.background = BackgroundTask(
+                self.device_service.track_registration, user["id"], device_id
+            )
         return response
 
     async def signup(self, body: SignUp, request: Request) -> Response:
@@ -374,7 +371,7 @@ class UserRoutes:
         if user is None:
             raise unauthorized()
         props = _public_user(user)
-        body = {"user": props, "props": props}
+        body: dict[str, object] = {"user": props, "props": props}
         if session.header_token:
             body["accessToken"] = session.header_token
         body["twoFactorEnabled"] = props["twoFactorEnabled"]
@@ -476,12 +473,13 @@ class UserRoutes:
             await self.store.delete_others(
                 "devices", "id", session.device_id, userId=session.user_id
             )
+        self.device_service.notify_revoked(None)
         return json_response({"success": True})
 
     async def logout(self, request: Request) -> Response:
         """Revoke the current device before clearing cookies."""
         session = await self.sessions.authenticate(request)
-        await self.store.delete("devices", id=session.device_id, userId=session.user_id)
+        await self.device_service.revoke_owned(session.device_id, session.user_id)
         response = json_response({"success": True})
         self.sessions.clear(response)
         return response
@@ -493,6 +491,7 @@ class UserRoutes:
             await self.store.delete("usersSecrets", id=session.user_id)
             await self.store.delete("devices", userId=session.user_id)
             await self.store.delete("users", id=session.user_id)
+        self.device_service.notify_revoked(None)
         response = json_response({"props": {"id": session.user_id}})
         self.sessions.clear(response)
         return response

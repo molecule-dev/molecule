@@ -14,6 +14,7 @@ from molecule_api.database import DataStore, Row
 from molecule_api.emails import EmailMessage, EmailTransport
 from molecule_api.http import ApiError
 from molecule_api.locales import translations
+from molecule_api.resources.device_service import DeviceService
 from molecule_api.security import PasswordProvider
 
 logger = logging.getLogger(__name__)
@@ -94,6 +95,7 @@ class UserPasswordReset:
         name: str = "App",
         origin: str = "",
         sender: str | None = None,
+        device_service: DeviceService | None = None,
     ) -> None:
         self.store = store
         self.passwords = passwords
@@ -101,6 +103,7 @@ class UserPasswordReset:
         self.name = name
         self.origin = origin.rstrip("/")
         self.sender = sender or f"no-reply@{urlsplit(origin).hostname or 'localhost'}"
+        self.device_service = device_service
 
     def _email(self, recipient: str, token: str) -> EmailMessage:
         messages = translations("@molecule/api-locales-user", "en")
@@ -186,3 +189,5 @@ class UserPasswordReset:
             if updated is None:
                 raise user_error(401, "invalidToken", "Invalid token.")
             await self.store.delete("devices", userId=private["id"])
+        if self.device_service is not None:
+            self.device_service.notify_revoked(None)

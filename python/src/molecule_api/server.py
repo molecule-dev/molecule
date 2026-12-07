@@ -65,8 +65,9 @@ from molecule_api.resources.comment_service import Comments
 from molecule_api.resources.comments import CommentRoutes
 from molecule_api.resources.conversations import ConversationRoutes, Conversations
 from molecule_api.resources.courses import Courses
+from molecule_api.resources.device_service import DeviceService
 from molecule_api.resources.device_tokens import DeviceTokens
-from molecule_api.resources.devices import DeviceRoutes
+from molecule_api.resources.devices import DeviceRoutes, device_push_router
 from molecule_api.resources.event_types import EventTypeRoutes, EventTypes
 from molecule_api.resources.feature_flags import FeatureFlagRoutes, UserFeatureFlags
 from molecule_api.resources.firmware import Firmware, FirmwareDevices
@@ -629,9 +630,18 @@ def create_app(
         bonds.bond("reputation", reputation)
         app.include_router(ReputationRoutes(reputation).router(), prefix="/api")
 
+    if DEVICE in selected or bonds.is_bonded("push-notifications"):
+        app.include_router(device_push_router(bonds), prefix="/api")
+
     if selected & SESSION_RESOURCES:
         sessions = Sessions(store, bonds.require("jwt", as_type=TokenProvider), auth)
         app.state.sessions = sessions
+        device = bonds.get("device")
+        device_service = (
+            device if isinstance(device, DeviceService) else DeviceService(store, bonds)
+        )
+        if selected & {DEVICE, USER} and device is None:
+            bonds.bond("device", device_service)
         if AI_MODELS in selected:
             app.include_router(AIModelRoutes(bonds, sessions).router(), prefix="/api")
         if ACTIVITY_FEED in selected:
@@ -778,6 +788,7 @@ def create_app(
                     name=app_name,
                     origin=site_origin,
                     sender=email_from,
+                    device_service=device_service,
                 )
                 if transport is not None
                 else None
@@ -794,11 +805,14 @@ def create_app(
                     oauth=oauth if oauth.has_providers() else None,
                     oauth_origin=oauth_origin,
                     payment_bonds=bonds if Payments(bonds).get_providers() else None,
+                    device_service=device_service,
                 ).router(),
                 prefix="/api",
             )
         if DEVICE in selected:
-            app.include_router(DeviceRoutes(store, sessions).router(), prefix="/api")
+            app.include_router(
+                DeviceRoutes(store, sessions, device_service).router(), prefix="/api"
+            )
         if BOOKMARK in selected:
             bookmarks = Bookmarks(store)
             bonds.bond("bookmark", bookmarks)

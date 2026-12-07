@@ -4,20 +4,16 @@ import json
 from datetime import UTC, datetime
 
 from fastapi import APIRouter, Request, Response
-from pydantic import BaseModel, Field
 
+from molecule_api.bond import BondRegistry
 from molecule_api.database import DataStore, Row
 from molecule_api.http import ApiError, json_response
+from molecule_api.i18n import I18nProvider
+from molecule_api.logger import Logs
+from molecule_api.push_notifications import PushNotifications
+from molecule_api.resources.device_schema import DeviceUpdate
+from molecule_api.resources.device_service import DeviceService
 from molecule_api.session import Session, Sessions, resource_id, unauthorized
-
-
-class DeviceUpdate(BaseModel):
-    """The fields writable by the owning user."""
-
-    name: str | None = Field(default=None, max_length=255)
-    pushPlatform: str | None = None
-    pushSubscription: dict | None = None
-    hasPushSubscription: bool | None = None
 
 
 def _wire(row: Row) -> Row:
@@ -49,9 +45,14 @@ def _boundaries(request: Request, direction: str) -> dict:
 class DeviceRoutes:
     """List, read, update, and revoke devices through the bonded store."""
 
-    def __init__(self, store: DataStore, sessions: Sessions) -> None:
+    def __init__(
+        self, store: DataStore, sessions: Sessions, service: DeviceService | None = None
+    ) -> None:
         self.store = store
         self.sessions = sessions
+        self.service = (
+            service if service is not None else DeviceService(store, BondRegistry())
+        )
 
     def router(self) -> APIRouter:
         """Mount the routes whose methods require an owning user session."""
@@ -125,11 +126,38 @@ class DeviceRoutes:
     async def delete(self, request: Request, id: str) -> Response:
         """Revoke a device and invalidate every token associated with it."""
         session, device = await self._owned(request, id)
-        if not await self.store.delete(
-            "devices", id=device["id"], userId=session.user_id
-        ):
+        if not await self.service.revoke_owned(device["id"], session.user_id):
             raise ApiError(404, "device.error.notFound", "Device not found.")
         response = json_response({"props": {"id": device["id"]}})
         if device["id"] == session.device_id:
             self.sessions.clear(response)
         return response
+
+
+def device_push_router(bonds: BondRegistry) -> APIRouter:
+    """Expose only the public subscription key through the currently bonded provider."""
+    router = APIRouter()
+    push = PushNotifications(bonds)
+    logs = Logs(bonds)
+
+    @router.get("/devices/push/public-key")
+    async def public_key() -> Response:
+        configured = push.has_provider()
+        if configured:
+            try:
+                if key := await push.fetch_public_key():
+                    return json_response({"publicKey": key})
+            except Exception as error:  # noqa: BLE001 - the vendor may be unavailable during key lookup
+                logs.error(
+                    f"Device push public key lookup failed ({type(error).__name__})"
+                )
+        key = "device.error.pushNotConfigured"
+        message = "Push notifications are not configured on this server."
+        i18n = bonds.get("i18n")
+        if isinstance(i18n, I18nProvider):
+            message = i18n.translate(key, default=message)
+        return json_response(
+            {"error": message, "errorKey": key}, 503 if configured else 404
+        )
+
+    return router

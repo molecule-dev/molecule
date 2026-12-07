@@ -1442,11 +1442,18 @@
     ]
   },
   "@molecule/api-resource-device": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
-      "python/src/molecule_api/resources/devices.py"
+      "python/src/molecule_api/resources/devices.py",
+      "python/src/molecule_api/resources/device_schema.py",
+      "python/src/molecule_api/resources/device_service.py"
     ],
     "checks": [
+      {
+        "path": "python/tests/test_device_service.py",
+        "case": "stable concurrent device registration, typed FCM, APN and Web Push subscriptions, owner-scoped revocation and receipts, and public key fallback on live SQLite and PostgreSQL",
+        "mode": "local-live"
+      },
       {
         "path": "python/tests/test_server.py",
         "case": "device creation, active device listing, update and revocation",
