@@ -169,6 +169,33 @@
       }
     ]
   },
+  "@molecule/api-ai-classification": {
+    "status": "verified",
+    "implementation": [
+      "go/core/aiclassification/classification.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/aiclassification/llm/llm_test.go",
+        "case": "TestLLMClassificationRestrictsAndRanksLabels"
+      }
+    ]
+  },
+  "@molecule/api-ai-classification-llm": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/aiclassification/llm/llm.go",
+      "go/internal/aicompose/chat.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/aiclassification/llm/llm_test.go",
+        "case": "TestLLMClassificationRestrictsAndRanksLabels"
+      }
+    ]
+  },
   "@molecule/api-ai-deepseek": {
     "status": "partial",
     "implementation": [
@@ -187,6 +214,20 @@
         "path": "go/bonds/ai/opencompat/client_test.go",
         "case": "TestCompatibleVendorsLive/deepseek",
         "receipt": "go/evidence/vendor-live-fe85d1d113de.json"
+      }
+    ]
+  },
+  "@molecule/api-ai-email-composer": {
+    "status": "partial",
+    "implementation": [
+      "go/ai/emailcomposer/compose.go",
+      "go/internal/aicompose/chat.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/ai/emailcomposer/compose_test.go",
+        "case": "TestEmailDraftComposition"
       }
     ]
   },
@@ -438,6 +479,52 @@
         "path": "go/bonds/aispeech/conformance/speech_test.go",
         "case": "TestOpenAISpeechLive",
         "receipt": "go/evidence/vendor-live-speech-dfc84790aa.json"
+      }
+    ]
+  },
+  "@molecule/api-ai-summarization": {
+    "status": "verified",
+    "implementation": [
+      "go/core/aisummary/summary.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/aisummary/llm/llm_test.go",
+        "case": "TestSummariesKeepCompleteSentencesAndRetry"
+      }
+    ]
+  },
+  "@molecule/api-ai-summarization-llm": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/aisummary/llm/llm.go",
+      "go/bonds/aisummary/llm/cache.go",
+      "go/internal/aicompose/chat.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/aisummary/llm/llm_test.go",
+        "case": "TestSummariesKeepCompleteSentencesAndRetry"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/aisummary/llm/llm_test.go",
+        "case": "TestSummaryCachePersistsOnlyUsableResults"
+      }
+    ]
+  },
+  "@molecule/api-ai-summarization-molecule": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/aisummary/molecule/molecule.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/aisummary/molecule/molecule_test.go",
+        "case": "TestHostedSummaryProtocolAndLimits"
       }
     ]
   },
@@ -4954,6 +5041,12 @@
         "mode": "contract",
         "path": "go/app/streaks_test.go",
         "case": "TestSQLiteStreakHTTP"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/streaks_test.go",
+        "case": "TestPostgreSQLStreakHTTP",
+        "receipt": "go/evidence/local-live-streak-6b0c8b9967.json"
       }
     ]
   },

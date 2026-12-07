@@ -1,0 +1,123 @@
+package llm
+
+import (
+	"context"
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/molecule-dev/molecule/go/bonds/ai/opencompat"
+	"github.com/molecule-dev/molecule/go/core/ai"
+	"github.com/molecule-dev/molecule/go/core/aisummary"
+	"github.com/molecule-dev/molecule/go/infrastructure/bond"
+	"github.com/molecule-dev/molecule/go/internal/aicompose"
+)
+
+type script struct {
+	calls []ai.Chat
+	text  []string
+}
+
+func (*script) Name() string { return "go-script" }
+
+func (s *script) Chat(_ context.Context, call ai.Chat, emit ai.Emit) error {
+	s.calls = append(s.calls, call)
+	content := s.text[min(len(s.calls)-1, len(s.text)-1)]
+	if err := emit(ai.Event{Type: "text", Content: content}); err != nil {
+		return err
+	}
+	return emit(ai.Event{Type: "done", Usage: &ai.Usage{InputTokens: 10, OutputTokens: 5}})
+}
+
+func TestSummariesKeepCompleteSentencesAndRetry(t *testing.T) {
+	summary := "Go tests check scores. The draft ends without"
+	chat := &script{text: []string{"<think>internal</think>Summary: This summary is too many words to use as requested.", summary}}
+	registry := new(bond.Registry)
+	if err := bond.RegisterNamed[ai.Provider](registry, ai.Category, "go-named", chat); err != nil {
+		t.Fatal(err)
+	}
+	if err := bond.Register[aisummary.Provider](registry, aisummary.Category, New(Config{Registry: registry, Model: "go-default"})); err != nil {
+		t.Fatal(err)
+	}
+	provider, err := bond.Require[aisummary.Provider](registry, aisummary.Category)
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := provider.Summarize(t.Context(), aisummary.Input{Text: "Go example documents how tests check scores.", MaxWords: 5, Format: aisummary.TLDR,
+		Provider: "go-named", Focus: "scores", Model: "go-override"})
+	if err != nil || result.Summary != "Go tests check scores." || result.WithinCap == nil || !*result.WithinCap || result.Attempts != 2 || result.Usage.InputTokens != 20 {
+		t.Fatalf("capped summary did not trim, retry, and aggregate usage correctly: %+v, %v", result, err)
+	}
+	if !chat.calls[1].NonStreaming || chat.calls[1].Model != "go-override" || len(chat.calls[1].Messages) != 4 || !strings.Contains(*chat.calls[0].Messages[0].Text, "scores") {
+		t.Fatal("named summarizer did not use configured format, model, and retry history")
+	}
+	short := &script{text: []string{"Go tests check these additional words. Older response."}}
+	answer, err := New(Config{Chat: short}).Summarize(t.Context(), aisummary.Input{Text: "go-prose", MaxWords: 3, Attempts: 1})
+	if err != nil || answer.Summary != "Go tests check these additional words." || answer.WithinCap == nil || *answer.WithinCap {
+		t.Fatal("over-cap fallback silently truncated the candidate sentence")
+	}
+	short.text = []string{"No complete sentence here"}
+	if _, err := New(Config{Chat: short}).Summarize(t.Context(), aisummary.Input{Text: "go-prose", MaxWords: 3, Attempts: 1}); !errors.Is(err, aicompose.ErrResponse) {
+		t.Fatal("unfinished model output was presented as a summary")
+	}
+	if cleaned := CleanSummary(" **TL;DR:** [Go](https://example.test) `runs` **tests**."); cleaned != "Go runs tests." || MeetsCap("It provides a.", 4) {
+		t.Fatalf("summary output retained markup or was cut on a function word: %s", cleaned)
+	}
+}
+
+func TestSummaryCachePersistsOnlyUsableResults(t *testing.T) {
+	name := filepath.Join(t.TempDir(), "go-cache", "summaries.json")
+	cache, err := OpenFileCache(name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	chat := &script{text: []string{"Go tests pass."}}
+	provider := New(Config{Chat: chat})
+	first := aisummary.Input{Text: " Go\t source   example ", MaxWords: 5}
+	same := aisummary.Input{Text: "Go source example", MaxWords: 5}
+	one, err := SummarizeCached(t.Context(), first, cache, provider)
+	if err != nil || one.Cached || one.Key != SummaryKey(same) {
+		t.Fatal("cold cache or whitespace-normalized key failed")
+	}
+	if err := cache.Save(); err != nil {
+		t.Fatal(err)
+	}
+	reopened, err := OpenFileCache(name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	two, err := SummarizeCached(t.Context(), same, reopened, provider)
+	if err != nil || !two.Cached || len(chat.calls) != 1 || two.Summary != one.Summary || two.Usage != nil {
+		t.Fatal("summary cache did not round-trip without another model call")
+	}
+	limited := aisummary.Input{Text: "go shorter summary", MaxWords: 1, Attempts: 1}
+	answer, err := SummarizeCached(t.Context(), limited, reopened, provider)
+	if err != nil || answer.WithinCap == nil || *answer.WithinCap || len(reopened.Entries()) != 1 {
+		t.Fatal("unsuitable summary was cached as accepted output")
+	}
+	if err := os.WriteFile(name, []byte("{bad"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cold, err := OpenFileCache(name)
+	if err != nil || len(cold.Entries()) != 0 {
+		t.Fatal("corrupt cache did not recover as a miss")
+	}
+}
+
+func TestOpenAISummarizationLive(t *testing.T) {
+	if os.Getenv("MOLECULE_TEST_AI_COMPOSITION") != "1" || os.Getenv("OPENAI_API_KEY") == "" {
+		t.Skip("requires an opted-in OpenAI chat credential")
+	}
+	chat, err := opencompat.New(opencompat.Config{Name: "openai", Endpoint: "https://api.openai.com/v1/chat/completions", DefaultModel: "gpt-4.1-mini", APIKey: os.Getenv("OPENAI_API_KEY")})
+	if err != nil {
+		t.Fatal("could not initialize OpenAI chat")
+	}
+	result, err := New(Config{Chat: chat}).Summarize(t.Context(), aisummary.Input{Format: aisummary.TLDR, MaxWords: 20,
+		Text: "Go test fixture: A town library is open on Saturday. Families can borrow books and attend a free science workshop. The event starts at noon."})
+	if err != nil || result.WithinCap == nil || !*result.WithinCap || CountWords(result.Summary) > 20 ||
+		!strings.Contains(strings.ToLower(result.Summary), "library") {
+		t.Fatalf("live semantic summarizer did not produce the bounded library summary: %v", err)
+	}
+}

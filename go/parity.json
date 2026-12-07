@@ -475,9 +475,17 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/aiclassification/llm/llm_test.go",
+          "case": "TestLLMClassificationRestrictsAndRanksLabels"
+        }
+      ],
+      "implementation": [
+        "go/core/aiclassification/classification.go"
+      ]
     },
     "@molecule/api-ai-classification-llm": {
       "group": "bonds",
@@ -488,9 +496,18 @@
         "@molecule/api-ai-classification",
         "@molecule/api-i18n"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/aiclassification/llm/llm_test.go",
+          "case": "TestLLMClassificationRestrictsAndRanksLabels"
+        }
+      ],
+      "implementation": [
+        "go/bonds/aiclassification/llm/llm.go",
+        "go/internal/aicompose/chat.go"
+      ]
     },
     "@molecule/api-ai-decisions": {
       "group": "core",
@@ -654,9 +671,18 @@
         "@molecule/api-i18n",
         "@molecule/api-middleware-validation"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/ai/emailcomposer/compose_test.go",
+          "case": "TestEmailDraftComposition"
+        }
+      ],
+      "implementation": [
+        "go/ai/emailcomposer/compose.go",
+        "go/internal/aicompose/chat.go"
+      ]
     },
     "@molecule/api-ai-embeddings": {
       "group": "core",
@@ -1261,9 +1287,17 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/aisummary/llm/llm_test.go",
+          "case": "TestSummariesKeepCompleteSentencesAndRetry"
+        }
+      ],
+      "implementation": [
+        "go/core/aisummary/summary.go"
+      ]
     },
     "@molecule/api-ai-summarization-llm": {
       "group": "bonds",
@@ -1274,9 +1308,24 @@
         "@molecule/api-ai-summarization",
         "@molecule/api-i18n"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/aisummary/llm/llm_test.go",
+          "case": "TestSummariesKeepCompleteSentencesAndRetry"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/aisummary/llm/llm_test.go",
+          "case": "TestSummaryCachePersistsOnlyUsableResults"
+        }
+      ],
+      "implementation": [
+        "go/bonds/aisummary/llm/llm.go",
+        "go/bonds/aisummary/llm/cache.go",
+        "go/internal/aicompose/chat.go"
+      ]
     },
     "@molecule/api-ai-summarization-molecule": {
       "group": "bonds",
@@ -1286,9 +1335,17 @@
         "@molecule/api-ai-summarization",
         "@molecule/api-secrets"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/aisummary/molecule/molecule_test.go",
+          "case": "TestHostedSummaryProtocolAndLimits"
+        }
+      ],
+      "implementation": [
+        "go/bonds/aisummary/molecule/molecule.go"
+      ]
     },
     "@molecule/api-ai-tools": {
       "group": "core",
@@ -9581,6 +9638,12 @@
           "mode": "contract",
           "path": "go/app/streaks_test.go",
           "case": "TestSQLiteStreakHTTP"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/streaks_test.go",
+          "case": "TestPostgreSQLStreakHTTP",
+          "receipt": "go/evidence/local-live-streak-6b0c8b9967.json"
         }
       ],
       "implementation": [
