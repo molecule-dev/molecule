@@ -20,10 +20,11 @@ class ChannelCapture:
         forward: ChannelProvider | None = None,
         *,
         activity: Activity | None = None,
+        name: str | None = None,
     ) -> None:
         self._forward = forward
         self._activity = activity
-        self.name = forward.name if forward is not None else "capture"
+        self.name = name or (forward.name if forward is not None else "capture")
 
     def set_default_activity(self, activity: Activity) -> None:
         if self._activity is None:

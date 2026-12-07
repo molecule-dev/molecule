@@ -97,3 +97,7 @@ Select a scheduler bond and register interval tasks through `Scheduler(app.state
 Select the billing-routes middleware with the User and Payment resources to serve `/api/billing/tiers`, `/status`, `/checkout`, `/cancel`, and `/portal`. Supply `BillingRoutesOptions(tiers=define_tiers(...))` with the application's ordered tiers and provider price IDs. The generated default tier is free. The pricing table is public. The other routes use the application's device-backed session and the selected payment provider.
 
 Select the generic external OAuth client and use `OAuthClients(app.state.bonds)` to authorize an application with an external service. It supports PKCE, form or Basic client authentication, access token refresh, authenticated resource requests, and revocation. HTTP diagnostics exclude provider response bodies and credential-bearing requests use the configured endpoint without following redirects.
+
+Use `PushNotifications(app.state.bonds)` to send a notification or load the public VAPID key. The capture bond records outcomes and delivery options and omits subscription credentials and private endpoint paths.
+
+Select the activity-capture package and configure `MOLECULE_ACTIVITY_URL` to record bonded email, SMS, webhook, channel, and push operations. Capture mode intercepts the send. `MOLECULE_ACTIVITY_MODE=tee` delivers through the configured provider and records the outcome.

@@ -6,6 +6,7 @@ from collections.abc import Iterable, Mapping
 from fastapi import FastAPI
 
 from molecule_api.activity import Activity, ActivityAware
+from molecule_api.activity_capture import ActivityCapture
 from molecule_api.bond import BondRegistry
 from molecule_api.bonds.credentials import BcryptPassword, JwtSessionTokens
 from molecule_api.cache import CacheAware, CacheProvider
@@ -39,6 +40,11 @@ def from_environment(
         for name, provider in named.items():
             registry.bond(role, name, provider)
             instances.append(provider)
+    capture = registry.get("activity-capture")
+    if capture is not None:
+        if not isinstance(capture, ActivityCapture):
+            raise TypeError("The activity-capture bond must contain ActivityCapture")
+        capture.setup(registry)
     for provider in instances:
         secrets.register_provider_definitions(provider)
     cache = registry.get("cache")

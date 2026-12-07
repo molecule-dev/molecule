@@ -3020,6 +3020,24 @@
     "implementation": ["python/src/molecule_api/bonds/generic_oauth_client.py", "python/src/molecule_api/bonds/private_endpoint.py"],
     "checks": [{"path": "python/tests/test_oauth_client.py", "case": "OAuth 2.0 authorization parameters, PKCE and client authentication in form or Basic header, JSON and form responses, token refresh and revocation, authenticated PATCH and GET, and credential-safe HTTP failure handling without redirects", "mode": "stub-server"}]
   },
+  "@molecule/api-push-notifications": {
+    "status": "verified",
+    "implementation": ["python/src/molecule_api/push_notifications.py"],
+    "checks": [{"path": "python/tests/test_push_capture.py", "case": "app-scoped push provider, single and batch result shapes, structured delivery options, VAPID configuration and remote public key delegation", "mode": "contract"}]
+  },
+  "@molecule/api-push-capture": {
+    "status": "partial",
+    "implementation": ["python/src/molecule_api/bonds/push_capture.py"],
+    "checks": [{"path": "python/tests/test_push_capture.py", "case": "intercept and tee outcomes, isolated batch failures, inactive subscription status, app-scoped activity sink, and excluded subscription capabilities and provider diagnostics", "mode": "contract"}]
+  },
+  "@molecule/api-activity-capture": {
+    "status": "partial",
+    "implementation": ["python/src/molecule_api/activity_capture.py", "python/src/molecule_api/project.py", "python/src/molecule_api/bonds/capture_channel.py"],
+    "checks": [
+      {"path": "python/tests/test_push_capture.py", "case": "capture and tee mode in the generated app factory, outbound role isolation, unchanged behavior without an endpoint, and shared named and default channel wrapper", "mode": "contract"},
+      {"path": "python/tests/test_activity.py", "case": "configured authenticated HTTP sink and private delivery failures at an isolated receiver", "mode": "stub-server"}
+    ]
+  },
   "@molecule/api-uploads-filesystem": {
     "status": "partial",
     "implementation": ["python/src/molecule_api/bonds/filesystem_uploads.py"],
