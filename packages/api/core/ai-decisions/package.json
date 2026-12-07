@@ -1,6 +1,6 @@
 {
   "name": "@molecule/api-ai-decisions",
-  "version": "1.1.2",
+  "version": "1.1.3",
   "description": "Typed AI decisions for molecule.dev — answer choice, score and yes/no questions about text or JSON with calibrated probabilities, behind swappable bonds (Laya, Jev, any LLM)",
   "type": "module",
   "main": "dist/index.js",

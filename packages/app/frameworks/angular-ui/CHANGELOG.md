@@ -1,5 +1,11 @@
 # @molecule/app-ui-angular
 
+## 1.13.7
+
+### Patch Changes
+
+- Surface rejected ConfirmButton actions via onError or an inline alert, and render EmptyState titles as h2 to avoid heading-level skips.
+
 ## 1.13.6
 
 ### Patch Changes

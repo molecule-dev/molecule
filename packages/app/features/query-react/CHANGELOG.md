@@ -1,5 +1,11 @@
 # @molecule/app-query-react
 
+## 1.9.1
+
+### Patch Changes
+
+- Route HTTP 404 query errors to QueryContent's missing slot when provided.
+
 ## 1.9.0
 
 ### Minor Changes

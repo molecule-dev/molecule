@@ -1,5 +1,11 @@
 # @molecule/api-resource-ai-models
 
+## 1.25.1
+
+### Patch Changes
+
+- Grok 4.7, MiniMax M4 and M3.1 Flash, and the Kimi K3.1 Pro pair can now search the web during a chat turn.
+
 ## 1.25.0
 
 ### Minor Changes

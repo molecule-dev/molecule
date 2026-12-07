@@ -1,5 +1,11 @@
 # @molecule/api-email-templates
 
+## 1.0.5
+
+### Patch Changes
+
+- Escape every variable in the html body, so a name or a note that a person typed shows as text and never as markup inside the app's email. A value used as a link must be a web address, or the link goes nowhere.
+
 ## 1.0.4
 
 ### Patch Changes

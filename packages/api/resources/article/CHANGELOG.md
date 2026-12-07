@@ -1,5 +1,11 @@
 # @molecule/api-resource-article
 
+## 1.10.0
+
+### Minor Changes
+
+- Preserve published article slugs on title edits by default in the scaffold router (`preserveSlug: 'published'`) and omit unconstrained client metadata from public article routes unless allowlisted.
+
 ## 1.9.2
 
 ### Patch Changes

@@ -70,7 +70,7 @@
     "@molecule/app-push": "1.2.3",
     "@molecule/app-solid": "4.0.2",
     "@molecule/app-ui": "1.18.1",
-    "@molecule/app-ui-solid": "1.12.5",
+    "@molecule/app-ui-solid": "1.12.6",
     "@molecule/app-utilities": "1.1.1",
     "@types/node": "26.6.5",
     "jsdom": "31.0.1",

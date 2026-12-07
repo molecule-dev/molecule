@@ -1,5 +1,11 @@
 # @molecule/api-resource-api-key
 
+## 1.0.7
+
+### Patch Changes
+
+- The constant-time compare is documented accurately: its time does not depend on where two values differ, but it does depend on how long the longer value is.
+
 ## 1.0.6
 
 ### Patch Changes

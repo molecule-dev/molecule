@@ -1,5 +1,16 @@
 # @molecule/api-ai-minimax
 
+## 1.4.0
+
+### Minor Changes
+
+- A request that asks for web search now runs through MiniMax's Responses API, so a model can search beside the caller's function tools and every reply reports how many searches it made.
+
+### Patch Changes
+
+- A system prompt sent as a system message in the conversation is now delivered to the model instead of being silently dropped.
+- A chat request now reports a dropped connection, a timeout, a stream that dies mid-answer or a non-JSON reply as the usual error event instead of throwing, and cancelling during a rate-limit retry stops cleanly. Attachments this provider cannot receive are named to the model instead of dropped, request-body extras are sent, and a tool call is reported as soon as it starts streaming.
+
 ## 1.3.0
 
 ### Minor Changes

@@ -1,5 +1,11 @@
 # @molecule/api-emails-inbound-ses
 
+## 1.1.5
+
+### Patch Changes
+
+- Accept an SNS signing certificate only from Amazon SNS's own host, so a notification cannot be signed with a certificate the sender hosted on another AWS endpoint. The `AWS_SNS_SIGNING_CERT_HOSTNAME_SUFFIXES` setting is no longer read.
+
 ## 1.1.4
 
 ### Patch Changes

@@ -40,7 +40,7 @@
     "vitest": "4.1.12",
     "@molecule/app-react": "5.0.3",
     "@molecule/app-ui": "1.18.1",
-    "@molecule/app-ui-react": "4.15.3",
+    "@molecule/app-ui-react": "4.15.4",
     "@molecule/app-locales-common": "1.1.0",
     "@types/react": "19.3.0",
     "react": "19.3.1"

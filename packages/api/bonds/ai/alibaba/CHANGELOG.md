@@ -1,5 +1,16 @@
 # @molecule/api-ai-alibaba
 
+## 1.3.0
+
+### Minor Changes
+
+- A request that asks for web search now runs through Alibaba's Responses API instead of being rejected, so a model the endpoint serves can search beside the caller's function tools.
+
+### Patch Changes
+
+- A system prompt sent as a system message in the conversation is now delivered to the model instead of being silently dropped.
+- Connection failures, timeouts, a stream that dies mid-reply, and a non-JSON success body now surface as the package's standard error event instead of throwing, and cancelling a request during a rate-limit retry wait propagates the cancel instead of reporting a rate limit. Streamed tool calls now report their start and argument progress live, attachments the provider cannot accept are shown to the model as a note instead of dropped, and caller-supplied `extraBody` params are sent with the request.
+
 ## 1.2.3
 
 ### Patch Changes
