@@ -523,9 +523,22 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/aidecisions/conformance/decisions_test.go",
+          "case": "TestDecisionRegistryAndInvalidQuestion"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/aidecisions/conformance/decisions_test.go",
+          "case": "TestSystemOneDecisionProtocols"
+        }
+      ],
+      "implementation": [
+        "go/core/aidecisions/decisions.go"
+      ]
     },
     "@molecule/api-ai-decisions-intern-decision": {
       "group": "bonds",
@@ -535,9 +548,19 @@
         "@molecule/api-ai-decisions",
         "@molecule/api-secrets"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/aidecisions/conformance/decisions_test.go",
+          "case": "TestSystemOneDecisionProtocols/intern-decision"
+        }
+      ],
+      "implementation": [
+        "go/bonds/aidecisions/interndecision/interndecision.go",
+        "go/internal/systemone/client.go",
+        "go/internal/systemone/answer.go"
+      ]
     },
     "@molecule/api-ai-decisions-jeff": {
       "group": "bonds",
@@ -547,9 +570,19 @@
         "@molecule/api-ai-decisions",
         "@molecule/api-secrets"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/aidecisions/conformance/decisions_test.go",
+          "case": "TestSystemOneDecisionProtocols/jeff"
+        }
+      ],
+      "implementation": [
+        "go/bonds/aidecisions/jeff/jeff.go",
+        "go/internal/systemone/client.go",
+        "go/internal/systemone/answer.go"
+      ]
     },
     "@molecule/api-ai-decisions-jev": {
       "group": "bonds",
@@ -559,9 +592,24 @@
         "@molecule/api-ai-decisions",
         "@molecule/api-secrets"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/aidecisions/conformance/decisions_test.go",
+          "case": "TestSystemOneDecisionProtocols/jev"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/aidecisions/conformance/decisions_test.go",
+          "case": "TestDecisionRetryAndMalformedAnswers"
+        }
+      ],
+      "implementation": [
+        "go/bonds/aidecisions/jev/jev.go",
+        "go/internal/systemone/client.go",
+        "go/internal/systemone/answer.go"
+      ]
     },
     "@molecule/api-ai-decisions-kev": {
       "group": "bonds",
@@ -571,9 +619,19 @@
         "@molecule/api-ai-decisions",
         "@molecule/api-secrets"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/aidecisions/conformance/decisions_test.go",
+          "case": "TestSystemOneDecisionProtocols/kev"
+        }
+      ],
+      "implementation": [
+        "go/bonds/aidecisions/kev/kev.go",
+        "go/internal/systemone/client.go",
+        "go/internal/systemone/answer.go"
+      ]
     },
     "@molecule/api-ai-decisions-laya": {
       "group": "bonds",
@@ -583,9 +641,19 @@
         "@molecule/api-ai-decisions",
         "@molecule/api-secrets"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/aidecisions/conformance/decisions_test.go",
+          "case": "TestSystemOneDecisionProtocols/laya"
+        }
+      ],
+      "implementation": [
+        "go/bonds/aidecisions/laya/laya.go",
+        "go/internal/systemone/client.go",
+        "go/internal/systemone/answer.go"
+      ]
     },
     "@molecule/api-ai-decisions-liquid-d1": {
       "group": "bonds",
@@ -595,9 +663,24 @@
         "@molecule/api-ai-decisions",
         "@molecule/api-secrets"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/aidecisions/conformance/decisions_test.go",
+          "case": "TestSystemOneDecisionProtocols/liquid-d1"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/aidecisions/conformance/decisions_test.go",
+          "case": "TestSystemOneDecisionProtocols/liquid-d1-self-hosted"
+        }
+      ],
+      "implementation": [
+        "go/bonds/aidecisions/liquidd1/liquidd1.go",
+        "go/internal/systemone/client.go",
+        "go/internal/systemone/answer.go"
+      ]
     },
     "@molecule/api-ai-decisions-llm": {
       "group": "bonds",

@@ -202,6 +202,124 @@
       }
     ]
   },
+  "@molecule/api-ai-decisions": {
+    "status": "partial",
+    "implementation": [
+      "go/core/aidecisions/decisions.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/aidecisions/conformance/decisions_test.go",
+        "case": "TestDecisionRegistryAndInvalidQuestion"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/aidecisions/conformance/decisions_test.go",
+        "case": "TestSystemOneDecisionProtocols"
+      }
+    ]
+  },
+  "@molecule/api-ai-decisions-intern-decision": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/aidecisions/interndecision/interndecision.go",
+      "go/internal/systemone/client.go",
+      "go/internal/systemone/answer.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/aidecisions/conformance/decisions_test.go",
+        "case": "TestSystemOneDecisionProtocols/intern-decision"
+      }
+    ]
+  },
+  "@molecule/api-ai-decisions-jeff": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/aidecisions/jeff/jeff.go",
+      "go/internal/systemone/client.go",
+      "go/internal/systemone/answer.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/aidecisions/conformance/decisions_test.go",
+        "case": "TestSystemOneDecisionProtocols/jeff"
+      }
+    ]
+  },
+  "@molecule/api-ai-decisions-jev": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/aidecisions/jev/jev.go",
+      "go/internal/systemone/client.go",
+      "go/internal/systemone/answer.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/aidecisions/conformance/decisions_test.go",
+        "case": "TestSystemOneDecisionProtocols/jev"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/aidecisions/conformance/decisions_test.go",
+        "case": "TestDecisionRetryAndMalformedAnswers"
+      }
+    ]
+  },
+  "@molecule/api-ai-decisions-kev": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/aidecisions/kev/kev.go",
+      "go/internal/systemone/client.go",
+      "go/internal/systemone/answer.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/aidecisions/conformance/decisions_test.go",
+        "case": "TestSystemOneDecisionProtocols/kev"
+      }
+    ]
+  },
+  "@molecule/api-ai-decisions-laya": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/aidecisions/laya/laya.go",
+      "go/internal/systemone/client.go",
+      "go/internal/systemone/answer.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/aidecisions/conformance/decisions_test.go",
+        "case": "TestSystemOneDecisionProtocols/laya"
+      }
+    ]
+  },
+  "@molecule/api-ai-decisions-liquid-d1": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/aidecisions/liquidd1/liquidd1.go",
+      "go/internal/systemone/client.go",
+      "go/internal/systemone/answer.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/aidecisions/conformance/decisions_test.go",
+        "case": "TestSystemOneDecisionProtocols/liquid-d1"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/aidecisions/conformance/decisions_test.go",
+        "case": "TestSystemOneDecisionProtocols/liquid-d1-self-hosted"
+      }
+    ]
+  },
   "@molecule/api-ai-deepseek": {
     "status": "partial",
     "implementation": [
