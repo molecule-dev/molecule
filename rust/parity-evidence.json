@@ -2122,6 +2122,62 @@
     ],
     "status": "partial"
   },
+  "@molecule/api-fx-rates": {
+    "checks": [
+      {
+        "case": "openexchange_http_dates_cross_rates_cache_and_rounding",
+        "mode": "contract",
+        "path": "rust/crates/fx-rates/tests/fx_contract.rs"
+      },
+      {
+        "case": "ecb_http_defaults_and_weekend_history",
+        "mode": "contract",
+        "path": "rust/crates/fx-rates/tests/fx_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/molecule-api/src/fx_rates.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-fx-rates-ecb": {
+    "checks": [
+      {
+        "case": "ecb_http_defaults_and_weekend_history",
+        "mode": "stub-server",
+        "path": "rust/crates/fx-rates/tests/fx_contract.rs"
+      },
+      {
+        "case": "fx_transport_rejects_invalid_endpoints_xml_and_query_secret_leaks",
+        "mode": "stub-server",
+        "path": "rust/crates/fx-rates/tests/fx_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/fx-rates/src/lib.rs",
+      "rust/crates/fx-rates/src/ecb.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-fx-rates-openexchange": {
+    "checks": [
+      {
+        "case": "openexchange_http_dates_cross_rates_cache_and_rounding",
+        "mode": "stub-server",
+        "path": "rust/crates/fx-rates/tests/fx_contract.rs"
+      },
+      {
+        "case": "fx_transport_rejects_invalid_endpoints_xml_and_query_secret_leaks",
+        "mode": "stub-server",
+        "path": "rust/crates/fx-rates/tests/fx_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/fx-rates/src/lib.rs",
+      "rust/crates/fx-rates/src/openexchange.rs"
+    ],
+    "status": "partial"
+  },
   "@molecule/api-geolocation": {
     "checks": [
       {

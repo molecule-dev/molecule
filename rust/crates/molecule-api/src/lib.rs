@@ -29,6 +29,7 @@ pub mod equity_prices;
 pub mod error_tracking;
 pub mod external_auth;
 pub mod feature_flags;
+pub mod fx_rates;
 pub mod geolocation;
 pub mod git_provider;
 pub mod http;

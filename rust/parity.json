@@ -3951,7 +3951,22 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "openexchange_http_dates_cross_rates_cache_and_rounding",
+          "mode": "contract",
+          "path": "rust/crates/fx-rates/tests/fx_contract.rs"
+        },
+        {
+          "case": "ecb_http_defaults_and_weekend_history",
+          "mode": "contract",
+          "path": "rust/crates/fx-rates/tests/fx_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/molecule-api/src/fx_rates.rs"
+      ]
     },
     "@molecule/api-fx-rates-ecb": {
       "group": "bonds",
@@ -3961,7 +3976,23 @@
         "@molecule/api-bond",
         "@molecule/api-fx-rates"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "ecb_http_defaults_and_weekend_history",
+          "mode": "stub-server",
+          "path": "rust/crates/fx-rates/tests/fx_contract.rs"
+        },
+        {
+          "case": "fx_transport_rejects_invalid_endpoints_xml_and_query_secret_leaks",
+          "mode": "stub-server",
+          "path": "rust/crates/fx-rates/tests/fx_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/fx-rates/src/lib.rs",
+        "rust/crates/fx-rates/src/ecb.rs"
+      ]
     },
     "@molecule/api-fx-rates-openexchange": {
       "group": "bonds",
@@ -3972,7 +4003,23 @@
         "@molecule/api-fx-rates",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "openexchange_http_dates_cross_rates_cache_and_rounding",
+          "mode": "stub-server",
+          "path": "rust/crates/fx-rates/tests/fx_contract.rs"
+        },
+        {
+          "case": "fx_transport_rejects_invalid_endpoints_xml_and_query_secret_leaks",
+          "mode": "stub-server",
+          "path": "rust/crates/fx-rates/tests/fx_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/fx-rates/src/lib.rs",
+        "rust/crates/fx-rates/src/openexchange.rs"
+      ]
     },
     "@molecule/api-geolocation": {
       "group": "core",
