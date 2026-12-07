@@ -889,6 +889,53 @@
       }
     ]
   },
+  "@molecule/api-cron": {
+    "status": "partial",
+    "implementation": [
+      "go/core/cron/cron.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/cron/inprocess/inprocess_test.go",
+        "case": "TestCalendarMatchesNodeCronFixtures"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/cron/inprocess/inprocess_test.go",
+        "case": "TestCronJobLifecycle"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/cron/inprocess/inprocess_test.go",
+        "case": "TestCronOverlapFailureAndShutdown"
+      }
+    ]
+  },
+  "@molecule/api-cron-node-cron": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/cron/inprocess/inprocess.go",
+      "go/bonds/cron/inprocess/calendar.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/cron/inprocess/inprocess_test.go",
+        "case": "TestCalendarMatchesNodeCronFixtures"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/cron/inprocess/inprocess_test.go",
+        "case": "TestCronJobLifecycle"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/cron/inprocess/inprocess_test.go",
+        "case": "TestCronOverlapFailureAndShutdown"
+      }
+    ]
+  },
   "@molecule/api-crypto-prices": {
     "status": "partial",
     "implementation": [

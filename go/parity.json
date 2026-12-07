@@ -2476,9 +2476,27 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/cron/inprocess/inprocess_test.go",
+          "case": "TestCalendarMatchesNodeCronFixtures"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/cron/inprocess/inprocess_test.go",
+          "case": "TestCronJobLifecycle"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/cron/inprocess/inprocess_test.go",
+          "case": "TestCronOverlapFailureAndShutdown"
+        }
+      ],
+      "implementation": [
+        "go/core/cron/cron.go"
+      ]
     },
     "@molecule/api-cron-bullmq": {
       "group": "bonds",
@@ -2500,9 +2518,28 @@
         "@molecule/api-cron",
         "@molecule/api-logger"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/cron/inprocess/inprocess_test.go",
+          "case": "TestCalendarMatchesNodeCronFixtures"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/cron/inprocess/inprocess_test.go",
+          "case": "TestCronJobLifecycle"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/cron/inprocess/inprocess_test.go",
+          "case": "TestCronOverlapFailureAndShutdown"
+        }
+      ],
+      "implementation": [
+        "go/bonds/cron/inprocess/inprocess.go",
+        "go/bonds/cron/inprocess/calendar.go"
+      ]
     },
     "@molecule/api-crypto-prices": {
       "group": "core",
