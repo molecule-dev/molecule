@@ -47,3 +47,65 @@ fn custom_decoder_and_repeat_headers_use_the_first_value() {
     assert_eq!(cookies.get("second"), Some(&json!(9)));
     assert_eq!(cookies.get("raw"), Some(&json!("%40")));
 }
+
+#[tokio::test]
+async fn axum_cookie_factory_binds_custom_decoding_and_rejects_empty_keys() {
+    use std::sync::Arc;
+
+    use axum::{
+        Extension, Json, Router,
+        body::{Body, to_bytes},
+        http::{Request, header},
+        routing::get,
+    };
+    use molecule_api::{
+        bond::Registry,
+        middleware::cookies::{
+            AxumCookieParser, COOKIE_PARSER, COOKIE_PARSER_FACTORY, CookieOptions, Cookies,
+        },
+        secrets::SecretValue,
+    };
+    use serde_json::{Value, json};
+    use tower::ServiceExt;
+
+    let registry = Arc::new(Registry::default());
+    assert!(registry.get(COOKIE_PARSER).is_none());
+    registry.bond(COOKIE_PARSER_FACTORY, Arc::new(AxumCookieParser));
+    let factory = registry.require(COOKIE_PARSER_FACTORY).unwrap();
+    assert!(
+        factory
+            .create(CookieOptions {
+                signing_keys: Some(vec![]),
+                ..CookieOptions::default()
+            })
+            .is_err()
+    );
+    let parser = factory
+        .create(CookieOptions {
+            signing_keys: Some(vec![SecretValue::new("rust-cookie-key")]),
+            decoder: Some(Arc::new(|value| {
+                value.strip_prefix("rust-encoded:").map(str::to_owned)
+            })),
+        })
+        .unwrap();
+    registry.bond(COOKIE_PARSER, Arc::new(parser));
+    let router = Router::new()
+        .route(
+            "/",
+            get(|cookies: Cookies| async move {
+                Json(json!({"value":cookies.get("fixture"),"signed":cookies.get_signed("sig")}))
+            }),
+        )
+        .layer(Extension(registry));
+    let request = Request::get("/")
+        .header(
+            header::COOKIE,
+            "fixture=rust-encoded:rust-content; sig=s:rust-wrong.bad",
+        )
+        .body(Body::empty())
+        .unwrap();
+    let response = router.oneshot(request).await.unwrap();
+    let result: Value =
+        serde_json::from_slice(&to_bytes(response.into_body(), 1024).await.unwrap()).unwrap();
+    assert_eq!(result, json!({"value":"rust-content","signed":false}));
+}

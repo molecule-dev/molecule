@@ -14,6 +14,15 @@ use percent_encoding::percent_decode_str;
 use serde_json::Value;
 use sha2::Sha256;
 
+use crate::{
+    bond::{Category, Registry},
+    secrets::SecretValue,
+};
+
+pub const COOKIE_PARSER: Category<CookieParser> = Category::new("middleware:cookie-parser");
+pub const COOKIE_PARSER_FACTORY: Category<dyn CookieParserFactory> =
+    Category::new("middleware:cookie-parser:factory");
+
 /// The configured signing key list was empty or contained an empty key.
 #[derive(Debug)]
 pub struct InvalidSigningKeys;
@@ -26,7 +35,34 @@ impl fmt::Display for InvalidSigningKeys {
 
 impl std::error::Error for InvalidSigningKeys {}
 
-type Decoder = Arc<dyn Fn(&str) -> Option<String> + Send + Sync>;
+pub type Decoder = Arc<dyn Fn(&str) -> Option<String> + Send + Sync>;
+
+#[derive(Default)]
+pub struct CookieOptions {
+    pub signing_keys: Option<Vec<SecretValue>>,
+    pub decoder: Option<Decoder>,
+}
+
+pub struct AxumCookieParser;
+
+pub trait CookieParserFactory: Send + Sync {
+    fn create(&self, options: CookieOptions) -> Result<CookieParser, InvalidSigningKeys>;
+}
+
+impl CookieParserFactory for AxumCookieParser {
+    fn create(&self, options: CookieOptions) -> Result<CookieParser, InvalidSigningKeys> {
+        let mut parser = match options.signing_keys {
+            Some(keys) => CookieParser::with_signing_keys(
+                keys.into_iter()
+                    .map(|key| key.expose().as_bytes().to_vec())
+                    .collect(),
+            )?,
+            None => CookieParser::default(),
+        };
+        parser.decoder = options.decoder;
+        Ok(parser)
+    }
+}
 
 /// Set `Extension<CookieParser>` on a router to use signing or a custom decoder.
 #[derive(Clone, Default)]
@@ -147,11 +183,17 @@ impl<S: Send + Sync> FromRequestParts<S> for Cookies {
     type Rejection = Infallible;
 
     async fn from_request_parts(parts: &mut Parts, _state: &S) -> Result<Self, Self::Rejection> {
-        let cookies = parts.extensions.get::<CookieParser>().map_or_else(
+        let extensions = &parts.extensions;
+        if let Some(parser) = extensions.get::<CookieParser>() {
+            return Ok(parser.parse(&parts.headers));
+        }
+        let parser = extensions
+            .get::<Arc<Registry>>()
+            .and_then(|bonds| bonds.get(COOKIE_PARSER));
+        Ok(parser.map_or_else(
             || Self::from_headers(&parts.headers),
             |parser| parser.parse(&parts.headers),
-        );
-        Ok(cookies)
+        ))
     }
 }
 

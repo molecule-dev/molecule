@@ -16,7 +16,7 @@ use serde_json::json;
 use tokio::net::TcpListener;
 
 use crate::bond::Registry;
-use crate::middleware::cors::{Cors, apply};
+use crate::middleware::cors::{CORS, Cors, apply};
 
 /// Application-specific check for accepting new requests.
 pub trait Readiness: Send + Sync {
@@ -30,6 +30,7 @@ pub fn router(
     readiness: Arc<dyn Readiness>,
     cors: Cors,
 ) -> Router {
+    let cors = bonds.get(CORS).map_or(cors, |bond| (*bond).clone());
     Router::new()
         .nest("/api", api)
         .route("/health", get(health))

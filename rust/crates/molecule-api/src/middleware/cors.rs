@@ -1,18 +1,117 @@
 //! Credentialed browser access limited to configured origins.
 
-use std::collections::BTreeSet;
+use std::{collections::BTreeSet, error::Error, fmt, sync::Arc, time::Duration};
 
 use axum::extract::{Request, State};
-use axum::http::{HeaderMap, HeaderValue, Method, StatusCode, header};
+use axum::http::{HeaderMap, HeaderName, HeaderValue, Method, StatusCode, header};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
+use regex_lite::Regex;
 use url::Url;
 
-/// A strict origin allowlist compatible with Molecule's browser token headers.
+use crate::bond::Category;
+
+pub const CORS: Category<Cors> = Category::new("middleware:cors");
+pub const CORS_FACTORY: Category<dyn CorsFactory> = Category::new("middleware:cors:factory");
+
+type OriginPredicate = dyn Fn(Option<&str>) -> Result<bool, CorsError> + Send + Sync;
+
+#[derive(Clone)]
+pub enum OriginRule {
+    Exact(String),
+    Pattern(Regex),
+}
+
+#[derive(Clone)]
+pub enum Origins {
+    Disabled,
+    /// Wildcard access for requests without credentials.
+    Any,
+    /// Reflect every requesting origin without credentials.
+    Reflect,
+    AllowList(Vec<OriginRule>),
+    Predicate(Arc<OriginPredicate>),
+}
+
+pub struct CorsOptions {
+    pub origins: Origins,
+    pub methods: Vec<Method>,
+    /// Missing headers reflect the browser's requested header list.
+    pub allowed_headers: Option<Vec<HeaderName>>,
+    pub exposed_headers: Vec<HeaderName>,
+    pub credentials: bool,
+    pub max_age: Option<Duration>,
+    pub preflight_continue: bool,
+    pub options_success_status: StatusCode,
+}
+
+impl Default for CorsOptions {
+    fn default() -> Self {
+        Self {
+            origins: Origins::Any,
+            methods: vec![
+                Method::GET,
+                Method::HEAD,
+                Method::PUT,
+                Method::PATCH,
+                Method::POST,
+                Method::DELETE,
+            ],
+            allowed_headers: None,
+            exposed_headers: Vec::new(),
+            credentials: false,
+            max_age: None,
+            preflight_continue: false,
+            options_success_status: StatusCode::NO_CONTENT,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum CorsError {
+    UnrestrictedCredentials,
+    InvalidOptionsStatus,
+    OriginCheckFailed,
+}
+
+impl fmt::Display for CorsError {
+    fn fmt(&self, out: &mut fmt::Formatter<'_>) -> fmt::Result {
+        out.write_str(match self {
+            Self::UnrestrictedCredentials => {
+                "An unrestricted CORS policy cannot allow credentials."
+            }
+            Self::InvalidOptionsStatus => "CORS preflight status must be successful.",
+            Self::OriginCheckFailed => "The trusted CORS origin check failed.",
+        })
+    }
+}
+
+impl Error for CorsError {}
+
+pub trait CorsFactory: Send + Sync {
+    fn create(&self, options: CorsOptions) -> Result<Cors, CorsError>;
+}
+
+pub struct AxumCors;
+
+impl CorsFactory for AxumCors {
+    fn create(&self, options: CorsOptions) -> Result<Cors, CorsError> {
+        Cors::with_options(options)
+    }
+}
+
+/// A CORS policy that emits access headers for the selected origins.
 #[derive(Clone)]
 pub struct Cors {
-    origins: BTreeSet<String>,
+    origins: Origins,
     development: bool,
+    allow_methods: HeaderValue,
+    allowed_headers: Option<HeaderValue>,
+    exposed_headers: Option<HeaderValue>,
+    credentials: bool,
+    max_age: Option<HeaderValue>,
+    preflight_continue: bool,
+    options_success_status: StatusCode,
 }
 
 impl Cors {
@@ -36,10 +135,42 @@ impl Cors {
                 );
             allowed.insert(canonical);
         }
-        Self {
-            origins: allowed,
-            development,
+        let mut cors = Self::with_options(CorsOptions {
+            origins: Origins::AllowList(allowed.into_iter().map(OriginRule::Exact).collect()),
+            exposed_headers: vec![
+                header::AUTHORIZATION,
+                HeaderName::from_static("set-authorization"),
+            ],
+            credentials: true,
+            ..CorsOptions::default()
+        })
+        .expect("the default CORS options form a strict allowlist");
+        cors.exposed_headers = Some(HeaderValue::from_static("authorization, set-authorization"));
+        cors.development = development;
+        cors
+    }
+
+    /// Build a custom policy independently of the default native and development origins.
+    pub fn with_options(options: CorsOptions) -> Result<Self, CorsError> {
+        if options.credentials && matches!(&options.origins, Origins::Any | Origins::Reflect) {
+            return Err(CorsError::UnrestrictedCredentials);
         }
+        if !options.options_success_status.is_success() {
+            return Err(CorsError::InvalidOptionsStatus);
+        }
+        let headers = |values: &[HeaderName]| list(values.iter().map(HeaderName::as_str));
+        Ok(Self {
+            origins: options.origins,
+            development: false,
+            allow_methods: list(options.methods.iter().map(Method::as_str)),
+            allowed_headers: options.allowed_headers.as_deref().map(headers),
+            exposed_headers: (!options.exposed_headers.is_empty())
+                .then(|| headers(&options.exposed_headers)),
+            credentials: options.credentials,
+            max_age: options.max_age.map(|age| HeaderValue::from(age.as_secs())),
+            preflight_continue: options.preflight_continue,
+            options_success_status: options.options_success_status,
+        })
     }
 
     /// Read the standard TypeScript CORS environment settings once at startup.
@@ -57,16 +188,46 @@ impl Cors {
         Self::new(origins, development)
     }
 
-    fn allows(&self, origin: &str) -> bool {
-        if self.origins.contains(origin) {
-            return true;
+    fn allows(&self, origin: Option<&HeaderValue>) -> Result<Option<HeaderValue>, CorsError> {
+        if matches!(self.origins, Origins::Any) {
+            return Ok(Some(HeaderValue::from_static("*")));
         }
-        self.development
-            && Url::parse(origin).is_ok_and(|url| {
-                matches!(url.scheme(), "http" | "https")
-                    && matches!(url.host_str(), Some("localhost" | "127.0.0.1"))
-                    && url.origin().ascii_serialization() == origin
-            })
+        let text = origin.and_then(|header| header.to_str().ok());
+        let allowed = match &self.origins {
+            Origins::Disabled => false,
+            Origins::Any | Origins::Reflect => true,
+            Origins::Predicate(predicate) => predicate(text)?,
+            Origins::AllowList(rules) => text.is_some_and(|origin| {
+                rules.iter().any(|rule| match rule {
+                    OriginRule::Exact(value) => origin == value,
+                    OriginRule::Pattern(pattern) => pattern.is_match(origin),
+                }) || (self.development && loopback(origin))
+            }),
+        };
+        Ok(origin
+            .filter(|_| allowed && (!self.credentials || text != Some("null")))
+            .cloned())
+    }
+
+    fn preflight_headers(&self, request: &HeaderMap, response: &mut HeaderMap) {
+        response.insert(
+            header::ACCESS_CONTROL_ALLOW_METHODS,
+            self.allow_methods.clone(),
+        );
+        if let Some(allowed) = &self.allowed_headers {
+            response.insert(header::ACCESS_CONTROL_ALLOW_HEADERS, allowed.clone());
+        } else {
+            response.append(
+                header::VARY,
+                HeaderValue::from_static("Access-Control-Request-Headers"),
+            );
+            if let Some(allowed) = request.get(header::ACCESS_CONTROL_REQUEST_HEADERS) {
+                response.insert(header::ACCESS_CONTROL_ALLOW_HEADERS, allowed.clone());
+            }
+        }
+        if let Some(age) = &self.max_age {
+            response.insert(header::ACCESS_CONTROL_MAX_AGE, age.clone());
+        }
     }
 }
 
@@ -76,51 +237,56 @@ impl Default for Cors {
     }
 }
 
-pub(crate) async fn apply(State(cors): State<Cors>, request: Request, next: Next) -> Response {
-    let origin = request
-        .headers()
-        .get(header::ORIGIN)
-        .filter(|value| value.to_str().is_ok_and(|origin| cors.allows(origin)))
-        .cloned();
-    let Some(origin) = origin else {
-        let mut response = next.run(request).await;
-        response
-            .headers_mut()
-            .append(header::VARY, HeaderValue::from_static("Origin"));
-        return response;
-    };
-    let mut response = if request.method() == Method::OPTIONS {
-        let mut response = StatusCode::NO_CONTENT.into_response();
-        preflight_headers(request.headers(), response.headers_mut());
-        response
-    } else {
-        let mut response = next.run(request).await;
-        response.headers_mut().insert(
-            header::ACCESS_CONTROL_EXPOSE_HEADERS,
-            HeaderValue::from_static("authorization, set-authorization"),
-        );
-        response
-    };
-    let headers = response.headers_mut();
-    headers.insert(header::ACCESS_CONTROL_ALLOW_ORIGIN, origin);
-    headers.insert(
-        header::ACCESS_CONTROL_ALLOW_CREDENTIALS,
-        HeaderValue::from_static("true"),
-    );
-    headers.append(header::VARY, HeaderValue::from_static("Origin"));
-    response
+fn loopback(origin: &str) -> bool {
+    Url::parse(origin).is_ok_and(|url| {
+        matches!(url.scheme(), "http" | "https")
+            && matches!(url.host_str(), Some("localhost" | "127.0.0.1"))
+            && url.origin().ascii_serialization() == origin
+    })
 }
 
-fn preflight_headers(request: &HeaderMap, headers: &mut HeaderMap) {
-    headers.insert(
-        header::ACCESS_CONTROL_ALLOW_METHODS,
-        HeaderValue::from_static("GET,HEAD,PUT,PATCH,POST,DELETE"),
-    );
-    headers.append(
-        header::VARY,
-        HeaderValue::from_static("Access-Control-Request-Headers"),
-    );
-    if let Some(allowed) = request.get(header::ACCESS_CONTROL_REQUEST_HEADERS) {
-        headers.insert(header::ACCESS_CONTROL_ALLOW_HEADERS, allowed.clone());
+fn list<'a>(values: impl Iterator<Item = &'a str>) -> HeaderValue {
+    HeaderValue::from_str(&values.collect::<Vec<_>>().join(","))
+        .expect("validated header names and HTTP methods")
+}
+
+/// Apply a CORS policy to an Axum router with `from_fn_with_state`.
+pub async fn apply(State(cors): State<Cors>, request: Request, next: Next) -> Response {
+    let origin = match cors.allows(request.headers().get(header::ORIGIN)) {
+        Ok(origin) => origin,
+        Err(_) => return StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+    };
+    let Some(origin) = origin else {
+        let mut response = next.run(request).await;
+        if !matches!(cors.origins, Origins::Disabled) {
+            response
+                .headers_mut()
+                .append(header::VARY, HeaderValue::from_static("Origin"));
+        }
+        return response;
+    };
+    let preflight = request.method() == Method::OPTIONS;
+    let request_headers = preflight.then(|| request.headers().clone());
+    let mut response = if preflight && !cors.preflight_continue {
+        cors.options_success_status.into_response()
+    } else {
+        next.run(request).await
+    };
+    let headers = response.headers_mut();
+    if let Some(request_headers) = request_headers {
+        cors.preflight_headers(&request_headers, headers);
+    } else if let Some(exposed) = cors.exposed_headers {
+        headers.insert(header::ACCESS_CONTROL_EXPOSE_HEADERS, exposed);
     }
+    headers.insert(header::ACCESS_CONTROL_ALLOW_ORIGIN, origin);
+    if cors.credentials {
+        headers.insert(
+            header::ACCESS_CONTROL_ALLOW_CREDENTIALS,
+            HeaderValue::from_static("true"),
+        );
+    }
+    if !matches!(cors.origins, Origins::Any) {
+        headers.append(header::VARY, HeaderValue::from_static("Origin"));
+    }
+    response
 }
