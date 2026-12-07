@@ -3967,6 +3967,12 @@
         "case": "daily_rooms_use_provider_wire_shapes_and_encode_room_handles",
         "mode": "stub-server",
         "path": "rust/crates/video-rooms/tests/provider_contract.rs"
+      },
+      {
+        "case": "daily_live_creates_reads_lists_and_removes_an_isolated_room",
+        "mode": "vendor-live",
+        "path": "rust/crates/video-rooms/tests/provider_contract.rs",
+        "receipt": "rust/evidence/daily-video-rooms-live.json"
       }
     ],
     "implementation": [
@@ -3980,6 +3986,12 @@
         "case": "livekit_enforces_private_rooms_signs_scoped_tokens_and_maps_egress",
         "mode": "stub-server",
         "path": "rust/crates/video-rooms/tests/provider_contract.rs"
+      },
+      {
+        "case": "livekit_live_creates_reads_lists_and_removes_an_isolated_room",
+        "mode": "vendor-live",
+        "path": "rust/crates/video-rooms/tests/provider_contract.rs",
+        "receipt": "rust/evidence/livekit-video-rooms-live.json"
       }
     ],
     "implementation": [
