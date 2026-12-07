@@ -1,0 +1,169 @@
+package app
+
+import (
+	"encoding/json"
+	"fmt"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+
+	"github.com/molecule-dev/molecule/go/bonds/database/postgresql"
+	"github.com/molecule-dev/molecule/go/bonds/database/sqlite"
+	"github.com/molecule-dev/molecule/go/bonds/permissions/custom"
+	"github.com/molecule-dev/molecule/go/core/database"
+	"github.com/molecule-dev/molecule/go/core/permissions"
+	"github.com/molecule-dev/molecule/go/internal/dbtest"
+	"github.com/molecule-dev/molecule/go/internal/uuid"
+	"github.com/molecule-dev/molecule/go/resources/cart"
+	"github.com/molecule-dev/molecule/go/resources/product"
+)
+
+func TestSQLiteCartHTTP(t *testing.T) {
+	pool, err := sqlite.Open(t.Context(), filepath.Join(t.TempDir(), "go-cart.sqlite"))
+	if err != nil {
+		t.Fatal("SQLite fixture could not open")
+	}
+	cartHTTP(t, pool)
+}
+
+func TestPostgreSQLCartHTTP(t *testing.T) {
+	pool, err := postgresql.Open(t.Context(), dbtest.PostgreSQLURL(t))
+	if err != nil {
+		t.Fatal("PostgreSQL fixture could not open")
+	}
+	t.Cleanup(func() { _ = pool.Close() })
+	for _, schema := range cartSchema[:4] {
+		schema = strings.ReplaceAll(schema, `"coupon" TEXT`, `"coupon" JSONB`)
+		schema = strings.ReplaceAll(schema, `"metadata" TEXT`, `"metadata" JSONB`)
+		if _, err := pool.Exec(t.Context(), schema); err != nil {
+			t.Fatal("could not initialize the PostgreSQL JSONB cart fixture")
+		}
+	}
+	cartHTTP(t, pool)
+}
+
+func cartHTTP(t *testing.T, pool database.Pool) {
+	const entries = "/api/cart"
+	const catalog = "/api/products"
+	access := custom.New(custom.Config{})
+	f := newResourceFixture(t, Config{Database: pool, Permissions: access, Resources: []Resource{ResourceUser, ResourceProduct, ResourceCart}})
+	owner, id := f.signup("go-cart-owner")
+	outsider, foreignID := f.signup("go-cart-outsider")
+	role, err := access.CreateRole(t.Context(), permissions.CreateRole{Name: "go-cart-catalog-managers",
+		Permissions: []permissions.Permission{{Action: "manage", Resource: "product"}},
+	})
+	if err != nil || access.Assign(t.Context(), "user:"+id, role.Name, "") != nil {
+		t.Fatal("catalog management policy could not be assigned")
+	}
+	item := func(response []byte) product.Product {
+		t.Helper()
+		var value product.Product
+		if err := json.Unmarshal(response, &value); err != nil || !isID(value.ID) {
+			t.Fatal("product did not return its identity")
+		}
+		return value
+	}
+	read := func(body []byte) cart.Cart {
+		t.Helper()
+		var value cart.Cart
+		if err := json.Unmarshal(body, &value); err != nil || !isID(value.ID) || value.Items == nil || value.UpdatedAt == "" {
+			t.Fatal("shopping cart did not return its expected wire shape")
+		}
+		return value
+	}
+	current := func(token string) cart.Cart {
+		t.Helper()
+		return read(f.call(200, "GET", entries, token, "").Body.Bytes())
+	}
+	store := pool.(database.Stores).DataStore().(database.TransactionalDataStore)
+	f.call(401, "GET", entries, "", "")
+	if empty := f.call(200, "GET", entries+"/summary", outsider, ""); empty.Body.String() != `{"itemCount":0,"uniqueItems":0,"subtotal":0,"total":0}` {
+		t.Fatal("cart summary did not return its empty snapshot")
+	}
+	f.call(204, "DELETE", entries, outsider, "")
+	if count, err := store.Count(t.Context(), "carts", []database.Condition{{Field: "userId", Operator: database.Equal, Value: foreignID}}); err != nil || count != 0 {
+		t.Fatal("empty cart operations created a cart unexpectedly")
+	}
+	if got := current(owner); got.UserID != id || len(got.Items) != 0 || got.Total != 0 {
+		t.Fatal("owner's initial cart did not preserve the empty response")
+	}
+	base := item(f.call(201, "POST", catalog, owner, `{"name":"Go coffee","price":1999,"status":"active","imageUrl":"https://example.com/go-catalog-image"}`).Body.Bytes())
+	inactive := item(f.call(201, "POST", catalog, owner, `{"name":"Go draft","price":55}`).Body.Bytes())
+	euros := item(f.call(201, "POST", catalog, owner, `{"name":"Go euro","price":777,"status":"active","currency":"EUR"}`).Body.Bytes())
+	var variant product.Variant
+	if err := json.Unmarshal(f.call(201, "POST", catalog+"/"+base.ID+"/variants", owner, `{"name":"Go large","price":2500}`).Body.Bytes(), &variant); err != nil ||
+		!isID(variant.ID) {
+		t.Fatal("variant fixture could not initialize")
+	}
+	itemPath := entries + "/items"
+	f.call(400, "POST", itemPath, owner, `{"quantity":1}`)
+	f.call(400, "POST", itemPath, owner, fmt.Sprintf(`{"productId":%q,"quantity":1.5}`, base.ID))
+	f.call(404, "POST", itemPath, owner, fmt.Sprintf(`{"productId":%q,"quantity":1}`, inactive.ID))
+	f.call(400, "POST", itemPath, owner, fmt.Sprintf(`{"productId":%q,"quantity":1}`, euros.ID))
+	f.call(404, "POST", itemPath, owner, fmt.Sprintf(`{"productId":%q,"variantId":%q,"quantity":1}`, base.ID, uuid.New()))
+	body := fmt.Sprintf(`{"productId":%q,"quantity":2,"price":0,"name":"Go forged","image":"go-forged","metadata":{"intent":"go-fixture"}}`, base.ID)
+	added := read(f.call(201, "POST", itemPath, owner, body).Body.Bytes())
+	if added.Subtotal != 39.98 || added.Total != 39.98 || len(added.Items) != 1 || added.Items[0].Price != 19.99 ||
+		added.Items[0].Name != base.Name || added.Items[0].Image == nil || *added.Items[0].Image != *base.ImageURL || added.Items[0].Metadata == nil {
+		t.Fatal("cart accepted client pricing or lost the authoritative product details")
+	}
+	lineID := added.Items[0].ID
+	body = fmt.Sprintf(`{"productId":%q,"variantId":%q,"quantity":1}`, base.ID, variant.ID)
+	added = read(f.call(201, "POST", itemPath, owner, body).Body.Bytes())
+	if added.Total != 64.98 || len(added.Items) != 2 || added.Items[1].VariantID == nil || *added.Items[1].VariantID != variant.ID ||
+		added.Items[1].Price != 25 || added.Items[1].Name != "Go coffee — Go large" {
+		t.Fatal("variant and base cart rows were conflated or priced incorrectly")
+	}
+	current(outsider)
+	f.call(404, "PUT", itemPath+"/"+lineID, outsider, `{"quantity":1}`)
+	f.call(404, "DELETE", itemPath+"/"+lineID, outsider, "")
+	f.call(400, "PUT", itemPath+"/"+lineID, owner, `{"quantity":0}`)
+	f.call(404, "POST", entries+"/coupon", owner, `{"code":"go-invalid"}`)
+	if _, err := store.Create(t.Context(), "coupons", database.Record{"id": uuid.New(), "code": "go-twenty",
+		"type": "percentage", "value": "20.00", "active": true}); err != nil {
+		t.Fatal("trusted coupon fixture could not initialize")
+	}
+	discount := read(f.call(200, "POST", entries+"/coupon", owner, `{"code":"go-twenty","value":100}`).Body.Bytes())
+	if discount.Coupon == nil || discount.Coupon.Value != 20 || discount.Discount != 13 || discount.Total != 51.98 {
+		t.Fatal("cart did not round and apply only the trusted coupon value")
+	}
+	if reverted := read(f.call(200, "DELETE", entries+"/coupon", owner, "").Body.Bytes()); reverted.Coupon != nil || reverted.Total != 64.98 {
+		t.Fatal("removing the coupon did not restore the normal total")
+	}
+	if quantity := read(f.call(200, "PUT", itemPath+"/"+lineID, owner, `{"quantity":3}`).Body.Bytes()); quantity.Subtotal != 84.97 {
+		t.Fatal("unit cents and quantity did not produce the exact monetary total")
+	}
+
+	pricing, err := catalogCartPricing("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	service, err := cart.New(store, pricing, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var wg sync.WaitGroup
+	const workers = 8
+	for range workers {
+		wg.Go(func() {
+			quantity := int64(1)
+			if _, err := service.Add(t.Context(), id, cart.AddInput{ProductID: base.ID, Quantity: &quantity}); err != nil {
+				t.Error("parallel add failed")
+			}
+		})
+	}
+	wg.Wait()
+	combined := current(owner)
+	if len(combined.Items) != 2 || combined.Items[0].ID != lineID || combined.Items[0].Quantity != workers+3 {
+		t.Fatal("parallel cart operations lost items, duplicates or quantities")
+	}
+	if count, err := store.Count(t.Context(), "carts", []database.Condition{{Field: "userId", Operator: database.Equal, Value: id}}); err != nil || count != 1 {
+		t.Fatal("parallel cart operations created duplicate carts")
+	}
+	f.call(200, "DELETE", itemPath+"/"+lineID, owner, "")
+	f.call(204, "DELETE", entries, owner, "")
+	if cleared := current(owner); cleared.Total != 0 || cleared.Coupon != nil || len(cleared.Items) != 0 {
+		t.Fatal("clear cart did not remove the items and coupon atomically")
+	}
+}

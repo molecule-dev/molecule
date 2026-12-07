@@ -2910,6 +2910,25 @@
       }
     ]
   },
+  "@molecule/api-resource-cart": {
+    "status": "partial",
+    "implementation": [
+      "go/resources/cart/cart.go",
+      "go/app/cart.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/app/cart_test.go",
+        "case": "TestSQLiteCartHTTP"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/cart_test.go",
+        "case": "TestPostgreSQLCartHTTP"
+      }
+    ]
+  },
   "@molecule/api-resource-device": {
     "status": "partial",
     "implementation": [

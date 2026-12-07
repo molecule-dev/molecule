@@ -6933,9 +6933,23 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/app/cart_test.go",
+          "case": "TestSQLiteCartHTTP"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/cart_test.go",
+          "case": "TestPostgreSQLCartHTTP"
+        }
+      ],
+      "implementation": [
+        "go/resources/cart/cart.go",
+        "go/app/cart.go"
+      ]
     },
     "@molecule/api-resource-comment": {
       "group": "resources",

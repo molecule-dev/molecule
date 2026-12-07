@@ -40,6 +40,7 @@ import (
 	"github.com/molecule-dev/molecule/go/resources/address"
 	"github.com/molecule-dev/molecule/go/resources/apikey"
 	"github.com/molecule-dev/molecule/go/resources/bookmark"
+	"github.com/molecule-dev/molecule/go/resources/cart"
 	"github.com/molecule-dev/molecule/go/resources/deviceauthtoken"
 	"github.com/molecule-dev/molecule/go/resources/featureflag"
 	"github.com/molecule-dev/molecule/go/resources/follow"
@@ -64,6 +65,7 @@ const (
 	ResourceAPIKey                  Resource = "@molecule/api-resource-api-key"
 	ResourceBookmark                Resource = "@molecule/api-resource-bookmark"
 	ResourceAddress                 Resource = "@molecule/api-resource-address"
+	ResourceCart                    Resource = "@molecule/api-resource-cart"
 	ResourceFeatureFlag             Resource = "@molecule/api-resource-feature-flag"
 	ResourceFollow                  Resource = "@molecule/api-resource-follow"
 	ResourceNotification            Resource = "@molecule/api-resource-notification"
@@ -103,6 +105,10 @@ type Config struct {
 	// TrashOwners authorizes snapshot creation and TrashRestore restores each registered type.
 	TrashOwners  map[string]trash.OwnerResolver
 	TrashRestore map[string]trash.RestoreCallback
+	// CartPricing supplies authoritative item prices when the built-in product catalog is absent.
+	CartPricing cart.PriceResolver
+	// CartCurrency defaults to USD for the built-in product catalog.
+	CartCurrency string
 	// RateLimiter optionally shares account-route rate limits across app instances.
 	RateLimiter         ratelimit.Provider
 	OAuthProviders      map[string]oauth.Provider
@@ -215,6 +221,19 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 	}
 	if resources[ResourceAddress] && !supportsTransactions {
 		return nil, fmt.Errorf("app: addresses require a transactional database data store")
+	}
+	if resources[ResourceCart] && !supportsTransactions {
+		return nil, fmt.Errorf("app: carts require a transactional database data store")
+	}
+	cartPricing := cfg.CartPricing
+	if resources[ResourceCart] && cartPricing == nil {
+		if !resources[ResourceProduct] {
+			return nil, fmt.Errorf("app: cart requires the product catalog or an authoritative price resolver")
+		}
+		cartPricing, err = catalogCartPricing(cfg.CartCurrency)
+		if err != nil {
+			return nil, err
+		}
 	}
 	if resources[ResourceNotificationPreferences] && !supportsTransactions {
 		return nil, fmt.Errorf("app: notification preferences require a transactional database data store")
@@ -337,6 +356,12 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 	if resources[ResourceProduct] {
 		h.products = product.New(transactionalStore, cfg.Permissions, clock)
 	}
+	if resources[ResourceCart] {
+		h.carts, err = cart.New(transactionalStore, cartPricing, clock)
+		if err != nil {
+			return nil, err
+		}
+	}
 	if resources[ResourceTag] {
 		h.tags = tag.New(tag.Config{Store: dataStore, Database: cfg.Database, Permissions: cfg.Permissions, Owners: cfg.TagOwners, Clock: clock})
 	}
@@ -452,7 +477,7 @@ func selectResources(requested []Resource) (map[Resource]bool, error) {
 		case ResourceUser, ResourceDevice, ResourceDeviceAuthToken, ResourceAPIKey, ResourceBookmark, ResourceAddress,
 			ResourceFollow, ResourceFeatureFlag, ResourceNotification, ResourceNotificationPreferences, ResourceTag,
 			ResourceVersionHistory, ResourceTrash, ResourceProject, ResourceTask, ResourceSubscriber, ResourceStatusPage,
-			ResourceProduct:
+			ResourceProduct, ResourceCart:
 			selected[resource] = true
 		default:
 			return nil, fmt.Errorf("app: unknown resource %q", resource)
@@ -462,7 +487,7 @@ func selectResources(requested []Resource) (map[Resource]bool, error) {
 		selected[ResourceAddress] || selected[ResourceFollow] || selected[ResourceFeatureFlag] ||
 		selected[ResourceNotification] || selected[ResourceNotificationPreferences] || selected[ResourceTag] ||
 		selected[ResourceVersionHistory] || selected[ResourceTrash] || selected[ResourceProject] || selected[ResourceTask] ||
-		selected[ResourceSubscriber] || selected[ResourceStatusPage] || selected[ResourceProduct]) ||
+		selected[ResourceSubscriber] || selected[ResourceStatusPage] || selected[ResourceProduct] || selected[ResourceCart]) ||
 		selected[ResourceDeviceAuthToken] && !selected[ResourceDevice] {
 		return nil, fmt.Errorf("app: selected resources require user and device dependencies")
 	}
@@ -484,6 +509,7 @@ type handlers struct {
 	notificationPreferences *notificationpreferences.Service
 	projects                *project.Service
 	products                *product.Catalog
+	carts                   *cart.Service
 	statusPage              *statuspage.Page
 	subscribers             *subscriber.Service
 	resourceEvents          *requestanalytics.Middleware
@@ -553,6 +579,9 @@ func (h handlers) mount(r chi.Router, resources map[Resource]bool) {
 	}
 	if resources[ResourceProduct] {
 		h.mountProducts(r)
+	}
+	if resources[ResourceCart] {
+		h.mountCart(r)
 	}
 	if resources[ResourceTag] {
 		r.Route("/tags", h.mountTags)

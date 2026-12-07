@@ -137,6 +137,33 @@ func (c *Catalog) List(ctx context.Context, page, perPage int, status string) (P
 
 func (c *Catalog) Get(ctx context.Context, id string) (Product, error) { return get(ctx, c.store, id) }
 
+// PurchaseItem resolves a purchasable product and an optional variant through
+// the caller's transaction. Prices from a request body never enter this path.
+func PurchaseItem(ctx context.Context, store database.DataStore, productID string, variantID *string) (Product, *Variant, error) {
+	item, err := get(ctx, store, productID)
+	if err != nil {
+		return Product{}, nil, err
+	}
+	if item.Status != Active {
+		return Product{}, nil, ErrNotFound
+	}
+	if variantID == nil {
+		return item, nil, nil
+	}
+	if !uuid.Valid(*variantID) {
+		return Product{}, nil, ErrNotFound
+	}
+	row, err := store.FindOne(ctx, variants, []database.Condition{equal("id", *variantID), equal("productId", productID)})
+	if err != nil {
+		return Product{}, nil, err
+	}
+	if row == nil {
+		return Product{}, nil, ErrNotFound
+	}
+	variant := decodeVariant(row)
+	return item, &variant, nil
+}
+
 func (c *Catalog) Variants(ctx context.Context, id string) ([]Variant, error) {
 	if _, err := c.Get(ctx, id); err != nil {
 		return nil, err
