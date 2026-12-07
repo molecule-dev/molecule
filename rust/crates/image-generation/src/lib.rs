@@ -4,6 +4,7 @@ mod minimax;
 mod molecule;
 mod openai;
 mod stability;
+pub mod vllm_omni;
 
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use molecule_api::ai_image_generation::ImageInput;

@@ -874,7 +874,18 @@
         "@molecule/api-ai-image-generation",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "vllm_omni_uses_native_model_sizes_and_diffusion_payloads",
+          "mode": "stub-server",
+          "path": "rust/crates/image-generation/tests/vllm_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/image-generation/src/vllm_omni.rs",
+        "rust/crates/image-generation/src/lib.rs"
+      ]
     },
     "@molecule/api-ai-local": {
       "group": "bonds",
