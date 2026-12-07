@@ -7565,9 +7565,22 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/scheduler/inprocess/inprocess_test.go",
+          "case": "TestSchedulerCancellationReplacementAndStatus"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/scheduler/postgresql/postgresql_test.go",
+          "case": "TestPostgreSQLSchedulerRunLock"
+        }
+      ],
+      "implementation": [
+        "go/core/scheduler/scheduler.go"
+      ]
     },
     "@molecule/api-scheduler-cloudflare": {
       "group": "bonds",
@@ -7589,9 +7602,17 @@
         "@molecule/api-bond",
         "@molecule/api-scheduler"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/scheduler/inprocess/inprocess_test.go",
+          "case": "TestSchedulerCancellationReplacementAndStatus"
+        }
+      ],
+      "implementation": [
+        "go/bonds/scheduler/inprocess/inprocess.go"
+      ]
     },
     "@molecule/api-scheduler-postgresql": {
       "group": "bonds",
@@ -7601,9 +7622,22 @@
         "@molecule/api-bond",
         "@molecule/api-scheduler"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "local-live",
+          "path": "go/bonds/scheduler/postgresql/postgresql_test.go",
+          "case": "TestPostgreSQLSchedulerRunLock"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/scheduler/postgresql/postgresql_test.go",
+          "case": "TestPostgreSQLSchedulerLockFailurePolicyAndKey"
+        }
+      ],
+      "implementation": [
+        "go/bonds/scheduler/postgresql/postgresql.go"
+      ]
     },
     "@molecule/api-screenshots": {
       "group": "core",

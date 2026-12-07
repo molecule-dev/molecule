@@ -2961,6 +2961,55 @@
       }
     ]
   },
+  "@molecule/api-scheduler": {
+    "status": "partial",
+    "implementation": [
+      "go/core/scheduler/scheduler.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/scheduler/inprocess/inprocess_test.go",
+        "case": "TestSchedulerCancellationReplacementAndStatus"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/scheduler/postgresql/postgresql_test.go",
+        "case": "TestPostgreSQLSchedulerRunLock"
+      }
+    ]
+  },
+  "@molecule/api-scheduler-default": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/scheduler/inprocess/inprocess.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/scheduler/inprocess/inprocess_test.go",
+        "case": "TestSchedulerCancellationReplacementAndStatus"
+      }
+    ]
+  },
+  "@molecule/api-scheduler-postgresql": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/scheduler/postgresql/postgresql.go"
+    ],
+    "checks": [
+      {
+        "mode": "local-live",
+        "path": "go/bonds/scheduler/postgresql/postgresql_test.go",
+        "case": "TestPostgreSQLSchedulerRunLock"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/scheduler/postgresql/postgresql_test.go",
+        "case": "TestPostgreSQLSchedulerLockFailurePolicyAndKey"
+      }
+    ]
+  },
   "@molecule/api-search": {
     "status": "partial",
     "implementation": [
