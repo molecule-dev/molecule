@@ -67,6 +67,7 @@ from molecule_api.resources.payment_records import PaymentPlans, PaymentRecords
 from molecule_api.resources.projects import ProjectRoutes, Projects
 from molecule_api.resources.reactions import ReactionRoutes, Reactions
 from molecule_api.resources.reputation import Reputation, ReputationRoutes
+from molecule_api.resources.shares import ShareRoutes, Shares
 from molecule_api.resources.status_page import StatusPage, StatusPageRoutes
 from molecule_api.resources.streaks import StreakConfigRegistry, StreakRoutes, Streaks
 from molecule_api.resources.subscribers import SubscriberRoutes, Subscribers
@@ -77,6 +78,7 @@ from molecule_api.resources.trash import RestoreCallbacks, Trash, TrashRoutes
 from molecule_api.resources.two_factor import UserTwoFactor
 from molecule_api.resources.users import UserRoutes
 from molecule_api.resources.version_history import VersionRoutes, Versions
+from molecule_api.resources.workspaces import WorkspaceRoutes, Workspaces
 from molecule_api.search import Search
 from molecule_api.security import PasswordProvider, TokenProvider
 from molecule_api.session import DEFAULT_AUTH_OPTIONS, AuthOptions, Sessions
@@ -104,6 +106,8 @@ REPUTATION = "@molecule/api-reputation"
 ACTIVITY_FEED = "@molecule/api-resource-activity-feed"
 STATUS_PAGE = "@molecule/api-resource-status-page"
 SUBSCRIBER = "@molecule/api-resource-subscriber"
+SHARE = "@molecule/api-resource-share"
+WORKSPACE = "@molecule/api-resource-workspace"
 PROJECT = "@molecule/api-resource-project"
 EVENT_TYPE = "@molecule/api-resource-event-type"
 NOTIFICATION = "@molecule/api-resource-notification"
@@ -129,6 +133,8 @@ SESSION_RESOURCES = {
     ACTIVITY_FEED,
     STATUS_PAGE,
     SUBSCRIBER,
+    SHARE,
+    WORKSPACE,
     PROJECT,
     EVENT_TYPE,
     NOTIFICATION,
@@ -178,6 +184,8 @@ def create_app(
         schemas.append("devices.sql")
     if USER in selected:
         schemas.extend(("users.sql", "usersSecrets.sql"))
+    elif selected & {PROJECT, WORKSPACE}:
+        schemas.append("users.sql")
     if PAYMENT in selected:
         schemas.append("payments.sql")
         if not bonds.is_bonded("paymentRecords"):
@@ -223,9 +231,11 @@ def create_app(
         )
     if SUBSCRIBER in selected:
         schemas.append("subscribers.sql")
+    if SHARE in selected:
+        schemas.extend(("resource-shares.sql", "resource-share-links.sql"))
+    if WORKSPACE in selected:
+        schemas.append("workspaces.sql")
     if PROJECT in selected:
-        if USER not in selected:
-            schemas.append("users.sql")
         schemas.append("projects.sql")
     if EVENT_TYPE in selected:
         schemas.append("event_types.sql")
@@ -480,11 +490,28 @@ def create_app(
             )
         rate_limit = (
             bonds.get("rate-limit")
-            if selected & {USER, COMMENT, PAYMENT_METHOD, SUBSCRIBER}
+            if selected & {USER, COMMENT, PAYMENT_METHOD, SHARE, SUBSCRIBER, WORKSPACE}
             else None
         )
         if rate_limit is not None and not isinstance(rate_limit, RateLimitProvider):
             raise TypeError("The rate-limit bond must implement RateLimitProvider")
+        if SHARE in selected:
+            if not bonds.is_bonded("share-ownership"):
+                bonds.bond("share-ownership", OwnershipResolvers())
+            share_owners = bonds.require("share-ownership", as_type=OwnershipResolvers)
+            shares = Shares(store)
+            bonds.bond("share", shares)
+            app.include_router(
+                ShareRoutes(shares, sessions, share_owners, rate_limit).router(),
+                prefix="/api",
+            )
+        if WORKSPACE in selected:
+            workspaces = Workspaces(store)
+            bonds.bond("workspace", workspaces)
+            app.include_router(
+                WorkspaceRoutes(workspaces, sessions, rate_limit).router(),
+                prefix="/api",
+            )
         if SUBSCRIBER in selected:
             subscribers = Subscribers(store)
             bonds.bond("subscriber", subscribers)

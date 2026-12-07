@@ -12,11 +12,17 @@ logger = logging.getLogger(__name__)
 
 
 async def resource_rate_limit(
-    provider: RateLimitProvider | None, scope: str, request: Request, actor: str | None
+    provider: RateLimitProvider | None,
+    scope: str,
+    request: Request,
+    actor: str | None,
+    *,
+    no_store: bool = False,
 ) -> dict[str, str]:
     """Consume a scoped budget and construct its normalized response headers."""
+    headers = {"Cache-Control": "no-store"} if no_store else {}
     if provider is None:
-        return {}
+        return headers
     address = request.client.host if request.client else "unknown"
     caller = f"actor:{actor}" if actor else f"ip:{address}"
     try:
@@ -25,12 +31,14 @@ async def resource_rate_limit(
         logger.warning(
             "Resource rate limit could not be checked (%s)", type(error).__name__
         )
-        return {}
-    headers = {
-        "RateLimit-Limit": str(result.total),
-        "RateLimit-Remaining": str(result.remaining),
-        "RateLimit-Reset": str(ceil(result.reset_at.timestamp())),
-    }
+        return headers
+    headers.update(
+        {
+            "RateLimit-Limit": str(result.total),
+            "RateLimit-Remaining": str(result.remaining),
+            "RateLimit-Reset": str(ceil(result.reset_at.timestamp())),
+        }
+    )
     if not result.allowed:
         raise ApiError(
             429,

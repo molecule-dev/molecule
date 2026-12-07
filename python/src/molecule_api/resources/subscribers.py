@@ -1,11 +1,9 @@
 """Subscriber enrollment and token-based confirmation and opt-out."""
 
 import json
-import logging
 import re
 import secrets
 from datetime import UTC, datetime
-from math import ceil
 from typing import Literal, TypedDict
 from uuid import uuid4
 
@@ -22,9 +20,9 @@ from molecule_api.http import (
 from molecule_api.permissions import Permissions
 from molecule_api.rate_limit import RateLimitProvider
 from molecule_api.resources.access import can_manage
+from molecule_api.resources.route_rate_limit import resource_rate_limit
 from molecule_api.session import Session, Sessions, resource_id
 
-logger = logging.getLogger(__name__)
 type Channel = Literal["email", "sms", "webhook"]
 type SubscriberStatus = Literal["pending", "confirmed", "unsubscribed"]
 CHANNELS = ("email", "sms", "webhook")
@@ -220,41 +218,15 @@ class SubscriberRoutes:
             )
         return session
 
-    async def _limited(
-        self, request: Request, route: str, actor: str | None = None
-    ) -> dict[str, str]:
-        headers = {"Cache-Control": "no-store"}
-        if self.rate_limit is None:
-            return headers
-        address = request.client.host if request.client else "unknown"
-        subject = f"actor:{actor}" if actor else f"ip:{address}"
-        try:
-            result = await self.rate_limit.consume(
-                f"resource:subscriber:{route}:{subject}"
-            )
-        except Exception:  # noqa: BLE001 - mirror the shared resource limiter's fail-open behavior
-            logger.warning("Subscriber rate-limit check unavailable")
-            return headers
-        headers.update(
-            {
-                "RateLimit-Limit": str(result.total),
-                "RateLimit-Remaining": str(result.remaining),
-                "RateLimit-Reset": str(ceil(result.reset_at.timestamp())),
-            }
-        )
-        if not result.allowed:
-            headers["Retry-After"] = str(result.retry_after or 1)
-            raise ApiError(
-                429,
-                "rateLimit.error.tooManyRequests",
-                "Too many requests. Please try again later.",
-                headers=headers,
-            )
-        return headers
-
     async def register(self, request: Request) -> Response:
         session = await self._admin(request)
-        headers = await self._limited(request, "subscribe", session.user_id)
+        headers = await resource_rate_limit(
+            self.rate_limit,
+            "subscriber:subscribe",
+            request,
+            actor=session.user_id,
+            no_store=True,
+        )
         try:
             data = await parse_resource_input(
                 request,
@@ -292,7 +264,10 @@ class SubscriberRoutes:
     async def _transition(
         self, token: str, request: Request, confirm: bool
     ) -> Response:
-        headers = await self._limited(request, "confirm" if confirm else "unsubscribe")
+        scope = "subscriber:confirm" if confirm else "subscriber:unsubscribe"
+        headers = await resource_rate_limit(
+            self.rate_limit, scope, request, None, no_store=True
+        )
         try:
             row = await self.subscribers.transition(token, confirm=confirm)
         except ApiError as error:

@@ -47,9 +47,10 @@ class Database(Protocol):
     async def migrate(self, scripts: Sequence[str]) -> None: ...
 
 
-def identifier(name: str) -> str:
+def identifier(name: str, *, allow_hyphen: bool = False) -> str:
     """Quote a resource identifier after validating the supported identifier shape."""
-    if not re.fullmatch(r"[A-Za-z_][A-Za-z_0-9]*", name):
+    pattern = r"[A-Za-z_][A-Za-z_0-9-]*" if allow_hyphen else r"[A-Za-z_][A-Za-z_0-9]*"
+    if not re.fullmatch(pattern, name):
         raise ValueError(f"Invalid database identifier {name!r}")
     return f'"{name}"'
 
@@ -156,7 +157,7 @@ class DataStore:
             raise ValueError("An offset requires a limit")
         lock = " FOR UPDATE" if for_update else ""
         return await self.database.query(
-            f"SELECT * FROM {identifier(table)}{where}{order}{pagination}{lock}",
+            f"SELECT * FROM {identifier(table, allow_hyphen=True)}{where}{order}{pagination}{lock}",
             values,
         )
 
@@ -175,7 +176,7 @@ class DataStore:
                 f" ON CONFLICT ({target}) DO UPDATE SET {first} = excluded.{first}"
             )
         result = await self.database.query(
-            f"INSERT INTO {identifier(table)} ({columns}) VALUES ({parameters}){conflict} RETURNING *",
+            f"INSERT INTO {identifier(table, allow_hyphen=True)} ({columns}) VALUES ({parameters}){conflict} RETURNING *",
             tuple(fields.values()),
         )
         return result.rows[0]
@@ -184,7 +185,8 @@ class DataStore:
         """Return the number of rows matching the same equality filters as find_many."""
         where, values = self._where(filters)
         result = await self.database.query(
-            f"SELECT COUNT(*) AS count FROM {identifier(table)}{where}", values
+            f"SELECT COUNT(*) AS count FROM {identifier(table, allow_hyphen=True)}{where}",
+            values,
         )
         return int(result.rows[0]["count"])
 
@@ -201,7 +203,7 @@ class DataStore:
             f"{identifier(field)} = ${index}" for index, field in enumerate(fields, 1)
         )
         result = await self.database.query(
-            f"UPDATE {identifier(table)} SET {assignments}{where} RETURNING *",
+            f"UPDATE {identifier(table, allow_hyphen=True)} SET {assignments}{where} RETURNING *",
             (*fields.values(), *values),
         )
         return result.rows[0] if result.rows else None
@@ -212,7 +214,7 @@ class DataStore:
             raise ValueError("A delete requires filters")
         where, values = self._where(filters)
         result = await self.database.query(
-            f"DELETE FROM {identifier(table)}{where}", values
+            f"DELETE FROM {identifier(table, allow_hyphen=True)}{where}", values
         )
         return result.row_count or 0
 
@@ -224,7 +226,7 @@ class DataStore:
             raise ValueError("A delete requires filters")
         where, values = self._where(filters)
         result = await self.database.query(
-            f"DELETE FROM {identifier(table)}{where} AND {identifier(field)} <> ${len(values) + 1}",
+            f"DELETE FROM {identifier(table, allow_hyphen=True)}{where} AND {identifier(field)} <> ${len(values) + 1}",
             (*values, excluded),
         )
         return result.row_count or 0

@@ -29,6 +29,7 @@ RESOURCE_SCHEMAS = {
     "project": ["projects"],
     "reaction": ["reactions"],
     "reputation": ["reputation_scores", "reputation_events", "badges"],
+    "share": ["resource-shares", "resource-share-links"],
     "status-page": ["services", "checks", "incidents", "uptimeWindows"],
     "streak": ["streaks"],
     "subscriber": ["subscribers"],
@@ -38,6 +39,7 @@ RESOURCE_SCHEMAS = {
     "trash": ["trashedItems"],
     "user": ["users", "usersSecrets"],
     "version-history": ["versions"],
+    "workspace": ["workspaces"],
 }
 
 

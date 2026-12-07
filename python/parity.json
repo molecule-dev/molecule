@@ -7579,7 +7579,21 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_shares.py",
+          "case": "atomic grants, combined user/team/public roles, parent-scoped ACL and link administration, expiration and idempotent revocation, and throttled token resolution on SQLite and PostgreSQL",
+          "mode": "local-live"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/resources/shares.py",
+        "python/src/molecule_api/resources/route_rate_limit.py",
+        "python/src/molecule_api/schemas/resource-shares.sql",
+        "python/src/molecule_api/schemas/resource-share-links.sql",
+        "python/src/molecule_api/server.py"
+      ]
     },
     "@molecule/api-resource-status-page": {
       "group": "resources",
@@ -7841,7 +7855,19 @@
         "@molecule/api-resource",
         "@molecule/api-slug"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_workspaces.py",
+          "case": "all twelve workspace routes, account-bound single-use invitations, per-workspace roles, concurrent slug allocation and last-owner protection on SQLite and PostgreSQL",
+          "mode": "local-live"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/resources/workspaces.py",
+        "python/src/molecule_api/schemas/workspaces.sql",
+        "python/src/molecule_api/server.py"
+      ]
     },
     "@molecule/api-scheduler": {
       "group": "core",
