@@ -12,6 +12,7 @@ import (
 	"github.com/molecule-dev/molecule/go/core/database"
 	"github.com/molecule-dev/molecule/go/infrastructure/resource"
 	"github.com/molecule-dev/molecule/go/internal/uuid"
+	"github.com/molecule-dev/molecule/go/resources/course"
 )
 
 type object = map[string]any
@@ -100,10 +101,13 @@ var followSchema = []string{
 }
 
 func (s store) migrate(ctx context.Context, selected map[Resource]bool, withOAuth bool, access map[string]resource.AccessPolicy) error {
-	if !selected[ResourceUser] {
+	if !selected[ResourceUser] && !selected[ResourceCourse] {
 		return s.db.Ping(ctx)
 	}
-	schema := slices.Clone(userSchema)
+	var schema []string
+	if selected[ResourceUser] {
+		schema = slices.Clone(userSchema)
+	}
 	if selected[ResourceAPIKey] {
 		schema = append(schema, apiKeySchema, `CREATE INDEX IF NOT EXISTS "api_keys_userId_index" ON "api_keys" ("user_id")`)
 	}
@@ -234,6 +238,11 @@ func (s store) migrate(ctx context.Context, selected map[Resource]bool, withOAut
 		}
 		if selected[ResourceProperty] {
 			if err := migratePropertyOwners(ctx, tx); err != nil {
+				return err
+			}
+		}
+		if selected[ResourceCourse] {
+			if err := course.Migrate(ctx, tx); err != nil {
 				return err
 			}
 		}

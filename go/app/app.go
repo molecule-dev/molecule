@@ -51,6 +51,7 @@ import (
 	"github.com/molecule-dev/molecule/go/resources/bookmark"
 	"github.com/molecule-dev/molecule/go/resources/cart"
 	"github.com/molecule-dev/molecule/go/resources/comment"
+	"github.com/molecule-dev/molecule/go/resources/course"
 	"github.com/molecule-dev/molecule/go/resources/deviceauthtoken"
 	"github.com/molecule-dev/molecule/go/resources/eventtype"
 	"github.com/molecule-dev/molecule/go/resources/featureflag"
@@ -97,6 +98,7 @@ const (
 	ResourceBooking                 Resource = "@molecule/api-resource-booking"
 	ResourceCart                    Resource = "@molecule/api-resource-cart"
 	ResourceComment                 Resource = "@molecule/api-resource-comment"
+	ResourceCourse                  Resource = "@molecule/api-resource-course"
 	ResourceEventType               Resource = "@molecule/api-resource-event-type"
 	ResourceFeatureFlag             Resource = "@molecule/api-resource-feature-flag"
 	ResourceFollow                  Resource = "@molecule/api-resource-follow"
@@ -627,6 +629,15 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 	if resources[ResourceJournalEntry] {
 		h.journal = journal.New(transactionalStore, cfg.Encryption, clock)
 	}
+	if resources[ResourceCourse] {
+		catalog, err := course.New(dataStore, clock)
+		if err != nil {
+			return nil, err
+		}
+		if err := bond.Register(registry, course.Category, catalog); err != nil {
+			return nil, err
+		}
+	}
 	if resources[ResourceReaction] || resources[ResourceComment] || resources[ResourceReview] {
 		access := parentAccess(cfg.ResourceAccess, resources)
 		if resources[ResourceReaction] {
@@ -771,7 +782,7 @@ func selectResources(requested []Resource) (map[Resource]bool, error) {
 		switch resource {
 		case ResourceUser, ResourceDevice, ResourceDeviceAuthToken, ResourceAPIKey, ResourceBookmark, ResourceAddress, ResourceBooking,
 			ResourceFollow, ResourceFeatureFlag, ResourceNotification, ResourceNotificationPreferences, ResourceTag,
-			ResourceVersionHistory, ResourceTrash, ResourceProject, ResourceProperty, ResourceTask, ResourceSubscriber, ResourceStatusPage, ResourceJournalEntry,
+			ResourceVersionHistory, ResourceTrash, ResourceProject, ResourceProperty, ResourceTask, ResourceSubscriber, ResourceStatusPage, ResourceJournalEntry, ResourceCourse,
 			ResourceProduct, ResourceCart, ResourceInventory, ResourceOrder, ResourcePayment, ResourcePaymentMethod, ResourceReaction, ResourceComment, ResourceThread, ResourceForumThread, ResourceMessage, ResourceArticle, ResourceActivityFeed, ResourceReputation, ResourceWikiPage, ResourceStreak, ResourceReview, ResourceWorkspace, ResourceMeeting, ResourceEventType, ResourceRoomType:
 			selected[resource] = true
 		default:

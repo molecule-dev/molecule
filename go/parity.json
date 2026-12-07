@@ -8782,9 +8782,22 @@
         "@molecule/api-locales-resource-course",
         "@molecule/api-resource"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/app/courses_test.go",
+          "case": "TestSQLiteCourseService"
+        }
+      ],
+      "implementation": [
+        "go/resources/course/types.go",
+        "go/resources/course/course.go",
+        "go/resources/course/contents.go",
+        "go/resources/course/enrollments.go",
+        "go/resources/course/schema.go",
+        "go/app/app.go"
+      ]
     },
     "@molecule/api-resource-device": {
       "group": "resources",

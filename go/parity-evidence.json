@@ -5161,6 +5161,24 @@
       }
     ]
   },
+  "@molecule/api-resource-course": {
+    "status": "partial",
+    "implementation": [
+      "go/resources/course/types.go",
+      "go/resources/course/course.go",
+      "go/resources/course/contents.go",
+      "go/resources/course/enrollments.go",
+      "go/resources/course/schema.go",
+      "go/app/app.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/app/courses_test.go",
+        "case": "TestSQLiteCourseService"
+      }
+    ]
+  },
   "@molecule/api-resource-device": {
     "status": "partial",
     "implementation": [
