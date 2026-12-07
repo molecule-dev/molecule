@@ -3764,6 +3764,12 @@
         "case": "alpha_vantage_normalizes_quotes_fundamentals_and_historical_ranges",
         "mode": "stub-server",
         "path": "rust/crates/equity-prices/tests/equity_contract.rs"
+      },
+      {
+        "case": "alpha_vantage_live_reads_public_equity_quote",
+        "mode": "vendor-live",
+        "path": "rust/crates/equity-prices/tests/equity_contract.rs",
+        "receipt": "rust/evidence/alpha-vantage-quote-live.json"
       }
     ],
     "implementation": [
@@ -3777,6 +3783,12 @@
         "case": "polygon_maps_trade_timestamp_aggregates_fundamentals_and_exchange_discovery",
         "mode": "stub-server",
         "path": "rust/crates/equity-prices/tests/equity_contract.rs"
+      },
+      {
+        "case": "polygon_live_reads_equity_aggregates_and_lists_exchanges",
+        "mode": "vendor-live",
+        "path": "rust/crates/equity-prices/tests/equity_contract.rs",
+        "receipt": "rust/evidence/polygon-aggregates-exchanges-live.json"
       }
     ],
     "implementation": [

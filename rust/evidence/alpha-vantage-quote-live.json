@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "case": "alpha_vantage_live_reads_public_equity_quote",
+  "mode": "vendor-live",
+  "result": "passed",
+  "verifiedAt": "2026-12-07T16:38:53Z",
+  "runtimeCommit": "2ec3f6700775cf933259e7b1d2b7bdcdea27cf27",
+  "sourceTree": "19fd8b374ce3e4cd5b0da9f67d4507af5c86ffa4",
+  "environment": "Codex Cloud",
+  "command": [
+    "cargo",
+    "test",
+    "--manifest-path",
+    "rust/Cargo.toml",
+    "--locked",
+    "-p",
+    "molecule-api-equity-prices",
+    "--test",
+    "equity_contract",
+    "alpha_vantage_live_reads_public_equity_quote",
+    "--",
+    "--ignored",
+    "--test-threads=1"
+  ],
+  "scope": {
+    "operation": "authenticated public equity quote"
+  },
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}
