@@ -2622,7 +2622,17 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_compliance.py",
+          "case": "app-scoped provider configuration, export, deletion, consent and processing records",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/compliance.py"
+      ]
     },
     "@molecule/api-compliance-gdpr": {
       "group": "bonds",
@@ -2631,7 +2641,17 @@
       "dependencies": [
         "@molecule/api-compliance"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_compliance.py",
+          "case": "collector data export, consent update and removal, legal retention, complete and partial deletion, absent hooks, propagated failures, and per-user processing logs",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/gdpr_compliance.py"
+      ]
     },
     "@molecule/api-config": {
       "group": "core",
@@ -5815,7 +5835,17 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_media_streaming.py",
+          "case": "app-scoped media streaming operations including encoding, variant transcoding, manifests, and segment retrieval",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/media_streaming.py"
+      ]
     },
     "@molecule/api-media-streaming-hls": {
       "group": "bonds",
@@ -5824,7 +5854,17 @@
       "dependencies": [
         "@molecule/api-media-streaming"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_media_streaming.py",
+          "case": "real FFmpeg encoding from bytes and local files, custom destinations, disk fallback, multivariant transcoding, exact playlist formatting, and cleanup after failed encoding",
+          "mode": "local-live"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/hls_streaming.py"
+      ]
     },
     "@molecule/api-middleware-analytics": {
       "group": "middleware",

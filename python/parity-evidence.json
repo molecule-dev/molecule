@@ -1,4 +1,24 @@
 {
+  "@molecule/api-compliance": {
+    "status": "verified",
+    "implementation": ["python/src/molecule_api/compliance.py"],
+    "checks": [{"path": "python/tests/test_compliance.py", "case": "app-scoped provider configuration, export, deletion, consent and processing records", "mode": "contract"}]
+  },
+  "@molecule/api-compliance-gdpr": {
+    "status": "verified",
+    "implementation": ["python/src/molecule_api/bonds/gdpr_compliance.py"],
+    "checks": [{"path": "python/tests/test_compliance.py", "case": "collector data export, consent update and removal, legal retention, complete and partial deletion, absent hooks, propagated failures, and per-user processing logs", "mode": "contract"}]
+  },
+  "@molecule/api-media-streaming": {
+    "status": "verified",
+    "implementation": ["python/src/molecule_api/media_streaming.py"],
+    "checks": [{"path": "python/tests/test_media_streaming.py", "case": "app-scoped media streaming operations including encoding, variant transcoding, manifests, and segment retrieval", "mode": "contract"}]
+  },
+  "@molecule/api-media-streaming-hls": {
+    "status": "partial",
+    "implementation": ["python/src/molecule_api/bonds/hls_streaming.py"],
+    "checks": [{"path": "python/tests/test_media_streaming.py", "case": "real FFmpeg encoding from bytes and local files, custom destinations, disk fallback, multivariant transcoding, exact playlist formatting, and cleanup after failed encoding", "mode": "local-live"}]
+  },
   "@molecule/api-screenshots": {
     "status": "verified",
     "implementation": ["python/src/molecule_api/screenshots.py"],
