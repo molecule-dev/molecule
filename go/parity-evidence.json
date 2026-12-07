@@ -8389,5 +8389,41 @@
         "case": "TestActivityHTTPProtocolAndOptionalConfiguration"
       }
     ]
+  },
+  "@molecule/api-emails-resend": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/emails/resend/resend.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/emails/resend/resend_test.go",
+        "case": "TestResendWireContractAndLateEnvironment"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/emails/resend/resend_test.go",
+        "case": "TestResendNoRetryAndSanitizedVendorError"
+      }
+    ]
+  },
+  "@molecule/api-emails-sendmail": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/emails/sendmail/sendmail.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/emails/sendmail/sendmail_test.go",
+        "case": "TestSendmailEnvelopeAndMIME"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/emails/sendmail/sendmail_test.go",
+        "case": "TestSendmailReportsOneFailurePerAttempt"
+      }
+    ]
   }
 }

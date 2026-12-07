@@ -4315,9 +4315,22 @@
         "@molecule/api-emails",
         "@molecule/api-secrets"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/emails/resend/resend_test.go",
+          "case": "TestResendWireContractAndLateEnvironment"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/emails/resend/resend_test.go",
+          "case": "TestResendNoRetryAndSanitizedVendorError"
+        }
+      ],
+      "implementation": [
+        "go/bonds/emails/resend/resend.go"
+      ]
     },
     "@molecule/api-emails-sendgrid": {
       "group": "bonds",
@@ -4357,9 +4370,22 @@
         "@molecule/api-bond",
         "@molecule/api-emails"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/emails/sendmail/sendmail_test.go",
+          "case": "TestSendmailEnvelopeAndMIME"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/emails/sendmail/sendmail_test.go",
+          "case": "TestSendmailReportsOneFailurePerAttempt"
+        }
+      ],
+      "implementation": [
+        "go/bonds/emails/sendmail/sendmail.go"
+      ]
     },
     "@molecule/api-emails-ses": {
       "group": "bonds",
