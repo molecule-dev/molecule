@@ -6,4 +6,4 @@ pub mod cookies;
 pub mod cors;
 pub mod request_logging;
 
-mod response_completion;
+pub(crate) mod response_completion;

@@ -1,0 +1,23 @@
+[package]
+name = "molecule-api-rate-limit"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+async-trait.workspace = true
+chrono.workspace = true
+lru.workspace = true
+molecule-api = { path = "../molecule-api", version = "=0.1.0" }
+redis.workspace = true
+serde_json.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+axum.workspace = true
+tokio.workspace = true
+tower.workspace = true
+
+[lints]
+workspace = true

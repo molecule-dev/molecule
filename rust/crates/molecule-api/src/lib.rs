@@ -17,6 +17,7 @@ pub mod middleware;
 pub mod notification_center;
 pub mod payments;
 pub mod queue;
+pub mod rate_limit;
 pub mod resource;
 pub mod search;
 pub mod server;

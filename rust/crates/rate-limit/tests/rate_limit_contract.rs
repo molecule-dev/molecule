@@ -1,0 +1,248 @@
+use std::num::{NonZeroU32, NonZeroUsize};
+use std::sync::Arc;
+use std::time::Duration;
+
+use axum::Router;
+use axum::body::{Body, to_bytes};
+use axum::http::{Request, StatusCode};
+use axum::middleware::from_fn_with_state;
+use axum::routing::get;
+use molecule_api::bond::Registry;
+use molecule_api::rate_limit::{
+    Limit, Limiter, Options, Override, RATE_LIMIT, RateLimitError, Throttle, throttle,
+};
+use molecule_api_rate_limit::{FailMode, Memory, Redis};
+use redis::AsyncCommands;
+use serde_json::{Value, json};
+use tower::ServiceExt;
+use uuid::Uuid;
+
+fn limits(window_ms: u32, max: u32) -> Options {
+    Options {
+        limit: Limit {
+            window_ms: NonZeroU32::new(window_ms).unwrap(),
+            max,
+        },
+        key_prefix: "rust-fixture".to_owned(),
+    }
+}
+
+async fn consume(
+    limiter: &dyn Limiter,
+    key: &str,
+    cost: u32,
+) -> molecule_api::rate_limit::Decision {
+    limiter
+        .consume(key, NonZeroU32::new(cost).unwrap(), Override::default())
+        .await
+        .unwrap()
+}
+
+#[tokio::test]
+async fn memory_fixed_window_is_atomic_refundable_and_bounded() {
+    let limiter = Arc::new(Memory::with_capacity(
+        limits(60_000, 3),
+        NonZeroUsize::new(2).unwrap(),
+    ));
+    let mut tasks = tokio::task::JoinSet::new();
+    for _ in 0..24 {
+        let limiter = limiter.clone();
+        tasks.spawn(async move { consume(limiter.as_ref(), "rust-first", 1).await.allowed });
+    }
+    let mut accepted = 0;
+    while let Some(result) = tasks.join_next().await {
+        accepted += u32::from(result.unwrap());
+    }
+    assert_eq!(accepted, 3);
+    let denied = limiter.check("rust-first").await.unwrap();
+    assert!(!denied.allowed);
+    assert_eq!(denied.remaining, 0);
+    assert!(denied.retry_after.is_some());
+
+    assert!(consume(limiter.as_ref(), "rust-second", 2).await.allowed);
+    assert!(!limiter.check("rust-third").await.unwrap().allowed);
+    limiter.refund("rust-first", 1).await.unwrap();
+    assert_eq!(limiter.remaining("rust-first").await.unwrap(), 1);
+    limiter.refund("rust-first", u32::MAX).await.unwrap();
+    assert_eq!(limiter.remaining("rust-first").await.unwrap(), 3);
+    assert!(consume(limiter.as_ref(), "rust-third", 1).await.allowed);
+    assert_eq!(limiter.remaining("rust-second").await.unwrap(), 1);
+
+    limiter.reset("rust-third").await.unwrap();
+    let override_decision = limiter
+        .consume(
+            "rust-third",
+            NonZeroU32::new(4).unwrap(),
+            Override {
+                max: Some(5),
+                window_ms: Some(NonZeroU32::new(1_000).unwrap()),
+            },
+        )
+        .await
+        .unwrap();
+    assert_eq!(
+        (override_decision.total, override_decision.remaining),
+        (5, 1)
+    );
+    assert_eq!(limiter.check("rust-third").await.unwrap().total, 3);
+    assert!(!consume(limiter.as_ref(), "rust-third", 1).await.allowed);
+    limiter.configure(limits(60_000, 0));
+    assert!(!consume(limiter.as_ref(), "rust-third", 1).await.allowed);
+}
+
+async fn request(app: &Router, path: &str) -> axum::response::Response {
+    app.clone()
+        .oneshot(
+            Request::builder()
+                .uri(path)
+                .header("x-forwarded-for", "192.0.2.1")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap()
+}
+
+#[tokio::test]
+async fn axum_throttle_headers_and_refunds_follow_response_completion() {
+    let registry = Arc::new(Registry::default());
+    let memory = Arc::new(Memory::new(limits(60_000, 1)));
+    registry.bond(RATE_LIMIT, memory.clone());
+    let policy = Throttle::by_client_ip(registry.clone()).with_refunds(true, false);
+    let app = Router::new()
+        .route(
+            "/fail",
+            get(|| async { (StatusCode::BAD_REQUEST, "failed") }),
+        )
+        .route("/ok", get(|| async { "ok" }))
+        .layer(from_fn_with_state(policy, throttle));
+    let response = request(&app, "/fail").await;
+    assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+    assert_eq!(response.headers()["ratelimit-limit"], "1");
+    assert_eq!(response.headers()["ratelimit-remaining"], "0");
+    assert!(
+        response.headers()["ratelimit-reset"]
+            .to_str()
+            .unwrap()
+            .parse::<i64>()
+            .is_ok()
+    );
+    assert_eq!(memory.remaining("unknown").await.unwrap(), 0);
+    assert_eq!(memory.remaining("192.0.2.1").await.unwrap(), 1);
+
+    let denied = request(&app, "/ok").await;
+    assert_eq!(denied.status(), StatusCode::TOO_MANY_REQUESTS);
+    assert!(denied.headers().contains_key("retry-after"));
+    let body = to_bytes(denied.into_body(), 1024).await.unwrap();
+    assert_eq!(
+        serde_json::from_slice::<Value>(&body).unwrap(),
+        json!({"error":"Too many requests. Please try again later."})
+    );
+
+    assert_eq!(
+        to_bytes(response.into_body(), 1024).await.unwrap(),
+        "failed"
+    );
+    tokio::time::timeout(Duration::from_secs(2), async {
+        while memory.remaining("unknown").await.unwrap() == 0 {
+            tokio::task::yield_now().await;
+        }
+    })
+    .await
+    .unwrap();
+    assert_eq!(request(&app, "/ok").await.status(), StatusCode::OK);
+    assert_eq!(
+        request(&app, "/ok").await.status(),
+        StatusCode::TOO_MANY_REQUESTS
+    );
+
+    let empty = Arc::new(Memory::new(limits(60_000, 0)));
+    registry.bond(RATE_LIMIT, empty);
+    let resource = Router::new()
+        .route("/ok", get(|| async { "ok" }))
+        .layer(from_fn_with_state(
+            Throttle::for_resource(registry, |_| {
+                "resource:comment:create:actor:rust-fixture".to_owned()
+            }),
+            throttle,
+        ));
+    let denied = request(&resource, "/ok").await;
+    assert_eq!(denied.status(), StatusCode::TOO_MANY_REQUESTS);
+    let body = to_bytes(denied.into_body(), 1024).await.unwrap();
+    assert_eq!(
+        serde_json::from_slice::<Value>(&body).unwrap()["errorKey"],
+        "rateLimit.error.tooManyRequests"
+    );
+}
+
+#[tokio::test]
+#[ignore = "requires an isolated local Redis fixture in REDIS_URL"]
+async fn redis_live_sliding_window_is_atomic_and_honors_failure_policy() {
+    let url = std::env::var("REDIS_URL").expect("set the local Redis URL");
+    let prefix = format!("rust-rate-limit-{}:", Uuid::new_v4());
+    let options = limits(60_000, 7);
+    let first = Arc::new(
+        Redis::open(&url, &prefix, FailMode::Closed, options.clone())
+            .await
+            .unwrap(),
+    );
+    let second = Arc::new(
+        Redis::open(&url, &prefix, FailMode::Open, options.clone())
+            .await
+            .unwrap(),
+    );
+    let mut tasks = tokio::task::JoinSet::new();
+    for index in 0..40 {
+        let limiter = if index % 2 == 0 {
+            first.clone()
+        } else {
+            second.clone()
+        };
+        tasks.spawn(async move { consume(limiter.as_ref(), "rust-atomic", 1).await.allowed });
+    }
+    let mut accepted = 0;
+    while let Some(result) = tasks.join_next().await {
+        accepted += u32::from(result.unwrap());
+    }
+    assert_eq!(accepted, 7);
+    assert_eq!(first.remaining("rust-atomic").await.unwrap(), 0);
+    second.refund("rust-atomic", 3).await.unwrap();
+    first.refund("rust-atomic", 0).await.unwrap();
+    assert_eq!(first.remaining("rust-atomic").await.unwrap(), 3);
+    assert!(!consume(second.as_ref(), "rust-atomic", 4).await.allowed);
+    assert!(consume(second.as_ref(), "rust-atomic", 3).await.allowed);
+    first.reset("rust-atomic").await.unwrap();
+    assert_eq!(second.remaining("rust-atomic").await.unwrap(), 7);
+
+    first.configure(limits(35, 1));
+    assert!(consume(first.as_ref(), "rust-expiry", 1).await.allowed);
+    assert!(!first.check("rust-expiry").await.unwrap().allowed);
+    tokio::time::sleep(Duration::from_millis(70)).await;
+    assert!(consume(first.as_ref(), "rust-expiry", 1).await.allowed);
+    first.reset("rust-expiry").await.unwrap();
+    first.configure(options.clone());
+
+    let expensive = first
+        .consume(
+            "rust-bounded",
+            NonZeroU32::new(1_001).unwrap(),
+            Override {
+                max: Some(2_000),
+                ..Override::default()
+            },
+        )
+        .await;
+    assert_eq!(expensive, Err(RateLimitError::InvalidCost));
+    let key = format!("{prefix}{}", options.key("rust-wrong-type"));
+    let client = redis::Client::open(url.as_str()).unwrap();
+    let mut connection = client.get_multiplexed_async_connection().await.unwrap();
+    connection
+        .set_ex::<_, _, ()>(&key, "rust-intentional-wrong-type", 60)
+        .await
+        .unwrap();
+    assert!(!consume(first.as_ref(), "rust-wrong-type", 1).await.allowed);
+    assert!(consume(second.as_ref(), "rust-wrong-type", 1).await.allowed);
+    assert_eq!(first.remaining("rust-wrong-type").await.unwrap(), 0);
+    assert_eq!(second.remaining("rust-wrong-type").await.unwrap(), 7);
+    first.reset("rust-wrong-type").await.unwrap();
+}

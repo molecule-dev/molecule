@@ -1673,6 +1673,45 @@
     ],
     "status": "verified"
   },
+  "@molecule/api-rate-limit": {
+    "checks": [
+      {
+        "case": "axum_throttle_headers_and_refunds_follow_response_completion",
+        "mode": "contract",
+        "path": "rust/crates/rate-limit/tests/rate_limit_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/molecule-api/src/rate_limit.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-rate-limit-memory": {
+    "checks": [
+      {
+        "case": "memory_fixed_window_is_atomic_refundable_and_bounded",
+        "mode": "contract",
+        "path": "rust/crates/rate-limit/tests/rate_limit_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/rate-limit/src/memory.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-rate-limit-redis": {
+    "checks": [
+      {
+        "case": "redis_live_sliding_window_is_atomic_and_honors_failure_policy",
+        "mode": "local-live",
+        "path": "rust/crates/rate-limit/tests/rate_limit_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/rate-limit/src/redis_provider.rs"
+    ],
+    "status": "partial"
+  },
   "@molecule/api-recurring-schedule": {
     "checks": [
       {

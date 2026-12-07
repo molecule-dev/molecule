@@ -5188,7 +5188,17 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "axum_throttle_headers_and_refunds_follow_response_completion",
+          "mode": "contract",
+          "path": "rust/crates/rate-limit/tests/rate_limit_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/molecule-api/src/rate_limit.rs"
+      ]
     },
     "@molecule/api-rate-limit-memory": {
       "group": "bonds",
@@ -5197,7 +5207,17 @@
       "dependencies": [
         "@molecule/api-rate-limit"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "memory_fixed_window_is_atomic_refundable_and_bounded",
+          "mode": "contract",
+          "path": "rust/crates/rate-limit/tests/rate_limit_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/rate-limit/src/memory.rs"
+      ]
     },
     "@molecule/api-rate-limit-redis": {
       "group": "bonds",
@@ -5208,7 +5228,17 @@
         "@molecule/api-bond",
         "@molecule/api-rate-limit"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "redis_live_sliding_window_is_atomic_and_honors_failure_policy",
+          "mode": "local-live",
+          "path": "rust/crates/rate-limit/tests/rate_limit_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/rate-limit/src/redis_provider.rs"
+      ]
     },
     "@molecule/api-realtime": {
       "group": "core",

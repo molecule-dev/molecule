@@ -3,10 +3,7 @@ import { readFile, writeFile } from 'node:fs/promises'
 import { registerHooks } from 'node:module'
 
 const upstream = new URL('../../packages/api/utilities/', import.meta.url)
-const output = new URL(
-  '../crates/utilities/data/contract.json',
-  import.meta.url,
-)
+const output = new URL('../crates/utilities/data/contract.json', import.meta.url)
 const hooks = registerHooks({
   resolve(specifier, context, next) {
     if (
@@ -129,11 +126,7 @@ const quiz = [
     [1, 2, 2, -1, 1.5, 100],
     { elapsedMs: 1000 },
   ],
-  [
-    { kind: 'true-false', payload: { correct: false }, timeLimitMs: 1000 },
-    false,
-    { elapsedMs: 0 },
-  ],
+  [{ kind: 'true-false', payload: { correct: false }, timeLimitMs: 1000 }, false, { elapsedMs: 0 }],
   [
     { kind: 'type-answer', payload: { acceptedAnswers: ['Café   au lait'] } },
     '  CAFE AU LAIT ',
@@ -159,10 +152,7 @@ const quiz = [
     {
       kind: 'fill-blank',
       payload: {
-        blanks: [
-          { acceptedAnswers: ['Estonia'] },
-          { acceptedAnswers: ['Tallinn'] },
-        ],
+        blanks: [{ acceptedAnswers: ['Estonia'] }, { acceptedAnswers: ['Tallinn'] }],
       },
       points: 4,
     },
@@ -173,10 +163,7 @@ const quiz = [
     {
       kind: 'fill-blank',
       payload: {
-        blanks: [
-          { acceptedAnswers: ['Estonia'] },
-          { acceptedAnswers: ['Tallinn'] },
-        ],
+        blanks: [{ acceptedAnswers: ['Estonia'] }, { acceptedAnswers: ['Tallinn'] }],
         allowPartial: false,
       },
     },
@@ -185,11 +172,7 @@ const quiz = [
   ],
   [{ kind: 'numeric', payload: { correct: 42, tolerance: 0.125 } }, 42.125, {}],
   [{ kind: 'numeric', payload: { correct: 42, tolerance: 0.125 } }, 42.126, {}],
-  [
-    { kind: 'matching', payload: { pairs: { a: 'letter', b: 'word' } } },
-    { a: 'letter' },
-    {},
-  ],
+  [{ kind: 'matching', payload: { pairs: { a: 'letter', b: 'word' } } }, { a: 'letter' }, {}],
   [
     {
       kind: 'matching',
@@ -292,8 +275,7 @@ const errors = [
   { type: 'RangeError', message: 'fixture only' },
   {
     type: 'SyntaxError',
-    stack:
-      'at eval (eval at outer (file.js:1:1), <anonymous>:1:1)\n  at <anonymous>',
+    stack: 'at eval (eval at outer (file.js:1:1), <anonymous>:1:1)\n  at <anonymous>',
   },
   {
     type: 'TypeError',
@@ -301,21 +283,18 @@ const errors = [
       'load@https://example.test/assets/app.js?t=8:5:8\n@file:///src/app.ts:2:1\nunknown fixture frame',
   },
   {
-    stack:
-      'Error\n    at fn (/app/node_modules/@scope/package@3.2.1/lib/x.js:1:2)',
+    stack: 'Error\n    at fn (/app/node_modules/@scope/package@3.2.1/lib/x.js:1:2)',
   },
 ]
 const stack = errors.flatMap((input) =>
-  [
-    {},
-    { includeType: false, includeMessage: true, topFrames: 1 },
-    { topFrames: 0 },
-  ].map((options) => ({
-    input,
-    options,
-    frames: parseStackFrames(input.stack),
-    expected: fingerprintError(input, options),
-  })),
+  [{}, { includeType: false, includeMessage: true, topFrames: 1 }, { topFrames: 0 }].map(
+    (options) => ({
+      input,
+      options,
+      frames: parseStackFrames(input.stack),
+      expected: fingerprintError(input, options),
+    }),
+  ),
 )
 const groups = groupErrors(errors)
 
@@ -346,7 +325,9 @@ const validation = {
     'alice@.example',
     'alice@example.',
     'alice@example.test@other.test',
-  ].flatMap((input) => [false, true].map((strict) => ({ input, strict, expected: isEmail(input, strict) }))),
+  ].flatMap((input) =>
+    [false, true].map((strict) => ({ input, strict, expected: isEmail(input, strict) })),
+  ),
 }
 const breach = ['rust-contract', 'rust-café🔐', 'rust-\u0000fixture'].map((input) => {
   const { prefix, suffix } = sha1Split(input)
@@ -354,7 +335,12 @@ const breach = ['rust-contract', 'rust-café🔐', 'rust-\u0000fixture'].map((in
     input,
     prefix,
     suffix,
-    cases: [`other:3\r\n${suffix.toLowerCase()}: 108junk\r\n`, `${suffix}:0`, `${suffix}:-1`, 'bad line'].map((body) => ({
+    cases: [
+      `other:3\r\n${suffix.toLowerCase()}: 108junk\r\n`,
+      `${suffix}:0`,
+      `${suffix}:-1`,
+      'bad line',
+    ].map((body) => ({
       body,
       expected: findCountForSuffix(body, suffix),
     })),

@@ -163,7 +163,9 @@ jobs:
         env:
           REDIS_URL: redis://127.0.0.1:${{ job.services.redis.ports[6379] }}
           MEMCACHED_SERVERS: 127.0.0.1:${{ job.services.memcached.ports[11211] }}
-        run: cargo +stable test -p molecule-api-cache --locked --test cache_contract -- --ignored
+        run: |
+          cargo +stable test -p molecule-api-cache --locked --test cache_contract -- --ignored
+          cargo +stable test -p molecule-api-rate-limit --locked --test rate_limit_contract redis -- --ignored
       - name: Run SMTP and Mailpit contract
         working-directory: rust
         env:

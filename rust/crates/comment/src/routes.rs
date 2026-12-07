@@ -10,6 +10,7 @@ use molecule_api::bond::Registry;
 use molecule_api::data_store::Page;
 use molecule_api::database::{Database, DatabaseError};
 use molecule_api::middleware::body::{BodyRejection, JsonBody};
+use molecule_api::rate_limit::{Throttle, throttle};
 use molecule_api::resource::Error;
 use molecule_api_auth::{Auth, AuthenticationError, ResourceUser, authenticate_resource};
 use serde::{Deserialize, Serialize};
@@ -23,6 +24,7 @@ use crate::{Author, Comment, CommentError, Comments, Paginated, Target};
 pub struct CommentResource {
     auth: Auth,
     store: Arc<Comments>,
+    registry: Arc<Registry>,
 }
 
 impl CommentResource {
@@ -32,12 +34,13 @@ impl CommentResource {
         auth: Auth,
         registry: Arc<Registry>,
     ) -> Result<Self, DatabaseError> {
-        let store = Comments::open(database, registry)
+        let store = Comments::open(database, registry.clone())
             .await?
             .with_public_profiles();
         Ok(Self {
             auth,
             store: Arc::new(store),
+            registry,
         })
     }
 
@@ -48,10 +51,18 @@ impl CommentResource {
 
     /// Mount the comment paths beneath the API namespace.
     pub fn router(&self) -> Router {
-        let creation = post(create).route_layer(middleware::from_fn_with_state(
-            self.auth.clone(),
-            authenticate_resource,
-        ));
+        let limiter = Throttle::for_resource(self.registry.clone(), |request| {
+            request.extensions().get::<ResourceUser>().map_or_else(
+                || "resource:comment:create:ip:unknown".to_owned(),
+                |ResourceUser(user)| format!("resource:comment:create:actor:{user}"),
+            )
+        });
+        let creation = post(create)
+            .route_layer(middleware::from_fn_with_state(limiter, throttle))
+            .route_layer(middleware::from_fn_with_state(
+                self.auth.clone(),
+                authenticate_resource,
+            ));
         let edits = put(update)
             .delete(remove)
             .route_layer(middleware::from_fn_with_state(

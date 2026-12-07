@@ -2834,6 +2834,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "molecule-api-rate-limit"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "axum",
+ "chrono",
+ "lru 0.16.2",
+ "molecule-api",
+ "redis",
+ "serde_json",
+ "tokio",
+ "tower",
+ "uuid",
+]
+
+[[package]]
 name = "molecule-api-reaction"
 version = "0.1.0"
 dependencies = [

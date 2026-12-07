@@ -53,6 +53,13 @@ pub(super) async fn observe(
             start,
         })
     };
+    on_completion(response, finish)
+}
+
+pub(crate) fn on_completion(
+    response: Response,
+    finish: impl FnOnce() + Send + 'static,
+) -> Response {
     if response.body().is_end_stream() {
         finish();
         return response;
