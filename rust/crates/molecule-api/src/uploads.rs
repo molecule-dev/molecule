@@ -1,0 +1,94 @@
+//! Upload streams, cancellation, and portable storage operations.
+
+use std::fmt;
+use std::pin::Pin;
+
+use async_trait::async_trait;
+use serde::Serialize;
+use tokio::io::AsyncRead;
+use tokio_util::sync::CancellationToken;
+
+use crate::bond::Category;
+
+/// The configured provider for user uploads.
+pub const UPLOADS: Category<dyn UploadProvider> = Category::new("uploads");
+
+/// An asynchronous file stream owned by the request or provider.
+pub type FileStream = Pin<Box<dyn AsyncRead + Send>>;
+
+/// One incoming upload, with route-level content rules and a cancellation token.
+pub struct Upload {
+    pub stream: FileStream,
+    pub fieldname: String,
+    pub filename: Option<String>,
+    pub encoding: String,
+    pub mime_type: String,
+    pub allow_active_types: bool,
+    pub cancel: CancellationToken,
+}
+
+/// Metadata for a completed upload.
+#[derive(Debug, Serialize)]
+pub struct UploadedFile {
+    pub id: String,
+    pub fieldname: String,
+    pub filename: String,
+    pub encoding: String,
+    pub mimetype: String,
+    pub size: u64,
+    pub uploaded: bool,
+    pub location: Option<String>,
+}
+
+/// Upload errors distinguish a deliberate cancellation from a failed transfer.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum UploadError {
+    InvalidConfiguration,
+    RefusedType,
+    TooLarge,
+    Aborted,
+    CleanupFailed,
+    Unavailable,
+}
+
+impl fmt::Display for UploadError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(match self {
+            Self::InvalidConfiguration => "invalid upload configuration",
+            Self::RefusedType => "upload type is refused",
+            Self::TooLarge => "upload exceeds the configured size limit",
+            Self::Aborted => "upload aborted",
+            Self::CleanupFailed => "upload cleanup failed",
+            Self::Unavailable => "upload storage unavailable",
+        })
+    }
+}
+
+impl std::error::Error for UploadError {}
+
+/// Determine whether the MIME type requires explicit permission to store.
+pub fn is_active_type(mime_type: &str) -> bool {
+    let base = mime_type
+        .split(';')
+        .next()
+        .unwrap_or_default()
+        .trim()
+        .to_ascii_lowercase();
+    let subtype = base
+        .split_once('/')
+        .map_or(base.as_str(), |(_, subtype)| subtype);
+    matches!(base.as_str(), "text/html" | "text/xml" | "application/xml")
+        || subtype.ends_with("+xml")
+        || ["javascript", "ecmascript", "jscript", "livescript"]
+            .iter()
+            .any(|part| subtype.contains(part))
+}
+
+/// Durable file storage with a cancellable write and streaming reads.
+#[async_trait]
+pub trait UploadProvider: Send + Sync {
+    async fn upload(&self, upload: Upload) -> Result<UploadedFile, UploadError>;
+    async fn get_file(&self, id: &str) -> Result<Option<FileStream>, UploadError>;
+    async fn delete_file(&self, id: &str) -> Result<(), UploadError>;
+    async fn ping(&self) -> Result<(), UploadError>;
+}

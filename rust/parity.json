@@ -1878,7 +1878,22 @@
       "dependencies": [
         "@molecule/api-bond"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "upload_content_and_deployment_paths_fail_closed",
+          "mode": "contract",
+          "path": "rust/crates/s3/tests/s3_contract.rs"
+        },
+        {
+          "case": "minio_live_static_release_contract",
+          "mode": "local-live",
+          "path": "rust/crates/s3/tests/s3_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/molecule-api/src/deploy_target.rs"
+      ]
     },
     "@molecule/api-deploy-target-s3": {
       "group": "bonds",
@@ -1888,7 +1903,18 @@
         "@molecule/api-deploy-target",
         "@molecule/api-proxy-agent"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "minio_live_static_release_contract",
+          "mode": "local-live",
+          "path": "rust/crates/s3/tests/s3_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/s3/src/deploy.rs",
+        "rust/crates/s3/src/storage.rs"
+      ]
     },
     "@molecule/api-document-text": {
       "group": "core",
@@ -6189,7 +6215,22 @@
         "@molecule/api-i18n",
         "@molecule/api-middleware-body-parser"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "upload_content_and_deployment_paths_fail_closed",
+          "mode": "contract",
+          "path": "rust/crates/s3/tests/s3_contract.rs"
+        },
+        {
+          "case": "minio_live_upload_contract",
+          "mode": "local-live",
+          "path": "rust/crates/s3/tests/s3_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/molecule-api/src/uploads.rs"
+      ]
     },
     "@molecule/api-uploads-encrypted": {
       "group": "bonds",
@@ -6235,7 +6276,18 @@
         "@molecule/api-secrets",
         "@molecule/api-uploads"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "minio_live_upload_contract",
+          "mode": "local-live",
+          "path": "rust/crates/s3/tests/s3_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/s3/src/upload.rs",
+        "rust/crates/s3/src/storage.rs"
+      ]
     },
     "@molecule/api-upstream-balancer": {
       "group": "core",

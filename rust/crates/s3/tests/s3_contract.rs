@@ -1,0 +1,333 @@
+use std::io::Cursor;
+use std::num::NonZeroUsize;
+use std::panic::{AssertUnwindSafe, resume_unwind};
+
+use aws_sdk_s3::Client;
+use aws_sdk_s3::config::Credentials;
+use bytes::Bytes;
+use futures_util::FutureExt;
+use molecule_api::deploy_target::{
+    DeployError, DeployTarget, File, Id, Manifest, Origin, Request, Routing, SitePath,
+    UnmatchedPaths,
+};
+use molecule_api::uploads::{Upload, UploadError, UploadProvider};
+use molecule_api_s3::{Connection, StaticSite, Uploads};
+use tokio::io::AsyncReadExt;
+use tokio_util::sync::CancellationToken;
+use url::Url;
+use uuid::Uuid;
+
+struct Fixture {
+    client: Client,
+    bucket: String,
+    prefix: String,
+    public_url: Url,
+}
+
+impl Fixture {
+    async fn create() -> Self {
+        let endpoint =
+            std::env::var("MOLECULE_TEST_MINIO_URL").expect("set isolated MinIO endpoint");
+        let endpoint = Url::parse(&endpoint).unwrap_or_else(|_| panic!("invalid MinIO endpoint"));
+        assert_eq!(
+            endpoint.host_str(),
+            Some("127.0.0.1"),
+            "use a loopback MinIO endpoint"
+        );
+        let key =
+            std::env::var("MOLECULE_TEST_MINIO_ACCESS_KEY").expect("set local MinIO access key");
+        let secret =
+            std::env::var("MOLECULE_TEST_MINIO_SECRET_KEY").expect("set local MinIO secret key");
+        let client = Connection {
+            endpoint: Some(endpoint.clone()),
+            region: "us-east-1".to_owned(),
+            credentials: Credentials::new(key, secret, None, None, "rust-minio-fixture"),
+            force_path_style: true,
+        }
+        .open()
+        .unwrap();
+        let bucket = format!("rust-{}", Uuid::new_v4().simple());
+        client
+            .create_bucket()
+            .bucket(&bucket)
+            .send()
+            .await
+            .unwrap_or_else(|_| panic!("could not create fixture bucket"));
+        let prefix = format!("rust-{}/", Uuid::new_v4().simple());
+        let public_url = endpoint.join(&format!("/{bucket}/")).unwrap();
+        Self {
+            client,
+            bucket,
+            prefix,
+            public_url,
+        }
+    }
+
+    async fn drop_bucket(self) {
+        self.client
+            .delete_bucket()
+            .bucket(self.bucket)
+            .send()
+            .await
+            .unwrap_or_else(|_| panic!("could not delete empty fixture bucket"));
+    }
+}
+
+fn upload(bytes: &[u8], mime_type: &str) -> Upload {
+    Upload {
+        stream: Box::pin(Cursor::new(bytes.to_vec())),
+        fieldname: "file".to_owned(),
+        filename: Some("rust-fixture.txt".to_owned()),
+        encoding: "binary".to_owned(),
+        mime_type: mime_type.to_owned(),
+        allow_active_types: false,
+        cancel: CancellationToken::new(),
+    }
+}
+
+#[test]
+fn upload_content_and_deployment_paths_fail_closed() {
+    for path in [
+        "//index.html",
+        "/../index.html",
+        "/docs/",
+        "/docs\\bad",
+        "/docs/./file",
+        "index.html",
+    ] {
+        assert!(SitePath::new(path).is_err());
+    }
+    assert!(SitePath::new("/docs/rust-ü.html").is_ok());
+    for content in [
+        "Text/HTML; charset=utf-8",
+        "text/jscript",
+        "application/atom+xml",
+    ] {
+        assert!(molecule_api::uploads::is_active_type(content));
+    }
+    assert!(!molecule_api::uploads::is_active_type("text/plain"));
+}
+
+#[tokio::test]
+#[ignore = "requires an isolated loopback MinIO instance"]
+async fn minio_live_upload_contract() {
+    let fixture = Fixture::create().await;
+    let store = Uploads::new(
+        fixture.client.clone(),
+        fixture.bucket.clone(),
+        fixture.prefix.clone(),
+        NonZeroUsize::new(32).unwrap(),
+    )
+    .unwrap();
+    store.ping().await.unwrap();
+    assert_eq!(
+        store
+            .upload(upload(b"rejected", "application/atom+xml"))
+            .await
+            .unwrap_err(),
+        UploadError::RefusedType
+    );
+    assert_eq!(
+        store
+            .upload(upload(&[0; 33], "text/plain"))
+            .await
+            .unwrap_err(),
+        UploadError::TooLarge
+    );
+    let cancelled = upload(b"cancelled", "text/plain");
+    cancelled.cancel.cancel();
+    assert_eq!(
+        store.upload(cancelled).await.unwrap_err(),
+        UploadError::Aborted
+    );
+
+    let contents = b"rust-fixture body";
+    let saved = store.upload(upload(contents, "text/plain")).await.unwrap();
+    assert!(saved.id.starts_with(&fixture.prefix));
+    assert_eq!(saved.size, contents.len() as u64);
+    assert_eq!(saved.filename, "rust-fixture.txt");
+    let head = store.head_file(&saved.id).await.unwrap().unwrap();
+    assert_eq!(head.bytes, saved.size);
+    assert!(head.etag.is_some());
+    let raw = fixture
+        .client
+        .head_object()
+        .bucket(&fixture.bucket)
+        .key(&saved.id)
+        .send()
+        .await
+        .unwrap_or_else(|_| panic!("could not read fixture object headers"));
+    assert_eq!(raw.content_disposition(), Some("attachment"));
+    let mut stream = store.get_file(&saved.id).await.unwrap().unwrap();
+    let mut bytes = Vec::new();
+    stream.read_to_end(&mut bytes).await.unwrap();
+    assert_eq!(bytes, contents);
+    assert!(store.get_file("../rust-fixture").await.unwrap().is_none());
+    store.delete_file(&saved.id).await.unwrap();
+    assert!(store.get_file(&saved.id).await.unwrap().is_none());
+    fixture.drop_bucket().await;
+}
+
+fn site_files() -> [File; 2] {
+    [
+        File {
+            path: SitePath::new("/index.html").unwrap(),
+            body: Bytes::from_static(b"<title>Rust</title>"),
+            content_type: None,
+        },
+        File {
+            path: SitePath::new("/assets/rust-test.css").unwrap(),
+            body: Bytes::from_static(b"body{}"),
+            content_type: None,
+        },
+    ]
+}
+
+fn request<'a>(site: &'a Id, release: &'a Id, files: &'a [File]) -> Request<'a> {
+    Request {
+        site_id: site,
+        release_id: release,
+        files,
+        routing: Routing {
+            base_path: Some(SitePath::new("/docs").unwrap()),
+            unmatched_paths: UnmatchedPaths::ServeIndex,
+        },
+        cancel: CancellationToken::new(),
+    }
+}
+
+#[tokio::test]
+#[ignore = "requires an isolated loopback MinIO instance"]
+async fn minio_live_static_release_contract() {
+    let fixture = Fixture::create().await;
+    let target = StaticSite::new(
+        fixture.client.clone(),
+        fixture.bucket.clone(),
+        fixture.prefix.clone(),
+        fixture.public_url.clone(),
+    )
+    .unwrap();
+    let site = Id::new("rust-site").unwrap();
+    let release_one = Id::new("rust-one").unwrap();
+    let release_two = Id::new("rust-two").unwrap();
+    let files = site_files();
+    let cancelled = request(&site, &release_one, &files);
+    cancelled.cancel.cancel();
+    assert_eq!(
+        target.deploy(cancelled).await.unwrap_err(),
+        DeployError::Cancelled
+    );
+    let first = target
+        .deploy(request(&site, &release_one, &files))
+        .await
+        .unwrap();
+    assert_eq!(first.file_count, 2);
+    assert_eq!(
+        target
+            .deploy(request(&site, &release_one, &files))
+            .await
+            .unwrap_err(),
+        DeployError::Conflict
+    );
+    let Origin::StaticFiles {
+        manifest_url,
+        files_base_url,
+    } = first.origin
+    else {
+        panic!("expected static release");
+    };
+    assert!(files_base_url.ends_with("/files/"));
+    assert!(manifest_url.ends_with("/rust-one/manifest.json"));
+    let root = format!("{}{}/", fixture.prefix, site.as_str());
+    let manifest_key = format!("{root}{}/manifest.json", release_one.as_str());
+    let manifest = fixture
+        .client
+        .get_object()
+        .bucket(&fixture.bucket)
+        .key(manifest_key)
+        .send()
+        .await
+        .unwrap_or_else(|_| panic!("could not read fixture manifest"));
+    assert_eq!(
+        manifest.content_type(),
+        Some("application/json; charset=utf-8")
+    );
+    let bytes = manifest
+        .body
+        .collect()
+        .await
+        .unwrap_or_else(|_| panic!("could not load fixture manifest"));
+    let manifest: Manifest = serde_json::from_slice(&bytes.into_bytes()).unwrap();
+    assert_eq!(manifest.release_id, release_one);
+    assert_eq!(manifest.routing, first.routing);
+    assert_eq!(
+        manifest.files[&files[1].path].content_type,
+        "text/css; charset=utf-8"
+    );
+    assert_eq!(manifest.files[&files[0].path].etag.len(), 32);
+    target
+        .deploy(request(&site, &release_two, &files))
+        .await
+        .unwrap();
+    target
+        .remove(&site, std::slice::from_ref(&release_two))
+        .await
+        .unwrap();
+    let remaining = fixture
+        .client
+        .list_objects_v2()
+        .bucket(&fixture.bucket)
+        .prefix(root)
+        .send()
+        .await
+        .unwrap_or_else(|_| panic!("could not list fixture release"));
+    assert_eq!(remaining.contents().len(), 3);
+    assert!(
+        remaining
+            .contents()
+            .iter()
+            .all(|object| object.key().is_some_and(|key| key.contains("/rust-two/")))
+    );
+    target.remove(&site, &[]).await.unwrap();
+    fixture.drop_bucket().await;
+}
+
+#[tokio::test]
+#[ignore = "requires the configured S3-compatible deployment sandbox"]
+async fn s3_vendor_live_scoped_static_release() {
+    if let Ok(endpoint) = std::env::var("DEPLOY_TARGET_S3_ENDPOINT") {
+        let endpoint = Url::parse(&endpoint).unwrap_or_else(|_| panic!("invalid S3 endpoint"));
+        assert!(
+            !matches!(
+                endpoint.host_str(),
+                Some("127.0.0.1" | "localhost" | "[::1]" | "::1")
+            ),
+            "use the MinIO contracts for a loopback endpoint"
+        );
+    }
+    let prefix = format!("rust-{}/", Uuid::new_v4().simple());
+    let target = StaticSite::from_environment(prefix).unwrap();
+    let site = Id::new("rust-site").unwrap();
+    let release = Id::new("rust-release").unwrap();
+    let files = site_files();
+    let result = AssertUnwindSafe(async {
+        let receipt = target
+            .deploy(request(&site, &release, &files))
+            .await
+            .unwrap();
+        assert_eq!(receipt.file_count, 2);
+        assert_eq!(
+            target
+                .deploy(request(&site, &release, &files))
+                .await
+                .unwrap_err(),
+            DeployError::Conflict
+        );
+    })
+    .catch_unwind()
+    .await;
+    target.remove(&site, &[]).await.unwrap();
+    if let Err(failure) = result {
+        resume_unwind(failure);
+    }
+}
