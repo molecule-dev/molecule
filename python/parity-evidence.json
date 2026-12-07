@@ -615,8 +615,8 @@
         "mode": "browser-e2e"
       },
       {
-        "path": "python/evidence/browser-e2e-local-544f9660.json",
-        "case": "Live local Chromium with the exact 516-package CLI and Python auth and logging checkpoint",
+        "path": "python/evidence/browser-e2e-local-57ebf1bd.json",
+        "case": "Live local Chromium with the exact 516-package CLI and Python request analytics shutdown fix",
         "mode": "browser-e2e"
       }
     ]
@@ -643,8 +643,8 @@
         "mode": "browser-e2e"
       },
       {
-        "path": "python/evidence/browser-e2e-local-544f9660.json",
-        "case": "Live local Chromium with the exact 516-package CLI and Python auth and logging checkpoint",
+        "path": "python/evidence/browser-e2e-local-57ebf1bd.json",
+        "case": "Live local Chromium with the exact 516-package CLI and Python request analytics shutdown fix",
         "mode": "browser-e2e"
       }
     ]
@@ -1654,8 +1654,8 @@
         "mode": "browser-e2e"
       },
       {
-        "path": "python/evidence/browser-e2e-local-544f9660.json",
-        "case": "Live local Chromium with the exact 516-package CLI and Python auth and logging checkpoint",
+        "path": "python/evidence/browser-e2e-local-57ebf1bd.json",
+        "case": "Live local Chromium with the exact 516-package CLI and Python request analytics shutdown fix",
         "mode": "browser-e2e"
       }
     ]
@@ -1726,8 +1726,8 @@
         "mode": "browser-e2e"
       },
       {
-        "path": "python/evidence/browser-e2e-local-544f9660.json",
-        "case": "Live local Chromium with the exact 516-package CLI and Python auth and logging checkpoint",
+        "path": "python/evidence/browser-e2e-local-57ebf1bd.json",
+        "case": "Live local Chromium with the exact 516-package CLI and Python request analytics shutdown fix",
         "mode": "browser-e2e"
       }
     ]
@@ -1754,8 +1754,8 @@
         "mode": "browser-e2e"
       },
       {
-        "path": "python/evidence/browser-e2e-local-544f9660.json",
-        "case": "Live local Chromium with the exact 516-package CLI and Python auth and logging checkpoint",
+        "path": "python/evidence/browser-e2e-local-57ebf1bd.json",
+        "case": "Live local Chromium with the exact 516-package CLI and Python request analytics shutdown fix",
         "mode": "browser-e2e"
       }
     ]
