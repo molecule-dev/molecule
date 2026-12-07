@@ -5111,7 +5111,8 @@
       {
         "case": "postgres_products_support_catalog_variants_and_atomic_soft_delete",
         "mode": "local-live",
-        "path": "rust/crates/product/tests/product_contract.rs"
+        "path": "rust/crates/product/tests/product_contract.rs",
+        "receipt": "rust/evidence/docker-postgres-product-subscriber-live.json"
       },
       {
         "case": "Injected public product and variant catalog preflight and fail-closed operator policy on standalone and React projects with live SQLite and PostgreSQL",
@@ -5223,7 +5224,8 @@
       {
         "case": "postgres_subscribers_verify_private_admin_crud_and_replay_safe_capabilities",
         "mode": "local-live",
-        "path": "rust/crates/subscriber/tests/subscriber_contract.rs"
+        "path": "rust/crates/subscriber/tests/subscriber_contract.rs",
+        "receipt": "rust/evidence/docker-postgres-product-subscriber-live.json"
       },
       {
         "case": "Injected subscriber preflight for public reads and confirmation capabilities with protected admin routes on standalone and React projects with live SQLite and PostgreSQL",

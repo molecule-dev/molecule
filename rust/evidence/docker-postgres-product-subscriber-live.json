@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "runtimeCommit": "da26c0e94c0a8ae0c6bf59a346eb8c0c781b17ef",
+  "hostedJob": "https://github.com/molecule-dev/molecule/actions/runs/47930568807/job/147017557334",
+  "services": {
+    "PostgreSQL": {
+      "hostedDockerImage": "pgvector/pgvector:pg16",
+      "cases": [
+        {
+          "case": "postgres_products_support_catalog_variants_and_atomic_soft_delete",
+          "path": "rust/crates/product/tests/product_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "postgres_subscribers_verify_private_admin_crud_and_replay_safe_capabilities",
+          "path": "rust/crates/subscriber/tests/subscriber_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  }
+}
