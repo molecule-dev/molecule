@@ -1,9 +1,10 @@
 """Amazon Translate using the AWS credential chain and protected literals."""
 
 import asyncio
+import logging
 import os
 from collections.abc import Mapping
-from typing import Protocol
+from typing import Protocol, TypedDict
 
 import boto3
 from botocore.config import Config
@@ -17,6 +18,7 @@ from molecule_api.ai_translation import (
     TranslationResult,
     TranslationUsage,
 )
+from molecule_api.analytics import Analytics
 from molecule_api.bonds.molecule_service import validate_services_url
 from molecule_api.bonds.private_aws import private_aws_request
 from molecule_api.bonds.translation_wire import (
@@ -26,6 +28,13 @@ from molecule_api.bonds.translation_wire import (
     texts_of,
 )
 from molecule_api.secrets import SecretDefinition
+
+logger = logging.getLogger(__name__)
+
+
+class AwsCredentials(TypedDict):
+    accessKeyId: str
+    secretAccessKey: str
 
 
 class _TranslateClient(Protocol):
@@ -41,7 +50,12 @@ class AmazonTranslation:
         SecretDefinition(
             "AWS_SECRET_ACCESS_KEY", "AWS secret access key for Translate."
         ),
-        SecretDefinition("AWS_TRANSLATE_REGION", "AWS region for Translate."),
+        SecretDefinition(
+            "AWS_TRANSLATE_REGION",
+            "AWS region for Translate.",
+            required=False,
+            default="us-east-1",
+        ),
     )
 
     def __init__(
@@ -49,14 +63,20 @@ class AmazonTranslation:
         *,
         region: str | None = None,
         endpoint: str | None = None,
+        credentials: AwsCredentials | None = None,
         timeout_ms: float = 15_000,
     ) -> None:
         self._region = region
         self._endpoint = endpoint
+        self._credentials = credentials.copy() if credentials is not None else None
         self._timeout = timeout_ms / 1000
         self._client: _TranslateClient | None = None
         self._setup = asyncio.Lock()
         self._characters = 0
+        self._analytics: Analytics | None = None
+
+    def set_default_analytics(self, analytics: Analytics) -> None:
+        self._analytics = analytics
 
     def _create_client(self) -> _TranslateClient:
         region = (
@@ -66,10 +86,15 @@ class AmazonTranslation:
             or "us-east-1"
         )
         endpoint = self._endpoint or os.getenv("AWS_TRANSLATE_ENDPOINT")
+        credentials = self._credentials
         return boto3.session.Session().client(
             "translate",
             region_name=region,
             endpoint_url=validate_services_url(endpoint) if endpoint else None,
+            aws_access_key_id=credentials["accessKeyId"] if credentials else None,
+            aws_secret_access_key=credentials["secretAccessKey"]
+            if credentials
+            else None,
             config=Config(
                 connect_timeout=self._timeout,
                 read_timeout=self._timeout,
@@ -119,10 +144,6 @@ class AmazonTranslation:
             protected = protect_text(
                 text, params.get("protect", ()), "amazon", markup=False
             )
-            if len(protected.masked.encode()) > 10_000:
-                raise ValueError(
-                    "The protected text exceeds the Amazon Translate request size."
-                )
             fields: dict[str, object] = {
                 "Text": protected.masked,
                 "SourceLanguageCode": params.get("sourceLang", "auto"),
@@ -134,16 +155,24 @@ class AmazonTranslation:
                 fields["Settings"] = {"Formality": "INFORMAL"}
             if params.get("glossaryId"):
                 fields["TerminologyNames"] = [params["glossaryId"]]
-            response = await self._request("translate", fields)
+            try:
+                response = await self._request("translate", fields)
+            except TranslationRequestError as error:
+                if self._analytics is not None:
+                    self._analytics.track_bond_failure(
+                        "ai-translation-amazon", "translate", error
+                    )
+                logger.error(
+                    "Amazon Translate request failed (status=%s).", error.status
+                )
+                raise
             translated = response.get("TranslatedText")
             language = response.get("SourceLanguageCode")
-            if not isinstance(translated, str):
-                raise TranslationRequestError(
-                    "Amazon Translate returned no translated text."
-                )
             translations.append(
                 {
-                    "text": protected.restore(translated),
+                    "text": protected.restore(
+                        translated if isinstance(translated, str) else ""
+                    ),
                     "detectedSourceLang": language
                     if isinstance(language, str)
                     else params.get("sourceLang", ""),
@@ -160,14 +189,13 @@ class AmazonTranslation:
         languages = []
         if isinstance(values, list):
             for item in values:
-                code = item.get("LanguageCode") if isinstance(item, Mapping) else None
-                if isinstance(code, str):
-                    name = item.get("LanguageName")
-                    entry: SupportedLanguage = {
-                        "language": code,
-                        "name": name if isinstance(name, str) else code,
-                    }
-                    languages.append(entry)
+                if not isinstance(item, Mapping):
+                    continue
+                code, name = item.get("LanguageCode"), item.get("LanguageName")
+                code = code if isinstance(code, str) else ""
+                languages.append(
+                    {"language": code, "name": name if isinstance(name, str) else code}
+                )
         return languages
 
     async def get_usage(self) -> TranslationUsage:

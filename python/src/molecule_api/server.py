@@ -264,9 +264,14 @@ def create_app(
     for external_state in bonds.get_all("project-archive-external-state").values():
         if isinstance(external_state, ArchiveBondsAware):
             external_state.set_default_archive_bonds(bonds)
-    translation = bonds.get("ai-translation")
-    if isinstance(translation, TranslationBondsAware):
-        translation.set_default_translation_bonds(bonds)
+    for translation in (
+        bonds.get("ai-translation"),
+        *bonds.get_all("ai-translation").values(),
+    ):
+        if isinstance(translation, TranslationBondsAware):
+            translation.set_default_translation_bonds(bonds)
+        if isinstance(translation, AnalyticsAware):
+            translation.set_default_analytics(Analytics(bonds))
     for rag in (bonds.get("ai-rag"), *bonds.get_all("ai-rag").values()):
         if isinstance(rag, RagBondsAware):
             rag.set_default_rag_bonds(bonds)

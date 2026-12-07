@@ -23,7 +23,10 @@ from molecule_api.bonds.madlad_translation import (
 )
 from molecule_api.bonds.molecule_service import MoleculeServiceError
 from molecule_api.bonds.molecule_translation import MoleculeTranslation
+from molecule_api.bonds.sqlite import SQLitePool
 from molecule_api.bonds.translation_wire import TranslationRequestError, protect_text
+from molecule_api.default_bonds import NoopAnalytics
+from molecule_api.server import create_app
 
 
 def test_translation_literal_protection_matches_typescript():
@@ -208,6 +211,10 @@ def translation_receiver():
                             ]
                         },
                     )
+                elif payload["Text"] == "no metadata":
+                    self.respond(200, {"TargetLanguageCode": "et"})
+                elif payload["Text"] == "retry" and calls.count((path, payload)) == 1:
+                    self.respond(500, {"__type": "InternalServerException"})
                 elif payload["Text"] == "declined":
                     self.respond(
                         400, {"__type": "InvalidRequestException", "message": key}
@@ -503,6 +510,99 @@ async def test_molecule_translation_wire(translation_receiver):
     assert missing.value.error_key == "aiTranslationMolecule.error.missingKey"
 
 
+async def test_amazon_matches_the_pinned_typescript_provider(translation_receiver):
+    node, oracle = (
+        shutil.which("node"),
+        os.getenv("MOLECULE_TEST_AMAZON_TRANSLATION_JS_DIR"),
+    )
+    if node is None or not oracle:
+        pytest.skip("The pinned Amazon Translate adapter is unavailable")
+    origin, key, calls = translation_receiver
+    package = Path(oracle) / "node_modules/@molecule/api-ai-translation-amazon"
+    credentials = {"accessKeyId": key, "secretAccessKey": uuid4().hex}
+    fixtures = [
+        {
+            "text": ["Hello {{name}} and {{42}} 🙂", "{{name}} & world"],
+            "protect": ["{{name}}"],
+            "glossaryId": "terms",
+            "targetLang": "et",
+            "formality": "more",
+        },
+        *(
+            {
+                "text": "explicit source",
+                "targetLang": "et",
+                "sourceLang": "en",
+                "formality": preference,
+            }
+            for preference in ("less", "prefer_less", "prefer_more", "default")
+        ),
+        {"text": "no metadata", "targetLang": "et", "sourceLang": "fi"},
+        {"text": "retry", "targetLang": "et"},
+        {"text": "ä" * 5000, "targetLang": "et"},
+        {"text": [], "targetLang": "et"},
+    ]
+    invalid = [{"text": text, "targetLang": "et"} for text in ("", "ä" * 5001)]
+    result = await asyncio.to_thread(
+        subprocess.run,
+        [
+            node,
+            "--input-type=module",
+            "-e",
+            """
+import { readFileSync } from 'node:fs';
+const { origin, credentials, fixtures, invalid } = JSON.parse(readFileSync(0, 'utf8'));
+const { createProvider } = await import(`${process.argv[1]}/dist/index.js`);
+const provider = createProvider({ endpoint: origin, region: 'eu-central-1', credentials });
+const results = [];
+for (const params of fixtures) results.push(await provider.translate(params));
+for (const params of invalid) {
+  try { await provider.translate(params); results.push(false); }
+  catch (error) { results.push(/non-empty|10,000 bytes/.test(error.message)); }
+}
+const languages = await provider.getSupportedLanguages('source');
+const usage = await provider.getUsage();
+console.log(JSON.stringify({ results, languages, usage: { ...usage, characterLimit: String(usage.characterLimit) } }));
+""",
+            package.as_uri(),
+        ],
+        input=json.dumps(
+            {
+                "origin": origin,
+                "credentials": credentials,
+                "fixtures": fixtures,
+                "invalid": invalid,
+            }
+        ),
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=15,
+    )
+    expected = json.loads(result.stdout)
+    expected_calls = calls.copy()
+    calls.clear()
+    amazon = AmazonTranslation(
+        endpoint=origin, region="eu-central-1", credentials=credentials
+    )
+    try:
+        actual = [await amazon.translate(params) for params in fixtures]
+        for params in invalid:
+            with pytest.raises(ValueError, match="non-empty|10,000 bytes"):
+                await amazon.translate(params)
+            actual.append(True)
+        assert actual == expected["results"]
+        assert await amazon.get_supported_languages("source") == expected["languages"]
+        assert await amazon.get_usage() == {
+            **expected["usage"],
+            "characterLimit": float(expected["usage"]["characterLimit"]),
+        }
+        assert calls == expected_calls
+        assert [verified for name, verified in calls if name != "/"] == [True] * 11
+    finally:
+        await amazon.close()
+
+
 async def test_amazon_translation_signed_protocol(
     translation_receiver, monkeypatch, caplog
 ):
@@ -513,6 +613,17 @@ async def test_amazon_translation_signed_protocol(
     monkeypatch.setenv("AWS_EC2_METADATA_DISABLED", "true")
     monkeypatch.setenv("AWS_TRANSLATE_REGION", "eu-central-1")
     amazon = AmazonTranslation(endpoint=origin)
+    events = []
+
+    class CaptureAnalytics(NoopAnalytics):
+        async def track(self, event):
+            events.append(event)
+
+    registry = BondRegistry()
+    registry.bond("database", SQLitePool(":memory:"))
+    registry.bond("analytics", CaptureAnalytics())
+    registry.bond("ai-translation", "amazon", amazon)
+    create_app(registry, migrate=False)
     try:
         result = await amazon.translate(
             {
@@ -556,6 +667,17 @@ async def test_amazon_translation_signed_protocol(
             await amazon.translate({"text": "declined", "targetLang": "et"})
         assert declined.value.status == 400
         assert key not in str(declined.value) and key not in caplog.text
+        await asyncio.sleep(0)
+        assert events == [
+            {
+                "name": "bond.failure",
+                "properties": {
+                    "bond": "ai-translation-amazon",
+                    "operation": "translate",
+                    "errorName": "TranslationRequestError",
+                },
+            }
+        ]
         with pytest.raises(ValueError, match="10,000 bytes"):
             await amazon.translate({"text": "õ" * 5001, "targetLang": "et"})
     finally:

@@ -1695,18 +1695,19 @@
         "@molecule/api-proxy-agent",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_ai_translation.py",
-          "case": "signed regional AWS TranslateText and ListLanguages requests, session isolation, formality and terminology options, protected placeholder numbering, byte cap and safe SDK diagnostics",
+          "case": "Pinned TypeScript AWS Translate HTTP and result equivalence, regional signatures with explicit and late credentials, service retry, all formality mappings, terminology, placeholder numbering, metering, English language discovery, missing response fields, 10,000-byte cap, and credential-safe analytics",
           "mode": "stub-server"
         }
       ],
       "implementation": [
         "python/src/molecule_api/bonds/amazon_translation.py",
         "python/src/molecule_api/bonds/private_aws.py",
-        "python/src/molecule_api/bonds/translation_wire.py"
+        "python/src/molecule_api/bonds/translation_wire.py",
+        "python/src/molecule_api/server.py"
       ]
     },
     "@molecule/api-ai-translation-bergamot": {
