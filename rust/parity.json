@@ -1277,6 +1277,12 @@
           "case": "google_translate_splits_by_count_and_utf16_length",
           "mode": "stub-server",
           "path": "rust/crates/translation-google/tests/google_contract.rs"
+        },
+        {
+          "case": "google_translate_live_lists_languages_and_translates_a_protected_synthetic_phrase",
+          "mode": "vendor-live",
+          "path": "rust/crates/translation-google/tests/google_contract.rs",
+          "receipt": "rust/evidence/google-translate-live.json"
         }
       ],
       "implementation": [
@@ -3940,7 +3946,7 @@
         "@molecule/api-kyc",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "stripe_identity_creates_reads_and_cancels_with_scoped_metadata",
@@ -3951,6 +3957,12 @@
           "case": "stripe_identity_checks_raw_signature_and_maps_signed_events",
           "mode": "stub-server",
           "path": "rust/crates/kyc-stripe-identity/tests/stripe_identity_contract.rs"
+        },
+        {
+          "case": "stripe_identity_live_creates_reads_and_cancels_one_isolated_session",
+          "mode": "vendor-live",
+          "path": "rust/crates/kyc-stripe-identity/tests/stripe_identity_contract.rs",
+          "receipt": "rust/evidence/stripe-identity-live.json"
         }
       ],
       "implementation": [
