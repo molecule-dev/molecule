@@ -7,6 +7,7 @@ import struct
 import zlib
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass
+from decimal import Decimal
 from inspect import isawaitable
 from itertools import pairwise
 from typing import Literal, Protocol, TypedDict, cast
@@ -14,6 +15,8 @@ from urllib.parse import unquote
 
 from qrcode import QRCode, constants
 from qrcode.util import MODE_8BIT_BYTE, QRData
+
+from molecule_api.config import parse_config_number
 
 type QrErrorCorrectionLevel = Literal["L", "M", "Q", "H"]
 type QrCodeFormat = Literal["svg", "png", "dataUrl"]
@@ -108,9 +111,18 @@ def build_matrix(
 
 
 def _number(value: float) -> str:
-    return (
-        str(int(value)) if math.isfinite(value) and value == int(value) else str(value)
-    )
+    if math.isnan(value):
+        return "NaN"
+    if math.isinf(value):
+        return "Infinity" if value > 0 else "-Infinity"
+    if value == 0:
+        return "0"
+    shortest = repr(float(value))
+    if 1e-6 <= abs(value) < 1e21:
+        fixed = format(Decimal(shortest), "f")
+        return fixed.rstrip("0").rstrip(".") if "." in fixed else fixed
+    mantissa, _, exponent = shortest.partition("e")
+    return f"{mantissa}e{int(exponent):+d}"
 
 
 def build_svg_path(matrix: QrMatrix) -> str:
@@ -261,13 +273,8 @@ def _query_value(query: Mapping[str, str | Sequence[str]], key: str) -> str | No
 def _query_number(value: str | None, default: float) -> float:
     if value is None:
         return default
-    text = value.strip()
-    try:
-        if text.lower().startswith(("0x", "0b", "0o")):
-            return float(int(text, 0))
-        return float(text or "0")
-    except (ValueError, OverflowError):
-        return math.nan
+    result = parse_config_number(value)
+    return math.nan if result is None else result
 
 
 def create_qr_code_handler(
@@ -283,7 +290,7 @@ def create_qr_code_handler(
             response.send_json({"error": message})
 
         raw = request.get("params", {}).get("value")
-        if not raw:
+        if not isinstance(raw, str) or not raw:
             error("Missing path parameter `:value`.")
             return
         value = raw
@@ -307,13 +314,15 @@ def create_qr_code_handler(
         if format not in ("svg", "png", "dataUrl"):
             error(f'format must be one of: svg, png, dataUrl (got "{format}")')
             return
-        size = _query_number(_query_value(query, "size"), default_size)
-        if not math.isfinite(size) or size <= 0:
-            error("size must be a positive number")
-            return
-        if size > max_size:
-            error(f"size must be ≤ {max_size}")
-            return
+        raw_size = _query_value(query, "size")
+        size = _query_number(raw_size, default_size)
+        if raw_size is not None:
+            if not math.isfinite(size) or size <= 0:
+                error("size must be a positive number")
+                return
+            if size > max_size:
+                error(f"size must be ≤ {max_size}")
+                return
         correction = _query_value(query, "errorCorrection")
         if correction is None:
             correction = "M"

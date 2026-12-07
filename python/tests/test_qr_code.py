@@ -89,6 +89,14 @@ async def test_qr_handler_checks_input_and_emits_content_headers():
             {"params": {"value": "ok"}, "query": {"size": "Infinity"}},
             "size must be a positive number",
         ),
+        (
+            {"params": {"value": "ok"}, "query": {"size": "1_024"}},
+            "size must be a positive number",
+        ),
+        (
+            {"params": {"value": "ok"}, "query": {"size": "\x1c75"}},
+            "size must be a positive number",
+        ),
         ({"params": {"value": "ok"}, "query": {"size": "129"}}, "size must be ≤ 128"),
         (
             {"params": {"value": "ok"}, "query": {"margin": "-1"}},
@@ -112,6 +120,17 @@ async def test_qr_handler_checks_input_and_emits_content_headers():
     )
     assert output.body == await generate_qr_code("%XX", {"size": 90})
     assert output.headers["Content-Type"] == SVG_CONTENT_TYPE
+    output = _Response()
+    await handler(
+        {"params": {"value": "%XX"}, "query": {"format": "svg", "size": "\ufeff0x40"}},
+        output,
+    )
+    assert output.body == await generate_qr_code("%XX", {"size": 64})
+    output = _Response()
+    await create_qr_code_handler(max_size=32, default_format="svg")(
+        {"params": {"value": "fixture"}}, output
+    )
+    assert output.body == await generate_qr_code("fixture")
 
 
 @pytest.mark.skipif(
@@ -132,6 +151,8 @@ async def test_qr_reproduces_published_typescript_matrix_svg_and_png_pixels():
             "larger version " * 55,
             {"errorCorrection": "Q", "format": "svg", "size": 74.5, "margin": 2.5},
         ),
+        ("fractional size", {"size": 1e-7, "margin": 1e-7}),
+        ("decimal size", {"size": 1e-6}),
     ]
     script = """
 import {buildMatrix, generateQrCode} from '@molecule/api-qr-code'
