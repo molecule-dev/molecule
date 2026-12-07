@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "case": "jev_live_classifies_one_synthetic_statement",
+  "mode": "vendor-live",
+  "result": "passed",
+  "verifiedAt": "2026-12-07T22:28:38Z",
+  "runtimeCommit": "7c7271d089067eb0f015663ec7120ff9c90c086c",
+  "sourceTree": "8829e9cec861a254b0a5a067a1d6818ca4f94da5",
+  "environment": "Codex Cloud",
+  "command": [
+    "cargo",
+    "test",
+    "--manifest-path",
+    "rust/Cargo.toml",
+    "--locked",
+    "-p",
+    "molecule-api-ai-decisions-providers",
+    "--test",
+    "decisions_contract",
+    "jev_live_classifies_one_synthetic_statement",
+    "--",
+    "--ignored",
+    "--test-threads=1"
+  ],
+  "scope": {
+    "operation": "one authenticated TypeSafe Jev classification using a synthetic rust-prefixed statement"
+  },
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

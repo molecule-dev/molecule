@@ -478,6 +478,12 @@
           "case": "decisions_reject_unsupported_inputs_and_cancel_during_retry",
           "mode": "stub-server",
           "path": "rust/crates/ai-decisions/tests/decisions_contract.rs"
+        },
+        {
+          "case": "jev_live_classifies_one_synthetic_statement",
+          "mode": "vendor-live",
+          "path": "rust/crates/ai-decisions/tests/decisions_contract.rs",
+          "receipt": "rust/evidence/jev-decisions-live.json"
         }
       ],
       "implementation": [
