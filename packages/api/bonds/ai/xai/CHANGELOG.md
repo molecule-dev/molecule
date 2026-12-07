@@ -1,5 +1,16 @@
 # @molecule/api-ai-xai
 
+## 1.1.0
+
+### Minor Changes
+
+- A request that asks for web search now runs through xAI's Responses API, so a model can search beside the caller's function tools and every reply reports how many searches it made.
+
+### Patch Changes
+
+- A system prompt sent as a system message in the conversation is now delivered to the model instead of being silently dropped.
+- Connection failures, a stream that dies mid-reply, and a non-JSON success body now surface as the package's standard error event instead of throwing, and cancelling a request during a rate-limit retry wait propagates the cancel instead of reporting a rate limit. A requested web search is now sent in the form xAI's API expects and is metered from the response's tool count, and attachments the provider cannot accept (documents, audio, video) are shown to the model as a note instead of dropped.
+
 ## 1.0.12
 
 ### Patch Changes

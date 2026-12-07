@@ -263,6 +263,72 @@ it('a loaded null is missing rather than pending or actionable', () => {
   expect(container.textContent).toBe('Not found')
 })
 
+it('routes HTTP 404 query errors to missing when provided, while keeping 500s on error', () => {
+  const notFound = Object.assign(new Error('Not found'), { status: 404 })
+  const nestedNotFound = Object.assign(new Error('Missing'), { response: { status: 404 } })
+  const serverErr = Object.assign(new Error('Server error'), { status: 500 })
+  const errorRender = vi.fn((err: Error) => err.message)
+  const seenChildren: unknown[] = []
+  const error: Snippet<[Error]> = createRawSnippet((getErr: () => Error) => {
+    const err = getErr()
+    const message = errorRender(err)
+    return { render: () => `<p role="alert">${message}</p>` }
+  })
+  const children: Snippet<[unknown]> = createRawSnippet((getData: () => unknown) => {
+    seenChildren.push(getData())
+    return { render: () => '<button type="button">Act</button>' }
+  })
+  const missing: Snippet = createRawSnippet(() => ({ render: () => '<p>Record missing</p>' }))
+
+  const query = writable<{
+    data: unknown
+    status: 'idle' | 'loading' | 'success' | 'error'
+    error: Error | undefined
+  }>({
+    data: undefined,
+    status: 'error',
+    error: notFound,
+  })
+  const container = document.createElement('div')
+  document.body.append(container)
+  containers.push(container)
+  const instance = mount(QueryContent, {
+    target: container,
+    props: { query, missing, error, children },
+  })
+  flushSync()
+  instances.push(() => unmount(instance))
+  expect(container.textContent).toBe('Record missing')
+  expect(errorRender).not.toHaveBeenCalled()
+  expect(seenChildren).toEqual([])
+
+  query.set({ data: undefined, status: 'error', error: nestedNotFound })
+  flushSync()
+  expect(container.textContent).toBe('Record missing')
+  expect(errorRender).not.toHaveBeenCalled()
+
+  query.set({ data: undefined, status: 'error', error: serverErr })
+  flushSync()
+  expect(container.querySelector('[role="alert"]')?.textContent).toBe('Server error')
+  expect(errorRender).toHaveBeenCalledTimes(1)
+
+  // Without `missing`, a 404 still falls through to `error`.
+  const fallbackContainer = document.createElement('div')
+  document.body.append(fallbackContainer)
+  containers.push(fallbackContainer)
+  const fallbackInstance = mount(QueryContent, {
+    target: fallbackContainer,
+    props: {
+      query: { data: undefined, status: 'error', error: notFound },
+      error,
+      children,
+    },
+  })
+  flushSync()
+  instances.push(() => unmount(fallbackInstance))
+  expect(fallbackContainer.querySelector('[role="alert"]')?.textContent).toBe('Not found')
+})
+
 it('mounts the form with loaded values and resets it when an already cached record opens', async () => {
   const client = getQueryClient()
   client.set(['schedule', 'b'], { title: 'Thursday' })

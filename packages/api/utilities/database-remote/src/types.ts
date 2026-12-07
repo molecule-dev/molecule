@@ -23,14 +23,17 @@
 export type RemoteDbType = 'postgresql' | 'mysql' | 'sqlite'
 
 /**
- * Configuration for {@link connectRemote}. Connection strings are passed to
- * the underlying driver as-is, so they may use any driver-supported URL
- * scheme (`postgresql://`, `mysql://`, file path / `:memory:` for SQLite).
+ * Configuration for {@link connectRemote}. A Postgres / MySQL connection URL
+ * is read as a server address (see {@link serverTarget}): a user name, a
+ * password, a host, a port, a database name and one TLS setting. Anything
+ * else a connection string can carry is refused.
  */
 export interface RemoteDbConnection {
   /**
-   * Connection URL (Postgres / MySQL) or filesystem path (SQLite). For
-   * SQLite, `:memory:` selects an anonymous in-memory database.
+   * Connection URL (Postgres / MySQL, such as
+   * `postgresql://user:password@host:5432/database`) or filesystem path
+   * (SQLite, inside a directory named in `sqliteRoots`). For SQLite,
+   * `:memory:` selects an anonymous in-memory database.
    */
   url: string
   /** Engine selector — picks the underlying driver. */
@@ -252,6 +255,8 @@ export type RemoteDbErrorCode =
   | 'not-connected'
   | 'query-failed'
   | 'readonly-violation'
+  /** The server is at a private, loopback or link-local address. */
+  | 'refused-target'
   | 'table-not-found'
   | 'timeout'
   | 'unsupported-type'

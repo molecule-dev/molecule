@@ -290,6 +290,56 @@ it('a loaded null is missing rather than pending or actionable', async () => {
   expect(view.host.textContent).toBe('Not found')
 })
 
+it('routes HTTP 404 query errors to missing when provided, while keeping 500s on error', async () => {
+  const notFound = Object.assign(new Error('Not found'), { status: 404 })
+  const nestedNotFound = Object.assign(new Error('Missing'), { response: { status: 404 } })
+  const serverErr = Object.assign(new Error('Server error'), { status: 500 })
+  const errorRender = vi.fn((err: Error) => err.message)
+  const children = vi.fn(() => 'Act')
+  const query = signal<{ data: unknown; status: 'error'; error: Error }>({
+    data: undefined,
+    status: 'error',
+    error: notFound,
+  })
+  const showMissing = signal(true)
+
+  const Host = hostOf(
+    `<mol-query-content
+      [query]="model.query()"
+      [missing]="model.showMissing() ? missing : null"
+      [error]="failed"
+      [children]="content"
+    ></mol-query-content>
+    <ng-template #missing><p>Record missing</p></ng-template>
+    <ng-template #failed let-err><p role="alert">{{ model.errorRender(err) }}</p></ng-template>
+    <ng-template #content let-record><button>{{ model.children(record) }}</button></ng-template>`,
+    { query, showMissing, errorRender, children },
+    [QueryContent],
+  )
+
+  const view = await mounted(mountComponent<object>(Host))
+  expect(view.host.textContent).toBe('Record missing')
+  expect(errorRender).not.toHaveBeenCalled()
+  expect(children).not.toHaveBeenCalled()
+
+  query.set({ data: undefined, status: 'error', error: nestedNotFound })
+  await view.settle()
+  expect(view.host.textContent).toBe('Record missing')
+  expect(errorRender).not.toHaveBeenCalled()
+
+  query.set({ data: undefined, status: 'error', error: serverErr })
+  await view.settle()
+  expect(view.host.querySelector('[role="alert"]')?.textContent).toBe('Server error')
+  expect(errorRender).toHaveBeenCalledWith(serverErr)
+
+  // Without `missing`, a 404 still falls through to `error`.
+  showMissing.set(false)
+  query.set({ data: undefined, status: 'error', error: notFound })
+  await view.settle()
+  expect(view.host.querySelector('[role="alert"]')?.textContent).toBe('Not found')
+  expect(errorRender).toHaveBeenCalledWith(notFound)
+})
+
 it('mounts the form with loaded values and resets it when an already cached record opens', async () => {
   const client = getQueryClient()
   client.set(['schedule', 'b'], { title: 'Thursday' })

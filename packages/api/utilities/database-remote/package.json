@@ -1,6 +1,6 @@
 {
   "name": "@molecule/api-database-remote",
-  "version": "1.0.7",
+  "version": "1.1.0",
   "description": "Remote-database driver for database-admin flagship — connects to user-supplied Postgres/MySQL/SQLite databases for inspection, schema browsing, and query execution.",
   "homepage": "https://www.molecule.dev/packages/api-database-remote",
   "type": "module",
@@ -34,6 +34,9 @@
     "type": "git",
     "url": "https://github.com/molecule-dev/molecule.git",
     "directory": "packages/api/utilities/database-remote"
+  },
+  "dependencies": {
+    "@molecule/api-uptime": "1.1.0"
   },
   "devDependencies": {
     "@types/better-sqlite3": "7.6.13",

@@ -133,5 +133,40 @@ describe('@molecule/api-resource-article bonded search & comment moderation', ()
     expect(routerSrc).toMatch(/router\.put\('\/articles\/:slug',\s*rateLimitArticleWrite,/)
     expect(routerSrc).toMatch(/router\.delete\('\/articles\/:slug',\s*rateLimitArticleWrite,/)
     expect(routerSrc).toContain("uniqueArticleSlug() reserves 'feed' and 'tags'")
+    expect(routerSrc).toContain('createArticleSchema.omit({ metadata: true })')
+    expect(routerSrc).toContain('updateArticleSchema.omit({ metadata: true })')
+    expect(routerSrc).toContain("preserveSlug: input.data.preserveSlug ?? 'published'")
+  })
+
+  it("preserveSlug: 'published' keeps published permalinks stable while re-slugging drafts", async () => {
+    const draft = await createArticle('author-1', {
+      title: 'Untitled Draft',
+      body: 'Working notes.',
+      status: 'draft',
+    })
+    const renamedDraft = await updateArticle(draft.slug, 'author-1', {
+      title: 'Final Draft Title',
+      preserveSlug: 'published',
+    })
+    expect(renamedDraft.status).toBe('ok')
+    if (renamedDraft.status !== 'ok') return
+    expect(renamedDraft.article.slug).toBe('final-draft-title')
+
+    const published = await updateArticle(renamedDraft.article.slug, 'author-1', {
+      status: 'published',
+      preserveSlug: 'published',
+    })
+    expect(published.status).toBe('ok')
+    if (published.status !== 'ok') return
+    const originalSlug = published.article.slug
+
+    const editedPublished = await updateArticle(originalSlug, 'author-1', {
+      title: 'Updated Published Headline',
+      preserveSlug: 'published',
+    })
+    expect(editedPublished.status).toBe('ok')
+    if (editedPublished.status !== 'ok') return
+    expect(editedPublished.article.slug).toBe(originalSlug)
+    expect(editedPublished.article.title).toBe('Updated Published Headline')
   })
 })

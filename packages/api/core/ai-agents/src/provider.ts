@@ -154,13 +154,18 @@ export function getAllProviders(): Map<string, AIAgentsProvider> {
 }
 
 /**
- * Checks whether an AI agents provider is currently bonded.
+ * Checks whether an AI agents provider is bonded.
  *
- * @param name - Optional provider name. If omitted, checks the singleton.
+ * Without a name it answers for the provider `getProvider()` would return: the
+ * singleton, or the one named provider when exactly one is bonded and no
+ * singleton is. A provider bonded by name alone (`bond('ai-agents', 'name', provider)`)
+ * counts.
+ *
+ * @param name - Optional provider name. If given, that named provider is checked.
  * @returns `true` if the provider is bonded.
  */
 export function hasProvider(name?: string): boolean {
-  return name ? isBonded(BOND_TYPE, name) : isBonded(BOND_TYPE)
+  return name ? isBonded(BOND_TYPE, name) : getProvider() !== null
 }
 
 /**

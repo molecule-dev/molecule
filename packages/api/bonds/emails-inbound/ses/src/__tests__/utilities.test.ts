@@ -4,14 +4,13 @@
 
 import { Buffer } from 'node:buffer'
 
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 
 import {
   base64ToBuffer,
   bodyToString,
   buildSnsCanonicalString,
   getHeader,
-  getSigningCertHostnameSuffixes,
   headerToString,
   isAllowedSigningCertUrl,
   parseJsonBody,
@@ -78,20 +77,35 @@ describe('parseJsonBody', () => {
 })
 
 describe('isAllowedSigningCertUrl', () => {
-  const originalEnv = process.env
-
-  beforeEach(() => {
-    process.env = { ...originalEnv }
-  })
-
-  afterEach(() => {
-    process.env = originalEnv
-  })
-
-  it('accepts canonical sns.us-east-1.amazonaws.com URLs', () => {
+  it('accepts the certificate URLs Amazon SNS signs with, in every region form', () => {
+    // The example in AWS's own documentation.
     expect(
       isAllowedSigningCertUrl(
-        'https://sns.us-east-1.amazonaws.com/SimpleNotificationService-abcd.pem',
+        'https://sns.us-west-2.amazonaws.com/SimpleNotificationService-f3ecfb7224c7233fe7bb5f59f96de52f.pem',
+      ),
+    ).toBe(true)
+    for (const region of [
+      'us-east-1',
+      'eu-west-1',
+      'ap-southeast-5',
+      'me-south-1',
+      'il-central-1',
+    ]) {
+      expect(
+        isAllowedSigningCertUrl(
+          `https://sns.${region}.amazonaws.com/SimpleNotificationService-abcd.pem`,
+        ),
+        region,
+      ).toBe(true)
+    }
+    expect(
+      isAllowedSigningCertUrl(
+        'https://sns.us-gov-west-1.amazonaws.com/SimpleNotificationService-abcd.pem',
+      ),
+    ).toBe(true)
+    expect(
+      isAllowedSigningCertUrl(
+        'https://sns.cn-north-1.amazonaws.com.cn/SimpleNotificationService-abcd.pem',
       ),
     ).toBe(true)
   })
@@ -102,24 +116,71 @@ describe('isAllowedSigningCertUrl', () => {
     ).toBe(false)
   })
 
-  it('rejects URLs whose hostname is not under the allowlist', () => {
+  it('rejects AWS hosts that serve their users’ own uploads', () => {
+    // Anyone can put a file of their own at each of these, all under amazonaws.com.
+    const hosts = [
+      'attacker-bucket.s3.us-east-1.amazonaws.com',
+      'attacker-bucket.s3-us-west-2.amazonaws.com',
+      'attacker-bucket.s3.amazonaws.com',
+      // A bucket literally named `sns` on S3's older endpoint.
+      'sns.s3-us-west-2.amazonaws.com',
+      'abc123.execute-api.us-east-1.amazonaws.com',
+      'attacker-bucket.s3-website-us-east-1.amazonaws.com',
+    ]
+    for (const host of hosts) {
+      expect(isAllowedSigningCertUrl(`https://${host}/SimpleNotificationService-x.pem`), host).toBe(
+        false,
+      )
+      expect(isAllowedSigningCertUrl(`https://${host}/123456789012/x.pem`), host).toBe(false)
+    }
+  })
+
+  it('rejects URLs whose hostname is not Amazon SNS', () => {
     expect(isAllowedSigningCertUrl('https://attacker.example/cert.pem')).toBe(false)
-    expect(isAllowedSigningCertUrl('https://sns.amazonaws.com.attacker.example/x')).toBe(false)
+    expect(isAllowedSigningCertUrl('https://sns.amazonaws.com.attacker.example/x.pem')).toBe(false)
+    expect(
+      isAllowedSigningCertUrl('https://sns.us-east-1.amazonaws.com.attacker.example/x.pem'),
+    ).toBe(false)
+    expect(isAllowedSigningCertUrl('https://sns.amazonaws.com/x.pem')).toBe(false)
+    expect(isAllowedSigningCertUrl('https://sns.us-east-1.amazonaws.com.evil.example/x.pem')).toBe(
+      false,
+    )
+    // Credentials in the URL move the request elsewhere.
+    expect(isAllowedSigningCertUrl('https://sns.us-east-1.amazonaws.com@evil.example/x.pem')).toBe(
+      false,
+    )
+  })
+
+  it('rejects a path that does not name a .pem file', () => {
+    expect(
+      isAllowedSigningCertUrl('https://sns.us-east-1.amazonaws.com/SimpleNotificationService-x'),
+    ).toBe(false)
+    expect(isAllowedSigningCertUrl('https://sns.us-east-1.amazonaws.com/')).toBe(false)
   })
 
   it('rejects malformed URLs', () => {
     expect(isAllowedSigningCertUrl('not-a-url')).toBe(false)
+    expect(isAllowedSigningCertUrl('')).toBe(false)
   })
 
-  it('honours AWS_SNS_SIGNING_CERT_HOSTNAME_SUFFIXES override', () => {
-    process.env.AWS_SNS_SIGNING_CERT_HOSTNAME_SUFFIXES = '.example.test'
-    expect(isAllowedSigningCertUrl('https://sns.example.test/cert.pem')).toBe(true)
-    expect(isAllowedSigningCertUrl('https://sns.us-east-1.amazonaws.com/cert.pem')).toBe(false)
-  })
-
-  it('falls back to the default allowlist when override is empty', () => {
-    process.env.AWS_SNS_SIGNING_CERT_HOSTNAME_SUFFIXES = '   ,   '
-    expect(getSigningCertHostnameSuffixes()).toEqual(['.amazonaws.com'])
+  it('is not widened by the removed hostname-suffix override', () => {
+    // `AWS_SNS_SIGNING_CERT_HOSTNAME_SUFFIXES` used to replace the allowlist. A
+    // deployment that still sets it, to the old default or to anything else,
+    // must get the fixed rule.
+    process.env.AWS_SNS_SIGNING_CERT_HOSTNAME_SUFFIXES = '.amazonaws.com,.example.test'
+    try {
+      expect(
+        isAllowedSigningCertUrl('https://attacker-bucket.s3.us-east-1.amazonaws.com/x.pem'),
+      ).toBe(false)
+      expect(isAllowedSigningCertUrl('https://sns.example.test/cert.pem')).toBe(false)
+      expect(
+        isAllowedSigningCertUrl(
+          'https://sns.us-east-1.amazonaws.com/SimpleNotificationService-x.pem',
+        ),
+      ).toBe(true)
+    } finally {
+      delete process.env.AWS_SNS_SIGNING_CERT_HOSTNAME_SUFFIXES
+    }
   })
 })
 

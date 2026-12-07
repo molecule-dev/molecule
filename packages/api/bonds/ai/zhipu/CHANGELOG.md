@@ -1,5 +1,13 @@
 # @molecule/api-ai-zhipu
 
+## 1.3.4
+
+### Patch Changes
+
+- A requested web search now returns its results, so every reply that searched reports its search count.
+- A system prompt sent as a system message in the conversation is now delivered to the model instead of being silently dropped.
+- A requested web search is now enabled on the request, so Zhipu actually searches instead of silently answering without one. Connection failures, timeouts, a stream that dies mid-reply, and a non-JSON success body now surface as the package's standard error event instead of throwing, and cancelling a request during a rate-limit retry wait propagates the cancel instead of reporting a rate limit. Streamed tool calls now report their start and argument progress live, and attachments the provider cannot accept are shown to the model as a note instead of dropped.
+
 ## 1.3.3
 
 ### Patch Changes

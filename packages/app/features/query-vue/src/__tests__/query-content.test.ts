@@ -189,6 +189,59 @@ it('a loaded null is missing rather than pending or actionable', () => {
   expect(page.host.textContent).toBe('Not found')
 })
 
+it('routes HTTP 404 query errors to missing when provided, while keeping 500s on error', async () => {
+  const notFound = Object.assign(new Error('Not found'), { status: 404 })
+  const nestedNotFound = Object.assign(new Error('Missing'), { response: { status: 404 } })
+  const serverErr = Object.assign(new Error('Server error'), { status: 500 })
+  const errorRender = vi.fn((err: Error) => h('p', { role: 'alert' }, err.message))
+  const children = vi.fn(() => h('button', {}, 'Act'))
+
+  const currentError = shallowRef<Error>(notFound)
+  const includeMissingProp = shallowRef(true)
+  const includeMissingSlot = shallowRef(false)
+  const page = mountApp(
+    () => () =>
+      h(
+        QueryContent,
+        {
+          query: { data: undefined, status: 'error', error: currentError.value },
+          ...(includeMissingProp.value ? { missing: h('p', {}, 'Record missing') } : {}),
+          error: errorRender,
+          children,
+        },
+        includeMissingSlot.value ? { missing: () => h('p', {}, 'Slot missing') } : undefined,
+      ),
+  )
+  expect(page.host.textContent).toBe('Record missing')
+  expect(errorRender).not.toHaveBeenCalled()
+  expect(children).not.toHaveBeenCalled()
+
+  currentError.value = nestedNotFound
+  await nextTick()
+  expect(page.host.textContent).toBe('Record missing')
+  expect(errorRender).not.toHaveBeenCalled()
+
+  includeMissingProp.value = false
+  includeMissingSlot.value = true
+  await nextTick()
+  expect(page.host.textContent).toBe('Slot missing')
+  expect(errorRender).not.toHaveBeenCalled()
+
+  includeMissingProp.value = true
+  includeMissingSlot.value = false
+  currentError.value = serverErr
+  await nextTick()
+  expect(page.host.querySelector('[role="alert"]')?.textContent).toBe('Server error')
+  expect(errorRender).toHaveBeenCalledTimes(1)
+
+  // Without `missing`, a 404 still falls through to `error`.
+  includeMissingProp.value = false
+  currentError.value = notFound
+  await nextTick()
+  expect(page.host.querySelector('[role="alert"]')?.textContent).toBe('Not found')
+  expect(errorRender).toHaveBeenCalledTimes(2)
+})
+
 // An edit form's own state: it starts from the record it mounted with and only
 // its own Edit click changes the draft, the way the React package's form does.
 const ScheduleForm = defineComponent({

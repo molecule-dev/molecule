@@ -10,7 +10,7 @@
  *
  * @module
  */
-import { waitFor } from '@testing-library/dom'
+import { waitFor, within } from '@testing-library/dom'
 import { render } from 'solid-js/web'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -40,20 +40,29 @@ afterEach(() => {
 })
 
 /**
- * Renders a ConfirmButton with the given confirm handler.
+ * Renders a ConfirmButton with the given confirm handler and optional error handler.
  *
  * @param onConfirm - The handler the confirming click calls.
- * @returns The rendered native `<button>`.
+ * @param onError - Optional error handler when `onConfirm` rejects.
+ * @returns The container and rendered native `<button>`.
  */
-function renderConfirmButton(onConfirm: () => void | Promise<void>): HTMLButtonElement {
+function renderConfirmButton(
+  onConfirm: () => void | Promise<void>,
+  onError?: (error: unknown) => void,
+): { container: HTMLDivElement; button: HTMLButtonElement } {
   const container = document.createElement('div')
   document.body.appendChild(container)
-  disposers.push(render(() => <ConfirmButton label="Delete" onConfirm={onConfirm} />, container))
+  disposers.push(
+    render(
+      () => <ConfirmButton label="Delete" onConfirm={onConfirm} onError={onError} />,
+      container,
+    ),
+  )
   const control = container.querySelector('button')
   if (!(control instanceof HTMLButtonElement)) {
     throw new Error('ConfirmButton did not render a button')
   }
-  return control
+  return { container, button: control }
 }
 
 describe('ConfirmButton with a rejecting onConfirm', () => {
@@ -65,7 +74,7 @@ describe('ConfirmButton with a rejecting onConfirm', () => {
     process.on('unhandledRejection', onUnhandled)
     try {
       const onConfirm = vi.fn<() => Promise<void>>().mockRejectedValue(new Error('network down'))
-      const button = renderConfirmButton(onConfirm)
+      const { container, button } = renderConfirmButton(onConfirm)
       button.click()
       expect(button.getAttribute('data-state')).toBe('armed')
       button.click()
@@ -76,9 +85,37 @@ describe('ConfirmButton with a rejecting onConfirm', () => {
       expect(button.getAttribute('data-state')).toBe('idle')
       expect(button.disabled).toBe(false)
       expect(unhandled).toEqual([])
+      expect(within(container).getByRole('alert').textContent).toBe('network down')
+      // Re-arming clears the previous failure alert.
+      button.click()
+      expect(button.getAttribute('data-state')).toBe('armed')
+      expect(within(container).queryByRole('alert')).toBeNull()
     } finally {
       process.off('unhandledRejection', onUnhandled)
     }
+  })
+
+  it('routes rejected confirmations to onError without rendering a duplicate inline alert', async () => {
+    const err = new Error('Cannot delete while on loan')
+    const onConfirm = vi.fn<() => Promise<void>>().mockRejectedValue(err)
+    const onError = vi.fn()
+    const { container, button } = renderConfirmButton(onConfirm, onError)
+    button.click()
+    button.click()
+    await waitFor(() => expect(button.getAttribute('data-state')).toBe('idle'))
+    expect(onError).toHaveBeenCalledExactlyOnceWith(err)
+    expect(within(container).queryByRole('alert')).toBeNull()
+  })
+
+  it('falls back to ui.form.submitError when the rejection has no message', async () => {
+    const onConfirm = vi.fn<() => Promise<void>>().mockRejectedValue(new Error('   '))
+    const { container, button } = renderConfirmButton(onConfirm)
+    button.click()
+    button.click()
+    await waitFor(() => expect(button.getAttribute('data-state')).toBe('idle'))
+    expect(within(container).getByRole('alert').textContent).toBe(
+      'Unable to submit. Please try again.',
+    )
   })
 
   it('updates aria-label across armed and pending states when aria-label is provided', async () => {

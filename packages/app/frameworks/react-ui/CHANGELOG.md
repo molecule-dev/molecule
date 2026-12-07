@@ -1,5 +1,11 @@
 # @molecule/app-ui-react
 
+## 4.15.4
+
+### Patch Changes
+
+- Surface rejected ConfirmButton actions via onError or an inline alert, and render EmptyState titles as h2 to avoid heading-level skips.
+
 ## 4.15.3
 
 ### Patch Changes

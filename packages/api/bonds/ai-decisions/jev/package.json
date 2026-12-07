@@ -34,7 +34,7 @@
     "@molecule/api-secrets": "^1.0.1"
   },
   "devDependencies": {
-    "@molecule/api-ai-decisions": "1.1.2",
+    "@molecule/api-ai-decisions": "1.1.3",
     "@molecule/api-secrets": "1.0.2",
     "@types/node": "26.6.5",
     "typescript": "6.0.3",

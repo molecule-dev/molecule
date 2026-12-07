@@ -138,6 +138,62 @@ describe('csv import/export provider', () => {
       expect(result.importedRows).toBe(1)
     })
 
+    it('EXPLOIT BLOCKED: refuses a stream past the byte limit, stops reading it, and imports nothing', async () => {
+      // The old reader held every upload whole, however large, before the first row was read.
+      const cancel = vi.fn()
+      const chunk = new TextEncoder().encode('name\nAlice\n'.repeat(10))
+      const stream = new ReadableStream<Uint8Array>({
+        pull: (controller) => controller.enqueue(chunk),
+        cancel,
+      })
+      const p = createProvider({ maxImportBytes: 200 })
+
+      await expect(p.importCSV('users', stream)).rejects.toThrow('maxImportBytes')
+      expect(cancel).toHaveBeenCalled()
+      expect(mockCreate).not.toHaveBeenCalled()
+      expect(await p.getJobStatus('test-uuid-1234')).toMatchObject({ status: 'failed' })
+    })
+
+    it('reads a stream that is exactly at the byte limit', async () => {
+      const bytes = new TextEncoder().encode('name\nAlice\nBob\n')
+      const half = bytes.subarray(0, bytes.byteLength / 2)
+      const stream = new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(half)
+          controller.enqueue(bytes.subarray(half.byteLength))
+          controller.close()
+        },
+      })
+      const p = createProvider({ maxImportBytes: bytes.byteLength })
+
+      expect((await p.importCSV('users', stream)).importedRows).toBe(2)
+    })
+
+    it('EXPLOIT BLOCKED: refuses a Buffer past the byte limit, and imports nothing', async () => {
+      const p = createProvider({ maxImportBytes: 10 })
+
+      await expect(p.importCSV('users', Buffer.from('name\nAlice\nBob\n'))).rejects.toThrow(
+        'maxImportBytes',
+      )
+      expect(mockCreate).not.toHaveBeenCalled()
+    })
+
+    it('EXPLOIT BLOCKED: refuses more rows than the row limit, and imports nothing', async () => {
+      // A short row costs the parser far more memory than its bytes: rows are counted on their own.
+      const csv = Buffer.from(`name\n${Array.from({ length: 10 }, (_, i) => `row${i}`).join('\n')}`)
+      const p = createProvider({ maxImportRows: 5 })
+
+      await expect(p.importCSV('users', csv)).rejects.toThrow('maxImportRows')
+      expect(mockCreate).not.toHaveBeenCalled()
+    })
+
+    it('imports as many rows as the row limit allows', async () => {
+      const csv = Buffer.from(`name\n${Array.from({ length: 10 }, (_, i) => `row${i}`).join('\n')}`)
+      const p = createProvider({ maxImportRows: 10 })
+
+      expect((await p.importCSV('users', csv)).importedRows).toBe(10)
+    })
+
     it('should use custom delimiter', async () => {
       const csv = Buffer.from('name;age\nAlice;30')
       const p = createProvider({ delimiter: ';' })

@@ -77,6 +77,33 @@ describe('webSearchToolType', () => {
     }
   })
 
+  it('is set, with the vendor price, on the xAI, MiniMax and Moonshot models whose search ran live', () => {
+    // Each entry ran a real search beside a function tool on a streaming
+    // request through its bond (2026-12-06) on the host the platform
+    // dispatches it to — the rule the field's own doc states. The prices are
+    // the vendors' list prices per 1,000 searches.
+    const proven = {
+      'grok-4.7': 5, // "$5" per 1k calls (docs.grok.com/developers/pricing)
+      'minimax-m4': 10, // "$0.01 / request" (platform.minimax.io/docs/pricing/overview)
+      'minimax-m3.1-flash': 10,
+      'kimi-k3.1-pro': 5, // "$0.005 per call" (platform.kimi.ai/docs/api/responses)
+      'kimi-k3.1-pro-highspeed': 5,
+    }
+    for (const [id, price] of Object.entries(proven)) {
+      const model = MODELS.find((m) => m.id === id)
+      expect(model, id).toBeDefined()
+      expect(model!.webSearchToolType, id).toBe('web_search')
+      expect(model!.webSearchPricePer1k, id).toBe(price)
+    }
+    // No other model of these providers carries it: a model with a re-host
+    // region is served there by a host with no server tools, and the rest
+    // were never proven live.
+    for (const m of MODELS.filter((m) => ['xai', 'minimax', 'moonshot'].includes(m.provider))) {
+      if (Object.hasOwn(proven, m.id)) continue
+      expect(m.webSearchToolType, m.id).toBeUndefined()
+    }
+  })
+
   it('every model with webSearchToolType has a non-empty string', () => {
     for (const m of modelsWithWebSearch) {
       expect(typeof m.webSearchToolType).toBe('string')

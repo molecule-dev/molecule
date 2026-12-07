@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 
-import { configure, reset } from '@molecule/api-bond'
+import { bond, configure, reset } from '@molecule/api-bond'
 
 import {
   getAllProviders,
@@ -56,6 +56,20 @@ describe('ai-classification bond accessor', () => {
     // First named registration auto-fills the singleton fallback.
     expect(getProvider()).toBe(stubA)
     expect(hasProvider('stub-a')).toBe(true)
+  })
+
+  it('sees a provider bonded by name alone, which getProvider() returns', () => {
+    // One named provider and no singleton: the form a bond setup uses.
+    bond('ai-classification', 'stub-a', stubA)
+    expect(getProvider()).toBe(stubA)
+    expect(hasProvider()).toBe(true)
+  })
+
+  it('stays false while two named providers leave the default one ambiguous', () => {
+    bond('ai-classification', 'stub-a', stubA)
+    bond('ai-classification', 'stub-b', stubB)
+    expect(getProvider()).toBeNull()
+    expect(hasProvider()).toBe(false)
   })
 
   it('does not overwrite the singleton when a second named provider is added', () => {

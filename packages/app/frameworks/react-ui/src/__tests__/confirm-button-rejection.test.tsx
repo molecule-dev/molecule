@@ -56,9 +56,30 @@ describe('ConfirmButton with a rejecting onConfirm', () => {
       expect(button.getAttribute('data-state')).toBe('idle')
       expect((button as HTMLButtonElement).disabled).toBe(false)
       expect(unhandled).toEqual([])
+      expect(getByRole('alert').textContent).toBe('network down')
+      // Re-arming clears the previous failure alert.
+      fireEvent.click(button)
+      expect(button.getAttribute('data-state')).toBe('armed')
     } finally {
       process.off('unhandledRejection', onUnhandled)
     }
+  })
+
+  it('routes rejected confirmations to onError without rendering a duplicate inline alert', async () => {
+    const err = new Error('Cannot delete while on loan')
+    const onConfirm = vi.fn().mockRejectedValue(err)
+    const onError = vi.fn()
+    const { getByRole, queryByRole } = render(
+      <ConfirmButton label="Delete" onConfirm={onConfirm} onError={onError} />,
+    )
+    const button = getByRole('button')
+    fireEvent.click(button)
+    await act(async () => {
+      fireEvent.click(button)
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+    expect(onError).toHaveBeenCalledExactlyOnceWith(err)
+    expect(queryByRole('alert')).toBeNull()
   })
 
   it('updates aria-label across armed and pending states when aria-label is provided', async () => {

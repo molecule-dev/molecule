@@ -1,7 +1,10 @@
 /**
  * xAI Grok implementation of AIProvider.
  *
- * Uses the xAI API (OpenAI-compatible) for streaming chat completions with tool use.
+ * Calls xAI's Responses API (`/v1/responses`, see `responses.ts`) when the
+ * request carries server tools (e.g. web search — served ONLY there) and the
+ * base URL is xAI's own host, and `/v1/chat/completions` for everything else
+ * (xAI's OpenAI-compatible endpoint, plus any compatible proxy base URL).
  *
  * @module
  */
@@ -24,7 +27,57 @@ import { t } from '@molecule/api-i18n'
 
 const logger = getLogger()
 
+import {
+  buildResponsesBody,
+  parseResponsesNonStreaming,
+  parseResponsesStream,
+} from './responses.js'
 import type { XaiConfig } from './types.js'
+
+/** xAI's own API host — the only one assumed to serve `/v1/responses`. */
+const XAI_API_HOST = 'api.x.ai'
+
+/** The URL's normalized hostname, without a port or a trailing DNS root dot. */
+function normalizedHostname(baseUrl: string): string | undefined {
+  try {
+    return new URL(baseUrl).hostname.replace(/\.$/, '')
+  } catch (_error) {
+    return undefined
+  }
+}
+
+/** Whether a base URL addresses xAI's own API rather than a compatible service. */
+function isXaiEndpoint(baseUrl: string): boolean {
+  return normalizedHostname(baseUrl) === XAI_API_HOST
+}
+
+/**
+ * Decide whether a request takes the Responses transport.
+ *
+ * The request goes to `{baseUrl}/v1/responses` ONLY when BOTH hold:
+ *
+ * 1. it carries server tools (`params.serverTools` with at least one entry),
+ *    and
+ * 2. the base URL is xAI's official API host (`api.x.ai`).
+ *
+ * Web search exists ONLY on the Responses API — chat completions rejects every
+ * server-tool marker with the vendor's own 4xx (verified live 2026-12-06), so
+ * a marker on the official host is routed there rather than known to fail. A
+ * compatible proxy base URL makes no such guarantee: this bond only assumes
+ * `/v1/responses` exists on xAI's own host, so a server tool on any other host
+ * CANNOT be served — the caller's request stays on chat completions and the
+ * server tools are dropped with one `logger.warn` (the same rule the openai
+ * bond applies on custom hosts), instead of forwarding a request documented to
+ * be rejected. Every request WITHOUT server tools keeps the chat-completions
+ * path unchanged, whatever the host.
+ *
+ * @param params - The caller's chat parameters.
+ * @param baseUrl - The configured base URL.
+ * @returns Whether to use the Responses transport.
+ */
+function useResponsesPath(params: ChatParams, baseUrl: string): boolean {
+  return (params.serverTools?.length ?? 0) > 0 && isXaiEndpoint(baseUrl)
+}
 
 /**
  * The call as the wire saw it, so a reply can be checked against the request
@@ -63,6 +116,12 @@ interface XaiStreamState {
   reasoningOutputTokens?: number
   /** Cached prompt tokens (subset of inputTokens), from prompt_tokens_details. */
   cachedTokens: number
+  /**
+   * Server-side tool invocations the provider reported
+   * (`usage.num_server_side_tools_used`, a combined count across server
+   * tools) — read only when the request asked for a server tool.
+   */
+  serverSideToolsUsed?: number
 }
 
 /**
@@ -120,9 +179,11 @@ function parseUpstreamError(text: string): { type?: string; message?: string } |
 }
 
 /**
- * xAI Grok AI provider that implements the `AIProvider` interface
- * using xAI's OpenAI-compatible Chat Completions API with support
- * for streaming, tool use, and reasoning.
+ * xAI Grok AI provider that implements the `AIProvider` interface: xAI's
+ * Responses API (`/v1/responses`) for server-tool requests on xAI's own host
+ * (web search lives only there — see `useResponsesPath` and `responses.ts`),
+ * and the OpenAI-compatible Chat Completions API for everything else, with
+ * support for streaming, tool use, and reasoning.
  */
 class XaiAIProvider implements AIProvider {
   readonly name = 'xai'
@@ -159,48 +220,33 @@ class XaiAIProvider implements AIProvider {
   async *chat(params: ChatParams): AsyncIterable<ChatEvent> {
     const model = params.model ?? this.defaultModel
     const maxTokens = params.maxTokens ?? this.maxTokens
+    const useStream = params.stream !== false
+    const isResponses = useResponsesPath(params, this.baseUrl)
 
-    const messages = this.formatMessages(params.messages, params.system)
-
-    const body: Record<string, unknown> = {
-      // Abuse attribution (see ChatParams.endUserId): OpenAI-compatible APIs
-      // scope enforcement by `user`, so an abusive tenant can be actioned
-      // individually instead of the org key that serves everyone. The value is
-      // the caller's opaque hash — never derived or logged here.
-      ...(params.endUserId ? { user: params.endUserId } : {}),
-      model,
-      max_completion_tokens: maxTokens,
-      messages,
-      stream: params.stream !== false,
-      ...(params.stream !== false ? { stream_options: { include_usage: true } } : {}),
+    // A server tool on a host other than xAI's own API cannot be served (see
+    // useResponsesPath): keep the chat-completions request and drop the tools
+    // with one warning instead of forwarding a request the vendor documents to
+    // reject with its own 4xx.
+    let effectiveParams = params
+    if (!isResponses && (params.serverTools?.length ?? 0) > 0) {
+      const { serverTools: _dropped, ...rest } = params
+      effectiveParams = rest
+      logger.warn(
+        'xAI server tools dropped: web search is only served on api.x.ai and this base URL is not xAI’s own host',
+        { baseUrl: this.baseUrl, droppedTools: params.serverTools?.map((tool) => tool.type) },
+      )
     }
 
-    // Tools: merge custom tools (function format) and server tools
-    const functions = params.tools?.length ? this.formatTools(params.tools) : []
-    const serverTools = (params.serverTools ?? []).map((st) => ({ ...st }))
-    const allTools = [...functions, ...serverTools]
-    if (allTools.length > 0) {
-      body.tools = allTools
-      if (params.toolChoice === 'required') {
-        body.tool_choice = 'required'
-      } else if (typeof params.toolChoice === 'object' && params.toolChoice?.type === 'tool') {
-        body.tool_choice = { type: 'function', function: { name: params.toolChoice.name } }
-      }
-    }
-
-    if (params.thinking) {
-      // Prefer the caller-resolved native value (from the model catalog, e.g.
-      // low | medium | high | xhigh on grok-4.7); fall back to the budget threshold.
-      body.reasoning_effort = params.thinking.effort ?? budgetToEffort(params.thinking.budgetTokens)
-    } else if (params.temperature !== undefined) {
-      body.temperature = params.temperature
-    }
+    const body = isResponses
+      ? buildResponsesBody(params, model, maxTokens, useStream)
+      : this.buildChatCompletionsBody(effectiveParams, model, maxTokens, useStream)
+    const path = isResponses ? '/v1/responses' : '/v1/chat/completions'
 
     // Per-call correlation (see ChatParams.requestId): a header rather than the
     // body's `user`, which is the stable per-account abuse-attribution value.
     const requestId = params.requestId ?? randomUUID()
     const call: XaiCallContext = {
-      meta: { requestId, endpoint: `${this.baseUrl}/v1/chat/completions` },
+      meta: { requestId, endpoint: `${this.baseUrl}${path}` },
       endUserId: params.endUserId,
     }
 
@@ -213,18 +259,45 @@ class XaiAIProvider implements AIProvider {
     const DEFAULT_TIMEOUT_MS = 5 * 60 * 1000
     const signal = params.signal ?? AbortSignal.timeout(DEFAULT_TIMEOUT_MS)
 
+    // The response's combined server-side tool count is only metered when the
+    // request actually carried a server tool. On this bond a server tool rides
+    // the Responses transport only, where metering comes from the vendor's
+    // per-tool usage report; the chat-completions path receives the stripped
+    // params above (no tools), so there is nothing to meter.
+    const hasServerTools = (effectiveParams.serverTools?.length ?? 0) > 0
+
     // Retry with exponential backoff for rate limits (429) and overloaded (503)
     const MAX_RETRIES = 3
     let response: Response | null = null
     let rejectedBody: string | undefined
     for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
       rejectedBody = undefined
-      response = await fetch(`${this.baseUrl}/v1/chat/completions`, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify(body),
-        signal,
-      })
+      try {
+        response = await fetch(`${this.baseUrl}${path}`, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify(body),
+          signal,
+        })
+      } catch (error) {
+        // The CALLER's own abort is theirs to see — the same exception the
+        // mid-stream path deliberately keeps. Everything else reaching here is
+        // a transport failure BEFORE any response arrived: DNS, TLS, a
+        // connection reset, or this bond's own 5-minute default timeout firing
+        // while awaiting the headers. A raw `TypeError: fetch failed` /
+        // `TimeoutError` escaping this generator carries no `errorKey`, so the
+        // caller's error classification never fires for that whole phase —
+        // answer with the sanitized event every other failure of this method
+        // yields.
+        if (params.signal?.aborted) throw error
+        logger.error('xAI request failed before a response arrived', { error })
+        yield {
+          type: 'error',
+          message: 'AI service error. Please try again.',
+          errorKey: 'ai.error.apiError',
+        }
+        return
+      }
 
       if (response.status === 429 || response.status === 503) {
         // Read the body once: an unread body pins its connection, and only the
@@ -232,12 +305,17 @@ class XaiAIProvider implements AIProvider {
         try {
           rejectedBody = await response.text()
         } catch (error) {
-          // Caller cancellation still ends the request; any other read failure
-          // only loses the reason, so the body counts as read and the retry
-          // policy goes on (the same guard the moonshot bond applies).
-          signal.throwIfAborted()
-          logger.debug('xAI rejected response body could not be read', { error })
+          // The CALLER's cancellation still ends the request with their own
+          // error; this bond's own default timeout is a deadline, not a
+          // cancellation, and only loses the reason — the body counts as read
+          // (a native body is disturbed even when its pending read rejects, so
+          // the terminal error path must not call text() a second time) and
+          // the retry policy goes on (the same guard the moonshot bond
+          // applies).
+          if (params.signal?.aborted) throw params.signal.reason
           rejectedBody = ''
+          if (signal.aborted) break
+          logger.debug('xAI rejected response body could not be read', { error })
         }
         const upstreamError = parseUpstreamError(rejectedBody)
         const willRetry = attempt < MAX_RETRIES
@@ -278,16 +356,42 @@ class XaiAIProvider implements AIProvider {
             ...(upstreamError ? { upstreamError } : {}),
           })
           await new Promise<void>((resolve) => {
-            const timer = setTimeout(resolve, delayMs)
-            signal.addEventListener(
-              'abort',
-              () => {
-                clearTimeout(timer)
-                resolve()
-              },
-              { once: true },
-            )
+            // A signal that aborted BEFORE this wait began never fires another
+            // `abort` event — the DOM dispatches it once — so a listener
+            // registered now would never run and the caller would sit out the
+            // whole backoff (up to the 60 s Retry-After cap) before the
+            // `signal.aborted` check below notices.
+            if (signal.aborted) {
+              resolve()
+              return
+            }
+            const timer = setTimeout(() => {
+              // The window elapsed normally: drop the abort listener. `{ once:
+              // true }` only removes it when abort FIRES, so a caller signal
+              // that outlives the request (one controller reused across turns
+              // — the shape `params.signal` invites) would otherwise
+              // accumulate a dead listener per rate-limited retry, all of them
+              // firing on the signal's eventual abort.
+              signal.removeEventListener('abort', onAbort)
+              resolve()
+            }, delayMs)
+            const onAbort = (): void => {
+              clearTimeout(timer)
+              resolve()
+            }
+            // If aborted while waiting, resolve immediately
+            signal.addEventListener('abort', onAbort, { once: true })
           })
+          // The CALLER's own abort ends the retry and stays the caller's to
+          // see, exactly as it is in this method's other two phases (the
+          // pre-response catch rethrows it, and so does the mid-stream path).
+          // Falling through to the error path below instead would answer a
+          // CANCELLED request with the DISCARDED response's message — "AI rate
+          // limit exceeded. Please try again shortly." Only the caller's signal
+          // is rethrown: this bond's own 5-minute default timeout is a
+          // deadline, not a cancellation, and keeps answering with the error
+          // event.
+          if (params.signal?.aborted) throw params.signal.reason
           if (signal.aborted) break
           continue
         }
@@ -296,8 +400,26 @@ class XaiAIProvider implements AIProvider {
     }
 
     if (!response!.ok) {
-      // A 429/503 body was already read by the retry loop; a body reads only once.
-      const errorBody = rejectedBody ?? (await response!.text())
+      // A 429/503 body was already read by the retry loop; a body reads only
+      // once, so reuse that text instead of asking the response again. Any
+      // other terminal error body is read here — guarded, because the status is
+      // already known and an unreadable detail (a connection reset while the
+      // error document streams) may only downgrade the message; it must never
+      // escape this generator as a raw `TypeError: terminated`, which carries
+      // no `errorKey` and so defeats the caller's error classification.
+      let errorBody = ''
+      if (rejectedBody !== undefined) {
+        errorBody = rejectedBody
+      } else {
+        try {
+          errorBody = await response!.text()
+        } catch (error) {
+          logger.warn('xAI API error body could not be read', {
+            status: response!.status,
+            error,
+          })
+        }
+      }
       let detail = `HTTP ${response!.status}`
       try {
         // xAI uses BOTH shapes: OpenAI-style { error: { message } } and its own
@@ -340,8 +462,28 @@ class XaiAIProvider implements AIProvider {
     }
 
     if (params.stream === false) {
-      const data = (await response!.json()) as Record<string, unknown>
-      yield* this.parseNonStreamingResponse(data)
+      // A 2xx body that is not JSON (a proxy/WAF interstitial, a captive
+      // portal) must yield the error event like every other failure — a raw
+      // SyntaxError thrown out of this generator carries no errorKey and
+      // surfaces as a crash, not an API error the caller can classify.
+      let data: Record<string, unknown>
+      try {
+        data = (await response!.json()) as Record<string, unknown>
+      } catch (error) {
+        logger.error('xAI API returned a non-JSON success body', {
+          status: response!.status,
+          error,
+        })
+        yield {
+          type: 'error',
+          message: 'AI service error. Please try again.',
+          errorKey: 'ai.error.apiError',
+        }
+        return
+      }
+      yield* isResponses
+        ? parseResponsesNonStreaming(data, model)
+        : this.parseNonStreamingResponse(data, hasServerTools)
       return
     }
 
@@ -354,12 +496,91 @@ class XaiAIProvider implements AIProvider {
       undefined
     if (traceId) call.meta.traceId = traceId
 
-    yield* this.parseStreamingResponse(response!, call)
+    // A body that dies MID-STREAM (a connection reset, a proxy cut, the
+    // transport's own timeout firing) rejects `reader.read()` and the raw
+    // TypeError/DOMException would escape this generator — no `errorKey`, so
+    // i18n and the caller's error classification never fire. The CALLER's own
+    // abort is the one exception: it is the caller's act, and rethrowing its
+    // reason is what every abort-aware consumer expects.
+    try {
+      yield* isResponses
+        ? parseResponsesStream(response!, model, call.meta, params.endUserId)
+        : this.parseStreamingResponse(response!, call, params.signal, hasServerTools)
+    } catch (error) {
+      if (params.signal?.aborted) throw error
+      logger.error('xAI stream body died mid-response', { error })
+      yield {
+        type: 'error',
+        message: 'AI service error. Please try again.',
+        errorKey: 'ai.error.apiError',
+      }
+    }
+  }
+
+  /**
+   * Build the request body for `POST /v1/chat/completions`.
+   *
+   * This endpoint takes NO server tools: xAI's chat completions rejects every
+   * server-tool marker type with its own 4xx (verified live 2026-12-06 —
+   * `web_search` -> 422 "unknown variant `web_search`, expected `function` or
+   * `live_search`"; the retired `live_search` shape -> 410 "Live search is
+   * deprecated. Please switch to the Agent Tools API"). Server tools ride the
+   * Responses transport only (see `useResponsesPath` and `responses.ts`), so
+   * this builder maps function tools only — a marker can never reach the wire
+   * here, not even on a compatible proxy that might tolerate one.
+   *
+   * @param params - The caller's chat parameters (server tools already stripped).
+   * @param model - The resolved model id.
+   * @param maxTokens - The resolved output-token limit.
+   * @param useStream - Whether to request an SSE stream.
+   * @returns The JSON request body.
+   */
+  private buildChatCompletionsBody(
+    params: ChatParams,
+    model: string,
+    maxTokens: number,
+    useStream: boolean,
+  ): Record<string, unknown> {
+    const messages = this.formatMessages(params.messages, params.system)
+
+    const body: Record<string, unknown> = {
+      // Abuse attribution (see ChatParams.endUserId): OpenAI-compatible APIs
+      // scope enforcement by `user`, so an abusive tenant can be actioned
+      // individually instead of the org key that serves everyone. The value is
+      // the caller's opaque hash — never derived or logged here.
+      ...(params.endUserId ? { user: params.endUserId } : {}),
+      model,
+      max_completion_tokens: maxTokens,
+      messages,
+      stream: useStream,
+      ...(useStream ? { stream_options: { include_usage: true } } : {}),
+    }
+
+    const functions = params.tools?.length ? this.formatTools(params.tools) : []
+    if (functions.length > 0) {
+      body.tools = functions
+      if (params.toolChoice === 'required') {
+        body.tool_choice = 'required'
+      } else if (typeof params.toolChoice === 'object' && params.toolChoice?.type === 'tool') {
+        body.tool_choice = { type: 'function', function: { name: params.toolChoice.name } }
+      }
+    }
+
+    if (params.thinking) {
+      // Prefer the caller-resolved native value (from the model catalog, e.g.
+      // low | medium | high | xhigh on grok-4.7); fall back to the budget threshold.
+      body.reasoning_effort = params.thinking.effort ?? budgetToEffort(params.thinking.budgetTokens)
+    } else if (params.temperature !== undefined) {
+      body.temperature = params.temperature
+    }
+
+    return body
   }
 
   /**
    * Converts internal `ChatMessage` objects to the OpenAI-compatible message format.
-   * System prompt is prepended as a system role message.
+   * System prompt is prepended as a system role message; a `role: 'system'`
+   * message inside `messages` is delivered in its place in the conversation.
    *
    * @param messages - The chat messages to format.
    * @param system - Optional system prompt to prepend.
@@ -373,7 +594,8 @@ class XaiAIProvider implements AIProvider {
     }
 
     for (const m of messages) {
-      if (m.role === 'system') continue // handled above
+      // A `role: 'system'` message in `messages` is delivered in place (after
+      // the `system` parameter, when set) — never dropped or deduplicated.
 
       if (typeof m.content === 'string') {
         formatted.push({ role: m.role, content: m.content })
@@ -412,8 +634,16 @@ class XaiAIProvider implements AIProvider {
                 typeof block.content === 'string' ? block.content : JSON.stringify(block.content),
             })
             break
-          default:
-            // document, audio, video — unsupported, skip
+          case 'document':
+          case 'audio':
+          case 'video':
+            // xAI's chat API takes none of these natively. A visible text
+            // placeholder (the sibling openai bond's wording) tells the model
+            // an attachment existed instead of silently dropping it.
+            parts.push({
+              type: 'text',
+              text: `[${block.type[0].toUpperCase()}${block.type.slice(1)} attachment (${block.mediaType}) — not supported by this provider]`,
+            })
             break
         }
       }
@@ -466,9 +696,14 @@ class XaiAIProvider implements AIProvider {
    * Parses a non-streaming OpenAI-compatible response into `ChatEvent` objects.
    *
    * @param data - The raw API response data to parse.
+   * @param meterServerTools - Whether the request asked for a server tool; only
+   * then is the response's server-side tool count reported.
    * @yields {ChatEvent} Chat events parsed from the response.
    */
-  private *parseNonStreamingResponse(data: Record<string, unknown>): Iterable<ChatEvent> {
+  private *parseNonStreamingResponse(
+    data: Record<string, unknown>,
+    meterServerTools: boolean,
+  ): Iterable<ChatEvent> {
     const choices = data.choices as Array<Record<string, unknown>> | undefined
     if (choices?.length) {
       const message = choices[0].message as Record<string, unknown>
@@ -509,9 +744,16 @@ class XaiAIProvider implements AIProvider {
           completion_tokens?: number
           completion_tokens_details?: { reasoning_tokens?: number | null } | null
           prompt_tokens_details?: { cached_tokens?: number }
+          /** Combined server-side tool invocation count (web_search etc.). */
+          num_server_side_tools_used?: number
         }
       | undefined
     const cached = usage?.prompt_tokens_details?.cached_tokens ?? 0
+    // xAI reports server-side tool invocations (web_search etc.) as a combined
+    // count in `usage.num_server_side_tools_used` — the provider bills each
+    // invocation on top of tokens (https://docs.grok.com/developers/
+    // cost-tracking). No per-tool split exists to report.
+    const serverSideToolsUsed = usage?.num_server_side_tools_used
     yield {
       type: 'done',
       usage: {
@@ -523,6 +765,9 @@ class XaiAIProvider implements AIProvider {
           usage?.completion_tokens_details?.reasoning_tokens,
         ),
         cacheReadInputTokens: cached,
+        ...(meterServerTools && typeof serverSideToolsUsed === 'number' && serverSideToolsUsed > 0
+          ? { webSearchRequests: serverSideToolsUsed }
+          : {}),
       },
     }
   }
@@ -532,11 +777,19 @@ class XaiAIProvider implements AIProvider {
    * yielding `ChatEvent` objects as they arrive.
    *
    * @param response - The fetch Response with an SSE body stream.
+   * @param call - The call context for identity checks and reporting.
+   * @param callerSignal - The CALLER's abort signal, when one was passed. Only
+   * its abort propagates as a throw; this bond's own default timeout is a
+   * deadline and answers with the sanitized error event instead.
+   * @param meterServerTools - Whether the request asked for a server tool; only
+   * then is the response's server-side tool count reported.
    * @yields {ChatEvent} Chat events as they arrive from the SSE stream.
    */
   private async *parseStreamingResponse(
     response: Response,
     call: XaiCallContext,
+    callerSignal?: AbortSignal,
+    meterServerTools?: boolean,
   ): AsyncIterable<ChatEvent> {
     const reader = response.body?.getReader()
     if (!reader) {
@@ -608,6 +861,19 @@ class XaiAIProvider implements AIProvider {
         pendingTools.clear()
       }
     } finally {
+      // Cancel the body whenever this generator stops before the stream is
+      // exhausted — a mid-stream error event or a consumer that stops
+      // iterating. A live-but-unread body holds its connection out of the pool
+      // until GC reclaims it — the same strand the retry loop's body read
+      // fixes for discarded 429s. Cancel is a no-op on an exhausted stream,
+      // and best-effort overall: a body already destroyed by a caller abort or
+      // a connection reset must not turn cleanup into a secondary failure.
+      try {
+        await reader.cancel()
+      } catch (_error) {
+        // Best-effort release only — the body may already be destroyed, or the
+        // transport may not expose cancel; the lock release below still runs.
+      }
       reader.releaseLock()
     }
 
@@ -617,6 +883,13 @@ class XaiAIProvider implements AIProvider {
         inputTokens: Math.max(0, state.inputTokens - state.cachedTokens),
         ...outputUsage(state.completionTokens, state.reasoningOutputTokens),
         cacheReadInputTokens: state.cachedTokens,
+        // See parseNonStreamingResponse: the provider's combined server-side
+        // tool count, metered only when the request asked for a server tool.
+        ...(meterServerTools &&
+        typeof state.serverSideToolsUsed === 'number' &&
+        state.serverSideToolsUsed > 0
+          ? { webSearchRequests: state.serverSideToolsUsed }
+          : {}),
       },
       provider: call.meta,
     }
@@ -705,6 +978,8 @@ class XaiAIProvider implements AIProvider {
               completion_tokens?: number
               completion_tokens_details?: { reasoning_tokens?: number | null } | null
               prompt_tokens_details?: { cached_tokens?: number }
+              /** Combined server-side tool invocation count (web_search etc.). */
+              num_server_side_tools_used?: number
             }
           | undefined
         if (usage) {
@@ -714,6 +989,9 @@ class XaiAIProvider implements AIProvider {
           if (usage.completion_tokens) state.completionTokens = usage.completion_tokens
           if (usage.prompt_tokens_details?.cached_tokens)
             state.cachedTokens = usage.prompt_tokens_details.cached_tokens
+          if (typeof usage.num_server_side_tools_used === 'number') {
+            state.serverSideToolsUsed = usage.num_server_side_tools_used
+          }
         }
 
         const choices = event.choices as Array<Record<string, unknown>> | undefined

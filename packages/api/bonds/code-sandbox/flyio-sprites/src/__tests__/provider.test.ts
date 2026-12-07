@@ -76,9 +76,28 @@ describe('renderPlatformEnv', () => {
   it('strips CR/LF so a value cannot smuggle shell lines', () => {
     expect(renderPlatformEnv({ A: 'x\nrm -rf /\r' })).toBe("export A='xrm -rf /'\n")
   })
+  it('EXPLOIT BLOCKED: refuses a name that is not a shell identifier', () => {
+    // Every launcher sources this file, so a name with a newline or a backtick in it is
+    // a command of its own. A value has its line breaks stripped; a name is refused.
+    for (const name of ['X\nevil', 'A`id`', 'A$(id)', 'A B', '1ABC', '', 'A;B', 'A=B', 'Ünïcode']) {
+      expect(() => renderPlatformEnv({ [name]: 'v' }), JSON.stringify(name)).toThrow(
+        /environment variable name/,
+      )
+    }
+  })
 })
 
 describe('create', () => {
+  it('EXPLOIT BLOCKED: refuses an environment name that is not a shell identifier before any sprite exists', async () => {
+    // Refused after the sprite was created, it would be left running.
+    const client = fakeClient()
+    const provider = createProvider({}, client)
+    await expect(
+      provider.create({ projectId: 'P1', env: { OK: 'yes', 'X\nevil': 'v' } }),
+    ).rejects.toThrow(/environment variable name/)
+    expect(client.created).toHaveLength(0)
+  })
+
   it('creates a sprite named from the prefix + project id, with env and public url auth', async () => {
     const client = fakeClient()
     const provider = createProvider({}, client)

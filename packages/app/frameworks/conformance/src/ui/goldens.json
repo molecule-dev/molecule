@@ -2466,7 +2466,7 @@
      "<button aria-live=\"polite\" class=\"c04c34dac c0e303770 c13d4ff0f c1549f5b8 c1e8176ab c1f523237 c2f011182 c45cfc6cf c4b0fcccf c677549bc c7fa4cf55 c8b197f7c c9773cd2b c9866e6d5 ca3834f73 cc06b624c cca4f1386 cd6f299bb cd6fe318b cec55cd0a cee061da5 ceea44117 cf0915c40\" data-state=\"idle\" type=\"button\">\nDelete\n</button>\n@route /",
      "<button aria-live=\"polite\" class=\"c04c34dac c0e303770 c13d4ff0f c1e8176ab c1f523237 c2f011182 c42b7ac33 c45cfc6cf c4b0fcccf c553b152a c7fa4cf55 c85d185d6 c8afefbb7 c8b197f7c c9773cd2b c9866e6d5 cc06b624c ccbae0bb0 cd6f299bb cd6fe318b cee061da5 cf0915c40 cf204def4\" data-state=\"armed\" type=\"button\">\nConfirm?\n</button>\n@route /",
      "<button aria-live=\"polite\" class=\"c04c34dac c0e303770 c13d4ff0f c1549f5b8 c1e8176ab c1f523237 c2f011182 c45cfc6cf c4b0fcccf c677549bc c7fa4cf55 c8b197f7c c9773cd2b c9866e6d5 ca3834f73 cc06b624c cca4f1386 cd6f299bb cd6fe318b cec55cd0a cee061da5 ceea44117 cf0915c40\" data-state=\"pending\" disabled type=\"button\">\nWorking…\n</button>\n@route /",
-     "<button aria-live=\"polite\" class=\"c04c34dac c0e303770 c13d4ff0f c1549f5b8 c1e8176ab c1f523237 c2f011182 c45cfc6cf c4b0fcccf c677549bc c7fa4cf55 c8b197f7c c9773cd2b c9866e6d5 ca3834f73 cc06b624c cca4f1386 cd6f299bb cd6fe318b cec55cd0a cee061da5 ceea44117 cf0915c40\" data-state=\"idle\" type=\"button\">\nDelete\n</button>\n@route /"
+     "<button aria-live=\"polite\" class=\"c04c34dac c0e303770 c13d4ff0f c1549f5b8 c1e8176ab c1f523237 c2f011182 c45cfc6cf c4b0fcccf c677549bc c7fa4cf55 c8b197f7c c9773cd2b c9866e6d5 ca3834f73 cc06b624c cca4f1386 cd6f299bb cd6fe318b cec55cd0a cee061da5 ceea44117 cf0915c40\" data-state=\"idle\" type=\"button\">\nDelete\n</button>\n<span class=\"c445db9b9 c99fc28ae cab1062ad\" role=\"alert\">\nnetwork down\n</span>\n@route /"
     ],
     "calls": [
      {
@@ -3666,94 +3666,94 @@
   "EmptyState": {
    "defaults": {
     "snapshots": [
-     "<div class=\"c16e96f28 c1e8176ab c85408cf6 c8f3cd634 c9773cd2b cbaac6b89 ccae02ff2\">\n<h3 class=\"c3fe812c8 c6a2a1a28 c78cf77a8 c7f74399a c8d722291\">\nNo projects yet\n</h3>\n</div>\n@route /"
+     "<div class=\"c16e96f28 c1e8176ab c85408cf6 c8f3cd634 c9773cd2b cbaac6b89 ccae02ff2\">\n<h2 class=\"c3fe812c8 c6a2a1a28 c78cf77a8 c7f74399a c8d722291\">\nNo projects yet\n</h2>\n</div>\n@route /"
     ],
     "calls": []
    },
    "with description": {
     "snapshots": [
-     "<div class=\"c16e96f28 c1e8176ab c85408cf6 c8f3cd634 c9773cd2b cbaac6b89 ccae02ff2\">\n<h3 class=\"c3fe812c8 c6a2a1a28 c78cf77a8 c7f74399a c8d722291\">\nNo projects yet\n</h3>\n<p class=\"c035f5e3c c13ef5fff c445db9b9 c917228dd cfe976fcd\">\nCreate your first project to get started.\n</p>\n</div>\n@route /"
+     "<div class=\"c16e96f28 c1e8176ab c85408cf6 c8f3cd634 c9773cd2b cbaac6b89 ccae02ff2\">\n<h2 class=\"c3fe812c8 c6a2a1a28 c78cf77a8 c7f74399a c8d722291\">\nNo projects yet\n</h2>\n<p class=\"c035f5e3c c13ef5fff c445db9b9 c917228dd cfe976fcd\">\nCreate your first project to get started.\n</p>\n</div>\n@route /"
     ],
     "calls": []
    },
    "icon": {
     "snapshots": [
-     "<div class=\"c16e96f28 c1e8176ab c85408cf6 c8f3cd634 c9773cd2b cbaac6b89 ccae02ff2\">\n<div class=\"c8333f8e7 c8f7225b7 cb41af7b4\">\n<svg data-icon=\"folder\" viewbox=\"0 0 24 24\">\n</svg>\n</div>\n<h3 class=\"c3fe812c8 c6a2a1a28 c78cf77a8 c7f74399a c8d722291\">\nNo projects yet\n</h3>\n</div>\n@route /"
+     "<div class=\"c16e96f28 c1e8176ab c85408cf6 c8f3cd634 c9773cd2b cbaac6b89 ccae02ff2\">\n<div class=\"c8333f8e7 c8f7225b7 cb41af7b4\">\n<svg data-icon=\"folder\" viewbox=\"0 0 24 24\">\n</svg>\n</div>\n<h2 class=\"c3fe812c8 c6a2a1a28 c78cf77a8 c7f74399a c8d722291\">\nNo projects yet\n</h2>\n</div>\n@route /"
     ],
     "calls": []
    },
    "action": {
     "snapshots": [
-     "<div class=\"c16e96f28 c1e8176ab c85408cf6 c8f3cd634 c9773cd2b cbaac6b89 ccae02ff2\">\n<h3 class=\"c3fe812c8 c6a2a1a28 c78cf77a8 c7f74399a c8d722291\">\nNo projects yet\n</h3>\n<div>\n<button aria-busy=\"false\" class=\"c04c34dac c0e303770 c13d4ff0f c1549f5b8 c1e8176ab c1f523237 c2f011182 c45cfc6cf c4b0fcccf c677549bc c7fa4cf55 c8b197f7c c9773cd2b c9866e6d5 ca3834f73 cc06b624c cca4f1386 cd6f299bb cd6fe318b cec55cd0a cee061da5 ceea44117 cf0915c40\" type=\"button\">\nCreate project\n</button>\n</div>\n</div>\n@route /"
+     "<div class=\"c16e96f28 c1e8176ab c85408cf6 c8f3cd634 c9773cd2b cbaac6b89 ccae02ff2\">\n<h2 class=\"c3fe812c8 c6a2a1a28 c78cf77a8 c7f74399a c8d722291\">\nNo projects yet\n</h2>\n<div>\n<button aria-busy=\"false\" class=\"c04c34dac c0e303770 c13d4ff0f c1549f5b8 c1e8176ab c1f523237 c2f011182 c45cfc6cf c4b0fcccf c677549bc c7fa4cf55 c8b197f7c c9773cd2b c9866e6d5 ca3834f73 cc06b624c cca4f1386 cd6f299bb cd6fe318b cec55cd0a cee061da5 ceea44117 cf0915c40\" type=\"button\">\nCreate project\n</button>\n</div>\n</div>\n@route /"
     ],
     "calls": []
    },
    "icon and action together": {
     "snapshots": [
-     "<div class=\"c16e96f28 c1e8176ab c85408cf6 c8f3cd634 c9773cd2b cbaac6b89 ccae02ff2\">\n<div class=\"c8333f8e7 c8f7225b7 cb41af7b4\">\n<svg data-icon=\"folder\" viewbox=\"0 0 24 24\">\n</svg>\n</div>\n<h3 class=\"c3fe812c8 c6a2a1a28 c78cf77a8 c7f74399a c8d722291\">\nNo projects yet\n</h3>\n<p class=\"c035f5e3c c13ef5fff c445db9b9 c917228dd cfe976fcd\">\nNothing to show.\n</p>\n<div>\n<button aria-busy=\"false\" class=\"c04c34dac c0e303770 c13d4ff0f c1549f5b8 c1e8176ab c1f523237 c2f011182 c45cfc6cf c4b0fcccf c677549bc c7fa4cf55 c8b197f7c c9773cd2b c9866e6d5 ca3834f73 cc06b624c cca4f1386 cd6f299bb cd6fe318b cec55cd0a cee061da5 ceea44117 cf0915c40\" type=\"button\">\nNew project\n</button>\n</div>\n</div>\n@route /"
+     "<div class=\"c16e96f28 c1e8176ab c85408cf6 c8f3cd634 c9773cd2b cbaac6b89 ccae02ff2\">\n<div class=\"c8333f8e7 c8f7225b7 cb41af7b4\">\n<svg data-icon=\"folder\" viewbox=\"0 0 24 24\">\n</svg>\n</div>\n<h2 class=\"c3fe812c8 c6a2a1a28 c78cf77a8 c7f74399a c8d722291\">\nNo projects yet\n</h2>\n<p class=\"c035f5e3c c13ef5fff c445db9b9 c917228dd cfe976fcd\">\nNothing to show.\n</p>\n<div>\n<button aria-busy=\"false\" class=\"c04c34dac c0e303770 c13d4ff0f c1549f5b8 c1e8176ab c1f523237 c2f011182 c45cfc6cf c4b0fcccf c677549bc c7fa4cf55 c8b197f7c c9773cd2b c9866e6d5 ca3834f73 cc06b624c cca4f1386 cd6f299bb cd6fe318b cec55cd0a cee061da5 ceea44117 cf0915c40\" type=\"button\">\nNew project\n</button>\n</div>\n</div>\n@route /"
     ],
     "calls": []
    },
    "automationId maps to data-mol-id": {
     "snapshots": [
-     "<div class=\"c16e96f28 c1e8176ab c85408cf6 c8f3cd634 c9773cd2b cbaac6b89 ccae02ff2\" data-mol-id=\"projects-empty\">\n<h3 class=\"c3fe812c8 c6a2a1a28 c78cf77a8 c7f74399a c8d722291\">\nNo projects yet\n</h3>\n</div>\n@route /"
+     "<div class=\"c16e96f28 c1e8176ab c85408cf6 c8f3cd634 c9773cd2b cbaac6b89 ccae02ff2\" data-mol-id=\"projects-empty\">\n<h2 class=\"c3fe812c8 c6a2a1a28 c78cf77a8 c7f74399a c8d722291\">\nNo projects yet\n</h2>\n</div>\n@route /"
     ],
     "calls": []
    },
    "className, style and testId": {
     "snapshots": [
-     "<div class=\"c16e96f28 c1e8176ab c85408cf6 c8f3cd634 c9773cd2b cbaac6b89 ccae02ff2 cd75bbd18\" data-testid=\"empty\" style=\"margin-top: 4px\">\n<h3 class=\"c3fe812c8 c6a2a1a28 c78cf77a8 c7f74399a c8d722291\">\nNo projects yet\n</h3>\n</div>\n@route /"
+     "<div class=\"c16e96f28 c1e8176ab c85408cf6 c8f3cd634 c9773cd2b cbaac6b89 ccae02ff2 cd75bbd18\" data-testid=\"empty\" style=\"margin-top: 4px\">\n<h2 class=\"c3fe812c8 c6a2a1a28 c78cf77a8 c7f74399a c8d722291\">\nNo projects yet\n</h2>\n</div>\n@route /"
     ],
     "calls": []
    },
    "defaults, then a locale switch": {
     "snapshots": [
-     "<div class=\"c16e96f28 c1e8176ab c85408cf6 c8f3cd634 c9773cd2b cbaac6b89 ccae02ff2\">\n<h3 class=\"c3fe812c8 c6a2a1a28 c78cf77a8 c7f74399a c8d722291\">\nNo projects yet\n</h3>\n</div>\n@route /",
-     "<div class=\"c16e96f28 c1e8176ab c85408cf6 c8f3cd634 c9773cd2b cbaac6b89 ccae02ff2\">\n<h3 class=\"c3fe812c8 c6a2a1a28 c78cf77a8 c7f74399a c8d722291\">\nNo projects yet\n</h3>\n</div>\n@route /"
+     "<div class=\"c16e96f28 c1e8176ab c85408cf6 c8f3cd634 c9773cd2b cbaac6b89 ccae02ff2\">\n<h2 class=\"c3fe812c8 c6a2a1a28 c78cf77a8 c7f74399a c8d722291\">\nNo projects yet\n</h2>\n</div>\n@route /",
+     "<div class=\"c16e96f28 c1e8176ab c85408cf6 c8f3cd634 c9773cd2b cbaac6b89 ccae02ff2\">\n<h2 class=\"c3fe812c8 c6a2a1a28 c78cf77a8 c7f74399a c8d722291\">\nNo projects yet\n</h2>\n</div>\n@route /"
     ],
     "calls": []
    },
    "defaults, with the declared base props": {
     "snapshots": [
-     "<div class=\"c16e96f28 c1e8176ab c85408cf6 c8f3cd634 c9773cd2b cbaac6b89 ccae02ff2\" data-mol-id=\"parity-auto\">\n<h3 class=\"c3fe812c8 c6a2a1a28 c78cf77a8 c7f74399a c8d722291\">\nNo projects yet\n</h3>\n</div>\n@route /"
+     "<div class=\"c16e96f28 c1e8176ab c85408cf6 c8f3cd634 c9773cd2b cbaac6b89 ccae02ff2\" data-mol-id=\"parity-auto\">\n<h2 class=\"c3fe812c8 c6a2a1a28 c78cf77a8 c7f74399a c8d722291\">\nNo projects yet\n</h2>\n</div>\n@route /"
     ],
     "calls": []
    },
    "defaults, with a caller's ref": {
     "snapshots": [
-     "<div class=\"c16e96f28 c1e8176ab c85408cf6 c8f3cd634 c9773cd2b cbaac6b89 ccae02ff2\">\n<h3 class=\"c3fe812c8 c6a2a1a28 c78cf77a8 c7f74399a c8d722291\">\nNo projects yet\n</h3>\n</div>\n@route /\n@ref body>div:0"
+     "<div class=\"c16e96f28 c1e8176ab c85408cf6 c8f3cd634 c9773cd2b cbaac6b89 ccae02ff2\">\n<h2 class=\"c3fe812c8 c6a2a1a28 c78cf77a8 c7f74399a c8d722291\">\nNo projects yet\n</h2>\n</div>\n@route /\n@ref body>div:0"
     ],
     "calls": []
    },
    "icon, then icon emptied and refilled": {
     "snapshots": [
-     "<div class=\"c16e96f28 c1e8176ab c85408cf6 c8f3cd634 c9773cd2b cbaac6b89 ccae02ff2\">\n<div class=\"c8333f8e7 c8f7225b7 cb41af7b4\">\n<svg data-icon=\"folder\" viewbox=\"0 0 24 24\">\n</svg>\n</div>\n<h3 class=\"c3fe812c8 c6a2a1a28 c78cf77a8 c7f74399a c8d722291\">\nNo projects yet\n</h3>\n</div>\n@route /",
-     "<div class=\"c16e96f28 c1e8176ab c85408cf6 c8f3cd634 c9773cd2b cbaac6b89 ccae02ff2\">\n<h3 class=\"c3fe812c8 c6a2a1a28 c78cf77a8 c7f74399a c8d722291\">\nNo projects yet\n</h3>\n</div>\n@route /",
-     "<div class=\"c16e96f28 c1e8176ab c85408cf6 c8f3cd634 c9773cd2b cbaac6b89 ccae02ff2\">\n<h3 class=\"c3fe812c8 c6a2a1a28 c78cf77a8 c7f74399a c8d722291\">\nNo projects yet\n</h3>\n</div>\n@route /",
-     "<div class=\"c16e96f28 c1e8176ab c85408cf6 c8f3cd634 c9773cd2b cbaac6b89 ccae02ff2\">\n<div class=\"c8333f8e7 c8f7225b7 cb41af7b4\">\n<svg data-icon=\"folder\" viewbox=\"0 0 24 24\">\n</svg>\n</div>\n<h3 class=\"c3fe812c8 c6a2a1a28 c78cf77a8 c7f74399a c8d722291\">\nNo projects yet\n</h3>\n</div>\n@route /"
+     "<div class=\"c16e96f28 c1e8176ab c85408cf6 c8f3cd634 c9773cd2b cbaac6b89 ccae02ff2\">\n<div class=\"c8333f8e7 c8f7225b7 cb41af7b4\">\n<svg data-icon=\"folder\" viewbox=\"0 0 24 24\">\n</svg>\n</div>\n<h2 class=\"c3fe812c8 c6a2a1a28 c78cf77a8 c7f74399a c8d722291\">\nNo projects yet\n</h2>\n</div>\n@route /",
+     "<div class=\"c16e96f28 c1e8176ab c85408cf6 c8f3cd634 c9773cd2b cbaac6b89 ccae02ff2\">\n<h2 class=\"c3fe812c8 c6a2a1a28 c78cf77a8 c7f74399a c8d722291\">\nNo projects yet\n</h2>\n</div>\n@route /",
+     "<div class=\"c16e96f28 c1e8176ab c85408cf6 c8f3cd634 c9773cd2b cbaac6b89 ccae02ff2\">\n<h2 class=\"c3fe812c8 c6a2a1a28 c78cf77a8 c7f74399a c8d722291\">\nNo projects yet\n</h2>\n</div>\n@route /",
+     "<div class=\"c16e96f28 c1e8176ab c85408cf6 c8f3cd634 c9773cd2b cbaac6b89 ccae02ff2\">\n<div class=\"c8333f8e7 c8f7225b7 cb41af7b4\">\n<svg data-icon=\"folder\" viewbox=\"0 0 24 24\">\n</svg>\n</div>\n<h2 class=\"c3fe812c8 c6a2a1a28 c78cf77a8 c7f74399a c8d722291\">\nNo projects yet\n</h2>\n</div>\n@route /"
     ],
     "calls": []
    },
    "action, then action emptied and refilled": {
     "snapshots": [
-     "<div class=\"c16e96f28 c1e8176ab c85408cf6 c8f3cd634 c9773cd2b cbaac6b89 ccae02ff2\">\n<h3 class=\"c3fe812c8 c6a2a1a28 c78cf77a8 c7f74399a c8d722291\">\nNo projects yet\n</h3>\n<div>\n<button aria-busy=\"false\" class=\"c04c34dac c0e303770 c13d4ff0f c1549f5b8 c1e8176ab c1f523237 c2f011182 c45cfc6cf c4b0fcccf c677549bc c7fa4cf55 c8b197f7c c9773cd2b c9866e6d5 ca3834f73 cc06b624c cca4f1386 cd6f299bb cd6fe318b cec55cd0a cee061da5 ceea44117 cf0915c40\" type=\"button\">\nCreate project\n</button>\n</div>\n</div>\n@route /",
-     "<div class=\"c16e96f28 c1e8176ab c85408cf6 c8f3cd634 c9773cd2b cbaac6b89 ccae02ff2\">\n<h3 class=\"c3fe812c8 c6a2a1a28 c78cf77a8 c7f74399a c8d722291\">\nNo projects yet\n</h3>\n</div>\n@route /",
-     "<div class=\"c16e96f28 c1e8176ab c85408cf6 c8f3cd634 c9773cd2b cbaac6b89 ccae02ff2\">\n<h3 class=\"c3fe812c8 c6a2a1a28 c78cf77a8 c7f74399a c8d722291\">\nNo projects yet\n</h3>\n</div>\n@route /",
-     "<div class=\"c16e96f28 c1e8176ab c85408cf6 c8f3cd634 c9773cd2b cbaac6b89 ccae02ff2\">\n<h3 class=\"c3fe812c8 c6a2a1a28 c78cf77a8 c7f74399a c8d722291\">\nNo projects yet\n</h3>\n<div>\n<button aria-busy=\"false\" class=\"c04c34dac c0e303770 c13d4ff0f c1549f5b8 c1e8176ab c1f523237 c2f011182 c45cfc6cf c4b0fcccf c677549bc c7fa4cf55 c8b197f7c c9773cd2b c9866e6d5 ca3834f73 cc06b624c cca4f1386 cd6f299bb cd6fe318b cec55cd0a cee061da5 ceea44117 cf0915c40\" type=\"button\">\nCreate project\n</button>\n</div>\n</div>\n@route /"
+     "<div class=\"c16e96f28 c1e8176ab c85408cf6 c8f3cd634 c9773cd2b cbaac6b89 ccae02ff2\">\n<h2 class=\"c3fe812c8 c6a2a1a28 c78cf77a8 c7f74399a c8d722291\">\nNo projects yet\n</h2>\n<div>\n<button aria-busy=\"false\" class=\"c04c34dac c0e303770 c13d4ff0f c1549f5b8 c1e8176ab c1f523237 c2f011182 c45cfc6cf c4b0fcccf c677549bc c7fa4cf55 c8b197f7c c9773cd2b c9866e6d5 ca3834f73 cc06b624c cca4f1386 cd6f299bb cd6fe318b cec55cd0a cee061da5 ceea44117 cf0915c40\" type=\"button\">\nCreate project\n</button>\n</div>\n</div>\n@route /",
+     "<div class=\"c16e96f28 c1e8176ab c85408cf6 c8f3cd634 c9773cd2b cbaac6b89 ccae02ff2\">\n<h2 class=\"c3fe812c8 c6a2a1a28 c78cf77a8 c7f74399a c8d722291\">\nNo projects yet\n</h2>\n</div>\n@route /",
+     "<div class=\"c16e96f28 c1e8176ab c85408cf6 c8f3cd634 c9773cd2b cbaac6b89 ccae02ff2\">\n<h2 class=\"c3fe812c8 c6a2a1a28 c78cf77a8 c7f74399a c8d722291\">\nNo projects yet\n</h2>\n</div>\n@route /",
+     "<div class=\"c16e96f28 c1e8176ab c85408cf6 c8f3cd634 c9773cd2b cbaac6b89 ccae02ff2\">\n<h2 class=\"c3fe812c8 c6a2a1a28 c78cf77a8 c7f74399a c8d722291\">\nNo projects yet\n</h2>\n<div>\n<button aria-busy=\"false\" class=\"c04c34dac c0e303770 c13d4ff0f c1549f5b8 c1e8176ab c1f523237 c2f011182 c45cfc6cf c4b0fcccf c677549bc c7fa4cf55 c8b197f7c c9773cd2b c9866e6d5 ca3834f73 cc06b624c cca4f1386 cd6f299bb cd6fe318b cec55cd0a cee061da5 ceea44117 cf0915c40\" type=\"button\">\nCreate project\n</button>\n</div>\n</div>\n@route /"
     ],
     "calls": []
    },
    "action, with a stateful action": {
     "snapshots": [
-     "<div class=\"c16e96f28 c1e8176ab c85408cf6 c8f3cd634 c9773cd2b cbaac6b89 ccae02ff2\">\n<h3 class=\"c3fe812c8 c6a2a1a28 c78cf77a8 c7f74399a c8d722291\">\nNo projects yet\n</h3>\n<div>\n<button aria-busy=\"false\" class=\"c04c34dac c0e303770 c13d4ff0f c1549f5b8 c1e8176ab c1f523237 c2f011182 c45cfc6cf c4b0fcccf c677549bc c7fa4cf55 c8b197f7c c9773cd2b c9866e6d5 ca3834f73 cc06b624c cca4f1386 cd6f299bb cd6fe318b cec55cd0a cee061da5 ceea44117 cf0915c40\" type=\"button\">\nCreate project\n<i data-parity-lifetime=\"action\" data-parity-ordinal=\"1\">\n</i>\n</button>\n</div>\n</div>\n@route /\n@lifetime action created=1 disposed=0",
-     "<div class=\"c16e96f28 c1e8176ab c85408cf6 c8f3cd634 c9773cd2b cbaac6b89 ccae02ff2\">\n<h3 class=\"c3fe812c8 c6a2a1a28 c78cf77a8 c7f74399a c8d722291\">\nNo projects yet\n</h3>\n<div>\n<button aria-busy=\"false\" class=\"c04c34dac c0e303770 c13d4ff0f c1549f5b8 c1e8176ab c1f523237 c2f011182 c45cfc6cf c4b0fcccf c677549bc c7fa4cf55 c8b197f7c c9773cd2b c9866e6d5 ca3834f73 cc06b624c cca4f1386 cd6f299bb cd6fe318b cec55cd0a cee061da5 ceea44117 cf0915c40\" type=\"button\">\nCreate project\n<i data-parity-lifetime=\"action\" data-parity-ordinal=\"1\">\non\n</i>\n</button>\n</div>\n</div>\n@route /\n@lifetime action created=1 disposed=0"
+     "<div class=\"c16e96f28 c1e8176ab c85408cf6 c8f3cd634 c9773cd2b cbaac6b89 ccae02ff2\">\n<h2 class=\"c3fe812c8 c6a2a1a28 c78cf77a8 c7f74399a c8d722291\">\nNo projects yet\n</h2>\n<div>\n<button aria-busy=\"false\" class=\"c04c34dac c0e303770 c13d4ff0f c1549f5b8 c1e8176ab c1f523237 c2f011182 c45cfc6cf c4b0fcccf c677549bc c7fa4cf55 c8b197f7c c9773cd2b c9866e6d5 ca3834f73 cc06b624c cca4f1386 cd6f299bb cd6fe318b cec55cd0a cee061da5 ceea44117 cf0915c40\" type=\"button\">\nCreate project\n<i data-parity-lifetime=\"action\" data-parity-ordinal=\"1\">\n</i>\n</button>\n</div>\n</div>\n@route /\n@lifetime action created=1 disposed=0",
+     "<div class=\"c16e96f28 c1e8176ab c85408cf6 c8f3cd634 c9773cd2b cbaac6b89 ccae02ff2\">\n<h2 class=\"c3fe812c8 c6a2a1a28 c78cf77a8 c7f74399a c8d722291\">\nNo projects yet\n</h2>\n<div>\n<button aria-busy=\"false\" class=\"c04c34dac c0e303770 c13d4ff0f c1549f5b8 c1e8176ab c1f523237 c2f011182 c45cfc6cf c4b0fcccf c677549bc c7fa4cf55 c8b197f7c c9773cd2b c9866e6d5 ca3834f73 cc06b624c cca4f1386 cd6f299bb cd6fe318b cec55cd0a cee061da5 ceea44117 cf0915c40\" type=\"button\">\nCreate project\n<i data-parity-lifetime=\"action\" data-parity-ordinal=\"1\">\non\n</i>\n</button>\n</div>\n</div>\n@route /\n@lifetime action created=1 disposed=0"
     ],
     "calls": []
    },
    "icon and action together, with a stateful action": {
     "snapshots": [
-     "<div class=\"c16e96f28 c1e8176ab c85408cf6 c8f3cd634 c9773cd2b cbaac6b89 ccae02ff2\">\n<div class=\"c8333f8e7 c8f7225b7 cb41af7b4\">\n<svg data-icon=\"folder\" viewbox=\"0 0 24 24\">\n</svg>\n</div>\n<h3 class=\"c3fe812c8 c6a2a1a28 c78cf77a8 c7f74399a c8d722291\">\nNo projects yet\n</h3>\n<p class=\"c035f5e3c c13ef5fff c445db9b9 c917228dd cfe976fcd\">\nNothing to show.\n</p>\n<div>\n<button aria-busy=\"false\" class=\"c04c34dac c0e303770 c13d4ff0f c1549f5b8 c1e8176ab c1f523237 c2f011182 c45cfc6cf c4b0fcccf c677549bc c7fa4cf55 c8b197f7c c9773cd2b c9866e6d5 ca3834f73 cc06b624c cca4f1386 cd6f299bb cd6fe318b cec55cd0a cee061da5 ceea44117 cf0915c40\" type=\"button\">\nNew project\n<i data-parity-lifetime=\"action\" data-parity-ordinal=\"1\">\n</i>\n</button>\n</div>\n</div>\n@route /\n@lifetime action created=1 disposed=0",
-     "<div class=\"c16e96f28 c1e8176ab c85408cf6 c8f3cd634 c9773cd2b cbaac6b89 ccae02ff2\">\n<div class=\"c8333f8e7 c8f7225b7 cb41af7b4\">\n<svg data-icon=\"folder\" viewbox=\"0 0 24 24\">\n</svg>\n</div>\n<h3 class=\"c3fe812c8 c6a2a1a28 c78cf77a8 c7f74399a c8d722291\">\nNo projects yet\n</h3>\n<p class=\"c035f5e3c c13ef5fff c445db9b9 c917228dd cfe976fcd\">\nNothing to show.\n</p>\n<div>\n<button aria-busy=\"false\" class=\"c04c34dac c0e303770 c13d4ff0f c1549f5b8 c1e8176ab c1f523237 c2f011182 c45cfc6cf c4b0fcccf c677549bc c7fa4cf55 c8b197f7c c9773cd2b c9866e6d5 ca3834f73 cc06b624c cca4f1386 cd6f299bb cd6fe318b cec55cd0a cee061da5 ceea44117 cf0915c40\" type=\"button\">\nNew project\n<i data-parity-lifetime=\"action\" data-parity-ordinal=\"1\">\non\n</i>\n</button>\n</div>\n</div>\n@route /\n@lifetime action created=1 disposed=0"
+     "<div class=\"c16e96f28 c1e8176ab c85408cf6 c8f3cd634 c9773cd2b cbaac6b89 ccae02ff2\">\n<div class=\"c8333f8e7 c8f7225b7 cb41af7b4\">\n<svg data-icon=\"folder\" viewbox=\"0 0 24 24\">\n</svg>\n</div>\n<h2 class=\"c3fe812c8 c6a2a1a28 c78cf77a8 c7f74399a c8d722291\">\nNo projects yet\n</h2>\n<p class=\"c035f5e3c c13ef5fff c445db9b9 c917228dd cfe976fcd\">\nNothing to show.\n</p>\n<div>\n<button aria-busy=\"false\" class=\"c04c34dac c0e303770 c13d4ff0f c1549f5b8 c1e8176ab c1f523237 c2f011182 c45cfc6cf c4b0fcccf c677549bc c7fa4cf55 c8b197f7c c9773cd2b c9866e6d5 ca3834f73 cc06b624c cca4f1386 cd6f299bb cd6fe318b cec55cd0a cee061da5 ceea44117 cf0915c40\" type=\"button\">\nNew project\n<i data-parity-lifetime=\"action\" data-parity-ordinal=\"1\">\n</i>\n</button>\n</div>\n</div>\n@route /\n@lifetime action created=1 disposed=0",
+     "<div class=\"c16e96f28 c1e8176ab c85408cf6 c8f3cd634 c9773cd2b cbaac6b89 ccae02ff2\">\n<div class=\"c8333f8e7 c8f7225b7 cb41af7b4\">\n<svg data-icon=\"folder\" viewbox=\"0 0 24 24\">\n</svg>\n</div>\n<h2 class=\"c3fe812c8 c6a2a1a28 c78cf77a8 c7f74399a c8d722291\">\nNo projects yet\n</h2>\n<p class=\"c035f5e3c c13ef5fff c445db9b9 c917228dd cfe976fcd\">\nNothing to show.\n</p>\n<div>\n<button aria-busy=\"false\" class=\"c04c34dac c0e303770 c13d4ff0f c1549f5b8 c1e8176ab c1f523237 c2f011182 c45cfc6cf c4b0fcccf c677549bc c7fa4cf55 c8b197f7c c9773cd2b c9866e6d5 ca3834f73 cc06b624c cca4f1386 cd6f299bb cd6fe318b cec55cd0a cee061da5 ceea44117 cf0915c40\" type=\"button\">\nNew project\n<i data-parity-lifetime=\"action\" data-parity-ordinal=\"1\">\non\n</i>\n</button>\n</div>\n</div>\n@route /\n@lifetime action created=1 disposed=0"
     ],
     "calls": []
    }

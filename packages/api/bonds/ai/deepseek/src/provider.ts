@@ -6,6 +6,14 @@
  * wire format (tool_calls, reasoning_content, native and nested cache usage),
  * so this provider shares its shape with the xAI provider.
  *
+ * Server-side web search is DeepSeek's own `deepseek_web_search` tool
+ * (https://api-docs.deepseek.com/guides/web_tools). It is not billed — only
+ * model token usage is — and each reply that searched reports the vendor's
+ * search count as `TokenUsage.webSearchRequests`. One rule of the vendor's
+ * limits what a request may carry: function tools can sit beside the search
+ * tool only in thinking mode, so a request that has both without thinking
+ * goes out without the search (see {@link DeepseekAIProviderImpl.formatServerTools}).
+ *
  * @module
  */
 
@@ -24,6 +32,7 @@ import type {
   ImageInputSize,
   ImageInputTokenEstimate,
   ProviderResponseMeta,
+  ServerTool,
   TokenUsage,
 } from '@molecule/api-ai'
 import { getLogger } from '@molecule/api-bond'
@@ -64,6 +73,14 @@ interface DeepseekUsage {
   prompt_cache_hit_tokens?: number
   prompt_cache_miss_tokens?: number
   prompt_tokens_details?: { cached_tokens?: number }
+  /**
+   * Server-side tool counters. The vendor's guide names `usage.tool_search`
+   * as the search count; on the wire it arrives nested here (verified live
+   * 2026-12-06), and the whole object is absent when nothing ran.
+   */
+  server_tool_use?: { tool_search?: number | null } | null
+  /** The search count in the position the vendor's guide documents it. */
+  tool_search?: number | null
 }
 
 /** Mutable state shared across SSE line-processing calls. */
@@ -454,6 +471,9 @@ class DeepseekAIProviderImpl implements AIProvider {
     }
 
     const body: Record<string, unknown> = {
+      // BYO / provider-native tunables (top_p, frequency_penalty, …). Spread
+      // FIRST so the structural fields below always win and cannot be broken.
+      ...(params.extraBody ?? {}),
       // Abuse attribution (see ChatParams.endUserId): OpenAI-compatible APIs
       // scope enforcement by `user`, so an abusive tenant can be actioned
       // individually instead of the org key that serves everyone. The value is
@@ -471,7 +491,10 @@ class DeepseekAIProviderImpl implements AIProvider {
 
     // Tools: merge custom tools (function format) and server tools
     const functions = params.tools?.length ? this.formatTools(params.tools) : []
-    const serverTools = (params.serverTools ?? []).map((st) => ({ ...st }))
+    const serverTools = this.formatServerTools(params.serverTools ?? [], {
+      hasFunctionTools: functions.length > 0,
+      thinking: Boolean(params.thinking),
+    })
     const allTools = [...functions, ...serverTools]
     if (allTools.length > 0) {
       body.tools = allTools
@@ -487,19 +510,25 @@ class DeepseekAIProviderImpl implements AIProvider {
       // low/high/max gets thinking mode on a discovery turn, and the forced
       // nudge is degraded here instead of 400ing the first turn of the
       // conversation.
-      const forcedChoice =
-        params.toolChoice === 'required' ||
-        (typeof params.toolChoice === 'object' && params.toolChoice?.type === 'tool')
-      if (forcedChoice && params.thinking) {
-        console.warn(
-          '[ai-deepseek] thinking is enabled, so the forced tool choice was relaxed to ' +
-            '"auto" — DeepSeek rejects the combination (400: "Thinking mode does not ' +
-            'support this tool_choice").',
-        )
-      } else if (params.toolChoice === 'required') {
-        body.tool_choice = 'required'
-      } else if (typeof params.toolChoice === 'object' && params.toolChoice?.type === 'tool') {
-        body.tool_choice = { type: 'function', function: { name: params.toolChoice.name } }
+      //
+      // A server tool alone never gets a tool choice: it cannot be forced
+      // (`tool_choice` naming `deepseek_web_search` is a 400) and the model
+      // decides itself whether to search.
+      if (functions.length > 0) {
+        const forcedChoice =
+          params.toolChoice === 'required' ||
+          (typeof params.toolChoice === 'object' && params.toolChoice?.type === 'tool')
+        if (forcedChoice && params.thinking) {
+          console.warn(
+            '[ai-deepseek] thinking is enabled, so the forced tool choice was relaxed to ' +
+              '"auto" — DeepSeek rejects the combination (400: "Thinking mode does not ' +
+              'support this tool_choice").',
+          )
+        } else if (params.toolChoice === 'required') {
+          body.tool_choice = 'required'
+        } else if (typeof params.toolChoice === 'object' && params.toolChoice?.type === 'tool') {
+          body.tool_choice = { type: 'function', function: { name: params.toolChoice.name } }
+        }
       }
     }
 
@@ -560,8 +589,16 @@ class DeepseekAIProviderImpl implements AIProvider {
     // where the same request can simply be asked again.
     for (let stalledAttempt = 0; ; stalledAttempt++) {
       const controller = new AbortController()
-      const forwardAbort = (): void => controller.abort()
-      if (params.signal?.aborted) controller.abort()
+      // The CALLER's abort reason rides the forward, not just the abort: fetch
+      // rejects the in-flight read with the signal's reason, and the rethrow
+      // paths below hand that value back — so a consumer that cancelled with
+      // `controller.abort(reason)` sees ITS reason, the same contract the
+      // moonshot and minimax bonds keep by passing the caller's signal
+      // straight to fetch. A reasonless abort here would surface as an
+      // anonymous AbortError and lose the caller's cancellation cause. The
+      // bond's own bounds abort with their own reasons and are unaffected.
+      const forwardAbort = (): void => controller.abort(params.signal?.reason)
+      if (params.signal?.aborted) controller.abort(params.signal?.reason)
       else params.signal?.addEventListener('abort', forwardAbort, { once: true })
       // The provider's own ceiling bounds each ATTEMPT; the caller's signal, when
       // present, still wins over it (both abort this one controller). It restarts
@@ -611,23 +648,41 @@ class DeepseekAIProviderImpl implements AIProvider {
           requestSentAt = dispatched.sentAt
           rejectedBody = dispatched.rejectedBody
         } catch (error) {
-          if (!(error instanceof FirstTokenHeaderTimeoutError) || params.signal?.aborted)
-            throw error
-          // Nothing reached the consumer, so the same once-only re-ask a
-          // post-header stall gets is safe here too — reported in the
-          // established `before_content` shape, so hosts and analytics see one
-          // kind of stall either way.
-          const willRetry = stalledAttempt < MAX_STALL_RETRIES
-          this.reportStreamStall(model, {
-            stallMs: error.boundMs,
-            attempt: stalledAttempt + 1,
-            willRetry,
-            streamedChars: 0,
-            keepAlives: 0,
-            phase: 'before_content',
-          })
-          if (willRetry) continue
-          yield { type: 'error', message: t('ai.error.apiError'), errorKey: 'ai.error.apiError' }
+          // The CALLER's own abort is theirs to see — the same exception the
+          // mid-stream path deliberately keeps. Everything else reaching here
+          // is a transport failure BEFORE any response arrived: DNS, TLS, a
+          // connection reset, or this bond's own five-minute attempt ceiling
+          // firing while awaiting the headers (the identical provider-owned
+          // deadline the mid-stream path answers with a sanitized event). A raw
+          // `TypeError: fetch failed` / `AbortError` escaping this generator
+          // carries no `errorKey`, so the caller's error classification never
+          // fires for that whole phase — answer with the sanitized event every
+          // other failure of this method yields.
+          if (params.signal?.aborted) throw error
+          if (error instanceof FirstTokenHeaderTimeoutError) {
+            // Nothing reached the consumer, so the same once-only re-ask a
+            // post-header stall gets is safe here too — reported in the
+            // established `before_content` shape, so hosts and analytics see one
+            // kind of stall either way.
+            const willRetry = stalledAttempt < MAX_STALL_RETRIES
+            this.reportStreamStall(model, {
+              stallMs: error.boundMs,
+              attempt: stalledAttempt + 1,
+              willRetry,
+              streamedChars: 0,
+              keepAlives: 0,
+              phase: 'before_content',
+            })
+            if (willRetry) continue
+            yield { type: 'error', message: t('ai.error.apiError'), errorKey: 'ai.error.apiError' }
+            return
+          }
+          logger.error('DeepSeek request failed before a response arrived', { error })
+          yield {
+            type: 'error',
+            message: 'AI service error. Please try again.',
+            errorKey: 'ai.error.apiError',
+          }
           return
         }
 
@@ -708,7 +763,25 @@ class DeepseekAIProviderImpl implements AIProvider {
         }
 
         if (params.stream === false) {
-          const data = (await response.json()) as Record<string, unknown>
+          // A 2xx body that is not JSON (a proxy/WAF interstitial, a captive
+          // portal) must yield the error event like every other failure — a raw
+          // SyntaxError thrown out of this generator carries no errorKey and
+          // surfaces as a crash, not an API error the caller can classify.
+          let data: Record<string, unknown>
+          try {
+            data = (await response.json()) as Record<string, unknown>
+          } catch (error) {
+            logger.error('DeepSeek API returned a non-JSON success body', {
+              status: response.status,
+              error,
+            })
+            yield {
+              type: 'error',
+              message: 'AI service error. Please try again.',
+              errorKey: 'ai.error.apiError',
+            }
+            return
+          }
           yield* this.parseNonStreamingResponse(data)
           return
         }
@@ -745,24 +818,43 @@ class DeepseekAIProviderImpl implements AIProvider {
             call,
           )
         } catch (error) {
-          // Only a bound expiry is this provider's to absorb — anything else
-          // (the caller aborting, a socket failure) belongs to the caller.
-          if (!bounds.expired || params.signal?.aborted) throw error
-          const stall = {
-            stallMs: Date.now() - bounds.windowStartedAt,
-            attempt: stalledAttempt + 1,
-            // Only a stream that never started may be asked again: a reply that
-            // already partly reached the consumer would be duplicated.
-            willRetry: bounds.expired === 'before_content' && stalledAttempt < MAX_STALL_RETRIES,
-            streamedChars: state.streamedChars,
-            keepAlives: state.keepAlives,
-            phase: bounds.expired,
+          // The CALLER's own abort is the caller's to see, exactly as it is in
+          // the pre-response phase — the bond never converts it into an
+          // API-error event on their behalf.
+          if (params.signal?.aborted) throw error
+          if (bounds.expired) {
+            // Only a bound expiry is this provider's to absorb.
+            const stall = {
+              stallMs: Date.now() - bounds.windowStartedAt,
+              attempt: stalledAttempt + 1,
+              // Only a stream that never started may be asked again: a reply that
+              // already partly reached the consumer would be duplicated.
+              willRetry: bounds.expired === 'before_content' && stalledAttempt < MAX_STALL_RETRIES,
+              streamedChars: state.streamedChars,
+              keepAlives: state.keepAlives,
+              phase: bounds.expired,
+            }
+            this.reportStreamStall(model, stall)
+            if (stall.willRetry) continue
+            // Out of retries, or the partial reply is already on the wire. Hand it
+            // to the caller's own error ladder, which keeps the partial.
+            yield { type: 'error', message: t('ai.error.apiError'), errorKey: 'ai.error.apiError' }
+            return
           }
-          this.reportStreamStall(model, stall)
-          if (stall.willRetry) continue
-          // Out of retries, or the partial reply is already on the wire. Hand it
-          // to the caller's own error ladder, which keeps the partial.
-          yield { type: 'error', message: t('ai.error.apiError'), errorKey: 'ai.error.apiError' }
+          // A body that died MID-STREAM (a connection reset, a proxy cut, this
+          // bond's own five-minute attempt ceiling firing) rejects
+          // `reader.read()` and the raw TypeError/DOMException would escape this
+          // generator — no `errorKey`, so i18n and the caller's error
+          // classification never fire, and the consumer sees a crash where every
+          // other failure of this method yields the sanitized error event (the
+          // same contract the HTTP-level path and the mid-stream SSE `error`
+          // path keep).
+          logger.error('DeepSeek stream body died mid-response', { error })
+          yield {
+            type: 'error',
+            message: 'AI service error. Please try again.',
+            errorKey: 'ai.error.apiError',
+          }
           return
         } finally {
           if (bounds.timer) clearTimeout(bounds.timer)
@@ -1015,7 +1107,8 @@ class DeepseekAIProviderImpl implements AIProvider {
 
   /**
    * Converts internal `ChatMessage` objects to the OpenAI-compatible message format.
-   * System prompt is prepended as a system role message.
+   * System prompt is prepended as a system role message; a `role: 'system'`
+   * message inside `messages` is delivered in its place in the conversation.
    *
    * Thinking mode has one wire obligation that non-thinking mode does not:
    * DeepSeek's thinking-mode guide requires the `reasoning_content` of every
@@ -1045,7 +1138,8 @@ class DeepseekAIProviderImpl implements AIProvider {
     }
 
     for (const m of messages) {
-      if (m.role === 'system') continue // handled above
+      // A `role: 'system'` message in `messages` is delivered in place (after
+      // the `system` parameter, when set) — never dropped or deduplicated.
 
       // Only assistant turns have a reasoning channel. `reasoning_content: ''`
       // is deliberate for a retained turn with no recorded reasoning (a
@@ -1075,6 +1169,29 @@ class DeepseekAIProviderImpl implements AIProvider {
             parts.push({
               type: 'image_url',
               image_url: { url: `data:${block.mediaType};base64,${block.data}` },
+            })
+            break
+          case 'document':
+            // This adapter has no native wire form for document/audio/video
+            // blocks. Name the attachment in a visible text placeholder — the
+            // wording the Anthropic and OpenAI bonds use — so the model can
+            // tell the user what it could not receive, instead of answering a
+            // question whose subject was silently dropped.
+            parts.push({
+              type: 'text',
+              text: `[Document attachment (${block.mediaType}) — not supported by this provider]`,
+            })
+            break
+          case 'audio':
+            parts.push({
+              type: 'text',
+              text: `[Audio attachment (${block.mediaType}) — not supported by this provider]`,
+            })
+            break
+          case 'video':
+            parts.push({
+              type: 'text',
+              text: `[Video attachment (${block.mediaType}) — not supported by this provider]`,
             })
             break
           case 'tool_use':
@@ -1142,6 +1259,47 @@ class DeepseekAIProviderImpl implements AIProvider {
         parameters: tool.parameters,
       },
     }))
+  }
+
+  /**
+   * Server-side tools in DeepSeek's own wire form.
+   *
+   * The abstract web-search marker (`type: 'web_search'`) becomes DeepSeek's
+   * `deepseek_web_search`; the vendor's type spelled out by the caller is kept.
+   * Any other type is forwarded as given. The abstract `name` is dropped: chat
+   * completions knows a server tool by its `type` alone, and the marker sent
+   * verbatim is answered 422 "unknown variant `web_search`, expected `function`"
+   * (verified live 2026-12-06).
+   *
+   * Function tools can sit beside the search tool only in thinking mode. With
+   * thinking off the vendor answers the pair with 400 "tools: client tools can
+   * only be used together with `deepseek_web_search` in thinking mode" (same
+   * probe), so in that one combination the search tool is dropped, with one
+   * warning, and the request goes out as the ordinary tool call the caller's
+   * function tools describe. The function tools and the reasoning setting are
+   * never changed to make room for a search.
+   *
+   * @param serverTools - The provider-native server tools the caller asked for.
+   * @param request - Whether the request carries function tools, and whether
+   * thinking mode is on for it.
+   * @returns The tools to send after the function tools.
+   */
+  private formatServerTools(
+    serverTools: ServerTool[],
+    request: { hasFunctionTools: boolean; thinking: boolean },
+  ): Array<Record<string, unknown>> {
+    const out: Array<Record<string, unknown>> = []
+    for (const { type, name: _name, ...config } of serverTools) {
+      const isSearch = type === 'web_search' || type === 'deepseek_web_search'
+      if (isSearch && request.hasFunctionTools && !request.thinking) {
+        logger.warn(
+          'DeepSeek allows a server-side web search beside function tools only in thinking mode — the search tool was dropped from this request',
+        )
+        continue
+      }
+      out.push({ type: isSearch ? 'deepseek_web_search' : type, ...config })
+    }
+    return out
   }
 
   /**
@@ -1236,18 +1394,26 @@ class DeepseekAIProviderImpl implements AIProvider {
    * counters take precedence, including zero; other compatible hosts may expose
    * only the nested count. `inputTokens` excludes cache hits in the core contract.
    *
+   * A reply that searched reports the vendor's own search count (the search
+   * itself is not billed; the count is reported so metering matches the
+   * vendor's). It is the count in the FINAL usage frame, not the number of
+   * search calls whose start the stream announced: the two differ (three calls
+   * started, `tool_search: 2`, verified live 2026-12-06 on deepseek-flash).
+   *
    * @param usage - The latest upstream counters.
    * @returns Uncached input, output and cached input without double-counting.
    */
   private parseUsage(usage: DeepseekUsage): TokenUsage {
     const cached = usage.prompt_cache_hit_tokens ?? usage.prompt_tokens_details?.cached_tokens ?? 0
     const reasoning = usage.completion_tokens_details?.reasoning_tokens
+    const searches = usage.server_tool_use?.tool_search ?? usage.tool_search
     return {
       inputTokens:
         usage.prompt_cache_miss_tokens ?? Math.max(0, (usage.prompt_tokens ?? 0) - cached),
       outputTokens: usage.completion_tokens ?? 0,
       ...(typeof reasoning === 'number' ? { reasoningOutputTokens: reasoning } : {}),
       cacheReadInputTokens: cached,
+      ...(typeof searches === 'number' && searches > 0 ? { webSearchRequests: searches } : {}),
     }
   }
 
@@ -1361,6 +1527,20 @@ class DeepseekAIProviderImpl implements AIProvider {
         return
       }
     } finally {
+      // Cancel the body whenever this generator stops before the stream is
+      // exhausted — a mid-stream SSE `error` event, a stall expiry the caller
+      // retries, or a consumer that stops iterating. A live-but-unread body
+      // holds its connection out of the pool until GC reclaims it — the same
+      // strand the retry loop's body release fixes for discarded 429s. Cancel
+      // is a no-op on an exhausted stream, and best-effort overall: a body
+      // already destroyed by a caller abort or a connection reset must not
+      // turn cleanup into a secondary failure.
+      try {
+        await reader.cancel()
+      } catch (_error) {
+        // Best-effort release only — the body may already be destroyed, or the
+        // transport may not expose cancel; the lock release below still runs.
+      }
       reader.releaseLock()
     }
 
@@ -1614,9 +1794,14 @@ class DeepseekAIProviderImpl implements AIProvider {
           yield* completedTools
         }
       } catch (error) {
-        logger.warn('DeepSeek returned malformed SSE JSON', { error })
-        yield { type: 'error', message: t('ai.error.apiError'), errorKey: 'ai.error.apiError' }
-        return
+        // One malformed SSE JSON line (a corrupt keep-alive, a gateway hiccup
+        // between frames) is skipped, the way the Anthropic, Moonshot, MiniMax,
+        // Alibaba, Zhipu and xAI bonds all do — ending an otherwise good reply
+        // over one bad line turns a recoverable glitch into a truncated turn.
+        // The rest of the stream still proves itself: an EOF without an
+        // explicit completion is still rejected below, so a line skipped here
+        // cannot mask a genuinely cut-off response.
+        logger.debug('Skipping malformed SSE JSON line', { json, error })
       }
     }
   }

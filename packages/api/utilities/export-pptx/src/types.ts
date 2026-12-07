@@ -81,9 +81,11 @@ export interface TextElement extends Box, TextStyle {
 
 /**
  * An image element. Source is one of:
- * - `src` — an `http(s):` URL or `file:` path resolvable by pptxgenjs
  * - `data` — a `data:` URI (e.g. `data:image/png;base64,...`)
- * - `buffer` — a raw `Buffer` of PNG/JPEG/GIF bytes (encoded to data URI)
+ * - `buffer` — a raw `Buffer` of image bytes (encoded to a data URI)
+ * - `src` — a path or a URL, which the export does not read on its own. It is
+ *   handed to {@link ExportPptxOptions.resolveImage}, and an image that has only
+ *   a `src` is refused when there is none.
  *
  * Exactly one of `src`, `data`, `buffer` must be provided.
  */
@@ -197,6 +199,28 @@ export interface ExportPptxOptions {
    * `deck.title || 'deck'`, sanitized.
    */
   filename?: string
+
+  /**
+   * How an image's `src` becomes image bytes.
+   *
+   * A deck can come from anywhere, and a `src` is whatever path or URL it
+   * names. Reading one means reading a file on this machine, or making a
+   * request, at the deck's direction. So the export never does it itself: it
+   * gives the `src` to this function and embeds what comes back, checked like
+   * any other image.
+   *
+   * Resolve from storage the app controls (its own uploads directory, a
+   * bucket). A resolver that fetches a URL must refuse addresses that are not
+   * public, since the request then comes from this server.
+   *
+   * @param src - The image element's `src`.
+   * @param element - The image element.
+   * @returns The image's bytes, or an image `data:` URI.
+   */
+  resolveImage?: (
+    src: string,
+    element: ImageElement,
+  ) => Promise<Uint8Array | string> | Uint8Array | string
 }
 
 /**

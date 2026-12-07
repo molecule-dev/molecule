@@ -89,11 +89,16 @@ export function getAllProviders(): Map<string, ModelHostingProvider> {
 /**
  * Whether a provider is bonded.
  *
- * @param name - Optional provider name; omitted checks the singleton.
+ * Without a name it answers for the provider `getProvider()` would return: the
+ * singleton, or the one named provider when exactly one is bonded and no
+ * singleton is. A provider bonded by name alone (`bond('model-hosting', 'name', provider)`)
+ * counts.
+ *
+ * @param name - Optional provider name. If given, that named provider is checked.
  * @returns `true` when bonded.
  */
 export function hasProvider(name?: string): boolean {
-  return name ? isBonded(BOND_TYPE, name) : isBonded(BOND_TYPE)
+  return name ? isBonded(BOND_TYPE, name) : getProvider() !== null
 }
 
 /**

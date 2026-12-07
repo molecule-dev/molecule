@@ -191,26 +191,55 @@ const isDuplicateError = (message: string): boolean => {
   )
 }
 
+/** The refusal for an import larger than the app allows, naming how to allow it. */
+const tooLarge = (maxBytes: number): Error =>
+  new Error(
+    `This import is larger than ${maxBytes} bytes, and was not read past that. ` +
+      'Pass a larger maxImportBytes to the provider to import it.',
+  )
+
 /**
- * Reads a ReadableStream into a string.
+ * Reads a ReadableStream into a string, and refuses it as soon as it is larger
+ * than `maxBytes`, so an oversized upload is never held whole.
  *
  * @param stream - The ReadableStream to consume.
+ * @param maxBytes - The most bytes to read.
  * @returns The full string content.
+ * @throws {Error} When the stream is larger than `maxBytes`.
  */
-const streamToString = async (stream: ReadableStream): Promise<string> => {
+const streamToString = async (stream: ReadableStream, maxBytes: number): Promise<string> => {
   const reader = stream.getReader()
   const decoder = new TextDecoder()
   let result = ''
+  let bytes = 0
 
-  for (;;) {
-    const { done, value } = await reader.read()
-    if (done) break
-    result += decoder.decode(value, { stream: true })
+  try {
+    for (;;) {
+      const { done, value } = await reader.read()
+      if (done) break
+      bytes += value?.byteLength ?? 0
+      if (bytes > maxBytes) throw tooLarge(maxBytes)
+      result += decoder.decode(value, { stream: true })
+    }
+  } catch (error) {
+    // Nothing more of the upload is wanted: tell the source so it stops producing.
+    try {
+      await reader.cancel()
+    } catch (_cancelled) {
+      // A source that is already gone needs no telling; the refusal is the answer.
+    }
+    throw error
   }
 
   result += decoder.decode()
   return result
 }
+
+/** The largest import read into memory, in bytes, when the app names no limit. */
+const DEFAULT_MAX_IMPORT_BYTES = 50 * 1024 * 1024
+
+/** The most data rows an import may hold when the app names no limit. */
+const DEFAULT_MAX_IMPORT_ROWS = 250_000
 
 /**
  * Creates a CSV import/export provider instance.
@@ -226,6 +255,8 @@ export const createProvider = (options?: CsvProviderOptions): ImportExportProvid
   const delimiter = options?.delimiter ?? ','
   const defaultBatchSize = options?.defaultBatchSize ?? 1000
   const maxExportRows = options?.maxExportRows ?? 50000
+  const maxImportBytes = options?.maxImportBytes ?? DEFAULT_MAX_IMPORT_BYTES
+  const maxImportRows = options?.maxImportRows ?? DEFAULT_MAX_IMPORT_ROWS
 
   return {
     importCSV: async (
@@ -237,11 +268,15 @@ export const createProvider = (options?: CsvProviderOptions): ImportExportProvid
       jobs.set(jobId, { jobId, status: 'processing' })
 
       try {
-        const text =
-          data instanceof Buffer
-            ? data.toString('utf-8')
-            : await streamToString(data as ReadableStream)
-        const rows = parseCSV(text, delimiter)
+        // Refused by size before a row is read, so nothing oversized is held in memory.
+        let text: string
+        if (data instanceof Buffer) {
+          if (data.byteLength > maxImportBytes) throw tooLarge(maxImportBytes)
+          text = data.toString('utf-8')
+        } else {
+          text = await streamToString(data as ReadableStream, maxImportBytes)
+        }
+        const rows = parseCSV(text, delimiter, maxImportRows)
         const mergedOptions = {
           ...importOptions,
           batchSize: importOptions?.batchSize ?? defaultBatchSize,

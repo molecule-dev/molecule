@@ -98,11 +98,19 @@ describe('ai-rag provider bond accessor', () => {
       expect(getProvider()).toBe(providerA)
     })
 
+    it('sees a provider bonded by name alone, which getProvider() returns', () => {
+      // One named provider and no singleton: the form a bond setup uses.
+      bond('ai-rag', 'a', providerA)
+      expect(getProvider()).toBe(providerA)
+      expect(hasProvider()).toBe(true)
+    })
+
     it('declines the singleton fallback when multiple named providers are bonded', () => {
       bond('ai-rag', 'a', providerA)
       bond('ai-rag', 'b', providerB)
       // Two named bonds, no singleton → ambiguous, so getProvider declines.
       expect(getProvider()).toBeNull()
+      expect(hasProvider()).toBe(false)
       expect(getProviderByName('a')).toBe(providerA)
       expect(getProviderByName('b')).toBe(providerB)
       expect(getAllProviders().size).toBe(2)

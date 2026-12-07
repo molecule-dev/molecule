@@ -17,6 +17,8 @@ vi.mock('@molecule/api-bond', async (importOriginal) => ({
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import type { ChatMessage } from '@molecule/api-ai'
+
 import { createProvider } from '../provider.js'
 
 function jsonResponse(
@@ -405,6 +407,81 @@ describe('chat() — request shape', () => {
     expect(body.messages[0]).toEqual({ role: 'system', content: 'be brief' })
   })
 
+  describe('system-role message delivery', () => {
+    async function messagesBody(params: {
+      messages: ChatMessage[]
+      system?: string
+    }): Promise<Array<Record<string, unknown>>> {
+      const fetch = globalThis.fetch as ReturnType<typeof vi.fn>
+      fetch.mockResolvedValue(
+        jsonResponse(200, { choices: [{ message: { content: 'ok' } }], usage: {} }),
+      )
+      const provider = createProvider({ apiKey: 'k' })
+      for await (const _ of provider.chat({ ...params, stream: false })) {
+        // drain
+      }
+      return JSON.parse((fetch.mock.calls[0][1] as RequestInit).body as string).messages
+    }
+
+    it('delivers a system-role message when no system parameter is given', async () => {
+      const messages = await messagesBody({
+        messages: [
+          { role: 'system', content: 'Answer with one word.' },
+          { role: 'user', content: 'hello' },
+        ],
+      })
+      expect(messages).toEqual([
+        { role: 'system', content: 'Answer with one word.' },
+        { role: 'user', content: 'hello' },
+      ])
+    })
+
+    it('sends the system parameter first and the system-role message in its place', async () => {
+      const messages = await messagesBody({
+        system: 'Be brief.',
+        messages: [
+          { role: 'user', content: 'pick a color' },
+          { role: 'system', content: 'Answer only in French.' },
+          { role: 'user', content: 'hello' },
+        ],
+      })
+      expect(messages).toEqual([
+        { role: 'system', content: 'Be brief.' },
+        { role: 'user', content: 'pick a color' },
+        { role: 'system', content: 'Answer only in French.' },
+        { role: 'user', content: 'hello' },
+      ])
+    })
+
+    it('delivers a system-role message carrying content blocks (text + unsupported attachment placeholder)', async () => {
+      const messages = await messagesBody({
+        messages: [
+          {
+            role: 'system',
+            content: [
+              { type: 'text', text: 'Rules apply.' },
+              { type: 'document', mediaType: 'application/pdf', data: 'x' },
+            ],
+          },
+          { role: 'user', content: 'hello' },
+        ],
+      })
+      expect(messages).toEqual([
+        {
+          role: 'system',
+          content: [
+            { type: 'text', text: 'Rules apply.' },
+            {
+              type: 'text',
+              text: '[Document attachment (application/pdf) — not supported by this provider]',
+            },
+          ],
+        },
+        { role: 'user', content: 'hello' },
+      ])
+    })
+  })
+
   it('formats tools as {type:function, function:{...}}', async () => {
     const fetch = globalThis.fetch as ReturnType<typeof vi.fn>
     fetch.mockResolvedValue(
@@ -692,6 +769,433 @@ describe('chat() — response handling', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+})
+
+// ---------------------------------------------------------------------------
+// Transport robustness — the same failure contract the Anthropic bond keeps:
+// every failure of chat() answers with the sanitized error event (message +
+// errorKey) except the CALLER's own abort, which is rethrown.
+// ---------------------------------------------------------------------------
+describe('chat() — transport robustness', () => {
+  it('yields the sanitized error event when the request fails before any response arrives', async () => {
+    // A transport failure BEFORE the headers — DNS, TLS, ECONNREFUSED, a proxy
+    // cut — rejects `fetch` itself. Every other failure of chat() answers with
+    // the sanitized event; a raw `TypeError: fetch failed` carries no errorKey.
+    const fetch = globalThis.fetch as ReturnType<typeof vi.fn>
+    fetch.mockRejectedValue(new TypeError('fetch failed'))
+    const provider = createProvider({ apiKey: 'k' })
+    const events: unknown[] = []
+    for await (const e of provider.chat({
+      messages: [{ role: 'user', content: 'h' }],
+      stream: false,
+    })) {
+      events.push(e)
+    }
+    expect(events).toHaveLength(1)
+    expect(events[0]).toMatchObject({
+      type: 'error',
+      message: 'AI service error. Please try again.',
+      errorKey: 'ai.error.apiError',
+    })
+    // One attempt: a request that never reached the API is not a retryable
+    // rate-limit answer, and the retry loop never sees its status.
+    expect(fetch).toHaveBeenCalledTimes(1)
+  })
+
+  it('types the bond DEFAULT timeout firing before the response as the sanitized error event', async () => {
+    // Moonshot's own 15-minute AbortSignal.timeout (no caller signal passed)
+    // firing while awaiting the response headers rejects fetch the same way —
+    // it is a deadline, not a cancellation, and must answer with the event.
+    const fetch = globalThis.fetch as ReturnType<typeof vi.fn>
+    fetch.mockRejectedValue(
+      new DOMException('The operation was aborted due to timeout', 'TimeoutError'),
+    )
+    const provider = createProvider({ apiKey: 'k' })
+    const events: unknown[] = []
+    for await (const e of provider.chat({
+      messages: [{ role: 'user', content: 'h' }],
+      stream: false,
+    })) {
+      events.push(e)
+    }
+    expect(events[0]).toMatchObject({
+      type: 'error',
+      message: 'AI service error. Please try again.',
+      errorKey: 'ai.error.apiError',
+    })
+  })
+
+  it('rethrows when the CALLER aborted before any response arrived', async () => {
+    // The caller's own abort stays the caller's to handle in this phase too,
+    // exactly as it is mid-stream: the bond never converts it into an API-error
+    // event on their behalf.
+    const fetch = globalThis.fetch as ReturnType<typeof vi.fn>
+    const controller = new AbortController()
+    controller.abort()
+    fetch.mockRejectedValue(new DOMException('This operation was aborted', 'AbortError'))
+    const provider = createProvider({ apiKey: 'k' })
+    await expect(
+      (async () => {
+        for await (const _ of provider.chat({
+          messages: [{ role: 'user', content: 'h' }],
+          stream: false,
+          signal: controller.signal,
+        })) {
+          // drain
+        }
+      })(),
+    ).rejects.toThrow(/aborted/)
+  })
+
+  it('a body that dies MID-STREAM yields the error event instead of a raw TypeError escaping the generator', async () => {
+    // A connection reset / proxy cut after the 200 OK rejects reader.read().
+    const fetch = globalThis.fetch as ReturnType<typeof vi.fn>
+    fetch.mockResolvedValue({
+      ok: true,
+      status: 200,
+      headers: new Headers(),
+      body: {
+        getReader: () => ({
+          read: () => Promise.reject(new TypeError('terminated')),
+          cancel: vi.fn().mockResolvedValue(undefined),
+          releaseLock: () => {},
+        }),
+      },
+    })
+    const provider = createProvider({ apiKey: 'k' })
+    const events: unknown[] = []
+    for await (const e of provider.chat({ messages: [{ role: 'user', content: 'h' }] })) {
+      events.push(e)
+    }
+    expect(events.find((e) => (e as { type: string }).type === 'error')).toMatchObject({
+      type: 'error',
+      message: 'AI service error. Please try again.',
+      errorKey: 'ai.error.apiError',
+    })
+    // No misleading done after the failure.
+    expect(events.some((e) => (e as { type: string }).type === 'done')).toBe(false)
+  })
+
+  it('the bond DEFAULT timeout firing mid-stream yields the error event (the caller never aborted)', async () => {
+    // Same shape as the network death, driven by the provider's OWN 15-minute
+    // timeout (no caller signal passed): the raw TimeoutError must not escape.
+    const fetch = globalThis.fetch as ReturnType<typeof vi.fn>
+    fetch.mockResolvedValue({
+      ok: true,
+      status: 200,
+      headers: new Headers(),
+      body: {
+        getReader: () => ({
+          read: () =>
+            Promise.reject(
+              new DOMException('The operation was aborted due to timeout', 'TimeoutError'),
+            ),
+          cancel: vi.fn().mockResolvedValue(undefined),
+          releaseLock: () => {},
+        }),
+      },
+    })
+    const provider = createProvider({ apiKey: 'k' })
+    const events: unknown[] = []
+    for await (const e of provider.chat({ messages: [{ role: 'user', content: 'h' }] })) {
+      events.push(e)
+    }
+    expect(events.find((e) => (e as { type: string }).type === 'error')).toMatchObject({
+      type: 'error',
+      errorKey: 'ai.error.apiError',
+    })
+  })
+
+  it('rethrows when the CALLER signal aborted mid-stream (the caller owns that abort)', async () => {
+    const fetch = globalThis.fetch as ReturnType<typeof vi.fn>
+    const controller = new AbortController()
+    fetch.mockResolvedValue({
+      ok: true,
+      status: 200,
+      headers: new Headers(),
+      body: {
+        getReader: () => ({
+          read: () => {
+            controller.abort()
+            return Promise.reject(new DOMException('This operation was aborted', 'AbortError'))
+          },
+          cancel: vi.fn().mockResolvedValue(undefined),
+          releaseLock: () => {},
+        }),
+      },
+    })
+    const provider = createProvider({ apiKey: 'k' })
+    await expect(
+      (async () => {
+        for await (const _ of provider.chat({
+          messages: [{ role: 'user', content: 'h' }],
+          signal: controller.signal,
+        })) {
+          // drain
+        }
+      })(),
+    ).rejects.toThrow()
+  })
+
+  it('a 2xx body that is not JSON (stream:false) yields an error event, not a thrown SyntaxError', async () => {
+    // A proxy/WAF interstitial on a 200 must yield the error event like every
+    // other failure — a raw SyntaxError carries no errorKey.
+    const fetch = globalThis.fetch as ReturnType<typeof vi.fn>
+    fetch.mockResolvedValue(new Response('<html>proxy interstitial</html>', { status: 200 }))
+    const provider = createProvider({ apiKey: 'k' })
+    const events: unknown[] = []
+    for await (const e of provider.chat({
+      messages: [{ role: 'user', content: 'h' }],
+      stream: false,
+    })) {
+      events.push(e)
+    }
+    expect(events).toHaveLength(1)
+    expect(events[0]).toMatchObject({
+      type: 'error',
+      message: 'AI service error. Please try again.',
+      errorKey: 'ai.error.apiError',
+    })
+  })
+
+  it('a non-2xx error body that dies mid-read yields an error event, not a thrown TypeError', async () => {
+    // The status is already known; an unreadable detail may only downgrade the
+    // message — it must never escape as a raw `TypeError: terminated`.
+    const fetch = globalThis.fetch as ReturnType<typeof vi.fn>
+    fetch.mockResolvedValue({
+      ok: false,
+      status: 500,
+      statusText: 'Internal Server Error',
+      text: vi.fn().mockRejectedValue(new TypeError('terminated')),
+      headers: new Headers(),
+      body: null,
+    })
+    const provider = createProvider({ apiKey: 'k' })
+    const events: unknown[] = []
+    for await (const e of provider.chat({
+      messages: [{ role: 'user', content: 'h' }],
+      stream: false,
+    })) {
+      events.push(e)
+    }
+    expect(events).toHaveLength(1)
+    expect(events[0]).toMatchObject({ type: 'error', errorKey: 'ai.error.apiError' })
+  })
+
+  it('CANCELS the response body when a mid-stream error event stops the stream early', async () => {
+    // The generator returns at the SSE `error` event while the body still has
+    // unread stream behind it. A live-but-unread body holds its connection out
+    // of the pool until GC reclaims it.
+    const fetch = globalThis.fetch as ReturnType<typeof vi.fn>
+    const cancel = vi.fn().mockResolvedValue(undefined)
+    const releaseLock = vi.fn()
+    const text =
+      'data: ' +
+      JSON.stringify({ choices: [{ delta: { content: 'partial' } }] }) +
+      '\n' +
+      'data: ' +
+      JSON.stringify({ error: { message: 'Rate limit reached', type: 'rate_limit_error' } }) +
+      '\n'
+    let sent = false
+    fetch.mockResolvedValue({
+      ok: true,
+      status: 200,
+      headers: new Headers(),
+      body: {
+        getReader: () => ({
+          read: () => {
+            if (sent) return Promise.resolve({ done: true, value: undefined })
+            sent = true
+            return Promise.resolve({ done: false, value: new TextEncoder().encode(text) })
+          },
+          cancel,
+          releaseLock,
+        }),
+      },
+    })
+    const provider = createProvider({ apiKey: 'k' })
+    const events: unknown[] = []
+    for await (const e of provider.chat({ messages: [{ role: 'user', content: 'h' }] })) {
+      events.push(e)
+    }
+    expect(events.find((e) => (e as { type: string }).type === 'error')).toBeDefined()
+    // The unread remainder of the body was released, then the lock dropped.
+    expect(cancel).toHaveBeenCalledTimes(1)
+    expect(releaseLock).toHaveBeenCalledTimes(1)
+    expect(events.some((e) => (e as { type: string }).type === 'done')).toBe(false)
+  })
+})
+
+describe('chat() — extraBody and attachments', () => {
+  it('merges extraBody as the BASE of the request body — structural fields always win', async () => {
+    const fetch = globalThis.fetch as ReturnType<typeof vi.fn>
+    fetch.mockResolvedValue(
+      jsonResponse(200, { choices: [{ message: { content: 'h' } }], usage: {} }),
+    )
+    const provider = createProvider({ apiKey: 'k' })
+    for await (const _ of provider.chat({
+      messages: [{ role: 'user', content: 'h' }],
+      stream: false,
+      maxTokens: 777,
+      endUserId: 'mol_real',
+      extraBody: {
+        model: 'hijacked-model',
+        max_completion_tokens: 1,
+        user: 'spoofed-user',
+        temperature: 0.3,
+        top_p: 0.9,
+      },
+    })) {
+      // drain
+    }
+    const body = JSON.parse((fetch.mock.calls[0][1] as RequestInit).body as string)
+    expect(body.model).toBe('kimi-k3.1-pro-highspeed')
+    expect(body.max_completion_tokens).toBe(777)
+    expect(body.user).toBe('mol_real')
+    // The BYO tunables ride through.
+    expect(body.temperature).toBe(0.3)
+    expect(body.top_p).toBe(0.9)
+  })
+
+  it('sends unsupported document/audio/video attachments as visible text placeholders, not silent skips', async () => {
+    const fetch = globalThis.fetch as ReturnType<typeof vi.fn>
+    fetch.mockResolvedValue(
+      jsonResponse(200, { choices: [{ message: { content: 'h' } }], usage: {} }),
+    )
+    const provider = createProvider({ apiKey: 'k' })
+    for await (const _ of provider.chat({
+      messages: [
+        {
+          role: 'user',
+          content: [
+            { type: 'audio', mediaType: 'audio/wav', data: 'audio-bytes' },
+            { type: 'video', mediaType: 'video/mp4', data: 'video-bytes' },
+            { type: 'document', mediaType: 'application/pdf', data: 'pdf-bytes' },
+            { type: 'text', text: 'review these' },
+          ],
+        },
+      ],
+      stream: false,
+    })) {
+      // drain
+    }
+    const body = JSON.parse((fetch.mock.calls[0][1] as RequestInit).body as string)
+    expect(body.messages[0].content).toEqual([
+      { type: 'text', text: '[Audio attachment (audio/wav) — not supported by this provider]' },
+      { type: 'text', text: '[Video attachment (video/mp4) — not supported by this provider]' },
+      {
+        type: 'text',
+        text: '[Document attachment (application/pdf) — not supported by this provider]',
+      },
+      { type: 'text', text: 'review these' },
+    ])
+  })
+})
+
+describe('chat() — tool-call progress events', () => {
+  it('emits tool_use_start then tool_input_delta chunks before the final tool_use', async () => {
+    const fetch = globalThis.fetch as ReturnType<typeof vi.fn>
+    fetch.mockResolvedValue(
+      sseResponse([
+        'data: ' +
+          JSON.stringify({
+            choices: [
+              {
+                delta: {
+                  tool_calls: [
+                    {
+                      index: 0,
+                      id: 'call_x',
+                      function: { name: 'write_file', arguments: '{"path":' },
+                    },
+                  ],
+                },
+              },
+            ],
+          }),
+        'data: ' +
+          JSON.stringify({
+            choices: [
+              {
+                delta: { tool_calls: [{ index: 0, function: { arguments: '"a.ts"}' } }] },
+                finish_reason: 'tool_calls',
+              },
+            ],
+          }),
+        'data: [DONE]',
+      ]),
+    )
+    const provider = createProvider({ apiKey: 'k' })
+    const events: Array<{ type: string; id?: string; name?: string; chars?: number }> = []
+    for await (const e of provider.chat({ messages: [{ role: 'user', content: 'h' }] })) {
+      events.push(e as { type: string })
+    }
+
+    // Start surfaces immediately with id + name, before the arguments stream.
+    expect(events.find((e) => e.type === 'tool_use_start')).toMatchObject({
+      type: 'tool_use_start',
+      id: 'call_x',
+      name: 'write_file',
+    })
+    // Each argument chunk streams as a tool_input_delta carrying real progress —
+    // a char count, not the content. The counts sum to the full input length.
+    const deltas = events.filter((e) => e.type === 'tool_input_delta')
+    expect(deltas.reduce((sum, d) => sum + (d.chars ?? 0), 0)).toBe('{"path":"a.ts"}'.length)
+    // The final tool_use carries the fully-parsed input.
+    expect(events.find((e) => e.type === 'tool_use')).toMatchObject({
+      type: 'tool_use',
+      id: 'call_x',
+      name: 'write_file',
+      input: { path: 'a.ts' },
+    })
+    // Ordering: start → deltas → final tool_use.
+    const iStart = events.findIndex((e) => e.type === 'tool_use_start')
+    const iDelta = events.findIndex((e) => e.type === 'tool_input_delta')
+    const iUse = events.findIndex((e) => e.type === 'tool_use')
+    expect(iStart).toBeLessThan(iDelta)
+    expect(iDelta).toBeLessThan(iUse)
+  })
+
+  it('flushes a tool call whose args never got a finish_reason when the stream ends', async () => {
+    const fetch = globalThis.fetch as ReturnType<typeof vi.fn>
+    fetch.mockResolvedValue(
+      sseResponse([
+        'data: ' +
+          JSON.stringify({
+            choices: [
+              {
+                delta: {
+                  tool_calls: [
+                    {
+                      index: 0,
+                      id: 'call_x',
+                      function: { name: 'read_file', arguments: '{"path":"src' },
+                    },
+                  ],
+                },
+              },
+            ],
+          }),
+        'data: ' +
+          JSON.stringify({
+            choices: [{ delta: { tool_calls: [{ index: 0, function: { arguments: '.ts"}' } }] } }],
+          }),
+        'data: [DONE]',
+      ]),
+    )
+    const provider = createProvider({ apiKey: 'k' })
+    const events: unknown[] = []
+    for await (const e of provider.chat({ messages: [{ role: 'user', content: 'h' }] })) {
+      events.push(e)
+    }
+    expect(events.find((e) => (e as { type: string }).type === 'tool_use')).toMatchObject({
+      type: 'tool_use',
+      id: 'call_x',
+      name: 'read_file',
+      input: { path: 'src.ts' },
+    })
+    expect(events.some((e) => (e as { type: string }).type === 'done')).toBe(true)
   })
 })
 

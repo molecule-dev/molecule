@@ -25,4 +25,13 @@ export interface ReadabilityWebContentConfig {
    * product string, not a browser disguise.
    */
   userAgent?: string
+
+  /**
+   * Let a `url:` fetch reach private, loopback and link-local addresses. Off
+   * by default: a URL, and every redirect it follows, is read only when the
+   * target resolves to public addresses. Turn it on to read pages inside your
+   * own network (an intranet page, a service on this host), and only for URLs
+   * you trust: a person's URL could then read anything this process can.
+   */
+  allowPrivateNetworks?: boolean
 }

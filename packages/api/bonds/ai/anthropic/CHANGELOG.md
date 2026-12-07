@@ -1,5 +1,11 @@
 # @molecule/api-ai-anthropic
 
+## 1.3.10
+
+### Patch Changes
+
+- A system prompt sent as a system message in the conversation is now delivered to the model instead of being silently dropped.
+
 ## 1.3.9
 
 ### Patch Changes

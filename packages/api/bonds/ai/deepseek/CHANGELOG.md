@@ -1,5 +1,14 @@
 # @molecule/api-ai-deepseek
 
+## 1.2.6
+
+### Patch Changes
+
+- A request the caller cancels now ends with the caller's own cancellation reason instead of a nameless error.
+- A system prompt sent as a system message in the conversation is now delivered to the model instead of being silently dropped.
+- Connection failures and timeouts now surface as the normal error event instead of an unhandled exception, and one corrupt stream line no longer cuts off an otherwise good reply. Attachment types the model cannot receive (documents, audio, video) are named in the message instead of being dropped, and caller-supplied extra body parameters are now sent.
+- A requested web search now runs through DeepSeek's own search tool, and every reply reports how many searches it made.
+
 ## 1.2.5
 
 ### Patch Changes

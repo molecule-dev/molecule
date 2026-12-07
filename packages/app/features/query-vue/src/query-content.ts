@@ -6,6 +6,19 @@ import { Fragment, h, type VNodeChild } from 'vue'
 
 import type { QueryContentProps, QueryRecordContentProps } from './types.js'
 
+/** Returns true when a failed query error carries an HTTP 404 status. */
+function isNotFoundError(error: unknown): boolean {
+  if (typeof error !== 'object' || error === null) return false
+  if ('status' in error && (error as { status?: unknown }).status === 404) return true
+  if ('response' in error) {
+    const response = (error as { response?: unknown }).response
+    if (typeof response === 'object' && response !== null && 'status' in response) {
+      return (response as { status?: unknown }).status === 404
+    }
+  }
+  return false
+}
+
 /**
  * Wraps the loaded branch in a keyed fragment, so a changed `recordKey` starts
  * the branch fresh (React's `createElement(Fragment, { key: recordKey }, content)`).
@@ -27,13 +40,14 @@ export interface QueryContentSlots<T> {
   default?: (slotProps: { data: NonNullable<T> }) => VNodeChild
   /** Idle/loading content (the `pending` prop). */
   pending?: () => VNodeChild
-  /** Loaded-null content (the `missing` prop). */
+  /** Loaded-null or HTTP 404 content (the `missing` prop). */
   missing?: () => VNodeChild
 }
 
 /**
  * The loaded-data branch receives a non-null document. Pending, failed initial
- * reads and missing records never mount that branch, so its actions cannot
+ * reads and missing records (loaded `null` or HTTP 404 when `missing` is provided)
+ * never mount that branch, so its actions cannot
  * swallow an early click. Cached data remains mounted during refresh, including
  * a failed refresh. Status fallbacks belong outside the list or record
  * container rendered by `children`, and so does a refresh line; the default
@@ -83,6 +97,7 @@ export const QueryContent = Object.assign(
     ctx: { slots: QueryContentSlots<T> },
   ): VNodeChild {
     const { query, recordKey, pending, missing, error, empty } = props
+    const hasMissingFallback = missing !== undefined || typeof ctx.slots.missing === 'function'
     // Vue keeps every declared prop on the props object, so the presence test is the value's type.
     const identified = typeof (props as { getRecordId?: unknown }).getRecordId === 'function'
     const data = query.data
@@ -91,8 +106,11 @@ export const QueryContent = Object.assign(
       (query.isPreviousData &&
         (identified || recordKey !== undefined || data === null || empty?.when(data)))
     ) {
-      if (query.status === 'error' && error)
-        return error(query.error ?? new Error('The query failed without an error.'))
+      if (query.status === 'error') {
+        if (hasMissingFallback && isNotFoundError(query.error))
+          return missing ?? ctx.slots.missing?.() ?? null
+        if (error) return error(query.error ?? new Error('The query failed without an error.'))
+      }
       return pending ?? ctx.slots.pending?.() ?? null
     }
     if (data === null) return missing ?? ctx.slots.missing?.() ?? null

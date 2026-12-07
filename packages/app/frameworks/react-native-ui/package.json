@@ -75,7 +75,7 @@
     "@molecule/app-routing-react-navigation": "1.1.2",
     "@molecule/app-spreadsheet-grid-react": "4.1.1",
     "@molecule/app-ui": "1.18.1",
-    "@molecule/app-ui-react": "4.15.3",
+    "@molecule/app-ui-react": "4.15.4",
     "@molecule/app-ui-tailwind": "1.6.0",
     "@molecule/app-whiteboard-canvas-react": "4.1.0",
     "@react-native-community/slider": "4.5.6",

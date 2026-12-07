@@ -77,7 +77,7 @@
     "@molecule/app-push": "1.2.3",
     "@molecule/app-svelte": "4.0.3",
     "@molecule/app-ui": "1.18.1",
-    "@molecule/app-ui-svelte": "1.12.5",
+    "@molecule/app-ui-svelte": "1.12.6",
     "@molecule/app-utilities": "1.1.1",
     "@sveltejs/package": "3.0.2",
     "@sveltejs/vite-plugin-svelte": "7.1.2",

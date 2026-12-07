@@ -1,5 +1,11 @@
 # @molecule/api-activity-capture
 
+## 1.1.2
+
+### Patch Changes
+
+- The README's setup example awaits every setup call, because a setup that loads its provider lazily bonds it only after its own `await`.
+
 ## 1.1.1
 
 ### Patch Changes

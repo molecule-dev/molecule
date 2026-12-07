@@ -56,6 +56,13 @@
  * strings through `t()` before populating the `Deck`); this package
  * never displays text on its own.
  *
+ * An image is bytes: `data` or `buffer`. An image that names a `src` (a path
+ * or a URL) is turned into bytes by `resolveImage`, which the app supplies,
+ * and is refused when there is none. The export never reads a file or makes a
+ * request at the deck's direction, so a deck taken from a request body
+ * cannot pull a server file, or an internal endpoint's response, into the
+ * result.
+ *
  * @module
  */
 

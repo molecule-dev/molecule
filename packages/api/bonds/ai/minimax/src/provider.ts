@@ -1,7 +1,12 @@
 /**
  * MiniMax implementation of AIProvider.
  *
- * Uses the MiniMax API (OpenAI-compatible) for streaming chat completions with tool use.
+ * Two request paths, chosen per request: requests carrying server tools
+ * (`params.serverTools`, e.g. web search) go to the official MiniMax
+ * Responses API (`{baseUrl}/v1/responses`, see `responses.ts`) when the base
+ * URL is one of MiniMax's own hosts, and everything else — including every
+ * request on a custom baseUrl — uses the MiniMax API's OpenAI-compatible
+ * chat-completions transport, unchanged.
  *
  * @module
  */
@@ -28,7 +33,40 @@ const logger = getLogger()
 // (not through the package barrel).
 import './secrets.js'
 
+import {
+  buildResponsesBody,
+  parseResponsesNonStreaming,
+  parseResponsesStream,
+} from './responses.js'
 import type { MiniMaxConfig } from './types.js'
+
+/**
+ * MiniMax's own API hosts — the only ones assumed to serve the Responses API
+ * (`/v1/responses`, the exclusive home of the `web_search` server tool,
+ * https://platform.minimax.io/docs/guides/server-tools.md). `api.minimax.io`
+ * is the international platform the vendor's OpenAPI names as its server;
+ * `api.minimaxi.com` is the mainland-China platform (see the baseUrl comment
+ * in the constructor). Any other base URL is an OpenAI-compatible re-host,
+ * which serves neither `/v1/responses` nor server tools.
+ */
+const MINIMAX_API_HOSTS = new Set(['api.minimax.io', 'api.minimaxi.com'])
+
+/** The URL's normalized hostname, without a port or a trailing DNS root dot. */
+function normalizedHostname(baseUrl: string): string | undefined {
+  try {
+    return new URL(baseUrl).hostname.replace(/\.$/, '')
+  } catch (_error) {
+    return undefined
+  }
+}
+
+/** Whether a base URL addresses one of MiniMax's own API platforms. */
+function isOfficialMiniMaxHost(baseUrl: string): boolean {
+  return (
+    normalizedHostname(baseUrl) !== undefined &&
+    MINIMAX_API_HOSTS.has(normalizedHostname(baseUrl) ?? '')
+  )
+}
 
 /**
  * The call as the wire saw it, so a reply can be checked against the request
@@ -46,6 +84,17 @@ interface MiniMaxStreamState {
   outputTokens: number
   reasoningOutputTokens?: number
   cacheReadTokens: number
+}
+
+/**
+ * A tool call being accumulated from streaming deltas. `started` guards the
+ * one-shot `tool_use_start` emission once the id + name are first known.
+ */
+interface PendingToolCall {
+  id: string
+  name: string
+  args: string
+  started: boolean
 }
 
 /**
@@ -166,21 +215,28 @@ class MiniMaxAIProvider implements AIProvider {
   }
 
   /**
-   * Sends a chat request and yields streamed events (text chunks, tool use, done/error).
+   * Build the request body for `POST {baseUrl}{completionsPath}` — the
+   * OpenAI-compatible chat-completions wire this bond has always spoken.
    *
-   * @param params - Chat parameters including messages, model, system prompt, and tools.
-   * @yields {ChatEvent} Chat events including text chunks, tool use requests, done signals, and errors.
+   * Server tools are NOT merged here: they exist only on the official
+   * MiniMax Responses API, so a request that carries them either takes the
+   * Responses path (official host, see `chat()`) or has them dropped with a
+   * warning (custom host). A chat-completions body never carries one.
+   *
+   * @param params - The caller's chat parameters.
+   * @param model - The resolved model id (catalog id or modelMap translation).
+   * @param line - The model's line (see {@link modelLine}).
+   * @param maxTokens - The resolved output-token limit.
+   * @param useStream - Whether to request an SSE stream.
+   * @returns The JSON request body.
    */
-  async *chat(params: ChatParams): AsyncIterable<ChatEvent> {
-    // Canonical catalog id (used everywhere else); translate to the upstream's
-    // id only for the outbound request body via `modelMap`.
-    const canonicalModel = params.model ?? this.defaultModel
-    // Resolved BEFORE anything is sent: an unmapped generation throws here
-    // (see modelLine), not after a request has gone out.
-    const line = modelLine(canonicalModel)
-    const model = this.modelMap[canonicalModel] ?? canonicalModel
-    const maxTokens = params.maxTokens ?? this.maxTokens
-
+  private buildChatCompletionsBody(
+    params: ChatParams,
+    model: string,
+    line: MiniMaxModelLine,
+    maxTokens: number,
+    useStream: boolean,
+  ): Record<string, unknown> {
     const messages = this.formatMessages(
       params.messages,
       params.system,
@@ -193,6 +249,9 @@ class MiniMaxAIProvider implements AIProvider {
     )
 
     const body: Record<string, unknown> = {
+      // BYO / provider-native tunables (top_k, top_p, …). Spread FIRST so the
+      // structural fields below always win and cannot be broken.
+      ...(params.extraBody ?? {}),
       // Abuse attribution (see ChatParams.endUserId): OpenAI-compatible APIs
       // scope enforcement by `user`, so an abusive tenant can be actioned
       // individually instead of the org key that serves everyone. The value is
@@ -201,14 +260,12 @@ class MiniMaxAIProvider implements AIProvider {
       model,
       max_completion_tokens: maxTokens,
       messages,
-      stream: params.stream !== false,
-      ...(params.stream !== false ? { stream_options: { include_usage: true } } : {}),
+      stream: useStream,
+      ...(useStream ? { stream_options: { include_usage: true } } : {}),
     }
 
-    // Tools: merge custom tools (function format) and server tools
-    const functions = params.tools?.length ? this.formatTools(params.tools) : []
-    const serverTools = (params.serverTools ?? []).map((st) => ({ ...st }))
-    const allTools = [...functions, ...serverTools]
+    // Custom (function) tools in OpenAI format.
+    const allTools = params.tools?.length ? this.formatTools(params.tools) : []
     if (allTools.length > 0) {
       body.tools = allTools
       // Honor forced tool choice (discovery mode relies on it — an unenforced
@@ -258,11 +315,60 @@ class MiniMaxAIProvider implements AIProvider {
       body.temperature = params.temperature
     }
 
+    return body
+  }
+
+  /**
+   * Sends a chat request and yields streamed events (text chunks, tool use, done/error).
+   *
+   * @param params - Chat parameters including messages, model, system prompt, and tools.
+   * @yields {ChatEvent} Chat events including text chunks, tool use requests, done signals, and errors.
+   */
+  async *chat(params: ChatParams): AsyncIterable<ChatEvent> {
+    // Canonical catalog id (used everywhere else); translate to the upstream's
+    // id only for the outbound request body via `modelMap`.
+    const canonicalModel = params.model ?? this.defaultModel
+    // Resolved BEFORE anything is sent: an unmapped generation throws here
+    // (see modelLine), not after a request has gone out.
+    const line = modelLine(canonicalModel)
+    const model = this.modelMap[canonicalModel] ?? canonicalModel
+    const maxTokens = params.maxTokens ?? this.maxTokens
+
+    // The request goes to `{baseUrl}/v1/responses` ONLY when it carries server
+    // tools AND the base URL is one of MiniMax's official hosts (see
+    // MINIMAX_API_HOSTS): the server-side `web_search` tool is served solely
+    // by the official Responses API, never by chat/completions. Every other
+    // request takes the existing chat-completions path unchanged.
+    const serverTools = params.serverTools ?? []
+    const useResponses = serverTools.length > 0 && isOfficialMiniMaxHost(this.baseUrl)
+    if (serverTools.length > 0 && !useResponses) {
+      // A custom baseUrl is an OpenAI-compatible re-host: it serves neither
+      // `/v1/responses` nor server tools. Silently merging a server-tool
+      // marker into a chat-completions `tools` array would send the host an
+      // unknown tool type it can only misinterpret, and dropping it silently
+      // would leave the model answering without the search the caller asked
+      // for — so the drop is announced (one warn), the same rule the OpenAI
+      // bond applies on custom hosts.
+      logger.warn(
+        'MiniMax server tools dropped — they are served only on the official MiniMax Responses API (/v1/responses on api.minimax.io); this request stays on /v1/chat/completions',
+        { host: normalizedHostname(this.baseUrl), serverTools: serverTools.map((st) => st.type) },
+      )
+    }
+
     // Per-call correlation (see ChatParams.requestId): a header rather than the
     // body's `user`, which is the stable per-account abuse-attribution value.
+    // Minted before the body is built: the Responses body carries it as
+    // `metadata.mol_request_id` so the vendor echoes it back on every event.
     const requestId = params.requestId ?? randomUUID()
+    const useStream = params.stream !== false
+
+    const body = useResponses
+      ? buildResponsesBody(params, model, maxTokens, useStream, requestId)
+      : this.buildChatCompletionsBody(params, model, line, maxTokens, useStream)
+    const path = useResponses ? '/v1/responses' : this.completionsPath
+
     const call: MiniMaxCallContext = {
-      meta: { requestId, endpoint: `${this.baseUrl}${this.completionsPath}` },
+      meta: { requestId, endpoint: `${this.baseUrl}${path}` },
       endUserId: params.endUserId,
     }
 
@@ -281,12 +387,33 @@ class MiniMaxAIProvider implements AIProvider {
     let rejectedBody: string | undefined
     for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
       rejectedBody = undefined
-      response = await fetch(`${this.baseUrl}${this.completionsPath}`, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify(body),
-        signal,
-      })
+      try {
+        response = await fetch(`${this.baseUrl}${path}`, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify(body),
+          signal,
+        })
+      } catch (error) {
+        // The CALLER's own abort is theirs to see — the same exception the
+        // mid-stream path deliberately keeps. Everything else reaching here is
+        // a transport failure BEFORE any response arrived: DNS, TLS, a
+        // connection reset, or this bond's own 5-minute default timeout firing
+        // while awaiting the headers (the identical provider-owned timeout the
+        // mid-stream path answers with a sanitized event). A raw
+        // `TypeError: fetch failed` / `TimeoutError` escaping this generator
+        // carries no `errorKey`, so the caller's error classification never
+        // fires for that whole phase — answer with the sanitized event every
+        // other failure of this method yields.
+        if (params.signal?.aborted) throw error
+        logger.error('MiniMax request failed before a response arrived', { error })
+        yield {
+          type: 'error',
+          message: 'AI service error. Please try again.',
+          errorKey: 'ai.error.apiError',
+        }
+        return
+      }
 
       if (response.status === 429 || response.status === 503) {
         // Read the body once: an unread body pins its connection, and only the
@@ -297,7 +424,7 @@ class MiniMaxAIProvider implements AIProvider {
           // Caller cancellation still ends the request; any other read failure
           // only loses the reason, so the body counts as read and the retry
           // policy goes on (the same guard the moonshot bond applies).
-          signal.throwIfAborted()
+          if (params.signal?.aborted) throw params.signal.reason
           logger.debug('MiniMax rejected response body could not be read', { error })
           rejectedBody = ''
         }
@@ -340,16 +467,46 @@ class MiniMaxAIProvider implements AIProvider {
             ...(upstreamError ? { upstreamError } : {}),
           })
           await new Promise<void>((resolve) => {
-            const timer = setTimeout(resolve, delayMs)
-            signal.addEventListener(
-              'abort',
-              () => {
-                clearTimeout(timer)
-                resolve()
-              },
-              { once: true },
-            )
+            // A signal that aborted BEFORE this wait began never fires another
+            // `abort` event — the DOM dispatches it once — so a listener
+            // registered now would never run and the caller would sit out the
+            // whole backoff (up to the 60 s Retry-After cap) before the
+            // `signal.aborted` check below notices. The window is real: the
+            // body read above is an await point between the 429 arriving and
+            // this sleep.
+            if (signal.aborted) {
+              resolve()
+              return
+            }
+            const timer = setTimeout(() => {
+              // The window elapsed normally: drop the abort listener. `{ once:
+              // true }` only removes it when abort FIRES, so a caller signal
+              // that outlives the request (one controller reused across turns
+              // — the shape `params.signal` invites) would otherwise
+              // accumulate a dead listener per rate-limited retry, all of them
+              // firing on the signal's eventual abort.
+              signal.removeEventListener('abort', onAbort)
+              resolve()
+            }, delayMs)
+            const onAbort = (): void => {
+              clearTimeout(timer)
+              resolve()
+            }
+            // If aborted while waiting, resolve immediately
+            signal.addEventListener('abort', onAbort, { once: true })
           })
+          // The CALLER's own abort ends the retry and stays the caller's to
+          // see, exactly as it is in this method's other two phases (the
+          // pre-response catch rethrows it, and so does the mid-stream path:
+          // "rethrowing its reason is what every abort-aware consumer
+          // expects"). Fall through to the error path below instead and a
+          // CANCELLED request is answered with the DISCARDED response's
+          // message — "AI rate limit exceeded. Please try again shortly." — so
+          // a user who pressed Stop saw a rate-limit error and the caller's
+          // abort/retry handling never fired. Only the caller's signal is
+          // rethrown: this bond's own 5-minute default timeout is a deadline,
+          // not a cancellation, and keeps answering with the error event.
+          if (params.signal?.aborted) throw params.signal.reason
           if (signal.aborted) break
           continue
         }
@@ -358,8 +515,25 @@ class MiniMaxAIProvider implements AIProvider {
     }
 
     if (!response!.ok) {
-      // A 429/503 body was already read by the retry loop; a body reads only once.
-      const errorBody = rejectedBody ?? (await response!.text())
+      // A 429/503 body was already read by the retry loop; a body reads only
+      // once, so the error path reuses that text instead of asking the response
+      // again (a second read throws "Body is unusable").
+      let errorBody = rejectedBody ?? ''
+      if (rejectedBody === undefined) {
+        try {
+          errorBody = await response!.text()
+        } catch (error) {
+          // Caller cancellation still ends the request; any other read failure
+          // only loses the detail — the status is already known, and an
+          // unreadable error body must never escape this generator as a raw
+          // `TypeError: terminated` that reads as a crash, not an API answer.
+          if (params.signal?.aborted) throw params.signal.reason
+          logger.warn('MiniMax API error body could not be read', {
+            status: response!.status,
+            error,
+          })
+        }
+      }
       let detail = `HTTP ${response!.status}`
       try {
         const parsed = JSON.parse(errorBody) as { error?: { message?: string } }
@@ -396,17 +570,56 @@ class MiniMaxAIProvider implements AIProvider {
     if (traceId) call.meta.traceId = traceId
 
     if (params.stream === false) {
-      const data = (await response!.json()) as Record<string, unknown>
-      yield* this.parseNonStreamingResponse(data)
+      // A 2xx body that is not JSON (a proxy/WAF interstitial, a captive
+      // portal) must yield the error event like every other failure — a raw
+      // SyntaxError thrown out of this generator carries no errorKey and
+      // surfaces as a crash, not an API error the caller can classify.
+      let data: Record<string, unknown>
+      try {
+        data = (await response!.json()) as Record<string, unknown>
+      } catch (error) {
+        logger.error('MiniMax API returned a non-JSON success body', {
+          status: response!.status,
+          error,
+        })
+        yield {
+          type: 'error',
+          message: 'AI service error. Please try again.',
+          errorKey: 'ai.error.apiError',
+        }
+        return
+      }
+      yield* useResponses ? parseResponsesNonStreaming(data) : this.parseNonStreamingResponse(data)
       return
     }
 
-    yield* this.parseStreamingResponse(response!, call)
+    // Streaming: parse SSE events. A body that dies MID-STREAM (a connection
+    // reset, a proxy cut, the transport's own timeout firing) rejects
+    // `reader.read()` and the raw TypeError/DOMException would escape this
+    // generator — no `errorKey`, so i18n and the caller's error classification
+    // never fire, and the consumer sees a crash where every other failure of
+    // this method yields the sanitized error event. The CALLER's own abort is
+    // the one exception: it is the caller's act, and rethrowing its reason is
+    // what every abort-aware consumer expects.
+    try {
+      yield* useResponses
+        ? parseResponsesStream(response!, call.meta, call.endUserId)
+        : this.parseStreamingResponse(response!, call)
+    } catch (error) {
+      if (params.signal?.aborted) throw error
+      logger.error('MiniMax stream body died mid-response', { error })
+      yield {
+        type: 'error',
+        message: 'AI service error. Please try again.',
+        errorKey: 'ai.error.apiError',
+      }
+    }
   }
 
   /**
    * Converts internal `ChatMessage` objects to the OpenAI-compatible message format.
-   * System prompt is prepended as a system role message.
+   * System prompt is prepended as a system role message; a `role: 'system'`
+   * message inside `messages` is delivered in its place in the conversation.
    * Image blocks are forwarded only for vision-capable models (the `m3` and
    * `effort` lines); text-only `m2` models get them skipped.
    *
@@ -437,7 +650,8 @@ class MiniMaxAIProvider implements AIProvider {
     }
 
     for (const m of messages) {
-      if (m.role === 'system') continue // handled above
+      // A `role: 'system'` message in `messages` is delivered in place (after
+      // the `system` parameter, when set) — never dropped or deduplicated.
 
       if (typeof m.content === 'string') {
         formatted.push({ role: m.role, content: m.content })
@@ -481,8 +695,30 @@ class MiniMaxAIProvider implements AIProvider {
                 typeof block.content === 'string' ? block.content : JSON.stringify(block.content),
             })
             break
+          case 'document':
+            // Not sendable natively. Skipping the block SILENTLY would leave
+            // the model answering blind to the attachment with no error
+            // anywhere — surface it as a text placeholder instead, the same
+            // contract the Anthropic bond applies to its unsupported blocks.
+            parts.push({
+              type: 'text',
+              text: `[Document attachment (${block.mediaType}) — not supported by this provider]`,
+            })
+            break
+          case 'audio':
+            parts.push({
+              type: 'text',
+              text: `[Audio attachment (${block.mediaType}) — not supported by this provider]`,
+            })
+            break
+          case 'video':
+            parts.push({
+              type: 'text',
+              text: `[Video attachment (${block.mediaType}) — not supported by this provider]`,
+            })
+            break
           default:
-            // document, audio, video — unsupported, skip
+            // Every ContentBlock variant above is mapped; nothing to drop.
             break
         }
       }
@@ -622,7 +858,7 @@ class MiniMaxAIProvider implements AIProvider {
     const state: MiniMaxStreamState = { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0 }
 
     // Track pending tool calls (accumulated across deltas)
-    const pendingTools: Map<number, { id: string; name: string; args: string }> = new Map()
+    const pendingTools: Map<number, PendingToolCall> = new Map()
 
     try {
       while (true) {
@@ -675,6 +911,19 @@ class MiniMaxAIProvider implements AIProvider {
         pendingTools.clear()
       }
     } finally {
+      // Cancel the body whenever this generator stops before the stream is
+      // exhausted — a mid-stream SSE `error` event (rate-limit/overload) or a
+      // consumer that stops iterating. A live-but-unread body holds its
+      // connection out of the pool until GC reclaims it. Cancel is a no-op on
+      // an exhausted stream, and best-effort overall: a body already destroyed
+      // by a caller abort or a connection reset must not turn cleanup into a
+      // secondary failure.
+      try {
+        await reader.cancel()
+      } catch (_error) {
+        // Best-effort release only — the body may already be destroyed, or the
+        // transport may not expose cancel; the lock release below still runs.
+      }
       reader.releaseLock()
     }
 
@@ -707,7 +956,7 @@ class MiniMaxAIProvider implements AIProvider {
    */
   private *processSSELines(
     lines: string[],
-    pendingTools: Map<number, { id: string; name: string; args: string }>,
+    pendingTools: Map<number, PendingToolCall>,
     state: MiniMaxStreamState,
     call: MiniMaxCallContext,
   ): Iterable<ChatEvent> {
@@ -819,13 +1068,31 @@ class MiniMaxAIProvider implements AIProvider {
                 id: (tc.id as string) ?? '',
                 name: fn?.name ? (fn.name as string) : '',
                 args: '',
+                started: false,
               })
             }
 
             const pending = pendingTools.get(idx)!
             if (tc.id) pending.id = tc.id as string
             if (fn?.name) pending.name = fn.name as string
-            if (fn?.arguments) pending.args += fn.arguments as string
+            // Surface the tool start once id + name are known, before the
+            // arguments finish streaming, so the client shows activity
+            // immediately.
+            if (!pending.started && pending.id && pending.name) {
+              pending.started = true
+              yield { type: 'tool_use_start', id: pending.id, name: pending.name }
+            }
+            if (fn?.arguments) {
+              const chunk = fn.arguments as string
+              pending.args += chunk
+              // Emit the chunk's char count as real progress (re-arms the
+              // consumer's stream timeout and drives the live token counter)
+              // instead of letting it fall through to a silent keep_alive —
+              // the root cause of the dead loading indicator while a large
+              // tool input streams in. Just the count, not the content (the
+              // consumer coalesces these and only needs the magnitude).
+              yield { type: 'tool_input_delta', id: pending.id, chars: chunk.length, text: chunk }
+            }
           }
         }
 

@@ -48,37 +48,15 @@ import {
 } from './utilities.js'
 
 /**
- * Extracts the AWS account id from an SNS `SigningCertURL` path, when the URL
- * carries one. AWS account ids are exactly 12 decimal digits; any single path
- * segment of that shape is treated as the publisher's account id. Returns
- * `undefined` when the URL has no such segment (the classic AWS shape
- * `https://sns.<region>.amazonaws.com/SimpleNotificationService-<hash>.pem`
- * does not embed the account id — see {@link topicArnAccountId} for the
- * signed-TopicArn source that covers it).
- *
- * Module-private: not part of the package's public export surface.
- */
-const extractSigningCertAccountId = (url: string): string | undefined => {
-  let parsed: URL
-  try {
-    parsed = new URL(url)
-  } catch (_error) {
-    return undefined
-  }
-  for (const segment of parsed.pathname.split('/')) {
-    if (/^\d{12}$/u.test(segment)) return segment
-  }
-  return undefined
-}
-
-/**
  * Extracts the AWS account id from an SNS topic ARN
- * (`arn:<partition>:<service>:<region>:<account-id>:<resource>`). The
- * `TopicArn` field is part of the SNS-signed canonical string, so — once the
- * signature itself verifies against an `*.amazonaws.com` cert — the account
- * id it carries is an attested fact, not a client-controlled claim. This is
- * what makes account pinning work for notifications whose `SigningCertURL`
- * path has no account-id segment (the common AWS shape).
+ * (`arn:<partition>:<service>:<region>:<account-id>:<resource>`).
+ *
+ * On its own the `TopicArn` is a field of the request, chosen by whoever sent
+ * it. It becomes a statement from Amazon SNS only through the rest of
+ * {@link verifySignature}: the signature over it has to verify against a
+ * certificate fetched from an Amazon SNS host, which no one but SNS can sign
+ * with. That is what makes account pinning work — for notifications from every
+ * AWS region, whose certificate URLs never carry the account id themselves.
  *
  * Module-private: not part of the package's public export surface.
  */
@@ -174,14 +152,17 @@ const isSnsPayload = (value: unknown): value is SnsNotificationPayload => {
  * 2. PIN THE PUBLISHER (fail-closed): accept the notification only when
  *    EITHER `AWS_SES_INBOUND_TOPIC_ARN` is configured and matches the
  *    payload's `TopicArn`, OR `AWS_SES_INBOUND_ACCOUNT_ID` is configured
- *    and matches the AWS account id carried by the notification (the 12-digit
- *    segment of the `SigningCertURL` path, or the account field of the
- *    SIGNED `TopicArn`). When NEITHER is configured, verification THROWS a
- *    tagged `config.notConfigured` error — a valid AWS signature only proves
- *    that *some* AWS account published the message (the cert-hostname
- *    allowlist admits every `sns.<region>.amazonaws.com` cert), so without
- *    a pin ANY AWS account that can publish to SNS can forge inbound mail.
- * 3. Reject if `SigningCertURL` is not from an allowlisted host.
+ *    and matches the AWS account id in the payload's `TopicArn`. When
+ *    NEITHER is configured, verification THROWS a tagged
+ *    `config.notConfigured` error — a valid SNS signature only proves that
+ *    Amazon SNS published *some* message, so without a pin any AWS account
+ *    that can publish to SNS can forge inbound mail.
+ * 3. Reject if `SigningCertURL` is not HTTPS on an Amazon SNS host
+ *    (`sns.<region>.amazonaws.com`) naming a `.pem` file. The sender picks
+ *    this URL, and the rest of `amazonaws.com` includes hosts that serve
+ *    their users' own uploads; a certificate from one of those would verify
+ *    a signature the sender made themselves, and make the pin in step 2
+ *    meaningless.
  * 4. Fetch the X.509 certificate from `SigningCertURL`.
  * 5. Build the canonical string per AWS docs (field order varies by
  *    `Type`).
@@ -229,16 +210,14 @@ export const verifySignature = async (
     })
   }
 
-  // Origin pinning: either the exact topic matches, or the publisher account
-  // matches. The TopicArn account field is itself covered by the SNS signature
-  // (verified below), so it is an attested fact, not a client claim.
+  // Origin pinning: the exact topic, or the account the topic belongs to.
+  // Both are read from the request before anything is verified, which is safe
+  // only because the answer below is ANDed with a signature made by a
+  // certificate from an Amazon SNS host. A forged notification can name any
+  // topic it likes, and still fails there.
   const topicMatches = expectedTopic !== undefined && parsed.TopicArn === expectedTopic
-  const notificationAccounts = [
-    extractSigningCertAccountId(parsed.SigningCertURL),
-    topicArnAccountId(parsed.TopicArn),
-  ]
   const accountMatches =
-    expectedAccount !== undefined && notificationAccounts.includes(expectedAccount)
+    expectedAccount !== undefined && topicArnAccountId(parsed.TopicArn) === expectedAccount
   if (!topicMatches && !accountMatches) return false
 
   if (!isAllowedSigningCertUrl(parsed.SigningCertURL)) return false

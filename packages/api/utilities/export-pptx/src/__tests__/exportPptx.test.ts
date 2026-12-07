@@ -5,8 +5,9 @@
  * - Deck → Buffer happy path produces a valid OOXML ZIP (PK signature,
  *   `[Content_Types].xml` part present).
  * - Text serialization round-trips into the slide XML.
- * - Image elements (`buffer`, `data`, `src`) all encode without throwing
- *   and the embedded media is present in the ZIP.
+ * - Image elements (`buffer`, `data`, and `src` through `resolveImage`) encode
+ *   and the embedded media is present in the ZIP; a `src` is never read from
+ *   the filesystem or fetched by the export itself.
  * - Multi-slide decks produce one slide XML per slide.
  * - Chart, shape, and metadata wiring.
  * - HTTP handler writes the right headers and body.
@@ -15,9 +16,14 @@
  * needed because pptxgenjs's `nodebuffer` output is a standard ZIP.
  */
 
+import fs from 'node:fs'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import https from 'node:https'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { inflateRawSync } from 'node:zlib'
 
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import { exportPptx, PPTX_CONTENT_TYPE, sanitizeFilename } from '../exportPptx.js'
 import { createPptxExportHandler } from '../handler.js'
@@ -534,5 +540,140 @@ describe('createPptxExportHandler', () => {
     expect(res.status).toBe(400)
     expect(res.bodyKind).toBe('json')
     expect((res.body as { error: string }).error).toBe('Too many slides')
+  })
+
+  it('EXPLOIT BLOCKED: answers 400 to a request whose image has only a src, and reads nothing', async () => {
+    // The request body is the caller's. An image `src` used to go straight to
+    // pptxgenjs as a path, which read it from the server's filesystem and put
+    // the bytes in the deck it sent back.
+    const readFile = vi.spyOn(fs, 'readFileSync')
+    const get = vi.spyOn(https, 'get')
+    try {
+      for (const src of ['/etc/passwd', 'https://169.254.169.254/latest/meta-data/#x.png']) {
+        const res = fakeRes()
+        await createPptxExportHandler()(
+          { body: { slides: [{ elements: [{ kind: 'image', x: 0, y: 0, w: 1, h: 1, src }] }] } },
+          res,
+        )
+        expect(res.status, src).toBe(400)
+        expect(res.bodyKind, src).toBe('json')
+      }
+      expect(readFile).not.toHaveBeenCalled()
+      expect(get).not.toHaveBeenCalled()
+    } finally {
+      readFile.mockRestore()
+      get.mockRestore()
+    }
+  })
+
+  it('resolves a request image’s src through the handler’s resolveImage', async () => {
+    const seen: string[] = []
+    const handle = createPptxExportHandler({
+      resolveImage: (src) => {
+        seen.push(src)
+        return ONE_PX_PNG
+      },
+    })
+    const res = fakeRes()
+    await handle(
+      {
+        body: {
+          slides: [
+            { elements: [{ kind: 'image', x: 0, y: 0, w: 1, h: 1, src: 'assets:logo.png' }] },
+          ],
+        },
+      },
+      res,
+    )
+    expect(seen).toEqual(['assets:logo.png'])
+    expect(res.status).toBe(200)
+    const media = unzip(res.body as Buffer).get('ppt/media/image-1-1.png')
+    expect(media?.equals(ONE_PX_PNG)).toBe(true)
+  })
+})
+
+describe('image sources', () => {
+  const imageWith = (source: Record<string, unknown>): Deck => ({
+    slides: [{ elements: [{ kind: 'image', x: 0, y: 0, w: 1, h: 1, ...source }] }],
+  })
+
+  it('EXPLOIT BLOCKED: a src that names a server file is refused, and the file is not read', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'pptx-src-'))
+    const secret = join(dir, 'secret.txt')
+    writeFileSync(secret, 'AWS_SECRET_ACCESS_KEY=not-for-decks')
+    const readFile = vi.spyOn(fs, 'readFileSync')
+    try {
+      await expect(exportPptx(imageWith({ src: secret }))).rejects.toThrow(/resolveImage/)
+      expect(readFile.mock.calls.some(([path]) => String(path) === secret)).toBe(false)
+    } finally {
+      readFile.mockRestore()
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('EXPLOIT BLOCKED: a src that is a URL is refused, and no request is made', async () => {
+    const get = vi.spyOn(https, 'get')
+    try {
+      await expect(
+        exportPptx(imageWith({ src: 'https://internal.example:8443/admin/secrets' })),
+      ).rejects.toThrow(/resolveImage/)
+      expect(get).not.toHaveBeenCalled()
+    } finally {
+      get.mockRestore()
+    }
+  })
+
+  it('resolves a src through options.resolveImage and embeds what it returns, without touching the path', async () => {
+    const readFile = vi.spyOn(fs, 'readFileSync')
+    const seen: Array<[string, string | undefined]> = []
+    try {
+      const result = await exportPptx(imageWith({ src: '/assets/logo.png', altText: 'logo' }), {
+        resolveImage: (src, element) => {
+          seen.push([src, element.altText])
+          return ONE_PX_PNG
+        },
+      })
+      expect(seen).toEqual([['/assets/logo.png', 'logo']])
+      const entries = unzip(result.buffer)
+      expect(entries.get('ppt/media/image-1-1.png')?.equals(ONE_PX_PNG)).toBe(true)
+      expect(readFile).not.toHaveBeenCalled()
+    } finally {
+      readFile.mockRestore()
+    }
+  })
+
+  it('a resolver may answer with a data: URI', async () => {
+    const result = await exportPptx(imageWith({ src: 'assets:logo.png' }), {
+      resolveImage: () => `data:image/png;base64,${ONE_PX_PNG.toString('base64')}`,
+    })
+    expect(unzip(result.buffer).get('ppt/media/image-1-1.png')?.equals(ONE_PX_PNG)).toBe(true)
+  })
+
+  it('refuses what a resolver returns when it is not an image', async () => {
+    const notAnImage = Buffer.from('AWS_SECRET_ACCESS_KEY=still-not-for-decks')
+    await expect(
+      exportPptx(imageWith({ src: 'x' }), { resolveImage: () => notAnImage }),
+    ).rejects.toThrow(/image format/)
+
+    // HEIF bytes that the element labels `image/png`: the bytes decide.
+    const heif = Buffer.from('00000018667479706865696300000000686569636d7031', 'hex')
+    await expect(
+      exportPptx(imageWith({ src: 'x', mimeType: 'image/png' }), { resolveImage: () => heif }),
+    ).rejects.toThrow(/Unsupported image format/)
+
+    await expect(
+      exportPptx(imageWith({ src: 'x' }), { resolveImage: () => 'https://cdn.example/logo.png' }),
+    ).rejects.toThrow(/data URI/)
+  })
+
+  it('labels a resolved image by the format of its bytes', async () => {
+    // GIF magic followed by arbitrary bytes: enough for the format, since the
+    // deck is never opened here.
+    const gif = Buffer.concat([Buffer.from('GIF89a', 'latin1'), Buffer.alloc(16, 0x01)])
+    const result = await exportPptx(imageWith({ src: 'x', mimeType: 'image/png' }), {
+      resolveImage: () => gif,
+    })
+    const media = [...unzip(result.buffer).keys()].filter((k) => k.startsWith('ppt/media/'))
+    expect(media.some((m) => /\.gif$/i.test(m))).toBe(true)
   })
 })

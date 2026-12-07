@@ -64,7 +64,7 @@
     "@molecule/app-icons": "1.0.4",
     "@molecule/app-notification-feed-angular": "1.1.2",
     "@molecule/app-ui": "1.18.1",
-    "@molecule/app-ui-angular": "1.13.6",
+    "@molecule/app-ui-angular": "1.13.7",
     "@types/node": "26.6.5",
     "jsdom": "31.0.1",
     "rxjs": "7.8.2",

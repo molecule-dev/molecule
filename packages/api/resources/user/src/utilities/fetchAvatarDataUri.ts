@@ -1,6 +1,10 @@
-import { lookup } from 'node:dns/promises'
+import type { LookupAddress } from 'node:dns'
+import type { IncomingMessage } from 'node:http'
+import { get as httpsGet } from 'node:https'
+import type { LookupFunction } from 'node:net'
 
 import { getLogger } from '@molecule/api-bond'
+import { resolvePublicAddress } from '@molecule/api-uptime'
 
 import { MAX_AVATAR_LENGTH } from '../schema.js'
 
@@ -19,95 +23,100 @@ const MAX_AVATAR_BYTES = Math.floor(((MAX_AVATAR_LENGTH - 64) * 3) / 4)
 /** Image content types we accept from a provider avatar URL. */
 const IMAGE_CONTENT_TYPE = /^image\/(png|jpe?g|gif|webp|avif)(\s*;.*)?$/i
 
-/**
- * Whether an IP address (v4 dotted-quad or v6) is private, loopback,
- * link-local, or otherwise non-public — i.e. an address an avatar download
- * must never reach (SSRF guard).
- *
- * @param address - The resolved IP address.
- * @param family - 4 or 6.
- * @returns `true` when the address is NOT publicly routable.
- */
-const isNonPublicAddress = (address: string, family: number): boolean => {
-  if (family === 4) {
-    const octets = address.split('.').map(Number)
-    if (octets.length !== 4 || octets.some((o) => Number.isNaN(o))) return true
-    const [a, b] = octets
-    return (
-      a === 0 || // "this network"
-      a === 10 || // private
-      a === 127 || // loopback
-      (a === 100 && b >= 64 && b <= 127) || // CGNAT
-      (a === 169 && b === 254) || // link-local
-      (a === 172 && b >= 16 && b <= 31) || // private
-      (a === 192 && b === 0) || // IETF protocol assignments + 192.0.2.0/24 doc
-      (a === 192 && b === 168) || // private
-      (a === 198 && (b === 18 || b === 19)) || // benchmarking
-      a >= 224 // multicast + reserved + broadcast
-    )
-  }
-  const lower = address.toLowerCase()
-  // v4-mapped v6 (::ffff:10.0.0.1) — judge the embedded v4.
-  const mapped = lower.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/)
-  if (mapped) return isNonPublicAddress(mapped[1], 4)
-  return (
-    lower === '::' ||
-    lower === '::1' || // loopback
-    lower.startsWith('fc') || // unique-local fc00::/7
-    lower.startsWith('fd') ||
-    lower.startsWith('fe8') || // link-local fe80::/10
-    lower.startsWith('fe9') ||
-    lower.startsWith('fea') ||
-    lower.startsWith('feb')
-  )
-}
+/** How many redirects an avatar download follows before it gives up. */
+const MAX_REDIRECTS = 3
+
+/** The status codes that say a resource has moved. */
+const MOVED = new Set([301, 302, 303, 307, 308])
 
 /**
- * Whether a URL is one we are willing to download an avatar from: https, a
- * real hostname (no IP literals, localhost, or internal-suffix names), and
- * every DNS answer for it publicly routable.
+ * Whether a URL is one an avatar may be requested from: https, and a host
+ * that is not a local name. Where the host is an address, or what it resolves
+ * to, is judged by {@link resolvePublicAddress} before anything is requested.
  *
  * @param url - The candidate avatar URL.
- * @returns `true` when the URL passes every guard.
+ * @returns `true` when the URL may be requested.
  */
-const isSafeAvatarUrl = async (url: string): Promise<boolean> => {
+const isSafeAvatarUrl = (url: string): boolean => {
   let parsed: URL
   try {
     parsed = new URL(url)
   } catch (_error) {
-    // Not a URL at all — treated as "no avatar", nothing to log.
+    // Not a URL at all: nothing to request.
     return false
   }
   if (parsed.protocol !== 'https:') return false
-  // WHATWG URL keeps the brackets on IPv6 literals ("[::1]") — strip them so
-  // the address checks below see the bare address.
+  // WHATWG URL keeps the brackets on IPv6 literals ("[::1]"): strip them.
   const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, '')
   if (host === 'localhost' || host.endsWith('.localhost')) return false
   if (host.endsWith('.local') || host.endsWith('.internal') || host.endsWith('.home.arpa')) {
     return false
   }
-  // IP literals (v4, or bracketed v6 — URL strips the brackets into hostname).
-  if (/^\d+\.\d+\.\d+\.\d+$/.test(host)) return isNonPublicAddress(host, 4) === false
-  if (host.includes(':')) return isNonPublicAddress(host, 6) === false
-
-  // Resolve and require EVERY answer to be public. (Residual: fetch re-resolves,
-  // so a fast-flux DNS rebind could still race this — acceptable for URLs that
-  // come from an OAuth provider's own profile response, not raw user input.)
-  try {
-    const answers = await lookup(host, { all: true, verbatim: true })
-    if (!answers.length) return false
-    return answers.every((entry) => !isNonPublicAddress(entry.address, entry.family))
-  } catch (error) {
-    logger.debug('Avatar host did not resolve', { host, error })
-    return false
-  }
+  return host !== ''
 }
+
+/** The URL's host without the brackets an IPv6 literal is written in. */
+const hostOf = (url: URL): string => url.hostname.replace(/^\[|\]$/g, '')
+
+/**
+ * A lookup that answers with the address that was judged, whatever name the
+ * socket asks about. The name has nothing left to answer: it cannot resolve
+ * to a private address after the check, however its records change.
+ *
+ * @param address - The address {@link resolvePublicAddress} returned.
+ * @returns The lookup a request is dialed with.
+ */
+const pinnedTo =
+  (address: LookupAddress): LookupFunction =>
+  (_hostname, options, callback) => {
+    if (options.all) callback(null, [address])
+    else callback(null, address.address, address.family)
+  }
+
+/** One request to a URL whose host was already judged. */
+const request = (
+  target: URL,
+  address: LookupAddress,
+  signal: AbortSignal,
+): Promise<IncomingMessage> =>
+  new Promise((resolve, reject) => {
+    const req = httpsGet(target, { signal, lookup: pinnedTo(address) }, resolve)
+    req.on('error', reject)
+  })
+
+/**
+ * The body of a response, or `undefined` when it is empty or past `limit`.
+ * Reading stops at the limit, so an oversized body is never held in memory.
+ */
+const readBounded = (response: IncomingMessage, limit: number): Promise<Buffer | undefined> =>
+  new Promise((resolve, reject) => {
+    const chunks: Buffer[] = []
+    let size = 0
+    response.on('data', (chunk: Buffer) => {
+      size += chunk.length
+      if (size > limit) {
+        response.destroy()
+        resolve(undefined)
+        return
+      }
+      chunks.push(chunk)
+    })
+    response.on('end', () => resolve(Buffer.concat(chunks)))
+    response.on('error', reject)
+  })
 
 /**
  * Downloads an OAuth provider's profile image and re-hosts it as an inline
  * `data:` URI so the stored avatar never references a third-party domain
  * (provider URLs expire, and hot-linking leaks every viewer's request to the
  * provider's CDN).
+ *
+ * Only public addresses are reached, the same way the uptime probe dials
+ * (`resolvePublicAddress` in `@molecule/api-uptime`): each address is judged
+ * before it is requested, and the socket is given the judged address itself,
+ * so the host cannot answer with a private address after the check. A redirect
+ * is a new request: its target is judged the same way before it is requested,
+ * and no more than {@link MAX_REDIRECTS} are followed.
  *
  * Best-effort by design: any refusal or failure — non-https URL, private or
  * unresolvable host, timeout, non-image content type, oversized body — returns
@@ -118,40 +127,67 @@ const isSafeAvatarUrl = async (url: string): Promise<boolean> => {
  * @returns The image as a `data:` URI within {@link MAX_AVATAR_LENGTH}, or `undefined`.
  */
 export const fetchAvatarDataUri = async (url: string): Promise<string | undefined> => {
+  const controller = new AbortController()
+  const timeout = setTimeout(() => controller.abort(), AVATAR_FETCH_TIMEOUT_MS)
   try {
-    if (!(await isSafeAvatarUrl(url))) return undefined
+    let target = new URL(url)
+    for (let hop = 0; ; hop++) {
+      // Judged before anything is requested, on every hop.
+      if (!isSafeAvatarUrl(target.href)) return undefined
+      let address: LookupAddress | null
+      try {
+        address = await resolvePublicAddress(hostOf(target))
+      } catch (error) {
+        logger.debug('Avatar host did not resolve', { host: hostOf(target), error })
+        return undefined
+      }
+      if (!address) return undefined
 
-    const controller = new AbortController()
-    const timeout = setTimeout(() => controller.abort(), AVATAR_FETCH_TIMEOUT_MS)
-    let response: Response
-    try {
-      response = await fetch(url, { signal: controller.signal, redirect: 'follow' })
-    } finally {
-      clearTimeout(timeout)
+      const response = await request(target, address, controller.signal)
+      const status = response.statusCode ?? 0
+      if (MOVED.has(status)) {
+        const location = response.headers.location
+        response.destroy()
+        if (!location || hop === MAX_REDIRECTS) return undefined
+        try {
+          target = new URL(location, target)
+        } catch (_error) {
+          return undefined
+        }
+        continue
+      }
+      if (status < 200 || status >= 300) {
+        response.destroy()
+        return undefined
+      }
+
+      const contentType = response.headers['content-type'] ?? ''
+      const match = Array.isArray(contentType)
+        ? IMAGE_CONTENT_TYPE.exec(contentType[0] ?? '')
+        : IMAGE_CONTENT_TYPE.exec(contentType)
+      if (!match) {
+        response.destroy()
+        return undefined
+      }
+
+      const declaredLength = Number(response.headers['content-length'])
+      if (Number.isFinite(declaredLength) && declaredLength > MAX_AVATAR_BYTES) {
+        response.destroy()
+        return undefined
+      }
+
+      const buffer = await readBounded(response, MAX_AVATAR_BYTES)
+      if (!buffer || buffer.byteLength === 0) return undefined
+
+      const mime = `image/${match[1]!.toLowerCase()}`
+      const dataUri = `data:${mime};base64,${buffer.toString('base64')}`
+      return dataUri.length <= MAX_AVATAR_LENGTH ? dataUri : undefined
     }
-    if (!response.ok) return undefined
-
-    // Redirects are followed opaquely, so re-check the URL we actually landed on.
-    if (response.url && response.url !== url && !(await isSafeAvatarUrl(response.url))) {
-      return undefined
-    }
-
-    const contentType = response.headers.get('content-type') ?? ''
-    const match = contentType.match(IMAGE_CONTENT_TYPE)
-    if (!match) return undefined
-
-    const declaredLength = Number(response.headers.get('content-length'))
-    if (Number.isFinite(declaredLength) && declaredLength > MAX_AVATAR_BYTES) return undefined
-
-    const buffer = Buffer.from(await response.arrayBuffer())
-    if (buffer.byteLength === 0 || buffer.byteLength > MAX_AVATAR_BYTES) return undefined
-
-    const mime = `image/${match[1].toLowerCase()}`
-    const dataUri = `data:${mime};base64,${buffer.toString('base64')}`
-    return dataUri.length <= MAX_AVATAR_LENGTH ? dataUri : undefined
   } catch (error) {
     // Best-effort: a failed avatar download must never break OAuth login.
     logger.debug('Failed to fetch OAuth avatar', { url, error })
     return undefined
+  } finally {
+    clearTimeout(timeout)
   }
 }

@@ -8,11 +8,13 @@ import {
   Component,
   effect,
   ElementRef,
+  type EmbeddedViewRef,
   inject,
   type OnDestroy,
   signal,
-  type TemplateRef,
+  TemplateRef,
   ViewChild,
+  ViewContainerRef,
 } from '@angular/core'
 
 import {
@@ -21,6 +23,7 @@ import {
   setElementPresent,
   type SlotReader,
   usePlacement,
+  useTranslation,
 } from '@molecule/app-angular'
 import { OverlayLayer } from '@molecule/app-overlay-dom'
 import type { ButtonVariant, ColorVariant, Size, UIClassMap } from '@molecule/app-ui'
@@ -45,9 +48,18 @@ import { MolTemplateOutlet } from './template-outlet.directive.js'
 export interface ConfirmButtonProps {
   /**
    * Fired ONLY on the confirming (second) click — i.e. when the action
-   * actually commits.
+   * actually commits. While the returned promise is pending the button stays
+   * in its confirming state and ignores further clicks. If the promise rejects,
+   * `onError` is called when provided; otherwise ConfirmButton renders an
+   * inline `role="alert"` message so destructive failures never vanish silently.
    */
   onConfirm?: () => void | Promise<void>
+  /**
+   * Optional error handler invoked if {@link ConfirmButtonProps.onConfirm} rejects.
+   * When omitted, rejected confirmations display an inline accessible alert next
+   * to the button.
+   */
+  onError?: (error: unknown) => void
   /** Visible label in the idle (armed-to-be-clicked) state. */
   label?: string | number | TemplateRef<unknown>
   /** Visible label in the armed state (defaults to a localized "Confirm?"). */
@@ -102,6 +114,7 @@ export interface ConfirmButtonProps {
     'color',
     'size',
     'onConfirm',
+    'onError',
     'label',
     'confirmLabel',
     'pendingLabel',
@@ -147,7 +160,10 @@ export interface ConfirmButtonProps {
     }
     <span #labelSlot><ng-content select="[slot=label]"></ng-content></span
     ><span #confirmSlot><ng-content select="[slot=confirmLabel]"></ng-content></span
-    ><span #pendingSlot><ng-content select="[slot=pendingLabel]"></ng-content></span>`,
+    ><span #pendingSlot><ng-content select="[slot=pendingLabel]"></ng-content></span
+    ><ng-template #errorAlert
+      ><span role="alert" [class]="cm().formError">{{ errorMessage() }}</span></ng-template
+    >`,
 })
 export class ConfirmButton implements OnDestroy, HasElement<HTMLButtonElement> {
   /** Button variant (passed through to the button classes). */
@@ -162,6 +178,11 @@ export class ConfirmButton implements OnDestroy, HasElement<HTMLButtonElement> {
    * button stays in its confirming state and ignores further clicks.
    */
   onConfirm?: ConfirmButtonProps['onConfirm']
+  /**
+   * Optional error handler invoked if {@link onConfirm} rejects. When omitted,
+   * rejected confirmations render an inline accessible alert next to the button.
+   */
+  onError?: ConfirmButtonProps['onError']
   /** Visible label in the idle state (React's `label` node value). */
   label?: ConfirmButtonProps['label']
   /** Visible label in the armed state (React's `confirmLabel` node value). */
@@ -202,6 +223,9 @@ export class ConfirmButton implements OnDestroy, HasElement<HTMLButtonElement> {
   @ViewChild('confirmSlot') confirmSlot?: ElementRef<HTMLSpanElement>
   /** The pending-state label capture span. */
   @ViewChild('pendingSlot') pendingSlot?: ElementRef<HTMLSpanElement>
+  /** Template for the inline failure alert rendered as a sibling after the button. */
+  @ViewChild('errorAlert', { read: TemplateRef, static: true })
+  private errorAlert?: TemplateRef<unknown>
 
   /** Whether the armed label slot carries content (a signal the template reads). */
   readonly hasConfirmLabel = signal(false)
@@ -210,12 +234,18 @@ export class ConfirmButton implements OnDestroy, HasElement<HTMLButtonElement> {
 
   /** The current phase: idle → armed → pending → idle. */
   readonly phase = signal<'idle' | 'armed' | 'pending'>('idle')
+  /** The inline alert text shown when `onConfirm` rejects without an `onError` callback. */
+  readonly errorMessage = signal<string | null>(null)
 
   private readonly el: ElementRef<HTMLButtonElement> = inject(ElementRef)
+  private readonly vcr = inject(ViewContainerRef, { optional: true })
+  private readonly i18n = useTranslation()
   /** The element a caller's ref receives: the host `<button>`. */
   readonly element = hostElement(this.el)
   private disarmTimer: ReturnType<typeof setTimeout> | null = null
   private readonly layer = new OverlayLayer()
+  private errorView?: EmbeddedViewRef<unknown>
+  private destroyed = false
 
   /**
    * Arms the auto-disarm timer for the armed phase (React's `useEffect` on
@@ -321,21 +351,51 @@ export class ConfirmButton implements OnDestroy, HasElement<HTMLButtonElement> {
   private async handleClick(): Promise<void> {
     const current = this.phase()
     if (current === 'idle') {
+      this.setErrorMessage(null)
       this.phase.set('armed')
       return
     }
     if (current === 'pending') return
+    this.setErrorMessage(null)
     this.phase.set('pending')
     try {
       await this.onConfirm?.()
-    } catch (_error) {
-      // A rejected confirm means the action failed: the caller owns that
-      // error and shows its own message, and the button returns to idle so
-      // the user can retry. Ignoring it here only stops it becoming an
-      // unhandled rejection.
+    } catch (error) {
+      if (this.onError) {
+        this.onError(error)
+      } else {
+        const message =
+          error instanceof Error && error.message.trim()
+            ? error.message.trim()
+            : this.i18n.t(
+                'ui.form.submitError',
+                {},
+                { defaultValue: 'Unable to submit. Please try again.' },
+              )
+        this.setErrorMessage(message)
+      }
     } finally {
       this.phase.set('idle')
     }
+  }
+
+  /**
+   * Updates the inline failure alert rendered as a sibling after the button.
+   *
+   * @param message - The failure message to announce, or `null` to remove the alert.
+   */
+  private setErrorMessage(message: string | null): void {
+    this.errorMessage.set(message)
+    if (this.destroyed) return
+    if (message === null) {
+      this.errorView?.destroy()
+      this.errorView = undefined
+      return
+    }
+    if (!this.errorView && this.vcr && this.errorAlert) {
+      this.errorView = this.vcr.createEmbeddedView(this.errorAlert)
+    }
+    this.errorView?.markForCheck()
   }
 
   /**
@@ -390,8 +450,11 @@ export class ConfirmButton implements OnDestroy, HasElement<HTMLButtonElement> {
     placeContent(span, host)
   }
 
-  /** Clears the auto-disarm timer (React's unmount cleanup). */
+  /** Clears the auto-disarm timer and inline alert view (React's unmount cleanup). */
   ngOnDestroy(): void {
+    this.destroyed = true
+    this.errorView?.destroy()
+    this.errorView = undefined
     this.layer.release()
     if (this.disarmTimer) clearTimeout(this.disarmTimer)
   }

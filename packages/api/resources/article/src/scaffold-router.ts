@@ -37,11 +37,15 @@ registerArticleResourceAccess()
 // tags, and pagination. The app's auth middleware supplies the session.
 const router = Router()
 const rateLimitArticleWrite = rateLimitResourceRoute('article:write', getUserId)
+// Omit unconstrained client metadata at the public HTTP boundary by default;
+// extend these schemas with an explicit key allowlist before accepting client metadata.
+const publicCreateArticleSchema = createArticleSchema.omit({ metadata: true })
+const publicUpdateArticleSchema = updateArticleSchema.omit({ metadata: true })
 
 router.post('/articles', rateLimitArticleWrite, async (req, res): Promise<void> => {
   const authorId = getUserId(res)
   if (!authorId) return sendUnauthorized(res)
-  const input = createArticleSchema.safeParse(req.body)
+  const input = publicCreateArticleSchema.safeParse(req.body)
   if (!input.success) {
     return sendValidationError(res, 'article.error.validationFailed', input.error.issues)
   }
@@ -121,12 +125,16 @@ router.get('/articles/:slug', async (req, res): Promise<void> => {
 router.put('/articles/:slug', rateLimitArticleWrite, async (req, res): Promise<void> => {
   const userId = getUserId(res)
   if (!userId) return sendUnauthorized(res)
-  const input = updateArticleSchema.safeParse(req.body)
+  const input = publicUpdateArticleSchema.safeParse(req.body)
   if (!input.success) {
     return sendValidationError(res, 'article.error.validationFailed', input.error.issues)
   }
   try {
-    const result = await updateArticle(req.params.slug, userId, input.data)
+    // Keep published permalinks stable on title edits unless the caller explicitly opts out.
+    const result = await updateArticle(req.params.slug, userId, {
+      ...input.data,
+      preserveSlug: input.data.preserveSlug ?? 'published',
+    })
     if (result.status === 'not_found') {
       return sendNotFound(res, 'article.error.notFound', 'Article not found')
     }

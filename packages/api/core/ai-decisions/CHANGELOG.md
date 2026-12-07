@@ -1,5 +1,11 @@
 # @molecule/api-ai-decisions
 
+## 1.1.3
+
+### Patch Changes
+
+- `hasProvider()` answers `true` for a provider bonded by name when it is the only one, the provider `getProvider()` returns. It answered `false` for it, so code that runs only when `hasProvider()` is `true` never ran.
+
 ## 1.1.1
 
 ### Patch Changes

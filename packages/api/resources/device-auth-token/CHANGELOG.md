@@ -1,5 +1,11 @@
 # @molecule/api-resource-device-auth-token
 
+## 1.0.5
+
+### Patch Changes
+
+- The constant-time compare is documented accurately: its time does not depend on where two values differ, but it does depend on how long the longer value is.
+
 ## 1.0.4
 
 ### Patch Changes

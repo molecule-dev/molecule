@@ -1,5 +1,11 @@
 # @molecule/app-ui-solid
 
+## 1.12.6
+
+### Patch Changes
+
+- Surface rejected ConfirmButton actions via onError or an inline alert, and render EmptyState titles as h2 to avoid heading-level skips.
+
 ## 1.12.5
 
 ### Patch Changes

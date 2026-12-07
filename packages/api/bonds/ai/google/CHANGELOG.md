@@ -1,5 +1,12 @@
 # @molecule/api-ai-google
 
+## 1.3.9
+
+### Patch Changes
+
+- A system prompt sent as a system message in the conversation is now delivered to the model instead of being silently dropped.
+- Connection failures, a stream that dies mid-reply (including the provider's own request timeout), and a non-JSON success body now surface as the package's standard error event instead of throwing, and cancelling a request during a rate-limit retry wait propagates the cancel instead of reporting a rate limit. A response body that is stopped early is released immediately instead of holding its connection until garbage collection.
+
 ## 1.3.8
 
 ### Patch Changes

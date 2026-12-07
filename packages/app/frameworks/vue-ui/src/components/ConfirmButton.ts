@@ -43,9 +43,18 @@ export interface ConfirmButtonProps extends Omit<
   /**
    * Fired ONLY on the confirming (second) click — when the action actually
    * commits. Declared as a plain prop (not an emit) because the button
-   * AWAITS its return to decide when to return to idle.
+   * AWAITS its return to decide when to return to idle. If the promise
+   * rejects, `onError` is called when provided; otherwise ConfirmButton
+   * renders an inline `role="alert"` message so destructive failures never
+   * vanish silently.
    */
   onConfirm: () => void | Promise<void>
+  /**
+   * Optional error handler invoked if {@link onConfirm} rejects. When omitted,
+   * rejected confirmations display an inline accessible alert next to the
+   * button.
+   */
+  onError?: (error: unknown) => void
   /** Visible label in the idle (armed-to-be-clicked) state. */
   label?: VNodeChild
   /** Visible label in the armed state — the "click again to confirm" step. */
@@ -92,6 +101,12 @@ export const ConfirmButton = defineComponent({
       type: Function as PropType<ConfirmButtonProps['onConfirm']>,
       required: true,
     },
+    /**
+     * Optional error handler invoked if `onConfirm` rejects. Declared as a
+     * plain prop (not an emit) so ConfirmButton can detect whether the caller
+     * handles failures or expects the inline alert fallback.
+     */
+    onError: Function as PropType<ConfirmButtonProps['onError']>,
     /** Visible label in the idle (armed-to-be-clicked) state. */
     label: childProp,
     /** Visible label in the armed state — the "click again to confirm" step. */
@@ -128,6 +143,7 @@ export const ConfirmButton = defineComponent({
     const { t } = useTranslation()
     const element = useElementRef<HTMLButtonElement>(expose)
     const phase = ref<ConfirmPhase>('idle')
+    const errorMessage = ref<string | null>(null)
     let disarmTimer: ReturnType<typeof setTimeout> | null = null
 
     const disarm = (): void => {
@@ -172,18 +188,29 @@ export const ConfirmButton = defineComponent({
 
     const handleClick = async (): Promise<void> => {
       if (phase.value === 'idle') {
+        errorMessage.value = null
         phase.value = 'armed'
         return
       }
       if (phase.value === 'pending') return
+      errorMessage.value = null
       phase.value = 'pending'
       try {
         await props.onConfirm()
-      } catch (_error) {
-        // A rejected confirm means the action failed: the caller owns that
-        // error and shows its own message, and the button returns to idle so
-        // the user can retry. Ignoring it here only stops it becoming an
-        // unhandled rejection.
+      } catch (error) {
+        if (props.onError) {
+          props.onError(error)
+        } else {
+          const message =
+            error instanceof Error && error.message.trim()
+              ? error.message.trim()
+              : t(
+                  'ui.form.submitError',
+                  {},
+                  { defaultValue: 'Unable to submit. Please try again.' },
+                )
+          errorMessage.value = message
+        }
       } finally {
         phase.value = 'idle'
       }
@@ -219,7 +246,7 @@ export const ConfirmButton = defineComponent({
                 : undefined))
             : idleAriaLabel
 
-      return h(
+      const button = h(
         'button',
         {
           ...rawAttrs,
@@ -245,6 +272,13 @@ export const ConfirmButton = defineComponent({
         },
         [visibleLabel],
       )
+
+      return [
+        button,
+        errorMessage.value
+          ? h('span', { role: 'alert', class: cm.formError }, errorMessage.value)
+          : null,
+      ]
     }
   },
 })

@@ -1,5 +1,12 @@
 # @molecule/api-bonds-default-express
 
+## 1.3.1
+
+### Patch Changes
+
+- An app bonded to OpenAI chat through `setupAiOpenai()` starts without `OPENAI_API_KEY`: the provider is built on its first use, so a missing key fails the first call that needs it instead of the boot. A chat provider bonded through `setupAiOpenai()` or `setupAiAnthropic()` is also the default one, so `hasProvider()` and `validateBonds()` see it.
+- The README's setup example awaits every setup call, because a setup that loads its provider lazily bonds it only after its own `await`.
+
 ## 1.3.0
 
 ### Minor Changes

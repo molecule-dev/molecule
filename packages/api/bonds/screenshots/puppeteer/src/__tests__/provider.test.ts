@@ -18,6 +18,9 @@ vi.mock('puppeteer', () => {
   const page = {
     setDefaultTimeout: vi.fn(),
     setViewport: vi.fn().mockResolvedValue(undefined),
+    setRequestInterception: vi.fn().mockResolvedValue(undefined),
+    on: vi.fn(),
+    off: vi.fn(),
     goto: vi.fn().mockResolvedValue(null),
     setContent: vi.fn().mockResolvedValue(undefined),
     evaluate: vi.fn().mockResolvedValue(2400),
@@ -37,6 +40,12 @@ vi.mock('puppeteer', () => {
     __browser: browser,
   }
 })
+
+// Every host is public here: these tests are about the capture, not the guard.
+vi.mock('@molecule/api-uptime', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  resolvePublicAddress: async () => ({ address: '93.184.216.34', family: 4 }),
+}))
 
 /** The mocked page/browser the vi.mock factory built (vi.hoisted-safe shape). */
 const getMocks = async (): Promise<{

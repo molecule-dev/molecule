@@ -5,14 +5,19 @@
  * an HTML string, in this process.
  *
  * @remarks
- * **The page is untrusted input and this process has NO egress guard.** A
- * `url:` capture navigates to that address from YOUR machine's network, and
- * an `html:` capture fetches whatever the markup names — a user-supplied URL
- * or unescaped value can reach `169.254.169.254`, `localhost`, or your
- * private network from inside your server. Only capture URLs you control, or
- * route Chrome through your own proxy (`launchArgs:
- * ['--proxy-server=…']`). The hosted molecule.dev provider runs the same
- * capture behind an egress guard that dials public addresses only.
+ * **The page is untrusted input, and it loads public addresses only.** A
+ * `url:` capture, every redirect it follows, and every resource the page's
+ * markup names (in an `html:` capture too) is let through only when the
+ * target is, or resolves to, a public address. A private, loopback or
+ * link-local target — `169.254.169.254`, `localhost`, your own network — is
+ * refused. To capture pages inside your own network, pass
+ * `allowPrivateNetworks: true` to `createProvider`.
+ *
+ * A browser also opens connections that are not requests (a WebSocket, a
+ * speculative preconnect), which the guard does not see. For a page you do
+ * not trust, the hosted provider
+ * (`@molecule/api-screenshots-molecule`) or your own network isolation is the
+ * complete answer.
  *
  * @module
  */
@@ -30,6 +35,7 @@ import type {
   ScreenshotProvider,
 } from '@molecule/api-screenshots'
 
+import { assertPublicTarget, guardPage } from './egress.js'
 import type { PuppeteerScreenshotsConfig } from './types.js'
 
 /** Per-capture limits, enforced before Chrome is asked for anything. */
@@ -212,6 +218,7 @@ export function imageDimensions(bytes: Buffer): { width: number; height: number 
  */
 export const createProvider = (config?: PuppeteerScreenshotsConfig): ScreenshotProvider => {
   const timeout = config?.timeout ?? 30_000
+  const allowPrivate = config?.allowPrivateNetworks === true
 
   let browserInstance: Browser | null = null
 
@@ -241,9 +248,15 @@ export const createProvider = (config?: PuppeteerScreenshotsConfig): ScreenshotP
     const plan = planCapture(source, options)
     const browser = await getBrowser()
     const page = await browser.newPage()
+    let unguard: (() => void) | undefined
     try {
       page.setDefaultTimeout(timeout)
       await page.setViewport(plan.viewport)
+      if (!allowPrivate) {
+        // Refused with a sentence here, before Chrome reports a blocked load.
+        if (plan.url !== undefined) await assertPublicTarget(plan.url)
+        unguard = await guardPage(page)
+      }
       if (plan.url !== undefined) {
         await page.goto(plan.url, { waitUntil: 'load', timeout })
       } else {
@@ -283,6 +296,7 @@ export const createProvider = (config?: PuppeteerScreenshotsConfig): ScreenshotP
       }
       return Buffer.from(await page.screenshot(shot))
     } finally {
+      unguard?.()
       await page.close()
       if (config?.reuseBrowser === false) {
         await browser.close()

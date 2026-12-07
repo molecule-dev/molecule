@@ -1,5 +1,13 @@
 # @molecule/api-ai-openai
 
+## 1.5.4
+
+### Patch Changes
+
+- A system message in the conversation that carries content blocks is now delivered in full instead of as an empty message.
+- The system prompt is now sent where OpenAI's GPT-6.2 models can cache it, so repeated turns no longer pay full input price for it.
+- Connection failures, a stream that dies mid-reply, and a non-JSON success body now surface as the package's standard error event instead of throwing, and cancelling a request during a rate-limit retry wait propagates the cancel instead of reporting a rate limit. Chat-completions endpoints now stream tool-call start and argument progress live and report the model's reasoning, and the Responses endpoint verifies the reply belongs to this request and keeps token counts accurate when web searches run.
+
 ## 1.5.3
 
 ### Patch Changes

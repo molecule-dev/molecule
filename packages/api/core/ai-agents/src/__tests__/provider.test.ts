@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 
-import { configure, reset } from '@molecule/api-bond'
+import { bond, configure, reset } from '@molecule/api-bond'
 
 import {
   getAllProviders,
@@ -35,6 +35,21 @@ describe('ai-agents provider bond accessor', () => {
     expect(getProvider()).toBeNull()
     expect(hasProvider()).toBe(false)
     expect(getAllProviders().size).toBe(0)
+  })
+
+  it('sees a provider bonded by name alone, which getProvider() returns', () => {
+    // One named provider and no singleton: the form a bond setup uses.
+    const p = stubProvider('named')
+    bond('ai-agents', 'named', p)
+    expect(getProvider()).toBe(p)
+    expect(hasProvider()).toBe(true)
+  })
+
+  it('stays false while two named providers leave the default one ambiguous', () => {
+    bond('ai-agents', 'a', stubProvider('a'))
+    bond('ai-agents', 'b', stubProvider('b'))
+    expect(getProvider()).toBeNull()
+    expect(hasProvider()).toBe(false)
   })
 
   it('requireProvider throws when nothing is bonded', () => {

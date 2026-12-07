@@ -1,6 +1,6 @@
 {
   "name": "@molecule/api-resource-user",
-  "version": "1.11.10",
+  "version": "1.11.11",
   "description": "User registration, login, JWT sessions",
   "type": "module",
   "main": "dist/index.js",
@@ -30,6 +30,7 @@
   ],
   "license": "Apache-2.0",
   "dependencies": {
+    "@molecule/api-uptime": "1.1.0",
     "zod": "4.6.7"
   },
   "devDependencies": {

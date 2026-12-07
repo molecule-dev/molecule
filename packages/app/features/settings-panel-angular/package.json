@@ -77,7 +77,7 @@
     "@molecule/app-icons": "1.0.4",
     "@molecule/app-push": "1.2.3",
     "@molecule/app-ui": "1.18.1",
-    "@molecule/app-ui-angular": "1.13.6",
+    "@molecule/app-ui-angular": "1.13.7",
     "@molecule/app-utilities": "1.1.1",
     "@types/node": "26.6.5",
     "jsdom": "31.0.1",

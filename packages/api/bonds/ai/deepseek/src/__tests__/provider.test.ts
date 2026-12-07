@@ -19,7 +19,7 @@ import { createServer, type ServerResponse } from 'node:http'
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { ChatEvent } from '@molecule/api-ai'
+import type { ChatEvent, ChatParams } from '@molecule/api-ai'
 
 import { createProvider } from '../provider.js'
 
@@ -251,6 +251,39 @@ describe('chat() — request shape', () => {
     expect('user' in (await endUserBody())).toBe(false)
   })
 
+  it('merges extraBody as the request-body BASE — bond structural fields always win', async () => {
+    const fetch = globalThis.fetch as ReturnType<typeof vi.fn>
+    fetch.mockResolvedValue(
+      jsonResponse(200, { choices: [{ message: { content: 'x' }, finish_reason: 'stop' }] }),
+    )
+    await drain(
+      createProvider({ apiKey: 'k' }).chat({
+        messages: [{ role: 'user', content: 'hi' }],
+        stream: false,
+        extraBody: {
+          top_p: 0.5,
+          frequency_penalty: 0.25,
+          // Structural fields in extraBody must never corrupt the wire protocol.
+          model: 'attacker-model',
+          max_tokens: 1,
+          messages: [],
+          stream: true,
+          thinking: null,
+        },
+      }),
+    )
+    const body = JSON.parse((fetch.mock.calls[0][1] as RequestInit).body as string)
+    // BYO tunables land…
+    expect(body.top_p).toBe(0.5)
+    expect(body.frequency_penalty).toBe(0.25)
+    // …and cannot break the structural fields.
+    expect(body.model).toBe('deepseek-flash')
+    expect(body.max_tokens).toBe(4096)
+    expect(body.messages).toHaveLength(1)
+    expect(body.stream).toBe(false)
+    expect(body.thinking).toEqual({ type: 'disabled' })
+  })
+
   const toolChoiceBody = async (
     toolChoice?: 'auto' | 'required' | { type: 'tool'; name: string },
   ) => {
@@ -341,6 +374,78 @@ describe('chat() — request shape', () => {
     const body = await toolChoiceBody('required')
     expect(body.tool_choice).toBe('required')
     expect(body.thinking).toEqual({ type: 'disabled' })
+  })
+})
+
+describe('chat() — system-role message delivery', () => {
+  async function messagesBody(params: {
+    messages: ChatParams['messages']
+    system?: string
+  }): Promise<Array<Record<string, unknown>>> {
+    const fetch = globalThis.fetch as ReturnType<typeof vi.fn>
+    fetch.mockResolvedValue(
+      jsonResponse(200, { choices: [{ message: { content: 'x' }, finish_reason: 'stop' }] }),
+    )
+    await drain(createProvider({ apiKey: 'k' }).chat({ ...params, stream: false }))
+    return JSON.parse((fetch.mock.calls[0][1] as RequestInit).body as string).messages
+  }
+
+  it('delivers a system-role message when no system parameter is given', async () => {
+    const messages = await messagesBody({
+      messages: [
+        { role: 'system', content: 'Answer with one word.' },
+        { role: 'user', content: 'hello' },
+      ],
+    })
+    expect(messages).toEqual([
+      { role: 'system', content: 'Answer with one word.' },
+      { role: 'user', content: 'hello' },
+    ])
+  })
+
+  it('sends the system parameter first and the system-role message in its place', async () => {
+    const messages = await messagesBody({
+      system: 'Be brief.',
+      messages: [
+        { role: 'user', content: 'pick a color' },
+        { role: 'system', content: 'Answer only in French.' },
+        { role: 'user', content: 'hello' },
+      ],
+    })
+    expect(messages).toEqual([
+      { role: 'system', content: 'Be brief.' },
+      { role: 'user', content: 'pick a color' },
+      { role: 'system', content: 'Answer only in French.' },
+      { role: 'user', content: 'hello' },
+    ])
+  })
+
+  it('delivers a system-role message carrying content blocks (text + unsupported attachment placeholder)', async () => {
+    const messages = await messagesBody({
+      messages: [
+        {
+          role: 'system',
+          content: [
+            { type: 'text', text: 'Rules apply.' },
+            { type: 'document', mediaType: 'application/pdf', data: 'x' },
+          ],
+        },
+        { role: 'user', content: 'hello' },
+      ],
+    })
+    expect(messages).toEqual([
+      {
+        role: 'system',
+        content: [
+          { type: 'text', text: 'Rules apply.' },
+          {
+            type: 'text',
+            text: '[Document attachment (application/pdf) — not supported by this provider]',
+          },
+        ],
+      },
+      { role: 'user', content: 'hello' },
+    ])
   })
 })
 
@@ -636,14 +741,23 @@ describe('chat() — errors', () => {
             signal: new AbortController().signal,
           }),
         ).then(
-          () => 'completed',
+          (events) => events,
           (error: Error) => error.name,
         )
         await vi.advanceTimersByTimeAsync(329_999)
         expect(fetch).toHaveBeenCalledTimes(2)
         expect((fetch.mock.calls[1][1] as RequestInit).signal!.aborted).toBe(false)
         await vi.advanceTimersByTimeAsync(1)
-        expect(await result).toBe('AbortError')
+        // The bond's own five-minute ceiling is a deadline, not a cancellation:
+        // the caller's signal never aborted, so the request ends with the
+        // sanitized error event instead of a raw abort escaping the generator.
+        expect(await result).toEqual([
+          {
+            type: 'error',
+            message: 'AI service error. Please try again.',
+            errorKey: 'ai.error.apiError',
+          },
+        ])
       } finally {
         vi.restoreAllMocks()
         vi.useRealTimers()
@@ -922,6 +1036,68 @@ describe('chat() — errors', () => {
     }
   })
 
+  it('a rejected 429 body that dies MID-READ loses only the reason — the retry policy goes on and the error event is still yielded', async () => {
+    vi.useFakeTimers()
+    try {
+      const fetch = globalThis.fetch as ReturnType<typeof vi.fn>
+      fetch.mockImplementation(() => {
+        const response = jsonResponse(429, { error: { message: 'rate limit reached' } })
+        // A body whose ONE read dies mid-transfer — the shape a connection
+        // reset produces while the error document streams. The status is
+        // already known, so an unreadable detail may only downgrade the
+        // message; it must never escape the generator as a raw TypeError.
+        return Promise.resolve(
+          Object.assign(response, {
+            text: () => Promise.reject(new TypeError('terminated')),
+          }) as Response,
+        )
+      })
+      const eventsPromise = drain(
+        createProvider({ apiKey: 'k' }).chat({
+          messages: [{ role: 'user', content: 'hi' }],
+          stream: false,
+        }),
+      )
+      await vi.advanceTimersByTimeAsync(40_000)
+      const events = await eventsPromise
+      // 1 initial + 3 retries: the dead read never derails the retry policy.
+      expect(fetch).toHaveBeenCalledTimes(4)
+      const err = events.find((e) => e.type === 'error') as { message: string }
+      expect(err.message).toBe('AI rate limit exceeded. Please try again shortly.')
+      expect(events[events.length - 1]).toMatchObject({ type: 'error' })
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('rethrows the CALLER abort when the rejected body read fails', async () => {
+    const controller = new AbortController()
+    const fetch = globalThis.fetch as ReturnType<typeof vi.fn>
+    fetch.mockImplementation((_url: string, _init: RequestInit) => {
+      const response = jsonResponse(429, { error: { message: 'rate limit reached' } })
+      return Promise.resolve(
+        Object.assign(response, {
+          text: () => {
+            // The caller cancels while the error body streams; the transport
+            // answers with the abort. That cancellation is the caller's to see.
+            controller.abort()
+            return Promise.reject(new DOMException('This operation was aborted', 'AbortError'))
+          },
+        }) as Response,
+      )
+    })
+    await expect(
+      drain(
+        createProvider({ apiKey: 'k' }).chat({
+          messages: [{ role: 'user', content: 'hi' }],
+          stream: false,
+          signal: controller.signal,
+        }),
+      ),
+    ).rejects.toThrow(/aborted/)
+    expect(fetch).toHaveBeenCalledTimes(1)
+  })
+
   it('a context-length 400 keeps the too-long message (known-good control)', async () => {
     const fetch = globalThis.fetch as ReturnType<typeof vi.fn>
     fetch.mockResolvedValue(
@@ -991,6 +1167,173 @@ describe('chat() — errors', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+})
+
+describe('chat() — transport failures', () => {
+  it('yields the sanitized error event when the request fails before any response arrives', async () => {
+    // A transport failure BEFORE the headers — DNS, TLS, ECONNREFUSED, a proxy
+    // cut — rejects `fetch` itself. Every other failure of chat() answers with
+    // this sanitized event (HTTP errors, a mid-stream body death, a non-JSON
+    // 2xx body); a raw `TypeError: fetch failed` escaping the generator carries
+    // no errorKey, so i18n and the caller's error classification never fire.
+    const fetch = globalThis.fetch as ReturnType<typeof vi.fn>
+    fetch.mockRejectedValue(new TypeError('fetch failed'))
+    const events = await drain(
+      createProvider({ apiKey: 'k' }).chat({ messages: [{ role: 'user', content: 'go' }] }),
+    )
+    expect(events).toEqual([
+      {
+        type: 'error',
+        message: 'AI service error. Please try again.',
+        errorKey: 'ai.error.apiError',
+      },
+    ])
+    // One attempt: a request that never reached the API is not a retryable
+    // rate-limit answer, and the retry loop never sees a status.
+    expect(fetch).toHaveBeenCalledTimes(1)
+  })
+
+  it('rethrows when the CALLER aborted before any response arrived (known-good control)', async () => {
+    // The caller's own abort stays the caller's to handle in this phase too,
+    // exactly as it is mid-stream: the bond never converts it into an API-error
+    // event on their behalf.
+    const controller = new AbortController()
+    controller.abort()
+    const fetch = globalThis.fetch as ReturnType<typeof vi.fn>
+    fetch.mockRejectedValue(new DOMException('This operation was aborted', 'AbortError'))
+    await expect(
+      drain(
+        createProvider({ apiKey: 'k' }).chat({
+          messages: [{ role: 'user', content: 'go' }],
+          signal: controller.signal,
+        }),
+      ),
+    ).rejects.toThrow(/aborted/)
+  })
+
+  it('a body that dies MID-STREAM yields the error event instead of a raw TypeError escaping the generator', async () => {
+    // A connection reset / proxy cut after the 200 OK rejects reader.read().
+    // The HTTP-level and SSE-error paths both answer with the sanitized error
+    // event; the mid-stream body death used to be the one failure that threw
+    // raw out of chat() — no errorKey, an internal "terminated" message, and
+    // caller logic keyed on error events never fired.
+    const fetch = globalThis.fetch as ReturnType<typeof vi.fn>
+    fetch.mockResolvedValue({
+      ok: true,
+      status: 200,
+      headers: new Headers(),
+      body: {
+        getReader: () => ({
+          read: () => Promise.reject(new TypeError('terminated')),
+          cancel: vi.fn().mockResolvedValue(undefined),
+          releaseLock: () => {},
+        }),
+      },
+    })
+    const events = await drain(
+      createProvider({ apiKey: 'k' }).chat({ messages: [{ role: 'user', content: 'go' }] }),
+    )
+    expect(events.find((e) => e.type === 'error')).toMatchObject({
+      type: 'error',
+      message: 'AI service error. Please try again.',
+      errorKey: 'ai.error.apiError',
+    })
+    // No misleading done after the failure.
+    expect(events.some((e) => e.type === 'done')).toBe(false)
+  })
+
+  it("the bond's own timeout firing mid-stream yields the error event (the caller never aborted)", async () => {
+    // Same shape as the network death, driven by the provider's OWN deadline
+    // rather than a caller abort: the raw TimeoutError must not escape.
+    const fetch = globalThis.fetch as ReturnType<typeof vi.fn>
+    fetch.mockResolvedValue({
+      ok: true,
+      status: 200,
+      headers: new Headers(),
+      body: {
+        getReader: () => ({
+          read: () =>
+            Promise.reject(
+              new DOMException('The operation was aborted due to timeout', 'TimeoutError'),
+            ),
+          cancel: vi.fn().mockResolvedValue(undefined),
+          releaseLock: () => {},
+        }),
+      },
+    })
+    const events = await drain(
+      createProvider({ apiKey: 'k' }).chat({ messages: [{ role: 'user', content: 'go' }] }),
+    )
+    expect(events.find((e) => e.type === 'error')).toMatchObject({
+      type: 'error',
+      errorKey: 'ai.error.apiError',
+    })
+  })
+
+  it('a 2xx body that is not JSON (stream:false) yields an error event, not a thrown SyntaxError', async () => {
+    // Regression: the non-streaming path parsed the success body with a bare
+    // json(), so a proxy/WAF interstitial on a 200 threw a raw SyntaxError out
+    // of the generator — no errorKey, no sanitized message, a crash instead of
+    // the error event every other failure yields.
+    const fetch = globalThis.fetch as ReturnType<typeof vi.fn>
+    fetch.mockResolvedValue(new Response('<html>proxy interstitial</html>', { status: 200 }))
+    const events = await drain(
+      createProvider({ apiKey: 'k' }).chat({
+        messages: [{ role: 'user', content: 'go' }],
+        stream: false,
+      }),
+    )
+    expect(events).toEqual([
+      {
+        type: 'error',
+        message: 'AI service error. Please try again.',
+        errorKey: 'ai.error.apiError',
+      },
+    ])
+  })
+
+  it('CANCELS the response body when the stream stops early (mid-stream error event)', async () => {
+    // The generator returns at the SSE `error` event while the body still has
+    // unread stream behind it. A live-but-unread body holds its connection out
+    // of the pool until GC reclaims it — every truncated turn would strand one
+    // socket (the same release the retry loop applies to discarded 429 bodies).
+    const cancel = vi.fn().mockResolvedValue(undefined)
+    const releaseLock = vi.fn()
+    const text =
+      'data: ' +
+      JSON.stringify({ choices: [{ delta: { content: 'partial' } }] }) +
+      '\n' +
+      'data: ' +
+      JSON.stringify({ error: { message: 'Rate limit reached', type: 'rate_limit_error' } }) +
+      '\n'
+    let sent = false
+    const fetch = globalThis.fetch as ReturnType<typeof vi.fn>
+    fetch.mockResolvedValue({
+      ok: true,
+      status: 200,
+      headers: new Headers(),
+      body: {
+        getReader: () => ({
+          read: () => {
+            if (sent) return Promise.resolve({ done: true, value: undefined })
+            sent = true
+            return Promise.resolve({ done: false, value: new TextEncoder().encode(text) })
+          },
+          cancel,
+          releaseLock,
+        }),
+      },
+    })
+    const events = await drain(
+      createProvider({ apiKey: 'k' }).chat({ messages: [{ role: 'user', content: 'go' }] }),
+    )
+    expect(events.find((e) => e.type === 'error')).toBeDefined()
+    // The unread remainder of the body was released, then the lock dropped.
+    expect(cancel).toHaveBeenCalledTimes(1)
+    expect(releaseLock).toHaveBeenCalledTimes(1)
+    expect(cancel.mock.invocationCallOrder[0]).toBeLessThan(releaseLock.mock.invocationCallOrder[0])
+    expect(events.some((e) => e.type === 'done')).toBe(false)
   })
 })
 
@@ -1182,6 +1525,48 @@ describe('chat() — first-token stall', () => {
     }
   })
 
+  it('rethrows the CALLER abort reason when the caller cancels mid-stream', async () => {
+    // The bond must forward the caller's own abort reason to the transport and
+    // rethrow it untouched: an abort-aware consumer distinguishes its
+    // cancellations by the reason it passed (the contract the moonshot and
+    // minimax bonds keep by passing the caller's signal straight to fetch).
+    // A generic AbortError loses that reason and reads as an unknown abort.
+    const abort = new AbortController()
+    const fetch = globalThis.fetch as ReturnType<typeof vi.fn>
+    fetch.mockImplementation((_url: string, init: RequestInit) => {
+      const signal = init.signal as AbortSignal
+      const encoder = new TextEncoder()
+      const body = new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(encoder.encode(sseText('partial', false) + '\n'))
+          // Mirror real fetch: aborting the request's signal errors the body
+          // with the signal's own reason, which is what unblocks the
+          // provider's pending reader.read().
+          signal.addEventListener('abort', () => controller.error(signal.reason))
+        },
+      })
+      return Promise.resolve(
+        new Response(body, { status: 200, headers: { 'content-type': 'text/event-stream' } }),
+      )
+    })
+    const provider = createProvider({ apiKey: 'k' })
+    const iter = provider.chat({
+      messages: [{ role: 'user', content: 'hi' }],
+      signal: abort.signal,
+    })
+    const first = await iter.next()
+    expect(first.value).toMatchObject({ type: 'text' })
+    abort.abort('caller-stop')
+    let thrown: unknown
+    try {
+      await iter.next()
+    } catch (error) {
+      thrown = error
+    }
+    expect(thrown).toBe('caller-stop')
+    expect(fetch).toHaveBeenCalledTimes(1)
+  })
+
   it('gives up after one retry when the second attempt stalls too', async () => {
     vi.useFakeTimers()
     try {
@@ -1322,6 +1707,44 @@ describe('chat() — mixed tool-result + image message', () => {
     expect(imageMsg.content[0].image_url.url).toBe('data:image/jpeg;base64,QUJD')
     const imageMsgIdx = body.messages.indexOf(imageMsg)
     expect(imageMsgIdx).toBeGreaterThan(body.messages.indexOf(toolMsg))
+  })
+})
+
+describe('chat() — unsupported attachments', () => {
+  it('names document, audio and video blocks in the message instead of dropping them', async () => {
+    // This adapter has no native wire form for document/audio/video blocks;
+    // dropping them silently means the model answers a question it cannot see
+    // the subject of. The Anthropic and OpenAI bonds name each attachment in a
+    // visible text placeholder instead.
+    const fetch = globalThis.fetch as ReturnType<typeof vi.fn>
+    fetch.mockResolvedValue(
+      jsonResponse(200, { choices: [{ message: { content: 'ok' }, finish_reason: 'stop' }] }),
+    )
+    await drain(
+      createProvider({ apiKey: 'k' }).chat({
+        stream: false,
+        messages: [
+          {
+            role: 'user',
+            content: [
+              { type: 'text', text: 'see these' },
+              { type: 'audio', mediaType: 'audio/wav', data: 'QUJD' },
+              { type: 'video', mediaType: 'video/mp4', data: 'QUJD' },
+              { type: 'document', mediaType: 'application/pdf', data: 'QUJD' },
+            ],
+          },
+        ],
+      }),
+    )
+    const body = JSON.parse((fetch.mock.calls[0][1] as RequestInit).body as string)
+    const parts = body.messages[0].content as Array<{ type: string; text?: string }>
+    expect(parts).toHaveLength(4)
+    expect(parts[0].text).toBe('see these')
+    expect(parts[1].text).toBe('[Audio attachment (audio/wav) — not supported by this provider]')
+    expect(parts[2].text).toBe('[Video attachment (video/mp4) — not supported by this provider]')
+    expect(parts[3].text).toBe(
+      '[Document attachment (application/pdf) — not supported by this provider]',
+    )
   })
 })
 
@@ -1466,7 +1889,6 @@ describe('chat() — explicit stream completion', () => {
     ['DONE without a finish reason', ['data: [DONE]']],
     ['partial tool EOF', [toolChunk('{"path":"src/example.ts","content":"incomplete')]],
     ['valid tool JSON without a finish reason', [toolChunk('{"path":"a.ts"}')]],
-    ['malformed SSE JSON', ['data: {broken', finish('stop')]],
     ['malformed tool JSON at tool_calls', [toolChunk('{"path":'), finish('tool_calls')]],
     ['non-object tool JSON', [toolChunk('null'), finish('tool_calls')]],
     [
@@ -1505,6 +1927,32 @@ describe('chat() — explicit stream completion', () => {
     expect(fetch).toHaveBeenCalledTimes(1)
     if (_name === 'partial text EOF')
       expect(events).toContainEqual({ type: 'text', content: 'partial' })
+  })
+
+  it('skips one malformed SSE JSON line and continues an otherwise good reply', async () => {
+    // One corrupt keep-alive/comment-style line must not end the reply: the
+    // other OpenAI-compatible bonds (moonshot, minimax, alibaba, zhipu, xai)
+    // and the Anthropic bond all skip a malformed line with a debug log and
+    // keep the stream going.
+    const fetch = globalThis.fetch as ReturnType<typeof vi.fn>
+    fetch.mockResolvedValue(
+      sseResponse([
+        'data: {"choices":[{"delta":{"content":"Hel"}}]}',
+        'data: {broken',
+        'data: {"choices":[{"delta":{"content":"lo"}}]}',
+        finish('stop'),
+        'data: [DONE]',
+      ]),
+    )
+    const events = await drain(
+      createProvider({ apiKey: 'k' }).chat({ messages: [{ role: 'user', content: 'go' }] }),
+    )
+    expect(
+      events.filter((e) => e.type === 'text').map((e) => (e as { content: string }).content),
+    ).toEqual(['Hel', 'lo'])
+    expect(events.some((e) => e.type === 'done')).toBe(true)
+    expect(events.some((e) => e.type === 'error')).toBe(false)
+    expect(fetch).toHaveBeenCalledTimes(1)
   })
 
   it.each(['stop', 'tool_calls'])(
@@ -1935,4 +2383,233 @@ describe('chat() — native dispatch deadline', () => {
       }
     },
   )
+})
+
+describe('chat() — server-side web search', () => {
+  // Wire shapes recorded live on 2026-12-06 against api.deepseek.com
+  // (deepseek-flash): the documented tool entry is
+  // `{"type": "deepseek_web_search"}`; the search counter arrives nested in
+  // `usage.server_tool_use.tool_search` and is absent when no search ran; a
+  // bare `{"type": "web_search"}` is answered 422 "unknown variant"; and
+  // function tools beside the search tool are answered 400 "client tools can
+  // only be used together with `deepseek_web_search` in thinking mode".
+  const NEWS_PROMPT = [{ role: 'user' as const, content: 'One technology news story?' }]
+  const WEATHER_TOOL = {
+    name: 'get_weather',
+    description: 'Get the current weather for a city.',
+    parameters: {
+      type: 'object' as const,
+      properties: { city: { type: 'string' } },
+      required: ['city'],
+    },
+    execute: async () => ({ temperatureC: 18, condition: 'sunny' }),
+  }
+  const SEARCH_MARKER = { type: 'web_search', name: 'web_search' }
+  const SEARCH_USAGE = { tool_search: 2, tool_fetch: 0, tool_image_search: 0 }
+  const searchedReply = {
+    id: 'chatcmpl-search',
+    object: 'chat.completion',
+    created: 1,
+    model: 'deepseek-flash',
+    choices: [
+      { index: 0, message: { role: 'assistant', content: 'A story.' }, finish_reason: 'stop' },
+    ],
+    usage: {
+      prompt_tokens: 7565,
+      completion_tokens: 174,
+      total_tokens: 7739,
+      server_tool_use: SEARCH_USAGE,
+    },
+  }
+  const unsearchedReply = {
+    ...searchedReply,
+    usage: { prompt_tokens: 10, completion_tokens: 2, total_tokens: 12 },
+  }
+
+  /** The JSON body of the nth request the mocked fetch received. */
+  const requestBody = (call = 0): Record<string, unknown> =>
+    JSON.parse((globalThis.fetch as ReturnType<typeof vi.fn>).mock.calls[call][1].body as string)
+
+  it('sends the web search marker in the form the vendor documents and reports the searches', async () => {
+    const fetch = globalThis.fetch as ReturnType<typeof vi.fn>
+    fetch.mockResolvedValue(jsonResponse(200, searchedReply))
+    const events = await drain(
+      createProvider({ apiKey: 'k' }).chat({
+        messages: NEWS_PROMPT,
+        stream: false,
+        serverTools: [SEARCH_MARKER],
+      }),
+    )
+    const body = requestBody()
+    // The abstract `name` is not a DeepSeek field: chat completions knows a
+    // server tool by its type alone, and the abstract marker verbatim is a 422.
+    expect(body.tools).toEqual([{ type: 'deepseek_web_search' }])
+    // A server tool cannot be forced (`tool_choice` naming it is a 400), and
+    // `required` beside only a server tool is meaningless.
+    expect(body.tool_choice).toBeUndefined()
+    expect(events.at(-1)).toMatchObject({ type: 'done', usage: { webSearchRequests: 2 } })
+  })
+
+  it('accepts the vendor type spelled out by the caller', async () => {
+    const fetch = globalThis.fetch as ReturnType<typeof vi.fn>
+    fetch.mockResolvedValue(jsonResponse(200, searchedReply))
+    await drain(
+      createProvider({ apiKey: 'k' }).chat({
+        messages: NEWS_PROMPT,
+        stream: false,
+        serverTools: [{ type: 'deepseek_web_search', name: 'web_search' }],
+      }),
+    )
+    expect(requestBody().tools).toEqual([{ type: 'deepseek_web_search' }])
+  })
+
+  it('keeps the search tool beside function tools when thinking is on', async () => {
+    const fetch = globalThis.fetch as ReturnType<typeof vi.fn>
+    fetch.mockResolvedValue(jsonResponse(200, unsearchedReply))
+    await drain(
+      createProvider({ apiKey: 'k' }).chat({
+        messages: NEWS_PROMPT,
+        stream: false,
+        tools: [WEATHER_TOOL],
+        serverTools: [SEARCH_MARKER],
+        thinking: { type: 'enabled', budgetTokens: 0, effort: 'low' },
+      }),
+    )
+    const body = requestBody()
+    expect(body.thinking).toEqual({ type: 'enabled' })
+    expect((body.tools as Array<Record<string, unknown>>).map((tool) => tool.type)).toEqual([
+      'function',
+      'deepseek_web_search',
+    ])
+  })
+
+  it('drops the search tool, and only it, when function tools ride without thinking', async () => {
+    // The vendor answers the combination with 400. The caller's function tools
+    // and its reasoning setting are kept exactly as asked, so the turn still
+    // runs as an ordinary tool call instead of failing outright.
+    const fetch = globalThis.fetch as ReturnType<typeof vi.fn>
+    fetch.mockResolvedValue(jsonResponse(200, unsearchedReply))
+    await drain(
+      createProvider({ apiKey: 'k' }).chat({
+        messages: NEWS_PROMPT,
+        stream: false,
+        tools: [WEATHER_TOOL],
+        serverTools: [SEARCH_MARKER],
+      }),
+    )
+    const body = requestBody()
+    expect(body.thinking).toEqual({ type: 'disabled' })
+    expect(body.tools).toEqual([
+      {
+        type: 'function',
+        function: {
+          name: 'get_weather',
+          description: WEATHER_TOOL.description,
+          parameters: WEATHER_TOOL.parameters,
+        },
+      },
+    ])
+  })
+
+  it('keeps the forced-choice relaxation when thinking is on and a search tool rides along', async () => {
+    // Thinking plus a forced choice is a 400 on this vendor, forced or not:
+    // with a server tool beside the functions the existing relaxation holds,
+    // and the caller's effort still goes out.
+    const fetch = globalThis.fetch as ReturnType<typeof vi.fn>
+    fetch.mockResolvedValue(jsonResponse(200, unsearchedReply))
+    await drain(
+      createProvider({ apiKey: 'k' }).chat({
+        messages: NEWS_PROMPT,
+        stream: false,
+        tools: [WEATHER_TOOL],
+        serverTools: [SEARCH_MARKER],
+        thinking: { type: 'enabled', budgetTokens: 0, effort: 'low' },
+        toolChoice: 'required',
+      }),
+    )
+    const body = requestBody()
+    expect(body.tool_choice).toBeUndefined()
+    expect(body.reasoning_effort).toBe('low')
+  })
+
+  it('reports no search count when the reply did not search', async () => {
+    const fetch = globalThis.fetch as ReturnType<typeof vi.fn>
+    fetch.mockResolvedValue(jsonResponse(200, unsearchedReply))
+    const events = await drain(
+      createProvider({ apiKey: 'k' }).chat({
+        messages: NEWS_PROMPT,
+        stream: false,
+        serverTools: [SEARCH_MARKER],
+      }),
+    )
+    const done = events.at(-1) as { type: string; usage: Record<string, unknown> }
+    expect(done.type).toBe('done')
+    expect('webSearchRequests' in done.usage).toBe(false)
+  })
+
+  it('reports the search count on a streaming reply from the final usage frame', async () => {
+    const fetch = globalThis.fetch as ReturnType<typeof vi.fn>
+    const chunkFrame = (delta: Record<string, unknown>, finishReason: string | null) =>
+      `data: ${JSON.stringify({
+        id: 'chatcmpl-search',
+        object: 'chat.completion.chunk',
+        created: 1,
+        model: 'deepseek-flash',
+        choices: [{ index: 0, delta, ...(finishReason ? { finish_reason: finishReason } : {}) }],
+      })}`
+    fetch.mockResolvedValue(
+      sseResponse([
+        chunkFrame({ role: 'assistant', content: 'A ' }, null),
+        // A search in progress announces itself next to the delta; the count
+        // the vendor bills by is the one in the final usage frame.
+        `data: ${JSON.stringify({
+          id: 'chatcmpl-search',
+          object: 'chat.completion.chunk',
+          created: 1,
+          model: 'deepseek-flash',
+          choices: [
+            {
+              index: 0,
+              delta: {},
+              server_tool_event: {
+                type: 'call_started',
+                step: 0,
+                call: { index: 0, id: 'srvtoolu_1', type: 'deepseek_web_search', kind: 'search' },
+              },
+            },
+          ],
+        })}`,
+        chunkFrame({ content: 'story.' }, null),
+        chunkFrame({}, 'stop'),
+        `data: ${JSON.stringify({
+          id: 'chatcmpl-search',
+          object: 'chat.completion.chunk',
+          created: 1,
+          model: 'deepseek-flash',
+          choices: [],
+          usage: {
+            prompt_tokens: 7565,
+            completion_tokens: 174,
+            total_tokens: 7739,
+            server_tool_use: SEARCH_USAGE,
+          },
+        })}`,
+        'data: [DONE]',
+      ]),
+    )
+    const events = await drain(
+      createProvider({ apiKey: 'k' }).chat({
+        messages: NEWS_PROMPT,
+        serverTools: [SEARCH_MARKER],
+      }),
+    )
+    const text = events
+      .filter((e) => e.type === 'text')
+      .map((e) => (e as { content: string }).content)
+      .join('')
+    expect(text).toBe('A story.')
+    const errors = events.filter((e) => e.type === 'error')
+    expect(errors).toEqual([])
+    expect(events.at(-1)).toMatchObject({ type: 'done', usage: { webSearchRequests: 2 } })
+  })
 })

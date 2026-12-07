@@ -17,6 +17,7 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
   getClassMap: () => ({
     cn: (...cls: unknown[]) => cls.filter((c) => typeof c === 'string' && c.length > 0).join(' '),
     button: () => 'button',
+    formError: 'form-error',
   }),
 }))
 
@@ -68,10 +69,57 @@ describe('ConfirmButton with a rejecting onConfirm', () => {
       expect(element.getAttribute('data-state')).toBe('idle')
       expect(element.disabled).toBe(false)
       expect(unhandled).toEqual([])
+      expect(host.querySelector('[role="alert"]')?.textContent).toBe('network down')
+      // Re-arming clears the previous failure alert.
+      element.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+      await nextTick()
+      expect(element.getAttribute('data-state')).toBe('armed')
+      expect(host.querySelector('[role="alert"]')).toBeNull()
       app.unmount()
     } finally {
       process.off('unhandledRejection', onUnhandled)
     }
+  })
+
+  it('routes rejected confirmations to onError without rendering a duplicate inline alert', async () => {
+    const err = new Error('Cannot delete while on loan')
+    const onConfirm = vi.fn().mockRejectedValue(err)
+    const onError = vi.fn()
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const app = createApp({
+      render: () => h(ConfirmButton, { label: 'Delete', onConfirm, onError }),
+    })
+    app.mount(host)
+    const button = host.querySelector('button') as HTMLButtonElement
+    button.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    await nextTick()
+    button.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    await nextTick()
+    expect(onError).toHaveBeenCalledExactlyOnceWith(err)
+    expect(host.querySelector('[role="alert"]')).toBeNull()
+    app.unmount()
+  })
+
+  it('falls back to ui.form.submitError when rejection has no message', async () => {
+    const onConfirm = vi.fn().mockRejectedValue(new Error('   '))
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const app = createApp({
+      render: () => h(ConfirmButton, { label: 'Delete', onConfirm }),
+    })
+    app.mount(host)
+    const button = host.querySelector('button') as HTMLButtonElement
+    button.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    await nextTick()
+    button.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    await nextTick()
+    expect(host.querySelector('[role="alert"]')?.textContent).toBe(
+      'Unable to submit. Please try again.',
+    )
+    app.unmount()
   })
 
   it('updates aria-label across armed and pending states when aria-label is provided', async () => {

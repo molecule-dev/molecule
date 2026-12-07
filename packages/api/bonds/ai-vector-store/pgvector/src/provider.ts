@@ -417,6 +417,8 @@ class PgvectorProvider implements AIVectorStoreProvider {
     if (params.filter) {
       for (const f of params.filter) {
         const fieldPath = `metadata->>'${sanitizeIdentifier(f.field)}'`
+        // Read before the switch narrows the filter to the operator it matched.
+        const named: unknown = f.operator
         switch (f.operator) {
           case 'eq':
             conditions.push(`${fieldPath} = $${paramIdx}`)
@@ -457,6 +459,11 @@ class PgvectorProvider implements AIVectorStoreProvider {
             }
             break
           }
+          default:
+            // A filter that adds no condition is a wider search: whatever it kept
+            // out comes back. The types name every operator; a caller that casts
+            // its own input can still send another.
+            throw new Error(`Unsupported filter operator: "${String(named)}"`)
         }
       }
     }

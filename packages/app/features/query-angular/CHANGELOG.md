@@ -1,5 +1,11 @@
 # @molecule/app-query-angular
 
+## 1.5.1
+
+### Patch Changes
+
+- Route HTTP 404 query errors to QueryContent's missing template when provided.
+
 ## 1.5.0
 
 ### Minor Changes

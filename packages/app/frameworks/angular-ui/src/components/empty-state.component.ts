@@ -53,7 +53,7 @@ import { styleText } from '../utilities/style.js'
   template: `<div [class]="cm().emptyStateIcon" #iconSlot>
       <ng-content select="[slot=icon]"></ng-content>
     </div>
-    <h3 [class]="cm().emptyStateTitle">{{ title }}</h3>
+    <h2 [class]="cm().emptyStateTitle">{{ title }}</h2>
     @if (description) {
       <p [class]="cm().emptyStateDescription">{{ description }}</p>
     }

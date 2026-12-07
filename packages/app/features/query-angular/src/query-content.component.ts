@@ -44,12 +44,30 @@ interface Branch {
 }
 
 /**
+ * Returns true when a failed query error carries an HTTP 404 status.
+ *
+ * @param error - The rejected query error value.
+ * @returns True when `status === 404` or `response.status === 404`.
+ */
+function isNotFoundError(error: unknown): boolean {
+  if (typeof error !== 'object' || error === null) return false
+  if ('status' in error && (error as { status?: unknown }).status === 404) return true
+  if ('response' in error) {
+    const response = (error as { response?: unknown }).response
+    if (typeof response === 'object' && response !== null && 'status' in response) {
+      return (response as { status?: unknown }).status === 404
+    }
+  }
+  return false
+}
+
+/**
  * The loaded-data branch receives a non-null document. Pending, failed initial
- * reads and missing records never mount that branch, so its actions cannot
- * swallow an early click. Cached data remains mounted during refresh, including
- * a failed refresh. Status fallbacks belong outside the list or record
- * container rendered by `children`, and so does a refresh line; the default
- * fallbacks render nothing.
+ * reads and missing records (loaded `null` or HTTP 404 when `missing` is provided)
+ * never mount that branch, so its actions cannot swallow an early click.
+ * Cached data remains mounted during refresh, including a failed refresh.
+ * Status fallbacks belong outside the list or record container rendered by
+ * `children`, and so does a refresh line; the default fallbacks render nothing.
  * A previous key's empty or missing document renders pending/error until the current key answers.
  * Pass `recordKey` for an edit form: the form mounts with the current record and
  * resets when its identity changes, including a switch to a record already in cache.
@@ -89,7 +107,7 @@ export class QueryContent<T = unknown> implements DoCheck, OnChanges {
     null
   /** Initial idle/loading content. Render a status template, never a fake item or action. */
   pending: TemplateRef<unknown> | null = null
-  /** Content for a loaded null record. Null is distinct from an unfinished request. */
+  /** Content for a loaded null record or an HTTP 404 error. Distinct from an unfinished request. */
   missing: TemplateRef<unknown> | null = null
   /** One empty collection template, exclusive with the loaded children. */
   empty: QueryContentProps<T>['empty'] = undefined
@@ -159,9 +177,14 @@ export class QueryContent<T = unknown> implements DoCheck, OnChanges {
           query.data === null ||
           this.empty?.when(query.data)))
     ) {
-      if (query?.status === 'error' && this.error) {
-        const error = query.error ?? new Error('The query failed without an error.')
-        return { template: this.error, context: { $implicit: error, a0: error } }
+      if (query?.status === 'error') {
+        if (this.missing && isNotFoundError(query.error)) {
+          return { template: this.missing, context: {} }
+        }
+        if (this.error) {
+          const error = query.error ?? new Error('The query failed without an error.')
+          return { template: this.error, context: { $implicit: error, a0: error } }
+        }
       }
       return { template: this.pending ?? null, context: {} }
     }

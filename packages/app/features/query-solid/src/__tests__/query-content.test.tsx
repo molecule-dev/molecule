@@ -242,6 +242,55 @@ it('a loaded null is missing rather than pending or actionable', async () => {
   await mounted.unmount()
 })
 
+it('routes HTTP 404 query errors to missing when provided, while keeping 500s on error', async () => {
+  const notFound = Object.assign(new Error('Not found'), { status: 404 })
+  const nestedNotFound = Object.assign(new Error('Missing'), { response: { status: 404 } })
+  const serverErr = Object.assign(new Error('Server error'), { status: 500 })
+  const errorRender = vi.fn((err: Error) => <p role="alert">{err.message}</p>)
+  const children = vi.fn(() => <button type="button">Act</button>)
+
+  const [query, setQuery] = createSignal<QueryContentProps<unknown>['query']>({
+    data: undefined,
+    status: 'error',
+    error: notFound,
+  })
+  const mounted = mountComponent(() => (
+    <QueryContent
+      query={query()}
+      missing={<p>Record missing</p>}
+      error={errorRender}
+      children={children}
+    />
+  ))
+  await settle()
+  expect(mounted.host.textContent).toBe('Record missing')
+  expect(errorRender).not.toHaveBeenCalled()
+  expect(children).not.toHaveBeenCalled()
+
+  setQuery({ data: undefined, status: 'error', error: nestedNotFound })
+  await settle()
+  expect(mounted.host.textContent).toBe('Record missing')
+  expect(errorRender).not.toHaveBeenCalled()
+
+  setQuery({ data: undefined, status: 'error', error: serverErr })
+  await settle()
+  expect(mounted.host.querySelector('[role="alert"]')?.textContent).toBe('Server error')
+  expect(errorRender).toHaveBeenCalledTimes(1)
+  await mounted.unmount()
+
+  // Without `missing`, a 404 still falls through to `error`.
+  const withoutMissing = mountComponent(() => (
+    <QueryContent
+      query={{ data: undefined, status: 'error', error: notFound }}
+      error={errorRender}
+      children={children}
+    />
+  ))
+  await settle()
+  expect(withoutMissing.host.querySelector('[role="alert"]')?.textContent).toBe('Not found')
+  await withoutMissing.unmount()
+})
+
 it('follows each replaced query object: states move from pending through loaded to error', async () => {
   // An app passes a new `query` object per state, as React's conformance case
   // re-renders with one: a later object without `data` leaves the loaded branch.

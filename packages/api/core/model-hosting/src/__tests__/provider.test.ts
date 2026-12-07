@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 
-import { reset } from '@molecule/api-bond'
+import { bond, reset } from '@molecule/api-bond'
 
 import {
   assertDeployable,
@@ -61,6 +61,21 @@ describe('model-hosting accessor', () => {
     expect(requireProvider().name).toBe('modal') // first named also becomes the singleton
     setProvider(fake('docker'))
     expect(requireProvider().name).toBe('docker')
+  })
+
+  it('sees a provider bonded by name alone, which getProvider() returns', () => {
+    // One named provider and no singleton: the form a bond setup uses.
+    const p = fake('modal')
+    bond('model-hosting', 'modal', p)
+    expect(getProvider()).toBe(p)
+    expect(hasProvider()).toBe(true)
+  })
+
+  it('stays false while two named providers leave the default one ambiguous', () => {
+    bond('model-hosting', 'modal', fake('modal'))
+    bond('model-hosting', 'docker', fake('docker'))
+    expect(getProvider()).toBeNull()
+    expect(hasProvider()).toBe(false)
   })
 })
 

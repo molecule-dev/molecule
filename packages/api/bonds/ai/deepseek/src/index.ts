@@ -23,6 +23,12 @@
  * @remarks
  * Config: `DEEPSEEK_API_KEY` (SERVER-side only) plus an optional default model id/base URL.
  *
+ * **Web search**: pass `serverTools: [{ type: 'web_search', name: 'web_search' }]` and the
+ * provider sends DeepSeek's own search tool. Each reply reports how many searches it made as
+ * `usage.webSearchRequests` on its `done` event (the search itself is not billed). DeepSeek
+ * allows a search beside function tools only in thinking mode, so a request that carries both
+ * without thinking is sent without the search.
+ *
  * **Missing `DEEPSEEK_API_KEY` fails fast**: the provider throws naming the exact env var on
  * first use (the exported `provider` is a lazy proxy, so this fires on the first `chat()` call,
  * not at bond/module-load time) — it never silently sends an empty key.

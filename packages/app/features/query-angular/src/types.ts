@@ -102,7 +102,7 @@ export interface QueryContentProps<T> {
   children: TemplateRef<QueryContentContext<T>> | null
   /** Initial idle/loading content. Render a status template, never a fake item or action. */
   pending?: TemplateRef<unknown> | null
-  /** Content for a loaded null record. Null is distinct from an unfinished request. */
+  /** Content for a loaded null record or an HTTP 404 error. Distinct from an unfinished request. */
   missing?: TemplateRef<unknown> | null
   /** A failed initial read. Cached data stays visible if its refresh fails. */
   error?: TemplateRef<QueryContentErrorContext> | null

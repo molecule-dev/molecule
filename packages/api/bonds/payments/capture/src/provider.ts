@@ -62,6 +62,14 @@ const readEnv = (name: string): string | undefined =>
   typeof process === 'undefined' ? undefined : process.env?.[name] || undefined
 
 /**
+ * Whether this process runs as production, where the development secret
+ * verifies nothing: it is public in this package's source.
+ *
+ * @returns `true` when `NODE_ENV` is `production`.
+ */
+const isProduction = (): boolean => readEnv('NODE_ENV') === 'production'
+
+/**
  * Adds one billing interval to a Unix-seconds timestamp (calendar months and
  * years, like a real vendor).
  *
@@ -373,6 +381,16 @@ export function createPaymentsCaptureProvider(
       // A parsed object (not the raw bytes) cannot be verified — same as the
       // Stripe bond, which hashes the exact body.
       if (!rawBody || !signature) return reject()
+      // Anyone can sign with the development secret, since it is public in this
+      // package's source. In production a webhook is refused, and said so, until
+      // the app sets a secret of its own.
+      if (isProduction() && webhookSecret() === DEFAULT_CAPTURE_WEBHOOK_SECRET) {
+        throw new Error(
+          'The payments stand-in provider has no webhook secret of its own, and its development ' +
+            'secret is not accepted in production. Set PAYMENTS_CAPTURE_WEBHOOK_SECRET, or the ' +
+            "provider's webhookSecret option, before serving webhook requests.",
+        )
+      }
       if (
         !verifyCaptureWebhookSignature(rawBody, signature, webhookSecret(), {
           toleranceSeconds: options.webhookToleranceSeconds,

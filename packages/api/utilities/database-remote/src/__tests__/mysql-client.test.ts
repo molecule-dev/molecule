@@ -39,6 +39,9 @@ function freshState(): MysqlState {
   return { queries: [], results: [], endCalls: 0 }
 }
 
+/** Every host is public here: these tests are about the client, not the target. */
+const publicHost = async () => [{ address: '93.184.216.34', family: 4 }]
+
 describe('mysql RemoteDb — listSchemas / listTables', () => {
   it('lists schemas from information_schema.SCHEMATA', async () => {
     const state = freshState()
@@ -48,7 +51,7 @@ describe('mysql RemoteDb — listSchemas / listTables', () => {
     state.results.push([[{ SCHEMA_NAME: 'shop' }, { SCHEMA_NAME: 'analytics' }] as MysqlRow[], []])
     const db = await connectRemote(
       { url: 'mysql://u@h/shop', type: 'mysql' },
-      { mysqlPoolFactory: () => makePool(state) },
+      { mysqlPoolFactory: () => makePool(state), resolve: publicHost },
     )
     expect(await db.listSchemas()).toEqual([{ name: 'shop' }, { name: 'analytics' }])
   })
@@ -65,7 +68,7 @@ describe('mysql RemoteDb — listSchemas / listTables', () => {
     ])
     const db = await connectRemote(
       { url: 'mysql://u@h/shop', type: 'mysql' },
-      { mysqlPoolFactory: () => makePool(state) },
+      { mysqlPoolFactory: () => makePool(state), resolve: publicHost },
     )
     const tables = await db.listTables()
     expect(tables).toEqual([
@@ -125,7 +128,7 @@ describe('mysql RemoteDb — describeTable', () => {
 
     const db = await connectRemote(
       { url: 'mysql://u@h/shop', type: 'mysql' },
-      { mysqlPoolFactory: () => makePool(state) },
+      { mysqlPoolFactory: () => makePool(state), resolve: publicHost },
     )
     const schema = await db.describeTable('shop', 'orders')
     expect(schema.columns[0]).toMatchObject({
@@ -153,7 +156,7 @@ describe('mysql RemoteDb — describeTable', () => {
     state.results.push([[{ count: 0 }] as MysqlRow[], []])
     const db = await connectRemote(
       { url: 'mysql://u@h/shop', type: 'mysql' },
-      { mysqlPoolFactory: () => makePool(state) },
+      { mysqlPoolFactory: () => makePool(state), resolve: publicHost },
     )
     await expect(db.describeTable('shop', 'nope')).rejects.toMatchObject({
       code: 'table-not-found',
@@ -171,7 +174,7 @@ describe('mysql RemoteDb — runQuery', () => {
     ])
     const db = await connectRemote(
       { url: 'mysql://u@h/shop', type: 'mysql' },
-      { mysqlPoolFactory: () => makePool(state) },
+      { mysqlPoolFactory: () => makePool(state), resolve: publicHost },
     )
     const result = await db.runQuery('SELECT id FROM orders LIMIT ?', [10])
     expect(result.rows.length).toBe(3)
@@ -185,7 +188,7 @@ describe('mysql RemoteDb — runQuery', () => {
     state.results.push([{ affectedRows: 7 } as MysqlOkPacket, undefined])
     const db = await connectRemote(
       { url: 'mysql://u@h/shop', type: 'mysql' },
-      { mysqlPoolFactory: () => makePool(state) },
+      { mysqlPoolFactory: () => makePool(state), resolve: publicHost },
     )
     const result = await db.runQuery('UPDATE t SET x = ?', [1])
     expect(result.rowCount).toBe(7)
@@ -197,7 +200,7 @@ describe('mysql RemoteDb — runQuery', () => {
     state.results.push([[{ '1': 1 }] as MysqlRow[], []])
     const db = await connectRemote(
       { url: 'mysql://u@h/shop', type: 'mysql', readonly: true },
-      { mysqlPoolFactory: () => makePool(state) },
+      { mysqlPoolFactory: () => makePool(state), resolve: publicHost },
     )
     await expect(db.runQuery('UPDATE t SET x = 1')).rejects.toMatchObject({
       code: 'readonly-violation',
@@ -213,7 +216,7 @@ describe('mysql RemoteDb — runQuery', () => {
     ])
     const db = await connectRemote(
       { url: 'mysql://u@h/shop', type: 'mysql' },
-      { mysqlPoolFactory: () => makePool(state) },
+      { mysqlPoolFactory: () => makePool(state), resolve: publicHost },
     )
     const result = await db.runQuery('SELECT id FROM t', [], { maxRows: 1 })
     expect(result.rows).toEqual([{ id: 1 }])
@@ -234,7 +237,7 @@ describe('mysql RemoteDb — runQuery', () => {
     }
     const db = await connectRemote(
       { url: 'mysql://u@h/shop', type: 'mysql' },
-      { mysqlPoolFactory: () => slowPool },
+      { mysqlPoolFactory: () => slowPool, resolve: publicHost },
     )
     await expect(db.runQuery('SELECT SLEEP(60)', [], { timeoutMs: 20 })).rejects.toMatchObject({
       code: 'timeout',
@@ -246,7 +249,7 @@ describe('mysql RemoteDb — runQuery', () => {
     state.results.push([[{ '1': 1 }] as MysqlRow[], []])
     const db = await connectRemote(
       { url: 'mysql://u@h/shop', type: 'mysql' },
-      { mysqlPoolFactory: () => makePool(state) },
+      { mysqlPoolFactory: () => makePool(state), resolve: publicHost },
     )
     await db.disconnect()
     expect(state.endCalls).toBe(1)

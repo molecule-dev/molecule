@@ -200,15 +200,48 @@ const toExecResult = (result: SpriteExecResultLike): ExecResult => ({
   exitCode: result.exitCode ?? 0,
 })
 
+/** An environment variable name must be a shell identifier to be `export`able. */
+const ENV_NAME_PATTERN = /^[A-Za-z_][A-Za-z0-9_]*$/
+
+/**
+ * Refuse an environment variable name that is not a shell identifier.
+ *
+ * `/etc/mol/env` is sourced by every launcher the platform layer starts, so a
+ * name with a newline, a backtick or `$()` in it is a command of its own.
+ * Values have their line breaks stripped; a name is refused.
+ *
+ * @param env - The variables a caller asked for.
+ * @throws {Error} When a name is not a shell identifier.
+ */
+function assertEnvNames(env: Record<string, string>): void {
+  for (const name of Object.keys(env)) {
+    if (ENV_NAME_PATTERN.test(name)) continue
+    throw new Error(
+      t(
+        // The same refusal, and the same message, as the flyio bond's.
+        'codeSandbox.flyio.error.badEnvName',
+        { name },
+        {
+          defaultValue:
+            'Invalid environment variable name "{{name}}" — must match [A-Za-z_][A-Za-z0-9_]*.',
+        },
+      ),
+    )
+  }
+}
+
 /**
  * Renders env vars as the `export K='v'` lines molecule platform layers source
  * from `/etc/mol/env`. Single quotes with embedded-quote escaping; CR/LF are
- * stripped because a value with a newline would smuggle extra shell lines.
+ * stripped because a value with a newline would smuggle extra shell lines, and
+ * a name that is not a shell identifier is refused.
  *
  * @param env - The variables.
  * @returns The file content.
+ * @throws {Error} When a name is not a shell identifier.
  */
 export function renderPlatformEnv(env: Record<string, string>): string {
+  assertEnvNames(env)
   return (
     Object.entries(env)
       .map(([k, v]) => `export ${k}='${v.replace(/[\r\n]/g, '').replace(/'/g, `'"'"'`)}'`)
@@ -418,6 +451,8 @@ export class SpritesSandboxProvider implements SandboxProvider {
         ),
       )
     }
+    // Before any sprite exists: refused later, the sprite would be left running.
+    assertEnvNames(config.env ?? {})
     const name = spriteNameFor(this.prefix, config.projectId)
     let sprite: SpriteLike
     try {

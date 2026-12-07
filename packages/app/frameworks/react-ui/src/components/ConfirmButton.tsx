@@ -17,7 +17,7 @@ import React, {
 import { useTranslation } from '@molecule/app-react'
 import type { ButtonProps, ElementHandle } from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
-import { Pressable, registerInline } from '@molecule/app-ui-react/elements'
+import { Pressable, registerInline, Text } from '@molecule/app-ui-react/elements'
 import { useOverlayLayer } from '@molecule/app-ui-react/platform'
 
 import { mergeRefs } from '../utilities/mergeRefs.js'
@@ -32,11 +32,17 @@ export interface ConfirmButtonProps extends Omit<
 > {
   /**
    * Fired ONLY on the confirming (second) click — i.e. when the action
-   * actually commits. Errors should be handled by the caller (render an
-   * inline banner); while the returned promise is pending the button stays
-   * in its confirming state and ignores further clicks.
+   * actually commits. While the returned promise is pending the button stays
+   * in its confirming state and ignores further clicks. If the promise rejects,
+   * `onError` is called when provided; otherwise ConfirmButton renders an
+   * inline `role="alert"` message so destructive failures never vanish silently.
    */
   onConfirm: () => void | Promise<void>
+  /**
+   * Optional error handler invoked if {@link onConfirm} rejects. When omitted,
+   * rejected confirmations display an inline accessible alert next to the button.
+   */
+  onError?: (error: unknown) => void
   /**
    * Visible label in the idle (armed-to-be-clicked) state.
    */
@@ -96,6 +102,7 @@ export interface ConfirmButtonProps extends Omit<
  *   label="Delete"
  *   confirmLabel="Confirm delete?"
  *   onConfirm={() => deleteClient(client.id)}
+ *   onError={(err) => setActionError(err instanceof Error ? err.message : 'Delete failed')}
  *   testId="client-delete"
  * />
  * ```
@@ -106,6 +113,7 @@ export const ConfirmButton: NamedExoticComponent<
   (
     {
       onConfirm,
+      onError,
       label,
       confirmLabel,
       pendingLabel,
@@ -127,6 +135,7 @@ export const ConfirmButton: NamedExoticComponent<
     const cm = getClassMap()
     const { t } = useTranslation()
     const [phase, setPhase] = useState<'idle' | 'armed' | 'pending'>('idle')
+    const [errorMessage, setErrorMessage] = useState<string | null>(null)
     const disarmTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
     const surface = useRef<ElementHandle>(null)
     const setSurface = useMemo(() => mergeRefs(ref, surface), [ref])
@@ -163,18 +172,29 @@ export const ConfirmButton: NamedExoticComponent<
 
     const handleClick = async (): Promise<void> => {
       if (phase === 'idle') {
+        setErrorMessage(null)
         setPhase('armed')
         return
       }
       if (phase === 'pending') return
+      setErrorMessage(null)
       setPhase('pending')
       try {
         await onConfirm()
-      } catch (_error) {
-        // A rejected confirm means the action failed: the caller owns that
-        // error and shows its own message, and the button returns to idle so
-        // the user can retry. Ignoring it here only stops it becoming an
-        // unhandled rejection.
+      } catch (error) {
+        if (onError) {
+          onError(error)
+        } else {
+          const message =
+            error instanceof Error && error.message.trim()
+              ? error.message.trim()
+              : t(
+                  'ui.form.submitError',
+                  {},
+                  { defaultValue: 'Unable to submit. Please try again.' },
+                )
+          setErrorMessage(message)
+        }
       } finally {
         setPhase('idle')
       }
@@ -206,7 +226,7 @@ export const ConfirmButton: NamedExoticComponent<
           ? (confirmAriaLabel ?? (ariaLabel ? `${statePrefix} — ${ariaLabel}` : undefined))
           : ariaLabel
 
-    return (
+    const button = (
       <Pressable
         as="button"
         ref={setSurface}
@@ -226,6 +246,17 @@ export const ConfirmButton: NamedExoticComponent<
       >
         {visibleLabel}
       </Pressable>
+    )
+
+    if (!errorMessage) return button
+
+    return (
+      <>
+        {button}
+        <Text as="span" role="alert" className={cm.formError}>
+          {errorMessage}
+        </Text>
+      </>
     )
   },
 )

@@ -1,3 +1,5 @@
+import { getEventListeners } from 'node:events'
+
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { ChatEvent, ChatParams } from '@molecule/api-ai'
@@ -358,5 +360,82 @@ describe('configurable same-request overload retries', () => {
     expect(remove).toHaveBeenCalledWith('abort', expect.any(Function))
     await vi.runAllTimersAsync()
     expect(fetch).toHaveBeenCalledTimes(1)
+  })
+
+  it("rethrows the CALLER's abort during the backoff sleep instead of the discarded 429's rate-limit message", async () => {
+    // A CANCELLED request must not be answered with the discarded response's
+    // rate-limit error event — the caller's abort is the caller's to see, the
+    // same exception the pre-response and mid-stream phases keep.
+    vi.useFakeTimers()
+    const fetch = globalThis.fetch as ReturnType<typeof vi.fn>
+    fetch.mockImplementation(() => Promise.resolve(overloaded()))
+    const controller = new AbortController()
+    const provider = createProvider({ apiKey: 'test-key' })
+    const result = collect(provider, {
+      messages: [{ role: 'user', content: 'hello' }],
+      signal: controller.signal,
+      stream: false,
+    })
+    const aborting = expect(result).rejects.toThrow('caller stopped')
+    // Let the provider take the 429 and enter the backoff sleep, then abort
+    // the way a caller that gave up would.
+    await vi.advanceTimersByTimeAsync(0)
+    controller.abort(new Error('caller stopped'))
+    await aborting
+    // One attempt: the abort ended the retry instead of issuing another fetch.
+    expect(fetch).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not arm the backoff timer when the caller aborted before the sleep began', async () => {
+    // A signal that aborted BEFORE the sleep registers its listener never fires
+    // another `abort` event, so the sleep must check `signal.aborted` up front.
+    // Here the abort fires synchronously inside the onRateLimit callback, so by
+    // the time the sleep starts the signal is already aborted.
+    vi.useFakeTimers()
+    const fetch = globalThis.fetch as ReturnType<typeof vi.fn>
+    fetch.mockResolvedValue(overloaded())
+    const controller = new AbortController()
+    const provider = createProvider({
+      apiKey: 'test-key',
+      onRateLimit: () => controller.abort(new Error('caller stopped')),
+    })
+    const result = collect(provider, {
+      messages: [{ role: 'user', content: 'hello' }],
+      signal: controller.signal,
+      stream: false,
+    })
+    const aborting = expect(result).rejects.toThrow('caller stopped')
+    await vi.advanceTimersByTimeAsync(0)
+    // Nothing may be counting down for a signal that has already aborted.
+    expect(vi.getTimerCount()).toBe(0)
+    await aborting
+    expect(fetch).toHaveBeenCalledTimes(1)
+  })
+
+  it('drops the backoff abort listener once the backoff timer fires, so a reused caller signal accumulates none', async () => {
+    // `{ once: true }` only removes the listener when abort FIRES. A caller that
+    // passes one long-lived controller's signal across turns would otherwise
+    // keep one dead listener per rate-limited retry forever. The listener must
+    // be removed when the timer wins.
+    vi.useFakeTimers()
+    const fetch = globalThis.fetch as ReturnType<typeof vi.fn>
+    let call = 0
+    fetch.mockImplementation(() => {
+      call += 1
+      if (call === 1) return Promise.resolve(overloaded())
+      return Promise.resolve(toolSuccess())
+    })
+    const controller = new AbortController()
+    const result = collect(createProvider({ apiKey: 'test-key', rateLimitRetries: 1 }), {
+      messages: [{ role: 'user', content: 'hello' }],
+      signal: controller.signal,
+      stream: false,
+    })
+    // Run out the whole backoff (the timer path, not the abort path) and let
+    // the retried request finish.
+    await vi.runAllTimersAsync()
+    await result
+    expect(fetch).toHaveBeenCalledTimes(2)
+    expect(getEventListeners(controller.signal, 'abort')).toHaveLength(0)
   })
 })

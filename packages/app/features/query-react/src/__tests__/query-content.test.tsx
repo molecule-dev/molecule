@@ -186,6 +186,64 @@ it('a loaded null is missing rather than pending or actionable', () => {
   expect(host.textContent).toBe('Not found')
 })
 
+it('routes HTTP 404 query errors to missing when provided, while keeping 500s on error', () => {
+  const notFound = Object.assign(new Error('Not found'), { status: 404 })
+  const nestedNotFound = Object.assign(new Error('Missing'), { response: { status: 404 } })
+  const serverErr = Object.assign(new Error('Server error'), { status: 500 })
+  const errorRender = vi.fn((err: Error) => h('p', { role: 'alert' }, err.message))
+  const children = vi.fn(() => h('button', {}, 'Act'))
+
+  mount(() =>
+    h(QueryContent, {
+      query: { data: undefined, status: 'error', error: notFound },
+      missing: h('p', {}, 'Record missing'),
+      error: errorRender,
+      children,
+    }),
+  )
+  expect(host.textContent).toBe('Record missing')
+  expect(errorRender).not.toHaveBeenCalled()
+  expect(children).not.toHaveBeenCalled()
+
+  act(() =>
+    root!.render(
+      h(QueryContent, {
+        query: { data: undefined, status: 'error', error: nestedNotFound },
+        missing: h('p', {}, 'Record missing'),
+        error: errorRender,
+        children,
+      }),
+    ),
+  )
+  expect(host.textContent).toBe('Record missing')
+  expect(errorRender).not.toHaveBeenCalled()
+
+  act(() =>
+    root!.render(
+      h(QueryContent, {
+        query: { data: undefined, status: 'error', error: serverErr },
+        missing: h('p', {}, 'Record missing'),
+        error: errorRender,
+        children,
+      }),
+    ),
+  )
+  expect(host.querySelector('[role="alert"]')?.textContent).toBe('Server error')
+  expect(errorRender).toHaveBeenCalledTimes(1)
+
+  // Without `missing`, a 404 still falls through to `error`.
+  act(() =>
+    root!.render(
+      h(QueryContent, {
+        query: { data: undefined, status: 'error', error: notFound },
+        error: errorRender,
+        children,
+      }),
+    ),
+  )
+  expect(host.querySelector('[role="alert"]')?.textContent).toBe('Not found')
+})
+
 function ScheduleForm({ title }: { title: string }) {
   const [draft, setDraft] = useState(title)
   return h(
