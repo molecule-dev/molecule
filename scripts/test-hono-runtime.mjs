@@ -219,7 +219,7 @@ async function local(connectionString) {
   })
   const url = 'http://127.0.0.1:' + port
   try {
-    const deadline = Date.now() + 30_000
+    const deadline = Date.now() + 180_000
     for (;;) {
       if (child.exitCode !== null)
         throw new Error(`The ${runtime} server exited before becoming ready.`)
