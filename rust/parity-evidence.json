@@ -205,6 +205,43 @@
     ],
     "status": "partial"
   },
+  "@molecule/api-ai-decisions-llm": {
+    "checks": [
+      {
+        "case": "llm_decisions_use_named_chat_and_normalize_all_answers",
+        "mode": "contract",
+        "path": "rust/crates/ai-decisions/tests/llm_contract.rs"
+      },
+      {
+        "case": "llm_decisions_honor_default_replacement_and_reject_missing_answers",
+        "mode": "contract",
+        "path": "rust/crates/ai-decisions/tests/llm_contract.rs"
+      },
+      {
+        "case": "llm_json_extraction_handles_fences_and_braces_inside_strings",
+        "mode": "contract",
+        "path": "rust/crates/ai-decisions/tests/llm_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/ai-decisions/src/llm.rs",
+      "rust/crates/ai-decisions/src/wire.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-ai-decisions-molecule": {
+    "checks": [
+      {
+        "case": "hosted_decisions_preserve_surface_and_sanitize_refusals",
+        "mode": "stub-server",
+        "path": "rust/crates/ai-decisions/tests/hosted_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/ai-decisions/src/hosted.rs"
+    ],
+    "status": "partial"
+  },
   "@molecule/api-ai-deepseek": {
     "checks": [
       {
@@ -4000,6 +4037,29 @@
     ],
     "implementation": [
       "rust/crates/aws-services/src/textract.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-openapi": {
+    "checks": [
+      {
+        "case": "openapi_draft_31_routes_resolve_generated_component_references",
+        "mode": "contract",
+        "path": "rust/crates/openapi/tests/openapi_contract.rs"
+      },
+      {
+        "case": "openapi_rejects_invalid_route_metadata_and_duplicate_operations",
+        "mode": "contract",
+        "path": "rust/crates/openapi/tests/openapi_contract.rs"
+      },
+      {
+        "case": "axum_serves_openapi_json_get_head_and_method_refusal",
+        "mode": "contract",
+        "path": "rust/crates/openapi/tests/openapi_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/openapi/src/lib.rs"
     ],
     "status": "partial"
   },

@@ -126,7 +126,7 @@ pub struct Outcome {
     pub usage: Option<Usage>,
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub enum DecisionError {
     MissingProvider,
     MissingApiKey,
@@ -139,6 +139,7 @@ pub enum DecisionError {
     InvalidAnswer,
     Cancelled,
     Http(HttpError),
+    Service { status: u16, key: Option<String> },
 }
 
 impl fmt::Display for DecisionError {
@@ -161,6 +162,9 @@ impl fmt::Display for DecisionError {
             }
             Self::Cancelled => f.write_str("AI decision request was cancelled"),
             Self::Http(error) => error.fmt(f),
+            Self::Service { status, .. } => {
+                write!(f, "Hosted decision service rejected the request ({status})")
+            }
         }
     }
 }

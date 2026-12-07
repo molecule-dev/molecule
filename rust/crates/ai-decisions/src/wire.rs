@@ -4,6 +4,7 @@ use molecule_api::ai_decisions::{
 };
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use serde_json::json;
 
 const MAX_QUESTIONS: usize = 64;
 const MAX_CRITERIA: usize = 64;
@@ -42,35 +43,51 @@ impl<'a> Request<'a> {
         if !input.images.is_empty() {
             return Err(DecisionError::ImagesUnsupported);
         }
-        if input
-            .min_confidence
-            .is_some_and(|threshold| !(0.0..=1.0).contains(&threshold))
-        {
-            return Err(DecisionError::InvalidThreshold);
-        }
-        if input.questions.is_empty() || input.questions.len() > MAX_QUESTIONS {
-            return Err(DecisionError::InvalidQuestions);
-        }
         let model = input.model.as_deref().or(default_model);
-        if model.is_some_and(|model| model.trim().is_empty() || model.len() > 128) {
-            return Err(DecisionError::InvalidModel);
-        }
-        let questions = input
-            .questions
-            .iter()
-            .map(|(id, question)| {
-                if id.trim().is_empty() || id.len() > 128 {
-                    return Err(DecisionError::InvalidQuestions);
-                }
-                Ok((id.as_str(), convert_question(question)?))
-            })
-            .collect::<Result<_, _>>()?;
+        validate_options(input.min_confidence, model)?;
+        let questions = wire_questions(&input.questions)?;
         Ok(Self {
             model,
             state: &input.state,
             questions,
         })
     }
+}
+
+pub(super) fn validate_options(
+    min_confidence: Option<f64>,
+    model: Option<&str>,
+) -> Result<(), DecisionError> {
+    if min_confidence.is_some_and(|threshold| !(0.0..=1.0).contains(&threshold)) {
+        return Err(DecisionError::InvalidThreshold);
+    }
+    if model.is_some_and(|model| model.trim().is_empty() || model.len() > 128) {
+        return Err(DecisionError::InvalidModel);
+    }
+    Ok(())
+}
+
+fn wire_questions(
+    questions: &IndexMap<String, Question>,
+) -> Result<IndexMap<&str, WireQuestion<'_>>, DecisionError> {
+    if questions.is_empty() || questions.len() > MAX_QUESTIONS {
+        return Err(DecisionError::InvalidQuestions);
+    }
+    questions
+        .iter()
+        .map(|(id, question)| {
+            if id.trim().is_empty() || id.len() > 128 {
+                return Err(DecisionError::InvalidQuestions);
+            }
+            Ok((id.as_str(), convert_question(question)?))
+        })
+        .collect()
+}
+
+pub(super) fn validate_questions(
+    questions: &IndexMap<String, Question>,
+) -> Result<(), DecisionError> {
+    wire_questions(questions).map(|_| ())
 }
 
 fn convert_question(question: &Question) -> Result<WireQuestion<'_>, DecisionError> {
@@ -266,4 +283,91 @@ fn max_position(probabilities: impl IntoIterator<Item = f64>) -> usize {
         }
     }
     top.0
+}
+
+// Normalize the LLM's numeric estimates, then reuse the SystemOne answer projection.
+pub(super) fn decode_llm(
+    questions: &IndexMap<String, Question>,
+    answers: &IndexMap<String, Value>,
+    threshold: Option<f64>,
+) -> Result<IndexMap<String, Answer>, DecisionError> {
+    questions
+        .iter()
+        .map(|(id, question)| {
+            let raw = answers
+                .get(id)
+                .and_then(Value::as_object)
+                .ok_or(DecisionError::InvalidAnswer)?;
+            let mut wire = WireAnswer {
+                choice: None,
+                score: None,
+                noul: None,
+                probabilities: None,
+            };
+            match question {
+                Question::Choice { criteria, .. } => {
+                    let reported = raw.get("probabilities").and_then(Value::as_object);
+                    let values = normalize(
+                        criteria
+                            .keys()
+                            .map(|key| decimal(reported.and_then(|values| values.get(key))))
+                            .collect(),
+                    );
+                    wire.probabilities = Some(
+                        criteria
+                            .keys()
+                            .cloned()
+                            .zip(values.into_iter().map(|value| json!(value)))
+                            .collect(),
+                    );
+                }
+                Question::Score { criteria, .. } => {
+                    let reported = raw.get("probabilities").and_then(Value::as_array);
+                    let values = normalize(
+                        (0..criteria.len())
+                            .map(|index| decimal(reported.and_then(|values| values.get(index))))
+                            .collect(),
+                    );
+                    wire.probabilities = Some(
+                        values
+                            .into_iter()
+                            .enumerate()
+                            .map(|(index, value)| (index.to_string(), json!(value)))
+                            .collect(),
+                    );
+                }
+                Question::YesNo { .. } => {
+                    let value = raw.get("probability").ok_or(DecisionError::InvalidAnswer)?;
+                    wire.noul = Some(json!(decimal(Some(value))));
+                }
+            }
+            Ok((id.clone(), decode_answer(question, &wire, threshold)?))
+        })
+        .collect()
+}
+
+fn decimal(value: Option<&Value>) -> f64 {
+    let number = value
+        .and_then(|value| {
+            value
+                .as_f64()
+                .or_else(|| value.as_str().and_then(|text| text.trim().parse().ok()))
+                .or_else(|| value.as_bool().map(|value| f64::from(u8::from(value))))
+        })
+        .filter(|value| value.is_finite())
+        .unwrap_or_default();
+    number.clamp(0.0, 1.0)
+}
+
+fn normalize(mut values: Vec<f64>) -> Vec<f64> {
+    let sum = values.iter().sum::<f64>();
+    if sum > 0.0 {
+        for value in &mut values {
+            *value /= sum;
+        }
+    } else {
+        let uniform = 1.0 / values.len() as f64;
+        values.fill(uniform);
+    }
+    values
 }

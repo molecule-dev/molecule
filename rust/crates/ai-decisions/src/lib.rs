@@ -1,6 +1,11 @@
 //! TypeSafe Jev and self-hosted Laya providers for the SystemOne protocol.
 
+mod hosted;
+mod llm;
 mod wire;
+
+pub use hosted::{Hosted, HostedOptions};
+pub use llm::{ChatSource, Llm, LlmOptions, extract_json_object};
 
 use std::{future::pending, time::Duration};
 
