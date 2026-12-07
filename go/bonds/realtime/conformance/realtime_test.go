@@ -5,8 +5,10 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -14,6 +16,7 @@ import (
 	"github.com/coder/websocket"
 	"github.com/coder/websocket/wsjson"
 
+	"github.com/molecule-dev/molecule/go/bonds/realtime/socketio"
 	"github.com/molecule-dev/molecule/go/bonds/realtime/sse"
 	"github.com/molecule-dev/molecule/go/bonds/realtime/ws"
 	"github.com/molecule-dev/molecule/go/core/realtime"
@@ -45,6 +48,67 @@ func TestWebSocketProtocol(t *testing.T) {
 		t.Fatal(err)
 	}
 	exercise(t, provider, "/ws", socketClient)
+}
+
+func TestSocketIOProtocol(t *testing.T) {
+	provider, err := socketio.New(socketio.Config{Authenticate: authenticate})
+	if err != nil {
+		t.Fatal(err)
+	}
+	exercise(t, provider, "/socket.io/", socketIOClient)
+}
+
+func TestSocketIOPolling(t *testing.T) {
+	provider, err := socketio.New(socketio.Config{Authenticate: authenticate})
+	if err != nil {
+		t.Fatal(err)
+	}
+	provider.OnJoinRequest(func(_ context.Context, req realtime.JoinRequest) (bool, error) {
+		return req.Room == "go-poll" && req.Auth["marker"] == "go-join", nil
+	})
+	server := httptest.NewServer(provider)
+	t.Cleanup(server.Close)
+	t.Cleanup(func() { _ = provider.Close() })
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+	base := server.URL + "/socket.io/?EIO=4&transport=polling"
+	request := func(method, address, payload string) string {
+		t.Helper()
+		r, _ := http.NewRequestWithContext(ctx, method, address, strings.NewReader(payload))
+		r.Header.Set("Cookie", "go-fixture-session=go-owner")
+		r.Header.Set("Content-Type", "text/plain; charset=UTF-8")
+		response, err := http.DefaultClient.Do(r)
+		if err != nil {
+			t.Fatal("Engine.IO polling request failed")
+		}
+		defer response.Body.Close()
+		body, err := io.ReadAll(response.Body)
+		if err != nil || response.StatusCode != 200 {
+			t.Fatal("Engine.IO polling transport did not acknowledge the request")
+		}
+		return string(body)
+	}
+	initial := request(http.MethodGet, base, "")
+	var handshake struct {
+		SID string `json:"sid"`
+	}
+	if !strings.HasPrefix(initial, "0") || json.Unmarshal([]byte(initial[1:]), &handshake) != nil || handshake.SID == "" {
+		t.Fatal("polling did not return an Engine.IO open packet")
+	}
+	address := base + "&sid=" + url.QueryEscape(handshake.SID)
+	if ack := request(http.MethodPost, address, `40{"marker":"go-join"}`); ack != "ok" {
+		t.Fatal("Engine.IO did not accept the namespace connection")
+	}
+	if connected := request(http.MethodGet, address, ""); !strings.HasPrefix(connected, "40") {
+		t.Fatal("Engine.IO did not return the Socket.IO namespace acknowledgement")
+	}
+	if ack := request(http.MethodPost, address, `42["molecule:join",{"room":"go-poll"}]`); ack != "ok" {
+		t.Fatal("Engine.IO did not acknowledge the client join packet")
+	}
+	joined := request(http.MethodGet, address, "")
+	if !strings.Contains(joined, `42["molecule:joined",{"room":"go-poll"}]`) {
+		t.Fatal("Socket.IO did not return the private room join over polling")
+	}
 }
 
 func authenticate(r *http.Request) (string, bool) {
@@ -179,6 +243,74 @@ func socketClient(t *testing.T, ctx context.Context, endpoint, subject string, c
 			t.Fatal("expected WebSocket frame was not received")
 		}
 		return frame
+	}}
+}
+
+func socketIOClient(t *testing.T, ctx context.Context, endpoint, subject string, clients <-chan string) connection {
+	t.Helper()
+	address := "ws" + strings.TrimPrefix(endpoint, "http") + "&EIO=4&transport=websocket"
+	header := http.Header{"Cookie": {"go-fixture-session=" + subject}}
+	socket, _, err := websocket.Dial(ctx, address, &websocket.DialOptions{HTTPHeader: header})
+	if err != nil {
+		t.Fatal("could not establish the Engine.IO WebSocket transport")
+	}
+	read := func() string {
+		t.Helper()
+		for {
+			_, packet, err := socket.Read(ctx)
+			if err != nil {
+				t.Fatal("Engine.IO packet could not be read")
+			}
+			if string(packet) != "2" {
+				return string(packet)
+			}
+			if err := socket.Write(ctx, websocket.MessageText, []byte("3")); err != nil {
+				t.Fatal("Engine.IO heartbeat could not be answered")
+			}
+		}
+	}
+	if hello := read(); !strings.HasPrefix(hello, "0{") {
+		t.Fatal("Engine.IO transport did not send its initial open packet")
+	}
+	if err := socket.Write(ctx, websocket.MessageText, []byte(`40{"marker":"go-join"}`)); err != nil {
+		t.Fatal("could not open the Socket.IO namespace")
+	}
+	ack := read()
+	if !strings.HasPrefix(ack, "40") {
+		t.Fatal("Socket.IO did not acknowledge the namespace connection")
+	}
+	var connected struct {
+		ID string `json:"sid"`
+	}
+	if json.Unmarshal([]byte(ack[2:]), &connected) != nil || connected.ID == "" {
+		t.Fatal("Socket.IO omitted the namespace connection ID")
+	}
+	select {
+	case id := <-clients:
+		if id != connected.ID {
+			t.Fatal("Socket.IO transport and provider reported different connection IDs")
+		}
+	case <-ctx.Done():
+		t.Fatal("provider did not record the Socket.IO connection")
+	}
+	return connection{id: connected.ID, close: func() { _ = socket.CloseNow() }, send: func(frame realtime.Frame, _ int) {
+		t.Helper()
+		payload, err := json.Marshal([]any{frame.Event, frame.Data})
+		if err != nil || socket.Write(ctx, websocket.MessageText, []byte("42"+string(payload))) != nil {
+			t.Fatal("client event packet could not be sent")
+		}
+	}, next: func() realtime.Frame {
+		t.Helper()
+		packet := read()
+		if !strings.HasPrefix(packet, "42") {
+			t.Fatal("Socket.IO did not send an event packet")
+		}
+		var tuple []json.RawMessage
+		var event string
+		if json.Unmarshal([]byte(packet[2:]), &tuple) != nil || len(tuple) != 2 || json.Unmarshal(tuple[0], &event) != nil {
+			t.Fatal("Socket.IO event packet was malformed")
+		}
+		return realtime.Frame{Event: event, Data: tuple[1]}
 	}}
 }
 

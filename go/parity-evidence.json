@@ -2885,6 +2885,11 @@
         "case": "TestWebSocketProtocol"
       },
       {
+        "mode": "local-live",
+        "path": "go/bonds/realtime/conformance/realtime_test.go",
+        "case": "TestSocketIOProtocol"
+      },
+      {
         "mode": "contract",
         "path": "go/internal/realtimehub/hub_test.go",
         "case": "TestRoomQueueAndDefaultJoinPolicy"
@@ -2893,6 +2898,26 @@
         "mode": "contract",
         "path": "go/internal/realtimehub/hub_test.go",
         "case": "TestGuardDisconnectDuringJoin"
+      }
+    ]
+  },
+  "@molecule/api-realtime-socketio": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/realtime/socketio/socketio.go",
+      "go/internal/realtimehub/hub.go",
+      "go/internal/realtimehub/protocol.go"
+    ],
+    "checks": [
+      {
+        "mode": "local-live",
+        "path": "go/bonds/realtime/conformance/realtime_test.go",
+        "case": "TestSocketIOProtocol"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/realtime/conformance/realtime_test.go",
+        "case": "TestSocketIOPolling"
       }
     ]
   },

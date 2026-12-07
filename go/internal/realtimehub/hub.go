@@ -78,16 +78,28 @@ func New(cfg Config) (*Hub, error) {
 }
 
 func (h *Hub) Connect(subject string, auth map[string]string, headers http.Header) (string, <-chan realtime.Frame, error) {
+	id := uuid.New()
+	output, err := h.ConnectWithID(id, subject, auth, headers)
+	if err != nil {
+		return "", nil, err
+	}
+	return id, output, nil
+}
+
+// ConnectWithID registers an ID assigned by a trusted server transport.
+func (h *Hub) ConnectWithID(id, subject string, auth map[string]string, headers http.Header) (<-chan realtime.Frame, error) {
+	if !ValidName(id) {
+		return nil, realtime.ErrInvalid
+	}
 	h.mu.Lock()
 	if h.closed {
 		h.mu.Unlock()
-		return "", nil, realtime.ErrClosed
+		return nil, realtime.ErrClosed
 	}
-	if len(h.clients) >= h.cfg.MaxClients {
+	if len(h.clients) >= h.cfg.MaxClients || h.clients[id] != nil {
 		h.mu.Unlock()
-		return "", nil, realtime.ErrCapacity
+		return nil, realtime.ErrCapacity
 	}
-	id := uuid.New()
 	socket := &connection{auth: maps.Clone(auth), headers: headers.Clone(), subject: subject,
 		output: make(chan realtime.Frame, h.cfg.QueueSize), rooms: make(map[string]bool)}
 	h.clients[id] = socket
@@ -96,7 +108,7 @@ func (h *Hub) Connect(subject string, auth map[string]string, headers http.Heade
 	for _, callback := range callbacks {
 		invoke(func() { callback(id) })
 	}
-	return id, socket.output, nil
+	return socket.output, nil
 }
 
 func (h *Hub) MatchesSubject(id, subject string) bool {

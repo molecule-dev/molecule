@@ -6670,6 +6670,11 @@
           "case": "TestWebSocketProtocol"
         },
         {
+          "mode": "local-live",
+          "path": "go/bonds/realtime/conformance/realtime_test.go",
+          "case": "TestSocketIOProtocol"
+        },
+        {
           "mode": "contract",
           "path": "go/internal/realtimehub/hub_test.go",
           "case": "TestRoomQueueAndDefaultJoinPolicy"
@@ -6705,9 +6710,24 @@
         "@molecule/api-bond",
         "@molecule/api-realtime"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "local-live",
+          "path": "go/bonds/realtime/conformance/realtime_test.go",
+          "case": "TestSocketIOProtocol"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/realtime/conformance/realtime_test.go",
+          "case": "TestSocketIOPolling"
+        }
+      ],
+      "implementation": [
+        "go/bonds/realtime/socketio/socketio.go",
+        "go/internal/realtimehub/hub.go",
+        "go/internal/realtimehub/protocol.go"
+      ]
     },
     "@molecule/api-realtime-sse": {
       "group": "bonds",
