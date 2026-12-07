@@ -5450,6 +5450,22 @@
       }
     ]
   },
+  "@molecule/api-resource-invoice": {
+    "status": "partial",
+    "implementation": [
+      "go/resources/invoice/types.go",
+      "go/resources/invoice/catalog.go",
+      "go/resources/invoice/accounting.go",
+      "go/app/invoices.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/app/invoices_test.go",
+        "case": "TestSQLiteInvoiceHTTP"
+      }
+    ]
+  },
   "@molecule/api-resource-journal-entry": {
     "status": "partial",
     "implementation": [

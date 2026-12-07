@@ -9165,9 +9165,20 @@
         "@molecule/api-middleware-validation",
         "@molecule/api-resource"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/app/invoices_test.go",
+          "case": "TestSQLiteInvoiceHTTP"
+        }
+      ],
+      "implementation": [
+        "go/resources/invoice/types.go",
+        "go/resources/invoice/catalog.go",
+        "go/resources/invoice/accounting.go",
+        "go/app/invoices.go"
+      ]
     },
     "@molecule/api-resource-journal-entry": {
       "group": "resources",
