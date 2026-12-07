@@ -64,6 +64,8 @@ from molecule_api.resources.payment_methods import PaymentMethodRoutes, PaymentM
 from molecule_api.resources.payment_records import PaymentPlans, PaymentRecords
 from molecule_api.resources.projects import ProjectRoutes, Projects
 from molecule_api.resources.reactions import ReactionRoutes, Reactions
+from molecule_api.resources.reputation import Reputation, ReputationRoutes
+from molecule_api.resources.streaks import StreakConfigRegistry, StreakRoutes, Streaks
 from molecule_api.resources.tags import TagOwnershipResolvers, TagRoutes, Tags
 from molecule_api.resources.tasks import TaskRoutes, Tasks
 from molecule_api.resources.templates import TemplateRoutes, Templates
@@ -93,6 +95,8 @@ TAG = "@molecule/api-resource-tag"
 TEMPLATE = "@molecule/api-resource-template"
 VERSION_HISTORY = "@molecule/api-resource-version-history"
 TRASH = "@molecule/api-trash"
+STREAK = "@molecule/api-streak"
+REPUTATION = "@molecule/api-reputation"
 PROJECT = "@molecule/api-resource-project"
 EVENT_TYPE = "@molecule/api-resource-event-type"
 NOTIFICATION = "@molecule/api-resource-notification"
@@ -114,6 +118,7 @@ SESSION_RESOURCES = {
     TEMPLATE,
     VERSION_HISTORY,
     TRASH,
+    STREAK,
     PROJECT,
     EVENT_TYPE,
     NOTIFICATION,
@@ -152,7 +157,9 @@ def create_app(
         if isinstance(rag, RagBondsAware):
             rag.set_default_rag_bonds(bonds)
     selected = set(resources)
-    unknown = selected - SESSION_RESOURCES - {DEVICE_TOKEN, API_KEY, PAYMENT}
+    unknown = (
+        selected - SESSION_RESOURCES - {DEVICE_TOKEN, API_KEY, PAYMENT, REPUTATION}
+    )
     if unknown:
         raise ValueError(f"Unsupported Python resources: {', '.join(sorted(unknown))}")
 
@@ -194,6 +201,10 @@ def create_app(
         schemas.append("versions.sql")
     if TRASH in selected:
         schemas.append("trashedItems.sql")
+    if STREAK in selected:
+        schemas.append("streaks.sql")
+    if REPUTATION in selected:
+        schemas.extend(("reputation_scores.sql", "reputation_events.sql", "badges.sql"))
     if PROJECT in selected:
         if USER not in selected:
             schemas.append("users.sql")
@@ -414,6 +425,11 @@ def create_app(
             create_billing_routes(billing_routes, bonds, store), prefix="/api/billing"
         )
 
+    if REPUTATION in selected:
+        reputation = Reputation(store)
+        bonds.bond("reputation", reputation)
+        app.include_router(ReputationRoutes(reputation).router(), prefix="/api")
+
     if selected & SESSION_RESOURCES:
         sessions = Sessions(store, bonds.require("jwt", as_type=TokenProvider), auth)
         app.state.sessions = sessions
@@ -543,6 +559,15 @@ def create_app(
             bonds.bond("trash", trash)
             app.include_router(
                 TrashRoutes(trash, sessions, callbacks).router(), prefix="/api"
+            )
+        if STREAK in selected:
+            if not bonds.is_bonded("streak-config"):
+                bonds.bond("streak-config", StreakConfigRegistry())
+            streak_config = bonds.require("streak-config", as_type=StreakConfigRegistry)
+            streaks = Streaks(store)
+            bonds.bond("streak", streaks)
+            app.include_router(
+                StreakRoutes(streaks, streak_config, sessions).router(), prefix="/api"
             )
         if PROJECT in selected:
             projects = Projects(store)

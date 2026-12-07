@@ -27,6 +27,8 @@ RESOURCE_SCHEMAS = {
     "payment-method": ["payment_methods"],
     "project": ["projects"],
     "reaction": ["reactions"],
+    "reputation": ["reputation_scores", "reputation_events", "badges"],
+    "streak": ["streaks"],
     "tag": ["tags"],
     "task": ["tasks"],
     "template": ["resource-templates"],

@@ -1463,6 +1463,48 @@
       }
     ]
   },
+  "@molecule/api-streak": {
+    "status": "partial",
+    "implementation": [
+      "python/src/molecule_api/resources/streaks.py",
+      "python/src/molecule_api/schemas/streaks.sql",
+      "python/src/molecule_api/server.py"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_streaks.py",
+        "case": "same-window, continuation, missed-period, out-of-order and freeze transitions checked against the TypeScript engine",
+        "mode": "contract"
+      },
+      {
+        "path": "python/tests/test_streaks.py",
+        "case": "authenticated clock and plan policy, user isolation, concurrent caps, and stale streak audit on SQLite and PostgreSQL",
+        "mode": "local-live"
+      }
+    ]
+  },
+  "@molecule/api-reputation": {
+    "status": "partial",
+    "implementation": [
+      "python/src/molecule_api/resources/reputation.py",
+      "python/src/molecule_api/schemas/reputation_scores.sql",
+      "python/src/molecule_api/schemas/reputation_events.sql",
+      "python/src/molecule_api/schemas/badges.sql",
+      "python/src/molecule_api/server.py"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_reputation.py",
+        "case": "default and custom level curves compared with TypeScript",
+        "mode": "contract"
+      },
+      {
+        "path": "python/tests/test_reputation.py",
+        "case": "public score and badge reads, transactional event history, concurrent score updates and idempotent awards on SQLite and PostgreSQL",
+        "mode": "local-live"
+      }
+    ]
+  },
   "@molecule/api-trash": {
     "status": "partial",
     "implementation": [
