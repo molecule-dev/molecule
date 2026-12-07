@@ -9401,9 +9401,18 @@
         "@molecule/api-resource",
         "@molecule/api-resource-property"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/app/room_types_test.go",
+          "case": "TestSQLiteRoomTypeHTTP"
+        }
+      ],
+      "implementation": [
+        "go/resources/roomtype/catalog.go",
+        "go/app/room_types.go"
+      ]
     },
     "@molecule/api-resource-share": {
       "group": "resources",

@@ -66,6 +66,7 @@ import (
 	"github.com/molecule-dev/molecule/go/resources/reaction"
 	"github.com/molecule-dev/molecule/go/resources/reputation"
 	"github.com/molecule-dev/molecule/go/resources/review"
+	"github.com/molecule-dev/molecule/go/resources/roomtype"
 	"github.com/molecule-dev/molecule/go/resources/statuspage"
 	"github.com/molecule-dev/molecule/go/resources/streak"
 	"github.com/molecule-dev/molecule/go/resources/subscriber"
@@ -110,6 +111,7 @@ const (
 	ResourceReaction                Resource = "@molecule/api-resource-reaction"
 	ResourceReputation              Resource = "@molecule/api-reputation"
 	ResourceReview                  Resource = "@molecule/api-resource-review"
+	ResourceRoomType                Resource = "@molecule/api-resource-room-type"
 	ResourceStatusPage              Resource = "@molecule/api-resource-status-page"
 	ResourceStreak                  Resource = "@molecule/api-streak"
 	ResourceSubscriber              Resource = "@molecule/api-resource-subscriber"
@@ -598,6 +600,9 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 	if resources[ResourceBooking] {
 		h.bookings = booking.New(transactionalStore, clock)
 	}
+	if resources[ResourceRoomType] {
+		h.roomTypes = roomtype.New(dataStore, cfg.Permissions, clock)
+	}
 	if resources[ResourceReaction] || resources[ResourceComment] || resources[ResourceReview] {
 		access := parentAccess(cfg.ResourceAccess, resources)
 		if resources[ResourceReaction] {
@@ -743,7 +748,7 @@ func selectResources(requested []Resource) (map[Resource]bool, error) {
 		case ResourceUser, ResourceDevice, ResourceDeviceAuthToken, ResourceAPIKey, ResourceBookmark, ResourceAddress, ResourceBooking,
 			ResourceFollow, ResourceFeatureFlag, ResourceNotification, ResourceNotificationPreferences, ResourceTag,
 			ResourceVersionHistory, ResourceTrash, ResourceProject, ResourceTask, ResourceSubscriber, ResourceStatusPage,
-			ResourceProduct, ResourceCart, ResourceInventory, ResourceOrder, ResourcePayment, ResourcePaymentMethod, ResourceReaction, ResourceComment, ResourceThread, ResourceForumThread, ResourceMessage, ResourceArticle, ResourceActivityFeed, ResourceReputation, ResourceWikiPage, ResourceStreak, ResourceReview, ResourceWorkspace, ResourceMeeting, ResourceEventType:
+			ResourceProduct, ResourceCart, ResourceInventory, ResourceOrder, ResourcePayment, ResourcePaymentMethod, ResourceReaction, ResourceComment, ResourceThread, ResourceForumThread, ResourceMessage, ResourceArticle, ResourceActivityFeed, ResourceReputation, ResourceWikiPage, ResourceStreak, ResourceReview, ResourceWorkspace, ResourceMeeting, ResourceEventType, ResourceRoomType:
 			selected[resource] = true
 		default:
 			return nil, fmt.Errorf("app: unknown resource %q", resource)
@@ -754,7 +759,7 @@ func selectResources(requested []Resource) (map[Resource]bool, error) {
 		selected[ResourceNotification] || selected[ResourceNotificationPreferences] || selected[ResourceTag] ||
 		selected[ResourceVersionHistory] || selected[ResourceTrash] || selected[ResourceProject] || selected[ResourceTask] ||
 		selected[ResourceSubscriber] || selected[ResourceStatusPage] || selected[ResourceProduct] || selected[ResourceCart] ||
-		selected[ResourceInventory] || selected[ResourceOrder] || selected[ResourcePayment] || selected[ResourcePaymentMethod] || selected[ResourceReaction] || selected[ResourceComment] || selected[ResourceThread] || selected[ResourceForumThread] || selected[ResourceMessage] || selected[ResourceReview] || selected[ResourceWorkspace] || selected[ResourceMeeting] || selected[ResourceEventType]) ||
+		selected[ResourceInventory] || selected[ResourceOrder] || selected[ResourcePayment] || selected[ResourcePaymentMethod] || selected[ResourceReaction] || selected[ResourceComment] || selected[ResourceThread] || selected[ResourceForumThread] || selected[ResourceMessage] || selected[ResourceReview] || selected[ResourceWorkspace] || selected[ResourceMeeting] || selected[ResourceEventType] || selected[ResourceRoomType]) ||
 		selected[ResourceDeviceAuthToken] && !selected[ResourceDevice] {
 		return nil, fmt.Errorf("app: selected resources require user and device dependencies")
 	}
@@ -787,6 +792,7 @@ type handlers struct {
 	meetings                *meeting.Service
 	eventTypes              *eventtype.Service
 	bookings                *booking.Service
+	roomTypes               *roomtype.Catalog
 	comments                *comment.Service
 	products                *product.Catalog
 	carts                   *cart.Service
@@ -895,6 +901,9 @@ func (h handlers) mount(r chi.Router, resources map[Resource]bool) {
 	}
 	if resources[ResourceBooking] {
 		h.mountBookings(r)
+	}
+	if resources[ResourceRoomType] {
+		h.mountRoomTypes(r)
 	}
 	if resources[ResourceArticle] {
 		h.mountArticles(r, resources)

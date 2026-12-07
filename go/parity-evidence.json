@@ -5486,6 +5486,20 @@
       }
     ]
   },
+  "@molecule/api-resource-room-type": {
+    "status": "partial",
+    "implementation": [
+      "go/resources/roomtype/catalog.go",
+      "go/app/room_types.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/app/room_types_test.go",
+        "case": "TestSQLiteRoomTypeHTTP"
+      }
+    ]
+  },
   "@molecule/api-resource-status-page": {
     "status": "partial",
     "implementation": [
