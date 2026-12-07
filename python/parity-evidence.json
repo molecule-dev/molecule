@@ -1752,6 +1752,45 @@
       }
     ]
   },
+  "@molecule/api-feed-rss-parser": {
+    "status": "verified",
+    "implementation": [
+      "python/src/molecule_api/feed_parser.py"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_feeds.py",
+        "case": "published TypeScript differential across RSS, podcast RSS, Atom, RDF, and JSON Feed plus normalized dates, IDs, attached media, and HTML filtering",
+        "mode": "contract"
+      }
+    ]
+  },
+  "@molecule/api-feed-rss": {
+    "status": "verified",
+    "implementation": [
+      "python/src/molecule_api/feed_serializers.py"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_feeds.py",
+        "case": "byte-for-byte comparison with the published TypeScript RSS, Atom, and JSON serializers and ETag, and caching, concurrent loads, validation, error and conditional HTTP response cases",
+        "mode": "contract"
+      }
+    ]
+  },
+  "@molecule/api-feed-podcast": {
+    "status": "verified",
+    "implementation": [
+      "python/src/molecule_api/podcast_feed.py"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_feeds.py",
+        "case": "published TypeScript podcast RSS bytes with iTunes categories, transcripts, opt-out of the Podcast Index namespace, duration formatting, and lookup handler responses",
+        "mode": "contract"
+      }
+    ]
+  },
   "@molecule/api-ocr": {
     "status": "verified",
     "implementation": [

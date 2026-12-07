@@ -3710,21 +3710,51 @@
       "source": "packages/api/utilities/feed-podcast",
       "version": "1.0.4",
       "dependencies": [],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_feeds.py",
+          "case": "published TypeScript podcast RSS bytes with iTunes categories, transcripts, opt-out of the Podcast Index namespace, duration formatting, and lookup handler responses",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/podcast_feed.py"
+      ]
     },
     "@molecule/api-feed-rss": {
       "group": "utilities",
       "source": "packages/api/utilities/feed-rss",
       "version": "1.0.4",
       "dependencies": [],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_feeds.py",
+          "case": "byte-for-byte comparison with the published TypeScript RSS, Atom, and JSON serializers and ETag, and caching, concurrent loads, validation, error and conditional HTTP response cases",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/feed_serializers.py"
+      ]
     },
     "@molecule/api-feed-rss-parser": {
       "group": "utilities",
       "source": "packages/api/utilities/feed-rss-parser",
       "version": "1.0.5",
       "dependencies": [],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_feeds.py",
+          "case": "published TypeScript differential across RSS, podcast RSS, Atom, RDF, and JSON Feed plus normalized dates, IDs, attached media, and HTML filtering",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/feed_parser.py"
+      ]
     },
     "@molecule/api-flights": {
       "group": "core",
