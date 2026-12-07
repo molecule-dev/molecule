@@ -8583,5 +8583,37 @@
         "receipt": "go/evidence/vendor-live-open-food-facts-c291755.json"
       }
     ]
+  },
+  "@molecule/api-drug-database": {
+    "status": "verified",
+    "implementation": [
+      "go/core/drugdatabase/drugs.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/drugdatabase/rxnorm/rxnorm_test.go",
+        "case": "TestRxNormDrugLookupAndRegistry"
+      }
+    ]
+  },
+  "@molecule/api-drug-database-rxnorm": {
+    "status": "verified",
+    "implementation": [
+      "go/bonds/drugdatabase/rxnorm/rxnorm.go",
+      "go/bonds/drugdatabase/rxnorm/interactions.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/drugdatabase/rxnorm/rxnorm_test.go",
+        "case": "TestRxNormDrugLookupAndRegistry"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/drugdatabase/rxnorm/rxnorm_test.go",
+        "case": "TestRxNormInteractionFeedAndDeprecation"
+      }
+    ]
   }
 }

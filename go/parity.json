@@ -4099,9 +4099,17 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/drugdatabase/rxnorm/rxnorm_test.go",
+          "case": "TestRxNormDrugLookupAndRegistry"
+        }
+      ],
+      "implementation": [
+        "go/core/drugdatabase/drugs.go"
+      ]
     },
     "@molecule/api-drug-database-rxnorm": {
       "group": "bonds",
@@ -4110,9 +4118,23 @@
       "dependencies": [
         "@molecule/api-drug-database"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/drugdatabase/rxnorm/rxnorm_test.go",
+          "case": "TestRxNormDrugLookupAndRegistry"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/drugdatabase/rxnorm/rxnorm_test.go",
+          "case": "TestRxNormInteractionFeedAndDeprecation"
+        }
+      ],
+      "implementation": [
+        "go/bonds/drugdatabase/rxnorm/rxnorm.go",
+        "go/bonds/drugdatabase/rxnorm/interactions.go"
+      ]
     },
     "@molecule/api-email-templates": {
       "group": "core",
