@@ -8315,6 +8315,12 @@
           "case": "open_meteo_preserves_location_config_and_converts_local_forecast_times",
           "mode": "stub-server",
           "path": "rust/crates/weather/tests/open_meteo_contract.rs"
+        },
+        {
+          "case": "open_meteo_live_reports_current_and_forecast_for_public_location",
+          "mode": "vendor-live",
+          "path": "rust/crates/weather/tests/open_meteo_contract.rs",
+          "receipt": "rust/evidence/open-meteo-live.json"
         }
       ],
       "implementation": [
@@ -8340,6 +8346,12 @@
           "case": "openweather_condition_categories_use_the_same_wmo_summary_table",
           "mode": "stub-server",
           "path": "rust/crates/weather/tests/openweather_contract.rs"
+        },
+        {
+          "case": "openweather_live_current_v25_accepts_configured_key",
+          "mode": "vendor-live",
+          "path": "rust/crates/weather/tests/openweather_contract.rs",
+          "receipt": "rust/evidence/openweather-current-v25-live.json"
         }
       ],
       "implementation": [

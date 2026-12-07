@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "case": "open_meteo_live_reports_current_and_forecast_for_public_location",
+  "mode": "vendor-live",
+  "result": "passed",
+  "verifiedAt": "2026-12-07T16:23:45Z",
+  "runtimeCommit": "0efa338583fafd550ac0205b352e2a78cecbac1d",
+  "sourceTree": "72346d5cb93f25d18850cc188ceb8beb856c6820",
+  "environment": "Codex Cloud",
+  "command": [
+    "cargo",
+    "test",
+    "--manifest-path",
+    "rust/Cargo.toml",
+    "--locked",
+    "-p",
+    "molecule-api-weather",
+    "--test",
+    "open_meteo_contract",
+    "open_meteo_live_reports_current_and_forecast_for_public_location",
+    "--",
+    "--ignored",
+    "--test-threads=1"
+  ],
+  "scope": {
+    "operation": "current, hourly, and daily forecasts for a public city"
+  },
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}
