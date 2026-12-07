@@ -1,4 +1,19 @@
 {
+  "@molecule/api-video-render": {
+    "status": "partial",
+    "implementation": ["python/src/molecule_api/video_render.py", "python/src/molecule_api/media_paths.py"],
+    "checks": [{"path": "python/tests/test_video_render.py", "case": "exact TypeScript argv for the shared fixture, native queued MP4 render and confined ASGI output, progress reporting, and cancellation that retains the prior output", "mode": "local-live"}]
+  },
+  "@molecule/api-export-pptx": {
+    "status": "partial",
+    "implementation": ["python/src/molecule_api/export_pptx.py"],
+    "checks": [{"path": "python/tests/test_export_pptx.py", "case": "editable native OOXML presentation with slide sizes, notes, formatted text, shapes, images, chart workbook and metadata, plus real ASGI attachments and explicit image resolution checks", "mode": "contract"}]
+  },
+  "@molecule/api-animation-renderer": {
+    "status": "partial",
+    "implementation": ["python/src/molecule_api/animation_render.py", "python/src/molecule_api/canvas_render.py"],
+    "checks": [{"path": "python/tests/test_animation_render.py", "case": "exact Lottie and keyframe snapshots against public TypeScript, native ffmpeg MP4 and GIF output and frame progress, ASGI status, and cancellation", "mode": "local-live"}]
+  },
   "@molecule/api-audio-render": {
     "status": "partial",
     "implementation": ["python/src/molecule_api/audio_render.py", "python/src/molecule_api/media_paths.py"],
