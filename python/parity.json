@@ -3748,11 +3748,11 @@
         "@molecule/api-emails",
         "@molecule/api-i18n"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_email_templates.py",
-          "case": "all six built-in templates, registered overrides, locale rendering, HTML escaping, and captured delivery",
+          "case": "Published TypeScript output comparison for all six templates and custom rendering, literal and variable handling, quoted and unquoted HTML, address schemes and executable positions, locale overrides, registry isolation and captured delivery",
           "mode": "contract"
         },
         {
