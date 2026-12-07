@@ -9839,9 +9839,16 @@
       "status": "partial",
       "evidence": [
         {
-          "mode": "contract",
+          "mode": "local-live",
           "path": "go/app/templates_test.go",
-          "case": "TestSQLiteTemplateHTTP"
+          "case": "TestSQLiteTemplateHTTP",
+          "receipt": "go/evidence/local-live-template-2d4323f68b.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/templates_test.go",
+          "case": "TestPostgreSQLTemplateHTTP",
+          "receipt": "go/evidence/local-live-template-2d4323f68b.json"
         }
       ],
       "implementation": [
