@@ -9322,7 +9322,18 @@
         {
           "mode": "vendor-live",
           "path": "go/bonds/videorooms/daily/daily_test.go",
-          "case": "TestDailySandboxLive"
+          "case": "TestDailySandboxLive",
+          "receipt": "go/evidence/vendor-live-daily-268b3a1dac.json"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/videorooms/livekit/livekit_test.go",
+          "case": "TestLiveKitTwirpContract"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/videorooms/livekit/livekit_test.go",
+          "case": "TestLiveKitSandboxLive"
         }
       ],
       "implementation": [
@@ -9347,7 +9358,8 @@
         {
           "mode": "vendor-live",
           "path": "go/bonds/videorooms/daily/daily_test.go",
-          "case": "TestDailySandboxLive"
+          "case": "TestDailySandboxLive",
+          "receipt": "go/evidence/vendor-live-daily-268b3a1dac.json"
         }
       ],
       "implementation": [
@@ -9362,9 +9374,23 @@
         "@molecule/api-secrets",
         "@molecule/api-video-rooms"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/videorooms/livekit/livekit_test.go",
+          "case": "TestLiveKitTwirpContract"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/videorooms/livekit/livekit_test.go",
+          "case": "TestLiveKitSandboxLive"
+        }
+      ],
+      "implementation": [
+        "go/bonds/videorooms/livekit/livekit.go",
+        "go/bonds/videorooms/livekit/recordings.go"
+      ]
     },
     "@molecule/api-wallet-pass": {
       "group": "utilities",

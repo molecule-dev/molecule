@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "268b3a1dac034fdf0bc021c488b80cc2286b464c",
+  "mode": "vendor-live",
+  "recordedAt": "2026-12-07T14:34:59Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/videorooms/daily/daily_test.go",
+      "case": "TestDailySandboxLive",
+      "status": "passed"
+    }
+  ]
+}
