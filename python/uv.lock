@@ -900,6 +900,21 @@ wheels = [
 ]
 
 [[package]]
+name = "mjml-python"
+version = "1.5.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/80/7b/43cd8143a1e50f4ea0b287fd6bf97a3d5ee97db4387eba1880e3a64a7309/mjml_python-1.5.0.tar.gz", hash = "sha256:8180361306f79020da7c2977123d6c4825c3b9d66a554cb10e5259935f00d2b4", size = 33435, upload-time = "2026-11-25T00:35:23.137Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/50/a7/a850fcdbae6d0d2ed098fc028f4d0bfa596937750b65fc31c4b9954b6755/mjml_python-1.5.0-cp38-abi3-macosx_10_12_x86_64.whl", hash = "sha256:6e55866456c50c3ea91680df76a8c9793afde57e728d2e4a2909c4d9c3818530", size = 1108020, upload-time = "2026-11-25T00:35:13.391Z" },
+    { url = "https://files.pythonhosted.org/packages/92/33/411d33f89ded2bf5efeeac2e33d56018965dd5c26b63599811035845240c/mjml_python-1.5.0-cp38-abi3-macosx_11_0_arm64.whl", hash = "sha256:0bf3f9c43e20f34fba9cb13558e07862e81fa1979b0a6f1884f12f2eab7ab3d9", size = 1103812, upload-time = "2026-11-25T00:35:14.68Z" },
+    { url = "https://files.pythonhosted.org/packages/46/30/310deafbdf656da22de05fb18e463f5647e5194cd46b18d971966d1ee05d/mjml_python-1.5.0-cp38-abi3-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:d870198ec766427c22bea480ecaf009947cec034ddd8f776f23c117a385e851a", size = 1259387, upload-time = "2026-11-25T00:35:15.943Z" },
+    { url = "https://files.pythonhosted.org/packages/d2/ab/25053d670d4cd4fc373b1c6171b6767f5cae90ea7b93f37a33c6d8bac3a5/mjml_python-1.5.0-cp38-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:9c9b41d0fbef9cfac39463fcfa8c8a20f8e4df62a083df52090e003ec034d522", size = 1207082, upload-time = "2026-11-25T00:35:17.367Z" },
+    { url = "https://files.pythonhosted.org/packages/b8/57/02eeffacebed12f1d718cfb997d664a466fbb8e8c3078e8f7e24c98b4e00/mjml_python-1.5.0-cp38-abi3-musllinux_1_2_aarch64.whl", hash = "sha256:a1e05fb521a3facf7e5a80f00054092c8306e5f575ec92c5a8ca325c61f3c0c8", size = 1437640, upload-time = "2026-11-25T00:35:19.082Z" },
+    { url = "https://files.pythonhosted.org/packages/8d/a1/c7bd881f22cf79af7cff3c690cb4b1a805b1f1af1e18803dbb009de17765/mjml_python-1.5.0-cp38-abi3-musllinux_1_2_x86_64.whl", hash = "sha256:ede73cef591dd545591d64c3f1ddece72d010615c2df5404cf623ab78e661d4c", size = 1332438, upload-time = "2026-11-25T00:35:20.551Z" },
+    { url = "https://files.pythonhosted.org/packages/da/d2/e047091e04ad34fb89dd09f4152376198f4fb0cc22a3d4a56bf990f238cc/mjml_python-1.5.0-cp38-abi3-win_amd64.whl", hash = "sha256:7fea4a549547e2b80361340f87031cceaaeb885fc5f3f2acc30f7af00feaa3d8", size = 996581, upload-time = "2026-11-25T00:35:21.86Z" },
+]
+
+[[package]]
 name = "molecule-api"
 version = "0.1.0"
 source = { editable = "." }
@@ -1002,6 +1017,14 @@ redis-queue = [
 speech-whistle = [
     { name = "cactus-compute" },
 ]
+templating-handlebars = [
+    { name = "pybars3" },
+]
+templating-mjml = [
+    { name = "beautifulsoup4" },
+    { name = "mjml-python" },
+    { name = "pybars3" },
+]
 two-factor = [
     { name = "pyotp" },
     { name = "qrcode" },
@@ -1039,6 +1062,7 @@ requires-dist = [
     { name = "asyncpg", marker = "extra == 'postgresql'", specifier = "==0.32.0" },
     { name = "babel", marker = "extra == 'i18n'", specifier = "==2.19.0" },
     { name = "bcrypt", specifier = "==5.1.0" },
+    { name = "beautifulsoup4", marker = "extra == 'templating-mjml'", specifier = "==4.15.0" },
     { name = "beautifulsoup4", marker = "extra == 'web-content'", specifier = "==4.15.0" },
     { name = "boto3", marker = "extra == 'aws'", specifier = "==1.44.19" },
     { name = "bullmq", marker = "extra == 'redis-queue'", specifier = "==3.5.0" },
@@ -1056,6 +1080,7 @@ requires-dist = [
     { name = "huggingface-hub", marker = "extra == 'local-embeddings'", specifier = "==2.6.0" },
     { name = "imapclient", marker = "extra == 'imap'", specifier = "==4.3.0" },
     { name = "markdownify", marker = "extra == 'web-content'", specifier = "==1.2.4" },
+    { name = "mjml-python", marker = "extra == 'templating-mjml'", specifier = "==1.5.0" },
     { name = "numpy", marker = "extra == 'local-embeddings'", specifier = "==2.5.5" },
     { name = "onnxruntime", marker = "extra == 'local-embeddings'", specifier = "==1.32.0" },
     { name = "pillow", marker = "extra == 'image-jimp'", specifier = "==13.0.0" },
@@ -1064,6 +1089,8 @@ requires-dist = [
     { name = "psycopg", extras = ["binary"], marker = "extra == 'database-remote'", specifier = "==3.3.2" },
     { name = "psycopg", extras = ["binary"], marker = "extra == 'pglite'", specifier = "==3.3.2" },
     { name = "psycopg-pool", marker = "extra == 'database-remote'", specifier = "==3.3.0" },
+    { name = "pybars3", marker = "extra == 'templating-handlebars'", specifier = "==0.9.7" },
+    { name = "pybars3", marker = "extra == 'templating-mjml'", specifier = "==0.9.7" },
     { name = "pycrdt", marker = "extra == 'realtime-yjs'", specifier = "==0.14.13" },
     { name = "pyjwt", specifier = "==2.15.1" },
     { name = "pymysql", marker = "extra == 'database-remote'", specifier = "==1.2.4" },
@@ -1086,7 +1113,7 @@ requires-dist = [
     { name = "websockets", marker = "extra == 'realtime-socketio'", specifier = "==16.0" },
     { name = "websockets", marker = "extra == 'realtime-ws'", specifier = "==16.0" },
 ]
-provides-extras = ["postgresql", "redis", "redis-queue", "cron", "rabbitmq", "aws", "webhooks", "web-push", "two-factor", "i18n", "memcached", "kandinsky", "uploads", "markdown", "web-content", "local-embeddings", "casbin", "realtime-ws", "realtime-socketio", "realtime-yjs", "document-pdf", "speech-whistle", "imap", "qr-code", "duckdb", "mysql", "database-remote", "pglite", "image-sharp", "image-jimp"]
+provides-extras = ["postgresql", "redis", "redis-queue", "cron", "rabbitmq", "aws", "webhooks", "web-push", "two-factor", "i18n", "memcached", "kandinsky", "uploads", "markdown", "web-content", "local-embeddings", "casbin", "realtime-ws", "realtime-socketio", "realtime-yjs", "document-pdf", "speech-whistle", "imap", "qr-code", "duckdb", "mysql", "database-remote", "pglite", "image-sharp", "image-jimp", "templating-handlebars", "templating-mjml"]
 
 [package.metadata.requires-dev]
 dev = [
@@ -1727,6 +1754,15 @@ wheels = [
 ]
 
 [[package]]
+name = "pybars3"
+version = "0.9.7"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "pymeta3" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/ec/1a/2fb847db017f9f89ab8519d96e35fb3dacb6170a0643fddba3b366af0af1/pybars3-0.9.7.tar.gz", hash = "sha256:6ac847e905e53b9c5b936af112c910475e27bf767f79f4528c16f9af1ec0e252", size = 29203, upload-time = "2019-11-05T09:45:24.07Z" }
+
+[[package]]
 name = "pycparser"
 version = "3.12"
 source = { registry = "https://pypi.org/simple" }
@@ -1895,6 +1931,12 @@ sdist = { url = "https://files.pythonhosted.org/packages/43/ea/5194e52748b0da83d
 wheels = [
     { url = "https://files.pythonhosted.org/packages/50/ca/44de4e75f8aadc457f0634be3b542815078ded46dca30efb960edeecad6e/pyjwt-2.15.1-py3-none-any.whl", hash = "sha256:42d59d631f7768a1028a64c7ff581a9bf7519804daf91fc5b6c56e30eec5e193", size = 33860, upload-time = "2026-09-28T18:40:41.429Z" },
 ]
+
+[[package]]
+name = "pymeta3"
+version = "0.5.1"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/ce/af/409edba35fc597f1e386e3860303791ab5a28d6cc9a8aecbc567051b19a9/PyMeta3-0.5.1.tar.gz", hash = "sha256:18bda326d9a9bbf587bfc0ee0bc96864964d78b067288bcf55d4d98681d05bcb", size = 29566, upload-time = "2015-02-22T16:30:06.858Z" }
 
 [[package]]
 name = "pymysql"

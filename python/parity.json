@@ -9752,7 +9752,17 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_templating.py",
+          "case": "app-scoped provider and compiled template dispatch, registration, and per-render helper and partial isolation",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/templating.py"
+      ]
     },
     "@molecule/api-templating-handlebars": {
       "group": "bonds",
@@ -9761,7 +9771,17 @@
       "dependencies": [
         "@molecule/api-templating"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_templating.py",
+          "case": "exact published Handlebars output for escaping, nested scopes, includeZero, helpers and partials, and reusable compiled templates",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/handlebars_templating.py"
+      ]
     },
     "@molecule/api-templating-mjml": {
       "group": "bonds",
@@ -9770,7 +9790,18 @@
       "dependencies": [
         "@molecule/api-templating"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_templating.py",
+          "case": "responsive email text, title, and link semantics compared with published MJML, plus warning modes, compiled reuse and local template includes",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/mjml_templating.py",
+        "python/src/molecule_api/bonds/handlebars_templating.py"
+      ]
     },
     "@molecule/api-testing": {
       "group": "testing",

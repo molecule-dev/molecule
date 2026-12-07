@@ -1,4 +1,19 @@
 {
+  "@molecule/api-templating": {
+    "status": "verified",
+    "implementation": ["python/src/molecule_api/templating.py"],
+    "checks": [{"path": "python/tests/test_templating.py", "case": "app-scoped provider and compiled template dispatch, registration, and per-render helper and partial isolation", "mode": "contract"}]
+  },
+  "@molecule/api-templating-handlebars": {
+    "status": "partial",
+    "implementation": ["python/src/molecule_api/bonds/handlebars_templating.py"],
+    "checks": [{"path": "python/tests/test_templating.py", "case": "exact published Handlebars output for escaping, nested scopes, includeZero, helpers and partials, and reusable compiled templates", "mode": "contract"}]
+  },
+  "@molecule/api-templating-mjml": {
+    "status": "partial",
+    "implementation": ["python/src/molecule_api/bonds/mjml_templating.py", "python/src/molecule_api/bonds/handlebars_templating.py"],
+    "checks": [{"path": "python/tests/test_templating.py", "case": "responsive email text, title, and link semantics compared with published MJML, plus warning modes, compiled reuse and local template includes", "mode": "contract"}]
+  },
   "@molecule/api-uploads-encrypted": {
     "status": "partial",
     "implementation": ["python/src/molecule_api/bonds/encrypted_uploads.py", "python/src/molecule_api/bonds/aes_encryption.py"],
