@@ -48,6 +48,7 @@ import (
 	"github.com/molecule-dev/molecule/go/resources/inventory"
 	"github.com/molecule-dev/molecule/go/resources/notificationpreferences"
 	"github.com/molecule-dev/molecule/go/resources/order"
+	"github.com/molecule-dev/molecule/go/resources/payment"
 	"github.com/molecule-dev/molecule/go/resources/paymentmethod"
 	"github.com/molecule-dev/molecule/go/resources/product"
 	"github.com/molecule-dev/molecule/go/resources/project"
@@ -76,6 +77,7 @@ const (
 	ResourceNotification            Resource = "@molecule/api-resource-notification"
 	ResourceNotificationPreferences Resource = "@molecule/api-notifications-preferences"
 	ResourceOrder                   Resource = "@molecule/api-resource-order"
+	ResourcePayment                 Resource = "@molecule/api-resource-payment"
 	ResourcePaymentMethod           Resource = "@molecule/api-resource-payment-method"
 	ResourceProduct                 Resource = "@molecule/api-resource-product"
 	ResourceProject                 Resource = "@molecule/api-resource-project"
@@ -126,6 +128,8 @@ type Config struct {
 	OrderMerchant order.MerchantAuthorizer
 	// PaymentMethods supplies the provider for saved-card setup and management.
 	PaymentMethods payments.MethodProvider
+	// BillingPlans defines the trusted provider identifiers for paid plans.
+	BillingPlans []payments.Plan
 	// RateLimiter optionally shares account-route rate limits across app instances.
 	RateLimiter         ratelimit.Provider
 	OAuthProviders      map[string]oauth.Provider
@@ -222,6 +226,22 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 	}
 	if cfg.PaymentMethods != nil {
 		if err = bond.RegisterNamed(registry, payments.Category, paymentmethod.ProviderName, cfg.PaymentMethods); err != nil {
+			return nil, err
+		}
+	}
+	if resources[ResourcePayment] {
+		plans, err := payment.NewCatalog(cfg.BillingPlans...)
+		if err != nil {
+			return nil, err
+		}
+		records, err := payment.NewLedger(dataStore, cfg.Database, cfg.Clock)
+		if err != nil {
+			return nil, err
+		}
+		if err := bond.Register[payments.PlanService](registry, payments.PlanCategory, plans); err != nil {
+			return nil, err
+		}
+		if err := bond.Register[payments.RecordService](registry, payments.RecordCategory, records); err != nil {
 			return nil, err
 		}
 	}
@@ -359,7 +379,7 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 			reset.origin = origin
 		}
 	}
-	s := store{db: cfg.Database}
+	s := store{db: cfg.Database, paymentRecords: resources[ResourcePayment], paymentMethods: resources[ResourcePaymentMethod]}
 	if err = s.migrate(ctx, resources, len(cfg.OAuthProviders) != 0); err != nil {
 		// Driver errors may contain private server details.
 		return nil, fmt.Errorf("app: database schema setup failed")
@@ -530,7 +550,7 @@ func selectResources(requested []Resource) (map[Resource]bool, error) {
 		case ResourceUser, ResourceDevice, ResourceDeviceAuthToken, ResourceAPIKey, ResourceBookmark, ResourceAddress,
 			ResourceFollow, ResourceFeatureFlag, ResourceNotification, ResourceNotificationPreferences, ResourceTag,
 			ResourceVersionHistory, ResourceTrash, ResourceProject, ResourceTask, ResourceSubscriber, ResourceStatusPage,
-			ResourceProduct, ResourceCart, ResourceInventory, ResourceOrder, ResourcePaymentMethod:
+			ResourceProduct, ResourceCart, ResourceInventory, ResourceOrder, ResourcePayment, ResourcePaymentMethod:
 			selected[resource] = true
 		default:
 			return nil, fmt.Errorf("app: unknown resource %q", resource)
@@ -541,7 +561,7 @@ func selectResources(requested []Resource) (map[Resource]bool, error) {
 		selected[ResourceNotification] || selected[ResourceNotificationPreferences] || selected[ResourceTag] ||
 		selected[ResourceVersionHistory] || selected[ResourceTrash] || selected[ResourceProject] || selected[ResourceTask] ||
 		selected[ResourceSubscriber] || selected[ResourceStatusPage] || selected[ResourceProduct] || selected[ResourceCart] ||
-		selected[ResourceInventory] || selected[ResourceOrder] || selected[ResourcePaymentMethod]) ||
+		selected[ResourceInventory] || selected[ResourceOrder] || selected[ResourcePayment] || selected[ResourcePaymentMethod]) ||
 		selected[ResourceDeviceAuthToken] && !selected[ResourceDevice] {
 		return nil, fmt.Errorf("app: selected resources require user and device dependencies")
 	}

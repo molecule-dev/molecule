@@ -299,7 +299,7 @@ func normalize(value object) payments.Subscription {
 		}
 	}
 	return payments.Subscription{Provider: "stripe", ID: value.ID, ProductID: product, Status: status,
-		Active: status == payments.Active || status == payments.Trialing, WillRenew: !value.CancelAtPeriodEnd && status != payments.Canceled,
+		Active: payments.IsActiveStatus(status), WillRenew: !value.CancelAtPeriodEnd && status != payments.Canceled,
 		CurrentPeriodStart: millis(start), CurrentPeriodEnd: millis(end), CanceledAt: millis(value.CanceledAt)}
 }
 func millis(seconds int64) *int64 {

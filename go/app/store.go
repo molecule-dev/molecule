@@ -15,7 +15,10 @@ import (
 
 type object = map[string]any
 
-type store struct{ db database.Pool }
+type store struct {
+	db                             database.Pool
+	paymentRecords, paymentMethods bool
+}
 
 const userColumns = `"id", "createdAt", "updatedAt", "username", "name", "email", "emailVerified",
 	"avatar", "bio", "twoFactorEnabled", "oauthServer", "planKey", "planExpiresAt", "planAutoRenews"`
@@ -148,6 +151,9 @@ func (s store) migrate(ctx context.Context, selected map[Resource]bool, withOAut
 	if selected[ResourcePaymentMethod] {
 		schema = append(schema, paymentMethodsSchema...)
 	}
+	if selected[ResourcePayment] {
+		schema = append(schema, paymentRecordSchema...)
+	}
 	if selected[ResourceVersionHistory] {
 		schema = append(schema, versionSchema...)
 	}
@@ -277,8 +283,25 @@ func (s store) userSecrets(ctx context.Context, id string) (object, error) {
 }
 
 func (s store) deleteUser(ctx context.Context, id string) error {
-	_, err := s.db.Exec(ctx, `DELETE FROM "users" WHERE "id" = $1`, id)
-	return err
+	if !s.paymentRecords && !s.paymentMethods {
+		_, err := s.db.Exec(ctx, `DELETE FROM "users" WHERE "id" = $1`, id)
+		return err
+	}
+	return s.atomic(ctx, func(tx database.Transaction) error {
+		if _, err := tx.Exec(ctx, `DELETE FROM "users" WHERE "id" = $1`, id); err != nil {
+			return err
+		}
+		if s.paymentRecords {
+			if _, err := tx.Exec(ctx, `DELETE FROM "payments" WHERE "userId" = $1`, id); err != nil {
+				return err
+			}
+		}
+		if s.paymentMethods {
+			_, err := tx.Exec(ctx, `DELETE FROM "payment_methods" WHERE "userId" = $1`, id)
+			return err
+		}
+		return nil
+	})
 }
 
 func (s store) changePassword(ctx context.Context, id, device, oldHash, newHash string) (bool, error) {

@@ -5833,10 +5833,17 @@
           "mode": "vendor-live",
           "path": "go/bonds/payments/stripe/stripe_test.go",
           "case": "TestStripeSandboxLive"
+        },
+        {
+          "mode": "contract",
+          "path": "go/core/payments/redirect_test.go",
+          "case": "TestHostedPaymentRedirects"
         }
       ],
       "implementation": [
-        "go/core/payments/payments.go"
+        "go/core/payments/payments.go",
+        "go/core/payments/redirect.go",
+        "go/core/payments/records.go"
       ]
     },
     "@molecule/api-payments-apple": {
@@ -7335,9 +7342,29 @@
         "@molecule/api-payments",
         "@molecule/api-resource"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/resources/payment/plans_test.go",
+          "case": "TestPlanCatalog"
+        },
+        {
+          "mode": "contract",
+          "path": "go/app/payment_records_test.go",
+          "case": "TestSQLitePaymentRecords"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/payment_records_test.go",
+          "case": "TestPostgreSQLPaymentRecords"
+        }
+      ],
+      "implementation": [
+        "go/resources/payment/plans.go",
+        "go/resources/payment/records.go",
+        "go/app/payment_records.go"
+      ]
     },
     "@molecule/api-resource-payment-method": {
       "group": "resources",

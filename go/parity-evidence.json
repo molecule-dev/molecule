@@ -2421,7 +2421,9 @@
   "@molecule/api-payments": {
     "status": "partial",
     "implementation": [
-      "go/core/payments/payments.go"
+      "go/core/payments/payments.go",
+      "go/core/payments/redirect.go",
+      "go/core/payments/records.go"
     ],
     "checks": [
       {
@@ -2438,6 +2440,11 @@
         "mode": "vendor-live",
         "path": "go/bonds/payments/stripe/stripe_test.go",
         "case": "TestStripeSandboxLive"
+      },
+      {
+        "mode": "contract",
+        "path": "go/core/payments/redirect_test.go",
+        "case": "TestHostedPaymentRedirects"
       }
     ]
   },
@@ -3076,6 +3083,31 @@
         "mode": "local-live",
         "path": "go/app/orders_test.go",
         "case": "TestPostgreSQLOrdersHTTP"
+      }
+    ]
+  },
+  "@molecule/api-resource-payment": {
+    "status": "partial",
+    "implementation": [
+      "go/resources/payment/plans.go",
+      "go/resources/payment/records.go",
+      "go/app/payment_records.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/resources/payment/plans_test.go",
+        "case": "TestPlanCatalog"
+      },
+      {
+        "mode": "contract",
+        "path": "go/app/payment_records_test.go",
+        "case": "TestSQLitePaymentRecords"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/payment_records_test.go",
+        "case": "TestPostgreSQLPaymentRecords"
       }
     ]
   },
