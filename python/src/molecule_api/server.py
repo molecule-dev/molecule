@@ -74,6 +74,7 @@ from molecule_api.resources.inventory import Inventory, InventoryRoutes
 from molecule_api.resources.invoices import InvoiceRoutes, Invoices
 from molecule_api.resources.journal_entries import JournalEntries, JournalRoutes
 from molecule_api.resources.medications import MedicationRoutes, Medications
+from molecule_api.resources.meetings import MeetingRoutes, Meetings
 from molecule_api.resources.messages import DirectMessageRoutes, DirectMessages
 from molecule_api.resources.notification_preferences import (
     NotificationPreferenceRoutes,
@@ -154,6 +155,7 @@ COURSE = "@molecule/api-resource-course"
 GRADE = "@molecule/api-resource-grade"
 READINGS = "@molecule/api-resource-readings"
 MEDICATION = "@molecule/api-resource-medication"
+MEETING = "@molecule/api-resource-meeting"
 CART = "@molecule/api-resource-cart"
 ORDER = "@molecule/api-resource-order"
 REVIEW = "@molecule/api-resource-review"
@@ -200,6 +202,7 @@ SESSION_RESOURCES = {
     GRADE,
     READINGS,
     MEDICATION,
+    MEETING,
     CART,
     ORDER,
     REVIEW,
@@ -351,6 +354,8 @@ def create_app(
         schemas.append("readings.sql")
     if MEDICATION in selected:
         schemas.append("medications.sql")
+    if MEETING in selected:
+        schemas.append("meetings.sql")
     if PRODUCT in selected:
         schemas.append("products.sql")
     if CART in selected:
@@ -850,6 +855,10 @@ def create_app(
             app.include_router(
                 MedicationRoutes(medications, sessions).router(), prefix="/api"
             )
+        if MEETING in selected:
+            meetings = Meetings(store)
+            bonds.bond("meeting", meetings)
+            app.include_router(MeetingRoutes(meetings, sessions).router(), prefix="/api")
         if orders is not None:
             app.include_router(OrderRoutes(orders, sessions).router(), prefix="/api")
         if REVIEW in selected:

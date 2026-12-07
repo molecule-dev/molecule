@@ -2350,6 +2350,43 @@
       }
     ]
   },
+  "@molecule/api-resource-meeting": {
+    "status": "partial",
+    "implementation": [
+      "python/src/molecule_api/server.py",
+      "python/src/molecule_api/resources/meetings.py",
+      "python/src/molecule_api/schemas/meetings.sql"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_meetings.py",
+        "case": "authenticated meeting and action-item lifecycle, owner and parent isolation, status filters and pagination, UTC scheduling and duration, and attendee JSON on SQLite and PostgreSQL",
+        "mode": "local-live"
+      }
+    ]
+  },
+  "@molecule/api-video-meetings": {
+    "status": "verified",
+    "implementation": ["python/src/molecule_api/video_meetings.py"],
+    "checks": [
+      {
+        "path": "python/tests/test_video_meetings_zoom.py",
+        "case": "bond selection and delegation of creation, retrieval, update, idempotent deletion, and user-scoped paginated listing",
+        "mode": "contract"
+      }
+    ]
+  },
+  "@molecule/api-video-meetings-zoom": {
+    "status": "partial",
+    "implementation": ["python/src/molecule_api/bonds/video_meetings_zoom.py"],
+    "checks": [
+      {
+        "path": "python/tests/test_video_meetings_zoom.py",
+        "case": "server-to-server OAuth and user tokens, locked token cache and expiry, encoded IDs and pagination, normalized types and settings, patch-refetch, and redacted errors",
+        "mode": "stub-server"
+      }
+    ]
+  },
   "@molecule/api-leaderboard": {
     "status": "partial",
     "implementation": [

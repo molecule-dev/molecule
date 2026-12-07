@@ -8178,7 +8178,19 @@
         "@molecule/api-middleware-validation",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_meetings.py",
+          "case": "authenticated meeting and action-item lifecycle, owner and parent isolation, status filters and pagination, UTC scheduling and duration, and attendee JSON on SQLite and PostgreSQL",
+          "mode": "local-live"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/server.py",
+        "python/src/molecule_api/resources/meetings.py",
+        "python/src/molecule_api/schemas/meetings.sql"
+      ]
     },
     "@molecule/api-resource-message": {
       "group": "resources",
@@ -9936,7 +9948,17 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_video_meetings_zoom.py",
+          "case": "bond selection and delegation of creation, retrieval, update, idempotent deletion, and user-scoped paginated listing",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/video_meetings.py"
+      ]
     },
     "@molecule/api-video-meetings-zoom": {
       "group": "bonds",
@@ -9946,7 +9968,17 @@
         "@molecule/api-secrets",
         "@molecule/api-video-meetings"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_video_meetings_zoom.py",
+          "case": "server-to-server OAuth and user tokens, locked token cache and expiry, encoded IDs and pagination, normalized types and settings, patch-refetch, and redacted errors",
+          "mode": "stub-server"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/video_meetings_zoom.py"
+      ]
     },
     "@molecule/api-video-render": {
       "group": "utilities",

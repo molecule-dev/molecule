@@ -34,6 +34,7 @@ RESOURCE_SCHEMAS = {
     "grade": ["grades"],
     "readings": ["readings"],
     "medication": ["medications"],
+    "meeting": ["meetings"],
     "journal-entry": ["journal_entries"],
     "message": ["messages"],
     "notification": ["notifications"],
