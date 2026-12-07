@@ -5,6 +5,8 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"net/mail"
+	"net/url"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -14,6 +16,7 @@ import (
 	chiserver "github.com/molecule-dev/molecule/go/bonds/server/chi"
 	"github.com/molecule-dev/molecule/go/bonds/twofactor/totp"
 	"github.com/molecule-dev/molecule/go/core/database"
+	"github.com/molecule-dev/molecule/go/core/emails"
 	"github.com/molecule-dev/molecule/go/core/i18n"
 	"github.com/molecule-dev/molecule/go/core/jwt"
 	"github.com/molecule-dev/molecule/go/core/logger"
@@ -22,7 +25,9 @@ import (
 	"github.com/molecule-dev/molecule/go/infrastructure/bond"
 	"github.com/molecule-dev/molecule/go/locales"
 	"github.com/molecule-dev/molecule/go/middleware/httpmiddleware"
+	"github.com/molecule-dev/molecule/go/resources/apikey"
 	"github.com/molecule-dev/molecule/go/resources/bookmark"
+	"github.com/molecule-dev/molecule/go/resources/deviceauthtoken"
 )
 
 // Resource identifies built-in HTTP routes and their dependencies.
@@ -43,11 +48,15 @@ type Config struct {
 	JWTSecret      string
 	AllowedOrigins []string
 	// Optional provider overrides are registered as application-scoped bonds.
-	Tokens    jwt.Provider
-	Passwords password.Provider
-	TwoFactor twofactor.Provider
-	I18n      i18n.Provider
-	Logger    logger.Logger
+	Tokens              jwt.Provider
+	Passwords           password.Provider
+	TwoFactor           twofactor.Provider
+	I18n                i18n.Provider
+	Logger              logger.Logger
+	Emails              emails.Transport
+	EmailFrom           mail.Address
+	PasswordResetOrigin string
+	AppName             string
 	// Resources defaults to the complete built-in selection when nil.
 	Resources     []Resource
 	SecureCookies bool
@@ -135,6 +144,27 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 			return nil, err
 		}
 	}
+	reset := resetEmail{transport: cfg.Emails, from: cfg.EmailFrom, appName: cfg.AppName, translator: translator, log: cfg.Logger}
+	if reset.appName == "" {
+		reset.appName = "App"
+	}
+	if cfg.Emails != nil {
+		if err = bond.Register(registry, emails.Category, cfg.Emails); err != nil {
+			return nil, err
+		}
+		from, err := mail.ParseAddress(cfg.EmailFrom.Address)
+		if err != nil || from.Address != cfg.EmailFrom.Address {
+			return nil, fmt.Errorf("app: email transport requires a valid from address")
+		}
+		if cfg.PasswordResetOrigin != "" {
+			origin, err := url.Parse(cfg.PasswordResetOrigin)
+			if err != nil || origin.User != nil || origin.Hostname() == "" || origin.RawQuery != "" || origin.Fragment != "" ||
+				(origin.Scheme != "https" && origin.Scheme != "http") || origin.Path != "" && origin.Path != "/" {
+				return nil, fmt.Errorf("app: invalid password reset origin")
+			}
+			reset.origin = origin
+		}
+	}
 	s := store{db: cfg.Database}
 	if err = s.migrate(ctx, resources); err != nil {
 		// Driver errors may contain private server details.
@@ -144,10 +174,22 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 	if clock == nil {
 		clock = time.Now
 	}
-	h := handlers{store: s, clock: clock, bookmarks: bookmark.New(dataStore, clock), passwords: passwords, secondFactor: twoFactor, limiter: &accountLimiter{buckets: make(map[string]rateBucket), now: clock}, auth: sessions{
+	h := handlers{store: s, clock: clock, reset: reset, bookmarks: bookmark.New(dataStore, clock), passwords: passwords, secondFactor: twoFactor, limiter: &accountLimiter{buckets: make(map[string]rateBucket), now: clock}, auth: sessions{
 		store: s, tokens: tokens, clock: clock, origins: policy,
 		secure: cfg.SecureCookies, partitioned: cfg.PartitionedCookies,
 	}}
+	if resources[ResourceAPIKey] {
+		h.apiKeys = apikey.New(apiKeyStore(s), clock)
+		if err = bond.Register(registry, apikey.Category, h.apiKeys); err != nil {
+			return nil, err
+		}
+	}
+	if resources[ResourceDeviceAuthToken] {
+		h.deviceTokens = deviceauthtoken.New(deviceTokenStore(s), clock)
+		if err = bond.Register(registry, deviceauthtoken.Category, h.deviceTokens); err != nil {
+			return nil, err
+		}
+	}
 	router := chiserver.NewRouter()
 	router.Use(httpmiddleware.TranslateErrors(translator))
 	if cfg.Logger != nil {
@@ -201,6 +243,9 @@ type handlers struct {
 	passwords    password.Provider
 	secondFactor twofactor.Provider
 	bookmarks    *bookmark.Service
+	reset        resetEmail
+	apiKeys      *apikey.Service
+	deviceTokens *deviceauthtoken.Service
 }
 
 func (h handlers) mount(r chi.Router, resources map[Resource]bool) {
@@ -214,6 +259,10 @@ func (h handlers) mount(r chi.Router, resources map[Resource]bool) {
 		r.Delete("/users/{id}", h.auth.self(h.deleteUser))
 		r.Patch("/users/{id}/password", h.limiter.wrap("password", 10, h.auth.self(h.updatePassword)))
 		r.Post("/users/{id}/verify-two-factor", h.limiter.wrap("totp", 10, h.auth.self(h.twoFactor)))
+		if h.reset.transport != nil {
+			r.Post("/users/forgot-password", h.limiter.wrap("forgot-password", 10, h.forgotPassword))
+			r.Post("/users/reset-password", h.limiter.wrap("reset-password", 10, h.resetPassword))
+		}
 	}
 	if resources[ResourceDevice] {
 		r.Get("/devices", h.auth.require(h.listDevices))
@@ -232,6 +281,13 @@ func (h handlers) mount(r chi.Router, resources map[Resource]bool) {
 		r.Get("/api-keys", h.auth.require(h.listKeys))
 		r.Post("/api-keys", h.auth.require(h.createKey))
 		r.Delete("/api-keys/{id}", h.auth.require(h.deleteKey))
+		r.Post("/api-keys/{id}/rotate", h.auth.require(h.rotateKey))
+	}
+	if resources[ResourceDeviceAuthToken] {
+		r.Get("/devices/{id}/auth-tokens", h.auth.require(h.listDeviceTokens))
+		r.Post("/devices/{id}/auth-tokens", h.auth.require(h.createDeviceToken))
+		r.Delete("/devices/{id}/auth-tokens/{tokenID}", h.auth.require(h.revokeDeviceToken))
+		r.Post("/devices/{id}/auth-tokens/{tokenID}/rotate", h.auth.require(h.rotateDeviceToken))
 	}
 }
 

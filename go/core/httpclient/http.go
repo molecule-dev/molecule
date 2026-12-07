@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/url"
 	"time"
@@ -33,6 +34,19 @@ type Response struct {
 // Client executes a request using its injected transport.
 type Client interface {
 	Do(context.Context, Request) (Response, error)
+}
+
+// StreamResponse owns the response stream. Close it once reading finishes.
+type StreamResponse struct {
+	Status int
+	Header http.Header
+	Body   io.ReadCloser
+}
+
+// StreamingClient supports consumers whose responses arrive incrementally.
+type StreamingClient interface {
+	Client
+	Open(context.Context, Request) (StreamResponse, error)
 }
 
 // Error classifies transport failures without exposing request URLs or payloads.

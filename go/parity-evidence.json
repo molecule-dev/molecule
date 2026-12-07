@@ -1,4 +1,263 @@
 {
+  "@molecule/api-ai": {
+    "status": "partial",
+    "implementation": [
+      "go/core/ai/chat.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/ai/opencompat/client_test.go",
+        "case": "TestInterruptedChatRetainsUsage"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/ai/opencompat/client_test.go",
+        "case": "TestCompatibleChatProtocols/openai"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/ai/opencompat/client_test.go",
+        "case": "TestCompatibleVendorsLive/openai"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/ai/opencompat/client_test.go",
+        "case": "TestCompatibleChatProtocols/deepseek"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/ai/opencompat/client_test.go",
+        "case": "TestCompatibleVendorsLive/deepseek"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/ai/opencompat/client_test.go",
+        "case": "TestCompatibleChatProtocols/moonshot"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/ai/opencompat/client_test.go",
+        "case": "TestCompatibleVendorsLive/moonshot"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/ai/opencompat/client_test.go",
+        "case": "TestCompatibleChatProtocols/alibaba"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/ai/opencompat/client_test.go",
+        "case": "TestCompatibleVendorsLive/alibaba"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/ai/opencompat/client_test.go",
+        "case": "TestCompatibleChatProtocols/xai"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/ai/opencompat/client_test.go",
+        "case": "TestCompatibleVendorsLive/xai"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/ai/opencompat/client_test.go",
+        "case": "TestCompatibleChatProtocols/zhipu"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/ai/opencompat/client_test.go",
+        "case": "TestCompatibleVendorsLive/zhipu"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/ai/opencompat/client_test.go",
+        "case": "TestCompatibleChatProtocols/minimax"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/ai/opencompat/client_test.go",
+        "case": "TestCompatibleVendorsLive/minimax"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/ai/opencompat/client_test.go",
+        "case": "TestCompatibleChatProtocols/local"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/ai/conformance/native_test.go",
+        "case": "TestAnthropicNativeProtocol"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/ai/conformance/native_test.go",
+        "case": "TestNativeVendorsLive/anthropic"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/ai/conformance/native_test.go",
+        "case": "TestGeminiNativeProtocol"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/ai/conformance/native_test.go",
+        "case": "TestNativeVendorsLive/google"
+      }
+    ]
+  },
+  "@molecule/api-ai-alibaba": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/ai/opencompat/client.go",
+      "go/bonds/ai/opencompat/stream.go",
+      "go/bonds/ai/opencompat/profiles.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/ai/opencompat/client_test.go",
+        "case": "TestCompatibleChatProtocols/alibaba"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/ai/opencompat/client_test.go",
+        "case": "TestCompatibleVendorsLive/alibaba"
+      }
+    ]
+  },
+  "@molecule/api-ai-anthropic": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/ai/anthropic/anthropic.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/ai/conformance/native_test.go",
+        "case": "TestAnthropicNativeProtocol"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/ai/conformance/native_test.go",
+        "case": "TestNativeVendorsLive/anthropic"
+      }
+    ]
+  },
+  "@molecule/api-ai-deepseek": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/ai/opencompat/client.go",
+      "go/bonds/ai/opencompat/stream.go",
+      "go/bonds/ai/opencompat/profiles.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/ai/opencompat/client_test.go",
+        "case": "TestCompatibleChatProtocols/deepseek"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/ai/opencompat/client_test.go",
+        "case": "TestCompatibleVendorsLive/deepseek"
+      }
+    ]
+  },
+  "@molecule/api-ai-google": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/ai/google/google.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/ai/conformance/native_test.go",
+        "case": "TestGeminiNativeProtocol"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/ai/conformance/native_test.go",
+        "case": "TestNativeVendorsLive/google"
+      }
+    ]
+  },
+  "@molecule/api-ai-local": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/ai/opencompat/client.go",
+      "go/bonds/ai/opencompat/stream.go",
+      "go/bonds/ai/opencompat/profiles.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/ai/opencompat/client_test.go",
+        "case": "TestCompatibleChatProtocols/local"
+      }
+    ]
+  },
+  "@molecule/api-ai-minimax": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/ai/opencompat/client.go",
+      "go/bonds/ai/opencompat/stream.go",
+      "go/bonds/ai/opencompat/profiles.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/ai/opencompat/client_test.go",
+        "case": "TestCompatibleChatProtocols/minimax"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/ai/opencompat/client_test.go",
+        "case": "TestCompatibleVendorsLive/minimax"
+      }
+    ]
+  },
+  "@molecule/api-ai-moonshot": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/ai/opencompat/client.go",
+      "go/bonds/ai/opencompat/stream.go",
+      "go/bonds/ai/opencompat/profiles.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/ai/opencompat/client_test.go",
+        "case": "TestCompatibleChatProtocols/moonshot"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/ai/opencompat/client_test.go",
+        "case": "TestCompatibleVendorsLive/moonshot"
+      }
+    ]
+  },
+  "@molecule/api-ai-openai": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/ai/opencompat/client.go",
+      "go/bonds/ai/opencompat/stream.go",
+      "go/bonds/ai/opencompat/profiles.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/ai/opencompat/client_test.go",
+        "case": "TestCompatibleChatProtocols/openai"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/ai/opencompat/client_test.go",
+        "case": "TestCompatibleVendorsLive/openai"
+      }
+    ]
+  },
   "@molecule/api-ai-vector-store": {
     "status": "partial",
     "implementation": [
@@ -22,6 +281,46 @@
         "mode": "local-live",
         "path": "go/bonds/vectorstore/chroma/chroma_test.go",
         "case": "TestChromaLive"
+      }
+    ]
+  },
+  "@molecule/api-ai-xai": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/ai/opencompat/client.go",
+      "go/bonds/ai/opencompat/stream.go",
+      "go/bonds/ai/opencompat/profiles.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/ai/opencompat/client_test.go",
+        "case": "TestCompatibleChatProtocols/xai"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/ai/opencompat/client_test.go",
+        "case": "TestCompatibleVendorsLive/xai"
+      }
+    ]
+  },
+  "@molecule/api-ai-zhipu": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/ai/opencompat/client.go",
+      "go/bonds/ai/opencompat/stream.go",
+      "go/bonds/ai/opencompat/profiles.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/ai/opencompat/client_test.go",
+        "case": "TestCompatibleChatProtocols/zhipu"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/ai/opencompat/client_test.go",
+        "case": "TestCompatibleVendorsLive/zhipu"
       }
     ]
   },
@@ -1089,6 +1388,53 @@
       }
     ]
   },
+  "@molecule/api-payments": {
+    "status": "partial",
+    "implementation": [
+      "go/core/payments/payments.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/payments/stripe/stripe_test.go",
+        "case": "TestStripeProtocol"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/payments/stripe/stripe_test.go",
+        "case": "TestStripeWebhookContract"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/payments/stripe/stripe_test.go",
+        "case": "TestStripeSandboxLive"
+      }
+    ]
+  },
+  "@molecule/api-payments-stripe": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/payments/stripe/stripe.go",
+      "go/bonds/payments/stripe/webhook.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/payments/stripe/stripe_test.go",
+        "case": "TestStripeProtocol"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/payments/stripe/stripe_test.go",
+        "case": "TestStripeWebhookContract"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/payments/stripe/stripe_test.go",
+        "case": "TestStripeSandboxLive"
+      }
+    ]
+  },
   "@molecule/api-queue": {
     "status": "partial",
     "implementation": [
@@ -1161,7 +1507,9 @@
     "status": "partial",
     "implementation": [
       "go/app/keys.go",
-      "go/app/store.go"
+      "go/app/store.go",
+      "go/resources/apikey/apikey.go",
+      "go/app/token_store.go"
     ],
     "checks": [
       {
@@ -1197,6 +1545,11 @@
         "mode": "local-live",
         "path": "go/app/app_test.go",
         "case": "TestPostgreSQLHTTPContract"
+      },
+      {
+        "mode": "client-e2e",
+        "url": "https://github.com/molecule-dev/mlcl/blob/f22a3d17cfe11b541e23eabf8585fc37eb9c42be/scripts/verify-go-backend.mjs",
+        "case": "Opt-in Bookmark injection and authenticated cross-account isolation in all four scaffolds"
       }
     ]
   },
@@ -1224,13 +1577,34 @@
       }
     ]
   },
+  "@molecule/api-resource-device-auth-token": {
+    "status": "partial",
+    "implementation": [
+      "go/resources/deviceauthtoken/token.go",
+      "go/app/device_tokens.go",
+      "go/app/token_store.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/app/app_test.go",
+        "case": "TestSQLiteHTTPContract"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/app_test.go",
+        "case": "TestPostgreSQLHTTPContract"
+      }
+    ]
+  },
   "@molecule/api-resource-user": {
     "status": "partial",
     "implementation": [
       "go/app/users.go",
       "go/app/session.go",
       "go/app/store.go",
-      "go/app/totp.go"
+      "go/app/totp.go",
+      "go/app/password_reset.go"
     ],
     "checks": [
       {

@@ -104,12 +104,13 @@ func (h handlers) signUp(w http.ResponseWriter, r *http.Request) {
 }
 
 type loginInput struct {
-	Username string `json:"username"`
-	Email    string `json:"email"`
-	Password string `json:"password"`
-	Device   string `json:"deviceName"`
-	TOTP     string `json:"twoFactorToken"`
-	Props    any    `json:"props"`
+	Username   string `json:"username"`
+	Email      string `json:"email"`
+	Password   string `json:"password"`
+	ResetToken string `json:"passwordResetToken"`
+	Device     string `json:"deviceName"`
+	TOTP       string `json:"twoFactorToken"`
+	Props      any    `json:"props"`
 }
 
 const dummyPasswordHash = "$2a$12$4Pqmo61NY9XfJBO6a0cyj.XcZrHkFfM60kqyiwbu5kT23dIJw9aSe"
@@ -127,7 +128,7 @@ func (h handlers) logIn(w http.ResponseWriter, r *http.Request) {
 	if username != "" {
 		email = ""
 	}
-	if username == "" && email == "" || input.Password == "" || len(input.Password) > 72 || utf8.RuneCountInString(input.Device) > 255 {
+	if username == "" && email == "" || input.Password == "" && input.ResetToken == "" || len(input.Password) > 72 || utf8.RuneCountInString(input.Device) > 255 {
 		invalidCredentials(w)
 		return
 	}
@@ -141,10 +142,15 @@ func (h handlers) logIn(w http.ResponseWriter, r *http.Request) {
 	if probe == "" {
 		probe = dummyPasswordHash
 	}
+	resetHash := ""
 	matches, compareErr := h.passwords.Compare(input.Password, probe)
 	if hash == "" || !matches || compareErr != nil {
-		invalidCredentials(w)
-		return
+		var valid bool
+		resetHash, valid = checkResetCredential(input.ResetToken, row, h.clock())
+		if !valid {
+			invalidCredentials(w)
+			return
+		}
 	}
 
 	userID, _ := row["id"].(string)
@@ -168,13 +174,17 @@ func (h handlers) logIn(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	deviceID := randomID()
-	created, err := h.store.newLoginDevice(r.Context(), userID, deviceID, input.Device, secret, step, h.clock().UTC())
+	created, err := h.store.newLoginDevice(r.Context(), userID, deviceID, input.Device, hash, resetHash, secret, step, h.clock().UTC())
 	if err != nil {
 		userError(w, http.StatusInternalServerError, "failedToCreateSession", "Could not create the session.")
 		return
 	}
 	if !created {
-		userError(w, http.StatusForbidden, "invalidTwoFactorToken", "Invalid two-factor code.")
+		if secret != "" && resetHash == "" {
+			userError(w, http.StatusForbidden, "invalidTwoFactorToken", "Invalid two-factor code.")
+		} else {
+			invalidCredentials(w)
+		}
 		return
 	}
 	h.writeSignedIn(w, http.StatusOK, user, userID, deviceID)
@@ -264,6 +274,7 @@ func (h handlers) updateUser(w http.ResponseWriter, r *http.Request, session ide
 		userError(w, http.StatusBadRequest, "badRequest", "Profile field is too long.")
 		return
 	}
+	expectedPassword := ""
 	if input.Email != nil {
 		current, err := h.store.user(r.Context(), session.UserID)
 		if err != nil || current == nil {
@@ -272,13 +283,15 @@ func (h handlers) updateUser(w http.ResponseWriter, r *http.Request, session ide
 		}
 		email, _ := current["email"].(string)
 		if profile.Email == nil || *profile.Email != email {
-			if !h.checkCurrentPassword(w, r, session.UserID, input.CurrentPassword) {
+			var verified bool
+			expectedPassword, verified = h.checkCurrentPassword(w, r, session.UserID, input.CurrentPassword)
+			if !verified {
 				return
 			}
 			fields["email"], fields["emailVerified"] = profile.Email, false
 		}
 	}
-	props, err := h.store.updateOwned(r.Context(), "users", userColumns, session.UserID, "", fields)
+	props, err := h.store.updateUser(r.Context(), session.UserID, expectedPassword, fields)
 	if err != nil {
 		if !credentialConflict(w, err) {
 			userError(w, http.StatusInternalServerError, "failedToUpdateUser", "Could not update the user.")
@@ -292,23 +305,23 @@ func (h handlers) updateUser(w http.ResponseWriter, r *http.Request, session ide
 	httpmiddleware.WriteJSON(w, http.StatusOK, object{"props": props})
 }
 
-func (h handlers) checkCurrentPassword(w http.ResponseWriter, r *http.Request, userID, password string) bool {
+func (h handlers) checkCurrentPassword(w http.ResponseWriter, r *http.Request, userID, password string) (string, bool) {
 	if password == "" {
 		userError(w, http.StatusBadRequest, "currentPasswordRequired", "Current password is required.")
-		return false
+		return "", false
 	}
 	row, err := h.store.userSecrets(r.Context(), userID)
 	if err != nil {
 		userError(w, http.StatusInternalServerError, "failedToReadUser", "Could not read the user.")
-		return false
+		return "", false
 	}
 	oldHash, _ := row["passwordHash"].(string)
 	ok, compareErr := h.passwords.Compare(password, oldHash)
 	if oldHash == "" || !ok || compareErr != nil {
 		userError(w, http.StatusForbidden, "currentPasswordIncorrect", "Current password is incorrect.")
-		return false
+		return "", false
 	}
-	return true
+	return oldHash, true
 }
 
 func (h handlers) updatePassword(w http.ResponseWriter, r *http.Request, session identity) {

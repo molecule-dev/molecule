@@ -1,0 +1,95 @@
+// Package payments defines portable subscription, checkout, and notification contracts.
+package payments
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"time"
+)
+
+// Category is the payment provider bond category.
+const Category = "payments"
+
+var (
+	ErrProviderConfig   = errors.New("payments: provider configuration is incomplete")
+	ErrInvalidSignature = errors.New("payments: webhook signature is invalid")
+)
+
+// SubscriptionStatus is a normalized billing state.
+type SubscriptionStatus string
+
+const (
+	Active   SubscriptionStatus = "active"
+	Canceled SubscriptionStatus = "canceled"
+	Expired  SubscriptionStatus = "expired"
+	PastDue  SubscriptionStatus = "past_due"
+	Trialing SubscriptionStatus = "trialing"
+	Paused   SubscriptionStatus = "paused"
+	Pending  SubscriptionStatus = "pending"
+	Unknown  SubscriptionStatus = "unknown"
+)
+
+// Subscription represents paid access independently of the provider's raw model.
+type Subscription struct {
+	Provider           string             `json:"provider"`
+	ID                 string             `json:"subscriptionId"`
+	ProductID          string             `json:"productId"`
+	Status             SubscriptionStatus `json:"status"`
+	Active             bool               `json:"isActive"`
+	CurrentPeriodStart *int64             `json:"currentPeriodStart,omitempty"`
+	CurrentPeriodEnd   *int64             `json:"currentPeriodEnd,omitempty"`
+	WillRenew          bool               `json:"willRenew"`
+	CanceledAt         *int64             `json:"canceledAt,omitempty"`
+}
+
+// Checkout requests a hosted purchase flow.
+type Checkout struct {
+	PriceID                 string
+	Quantity                int
+	SuccessURL, CancelURL   string
+	CustomerID, ReferenceID string
+	Metadata                map[string]string
+	IdempotencyKey          string
+}
+
+// HostedSession contains a payment provider's hosted session destination.
+type HostedSession struct {
+	ID  string `json:"id"`
+	URL string `json:"url"`
+}
+
+// SetupInput configures the optional preexisting customer and retry identity.
+type SetupInput struct {
+	CustomerID     string
+	Metadata       map[string]string
+	IdempotencyKey string
+}
+
+// SetupIntent holds a one-time saved-payment-method setup credential.
+type SetupIntent struct {
+	ID           string `json:"id"`
+	CustomerID   string `json:"customerId"`
+	ClientSecret string `json:"clientSecret"`
+	LiveMode     bool   `json:"livemode"`
+}
+
+// Webhook represents a verified payment notification.
+type Webhook struct {
+	ID, Type string
+	Created  time.Time
+	Data     json.RawMessage
+}
+
+// SubscriptionProvider supports hosted subscription flows.
+type SubscriptionProvider interface {
+	CreateCheckout(context.Context, Checkout) (HostedSession, error)
+	Portal(context.Context, string, string) (HostedSession, error)
+	Subscription(context.Context, string) (Subscription, error)
+	CancelSubscription(context.Context, string) (Subscription, error)
+}
+
+// SetupProvider accepts saved-payment-method setup requests.
+type SetupProvider interface {
+	CreateSetup(context.Context, SetupInput) (SetupIntent, error)
+}

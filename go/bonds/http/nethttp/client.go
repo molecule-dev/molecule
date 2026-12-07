@@ -34,7 +34,7 @@ type Client struct {
 	maxBytes int64
 }
 
-var _ httpclient.Client = (*Client)(nil)
+var _ httpclient.StreamingClient = (*Client)(nil)
 
 // New creates a bounded HTTP client. Redirects that change origin are returned
 // as responses, so credentials do not follow a redirect to a different service.
@@ -118,8 +118,9 @@ func requestBody(value any) (io.Reader, string, error) {
 	}
 }
 
-// Do executes and reads a bounded response with request-scoped cancellation.
-func (c *Client) Do(ctx context.Context, request httpclient.Request) (out httpclient.Response, err error) {
+// Open starts an HTTP request with request-scoped cancellation. A valid HTTP
+// status returns a readable body, including status codes from error responses.
+func (c *Client) Open(ctx context.Context, request httpclient.Request) (out httpclient.StreamResponse, err error) {
 	target, err := c.url(request)
 	if err != nil {
 		return out, err
@@ -136,9 +137,9 @@ func (c *Client) Do(ctx context.Context, request httpclient.Request) (out httpcl
 		timeout = c.timeout
 	}
 	bounded, cancel := context.WithTimeout(ctx, timeout)
-	defer cancel()
 	req, err := http.NewRequestWithContext(bounded, request.Method, target.String(), body)
 	if err != nil {
+		cancel()
 		return out, &httpclient.Error{Code: "INVALID_REQUEST"}
 	}
 	if c.header != nil {
@@ -155,13 +156,25 @@ func (c *Client) Do(ctx context.Context, request httpclient.Request) (out httpcl
 	}
 	resp, err := c.http.Do(req)
 	if err != nil {
+		defer cancel()
 		return out, classify(ctx, bounded, err)
 	}
-	defer resp.Body.Close()
 	out.Status, out.Header = resp.StatusCode, resp.Header.Clone()
-	out.Body, err = io.ReadAll(io.LimitReader(resp.Body, c.maxBytes+1))
+	out.Body = &streamBody{source: resp.Body, original: ctx, bounded: bounded, cancel: cancel}
+	return out, nil
+}
+
+// Do executes and reads a bounded response.
+func (c *Client) Do(ctx context.Context, request httpclient.Request) (out httpclient.Response, err error) {
+	stream, err := c.Open(ctx, request)
 	if err != nil {
-		return out, classify(ctx, bounded, err)
+		return out, err
+	}
+	defer stream.Body.Close()
+	out.Status, out.Header = stream.Status, stream.Header
+	out.Body, err = io.ReadAll(io.LimitReader(stream.Body, c.maxBytes+1))
+	if err != nil {
+		return out, err
 	}
 	if int64(len(out.Body)) > c.maxBytes {
 		out.Body = nil
@@ -171,6 +184,25 @@ func (c *Client) Do(ctx context.Context, request httpclient.Request) (out httpcl
 		return out, &httpclient.Error{Code: "UPSTREAM_STATUS", Status: out.Status}
 	}
 	return out, nil
+}
+
+type streamBody struct {
+	source            io.ReadCloser
+	original, bounded context.Context
+	cancel            context.CancelFunc
+}
+
+func (b *streamBody) Read(buffer []byte) (int, error) {
+	n, err := b.source.Read(buffer)
+	if err != nil && !errors.Is(err, io.EOF) {
+		err = classify(b.original, b.bounded, err)
+	}
+	return n, err
+}
+
+func (b *streamBody) Close() error {
+	defer b.cancel()
+	return b.source.Close()
 }
 
 func classify(original, bounded context.Context, err error) error {

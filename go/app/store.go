@@ -2,7 +2,6 @@ package app
 
 import (
 	"context"
-	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -24,8 +23,6 @@ const userColumns = `"id", "createdAt", "updatedAt", "username", "name", "email"
 
 const deviceColumns = `"id", "createdAt", "updatedAt", "userId", "name",
 	"pushPlatform", "pushSubscription", "hasPushSubscription"`
-
-const keyColumns = `"id", "created_at", "user_id", "name", "masked", "scopes", "last_used_at", "expires_at", "revoked_at", "version"`
 
 var userSchema = []string{
 	`CREATE TABLE IF NOT EXISTS "users" (
@@ -201,7 +198,7 @@ func (s store) user(ctx context.Context, id string) (object, error) {
 
 func (s store) credentials(ctx context.Context, username, email string) (object, error) {
 	return readOne(ctx, s.db, `SELECT u."id", u."twoFactorEnabled", s."passwordHash",
-		s."twoFactorSecret", s."lastTwoFactorTimeStep" FROM "users" u JOIN "usersSecrets" s ON u."id" = s."id"
+		s."twoFactorSecret", s."lastTwoFactorTimeStep", s."passwordResetToken", s."passwordResetTokenAt" FROM "users" u JOIN "usersSecrets" s ON u."id" = s."id"
 		WHERE ($1 <> '' AND u."username" = $1) OR ($2 <> '' AND u."email" = $2) LIMIT 1`, username, email)
 }
 
@@ -219,7 +216,7 @@ func (s store) changePassword(ctx context.Context, id, device, oldHash, newHash 
 	changed := false
 	err := s.atomic(ctx, func(tx database.Transaction) error {
 		count, err := tx.Exec(ctx, `UPDATE "usersSecrets" SET "passwordHash" = $1, "passwordResetToken" = NULL,
-			"passwordResetTokenAt" = NULL WHERE "id" = $2 AND "passwordHash" = $3`, newHash, id, oldHash)
+			"passwordResetTokenAt" = NULL WHERE "id" = $2 AND COALESCE("passwordHash", '') = $3`, newHash, id, oldHash)
 		if err != nil || count == 0 {
 			return err
 		}
@@ -279,6 +276,10 @@ type dateFilter struct {
 // updateOwned generates SQL from a closed set of column names supplied by the
 // application. Request fields and values are never used as SQL syntax.
 func (s store) updateOwned(ctx context.Context, table, columns, id, userID string, fields object) (object, error) {
+	return updateRecord(ctx, s.db, table, columns, id, userID, fields)
+}
+
+func updateRecord(ctx context.Context, db database.Executor, table, columns, id, userID string, fields object) (object, error) {
 	names := make([]string, 0, len(fields))
 	for name := range fields {
 		names = append(names, name)
@@ -296,7 +297,7 @@ func (s store) updateOwned(ctx context.Context, table, columns, id, userID strin
 		assignments = append(assignments, fmt.Sprintf(`"%s" = $%d`, name, len(args)))
 	}
 	sql := `UPDATE "` + table + `" SET ` + strings.Join(assignments, ", ") + ` WHERE ` + owned + ` RETURNING ` + columns
-	return readOne(ctx, s.db, sql, args...)
+	return readOne(ctx, db, sql, args...)
 }
 
 func (s store) setPendingTOTP(ctx context.Context, userID, secret string) error {
@@ -326,44 +327,128 @@ func (s store) changeTOTP(ctx context.Context, userID, secret string, step int64
 	return changed, err
 }
 
-func (s store) newLoginDevice(ctx context.Context, userID, deviceID, device, secret string, step int64, now time.Time) (bool, error) {
-	created := false
+var errLoginRace = errors.New("app: sign-in credential changed before session creation")
+
+func (s store) newLoginDevice(ctx context.Context, userID, deviceID, device, passwordHash, resetHash, secret string, step int64, now time.Time) (bool, error) {
 	err := s.atomic(ctx, func(tx database.Transaction) error {
+		if resetHash != "" {
+			count, err := tx.Exec(ctx, `UPDATE "usersSecrets" SET "passwordResetToken" = NULL, "passwordResetTokenAt" = NULL
+				WHERE "id" = $1 AND "passwordResetToken" = $2 AND "passwordResetTokenAt" >= $3 AND "passwordResetTokenAt" <= $4`,
+				userID, resetHash, now.Add(-resetLifetime), now)
+			if err != nil {
+				return err
+			}
+			if count != 1 {
+				return errLoginRace
+			}
+		} else {
+			count, err := tx.Exec(ctx, `UPDATE "usersSecrets" SET "passwordHash" = "passwordHash" WHERE "id" = $1 AND "passwordHash" = $2`,
+				userID, passwordHash)
+			if err != nil {
+				return err
+			}
+			if count != 1 {
+				return errLoginRace
+			}
+		}
 		if secret != "" {
 			count, err := tx.Exec(ctx, `UPDATE "usersSecrets" SET "lastTwoFactorTimeStep" = $1
 				WHERE "id" = $2 AND "twoFactorSecret" = $3
 				AND ("lastTwoFactorTimeStep" IS NULL OR "lastTwoFactorTimeStep" < $1)`, step, userID, secret)
-			if err != nil || count == 0 {
+			if err != nil {
 				return err
 			}
+			if count != 1 {
+				return errLoginRace
+			}
+		} else {
+			row, err := readOne(ctx, tx, `SELECT "twoFactorSecret" FROM "usersSecrets" WHERE "id" = $1`, userID)
+			if err != nil {
+				return err
+			}
+			if row["twoFactorSecret"] != nil {
+				return errLoginRace
+			}
 		}
-		if err := addDevice(ctx, tx, userID, deviceID, device, now); err != nil {
+		return addDevice(ctx, tx, userID, deviceID, device, now)
+	})
+	if errors.Is(err, errLoginRace) {
+		return false, nil
+	}
+	return err == nil, err
+}
+
+var errResetAddressChanged = errors.New("app: password reset address changed")
+
+func (s store) beginPasswordReset(ctx context.Context, email, digest string, now time.Time) (string, error) {
+	var id string
+	err := s.atomic(ctx, func(tx database.Transaction) error {
+		record, err := readOne(ctx, tx, `SELECT "id" FROM "users" WHERE "email" = $1`, email)
+		if err != nil || record == nil {
 			return err
 		}
-		created = true
+		id, _ = record["id"].(string)
+		count, err := tx.Exec(ctx, `UPDATE "usersSecrets" SET "passwordResetToken" = $1, "passwordResetTokenAt" = $2 WHERE "id" = $3`, digest, now, id)
+		if err != nil {
+			return err
+		}
+		if count != 1 {
+			return errResetAddressChanged
+		}
+		record, err = readOne(ctx, tx, `SELECT "email" FROM "users" WHERE "id" = $1`, id)
+		if err != nil {
+			return err
+		}
+		if record["email"] != email {
+			return errResetAddressChanged
+		}
 		return nil
 	})
-	return created, err
-}
-
-func (s store) saveKey(ctx context.Context, userID, name, token string, scopes []string, now time.Time) (object, error) {
-	hash := sha256.Sum256([]byte(token))
-	encoded, err := json.Marshal(scopes)
-	if err != nil {
-		return nil, err
+	if errors.Is(err, errResetAddressChanged) {
+		return "", nil
 	}
-	return readOne(ctx, s.db, `INSERT INTO "api_keys" ("id", "created_at", "user_id", "name", "hashed_token", "masked", "scopes", "version")
-		VALUES ($1, $2, $3, $4, $5, $6, $7, 1) RETURNING `+keyColumns,
-		randomID(), now, userID, name, hex.EncodeToString(hash[:]), token[:3]+"…"+token[len(token)-4:], string(encoded))
+	return id, err
 }
 
-func (s store) keys(ctx context.Context, userID string) ([]object, error) {
-	return readRows(ctx, s.db, `SELECT `+keyColumns+` FROM "api_keys" WHERE "user_id" = $1
-		AND "revoked_at" IS NULL ORDER BY "created_at" DESC, "id" ASC LIMIT 500`, userID)
+func (s store) resetUser(ctx context.Context, digest string, now time.Time) (string, error) {
+	record, err := readOne(ctx, s.db, `SELECT "id" FROM "usersSecrets" WHERE "passwordResetToken" = $1
+		AND "passwordResetTokenAt" >= $2 AND "passwordResetTokenAt" <= $3`, digest, now.Add(-resetLifetime), now)
+	if err != nil {
+		return "", err
+	}
+	id, _ := record["id"].(string)
+	return id, nil
 }
 
-func (s store) revokeKey(ctx context.Context, userID, id string, now time.Time) (bool, error) {
-	count, err := s.db.Exec(ctx, `UPDATE "api_keys" SET "revoked_at" = $1 WHERE "id" = $2 AND "user_id" = $3 AND "revoked_at" IS NULL`,
-		now, id, userID)
-	return count > 0, err
+func (s store) resetPassword(ctx context.Context, user, digest, password string, now time.Time) (bool, error) {
+	changed := false
+	err := s.atomic(ctx, func(tx database.Transaction) error {
+		count, err := tx.Exec(ctx, `UPDATE "usersSecrets" SET "passwordHash" = $1, "passwordResetToken" = NULL,
+			"passwordResetTokenAt" = NULL WHERE "id" = $2 AND "passwordResetToken" = $3
+			AND "passwordResetTokenAt" >= $4 AND "passwordResetTokenAt" <= $5`, password, user, digest, now.Add(-resetLifetime), now)
+		if err != nil || count == 0 {
+			return err
+		}
+		_, err = tx.Exec(ctx, `DELETE FROM "devices" WHERE "userId" = $1`, user)
+		changed = err == nil
+		return err
+	})
+	return changed, err
+}
+
+func (s store) updateUser(ctx context.Context, id, expectedPassword string, fields object) (object, error) {
+	if _, changesEmail := fields["email"]; !changesEmail {
+		return s.updateOwned(ctx, "users", userColumns, id, "", fields)
+	}
+	var record object
+	err := s.atomic(ctx, func(tx database.Transaction) error {
+		count, err := tx.Exec(ctx, `UPDATE "usersSecrets" SET "passwordResetToken" = NULL,
+			"passwordResetTokenAt" = NULL WHERE "id" = $1 AND "passwordHash" = $2`, id, expectedPassword)
+		if err != nil || count == 0 {
+			return err
+		}
+		record, err = updateRecord(ctx, tx, "users", userColumns, id, "", fields)
+		return err
+	})
+	return record, err
 }

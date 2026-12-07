@@ -77,7 +77,7 @@ func (h handlers) setupTOTP(w http.ResponseWriter, r *http.Request, session iden
 		name = session.UserID
 	}
 	secret := h.secondFactor.GenerateSecret()
-	urls, err := h.secondFactor.URLs("App", name, secret)
+	urls, err := h.secondFactor.URLs(h.reset.appName, name, secret)
 	if err == nil {
 		err = h.store.setPendingTOTP(r.Context(), session.UserID, secret)
 	}

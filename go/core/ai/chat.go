@@ -1,0 +1,109 @@
+// Package ai defines provider-independent chat streams and tool calls.
+package ai
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+)
+
+// Category is the AI provider bond category.
+const Category = "ai"
+
+var (
+	ErrProviderConfig = errors.New("ai: provider configuration is incomplete")
+	ErrIncomplete     = errors.New("ai: upstream completion ended before its terminal event")
+	ErrProvider       = errors.New("ai: upstream completion failed")
+)
+
+// Role distinguishes user, assistant, and application instructions.
+type Role string
+
+const (
+	User      Role = "user"
+	Assistant Role = "assistant"
+	System    Role = "system"
+)
+
+// Block is a structured chat part. Only fields appropriate to Type are used.
+type Block struct {
+	Type      string          `json:"type"`
+	Text      string          `json:"text,omitempty"`
+	MediaType string          `json:"mediaType,omitempty"`
+	Data      string          `json:"data,omitempty"`
+	Filename  string          `json:"filename,omitempty"`
+	ID        string          `json:"id,omitempty"`
+	Name      string          `json:"name,omitempty"`
+	Input     json.RawMessage `json:"input,omitempty"`
+	Signature string          `json:"signature,omitempty"`
+	ToolUseID string          `json:"tool_use_id,omitempty"`
+	Result    json.RawMessage `json:"content,omitempty"`
+}
+
+// Message contains exactly one main content representation.
+type Message struct {
+	Role      Role
+	Text      *string
+	Blocks    []Block
+	Reasoning string
+}
+
+// Tool declares a model-callable function and its JSON parameter schema.
+type Tool struct {
+	Name, Description string
+	Schema            json.RawMessage
+}
+
+// Chat configures one model request.
+type Chat struct {
+	Model        string
+	Messages     []Message
+	Tools        []Tool
+	Temperature  *float64
+	MaxTokens    int
+	RequestID    string
+	NonStreaming bool
+}
+
+// Usage is the latest metering snapshot.
+type Usage struct {
+	InputTokens         int    `json:"inputTokens"`
+	OutputTokens        int    `json:"outputTokens"`
+	ReasoningTokens     int    `json:"reasoningOutputTokens,omitempty"`
+	CachedTokens        int    `json:"cacheReadInputTokens,omitempty"`
+	CacheCreationTokens int    `json:"cacheCreationInputTokens,omitempty"`
+	WebSearchRequests   int    `json:"webSearchRequests,omitempty"`
+	Speed               string `json:"speed,omitempty"`
+}
+
+// Meta reports safe response identity and provider correlation information.
+type Meta struct {
+	RequestID  string `json:"requestId,omitempty"`
+	ResponseID string `json:"responseId,omitempty"`
+	TraceID    string `json:"traceId,omitempty"`
+	Model      string `json:"model,omitempty"`
+	Endpoint   string `json:"endpoint,omitempty"`
+}
+
+// Event is one part of a chat stream.
+type Event struct {
+	Type      string          `json:"type"`
+	Content   string          `json:"content,omitempty"`
+	ID        string          `json:"id,omitempty"`
+	Name      string          `json:"name,omitempty"`
+	Input     json.RawMessage `json:"input,omitempty"`
+	Chars     int             `json:"chars,omitempty"`
+	Usage     *Usage          `json:"usage,omitempty"`
+	Provider  *Meta           `json:"provider,omitempty"`
+	Signature string          `json:"signature,omitempty"`
+}
+
+// Emit applies backpressure to the upstream and can cancel the current request.
+type Emit func(Event) error
+
+// Provider transforms an upstream response to normalized chat events.
+// A successful Chat emits one terminal done event.
+type Provider interface {
+	Name() string
+	Chat(context.Context, Chat, Emit) error
+}

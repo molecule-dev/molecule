@@ -9,17 +9,24 @@ import (
 	"encoding/binary"
 	"encoding/json"
 	"fmt"
+	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/mail"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/molecule-dev/molecule/go/bonds/database/postgresql"
 	"github.com/molecule-dev/molecule/go/bonds/database/sqlite"
+	"github.com/molecule-dev/molecule/go/bonds/emails/capture"
 	"github.com/molecule-dev/molecule/go/core/database"
+	"github.com/molecule-dev/molecule/go/infrastructure/bond"
 	"github.com/molecule-dev/molecule/go/internal/dbtest"
+	"github.com/molecule-dev/molecule/go/resources/apikey"
+	"github.com/molecule-dev/molecule/go/resources/deviceauthtoken"
 )
 
 type testResponse struct {
@@ -48,7 +55,9 @@ func httpContract(t *testing.T, pool database.Pool) {
 	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
 	defer cancel()
 	now := time.Unix(1_750_000_001, 0).UTC()
+	outbox := new(capture.Provider)
 	application, err := New(ctx, Config{
+		Emails: outbox, EmailFrom: mail.Address{Address: "go-reset@example.test"}, PasswordResetOrigin: "https://app.example.test",
 		Database: pool, JWTSecret: strings.Repeat("x", 40), Clock: func() time.Time { return now },
 		AllowedOrigins: []string{"https://app.example.test"},
 		Resources:      []Resource{ResourceUser, ResourceDevice, ResourceDeviceAuthToken, ResourceAPIKey, ResourceBookmark},
@@ -134,8 +143,33 @@ func httpContract(t *testing.T, pool database.Pool) {
 	if !bytes.Contains(devices.Body.Bytes(), []byte(`"isCurrent":true`)) {
 		t.Fatal("devices response did not mark the active device")
 	}
+	var current []struct{ ID string }
+	if err = json.Unmarshal(devices.Body.Bytes(), &current); err != nil || len(current) != 1 || !isID(current[0].ID) {
+		t.Fatal("devices response did not contain the active device id")
+	}
+	devicePath := "/api/devices/" + current[0].ID + "/auth-tokens"
+	deviceService, err := bond.Require[*deviceauthtoken.Service](application.Registry(), deviceauthtoken.Category)
+	if err != nil {
+		t.Fatal(err)
+	}
+	issuedDevice := call("POST", devicePath, firstToken, `{"scopes":["device:read"]}`, 201)
+	devicePlain, _ := issuedDevice.body["token"].(string)
+	deviceRecord, _ := issuedDevice.body["deviceToken"].(map[string]any)
+	deviceTokenID, _ := deviceRecord["id"].(string)
+	if devicePlain == "" || deviceRecord["hashed_token"] != nil || !isID(deviceTokenID) {
+		t.Fatal("device token issuance leaked its digest or omitted the plaintext")
+	}
+	if value, valid, err := deviceService.Verify(t.Context(), devicePlain); err != nil || !valid || value.DeviceID != current[0].ID {
+		t.Fatal("device token verification failed")
+	}
+	if err = deviceService.RecordUse(t.Context(), deviceTokenID, net.ParseIP("192.0.2.1")); err != nil {
+		t.Fatal("device token use could not be recorded")
+	}
+	if value, ok, err := deviceService.Verify(t.Context(), devicePlain); err != nil || !ok || value.LastUsedIP != "192.0.2.1" || value.LastUsedAt == nil {
+		t.Fatal("device token usage metadata was lost")
+	}
 
-	second := call("POST", "/api/users", "", `{"username":"go-second","password":"case-example-2"}`, 201)
+	second := call("POST", "/api/users", "", `{"username":"go-second","email":"go-second@example.test","password":"case-example-2"}`, 201)
 	secondToken, _ := second.body["accessToken"].(string)
 	call("GET", "/api/users/"+firstID, secondToken, "", 401)
 	key := call("POST", "/api/api-keys", firstToken, `{"name":"go-contract","scopes":["read"]}`, 201)
@@ -149,7 +183,35 @@ func httpContract(t *testing.T, pool database.Pool) {
 		t.Fatal("key listing leaked another account")
 	}
 	call("DELETE", "/api/api-keys/"+keyID, secondToken, "", 404)
-	call("DELETE", "/api/api-keys/"+keyID, firstToken, "", 204)
+	call("POST", "/api/api-keys/"+keyID+"/rotate", secondToken, "", 404)
+	keyService, err := bond.Require[*apikey.Service](application.Registry(), apikey.Category)
+	if err != nil {
+		t.Fatal(err)
+	}
+	plain, _ := key.body["token"].(string)
+	if value, ok, err := keyService.Verify(t.Context(), plain); err != nil || !ok || value.UserID != firstID {
+		t.Fatal("API key verification lost its owner")
+	}
+	next := call("POST", "/api/api-keys/"+keyID+"/rotate", firstToken, "", 201)
+	nextKey, _ := next.body["key"].(map[string]any)
+	nextID, _ := nextKey["id"].(string)
+	if !isID(nextID) || nextID == keyID {
+		t.Fatal("API key rotation retained the old credential")
+	}
+	if _, ok, err := keyService.Verify(t.Context(), plain); err != nil || ok {
+		t.Fatal("rotated API key remained valid")
+	}
+	call("DELETE", "/api/api-keys/"+nextID, firstToken, "", 204)
+	call("GET", devicePath, secondToken, "", 401)
+	call("DELETE", devicePath+"/"+deviceTokenID, secondToken, "", 401)
+	deviceNext := call("POST", devicePath+"/"+deviceTokenID+"/rotate", firstToken, "", 201)
+	if _, ok, err := deviceService.Verify(t.Context(), devicePlain); err != nil || ok {
+		t.Fatal("rotated device credential remained valid")
+	}
+	deviceNewPlain, _ := deviceNext.body["token"].(string)
+	if _, ok, err := deviceService.Verify(t.Context(), deviceNewPlain); err != nil || !ok {
+		t.Fatal("replacement device credential could not be verified")
+	}
 
 	bookmarkPath := "/api/bookmarks"
 	call("POST", bookmarkPath, firstToken, `{"resourceType":"article","resourceId":"go-ref","folder":null}`, 400)
@@ -208,6 +270,40 @@ func httpContract(t *testing.T, pool database.Pool) {
 	call("GET", "/api/users/me", rotated, "", 401)
 	call("GET", "/api/users/me", recentToken, "", 401)
 	call("GET", "/api/users/me", firstToken, "", 200)
+
+	call("POST", "/api/users/forgot-password", "", `{"email":"go-unknown@example.test"}`, 200)
+	if len(outbox.Messages()) != 0 {
+		t.Fatal("unknown account generated password reset mail")
+	}
+	readReset := func() string {
+		t.Helper()
+		call("POST", "/api/users/forgot-password", "", `{"email":"go-second@example.test"}`, 200)
+		messages := outbox.Messages()
+		if len(messages) != 1 || len(messages[0].To) != 1 || messages[0].To[0].Address != "go-second@example.test" {
+			t.Fatal("password reset email lost its intended recipient")
+		}
+		pattern := regexp.MustCompile(`https://app\.example\.test/reset-password\?[^\s]+token=([a-f0-9]{64})`)
+		parts := pattern.FindStringSubmatch(messages[0].Text)
+		if len(parts) != 2 {
+			t.Fatal("password reset link did not contain a valid credential")
+		}
+		outbox.Clear()
+		return parts[1]
+	}
+	reset := readReset()
+	body := `{"token":"` + reset + `","password":"go-changed-password"}`
+	call("POST", "/api/users/reset-password", "", body, 200)
+	call("GET", "/api/users/me", secondToken, "", 401)
+	call("POST", "/api/users/reset-password", "", body, 401)
+	call("POST", "/api/users/log-in", "", `{"username":"go-second","password":"go-changed-password"}`, 200)
+
+	reset = readReset()
+	credential := `{"username":"go-second","passwordResetToken":"` + reset + `"}`
+	call("POST", "/api/users/log-in", "", credential, 200)
+	call("POST", "/api/users/log-in", "", credential, 403)
+	reset = readReset()
+	now = now.Add(time.Hour + time.Second)
+	call("POST", "/api/users/reset-password", "", `{"token":"`+reset+`","password":"go-expired-password"}`, 401)
 }
 
 func totpCode(key []byte, step int64) string {

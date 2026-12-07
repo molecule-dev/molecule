@@ -1,0 +1,83 @@
+package opencompat
+
+import (
+	"errors"
+	"os"
+	"strings"
+)
+
+// Profile documents the default endpoint and environment bindings of an
+// OpenAI-compatible provider. It does not configure a provider implicitly.
+type Profile struct {
+	Name                 string
+	BaseURL              string
+	Path                 string
+	DefaultModel         string
+	KeyBindings          []string
+	URLBinding           string
+	PathBinding          string
+	IncludeUsage         bool
+	CompletionTokenLimit bool
+	Anonymous            bool
+}
+
+// Profiles returns the native chat-completions configurations ported by this bond.
+func Profiles() []Profile {
+	return []Profile{
+		{Name: "openai", BaseURL: "https://api.openai.com", Path: "/v1/chat/completions", DefaultModel: "gpt-6-luna",
+			KeyBindings: []string{"OPENAI_API_KEY"}, URLBinding: "OPENAI_BASE_URL", IncludeUsage: true, CompletionTokenLimit: true},
+		{Name: "deepseek", BaseURL: "https://api.deepseek.com", Path: "/v1/chat/completions", DefaultModel: "deepseek-flash",
+			KeyBindings: []string{"DEEPSEEK_API_KEY"}, URLBinding: "DEEPSEEK_BASE_URL", PathBinding: "DEEPSEEK_COMPLETIONS_PATH", IncludeUsage: true},
+		{Name: "moonshot", BaseURL: "https://api.moonshot.ai", Path: "/v1/chat/completions", DefaultModel: "kimi-k3.1-pro-highspeed",
+			KeyBindings: []string{"MOONSHOT_API_KEY"}, URLBinding: "MOONSHOT_BASE_URL", PathBinding: "MOONSHOT_COMPLETIONS_PATH", IncludeUsage: true},
+		{Name: "alibaba", BaseURL: "https://dashscope-us.aliyuncs.com/compatible-mode", Path: "/v1/chat/completions", DefaultModel: "qwen4-max",
+			KeyBindings: []string{"DASHSCOPE_API_KEY", "ALIBABA_API_KEY"}, URLBinding: "DASHSCOPE_BASE_URL", PathBinding: "DASHSCOPE_COMPLETIONS_PATH", IncludeUsage: true},
+		{Name: "xai", BaseURL: "https://api.x.ai", Path: "/v1/chat/completions", DefaultModel: "grok-4.7",
+			KeyBindings: []string{"XAI_API_KEY"}, URLBinding: "XAI_BASE_URL", IncludeUsage: true},
+		{Name: "zhipu", BaseURL: "https://api.z.ai/api/paas", Path: "/v4/chat/completions", DefaultModel: "glm-5.4",
+			KeyBindings: []string{"ZHIPU_API_KEY"}, URLBinding: "ZHIPU_BASE_URL", PathBinding: "ZHIPU_COMPLETIONS_PATH", IncludeUsage: true},
+		{Name: "minimax", BaseURL: "https://api.minimax.io", Path: "/v1/chat/completions", DefaultModel: "minimax-m4",
+			KeyBindings: []string{"MINIMAX_API_KEY"}, URLBinding: "MINIMAX_BASE_URL", PathBinding: "MINIMAX_COMPLETIONS_PATH", IncludeUsage: true},
+		{Name: "local", BaseURL: "http://localhost:11434/v1", Path: "/chat/completions", DefaultModel: "llama3.1",
+			KeyBindings: []string{"LOCAL_AI_API_KEY"}, URLBinding: "LOCAL_AI_BASE_URL", Anonymous: true},
+	}
+}
+
+// Configuration resolves one named profile and its configured environment bindings.
+func Configuration(name string) (Config, error) {
+	for _, profile := range Profiles() {
+		if profile.Name != name {
+			continue
+		}
+		var key string
+		for _, binding := range profile.KeyBindings {
+			if key = os.Getenv(binding); key != "" {
+				break
+			}
+		}
+		base := profile.BaseURL
+		if configured := os.Getenv(profile.URLBinding); configured != "" {
+			base = configured
+		} else if name == "local" {
+			if configured = os.Getenv("OLLAMA_BASE_URL"); configured != "" {
+				base = configured
+			}
+		}
+		path := profile.Path
+		if configured := os.Getenv(profile.PathBinding); configured != "" {
+			path = configured
+		}
+		if !strings.HasPrefix(path, "/") || strings.HasPrefix(path, "//") || strings.ContainsAny(path, "?#") {
+			return Config{}, errors.New("ai: invalid completion path")
+		}
+		model := profile.DefaultModel
+		if name == "local" {
+			if configured := os.Getenv("LOCAL_AI_MODEL"); configured != "" {
+				model = configured
+			}
+		}
+		return Config{Name: name, Endpoint: strings.TrimRight(base, "/") + path, APIKey: key, DefaultModel: model,
+			AllowAnonymous: profile.Anonymous, IncludeUsage: profile.IncludeUsage, UseCompletionTokenLimit: profile.CompletionTokenLimit}, nil
+	}
+	return Config{}, errors.New("ai: unknown chat provider profile")
+}
