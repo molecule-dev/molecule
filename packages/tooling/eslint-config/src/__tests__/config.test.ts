@@ -4,8 +4,10 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
+import { ESLint } from 'eslint'
 import { afterAll, describe, expect, it } from 'vitest'
 
+import { loadClassCallReader } from '../class-calls.mjs'
 import { moleculeEslintConfig } from '../config.mjs'
 import { type LintProject, lintProject } from './project.js'
 
@@ -205,9 +207,11 @@ describe('class names written as text (molecule-local/no-raw-class-names)', () =
   const stylesheet = '@import "tailwindcss";\n@theme {\n  --color-brand: oklch(0.6 0.15 250);\n}\n'
   const rawClasses = (messages: { ruleId: string | null; message: string }[]): string[] =>
     messages.filter((message) => message.ruleId === RULE).map((message) => message.message)
+  // A Tailwind bond that cannot say which call returns a class, as one older than that reading.
+  const silentBond = 'export {}\n'
 
   it("reports the class names the workspace's Tailwind build turns into CSS, and names the line", async () => {
-    const app = await project(tailwindApp, { 'src/index.css': stylesheet })
+    const app = await project(tailwindApp, { 'src/index.css': stylesheet }, {}, silentBond)
     expect(await app.severity(RULE, 'src/Badge.tsx')).toBe(2)
     const messages = await app.lint(
       'export function Badge() {\n  return <div className="flex bg-brand chart-tooltip" />\n}\n',
@@ -226,7 +230,7 @@ describe('class names written as text (molecule-local/no-raw-class-names)', () =
   })
 
   it("leaves the app's own class names, a ClassMap call and a compared value alone", async () => {
-    const app = await project(tailwindApp, { 'src/index.css': stylesheet })
+    const app = await project(tailwindApp, { 'src/index.css': stylesheet }, {}, silentBond)
     const source = `const cm = getClassMap()
 const chartTooltip = 'chart-tooltip'
 if (layout === 'flex') {}
@@ -235,6 +239,33 @@ export const Badge = () => (
 )
 `
     expect(rawClasses(await app.lint(source, 'src/Badge.tsx'))).toEqual([])
+  })
+
+  it('names the call that returns a class, from the class map the workspace installs, and writes it', async () => {
+    // The stand-in shadows the repo's own bond, one level up: the workspace's is the one read.
+    const bond =
+      "export const classCallSource = (token) => (token === 'flex' ? \"cm.display('flex')\" : null)\n"
+    const app = await project(tailwindApp, { 'src/index.css': stylesheet }, {}, bond)
+    const lint = (source: string) => app.lint(source, 'src/Badge.tsx')
+    const written = (source: string) =>
+      new ESLint({ cwd: app.root, overrideConfigFile: true, overrideConfig: app.config, fix: true })
+        .lintText(source, { filePath: join(app.root, 'src/Badge.tsx') })
+        .then((results) => results[0]?.output)
+
+    expect(rawClasses(await lint('export const Badge = () => <div className="flex" />\n'))).toEqual(
+      [
+        'Tailwind class "flex" is written as text. Write getClassMap().display(\'flex\') instead: calls on the class map (`const cm = getClassMap()`), which every styling bond answers. Class names belong only in the Tailwind bond packages (molecule AGENTS.md Rule 5).',
+      ],
+    )
+    expect(await written('export const Badge = () => <div className="flex" />\n')).toBe(
+      "import { getClassMap } from '@molecule/app-ui'\nexport const Badge = () => <div className={getClassMap().display('flex')} />\n",
+    )
+    // A class the map has no call for is named on its own, and the calls beside it.
+    expect(
+      rawClasses(await lint('export const Badge = () => <div className="flex bg-brand" />\n')),
+    ).toEqual([
+      'Tailwind class "bg-brand" is written as text, and the class map has no call that returns it: add one to UIClassMap in @molecule/app-ui and the ClassMap bonds. The other classes of its string are getClassMap().display(\'flex\').',
+    ])
   })
 
   it('turns the rule off where no Tailwind is installed, and leaves it reporting every class name on Tailwind 3', async () => {
@@ -279,6 +310,47 @@ export const Badge = () => (
       await expect(
         moleculeEslintConfig(pathToFileURL(join(root, 'eslint.config.js'))),
       ).rejects.toThrow(/could not be read from .*index\.css/)
+    } finally {
+      await rm(root, { recursive: true, force: true })
+    }
+  })
+})
+
+describe('the class map a workspace installs (loadClassCallReader)', () => {
+  /** Install a Tailwind bond's built entry under a directory. */
+  const installBond = (under: string, source: string) => {
+    const dist = join(under, 'node_modules', '@molecule', 'app-ui-tailwind', 'dist')
+    return mkdir(dist, { recursive: true }).then(() => writeFile(join(dist, 'index.js'), source))
+  }
+
+  it('reads the bond the workspace installs, and else the one a monorepo hoists above it', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'molecule-eslint-config-'))
+    const configUrl = pathToFileURL(join(root, 'packages', 'app', 'package.json'))
+    try {
+      await mkdir(join(root, 'packages', 'app'), { recursive: true })
+      expect(await loadClassCallReader(configUrl)).toBeNull()
+      await installBond(root, 'export const classCallSource = (token) => `hoisted ${token}`\n')
+      expect((await loadClassCallReader(configUrl))?.('flex')).toBe('hoisted flex')
+      await installBond(
+        join(root, 'packages', 'app'),
+        "export const classCallSource = () => 'own'\n",
+      )
+      expect((await loadClassCallReader(configUrl))?.('flex')).toBe('own')
+    } finally {
+      await rm(root, { recursive: true, force: true })
+    }
+  })
+
+  it('reads nothing from a bond that cannot say which call returns a class, or cannot be loaded', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'molecule-eslint-config-'))
+    const configUrl = pathToFileURL(join(root, 'package.json'))
+    try {
+      await installBond(root, 'export {}\n')
+      expect(await loadClassCallReader(configUrl)).toBeNull()
+      await installBond(root, "export const classCallSource = 'not a function'\n")
+      expect(await loadClassCallReader(configUrl)).toBeNull()
+      await installBond(root, 'throw new Error("built against another install")\n')
+      expect(await loadClassCallReader(configUrl)).toBeNull()
     } finally {
       await rm(root, { recursive: true, force: true })
     }

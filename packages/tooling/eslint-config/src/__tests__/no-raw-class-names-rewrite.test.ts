@@ -1,0 +1,287 @@
+import { RuleTester } from 'eslint'
+import tseslint from 'typescript-eslint'
+import { describe, it } from 'vitest'
+
+import { noRawClassNames } from '../rules/no-raw-class-names.mjs'
+
+/**
+ * `molecule-local/no-raw-class-names` with the installed class map's reading of a class into the
+ * call that returns it: the message names the calls to write, and the fix writes them wherever
+ * that can be done without changing what renders, and nowhere else.
+ *
+ * The reading here is a fixed table, so each case states which class has a call. That the real
+ * class map reads every class it emits is the bond's own test; that the shared config hands the
+ * rule that reading is `config.test.ts`.
+ *
+ * @module
+ */
+
+RuleTester.describe = describe
+RuleTester.it = it
+
+/** The classes the stand-in class map reads, by the call that returns each. */
+const CALLS: Record<string, string> = {
+  flex: 'cm.flex()',
+  'gap-4': 'cm.gap(4)',
+  'p-4': "cm.sp('p', 4)",
+  'bg-error': "cm.bgColor('error')",
+  'hover:bg-error': "cm.when({ on: 'hover' }).bgColor('error')",
+}
+/** The classes the stand-in build turns into CSS. */
+const CLASSES = [...Object.keys(CALLS), 'rounded-xl']
+const settings = {
+  'molecule-local': {
+    tailwind: {
+      isClass: (token: string) => CLASSES.includes(token),
+      isUtilityPrefix: (fragment: string) => CLASSES.some((name) => name.startsWith(fragment)),
+    },
+    classCallSource: (token: string) => CALLS[token] ?? null,
+  },
+}
+const tailwindMode = [{ classes: 'tailwind' }]
+const TEST_FILE = 'src/__tests__/Badge.test.tsx'
+/** A component with `cm` bound, as apps write one. */
+const component = (body: string) => `function Badge() {\n  const cm = getClassMap()\n  ${body}\n}`
+/** A report that names the calls. */
+const calls = (text: string, named: string) => ({
+  messageId: 'tailwindCalls',
+  data: { text, calls: named },
+})
+/** A report with no call to name. */
+const noCall = (text: string) => ({ messageId: 'tailwind', data: { text } })
+/** A report of a class with no call, naming the calls beside it. */
+const partly = (text: string, calls: string) => ({
+  messageId: 'tailwindPartly',
+  data: { text, calls },
+})
+
+const ruleTester = new RuleTester({
+  languageOptions: {
+    ecmaVersion: 2022,
+    sourceType: 'module',
+    parserOptions: { ecmaFeatures: { jsx: true } },
+  },
+  settings,
+})
+
+ruleTester.run('no-raw-class-names (the calls, and the fix)', noRawClassNames, {
+  valid: [],
+  invalid: [
+    {
+      name: 'a class list inside a composer becomes its calls, as separate arguments',
+      code: component("return <div className={cm.cn(cm.card, 'gap-4 p-4')} />"),
+      output: component("return <div className={cm.cn(cm.card, cm.gap(4), cm.sp('p', 4))} />"),
+      errors: [calls('gap-4 p-4', "cm.gap(4), cm.sp('p', 4)")],
+      options: tailwindMode,
+    },
+    {
+      name: "a JSX attribute's string becomes one call per class, joined by a template",
+      code: component('return <div className="flex gap-4" />'),
+      output: component('return <div className={`${cm.flex()} ${cm.gap(4)}`} />'),
+      errors: [calls('flex gap-4', '`${cm.flex()} ${cm.gap(4)}`')],
+      options: tailwindMode,
+    },
+    {
+      name: 'a single class becomes the one call',
+      code: component('return <div className="flex" />'),
+      output: component('return <div className={cm.flex()} />'),
+      errors: [calls('flex', 'cm.flex()')],
+      options: tailwindMode,
+    },
+    {
+      name: 'a class under a condition keeps its condition',
+      code: component('return <div className="hover:bg-error" />'),
+      output: component("return <div className={cm.when({ on: 'hover' }).bgColor('error')} />"),
+      errors: [calls('hover:bg-error', "cm.when({ on: 'hover' }).bgColor('error')")],
+      options: tailwindMode,
+    },
+    {
+      name: 'a template with no hole is read as a whole',
+      code: component('return <div className={cn(`flex`)} />'),
+      output: component('return <div className={cn(cm.flex())} />'),
+      errors: [calls('flex', 'cm.flex()')],
+      options: tailwindMode,
+    },
+    {
+      name: "the app's own class name stays as text, next to the calls",
+      code: component('return <div className="chart-tooltip flex" />'),
+      output: component('return <div className={`chart-tooltip ${cm.flex()}`} />'),
+      errors: [calls('flex', '`chart-tooltip ${cm.flex()}`')],
+      options: tailwindMode,
+    },
+    {
+      name: 'a branch of a condition is rewritten on its own',
+      code: component("return <div className={active ? 'flex gap-4' : 'idle'} />"),
+      output: component("return <div className={active ? `${cm.flex()} ${cm.gap(4)}` : 'idle'} />"),
+      errors: [calls('flex gap-4', '`${cm.flex()} ${cm.gap(4)}`')],
+      options: tailwindMode,
+    },
+    {
+      name: 'a tone map only looks like class text: it is rewritten when every class has a call, since the calls return the same text',
+      code: component(
+        "const TONES = { error: 'bg-error' }\n  return <div className={TONES.error} />",
+      ),
+      output: component(
+        "const TONES = { error: cm.bgColor('error') }\n  return <div className={TONES.error} />",
+      ),
+      errors: [calls('bg-error', "cm.bgColor('error')")],
+      options: tailwindMode,
+    },
+    {
+      name: 'a string held under a name that does not say it is class text is rewritten when every class has a call',
+      code: component("const look = 'p-4'\n  return <div className={look} />"),
+      output: component("const look = cm.sp('p', 4)\n  return <div className={look} />"),
+      errors: [calls('p-4', "cm.sp('p', 4)")],
+      options: tailwindMode,
+    },
+    {
+      name: 'such a string with a class the map has no call for is named and not rewritten',
+      code: component("const look = 'p-4 rounded-xl'\n  return <div className={look} />"),
+      errors: [partly('rounded-xl', "cm.sp('p', 4)")],
+      options: tailwindMode,
+    },
+    {
+      name: 'a selector names no call: none stands in a selector',
+      code: component("return document.querySelector('.p-4')"),
+      errors: [noCall('p-4')],
+      options: tailwindMode,
+    },
+    {
+      name: 'without `cm` bound, the calls are made on `getClassMap()`',
+      code: 'import { getClassMap } from \'@molecule/app-ui\'\nfunction Badge() {\n  return <div className="flex" />\n}',
+      output:
+        "import { getClassMap } from '@molecule/app-ui'\nfunction Badge() {\n  return <div className={getClassMap().flex()} />\n}",
+      errors: [calls('flex', 'getClassMap().flex()')],
+      options: tailwindMode,
+    },
+    {
+      name: '`getClassMap` joins the other names the file takes from the class map',
+      code: "import { cn } from '@molecule/app-ui'\nfunction Badge() {\n  return <div className={cn('flex')} />\n}",
+      output:
+        "import { cn, getClassMap } from '@molecule/app-ui'\nfunction Badge() {\n  return <div className={cn(getClassMap().flex())} />\n}",
+      errors: [calls('flex', 'getClassMap().flex()')],
+      options: tailwindMode,
+    },
+    {
+      name: 'with no such import, one is written the way the file writes its imports',
+      code: 'import x from "a";\nfunction Badge() {\n  return <div className={cn("flex")} />\n}',
+      output:
+        'import x from "a";\nimport { getClassMap } from "@molecule/app-ui";\nfunction Badge() {\n  return <div className={cn(getClassMap().flex())} />\n}',
+      errors: [calls('flex', 'getClassMap().flex()')],
+      options: tailwindMode,
+    },
+    {
+      name: 'a class with no call is named, not rewritten; the calls beside it are still written',
+      code: component("return <div className={cn('flex', 'rounded-xl')} />"),
+      output: component("return <div className={cn(cm.flex(), 'rounded-xl')} />"),
+      errors: [calls('flex', 'cm.flex()'), noCall('rounded-xl')],
+      options: tailwindMode,
+    },
+    {
+      name: 'one string mixing a class with no call and calls, inside a composer: each part becomes an argument',
+      code: component("return <div className={cn('p-4 chart-tooltip rounded-xl flex')} />"),
+      output: component(
+        "return <div className={cn(cm.sp('p', 4), 'chart-tooltip rounded-xl', cm.flex())} />",
+      ),
+      errors: [partly('rounded-xl', "cm.sp('p', 4), cm.flex()")],
+      options: tailwindMode,
+    },
+    {
+      name: 'one string mixing a class with no call and calls, anywhere else: named, not rewritten',
+      code: component('return <div className="p-4 rounded-xl" />'),
+      errors: [partly('rounded-xl', "cm.sp('p', 4)")],
+      options: tailwindMode,
+    },
+    {
+      name: 'a class the map has no call for is reported without calls and left as it is',
+      code: component("return <div className={cn('rounded-xl')} />"),
+      errors: [noCall('rounded-xl')],
+      options: tailwindMode,
+    },
+    {
+      name: 'at the top of a module the calls are named and not written: getClassMap() would run before a map is bonded',
+      code: "const iconClass = 'flex'",
+      errors: [calls('flex', 'cm.flex()')],
+      options: tailwindMode,
+    },
+    {
+      name: 'where `cm` is bound at the top of the module, a class list there is rewritten',
+      code: "const cm = getClassMap()\nconst iconClass = 'flex'",
+      output: 'const cm = getClassMap()\nconst iconClass = cm.flex()',
+      errors: [calls('flex', 'cm.flex()')],
+      options: tailwindMode,
+    },
+    {
+      name: 'a `cm` declared further down is in its dead zone where the string stands: the calls are made on getClassMap()',
+      code: "import { getClassMap } from '@molecule/app-ui'\nfunction Badge() {\n  const cls = cn('flex')\n  const cm = getClassMap()\n  return <div className={cls} />\n}",
+      output:
+        "import { getClassMap } from '@molecule/app-ui'\nfunction Badge() {\n  const cls = cn(getClassMap().flex())\n  const cm = getClassMap()\n  return <div className={cls} />\n}",
+      errors: [calls('flex', 'getClassMap().flex()')],
+      options: tailwindMode,
+    },
+    {
+      name: 'a `cm` that is not the class map is not used',
+      code: "import { getClassMap } from '@molecule/app-ui'\nfunction Badge() {\n  const cm = useStyles()\n  return <div className={cn('flex')} />\n}",
+      output:
+        "import { getClassMap } from '@molecule/app-ui'\nfunction Badge() {\n  const cm = useStyles()\n  return <div className={cn(getClassMap().flex())} />\n}",
+      errors: [calls('flex', 'getClassMap().flex()')],
+      options: tailwindMode,
+    },
+    {
+      name: 'a template with holes is read part by part, and stays',
+      code: component('return <div className={cn(`flex ${size}`)} />'),
+      errors: [calls('flex', 'cm.flex()')],
+      options: tailwindMode,
+    },
+    {
+      name: 'a static class attribute inside an inline template is markup: reported, never rewritten',
+      code: 'const template = \'<div class="flex"></div>\'',
+      errors: [noCall('flex')],
+      options: tailwindMode,
+    },
+    {
+      name: 'a test asserts on class text against its own stand-in, so it is reported and never rewritten',
+      code: "expect(el.className).toContain('flex')",
+      filename: TEST_FILE,
+      errors: [noCall('flex')],
+      options: tailwindMode,
+    },
+  ],
+})
+
+const typescriptTester = new RuleTester({
+  languageOptions: { parser: tseslint.parser, parserOptions: { ecmaFeatures: { jsx: true } } },
+  settings,
+})
+
+typescriptTester.run('no-raw-class-names (the calls, in TypeScript)', noRawClassNames, {
+  valid: [],
+  invalid: [
+    {
+      name: '`as const` may hold a literal only: the class is named and not rewritten',
+      code: component("return <div className={'flex' as const} />"),
+      errors: [calls('flex', 'cm.flex()')],
+      options: tailwindMode,
+    },
+    {
+      name: 'a tagged template keeps its template: the class is named and not rewritten',
+      code: 'function Badge() {\n  return tw`p-4`\n}',
+      errors: [calls('p-4', "cm.sp('p', 4)")],
+      options: tailwindMode,
+    },
+    {
+      name: 'a static field is set as the module loads: the class is named and not rewritten',
+      code: "class Row {\n  static iconClass = 'flex'\n}",
+      errors: [calls('flex', 'cm.flex()')],
+      options: tailwindMode,
+    },
+    {
+      name: 'an instance field is set after the app has bonded its map: the call is written',
+      code: "class Row {\n  iconClass = 'flex'\n}",
+      output:
+        "import { getClassMap } from '@molecule/app-ui'\nclass Row {\n  iconClass = getClassMap().flex()\n}",
+      errors: [calls('flex', 'getClassMap().flex()')],
+      options: tailwindMode,
+    },
+  ],
+})

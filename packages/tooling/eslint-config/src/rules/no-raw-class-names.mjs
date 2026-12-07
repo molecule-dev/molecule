@@ -55,6 +55,33 @@
  * object keys, imports and type positions are never class text. The `allow` option lists exact
  * strings a package may still use (a test token).
  *
+ * ## The call it names, and the fix
+ *
+ * A report names the calls that return the classes: `Write cm.sp('p', 4), cm.bgColor('error')
+ * instead`. Which call returns a class is the installed class map's answer, never a pattern's, so
+ * it comes from `classCallSource` in `settings['molecule-local']`, which `moleculeEslintConfig`
+ * loads from the workspace's own `@molecule/app-ui-tailwind` (`./class-calls.mjs`). A workspace
+ * whose bond cannot say gets the report without the calls.
+ *
+ * The fix writes those calls, in a run that applies fixes (`eslint --fix`), wherever that cannot
+ * change what renders:
+ *
+ * - the string is known to be class text (the positions `all` reads), or sits in a position that
+ *   only looks like it and every class of it has a call: then the calls return the same text,
+ *   whatever the string was for. Never markup, never a selector, never a test file;
+ * - it is a literal, or a template with no hole; `as const` and a tagged template keep it;
+ * - the class map is reachable where the string is evaluated: `cm` where that name is bound to
+ *   the map, else `getClassMap()` inside a function (imported when the file lacks it). At the top
+ *   of a module, and in a static field's initializer, nothing is written: `getClassMap()` would
+ *   run before the app has bonded a map.
+ *
+ * An argument of a composer (`cm.cn(cm.card, 'gap-4 p-4')`) becomes the calls as separate
+ * arguments; any other string becomes one call, or a template that joins them with single spaces,
+ * which merges nothing the string did not. The app's own class names stay as text beside the
+ * calls. A class the map has no call for is named on its own; its string is rewritten only inside
+ * a composer, where each part becomes an argument of its own, so what is left to report is that
+ * class alone.
+ *
  * ## Why the rule needs Tailwind to answer
  *
  * An app may name its own classes (`chart-tooltip`) and hand a library its own (`ql-editor`). No
@@ -405,6 +432,12 @@ const FUNCTION_TYPES = new Set([
   'FunctionExpression',
   'ArrowFunctionExpression',
 ])
+/** A class field, in each grammar a parser writes one in. */
+const FIELD_TYPES = new Set([
+  'PropertyDefinition',
+  'TSAbstractPropertyDefinition',
+  'AccessorProperty',
+])
 
 /** Operators that compare a value: a string compared is an option value, never class text. */
 const COMPARISONS = new Set(['===', '==', '!=', '!==', '<', '>', '<=', '>=', 'instanceof', 'in'])
@@ -544,6 +577,12 @@ const isCmReceiver = (object) => {
   return !!match && CM_NAMES.has(match[1])
 }
 
+/** Whether a call takes class lists and returns one: the ClassMap's `cn`, or `clsx`, `cva`, ... */
+const takesClasses = (call) => {
+  const { object, name } = calleeInfo(call)
+  return isCmReceiver(object) ? name === 'cn' : COMPOSERS.has(name)
+}
+
 /**
  * The `molecule-local/no-raw-class-names` rule.
  *
@@ -552,6 +591,9 @@ const isCmReceiver = (object) => {
 export const noRawClassNames = {
   meta: {
     type: 'problem',
+    // A fix writes a class list as the calls that return its classes, when that can be done
+    // without changing what renders (`rewriteFix`).
+    fixable: 'code',
     docs: {
       description: 'Forbid class names outside ClassMap bond packages; style through getClassMap()',
     },
@@ -567,8 +609,14 @@ export const noRawClassNames = {
     ],
     messages: {
       raw: 'CSS class "{{text}}" outside the ClassMap. Use a `cm.*` token from getClassMap() (when none fits, add one to UIClassMap in @molecule/app-ui and to the ClassMap bonds). Only ClassMap bond packages may contain class names (molecule AGENTS.md Rule 5).',
+      rawCalls:
+        'CSS class "{{text}}" is written as text. Write {{calls}} instead: calls on the class map (`const cm = getClassMap()`), which every styling bond answers. Only ClassMap bond packages may contain class names (molecule AGENTS.md Rule 5).',
       tailwind:
         'Tailwind class "{{text}}" is written as text. Take it from getClassMap(): use the `cm.*` method that returns it, or add that method to UIClassMap in @molecule/app-ui and the ClassMap bonds. Class names belong only in the Tailwind bond packages (molecule AGENTS.md Rule 5).',
+      tailwindCalls:
+        'Tailwind class "{{text}}" is written as text. Write {{calls}} instead: calls on the class map (`const cm = getClassMap()`), which every styling bond answers. Class names belong only in the Tailwind bond packages (molecule AGENTS.md Rule 5).',
+      tailwindPartly:
+        'Tailwind class "{{text}}" is written as text, and the class map has no call that returns it: add one to UIClassMap in @molecule/app-ui and the ClassMap bonds. The other classes of its string are {{calls}}.',
       built:
         'A class name is built from text here ({{fragment}}). Pass typed values to a ClassMap method instead, such as cm.gap(n), never `gap-${n}` (molecule AGENTS.md Rule 5).',
     },
@@ -581,6 +629,9 @@ export const noRawClassNames = {
     const tailwindMode = options.classes === 'tailwind' || options.classes === 'all-and-tailwind'
     const everyClass = options.classes !== 'tailwind'
     const oracle = context.settings['molecule-local']?.tailwind
+    // The installed class map's own reading of a class into the call that returns it, when the
+    // workspace has that bond: it names the call in the message and writes the fix.
+    const classCallSource = context.settings['molecule-local']?.classCallSource
     if (tailwindMode && !oracle?.isClass) {
       throw new Error(
         "molecule-local/no-raw-class-names is set to classes: 'tailwind' without a Tailwind oracle. Load one with loadTailwindOracle and pass it as settings['molecule-local'].tailwind, or build the config with moleculeEslintConfig.",
@@ -612,12 +663,275 @@ export const noRawClassNames = {
       if (!offenders.length) return
       const shown = tailwindMode ? offenders.join(' ') : trimmed
       if (allow.has(trimmed) || allow.has(shown)) return
-      report(node, tailwindMode && offenders.every(isClass) ? 'tailwind' : 'raw', shown)
+      const kind = tailwindMode && offenders.every(isClass) ? 'tailwind' : 'raw'
+      // Inside markup and a selector even the calls are not named: no call stands in their place.
+      if (verdict.markup || verdict.selector) return report(node, kind, shown)
+      const read = rewriteOf(node, tokens, verdict.kind === 'strong')
+      if (!read?.shown) return report(node, kind, shown)
+      // A class the map has no call for is named on its own; the calls beside it are the rest.
+      if (read.unread.length)
+        return context.report({
+          node,
+          messageId: 'tailwindPartly',
+          data: { text: read.unread.join(' '), calls: read.shown },
+          fix: read.fix ?? null,
+        })
+      context.report({
+        node,
+        messageId: `${kind}Calls`,
+        data: { text: shown, calls: read.shown },
+        fix: read.fix ?? null,
+      })
     }
 
     /** Report a class list, or a class name built from text, at the node it sits on. */
     function report(node, messageId, text) {
       context.report({ node, messageId, data: { text, fragment: text } })
+    }
+
+    /**
+     * A class list read into the calls that return its classes, and the fix that writes them
+     * without changing what renders.
+     *
+     * The classes the map has a call for are named and, where the string sits in a place an
+     * expression may stand and the map is reachable, written. The app's own class names stay as
+     * text beside them. A class the map has no call for stays as text too and is named on its own
+     * (`unread`): its string is rewritten only where each part becomes an argument of its own, so
+     * what is left to report is that class alone. Without the fix the calls are still named.
+     *
+     * @param {import('estree').Node} node - The string literal or template quasi.
+     * @param {string[]} tokens - The class names of the list, in order.
+     * @param {boolean} known - Whether the string is known to be class text by where it sits. A
+     *   string that only looks like it is written only whole: then every class is one the map
+     *   returns, and whatever the string was for, it keeps its value.
+     * @returns {{ shown: string, unread: string[], fix: ((fixer: import('eslint').Rule.RuleFixer) => Iterable<import('eslint').Rule.Fix>) | null } | null}
+     *   The calls as a component writes them, the classes with no call, and the fix; or `null`
+     *   when no class has a call.
+     */
+    function rewriteOf(node, tokens, known) {
+      if (isTest || typeof classCallSource !== 'function') return null
+      // Each part is a call without its `cm.`, or a run of names that stay as text.
+      const parts = []
+      const unread = []
+      for (const token of tokens) {
+        const call = classCallSource(token)
+        if (call) parts.push({ call: call.replace(/^cm\./, '') })
+        else if (everyClass && isClass(token)) return null
+        else {
+          if (isClass(token)) unread.push(token)
+          const last = parts[parts.length - 1]
+          // Names that stay as text and sit together make one piece of the template.
+          if (last?.text) last.text = `${last.text} ${token}`
+          else parts.push({ text: token })
+        }
+      }
+      const calls = parts.filter((part) => part.call)
+      if (!calls.length) return null
+      const target = literalTargetOf(node)
+      const accessor = target && accessorFor(target.node)
+      // A class left as text keeps the string whole, unless each part becomes an argument of its own.
+      const separate = target && composerArguments(target.node, parts)
+      // The message names the calls as the fix writes them where the string stands.
+      const reach = accessor?.text ?? 'cm.'
+      const shown = unread.length
+        ? calls.map((part) => `${reach}${part.call}`).join(', ')
+        : target
+          ? replacementFor(target, reach, parts)
+          : joined(parts, reach)
+      return {
+        shown,
+        unread,
+        fix:
+          accessor && target && (unread.length ? known && separate : true)
+            ? (fixer) => {
+                // A JSX attribute's string becomes an expression, which stands in braces.
+                const expression = replacementFor(target, accessor.text, parts)
+                const replacement = fixer.replaceText(
+                  target.node,
+                  target.jsx ? `{${expression}}` : expression,
+                )
+                return accessor.addImport ? [replacement, importFix(fixer)] : [replacement]
+              }
+            : null,
+      }
+    }
+
+    /**
+     * The parts as source text: one call alone; otherwise a template that joins the calls and the
+     * names that stay as text with single spaces, which merges nothing the string did not.
+     *
+     * @param {{ call?: string, text?: string }[]} parts - The calls and the names that stay.
+     * @param {string} accessor - What stands before a call's member: `cm.` or `getClassMap().`.
+     * @returns {string} The source text.
+     */
+    function joined(parts, accessor) {
+      if (parts.length === 1 && parts[0].call) return accessor + parts[0].call
+      const piece = (part) => (part.call ? `\${${accessor}${part.call}}` : part.text)
+      return `\`${parts.map(piece).join(' ')}\``
+    }
+
+    /**
+     * The node an expression may replace, where the string stands: the literal itself, or a
+     * template with no hole as a whole. A template with holes is read part by part and stays.
+     *
+     * @param {import('estree').Node} node - The string literal or template quasi.
+     * @returns {{ node: import('estree').Node, jsx: boolean } | null} The node, and whether it is
+     *   a JSX attribute's string (an expression there needs braces); or `null`.
+     */
+    function literalTargetOf(node) {
+      if (node.type !== 'Literal' && node.type !== 'TemplateElement') return null
+      const target = node.type === 'TemplateElement' ? node.parent : node
+      if (
+        target.type !== 'Literal' &&
+        (target.type !== 'TemplateLiteral' || target.expressions.length)
+      )
+        return null
+      const parent = target.parent
+      // `('p-4') as const` may hold a literal only, and a tagged template keeps its template.
+      if (
+        parent.type === 'TSTypeAssertion' ||
+        parent.type === 'TaggedTemplateExpression' ||
+        (parent.type === 'TSAsExpression' && /\bas\s+const\s*$/.test(sourceCode.getText(parent)))
+      )
+        return null
+      return { node: target, jsx: parent.type === 'JSXAttribute' && parent.value === target }
+    }
+
+    /** Whether a variable is the class map: a parameter, or bound to `getClassMap()`. */
+    const boundToClassMap = (variable) =>
+      variable.defs.some(
+        (def) =>
+          def.type === 'Parameter' ||
+          (def.type === 'Variable' &&
+            def.node.init &&
+            /^getClassMap\(\)$/.test(sourceCode.getText(def.node.init))),
+      )
+
+    /** The variable a name is bound to in the innermost scope that binds it. */
+    const bindingOf = (scope, name) => {
+      for (let at = scope; at; at = at.upper) {
+        const bound = at.set.get(name)
+        if (bound) return bound
+      }
+      return undefined
+    }
+
+    /**
+     * How to reach the class map where the string is evaluated: `cm` where that name is bound to
+     * the map already, else `getClassMap()`, which must be imported and may run only after the app
+     * has bonded a map, so never at the top of a module.
+     *
+     * @param {import('estree').Node} node - The node to replace.
+     * @returns {{ text: string, addImport: boolean } | null} The expression, and whether the import
+     *   of `getClassMap` must be added; or `null` when the map cannot be reached.
+     */
+    function accessorFor(node) {
+      let scope
+      try {
+        scope = sourceCode.getScope(node)
+      } catch (_error) {
+        // A template's node (Vue, Svelte) is not in the script's scopes.
+        return null
+      }
+      // A `cm` declared further down is in its dead zone here, and hides any outer one.
+      const bound = bindingOf(scope, 'cm')
+      if (
+        bound &&
+        boundToClassMap(bound) &&
+        bound.identifiers.every((id) => id.range[1] <= node.range[0])
+      )
+        return { text: 'cm.', addImport: false }
+      if (bindingOf(scope, 'getClassMap')) return { text: 'getClassMap().', addImport: false }
+      for (let at = scope; at; at = at.upper) {
+        // A static field's initializer runs as the module loads, like the module's top level.
+        if (at.type === 'class-field-initializer' && staticFieldOf(at.block)) continue
+        if (at.type === 'function' || at.type === 'arrow' || at.type === 'class-field-initializer')
+          return { text: 'getClassMap().', addImport: true }
+      }
+      return null
+    }
+
+    /** Whether the class field around a node, before any function, is a static one. */
+    const staticFieldOf = (node) => {
+      for (let p = node; p; p = p.parent) {
+        if (FIELD_TYPES.has(p.type)) return p.static
+        if (FUNCTION_TYPES.has(p.type)) return false
+      }
+      return false
+    }
+
+    /**
+     * The expression that stands where the string stood. An argument of a composer becomes the
+     * calls as separate arguments (the composer merges them as it merged the string's classes),
+     * with the names that stay as text as arguments of their own; anywhere else one call stands
+     * alone, and several parts are joined by a template.
+     *
+     * @param {{ node: import('estree').Node, jsx: boolean }} target - The node to replace.
+     * @param {string} accessor - How to reach the class map: `cm.` or `getClassMap().`.
+     * @param {{ call?: string, text?: string }[]} parts - The calls and the names that stay.
+     * @returns {string} The expression, without the braces a JSX attribute needs.
+     */
+    function replacementFor(target, accessor, parts) {
+      const separate = composerArguments(target.node, parts)
+      return separate
+        ? separate.map((part) => (part.call ? accessor + part.call : quoted(part.text))).join(', ')
+        : joined(parts, accessor)
+    }
+
+    /**
+     * The parts as arguments of their own for the composer call that takes the string, when each
+     * can be one: a call, or a run of names as a string of its own.
+     *
+     * @param {import('estree').Node} node - The string the call takes.
+     * @param {{ call?: string, text?: string }[]} parts - The calls and the names that stay.
+     * @returns {{ call?: string, text?: string }[] | null} The parts, or `null`.
+     */
+    function composerArguments(node, parts) {
+      const call = node.parent
+      if (call.type !== 'CallExpression' || !call.arguments.includes(node) || !takesClasses(call))
+        return null
+      return parts.every((part) => part.call || quoted(part.text)) ? parts : null
+    }
+
+    /** A run of class names as a string of its own, in the quotes its text allows; else `null`. */
+    const quoted = (text) =>
+      !text.includes("'") ? `'${text}'` : !text.includes('"') ? `"${text}"` : null
+
+    /**
+     * The edit that brings `getClassMap` into the file: next to the other names the file takes from
+     * the class map's module, or as an import of its own, written the way the file writes its
+     * imports.
+     *
+     * @param {import('eslint').Rule.RuleFixer} fixer - The rule fixer.
+     * @returns {import('eslint').Rule.Fix} The edit.
+     */
+    function importFix(fixer) {
+      const imports = sourceCode.ast.body.filter(
+        (statement) => statement.type === 'ImportDeclaration',
+      )
+      const fromModule = imports.filter(
+        (statement) =>
+          statement.source.value === '@molecule/app-ui' && statement.importKind !== 'type',
+      )
+      const named = fromModule.find((statement) =>
+        statement.specifiers.some((specifier) => specifier.type === 'ImportSpecifier'),
+      )
+      if (named) {
+        const first = named.specifiers.find((specifier) => specifier.type === 'ImportSpecifier')
+        return fixer.insertTextAfter(first, ', getClassMap')
+      }
+      const other = fromModule[0]
+      if (other)
+        return fixer.insertTextAfter(
+          other.specifiers[other.specifiers.length - 1],
+          ', { getClassMap }',
+        )
+      const quote = imports[0]?.source.raw?.[0] ?? "'"
+      const line = `import { getClassMap } from ${quote}@molecule/app-ui${quote}`
+      if (!imports.length) return fixer.insertTextBefore(sourceCode.ast.body[0], `${line}\n`)
+      const last = imports[imports.length - 1]
+      const semi = /;\s*$/.test(sourceCode.getText(last)) ? ';' : ''
+      return fixer.insertTextAfter(last, `\n${line}${semi}`)
     }
 
     /** The class names to report in a string, or none. */
@@ -671,11 +985,9 @@ export const noRawClassNames = {
           nodes.add(owner)
           p = owner
         } else if (p.type === 'CallExpression') {
-          const { object, name } = calleeInfo(p)
-          const takesClasses = isCmReceiver(object) ? name === 'cn' : COMPOSERS.has(name)
-          if (!takesClasses || !p.arguments.some((argument) => nodes.has(argument))) break
+          if (!takesClasses(p) || !p.arguments.some((argument) => nodes.has(argument))) break
           nodes.add(p)
-          composer = name
+          composer = calleeInfo(p).name
         } else break
       }
       return { nodes, composer }
@@ -939,13 +1251,13 @@ export const noRawClassNames = {
       return false
     }
 
-    /** A static `class="…"` in a string is markup, and its value is class text. */
+    /** A static `class="…"` in a string is markup, and its value is class text; markup is read, never rewritten. */
     function reportTemplateAttributes(node, text) {
       if (!text.includes('class="')) return
       for (const match of text.matchAll(STATIC_CLASS_ATTRIBUTE)) {
         // `class="{{ expr }}"` is a binding, not a class list.
         if (match[1].includes('{{')) continue
-        check(node, match[1], STRONG)
+        check(node, match[1], { ...STRONG, markup: true })
       }
     }
 
