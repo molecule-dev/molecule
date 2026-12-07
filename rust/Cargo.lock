@@ -2596,6 +2596,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "molecule-api-ai-google"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "futures-util",
+ "http",
+ "molecule-api",
+ "molecule-api-http",
+ "serde_json",
+ "tokio",
+ "url",
+ "uuid",
+]
+
+[[package]]
 name = "molecule-api-ai-models-resource"
 version = "0.1.0"
 dependencies = [

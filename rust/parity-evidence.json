@@ -251,6 +251,21 @@
     ],
     "status": "partial"
   },
+  "@molecule/api-ai-google": {
+    "checks": [
+      {
+        "case": "gemini_replays_tool_signatures_and_accounts_for_search_thinking_and_cache",
+        "mode": "stub-server",
+        "path": "rust/crates/ai-google/tests/google_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/ai-google/src/lib.rs",
+      "rust/crates/ai-google/src/request.rs",
+      "rust/crates/ai-google/src/wire.rs"
+    ],
+    "status": "partial"
+  },
   "@molecule/api-ai-local": {
     "checks": [
       {
