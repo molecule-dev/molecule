@@ -10,6 +10,7 @@ import asyncpg
 
 from molecule_api.bonds.sql_pool import DriverConnection, FailureSink, SqlPool
 from molecule_api.database import Field, QueryResult, Values
+from molecule_api.sql_script import migration_body
 
 
 async def _configure(connection: asyncpg.Connection) -> None:
@@ -45,7 +46,7 @@ class _PostgreSQLConnection(DriverConnection):
 
     async def migrate(self, scripts: Sequence[str]) -> None:
         for script in scripts:
-            await self.driver.execute(script)
+            await self.driver.execute(migration_body(script))
 
 
 class PostgreSQLPool(SqlPool):

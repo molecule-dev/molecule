@@ -4,7 +4,8 @@ import asyncio
 import logging
 import os
 import sqlite3
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Sequence
+from datetime import UTC, datetime
 from pathlib import Path
 
 from molecule_api.database import Database, DataStore
@@ -14,33 +15,95 @@ _LEDGER_LOCK = "molecule-schema-migrations"
 _LOG = logging.getLogger(__name__)
 
 
-async def _prepare_ledger(store: DataStore) -> None:
+async def _prepare_ledger(store: DataStore, provider: str) -> bool:
     async with store.transaction():
         await store.lock_key(_LEDGER_LOCK)
+        tables = await store.database.query(
+            "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'"
+            if provider == "sqlite"
+            else "SELECT table_name AS name FROM information_schema.tables "
+            "WHERE table_schema = current_schema() AND table_type = 'BASE TABLE'"
+        )
         await store.database.query(
             f'CREATE TABLE IF NOT EXISTS "{MIGRATION_LEDGER}" '
-            '("file" TEXT PRIMARY KEY, "applied_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP)'
+            '("file" TEXT PRIMARY KEY, "applied_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP, "namespace" TEXT)'
+        )
+        if provider == "sqlite":
+            columns = await store.database.query(
+                "SELECT name FROM pragma_table_info($1) WHERE name = 'namespace'",
+                (MIGRATION_LEDGER,),
+            )
+        else:
+            columns = await store.database.query(
+                "SELECT 1 FROM information_schema.columns WHERE table_schema = current_schema() "
+                "AND table_name = $1 AND column_name = 'namespace'",
+                (MIGRATION_LEDGER,),
+            )
+        if not columns.rows:
+            await store.database.query(
+                f'ALTER TABLE "{MIGRATION_LEDGER}" ADD COLUMN "namespace" TEXT'
+            )
+        return bool(tables.rows) and all(
+            row["name"] != MIGRATION_LEDGER for row in tables.rows
         )
 
 
-async def _apply_recorded(store: DataStore, identity: str, source: str) -> None:
+async def _apply_recorded(
+    store: DataStore,
+    filename: str,
+    namespace: str,
+    source: str,
+    legacy_directories: tuple[Path, ...] | None,
+    adopting: bool,
+) -> None:
+    identity = f"{namespace}/{filename}" if namespace else filename
     async with store.transaction():
         await store.lock_key(_LEDGER_LOCK)
-        applied = await store.database.query(
-            f'SELECT 1 FROM "{MIGRATION_LEDGER}" WHERE "file" = $1', (identity,)
+        rows = await store.database.query(
+            f'SELECT "file", "namespace" FROM "{MIGRATION_LEDGER}" '
+            'WHERE "file" = $1 OR ("file" = $2 AND "namespace" IS NULL)',
+            (identity, filename),
         )
-        if not applied.rows:
-            await store.database.migrate([source])
+        applied = {row["file"]: row["namespace"] for row in rows.rows}
+        if identity in applied and (
+            identity != filename
+            or applied[identity] is not None
+            or legacy_directories is None
+        ):
+            return
+        if filename in applied and applied[filename] is None:
+            if legacy_directories is None or await asyncio.to_thread(
+                lambda: any((root / filename).is_file() for root in legacy_directories)
+            ):
+                raise ValueError(
+                    f"Ambiguous legacy migration {filename!r}. "
+                    "The recorded source directory must be resolved before applying its SQL."
+                )
             await store.database.query(
-                f'INSERT INTO "{MIGRATION_LEDGER}" ("file") VALUES ($1)', (identity,)
+                f'UPDATE "{MIGRATION_LEDGER}" SET "file" = $1, "namespace" = $2 WHERE "file" = $3',
+                (identity, namespace, filename),
             )
+            return
+        try:
+            await store.database.migrate([source])
+        except Exception as error:
+            if not adopting or not _is_duplicate_ddl(error):
+                raise
+            _LOG.warning("Recording migration %s from the existing database", filename)
+        await store.database.query(
+            f'INSERT INTO "{MIGRATION_LEDGER}" ("file", "applied_at", "namespace") VALUES ($1, $2, $3)',
+            (identity, datetime.now(UTC), namespace),
+        )
 
 
 def _is_duplicate_ddl(error: Exception) -> bool:
     return (
         getattr(error, "sqlstate", None) in {"42P07", "42710", "42701"}
         or isinstance(error, sqlite3.OperationalError)
-        and "already exists" in str(error).lower()
+        and (
+            "already exists" in str(error).lower()
+            or str(error).lower().startswith("duplicate column name:")
+        )
     )
 
 
@@ -49,16 +112,22 @@ def create_migrator(
     directory: str | Path,
     *extra_directories: str | Path,
     namespace: str | None = None,
+    legacy_directories: Sequence[str | Path] | None = None,
 ) -> Callable[[], Awaitable[None]]:
-    """Apply ordered SQL directories to the same pool the app will use."""
+    """Apply ordered SQL directories with optional evidence for legacy filenames."""
     primary = Path(directory)
     extra = tuple(map(Path, extra_directories))
+    legacy = (
+        None if legacy_directories is None else tuple(map(Path, legacy_directories))
+    )
 
     async def migrate() -> None:
         await database.open()
         store = DataStore(database)
-        recorded = getattr(database, "provider", None) in {"sqlite", "postgresql"}
+        provider = getattr(database, "provider", "")
+        recorded = provider in {"sqlite", "postgresql"}
         prepared = False
+        adopting = False
         for root in (primary, *extra):
             try:
                 files = await asyncio.to_thread(list, root.iterdir())
@@ -71,13 +140,14 @@ def create_migrator(
                 if file.suffix != ".sql" or not file.is_file():
                     continue
                 if recorded and not prepared:
-                    await _prepare_ledger(store)
+                    adopting = await _prepare_ledger(store, provider)
                     prepared = True
                 source = await asyncio.to_thread(file.read_text, encoding="utf-8")
                 try:
                     if recorded:
-                        identity = f"{prefix}/{file.name}" if prefix else file.name
-                        await _apply_recorded(store, identity, source)
+                        await _apply_recorded(
+                            store, file.name, prefix or "", source, legacy, adopting
+                        )
                     else:
                         await database.migrate([source])
                 except Exception as error:

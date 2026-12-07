@@ -7,7 +7,6 @@ import httpx
 import pytest
 from fastapi import APIRouter, FastAPI, Request
 from fastapi.responses import Response
-
 from molecule_api.analytics import Analytics
 from molecule_api.bond import BondRegistry
 from molecule_api.bonds.credentials import BcryptPassword, JwtSessionTokens
@@ -224,6 +223,136 @@ async def test_default_migrator_records_completed_files_and_retries_rolled_back_
             "SELECT id FROM migration_fixture ORDER BY id"
         )
         assert result.rows == [{"id": "once"}, {"id": "recovered"}]
+    finally:
+        await resource_database.close()
+
+
+async def test_named_migration_wrappers_commit_only_with_their_ledger(
+    resource_database, tmp_path
+):
+    (tmp_path / "01.sql").write_text(
+        "-- The application controls the outer commit.\n"
+        "BEGIN TRANSACTION; CREATE TABLE wrapped_migration (value TEXT); "
+        "INSERT INTO wrapped_migration VALUES ('first; COMMIT'); COMMIT;"
+    )
+    migrate = create_migrator(resource_database, tmp_path)
+    second = tmp_path / "02.sql"
+    try:
+        await migrate()
+        second.write_text(
+            "BEGIN; INSERT INTO wrapped_migration VALUES ('partial'); "
+            "INSERT INTO nonexistent_wrapped_migration VALUES ('never'); COMMIT;"
+        )
+        with pytest.raises(Exception, match="nonexistent_wrapped_migration"):
+            await migrate()
+        assert (
+            await resource_database.query("SELECT value FROM wrapped_migration")
+        ).rows == [{"value": "first; COMMIT"}]
+        second.write_text(
+            "BEGIN; INSERT INTO wrapped_migration VALUES ('premature'); COMMIT; "
+            "INSERT INTO wrapped_migration VALUES ('untracked');"
+        )
+        with pytest.raises(ValueError, match="after its last SQL statement"):
+            await migrate()
+        second.write_text(
+            "BEGIN; INSERT INTO wrapped_migration VALUES ('recovered'); COMMIT;"
+        )
+        await migrate()
+        await migrate()
+        assert (
+            await resource_database.query(
+                'SELECT "file" FROM "_molecule_migrations" ORDER BY "file"'
+            )
+        ).rows == [{"file": "01.sql"}, {"file": "02.sql"}]
+        assert (
+            await resource_database.query(
+                "SELECT value FROM wrapped_migration ORDER BY value"
+            )
+        ).rows == [{"value": "first; COMMIT"}, {"value": "recovered"}]
+    finally:
+        await resource_database.close()
+
+
+async def test_named_migration_adopts_legacy_ledger_without_replaying_sql(
+    resource_database, tmp_path
+):
+    primary, other = tmp_path / "primary", tmp_path / "other"
+    primary.mkdir()
+    other.mkdir()
+    (primary / "01.sql").write_text(
+        "INSERT INTO legacy_rows VALUES ('must not replay');"
+    )
+    (other / "01.sql").write_text("CREATE TABLE unrelated_rows (value TEXT);")
+    (primary / "02.sql").write_text("INSERT INTO legacy_rows VALUES ('new row');")
+    await resource_database.open()
+    stamp_type = "TEXT" if resource_database.provider == "sqlite" else "TIMESTAMPTZ"
+    try:
+        await resource_database.query("CREATE TABLE legacy_rows (value TEXT)")
+        await resource_database.query("INSERT INTO legacy_rows VALUES ('persisted')")
+        await resource_database.query(
+            f'CREATE TABLE "_molecule_migrations" ("file" TEXT PRIMARY KEY, "applied_at" {stamp_type} NOT NULL)'
+        )
+        await resource_database.query(
+            "INSERT INTO \"_molecule_migrations\" VALUES ('01.sql', '2026-01-01T00:00:00Z')"
+        )
+        first = (
+            await resource_database.query(
+                'SELECT "applied_at" FROM "_molecule_migrations"'
+            )
+        ).rows[0]
+        for evidence in (None, (other,)):
+            with pytest.raises(ValueError, match="Ambiguous legacy migration"):
+                await create_migrator(
+                    resource_database,
+                    primary,
+                    namespace="fixture",
+                    legacy_directories=evidence,
+                )()
+        migration = create_migrator(
+            resource_database, primary, namespace="fixture", legacy_directories=()
+        )
+        await migration()
+        await migration()
+        ledger = (
+            await resource_database.query(
+                'SELECT "file", "namespace", "applied_at" FROM "_molecule_migrations" ORDER BY "file"'
+            )
+        ).rows
+        assert [(row["file"], row["namespace"]) for row in ledger] == [
+            ("fixture/01.sql", "fixture"),
+            ("fixture/02.sql", "fixture"),
+        ]
+        assert ledger[0]["applied_at"] == first["applied_at"]
+        assert (
+            await resource_database.query(
+                "SELECT value FROM legacy_rows ORDER BY value"
+            )
+        ).rows == [{"value": "new row"}, {"value": "persisted"}]
+    finally:
+        await resource_database.close()
+
+
+async def test_named_migration_adopts_existing_schema_only_when_creating_history(
+    resource_database, tmp_path
+):
+    (tmp_path / "01.sql").write_text(
+        "CREATE TABLE preledger_rows (value TEXT); INSERT INTO preledger_rows VALUES ('already present');"
+    )
+    await resource_database.open()
+    try:
+        await resource_database.query("CREATE TABLE preledger_rows (value TEXT)")
+        await resource_database.query(
+            "INSERT INTO preledger_rows VALUES ('already present')"
+        )
+        migrate = create_migrator(resource_database, tmp_path)
+        await migrate()
+        await migrate()
+        assert (
+            await resource_database.query('SELECT "file" FROM "_molecule_migrations"')
+        ).rows == [{"file": "01.sql"}]
+        assert (
+            await resource_database.query("SELECT value FROM preledger_rows")
+        ).rows == [{"value": "already present"}]
     finally:
         await resource_database.close()
 

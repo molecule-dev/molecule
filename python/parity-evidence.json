@@ -613,7 +613,8 @@
     "status": "partial",
     "implementation": [
       "python/src/molecule_api/bonds/postgresql.py",
-      "python/src/molecule_api/migrations.py"
+      "python/src/molecule_api/migrations.py",
+      "python/src/molecule_api/sql_script.py"
     ],
     "checks": [
       {
@@ -623,7 +624,7 @@
       },
       {
         "path": "python/tests/test_default_bonds.py",
-        "case": "Concurrent named migrations, atomic SQL and ledger writes, skipped successful files and safe retry after rollback on live PostgreSQL",
+        "case": "Concurrent named migrations, outer transaction wrappers, atomic SQL and ledger writes, replay prevention, retry after rollback and legacy ledger adoption on live PostgreSQL",
         "mode": "local-live"
       },
       {
@@ -647,17 +648,18 @@
     "status": "partial",
     "implementation": [
       "python/src/molecule_api/bonds/sqlite.py",
-      "python/src/molecule_api/migrations.py"
+      "python/src/molecule_api/migrations.py",
+      "python/src/molecule_api/sql_script.py"
     ],
     "checks": [
       {
         "path": "python/tests/test_database_conformance.py",
-        "case": "SQLite database conformance including default and configurable pragmas, rollback and error codes",
+        "case": "SQLite database conformance including default and configurable pragmas, rollback, error codes, trigger-body boundaries and conditional column drops",
         "mode": "local-live"
       },
       {
         "path": "python/tests/test_default_bonds.py",
-        "case": "Concurrent named migrations, atomic SQL and ledger writes, skipped successful files and safe retry after rollback on SQLite",
+        "case": "Concurrent named migrations, outer transaction wrappers, atomic SQL and ledger writes, replay prevention, retry after rollback and legacy ledger adoption on SQLite",
         "mode": "local-live"
       },
       {

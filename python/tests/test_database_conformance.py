@@ -5,7 +5,6 @@ import sqlite3
 from uuid import uuid4
 
 import pytest
-
 from molecule_api.bonds.sqlite import SQLitePool, convert_placeholders
 
 
@@ -45,6 +44,40 @@ def test_sqlite_placeholder_lexing():
     ):
         with pytest.raises(ValueError):
             convert_placeholders(sql, values)
+
+
+async def test_sqlite_migration_preserves_trigger_statements_and_conditional_drops(
+    tmp_path,
+):
+    pool = SQLitePool(str(tmp_path / "wrapped.sqlite"))
+    await pool.open()
+    try:
+        await pool.migrate(
+            [
+                """
+            BEGIN EXCLUSIVE TRANSACTION;
+            CREATE TABLE events (name TEXT, discarded TEXT);
+            CREATE TABLE events_log (name TEXT);
+            CREATE TRIGGER audit AFTER INSERT ON events BEGIN
+                INSERT INTO events_log VALUES (NEW.name);
+                INSERT INTO events_log VALUES ('trigger; END');
+            END;
+            ALTER TABLE events DROP COLUMN IF EXISTS missing;
+            ALTER TABLE events DROP COLUMN IF EXISTS discarded;
+            INSERT INTO events VALUES ('created');
+            COMMIT;
+        """
+            ]
+        )
+        assert (await pool.query("SELECT name FROM events_log ORDER BY name")).rows == [
+            {"name": "created"},
+            {"name": "trigger; END"},
+        ]
+        assert [
+            row["name"] for row in (await pool.query("PRAGMA table_info(events)")).rows
+        ] == ["name"]
+    finally:
+        await pool.close()
 
 
 async def test_native_binding_and_returning(database):

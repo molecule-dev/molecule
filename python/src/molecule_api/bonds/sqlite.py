@@ -4,7 +4,7 @@ import asyncio
 import json
 import re
 import sqlite3
-from collections.abc import AsyncIterator, Callable, Sequence
+from collections.abc import AsyncIterator, Sequence
 from contextlib import asynccontextmanager
 from datetime import datetime
 from pathlib import Path
@@ -14,37 +14,18 @@ import aiosqlite
 
 from molecule_api.bonds.sql_pool import DriverConnection, FailureSink, SqlPool
 from molecule_api.database import Field, QueryResult, Values
+from molecule_api.sql_script import migration_body, rewrite_sql_code, sql_code_mask
 
-_PROTECTED = re.compile(
-    r"(?<![\w$])[Ee]'(?:\\[\s\S]|''|[^'\\])*(?:'|$)"
-    r"|'(?:''|[^'])*(?:'|$)|\"(?:\"\"|[^\"])*(?:\"|$)|`(?:``|[^`])*(?:`|$)"
-    r"|\[[^\]]+\]|--[^\r\n]*|/\*(?:[\s\S]*?\*/|[\s\S]*$)"
-    r"|(?<![\w$])(?P<tag>\$(?:[^\W\d]\w*)?\$)(?:[\s\S]*?(?P=tag)|[\s\S]*$)"
-)
 _PARAMETER = re.compile(r"(?<![\w$])\$([0-9]+)")
 _SQL_IDENTIFIER = r'(?:"(?:[^"]|"")+"|[A-Za-z_][A-Za-z_0-9]*)'
-_ADD_COLUMN_IF_MISSING = re.compile(
+_CONDITIONAL_COLUMN = re.compile(
     r"\s*(?:(?:--[^\n]*\n|/\*.*?\*/)\s*)*"
-    rf"ALTER\s+TABLE\s+(?P<table>{_SQL_IDENTIFIER})\s+ADD\s+COLUMN\s+"
-    rf"(?P<guard>IF\s+NOT\s+EXISTS\s+)(?P<column>{_SQL_IDENTIFIER})(?=\s)",
+    rf"ALTER\s+TABLE\s+(?P<table>{_SQL_IDENTIFIER})\s+"
+    r"(?:ADD\s+COLUMN\s+(?P<add_guard>IF\s+NOT\s+EXISTS\s+)"
+    r"|DROP\s+COLUMN\s+(?P<drop_guard>IF\s+EXISTS\s+))"
+    rf"(?P<column>{_SQL_IDENTIFIER})(?=\s|;|$)",
     re.IGNORECASE | re.DOTALL,
 )
-
-
-def rewrite_sql_code(sql: str, rewrite: Callable[[str], str]) -> str:
-    """Rewrite executable spans while preserving comments and quoted values."""
-    parts = []
-    start = 0
-    for protected in _PROTECTED.finditer(sql):
-        parts.extend((rewrite(sql[start : protected.start()]), protected[0]))
-        start = protected.end()
-    parts.append(rewrite(sql[start:]))
-    return "".join(parts)
-
-
-def sql_code_mask(sql: str) -> str:
-    """Keep SQL code positions and blank out quoted values, names, and comments."""
-    return _PROTECTED.sub(lambda match: " " * len(match[0]), sql)
 
 
 def split_sql(sql: str, separator: str = ";") -> list[str]:
@@ -148,18 +129,20 @@ class _SQLiteConnection(DriverConnection):
             pass
 
     async def _migrate_statement(self, statement: str) -> None:
-        if match := _ADD_COLUMN_IF_MISSING.match(statement):
+        if match := _CONDITIONAL_COLUMN.match(statement):
             table, column = (
                 name[1:-1].replace('""', '"') if name.startswith('"') else name
                 for name in match.group("table", "column")
             )
             async with self.driver.execute(
-                "SELECT 1 FROM pragma_table_info(?) WHERE name = ? COLLATE NOCASE",
-                (table, column),
+                "SELECT count(*), max(name = ? COLLATE NOCASE) FROM pragma_table_info(?)",
+                (column, table),
             ) as cursor:
-                if await cursor.fetchone() is not None:
+                fields = await cursor.fetchone()
+                adding = match.group("add_guard") is not None
+                if fields and fields[0] and bool(fields[1]) == adding:
                     return
-            start, end = match.span("guard")
+            start, end = match.span("add_guard" if adding else "drop_guard")
             statement = statement[:start] + statement[end:]
         await self._execute(statement)
 
@@ -184,7 +167,7 @@ class _SQLiteConnection(DriverConnection):
 
     async def migrate(self, scripts: Sequence[str]) -> None:
         for script in scripts:
-            script = translate_ddl(script)
+            script = translate_ddl(migration_body(script))
             start = 0
             for end in (match.end() for match in re.finditer(";", script)):
                 statement = script[start:end]
