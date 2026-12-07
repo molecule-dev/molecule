@@ -8215,7 +8215,19 @@
         "@molecule/api-locales-resource",
         "@molecule/api-utilities-validation"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_resource_framework.py",
+          "case": "structured ASGI request and response adapters, schema selection and patch validation, stable error keys, live SQLite and PostgreSQL CRUD and timestamp queries, verified device sessions, and scoped rate-limit headers",
+          "mode": "local-live"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/resource.py",
+        "python/src/molecule_api/resource_schema.py",
+        "python/src/molecule_api/resources/route_rate_limit.py"
+      ]
     },
     "@molecule/api-resource-activity-feed": {
       "group": "resources",
