@@ -2870,6 +2870,24 @@
       }
     ]
   },
+  "@molecule/api-resource": {
+    "status": "partial",
+    "implementation": [
+      "go/infrastructure/resource/access.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/app/reactions_test.go",
+        "case": "TestSQLiteReactionsHTTP"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/reactions_test.go",
+        "case": "TestPostgreSQLReactionsHTTP"
+      }
+    ]
+  },
   "@molecule/api-resource-address": {
     "status": "partial",
     "implementation": [
@@ -3212,6 +3230,25 @@
         "mode": "local-live",
         "path": "go/app/projects_test.go",
         "case": "TestPostgreSQLProjectsHTTP"
+      }
+    ]
+  },
+  "@molecule/api-resource-reaction": {
+    "status": "partial",
+    "implementation": [
+      "go/resources/reaction/reaction.go",
+      "go/app/reactions.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/app/reactions_test.go",
+        "case": "TestSQLiteReactionsHTTP"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/reactions_test.go",
+        "case": "TestPostgreSQLReactionsHTTP"
       }
     ]
   },

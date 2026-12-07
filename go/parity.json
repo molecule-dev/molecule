@@ -6776,9 +6776,22 @@
         "@molecule/api-locales-resource",
         "@molecule/api-utilities-validation"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/app/reactions_test.go",
+          "case": "TestSQLiteReactionsHTTP"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/reactions_test.go",
+          "case": "TestPostgreSQLReactionsHTTP"
+        }
+      ],
+      "implementation": [
+        "go/infrastructure/resource/access.go"
+      ]
     },
     "@molecule/api-resource-activity-feed": {
       "group": "resources",
@@ -7527,9 +7540,23 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/app/reactions_test.go",
+          "case": "TestSQLiteReactionsHTTP"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/reactions_test.go",
+          "case": "TestPostgreSQLReactionsHTTP"
+        }
+      ],
+      "implementation": [
+        "go/resources/reaction/reaction.go",
+        "go/app/reactions.go"
+      ]
     },
     "@molecule/api-resource-readings": {
       "group": "resources",
