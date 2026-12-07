@@ -8553,7 +8553,22 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "xml_sitemaps_indexes_rss_and_atom_match_typescript_bytes",
+          "mode": "contract",
+          "path": "rust/crates/utilities/tests/sitemap_xml_contract.rs"
+        },
+        {
+          "case": "xml_helpers_escape_data_and_validate_element_and_attribute_names",
+          "mode": "contract",
+          "path": "rust/crates/utilities/tests/sitemap_xml_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/molecule-api/src/sitemap.rs"
+      ]
     },
     "@molecule/api-sitemap-xml": {
       "group": "bonds",
@@ -8562,7 +8577,22 @@
       "dependencies": [
         "@molecule/api-sitemap"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "xml_sitemaps_indexes_rss_and_atom_match_typescript_bytes",
+          "mode": "contract",
+          "path": "rust/crates/utilities/tests/sitemap_xml_contract.rs"
+        },
+        {
+          "case": "xml_helpers_escape_data_and_validate_element_and_attribute_names",
+          "mode": "contract",
+          "path": "rust/crates/utilities/tests/sitemap_xml_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/utilities/src/sitemap_xml.rs"
+      ]
     },
     "@molecule/api-slug": {
       "group": "utilities",

@@ -6,6 +6,7 @@ pub mod quiz;
 pub mod rank;
 pub mod recurrence;
 pub mod semantic_search;
+pub mod sitemap_xml;
 pub mod slug;
 pub mod spaced_repetition;
 pub mod stack;

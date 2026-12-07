@@ -4902,5 +4902,41 @@
       "rust/crates/video-generation/src/reference.rs"
     ],
     "status": "partial"
+  },
+  "@molecule/api-sitemap": {
+    "checks": [
+      {
+        "case": "xml_sitemaps_indexes_rss_and_atom_match_typescript_bytes",
+        "mode": "contract",
+        "path": "rust/crates/utilities/tests/sitemap_xml_contract.rs"
+      },
+      {
+        "case": "xml_helpers_escape_data_and_validate_element_and_attribute_names",
+        "mode": "contract",
+        "path": "rust/crates/utilities/tests/sitemap_xml_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/molecule-api/src/sitemap.rs"
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-sitemap-xml": {
+    "checks": [
+      {
+        "case": "xml_sitemaps_indexes_rss_and_atom_match_typescript_bytes",
+        "mode": "contract",
+        "path": "rust/crates/utilities/tests/sitemap_xml_contract.rs"
+      },
+      {
+        "case": "xml_helpers_escape_data_and_validate_element_and_attribute_names",
+        "mode": "contract",
+        "path": "rust/crates/utilities/tests/sitemap_xml_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/utilities/src/sitemap_xml.rs"
+    ],
+    "status": "verified"
   }
 }

@@ -48,6 +48,7 @@ pub mod search;
 pub mod secrets;
 pub mod server;
 pub mod shipping;
+pub mod sitemap;
 pub mod sms;
 pub mod staging;
 pub mod two_factor;

@@ -6,6 +6,7 @@ rust-version.workspace = true
 license.workspace = true
 
 [dependencies]
+async-trait.workspace = true
 chrono = { workspace = true, features = ["serde"] }
 fs2.workspace = true
 http.workspace = true
@@ -21,7 +22,6 @@ url.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]
-async-trait.workspace = true
 axum.workspace = true
 molecule-api-cache = { path = "../cache", version = "=0.1.0" }
 molecule-api-http = { path = "../http", version = "=0.1.0" }
