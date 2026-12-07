@@ -111,9 +111,37 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/agenttranscript/autodetect/readers_test.go",
+          "case": "TestTranscriptAutodetectComposition"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/agenttranscript/autodetect/readers_test.go",
+          "case": "TestMarkdownChatFormats"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/agenttranscript/autodetect/readers_test.go",
+          "case": "TestMoleculeConversationReader"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/agenttranscript/autodetect/readers_test.go",
+          "case": "TestAiderHistoryReader"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/agenttranscript/autodetect/readers_test.go",
+          "case": "TestCursorChatExport"
+        }
+      ],
+      "implementation": [
+        "go/core/agenttranscript/transcript.go"
+      ]
     },
     "@molecule/api-agent-transcript-aider": {
       "group": "bonds",
@@ -122,9 +150,18 @@
       "dependencies": [
         "@molecule/api-agent-transcript"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/agenttranscript/autodetect/readers_test.go",
+          "case": "TestAiderHistoryReader"
+        }
+      ],
+      "implementation": [
+        "go/bonds/agenttranscript/aider/history.go",
+        "go/bonds/agenttranscript/aider/writes.go"
+      ]
     },
     "@molecule/api-agent-transcript-autodetect": {
       "group": "bonds",
@@ -144,9 +181,22 @@
         "@molecule/api-agent-transcript-opencode",
         "@molecule/api-agent-transcript-pi"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/agenttranscript/autodetect/readers_test.go",
+          "case": "TestTranscriptAutodetectComposition"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/agenttranscript/autodetect/readers_test.go",
+          "case": "TestCursorChatExport"
+        }
+      ],
+      "implementation": [
+        "go/bonds/agenttranscript/autodetect/autodetect.go"
+      ]
     },
     "@molecule/api-agent-transcript-claude-code": {
       "group": "bonds",
@@ -199,9 +249,17 @@
       "dependencies": [
         "@molecule/api-agent-transcript"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/agenttranscript/autodetect/readers_test.go",
+          "case": "TestCursorChatExport"
+        }
+      ],
+      "implementation": [
+        "go/bonds/agenttranscript/cursor/cursor.go"
+      ]
     },
     "@molecule/api-agent-transcript-gemini-cli": {
       "group": "bonds",
@@ -221,9 +279,17 @@
       "dependencies": [
         "@molecule/api-agent-transcript"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/agenttranscript/autodetect/readers_test.go",
+          "case": "TestMarkdownChatFormats"
+        }
+      ],
+      "implementation": [
+        "go/bonds/agenttranscript/markdownchat/markdown.go"
+      ]
     },
     "@molecule/api-agent-transcript-molecule-ide": {
       "group": "bonds",
@@ -232,9 +298,17 @@
       "dependencies": [
         "@molecule/api-agent-transcript"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/agenttranscript/autodetect/readers_test.go",
+          "case": "TestMoleculeConversationReader"
+        }
+      ],
+      "implementation": [
+        "go/bonds/agenttranscript/moleculeide/conversation.go"
+      ]
     },
     "@molecule/api-agent-transcript-opencode": {
       "group": "bonds",
@@ -11494,9 +11568,17 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/textprovenance/overlap/overlap_test.go",
+          "case": "TestParagraphProvenanceContract"
+        }
+      ],
+      "implementation": [
+        "go/core/textprovenance/provenance.go"
+      ]
     },
     "@molecule/api-text-provenance-overlap": {
       "group": "bonds",
@@ -11506,9 +11588,17 @@
         "@molecule/api-agent-transcript",
         "@molecule/api-text-provenance"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/textprovenance/overlap/overlap_test.go",
+          "case": "TestParagraphProvenanceContract"
+        }
+      ],
+      "implementation": [
+        "go/bonds/textprovenance/overlap/overlap.go"
+      ]
     },
     "@molecule/api-trash": {
       "group": "resources",

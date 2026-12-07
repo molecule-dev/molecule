@@ -12,6 +12,110 @@
       }
     ]
   },
+  "@molecule/api-agent-transcript": {
+    "status": "verified",
+    "implementation": [
+      "go/core/agenttranscript/transcript.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/agenttranscript/autodetect/readers_test.go",
+        "case": "TestTranscriptAutodetectComposition"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/agenttranscript/autodetect/readers_test.go",
+        "case": "TestMarkdownChatFormats"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/agenttranscript/autodetect/readers_test.go",
+        "case": "TestMoleculeConversationReader"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/agenttranscript/autodetect/readers_test.go",
+        "case": "TestAiderHistoryReader"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/agenttranscript/autodetect/readers_test.go",
+        "case": "TestCursorChatExport"
+      }
+    ]
+  },
+  "@molecule/api-agent-transcript-aider": {
+    "status": "verified",
+    "implementation": [
+      "go/bonds/agenttranscript/aider/history.go",
+      "go/bonds/agenttranscript/aider/writes.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/agenttranscript/autodetect/readers_test.go",
+        "case": "TestAiderHistoryReader"
+      }
+    ]
+  },
+  "@molecule/api-agent-transcript-autodetect": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/agenttranscript/autodetect/autodetect.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/agenttranscript/autodetect/readers_test.go",
+        "case": "TestTranscriptAutodetectComposition"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/agenttranscript/autodetect/readers_test.go",
+        "case": "TestCursorChatExport"
+      }
+    ]
+  },
+  "@molecule/api-agent-transcript-cursor": {
+    "status": "verified",
+    "implementation": [
+      "go/bonds/agenttranscript/cursor/cursor.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/agenttranscript/autodetect/readers_test.go",
+        "case": "TestCursorChatExport"
+      }
+    ]
+  },
+  "@molecule/api-agent-transcript-markdown-chat": {
+    "status": "verified",
+    "implementation": [
+      "go/bonds/agenttranscript/markdownchat/markdown.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/agenttranscript/autodetect/readers_test.go",
+        "case": "TestMarkdownChatFormats"
+      }
+    ]
+  },
+  "@molecule/api-agent-transcript-molecule-ide": {
+    "status": "verified",
+    "implementation": [
+      "go/bonds/agenttranscript/moleculeide/conversation.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/agenttranscript/autodetect/readers_test.go",
+        "case": "TestMoleculeConversationReader"
+      }
+    ]
+  },
   "@molecule/api-ai": {
     "status": "partial",
     "implementation": [
@@ -7724,6 +7828,32 @@
         "mode": "contract",
         "path": "go/bonds/importexport/csv/contract_test.go",
         "case": "TestCSVDoesNotEscapeGenuineNumbers"
+      }
+    ]
+  },
+  "@molecule/api-text-provenance": {
+    "status": "verified",
+    "implementation": [
+      "go/core/textprovenance/provenance.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/textprovenance/overlap/overlap_test.go",
+        "case": "TestParagraphProvenanceContract"
+      }
+    ]
+  },
+  "@molecule/api-text-provenance-overlap": {
+    "status": "verified",
+    "implementation": [
+      "go/bonds/textprovenance/overlap/overlap.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/textprovenance/overlap/overlap_test.go",
+        "case": "TestParagraphProvenanceContract"
       }
     ]
   }
