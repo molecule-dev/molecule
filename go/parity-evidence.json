@@ -461,6 +461,29 @@
       }
     ]
   },
+  "@molecule/api-breach-check": {
+    "status": "partial",
+    "implementation": [
+      "go/utilities/breachcheck/check.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/utilities/breachcheck/check_test.go",
+        "case": "TestPasswordRangeContract"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/utilities/breachcheck/check_test.go",
+        "case": "TestBreachCheckFailsClosed"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/utilities/breachcheck/check_test.go",
+        "case": "TestPublicPasswordRangeLive"
+      }
+    ]
+  },
   "@molecule/api-cache": {
     "status": "partial",
     "implementation": [
@@ -1731,6 +1754,25 @@
       }
     ]
   },
+  "@molecule/api-qr-code": {
+    "status": "partial",
+    "implementation": [
+      "go/utilities/qrcode/render.go",
+      "go/utilities/qrcode/handler.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/utilities/qrcode/render_test.go",
+        "case": "TestRenderFormats"
+      },
+      {
+        "mode": "contract",
+        "path": "go/utilities/qrcode/render_test.go",
+        "case": "TestQRHTTPContract"
+      }
+    ]
+  },
   "@molecule/api-queue": {
     "status": "partial",
     "implementation": [
@@ -1782,6 +1824,26 @@
         "mode": "vendor-live",
         "path": "go/bonds/queue/sqs/sqs_test.go",
         "case": "TestSQSLive"
+      }
+    ]
+  },
+  "@molecule/api-quiz-grading": {
+    "status": "partial",
+    "implementation": [
+      "go/utilities/quizgrading/grade.go",
+      "go/utilities/quizgrading/questions.go",
+      "go/utilities/quizgrading/text.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/utilities/quizgrading/grade_test.go",
+        "case": "TestGradeContracts"
+      },
+      {
+        "mode": "contract",
+        "path": "go/utilities/quizgrading/grade_test.go",
+        "case": "TestBandedEditDistance"
       }
     ]
   },
@@ -2095,6 +2157,24 @@
         "mode": "contract",
         "path": "go/utilities/spacedrepetition/sm2_test.go",
         "case": "TestSM2Contract"
+      }
+    ]
+  },
+  "@molecule/api-stack-fingerprint": {
+    "status": "partial",
+    "implementation": [
+      "go/utilities/stackfingerprint/stack.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/utilities/stackfingerprint/stack_test.go",
+        "case": "TestTypeScriptFingerprints"
+      },
+      {
+        "mode": "contract",
+        "path": "go/utilities/stackfingerprint/stack_test.go",
+        "case": "TestFrameParsingAndNormalization"
       }
     ]
   },

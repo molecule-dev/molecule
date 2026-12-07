@@ -1795,9 +1795,27 @@
       "source": "packages/api/utilities/breach-check",
       "version": "1.0.3",
       "dependencies": [],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/utilities/breachcheck/check_test.go",
+          "case": "TestPasswordRangeContract"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/utilities/breachcheck/check_test.go",
+          "case": "TestBreachCheckFailsClosed"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/utilities/breachcheck/check_test.go",
+          "case": "TestPublicPasswordRangeLive"
+        }
+      ],
+      "implementation": [
+        "go/utilities/breachcheck/check.go"
+      ]
     },
     "@molecule/api-cache": {
       "group": "core",
@@ -5680,9 +5698,23 @@
       "source": "packages/api/utilities/qr-code",
       "version": "1.0.4",
       "dependencies": [],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/utilities/qrcode/render_test.go",
+          "case": "TestRenderFormats"
+        },
+        {
+          "mode": "contract",
+          "path": "go/utilities/qrcode/render_test.go",
+          "case": "TestQRHTTPContract"
+        }
+      ],
+      "implementation": [
+        "go/utilities/qrcode/render.go",
+        "go/utilities/qrcode/handler.go"
+      ]
     },
     "@molecule/api-queue": {
       "group": "core",
@@ -5793,9 +5825,24 @@
       "source": "packages/api/utilities/quiz-grading",
       "version": "1.0.4",
       "dependencies": [],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/utilities/quizgrading/grade_test.go",
+          "case": "TestGradeContracts"
+        },
+        {
+          "mode": "contract",
+          "path": "go/utilities/quizgrading/grade_test.go",
+          "case": "TestBandedEditDistance"
+        }
+      ],
+      "implementation": [
+        "go/utilities/quizgrading/grade.go",
+        "go/utilities/quizgrading/questions.go",
+        "go/utilities/quizgrading/text.go"
+      ]
     },
     "@molecule/api-rank-score": {
       "group": "utilities",
@@ -7290,9 +7337,22 @@
       "source": "packages/api/utilities/stack-fingerprint",
       "version": "1.0.4",
       "dependencies": [],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/utilities/stackfingerprint/stack_test.go",
+          "case": "TestTypeScriptFingerprints"
+        },
+        {
+          "mode": "contract",
+          "path": "go/utilities/stackfingerprint/stack_test.go",
+          "case": "TestFrameParsingAndNormalization"
+        }
+      ],
+      "implementation": [
+        "go/utilities/stackfingerprint/stack.go"
+      ]
     },
     "@molecule/api-staging": {
       "group": "core",

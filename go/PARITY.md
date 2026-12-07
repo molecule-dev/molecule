@@ -15,8 +15,8 @@ Run `python3 go/scripts/parity.py` from the repository root to regenerate this s
 | resources | 51 | 0 | 8 | 43 |
 | staging | 1 | 0 | 0 | 1 |
 | testing | 2 | 0 | 0 | 2 |
-| utilities | 34 | 0 | 6 | 28 |
-| **All packages** | 516 | 37 | 89 | 390 |
+| utilities | 34 | 0 | 10 | 24 |
+| **All packages** | 516 | 37 | 93 | 386 |
 
 Evidence modes count packages and may overlap.
 
@@ -24,9 +24,9 @@ Evidence modes count packages and may overlap.
 | Verification mode | Packages with evidence |
 | --- | ---: |
 | client-e2e | 7 |
-| contract | 87 |
+| contract | 90 |
 | local-live | 33 |
-| stub-server | 29 |
-| vendor-live | 23 |
+| stub-server | 30 |
+| vendor-live | 24 |
 
 Every row in [the inventory](parity.json) comes from an API package in the root npm workspaces. Packages start as unported. Add implementation files, named test cases and verification modes to [the evidence file](parity-evidence.json) as contracts pass. Use partial for a subset of a public contract and verified for its complete contract.
