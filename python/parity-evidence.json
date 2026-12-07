@@ -613,6 +613,11 @@
         "path": "python/evidence/browser-e2e.json",
         "case": "Real Chromium session creation and reload after mlcl swaps the generated SQLite database bond to live PostgreSQL",
         "mode": "browser-e2e"
+      },
+      {
+        "path": "python/evidence/browser-e2e-local-516.json",
+        "case": "live local Chromium against the complete 516-package CLI pin",
+        "mode": "browser-e2e"
       }
     ]
   },
@@ -635,6 +640,11 @@
       {
         "path": "python/evidence/browser-e2e.json",
         "case": "Real Chromium session creation and reload using the generated SQLite database",
+        "mode": "browser-e2e"
+      },
+      {
+        "path": "python/evidence/browser-e2e-local-516.json",
+        "case": "live local Chromium against the complete 516-package CLI pin",
         "mode": "browser-e2e"
       }
     ]
@@ -1630,6 +1640,11 @@
         "path": "python/evidence/browser-e2e.json",
         "case": "Sign-out revokes the device-backed browser session and private routes redirect to the login page",
         "mode": "browser-e2e"
+      },
+      {
+        "path": "python/evidence/browser-e2e-local-516.json",
+        "case": "live local Chromium against the complete 516-package CLI pin",
+        "mode": "browser-e2e"
       }
     ]
   },
@@ -1690,6 +1705,11 @@
         "path": "python/evidence/browser-e2e.json",
         "case": "Real UI signup, database-backed session restoration, profile persistence, logout, private-route redirect, and both login outcomes on SQLite and PostgreSQL",
         "mode": "browser-e2e"
+      },
+      {
+        "path": "python/evidence/browser-e2e-local-516.json",
+        "case": "live local Chromium against the complete 516-package CLI pin",
+        "mode": "browser-e2e"
       }
     ]
   },
@@ -1712,6 +1732,11 @@
       {
         "path": "python/evidence/browser-e2e.json",
         "case": "Generated React Vite frontend and live ASGI backend in Chromium, with zero uncaught page errors or unexpected API 5xx responses",
+        "mode": "browser-e2e"
+      },
+      {
+        "path": "python/evidence/browser-e2e-local-516.json",
+        "case": "live local Chromium against the complete 516-package CLI pin",
         "mode": "browser-e2e"
       }
     ]
@@ -3880,17 +3905,21 @@
     ]
   },
   "@molecule/api-middleware-body-parser": {
-    "status": "partial",
-    "implementation": ["python/src/molecule_api/body_parser.py"],
+    "status": "verified",
+    "implementation": [
+      "python/src/molecule_api/body_parser.py",
+      "python/src/molecule_api/server.py",
+      "python/src/molecule_api/uploads.py"
+    ],
     "checks": [
       {
         "path": "python/tests/test_body_parser.py",
-        "case": "registry lookup and default and custom JSON parser factories on ASGI routes",
+        "case": "scoped default parsing and independent JSON middleware factory with missing-provider errors, per-route content types, limits and strict configuration",
         "mode": "contract"
       },
       {
         "path": "python/tests/test_uploads.py",
-        "case": "bond-backed route multipart parsing and rejected-upload cleanup",
+        "case": "independently bonded multipart factory, explicit route storage, per-field request records, file validation and route cleanup",
         "mode": "contract"
       }
     ]

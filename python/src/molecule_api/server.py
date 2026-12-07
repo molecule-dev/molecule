@@ -20,7 +20,7 @@ from molecule_api.analytics_middleware import (
     RequestAnalyticsMiddleware,
 )
 from molecule_api.billing_routes import BillingRoutesOptions, create_billing_routes
-from molecule_api.body_parser import BodyParserProvider
+from molecule_api.body_parser import BodyParser
 from molecule_api.bond import BondRegistry
 from molecule_api.bonds.asgi_lifecycle import LifecycleMiddleware
 from molecule_api.bonds.database_audit import DatabaseAudit
@@ -530,10 +530,9 @@ def create_app(
         response.headers["X-Content-Type-Options"] = "nosniff"
         return response
 
-    body_parser = bonds.get("body-parser")
-    if body_parser is not None:
-        if not isinstance(body_parser, BodyParserProvider):
-            raise TypeError("The body-parser bond must implement BodyParserProvider")
+    body_parser = BodyParser(bonds)
+    if body_parser.has_provider():
+        body_parser.get_provider()
         app.add_middleware(body_parser.wrap)
     cors = bonds.get("cors")
     if cors is None and auth.trusted_origins:

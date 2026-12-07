@@ -2,13 +2,14 @@
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Protocol, runtime_checkable
+from typing import Protocol, cast, runtime_checkable
 
-from starlette.types import ASGIApp
+from starlette.types import ASGIApp, Receive, Scope, Send
 
 from molecule_api.bond import BondRegistry
 
 BOND_TYPE = "body-parser"
+_JSON_FACTORY = "body-parser:json-factory"
 type MiddlewareFactory = Callable[[ASGIApp], ASGIApp]
 
 
@@ -31,6 +32,9 @@ class BodyParserProvider(Protocol):
     ) -> MiddlewareFactory: ...
 
 
+type JsonParserFactory = Callable[[JsonParserOptions | None], MiddlewareFactory]
+
+
 class BodyParser:
     """Resolve body parser factories through the active application registry."""
 
@@ -44,10 +48,42 @@ class BodyParser:
         return self.bonds.is_bonded(BOND_TYPE)
 
     def get_provider(self) -> BodyParserProvider:
-        return self.bonds.require(BOND_TYPE, as_type=BodyParserProvider)
+        provider = self.bonds.require(BOND_TYPE)
+        if not isinstance(provider, BodyParserProvider):
+            raise TypeError("The body-parser bond must implement BodyParserProvider")
+        return provider
+
+    def wrap(self, app: ASGIApp) -> ASGIApp:
+        current_provider = self.get_provider()
+        middleware = current_provider.wrap(app)
+
+        async def dispatch(scope: Scope, receive: Receive, send: Send) -> None:
+            nonlocal current_provider, middleware
+            provider = self.get_provider()
+            if provider is not current_provider:
+                current_provider, middleware = provider, provider.wrap(app)
+            await middleware(scope, receive, send)
+
+        return dispatch
+
+    def set_json_parser_factory(self, factory: JsonParserFactory) -> None:
+        self.bonds.bond(_JSON_FACTORY, factory)
+
+    def get_json_parser_factory(self) -> JsonParserFactory | None:
+        factory = self.bonds.get(_JSON_FACTORY)
+        if factory is None:
+            return (
+                self.get_provider().create_json_parser if self.has_provider() else None
+            )
+        if not callable(factory):
+            raise TypeError("The JSON parser factory must be callable")
+        return cast(JsonParserFactory, factory)
 
     def create_json_parser(
         self, options: JsonParserOptions | None = None
     ) -> MiddlewareFactory:
         """Create a parser factory with the supplied per-route settings."""
-        return self.get_provider().create_json_parser(options)
+        factory = self.get_json_parser_factory()
+        if factory is None:
+            raise LookupError("No JSON parser factory has been bonded")
+        return factory(options)

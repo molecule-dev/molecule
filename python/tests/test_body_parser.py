@@ -2,9 +2,9 @@
 
 import gzip
 
+import pytest
 from fastapi import Request
 from fastapi.testclient import TestClient
-
 from molecule_api.body_parser import BodyParser, JsonParserOptions
 from molecule_api.bond import BondRegistry
 from molecule_api.bonds.asgi_body_parser import AsgiBodyParser
@@ -23,8 +23,14 @@ def _app(*, custom=False):
         assert parser.has_provider() and parser.get_provider() is provider
     app = create_app(bonds)
     if custom:
+        assert parser.get_json_parser_factory() is None
+        with pytest.raises(LookupError, match="No JSON parser factory"):
+            parser.create_json_parser()
+        parser.set_json_parser_factory(provider.create_json_parser)
+        assert not parser.has_provider()
+        assert parser.get_json_parser_factory() == provider.create_json_parser
         app.add_middleware(
-            provider.create_json_parser(
+            parser.create_json_parser(
                 JsonParserOptions(
                     limit=24,
                     strict=False,

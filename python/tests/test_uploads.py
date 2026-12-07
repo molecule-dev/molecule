@@ -6,7 +6,6 @@ from typing import Annotated
 import pytest
 from fastapi import Depends, Request, Response
 from fastapi.testclient import TestClient
-
 from molecule_api.bond import BondRegistry
 from molecule_api.bonds.asgi_body_parser import AsgiBodyParser
 from molecule_api.bonds.filesystem_uploads import FilesystemUploads
@@ -17,11 +16,53 @@ from molecule_api.uploads import (
     ReceiveUploadsOptions,
     UploadAbortedError,
     UploadedFile,
+    UploadParsers,
     Uploads,
+    create_upload_parser,
     get_uploads,
     receive_uploads,
     send_upload,
+    set_parsed_uploads,
 )
+
+
+def test_independent_upload_factory_and_request_scoped_records(tmp_path):
+    selected_storage = FilesystemUploads(tmp_path / "selected-storage")
+    bonds = BondRegistry()
+    bonds.bond("database", SQLitePool(":memory:"))
+    parsers = UploadParsers(bonds)
+    read_uploads = create_upload_parser(
+        ReceiveUploadsOptions("first"), selected_storage
+    )
+    assert parsers.get_upload_parser_factory() is None
+
+    def factory(options, storage):
+        assert options.field == "first" and storage is selected_storage
+
+        async def parse(request):
+            first = UploadedFile("one", "first", "one.txt", "7bit", "text/plain")
+            second = UploadedFile("two", "other", "two.txt", "7bit", "text/plain")
+            set_parsed_uploads(request, "first", [first])
+            set_parsed_uploads(request, "other", [second])
+            assert get_uploads(request) == [first, second]
+            set_parsed_uploads(request, "first", [])
+            assert get_uploads(request) == [second] and not get_uploads(
+                request, "first"
+            )
+            return [second]
+
+        return parse
+
+    parsers.set_upload_parser_factory(factory)
+    assert parsers.get_upload_parser_factory() is factory
+    app = create_app(bonds)
+
+    @app.post("/uploads")
+    async def endpoint(files: Annotated[list[UploadedFile], Depends(read_uploads)]):
+        return [file.id for file in files]
+
+    with TestClient(app) as client:
+        assert client.post("/uploads").json() == ["two"]
 
 
 async def test_filesystem_upload_lifecycle_and_abort(tmp_path):

@@ -3,9 +3,9 @@
 import logging
 import re
 from asyncio import Future, shield
-from collections.abc import AsyncIterable, AsyncIterator, Awaitable, Callable
+from collections.abc import AsyncIterable, AsyncIterator, Awaitable, Callable, Sequence
 from dataclasses import dataclass, field
-from typing import Protocol, runtime_checkable
+from typing import Protocol, cast, runtime_checkable
 from urllib.parse import quote
 
 from fastapi import Request
@@ -15,6 +15,10 @@ from molecule_api.bond import BondRegistry
 from molecule_api.http import ApiError
 
 BOND_TYPE = "uploads"
+_UPLOAD_FACTORY = "body-parser:upload-factory"
+DEFAULT_MAX_FILE_BYTES = 10 * 1024 * 1024
+DEFAULT_MAX_FIELDS = 20
+DEFAULT_MAX_FIELD_BYTES = 64 * 1024
 logger = logging.getLogger(__name__)
 BLOCKED_UPLOAD_TYPES = frozenset(
     {
@@ -128,12 +132,12 @@ class ReceiveUploadsOptions:
     """Limits and accepted media for a route that receives multipart files."""
 
     field: str
-    max_file_bytes: int = 10 * 1024 * 1024
+    max_file_bytes: int = DEFAULT_MAX_FILE_BYTES
     max_files: int = 1
     types: tuple[str, ...] | None = None
     required: bool = True
-    max_fields: int = 20
-    max_field_bytes: int = 64 * 1024
+    max_fields: int = DEFAULT_MAX_FIELDS
+    max_field_bytes: int = DEFAULT_MAX_FIELD_BYTES
     allow_active_types: bool = False
 
     def __post_init__(self) -> None:
@@ -156,18 +160,75 @@ class UploadParserProvider(Protocol):
     ) -> list[UploadedFile]: ...
 
 
-def receive_uploads(
-    options: ReceiveUploadsOptions,
-) -> Callable[[Request], Awaitable[list[UploadedFile]]]:
-    """Create a FastAPI dependency backed by the application's upload parser and storage."""
+type UploadParser = Callable[[Request], Awaitable[list[UploadedFile]]]
+type UploadParserFactory = Callable[
+    [ReceiveUploadsOptions, UploadProvider], UploadParser
+]
 
+
+class UploadParsers:
+    def __init__(self, bonds: BondRegistry) -> None:
+        self._bonds = bonds
+
+    def set_upload_parser_factory(self, factory: UploadParserFactory) -> None:
+        self._bonds.bond(_UPLOAD_FACTORY, factory)
+
+    def get_upload_parser_factory(self) -> UploadParserFactory | None:
+        factory = self._bonds.get(_UPLOAD_FACTORY)
+        if factory is not None:
+            if not callable(factory):
+                raise TypeError("The upload parser factory must be callable")
+            return cast(UploadParserFactory, factory)
+        provider = self._bonds.get("body-parser")
+        if not isinstance(provider, UploadParserProvider):
+            return None
+
+        def bound(
+            options: ReceiveUploadsOptions, storage: UploadProvider
+        ) -> UploadParser:
+            async def parse(request: Request) -> list[UploadedFile]:
+                return await provider.receive(request, options, storage)
+
+            return parse
+
+        return bound
+
+
+def create_upload_parser(
+    options: ReceiveUploadsOptions, storage: UploadProvider | None = None
+) -> UploadParser:
     async def receive(request: Request) -> list[UploadedFile]:
         bonds = request.app.state.bonds
-        parser = bonds.require("body-parser", as_type=UploadParserProvider)
-        storage = Uploads(bonds).get_provider()
-        return await parser.receive(request, options, storage)
+        factory = UploadParsers(bonds).get_upload_parser_factory()
+        if factory is None:
+            raise LookupError("No upload parser factory has been bonded")
+        destination = Uploads(bonds).get_provider() if storage is None else storage
+        return await factory(options, destination)(request)
 
     return receive
+
+
+def receive_uploads(
+    options: ReceiveUploadsOptions,
+) -> UploadParser:
+    """Create a FastAPI dependency backed by the application's upload parser and storage."""
+    return create_upload_parser(options)
+
+
+def set_parsed_uploads(
+    request: Request, fieldname: str, files: Sequence[UploadedFile]
+) -> None:
+    """Replace the files associated with one field in the request's parsed list."""
+    if any(file.fieldname != fieldname for file in files):
+        raise ValueError("Parsed uploads must match the selected field")
+    current: list[UploadedFile] = getattr(request.state, "uploads", [])
+    position = next(
+        (index for index, file in enumerate(current) if file.fieldname == fieldname),
+        len(current),
+    )
+    current[:] = [file for file in current if file.fieldname != fieldname]
+    current[position:position] = files
+    request.state.uploads = current
 
 
 def get_uploads(request: Request, fieldname: str | None = None) -> list[UploadedFile]:
