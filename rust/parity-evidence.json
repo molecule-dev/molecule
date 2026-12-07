@@ -6216,6 +6216,42 @@
     ],
     "status": "partial"
   },
+  "@molecule/api-text-provenance": {
+    "checks": [
+      {
+        "case": "provenance_uses_transcript_turns_files_and_the_latest_tie",
+        "mode": "contract",
+        "path": "rust/crates/text-provenance/tests/provenance_contract.rs"
+      },
+      {
+        "case": "unicode_words_and_configured_threshold_match_the_overlap_model",
+        "mode": "contract",
+        "path": "rust/crates/text-provenance/tests/provenance_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/molecule-api/src/text_provenance.rs"
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-text-provenance-overlap": {
+    "checks": [
+      {
+        "case": "provenance_uses_transcript_turns_files_and_the_latest_tie",
+        "mode": "contract",
+        "path": "rust/crates/text-provenance/tests/provenance_contract.rs"
+      },
+      {
+        "case": "unicode_words_and_configured_threshold_match_the_overlap_model",
+        "mode": "contract",
+        "path": "rust/crates/text-provenance/tests/provenance_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/text-provenance/src/lib.rs"
+    ],
+    "status": "partial"
+  },
   "@molecule/api-two-factor": {
     "checks": [
       {

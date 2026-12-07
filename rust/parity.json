@@ -10317,7 +10317,22 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "provenance_uses_transcript_turns_files_and_the_latest_tie",
+          "mode": "contract",
+          "path": "rust/crates/text-provenance/tests/provenance_contract.rs"
+        },
+        {
+          "case": "unicode_words_and_configured_threshold_match_the_overlap_model",
+          "mode": "contract",
+          "path": "rust/crates/text-provenance/tests/provenance_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/molecule-api/src/text_provenance.rs"
+      ]
     },
     "@molecule/api-text-provenance-overlap": {
       "group": "bonds",
@@ -10327,7 +10342,22 @@
         "@molecule/api-agent-transcript",
         "@molecule/api-text-provenance"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "provenance_uses_transcript_turns_files_and_the_latest_tie",
+          "mode": "contract",
+          "path": "rust/crates/text-provenance/tests/provenance_contract.rs"
+        },
+        {
+          "case": "unicode_words_and_configured_threshold_match_the_overlap_model",
+          "mode": "contract",
+          "path": "rust/crates/text-provenance/tests/provenance_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/text-provenance/src/lib.rs"
+      ]
     },
     "@molecule/api-trash": {
       "group": "resources",

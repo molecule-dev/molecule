@@ -4654,6 +4654,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "molecule-api-text-provenance-overlap"
+version = "0.1.0"
+dependencies = [
+ "molecule-api",
+ "regex",
+ "serde_json",
+ "unicode-normalization",
+]
+
+[[package]]
 name = "molecule-api-translation-deepl"
 version = "0.1.0"
 dependencies = [
