@@ -1638,6 +1638,12 @@
         "mode": "stub-server",
         "path": "go/bonds/fxrates/ecb/ecb_test.go",
         "case": "TestECBReferenceFeeds"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/fxrates/ecb/ecb_test.go",
+        "case": "TestECBLiveRates",
+        "receipt": "go/evidence/vendor-live-fx-rates-69ffd1b504.json"
       }
     ]
   },
@@ -1652,6 +1658,12 @@
         "mode": "stub-server",
         "path": "go/bonds/fxrates/openexchange/openexchange_test.go",
         "case": "TestOpenExchangeContract"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/fxrates/openexchange/openexchange_test.go",
+        "case": "TestOpenExchangeRatesCredentialLive",
+        "receipt": "go/evidence/vendor-live-fx-rates-69ffd1b504.json"
       }
     ]
   },
