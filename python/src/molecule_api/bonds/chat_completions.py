@@ -1,7 +1,7 @@
 """Normalize OpenAI-compatible Chat Completions requests and replies."""
 
 import json
-from collections.abc import AsyncIterator, Iterator, Mapping, Sequence
+from collections.abc import AsyncIterator, Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 
 import httpx
@@ -10,10 +10,12 @@ from molecule_api.ai import (
     ChatEvent,
     ChatMessage,
     ChatParams,
+    ErrorEvent,
     MediaBlock,
     ProviderResponseMeta,
     TokenUsage,
 )
+from molecule_api.config import parse_config_json
 
 
 def object_fields(value: object) -> Mapping[str, object]:
@@ -52,6 +54,7 @@ def chat_messages(
     preserve_reasoning: bool = False,
     cache_system: bool = False,
     supports_images: bool = True,
+    empty_reasoning: bool = False,
 ) -> list[dict[str, object]]:
     output: list[dict[str, object]] = []
     if system:
@@ -64,8 +67,10 @@ def chat_messages(
     for message in messages:
         role, content = message["role"], message["content"]
         reasoning = (
-            {"reasoning_content": message["reasoning"]}
-            if preserve_reasoning and role == "assistant" and "reasoning" in message
+            {"reasoning_content": message.get("reasoning", "")}
+            if preserve_reasoning
+            and role == "assistant"
+            and (empty_reasoning or "reasoning" in message)
             else {}
         )
         if isinstance(content, str):
@@ -107,7 +112,7 @@ def chat_messages(
         if tool_results:
             output.extend(tool_results)
             if parts:
-                output.append({"role": role, "content": parts})
+                output.append({"role": role, "content": parts, **reasoning})
         elif tool_calls:
             output.append(
                 {
@@ -140,6 +145,7 @@ def chat_body(
     preserve_reasoning: bool = False,
     cache_system: bool = False,
     supports_images: bool = True,
+    empty_reasoning: bool = False,
 ) -> dict[str, object]:
     body = dict(params.get("extraBody", {}))
     for key in (
@@ -158,6 +164,7 @@ def chat_body(
             preserve_reasoning=preserve_reasoning,
             cache_system=cache_system,
             supports_images=supports_images,
+            empty_reasoning=empty_reasoning,
         ),
         stream=stream,
     )
@@ -243,16 +250,56 @@ def _content_events(packet: Mapping[str, object]) -> Iterator[ChatEvent]:
 
 
 def nonstream_chat(
-    packet: Mapping[str, object], metadata: ProviderResponseMeta
+    packet: Mapping[str, object],
+    metadata: ProviderResponseMeta,
+    *,
+    strict: bool = False,
+    usage_parser: Callable[[Mapping[str, object]], TokenUsage] = chat_usage,
 ) -> Iterator[ChatEvent]:
     update_meta(metadata, packet)
     choices = objects(packet.get("choices"))
     if not choices:
         yield {"type": "error", "message": "The model returned no chat choices."}
         return
+    if strict and not isinstance(choices[0].get("message"), Mapping):
+        yield incomplete_chat()
+        return
     message = object_fields(choices[0].get("message"))
     yield from _content_events(message)
-    for call in objects(message.get("tool_calls")):
+    calls = objects(message.get("tool_calls"))
+    reason = choices[0].get("finish_reason")
+    if strict:
+        if reason not in ("stop", "tool_calls"):
+            yield incomplete_chat(reason)
+            return
+        completed = [
+            _completed_tool(
+                call.get("id"),
+                object_fields(call.get("function")).get("name"),
+                object_fields(call.get("function")).get("arguments"),
+            )
+            for call in calls
+        ]
+        raw_calls = message.get("tool_calls")
+        if (
+            (reason == "tool_calls" and not calls)
+            or (isinstance(raw_calls, list) and len(calls) != len(raw_calls))
+            or None in completed
+        ):
+            yield _invalid_tools()
+            return
+        yield from (event for event in completed if event is not None)
+    else:
+        yield from _loose_tools(calls)
+    yield {
+        "type": "done",
+        "usage": usage_parser(object_fields(packet.get("usage"))),
+        "provider": metadata.copy(),
+    }
+
+
+def _loose_tools(calls: Sequence[Mapping[str, object]]) -> Iterator[ChatEvent]:
+    for call in calls:
         function = object_fields(call.get("function"))
         call_id, name = call.get("id"), function.get("name")
         if isinstance(call_id, str) and isinstance(name, str):
@@ -262,11 +309,46 @@ def nonstream_chat(
                 "name": name,
                 "input": tool_input(function.get("arguments")),
             }
-    yield {
-        "type": "done",
-        "usage": chat_usage(object_fields(packet.get("usage"))),
-        "provider": metadata.copy(),
+
+
+def incomplete_chat(reason: object = None) -> ErrorEvent:
+    return {
+        "type": "error",
+        "message": (
+            "AI response reached the output token limit before completion."
+            if reason == "length"
+            else "AI response ended before completion. Please try again."
+        ),
+        "errorKey": "ai.error.apiError",
     }
+
+
+def _invalid_tools() -> ErrorEvent:
+    return {
+        "type": "error",
+        "message": "The model returned an invalid tool call.",
+        "errorKey": "ai.error.apiError",
+    }
+
+
+def _completed_tool(
+    call_id: object, name: object, arguments: object
+) -> ChatEvent | None:
+    if not (
+        isinstance(call_id, str)
+        and call_id
+        and isinstance(name, str)
+        and name
+        and isinstance(arguments, str)
+    ):
+        return None
+    try:
+        value = parse_config_json(arguments)
+    except (ValueError, RecursionError):
+        return None
+    if not isinstance(value, dict):
+        return None
+    return {"type": "tool_use", "id": call_id, "name": name, "input": value}
 
 
 async def sse_payloads(response: httpx.Response) -> AsyncIterator[str | None]:
@@ -299,10 +381,19 @@ class _ToolBuffer:
 
 
 class ChatStream:
-    def __init__(self, metadata: ProviderResponseMeta) -> None:
+    def __init__(
+        self,
+        metadata: ProviderResponseMeta,
+        *,
+        strict: bool = False,
+        usage_parser: Callable[[Mapping[str, object]], TokenUsage] = chat_usage,
+    ) -> None:
         self._metadata = metadata
-        self._usage: TokenUsage = chat_usage({})
+        self._usage_parser = usage_parser
+        self._usage: TokenUsage = usage_parser({})
+        self._usage_snapshot: dict[str, object] = {}
         self._tools: dict[int, _ToolBuffer] = {}
+        self._strict = strict
         self.complete = False
 
     def _tool_event(
@@ -343,14 +434,42 @@ class ChatStream:
             yield from _content_events(delta)
             for position, tool in enumerate(objects(delta.get("tool_calls"))):
                 yield from self._tool_event(tool, position)
-            if choice.get("finish_reason"):
+            reason = choice.get("finish_reason")
+            if self._strict and reason is not None:
+                if reason not in ("stop", "tool_calls"):
+                    yield incomplete_chat(reason)
+                    return
+                completed = [
+                    _completed_tool(item.id, item.name, "".join(item.parts))
+                    for item in self._tools.values()
+                ]
+                if (reason == "tool_calls" and not completed) or None in completed:
+                    yield _invalid_tools()
+                    return
+                self._tools.clear()
+                self.complete = True
+                yield from (event for event in completed if event is not None)
+            elif reason:
                 self.complete = True
         usage = object_fields(packet.get("usage"))
         if usage:
-            self._usage = chat_usage(usage)
-            yield {"type": "usage", "usage": self._usage.copy()}
+            if self._strict:
+                for key, value in usage.items():
+                    if isinstance(value, Mapping):
+                        value = {
+                            **object_fields(self._usage_snapshot.get(key)),
+                            **value,
+                        }
+                    self._usage_snapshot[key] = value
+                self._usage = self._usage_parser(self._usage_snapshot)
+            else:
+                self._usage = self._usage_parser(usage)
+                yield {"type": "usage", "usage": self._usage.copy()}
 
     def finish(self) -> Iterator[ChatEvent]:
+        if self._strict and self._tools:
+            yield incomplete_chat()
+            return
         for _, item in sorted(self._tools.items()):
             if item.id and item.name:
                 yield {

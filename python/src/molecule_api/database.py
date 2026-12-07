@@ -115,6 +115,7 @@ class DataStore:
         offset: int = 0,
         before: Mapping[str, object] | None = None,
         after: Mapping[str, object] | None = None,
+        at_or_after: Mapping[str, object] | None = None,
         present: Sequence[str] = (),
         **filters: object,
     ) -> list[Row]:
@@ -128,6 +129,7 @@ class DataStore:
             offset=offset,
             before=before,
             after=after,
+            at_or_after=at_or_after,
             present=present,
         )
         return result.rows
@@ -143,13 +145,14 @@ class DataStore:
         descending: bool = False,
         before: Mapping[str, object] | None = None,
         after: Mapping[str, object] | None = None,
+        at_or_after: Mapping[str, object] | None = None,
         present: Sequence[str] = (),
         for_update: bool = False,
     ) -> QueryResult:
         where, values = self._where(filters)
         for field in present:
             where += f"{' AND' if where else ' WHERE'} {identifier(field)} IS NOT NULL"
-        for operator, boundaries in (("<", before), (">", after)):
+        for operator, boundaries in (("<", before), (">", after), (">=", at_or_after)):
             for name, value in (boundaries or {}).items():
                 values = (*values, value)
                 where += f"{' AND' if where else ' WHERE'} {identifier(name)} {operator} ${len(values)}"

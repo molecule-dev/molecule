@@ -1,7 +1,11 @@
 """Exercise leaderboard ranking and transactional replacement on both databases."""
 
 import asyncio
+import json
+import os
+import subprocess
 from datetime import UTC, datetime, timedelta, timezone
+from pathlib import Path
 from uuid import uuid4
 
 import pytest
@@ -77,6 +81,76 @@ def test_rank_windows_ties_aggregations_and_paging():
         compute_leaderboard(inputs)
 
 
+def test_leaderboard_matches_pinned_node_engine():
+    oracle_root = os.environ.get("MOLECULE_TEST_LEADERBOARD_JS_DIR")
+    if oracle_root is None:
+        pytest.skip("The pinned Node leaderboard oracle is unavailable")
+    package = Path(oracle_root) / "node_modules/@molecule/api-leaderboard"
+    assert json.loads((package / "package.json").read_text())["version"] == "1.0.5"
+    early = datetime(2026, 12, 1, tzinfo=UTC)
+    late = datetime(2027, 1, 1, tzinfo=UTC)
+    events = [
+        {"user_id": "😀", "value": 5, "when": early},
+        {"user_id": "\uf900", "value": 5, "when": early},
+        {"user_id": "same", "value": 6, "when": NOW},
+        {"user_id": "same", "value": -1, "when": NOW},
+        {"user_id": "outside", "value": 400, "when": late},
+        {"user_id": "scope", "value": 60, "when": NOW, "scopeKey": ""},
+    ]
+    cases = [
+        {
+            "events": events,
+            "aggregation": aggregation,
+            "options": {
+                "metric": "fixture",
+                "window": window,
+                "now": NOW,
+                "tieBreak": tie_break,
+                **page,
+            },
+        }
+        for aggregation in ("sum", "count", "max", "latest")
+        for window in (
+            "daily",
+            "weekly",
+            "monthly",
+            "all-time",
+            {"start": early, "end": late},
+        )
+        for tie_break in ("none", "earliest", "user_id")
+        for page in ({}, {"limit": 2.0, "offset": 1.5}, {"limit": 0}, {"scopeKey": ""})
+    ]
+    script = """
+import {readFileSync} from 'node:fs';
+const {computeLeaderboard} = await import(process.argv[1]);
+const cases = JSON.parse(readFileSync(0, 'utf8'));
+for (const {options, events} of cases) {
+  options.now = new Date(options.now);
+  if (typeof options.window === 'object') {
+    options.window.start = new Date(options.window.start);
+    options.window.end = new Date(options.window.end);
+  }
+  for (const event of events) event.when = new Date(event.when);
+}
+process.stdout.write(JSON.stringify(cases.map(computeLeaderboard)));
+"""
+    node = subprocess.run(
+        [
+            "node",
+            "--input-type=module",
+            "-e",
+            script,
+            (package / "dist/engine.js").as_uri(),
+        ],
+        input=json.dumps(cases, default=datetime.isoformat),
+        text=True,
+        capture_output=True,
+        check=True,
+        timeout=15,
+    )
+    assert [compute_leaderboard(case) for case in cases] == json.loads(node.stdout)
+
+
 async def test_persistent_scope_and_idempotent_concurrent_rollup(resource_database):
     bonds = BondRegistry()
     bonds.bond("database", resource_database)
@@ -92,7 +166,8 @@ async def test_persistent_scope_and_idempotent_concurrent_rollup(resource_databa
         "limit": 1,
     }
     async with app.router.lifespan_context(app):
-        await board.record_metric(a, metric, 5, NOW)
+        day_start = NOW.replace(hour=0, minute=0)
+        await board.record_metric(a, metric, 5, day_start)
         await board.record_metric(b, metric, 2, NOW)
         await board.record_metric(b, metric, 10, NOW, "room")
         await board.record_metric(c, metric, 100, NOW + timedelta(days=1))

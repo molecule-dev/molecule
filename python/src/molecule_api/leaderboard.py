@@ -144,11 +144,17 @@ def compute_leaderboard(inputs: ComputeInput) -> list[LeaderboardEntry]:
         ranks.append(entry)
     offset = max(0, options.get("offset", 0))
     limit = options.get("limit")
-    if limit is None:
-        return ranks[offset:]
-    if type(limit) is not int or limit < 0:
+    if limit is not None and (
+        type(limit) not in (int, float)
+        or not math.isfinite(limit)
+        or limit != int(limit)
+        or limit < 0
+    ):
         raise ValueError(f"limit must be a non-negative integer, got {limit}")
-    return ranks[offset : offset + limit]
+    if offset == math.inf:
+        return []
+    first = int(offset)
+    return ranks[first:] if limit is None else ranks[first : first + int(limit)]
 
 
 class Leaderboard:
@@ -182,11 +188,17 @@ class Leaderboard:
     async def get_leaderboard(
         self, options: LeaderboardOptions, aggregation: Aggregation = "sum"
     ) -> list[LeaderboardEntry]:
+        options = options.copy()
+        options.setdefault("now", datetime.now(UTC))
+        window = resolve_window(options["window"], options["now"])
+        start, end = window["start"], window["end"]
         rows = await self._store.find_many(
             "leaderboard_events",
             limit=None,
             metric=options["metric"],
             scope_key=options.get("scopeKey"),
+            at_or_after={"occurred_at": _utc(start)} if start is not None else None,
+            before={"occurred_at": _utc(end)} if end is not None else None,
         )
         events: list[LeaderboardEvent] = []
         for row in rows:

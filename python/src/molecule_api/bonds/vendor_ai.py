@@ -1,12 +1,44 @@
 """OpenAI-compatible provider bonds with vendor-specific request fields."""
 
+import json
+import logging
 import os
 import re
-from collections.abc import Mapping, Sequence
+from asyncio import Event
+from collections.abc import Iterator, Mapping, Sequence
+from contextlib import suppress
+from random import randrange
 
-from molecule_api.ai import AiRateLimitCallback, ChatParams, Thinking
-from molecule_api.bonds.chat_completions import chat_body
-from molecule_api.bonds.openai_compatible import OpenAICompatible
+import httpx
+
+from molecule_api.ai import (
+    AiRateLimitCallback,
+    AiRateLimitEvent,
+    AiStreamStallCallback,
+    ChatEvent,
+    ChatParams,
+    ErrorEvent,
+    ImageInputSize,
+    ImageInputTokenEstimate,
+    ProviderResponseMeta,
+    Thinking,
+    TokenUsage,
+)
+from molecule_api.bonds.chat_completions import (
+    ChatStream,
+    chat_body,
+    chat_usage,
+    nonstream_chat,
+    object_fields,
+)
+from molecule_api.bonds.chat_liveness import ChatLiveness
+from molecule_api.bonds.json_http import _retry_after
+from molecule_api.bonds.openai_compatible import (
+    OpenAICompatible,
+    _bounded_body,
+    _notify,
+)
+from molecule_api.config import parse_config_number
 from molecule_api.secrets import SecretDefinition
 
 
@@ -265,14 +297,114 @@ class DeepSeekAI(HostedChatCompletions):
     default_base = "https://api.deepseek.com"
     default_model = "deepseek-flash"
     long_token_field = False
-    supports_images = False
+    _requires_finish_reason = True
     secret_definitions = (SecretDefinition("DEEPSEEK_API_KEY", "DeepSeek API key."),)
+
+    def __init__(
+        self,
+        *,
+        api_key: str | None = None,
+        base_url: str | None = None,
+        completions_path: str | None = None,
+        default_model: str | None = None,
+        max_tokens: int = 4096,
+        timeout_ms: float = 300_000,
+        model_map: Mapping[str, str] | None = None,
+        supports_server_tools: bool = True,
+        on_rate_limit: AiRateLimitCallback | None = None,
+        on_stream_stall: AiStreamStallCallback | None = None,
+        wait_for_credit: bool = False,
+        first_token_timeout_ms: float | None = None,
+        stream_silence_timeout_ms: float | None = None,
+    ) -> None:
+        super().__init__(
+            api_key=api_key,
+            base_url=base_url,
+            completions_path=completions_path,
+            default_model=default_model,
+            max_tokens=max_tokens,
+            timeout_ms=timeout_ms,
+            model_map=model_map,
+            supports_server_tools=supports_server_tools,
+            on_rate_limit=on_rate_limit,
+        )
+        self._first_token_timeout = _deepseek_timeout(
+            first_token_timeout_ms, "MOL_DEEPSEEK_FIRST_TOKEN_TIMEOUT_MS", 45_000
+        )
+        self._stream_silence_timeout = _deepseek_timeout(
+            stream_silence_timeout_ms,
+            "MOL_DEEPSEEK_STREAM_SILENCE_TIMEOUT_MS",
+            60_000,
+        )
+        self._on_stream_stall = on_stream_stall
+        self._wait_for_credit = wait_for_credit
+        self._attempt_ceiling = timeout_ms
+
+    def _stream_liveness(self, signal: Event | None) -> ChatLiveness:
+        return ChatLiveness(
+            self._first_token_timeout,
+            self._stream_silence_timeout,
+            self._attempt_ceiling,
+            signal,
+        )
+
+    def _stream_stalled(
+        self, model: str, progress: ChatLiveness, attempt: int, will_retry: bool
+    ) -> None:
+        logging.getLogger(__name__).warning(
+            "DeepSeek stream stalled phase=%s attempt=%d retry=%s",
+            progress.phase,
+            attempt,
+            will_retry,
+        )
+        if self._on_stream_stall is not None:
+            # Host telemetry is optional and cannot replace a provider event.
+            with suppress(Exception):
+                self._on_stream_stall(
+                    {
+                        "provider": self.name,
+                        "model": self._model_map.get(model, model),
+                        "phase": progress.phase,
+                        "stallMs": progress.elapsed_ms,
+                        "attempt": attempt,
+                        "willRetry": will_retry,
+                        "streamedChars": progress.streamed_chars,
+                        "keepAlives": progress.keep_alives,
+                    }
+                )
 
     def _body(self, params: ChatParams, model: str, stream: bool) -> dict[str, object]:
         thinking = params.get("thinking")
-        body = self._request_body(
-            params, model, stream, preserve_reasoning=bool(thinking)
+        body = chat_body(
+            params,
+            self._model_map.get(model, model),
+            params.get("maxTokens", self._max_tokens),
+            stream=stream,
+            official=False,
+            preserve_reasoning=bool(thinking),
+            empty_reasoning=True,
         )
+        if self._supports_server_tools:
+            functions = body.get("tools")
+            tools = list(functions) if isinstance(functions, list) else []
+            for spec in params.get("serverTools", ()):
+                tool_type = spec.get("type")
+                if tool_type in ("web_search", "deepseek_web_search"):
+                    if functions and not thinking:
+                        logging.getLogger(__name__).warning(
+                            "DeepSeek web search alongside function tools requires thinking mode"
+                        )
+                        continue
+                    tool_type = "deepseek_web_search"
+                if isinstance(tool_type, str):
+                    tools.append(
+                        {
+                            **{k: v for k, v in spec.items() if k != "name"},
+                            "type": tool_type,
+                        }
+                    )
+            if tools:
+                body["tools"] = tools
         body["thinking"] = {"type": "enabled" if thinking else "disabled"}
         stop = [item for item in params.get("stop", ()) if item][:16]
         if stop:
@@ -286,3 +418,191 @@ class DeepSeekAI(HostedChatCompletions):
                 "effort", "max" if thinking["budgetTokens"] >= 12_000 else "high"
             )
         return body
+
+    def estimate_image_input_tokens(
+        self, image: ImageInputSize
+    ) -> ImageInputTokenEstimate:
+        endpoint = httpx.URL(self._endpoint)
+        model = self._model_map.get(image["model"], image["model"])
+        if (
+            endpoint.scheme == "https"
+            and endpoint.host == "api.deepseek.com"
+            and endpoint.port is None
+            and endpoint.raw_path in (b"/chat/completions", b"/v1/chat/completions")
+            and model in ("deepseek-flash", "deepseek-v4-flash-vision-exp")
+            and image["mediaType"].lower()
+            in ("image/jpeg", "image/png", "image/gif", "image/webp")
+        ):
+            return {"known": True, "upperBoundTokens": 1024}
+        return {"known": False}
+
+    def _nonstream(
+        self, packet: Mapping[str, object], metadata: ProviderResponseMeta, model: str
+    ) -> Iterator[ChatEvent]:
+        return nonstream_chat(
+            packet, metadata, strict=True, usage_parser=_deepseek_usage
+        )
+
+    def _stream_state(self, metadata: ProviderResponseMeta, model: str) -> ChatStream:
+        return ChatStream(metadata, strict=True, usage_parser=_deepseek_usage)
+
+    def _packet_error(
+        self,
+        packet: Mapping[str, object],
+        params: ChatParams,
+        metadata: ProviderResponseMeta,
+    ) -> ErrorEvent | None:
+        echoed_user = packet.get("user")
+        echoed_request = packet.get("request_id", packet.get("requestId"))
+        if (
+            isinstance(echoed_user, str)
+            and params.get("endUserId") is not None
+            and echoed_user != params.get("endUserId")
+        ) or (
+            isinstance(echoed_request, str) and echoed_request != metadata["requestId"]
+        ):
+            return {
+                "type": "error",
+                "message": "The model response identified a different request.",
+                "errorKey": "ai.error.apiError",
+            }
+        if upstream := object_fields(packet.get("error")):
+            return {
+                "type": "error",
+                "message": _deepseek_error_message(
+                    _deepseek_error_detail(upstream), status=None
+                ),
+                "errorKey": "ai.error.apiError",
+            }
+        if packet.get("error"):
+            return super()._packet_error(packet, params, metadata)
+        return None
+
+    def _is_credit_wait(self, response: httpx.Response, params: ChatParams) -> bool:
+        return (
+            self._wait_for_credit
+            and response.status_code == 402
+            and params.get("signal") is not None
+        )
+
+    async def _retry(
+        self, response: httpx.Response, params: ChatParams, model: str, attempt: int
+    ) -> float | None:
+        status = response.status_code
+        credit_wait = self._is_credit_wait(response, params)
+        if status not in self._retry_statuses and not credit_wait:
+            return None
+        delay = _retry_after(response.headers.get("retry-after"))
+        retry = credit_wait or attempt < 4
+        wait = min(delay, 60) if delay is not None else 2 ** min(attempt - 1, 5)
+        wait = min(wait, 30) if delay is None else wait
+        retry_in_ms = wait * 1000 + randrange(500) if retry else 0
+        details: AiRateLimitEvent = {
+            "provider": self.name,
+            "model": self._model_map.get(model, model),
+            "status": status,
+            "attempt": attempt,
+            "willRetry": retry,
+            "retryInMs": retry_in_ms,
+        }
+        if delay is not None:
+            details["retryAfterSeconds"] = delay
+        _notify(self._on_limit, details)
+        if retry:
+            _notify(params.get("onProviderWait"), details)
+        return retry_in_ms / 1000 if retry else None
+
+    async def _http_error(self, response: httpx.Response) -> tuple[ErrorEvent, str]:
+        status = response.status_code
+        detail = ""
+        with suppress(
+            ValueError, TimeoutError, httpx.HTTPError, RecursionError, OSError
+        ):
+            body = await _bounded_body(response, 65_536)
+            try:
+                error = object_fields(object_fields(json.loads(body)).get("error"))
+                detail = _deepseek_error_detail(error)
+            except ValueError:
+                detail = body[:500].decode(errors="replace")
+        message = _deepseek_error_message(detail, status)
+        return {
+            "type": "error",
+            "message": message,
+            "errorKey": "ai.error.apiError",
+        }, message
+
+
+def _deepseek_usage(usage: Mapping[str, object]) -> TokenUsage:
+    result = chat_usage(usage)
+    cached, uncached = (
+        usage.get("prompt_cache_hit_tokens"),
+        usage.get("prompt_cache_miss_tokens"),
+    )
+    if type(cached) is int and cached >= 0:
+        result["cacheReadInputTokens"] = cached
+        prompt = usage.get("prompt_tokens")
+        result["inputTokens"] = max(0, prompt - cached) if type(prompt) is int else 0
+    if type(uncached) is int and uncached >= 0:
+        result["inputTokens"] = uncached
+    searches = object_fields(usage.get("server_tool_use")).get("tool_search")
+    if searches is None:
+        searches = usage.get("tool_search")
+    if type(searches) is int and searches > 0:
+        result["webSearchRequests"] = searches
+    return result
+
+
+def _deepseek_timeout(configured: float | None, variable: str, fallback: int) -> float:
+    for value in (configured, parse_config_number(os.getenv(variable, ""))):
+        if value is not None and 0 < value <= 2_147_483_647:
+            return value
+    return fallback
+
+
+def _deepseek_error_detail(error: Mapping[str, object]) -> str:
+    return f"{error.get('code', error.get('type', ''))} {error.get('message', '')}"[
+        :500
+    ]
+
+
+def _deepseek_error_message(detail: str, status: int | None) -> str:
+    if status == 429 or (
+        status is None
+        and re.search(r"rate.?limit|\b429\b|quota", detail, re.IGNORECASE)
+    ):
+        return "AI rate limit exceeded. Please try again shortly."
+    if status == 401:
+        return "AI service configuration error (HTTP 401) — the API key was rejected."
+    if status is None and re.search(
+        r"\b401\b|authentication|unauthorized", detail, re.IGNORECASE
+    ):
+        return (
+            "AI service authentication/configuration error — the API key was rejected."
+        )
+    if status in (None, 400) and re.search(
+        r"context.?length|context.?window|too long|too many tokens|token.?limit",
+        detail,
+        re.IGNORECASE,
+    ):
+        return (
+            "Conversation too long for the model's context window. "
+            "Use /compact to free space, or start a new conversation."
+        )
+    if status == 402 or re.search(
+        r"insufficient balance|credit balance|payment required|\b402\b",
+        detail,
+        re.IGNORECASE,
+    ):
+        return "AI service is unavailable — provider credit balance too low."
+    if status == 400:
+        return "AI request was invalid — check the model and request parameters."
+    if status in (500, 502, 503, 504, 529) or (
+        status is None
+        and re.search(
+            r"overload|capacity|\b5(?:00|02|03|04|29)\b", detail, re.IGNORECASE
+        )
+    ):
+        return "AI service is temporarily overloaded. Please try again in a moment."
+    if status is not None:
+        return f"AI service error (HTTP {status}). Please try again."
+    return "AI service error. Please try again."

@@ -778,12 +778,19 @@
       "evidence": [
         {
           "path": "python/tests/test_vendor_ai.py",
-          "case": "DeepSeek max_tokens and stop fields, native enabled and disabled thinking, compatible tool-choice fallback, assistant reasoning replay, and stream usage",
+          "case": "DeepSeek reasoning replay, native search tools, image input and token estimates, strict responses, parallel tool validation, request identity and provider-native usage counters",
+          "mode": "stub-server"
+        },
+        {
+          "path": "python/tests/test_vendor_ai.py",
+          "case": "Delayed headers and first content, pre-content retry, socket silence after content, byte-level liveness, credential-safe errors and independent credit and overload retry budgets",
           "mode": "stub-server"
         }
       ],
       "implementation": [
         "python/src/molecule_api/bonds/vendor_ai.py",
+        "python/src/molecule_api/bonds/chat_completions.py",
+        "python/src/molecule_api/bonds/chat_liveness.py",
         "python/src/molecule_api/bonds/openai_compatible.py"
       ]
     },
@@ -3401,8 +3408,8 @@
           "mode": "browser-e2e"
         },
         {
-          "path": "python/evidence/browser-e2e-local-67c5bcbb.json",
-          "case": "Live local Chromium with the 516-package CLI pinned to the verified Python rate-limit checkpoint",
+          "path": "python/evidence/browser-e2e-local-544f9660.json",
+          "case": "Live local Chromium with the exact 516-package CLI and Python auth and logging checkpoint",
           "mode": "browser-e2e"
         }
       ],
@@ -3465,8 +3472,8 @@
           "mode": "browser-e2e"
         },
         {
-          "path": "python/evidence/browser-e2e-local-67c5bcbb.json",
-          "case": "Live local Chromium with the 516-package CLI pinned to the verified Python rate-limit checkpoint",
+          "path": "python/evidence/browser-e2e-local-544f9660.json",
+          "case": "Live local Chromium with the exact 516-package CLI and Python auth and logging checkpoint",
           "mode": "browser-e2e"
         }
       ],
@@ -5226,16 +5233,16 @@
       "dependencies": [
         "@molecule/api-database"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_leaderboard.py",
-          "case": "UTC windows, half-open boundaries, scope isolation, all four aggregations, competition ties and stable paging",
+          "case": "240 fixtures compared with the pinned Node engine across all UTC windows, half-open boundaries, four aggregations, three tie-break modes, scoped events and numeric paging",
           "mode": "contract"
         },
         {
           "path": "python/tests/test_leaderboard.py",
-          "case": "SQLite and live PostgreSQL migration and persistence, concurrent rollup replacement, and scoped deletion",
+          "case": "SQLite and live PostgreSQL migrations, indexed half-open database filtering, scoped metrics, atomic concurrent rollup replacement and deletion",
           "mode": "local-live"
         }
       ],
@@ -8951,8 +8958,8 @@
           "mode": "browser-e2e"
         },
         {
-          "path": "python/evidence/browser-e2e-local-67c5bcbb.json",
-          "case": "Live local Chromium with the 516-package CLI pinned to the verified Python rate-limit checkpoint",
+          "path": "python/evidence/browser-e2e-local-544f9660.json",
+          "case": "Live local Chromium with the exact 516-package CLI and Python auth and logging checkpoint",
           "mode": "browser-e2e"
         }
       ],
@@ -9848,8 +9855,8 @@
           "mode": "browser-e2e"
         },
         {
-          "path": "python/evidence/browser-e2e-local-67c5bcbb.json",
-          "case": "Live local Chromium with the 516-package CLI pinned to the verified Python rate-limit checkpoint",
+          "path": "python/evidence/browser-e2e-local-544f9660.json",
+          "case": "Live local Chromium with the exact 516-package CLI and Python auth and logging checkpoint",
           "mode": "browser-e2e"
         }
       ],
@@ -10374,8 +10381,8 @@
           "mode": "browser-e2e"
         },
         {
-          "path": "python/evidence/browser-e2e-local-67c5bcbb.json",
-          "case": "Live local Chromium with the 516-package CLI pinned to the verified Python rate-limit checkpoint",
+          "path": "python/evidence/browser-e2e-local-544f9660.json",
+          "case": "Live local Chromium with the exact 516-package CLI and Python auth and logging checkpoint",
           "mode": "browser-e2e"
         }
       ],

@@ -3,7 +3,7 @@
 import asyncio
 import json
 from collections.abc import AsyncIterator, Iterator, Mapping
-from contextlib import suppress
+from contextlib import AsyncExitStack, aclosing, nullcontext, suppress
 from math import isfinite
 from typing import Protocol
 from uuid import uuid4
@@ -15,15 +15,18 @@ from molecule_api.ai import (
     AiRateLimitEvent,
     ChatEvent,
     ChatParams,
+    ErrorEvent,
     ProviderResponseMeta,
 )
 from molecule_api.bonds.chat_completions import (
     ChatStream,
     chat_body,
+    incomplete_chat,
     nonstream_chat,
     object_fields,
     sse_payloads,
 )
+from molecule_api.bonds.chat_liveness import ChatLiveness, ChatStreamStalled
 from molecule_api.bonds.json_http import _retry_after
 from molecule_api.bonds.molecule_service import validate_services_url
 from molecule_api.bonds.openai_responses import (
@@ -63,6 +66,7 @@ class ChatHttp:
     _key_header = "Authorization"
     _key_prefix = "Bearer "
     _retry_statuses = frozenset({429, 503})
+    _requires_finish_reason = False
 
     def __init__(
         self,
@@ -99,7 +103,7 @@ class ChatHttp:
         self._official = official
         self._required_key = required_key
         self._use_responses = use_responses
-        self._explicit_terminal = use_responses
+        self._explicit_terminal = use_responses or self._requires_finish_reason
         self._check_openai_quota = check_openai_quota
         self._http = PrivateEndpoint(timeout_ms / 1000)
 
@@ -148,6 +152,55 @@ class ChatHttp:
             else ChatStream(metadata)
         )
 
+    def _stream_liveness(self, signal: asyncio.Event | None) -> ChatLiveness | None:
+        return None
+
+    def _stream_stalled(
+        self, model: str, progress: ChatLiveness, attempt: int, will_retry: bool
+    ) -> None:
+        pass
+
+    async def _response_events(
+        self,
+        events: AsyncIterator[ChatEvent],
+        progress: ChatLiveness | None,
+    ) -> AsyncIterator[ChatEvent]:
+        if progress is None:
+            async for event in events:
+                yield event
+            return
+        while True:
+            try:
+                async with progress.watch():
+                    event = await anext(events)
+            except StopAsyncIteration:
+                return
+            progress.see_event(event)
+            yield event
+
+    def _packet_error(
+        self,
+        packet: Mapping[str, object],
+        params: ChatParams,
+        metadata: ProviderResponseMeta,
+    ) -> ErrorEvent | None:
+        if packet.get("error"):
+            return {
+                "type": "error",
+                "message": "The model reported an error during streaming.",
+            }
+        return None
+
+    def _is_credit_wait(self, response: httpx.Response, params: ChatParams) -> bool:
+        return False
+
+    async def _http_error(self, response: httpx.Response) -> tuple[ErrorEvent, str]:
+        status = response.status_code
+        return {
+            "type": "error",
+            "message": f"The model endpoint returned HTTP {status}.",
+        }, f"HTTP {status}"
+
     async def _receive(
         self,
         response: httpx.Response,
@@ -163,6 +216,9 @@ class ChatHttp:
             not in response.headers.get("content-type", "").lower()
         ):
             packet = object_fields(json.loads(await _bounded_body(response, 8_388_608)))
+            if error := self._packet_error(packet, params, metadata):
+                yield error
+                return
             for event in self._nonstream(packet, metadata, model):
                 yield event
             return
@@ -184,11 +240,8 @@ class ChatHttp:
             except (ValueError, RecursionError):
                 yield {"type": "keep_alive"}
                 continue
-            if packet.get("error"):
-                yield {
-                    "type": "error",
-                    "message": "The model reported an error during streaming.",
-                }
+            if error := self._packet_error(packet, params, metadata):
+                yield error
                 return
             packet_events = list(state.events(packet))
             if not packet_events:
@@ -200,6 +253,8 @@ class ChatHttp:
         if state.complete:
             for event in state.finish():
                 yield event
+        elif self._requires_finish_reason:
+            yield incomplete_chat()
         else:
             yield {
                 "type": "error",
@@ -227,32 +282,73 @@ class ChatHttp:
         try:
             body = encode_payload(self._body(params, model, stream))
             endpoint = self._request_endpoint(model, stream)
-            for attempt in range(1, 5):
-                async with self._http.stream(
-                    "POST", endpoint, body, headers
-                ) as response:
-                    if response.is_success:
-                        trace = response.headers.get(
-                            "x-request-id"
-                        ) or response.headers.get("request-id")
-                        if trace:
-                            metadata["traceId"] = trace
-                        async for event in self._receive(
-                            response, params, metadata, model=model, stream=stream
-                        ):
-                            yield event
+            attempt, credit_attempt, stalled = 1, 1, 0
+            while attempt <= 4:
+                progress = self._stream_liveness(signal) if stream else None
+                try:
+                    async with AsyncExitStack() as stack:
+                        async with progress.watch() if progress else nullcontext():
+                            response = await stack.enter_async_context(
+                                self._http.stream("POST", endpoint, body, headers)
+                            )
+                        if response.is_success:
+                            trace = response.headers.get(
+                                "x-request-id"
+                            ) or response.headers.get("request-id")
+                            if trace:
+                                metadata["traceId"] = trace
+                            if progress is not None:
+                                progress.observe(response)
+                            events = self._receive(
+                                response, params, metadata, model=model, stream=stream
+                            )
+                            async with aclosing(events):
+                                async for event in self._response_events(
+                                    events, progress
+                                ):
+                                    yield event
+                            return
+                        status = response.status_code
+                        credit_wait = self._is_credit_wait(response, params)
+                        delay = await self._retry(
+                            response,
+                            params,
+                            model,
+                            credit_attempt if credit_wait else attempt,
+                        )
+                        if delay is None:
+                            http_error, detail = await self._http_error(response)
+                except ChatStreamStalled as error:
+                    if signal is not None and signal.is_set():
+                        yield {
+                            "type": "error",
+                            "message": "The model request was cancelled.",
+                        }
                         return
-                    status = response.status_code
-                    delay = await self._retry(response, params, model, attempt)
+                    stalled += 1
+                    can_retry = (
+                        error.progress.phase == "before_content" and stalled == 1
+                    )
+                    self._stream_stalled(model, error.progress, stalled, can_retry)
+                    if can_retry:
+                        attempt = 1
+                        credit_attempt = 1
+                        metadata.pop("traceId", None)
+                        metadata.pop("model", None)
+                        metadata.pop("responseId", None)
+                        continue
+                    yield {
+                        "type": "error",
+                        "message": "AI service error. Please try again.",
+                        "errorKey": "ai.error.apiError",
+                    }
+                    return
                 if delay is None:
                     callback = params.get("onProviderHttpError")
                     if callback is not None:
                         with suppress(Exception):
-                            callback(status, f"HTTP {status}")
-                    yield {
-                        "type": "error",
-                        "message": f"The model endpoint returned HTTP {status}.",
-                    }
+                            callback(status, detail)
+                    yield http_error
                     return
                 if signal is None:
                     await asyncio.sleep(delay)
@@ -267,6 +363,10 @@ class ChatHttp:
                             "message": "The model request was cancelled.",
                         }
                         return
+                if credit_wait:
+                    credit_attempt += 1
+                else:
+                    attempt += 1
         except (
             httpx.HTTPError,
             TimeoutError,
