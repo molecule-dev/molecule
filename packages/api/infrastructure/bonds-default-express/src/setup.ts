@@ -508,14 +508,32 @@ function nonProdDefaultModel(envVar: string, cheapModel: string): string | undef
   return undefined
 }
 
-/** Registers `@molecule/api-ai-openai` as a named `'openai'` AI provider. */
+/**
+ * Registers `@molecule/api-ai-openai` as a named `'openai'` AI provider.
+ *
+ * The provider is built on its first use, not here. Building it reads
+ * `OPENAI_API_KEY` and throws without one, and a process boots before every key
+ * is in place: an app whose AI features are optional must still start, exactly
+ * as it does with `setupAiAnthropic()`. A missing key fails the first call that
+ * needs it, with the provider's own message.
+ */
 export async function setupAiOpenai(): Promise<void> {
   const { createProvider } = await import('@molecule/api-ai-openai')
+  type ChatProvider = ReturnType<typeof createProvider>
+  const options = { defaultModel: nonProdDefaultModel('OPENAI_TEXT_MODEL', 'gpt-4o-mini') }
+  let built: ChatProvider | undefined
+  const instance = (): ChatProvider => (built ??= createProvider(options))
   bond(
     'ai',
     'openai',
-    createProvider({
-      defaultModel: nonProdDefaultModel('OPENAI_TEXT_MODEL', 'gpt-4o-mini'),
+    // Both traps: a method runs with `this` bound to the proxy, so a state
+    // write inside it has to reach the instance (the package's own lazy
+    // `provider` export is built the same way).
+    new Proxy({} as ChatProvider, {
+      get: (_target, prop, receiver) => Reflect.get(instance(), prop, receiver),
+      // No receiver here: handing the proxy back to Reflect.set would define
+      // the property on the proxy's dummy target and leave the instance alone.
+      set: (_target, prop, value) => Reflect.set(instance(), prop, value),
     }),
   )
 }
