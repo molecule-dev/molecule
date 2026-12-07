@@ -74,6 +74,11 @@
     "implementation": ["python/src/molecule_api/reporting.py"],
     "checks": [{"path": "python/tests/test_reporting.py", "case": "application-scoped provider registration, missing provider detection, and aggregate, time-series, export, schedule, and cancellation forwarding", "mode": "contract"}]
   },
+  "@molecule/api-formula-engine": {
+    "status": "verified",
+    "implementation": ["python/src/molecule_api/formula_engine.py", "python/src/molecule_api/formula_syntax.py", "python/src/molecule_api/formula_values.py", "python/src/molecule_api/formula_functions.py"],
+    "checks": [{"path": "python/tests/test_formula_engine.py", "case": "published TypeScript tokenizer, parsed expressions, and the complete spreadsheet formula set, plus dependency rewiring, clock changes, and cycle recovery", "mode": "contract"}]
+  },
   "@molecule/api-reporting-database": {
     "status": "partial",
     "implementation": ["python/src/molecule_api/bonds/database_reporting.py", "python/src/molecule_api/bonds/reporting_queries.py"],

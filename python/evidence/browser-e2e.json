@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "mode": "browser-e2e",
   "backendRevision": "a23ef2a7f23541e38333af832558b03538e58d1b",
-  "cliRevision": "e321545adfbfbe1a6322eb314bb41cd31c17a22e",
+  "cliRevision": "17a6d2f199e0ede1e081445f8623c10c9cec70e3",
   "checks": [
     "signup",
     "database-backed-session-reload",
@@ -49,5 +49,9 @@
       "api5xx": 0,
       "scaffoldPlaywrightPassed": 2
     }
-  ]
+  ],
+  "githubActions": {
+    "runId": 47841871026,
+    "artifactId": 16072041326
+  }
 }

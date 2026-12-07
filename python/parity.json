@@ -4068,7 +4068,20 @@
       "source": "packages/api/utilities/formula-engine",
       "version": "1.0.4",
       "dependencies": [],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_formula_engine.py",
+          "case": "published TypeScript tokenizer, parsed expressions, and the complete spreadsheet formula set, plus dependency rewiring, clock changes, and cycle recovery",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/formula_engine.py",
+        "python/src/molecule_api/formula_syntax.py",
+        "python/src/molecule_api/formula_values.py",
+        "python/src/molecule_api/formula_functions.py"
+      ]
     },
     "@molecule/api-fx-rates": {
       "group": "core",
