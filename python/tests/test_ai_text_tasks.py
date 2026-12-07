@@ -1,0 +1,294 @@
+"""Original TypeScript parity for model-backed text tasks and hosted requests."""
+
+import asyncio
+import copy
+import json
+import os
+import shutil
+import subprocess
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+import pytest
+
+from molecule_api.ai_text_tasks import AIClassification, AISummarization
+from molecule_api.bond import BondRegistry
+from molecule_api.bonds.llm_text_tasks import (
+    LlmClassification,
+    LlmSummarization,
+    clean_summary,
+    count_words,
+    first_sentences,
+    meets_cap,
+)
+from molecule_api.bonds.molecule_service import MoleculeServiceError
+from molecule_api.bonds.molecule_summarization import MoleculeSummarization
+from molecule_api.bonds.sqlite import SQLitePool
+from molecule_api.server import create_app
+
+
+class ScriptedChat:
+    name = "fixture"
+
+    def __init__(self, *replies):
+        self.replies = iter(replies)
+        self.requests = []
+
+    async def chat(self, data):
+        self.requests.append(copy.deepcopy(data))
+        yield {"type": "text", "content": next(self.replies)}
+        yield {"type": "done", "usage": {"inputTokens": 9, "outputTokens": 3}}
+
+
+async def test_named_provider_selection_and_isolated_scaffolding():
+    first, second = BondRegistry(), BondRegistry()
+    first.bond("database", SQLitePool(":memory:"))
+    second.bond("database", SQLitePool(":memory:"))
+    for registry in (first, second):
+        registry.bond("ai-classification", LlmClassification())
+        registry.bond("ai-summarization", LlmSummarization())
+        create_app(registry, [])
+    unselected = ScriptedChat()
+    selected = ScriptedChat('Intro {"scores":{"yes":1,"no":"-1","unknown":2}}')
+    first.bond("ai", unselected)
+    first.bond("ai", "named", selected)
+    second.bond("ai", ScriptedChat("  A separate response.  "))
+    result = await AIClassification(first).classify(
+        {
+            "text": "Test",
+            "labels": ["no", "yes", "later"],
+            "provider": "named",
+            "multiLabel": True,
+            "instructions": "Sort carefully",
+            "model": "fixture-1",
+        }
+    )
+    assert result == {
+        "labels": [
+            {"label": "yes", "score": 1.0},
+            {"label": "no", "score": 0.0},
+            {"label": "later", "score": 0.0},
+        ],
+        "top": "yes",
+        "usage": {"inputTokens": 9, "outputTokens": 3},
+    }
+    assert selected.requests[0]["model"] == "fixture-1"
+    assert "Additional guidance: Sort carefully" in selected.requests[0]["system"]
+    assert not unselected.requests
+    assert (await AISummarization(second).summarize({"text": "Second"}))[
+        "summary"
+    ] == "A separate response."
+    with pytest.raises(LookupError, match="not bonded"):
+        await AIClassification(second).classify(
+            {
+                "text": "Test",
+                "labels": ["yes"],
+                "provider": "named",
+            }
+        )
+    with pytest.raises(ValueError, match="candidate labels"):
+        await AIClassification(first).classify({"text": "Empty", "labels": []})
+    isolated = BondRegistry()
+    helper = AISummarization(isolated)
+    one = LlmSummarization()
+    isolated.bond("ai-summarization", "one", one)
+    assert helper.has_provider() and helper.get_provider() is one
+    isolated.bond("ai-summarization", "two", MoleculeSummarization(api_key=""))
+    assert not helper.has_provider() and sorted(helper.get_all_providers()) == [
+        "one",
+        "two",
+    ]
+    helper.set_provider("default", one)
+    assert helper.get_provider() is helper.get_provider_by_name("default") is one
+
+
+async def test_original_typescript_prompts_and_sentence_contract():
+    root = Path(__file__).resolve().parents[2] / "packages/api/bonds"
+    node = shutil.which("node")
+    if node is None or not (root / "ai-summarization/llm/src/provider.ts").is_file():
+        pytest.skip("Node and the original text-task providers are required")
+    responses = [
+        "<think>internal</think> **Summary:** It gives an overly long answer without considering the requested word limit.",
+        "TL;DR: “It tests language models.” Trailing fragment",
+    ]
+    controls = {
+        "text": "How a model can answer.",
+        "maxWords": 5,
+        "sentences": 1,
+        "focus": "behavior",
+    }
+    classifier_raw = 'The answer follows: ```json\n{"scores":{"rain":1.3,"cloud":"0.45","snow":-1,"extra":1}}\n```'
+    classifier_controls = {
+        "text": "A wet day",
+        "labels": ["snow", "rain", "cloud", "clear"],
+    }
+    local = ScriptedChat(*responses, classifier_raw)
+    bonds = BondRegistry()
+    bonds.bond("ai", local)
+    cases = [
+        "A first sentence.” A second line! trailing",
+        "<thinking>hidden</thinking> **TL;DR:** `**Review**` [details](https://example.invalid) and _notes_.",
+        "The model ends on the.",
+        "An incomplete sentence",
+        "What? “It works!” Another note.",
+    ]
+    source = """
+        import { registerHooks } from 'node:module'
+        import { readFileSync } from 'node:fs'
+        import { pathToFileURL } from 'node:url'
+        registerHooks({ resolve(specifier, context, next) {
+          const shim = specifier === '@molecule/api-ai'
+            ? 'export const requireProvider = () => globalThis.fixture; export const getProviderByName = requireProvider;'
+            : specifier === '@molecule/api-i18n'
+              ? 'export const t = (key, params, options) => options.defaultValue;'
+              : null;
+          if (shim) return {url: 'data:text/javascript,' + encodeURIComponent(shim), shortCircuit: true};
+          return next(specifier, context);
+        }})
+        const root = pathToFileURL(process.argv[1] + '/');
+        const summarization = await import(new URL('ai-summarization/llm/src/provider.ts', root));
+        const classification = await import(new URL('ai-classification/llm/src/provider.ts', root));
+        const { replies, controls, classifier, cases } = JSON.parse(readFileSync(0, 'utf8'));
+        const requests = [];
+        globalThis.fixture = { name: 'fixture', async *chat(data) {
+          requests.push(structuredClone(data));
+          yield { type: 'text', content: replies.shift() };
+          yield { type: 'done', usage: { inputTokens: 9, outputTokens: 3 } };
+        }};
+        const summary = await summarization.provider.summarize(controls);
+        const labels = await classification.provider.classify(classifier);
+        const helpers = cases.map(raw => {
+          const cleaned = summarization.cleanSummary(raw);
+          const first = summarization.firstSentences(cleaned, 2);
+          return [cleaned, first, summarization.countWords(first), summarization.meetsCap(first, 8)];
+        });
+        console.log(JSON.stringify({ summary, labels, requests, helpers }));
+    """
+    result = await asyncio.to_thread(
+        subprocess.run,
+        [node, "--input-type=module", "-e", source, str(root)],
+        input=json.dumps(
+            {
+                "replies": [*responses, classifier_raw],
+                "controls": controls,
+                "classifier": classifier_controls,
+                "cases": cases,
+            }
+        ),
+        text=True,
+        capture_output=True,
+        check=True,
+        timeout=10,
+    )
+    reference = json.loads(result.stdout)
+    summary = await LlmSummarization(bonds).summarize(controls)
+    assert summary["withinCap"] and summary["attempts"] == 2
+    assert summary == reference["summary"]
+    assert (
+        await LlmClassification(bonds).classify(classifier_controls)
+        == reference["labels"]
+    )
+    assert local.requests == reference["requests"]
+    helpers = []
+    for raw in cases:
+        cleaned = clean_summary(raw)
+        first = first_sentences(cleaned, 2)
+        helpers.append([cleaned, first, count_words(first), meets_cap(first, 8)])
+    assert helpers == reference["helpers"]
+
+
+@pytest.fixture
+def receiver():
+    requests = []
+
+    class RequestHandler(BaseHTTPRequestHandler):
+        def log_message(self, *args):
+            pass
+
+        def do_POST(self):
+            body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+            requests.append((self.path, self.headers["Authorization"], body))
+            if body["text"] == "rate limited":
+                self.send_response(429)
+                self.send_header("Retry-After", "15")
+                payload = {
+                    "errorKey": "broker.error.rateLimited",
+                    "error": "fixture refused",
+                }
+            elif body["text"] == "bad response":
+                self.send_response(200)
+                payload = {"other": True}
+            else:
+                self.send_response(200)
+                payload = {
+                    "summary": "The fixture summarized.",
+                    "attempts": 1,
+                    "withinCap": True,
+                }
+            self.send_header("Content-Type", "application/json")
+            self.end_headers()
+            self.wfile.write(json.dumps(payload).encode())
+
+    with ThreadingHTTPServer(("127.0.0.1", 0), RequestHandler) as server:
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            yield f"http://127.0.0.1:{server.server_port}/api/v1/services", requests
+        finally:
+            server.shutdown()
+            thread.join()
+
+
+async def test_hosted_summarization_protocol_and_local_validation(receiver):
+    origin, requests = receiver
+    provider = MoleculeSummarization(api_key="fixture-key", services_url=origin)
+    assert await provider.summarize(
+        {
+            "text": "Useful text",
+            "focus": "Facts",
+            "format": "tldr",
+            "maxWords": 10,
+            "model": "private-selection",
+            "provider": "local",
+        }
+    ) == {"summary": "The fixture summarized.", "attempts": 1, "withinCap": True}
+    assert requests == [
+        (
+            "/api/v1/services/summarization/summarize",
+            "Bearer fixture-key",
+            {"text": "Useful text", "maxWords": 10, "focus": "Facts", "format": "tldr"},
+        ),
+    ]
+    for request, status in [
+        ({"text": ""}, 400),
+        ({"text": "x", "maxWords": 501}, 400),
+        ({"text": "😀" * 50_001}, 413),
+    ]:
+        with pytest.raises(MoleculeServiceError) as failure:
+            await provider.summarize(request)
+        assert failure.value.status == status
+    stop = asyncio.Event()
+    stop.set()
+    with pytest.raises(asyncio.CancelledError):
+        await provider.summarize({"text": "Cancelled", "signal": stop})
+    assert len(requests) == 1
+    with pytest.raises(MoleculeServiceError) as failure:
+        await provider.summarize({"text": "rate limited"})
+    assert failure.value.error_key == "broker.error.rateLimited"
+    assert failure.value.retry_after_seconds == 15
+    with pytest.raises(MoleculeServiceError) as failure:
+        await provider.summarize({"text": "bad response"})
+    assert failure.value.error_key == "hostedServices.error.invalidResponse"
+
+
+async def test_hosted_summarization_with_configured_key():
+    if not os.getenv("MOLECULE_API_KEY"):
+        pytest.skip("MOLECULE_API_KEY is not configured")
+    result = await MoleculeSummarization().summarize(
+        {
+            "text": "SQLite and PostgreSQL can both store relational data.",
+            "format": "tldr",
+        }
+    )
+    assert result["summary"].strip()

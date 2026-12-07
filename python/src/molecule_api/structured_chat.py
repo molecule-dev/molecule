@@ -3,10 +3,26 @@
 import json
 import re
 
-from molecule_api.ai import AI, ChatParams
+from molecule_api.ai import AI, AIProvider, ChatParams, TokenUsage
 from molecule_api.bond import BondRegistry
 
 _FENCE = re.compile(r"```(?:json)?\s*(.*?)```", re.IGNORECASE | re.DOTALL)
+
+
+async def complete_chat(
+    provider: AIProvider, params: ChatParams
+) -> tuple[str, TokenUsage | None]:
+    """Return text and final metering from one non-streaming model completion."""
+    parts = []
+    usage = None
+    async for event in provider.chat({**params, "stream": False}):
+        if event["type"] == "text":
+            parts.append(event["content"])
+        elif event["type"] == "done":
+            usage = event["usage"]
+        elif event["type"] == "error":
+            raise RuntimeError("The AI provider returned an error")
+    return "".join(parts), usage
 
 
 async def prompt_text(
@@ -30,6 +46,22 @@ async def prompt_text(
 
 def _reject_constant(_: str) -> None:
     raise ValueError("A JSON number must be finite")
+
+
+def first_chat_object(raw: str) -> object | None:
+    """Find the first balanced JSON object in model output or a Markdown fence."""
+    fenced = _FENCE.search(raw)
+    content = fenced[1] if fenced else raw
+    start = content.find("{")
+    if start < 0:
+        return None
+    try:
+        value, _ = json.JSONDecoder(parse_constant=_reject_constant).raw_decode(
+            content[start:]
+        )
+    except (ValueError, RecursionError):
+        return None
+    return value
 
 
 def parse_chat_json(raw: str) -> object | None:

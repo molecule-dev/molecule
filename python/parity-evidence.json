@@ -1616,6 +1616,76 @@
       }
     ]
   },
+  "@molecule/api-ai-classification": {
+    "status": "verified",
+    "implementation": [
+      "python/src/molecule_api/ai_text_tasks.py",
+      "python/src/molecule_api/server.py"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_ai_text_tasks.py",
+        "case": "app-scoped named model selection, swappable registry defaults, classified labels and usage, and isolation between generated apps",
+        "mode": "contract"
+      }
+    ]
+  },
+  "@molecule/api-ai-classification-llm": {
+    "status": "partial",
+    "implementation": [
+      "python/src/molecule_api/bonds/llm_text_tasks.py",
+      "python/src/molecule_api/structured_chat.py"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_ai_text_tasks.py",
+        "case": "original TypeScript prompt and fixture results, fenced JSON, candidate filtering, stable score ordering and clamping, and metered model calls",
+        "mode": "contract"
+      }
+    ]
+  },
+  "@molecule/api-ai-summarization": {
+    "status": "verified",
+    "implementation": [
+      "python/src/molecule_api/ai_text_tasks.py",
+      "python/src/molecule_api/server.py"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_ai_text_tasks.py",
+        "case": "singleton and named providers, unambiguous fallback, explicit defaults, app isolation, and summary and token usage contracts",
+        "mode": "contract"
+      }
+    ]
+  },
+  "@molecule/api-ai-summarization-llm": {
+    "status": "verified",
+    "implementation": [
+      "python/src/molecule_api/bonds/llm_text_tasks.py",
+      "python/src/molecule_api/structured_chat.py"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_ai_text_tasks.py",
+        "case": "original TypeScript prompts and text helpers, whole-sentence clipping, bounded retries, and accumulated token usage",
+        "mode": "contract"
+      }
+    ]
+  },
+  "@molecule/api-ai-summarization-molecule": {
+    "status": "partial",
+    "implementation": [
+      "python/src/molecule_api/bonds/molecule_summarization.py",
+      "python/src/molecule_api/bonds/molecule_service.py"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_ai_text_tasks.py",
+        "case": "authenticated hosted summary requests through a local receiver, UTF-16 input limits, abort handling, rate-limit metadata, and invalid-response handling",
+        "mode": "stub-server"
+      }
+    ]
+  },
   "@molecule/api-resource-journal-entry": {
     "status": "partial",
     "implementation": [

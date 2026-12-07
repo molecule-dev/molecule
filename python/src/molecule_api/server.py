@@ -12,6 +12,7 @@ from fastapi.exceptions import RequestValidationError
 
 from molecule_api.ai import AI
 from molecule_api.ai_rag import RagBondsAware
+from molecule_api.ai_text_tasks import TextTaskBondsAware
 from molecule_api.ai_translation import TranslationBondsAware
 from molecule_api.analytics import Analytics
 from molecule_api.analytics_middleware import (
@@ -198,6 +199,10 @@ def create_app(
     for rag in (bonds.get("ai-rag"), *bonds.get_all("ai-rag").values()):
         if isinstance(rag, RagBondsAware):
             rag.set_default_rag_bonds(bonds)
+    for category in ("ai-classification", "ai-summarization"):
+        for provider in (bonds.get(category), *bonds.get_all(category).values()):
+            if isinstance(provider, TextTaskBondsAware):
+                provider.set_default_text_task_bonds(bonds)
     selected = set(resources)
     unknown = (
         selected

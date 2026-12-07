@@ -495,7 +495,18 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_ai_text_tasks.py",
+          "case": "app-scoped named model selection, swappable registry defaults, classified labels and usage, and isolation between generated apps",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/ai_text_tasks.py",
+        "python/src/molecule_api/server.py"
+      ]
     },
     "@molecule/api-ai-classification-llm": {
       "group": "bonds",
@@ -506,7 +517,18 @@
         "@molecule/api-ai-classification",
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_ai_text_tasks.py",
+          "case": "original TypeScript prompt and fixture results, fenced JSON, candidate filtering, stable score ordering and clamping, and metered model calls",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/llm_text_tasks.py",
+        "python/src/molecule_api/structured_chat.py"
+      ]
     },
     "@molecule/api-ai-decisions": {
       "group": "core",
@@ -1303,7 +1325,18 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_ai_text_tasks.py",
+          "case": "singleton and named providers, unambiguous fallback, explicit defaults, app isolation, and summary and token usage contracts",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/ai_text_tasks.py",
+        "python/src/molecule_api/server.py"
+      ]
     },
     "@molecule/api-ai-summarization-llm": {
       "group": "bonds",
@@ -1314,7 +1347,18 @@
         "@molecule/api-ai-summarization",
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_ai_text_tasks.py",
+          "case": "original TypeScript prompts and text helpers, whole-sentence clipping, bounded retries, and accumulated token usage",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/llm_text_tasks.py",
+        "python/src/molecule_api/structured_chat.py"
+      ]
     },
     "@molecule/api-ai-summarization-molecule": {
       "group": "bonds",
@@ -1324,7 +1368,18 @@
         "@molecule/api-ai-summarization",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_ai_text_tasks.py",
+          "case": "authenticated hosted summary requests through a local receiver, UTF-16 input limits, abort handling, rate-limit metadata, and invalid-response handling",
+          "mode": "stub-server"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/molecule_summarization.py",
+        "python/src/molecule_api/bonds/molecule_service.py"
+      ]
     },
     "@molecule/api-ai-tools": {
       "group": "core",
