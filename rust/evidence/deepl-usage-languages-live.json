@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "case": "deepl_live_reads_supported_languages_and_usage",
+  "mode": "vendor-live",
+  "result": "passed",
+  "verifiedAt": "2026-12-07T16:12:52Z",
+  "runtimeCommit": "3799abdf34a4aff461053631ddf01483d6e64916",
+  "sourceTree": "4cdf4dcd536d5dd6802226434392bf045cc0ab88",
+  "environment": "Codex Cloud",
+  "command": [
+    "cargo",
+    "test",
+    "--manifest-path",
+    "rust/Cargo.toml",
+    "--locked",
+    "-p",
+    "molecule-api-translation-deepl",
+    "--test",
+    "deepl_contract",
+    "deepl_live_reads_supported_languages_and_usage",
+    "--",
+    "--ignored",
+    "--test-threads=1"
+  ],
+  "scope": {
+    "operation": "authenticated usage and supported target-language reads"
+  },
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

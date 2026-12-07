@@ -1229,6 +1229,12 @@
           "case": "deepl_maps_usage_and_languages_retries_rate_limits_and_redacts_refusals",
           "mode": "stub-server",
           "path": "rust/crates/translation-deepl/tests/deepl_contract.rs"
+        },
+        {
+          "case": "deepl_live_reads_supported_languages_and_usage",
+          "mode": "vendor-live",
+          "path": "rust/crates/translation-deepl/tests/deepl_contract.rs",
+          "receipt": "rust/evidence/deepl-usage-languages-live.json"
         }
       ],
       "implementation": [
