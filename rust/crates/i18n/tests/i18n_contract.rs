@@ -1,0 +1,215 @@
+use std::sync::Arc;
+
+use molecule_api::bond::Registry;
+use molecule_api::i18n::{
+    I18N, Interpolation, TranslateOptions, Translation, Translations, Translator, Values,
+    interpolate, translate,
+};
+use molecule_api_catalogs::{locale_catalog, locale_packages};
+use molecule_api_i18n_simple::{Simple, plural_category};
+
+fn messages(entries: &[(&str, &str)]) -> Translations {
+    entries
+        .iter()
+        .map(|(key, value)| ((*key).to_owned(), Translation::Text((*value).to_owned())))
+        .collect()
+}
+
+fn text(value: &str) -> Interpolation {
+    Interpolation::Text(value.to_owned())
+}
+
+#[test]
+fn translation_fallback_interpolates_explicit_defaults_and_uses_flat_keys_first() {
+    let registry = Registry::default();
+    let values = Values::from([("name".to_owned(), text("Rust"))]);
+    let defaults = TranslateOptions {
+        default_value: Some("Hello {{ name }} {{ missing }}"),
+        ..TranslateOptions::default()
+    };
+    assert_eq!(
+        translate(&registry, "unknown", Some(&values), defaults),
+        "Hello Rust {{missing}}"
+    );
+    assert_eq!(
+        interpolate("{{bad-key}} {{ bad {{ name }} }}", &values),
+        "{{bad-key}} {{ bad Rust }}"
+    );
+    assert_eq!(
+        translate(
+            &registry,
+            "unknown",
+            None,
+            TranslateOptions {
+                default_value: Some(""),
+                ..TranslateOptions::default()
+            }
+        ),
+        ""
+    );
+
+    let provider = Arc::new(Simple::default());
+    provider.add_translations(
+        "en",
+        messages(&[("onlyEnglish", "Fallback {{name}}")]),
+        None,
+    );
+    provider.add_translations(
+        "fr",
+        messages(&[("one", "Un"), ("nested", "Local")]),
+        Some("billing"),
+    );
+    provider.add_translations("fr", messages(&[("two", "Deux")]), Some("billing"));
+    provider.add_translations("fr", messages(&[("billing.nested", "Priorité")]), None);
+    provider.set_locale("fr").unwrap();
+    registry.bond(I18N, Arc::clone(&provider) as Arc<dyn Translator>);
+    assert_eq!(
+        translate(&registry, "billing.one", None, TranslateOptions::default()),
+        "Un"
+    );
+    assert_eq!(
+        translate(&registry, "billing.two", None, TranslateOptions::default()),
+        "Deux"
+    );
+    assert_eq!(
+        translate(
+            &registry,
+            "billing.nested",
+            None,
+            TranslateOptions::default()
+        ),
+        "Priorité"
+    );
+    assert_eq!(
+        translate(
+            &registry,
+            "onlyEnglish",
+            Some(&values),
+            TranslateOptions::default()
+        ),
+        "Fallback Rust"
+    );
+    assert!(provider.exists("onlyEnglish", Some("es-MX")));
+    assert!(!provider.exists("missing", None));
+    assert!(provider.set_locale("rust-unknown-locale").is_err());
+    assert_eq!(provider.locale(), "fr");
+}
+
+#[test]
+fn cldr_pluralization_precedes_base_keys_and_request_overrides_are_isolated() {
+    for (locale, values) in [
+        (
+            "en",
+            [(0.0, "other"), (1.0, "one"), (1.1, "other"), (2.0, "other")],
+        ),
+        (
+            "ar",
+            [(0.0, "zero"), (1.0, "one"), (2.0, "two"), (3.0, "few")],
+        ),
+        (
+            "ru",
+            [(1.0, "one"), (2.0, "few"), (5.0, "many"), (1.5, "other")],
+        ),
+        (
+            "zh-TW",
+            [
+                (0.0, "other"),
+                (1.0, "other"),
+                (2.0, "other"),
+                (10.0, "other"),
+            ],
+        ),
+    ] {
+        for (number, expected) in values {
+            assert_eq!(plural_category(locale, number), expected);
+        }
+    }
+    let provider = Simple::default();
+    provider.add_translations(
+        "en",
+        messages(&[
+            ("item", "Base"),
+            ("item_one", "{{count}} item"),
+            ("item_other", "{{count}} items"),
+        ]),
+        None,
+    );
+    provider.add_translations(
+        "fr",
+        messages(&[
+            ("item_one", "{{count}} élément"),
+            ("item_other", "{{count}} éléments"),
+        ]),
+        None,
+    );
+    let translations = [
+        ("en", 1.0, "1 item"),
+        ("fr", 2.0, "2 éléments"),
+        ("fr", 1.0, "1 élément"),
+        ("en", 1.5, "1.5 items"),
+    ];
+    std::thread::scope(|scope| {
+        for (locale, count, expected) in translations {
+            let provider = &provider;
+            scope.spawn(move || {
+                for _ in 0..5 {
+                    assert_eq!(
+                        provider.translate(
+                            "item",
+                            None,
+                            TranslateOptions {
+                                count: Some(count),
+                                locale: Some(locale),
+                                default_value: None
+                            }
+                        ),
+                        expected
+                    );
+                }
+            });
+        }
+    });
+    assert_eq!(provider.locale(), "en");
+    let custom = Values::from([("count".to_owned(), text("many"))]);
+    assert_eq!(
+        provider.translate(
+            "item",
+            Some(&custom),
+            TranslateOptions {
+                count: Some(5.0),
+                ..TranslateOptions::default()
+            }
+        ),
+        "many items"
+    );
+}
+
+#[test]
+fn all_synced_locale_bundles_render_through_the_bond() {
+    let registry = Registry::default();
+    let packages = locale_packages().collect::<Vec<_>>();
+    assert_eq!(packages.len(), 37);
+    let mut rendered = 0;
+    for package in packages {
+        let provider = Arc::new(Simple::default());
+        assert!(provider.add_bundle(package));
+        registry.bond(I18N, provider);
+        for (locale, catalog) in locale_catalog(package).unwrap() {
+            for (key, expected) in &catalog.messages {
+                let result = translate(
+                    &registry,
+                    key,
+                    None,
+                    TranslateOptions {
+                        locale: Some(locale),
+                        ..TranslateOptions::default()
+                    },
+                );
+                assert_eq!(&result, expected, "{package} {locale} {key}");
+                rendered += 1;
+            }
+        }
+    }
+    assert!(rendered > 24_000);
+    assert!(Simple::bundled().exists("user.payment.verificationFailed", Some("zh-TW")));
+}

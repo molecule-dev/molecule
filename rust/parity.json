@@ -3090,7 +3090,27 @@
       "dependencies": [
         "@molecule/api-bond"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "translation_fallback_interpolates_explicit_defaults_and_uses_flat_keys_first",
+          "mode": "contract",
+          "path": "rust/crates/i18n/tests/i18n_contract.rs"
+        },
+        {
+          "case": "cldr_pluralization_precedes_base_keys_and_request_overrides_are_isolated",
+          "mode": "contract",
+          "path": "rust/crates/i18n/tests/i18n_contract.rs"
+        },
+        {
+          "case": "all_synced_locale_bundles_render_through_the_bond",
+          "mode": "contract",
+          "path": "rust/crates/i18n/tests/i18n_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/molecule-api/src/i18n.rs"
+      ]
     },
     "@molecule/api-i18n-simple": {
       "group": "bonds",
@@ -3099,7 +3119,27 @@
       "dependencies": [
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "translation_fallback_interpolates_explicit_defaults_and_uses_flat_keys_first",
+          "mode": "contract",
+          "path": "rust/crates/i18n/tests/i18n_contract.rs"
+        },
+        {
+          "case": "cldr_pluralization_precedes_base_keys_and_request_overrides_are_isolated",
+          "mode": "contract",
+          "path": "rust/crates/i18n/tests/i18n_contract.rs"
+        },
+        {
+          "case": "all_synced_locale_bundles_render_through_the_bond",
+          "mode": "contract",
+          "path": "rust/crates/i18n/tests/i18n_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/i18n/src/lib.rs"
+      ]
     },
     "@molecule/api-image": {
       "group": "core",

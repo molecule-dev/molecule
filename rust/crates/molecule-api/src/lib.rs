@@ -15,6 +15,7 @@ pub mod email;
 pub mod embeddings;
 pub mod feature_flags;
 pub mod http;
+pub mod i18n;
 pub mod logger;
 pub mod middleware;
 pub mod notification_center;

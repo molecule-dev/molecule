@@ -1,0 +1,131 @@
+//! Request-scoped translation and interpolation contracts.
+
+use std::collections::BTreeMap;
+
+use serde::{Deserialize, Serialize};
+
+use crate::bond::{Category, Registry};
+
+pub const I18N: Category<dyn Translator> = Category::new("i18n");
+
+pub type Translations = BTreeMap<String, Translation>;
+pub type Values = BTreeMap<String, Interpolation>;
+
+/// A leaf string or a nested namespace. Dotted flat keys remain distinct from nested keys.
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(untagged)]
+pub enum Translation {
+    Text(String),
+    Namespace(Translations),
+}
+
+/// Values allowed in message placeholders.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+#[serde(untagged)]
+pub enum Interpolation {
+    Text(String),
+    Number(f64),
+    Boolean(bool),
+}
+
+impl Interpolation {
+    fn append(&self, output: &mut String) {
+        match self {
+            Self::Text(value) => output.push_str(value),
+            Self::Number(value) if *value == 0.0 => output.push('0'),
+            Self::Number(value) => output.push_str(&value.to_string()),
+            Self::Boolean(value) => output.push_str(if *value { "true" } else { "false" }),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default)]
+pub struct TranslateOptions<'a> {
+    pub default_value: Option<&'a str>,
+    pub count: Option<f64>,
+    pub locale: Option<&'a str>,
+}
+
+pub trait Translator: Send + Sync {
+    fn translate(
+        &self,
+        key: &str,
+        values: Option<&Values>,
+        options: TranslateOptions<'_>,
+    ) -> String;
+}
+
+/// Resolve the bonded translation or fall back to the caller's text or the key itself.
+pub fn translate(
+    registry: &Registry,
+    key: &str,
+    values: Option<&Values>,
+    options: TranslateOptions<'_>,
+) -> String {
+    if let Some(provider) = registry.get(I18N) {
+        return provider.translate(key, values, options);
+    }
+    let fallback = options.default_value.unwrap_or(key);
+    values.map_or_else(
+        || fallback.to_owned(),
+        |values| interpolate(fallback, values),
+    )
+}
+
+/// Look for a flat key first, then traverse a nested dotted namespace.
+pub fn lookup<'a>(translations: &'a Translations, key: &str) -> Option<&'a str> {
+    if let Some(Translation::Text(text)) = translations.get(key) {
+        return Some(text);
+    }
+    let mut parts = key.split('.').peekable();
+    let mut namespace = translations;
+    while let Some(part) = parts.next() {
+        match (namespace.get(part)?, parts.peek().is_some()) {
+            (Translation::Text(text), false) => return Some(text),
+            (Translation::Namespace(next), true) => namespace = next,
+            _ => return None,
+        }
+    }
+    None
+}
+
+/// Apply raw template interpolation. Context-specific encoding belongs at the output boundary.
+pub fn interpolate(template: &str, values: &Values) -> String {
+    interpolate_with_count(template, values, None)
+}
+
+/// Apply caller-supplied values and an optional default `count` placeholder.
+pub fn interpolate_with_count(template: &str, values: &Values, count: Option<f64>) -> String {
+    let mut output = String::with_capacity(template.len());
+    let mut remaining = template;
+    while let Some((before, after)) = remaining.split_once("{{") {
+        output.push_str(before);
+        let Some((raw, next)) = after.split_once("}}") else {
+            output.push_str("{{");
+            output.push_str(after);
+            return output;
+        };
+        let key = raw.trim();
+        if !key.is_empty()
+            && key
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_')
+        {
+            if let Some(value) = values.get(key) {
+                value.append(&mut output);
+            } else if let Some(count) = count.filter(|_| key == "count") {
+                Interpolation::Number(count).append(&mut output);
+            } else {
+                output.push_str("{{");
+                output.push_str(key);
+                output.push_str("}}");
+            }
+            remaining = next;
+        } else {
+            output.push_str("{{");
+            remaining = after;
+        }
+    }
+    output.push_str(remaining);
+    output
+}
