@@ -7749,7 +7749,22 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "shippo_quotes_all_parcels_and_preserves_handles_for_purchase_and_refund",
+          "mode": "contract",
+          "path": "rust/crates/shipping/tests/shippo_contract.rs"
+        },
+        {
+          "case": "shippo_tracking_encodes_both_handles_and_normalizes_wire_history",
+          "mode": "contract",
+          "path": "rust/crates/shipping/tests/shippo_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/molecule-api/src/shipping.rs"
+      ]
     },
     "@molecule/api-shipping-easypost": {
       "group": "bonds",
@@ -7771,7 +7786,22 @@
         "@molecule/api-secrets",
         "@molecule/api-shipping"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "shippo_quotes_all_parcels_and_preserves_handles_for_purchase_and_refund",
+          "mode": "stub-server",
+          "path": "rust/crates/shipping/tests/shippo_contract.rs"
+        },
+        {
+          "case": "shippo_tracking_encodes_both_handles_and_normalizes_wire_history",
+          "mode": "stub-server",
+          "path": "rust/crates/shipping/tests/shippo_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/shipping/src/shippo.rs"
+      ]
     },
     "@molecule/api-sitemap": {
       "group": "core",

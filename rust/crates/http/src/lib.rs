@@ -89,6 +89,20 @@ impl ServiceClient {
 
     /// Build a request beneath the configured endpoint with encoded path segments.
     pub fn request(&self, method: Method, path: &[&str]) -> Result<RequestBuilder> {
+        self.request_path(method, path, false)
+    }
+
+    /// Build a request for a provider endpoint that requires a trailing slash.
+    pub fn request_directory(&self, method: Method, path: &[&str]) -> Result<RequestBuilder> {
+        self.request_path(method, path, true)
+    }
+
+    fn request_path(
+        &self,
+        method: Method,
+        path: &[&str],
+        trailing_slash: bool,
+    ) -> Result<RequestBuilder> {
         if path
             .iter()
             .any(|segment| matches!(*segment, "" | "." | ".."))
@@ -96,10 +110,15 @@ impl ServiceClient {
             return Err(HttpError::InvalidRequest);
         }
         let mut url = self.endpoint.clone();
-        url.path_segments_mut()
-            .map_err(|_| HttpError::InvalidConfiguration)?
-            .pop_if_empty()
-            .extend(path);
+        {
+            let mut segments = url
+                .path_segments_mut()
+                .map_err(|_| HttpError::InvalidConfiguration)?;
+            segments.pop_if_empty().extend(path);
+            if trailing_slash {
+                segments.push("");
+            }
+        }
         Ok(self.client.request(method, url))
     }
 }

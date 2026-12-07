@@ -36,6 +36,7 @@ pub mod resource;
 pub mod search;
 pub mod secrets;
 pub mod server;
+pub mod shipping;
 pub mod sms;
 pub mod staging;
 pub mod uploads;
