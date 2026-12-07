@@ -8483,6 +8483,14 @@
           "case": "postgres_event_catalog_and_atomic_availability",
           "mode": "local-live",
           "path": "rust/crates/event-type/tests/event_type_contract.rs"
+        },
+        {
+          "case": "Live event-type scaffold preflight for owner-scoped CRUD, buffered weekly availability and publication on both generated scaffold shapes and both databases",
+          "mode": "client-e2e",
+          "run": "https://github.com/molecule-dev/mlcl/actions/runs/47946688195/job/147073897949",
+          "runtimeCommit": "211ae3679512e67c9fd76c767522c6789e87520a",
+          "url": "https://github.com/molecule-dev/mlcl/blob/663c8ae63d9c297c6daeace19e257e0c51dac554/scripts/verify-rust-backend.mjs",
+          "receipt": "rust/evidence/playwright-event-type-live.json"
         }
       ],
       "implementation": [
