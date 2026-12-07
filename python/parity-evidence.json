@@ -1,4 +1,22 @@
 {
+  "@molecule/api-uploads-encrypted": {
+    "status": "partial",
+    "implementation": ["python/src/molecule_api/bonds/encrypted_uploads.py", "python/src/molecule_api/bonds/aes_encryption.py"],
+    "checks": [{"path": "python/tests/test_upload_bonds.py", "case": "portable enc1 IDs, authenticated streaming storage, context validation, tamper rejection, legacy plaintext reads, deletion, and active MIME policy", "mode": "contract"}]
+  },
+  "@molecule/api-uploads-mirror": {
+    "status": "partial",
+    "implementation": ["python/src/molecule_api/bonds/mirror_uploads.py"],
+    "checks": [{"path": "python/tests/test_upload_bonds.py", "case": "portable mir1 IDs, bounded filesystem fan-out, optional target failures, required rollback, replica fallback, delete and repeated abort cleanup", "mode": "contract"}]
+  },
+  "@molecule/api-uploads-s3": {
+    "status": "partial",
+    "implementation": ["python/src/molecule_api/bonds/s3_uploads.py", "python/src/molecule_api/bonds/private_aws.py"],
+    "checks": [
+      {"path": "python/tests/test_upload_bonds.py", "case": "signed real boto3 requests, object metadata and absence, multipart abort, Object Lock configuration probing, and checksum and retention headers", "mode": "stub-server"},
+      {"path": "python/tests/test_upload_bonds.py", "case": "live authenticated Garage S3 multipart upload, metadata lookup, streamed readback, and deletion", "mode": "local-live"}
+    ]
+  },
   "@molecule/api-resource-firmware": {
     "status": "partial",
     "implementation": ["python/src/molecule_api/resources/firmware.py", "python/src/molecule_api/resources/firmware_routes.py", "python/src/molecule_api/schemas/firmware.sql", "python/src/molecule_api/server.py"],

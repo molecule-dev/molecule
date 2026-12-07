@@ -9960,7 +9960,18 @@
         "@molecule/api-encryption",
         "@molecule/api-uploads"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_upload_bonds.py",
+          "case": "portable enc1 IDs, authenticated streaming storage, context validation, tamper rejection, legacy plaintext reads, deletion, and active MIME policy",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/encrypted_uploads.py",
+        "python/src/molecule_api/bonds/aes_encryption.py"
+      ]
     },
     "@molecule/api-uploads-filesystem": {
       "group": "bonds",
@@ -9991,7 +10002,17 @@
         "@molecule/api-analytics",
         "@molecule/api-uploads"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_upload_bonds.py",
+          "case": "portable mir1 IDs, bounded filesystem fan-out, optional target failures, required rollback, replica fallback, delete and repeated abort cleanup",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/mirror_uploads.py"
+      ]
     },
     "@molecule/api-uploads-s3": {
       "group": "bonds",
@@ -10005,7 +10026,23 @@
         "@molecule/api-secrets",
         "@molecule/api-uploads"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_upload_bonds.py",
+          "case": "signed real boto3 requests, object metadata and absence, multipart abort, Object Lock configuration probing, and checksum and retention headers",
+          "mode": "stub-server"
+        },
+        {
+          "path": "python/tests/test_upload_bonds.py",
+          "case": "live authenticated Garage S3 multipart upload, metadata lookup, streamed readback, and deletion",
+          "mode": "local-live"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/s3_uploads.py",
+        "python/src/molecule_api/bonds/private_aws.py"
+      ]
     },
     "@molecule/api-upstream-balancer": {
       "group": "core",

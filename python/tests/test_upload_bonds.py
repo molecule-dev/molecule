@@ -1,0 +1,391 @@
+"""Encrypted and mirrored uploads plus the S3 protocol through the genuine SDK."""
+
+import asyncio
+import os
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from threading import Thread
+from urllib.parse import parse_qs, urlsplit
+from uuid import uuid4
+
+import pytest
+
+from molecule_api.bonds.aes_encryption import AesEncryption
+from molecule_api.bonds.encrypted_uploads import (
+    EncryptedUploads,
+    EncryptionContextMismatchError,
+    encode_encrypted_id,
+    parse_encrypted_id,
+)
+from molecule_api.bonds.filesystem_uploads import FilesystemUploads
+from molecule_api.bonds.mirror_uploads import (
+    MirrorTarget,
+    MirrorUploads,
+    encode_mirror_id,
+)
+from molecule_api.encryption import EncryptionStreamError
+from molecule_api.uploads import FileInfo, UploadAbortedError, UploadRefusedError
+
+_INFO = FileInfo("fixture.txt", "utf-8", "text/plain")
+
+
+async def chunks(*values):
+    for value in values:
+        yield value
+
+
+async def read(provider, identifier, **options):
+    stream = await provider.get_file(identifier, **options)
+    assert stream is not None
+    return b"".join([chunk async for chunk in stream])
+
+
+async def test_encrypted_upload_ciphertext_context_and_legacy_reads(tmp_path):
+    storage = FilesystemUploads(tmp_path)
+    encrypted = EncryptedUploads(
+        storage, encryption=AesEncryption("64" * 32), chunk_bytes=4096
+    )
+    content = b"upload sample" * 400
+    file = encrypted.upload("documentos-ñ", chunks(content[:200], content[200:]), _INFO)
+    await file.wait()
+    parsed = parse_encrypted_id(file.id)
+    assert (
+        parsed
+        and parsed.context == "documentos-ñ"
+        and file.id == encode_encrypted_id(parsed.context, parsed.inner_id)
+    )
+    ciphertext = (tmp_path / parsed.inner_id).read_bytes()
+    assert file.uploaded and file.size == len(ciphertext) and content not in ciphertext
+    assert await read(encrypted, file.id, expect_context="documentos-ñ") == content
+    with pytest.raises(EncryptionContextMismatchError):
+        await encrypted.get_file(file.id, expect_context="other-owner")
+    corrupted = ciphertext[:-1] + bytes([ciphertext[-1] ^ 1])
+    (tmp_path / parsed.inner_id).write_bytes(corrupted)
+    with pytest.raises(EncryptionStreamError):
+        await read(encrypted, file.id)
+    await encrypted.delete_file(file.id)
+    assert await encrypted.get_file(file.id) is None
+    legacy = storage.upload("legacy", chunks(b"old data"), _INFO)
+    await legacy.wait()
+    assert (
+        await read(encrypted, legacy.id, expect_context="ignored-for-legacy")
+        == b"old data"
+    )
+    with pytest.raises(UploadRefusedError):
+        encrypted.upload(
+            "blocked",
+            chunks(b"contents"),
+            FileInfo("active.svg", "utf-8", "image/svg+xml"),
+        )
+
+
+async def test_mirror_optional_target_and_fallback_and_required_cleanup(tmp_path):
+    class FailingUploads(FilesystemUploads):
+        def upload(self, *args):
+            raise OSError("fixture target unavailable")
+
+    primary, replica = (
+        FilesystemUploads(tmp_path / "primary"),
+        FilesystemUploads(tmp_path / "replica"),
+    )
+    unavailable = FailingUploads(tmp_path / "offline")
+    events = []
+    mirror = MirrorUploads(
+        [
+            MirrorTarget("a", primary),
+            MirrorTarget("b", replica),
+            MirrorTarget("optional", unavailable, False),
+        ],
+        on_target_failure=events.append,
+    )
+    data = b"fixture file" * 10
+    record = mirror.upload("file", chunks(data[:5], data[5:]), _INFO)
+    await record.wait()
+    copies = mirror.parse_id(record.id)
+    assert (
+        record.size == len(data)
+        and record.uploaded
+        and [copy["target"] for copy in copies] == ["a", "b"]
+    )
+    assert (
+        encode_mirror_id(copies) == record.id and await read(mirror, record.id) == data
+    )
+    assert events[0].target == "optional" and events[0].operation == "upload"
+    await primary.delete_file(copies[0]["id"])
+    assert await read(mirror, record.id) == data
+    assert (await mirror.locate(record.id))[0]["present"] == "unknown"
+    await mirror.delete_file(record.id)
+    assert await mirror.get_file(record.id) is None
+    assert mirror.parse_id(encode_mirror_id([copies[0], copies[0]])) is None
+    mandatory = MirrorUploads(
+        [MirrorTarget("a", primary), MirrorTarget("required", unavailable)]
+    )
+    file = mandatory.upload("file", chunks(data), _INFO)
+    with pytest.raises(OSError, match="fixture target unavailable"):
+        await file.wait()
+    assert not file.uploaded and not list((tmp_path / "primary").glob("[0-9a-f]*"))
+
+
+async def test_mirrored_abort_stops_every_target_and_can_be_repeated(tmp_path):
+    active = asyncio.Event()
+    stalled = asyncio.Event()
+
+    async def source():
+        yield b"staged bytes"
+        active.set()
+        await stalled.wait()
+
+    mirror = MirrorUploads(
+        [
+            MirrorTarget(name, FilesystemUploads(tmp_path / name))
+            for name in ("one", "two")
+        ]
+    )
+    record = mirror.upload("file", source(), _INFO)
+    await asyncio.wait_for(active.wait(), 3)
+    await asyncio.gather(mirror.abort_upload(record), mirror.abort_upload(record))
+    with pytest.raises(UploadAbortedError):
+        await asyncio.wait_for(record.wait(), 3)
+    assert all(not list((tmp_path / name).glob("[0-9a-f]*")) for name in ("one", "two"))
+
+
+@pytest.fixture
+def s3_server():
+    objects, uploads, observed = {}, {}, []
+
+    class Receiver(BaseHTTPRequestHandler):
+        def log_message(self, *args):
+            pass
+
+        def respond(self, status, content=b"", **headers):
+            self.send_response(status)
+            self.send_header("Content-Length", str(len(content)))
+            for name, value in headers.items():
+                self.send_header(name, value)
+            self.end_headers()
+            if self.command != "HEAD":
+                self.wfile.write(content)
+
+        def address(self):
+            url = urlsplit(self.path)
+            endpoint = url.path.removeprefix("/fixture-bucket").lstrip("/")
+            query = parse_qs(url.query, keep_blank_values=True)
+            observed.append(
+                (
+                    self.command,
+                    endpoint,
+                    query,
+                    self.headers.get("Authorization", "").startswith(
+                        "AWS4-HMAC-SHA256"
+                    ),
+                    self.headers.get("x-amz-object-lock-mode"),
+                    self.headers.get("x-amz-sdk-checksum-algorithm"),
+                )
+            )
+            return endpoint, query
+
+        def payload(self):
+            if self.headers.get("Transfer-Encoding") != "chunked":
+                return self.rfile.read(int(self.headers.get("Content-Length", "0")))
+            content = bytearray()
+            while count := int(self.rfile.readline().partition(b";")[0].strip(), 16):
+                content.extend(self.rfile.read(count))
+                self.rfile.read(2)
+            while self.rfile.readline().strip():
+                pass
+            return bytes(content)
+
+        def do_HEAD(self):
+            key, _ = self.address()
+            if not key:
+                self.respond(200)
+            elif key in objects:
+                self.respond(200, objects[key], ETag='"file-etag"')
+            else:
+                self.respond(404)
+
+        def do_GET(self):
+            key, query = self.address()
+            if "versioning" in query:
+                self.respond(
+                    200,
+                    b"<VersioningConfiguration><Status>Enabled</Status></VersioningConfiguration>",
+                )
+            elif "object-lock" in query:
+                self.respond(
+                    200,
+                    b"<ObjectLockConfiguration><ObjectLockEnabled>Enabled</ObjectLockEnabled><Rule><DefaultRetention><Mode>COMPLIANCE</Mode><Days>45</Days></DefaultRetention></Rule></ObjectLockConfiguration>",
+                )
+            elif key in objects:
+                self.respond(200, objects[key])
+            else:
+                self.respond(404, b"<Error><Code>NoSuchKey</Code></Error>")
+
+        def do_PUT(self):
+            key, query = self.address()
+            if "partNumber" in query:
+                uploads[query["uploadId"][0]].append(self.payload())
+                self.respond(200, ETag='"part-etag"')
+            else:
+                objects[key] = self.payload()
+                self.respond(200, ETag='"file-etag"')
+
+        def do_POST(self):
+            key, query = self.address()
+            if "uploads" in query:
+                identifier = uuid4().hex
+                uploads[identifier] = []
+                self.respond(
+                    200,
+                    f"<InitiateMultipartUploadResult><UploadId>{identifier}</UploadId></InitiateMultipartUploadResult>".encode(),
+                )
+            else:
+                self.payload()
+                objects[key] = b"".join(uploads.pop(query["uploadId"][0]))
+                self.respond(
+                    200,
+                    b"<CompleteMultipartUploadResult><Location>https://example.test/fixture</Location></CompleteMultipartUploadResult>",
+                )
+
+        def do_DELETE(self):
+            key, query = self.address()
+            if "uploadId" in query:
+                uploads.pop(query["uploadId"][0], None)
+            else:
+                objects.pop(key, None)
+            self.respond(204)
+
+    with ThreadingHTTPServer(("127.0.0.1", 0), Receiver) as server:
+        worker = Thread(target=server.serve_forever, daemon=True)
+        worker.start()
+        try:
+            yield f"http://127.0.0.1:{server.server_port}", objects, uploads, observed
+        finally:
+            server.shutdown()
+            worker.join()
+
+
+async def test_s3_sdk_put_multipart_read_head_delete_abort_object_lock(s3_server):
+    pytest.importorskip("boto3")
+    from molecule_api.bonds.s3_uploads import (
+        ObjectLock,
+        S3Uploads,
+        S3UploadsConfig,
+        bucket_protection_meets,
+    )
+
+    url, objects, uploads, observed = s3_server
+    provider = S3Uploads(
+        S3UploadsConfig(
+            "fixture-bucket",
+            endpoint=url,
+            force_path_style=True,
+            key_prefix="archives/",
+            credentials={
+                "accessKeyId": "fixture-id",
+                "secretAccessKey": "fixture-access",
+            },
+            checksum_algorithm="none",
+            max_attempts=1,
+        )
+    )
+    try:
+        await provider.ping()
+        assert await provider.get_file(str(uuid4())) is None
+        file = provider.upload("file", chunks(b"small-", b"object"), _INFO)
+        await file.wait()
+        assert file.size == 12 and objects[file.id] == b"small-object"
+        assert await provider.head_file(file.id) == {"bytes": 12, "etag": '"file-etag"'}
+        assert await read(provider, file.id) == b"small-object"
+        await provider.delete_file(file.id)
+        assert (
+            await provider.get_file(file.id) is None
+            and await provider.head_file(file.id) is None
+        )
+        protection = await provider.describe_bucket_protection()
+        assert bucket_protection_meets(
+            protection, {"mode": "GOVERNANCE", "minDays": 45}
+        ) == {"ok": True, "reasons": []}
+        assert not bucket_protection_meets(
+            protection, {"mode": "COMPLIANCE", "minDays": 46}
+        )["ok"]
+        piece = b"x" * (5 * 1024 * 1024)
+        file = provider.upload("file", chunks(piece, b"last-part"), _INFO)
+        await file.wait()
+        assert (
+            file.uploaded
+            and file.size == len(piece) + 9
+            and file.location == "https://example.test/fixture"
+        )
+        assert objects[file.id] == piece + b"last-part" and not uploads
+        active, stall = asyncio.Event(), asyncio.Event()
+
+        async def unfinished():
+            yield piece + b"!"
+            active.set()
+            await stall.wait()
+
+        unfinished_file = provider.upload("file", unfinished(), _INFO)
+        await asyncio.wait_for(active.wait(), 5)
+        assert uploads
+        await provider.abort_upload(unfinished_file)
+        with pytest.raises(UploadAbortedError):
+            await unfinished_file.wait()
+        assert not uploads and unfinished_file.id not in objects
+        assert all(request[3] for request in observed)
+        locked = S3Uploads(
+            S3UploadsConfig(
+                "fixture-bucket",
+                endpoint=url,
+                force_path_style=True,
+                credentials={
+                    "accessKeyId": "fixture-id",
+                    "secretAccessKey": "fixture-access",
+                },
+                object_lock=ObjectLock("GOVERNANCE", 10),
+                max_attempts=1,
+            )
+        )
+        try:
+            protected = locked.upload("locked", chunks(b"protected fixture"), _INFO)
+            await protected.wait()
+            assert objects[protected.id] == b"protected fixture"
+            assert observed[-1][4:] == ("GOVERNANCE", "CRC32")
+        finally:
+            await locked.close()
+    finally:
+        await provider.close()
+
+
+async def test_s3_live_streams_to_a_local_compatible_service():
+    if not (endpoint := os.getenv("MOLECULE_TEST_S3_ENDPOINT")):
+        pytest.skip("A local S3-compatible service is opt-in")
+    pytest.importorskip("boto3")
+    from molecule_api.bonds.s3_uploads import S3Uploads, S3UploadsConfig
+
+    config = S3UploadsConfig(
+        os.environ["MOLECULE_TEST_S3_BUCKET"],
+        region="garage",
+        endpoint=endpoint,
+        force_path_style=True,
+        key_prefix=f"test/{uuid4().hex}/",
+        checksum_algorithm="none",
+        credentials={
+            "accessKeyId": os.environ["MOLECULE_TEST_S3_ACCESS_KEY"],
+            "secretAccessKey": os.environ["MOLECULE_TEST_S3_SECRET_KEY"],
+        },
+    )
+    provider = S3Uploads(config)
+    try:
+        await provider.ping()
+        prefix, suffix = b"1" * (5 * 1024 * 1024), b"end of fixture"
+        uploaded = provider.upload("asset", chunks(prefix, suffix), _INFO)
+        try:
+            await uploaded.wait()
+            assert uploaded.size == len(prefix) + len(suffix) and uploaded.uploaded
+            assert (await provider.head_file(uploaded.id))["bytes"] == uploaded.size
+            assert await read(provider, uploaded.id) == prefix + suffix
+        finally:
+            await provider.delete_file(uploaded.id)
+        assert await provider.get_file(uploaded.id) is None
+    finally:
+        await provider.close()
