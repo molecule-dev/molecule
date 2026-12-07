@@ -196,6 +196,23 @@ impl<'a> DataStore<'a> {
             .rows)
     }
 
+    /// Fetch only the requested columns, for example when projecting a public user profile.
+    pub async fn project(
+        &self,
+        table: &Identifier,
+        columns: &[Identifier],
+        filters: &[Filter<'_>],
+    ) -> Result<Vec<Row>, DatabaseError> {
+        if columns.is_empty() {
+            return Err(invalid_parameters());
+        }
+        let mut query = Query::new("SELECT ".to_owned());
+        join_columns(&mut query.sql, columns.iter());
+        query.sql.push_str(&format!(" FROM {table}"));
+        query.filters(filters);
+        Ok(query.execute(&self.access).await?.rows)
+    }
+
     pub async fn count(
         &self,
         table: &Identifier,

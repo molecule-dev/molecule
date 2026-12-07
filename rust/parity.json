@@ -5573,7 +5573,23 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "sqlite_comments_threading_numbering_and_access_contract",
+          "mode": "contract",
+          "path": "rust/crates/comment/tests/comment_contract.rs"
+        },
+        {
+          "case": "postgres_comments_threading_numbering_and_access_contract",
+          "mode": "local-live",
+          "path": "rust/crates/comment/tests/comment_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/comment/src/routes.rs",
+        "rust/crates/comment/src/store.rs"
+      ]
     },
     "@molecule/api-resource-course": {
       "group": "resources",

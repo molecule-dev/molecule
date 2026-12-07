@@ -22,6 +22,7 @@ pub const PARENT_ACCESS: Category<dyn ParentPolicy> = Category::new("resource/ac
 pub enum ParentAction {
     Read,
     Create,
+    Moderate,
 }
 
 /// Policy input referencing one canonical parent and its current viewer.

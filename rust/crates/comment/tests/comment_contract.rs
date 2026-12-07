@@ -1,0 +1,437 @@
+use std::num::NonZeroU32;
+use std::sync::Arc;
+
+use async_trait::async_trait;
+use axum::Router;
+use axum::body::{Body, to_bytes};
+use axum::http::{Request, StatusCode, header};
+use chrono::Utc;
+use molecule_api::bond::Registry;
+use molecule_api::data_store::DataStore;
+use molecule_api::database::{Database, DatabaseError, Parameter};
+use molecule_api::resource::{PARENT_ACCESS, ParentAction, ParentContext, ParentPolicy};
+use molecule_api_auth::{Auth, AuthConfig};
+use molecule_api_comment::{Author, CommentResource, Target};
+use molecule_api_sqlx::{FailureReporter, Postgres, Sqlite};
+use serde_json::{Value, json};
+use tower::ServiceExt;
+use url::Url;
+use uuid::Uuid;
+
+struct Parent {
+    id: String,
+    member: Uuid,
+    moderator: Uuid,
+}
+
+#[async_trait]
+impl ParentPolicy for Parent {
+    async fn allows(
+        &self,
+        parent: ParentContext<'_>,
+        _: &DataStore<'_>,
+    ) -> Result<bool, DatabaseError> {
+        if parent.resource_id != self.id {
+            return Ok(false);
+        }
+        Ok(match parent.action {
+            ParentAction::Read => {
+                matches!(parent.viewer, Some(id) if id == self.member || id == self.moderator)
+            }
+            ParentAction::Create => parent.viewer == Some(self.member) || parent.viewer.is_none(),
+            ParentAction::Moderate => parent.viewer == Some(self.moderator),
+        })
+    }
+}
+
+async fn request(
+    app: &Router,
+    method: &str,
+    path: &str,
+    token: Option<&str>,
+    body: Value,
+) -> (StatusCode, Value) {
+    let mut request = Request::builder()
+        .method(method)
+        .uri(path)
+        .header(header::CONTENT_TYPE, "application/json");
+    if let Some(token) = token {
+        request = request.header(header::AUTHORIZATION, format!("Bearer {token}"));
+    }
+    let reply = app
+        .clone()
+        .oneshot(request.body(Body::from(body.to_string())).unwrap())
+        .await
+        .unwrap();
+    let (meta, body) = reply.into_parts();
+    let bytes = to_bytes(body, 1024 * 1024).await.unwrap();
+    (
+        meta.status,
+        serde_json::from_slice(&bytes).unwrap_or(Value::Null),
+    )
+}
+
+async fn account(app: &Router) -> (Uuid, String, String) {
+    let username = format!("rust-{}", Uuid::new_v4());
+    let (status, body) = request(
+        app,
+        "POST",
+        "/users",
+        None,
+        json!({
+            "username": username, "email": format!("{username}@example.com"),
+            "name": "Rust comment author", "password": Uuid::new_v4().to_string(),
+        }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED);
+    (
+        Uuid::parse_str(body["user"]["id"].as_str().unwrap()).unwrap(),
+        body["accessToken"].as_str().unwrap().to_owned(),
+        username,
+    )
+}
+
+fn id(comment: &Value) -> Uuid {
+    Uuid::parse_str(comment["id"].as_str().unwrap()).unwrap()
+}
+
+async fn comment_contract(database: Arc<dyn Database>) {
+    let key = [*Uuid::new_v4().as_bytes(), *Uuid::new_v4().as_bytes()].concat();
+    let auth = Auth::new(database.clone(), &key, AuthConfig::default())
+        .await
+        .unwrap();
+    let registry = Arc::new(Registry::default());
+    let resource = CommentResource::new(database.clone(), auth.clone(), registry.clone())
+        .await
+        .unwrap();
+    let app = auth.router().merge(resource.router());
+    let (member, member_token, username) = account(&app).await;
+    let (moderator, moderator_token, _) = account(&app).await;
+    let (stranger, stranger_token, _) = account(&app).await;
+    let member_token = Some(member_token.as_str());
+    let moderator_token = Some(moderator_token.as_str());
+    let stranger_token = Some(stranger_token.as_str());
+    let parent = format!("rust-{}", Uuid::new_v4());
+    let path = format!("/project/{parent}/comments");
+    let count_path = format!("{path}/count");
+    let create = json!({"body":"  Rust comment  ","authorName":"rust-spoof"});
+
+    assert_eq!(
+        request(&app, "POST", &path, None, create.clone()).await.0,
+        StatusCode::UNAUTHORIZED
+    );
+    let validation = request(
+        &app,
+        "POST",
+        &path,
+        member_token,
+        json!({"body":" ","parentId":"invalid"}),
+    )
+    .await;
+    assert_eq!(validation.0, StatusCode::BAD_REQUEST);
+    assert_eq!(
+        validation.1,
+        json!({"errorKey":"comment.error.validationFailed","error":"body: Too small: expected string to have >=1 characters, parentId: Invalid UUID"})
+    );
+
+    registry.bond_named(
+        PARENT_ACCESS,
+        "project",
+        Arc::new(Parent {
+            id: parent.clone(),
+            member,
+            moderator,
+        }),
+    );
+    assert_eq!(
+        request(&app, "POST", &path, stranger_token, create.clone())
+            .await
+            .0,
+        StatusCode::NOT_FOUND
+    );
+    let hidden_type = format!("/article/{parent}/comments");
+    assert_eq!(
+        request(&app, "GET", &hidden_type, member_token, Value::Null)
+            .await
+            .0,
+        StatusCode::NOT_FOUND
+    );
+
+    let (first, second) = tokio::join!(
+        request(&app, "POST", &path, member_token, create),
+        request(
+            &app,
+            "POST",
+            &path,
+            member_token,
+            json!({"body":"Rust second comment"})
+        ),
+    );
+    assert_eq!(
+        (first.0, second.0),
+        (StatusCode::CREATED, StatusCode::CREATED)
+    );
+    let first = first.1;
+    let second = second.1;
+    let first_number = first["number"].as_u64().unwrap();
+    let second_number = second["number"].as_u64().unwrap();
+    assert_eq!(first_number.abs_diff(second_number), 1);
+    assert_eq!(first["body"], "Rust comment");
+    assert_eq!(first["authorName"], Value::Null);
+    assert_eq!(
+        first["author"],
+        json!({"id": member, "username": username, "name":"Rust comment author", "bio":null, "avatar":null})
+    );
+    let first_id = id(&first);
+    let first_path = format!("/comments/{first_id}");
+    let first_reply_path = format!("{first_path}/replies");
+    let second_path = format!("/comments/{}", id(&second));
+
+    let numbered = resource
+        .store()
+        .by_number(
+            NonZeroU32::new(first_number.try_into().unwrap()).unwrap(),
+            Some(member),
+        )
+        .await
+        .unwrap();
+    assert_eq!(numbered.id, first_id);
+    assert_eq!(
+        resource.store().number_comment(first_id).await.unwrap(),
+        numbered.number.unwrap()
+    );
+    let read = request(&app, "GET", &first_path, member_token, Value::Null).await;
+    assert_eq!(read.0, StatusCode::OK);
+    assert!(read.1.get("number").is_none());
+    for read_path in [&path, &count_path, &first_path, &first_reply_path] {
+        let hidden = request(&app, "GET", read_path, stranger_token, Value::Null).await;
+        assert_eq!(
+            hidden,
+            (
+                StatusCode::NOT_FOUND,
+                json!({"error":"Not found.","errorKey":"resource.error.notFound"})
+            )
+        );
+        assert_eq!(
+            request(&app, "GET", read_path, None, Value::Null).await.0,
+            StatusCode::NOT_FOUND
+        );
+    }
+
+    let reply = request(
+        &app,
+        "POST",
+        &path,
+        member_token,
+        json!({"body":"Rust reply","parentId":first_id}),
+    )
+    .await;
+    assert_eq!(reply.0, StatusCode::CREATED);
+    assert_eq!(reply.1["parentId"], first_id.to_string());
+    let denied_reply = request(
+        &app,
+        "POST",
+        &path,
+        member_token,
+        json!({"body":"Rust invalid parent","parentId":Uuid::new_v4()}),
+    )
+    .await;
+    assert_eq!(denied_reply.0, StatusCode::NOT_FOUND);
+    assert_eq!(
+        request(&app, "GET", &count_path, member_token, Value::Null)
+            .await
+            .1,
+        json!({"count":3})
+    );
+    assert_eq!(
+        request(
+            &app,
+            "GET",
+            &format!("{path}?limit=999999"),
+            member_token,
+            Value::Null
+        )
+        .await
+        .1["limit"],
+        500
+    );
+    let page = request(
+        &app,
+        "GET",
+        &format!("{path}?limit=1&offset=1"),
+        member_token,
+        Value::Null,
+    )
+    .await
+    .1;
+    assert_eq!(page["total"], 2);
+    assert_eq!(page["data"].as_array().unwrap().len(), 1);
+    let replies = request(&app, "GET", &first_reply_path, member_token, Value::Null)
+        .await
+        .1;
+    assert_eq!(replies["total"], 1);
+    assert_eq!(replies["data"][0]["number"], reply.1["number"]);
+
+    assert_eq!(
+        request(
+            &app,
+            "PUT",
+            &first_path,
+            moderator_token,
+            json!({"body":"Rust forbidden edit"})
+        )
+        .await
+        .0,
+        StatusCode::NOT_FOUND
+    );
+    assert_eq!(
+        request(&app, "DELETE", &first_path, stranger_token, Value::Null)
+            .await
+            .0,
+        StatusCode::NOT_FOUND
+    );
+    let edited = request(
+        &app,
+        "PUT",
+        &first_path,
+        member_token,
+        json!({"body":"  Rust edit  "}),
+    )
+    .await;
+    assert_eq!(edited.0, StatusCode::OK);
+    assert_eq!(edited.1["body"], "Rust edit");
+    assert!(edited.1["updatedAt"].as_str().unwrap() > first["updatedAt"].as_str().unwrap());
+    assert!(edited.1["editedAt"].as_str().unwrap().ends_with('Z'));
+
+    let target = Target {
+        resource_type: "project".to_owned(),
+        resource_id: parent.clone(),
+    };
+    let guest = resource
+        .store()
+        .create(
+            target,
+            Author::Guest(" Rust guest ".to_owned()),
+            "Rust guest body".to_owned(),
+            None,
+        )
+        .await
+        .unwrap();
+    assert_eq!(guest.author_name.as_deref(), Some("Rust guest"));
+    assert!(guest.user_id.is_none());
+    assert_eq!(
+        request(
+            &app,
+            "DELETE",
+            &format!("/comments/{}", guest.id),
+            moderator_token,
+            Value::Null
+        )
+        .await
+        .0,
+        StatusCode::NO_CONTENT
+    );
+
+    let legacy = Uuid::new_v4();
+    let now = Parameter::Timestamp(Utc::now());
+    database.query(r#"INSERT INTO comments (id, "resourceType", "resourceId", body, "createdAt", "updatedAt") VALUES ($1, 'project', $2, 'rust legacy', $3, $3)"#,
+        &[Parameter::Uuid(legacy), Parameter::Text(&parent), now]).await.unwrap();
+    let old_page = request(&app, "GET", &path, member_token, Value::Null)
+        .await
+        .1;
+    let legacy_row = old_page["data"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|row| row["id"] == legacy.to_string())
+        .unwrap();
+    assert!(legacy_row.get("number").is_none());
+    let number = resource.store().number_comment(legacy).await.unwrap();
+    assert_eq!(
+        resource
+            .store()
+            .by_number(number, Some(member))
+            .await
+            .unwrap()
+            .id,
+        legacy
+    );
+    assert_eq!(
+        request(
+            &app,
+            "DELETE",
+            &format!("/comments/{legacy}"),
+            moderator_token,
+            Value::Null
+        )
+        .await
+        .0,
+        StatusCode::NO_CONTENT
+    );
+
+    assert_eq!(
+        request(&app, "DELETE", &first_path, moderator_token, Value::Null)
+            .await
+            .0,
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(
+        request(
+            &app,
+            "GET",
+            &format!("/comments/{}", id(&reply.1)),
+            member_token,
+            Value::Null
+        )
+        .await
+        .0,
+        StatusCode::NOT_FOUND
+    );
+    assert_eq!(
+        request(&app, "DELETE", &second_path, member_token, Value::Null)
+            .await
+            .0,
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(
+        request(&app, "GET", &count_path, member_token, Value::Null)
+            .await
+            .1,
+        json!({"count":0})
+    );
+    for user in [member, moderator, stranger] {
+        database
+            .query(
+                "DELETE FROM users WHERE id = $1",
+                &[Parameter::Text(&user.to_string())],
+            )
+            .await
+            .unwrap();
+    }
+    database.close().await;
+}
+
+#[tokio::test]
+async fn sqlite_comments_threading_numbering_and_access_contract() {
+    let database = Sqlite::open("sqlite::memory:", FailureReporter::default())
+        .await
+        .unwrap();
+    comment_contract(Arc::new(database)).await;
+}
+
+#[tokio::test]
+#[ignore = "requires a disposable PostgreSQL database named rust-* in MOLECULE_TEST_POSTGRESQL_URL"]
+async fn postgres_comments_threading_numbering_and_access_contract() {
+    let url =
+        std::env::var("MOLECULE_TEST_POSTGRESQL_URL").expect("set the disposable PostgreSQL URL");
+    let parsed = Url::parse(&url).unwrap_or_else(|_| panic!("the PostgreSQL test URL is invalid"));
+    assert!(
+        parsed.path().starts_with("/rust-"),
+        "database name must start with rust-"
+    );
+    let database = Postgres::open(&url, FailureReporter::default())
+        .await
+        .unwrap();
+    comment_contract(Arc::new(database)).await;
+}
