@@ -4977,6 +4977,28 @@
     ],
     "status": "partial"
   },
+  "@molecule/api-resource-event-type": {
+    "checks": [
+      {
+        "case": "sqlite_event_catalog_and_atomic_availability",
+        "mode": "contract",
+        "path": "rust/crates/event-type/tests/event_type_contract.rs"
+      },
+      {
+        "case": "postgres_event_catalog_and_atomic_availability",
+        "mode": "local-live",
+        "path": "rust/crates/event-type/tests/event_type_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/event-type/src/lib.rs",
+      "rust/crates/event-type/src/routes.rs",
+      "rust/crates/event-type/src/store.rs",
+      "rust/crates/event-type/schema/postgresql.sql",
+      "rust/crates/event-type/schema/sqlite.sql"
+    ],
+    "status": "partial"
+  },
   "@molecule/api-resource-feature-flag": {
     "checks": [
       {

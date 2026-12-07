@@ -3535,6 +3535,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "molecule-api-event-type"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "chrono",
+ "molecule-api",
+ "molecule-api-auth",
+ "molecule-api-password-bcrypt",
+ "molecule-api-sqlx",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tower",
+ "uuid",
+]
+
+[[package]]
 name = "molecule-api-external-auth-supabase"
 version = "0.1.0"
 dependencies = [
