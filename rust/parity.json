@@ -4104,7 +4104,22 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "sqlite_notification_http_and_provider_contract",
+          "mode": "contract",
+          "path": "rust/crates/notification-resource/tests/notification_contract.rs"
+        },
+        {
+          "case": "postgres_notification_http_and_provider_contract",
+          "mode": "local-live",
+          "path": "rust/crates/notification-resource/tests/notification_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/molecule-api/src/notification_center.rs"
+      ]
     },
     "@molecule/api-notification-center-database": {
       "group": "bonds",
@@ -4114,7 +4129,22 @@
         "@molecule/api-database",
         "@molecule/api-notification-center"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "sqlite_notification_http_and_provider_contract",
+          "mode": "contract",
+          "path": "rust/crates/notification-resource/tests/notification_contract.rs"
+        },
+        {
+          "case": "postgres_notification_http_and_provider_contract",
+          "mode": "local-live",
+          "path": "rust/crates/notification-resource/tests/notification_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/notification-center/src/lib.rs"
+      ]
     },
     "@molecule/api-notifications": {
       "group": "core",
@@ -5462,7 +5492,22 @@
       "dependencies": [
         "@molecule/api-notification-center"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "sqlite_notification_http_and_provider_contract",
+          "mode": "contract",
+          "path": "rust/crates/notification-resource/tests/notification_contract.rs"
+        },
+        {
+          "case": "postgres_notification_http_and_provider_contract",
+          "mode": "local-live",
+          "path": "rust/crates/notification-resource/tests/notification_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/notification-resource/src/lib.rs"
+      ]
     },
     "@molecule/api-resource-order": {
       "group": "resources",

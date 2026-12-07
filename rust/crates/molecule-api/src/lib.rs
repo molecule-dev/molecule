@@ -10,6 +10,7 @@ pub mod email;
 pub mod feature_flags;
 pub mod http;
 pub mod middleware;
+pub mod notification_center;
 pub mod queue;
 pub mod resource;
 pub mod search;

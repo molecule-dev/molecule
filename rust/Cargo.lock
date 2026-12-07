@@ -2600,6 +2600,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "molecule-api-notification-center-database"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "chrono",
+ "molecule-api",
+ "serde",
+ "serde_json",
+ "tokio",
+ "uuid",
+]
+
+[[package]]
 name = "molecule-api-notification-preferences"
 version = "0.1.0"
 dependencies = [
@@ -2607,6 +2620,23 @@ dependencies = [
  "chrono",
  "molecule-api",
  "molecule-api-auth",
+ "molecule-api-sqlx",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tower",
+ "url",
+ "uuid",
+]
+
+[[package]]
+name = "molecule-api-notification-resource"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "molecule-api",
+ "molecule-api-auth",
+ "molecule-api-notification-center-database",
  "molecule-api-sqlx",
  "serde",
  "serde_json",

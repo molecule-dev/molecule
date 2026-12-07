@@ -1182,6 +1182,42 @@
     ],
     "status": "partial"
   },
+  "@molecule/api-notification-center": {
+    "checks": [
+      {
+        "case": "sqlite_notification_http_and_provider_contract",
+        "mode": "contract",
+        "path": "rust/crates/notification-resource/tests/notification_contract.rs"
+      },
+      {
+        "case": "postgres_notification_http_and_provider_contract",
+        "mode": "local-live",
+        "path": "rust/crates/notification-resource/tests/notification_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/molecule-api/src/notification_center.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-notification-center-database": {
+    "checks": [
+      {
+        "case": "sqlite_notification_http_and_provider_contract",
+        "mode": "contract",
+        "path": "rust/crates/notification-resource/tests/notification_contract.rs"
+      },
+      {
+        "case": "postgres_notification_http_and_provider_contract",
+        "mode": "local-live",
+        "path": "rust/crates/notification-resource/tests/notification_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/notification-center/src/lib.rs"
+    ],
+    "status": "partial"
+  },
   "@molecule/api-notifications-preferences": {
     "checks": [
       {
@@ -1451,6 +1487,24 @@
       "rust/crates/auth/src/routes.rs",
       "rust/crates/auth/src/store.rs",
       "rust/crates/auth/src/session.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-resource-notification": {
+    "checks": [
+      {
+        "case": "sqlite_notification_http_and_provider_contract",
+        "mode": "contract",
+        "path": "rust/crates/notification-resource/tests/notification_contract.rs"
+      },
+      {
+        "case": "postgres_notification_http_and_provider_contract",
+        "mode": "local-live",
+        "path": "rust/crates/notification-resource/tests/notification_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/notification-resource/src/lib.rs"
     ],
     "status": "partial"
   },

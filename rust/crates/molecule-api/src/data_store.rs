@@ -235,20 +235,23 @@ impl<'a> DataStore<'a> {
         filters: &[Filter<'_>],
         fields: &[(Identifier, Parameter<'_>)],
     ) -> Result<Vec<Row>, DatabaseError> {
-        if fields.is_empty() || filters.is_empty() {
-            return Err(invalid_parameters());
-        }
-        let mut query = Query::new(format!("UPDATE {table} SET "));
-        for (index, (column, value)) in fields.iter().enumerate() {
-            if index > 0 {
-                query.sql.push_str(", ");
-            }
-            write!(query.sql, "{column} = ").expect("writing SQL into a string cannot fail");
-            query.bind(*value);
-        }
-        query.filters(filters);
+        let mut query = update(table, filters, fields)?;
         query.sql.push_str(" RETURNING *");
         Ok(query.execute(&self.access).await?.rows)
+    }
+
+    /// Update matching rows without fetching their contents into memory.
+    pub async fn update_count(
+        &self,
+        table: &Identifier,
+        filters: &[Filter<'_>],
+        fields: &[(Identifier, Parameter<'_>)],
+    ) -> Result<u64, DatabaseError> {
+        update(table, filters, fields)?
+            .execute(&self.access)
+            .await?
+            .row_count
+            .ok_or_else(|| DatabaseError::new(ErrorKind::Decode, None, None))
     }
 
     /// Remove one row and return its previous values.
@@ -278,6 +281,26 @@ impl<'a> DataStore<'a> {
         query.sql.push_str(" RETURNING *");
         Ok(query.execute(&self.access).await?.rows)
     }
+}
+
+fn update<'a>(
+    table: &Identifier,
+    filters: &[Filter<'a>],
+    fields: &[(Identifier, Parameter<'a>)],
+) -> Result<Query<'a>, DatabaseError> {
+    if fields.is_empty() || filters.is_empty() {
+        return Err(invalid_parameters());
+    }
+    let mut query = Query::new(format!("UPDATE {table} SET "));
+    for (index, (column, value)) in fields.iter().enumerate() {
+        if index > 0 {
+            query.sql.push_str(", ");
+        }
+        write!(query.sql, "{column} = ").expect("writing SQL into a string cannot fail");
+        query.bind(*value);
+    }
+    query.filters(filters);
+    Ok(query)
 }
 
 struct Query<'a> {
