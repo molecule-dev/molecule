@@ -1,0 +1,864 @@
+use std::collections::HashMap;
+use std::fmt;
+use std::net::{IpAddr, Ipv4Addr, SocketAddr};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+use axum::extract::{ConnectInfo, Path, Request, State};
+use axum::http::{HeaderMap, HeaderValue, Method, StatusCode, header};
+use axum::middleware::{self, Next};
+use axum::response::{IntoResponse, Response};
+use axum::routing::{get, post};
+use axum::{Json, Router};
+use chrono::{DateTime, Utc};
+use molecule_api::database::{Database, DatabaseError, ErrorKind};
+use molecule_api::middleware::body::JsonBody;
+use serde::Deserialize;
+use serde_json::{Value, json};
+use totp_rs::{Algorithm, Secret, TOTP};
+use uuid::Uuid;
+
+use crate::api_key::ApiKeys;
+use crate::credentials::Passwords;
+use crate::session::{Credential, Sessions};
+use crate::store::{DeviceInput, PrivateUser, ProfileInput, Store, User};
+
+/// Auth settings. Production cookies require HTTPS and have host-only names.
+pub struct AuthConfig {
+    pub secure_cookies: bool,
+    pub trusted_origins: Vec<HeaderValue>,
+    pub application_name: String,
+}
+
+impl Default for AuthConfig {
+    fn default() -> Self {
+        Self {
+            secure_cookies: true,
+            trusted_origins: Vec::new(),
+            application_name: "Molecule".to_owned(),
+        }
+    }
+}
+
+/// Error constructing the resource; debug output never contains a credential.
+#[derive(Debug)]
+pub enum StartupError {
+    InvalidSigningKey,
+    InvalidApplicationName,
+    PasswordProvider,
+    Database(DatabaseError),
+}
+
+impl fmt::Display for StartupError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::InvalidSigningKey => {
+                formatter.write_str("session signing requires at least 32 bytes")
+            }
+            Self::InvalidApplicationName => {
+                formatter.write_str("the TOTP application name must not contain a colon")
+            }
+            Self::PasswordProvider => {
+                formatter.write_str("could not initialize the password provider")
+            }
+            Self::Database(error) => fmt::Display::fmt(error, formatter),
+        }
+    }
+}
+
+impl std::error::Error for StartupError {}
+
+struct Inner {
+    store: Store,
+    api_keys: ApiKeys,
+    passwords: Passwords,
+    sessions: Sessions,
+    application_name: String,
+    attempts: Mutex<HashMap<IpAddr, (Instant, u16)>>,
+}
+
+/// Database-backed signup, current user, login, devices and TOTP endpoints.
+pub struct Auth(Arc<Inner>);
+
+impl Auth {
+    /// Initialize database tables and bind the app's session signing policy.
+    pub async fn new(
+        database: Arc<dyn Database>,
+        signing_key: &[u8],
+        config: AuthConfig,
+    ) -> Result<Self, StartupError> {
+        if signing_key.len() < 32 {
+            return Err(StartupError::InvalidSigningKey);
+        }
+        if config.application_name.contains(':') {
+            return Err(StartupError::InvalidApplicationName);
+        }
+        let passwords = Passwords::new(12)
+            .await
+            .map_err(|_| StartupError::PasswordProvider)?;
+        let store = Store::open(Arc::clone(&database))
+            .await
+            .map_err(StartupError::Database)?;
+        let api_keys = ApiKeys::open(database)
+            .await
+            .map_err(StartupError::Database)?;
+        let sessions = Sessions::new(signing_key, config.secure_cookies, config.trusted_origins);
+        Ok(Self(Arc::new(Inner {
+            store,
+            api_keys,
+            passwords,
+            sessions,
+            application_name: config.application_name,
+            attempts: Mutex::default(),
+        })))
+    }
+
+    /// Add the user resource routes to the API router mounted under `/api`.
+    pub fn router(&self) -> Router {
+        let state = self.0.clone();
+        let credentials = Router::new()
+            .route("/users", post(register))
+            .route("/users/log-in", post(login))
+            .route("/users/{id}/verify-two-factor", post(two_factor))
+            .route_layer(middleware::from_fn_with_state(state.clone(), rate_limit));
+        Router::new()
+            .route("/users/me", get(current).patch(update_self))
+            .route("/users/{id}", get(read).patch(update).delete(remove_user))
+            .route("/users/logout", post(logout))
+            .route("/devices", get(devices))
+            .route(
+                "/devices/{id}",
+                get(read_device).patch(update_device).delete(remove_device),
+            )
+            .route("/api-keys", get(list_keys).post(issue_key))
+            .route("/api-keys/{id}", axum::routing::delete(revoke_key))
+            .route("/api-keys/{id}/rotate", post(rotate_key))
+            .merge(credentials)
+            .with_state(state)
+    }
+}
+
+#[derive(Debug)]
+struct ApiFailure(StatusCode, &'static str, &'static str);
+
+type ResultResponse = Result<Response, ApiFailure>;
+
+impl IntoResponse for ApiFailure {
+    fn into_response(self) -> Response {
+        let mut response =
+            (self.0, Json(json!({ "errorKey": self.1, "error": self.2 }))).into_response();
+        if self.0 == StatusCode::TOO_MANY_REQUESTS {
+            response
+                .headers_mut()
+                .insert(header::RETRY_AFTER, HeaderValue::from_static("900"));
+        }
+        response
+    }
+}
+
+impl From<DatabaseError> for ApiFailure {
+    fn from(_error: DatabaseError) -> Self {
+        Self(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "resource.error.unknownError",
+            "Something went wrong.",
+        )
+    }
+}
+
+fn unauthorized() -> ApiFailure {
+    ApiFailure(
+        StatusCode::UNAUTHORIZED,
+        "resource.error.unauthorized",
+        "Unauthorized.",
+    )
+}
+
+fn invalid_credentials() -> ApiFailure {
+    ApiFailure(
+        StatusCode::FORBIDDEN,
+        "user.error.invalidCredentials",
+        "Invalid credentials.",
+    )
+}
+
+fn invalid_code(key: &'static str) -> ApiFailure {
+    ApiFailure(StatusCode::FORBIDDEN, key, "Invalid two-factor token.")
+}
+
+fn unavailable() -> ApiFailure {
+    ApiFailure(
+        StatusCode::INTERNAL_SERVER_ERROR,
+        "user.error.twoFactorVerificationUnavailable",
+        "Two-factor verification unavailable.",
+    )
+}
+
+fn response(status: StatusCode, body: Value) -> Response {
+    let mut response = (status, Json(body)).into_response();
+    response
+        .headers_mut()
+        .insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+    response
+}
+
+async fn rate_limit(
+    State(state): State<Arc<Inner>>,
+    request: Request,
+    next: Next,
+) -> ResultResponse {
+    let address = request
+        .extensions()
+        .get::<ConnectInfo<SocketAddr>>()
+        .map_or(IpAddr::V4(Ipv4Addr::LOCALHOST), |info| info.0.ip());
+    let allowed = {
+        let mut guard = state
+            .attempts
+            .lock()
+            .expect("auth rate limit lock poisoned");
+        let now = Instant::now();
+        let window = Duration::from_secs(900);
+        if guard.len() >= 4096 {
+            guard.retain(|_, entry| now.duration_since(entry.0) < window);
+        }
+        if guard.len() >= 4096 && !guard.contains_key(&address) {
+            false
+        } else {
+            let entry = guard.entry(address).or_insert((now, 0));
+            if now.duration_since(entry.0) >= window {
+                *entry = (now, 0);
+            }
+            entry.1 = entry.1.saturating_add(1);
+            entry.1 <= 60
+        }
+    };
+    if allowed {
+        Ok(next.run(request).await)
+    } else {
+        Err(ApiFailure(
+            StatusCode::TOO_MANY_REQUESTS,
+            "user.error.tooManyRequests",
+            "Too many attempts. Please wait and try again.",
+        ))
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct SignUp {
+    username: Option<String>,
+    email: Option<String>,
+    name: Option<String>,
+    password: Option<String>,
+    device_name: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct LogIn {
+    username: Option<String>,
+    email: Option<String>,
+    password: Option<String>,
+    device_name: Option<String>,
+    two_factor_token: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct UpdateProfile {
+    username: Option<String>,
+    email: Option<String>,
+    name: Option<String>,
+    avatar: Option<String>,
+    bio: Option<String>,
+    current_password: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct TwoFactorAction {
+    action: Option<String>,
+    token: Option<String>,
+}
+
+fn username(raw: Option<String>) -> Result<Option<String>, ApiFailure> {
+    raw.map(|raw| {
+        let name: String = raw.trim().chars().take(255).collect();
+        if name.is_empty()
+            || !name
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'-' | b'_'))
+        {
+            return Err(ApiFailure(
+                StatusCode::BAD_REQUEST,
+                "user.error.usernameInvalid",
+                "Username may use only letters, numbers, dots, hyphens and underscores.",
+            ));
+        }
+        Ok(name)
+    })
+    .transpose()
+}
+
+fn email(raw: Option<String>) -> Result<Option<String>, ApiFailure> {
+    raw.map(|raw| {
+        let email = raw.trim().to_ascii_lowercase();
+        let invalid = email.len() > 1023
+            || !email.split_once('@').is_some_and(|(local, domain)| {
+                !local.is_empty()
+                    && domain.split('.').count() >= 2
+                    && !domain.contains('@')
+                    && !domain.split('.').any(str::is_empty)
+                    && !email.chars().any(char::is_whitespace)
+            });
+        if invalid {
+            return Err(ApiFailure(
+                StatusCode::BAD_REQUEST,
+                "user.error.emailInvalid",
+                "Invalid email address.",
+            ));
+        }
+        Ok(email)
+    })
+    .transpose()
+}
+
+fn device_name(name: Option<String>) -> String {
+    name.filter(|name| !name.is_empty())
+        .unwrap_or_else(|| "Unknown".to_owned())
+        .chars()
+        .take(255)
+        .collect()
+}
+
+fn password(value: Option<String>) -> Result<String, ApiFailure> {
+    let password = value.filter(|value| !value.is_empty()).ok_or(ApiFailure(
+        StatusCode::BAD_REQUEST,
+        "user.error.passwordRequired",
+        "Password is required.",
+    ))?;
+    if password.chars().count() < 8 {
+        return Err(ApiFailure(
+            StatusCode::BAD_REQUEST,
+            "user.error.passwordTooShort",
+            "Password must be at least 8 characters.",
+        ));
+    }
+    if password.len() > 72 {
+        return Err(ApiFailure(
+            StatusCode::BAD_REQUEST,
+            "user.error.passwordTooLong",
+            "Password must be at most 72 UTF-8 bytes.",
+        ));
+    }
+    Ok(password)
+}
+
+async fn duplicate(store: &Store, name: Option<&str>, owner: Option<Uuid>) -> ApiFailure {
+    if let Ok(Some(user)) = store.lookup(name, None).await {
+        if Some(user.user.id) != owner {
+            return ApiFailure(
+                StatusCode::FORBIDDEN,
+                "user.error.usernameUnavailable",
+                "Username is unavailable.",
+            );
+        }
+    }
+    ApiFailure(
+        StatusCode::FORBIDDEN,
+        "user.error.emailAlreadyRegistered",
+        "Email is already registered.",
+    )
+}
+
+async fn register(
+    State(state): State<Arc<Inner>>,
+    JsonBody { value, .. }: JsonBody<SignUp>,
+) -> ResultResponse {
+    let password = password(value.password)?;
+    let profile = ProfileInput {
+        username: username(value.username)?,
+        email: email(value.email)?,
+        name: value.name.map(|name| name.chars().take(255).collect()),
+        ..ProfileInput::default()
+    };
+    let name = profile.username.clone();
+    let hash = state.passwords.hash(password).await.map_err(|_| {
+        ApiFailure(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "user.error.failedToHashPassword",
+            "Could not hash the password.",
+        )
+    })?;
+    let device_name = device_name(value.device_name);
+    let (user, device) = match state.store.register(profile, &hash, &device_name).await {
+        Ok(result) => result,
+        Err(error) if error.kind() == ErrorKind::UniqueViolation => {
+            return Err(duplicate(&state.store, name.as_deref(), None).await);
+        }
+        Err(error) => return Err(error.into()),
+    };
+    signed_in(&state, StatusCode::CREATED, user, device)
+}
+
+async fn login(
+    State(state): State<Arc<Inner>>,
+    JsonBody { value, .. }: JsonBody<LogIn>,
+) -> ResultResponse {
+    let email = value.email.map(|value| value.trim().to_ascii_lowercase());
+    let user = state
+        .store
+        .lookup(value.username.as_deref(), email.as_deref())
+        .await?;
+    let supplied = value.password.unwrap_or_default();
+    let verified = state
+        .passwords
+        .verify(
+            supplied,
+            user.as_ref().map(|user| user.password_hash.as_str()),
+        )
+        .await
+        .map_err(|_| {
+            ApiFailure(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "user.error.failedToLogIn",
+                "Could not log in.",
+            )
+        })?;
+    let user = user.filter(|_| verified).ok_or_else(invalid_credentials)?;
+    if user.user.two_factor_enabled {
+        let Some(token) = value.two_factor_token.as_deref() else {
+            return Ok(response(
+                StatusCode::PARTIAL_CONTENT,
+                json!({ "twoFactorRequired": true }),
+            ));
+        };
+        let secret = user.two_factor_secret.as_deref().ok_or_else(unavailable)?;
+        let step = totp_step(secret, token, "user.error.invalidTwoFactorToken")?;
+        if !state
+            .store
+            .consume_two_factor(user.user.id, secret, step)
+            .await?
+        {
+            return Err(invalid_code("user.error.invalidTwoFactorToken"));
+        }
+    }
+    let device = state
+        .store
+        .login(&user, &device_name(value.device_name))
+        .await?
+        .ok_or_else(invalid_credentials)?;
+    signed_in(&state, StatusCode::OK, user.user, device)
+}
+
+fn signed_in(state: &Inner, status: StatusCode, user: User, device: Uuid) -> ResultResponse {
+    let (claims, token) = state.sessions.issue(user.id, device).map_err(|_| {
+        ApiFailure(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "user.error.failedToCreateSession",
+            "Could not create a session.",
+        )
+    })?;
+    let mut response = response(
+        status,
+        json!({ "props": user, "user": user, "accessToken": token }),
+    );
+    state.sessions.send(response.headers_mut(), &claims, &token);
+    Ok(response)
+}
+
+async fn authenticate(
+    state: &Inner,
+    headers: &HeaderMap,
+    method: &Method,
+) -> Result<Credential, ApiFailure> {
+    let credential = state
+        .sessions
+        .read(headers, method)
+        .ok_or_else(unauthorized)?;
+    if !state
+        .store
+        .has_device(credential.claims.user_id, credential.claims.device_id)
+        .await?
+    {
+        return Err(unauthorized());
+    }
+    Ok(credential)
+}
+
+async fn current(State(state): State<Arc<Inner>>, headers: HeaderMap) -> ResultResponse {
+    let credential = authenticate(&state, &headers, &Method::GET).await?;
+    let private = state
+        .store
+        .find(credential.claims.user_id)
+        .await?
+        .ok_or_else(unauthorized)?;
+    let mut body = json!({ "props": private.user, "user": private.user,
+        "twoFactorEnabled": private.user.two_factor_enabled,
+        "hasPendingTwoFactor": private.pending_two_factor_secret.is_some() });
+    if let Some(token) = credential.bearer {
+        body["accessToken"] = json!(token);
+    }
+    Ok(response(StatusCode::OK, body))
+}
+
+async fn read(
+    State(state): State<Arc<Inner>>,
+    Path(id): Path<String>,
+    headers: HeaderMap,
+) -> ResultResponse {
+    let credential = authenticate(&state, &headers, &Method::GET).await?;
+    let user = owned(&state, credential, &id).await?;
+    Ok(response(StatusCode::OK, json!({ "props": user.user })))
+}
+
+async fn owned(state: &Inner, credential: Credential, id: &str) -> Result<PrivateUser, ApiFailure> {
+    let user = credential.claims.user_id;
+    if id != "me" && Uuid::parse_str(id).ok() != Some(user) {
+        return Err(unauthorized());
+    }
+    state.store.find(user).await?.ok_or_else(unauthorized)
+}
+
+async fn update_self(
+    State(state): State<Arc<Inner>>,
+    headers: HeaderMap,
+    JsonBody { value, .. }: JsonBody<UpdateProfile>,
+) -> ResultResponse {
+    update_profile(&state, &headers, "me", value).await
+}
+
+async fn update(
+    State(state): State<Arc<Inner>>,
+    Path(id): Path<String>,
+    headers: HeaderMap,
+    JsonBody { value, .. }: JsonBody<UpdateProfile>,
+) -> ResultResponse {
+    update_profile(&state, &headers, &id, value).await
+}
+
+async fn update_profile(
+    state: &Inner,
+    headers: &HeaderMap,
+    id: &str,
+    body: UpdateProfile,
+) -> ResultResponse {
+    let credential = authenticate(state, headers, &Method::PATCH).await?;
+    let user = owned(state, credential, id).await?;
+    let email = email(body.email)?;
+    if email.is_some() && user.user.email != email {
+        let supplied = body.current_password.ok_or(ApiFailure(
+            StatusCode::BAD_REQUEST,
+            "user.error.currentPasswordRequired",
+            "Current password is required.",
+        ))?;
+        let verified = state
+            .passwords
+            .verify(supplied, Some(&user.password_hash))
+            .await
+            .map_err(|_| invalid_credentials())?;
+        if !verified {
+            return Err(ApiFailure(
+                StatusCode::FORBIDDEN,
+                "user.error.currentPasswordIncorrect",
+                "Current password is incorrect.",
+            ));
+        }
+    }
+    let profile = ProfileInput {
+        username: username(body.username)?,
+        name: body.name.map(|name| name.chars().take(255).collect()),
+        email,
+        avatar: body
+            .avatar
+            .map(|value| value.chars().take(256 * 1024).collect()),
+        bio: body.bio.map(|value| value.chars().take(1000).collect()),
+    };
+    let name = profile.username.clone();
+    let result = match state.store.update(user.user.id, profile).await {
+        Ok(result) => result,
+        Err(error) if error.kind() == ErrorKind::UniqueViolation => {
+            return Err(duplicate(&state.store, name.as_deref(), Some(user.user.id)).await);
+        }
+        Err(error) => return Err(error.into()),
+    };
+    let result = result.ok_or_else(unauthorized)?;
+    Ok(response(
+        StatusCode::OK,
+        json!({ "props": result, "user": result }),
+    ))
+}
+
+async fn remove_user(
+    State(state): State<Arc<Inner>>,
+    Path(id): Path<String>,
+    headers: HeaderMap,
+) -> ResultResponse {
+    let credential = authenticate(&state, &headers, &Method::DELETE).await?;
+    let user = owned(&state, credential, &id).await?;
+    state.store.remove_user(user.user.id).await?;
+    let mut response = response(StatusCode::OK, json!({ "props": { "id": user.user.id } }));
+    state.sessions.clear(response.headers_mut());
+    Ok(response)
+}
+
+async fn devices(State(state): State<Arc<Inner>>, headers: HeaderMap) -> ResultResponse {
+    let credential = authenticate(&state, &headers, &Method::GET).await?;
+    let devices = state
+        .store
+        .devices(credential.claims.user_id, credential.claims.device_id)
+        .await?;
+    Ok(response(StatusCode::OK, json!(devices)))
+}
+
+async fn read_device(
+    State(state): State<Arc<Inner>>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+) -> ResultResponse {
+    let credential = authenticate(&state, &headers, &Method::GET).await?;
+    let id = Uuid::parse_str(&id).map_err(|_| unauthorized())?;
+    let device = state
+        .store
+        .device(credential.claims.user_id, id, credential.claims.device_id)
+        .await?
+        .ok_or_else(unauthorized)?;
+    Ok(response(StatusCode::OK, json!({ "props": device })))
+}
+
+async fn update_device(
+    State(state): State<Arc<Inner>>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+    JsonBody { value, .. }: JsonBody<DeviceInput>,
+) -> ResultResponse {
+    let credential = authenticate(&state, &headers, &Method::PATCH).await?;
+    let id = Uuid::parse_str(&id).map_err(|_| unauthorized())?;
+    let device = state
+        .store
+        .update_device(
+            credential.claims.user_id,
+            id,
+            credential.claims.device_id,
+            value,
+        )
+        .await?
+        .ok_or_else(unauthorized)?;
+    Ok(response(StatusCode::OK, json!({ "props": device })))
+}
+
+async fn remove_device(
+    State(state): State<Arc<Inner>>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+) -> ResultResponse {
+    let credential = authenticate(&state, &headers, &Method::DELETE).await?;
+    let id = Uuid::parse_str(&id).map_err(|_| unauthorized())?;
+    if !state
+        .store
+        .has_device(credential.claims.user_id, id)
+        .await?
+    {
+        return Err(unauthorized());
+    }
+    state.store.revoke(credential.claims.user_id, id).await?;
+    Ok(response(StatusCode::OK, json!({ "props": { "id": id } })))
+}
+
+async fn logout(State(state): State<Arc<Inner>>, headers: HeaderMap) -> ResultResponse {
+    let credential = authenticate(&state, &headers, &Method::POST).await?;
+    state
+        .store
+        .revoke(credential.claims.user_id, credential.claims.device_id)
+        .await?;
+    let mut response = response(StatusCode::OK, json!({ "success": true }));
+    state.sessions.clear(response.headers_mut());
+    Ok(response)
+}
+
+fn new_totp(secret: &str, issuer: Option<String>, account: String) -> Result<TOTP, ApiFailure> {
+    let secret = Secret::Encoded(secret.to_owned())
+        .to_bytes()
+        .map_err(|_| unavailable())?;
+    TOTP::new(Algorithm::SHA1, 6, 0, 30, secret, issuer, account).map_err(|_| unavailable())
+}
+
+fn totp_step(secret: &str, token: &str, key: &'static str) -> Result<i64, ApiFailure> {
+    let token: String = token
+        .chars()
+        .filter(|character| !character.is_whitespace())
+        .collect();
+    if token.len() != 6 || !token.bytes().all(|byte| byte.is_ascii_digit()) {
+        return Err(invalid_code(key));
+    }
+    let totp = new_totp(secret, None, String::new())?;
+    let step = Utc::now().timestamp() / 30;
+    [step, step - 1, step + 1]
+        .into_iter()
+        .find(|step| *step >= 0 && totp.check(&token, (*step * 30) as u64))
+        .ok_or_else(|| invalid_code(key))
+}
+
+async fn two_factor(
+    State(state): State<Arc<Inner>>,
+    Path(id): Path<String>,
+    headers: HeaderMap,
+    JsonBody { value, .. }: JsonBody<TwoFactorAction>,
+) -> ResultResponse {
+    let credential = authenticate(&state, &headers, &Method::POST).await?;
+    let user = owned(&state, credential, &id).await?;
+    let enable = match value.action.as_deref() {
+        Some("setup") => {
+            let secret = Secret::generate_secret().to_encoded().to_string();
+            let totp = new_totp(
+                &secret,
+                Some(state.application_name.clone()),
+                user.user
+                    .username
+                    .unwrap_or_else(|| user.user.id.to_string()),
+            )?;
+            let image = totp.get_qr_base64().map_err(|_| unavailable())?;
+            state
+                .store
+                .prepare_two_factor(user.user.id, &secret)
+                .await?;
+            return Ok(response(
+                StatusCode::OK,
+                json!({ "keyUrl": totp.get_url(), "QRImageUrl": format!("data:image/png;base64,{image}"), "secret": secret }),
+            ));
+        }
+        Some("enable") => true,
+        Some("disable") => false,
+        _ => {
+            return Err(ApiFailure(
+                StatusCode::BAD_REQUEST,
+                "user.error.invalidAction",
+                "Invalid action. Use setup, enable, or disable.",
+            ));
+        }
+    };
+    let token = value
+        .token
+        .as_deref()
+        .filter(|token| !token.is_empty())
+        .ok_or(ApiFailure(
+            StatusCode::BAD_REQUEST,
+            "user.error.tokenRequired",
+            "Token is required.",
+        ))?;
+    let secret = if enable {
+        user.pending_two_factor_secret.as_deref().ok_or(ApiFailure(
+            StatusCode::BAD_REQUEST,
+            "user.error.noPendingTwoFactorSetup",
+            "No pending two-factor setup.",
+        ))?
+    } else {
+        user.two_factor_secret.as_deref().ok_or(ApiFailure(
+            StatusCode::BAD_REQUEST,
+            "user.error.twoFactorNotEnabled",
+            "Two-factor is not enabled.",
+        ))?
+    };
+    let step = totp_step(secret, token, "user.error.invalidToken")?;
+    if !state
+        .store
+        .change_two_factor(user.user.id, secret, step, enable)
+        .await?
+    {
+        return Err(invalid_code("user.error.invalidToken"));
+    }
+    Ok(response(
+        StatusCode::OK,
+        json!({ "twoFactorEnabled": enable }),
+    ))
+}
+
+#[derive(Deserialize)]
+struct CreateKey {
+    name: String,
+    #[serde(default)]
+    scopes: Vec<String>,
+    expires_at: Option<String>,
+}
+
+fn missing_key() -> ApiFailure {
+    ApiFailure(
+        StatusCode::NOT_FOUND,
+        "resource.error.notFound",
+        "API key not found.",
+    )
+}
+
+async fn list_keys(State(state): State<Arc<Inner>>, headers: HeaderMap) -> ResultResponse {
+    let session = authenticate(&state, &headers, &Method::GET).await?;
+    let keys = state.api_keys.list(session.claims.user_id).await?;
+    Ok(response(StatusCode::OK, json!(keys)))
+}
+
+async fn issue_key(
+    State(state): State<Arc<Inner>>,
+    headers: HeaderMap,
+    JsonBody { value, .. }: JsonBody<CreateKey>,
+) -> ResultResponse {
+    let session = authenticate(&state, &headers, &Method::POST).await?;
+    let name = value.name.trim();
+    if name.is_empty()
+        || name.len() > 255
+        || value.scopes.len() > 100
+        || value
+            .scopes
+            .iter()
+            .any(|scope| scope.is_empty() || scope.len() > 128)
+    {
+        return Err(ApiFailure(
+            StatusCode::BAD_REQUEST,
+            "resource.error.badRequest",
+            "Invalid API key name or scopes.",
+        ));
+    }
+    let expires = value
+        .expires_at
+        .as_deref()
+        .map(DateTime::parse_from_rfc3339)
+        .transpose()
+        .map_err(|_| {
+            ApiFailure(
+                StatusCode::BAD_REQUEST,
+                "resource.error.badRequest",
+                "Invalid API key expiration.",
+            )
+        })?
+        .map(|expires| expires.to_utc());
+    let key = state
+        .api_keys
+        .create(session.claims.user_id, name, &value.scopes, expires)
+        .await?;
+    Ok(response(StatusCode::CREATED, json!(key)))
+}
+
+async fn rotate_key(
+    State(state): State<Arc<Inner>>,
+    Path(id): Path<String>,
+    headers: HeaderMap,
+) -> ResultResponse {
+    let session = authenticate(&state, &headers, &Method::POST).await?;
+    let id = Uuid::parse_str(&id).map_err(|_| missing_key())?;
+    let key = state
+        .api_keys
+        .rotate(session.claims.user_id, id)
+        .await?
+        .ok_or_else(missing_key)?;
+    Ok(response(StatusCode::CREATED, json!(key)))
+}
+
+async fn revoke_key(
+    State(state): State<Arc<Inner>>,
+    Path(id): Path<String>,
+    headers: HeaderMap,
+) -> ResultResponse {
+    let session = authenticate(&state, &headers, &Method::DELETE).await?;
+    let id = Uuid::parse_str(&id).map_err(|_| missing_key())?;
+    if !state.api_keys.revoke(session.claims.user_id, id).await? {
+        return Err(missing_key());
+    }
+    Ok(response(StatusCode::OK, json!({ "success": true })))
+}

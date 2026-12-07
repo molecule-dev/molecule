@@ -1,0 +1,255 @@
+use std::sync::Arc;
+
+use axum::body::{Body, to_bytes};
+use axum::http::{HeaderMap, StatusCode, header};
+use axum::{Router, extract::Request};
+use chrono::Utc;
+use molecule_api::database::{Database, Parameter};
+use molecule_api_auth::{ApiKeys, Auth, AuthConfig};
+use molecule_api_sqlx::{FailureReporter, Postgres, Sqlite};
+use serde_json::{Value, json};
+use totp_rs::{Algorithm, Secret, TOTP};
+use tower::ServiceExt;
+use uuid::Uuid;
+
+async fn call(
+    app: &Router,
+    method: &str,
+    path: &str,
+    auth: Option<&str>,
+    body: Value,
+) -> (StatusCode, HeaderMap, Value) {
+    let mut request = Request::builder()
+        .method(method)
+        .uri(path)
+        .header(header::CONTENT_TYPE, "application/json");
+    if let Some(auth) = auth {
+        request = request.header(header::AUTHORIZATION, format!("Bearer {auth}"));
+    }
+    let response = app
+        .clone()
+        .oneshot(request.body(Body::from(body.to_string())).unwrap())
+        .await
+        .unwrap();
+    let (meta, body) = response.into_parts();
+    let bytes = to_bytes(body, 1024 * 1024).await.unwrap();
+    let result = serde_json::from_slice(&bytes).unwrap_or(Value::Null);
+    (meta.status, meta.headers, result)
+}
+
+async fn browser_session_contract(database: Arc<dyn Database>) {
+    let mut signing_key = [0; 32];
+    getrandom::fill(&mut signing_key).unwrap();
+    let auth = Auth::new(database.clone(), &signing_key, AuthConfig::default())
+        .await
+        .unwrap();
+    let keys = ApiKeys::open(database.clone()).await.unwrap();
+    let app = auth.router();
+    let username = format!("rust-{}", Uuid::new_v4());
+    let email = format!("{username}@example.test");
+    let password = Uuid::new_v4().to_string();
+
+    let (status, headers, registered) = call(
+        &app,
+        "POST",
+        "/users",
+        None,
+        json!({ "username": username, "email": email, "password": password }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED);
+    assert_eq!(registered["user"]["email"], email);
+    let user = registered["user"]["id"].as_str().unwrap();
+    let access = registered["accessToken"].as_str().unwrap();
+    assert!(headers.get(header::AUTHORIZATION).unwrap().is_sensitive());
+    assert!(headers.get_all(header::SET_COOKIE).iter().any(|value| {
+        value.to_str().is_ok_and(|value| {
+            value.starts_with("__Host-token=") && value.contains("; Secure; HttpOnly")
+        })
+    }));
+
+    let cookie = format!("__Host-token={access}");
+    let request = Request::builder()
+        .uri("/users/me")
+        .header(header::COOKIE, &cookie)
+        .body(Body::empty())
+        .unwrap();
+    let current = app.clone().oneshot(request).await.unwrap();
+    assert_eq!(current.status(), StatusCode::OK);
+    let body = to_bytes(current.into_body(), 1024 * 1024).await.unwrap();
+    let body: Value = serde_json::from_slice(&body).unwrap();
+    assert!(body.get("accessToken").is_none());
+    let cross_origin = Request::post("/users/logout")
+        .header(header::COOKIE, &cookie)
+        .header(header::ORIGIN, "https://untrusted.example")
+        .body(Body::empty())
+        .unwrap();
+    let denied = app.clone().oneshot(cross_origin).await.unwrap();
+    assert_eq!(denied.status(), StatusCode::UNAUTHORIZED);
+
+    let (status, _, body) = call(
+        &app,
+        "PATCH",
+        "/users/me",
+        Some(access),
+        json!({ "name": "Rust example" }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body["user"]["name"], "Rust example");
+    let (status, _, body) = call(&app, "GET", "/devices", Some(access), Value::Null).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body[0]["isCurrent"], true);
+    let device = body[0]["id"].as_str().unwrap();
+    let (status, _, body) = call(
+        &app,
+        "PATCH",
+        &format!("/devices/{device}"),
+        Some(access),
+        json!({ "name": "Rust browser" }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body["props"]["name"], "Rust browser");
+
+    let (status, _, created) = call(
+        &app,
+        "POST",
+        "/api-keys",
+        Some(access),
+        json!({ "name": "rust-test", "scopes": ["read"] }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED);
+    let key_id = created["apiKey"]["id"].as_str().unwrap();
+    let plaintext = created["plaintext"].as_str().unwrap();
+    assert!(plaintext.starts_with("sk_"));
+    assert!(created["apiKey"].get("hashed_token").is_none());
+    assert!(keys.verify(plaintext).await.unwrap().is_some());
+    let (status, _, rotated) = call(
+        &app,
+        "POST",
+        &format!("/api-keys/{key_id}/rotate"),
+        Some(access),
+        Value::Null,
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED);
+    assert!(keys.verify(plaintext).await.unwrap().is_none());
+    let new_token = rotated["plaintext"].as_str().unwrap();
+    assert_eq!(
+        keys.verify(new_token).await.unwrap().unwrap().scopes,
+        ["read"]
+    );
+    let key_id = rotated["apiKey"]["id"].as_str().unwrap();
+    let (status, _, _) = call(
+        &app,
+        "DELETE",
+        &format!("/api-keys/{key_id}"),
+        Some(access),
+        Value::Null,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(keys.verify(new_token).await.unwrap().is_none());
+
+    let totp_route = format!("/users/{user}/verify-two-factor");
+    let (status, _, setup) = call(
+        &app,
+        "POST",
+        &totp_route,
+        Some(access),
+        json!({ "action": "setup" }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(
+        setup["QRImageUrl"]
+            .as_str()
+            .unwrap()
+            .starts_with("data:image/png;base64,")
+    );
+    let secret = Secret::Encoded(setup["secret"].as_str().unwrap().to_owned())
+        .to_bytes()
+        .unwrap();
+    let totp = TOTP::new(Algorithm::SHA1, 6, 0, 30, secret, None, username).unwrap();
+    let code = totp.generate(Utc::now().timestamp() as u64);
+    let (status, _, enabled) = call(
+        &app,
+        "POST",
+        &totp_route,
+        Some(access),
+        json!({ "action": "enable", "token": code }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(enabled["twoFactorEnabled"], true);
+    let (status, _, challenge) = call(
+        &app,
+        "POST",
+        "/users/log-in",
+        None,
+        json!({ "email": email, "password": password }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::PARTIAL_CONTENT);
+    assert_eq!(challenge["twoFactorRequired"], true);
+    let code = totp.generate(Utc::now().timestamp() as u64 + 30);
+    let (status, _, accepted) = call(
+        &app,
+        "POST",
+        "/users/log-in",
+        None,
+        json!({ "email": email, "password": password, "twoFactorToken": code }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    let (status, _, denied) = call(
+        &app,
+        "POST",
+        "/users/log-in",
+        None,
+        json!({ "email": email, "password": password, "twoFactorToken": code }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    assert_eq!(denied["errorKey"], "user.error.invalidTwoFactorToken");
+
+    let access = accepted["accessToken"].as_str().unwrap();
+    let (status, _, _) = call(&app, "POST", "/users/logout", Some(access), Value::Null).await;
+    assert_eq!(status, StatusCode::OK);
+    let (status, _, _) = call(&app, "GET", "/users/me", Some(access), Value::Null).await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+    database
+        .query("DELETE FROM users WHERE id = $1", &[Parameter::Text(user)])
+        .await
+        .unwrap();
+    database.close().await;
+}
+
+#[tokio::test]
+async fn sqlite_auth_contract() {
+    let database = Sqlite::open("sqlite::memory:", FailureReporter::default())
+        .await
+        .unwrap();
+    browser_session_contract(Arc::new(database)).await;
+}
+
+#[tokio::test]
+#[ignore = "requires a disposable PostgreSQL database named rust-* in MOLECULE_TEST_POSTGRESQL_URL"]
+async fn postgres_auth_contract() {
+    let url = std::env::var("MOLECULE_TEST_POSTGRESQL_URL")
+        .expect("set the disposable PostgreSQL database URL");
+    let pattern = url
+        .split_once("//")
+        .and_then(|(_, rest)| rest.rsplit_once('/'))
+        .map(|(_, path)| path);
+    assert!(
+        pattern.is_some_and(|path| path.starts_with("rust-")),
+        "database name must start with rust-"
+    );
+    let database = Postgres::open(&url, FailureReporter::default())
+        .await
+        .unwrap();
+    browser_session_contract(Arc::new(database)).await;
+}

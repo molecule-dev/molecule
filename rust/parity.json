@@ -2527,7 +2527,22 @@
         "@molecule/api-jwt",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "sqlite_auth_contract",
+          "mode": "contract",
+          "path": "rust/crates/auth/tests/auth_contract.rs"
+        },
+        {
+          "case": "postgres_auth_contract",
+          "mode": "local-live",
+          "path": "rust/crates/auth/tests/auth_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/auth/src/session.rs"
+      ]
     },
     "@molecule/api-kyc": {
       "group": "core",
@@ -4133,7 +4148,22 @@
         "@molecule/api-analytics",
         "@molecule/api-password"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "sqlite_auth_contract",
+          "mode": "contract",
+          "path": "rust/crates/auth/tests/auth_contract.rs"
+        },
+        {
+          "case": "postgres_auth_contract",
+          "mode": "local-live",
+          "path": "rust/crates/auth/tests/auth_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/auth/src/credentials.rs"
+      ]
     },
     "@molecule/api-payments": {
       "group": "core",
@@ -4731,7 +4761,23 @@
         "@molecule/api-locales-resource-api-key",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "sqlite_auth_contract",
+          "mode": "contract",
+          "path": "rust/crates/auth/tests/auth_contract.rs"
+        },
+        {
+          "case": "postgres_auth_contract",
+          "mode": "local-live",
+          "path": "rust/crates/auth/tests/auth_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/auth/src/api_key.rs",
+        "rust/crates/auth/src/routes.rs"
+      ]
     },
     "@molecule/api-resource-article": {
       "group": "resources",
@@ -4820,7 +4866,24 @@
         "@molecule/api-locales-device",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "sqlite_auth_contract",
+          "mode": "contract",
+          "path": "rust/crates/auth/tests/auth_contract.rs"
+        },
+        {
+          "case": "postgres_auth_contract",
+          "mode": "local-live",
+          "path": "rust/crates/auth/tests/auth_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/auth/src/routes.rs",
+        "rust/crates/auth/src/store.rs",
+        "rust/crates/auth/src/session.rs"
+      ]
     },
     "@molecule/api-resource-device-auth-token": {
       "group": "resources",
@@ -5241,7 +5304,23 @@
         "@molecule/api-two-factor",
         "@molecule/api-uptime"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "sqlite_auth_contract",
+          "mode": "contract",
+          "path": "rust/crates/auth/tests/auth_contract.rs"
+        },
+        {
+          "case": "postgres_auth_contract",
+          "mode": "local-live",
+          "path": "rust/crates/auth/tests/auth_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/auth/src/routes.rs",
+        "rust/crates/auth/src/store.rs"
+      ]
     },
     "@molecule/api-resource-version-history": {
       "group": "resources",
@@ -5762,7 +5841,23 @@
       "dependencies": [
         "@molecule/api-two-factor"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "sqlite_auth_contract",
+          "mode": "contract",
+          "path": "rust/crates/auth/tests/auth_contract.rs"
+        },
+        {
+          "case": "postgres_auth_contract",
+          "mode": "local-live",
+          "path": "rust/crates/auth/tests/auth_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/auth/src/routes.rs",
+        "rust/crates/auth/src/store.rs"
+      ]
     },
     "@molecule/api-uploads": {
       "group": "core",

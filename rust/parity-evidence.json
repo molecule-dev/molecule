@@ -75,6 +75,24 @@
     ],
     "status": "partial"
   },
+  "@molecule/api-jwt-jsonwebtoken": {
+    "checks": [
+      {
+        "case": "sqlite_auth_contract",
+        "mode": "contract",
+        "path": "rust/crates/auth/tests/auth_contract.rs"
+      },
+      {
+        "case": "postgres_auth_contract",
+        "mode": "local-live",
+        "path": "rust/crates/auth/tests/auth_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/auth/src/session.rs"
+    ],
+    "status": "partial"
+  },
   "@molecule/api-locales-ai": {
     "checks": [
       {
@@ -869,6 +887,24 @@
     ],
     "status": "partial"
   },
+  "@molecule/api-password-bcrypt": {
+    "checks": [
+      {
+        "case": "sqlite_auth_contract",
+        "mode": "contract",
+        "path": "rust/crates/auth/tests/auth_contract.rs"
+      },
+      {
+        "case": "postgres_auth_contract",
+        "mode": "local-live",
+        "path": "rust/crates/auth/tests/auth_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/auth/src/credentials.rs"
+    ],
+    "status": "partial"
+  },
   "@molecule/api-resource-ai-models": {
     "checks": [
       {
@@ -888,6 +924,64 @@
     ],
     "status": "partial"
   },
+  "@molecule/api-resource-api-key": {
+    "checks": [
+      {
+        "case": "sqlite_auth_contract",
+        "mode": "contract",
+        "path": "rust/crates/auth/tests/auth_contract.rs"
+      },
+      {
+        "case": "postgres_auth_contract",
+        "mode": "local-live",
+        "path": "rust/crates/auth/tests/auth_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/auth/src/api_key.rs",
+      "rust/crates/auth/src/routes.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-resource-device": {
+    "checks": [
+      {
+        "case": "sqlite_auth_contract",
+        "mode": "contract",
+        "path": "rust/crates/auth/tests/auth_contract.rs"
+      },
+      {
+        "case": "postgres_auth_contract",
+        "mode": "local-live",
+        "path": "rust/crates/auth/tests/auth_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/auth/src/routes.rs",
+      "rust/crates/auth/src/store.rs",
+      "rust/crates/auth/src/session.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-resource-user": {
+    "checks": [
+      {
+        "case": "sqlite_auth_contract",
+        "mode": "contract",
+        "path": "rust/crates/auth/tests/auth_contract.rs"
+      },
+      {
+        "case": "postgres_auth_contract",
+        "mode": "local-live",
+        "path": "rust/crates/auth/tests/auth_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/auth/src/routes.rs",
+      "rust/crates/auth/src/store.rs"
+    ],
+    "status": "partial"
+  },
   "@molecule/api-server-default-express": {
     "checks": [
       {
@@ -898,6 +992,25 @@
     ],
     "implementation": [
       "rust/crates/molecule-api/src/server.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-two-factor-otplib": {
+    "checks": [
+      {
+        "case": "sqlite_auth_contract",
+        "mode": "contract",
+        "path": "rust/crates/auth/tests/auth_contract.rs"
+      },
+      {
+        "case": "postgres_auth_contract",
+        "mode": "local-live",
+        "path": "rust/crates/auth/tests/auth_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/auth/src/routes.rs",
+      "rust/crates/auth/src/store.rs"
     ],
     "status": "partial"
   }
