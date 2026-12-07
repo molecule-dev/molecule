@@ -11585,9 +11585,18 @@
         "@molecule/api-database",
         "@molecule/api-search"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "local-live",
+          "path": "go/bonds/search/postgres/postgres_test.go",
+          "case": "TestPostgreSQLRankedSearchAndLegacyIndex"
+        }
+      ],
+      "implementation": [
+        "go/bonds/search/postgres/provider.go",
+        "go/bonds/search/postgres/query.go"
+      ]
     },
     "@molecule/api-search-sqlite": {
       "group": "bonds",
@@ -11604,6 +11613,12 @@
           "mode": "local-live",
           "path": "go/bonds/search/sqlite/sqlite_test.go",
           "case": "TestSQLiteFTS5SearchAndPersistence"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/search/sqlite/sqlite_test.go",
+          "case": "TestSQLiteFTS5SearchAndPersistence",
+          "receipt": "go/evidence/local-live-sqlite-search-7635bff808.json"
         }
       ],
       "implementation": [

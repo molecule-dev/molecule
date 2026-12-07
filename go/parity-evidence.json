@@ -8845,6 +8845,26 @@
         "mode": "local-live",
         "path": "go/bonds/search/sqlite/sqlite_test.go",
         "case": "TestSQLiteFTS5SearchAndPersistence"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/search/sqlite/sqlite_test.go",
+        "case": "TestSQLiteFTS5SearchAndPersistence",
+        "receipt": "go/evidence/local-live-sqlite-search-7635bff808.json"
+      }
+    ]
+  },
+  "@molecule/api-search-postgres": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/search/postgres/provider.go",
+      "go/bonds/search/postgres/query.go"
+    ],
+    "checks": [
+      {
+        "mode": "local-live",
+        "path": "go/bonds/search/postgres/postgres_test.go",
+        "case": "TestPostgreSQLRankedSearchAndLegacyIndex"
       }
     ]
   }
