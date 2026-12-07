@@ -73,7 +73,10 @@ class BcryptPassword:
         except Exception:
             if self._analytics is not None:
                 self._analytics.track_bond_failure(
-                    "password-bcrypt", "hash", RuntimeError()
+                    "password-bcrypt",
+                    "hash",
+                    RuntimeError(),
+                    public_message="bcrypt hashing failed.",
                 )
             raise
         return digest.decode("ascii")
@@ -92,7 +95,10 @@ class BcryptPassword:
         except Exception:
             if self._analytics is not None:
                 self._analytics.track_bond_failure(
-                    "password-bcrypt", "compare", RuntimeError()
+                    "password-bcrypt",
+                    "compare",
+                    RuntimeError(),
+                    public_message="bcrypt verification failed.",
                 )
             raise
 

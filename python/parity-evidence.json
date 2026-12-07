@@ -4776,12 +4776,12 @@
     ]
   },
   "@molecule/api-analytics": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["python/src/molecule_api/analytics.py"],
     "checks": [
       {
         "path": "python/tests/test_axiom.py",
-        "case": "app-scoped provider selection, required and optional analytics operations, error propagation, and bounded best-effort bond failure telemetry that omits exception messages",
+        "case": "App-scoped provider selection, missing and unsupported operations, group/reset/flush delegation, error propagation, and throttled best-effort telemetry with an app-local reset and explicitly public diagnostics",
         "mode": "contract"
       }
     ]

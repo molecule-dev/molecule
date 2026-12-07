@@ -7,6 +7,7 @@ from time import monotonic
 from typing import Protocol, Required, TypedDict, runtime_checkable
 
 from molecule_api.bond import BondRegistry
+from molecule_api.i18n import I18nProvider
 
 BOND_TYPE = "analytics"
 _FAILURES_KEY = "analytics-failure-telemetry"
@@ -71,6 +72,11 @@ class _NoopAnalytics:
     async def page(self, page: AnalyticsPage) -> None:
         pass
 
+    async def group(
+        self, group_id: str, traits: Mapping[str, object] | None = None
+    ) -> None:
+        pass
+
 
 _NOOP_ANALYTICS = _NoopAnalytics()
 
@@ -118,9 +124,25 @@ class Analytics:
         self.bonds.bond(BOND_TYPE, provider)
 
     def get_provider(self) -> AnalyticsProvider:
-        if self._optional and not self.has_provider():
-            return _NOOP_ANALYTICS
-        return self.bonds.require(BOND_TYPE, as_type=AnalyticsProvider)
+        try:
+            return self.bonds.require(BOND_TYPE, as_type=AnalyticsProvider)
+        except LookupError as error:
+            if self._optional:
+                return _NOOP_ANALYTICS
+            raise LookupError(
+                self._text(
+                    "analytics.error.noProvider",
+                    "Analytics provider not configured. Call setProvider() first.",
+                )
+            ) from error
+
+    def _text(self, key: str, default: str) -> str:
+        provider = self.bonds.get("i18n")
+        return (
+            provider.translate(key, default=default)
+            if isinstance(provider, I18nProvider)
+            else default
+        )
 
     def has_provider(self) -> bool:
         return self.bonds.is_bonded(BOND_TYPE)
@@ -137,8 +159,14 @@ class Analytics:
     async def group(
         self, group_id: str, traits: Mapping[str, object] | None = None
     ) -> None:
-        if callable(group := getattr(self.get_provider(), "group", None)):
-            await group(group_id, traits)
+        if not callable(group := getattr(self.get_provider(), "group", None)):
+            raise NotImplementedError(
+                self._text(
+                    "analytics.error.noGroupSupport",
+                    "Analytics provider does not support group().",
+                )
+            )
+        await group(group_id, traits)
 
     async def reset(self) -> None:
         if callable(reset := getattr(self.get_provider(), "reset", None)):
@@ -155,7 +183,9 @@ class Analytics:
         error: BaseException | None = None,
         *,
         detail: str = "",
+        public_message: str = "",
     ) -> None:
+        """Report a throttled event using only explicitly public diagnostic text."""
         if not self.has_provider():
             return
         try:
@@ -171,6 +201,14 @@ class Analytics:
             }
             if detail:
                 properties["detail"] = detail[:500]
+            if public_message:
+                properties["message"] = public_message[:500]
             failures.emit(provider, properties)
         except Exception:  # noqa: BLE001 - failure telemetry is best-effort
             return
+
+    def reset_bond_failure_throttle(self) -> None:
+        """Forget this application's recorded failure signatures."""
+        failures = self.bonds.get(_FAILURES_KEY)
+        if isinstance(failures, _BondFailures):
+            failures.recent.clear()

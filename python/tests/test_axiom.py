@@ -9,7 +9,6 @@ from io import StringIO
 from uuid import uuid4
 
 import pytest
-
 from molecule_api.analytics import Analytics
 from molecule_api.bond import BondRegistry
 from molecule_api.bonds.axiom_analytics import AxiomAnalytics
@@ -93,8 +92,9 @@ async def test_core_propagates_provider_failures_and_throttles_telemetry():
     registry = BondRegistry()
     analytics = Analytics(registry)
     analytics.track_bond_failure("email", "send")
-    with pytest.raises(LookupError, match="analytics"):
+    with pytest.raises(LookupError, match="Analytics provider not configured"):
         await analytics.track({"name": "unbonded"})
+    await registry.get_analytics().group("team")
     events = []
 
     class Recorder:
@@ -109,7 +109,8 @@ async def test_core_propagates_provider_failures_and_throttles_telemetry():
             raise RuntimeError("Private failure")
 
     analytics.set_provider(Recorder())
-    await analytics.group("team")
+    with pytest.raises(NotImplementedError, match="does not support group"):
+        await analytics.group("team")
     await analytics.flush()
     await analytics.reset()
     with pytest.raises(RuntimeError):
@@ -132,6 +133,43 @@ async def test_core_propagates_provider_failures_and_throttles_telemetry():
                 "detail": "HTTP 503",
             },
         },
+    ]
+    analytics.reset_bond_failure_throttle()
+    analytics.track_bond_failure(
+        "email",
+        "send",
+        RuntimeError("Private details"),
+        public_message="temporary failure",
+    )
+    await asyncio.sleep(0)
+    assert events[-1] == {
+        "name": "bond.failure",
+        "properties": {
+            "bond": "email",
+            "operation": "send",
+            "errorName": "RuntimeError",
+            "message": "temporary failure",
+        },
+    }
+
+    class CompleteRecorder(Recorder):
+        async def group(self, group_id, traits=None):
+            events.append(("group", group_id, traits))
+
+        async def reset(self):
+            events.append(("reset",))
+
+        async def flush(self):
+            events.append(("flush",))
+
+    analytics.set_provider(CompleteRecorder())
+    await analytics.group("workspace", {"plan": "demo"})
+    await analytics.reset()
+    await analytics.flush()
+    assert events[-3:] == [
+        ("group", "workspace", {"plan": "demo"}),
+        ("reset",),
+        ("flush",),
     ]
 
 

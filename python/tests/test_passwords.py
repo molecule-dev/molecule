@@ -150,9 +150,13 @@ async def test_bcrypt_reports_engine_failures_without_password_or_hash(monkeypat
                 "bond": "password-bcrypt",
                 "operation": operation,
                 "errorName": "RuntimeError",
+                "message": message,
             },
         }
-        for operation in ("hash", "compare")
+        for operation, message in (
+            ("hash", "bcrypt hashing failed."),
+            ("compare", "bcrypt verification failed."),
+        )
     ]
 
 
