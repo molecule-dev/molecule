@@ -1176,7 +1176,17 @@
       "dependencies": [
         "@molecule/api-bond"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "deepl_batches_text_and_preserves_overlapping_placeholders_and_markup",
+          "mode": "contract",
+          "path": "rust/crates/translation-deepl/tests/deepl_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/molecule-api/src/ai_translation.rs"
+      ]
     },
     "@molecule/api-ai-translation-amazon": {
       "group": "bonds",
@@ -1208,7 +1218,23 @@
         "@molecule/api-ai-translation",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "deepl_batches_text_and_preserves_overlapping_placeholders_and_markup",
+          "mode": "stub-server",
+          "path": "rust/crates/translation-deepl/tests/deepl_contract.rs"
+        },
+        {
+          "case": "deepl_maps_usage_and_languages_retries_rate_limits_and_redacts_refusals",
+          "mode": "stub-server",
+          "path": "rust/crates/translation-deepl/tests/deepl_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/translation-deepl/src/lib.rs",
+        "rust/crates/translation-deepl/src/protect.rs"
+      ]
     },
     "@molecule/api-ai-translation-google": {
       "group": "bonds",
