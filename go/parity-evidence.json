@@ -3054,6 +3054,26 @@
       }
     ]
   },
+  "@molecule/api-resource-order": {
+    "status": "partial",
+    "implementation": [
+      "go/resources/order/order.go",
+      "go/resources/order/types.go",
+      "go/app/orders.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/app/orders_test.go",
+        "case": "TestSQLiteOrdersHTTP"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/orders_test.go",
+        "case": "TestPostgreSQLOrdersHTTP"
+      }
+    ]
+  },
   "@molecule/api-resource-product": {
     "status": "partial",
     "implementation": [

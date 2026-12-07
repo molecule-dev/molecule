@@ -5,7 +5,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"math/big"
 	"strconv"
 	"strings"
 	"time"
@@ -151,7 +150,7 @@ func (s *Service) Add(ctx context.Context, owner string, input AddInput) (Cart, 
 		if err != nil {
 			return err
 		}
-		values := database.Record{"name": quote.Name, "price": decimal(quote.PriceCents), "quantity": *input.Quantity, "image": quote.Image}
+		values := database.Record{"name": quote.Name, "price": resourcewire.Decimal(quote.PriceCents), "quantity": *input.Quantity, "image": quote.Image}
 		if existing != nil {
 			quantity := integer(existing["quantity"]) + *input.Quantity
 			if !validQuantity(quantity) {
@@ -351,24 +350,11 @@ func assemble(ctx context.Context, tx database.DataStore, row database.Record) (
 }
 
 func cents(raw string) (int64, error) {
-	value, ok := new(big.Rat).SetString(raw)
-	if !ok || value.Sign() < 0 {
+	value, err := resourcewire.Hundredths(raw)
+	if err != nil {
 		return 0, ErrInvalidPrice
 	}
-	value.Mul(value, big.NewRat(100, 1))
-	if !value.IsInt() || !value.Num().IsInt64() {
-		return 0, ErrInvalidPrice
-	}
-	return value.Num().Int64(), nil
-}
-
-func decimal(cents int64) string {
-	part := cents % 100
-	fraction := strconv.FormatInt(part, 10)
-	if part < 10 {
-		fraction = "0" + fraction
-	}
-	return strconv.FormatInt(cents/100, 10) + "." + fraction
+	return value, nil
 }
 
 func money(cents int64) float64 { return float64(cents) / 100 }

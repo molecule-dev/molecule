@@ -142,6 +142,9 @@ func (s store) migrate(ctx context.Context, selected map[Resource]bool, withOAut
 	if selected[ResourceInventory] {
 		schema = append(schema, inventorySchema...)
 	}
+	if selected[ResourceOrder] {
+		schema = append(schema, orderSchema...)
+	}
 	if selected[ResourceVersionHistory] {
 		schema = append(schema, versionSchema...)
 	}
@@ -159,6 +162,9 @@ func (s store) migrate(ctx context.Context, selected map[Resource]bool, withOAut
 			if _, err := tx.Exec(ctx, sql); err != nil {
 				return err
 			}
+		}
+		if selected[ResourceOrder] {
+			return migrateOrderPositions(ctx, tx)
 		}
 		return nil
 	})

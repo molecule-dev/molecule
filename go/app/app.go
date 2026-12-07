@@ -46,6 +46,7 @@ import (
 	"github.com/molecule-dev/molecule/go/resources/follow"
 	"github.com/molecule-dev/molecule/go/resources/inventory"
 	"github.com/molecule-dev/molecule/go/resources/notificationpreferences"
+	"github.com/molecule-dev/molecule/go/resources/order"
 	"github.com/molecule-dev/molecule/go/resources/product"
 	"github.com/molecule-dev/molecule/go/resources/project"
 	"github.com/molecule-dev/molecule/go/resources/statuspage"
@@ -72,6 +73,7 @@ const (
 	ResourceInventory               Resource = "@molecule/api-resource-inventory"
 	ResourceNotification            Resource = "@molecule/api-resource-notification"
 	ResourceNotificationPreferences Resource = "@molecule/api-notifications-preferences"
+	ResourceOrder                   Resource = "@molecule/api-resource-order"
 	ResourceProduct                 Resource = "@molecule/api-resource-product"
 	ResourceProject                 Resource = "@molecule/api-resource-project"
 	ResourceStatusPage              Resource = "@molecule/api-resource-status-page"
@@ -111,6 +113,14 @@ type Config struct {
 	CartPricing cart.PriceResolver
 	// CartCurrency defaults to USD for the built-in product catalog.
 	CartCurrency string
+	// OrderPricing supplies trusted quotes when the built-in product catalog is absent.
+	OrderPricing order.PriceResolver
+	// OrderCurrency defaults to USD for the built-in product catalog.
+	OrderCurrency string
+	// OrderTerms supplies trusted tax, shipping, discounts and verified payment references.
+	OrderTerms order.TermsResolver
+	// OrderMerchant controls merchant lifecycle actions. A nil policy denies these actions.
+	OrderMerchant order.MerchantAuthorizer
 	// RateLimiter optionally shares account-route rate limits across app instances.
 	RateLimiter         ratelimit.Provider
 	OAuthProviders      map[string]oauth.Provider
@@ -229,6 +239,19 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 	}
 	if resources[ResourceInventory] && !supportsTransactions {
 		return nil, fmt.Errorf("app: inventory routes require a transactional database data store")
+	}
+	if resources[ResourceOrder] && !supportsTransactions {
+		return nil, fmt.Errorf("app: order routes require a transactional database data store")
+	}
+	orderPricing := cfg.OrderPricing
+	if resources[ResourceOrder] && orderPricing == nil {
+		if !resources[ResourceProduct] {
+			return nil, fmt.Errorf("app: order requires the product catalog or an authoritative price resolver")
+		}
+		orderPricing, err = catalogOrderPricing(cfg.OrderCurrency)
+		if err != nil {
+			return nil, err
+		}
 	}
 	cartPricing := cfg.CartPricing
 	if resources[ResourceCart] && cartPricing == nil {
@@ -370,6 +393,12 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 	if resources[ResourceInventory] {
 		h.inventory = inventory.New(transactionalStore, cfg.Permissions, clock)
 	}
+	if resources[ResourceOrder] {
+		h.orders, err = order.New(transactionalStore, orderPricing, cfg.OrderTerms, cfg.OrderMerchant, clock)
+		if err != nil {
+			return nil, err
+		}
+	}
 	if resources[ResourceTag] {
 		h.tags = tag.New(tag.Config{Store: dataStore, Database: cfg.Database, Permissions: cfg.Permissions, Owners: cfg.TagOwners, Clock: clock})
 	}
@@ -485,7 +514,7 @@ func selectResources(requested []Resource) (map[Resource]bool, error) {
 		case ResourceUser, ResourceDevice, ResourceDeviceAuthToken, ResourceAPIKey, ResourceBookmark, ResourceAddress,
 			ResourceFollow, ResourceFeatureFlag, ResourceNotification, ResourceNotificationPreferences, ResourceTag,
 			ResourceVersionHistory, ResourceTrash, ResourceProject, ResourceTask, ResourceSubscriber, ResourceStatusPage,
-			ResourceProduct, ResourceCart, ResourceInventory:
+			ResourceProduct, ResourceCart, ResourceInventory, ResourceOrder:
 			selected[resource] = true
 		default:
 			return nil, fmt.Errorf("app: unknown resource %q", resource)
@@ -496,7 +525,7 @@ func selectResources(requested []Resource) (map[Resource]bool, error) {
 		selected[ResourceNotification] || selected[ResourceNotificationPreferences] || selected[ResourceTag] ||
 		selected[ResourceVersionHistory] || selected[ResourceTrash] || selected[ResourceProject] || selected[ResourceTask] ||
 		selected[ResourceSubscriber] || selected[ResourceStatusPage] || selected[ResourceProduct] || selected[ResourceCart] ||
-		selected[ResourceInventory]) ||
+		selected[ResourceInventory] || selected[ResourceOrder]) ||
 		selected[ResourceDeviceAuthToken] && !selected[ResourceDevice] {
 		return nil, fmt.Errorf("app: selected resources require user and device dependencies")
 	}
@@ -520,6 +549,7 @@ type handlers struct {
 	products                *product.Catalog
 	carts                   *cart.Service
 	inventory               *inventory.Service
+	orders                  *order.Service
 	statusPage              *statuspage.Page
 	subscribers             *subscriber.Service
 	resourceEvents          *requestanalytics.Middleware
@@ -595,6 +625,9 @@ func (h handlers) mount(r chi.Router, resources map[Resource]bool) {
 	}
 	if resources[ResourceInventory] {
 		h.mountInventory(r)
+	}
+	if resources[ResourceOrder] {
+		h.mountOrders(r)
 	}
 	if resources[ResourceTag] {
 		r.Route("/tags", h.mountTags)

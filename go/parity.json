@@ -7299,9 +7299,24 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/app/orders_test.go",
+          "case": "TestSQLiteOrdersHTTP"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/orders_test.go",
+          "case": "TestPostgreSQLOrdersHTTP"
+        }
+      ],
+      "implementation": [
+        "go/resources/order/order.go",
+        "go/resources/order/types.go",
+        "go/app/orders.go"
+      ]
     },
     "@molecule/api-resource-payment": {
       "group": "resources",
