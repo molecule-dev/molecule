@@ -2,7 +2,6 @@ package app
 
 import (
 	"context"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -119,6 +118,9 @@ func (s store) migrate(ctx context.Context, selected map[Resource]bool, withOAut
 	if selected[ResourceFeatureFlag] {
 		schema = append(schema, featureFlagSchema...)
 	}
+	if selected[ResourceNotificationPreferences] {
+		schema = append(schema, notificationPreferencesSchema)
+	}
 	if withOAuth {
 		schema = append(schema, oauthSchema...)
 	}
@@ -146,14 +148,7 @@ func (s store) atomic(ctx context.Context, fn func(database.Transaction) error) 
 
 func randomID() string { return uuid.New() }
 
-func isID(text string) bool {
-	if len(text) != 36 || text[8] != '-' || text[13] != '-' || text[18] != '-' || text[23] != '-' {
-		return false
-	}
-	compact := text[:8] + text[9:13] + text[14:18] + text[19:23] + text[24:]
-	_, err := hex.DecodeString(compact)
-	return err == nil
-}
+func isID(text string) bool { return uuid.Valid(text) }
 
 func readRows(ctx context.Context, db database.Executor, sql string, args ...any) ([]object, error) {
 	rows, err := db.Query(ctx, sql, args...)

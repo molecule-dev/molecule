@@ -181,11 +181,11 @@ func (s *Service) write(ctx context.Context, userID string, change func(context.
 	return s.store.WithinTransaction(ctx, func(ctx context.Context, store database.DataStore) error {
 		// Acquire the owner row's write lock before reading or clearing any
 		// defaults. Reassigning its existing ID leaves profile data untouched.
-		lock, err := store.UpdateMany(ctx, "users", []database.Condition{match("id", userID)}, database.Record{"id": userID})
+		locked, err := resourcewire.LockOwner(ctx, store, userID)
 		if err != nil {
 			return err
 		}
-		if lock.Affected != 1 {
+		if !locked {
 			return ErrNotFound
 		}
 		return change(ctx, store)

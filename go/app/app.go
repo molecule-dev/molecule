@@ -13,6 +13,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"github.com/molecule-dev/molecule/go/bonds/jwt/hs256"
+	notificationdb "github.com/molecule-dev/molecule/go/bonds/notificationcenter/database"
 	"github.com/molecule-dev/molecule/go/bonds/password/bcrypt"
 	chiserver "github.com/molecule-dev/molecule/go/bonds/server/chi"
 	"github.com/molecule-dev/molecule/go/bonds/twofactor/totp"
@@ -23,6 +24,7 @@ import (
 	"github.com/molecule-dev/molecule/go/core/i18n"
 	"github.com/molecule-dev/molecule/go/core/jwt"
 	"github.com/molecule-dev/molecule/go/core/logger"
+	"github.com/molecule-dev/molecule/go/core/notificationcenter"
 	"github.com/molecule-dev/molecule/go/core/oauth"
 	"github.com/molecule-dev/molecule/go/core/password"
 	"github.com/molecule-dev/molecule/go/core/twofactor"
@@ -36,20 +38,23 @@ import (
 	"github.com/molecule-dev/molecule/go/resources/deviceauthtoken"
 	"github.com/molecule-dev/molecule/go/resources/featureflag"
 	"github.com/molecule-dev/molecule/go/resources/follow"
+	"github.com/molecule-dev/molecule/go/resources/notificationpreferences"
 )
 
 // Resource identifies built-in HTTP routes and their dependencies.
 type Resource string
 
 const (
-	ResourceUser            Resource = "@molecule/api-resource-user"
-	ResourceDevice          Resource = "@molecule/api-resource-device"
-	ResourceDeviceAuthToken Resource = "@molecule/api-resource-device-auth-token"
-	ResourceAPIKey          Resource = "@molecule/api-resource-api-key"
-	ResourceBookmark        Resource = "@molecule/api-resource-bookmark"
-	ResourceAddress         Resource = "@molecule/api-resource-address"
-	ResourceFeatureFlag     Resource = "@molecule/api-resource-feature-flag"
-	ResourceFollow          Resource = "@molecule/api-resource-follow"
+	ResourceUser                    Resource = "@molecule/api-resource-user"
+	ResourceDevice                  Resource = "@molecule/api-resource-device"
+	ResourceDeviceAuthToken         Resource = "@molecule/api-resource-device-auth-token"
+	ResourceAPIKey                  Resource = "@molecule/api-resource-api-key"
+	ResourceBookmark                Resource = "@molecule/api-resource-bookmark"
+	ResourceAddress                 Resource = "@molecule/api-resource-address"
+	ResourceFeatureFlag             Resource = "@molecule/api-resource-feature-flag"
+	ResourceFollow                  Resource = "@molecule/api-resource-follow"
+	ResourceNotification            Resource = "@molecule/api-resource-notification"
+	ResourceNotificationPreferences Resource = "@molecule/api-notifications-preferences"
 )
 
 // Config supplies database and authentication configuration to a Molecule app.
@@ -68,6 +73,7 @@ type Config struct {
 	Analytics           analytics.Provider
 	AnalyticsMiddleware *requestanalytics.Config
 	FeatureFlags        featureflags.Provider
+	NotificationCenter  notificationcenter.Provider
 	OAuthProviders      map[string]oauth.Provider
 	OAuthOrigin         string
 	Emails              emails.Transport
@@ -146,9 +152,15 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 			return nil, err
 		}
 	}
-	addressStore, supportsAddress := dataStore.(database.TransactionalDataStore)
-	if resources[ResourceAddress] && !supportsAddress {
+	transactionalStore, supportsTransactions := dataStore.(database.TransactionalDataStore)
+	if resources[ResourceAddress] && !supportsTransactions {
 		return nil, fmt.Errorf("app: addresses require a transactional database data store")
+	}
+	if resources[ResourceNotificationPreferences] && !supportsTransactions {
+		return nil, fmt.Errorf("app: notification preferences require a transactional database data store")
+	}
+	if resources[ResourceNotification] && cfg.NotificationCenter == nil && !supportsTransactions {
+		return nil, fmt.Errorf("app: default notification storage requires a transactional database data store")
 	}
 	tokens := cfg.Tokens
 	if tokens == nil {
@@ -226,12 +238,27 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 	if clock == nil {
 		clock = time.Now
 	}
-	h := handlers{store: s, clock: clock, reset: reset, bookmarks: bookmark.New(dataStore, clock), addresses: address.New(addressStore, clock), follows: follow.New(dataStore, clock), passwords: passwords, secondFactor: twoFactor, limiter: &accountLimiter{buckets: make(map[string]rateBucket), now: clock}, auth: sessions{
+	h := handlers{store: s, clock: clock, reset: reset, bookmarks: bookmark.New(dataStore, clock), addresses: address.New(transactionalStore, clock), follows: follow.New(dataStore, clock), passwords: passwords, secondFactor: twoFactor, limiter: &accountLimiter{buckets: make(map[string]rateBucket), now: clock}, auth: sessions{
 		store: s, tokens: tokens, clock: clock, origins: policy,
 		secure: cfg.SecureCookies, partitioned: cfg.PartitionedCookies,
 	}}
 	if resources[ResourceFeatureFlag] {
 		h.featureFlags = featureflag.New(dataStore, clock)
+	}
+	h.notifications = cfg.NotificationCenter
+	if resources[ResourceNotification] && h.notifications == nil {
+		h.notifications, err = notificationdb.Open(ctx, cfg.Database, notificationdb.Config{Store: transactionalStore, Clock: clock})
+		if err != nil {
+			return nil, fmt.Errorf("app: notification schema setup failed")
+		}
+	}
+	if h.notifications != nil {
+		if err = bond.Register(registry, notificationcenter.Category, h.notifications); err != nil {
+			return nil, err
+		}
+	}
+	if resources[ResourceNotificationPreferences] {
+		h.notificationPreferences = notificationpreferences.New(transactionalStore, clock)
 	}
 	if len(cfg.OAuthProviders) != 0 {
 		h.oauth = oauthConfig{registry: registry, appOrigin: origin, revokeAPI: resources[ResourceAPIKey]}
@@ -300,14 +327,16 @@ func selectResources(requested []Resource) (map[Resource]bool, error) {
 	selected := make(map[Resource]bool, len(requested))
 	for _, resource := range requested {
 		switch resource {
-		case ResourceUser, ResourceDevice, ResourceDeviceAuthToken, ResourceAPIKey, ResourceBookmark, ResourceAddress, ResourceFollow, ResourceFeatureFlag:
+		case ResourceUser, ResourceDevice, ResourceDeviceAuthToken, ResourceAPIKey, ResourceBookmark, ResourceAddress,
+			ResourceFollow, ResourceFeatureFlag, ResourceNotification, ResourceNotificationPreferences:
 			selected[resource] = true
 		default:
 			return nil, fmt.Errorf("app: unknown resource %q", resource)
 		}
 	}
 	if !selected[ResourceUser] && (selected[ResourceDevice] || selected[ResourceAPIKey] || selected[ResourceBookmark] ||
-		selected[ResourceAddress] || selected[ResourceFollow] || selected[ResourceFeatureFlag]) ||
+		selected[ResourceAddress] || selected[ResourceFollow] || selected[ResourceFeatureFlag] ||
+		selected[ResourceNotification] || selected[ResourceNotificationPreferences]) ||
 		selected[ResourceDeviceAuthToken] && !selected[ResourceDevice] {
 		return nil, fmt.Errorf("app: selected resources require user and device dependencies")
 	}
@@ -315,20 +344,22 @@ func selectResources(requested []Resource) (map[Resource]bool, error) {
 }
 
 type handlers struct {
-	store        store
-	auth         sessions
-	clock        func() time.Time
-	limiter      *accountLimiter
-	passwords    password.Provider
-	secondFactor twofactor.Provider
-	bookmarks    *bookmark.Service
-	addresses    *address.Service
-	follows      *follow.Service
-	featureFlags *featureflag.Service
-	reset        resetEmail
-	apiKeys      *apikey.Service
-	deviceTokens *deviceauthtoken.Service
-	oauth        oauthConfig
+	store                   store
+	auth                    sessions
+	clock                   func() time.Time
+	limiter                 *accountLimiter
+	passwords               password.Provider
+	secondFactor            twofactor.Provider
+	bookmarks               *bookmark.Service
+	addresses               *address.Service
+	follows                 *follow.Service
+	featureFlags            *featureflag.Service
+	notifications           notificationcenter.Provider
+	notificationPreferences *notificationpreferences.Service
+	reset                   resetEmail
+	apiKeys                 *apikey.Service
+	deviceTokens            *deviceauthtoken.Service
+	oauth                   oauthConfig
 }
 
 func (h handlers) mount(r chi.Router, resources map[Resource]bool) {
@@ -381,6 +412,13 @@ func (h handlers) mount(r chi.Router, resources map[Resource]bool) {
 	}
 	if resources[ResourceFeatureFlag] {
 		r.Route("/flags", h.mountFeatureFlags)
+	}
+	if resources[ResourceNotification] {
+		r.Route("/notifications", h.mountNotifications)
+	}
+	if resources[ResourceNotificationPreferences] {
+		r.Get("/me/notification-preferences", h.auth.require(h.getNotificationTypePreferences))
+		r.Put("/me/notification-preferences", h.auth.require(h.updateNotificationTypePreferences))
 	}
 	if resources[ResourceAPIKey] {
 		r.Get("/api-keys", h.auth.require(h.listKeys))

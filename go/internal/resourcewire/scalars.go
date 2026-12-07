@@ -33,3 +33,15 @@ func Time(value any) string {
 		return ""
 	}
 }
+
+// Bool normalizes SQLite and PostgreSQL boolean columns.
+func Bool(value any) bool {
+	switch value := value.(type) {
+	case bool:
+		return value
+	case int64:
+		return value != 0
+	default:
+		return false
+	}
+}

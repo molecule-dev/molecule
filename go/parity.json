@@ -5149,9 +5149,22 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/app/notifications_test.go",
+          "case": "TestSQLiteNotificationsHTTP"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/notifications_test.go",
+          "case": "TestPostgreSQLNotificationsHTTP"
+        }
+      ],
+      "implementation": [
+        "go/core/notificationcenter/notificationcenter.go"
+      ]
     },
     "@molecule/api-notification-center-database": {
       "group": "bonds",
@@ -5161,9 +5174,23 @@
         "@molecule/api-database",
         "@molecule/api-notification-center"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/app/notifications_test.go",
+          "case": "TestSQLiteNotificationsHTTP"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/notifications_test.go",
+          "case": "TestPostgreSQLNotificationsHTTP"
+        }
+      ],
+      "implementation": [
+        "go/bonds/notificationcenter/database/database.go",
+        "go/bonds/notificationcenter/database/schema.go"
+      ]
     },
     "@molecule/api-notifications": {
       "group": "core",
@@ -5187,9 +5214,23 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/app/notifications_test.go",
+          "case": "TestSQLiteNotificationsHTTP"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/notifications_test.go",
+          "case": "TestPostgreSQLNotificationsHTTP"
+        }
+      ],
+      "implementation": [
+        "go/resources/notificationpreferences/preferences.go",
+        "go/app/notifications.go"
+      ]
     },
     "@molecule/api-notifications-slack": {
       "group": "bonds",
@@ -6844,9 +6885,22 @@
       "dependencies": [
         "@molecule/api-notification-center"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/app/notifications_test.go",
+          "case": "TestSQLiteNotificationsHTTP"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/notifications_test.go",
+          "case": "TestPostgreSQLNotificationsHTTP"
+        }
+      ],
+      "implementation": [
+        "go/app/notifications.go"
+      ]
     },
     "@molecule/api-resource-order": {
       "group": "resources",

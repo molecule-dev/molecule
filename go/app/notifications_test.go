@@ -1,0 +1,205 @@
+package app
+
+import (
+	"encoding/json"
+	"fmt"
+	"net/http/httptest"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+
+	"github.com/molecule-dev/molecule/go/bonds/database/postgresql"
+	"github.com/molecule-dev/molecule/go/bonds/database/sqlite"
+	"github.com/molecule-dev/molecule/go/bonds/password/bcrypt"
+	"github.com/molecule-dev/molecule/go/core/database"
+	center "github.com/molecule-dev/molecule/go/core/notificationcenter"
+	"github.com/molecule-dev/molecule/go/infrastructure/bond"
+	"github.com/molecule-dev/molecule/go/internal/dbtest"
+	"github.com/molecule-dev/molecule/go/resources/notificationpreferences"
+)
+
+func TestSQLiteNotificationsHTTP(t *testing.T) {
+	pool, err := sqlite.Open(t.Context(), filepath.Join(t.TempDir(), "go-notifications.sqlite"))
+	if err != nil {
+		t.Fatal("SQLite fixture could not open")
+	}
+	notificationsHTTP(t, pool)
+}
+
+func TestPostgreSQLNotificationsHTTP(t *testing.T) {
+	pool, err := postgresql.Open(t.Context(), dbtest.PostgreSQLURL(t))
+	if err != nil {
+		t.Fatal("PostgreSQL fixture could not open")
+	}
+	notificationsHTTP(t, pool)
+}
+
+func notificationsHTTP(t *testing.T, pool database.Pool) {
+	t.Helper()
+	t.Cleanup(func() { _ = pool.Close() })
+	passwords, err := bcrypt.New(4)
+	if err != nil {
+		t.Fatal(err)
+	}
+	runtime, err := New(t.Context(), Config{Database: pool, JWTSecret: strings.Repeat("a", 40), Passwords: passwords,
+		Resources: []Resource{ResourceUser, ResourceNotification, ResourceNotificationPreferences}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	call := func(status int, method, path, token, body string) *httptest.ResponseRecorder {
+		t.Helper()
+		req := httptest.NewRequest(method, path, strings.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		if token != "" {
+			req.Header.Set("Authorization", "Bearer "+token)
+		}
+		response := httptest.NewRecorder()
+		runtime.ServeHTTP(response, req)
+		if response.Code != status {
+			t.Errorf("%s %s returned %d, want %d", method, path, response.Code, status)
+		}
+		return response
+	}
+	signup := func(name string) (string, string) {
+		t.Helper()
+		response := call(201, "POST", "/api/users", "", fmt.Sprintf(`{"username":%q,"password":"go-fixture-passphrase"}`, name))
+		var user struct {
+			AccessToken string
+			Props       struct{ ID string }
+		}
+		if err := json.Unmarshal(response.Body.Bytes(), &user); err != nil || user.AccessToken == "" || !isID(user.Props.ID) {
+			t.Fatal("test owner did not authenticate")
+		}
+		return user.AccessToken, user.Props.ID
+	}
+	const notices = "/api/notifications"
+	const preferences = "/api/me/notification-preferences"
+	owner, ownerID := signup("go-notices-owner")
+	outsider, outsiderID := signup("go-notices-outsider")
+	provider, err := bond.Require[center.Provider](runtime.Registry(), center.Category)
+	if err != nil {
+		t.Fatal("application notifications provider was not bonded")
+	}
+	if response := call(401, "GET", notices, "", ""); response.Body.String() != `{"error":"Unauthorized"}` {
+		t.Fatal("notification authentication error shape changed")
+	}
+	inbox := func(token, query string) center.Page {
+		t.Helper()
+		var page center.Page
+		if err := json.Unmarshal(call(200, "GET", notices+query, token, "").Body.Bytes(), &page); err != nil || page.Items == nil {
+			t.Fatal("notification endpoint did not return the paginated envelope")
+		}
+		return page
+	}
+	unread := func(token string) int64 {
+		t.Helper()
+		var result struct{ Count int64 }
+		if err := json.Unmarshal(call(200, "GET", notices+"/unread-count", token, "").Body.Bytes(), &result); err != nil {
+			t.Fatal("unread count endpoint did not return count")
+		}
+		return result.Count
+	}
+	ctx := t.Context()
+	notice := center.Create{Type: "go-alert", Title: "Go alert", Body: "isolated fixture",
+		Data:     map[string]any{"visible": true, "nested": map[string]any{"value": "go-fixture"}},
+		Channels: []center.Channel{center.InApp},
+	}
+	sent, err := provider.SendBulk(ctx, []center.Bulk{{UserID: ownerID, Notification: notice}, {UserID: outsiderID, Notification: notice}})
+	if err != nil || len(sent) != 2 || !isID(sent[0].ID) || sent[0].UserID != ownerID {
+		t.Fatalf("database did not create its notification fixture: %v", err)
+	}
+	invalid := notice
+	invalid.Channels = []center.Channel{"unknown"}
+	if _, err := provider.SendBulk(ctx, []center.Bulk{{UserID: ownerID, Notification: notice}, {UserID: ownerID, Notification: invalid}}); err == nil {
+		t.Fatal("invalid notification batch did not roll back")
+	}
+	path := notices + "/" + sent[0].ID
+	if response := call(404, "POST", path+"/read", outsider, ""); response.Body.String() != `{"error":"Not Found"}` {
+		t.Fatal("wrong owner could distinguish an existing notification")
+	}
+	call(404, "DELETE", path, outsider, "")
+	call(404, "DELETE", notices+"/go-invalid-id", owner, "")
+	if unread(owner) != 1 || unread(outsider) != 1 {
+		t.Fatal("failed batch or foreign mutations changed unread counts")
+	}
+	page := inbox(owner, "?read=false&type=go-alert&limit=1")
+	if page.Limit != 1 || page.Total != 1 || len(page.Items) != 1 || page.Items[0].Read ||
+		page.Items[0].Data["visible"] != true || page.Items[0].ID != sent[0].ID || page.Items[0].CreatedAt == "" {
+		t.Fatal("filtered notification list differed from sent data")
+	}
+	call(204, "POST", path+"/read", owner, "")
+	if page := inbox(owner, "?read=true"); page.Total != 1 || len(page.Items) != 1 || !page.Items[0].Read {
+		t.Fatal("read receipt did not change notification state")
+	}
+	call(204, "POST", notices+"/read-all", outsider, "")
+	if unread(owner) != 0 || unread(outsider) != 0 {
+		t.Fatal("read-all did not clear the owner's unread counter")
+	}
+	call(204, "DELETE", path, owner, "")
+	if page := inbox(owner, "?offset=0&limit=garbage"); page.Total != 0 || page.Limit != 50 {
+		t.Fatal("deleted notification was still visible or fallback page size changed")
+	}
+
+	var conversationPrefs center.Preferences
+	if err := json.Unmarshal(call(200, "GET", notices+"/preferences", owner, "").Body.Bytes(), &conversationPrefs); err != nil ||
+		!conversationPrefs.Email || !conversationPrefs.Push || conversationPrefs.SMS || conversationPrefs.Channels == nil {
+		t.Fatal("notification center did not return fresh default preferences")
+	}
+	call(204, "PUT", notices+"/preferences", owner, `{"push":false,"channels":{"go-alert":false}}`)
+	call(204, "PUT", notices+"/preferences", owner, `{"sms":true}`)
+	call(400, "PUT", notices+"/preferences", owner, `{"push":null}`)
+	got, err := provider.GetPreferences(ctx, ownerID)
+	if err != nil || got.Push || !got.Email || !got.SMS || len(got.Channels) != 1 || got.Channels["go-alert"] {
+		t.Fatal("partial notification center patches erased existing settings")
+	}
+	var writers sync.WaitGroup
+	for _, patch := range []string{`{"push":false}`, `{"sms":true}`} {
+		writers.Go(func() { call(204, "PUT", notices+"/preferences", outsider, patch) })
+	}
+	writers.Wait()
+	got, err = provider.GetPreferences(ctx, outsiderID)
+	if err != nil || got.Push || !got.SMS || !got.Email {
+		t.Fatal("concurrent first preferences writes lost a channel setting")
+	}
+
+	typePrefs := func(token string) notificationpreferences.Preferences {
+		t.Helper()
+		var result struct {
+			Preferences notificationpreferences.Preferences
+		}
+		if err := json.Unmarshal(call(200, "GET", preferences, token, "").Body.Bytes(), &result); err != nil || result.Preferences == nil {
+			t.Fatal("notification preference resource did not return preferences")
+		}
+		return result.Preferences
+	}
+	if len(typePrefs(owner)) != 0 {
+		t.Fatal("notification center preferences leaked into per-type preferences")
+	}
+	if response := call(400, "PUT", preferences, owner, `{"go-order":{"email":null}}`); !strings.Contains(response.Body.String(), "notificationsPreferences.error.validationFailed") {
+		t.Fatal("invalid per-type preference did not include its stable error key")
+	}
+	for _, patch := range []string{
+		`{"go-order":{"email":false}}`, `{"go-order":{"push":false}}`,
+		`{"go-activity":{"inApp":false}}`, `{"go-activity":{"sms":false}}`,
+	} {
+		writers.Go(func() { call(200, "PUT", preferences, owner, patch) })
+	}
+	writers.Wait()
+	prefs := typePrefs(owner)
+	if order := prefs["go-order"]; order[center.Email] || order[center.Push] || !order[center.SMS] || !order[center.InApp] {
+		t.Fatal("concurrent notification patches did not merge or default on")
+	}
+	if activity := prefs["go-activity"]; activity[center.SMS] || activity[center.InApp] || !activity[center.Email] || !activity[center.Push] ||
+		len(typePrefs(outsider)) != 0 {
+		t.Fatal("notification preference isolation or defaults changed")
+	}
+	store := pool.(database.Stores).DataStore().(database.TransactionalDataStore)
+	service := notificationpreferences.New(store, nil)
+	if enabled, err := service.IsEnabled(ctx, ownerID, "go-order", center.Email); enabled || err != nil {
+		t.Fatal("explicitly disabled notification channel was allowed")
+	}
+	if enabled, err := service.IsEnabled(ctx, ownerID, "go-new-type", center.Email); !enabled || err != nil {
+		t.Fatal("missing channel preference did not default on")
+	}
+}

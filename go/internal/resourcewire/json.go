@@ -1,0 +1,43 @@
+package resourcewire
+
+import (
+	"encoding/json"
+	"errors"
+)
+
+// DecodeJSON normalizes native database JSON and textual JSON values.
+func DecodeJSON[T any](value any) (T, error) {
+	var result T
+	if value == nil {
+		return result, nil
+	}
+	var data []byte
+	switch item := value.(type) {
+	case string:
+		data = []byte(item)
+	case []byte:
+		data = item
+	default:
+		var err error
+		data, err = json.Marshal(item)
+		if err != nil {
+			return result, errors.New("resource: invalid JSON column")
+		}
+	}
+	if err := json.Unmarshal(data, &result); err != nil {
+		return result, errors.New("resource: invalid JSON column")
+	}
+	return result, nil
+}
+
+// JSONText serializes non-nil collections for TEXT and JSON database columns.
+func JSONText(input any, absent bool) (any, error) {
+	if absent {
+		return nil, nil
+	}
+	data, err := json.Marshal(input)
+	if err != nil {
+		return nil, errors.New("resource: value cannot be encoded as JSON")
+	}
+	return string(data), nil
+}

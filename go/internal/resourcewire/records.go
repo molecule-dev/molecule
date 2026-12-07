@@ -13,6 +13,14 @@ func ReferenceSegment(value string) bool {
 	return value != "" && len(utf16.Encode([]rune(value))) <= 255
 }
 
+// LockOwner acquires the owning user row's write lock within the caller's
+// transaction by retaining the current primary key.
+func LockOwner(ctx context.Context, store database.DataStore, userID string) (bool, error) {
+	lock, err := store.UpdateMany(ctx, "users", []database.Condition{{Field: "id", Operator: database.Equal, Value: userID}},
+		database.Record{"id": userID})
+	return lock.Affected == 1, err
+}
+
 // ReadOrCreate keeps client-requested references idempotent under concurrent writes.
 func ReadOrCreate(ctx context.Context, store database.DataStore, table string, key []database.Condition, values database.Record) (database.Record, error) {
 	for range 3 {

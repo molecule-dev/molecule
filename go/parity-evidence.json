@@ -1978,6 +1978,62 @@
       }
     ]
   },
+  "@molecule/api-notification-center": {
+    "status": "partial",
+    "implementation": [
+      "go/core/notificationcenter/notificationcenter.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/app/notifications_test.go",
+        "case": "TestSQLiteNotificationsHTTP"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/notifications_test.go",
+        "case": "TestPostgreSQLNotificationsHTTP"
+      }
+    ]
+  },
+  "@molecule/api-notification-center-database": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/notificationcenter/database/database.go",
+      "go/bonds/notificationcenter/database/schema.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/app/notifications_test.go",
+        "case": "TestSQLiteNotificationsHTTP"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/notifications_test.go",
+        "case": "TestPostgreSQLNotificationsHTTP"
+      }
+    ]
+  },
+  "@molecule/api-notifications-preferences": {
+    "status": "partial",
+    "implementation": [
+      "go/resources/notificationpreferences/preferences.go",
+      "go/app/notifications.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/app/notifications_test.go",
+        "case": "TestSQLiteNotificationsHTTP"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/notifications_test.go",
+        "case": "TestPostgreSQLNotificationsHTTP"
+      }
+    ]
+  },
   "@molecule/api-oauth": {
     "status": "partial",
     "implementation": [
@@ -2445,6 +2501,24 @@
         "mode": "client-e2e",
         "url": "https://github.com/molecule-dev/mlcl/blob/e96cb1f695bc4ad19e5613e1d130e9a95f407c33/scripts/verify-go-backend.mjs",
         "case": "Opt-in Follow injection, public followers, and authenticated following and membership on four scaffolds"
+      }
+    ]
+  },
+  "@molecule/api-resource-notification": {
+    "status": "partial",
+    "implementation": [
+      "go/app/notifications.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/app/notifications_test.go",
+        "case": "TestSQLiteNotificationsHTTP"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/notifications_test.go",
+        "case": "TestPostgreSQLNotificationsHTTP"
       }
     ]
   },
