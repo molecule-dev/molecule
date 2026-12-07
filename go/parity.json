@@ -7470,9 +7470,23 @@
         "@molecule/api-permissions",
         "@molecule/api-resource"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/app/subscribers_test.go",
+          "case": "TestSQLiteSubscribersHTTP"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/subscribers_test.go",
+          "case": "TestPostgreSQLSubscribersHTTP"
+        }
+      ],
+      "implementation": [
+        "go/resources/subscriber/subscriber.go",
+        "go/app/subscribers.go"
+      ]
     },
     "@molecule/api-resource-tag": {
       "group": "resources",

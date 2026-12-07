@@ -45,6 +45,7 @@ import (
 	"github.com/molecule-dev/molecule/go/resources/follow"
 	"github.com/molecule-dev/molecule/go/resources/notificationpreferences"
 	"github.com/molecule-dev/molecule/go/resources/project"
+	"github.com/molecule-dev/molecule/go/resources/subscriber"
 	"github.com/molecule-dev/molecule/go/resources/tag"
 	"github.com/molecule-dev/molecule/go/resources/task"
 	"github.com/molecule-dev/molecule/go/resources/trash"
@@ -66,6 +67,7 @@ const (
 	ResourceNotification            Resource = "@molecule/api-resource-notification"
 	ResourceNotificationPreferences Resource = "@molecule/api-notifications-preferences"
 	ResourceProject                 Resource = "@molecule/api-resource-project"
+	ResourceSubscriber              Resource = "@molecule/api-resource-subscriber"
 	ResourceTag                     Resource = "@molecule/api-resource-tag"
 	ResourceTask                    Resource = "@molecule/api-resource-task"
 	ResourceTrash                   Resource = "@molecule/api-trash"
@@ -194,6 +196,9 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 	}
 	if resources[ResourceTask] && !supportsTransactions {
 		return nil, fmt.Errorf("app: task routes require a transactional database data store")
+	}
+	if resources[ResourceSubscriber] && !supportsTransactions {
+		return nil, fmt.Errorf("app: subscriber routes require a transactional database data store")
 	}
 	if resources[ResourceTrash] && !supportsTransactions {
 		return nil, fmt.Errorf("app: trash routes require a transactional database data store")
@@ -324,6 +329,9 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 	if resources[ResourceTask] {
 		h.tasks = task.New(transactionalStore, clock)
 	}
+	if resources[ResourceSubscriber] {
+		h.subscribers = subscriber.New(transactionalStore, cfg.Permissions, clock)
+	}
 	if resources[ResourceVersionHistory] {
 		h.versions = versionhistory.New(dataStore, cfg.VersionOwners, clock)
 	}
@@ -426,7 +434,7 @@ func selectResources(requested []Resource) (map[Resource]bool, error) {
 		switch resource {
 		case ResourceUser, ResourceDevice, ResourceDeviceAuthToken, ResourceAPIKey, ResourceBookmark, ResourceAddress,
 			ResourceFollow, ResourceFeatureFlag, ResourceNotification, ResourceNotificationPreferences, ResourceTag,
-			ResourceVersionHistory, ResourceTrash, ResourceProject, ResourceTask:
+			ResourceVersionHistory, ResourceTrash, ResourceProject, ResourceTask, ResourceSubscriber:
 			selected[resource] = true
 		default:
 			return nil, fmt.Errorf("app: unknown resource %q", resource)
@@ -435,7 +443,8 @@ func selectResources(requested []Resource) (map[Resource]bool, error) {
 	if !selected[ResourceUser] && (selected[ResourceDevice] || selected[ResourceAPIKey] || selected[ResourceBookmark] ||
 		selected[ResourceAddress] || selected[ResourceFollow] || selected[ResourceFeatureFlag] ||
 		selected[ResourceNotification] || selected[ResourceNotificationPreferences] || selected[ResourceTag] ||
-		selected[ResourceVersionHistory] || selected[ResourceTrash] || selected[ResourceProject] || selected[ResourceTask]) ||
+		selected[ResourceVersionHistory] || selected[ResourceTrash] || selected[ResourceProject] || selected[ResourceTask] ||
+		selected[ResourceSubscriber]) ||
 		selected[ResourceDeviceAuthToken] && !selected[ResourceDevice] {
 		return nil, fmt.Errorf("app: selected resources require user and device dependencies")
 	}
@@ -456,6 +465,7 @@ type handlers struct {
 	notifications           notificationcenter.Provider
 	notificationPreferences *notificationpreferences.Service
 	projects                *project.Service
+	subscribers             *subscriber.Service
 	projectEvents           *requestanalytics.Middleware
 	tags                    *tag.Service
 	tasks                   *task.Service
@@ -528,6 +538,9 @@ func (h handlers) mount(r chi.Router, resources map[Resource]bool) {
 	}
 	if resources[ResourceTask] {
 		h.mountTasks(r)
+	}
+	if resources[ResourceSubscriber] {
+		h.mountSubscribers(r)
 	}
 	if resources[ResourceVersionHistory] {
 		h.mountVersions(r)

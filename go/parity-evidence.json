@@ -3035,6 +3035,25 @@
       }
     ]
   },
+  "@molecule/api-resource-subscriber": {
+    "status": "partial",
+    "implementation": [
+      "go/resources/subscriber/subscriber.go",
+      "go/app/subscribers.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/app/subscribers_test.go",
+        "case": "TestSQLiteSubscribersHTTP"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/subscribers_test.go",
+        "case": "TestPostgreSQLSubscribersHTTP"
+      }
+    ]
+  },
   "@molecule/api-resource-tag": {
     "status": "partial",
     "implementation": [
