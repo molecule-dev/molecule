@@ -552,6 +552,15 @@ class UserPayments:
             )
         else:
             owner = None
+        if (
+            owner is None
+            and not webhook
+            and customer_id
+            and event["type"] not in _CANCEL_EVENTS
+        ):
+            owner = await records.find_by_customer_data(
+                provider, "customerId", customer_id
+            )
         if owner:
             await self._apply_notification(
                 selected,
@@ -611,12 +620,17 @@ class UserPayments:
             if previous and previous["platformKey"] not in {"", name}:
                 return
             latest = await records.find_by_user_id(user_id, name)
+            renews_transaction = False
             if (
                 transaction_id
                 and latest
                 and latest.get("transactionId") != transaction_id
             ):
-                return
+                customer = _text(subscription.get("customerId"))
+                original = _text(_data(latest.get("data")).get("customerId"))
+                if cancel or webhook or not customer or customer != original:
+                    return
+                renews_transaction = True
             fields: dict[str, object] = {"updatedAt": datetime.now(UTC)}
             if cancel:
                 fields.update(planKey="", planAutoRenews=False)
@@ -633,5 +647,21 @@ class UserPayments:
                 )
                 if expiry is not None:
                     fields["planExpiresAt"] = expiry
+                if renews_transaction and transaction_id and latest:
+                    try:
+                        await records.store(
+                            {
+                                "userId": user_id,
+                                "platformKey": name,
+                                "transactionId": transaction_id,
+                                "productId": _text(subscription.get("productId"))
+                                or plan["platformProductId"],
+                                "data": latest.get("data", {}),
+                            }
+                        )
+                    except PaymentRecordConflictError:
+                        owner = await records.find_by_transaction(name, transaction_id)
+                        if not owner or owner["userId"] != user_id:
+                            return
             await self.store.update("users", fields, id=user_id)
         self._invalidate(user_id)

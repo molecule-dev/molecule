@@ -2882,6 +2882,14 @@
       {"path": "python/tests/test_paypal_payments.py", "case": "approved one-time order capture behind account ownership, idempotent same-order verification, verified webhook transmission and authoritative sale-subscription lookup", "mode": "stub-server"}
     ]
   },
+  "@molecule/api-payments-google": {
+    "status": "partial",
+    "implementation": ["python/src/molecule_api/bonds/google_play_payments.py", "python/src/molecule_api/resources/user_payments.py"],
+    "checks": [
+      {"path": "python/tests/test_google_play_payments.py", "case": "signed service-account token exchange, authenticated Publisher transport, product and entitlement checks, paid-through cancellation, and best-effort acknowledgement", "mode": "stub-server"},
+      {"path": "python/tests/test_google_play_payments.py", "case": "Pub/Sub envelope validation, one-time and voided purchases, authenticated renewal and refund notifications, and durable ownership across renewed order ids on SQLite and PostgreSQL", "mode": "stub-server"}
+    ]
+  },
   "@molecule/api-resource-payment": {
     "status": "partial",
     "implementation": ["python/src/molecule_api/resources/payment_records.py", "python/src/molecule_api/schemas/payments.sql", "python/src/molecule_api/resources/user_payments.py"],

@@ -77,6 +77,7 @@ class WebhookEvent(TypedDict):
 class ParsedNotification(TypedDict):
     type: str
     transactionId: NotRequired[str]
+    customerId: NotRequired[str]
     productId: NotRequired[str]
     expiresAt: NotRequired[str]
     autoRenews: NotRequired[bool]
