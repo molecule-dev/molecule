@@ -1583,6 +1583,7 @@ version = "0.1.0"
 source = { editable = "." }
 dependencies = [
     { name = "aiosqlite" },
+    { name = "babel" },
     { name = "bcrypt" },
     { name = "cryptography" },
     { name = "fastapi" },
@@ -1629,9 +1630,6 @@ export-pptx = [
     { name = "python-pptx" },
     { name = "pyvips" },
     { name = "pyvips-binary" },
-]
-i18n = [
-    { name = "babel" },
 ]
 image-compositor = [
     { name = "pillow" },
@@ -1760,7 +1758,7 @@ requires-dist = [
     { name = "aiomysql", marker = "extra == 'mysql'", specifier = "==0.3.2" },
     { name = "aiosqlite", specifier = "==0.22.1" },
     { name = "asyncpg", marker = "extra == 'postgresql'", specifier = "==0.32.0" },
-    { name = "babel", marker = "extra == 'i18n'", specifier = "==2.19.0" },
+    { name = "babel", specifier = "==2.19.0" },
     { name = "bcrypt", specifier = "==5.1.0" },
     { name = "beautifulsoup4", marker = "extra == 'templating-mjml'", specifier = "==4.15.0" },
     { name = "beautifulsoup4", marker = "extra == 'web-content'", specifier = "==4.15.0" },

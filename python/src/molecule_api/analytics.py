@@ -7,7 +7,7 @@ from time import monotonic
 from typing import Protocol, Required, TypedDict, runtime_checkable
 
 from molecule_api.bond import BondRegistry
-from molecule_api.i18n import I18nProvider
+from molecule_api.i18n import I18n
 
 BOND_TYPE = "analytics"
 _FAILURES_KEY = "analytics-failure-telemetry"
@@ -137,12 +137,7 @@ class Analytics:
             ) from error
 
     def _text(self, key: str, default: str) -> str:
-        provider = self.bonds.get("i18n")
-        return (
-            provider.translate(key, default=default)
-            if isinstance(provider, I18nProvider)
-            else default
-        )
+        return I18n(self.bonds).translate(key, default=default)
 
     def has_provider(self) -> bool:
         return self.bonds.is_bonded(BOND_TYPE)

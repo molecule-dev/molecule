@@ -4895,12 +4895,13 @@
       "evidence": [
         {
           "path": "python/tests/test_i18n.py",
-          "case": "dotted translation lookup, interpolation and provider protocol",
+          "case": "Application-scoped lazy default provider, standalone translation fallback, locale registration and namespace merges, bonded provider swap, RTL defaults, and number, date, relative-time and plural comparisons against Node Intl",
           "mode": "contract"
         }
       ],
       "implementation": [
-        "python/src/molecule_api/i18n.py"
+        "python/src/molecule_api/i18n.py",
+        "python/src/molecule_api/bonds/simple_i18n.py"
       ]
     },
     "@molecule/api-i18n-simple": {
@@ -4914,7 +4915,7 @@
       "evidence": [
         {
           "path": "python/tests/test_i18n.py",
-          "case": "locale package loading, plural fallback, nested merges and representative CLDR formats",
+          "case": "Locale module loading, safe deep merges, plural-first fallback and count interpolation, explicit precision and grouping, independent date/time styles and relative units, and live Node Intl comparisons for English, German, French, Arabic, Japanese, Hindi, and Traditional Chinese",
           "mode": "contract"
         }
       ],
