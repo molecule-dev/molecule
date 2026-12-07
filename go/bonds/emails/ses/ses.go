@@ -1,0 +1,145 @@
+// Package ses submits MIME email through the AWS SES v2 API.
+package ses
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"net/mail"
+	"os"
+	"regexp"
+	"strings"
+	"time"
+
+	"github.com/aws/aws-sdk-go-v2/aws"
+	awsconfig "github.com/aws/aws-sdk-go-v2/config"
+	"github.com/aws/aws-sdk-go-v2/service/sesv2"
+	"github.com/aws/aws-sdk-go-v2/service/sesv2/types"
+	smithyhttp "github.com/aws/smithy-go/transport/http"
+
+	"github.com/molecule-dev/molecule/go/core/emails"
+	"github.com/molecule-dev/molecule/go/internal/emailwire"
+	"github.com/molecule-dev/molecule/go/internal/uuid"
+	"github.com/molecule-dev/molecule/go/internal/vendorwire"
+)
+
+const maxMessageBytes = 40 << 20
+
+var regionPattern = regexp.MustCompile(`^[a-z0-9]+(?:-[a-z0-9]+)+$`)
+
+type Config struct {
+	Region, Endpoint string
+	Credentials      aws.CredentialsProvider
+}
+
+type Provider struct {
+	client *sesv2.Client
+	region string
+}
+
+var _ emails.Transport = (*Provider)(nil)
+
+// Open resolves the region and uses the AWS credential chain by default.
+func Open(ctx context.Context, config Config) (*Provider, error) {
+	if config.Region == "" {
+		config.Region = os.Getenv("AWS_SES_REGION")
+	}
+	if config.Region == "" {
+		config.Region = "us-east-1"
+	}
+	if !regionPattern.MatchString(config.Region) {
+		return nil, errors.New("ses: invalid region")
+	}
+	if config.Endpoint == "" {
+		config.Endpoint = os.Getenv("AWS_SES_ENDPOINT")
+	}
+	if config.Endpoint != "" {
+		if _, err := vendorwire.New(config.Endpoint, 0, nil); err != nil {
+			return nil, errors.New("ses: invalid endpoint")
+		}
+	}
+	httpClient := &http.Client{Timeout: 30 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error {
+		return http.ErrUseLastResponse
+	}}
+	// An interrupted delivery can already have been accepted by SES.
+	options := []func(*awsconfig.LoadOptions) error{
+		awsconfig.WithRegion(config.Region), awsconfig.WithHTTPClient(httpClient),
+		awsconfig.WithRetryMaxAttempts(1),
+	}
+	if config.Credentials != nil {
+		options = append(options, awsconfig.WithCredentialsProvider(config.Credentials))
+	}
+	settings, err := awsconfig.LoadDefaultConfig(ctx, options...)
+	if err != nil {
+		return nil, errors.New("ses: could not load AWS configuration")
+	}
+	client := sesv2.NewFromConfig(settings, func(o *sesv2.Options) {
+		o.BaseEndpoint = nil
+		if config.Endpoint != "" {
+			o.BaseEndpoint = aws.String(config.Endpoint)
+		}
+	})
+	return &Provider{client: client, region: config.Region}, nil
+}
+
+func (p *Provider) SendMail(ctx context.Context, message emails.Message) (emails.Result, error) {
+	if err := emailwire.Validate(message); err != nil {
+		return emails.Result{}, err
+	}
+	var recipients []string
+	seen := make(map[string]bool)
+	for _, list := range [][]mail.Address{message.To, message.CC, message.BCC} {
+		for _, recipient := range list {
+			if !seen[recipient.Address] {
+				recipients = append(recipients, recipient.Address)
+				seen[recipient.Address] = true
+			}
+		}
+	}
+	if len(recipients) > 50 {
+		return emails.Result{}, errors.New("ses: an email can have at most 50 recipients")
+	}
+	size := uint64(len(message.Text)) + uint64(len(message.HTML)) + uint64(len(message.Subject))
+	for _, part := range message.Attachments {
+		size += uint64(len(part.Content))
+	}
+	if size > maxMessageBytes {
+		return emails.Result{}, errors.New("ses: message exceeds the size limit")
+	}
+	raw, err := emailwire.MIMEMessage(message, "<"+uuid.New()+"@molecule.local>")
+	if err != nil {
+		return emails.Result{}, err
+	}
+	if raw.Len() > maxMessageBytes {
+		return emails.Result{}, errors.New("ses: message exceeds the size limit")
+	}
+	response, err := p.client.SendEmail(ctx, &sesv2.SendEmailInput{
+		FromEmailAddress: aws.String(message.From.String()),
+		Destination:      &types.Destination{ToAddresses: recipients},
+		Content:          &types.EmailContent{Raw: &types.RawMessage{Data: raw.Bytes()}},
+	})
+	if err != nil {
+		return emails.Result{}, requestFailure(ctx, "send", err)
+	}
+	id := aws.ToString(response.MessageId)
+	if id == "" || !emailwire.OneLine(id) {
+		return emails.Result{}, errors.New("ses: invalid message ID")
+	}
+	mailID := id
+	if !strings.ContainsRune(id, '@') {
+		mailID += "@" + p.region + ".amazonses.com"
+	}
+	return emails.Result{Accepted: recipients, Rejected: []string{}, MessageID: "<" + mailID + ">", Response: id}, nil
+}
+
+func requestFailure(ctx context.Context, operation string, err error) error {
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+	failure := &vendorwire.Failure{Cause: errors.New("ses: " + operation + " failed")}
+	var response *smithyhttp.ResponseError
+	if errors.As(err, &response) {
+		failure.Status = response.HTTPStatusCode()
+	}
+	return failure
+}

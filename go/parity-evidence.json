@@ -1871,6 +1871,25 @@
       }
     ]
   },
+  "@molecule/api-emails-ses": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/emails/ses/ses.go",
+      "go/internal/emailwire/mime.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/emails/ses/ses_test.go",
+        "case": "TestSESUsesSignedRawMIMEAndPreservesEnvelope"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/emails/ses/ses_test.go",
+        "case": "TestSESRejectsInvalidMessagesAndDoesNotRetryDelivery"
+      }
+    ]
+  },
   "@molecule/api-encryption": {
     "status": "partial",
     "implementation": [
@@ -5591,7 +5610,7 @@
     "status": "partial",
     "implementation": [
       "go/utilities/smtp/smtp.go",
-      "go/utilities/smtp/mime.go"
+      "go/internal/emailwire/mime.go"
     ],
     "checks": [
       {

@@ -3710,9 +3710,23 @@
         "@molecule/api-proxy-agent",
         "@molecule/api-secrets"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/emails/ses/ses_test.go",
+          "case": "TestSESUsesSignedRawMIMEAndPreservesEnvelope"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/emails/ses/ses_test.go",
+          "case": "TestSESRejectsInvalidMessagesAndDoesNotRetryDelivery"
+        }
+      ],
+      "implementation": [
+        "go/bonds/emails/ses/ses.go",
+        "go/internal/emailwire/mime.go"
+      ]
     },
     "@molecule/api-encryption": {
       "group": "core",
@@ -10042,7 +10056,7 @@
       ],
       "implementation": [
         "go/utilities/smtp/smtp.go",
-        "go/utilities/smtp/mime.go"
+        "go/internal/emailwire/mime.go"
       ]
     },
     "@molecule/api-spaced-repetition": {

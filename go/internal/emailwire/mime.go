@@ -1,4 +1,4 @@
-package smtp
+package emailwire
 
 import (
 	"bytes"
@@ -17,9 +17,10 @@ import (
 	"github.com/molecule-dev/molecule/go/core/emails"
 )
 
-func mimeMessage(message emails.Message, id string) (*bytes.Buffer, error) {
+// MIMEMessage serializes validated envelope addresses and omits the BCC header.
+func MIMEMessage(message emails.Message, id string) (*bytes.Buffer, error) {
 	if strings.ContainsAny(message.Subject, "\r\n\x00") || message.Text == "" && message.HTML == "" {
-		return nil, errors.New("smtp: invalid subject or empty body")
+		return nil, errors.New("email: invalid subject or empty body")
 	}
 	out := new(bytes.Buffer)
 	fmt.Fprintf(out, "From: %s\r\n", message.From.String())
@@ -116,7 +117,7 @@ func quote(body *bytes.Buffer, content string) []byte {
 
 func attachment(parent *multipart.Writer, data emails.Attachment) error {
 	if data.Filename == "" || strings.ContainsAny(data.Filename+data.ContentID, "\r\n\x00") {
-		return errors.New("smtp: invalid attachment metadata")
+		return errors.New("email: invalid attachment metadata")
 	}
 	kind := data.MIMEType
 	if kind == "" {
@@ -124,7 +125,7 @@ func attachment(parent *multipart.Writer, data emails.Attachment) error {
 	}
 	parsed, params, err := mime.ParseMediaType(kind)
 	if err != nil {
-		return errors.New("smtp: invalid attachment MIME type")
+		return errors.New("email: invalid attachment MIME type")
 	}
 	delivery := "attachment"
 	if data.ContentID != "" {

@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/molecule-dev/molecule/go/core/emails"
+	"github.com/molecule-dev/molecule/go/internal/emailwire"
 	"github.com/molecule-dev/molecule/go/internal/uuid"
 )
 
@@ -147,7 +148,7 @@ func (c *Client) SendMail(ctx context.Context, message emails.Message) (emails.R
 		return emails.Result{}, err
 	}
 	id := "<" + uuid.New() + "@molecule.local>"
-	data, err := mimeMessage(message, id)
+	data, err := emailwire.MIMEMessage(message, id)
 	if err != nil {
 		return emails.Result{}, err
 	}
