@@ -337,6 +337,12 @@
         "mode": "contract",
         "path": "go/bonds/aidecisions/conformance/backends_test.go",
         "case": "TestLLMDecisionsNamedProviderAndProbabilities"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/aidecisions/conformance/backends_test.go",
+        "case": "TestLLMDecisionLive",
+        "receipt": "go/evidence/vendor-live-llm-decisions-b290d98856.json"
       }
     ]
   },
