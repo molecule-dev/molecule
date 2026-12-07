@@ -750,6 +750,14 @@
         "mode": "local-live",
         "path": "rust/crates/sqlx/tests/database_contract.rs",
         "receipt": "rust/evidence/docker-live.json"
+      },
+      {
+        "case": "Axum and Vite browser journey on PostgreSQL persists account updates and sessions",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/47840759352/job/146703692451",
+        "runtimeCommit": "a7f3ab262459688b32066a6b95e900f10d85808d",
+        "url": "https://github.com/molecule-dev/mlcl/blob/9c211e050ca91917326894cb7e57024993ce01bf/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
+        "receipt": "rust/evidence/playwright-chromium-live.json"
       }
     ],
     "implementation": [
@@ -763,6 +771,14 @@
         "case": "sqlite_bindings_pragmas_returning_and_rollback",
         "mode": "contract",
         "path": "rust/crates/sqlx/tests/database_contract.rs"
+      },
+      {
+        "case": "Axum and Vite browser journey on SQLite persists account updates and sessions",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/47840759352/job/146703692451",
+        "runtimeCommit": "a7f3ab262459688b32066a6b95e900f10d85808d",
+        "url": "https://github.com/molecule-dev/mlcl/blob/9c211e050ca91917326894cb7e57024993ce01bf/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
+        "receipt": "rust/evidence/playwright-chromium-live.json"
       }
     ],
     "implementation": [
@@ -1830,6 +1846,14 @@
         "case": "custom_decoder_and_repeat_headers_use_the_first_value",
         "mode": "contract",
         "path": "rust/crates/molecule-api/tests/cookie_contract.rs"
+      },
+      {
+        "case": "Chromium restores a live session from the HttpOnly cookie after a cache-bypassing reload",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/47840759352/job/146703692451",
+        "runtimeCommit": "a7f3ab262459688b32066a6b95e900f10d85808d",
+        "url": "https://github.com/molecule-dev/mlcl/blob/9c211e050ca91917326894cb7e57024993ce01bf/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
+        "receipt": "rust/evidence/playwright-chromium-live.json"
       }
     ],
     "implementation": [
@@ -2200,6 +2224,14 @@
         "mode": "local-live",
         "path": "rust/crates/rate-limit/tests/rate_limit_contract.rs",
         "receipt": "rust/evidence/docker-live.json"
+      },
+      {
+        "case": "Chromium receives rate limits from the injected Redis bond during comment creation",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/47840759352/job/146703692451",
+        "runtimeCommit": "a7f3ab262459688b32066a6b95e900f10d85808d",
+        "url": "https://github.com/molecule-dev/mlcl/blob/9c211e050ca91917326894cb7e57024993ce01bf/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
+        "receipt": "rust/evidence/playwright-chromium-live.json"
       }
     ],
     "implementation": [
@@ -2385,6 +2417,14 @@
         "run": "https://github.com/molecule-dev/mlcl/actions/runs/47813825544/job/146610778287",
         "runtimeCommit": "e54561b309f5863e966123f0b79a08b988536d0e",
         "url": "https://github.com/molecule-dev/mlcl/blob/8aa369b71562e0b2e9744b50776fb57e00416e0b/scripts/verify-rust-backend.mjs"
+      },
+      {
+        "case": "Chromium creates, updates, reads and deletes injected comments with an HttpOnly session",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/47840759352/job/146703692451",
+        "runtimeCommit": "a7f3ab262459688b32066a6b95e900f10d85808d",
+        "url": "https://github.com/molecule-dev/mlcl/blob/9c211e050ca91917326894cb7e57024993ce01bf/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
+        "receipt": "rust/evidence/playwright-chromium-live.json"
       }
     ],
     "implementation": [
@@ -2587,6 +2627,14 @@
         "case": "postgres_verification_binds_customer_and_grants_verified_prices",
         "mode": "local-live",
         "path": "rust/crates/payment-resource/tests/verification_contract.rs"
+      },
+      {
+        "case": "Chromium signup, cookie-backed session restoration, profile update, logout and login on both scaffold databases",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/47840759352/job/146703692451",
+        "runtimeCommit": "a7f3ab262459688b32066a6b95e900f10d85808d",
+        "url": "https://github.com/molecule-dev/mlcl/blob/9c211e050ca91917326894cb7e57024993ce01bf/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
+        "receipt": "rust/evidence/playwright-chromium-live.json"
       }
     ],
     "implementation": [
@@ -2650,6 +2698,14 @@
         "case": "health_uses_injected_readiness_but_keeps_liveness_independent",
         "mode": "contract",
         "path": "rust/crates/molecule-api/tests/server_contract.rs"
+      },
+      {
+        "case": "Generated Axum and Vite servers run the same browser suite with both databases",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/47840759352/job/146703692451",
+        "runtimeCommit": "a7f3ab262459688b32066a6b95e900f10d85808d",
+        "url": "https://github.com/molecule-dev/mlcl/blob/9c211e050ca91917326894cb7e57024993ce01bf/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
+        "receipt": "rust/evidence/playwright-chromium-live.json"
       }
     ],
     "implementation": [
