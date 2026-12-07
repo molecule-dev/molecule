@@ -3,7 +3,8 @@
 import asyncio
 import json
 import logging
-from collections.abc import Mapping
+from collections.abc import AsyncIterator, Mapping
+from contextlib import asynccontextmanager
 from contextvars import ContextVar
 from urllib.request import getproxies, proxy_bypass
 
@@ -64,6 +65,20 @@ class PrivateEndpoint:
         *,
         read_body: bool = True,
     ) -> httpx.Response:
+        async with asyncio.timeout(self._timeout):
+            async with self.stream(method, url, body, headers) as response:
+                if read_body:
+                    await response.aread()
+                return response
+
+    @asynccontextmanager
+    async def stream(
+        self,
+        method: str,
+        url: str,
+        body: bytes | None,
+        headers: Mapping[str, str],
+    ) -> AsyncIterator[httpx.Response]:
         endpoint = httpx.URL(url)
         if endpoint.scheme not in {"http", "https"} or not endpoint.host:
             raise httpx.InvalidURL("Use an absolute HTTP or HTTPS URL.")
@@ -87,14 +102,11 @@ class PrivateEndpoint:
         # A transport sends the request without HTTPX's URL-level INFO logging or redirects.
         context = _private_request.set(True)
         try:
-            async with asyncio.timeout(self._timeout):
-                response = await transport.handle_async_request(request)
-                try:
-                    if read_body:
-                        await response.aread()
-                    return response
-                finally:
-                    await response.aclose()
+            response = await transport.handle_async_request(request)
+            try:
+                yield response
+            finally:
+                await response.aclose()
         finally:
             _private_request.reset(context)
 

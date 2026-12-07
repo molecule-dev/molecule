@@ -124,6 +124,8 @@ Use `Calendar(app.state.bonds)` to list calendars and events, create or update e
 
 Use `AITranslation(app.state.bonds)` for translation, supported languages, and usage. DeepL and Google batch requests and protect literals before sending text. Amazon uses the AWS credential chain and protects literals with indexed markers. The Molecule hosted bond uses `MOLECULE_API_KEY`. The MADLAD bond uses `MADLAD_BASE_URL` and an optional `MADLAD_API_KEY`, retries only the texts whose placeholders changed, and translates text around the placeholders as a fallback. The MADLAD bond uses the `i18n` extra for language names.
 
+Bond model providers through `AI(app.state.bonds)` and select by name when several are configured. An explicit default applies across named providers. The language-model translation bond uses the app's default AI provider and the optional `LLM_TRANSLATION_MODEL`. It retries malformed batches or missing placeholders and returns the original text when the model cannot preserve a protected literal.
+
 Select a Mailgun, SendGrid, Amazon SES, or sendmail transport through `Emails(app.state.bonds)`. Mailgun uses `MAILGUN_API_KEY` and `MAILGUN_DOMAIN`. SendGrid uses `SENDGRID_API_KEY`. Enable the relay's test mode with `MAILGUN_TEST_MODE=true` or `SENDGRID_TEST_MODE=true`. SES uses the AWS credential chain and `AWS_SES_REGION`. The sendmail transport runs the executable selected by `SENDMAIL_PATH`.
 
 Use `connect_smtp` to send through a configured SMTP relay. It supports implicit TLS, STARTTLS, password and XOAUTH2 authentication, separate recipient outcomes, attachments, and additional headers. SMTP errors expose stable codes and numeric server statuses.

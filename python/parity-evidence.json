@@ -3227,6 +3227,16 @@
     "implementation": ["python/src/molecule_api/bonds/madlad_translation.py", "python/src/molecule_api/bonds/translation_wire.py"],
     "checks": [{"path": "python/tests/test_ai_translation.py", "case": "authenticated MADLAD sidecar discovery, script mapping, ordered batching and decoding controls, selective marker retries, and per-piece fallback with intact original placeholders", "mode": "stub-server"}]
   },
+  "@molecule/api-ai": {
+    "status": "verified",
+    "implementation": ["python/src/molecule_api/ai.py"],
+    "checks": [{"path": "python/tests/test_ai.py", "case": "app-scoped named and explicit default selection, ambiguous provider detection, direct single-named fallback, and validated image token estimation", "mode": "contract"}]
+  },
+  "@molecule/api-ai-translation-llm": {
+    "status": "partial",
+    "implementation": ["python/src/molecule_api/bonds/llm_translation.py", "python/src/molecule_api/bonds/translation_wire.py", "python/src/molecule_api/server.py"],
+    "checks": [{"path": "python/tests/test_ai.py", "case": "AI provider selection through app composition, streamed JSON assembly, mandatory literal checks, failed batch splitting, source fallback and sanitized model errors", "mode": "contract"}]
+  },
   "@molecule/api-uploads-filesystem": {
     "status": "partial",
     "implementation": ["python/src/molecule_api/bonds/filesystem_uploads.py"],

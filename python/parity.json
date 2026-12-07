@@ -401,7 +401,17 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_ai.py",
+          "case": "app-scoped named and explicit default selection, ambiguous provider detection, direct single-named fallback, and validated image token estimation",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/ai.py"
+      ]
     },
     "@molecule/api-ai-agents": {
       "group": "core",
@@ -1080,7 +1090,19 @@
         "@molecule/api-ai",
         "@molecule/api-ai-translation"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_ai.py",
+          "case": "AI provider selection through app composition, streamed JSON assembly, mandatory literal checks, failed batch splitting, source fallback and sanitized model errors",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/llm_translation.py",
+        "python/src/molecule_api/bonds/translation_wire.py",
+        "python/src/molecule_api/server.py"
+      ]
     },
     "@molecule/api-ai-translation-madlad": {
       "group": "bonds",

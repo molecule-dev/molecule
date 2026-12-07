@@ -63,6 +63,11 @@ class AITranslationProvider(Protocol):
     async def get_usage(self) -> TranslationUsage: ...
 
 
+@runtime_checkable
+class TranslationBondsAware(Protocol):
+    def set_default_translation_bonds(self, bonds: BondRegistry) -> None: ...
+
+
 class AITranslation:
     def __init__(self, bonds: BondRegistry) -> None:
         self.bonds = bonds

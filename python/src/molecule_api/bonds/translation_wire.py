@@ -11,12 +11,13 @@ from xml.sax.saxutils import escape
 from molecule_api.bonds.json_http import JsonHttpClient, VendorError
 from molecule_api.bonds.molecule_service import validate_services_url
 
-type MarkupStyle = Literal["deepl", "google", "amazon"]
+type ProtectionStyle = Literal["deepl", "google", "amazon", "llm"]
 
 _TAGS = {
     "deepl": ("<x>", "</x>"),
     "google": ('<span translate="no">', "</span>"),
     "amazon": ("{{", "}}"),
+    "llm": ("⟦", "⟧"),
 }
 _ENTITIES = {
     "amp": "&",
@@ -94,6 +95,10 @@ class ProtectedText:
     offset: int
     keep_internal_spaces: bool
 
+    def intact(self, translated: str) -> bool:
+        actual = sorted(int(match[2]) for match in self.pattern.finditer(translated))
+        return actual == list(range(self.offset, self.offset + len(self.originals)))
+
     def restore(self, translated: str) -> str:
         def restore_match(match: re.Match[str]) -> str:
             index = int(match[2]) - self.offset
@@ -110,9 +115,9 @@ class ProtectedText:
 
 
 def protect_text(
-    text: str, tokens: Sequence[str], style: MarkupStyle, *, markup: bool
+    text: str, tokens: Sequence[str], style: ProtectionStyle, *, markup: bool
 ) -> ProtectedText:
-    markup = markup or style == "amazon"
+    markup = markup or style in ("amazon", "llm")
     opening, closing = _TAGS[style]
     pattern = re.compile(
         re.escape(opening) + r"(\s*)([0-9]{1,12})(\s*)" + re.escape(closing)
@@ -125,7 +130,12 @@ def protect_text(
     for index, piece in enumerate(pieces[1:], offset):
         segments.extend((f"{opening}{index}{closing}", piece))
     return ProtectedText(
-        "".join(segments), tuple(originals), pattern, markup, offset, style != "amazon"
+        "".join(segments),
+        tuple(originals),
+        pattern,
+        markup,
+        offset,
+        style not in ("amazon", "llm"),
     )
 
 
