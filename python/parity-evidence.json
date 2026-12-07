@@ -2939,6 +2939,16 @@
     "implementation": ["python/src/molecule_api/bonds/claude_code_transcript.py"],
     "checks": [{"path": "python/tests/test_claude_code_transcript.py", "case": "original Claude Code terminal and JSONL fixtures, wrapped prose and file lines, excluded metadata and sidechains, incomplete tool outputs and session model metadata", "mode": "contract"}]
   },
+  "@molecule/api-agent-transcript-cursor": {
+    "status": "verified",
+    "implementation": ["python/src/molecule_api/bonds/cursor_transcript.py"],
+    "checks": [{"path": "python/tests/test_ide_transcripts.py", "case": "original Cursor Markdown export fixtures in two locales match TypeScript, with version detection and preserved Markdown across turn delimiters", "mode": "contract"}]
+  },
+  "@molecule/api-agent-transcript-molecule-ide": {
+    "status": "verified",
+    "implementation": ["python/src/molecule_api/bonds/molecule_ide_transcript.py"],
+    "checks": [{"path": "python/tests/test_ide_transcripts.py", "case": "original stored conversation matches TypeScript, with platform prompt filtering, transcript and turn model metadata, incomplete writes and file edits", "mode": "contract"}]
+  },
   "@molecule/api-text-provenance": {
     "status": "verified",
     "implementation": ["python/src/molecule_api/text_provenance.py"],

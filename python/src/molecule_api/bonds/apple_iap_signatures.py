@@ -95,15 +95,16 @@ def verify_apple_jws(
         issuer.extensions.get_extension_for_oid(_ISSUER_PURPOSE)
         leaf.verify_directly_issued_by(issuer)
         issuer.verify_directly_issued_by(root)
-        key = leaf.public_key()
-        if not isinstance(key, ec.EllipticCurvePublicKey) or not isinstance(
-            key.curve, ec.SECP256R1
+        public_key = leaf.public_key()
+        expected_curve = ec.SECP256R1
+        if not isinstance(public_key, ec.EllipticCurvePublicKey) or not isinstance(
+            public_key.curve, expected_curve
         ):
             raise AppleSigningError(
                 "The Apple JWS signing certificate does not use the expected curve."
             )
         return jwt.decode(
-            compact, key, algorithms=["ES256"], options={"verify_aud": False}
+            compact, public_key, algorithms=["ES256"], options={"verify_aud": False}
         )
     except (
         ValueError,

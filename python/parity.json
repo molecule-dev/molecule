@@ -223,7 +223,17 @@
       "dependencies": [
         "@molecule/api-agent-transcript"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_ide_transcripts.py",
+          "case": "original Cursor Markdown export fixtures in two locales match TypeScript, with version detection and preserved Markdown across turn delimiters",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/cursor_transcript.py"
+      ]
     },
     "@molecule/api-agent-transcript-gemini-cli": {
       "group": "bonds",
@@ -260,7 +270,17 @@
       "dependencies": [
         "@molecule/api-agent-transcript"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_ide_transcripts.py",
+          "case": "original stored conversation matches TypeScript, with platform prompt filtering, transcript and turn model metadata, incomplete writes and file edits",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/molecule_ide_transcript.py"
+      ]
     },
     "@molecule/api-agent-transcript-opencode": {
       "group": "bonds",

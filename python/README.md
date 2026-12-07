@@ -84,6 +84,8 @@ Use `AgentTranscripts(app.state.bonds)` to normalize a transcript with the selec
 
 The Codex and Claude Code readers accept both their JSONL logs and their exported conversations. They combine assistant prose with the file changes recorded in the export and skip harness-injected messages when the original format identifies them.
 
+The Cursor reader accepts Export Chat Markdown from different locales. The Molecule IDE reader accepts stored JSON conversations and records file writes and edits, including incomplete writes when the export elides the file content.
+
 Select the XML sitemap bond and use `Sitemaps(app.state.bonds)` to generate a sitemap, sitemap index, RSS feed, or Atom feed. The renderer supports stylesheets, alternate language URLs, and image metadata.
 
 Select the request analytics middleware with an analytics provider to record `api.request` events for completed responses. Events contain the HTTP method, route template, status, and timing. The default exclusion is `/health`.
