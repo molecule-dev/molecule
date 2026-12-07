@@ -1,5 +1,6 @@
 """Expand Molecule recurrence rules using UTC calendar arithmetic."""
 
+import re
 from calendar import monthrange
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
@@ -35,9 +36,29 @@ class OccurrenceOptions(TypedDict, total=False):
 
 
 def _utc(value: str | datetime) -> datetime:
-    date = datetime.fromisoformat(value) if isinstance(value, str) else value
+    date = _parse_date(value) if isinstance(value, str) else value
     date = date.replace(tzinfo=UTC) if date.tzinfo is None else date.astimezone(UTC)
     return date.replace(microsecond=date.microsecond // 1000 * 1000)
+
+
+def _parse_date(value: str) -> datetime:
+    try:
+        return datetime.fromisoformat(value)
+    except ValueError:
+        if re.fullmatch(r"[0-9]{4}(-[0-9]{2})?", value):
+            return datetime.fromisoformat(
+                value + ("-01" if len(value) == 7 else "-01-01")
+            )
+        match = re.fullmatch(r"([0-9]{4}-[0-9]{2})-([0-9]{2})([Tt ].*)?", value)
+        if match is None or not 1 <= int(match[2]) <= 31:
+            raise
+        clock = match[3] or ""
+        days = int(match[2]) - 1
+        midnight = re.match(r"[Tt ]24:00(?::00(?:\.0+)?)?(?=Z|[+-]|$)", clock)
+        if midnight is not None:
+            clock = "T00:00" + clock[midnight.end() :]
+            days += 1
+        return datetime.fromisoformat(f"{match[1]}-01{clock}") + timedelta(days=days)
 
 
 def _validate_date(field: str, value: str) -> None:
@@ -52,22 +73,26 @@ def _validate_unique(field: str, values: list[Weekday] | list[int]) -> None:
         raise ValueError(f"Duplicate {field} values: {', '.join(map(str, values))}")
 
 
+def _integer(value: object) -> bool:
+    return type(value) is int or (type(value) is float and value.is_integer())
+
+
 def validate_rule(rule: RecurrenceRule) -> None:
     """Raise ValueError for unsupported frequencies, dates or filters."""
     if not isinstance(rule, dict):
-        raise ValueError("RecurrenceRule must be an object")
+        raise ValueError("RecurrenceRule must be an object")  # noqa: TRY004
     if rule.get("frequency") not in FREQUENCIES:
         raise ValueError(f"Invalid frequency: {rule.get('frequency')}")
     start = rule.get("startDate")
     if not isinstance(start, str):
-        raise ValueError(f"Invalid startDate: {start}")
+        raise ValueError(f"Invalid startDate: {start}")  # noqa: TRY004
     _validate_date("startDate", start)
     if "until" in rule:
         _validate_date("until", rule["until"])
     for field in ("interval", "count"):
         if field in rule:
             value = rule[field]
-            if type(value) is not int or value < 1:
+            if not _integer(value) or value < 1:
                 raise ValueError(f"{field} must be a positive integer, got {value}")
     days = rule.get("byDay", [])
     for day in days:
@@ -77,7 +102,7 @@ def validate_rule(rule: RecurrenceRule) -> None:
     for field, minimum, maximum in (("byMonthDay", -31, 31), ("byMonth", 1, 12)):
         values = rule.get(field, [])
         for value in values:
-            if type(value) is not int or not minimum <= value <= maximum or value == 0:
+            if not _integer(value) or not minimum <= value <= maximum or value == 0:
                 raise ValueError(f"Invalid {field} value: {value}")
         _validate_unique(field, values)
 
@@ -86,7 +111,9 @@ def _month_days(
     seed: datetime, year: int, month: int, days: list[int], weekdays: list[Weekday]
 ) -> Iterator[datetime]:
     last = monthrange(year, month)[1]
-    for day in sorted(value if value > 0 else last + value + 1 for value in days):
+    for day in sorted(
+        int(value) if value > 0 else last + int(value) + 1 for value in days
+    ):
         if 1 <= day <= last:
             candidate = seed.replace(year=year, month=month, day=day)
             if not weekdays or WEEKDAYS[candidate.weekday()] in weekdays:
@@ -94,7 +121,7 @@ def _month_days(
 
 
 def _candidates(rule: RecurrenceRule, seed: datetime) -> Iterator[datetime]:
-    interval = rule.get("interval", 1)
+    interval = int(rule.get("interval", 1))
     frequency = rule["frequency"]
     weekdays = rule.get("byDay", [])
     if frequency == "DAILY":
@@ -118,7 +145,7 @@ def _candidates(rule: RecurrenceRule, seed: datetime) -> Iterator[datetime]:
             yield from _month_days(seed, year, month + 1, days, weekdays)
     else:
         days = rule.get("byMonthDay") or [seed.day]
-        months = sorted(rule.get("byMonth") or [seed.month])
+        months = sorted(map(int, rule.get("byMonth") or [seed.month]))
         for block in range(HARD_CEILING):
             year = seed.year + block * interval
             if year > datetime.max.year:
@@ -162,7 +189,7 @@ def next_occurrence(
         return None
     try:
         lower = _utc(rule["startDate"] if after is None else after)
-    except ValueError:
+    except (ValueError, OverflowError):
         return None
     return next(
         (_isoformat(date) for date in _occurrences(rule) if date >= lower), None
@@ -178,7 +205,7 @@ def expand_occurrences(
     validate_rule(rule)
     try:
         start, end = _utc(window["start"]), _utc(window["end"])
-    except (ValueError, AttributeError, KeyError) as error:
+    except (ValueError, AttributeError, KeyError, OverflowError) as error:
         raise ValueError(
             "OccurrenceWindow.start and end must be valid ISO date strings"
         ) from error

@@ -1820,7 +1820,7 @@
     "checks": [
       {
         "path": "python/tests/test_recurring_schedule.py",
-        "case": "differential UTC expansions for all four frequencies, filters, date limits and malformed rules within Python datetime range",
+        "case": "differential UTC expansions for all four frequencies, filters, date limits, reduced ISO dates, end-of-day and overflow normalization, integer-valued numerics and malformed rules within Python datetime range",
         "mode": "contract"
       }
     ]

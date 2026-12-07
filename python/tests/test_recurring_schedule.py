@@ -48,6 +48,23 @@ def test_recurrences_match_typescript():
         }
         for changes, start, end, options in [
             ({}, "2026-03-08", "2026-03-15", {"maxOccurrences": 3}),
+            ({"startDate": "2026-02"}, "2026-02", "2026-03", {"maxOccurrences": 3}),
+            (
+                {
+                    "startDate": "2024-02-30T24:00:00.000Z",
+                    "interval": 2.0,
+                    "count": 4.0,
+                },
+                "2024-02-30",
+                "2024-03",
+                {},
+            ),
+            (
+                {"startDate": "2024-02-29T24:00-05:00", "until": "2024-03-31T24:00Z"},
+                "2024",
+                "2024-04",
+                {"maxOccurrences": 3},
+            ),
             ({"count": 10, "interval": 3}, "2022-01-06", "2022-02-01", {}),
             ({"until": "2022-01-04T03:17:45.123Z"}, "2022-01-02", "2022-01-08", {}),
             ({"frequency": "WEEKLY"}, "2022-01-01", "2022-03-01", {}),
@@ -81,6 +98,12 @@ def test_recurrences_match_typescript():
                 {"frequency": "YEARLY", "byMonth": [10, 4], "byMonthDay": [15]},
                 "2022-01-01",
                 "2026-01-01",
+                {},
+            ),
+            (
+                {"frequency": "YEARLY", "byMonth": [1.0, 4.0], "byMonthDay": [-1.0]},
+                "2022-01-01",
+                "2024-01-01",
                 {},
             ),
             (
