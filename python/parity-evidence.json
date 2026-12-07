@@ -2964,6 +2964,11 @@
     "implementation": ["python/src/molecule_api/analytics_middleware.py", "python/src/molecule_api/server.py"],
     "checks": [{"path": "python/tests/test_analytics_middleware.py", "case": "ASGI streaming completion, exclusions, status and duration reporting, lazy provider selection, redacted route templates, and best-effort delivery", "mode": "contract"}]
   },
+  "@molecule/api-stack-fingerprint": {
+    "status": "verified",
+    "implementation": ["python/src/molecule_api/stack_fingerprint.py"],
+    "checks": [{"path": "python/tests/test_stack_fingerprint.py", "case": "original TypeScript frame and hash comparison for V8 and Firefox stack formats, anonymous and eval frames, Windows and build paths, custom path normalization, and stable error grouping", "mode": "contract"}]
+  },
   "@molecule/api-uploads-filesystem": {
     "status": "partial",
     "implementation": ["python/src/molecule_api/bonds/filesystem_uploads.py"],

@@ -87,3 +87,5 @@ The Codex and Claude Code readers accept both their JSONL logs and their exporte
 Select the XML sitemap bond and use `Sitemaps(app.state.bonds)` to generate a sitemap, sitemap index, RSS feed, or Atom feed. The renderer supports stylesheets, alternate language URLs, and image metadata.
 
 Select the request analytics middleware with an analytics provider to record `api.request` events for completed responses. Events contain the HTTP method, route template, status, and timing. The default exclusion is `/health`.
+
+Use `fingerprint_error` and `group_errors` to aggregate V8 and Firefox stack traces using the same group identifiers as the TypeScript utility.
