@@ -846,7 +846,17 @@
       "dependencies": [
         "@molecule/api-bond"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_image_generation.py",
+          "case": "app-local image provider registration and discovery of optional editing and transformation capabilities",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/ai_image_generation.py"
+      ]
     },
     "@molecule/api-ai-image-generation-minimax": {
       "group": "bonds",
@@ -857,7 +867,18 @@
         "@molecule/api-bond",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_image_generation.py",
+          "case": "late key configuration, H3 size and reference caps, ordered URLs and inline image data, partial success and no retry on billable failures",
+          "mode": "stub-server"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/minimax_images.py",
+        "python/src/molecule_api/bonds/image_wire.py"
+      ]
     },
     "@molecule/api-ai-image-generation-molecule": {
       "group": "bonds",
@@ -867,7 +888,18 @@
         "@molecule/api-ai-image-generation",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_image_generation.py",
+          "case": "input and character limits, project bearer authentication, portable base64 results, moderation refusals and quota diagnostics",
+          "mode": "stub-server"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/molecule_images.py",
+        "python/src/molecule_api/bonds/molecule_service.py"
+      ]
     },
     "@molecule/api-ai-image-generation-openai": {
       "group": "bonds",
@@ -877,7 +909,18 @@
         "@molecule/api-ai-image-generation",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_image_generation.py",
+          "case": "model-specific output and size normalization, multipart image and mask uploads, authenticated JSON, retry behavior and private diagnostics",
+          "mode": "stub-server"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/openai_images.py",
+        "python/src/molecule_api/bonds/image_wire.py"
+      ]
     },
     "@molecule/api-ai-image-generation-pipeline": {
       "group": "ai",
@@ -887,7 +930,17 @@
         "@molecule/api-ai",
         "@molecule/api-ai-image-generation"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_image_generation.py",
+          "case": "branding and style options, queued and failed outcomes, base64 image URL mapping, and prompt refinement with selected model and fallback",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/image_generation_pipeline.py"
+      ]
     },
     "@molecule/api-ai-image-generation-stability": {
       "group": "bonds",
@@ -897,7 +950,18 @@
         "@molecule/api-ai-image-generation",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_image_generation.py",
+          "case": "multipart SD3, Core and Ultra selection, seeded batches, transient retries, image-to-image strength, MIME and binary upscaling responses",
+          "mode": "stub-server"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/stability_images.py",
+        "python/src/molecule_api/bonds/image_wire.py"
+      ]
     },
     "@molecule/api-ai-image-generation-vllm-omni": {
       "group": "bonds",
@@ -907,7 +971,23 @@
         "@molecule/api-ai-image-generation",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_image_generation.py",
+          "case": "native Qwen and H3 image sizes and transparent prompt template compared against original TypeScript",
+          "mode": "contract"
+        },
+        {
+          "path": "python/tests/test_image_generation.py",
+          "case": "self-hosted GPU API request shapes, diffusion controls, multipart references and masks, H3 model restrictions, optional authentication and engine refusal without retries",
+          "mode": "stub-server"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/vllm_omni_images.py",
+        "python/src/molecule_api/bonds/image_wire.py"
+      ]
     },
     "@molecule/api-ai-local": {
       "group": "bonds",
