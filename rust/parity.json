@@ -8332,6 +8332,12 @@
           "case": "brave_preserves_query_localization_result_order_and_redacts_refusals",
           "mode": "stub-server",
           "path": "rust/crates/web-search/tests/web_search_contract.rs"
+        },
+        {
+          "case": "brave_live_search_returns_ranked_public_documentation",
+          "mode": "vendor-live",
+          "path": "rust/crates/web-search/tests/web_search_contract.rs",
+          "receipt": "rust/evidence/brave-search-live.json"
         }
       ],
       "implementation": [
