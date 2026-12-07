@@ -2996,6 +2996,27 @@
       }
     ]
   },
+  "@molecule/api-resource-comment": {
+    "status": "partial",
+    "implementation": [
+      "go/resources/comment/types.go",
+      "go/resources/comment/comment.go",
+      "go/resources/comment/numbers.go",
+      "go/app/comments.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/app/comments_test.go",
+        "case": "TestSQLiteCommentsHTTP"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/comments_test.go",
+        "case": "TestPostgreSQLCommentsHTTP"
+      }
+    ]
+  },
   "@molecule/api-resource-device": {
     "status": "partial",
     "implementation": [

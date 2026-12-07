@@ -44,6 +44,7 @@ import (
 	"github.com/molecule-dev/molecule/go/resources/apikey"
 	"github.com/molecule-dev/molecule/go/resources/bookmark"
 	"github.com/molecule-dev/molecule/go/resources/cart"
+	"github.com/molecule-dev/molecule/go/resources/comment"
 	"github.com/molecule-dev/molecule/go/resources/deviceauthtoken"
 	"github.com/molecule-dev/molecule/go/resources/featureflag"
 	"github.com/molecule-dev/molecule/go/resources/follow"
@@ -73,6 +74,7 @@ const (
 	ResourceBookmark                Resource = "@molecule/api-resource-bookmark"
 	ResourceAddress                 Resource = "@molecule/api-resource-address"
 	ResourceCart                    Resource = "@molecule/api-resource-cart"
+	ResourceComment                 Resource = "@molecule/api-resource-comment"
 	ResourceFeatureFlag             Resource = "@molecule/api-resource-feature-flag"
 	ResourceFollow                  Resource = "@molecule/api-resource-follow"
 	ResourceInventory               Resource = "@molecule/api-resource-inventory"
@@ -251,8 +253,8 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 			return nil, err
 		}
 	}
-	if resources[ResourceReaction] && !supportsTransactions {
-		return nil, fmt.Errorf("app: reactions require a transactional database data store")
+	if (resources[ResourceReaction] || resources[ResourceComment]) && !supportsTransactions {
+		return nil, fmt.Errorf("app: comments and reactions require a transactional database data store")
 	}
 	if resources[ResourceProject] && !supportsTransactions {
 		return nil, fmt.Errorf("app: project routes require a transactional database data store")
@@ -456,8 +458,14 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 	if resources[ResourcePaymentMethod] {
 		h.paymentMethods = paymentmethod.New(transactionalStore, cardProvider, clock)
 	}
-	if resources[ResourceReaction] {
-		h.reactions = reaction.New(transactionalStore, parentAccess(cfg.ResourceAccess, resources), clock)
+	if resources[ResourceReaction] || resources[ResourceComment] {
+		access := parentAccess(cfg.ResourceAccess, resources)
+		if resources[ResourceReaction] {
+			h.reactions = reaction.New(transactionalStore, access, clock)
+		}
+		if resources[ResourceComment] {
+			h.comments = comment.New(transactionalStore, access, true, clock)
+		}
 	}
 	if resources[ResourceTag] {
 		h.tags = tag.New(tag.Config{Store: dataStore, Database: cfg.Database, Permissions: cfg.Permissions, Owners: cfg.TagOwners, Clock: clock})
@@ -574,7 +582,7 @@ func selectResources(requested []Resource) (map[Resource]bool, error) {
 		case ResourceUser, ResourceDevice, ResourceDeviceAuthToken, ResourceAPIKey, ResourceBookmark, ResourceAddress,
 			ResourceFollow, ResourceFeatureFlag, ResourceNotification, ResourceNotificationPreferences, ResourceTag,
 			ResourceVersionHistory, ResourceTrash, ResourceProject, ResourceTask, ResourceSubscriber, ResourceStatusPage,
-			ResourceProduct, ResourceCart, ResourceInventory, ResourceOrder, ResourcePayment, ResourcePaymentMethod, ResourceReaction:
+			ResourceProduct, ResourceCart, ResourceInventory, ResourceOrder, ResourcePayment, ResourcePaymentMethod, ResourceReaction, ResourceComment:
 			selected[resource] = true
 		default:
 			return nil, fmt.Errorf("app: unknown resource %q", resource)
@@ -585,7 +593,7 @@ func selectResources(requested []Resource) (map[Resource]bool, error) {
 		selected[ResourceNotification] || selected[ResourceNotificationPreferences] || selected[ResourceTag] ||
 		selected[ResourceVersionHistory] || selected[ResourceTrash] || selected[ResourceProject] || selected[ResourceTask] ||
 		selected[ResourceSubscriber] || selected[ResourceStatusPage] || selected[ResourceProduct] || selected[ResourceCart] ||
-		selected[ResourceInventory] || selected[ResourceOrder] || selected[ResourcePayment] || selected[ResourcePaymentMethod] || selected[ResourceReaction]) ||
+		selected[ResourceInventory] || selected[ResourceOrder] || selected[ResourcePayment] || selected[ResourcePaymentMethod] || selected[ResourceReaction] || selected[ResourceComment]) ||
 		selected[ResourceDeviceAuthToken] && !selected[ResourceDevice] {
 		return nil, fmt.Errorf("app: selected resources require user and device dependencies")
 	}
@@ -607,6 +615,7 @@ type handlers struct {
 	notificationPreferences *notificationpreferences.Service
 	projects                *project.Service
 	reactions               *reaction.Service
+	comments                *comment.Service
 	products                *product.Catalog
 	carts                   *cart.Service
 	inventory               *inventory.Service
@@ -686,6 +695,9 @@ func (h handlers) mount(r chi.Router, resources map[Resource]bool) {
 	}
 	if resources[ResourceReaction] {
 		h.mountReactions(r)
+	}
+	if resources[ResourceComment] {
+		h.mountComments(r)
 	}
 	if resources[ResourceProduct] {
 		h.mountProducts(r)

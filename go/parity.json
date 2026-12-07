@@ -7018,9 +7018,25 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/app/comments_test.go",
+          "case": "TestSQLiteCommentsHTTP"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/comments_test.go",
+          "case": "TestPostgreSQLCommentsHTTP"
+        }
+      ],
+      "implementation": [
+        "go/resources/comment/types.go",
+        "go/resources/comment/comment.go",
+        "go/resources/comment/numbers.go",
+        "go/app/comments.go"
+      ]
     },
     "@molecule/api-resource-course": {
       "group": "resources",

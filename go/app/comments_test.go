@@ -1,0 +1,174 @@
+package app
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/molecule-dev/molecule/go/bonds/database/postgresql"
+	"github.com/molecule-dev/molecule/go/bonds/database/sqlite"
+	"github.com/molecule-dev/molecule/go/core/database"
+	"github.com/molecule-dev/molecule/go/infrastructure/resource"
+	"github.com/molecule-dev/molecule/go/internal/dbtest"
+	"github.com/molecule-dev/molecule/go/internal/uuid"
+	"github.com/molecule-dev/molecule/go/resources/comment"
+)
+
+func TestSQLiteCommentsHTTP(t *testing.T) {
+	pool, err := sqlite.Open(t.Context(), filepath.Join(t.TempDir(), "go-comments.sqlite"))
+	if err != nil {
+		t.Fatal("could not open SQLite comment fixture")
+	}
+	commentHTTP(t, pool)
+}
+
+func TestPostgreSQLCommentsHTTP(t *testing.T) {
+	pool, err := postgresql.Open(t.Context(), dbtest.PostgreSQLURL(t))
+	if err != nil {
+		t.Fatal("could not open PostgreSQL comment fixture")
+	}
+	t.Cleanup(func() { _ = pool.Close() })
+	commentHTTP(t, pool)
+}
+
+func commentHTTP(t *testing.T, pool database.Pool) {
+	const direct = "/api/comments/"
+	const public = "/api/go-post/go-public/comments"
+	const different = "/api/go-post/go-different/comments"
+	const missing = "/api/go-missing/go-other/comments"
+	var moderator string
+	policies := map[string]resource.AccessPolicy{"go-post": func(_ context.Context, _ database.DataStore, req resource.AccessRequest) (bool, error) {
+		if req.ResourceID != "go-public" && req.ResourceID != "go-different" {
+			return false, nil
+		}
+		return req.Action != resource.Moderate || req.ViewerID == moderator, nil
+	}}
+	f := newResourceFixture(t, Config{Database: pool, ResourceAccess: policies, Resources: []Resource{ResourceUser, ResourceComment}})
+	owner, ownerID := f.signup("go-comment-owner")
+	outsider, foreignID := f.signup("go-comment-foreign")
+	moderator = ownerID
+	f.call(401, "POST", public, "", `{"body":"Go guest attempt","authorName":"Go guest"}`)
+	f.call(404, "GET", missing, "", "")
+	f.call(404, "GET", missing+"/count", "", "")
+	f.call(400, "POST", public, owner, `{"body":"  "}`)
+	f.call(400, "POST", public, owner, `{"body":"Go invalid reply","parentId":"go-invalid"}`)
+	read := func(data []byte) comment.Comment {
+		t.Helper()
+		var entry comment.Comment
+		if json.Unmarshal(data, &entry) != nil || !isID(entry.ID) || entry.CreatedAt == "" {
+			t.Fatal("response did not return the canonical comment shape")
+		}
+		return entry
+	}
+	root := read(f.call(201, "POST", public, owner, `{"body":" Go comment  ","authorName":"Go spoofed public name"}`).Body.Bytes())
+	if root.Number == nil || *root.Number != 1 || root.Body != "Go comment" || root.ParentID != nil || root.AuthorName != nil ||
+		root.Author == nil || root.Author.ID != ownerID || root.UserID == nil || *root.UserID != ownerID {
+		t.Fatal("authenticated creation did not normalize body, use the public profile and allocate a number")
+	}
+	raw := f.call(200, "GET", direct+root.ID, "", "").Body.String()
+	for _, key := range []string{`"email"`, `"oauthId"`, `"number"`, `"passwordHash"`} {
+		if strings.Contains(raw, key) {
+			t.Fatal("single-comment response exposed private fields or list-only numbering metadata")
+		}
+	}
+	changed := read(f.call(200, "PUT", direct+root.ID, owner, `{"body":"Go edited"}`).Body.Bytes())
+	if changed.Body != "Go edited" || changed.EditedAt == nil || changed.UpdatedAt <= root.UpdatedAt {
+		t.Fatal("edit did not retain identity and increase the updated timestamp")
+	}
+	f.call(404, "PUT", direct+root.ID, outsider, `{"body":"Go unauthorized"}`)
+	f.call(404, "DELETE", direct+root.ID, outsider, "")
+	input := fmt.Sprintf(`{"body":"Go reply","parentId":%q}`, root.ID)
+	f.call(404, "POST", different, outsider, input)
+	reply := read(f.call(201, "POST", public, outsider, input).Body.Bytes())
+	if reply.Number == nil || *reply.Number != 2 || reply.ParentID == nil || *reply.ParentID != root.ID || reply.Author == nil || reply.Author.ID != foreignID {
+		t.Fatal("reply did not carry its parent scope, owner and sequence")
+	}
+	var page comment.Page
+	if json.Unmarshal(f.call(200, "GET", public+"?limit=1", "", "").Body.Bytes(), &page) != nil || page.Total != 1 ||
+		page.Limit != 1 || len(page.Data) != 1 || page.Data[0].Number == nil || *page.Data[0].Number != 1 {
+		t.Fatal("top-level listing conflated replies or omitted its stable number")
+	}
+	if json.Unmarshal(f.call(200, "GET", direct+root.ID+"/replies", "", "").Body.Bytes(), &page) != nil || page.Total != 1 ||
+		len(page.Data) != 1 || page.Data[0].ID != reply.ID || page.Data[0].Number == nil || *page.Data[0].Number != 2 {
+		t.Fatal("reply listing did not include the expected page and numbering")
+	}
+	if body := f.call(200, "GET", public+"/count", "", "").Body.String(); !strings.Contains(body, `"count":2`) {
+		t.Fatal("count omitted replies")
+	}
+	f.call(204, "DELETE", direct+root.ID, owner, "")
+	f.call(404, "GET", direct+reply.ID, "", "")
+	store := pool.(database.Stores).DataStore().(database.TransactionalDataStore)
+	svc := comment.New(store, resource.NewAccess(policies), true, nil)
+	const numberTable = "comment_numbers"
+	if count, err := store.Count(t.Context(), numberTable, nil); err != nil || count != 0 {
+		t.Fatal("cascade deletion left orphaned numbered replies")
+	}
+	guestName := "Go guest"
+	access := resource.AccessRequest{ResourceType: "go-post", ResourceID: "go-public"}
+	guest, err := svc.Create(t.Context(), access, comment.Create{Body: "Go allowed by app policy", AuthorName: &guestName})
+	if err != nil || guest.UserID != nil || guest.AuthorName == nil || *guest.AuthorName != guestName || guest.Number == nil || *guest.Number != 3 {
+		t.Fatal("guest creation reused a number or ignored its explicit access policy")
+	}
+	if got, err := svc.ByNumber(t.Context(), "", *guest.Number); err != nil || got.ID != guest.ID || got.Author != nil {
+		t.Fatal("number lookup did not return the accessible guest comment")
+	}
+	f.call(404, "DELETE", direct+guest.ID, outsider, "")
+	f.call(204, "DELETE", direct+guest.ID, owner, "")
+	f.call(404, "GET", direct+guest.ID, "", "")
+
+	legacy := uuid.New()
+	now := time.Now().UTC()
+	if _, err := store.Create(t.Context(), "comments", database.Record{"id": legacy, "resourceType": "go-post", "resourceId": "go-public",
+		"userId": ownerID, "body": "Go unnumbered import", "createdAt": now, "updatedAt": now}); err != nil {
+		t.Fatal("legacy fixture could not be seeded")
+	}
+	if val, err := svc.List(t.Context(), access, 10, 0); err != nil || len(val.Data) != 1 || val.Data[0].Number != nil {
+		t.Fatal("identifying an unnumbered import mutated its records or produced a fabricated number")
+	}
+	if _, err := svc.Number(t.Context(), foreignID, legacy); !errors.Is(err, comment.ErrNotFound) {
+		t.Fatal("an unrelated user allocated the legacy record's number")
+	}
+	assigned, err := svc.Number(t.Context(), ownerID, legacy)
+	if err != nil || assigned != 4 {
+		t.Fatal("legacy numbering did not preserve the monotonic sequence")
+	}
+	if again, err := svc.Number(t.Context(), ownerID, legacy); err != nil || again != assigned {
+		t.Fatal("numbering the same import twice changed the published identity")
+	}
+
+	const workers = 8
+	var wg sync.WaitGroup
+	allocated := make(chan int64, workers)
+	for i := range workers {
+		wg.Go(func() {
+			actor := []string{ownerID, foreignID}[i%2]
+			result, err := svc.Create(t.Context(), resource.AccessRequest{ResourceType: "go-post", ResourceID: "go-public", ViewerID: actor},
+				comment.Create{Body: fmt.Sprintf("Go concurrent comment %d", i)})
+			if err != nil || result.Number == nil {
+				t.Error("could not number a concurrent comment")
+				return
+			}
+			allocated <- *result.Number
+		})
+	}
+	wg.Wait()
+	close(allocated)
+	seen := make(map[int64]bool)
+	for number := range allocated {
+		seen[number] = true
+	}
+	if len(seen) != workers {
+		t.Fatal("concurrent writers did not number exactly one row per comment")
+	}
+	for n := range workers {
+		if !seen[assigned+1+int64(n)] {
+			t.Fatal("the concurrent sequence skipped or reused a number")
+		}
+	}
+}
