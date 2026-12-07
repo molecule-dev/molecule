@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "87ea80c8c93971954a3947a5c73c9d12e43171e8",
+  "mode": "vendor-live",
+  "recordedAt": "2026-12-07T20:49:47Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/app/conversations_test.go",
+      "case": "TestOpenAIConversationLive",
+      "status": "passed"
+    }
+  ]
+}

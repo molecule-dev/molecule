@@ -8641,6 +8641,12 @@
           "path": "go/app/conversations_test.go",
           "case": "TestSQLiteConversationUnconfigured",
           "receipt": "go/evidence/local-live-conversation-fb312cdd2a.json"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/app/conversations_test.go",
+          "case": "TestOpenAIConversationLive",
+          "receipt": "go/evidence/vendor-live-conversation-87ea80c8c9.json"
         }
       ],
       "implementation": [
@@ -11348,9 +11354,22 @@
       "dependencies": [
         "@molecule/api-bond"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/upstreambalancer/roundrobin/balancer_test.go",
+          "case": "TestRoundRobinContract"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/upstreambalancer/roundrobin/balancer_test.go",
+          "case": "TestRoundRobinSharedCursor"
+        }
+      ],
+      "implementation": [
+        "go/core/upstreambalancer/balancer.go"
+      ]
     },
     "@molecule/api-upstream-balancer-default": {
       "group": "bonds",
@@ -11359,9 +11378,22 @@
       "dependencies": [
         "@molecule/api-upstream-balancer"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/upstreambalancer/roundrobin/balancer_test.go",
+          "case": "TestRoundRobinContract"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/upstreambalancer/roundrobin/balancer_test.go",
+          "case": "TestRoundRobinSharedCursor"
+        }
+      ],
+      "implementation": [
+        "go/bonds/upstreambalancer/roundrobin/balancer.go"
+      ]
     },
     "@molecule/api-uptime": {
       "group": "core",

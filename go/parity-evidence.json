@@ -5121,6 +5121,12 @@
         "path": "go/app/conversations_test.go",
         "case": "TestSQLiteConversationUnconfigured",
         "receipt": "go/evidence/local-live-conversation-fb312cdd2a.json"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/app/conversations_test.go",
+        "case": "TestOpenAIConversationLive",
+        "receipt": "go/evidence/vendor-live-conversation-87ea80c8c9.json"
       }
     ]
   },
@@ -7249,6 +7255,42 @@
         "mode": "contract",
         "path": "go/internal/webhookwire/transport_test.go",
         "case": "TestWebhookDoesNotFollowRedirects"
+      }
+    ]
+  },
+  "@molecule/api-upstream-balancer": {
+    "status": "verified",
+    "implementation": [
+      "go/core/upstreambalancer/balancer.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/upstreambalancer/roundrobin/balancer_test.go",
+        "case": "TestRoundRobinContract"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/upstreambalancer/roundrobin/balancer_test.go",
+        "case": "TestRoundRobinSharedCursor"
+      }
+    ]
+  },
+  "@molecule/api-upstream-balancer-default": {
+    "status": "verified",
+    "implementation": [
+      "go/bonds/upstreambalancer/roundrobin/balancer.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/upstreambalancer/roundrobin/balancer_test.go",
+        "case": "TestRoundRobinContract"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/upstreambalancer/roundrobin/balancer_test.go",
+        "case": "TestRoundRobinSharedCursor"
       }
     ]
   }
