@@ -6658,10 +6658,31 @@
           "mode": "local-live",
           "path": "go/app/direct_messages_test.go",
           "case": "TestPostgreSQLDirectMessagesHTTP"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/realtime/conformance/realtime_test.go",
+          "case": "TestSSEProtocol"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/realtime/conformance/realtime_test.go",
+          "case": "TestWebSocketProtocol"
+        },
+        {
+          "mode": "contract",
+          "path": "go/internal/realtimehub/hub_test.go",
+          "case": "TestRoomQueueAndDefaultJoinPolicy"
+        },
+        {
+          "mode": "contract",
+          "path": "go/internal/realtimehub/hub_test.go",
+          "case": "TestGuardDisconnectDuringJoin"
         }
       ],
       "implementation": [
-        "go/core/realtime/realtime.go"
+        "go/core/realtime/realtime.go",
+        "go/core/realtime/rooms.go"
       ]
     },
     "@molecule/api-realtime-rooms": {
@@ -6696,9 +6717,19 @@
         "@molecule/api-bond",
         "@molecule/api-realtime"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "local-live",
+          "path": "go/bonds/realtime/conformance/realtime_test.go",
+          "case": "TestSSEProtocol"
+        }
+      ],
+      "implementation": [
+        "go/bonds/realtime/sse/sse.go",
+        "go/internal/realtimehub/hub.go",
+        "go/internal/realtimehub/protocol.go"
+      ]
     },
     "@molecule/api-realtime-ws": {
       "group": "bonds",
@@ -6708,9 +6739,19 @@
         "@molecule/api-bond",
         "@molecule/api-realtime"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "local-live",
+          "path": "go/bonds/realtime/conformance/realtime_test.go",
+          "case": "TestWebSocketProtocol"
+        }
+      ],
+      "implementation": [
+        "go/bonds/realtime/ws/ws.go",
+        "go/internal/realtimehub/hub.go",
+        "go/internal/realtimehub/protocol.go"
+      ]
     },
     "@molecule/api-realtime-yjs": {
       "group": "bonds",

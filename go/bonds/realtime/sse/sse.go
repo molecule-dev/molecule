@@ -1,0 +1,229 @@
+// Package sse provides the Molecule SSE room protocol on an existing HTTP server.
+package sse
+
+import (
+	"encoding/json"
+	"errors"
+	"io"
+	"net/http"
+	"net/url"
+	"strings"
+	"time"
+
+	"github.com/molecule-dev/molecule/go/core/realtime"
+	"github.com/molecule-dev/molecule/go/internal/realtimehub"
+	"github.com/molecule-dev/molecule/go/middleware/httpmiddleware"
+)
+
+type Config struct {
+	Path                                               string
+	AllowedOrigins                                     []string
+	KeepAlive                                          time.Duration
+	MaxClients, MaxRooms, MaxRoomsPerClient, QueueSize int
+	AllowUnrestrictedJoins                             bool
+	// Authenticate binds stream operations to an application-verified account.
+	// When omitted, the unguessable stream client ID authorizes POST requests.
+	Authenticate func(*http.Request) (string, bool)
+}
+
+type Provider struct {
+	*realtimehub.Hub
+	cfg     Config
+	origins httpmiddleware.OriginPolicy
+}
+
+var _ realtime.Provider = (*Provider)(nil)
+var _ http.Handler = (*Provider)(nil)
+
+func New(cfg Config) (*Provider, error) {
+	if cfg.Path == "" {
+		cfg.Path = "/sse"
+	}
+	if !strings.HasPrefix(cfg.Path, "/") || strings.HasPrefix(cfg.Path, "//") || strings.ContainsAny(cfg.Path, "?\\#\r\n") || cfg.KeepAlive < 0 {
+		return nil, realtime.ErrInvalid
+	}
+	if cfg.KeepAlive == 0 {
+		cfg.KeepAlive = 30 * time.Second
+	}
+	origins, err := httpmiddleware.NewOriginPolicy(cfg.AllowedOrigins)
+	if err != nil {
+		return nil, err
+	}
+	hub, err := realtimehub.New(realtimehub.Config{MaxClients: cfg.MaxClients, MaxRooms: cfg.MaxRooms, MaxRoomsPerClient: cfg.MaxRoomsPerClient,
+		QueueSize: cfg.QueueSize, AllowUnrestrictedJoins: cfg.AllowUnrestrictedJoins})
+	if err != nil {
+		return nil, err
+	}
+	return &Provider{Hub: hub, cfg: cfg, origins: origins}, nil
+}
+
+func (p *Provider) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if r.URL.Path != p.cfg.Path {
+		http.NotFound(w, r)
+		return
+	}
+	if origin := r.Header.Get("Origin"); origin != "" {
+		w.Header().Add("Vary", "Origin")
+		if !p.origins.Allows(r, origin) {
+			respond(w, 403, "Origin is not allowed")
+			return
+		}
+		w.Header().Set("Access-Control-Allow-Origin", origin)
+		w.Header().Set("Access-Control-Allow-Credentials", "true")
+	}
+	if r.Method == http.MethodOptions {
+		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+		w.Header().Set("Access-Control-Allow-Headers", "Authorization, Content-Type")
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	var user string
+	if p.cfg.Authenticate != nil {
+		var authenticated bool
+		user, authenticated = p.cfg.Authenticate(r)
+		if !authenticated || user == "" {
+			respond(w, 401, "Authentication required")
+			return
+		}
+	}
+	switch r.Method {
+	case http.MethodGet:
+		p.subscribe(w, r, user)
+	case http.MethodPost:
+		p.post(w, r, user)
+	default:
+		w.Header().Set("Allow", "GET, POST, OPTIONS")
+		respond(w, 405, "Method not allowed")
+	}
+}
+
+func (p *Provider) subscribe(w http.ResponseWriter, r *http.Request, user string) {
+	if len(r.URL.RawQuery) > 16<<10 {
+		respond(w, 400, "Stream request is too large")
+		return
+	}
+	controller := http.NewResponseController(w)
+	auth := make(map[string]string)
+	for key, values := range r.URL.Query() {
+		if key != "room" && key != "rooms" && len(values) > 0 {
+			auth[key] = values[len(values)-1]
+		}
+	}
+	if header := r.Header.Get("Authorization"); header != "" {
+		auth["authorization"] = header
+	}
+	id, frames, err := p.Connect(user, auth, r.Header)
+	if err != nil {
+		respond(w, 503, "Stream capacity is unavailable")
+		return
+	}
+	defer p.Disconnect(id, "connection closed")
+	w.Header().Set("Content-Type", "text/event-stream; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("X-Accel-Buffering", "no")
+	w.WriteHeader(http.StatusOK)
+	connected, _ := json.Marshal(map[string]string{"clientId": id})
+	if err := writeFrame(w, controller, realtime.Frame{Event: "connected", Data: connected}); err != nil {
+		return
+	}
+	for _, room := range requestedRooms(r.URL.RawQuery) {
+		if err := p.ProtocolJoin(r.Context(), id, room); err != nil {
+			break
+		}
+	}
+	ticker := time.NewTicker(p.cfg.KeepAlive)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-r.Context().Done():
+			return
+		case frame, open := <-frames:
+			if !open || writeFrame(w, controller, frame) != nil {
+				return
+			}
+		case <-ticker.C:
+			_ = controller.SetWriteDeadline(time.Now().Add(10 * time.Second))
+			if _, err := io.WriteString(w, ": keepalive\n\n"); err != nil || controller.Flush() != nil {
+				return
+			}
+		}
+	}
+}
+
+func (p *Provider) post(w http.ResponseWriter, r *http.Request, user string) {
+	var message struct {
+		ClientID string `json:"clientId"`
+		realtime.Frame
+	}
+	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, realtime.MaxFrameBytes))
+	if err := decoder.Decode(&message); err != nil || decoder.Decode(new(any)) != io.EOF {
+		respond(w, 400, "Invalid JSON")
+		return
+	}
+	if message.ClientID == "" {
+		respond(w, 400, "Missing clientId")
+		return
+	}
+	if !p.MatchesSubject(message.ClientID, user) {
+		respond(w, 404, "Unknown clientId")
+		return
+	}
+	accepted, err := p.Dispatch(r.Context(), message.ClientID, message.Frame)
+	switch {
+	case errors.Is(err, realtime.ErrDenied):
+		respond(w, 403, "Not joined to room")
+	case errors.Is(err, realtime.ErrUnknownClient):
+		respond(w, 404, "Unknown clientId")
+	case errors.Is(err, realtime.ErrInvalid):
+		respond(w, 400, "Invalid event payload")
+	case err != nil:
+		respond(w, 503, "Stream is unavailable")
+	case accepted:
+		respond(w, 202, "")
+	default:
+		respond(w, 200, "")
+	}
+}
+
+func requestedRooms(query string) []string {
+	rooms := make([]string, 0, 8)
+	seen := make(map[string]bool)
+	for field := range strings.SplitSeq(query, "&") {
+		key, value, found := strings.Cut(field, "=")
+		if !found || key != "room" && key != "rooms" {
+			continue
+		}
+		value, err := url.QueryUnescape(value)
+		if err != nil {
+			continue
+		}
+		for part := range strings.SplitSeq(value, ",") {
+			part = strings.TrimSpace(part)
+			if realtimehub.ValidName(part) && !seen[part] {
+				rooms = append(rooms, part)
+				seen[part] = true
+				if len(rooms) == 64 {
+					return rooms
+				}
+			}
+		}
+	}
+	return rooms
+}
+
+func writeFrame(w http.ResponseWriter, controller *http.ResponseController, frame realtime.Frame) error {
+	_ = controller.SetWriteDeadline(time.Now().Add(10 * time.Second))
+	if _, err := io.WriteString(w, "event: "+frame.Event+"\ndata: "+string(frame.Data)+"\n\n"); err != nil {
+		return err
+	}
+	return controller.Flush()
+}
+
+func respond(w http.ResponseWriter, status int, message string) {
+	w.Header().Set("Cache-Control", "no-store")
+	if message != "" {
+		httpmiddleware.WriteJSON(w, status, map[string]string{"error": message})
+		return
+	}
+	httpmiddleware.WriteJSON(w, status, map[string]bool{"ok": true})
+}

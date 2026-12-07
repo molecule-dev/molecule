@@ -9,6 +9,7 @@ require (
 	github.com/aws/aws-sdk-go-v2/service/translate v1.43.12
 	github.com/aws/smithy-go v1.28.11
 	github.com/casbin/casbin/v2 v2.135.0
+	github.com/coder/websocket v1.8.16
 	github.com/go-chi/chi/v5 v5.5.0
 	github.com/golang-jwt/jwt/v5 v5.4.0
 	github.com/jackc/pgx/v5 v5.13.0

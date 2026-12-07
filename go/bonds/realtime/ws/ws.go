@@ -1,0 +1,136 @@
+// Package ws provides the Molecule JSON room protocol over WebSocket.
+package ws
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/coder/websocket"
+
+	"github.com/molecule-dev/molecule/go/core/realtime"
+	"github.com/molecule-dev/molecule/go/internal/realtimehub"
+	"github.com/molecule-dev/molecule/go/middleware/httpmiddleware"
+)
+
+type Config struct {
+	Path                                               string
+	AllowedOrigins                                     []string
+	MaxClients, MaxRooms, MaxRoomsPerClient, QueueSize int
+	AllowUnrestrictedJoins                             bool
+	Authenticate                                       func(*http.Request) (string, bool)
+}
+
+type Provider struct {
+	*realtimehub.Hub
+	cfg     Config
+	origins httpmiddleware.OriginPolicy
+}
+
+var _ realtime.Provider = (*Provider)(nil)
+var _ http.Handler = (*Provider)(nil)
+
+func New(cfg Config) (*Provider, error) {
+	if cfg.Path == "" {
+		cfg.Path = "/ws"
+	}
+	if !strings.HasPrefix(cfg.Path, "/") || strings.HasPrefix(cfg.Path, "//") || strings.ContainsAny(cfg.Path, "?\\#\r\n") {
+		return nil, realtime.ErrInvalid
+	}
+	origins, err := httpmiddleware.NewOriginPolicy(cfg.AllowedOrigins)
+	if err != nil {
+		return nil, err
+	}
+	cfg.AllowedOrigins = slices.Clone(cfg.AllowedOrigins)
+	hub, err := realtimehub.New(realtimehub.Config{MaxClients: cfg.MaxClients, MaxRooms: cfg.MaxRooms, MaxRoomsPerClient: cfg.MaxRoomsPerClient,
+		QueueSize: cfg.QueueSize, AllowUnrestrictedJoins: cfg.AllowUnrestrictedJoins})
+	if err != nil {
+		return nil, err
+	}
+	return &Provider{Hub: hub, cfg: cfg, origins: origins}, nil
+}
+
+func (p *Provider) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if r.URL.Path != p.cfg.Path {
+		http.NotFound(w, r)
+		return
+	}
+	if origin := r.Header.Get("Origin"); origin != "" && !p.origins.Allows(r, origin) {
+		http.Error(w, "Origin is not allowed", http.StatusForbidden)
+		return
+	}
+	if len(r.URL.RawQuery) > 16<<10 {
+		http.Error(w, "Upgrade request is too large", http.StatusBadRequest)
+		return
+	}
+	var user string
+	if p.cfg.Authenticate != nil {
+		var authenticated bool
+		user, authenticated = p.cfg.Authenticate(r)
+		if !authenticated || user == "" {
+			http.Error(w, "Authentication required", http.StatusUnauthorized)
+			return
+		}
+	}
+	conn, err := websocket.Accept(w, r, &websocket.AcceptOptions{OriginPatterns: p.cfg.AllowedOrigins})
+	if err != nil {
+		return
+	}
+	defer conn.CloseNow()
+	conn.SetReadLimit(realtime.MaxFrameBytes)
+
+	auth := make(map[string]string)
+	for key, list := range r.URL.Query() {
+		if len(list) > 0 {
+			auth[key] = list[len(list)-1]
+		}
+	}
+	id, frames, err := p.Connect(user, auth, r.Header)
+	if err != nil {
+		_ = conn.Close(websocket.StatusTryAgainLater, "Connection capacity unavailable")
+		return
+	}
+	defer p.Disconnect(id, "connection closed")
+	// The HTTP request context can be cancelled by the upgraded connection's
+	// hijacker. The socket and provider close paths govern this connection.
+	ctx, cancel := context.WithCancel(context.WithoutCancel(r.Context()))
+	defer cancel()
+	go writeFrames(ctx, cancel, conn, frames)
+	for {
+		_, payload, err := conn.Read(ctx)
+		if err != nil {
+			return
+		}
+		var frame realtime.Frame
+		if json.Unmarshal(payload, &frame) == nil {
+			_, _ = p.Dispatch(ctx, id, frame)
+		}
+	}
+}
+
+func writeFrames(ctx context.Context, cancel context.CancelFunc, conn *websocket.Conn, frames <-chan realtime.Frame) {
+	defer cancel()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case frame, open := <-frames:
+			if !open {
+				return
+			}
+			payload, err := json.Marshal(frame)
+			if err != nil {
+				return
+			}
+			write, done := context.WithTimeout(ctx, 10*time.Second)
+			err = conn.Write(write, websocket.MessageText, payload)
+			done()
+			if err != nil {
+				return
+			}
+		}
+	}
+}
