@@ -4233,6 +4233,25 @@
       }
     ]
   },
+  "@molecule/api-resource-wiki-page": {
+    "status": "partial",
+    "implementation": [
+      "go/resources/wikipage/wiki.go",
+      "go/app/wiki_pages.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/app/wiki_pages_test.go",
+        "case": "TestSQLiteWikiPagesHTTP"
+      },
+      {
+        "mode": "contract",
+        "path": "go/app/wiki_pages_test.go",
+        "case": "TestWikiDeletionPreservesLegacyForeignPage"
+      }
+    ]
+  },
   "@molecule/api-scheduler": {
     "status": "partial",
     "implementation": [

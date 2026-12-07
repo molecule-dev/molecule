@@ -158,6 +158,9 @@ func (s store) migrate(ctx context.Context, selected map[Resource]bool, withOAut
 	if selected[ResourceReputation] {
 		schema = append(schema, reputationSchema...)
 	}
+	if selected[ResourceWikiPage] {
+		schema = append(schema, wikiPageSchema...)
+	}
 	if selected[ResourceComment] {
 		schema = append(schema, commentSchema...)
 	}

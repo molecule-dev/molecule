@@ -8580,9 +8580,23 @@
         "@molecule/api-search",
         "@molecule/api-slug"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/app/wiki_pages_test.go",
+          "case": "TestSQLiteWikiPagesHTTP"
+        },
+        {
+          "mode": "contract",
+          "path": "go/app/wiki_pages_test.go",
+          "case": "TestWikiDeletionPreservesLegacyForeignPage"
+        }
+      ],
+      "implementation": [
+        "go/resources/wikipage/wiki.go",
+        "go/app/wiki_pages.go"
+      ]
     },
     "@molecule/api-resource-workspace": {
       "group": "resources",

@@ -68,6 +68,7 @@ import (
 	"github.com/molecule-dev/molecule/go/resources/thread"
 	"github.com/molecule-dev/molecule/go/resources/trash"
 	"github.com/molecule-dev/molecule/go/resources/versionhistory"
+	"github.com/molecule-dev/molecule/go/resources/wikipage"
 )
 
 // Resource identifies built-in HTTP routes and their dependencies.
@@ -105,6 +106,7 @@ const (
 	ResourceThread                  Resource = "@molecule/api-resource-thread"
 	ResourceTrash                   Resource = "@molecule/api-trash"
 	ResourceVersionHistory          Resource = "@molecule/api-resource-version-history"
+	ResourceWikiPage                Resource = "@molecule/api-resource-wiki-page"
 )
 
 // Config supplies database and authentication configuration to a Molecule app.
@@ -152,6 +154,8 @@ type Config struct {
 	OrderMerchant order.MerchantAuthorizer
 	// ReputationThresholds overrides the default score levels when selected.
 	ReputationThresholds []int64
+	// WikiPageSearch optionally indexes wiki text in a trusted search provider.
+	WikiPageSearch wikipage.Indexer
 	// PaymentMethods supplies the provider for saved-card setup and management.
 	PaymentMethods payments.MethodProvider
 	// BillingPlans defines the trusted provider identifiers for paid plans.
@@ -288,6 +292,9 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 	}
 	if resources[ResourceReputation] && !supportsTransactions {
 		return nil, fmt.Errorf("app: reputation requires a transactional database data store")
+	}
+	if resources[ResourceWikiPage] && !supportsTransactions {
+		return nil, fmt.Errorf("app: wiki pages require a transactional database data store")
 	}
 	if resources[ResourceProject] && !supportsTransactions {
 		return nil, fmt.Errorf("app: project routes require a transactional database data store")
@@ -524,6 +531,15 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 			return nil, err
 		}
 	}
+	if resources[ResourceWikiPage] {
+		h.wikiPages, err = wikipage.New(transactionalStore, cfg.WikiPageSearch, clock)
+		if err != nil {
+			return nil, err
+		}
+		if err = bond.Register(registry, wikipage.Category, h.wikiPages); err != nil {
+			return nil, err
+		}
+	}
 	if resources[ResourceReaction] || resources[ResourceComment] {
 		access := parentAccess(cfg.ResourceAccess, resources)
 		if resources[ResourceReaction] {
@@ -654,14 +670,14 @@ func selectResources(requested []Resource) (map[Resource]bool, error) {
 		case ResourceUser, ResourceDevice, ResourceDeviceAuthToken, ResourceAPIKey, ResourceBookmark, ResourceAddress,
 			ResourceFollow, ResourceFeatureFlag, ResourceNotification, ResourceNotificationPreferences, ResourceTag,
 			ResourceVersionHistory, ResourceTrash, ResourceProject, ResourceTask, ResourceSubscriber, ResourceStatusPage,
-			ResourceProduct, ResourceCart, ResourceInventory, ResourceOrder, ResourcePayment, ResourcePaymentMethod, ResourceReaction, ResourceComment, ResourceThread, ResourceForumThread, ResourceMessage, ResourceArticle, ResourceActivityFeed, ResourceReputation:
+			ResourceProduct, ResourceCart, ResourceInventory, ResourceOrder, ResourcePayment, ResourcePaymentMethod, ResourceReaction, ResourceComment, ResourceThread, ResourceForumThread, ResourceMessage, ResourceArticle, ResourceActivityFeed, ResourceReputation, ResourceWikiPage:
 			selected[resource] = true
 		default:
 			return nil, fmt.Errorf("app: unknown resource %q", resource)
 		}
 	}
 	if !selected[ResourceUser] && (selected[ResourceDevice] || selected[ResourceAPIKey] || selected[ResourceBookmark] ||
-		selected[ResourceAddress] || selected[ResourceArticle] || selected[ResourceActivityFeed] || selected[ResourceReputation] || selected[ResourceFollow] || selected[ResourceFeatureFlag] ||
+		selected[ResourceAddress] || selected[ResourceArticle] || selected[ResourceActivityFeed] || selected[ResourceReputation] || selected[ResourceWikiPage] || selected[ResourceFollow] || selected[ResourceFeatureFlag] ||
 		selected[ResourceNotification] || selected[ResourceNotificationPreferences] || selected[ResourceTag] ||
 		selected[ResourceVersionHistory] || selected[ResourceTrash] || selected[ResourceProject] || selected[ResourceTask] ||
 		selected[ResourceSubscriber] || selected[ResourceStatusPage] || selected[ResourceProduct] || selected[ResourceCart] ||
@@ -690,6 +706,7 @@ type handlers struct {
 	projects                *project.Service
 	reactions               *reaction.Service
 	reputation              *reputation.Service
+	wikiPages               *wikipage.Service
 	comments                *comment.Service
 	products                *product.Catalog
 	carts                   *cart.Service
@@ -777,6 +794,9 @@ func (h handlers) mount(r chi.Router, resources map[Resource]bool) {
 	}
 	if resources[ResourceReputation] {
 		h.mountReputation(r)
+	}
+	if resources[ResourceWikiPage] {
+		h.mountWikiPages(r)
 	}
 	if resources[ResourceArticle] {
 		h.mountArticles(r, resources)
