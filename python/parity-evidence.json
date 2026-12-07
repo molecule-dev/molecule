@@ -3277,6 +3277,19 @@
     "implementation": ["python/src/molecule_api/bonds/vendor_ai.py", "python/src/molecule_api/bonds/openai_compatible.py"],
     "checks": [{"path": "python/tests/test_vendor_ai.py", "case": "DeepSeek max_tokens and stop fields, native enabled and disabled thinking, compatible tool-choice fallback, assistant reasoning replay, and stream usage", "mode": "stub-server"}]
   },
+  "@molecule/api-ai-google": {
+    "status": "partial",
+    "implementation": ["python/src/molecule_api/bonds/gemini_ai.py", "python/src/molecule_api/bonds/openai_compatible.py"],
+    "checks": [{"path": "python/tests/test_native_ai.py", "case": "Gemini generateContent and SSE requests, media and tool response formatting, thought signature replay, native tool config, grounded search and reasoning usage, and header-only authentication", "mode": "stub-server"}]
+  },
+  "@molecule/api-ai-anthropic": {
+    "status": "partial",
+    "implementation": ["python/src/molecule_api/bonds/anthropic_ai.py", "python/src/molecule_api/bonds/openai_compatible.py"],
+    "checks": [
+      {"path": "python/tests/test_native_ai.py", "case": "deterministic tool identifier normalization including Unicode and empty inputs compared with the original TypeScript implementation", "mode": "contract"},
+      {"path": "python/tests/test_native_ai.py", "case": "Messages wire requests, prompt cache, fast and adaptive thinking flags, legacy budget, streamed tool input and usage, request trace and sanitized stream errors", "mode": "stub-server"}
+    ]
+  },
   "@molecule/api-uploads-filesystem": {
     "status": "partial",
     "implementation": ["python/src/molecule_api/bonds/filesystem_uploads.py"],

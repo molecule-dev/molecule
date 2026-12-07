@@ -130,6 +130,8 @@ The local model bond uses `LOCAL_AI_BASE_URL` with an optional `LOCAL_AI_API_KEY
 
 The xAI, DashScope, MiniMax, Zhipu, Moonshot, and DeepSeek chat bonds share the compatible transport. They map model IDs and thinking options to each vendor's request fields. Configure the selected provider's key and optional endpoint override. The Python transport applies bounded retries and reports HTTP status without including the provider's raw error body.
 
+The Google bond uses `GOOGLE_AI_API_KEY` and Gemini's native generateContent methods. It sends the key in a header and carries model-provided tool signatures through conversation history. The Anthropic bond uses `ANTHROPIC_API_KEY` and the native Messages API, including cache controls, adaptive and budget-based thinking, fast mode, and streamed tool arguments.
+
 Select a Mailgun, SendGrid, Amazon SES, or sendmail transport through `Emails(app.state.bonds)`. Mailgun uses `MAILGUN_API_KEY` and `MAILGUN_DOMAIN`. SendGrid uses `SENDGRID_API_KEY`. Enable the relay's test mode with `MAILGUN_TEST_MODE=true` or `SENDGRID_TEST_MODE=true`. SES uses the AWS credential chain and `AWS_SES_REGION`. The sendmail transport runs the executable selected by `SENDMAIL_PATH`.
 
 Use `connect_smtp` to send through a configured SMTP relay. It supports implicit TLS, STARTTLS, password and XOAUTH2 authentication, separate recipient outcomes, attachments, and additional headers. SMTP errors expose stable codes and numeric server statuses.

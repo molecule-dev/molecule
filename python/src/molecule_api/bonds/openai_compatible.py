@@ -1,10 +1,11 @@
-"""Shared HTTP transport for OpenAI-compatible chat providers."""
+"""Shared authenticated HTTP transport for chat providers."""
 
 import asyncio
 import json
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Iterator, Mapping
 from contextlib import suppress
 from math import isfinite
+from typing import Protocol
 from uuid import uuid4
 
 import httpx
@@ -50,8 +51,18 @@ async def _bounded_body(response: httpx.Response, maximum: int) -> bytes:
     return bytes(body)
 
 
-class OpenAICompatible:
+class StreamState(Protocol):
+    complete: bool
+
+    def events(self, packet: Mapping[str, object]) -> Iterator[ChatEvent]: ...
+    def finish(self) -> Iterator[ChatEvent]: ...
+
+
+class ChatHttp:
     name: str
+    _key_header = "Authorization"
+    _key_prefix = "Bearer "
+    _retry_statuses = frozenset({429, 503})
 
     def __init__(
         self,
@@ -88,11 +99,27 @@ class OpenAICompatible:
         self._official = official
         self._required_key = required_key
         self._use_responses = use_responses
+        self._explicit_terminal = use_responses
         self._check_openai_quota = check_openai_quota
         self._http = PrivateEndpoint(timeout_ms / 1000)
 
     async def close(self) -> None:
         await self._http.close()
+
+    def _request_endpoint(self, model: str, stream: bool) -> str:
+        return self._endpoint
+
+    def _headers(
+        self, params: ChatParams, request_id: str, stream: bool
+    ) -> dict[str, str]:
+        headers = {
+            "Accept": "text/event-stream" if stream else "application/json",
+            "Content-Type": "application/json",
+            "X-Mol-Request-Id": request_id,
+        }
+        if self._key:
+            headers[self._key_header] = self._key_prefix + self._key
+        return headers
 
     def _body(self, params: ChatParams, model: str, stream: bool) -> dict[str, object]:
         if self._use_responses:
@@ -105,6 +132,20 @@ class OpenAICompatible:
             params.get("maxTokens", self._max_tokens),
             stream=stream,
             official=self._official,
+        )
+
+    def _nonstream(
+        self, packet: Mapping[str, object], metadata: ProviderResponseMeta, model: str
+    ) -> Iterator[ChatEvent]:
+        if self._use_responses:
+            return nonstream_responses(packet, metadata, model)
+        return nonstream_chat(packet, metadata)
+
+    def _stream_state(self, metadata: ProviderResponseMeta, model: str) -> StreamState:
+        return (
+            ResponsesStream(metadata, model)
+            if self._use_responses
+            else ChatStream(metadata)
         )
 
     async def _receive(
@@ -122,26 +163,17 @@ class OpenAICompatible:
             not in response.headers.get("content-type", "").lower()
         ):
             packet = object_fields(json.loads(await _bounded_body(response, 8_388_608)))
-            events = (
-                nonstream_responses(packet, metadata, model)
-                if self._use_responses
-                else nonstream_chat(packet, metadata)
-            )
-            for event in events:
+            for event in self._nonstream(packet, metadata, model):
                 yield event
             return
-        state = (
-            ResponsesStream(metadata, model)
-            if self._use_responses
-            else ChatStream(metadata)
-        )
+        state = self._stream_state(metadata, model)
         signal = params.get("signal")
         async for payload in sse_payloads(response):
             if signal is not None and signal.is_set():
                 yield {"type": "error", "message": "The model request was cancelled."}
                 return
             if payload == "[DONE]":
-                if not self._use_responses:
+                if not self._explicit_terminal:
                     state.complete = True
                 break
             if payload is None:
@@ -191,21 +223,18 @@ class OpenAICompatible:
             "requestId": request_id,
             "endpoint": self._metadata_endpoint,
         }
-        headers = {
-            "Accept": "text/event-stream" if stream else "application/json",
-            "Content-Type": "application/json",
-            "X-Mol-Request-Id": request_id,
-        }
-        if self._key:
-            headers["Authorization"] = f"Bearer {self._key}"
+        headers = self._headers(params, request_id, stream)
         try:
             body = encode_payload(self._body(params, model, stream))
+            endpoint = self._request_endpoint(model, stream)
             for attempt in range(1, 5):
                 async with self._http.stream(
-                    "POST", self._endpoint, body, headers
+                    "POST", endpoint, body, headers
                 ) as response:
                     if response.is_success:
-                        trace = response.headers.get("x-request-id")
+                        trace = response.headers.get(
+                            "x-request-id"
+                        ) or response.headers.get("request-id")
                         if trace:
                             metadata["traceId"] = trace
                         async for event in self._receive(
@@ -255,7 +284,7 @@ class OpenAICompatible:
         self, response: httpx.Response, params: ChatParams, model: str, attempt: int
     ) -> float | None:
         status = response.status_code
-        if status not in {429, 503}:
+        if status not in self._retry_statuses:
             return None
         delay = _retry_after(response.headers.get("retry-after"))
         wait = min(delay, 60) if delay is not None else min(2 ** (attempt - 1), 30)
@@ -289,3 +318,6 @@ class OpenAICompatible:
         if will_retry:
             _notify(params.get("onProviderWait"), details)
         return wait if will_retry else None
+
+
+OpenAICompatible = ChatHttp
