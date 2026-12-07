@@ -1,6 +1,6 @@
 {
   "@molecule/api-activity": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/core/activity/activity.go"
     ],
@@ -9,6 +9,11 @@
         "mode": "contract",
         "path": "go/bonds/webhook/capture/capture_test.go",
         "case": "TestWebhookCapturePreservesDispatch"
+      },
+      {
+        "mode": "contract",
+        "path": "go/core/activity/activity_test.go",
+        "case": "TestActivityBestEffortRegistry"
       }
     ]
   },
@@ -8356,6 +8361,32 @@
         "mode": "contract",
         "path": "go/bonds/multitenancy/schema/schema_test.go",
         "case": "TestConcurrentTenantRequestsRemainScoped"
+      }
+    ]
+  },
+  "@molecule/api-activity-console": {
+    "status": "verified",
+    "implementation": [
+      "go/bonds/activity/console/console.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/activity/console/console_test.go",
+        "case": "TestConsoleActivityMessageAndPayload"
+      }
+    ]
+  },
+  "@molecule/api-activity-http": {
+    "status": "verified",
+    "implementation": [
+      "go/bonds/activity/http/sink.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/activity/http/sink_test.go",
+        "case": "TestActivityHTTPProtocolAndOptionalConfiguration"
       }
     ]
   }

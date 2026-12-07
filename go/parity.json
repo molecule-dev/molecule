@@ -8,12 +8,17 @@
       "dependencies": [
         "@molecule/api-bond"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "contract",
           "path": "go/bonds/webhook/capture/capture_test.go",
           "case": "TestWebhookCapturePreservesDispatch"
+        },
+        {
+          "mode": "contract",
+          "path": "go/core/activity/activity_test.go",
+          "case": "TestActivityBestEffortRegistry"
         }
       ],
       "implementation": [
@@ -48,9 +53,17 @@
         "@molecule/api-activity",
         "@molecule/api-logger"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/activity/console/console_test.go",
+          "case": "TestConsoleActivityMessageAndPayload"
+        }
+      ],
+      "implementation": [
+        "go/bonds/activity/console/console.go"
+      ]
     },
     "@molecule/api-activity-http": {
       "group": "bonds",
@@ -61,9 +74,17 @@
         "@molecule/api-logger",
         "@molecule/api-secrets"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/activity/http/sink_test.go",
+          "case": "TestActivityHTTPProtocolAndOptionalConfiguration"
+        }
+      ],
+      "implementation": [
+        "go/bonds/activity/http/sink.go"
+      ]
     },
     "@molecule/api-agent-run": {
       "group": "core",

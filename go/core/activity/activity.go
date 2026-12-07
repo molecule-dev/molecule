@@ -1,9 +1,16 @@
 // Package activity records development captures of outbound side effects.
 package activity
 
-import "context"
+import (
+	"context"
 
-const Category = "activity"
+	"github.com/molecule-dev/molecule/go/core/logger"
+	"github.com/molecule-dev/molecule/go/infrastructure/bond"
+)
+
+const Category = "activity-sink"
+
+const previousCategory = "activity"
 
 type Type string
 
@@ -37,6 +44,38 @@ type Event struct {
 
 type Sink interface {
 	Record(context.Context, Event) error
+}
+
+func SetSink(registry *bond.Registry, sink Sink) error {
+	return bond.Replace(registry, Category, sink)
+}
+
+func GetSink(registry *bond.Registry) (Sink, bool) {
+	if registry == nil {
+		return nil, false
+	}
+	if sink, ok := bond.Get[Sink](registry, Category); ok {
+		return sink, true
+	}
+	return bond.Get[Sink](registry, previousCategory)
+}
+
+func HasSink(registry *bond.Registry) bool {
+	_, ok := GetSink(registry)
+	return ok
+}
+
+// RecordIn records through the application's configured sink when present.
+func RecordIn(ctx context.Context, registry *bond.Registry, event Event) {
+	sink, ok := GetSink(registry)
+	if !ok || ctx.Err() != nil || Record(ctx, sink, event) {
+		return
+	}
+	if log, found := bond.Get[logger.Logger](registry, logger.Category); found {
+		defer func() { _ = recover() }()
+		log.Log(ctx, logger.Warn, "Activity sink failed to record event; continuing (best-effort)",
+			logger.Field{Key: "eventId", Value: event.ID}, logger.Field{Key: "eventType", Value: event.Type})
+	}
 }
 
 // Record contains sink failures so capturing activity cannot turn an already
