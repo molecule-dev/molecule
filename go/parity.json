@@ -5200,9 +5200,17 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/notifications/conformance/notifications_test.go",
+          "case": "TestNotificationFanOut"
+        }
+      ],
+      "implementation": [
+        "go/core/notifications/notifications.go"
+      ]
     },
     "@molecule/api-notifications-preferences": {
       "group": "resources",
@@ -5240,9 +5248,22 @@
         "@molecule/api-notifications",
         "@molecule/api-secrets"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/notifications/conformance/notifications_test.go",
+          "case": "TestSlackNotificationProtocol"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/notifications/conformance/notifications_test.go",
+          "case": "TestNotificationsVendorsLive/slack"
+        }
+      ],
+      "implementation": [
+        "go/bonds/notifications/slack/slack.go"
+      ]
     },
     "@molecule/api-notifications-webhook": {
       "group": "bonds",
@@ -5252,9 +5273,18 @@
         "@molecule/api-notifications",
         "@molecule/api-secrets"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/notifications/conformance/notifications_test.go",
+          "case": "TestNotificationWebhookProtocol"
+        }
+      ],
+      "implementation": [
+        "go/bonds/notifications/webhook/webhook.go",
+        "go/core/webhook/signature.go"
+      ]
     },
     "@molecule/api-nutrition-database": {
       "group": "core",

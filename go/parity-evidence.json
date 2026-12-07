@@ -2015,6 +2015,19 @@
       }
     ]
   },
+  "@molecule/api-notifications": {
+    "status": "partial",
+    "implementation": [
+      "go/core/notifications/notifications.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/notifications/conformance/notifications_test.go",
+        "case": "TestNotificationFanOut"
+      }
+    ]
+  },
   "@molecule/api-notifications-preferences": {
     "status": "partial",
     "implementation": [
@@ -2031,6 +2044,38 @@
         "mode": "local-live",
         "path": "go/app/notifications_test.go",
         "case": "TestPostgreSQLNotificationsHTTP"
+      }
+    ]
+  },
+  "@molecule/api-notifications-slack": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/notifications/slack/slack.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/notifications/conformance/notifications_test.go",
+        "case": "TestSlackNotificationProtocol"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/notifications/conformance/notifications_test.go",
+        "case": "TestNotificationsVendorsLive/slack"
+      }
+    ]
+  },
+  "@molecule/api-notifications-webhook": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/notifications/webhook/webhook.go",
+      "go/core/webhook/signature.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/notifications/conformance/notifications_test.go",
+        "case": "TestNotificationWebhookProtocol"
       }
     ]
   },

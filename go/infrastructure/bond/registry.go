@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"maps"
 	"reflect"
+	"slices"
 	"strings"
 	"sync"
 )
@@ -12,9 +13,10 @@ import (
 // Registry holds singleton and named providers. Its zero value is usable.
 // A Registry must not be copied after first use.
 type Registry struct {
-	mu        sync.RWMutex
-	singleton map[string]any
-	named     map[string]map[string]any
+	mu         sync.RWMutex
+	singleton  map[string]any
+	named      map[string]map[string]any
+	namedOrder map[string][]string
 }
 
 // Register bonds a default provider in the category. Replace explicitly to
@@ -62,9 +64,13 @@ func register(r *Registry, category, name string, provider any, replace bool) er
 	}
 	if r.named == nil {
 		r.named = make(map[string]map[string]any)
+		r.namedOrder = make(map[string][]string)
 	}
 	if r.named[category] == nil {
 		r.named[category] = make(map[string]any)
+	}
+	if _, present := r.named[category][name]; !present {
+		r.namedOrder[category] = append(r.namedOrder[category], name)
 	}
 	return set(r.named[category], name, provider, replace)
 }
@@ -149,6 +155,28 @@ func Named[T any](r *Registry, category string) (map[string]T, error) {
 	return result, nil
 }
 
+// NamedProvider is a named bond in registration order.
+type NamedProvider[T any] struct {
+	Name     string
+	Provider T
+}
+
+// NamedList returns a typed snapshot in registration order. Replacing an
+// existing bond retains its position.
+func NamedList[T any](r *Registry, category string) ([]NamedProvider[T], error) {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	result := make([]NamedProvider[T], 0, len(r.namedOrder[category]))
+	for _, name := range r.namedOrder[category] {
+		provider, ok := r.named[category][name].(T)
+		if !ok {
+			return nil, fmt.Errorf("bond: %q provider named %q does not implement %v", category, name, reflect.TypeFor[T]())
+		}
+		result = append(result, NamedProvider[T]{name, provider})
+	}
+	return result, nil
+}
+
 // Remove unbonds the explicit default for the category.
 func (r *Registry) Remove(category string) bool {
 	r.mu.Lock()
@@ -165,8 +193,12 @@ func (r *Registry) RemoveNamed(category, name string) bool {
 	providers := r.named[category]
 	_, present := providers[name]
 	delete(providers, name)
+	if present {
+		r.namedOrder[category] = slices.DeleteFunc(r.namedOrder[category], func(entry string) bool { return entry == name })
+	}
 	if len(providers) == 0 {
 		delete(r.named, category)
+		delete(r.namedOrder, category)
 	}
 	return present
 }
@@ -177,4 +209,5 @@ func (r *Registry) Clear(category string) {
 	defer r.mu.Unlock()
 	delete(r.singleton, category)
 	delete(r.named, category)
+	delete(r.namedOrder, category)
 }

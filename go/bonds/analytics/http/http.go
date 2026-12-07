@@ -3,9 +3,7 @@ package analyticshttp
 
 import (
 	"context"
-	"errors"
 	"net/http"
-	"net/url"
 	"time"
 
 	"github.com/molecule-dev/molecule/go/core/analytics"
@@ -22,11 +20,9 @@ type Config struct {
 }
 
 type Provider struct {
-	wire    vendorwire.Transport
+	wire    vendorwire.Endpoint
 	enabled bool
 	source  string
-	path    string
-	query   url.Values
 	onError func(error)
 }
 
@@ -44,20 +40,11 @@ func New(config Config) (*Provider, error) {
 	if config.Timeout == 0 {
 		config.Timeout = 5 * time.Second
 	}
-	endpoint, err := url.Parse(config.URL)
-	if err != nil || endpoint.User != nil || endpoint.Fragment != "" {
-		return nil, errors.New("HTTP analytics: invalid endpoint")
-	}
-	query, err := url.ParseQuery(endpoint.RawQuery)
-	if err != nil {
-		return nil, errors.New("HTTP analytics: invalid endpoint query")
-	}
-	wire, err := vendorwire.New(endpoint.Scheme+"://"+endpoint.Host, config.Timeout, config.Client)
+	wire, err := vendorwire.NewEndpoint(config.URL, config.Timeout, config.Client)
 	if err != nil {
 		return nil, err
 	}
 	provider.wire, provider.enabled = wire, true
-	provider.path, provider.query = endpoint.EscapedPath(), query
 	return provider, nil
 }
 
@@ -84,7 +71,7 @@ func (p *Provider) emit(ctx context.Context, kind string, event any) error {
 	if !p.enabled {
 		return nil
 	}
-	_, err := p.wire.Do(ctx, httpclient.Request{Method: http.MethodPost, URL: p.path, Query: p.query, Body: struct {
+	_, err := p.wire.Do(ctx, httpclient.Request{Method: http.MethodPost, Body: struct {
 		Kind   string `json:"kind"`
 		Source string `json:"source"`
 		SentAt string `json:"sentAt"`
