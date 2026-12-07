@@ -166,10 +166,13 @@ class RealtimeHub:
         *,
         address: str | None = None,
         before_handlers: bool = False,
+        identifier: str | None = None,
     ) -> str:
         if self._closed:
             raise RuntimeError("Realtime provider is closed")
-        identifier = str(uuid4())
+        identifier = identifier or str(uuid4())
+        if identifier in self._clients:
+            raise RuntimeError("Realtime client is already connected")
         self._clients[identifier] = client
         if not before_handlers:
             await self.connected(identifier, address)

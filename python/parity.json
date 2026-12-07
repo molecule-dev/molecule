@@ -6783,7 +6783,19 @@
         "@molecule/api-database",
         "@molecule/api-realtime"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_realtime_rooms.py",
+          "case": "persistent hosts and guests, protected join codes, serialized capacity, authorization, and transport-channel subscription fanout on SQLite and PostgreSQL",
+          "mode": "local-live"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/realtime_rooms.py",
+        "python/src/molecule_api/schemas/realtime_rooms.sql",
+        "python/src/molecule_api/server.py"
+      ]
     },
     "@molecule/api-realtime-socketio": {
       "group": "bonds",
@@ -6793,7 +6805,18 @@
         "@molecule/api-bond",
         "@molecule/api-realtime"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_socketio_realtime.py",
+          "case": "live Engine.IO polling, namespace and handshake handling, app room events and presence with the unchanged socket.io-client npm library through both polling and WebSocket",
+          "mode": "local-live"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/socketio_realtime.py",
+        "python/src/molecule_api/bonds/realtime_hub.py"
+      ]
     },
     "@molecule/api-realtime-sse": {
       "group": "bonds",

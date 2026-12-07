@@ -42,6 +42,10 @@ RESOURCE_SCHEMAS = {
     "version-history": ["versions"],
     "workspace": ["workspaces"],
 }
+SCHEMA_SOURCES = {
+    "resources": RESOURCE_SCHEMAS,
+    "utilities": {"realtime-rooms": ["realtime_rooms"]},
+}
 
 
 def load_json(path: Path):
@@ -180,18 +184,20 @@ def main() -> None:
         + "\n",
         PYTHON / "PARITY.md": scorecard(packages),
     }
-    for resource, tables in RESOURCE_SCHEMAS.items():
-        for table in tables:
-            source = (
-                ROOT
-                / "packages/api/resources"
-                / resource
-                / "src/__setup__"
-                / f"{table}.sql"
-            )
-            outputs[PYTHON / "src/molecule_api/schemas" / source.name] = (
-                source.read_text(encoding="utf-8")
-            )
+    for group, packages_for_schema in SCHEMA_SOURCES.items():
+        for package, tables in packages_for_schema.items():
+            for table in tables:
+                source = (
+                    ROOT
+                    / "packages/api"
+                    / group
+                    / package
+                    / "src/__setup__"
+                    / f"{table}.sql"
+                )
+                outputs[PYTHON / "src/molecule_api/schemas" / source.name] = (
+                    source.read_text(encoding="utf-8")
+                )
     if args.check:
         stale = [
             p.name

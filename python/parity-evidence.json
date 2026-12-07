@@ -1477,6 +1477,35 @@
       }
     ]
   },
+  "@molecule/api-realtime-rooms": {
+    "status": "verified",
+    "implementation": [
+      "python/src/molecule_api/realtime_rooms.py",
+      "python/src/molecule_api/schemas/realtime_rooms.sql",
+      "python/src/molecule_api/server.py"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_realtime_rooms.py",
+        "case": "persistent hosts and guests, protected join codes, serialized capacity, authorization, and transport-channel subscription fanout on SQLite and PostgreSQL",
+        "mode": "local-live"
+      }
+    ]
+  },
+  "@molecule/api-realtime-socketio": {
+    "status": "partial",
+    "implementation": [
+      "python/src/molecule_api/bonds/socketio_realtime.py",
+      "python/src/molecule_api/bonds/realtime_hub.py"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_socketio_realtime.py",
+        "case": "live Engine.IO polling, namespace and handshake handling, app room events and presence with the unchanged socket.io-client npm library through both polling and WebSocket",
+        "mode": "local-live"
+      }
+    ]
+  },
   "@molecule/api-realtime-ws": {
     "status": "partial",
     "implementation": [

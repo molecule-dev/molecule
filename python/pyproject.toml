@@ -39,6 +39,10 @@ casbin = ["casbin==1.43.0"]
 realtime-ws = [
     "websockets==16.0",
 ]
+realtime-socketio = [
+    "python-socketio==5.19.0",
+    "websockets==16.0",
+]
 
 [dependency-groups]
 dev = ["httpx==0.29.0", "pytest==9.2.0", "pytest-asyncio==1.5.0"]

@@ -42,6 +42,7 @@ from molecule_api.permissions import Permissions
 from molecule_api.process_lifecycle import LifecycleCheck, ProcessLifecycle
 from molecule_api.rate_limit import RateLimitProvider
 from molecule_api.realtime import ASGIRealtimeProvider, Realtime
+from molecule_api.realtime_rooms import RealtimeRooms
 from molecule_api.request_logging import RequestLoggingMiddleware, RequestLogOptions
 from molecule_api.resources.access import OwnershipResolvers, ResourceAccessPolicies
 from molecule_api.resources.activity_feed import ActivityFeed, ActivityFeedRoutes
@@ -111,6 +112,7 @@ SUBSCRIBER = "@molecule/api-resource-subscriber"
 SHARE = "@molecule/api-resource-share"
 WORKSPACE = "@molecule/api-resource-workspace"
 THREAD = "@molecule/api-resource-thread"
+REALTIME_ROOMS = "@molecule/api-realtime-rooms"
 PROJECT = "@molecule/api-resource-project"
 EVENT_TYPE = "@molecule/api-resource-event-type"
 NOTIFICATION = "@molecule/api-resource-notification"
@@ -178,7 +180,9 @@ def create_app(
             rag.set_default_rag_bonds(bonds)
     selected = set(resources)
     unknown = (
-        selected - SESSION_RESOURCES - {DEVICE_TOKEN, API_KEY, PAYMENT, REPUTATION}
+        selected
+        - SESSION_RESOURCES
+        - {DEVICE_TOKEN, API_KEY, PAYMENT, REALTIME_ROOMS, REPUTATION}
     )
     if unknown:
         raise ValueError(f"Unsupported Python resources: {', '.join(sorted(unknown))}")
@@ -241,6 +245,9 @@ def create_app(
         schemas.append("workspaces.sql")
     if THREAD in selected:
         schemas.append("threads.sql")
+    if REALTIME_ROOMS in selected:
+        schemas.append("realtime_rooms.sql")
+        bonds.bond("realtime-rooms", RealtimeRooms(store, bonds))
     if PROJECT in selected:
         schemas.append("projects.sql")
     if EVENT_TYPE in selected:
