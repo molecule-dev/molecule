@@ -91,13 +91,13 @@ Standard stack: TypeScript, Node.js (>= 22), Vite, Vitest, ESLint, Prettier, any
 
 Agents work around the clock on dedicated branches to ensure exact parity across every backend stack for instant swappability without rewriting application code:
 
-| Runtime                              | Branch                                                                           | Pull Requests                                                                                                             |
-| ------------------------------------ | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| TypeScript (Node.js)                 | [`main`](https://github.com/molecule-dev/molecule/tree/main)                     | Default                                                                                                                   |
-| Python (FastAPI)                     | [`python-backend`](https://github.com/molecule-dev/molecule/tree/python-backend) | [molecule #61](https://github.com/molecule-dev/molecule/pull/61) · [mlcl #1](https://github.com/molecule-dev/mlcl/pull/1) |
-| Go                                   | [`go-backend`](https://github.com/molecule-dev/molecule/tree/go-backend)         | [molecule #64](https://github.com/molecule-dev/molecule/pull/64) · [mlcl #3](https://github.com/molecule-dev/mlcl/pull/3) |
-| Rust (Axum)                          | [`rust-backend`](https://github.com/molecule-dev/molecule/tree/rust-backend)     | [molecule #63](https://github.com/molecule-dev/molecule/pull/63) · [mlcl #2](https://github.com/molecule-dev/mlcl/pull/2) |
-| Bun, Cloudflare Workers, Deno (Hono) | `hono-edge-runtime`                                                              | Tracking branch                                                                                                           |
+| Runtime                              | Branch                                                                                 | Pull Requests                                                                                                             |
+| ------------------------------------ | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| TypeScript (Node.js)                 | [`main`](https://github.com/molecule-dev/molecule/tree/main)                           | Default                                                                                                                   |
+| Python (FastAPI)                     | [`python-backend`](https://github.com/molecule-dev/molecule/tree/python-backend)       | [molecule #61](https://github.com/molecule-dev/molecule/pull/61) · [mlcl #1](https://github.com/molecule-dev/mlcl/pull/1) |
+| Go                                   | [`go-backend`](https://github.com/molecule-dev/molecule/tree/go-backend)               | [molecule #64](https://github.com/molecule-dev/molecule/pull/64) · [mlcl #3](https://github.com/molecule-dev/mlcl/pull/3) |
+| Rust (Axum)                          | [`rust-backend`](https://github.com/molecule-dev/molecule/tree/rust-backend)           | [molecule #63](https://github.com/molecule-dev/molecule/pull/63) · [mlcl #2](https://github.com/molecule-dev/mlcl/pull/2) |
+| Bun, Cloudflare Workers, Deno (Hono) | [`hono-edge-runtime`](https://github.com/molecule-dev/molecule/tree/hono-edge-runtime) | [molecule #65](https://github.com/molecule-dev/molecule/pull/65) · [mlcl #4](https://github.com/molecule-dev/mlcl/pull/4) |
 
 ## How It's Built
 
@@ -158,7 +158,7 @@ Agents work around the clock to guarantee exact parity across every stack for in
 - Python (FastAPI) on [`python-backend`](https://github.com/molecule-dev/molecule/tree/python-backend) ([PR #61](https://github.com/molecule-dev/molecule/pull/61), [`mlcl` PR #1](https://github.com/molecule-dev/mlcl/pull/1)).
 - Go on [`go-backend`](https://github.com/molecule-dev/molecule/tree/go-backend) ([PR #64](https://github.com/molecule-dev/molecule/pull/64), [`mlcl` PR #3](https://github.com/molecule-dev/mlcl/pull/3)).
 - Rust (Axum) on [`rust-backend`](https://github.com/molecule-dev/molecule/tree/rust-backend) ([PR #63](https://github.com/molecule-dev/molecule/pull/63), [`mlcl` PR #2](https://github.com/molecule-dev/mlcl/pull/2)).
-- Bun, Cloudflare Workers, and Deno (Hono) on `hono-edge-runtime`.
+- Bun, Cloudflare Workers, and Deno (Hono) on [`hono-edge-runtime`](https://github.com/molecule-dev/molecule/tree/hono-edge-runtime) ([PR #65](https://github.com/molecule-dev/molecule/pull/65), [`mlcl` PR #4](https://github.com/molecule-dev/mlcl/pull/4)).
 
 ### Next
 
