@@ -1,4 +1,4 @@
-// Package vendorwire handles bounded authenticated HTTP reads.
+// Package vendorwire handles bounded authenticated HTTP requests.
 package vendorwire
 
 import (
@@ -17,7 +17,7 @@ import (
 	"github.com/molecule-dev/molecule/go/core/httpclient"
 )
 
-// Transport scopes market requests to the configured endpoint.
+// Transport scopes requests to the configured endpoint.
 type Transport struct {
 	base    string
 	client  httpclient.Client
@@ -63,6 +63,24 @@ func (e *Failure) Error() string {
 }
 
 func (e *Failure) Unwrap() error { return e.Cause }
+
+// Do executes against the configured base URL. The request URL is a
+// provider-controlled path and must start with a slash or be empty.
+func (t Transport) Do(ctx context.Context, request httpclient.Request) (httpclient.Response, error) {
+	if t.client == nil || request.URL != "" && !strings.HasPrefix(request.URL, "/") {
+		return httpclient.Response{}, errors.New("provider HTTP: invalid transport or request path")
+	}
+	request.URL = t.base + request.URL
+	request.Timeout = t.timeout
+	response, err := t.client.Do(ctx, request)
+	if err != nil || response.Status < 200 || response.Status >= 300 {
+		if ctx.Err() != nil {
+			return response, ctx.Err()
+		}
+		return response, &Failure{Status: response.Status, Cause: errors.New("provider HTTP: upstream request failed")}
+	}
+	return response, nil
+}
 
 // Read returns typed JSON without retaining arbitrary vendor error messages.
 func Read[T any](ctx context.Context, transport Transport, path string, query url.Values, header http.Header, upstream error, limited error) (T, http.Header, error) {

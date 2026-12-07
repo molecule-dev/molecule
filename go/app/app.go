@@ -3,6 +3,7 @@ package app
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/mail"
@@ -15,6 +16,7 @@ import (
 	"github.com/molecule-dev/molecule/go/bonds/password/bcrypt"
 	chiserver "github.com/molecule-dev/molecule/go/bonds/server/chi"
 	"github.com/molecule-dev/molecule/go/bonds/twofactor/totp"
+	"github.com/molecule-dev/molecule/go/core/analytics"
 	"github.com/molecule-dev/molecule/go/core/database"
 	"github.com/molecule-dev/molecule/go/core/emails"
 	"github.com/molecule-dev/molecule/go/core/featureflags"
@@ -26,6 +28,7 @@ import (
 	"github.com/molecule-dev/molecule/go/core/twofactor"
 	"github.com/molecule-dev/molecule/go/infrastructure/bond"
 	"github.com/molecule-dev/molecule/go/locales"
+	requestanalytics "github.com/molecule-dev/molecule/go/middleware/analytics"
 	"github.com/molecule-dev/molecule/go/middleware/httpmiddleware"
 	"github.com/molecule-dev/molecule/go/resources/address"
 	"github.com/molecule-dev/molecule/go/resources/apikey"
@@ -56,11 +59,14 @@ type Config struct {
 	JWTSecret      string
 	AllowedOrigins []string
 	// Optional provider overrides are registered as application-scoped bonds.
-	Tokens              jwt.Provider
-	Passwords           password.Provider
-	TwoFactor           twofactor.Provider
-	I18n                i18n.Provider
-	Logger              logger.Logger
+	Tokens    jwt.Provider
+	Passwords password.Provider
+	TwoFactor twofactor.Provider
+	I18n      i18n.Provider
+	Logger    logger.Logger
+	// Analytics is caller-owned. AnalyticsMiddleware enables API request events.
+	Analytics           analytics.Provider
+	AnalyticsMiddleware *requestanalytics.Config
 	FeatureFlags        featureflags.Provider
 	OAuthProviders      map[string]oauth.Provider
 	OAuthOrigin         string
@@ -82,6 +88,7 @@ type Application struct {
 	handler http.Handler
 	pool    database.Pool
 	bonds   *bond.Registry
+	metrics *requestanalytics.Middleware
 }
 
 // New assembles the app and applies its schema. On success the application owns
@@ -182,6 +189,13 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 			return nil, err
 		}
 	}
+	if cfg.Analytics != nil {
+		if err = bond.Register(registry, analytics.Category, cfg.Analytics); err != nil {
+			return nil, err
+		}
+	} else if cfg.AnalyticsMiddleware != nil {
+		return nil, fmt.Errorf("app: request analytics requires an analytics provider")
+	}
 	reset := resetEmail{transport: cfg.Emails, from: cfg.EmailFrom, appName: cfg.AppName, translator: translator, log: cfg.Logger}
 	if reset.appName == "" {
 		reset.appName = "App"
@@ -239,6 +253,18 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 	if cfg.Logger != nil {
 		router.Use(httpmiddleware.RequestLog(cfg.Logger))
 	}
+	var metrics *requestanalytics.Middleware
+	if cfg.AnalyticsMiddleware != nil {
+		opts := *cfg.AnalyticsMiddleware
+		if opts.Logger == nil {
+			opts.Logger = cfg.Logger
+		}
+		metrics, err = requestanalytics.New(cfg.Analytics, opts)
+		if err != nil {
+			return nil, err
+		}
+		router.Use(metrics.Wrap)
+	}
 	router.Use(policy.Wrap)
 	router.NotFound(func(w http.ResponseWriter, _ *http.Request) {
 		httpmiddleware.WriteError(w, http.StatusNotFound, "resource.error.notFound", "Not found.")
@@ -247,14 +273,22 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 	router.Get("/health/ready", h.ready)
 	router.Group(func(r chi.Router) { h.mount(r, resources) })
 	router.Route("/api", func(r chi.Router) { h.mount(r, resources) })
-	return &Application{handler: router, pool: cfg.Database, bonds: registry}, nil
+	return &Application{handler: router, pool: cfg.Database, bonds: registry, metrics: metrics}, nil
 }
 
 // Registry returns the app's provider registry.
 func (a *Application) Registry() *bond.Registry { return a.bonds }
 
-// Close releases app-owned providers.
-func (a *Application) Close() error { return a.pool.Close() }
+// Close drains request analytics and releases the pool. Callers manage the
+// lifecycle of any analytics provider shared with the app.
+func (a *Application) Close() error {
+	if a.metrics == nil {
+		return a.pool.Close()
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	return errors.Join(a.metrics.Shutdown(ctx), a.pool.Close())
+}
 
 // ServeHTTP serves a Molecule route.
 func (a *Application) ServeHTTP(w http.ResponseWriter, r *http.Request) { a.handler.ServeHTTP(w, r) }

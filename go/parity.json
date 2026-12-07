@@ -1613,9 +1613,22 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/app/analytics_test.go",
+          "case": "TestAppAnalyticsBinding"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/analytics/conformance/analytics_test.go",
+          "case": "TestAnalyticsHTTPProtocol"
+        }
+      ],
+      "implementation": [
+        "go/core/analytics/analytics.go"
+      ]
     },
     "@molecule/api-analytics-axiom": {
       "group": "bonds",
@@ -1624,9 +1637,23 @@
       "dependencies": [
         "@molecule/api-analytics"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/analytics/conformance/analytics_test.go",
+          "case": "TestAxiomProtocolAndQueue"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/analytics/conformance/analytics_test.go",
+          "case": "TestAnalyticsVendorsLive/axiom"
+        }
+      ],
+      "implementation": [
+        "go/bonds/analytics/axiom/axiom.go",
+        "go/bonds/analytics/axiom/ingester.go"
+      ]
     },
     "@molecule/api-analytics-http": {
       "group": "bonds",
@@ -1635,9 +1662,17 @@
       "dependencies": [
         "@molecule/api-analytics"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/analytics/conformance/analytics_test.go",
+          "case": "TestAnalyticsHTTPProtocol"
+        }
+      ],
+      "implementation": [
+        "go/bonds/analytics/http/http.go"
+      ]
     },
     "@molecule/api-analytics-mixpanel": {
       "group": "bonds",
@@ -1647,9 +1682,22 @@
         "@molecule/api-analytics",
         "@molecule/api-secrets"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/analytics/conformance/analytics_test.go",
+          "case": "TestMixpanelProtocol"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/analytics/conformance/analytics_test.go",
+          "case": "TestAnalyticsVendorsLive/mixpanel"
+        }
+      ],
+      "implementation": [
+        "go/bonds/analytics/mixpanel/mixpanel.go"
+      ]
     },
     "@molecule/api-analytics-posthog": {
       "group": "bonds",
@@ -1659,9 +1707,22 @@
         "@molecule/api-analytics",
         "@molecule/api-secrets"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/analytics/conformance/analytics_test.go",
+          "case": "TestPostHogProtocol"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/analytics/conformance/analytics_test.go",
+          "case": "TestAnalyticsVendorsLive/posthog"
+        }
+      ],
+      "implementation": [
+        "go/bonds/analytics/posthog/posthog.go"
+      ]
     },
     "@molecule/api-animation-renderer": {
       "group": "utilities",
@@ -4732,9 +4793,28 @@
       "dependencies": [
         "@molecule/api-bond"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/middleware/analytics/analytics_test.go",
+          "case": "TestRequestAnalyticsContract"
+        },
+        {
+          "mode": "contract",
+          "path": "go/middleware/analytics/analytics_test.go",
+          "case": "TestRequestAnalyticsQueueAndCancellation"
+        },
+        {
+          "mode": "contract",
+          "path": "go/app/analytics_test.go",
+          "case": "TestAppAnalyticsBinding"
+        }
+      ],
+      "implementation": [
+        "go/middleware/analytics/analytics.go",
+        "go/app/app.go"
+      ]
     },
     "@molecule/api-middleware-body-parser": {
       "group": "middleware",
