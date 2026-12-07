@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/molecule-dev/molecule/go/internal/publicnet"
 )
 
 type lookupFunc func(context.Context, string, string) ([]netip.Addr, error)
@@ -28,7 +30,7 @@ func TestWebhookPublicDialValidation(t *testing.T) {
 	resolve := lookupFunc(func(context.Context, string, string) ([]netip.Addr, error) {
 		return []netip.Addr{resolved, private}, nil
 	})
-	if _, err := dialPublic(resolve, neverDial)(t.Context(), "tcp", "example.com:443"); !errors.Is(err, ErrDestination) {
+	if _, err := publicnet.Dial(resolve, neverDial)(t.Context(), "tcp", "example.com:443"); !errors.Is(err, ErrDestination) {
 		t.Fatal("partially private DNS result was accepted")
 	}
 	resolve = lookupFunc(func(_ context.Context, network, host string) ([]netip.Addr, error) {
@@ -39,7 +41,7 @@ func TestWebhookPublicDialValidation(t *testing.T) {
 	})
 	connection, peer := net.Pipe()
 	defer peer.Close()
-	dialer := dialPublic(resolve, func(_ context.Context, network, address string) (net.Conn, error) {
+	dialer := publicnet.Dial(resolve, func(_ context.Context, network, address string) (net.Conn, error) {
 		if network != "tcp" || address != "8.8.8.8:443" {
 			t.Error("socket did not receive the validated literal")
 		}

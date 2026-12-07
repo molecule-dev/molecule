@@ -2200,6 +2200,43 @@
       }
     ]
   },
+  "@molecule/api-monitoring": {
+    "status": "partial",
+    "implementation": [
+      "go/core/monitoring/monitoring.go",
+      "go/core/monitoring/checks.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/monitoring/inprocess/inprocess_test.go",
+        "case": "TestMonitoringSnapshotTransitionsAndTimeouts"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/monitoring/inprocess/inprocess_test.go",
+        "case": "TestMonitoringPostgreSQLAndRedisLive"
+      }
+    ]
+  },
+  "@molecule/api-monitoring-default": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/monitoring/inprocess/inprocess.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/monitoring/inprocess/inprocess_test.go",
+        "case": "TestMonitoringSnapshotTransitionsAndTimeouts"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/monitoring/inprocess/inprocess_test.go",
+        "case": "TestMonitoringPostgreSQLAndRedisLive"
+      }
+    ]
+  },
   "@molecule/api-notification-center": {
     "status": "partial",
     "implementation": [
@@ -3303,6 +3340,56 @@
         "mode": "local-live",
         "path": "go/bonds/uploads/conformance/conformance_test.go",
         "case": "TestMinIOUploadsLive"
+      }
+    ]
+  },
+  "@molecule/api-uptime": {
+    "status": "partial",
+    "implementation": [
+      "go/core/uptime/uptime.go",
+      "go/internal/publicnet/dial.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/core/uptime/uptime_test.go",
+        "case": "TestUptimeNormalizationAndVerdict"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/uptime/fetch/fetch_test.go",
+        "case": "TestUptimeProbeRejectsPrivateRedirectAndBoundsBodyTime"
+      }
+    ]
+  },
+  "@molecule/api-uptime-fetch": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/uptime/fetch/fetch.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/uptime/fetch/fetch_test.go",
+        "case": "TestUptimeProbeWireAndBounds"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/uptime/fetch/fetch_test.go",
+        "case": "TestUptimeProbeRejectsPrivateRedirectAndBoundsBodyTime"
+      }
+    ]
+  },
+  "@molecule/api-uptime-molecule": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/uptime/molecule/molecule.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/uptime/molecule/molecule_test.go",
+        "case": "TestHostedUptimeServiceProtocol"
       }
     ]
   },

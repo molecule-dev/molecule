@@ -5263,9 +5263,23 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/monitoring/inprocess/inprocess_test.go",
+          "case": "TestMonitoringSnapshotTransitionsAndTimeouts"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/monitoring/inprocess/inprocess_test.go",
+          "case": "TestMonitoringPostgreSQLAndRedisLive"
+        }
+      ],
+      "implementation": [
+        "go/core/monitoring/monitoring.go",
+        "go/core/monitoring/checks.go"
+      ]
     },
     "@molecule/api-monitoring-default": {
       "group": "bonds",
@@ -5276,9 +5290,22 @@
         "@molecule/api-i18n",
         "@molecule/api-monitoring"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/monitoring/inprocess/inprocess_test.go",
+          "case": "TestMonitoringSnapshotTransitionsAndTimeouts"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/monitoring/inprocess/inprocess_test.go",
+          "case": "TestMonitoringPostgreSQLAndRedisLive"
+        }
+      ],
+      "implementation": [
+        "go/bonds/monitoring/inprocess/inprocess.go"
+      ]
     },
     "@molecule/api-multi-tenancy": {
       "group": "core",
@@ -8464,9 +8491,23 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/core/uptime/uptime_test.go",
+          "case": "TestUptimeNormalizationAndVerdict"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/uptime/fetch/fetch_test.go",
+          "case": "TestUptimeProbeRejectsPrivateRedirectAndBoundsBodyTime"
+        }
+      ],
+      "implementation": [
+        "go/core/uptime/uptime.go",
+        "go/internal/publicnet/dial.go"
+      ]
     },
     "@molecule/api-uptime-fetch": {
       "group": "bonds",
@@ -8475,9 +8516,22 @@
       "dependencies": [
         "@molecule/api-uptime"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/uptime/fetch/fetch_test.go",
+          "case": "TestUptimeProbeWireAndBounds"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/uptime/fetch/fetch_test.go",
+          "case": "TestUptimeProbeRejectsPrivateRedirectAndBoundsBodyTime"
+        }
+      ],
+      "implementation": [
+        "go/bonds/uptime/fetch/fetch.go"
+      ]
     },
     "@molecule/api-uptime-molecule": {
       "group": "bonds",
@@ -8487,9 +8541,17 @@
         "@molecule/api-secrets",
         "@molecule/api-uptime"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/uptime/molecule/molecule_test.go",
+          "case": "TestHostedUptimeServiceProtocol"
+        }
+      ],
+      "implementation": [
+        "go/bonds/uptime/molecule/molecule.go"
+      ]
     },
     "@molecule/api-utilities-validation": {
       "group": "utilities",
