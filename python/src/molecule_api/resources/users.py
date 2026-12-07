@@ -19,6 +19,7 @@ from molecule_api.resources.password_reset import (
     ForgotPassword,
     ResetPassword,
     UserPasswordReset,
+    hash_account_password,
     valid_reset_token,
     validate_password,
 )
@@ -246,7 +247,9 @@ class UserRoutes:
     async def signup(self, body: SignUp, request: Request) -> Response:
         """Create the user, password, and session in one transaction."""
         await self._limit(request)
-        digest = await self.passwords.hash(validate_password(body.password))
+        digest = await hash_account_password(
+            self.passwords, validate_password(body.password)
+        )
         fields = {"id": str(uuid4()), **body.fields()}
         try:
             async with self.store.transaction():
@@ -446,7 +449,7 @@ class UserRoutes:
         await self._limit(request)
         password = validate_password(body.newPassword, changing=True)
         private = await self._require_password(session.user_id, body.currentPassword)
-        digest = await self.passwords.hash(password)
+        digest = await hash_account_password(self.passwords, password)
         async with self.store.transaction():
             if private:
                 updated = await self.store.update(

@@ -4,7 +4,6 @@ import secrets
 
 import pytest
 from fastapi.testclient import TestClient
-
 from molecule_api.bond import BondRegistry
 from molecule_api.bonds.credentials import BcryptPassword, JwtSessionTokens
 from molecule_api.bonds.env_config import EnvConfig
@@ -34,6 +33,75 @@ def test_registry_scopes_provider_names_and_applications():
     one.bond("category", singleton)
     one.clear()
     assert not one.is_bonded("category")
+
+
+async def test_registry_validates_expected_bonds_and_reuses_lazy_providers(
+    monkeypatch, caplog
+):
+    bonds = BondRegistry()
+    signals = []
+    analytics, logger = bonds.get_analytics(), bonds.get_logger()
+    await analytics.track({"name": "optional"})
+    monkeypatch.setenv("LOG_LEVEL", "silent")
+    logger.error("hidden fixture")
+    assert "hidden fixture" not in caplog.text
+
+    class Tracker:
+        async def identify(self, user):
+            signals.append(user["userId"])
+
+        async def track(self, event):
+            signals.append(event["name"])
+
+        async def page(self, page):
+            signals.append(page["path"])
+
+    class Sink:
+        def debug(self, message):
+            signals.append(message)
+
+    bonds.bond("analytics", Tracker())
+    bonds.bond("logger", Sink())
+    await analytics.identify({"userId": "fixture-user"})
+    await analytics.track({"name": "fixture-event"})
+    await analytics.page({"path": "/fixture"})
+    logger.debug("bonded fixture")
+    assert signals == ["fixture-user", "fixture-event", "/fixture", "bonded fixture"]
+
+    bonds.expect_bond("cache")
+    bonds.expect_bond("oauth")
+    named = object()
+    bonds.bond("oauth", "fixture", named)
+    with pytest.raises(
+        LookupError, match="Missing required bond providers: cache"
+    ) as failed:
+        bonds.validate_bonds()
+    assert "expected as singletons: oauth" in str(failed.value)
+    bonds.unexpect_bond("oauth")
+    bonds.bond_singleton("cache", named)
+    assert bonds.get_singleton("cache") is named
+    assert bonds.require_singleton("cache") is named
+    members = bonds.get_all_named("oauth")
+    assert members is bonds.registry.named["oauth"]
+    assert bonds.get_named("oauth", "fixture") is named
+    assert bonds.unbond_named("oauth", "fixture") and not members
+    bonds.bond_named("oauth", "fixture", named)
+    assert members["fixture"] is named
+    assert bonds.require_named("oauth", "fixture") is named
+    bonds.validate_bonds()
+    bonds.configure(strict=True)
+    bonds.configure(verbose=True)
+    assert bonds.config.strict and bonds.config.verbose
+    with pytest.raises(ValueError, match="already bonded"):
+        bonds.bond("cache", object())
+    with pytest.raises(ValueError, match="oauth:fixture"):
+        bonds.bond("oauth", "fixture", object())
+    bonds.bond("cache", None)
+    assert bonds.get("cache") is None
+    assert bonds.require("oauth", "fixture") is named
+    bonds.reset()
+    with pytest.raises(LookupError, match="cache"):
+        bonds.validate_bonds()
 
 
 def app(options=DEFAULT_AUTH_OPTIONS):

@@ -496,14 +496,16 @@
     "checks": [{"path": "python/tests/test_image.py", "case": "project bearer authentication, exact base64 and operation pipeline request, returned dimensions and format, operation limits, and redacted refusals", "mode": "stub-server"}]
   },
   "@molecule/api-bond": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
-      "python/src/molecule_api/bond.py"
+      "python/src/molecule_api/bond.py",
+      "python/src/molecule_api/logger.py",
+      "python/src/molecule_api/analytics.py"
     ],
     "checks": [
       {
         "path": "python/tests/test_server.py",
-        "case": "named and singleton application-scoped registry",
+        "case": "application-isolated singleton and named registry operations, strict replacements, optional lazy analytics, dynamically gated logger fallback, and required singleton validation",
         "mode": "contract"
       }
     ]
@@ -1490,14 +1492,14 @@
     ]
   },
   "@molecule/api-password": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "python/src/molecule_api/security.py"
     ],
     "checks": [
       {
-        "path": "python/tests/test_server.py",
-        "case": "password abstraction used by signup and sign-in",
+        "path": "python/tests/test_passwords.py",
+        "case": "independent applications, missing bond, delegated hash and compare, explicit costs, and upstream configured cost clamping",
         "mode": "contract"
       }
     ]
@@ -1509,8 +1511,8 @@
     ],
     "checks": [
       {
-        "path": "python/tests/test_server.py",
-        "case": "bcrypt hashing, password checks and password changes",
+        "path": "python/tests/test_passwords.py",
+        "case": "upstream cost and UTF-8 length controls, old truncated credential verification, bidirectional real bcryptjs and native Python bcrypt format checks including $2a$ credentials, and signup refusal without a partial account",
         "mode": "contract"
       }
     ]
@@ -1943,15 +1945,16 @@
     ]
   },
   "@molecule/api-middleware-cookie-parser": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "python/src/molecule_api/cookie_parser.py",
+      "python/src/molecule_api/project.py",
       "python/src/molecule_api/server.py"
     ],
     "checks": [
       {
         "path": "python/tests/test_cookie_parser.py",
-        "case": "application-scoped ASGI cookie parser registration and custom decoder",
+        "case": "application-local default parser, independently bound optional factory, per-route options, signed-cookie refusal and missing capability errors",
         "mode": "contract"
       }
     ]

@@ -15,7 +15,7 @@ from molecule_api.emails import EmailMessage, EmailTransport
 from molecule_api.http import ApiError
 from molecule_api.locales import translations
 from molecule_api.resources.device_service import DeviceService
-from molecule_api.security import PasswordProvider
+from molecule_api.security import PasswordProvider, PasswordTooLong
 
 logger = logging.getLogger(__name__)
 
@@ -56,6 +56,15 @@ def validate_password(value: str | None, *, changing: bool = False) -> str:
             400, "passwordTooLong", "Password must be at most 1024 characters."
         )
     return value
+
+
+async def hash_account_password(provider: PasswordProvider, password: str) -> str:
+    try:
+        return await provider.hash(password)
+    except PasswordTooLong:
+        raise user_error(
+            400, "passwordTooLong", "The password exceeds the provider's length limit."
+        ) from None
 
 
 def hash_reset_token(value: str) -> str:
@@ -174,7 +183,7 @@ class UserPasswordReset:
         )
         if private is None or not valid_reset_token(private, token):
             raise user_error(401, "invalidToken", "Invalid token.")
-        digest = await self.passwords.hash(password)
+        digest = await hash_account_password(self.passwords, password)
         async with self.store.transaction():
             updated = await self.store.update(
                 "usersSecrets",

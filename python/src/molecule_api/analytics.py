@@ -56,6 +56,20 @@ class AnalyticsProvider(Protocol):
     async def page(self, page: AnalyticsPage) -> None: ...
 
 
+class _NoopAnalytics:
+    async def identify(self, user: AnalyticsUser) -> None:
+        pass
+
+    async def track(self, event: AnalyticsEvent) -> None:
+        pass
+
+    async def page(self, page: AnalyticsPage) -> None:
+        pass
+
+
+_NOOP_ANALYTICS = _NoopAnalytics()
+
+
 class _BondFailures:
     def __init__(self) -> None:
         self.recent: dict[tuple[str, ...], float] = {}
@@ -91,13 +105,16 @@ class _BondFailures:
 class Analytics:
     """Use the app's active provider and propagate failures to direct callers."""
 
-    def __init__(self, bonds: BondRegistry) -> None:
+    def __init__(self, bonds: BondRegistry, *, optional: bool = False) -> None:
         self.bonds = bonds
+        self._optional = optional
 
     def set_provider(self, provider: AnalyticsProvider) -> None:
         self.bonds.bond(BOND_TYPE, provider)
 
     def get_provider(self) -> AnalyticsProvider:
+        if self._optional and not self.has_provider():
+            return _NOOP_ANALYTICS
         return self.bonds.require(BOND_TYPE, as_type=AnalyticsProvider)
 
     def has_provider(self) -> bool:

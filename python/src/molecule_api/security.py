@@ -1,7 +1,58 @@
 """Swappable password and session token contracts."""
 
+import math
+import os
 from collections.abc import Mapping
 from typing import Protocol, runtime_checkable
+
+from molecule_api.bond import BondRegistry
+
+
+class PasswordTooLong(ValueError):
+    """The selected provider cannot store a password of that length."""
+
+
+def password_rounds(*, require_integer: bool = False) -> int | float:
+    try:
+        value = float(os.getenv("SALT_ROUNDS", "12"))
+    except ValueError:
+        return 12
+    if math.isnan(value) or value == 0 or (require_integer and not value.is_integer()):
+        return 12
+    clamped = max(10, min(value, 16))
+    return int(clamped) if float(clamped).is_integer() else clamped
+
+
+@runtime_checkable
+class PasswordHashProvider(Protocol):
+    """Provide the public password hash and compare operations."""
+
+    async def hash(self, password: str, salt_rounds: float | None = None) -> str: ...
+    async def compare(self, password: str, digest: str) -> bool: ...
+
+
+class Passwords:
+    def __init__(self, bonds: BondRegistry) -> None:
+        self._bonds = bonds
+
+    def set_provider(self, provider: PasswordHashProvider) -> None:
+        self._bonds.bond("password", provider)
+
+    def get_provider(self) -> PasswordHashProvider:
+        provider: object = self._bonds.require("password")
+        if not isinstance(provider, PasswordHashProvider):
+            raise TypeError("The password bond must implement hash and compare")
+        return provider
+
+    def has_provider(self) -> bool:
+        return self._bonds.is_bonded("password")
+
+    async def hash(self, password: str, salt_rounds: float | None = None) -> str:
+        rounds = password_rounds() if salt_rounds is None else salt_rounds
+        return await self.get_provider().hash(password, rounds)
+
+    async def compare(self, password: str, digest: str) -> bool:
+        return await self.get_provider().compare(password, digest)
 
 
 @runtime_checkable

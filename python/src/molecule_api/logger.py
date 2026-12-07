@@ -74,8 +74,9 @@ _FALLBACK: Logger = _FallbackLogger()
 class Logs:
     """Forward each entry to the current provider after applying the app's gate."""
 
-    def __init__(self, bonds: BondRegistry) -> None:
+    def __init__(self, bonds: BondRegistry, *, gate_bound: bool = True) -> None:
         self.bonds = bonds
+        self._gate_bound = gate_bound
 
     def set_logger(self, logger: Logger) -> None:
         self.bonds.bond(BOND_TYPE, logger)
@@ -100,6 +101,15 @@ class Logs:
         return level
 
     def _emit(self, level: MessageLevel, args: tuple[object, ...]) -> None:
+        if not self._gate_bound:
+            if self.has_logger():
+                provider: object = self.bonds.require(BOND_TYPE)
+                getattr(provider, level)(*args)
+            elif LEVELS[level] >= LEVELS.get(
+                os.getenv("LOG_LEVEL", "info").lower(), 30
+            ):
+                getattr(_FALLBACK, level)(*args)
+            return
         if LEVELS[level] < LEVELS[self.get_level()]:
             return
         provider = (

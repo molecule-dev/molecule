@@ -27,7 +27,7 @@ from molecule_api.bonds.database_audit import DatabaseAudit
 from molecule_api.bonds.database_feature_flags import DatabaseFeatureFlags
 from molecule_api.bonds.database_notifications import DatabaseNotificationCenter
 from molecule_api.bonds.workflow_database import DatabaseWorkflow
-from molecule_api.cookie_parser import CookieParser, CookieParserMiddleware
+from molecule_api.cookie_parser import CookieParsers
 from molecule_api.cors import CorsOptions, MoleculeCORSMiddleware
 from molecule_api.database import Database, DataStore
 from molecule_api.emails import EmailTransport
@@ -542,11 +542,10 @@ def create_app(
         if not isinstance(cors, CorsOptions):
             raise TypeError("The cors bond must provide CorsOptions")
         app.add_middleware(MoleculeCORSMiddleware, options=cors)
-    cookie_parser = bonds.get("cookie-parser")
-    if cookie_parser is not None:
-        if not isinstance(cookie_parser, CookieParser):
-            raise TypeError("The cookie-parser bond must provide a CookieParser")
-        app.add_middleware(CookieParserMiddleware, parser=cookie_parser)
+    cookie_parsers = CookieParsers(bonds)
+    if cookie_parsers.has_cookie_parser():
+        cookie_parsers.get_cookie_parser()
+        app.add_middleware(cookie_parsers.wrap)
     request_logging = bonds.get("request-logging")
     if request_logging is not None:
         if not isinstance(request_logging, RequestLogOptions):

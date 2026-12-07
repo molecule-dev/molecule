@@ -8,12 +8,12 @@ from pathlib import Path
 from uuid import uuid4
 
 import pytest
-from fastapi import Request
+from fastapi import FastAPI, Request
 from fastapi.testclient import TestClient
-
 from molecule_api.bond import BondRegistry
 from molecule_api.bonds.sqlite import SQLitePool
-from molecule_api.cookie_parser import CookieParser
+from molecule_api.cookie_parser import CookieParser, CookieParsers, create_cookie_parser
+from molecule_api.project import from_environment
 from molecule_api.server import create_app
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -77,3 +77,37 @@ def test_cookie_middleware_is_bonded_and_uses_a_custom_decoder():
     for invalid in ("", [], ["key", ""]):
         with pytest.raises(TypeError, match="nonempty"):
             CookieParser(invalid)
+
+
+def test_cookie_factory_and_default_parser_are_independently_bonded():
+    isolated = CookieParsers(BondRegistry())
+    assert not isolated.has_cookie_parser()
+    assert isolated.get_cookie_parser_factory() is None
+    with pytest.raises(LookupError, match="No provider bonded"):
+        isolated.get_cookie_parser()
+    with pytest.raises(LookupError, match="No cookie parser factory"):
+        isolated.create_cookie_parser_middleware(FastAPI())
+
+    parser = CookieParser(decode=str.upper)
+    app = from_environment(
+        SQLitePool(":memory:"), (), providers={"cookie-parser": parser}
+    )
+    cookies = CookieParsers(app.state.bonds)
+    assert cookies.has_cookie_parser() and cookies.get_cookie_parser() is parser
+    assert cookies.get_cookie_parser_factory() is create_cookie_parser
+
+    web = FastAPI()
+
+    @web.get("/cookies")
+    def show(request: Request):
+        return [request.state.cookies, request.state.signed_cookies]
+
+    key = uuid4().hex
+    assert cookies.get_cookie_parser_factory() is not None
+    app = cookies.create_cookie_parser_middleware(web, key, {"decode": str.lower})
+    with TestClient(app) as client:
+        response = client.get(
+            "/cookies", headers={"cookie": "marker=Molecule; signed=s:reject"}
+        )
+    assert response.json() == [{"marker": "molecule"}, {"signed": False}]
+    assert cookies.get_cookie_parser() is parser
