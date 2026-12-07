@@ -1347,12 +1347,15 @@ name = "molecule-api"
 version = "0.1.0"
 dependencies = [
  "axum",
+ "base64",
  "chrono",
+ "hmac",
  "http-body-util",
  "percent-encoding",
  "serde",
  "serde_json",
  "serde_path_to_error",
+ "sha2",
  "tokio",
  "tower",
  "url",
