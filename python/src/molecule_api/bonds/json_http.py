@@ -3,7 +3,7 @@
 import asyncio
 import json
 import math
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
 from types import MappingProxyType
@@ -32,7 +32,9 @@ class VendorError(Exception):
         self.vendor_code = vendor_code
 
 
-def _retry_after(value: str | None) -> int | None:
+def _retry_after(
+    value: str | None, numeric_rounding: Callable[[float], int] = math.ceil
+) -> int | None:
     if not value or not value.strip():
         return None
     try:
@@ -45,7 +47,9 @@ def _retry_after(value: str | None) -> int | None:
             return max(0, math.ceil((date - datetime.now(UTC)).total_seconds()))
         except (ValueError, TypeError, OverflowError):
             return None
-    return math.ceil(seconds) if math.isfinite(seconds) and seconds >= 0 else None
+    return (
+        numeric_rounding(seconds) if math.isfinite(seconds) and seconds >= 0 else None
+    )
 
 
 class _NoRedirect(HTTPRedirectHandler):
@@ -66,6 +70,7 @@ class JsonHttpClient:
         max_bytes: int = 8_388_608,
         known_error_codes: frozenset[str] = frozenset(),
         error_code_fields: tuple[str, ...] = ("code",),
+        numeric_retry_rounding: Callable[[float], int] = math.ceil,
     ) -> None:
         parsed = urlsplit(base_url)
         if (
@@ -84,6 +89,7 @@ class JsonHttpClient:
         self._max_bytes = max_bytes
         self._known_error_codes = known_error_codes
         self._error_code_fields = error_code_fields
+        self._numeric_retry_rounding = numeric_retry_rounding
         self._transport = build_opener(_NoRedirect())
 
     async def get(
@@ -188,7 +194,9 @@ class JsonHttpClient:
                 content = response.read(self._max_bytes + 1)
         except HTTPError as error:
             status = error.code
-            retry_after = error.headers.get("Retry-After")
+            retry_after = _retry_after(
+                error.headers.get("Retry-After"), self._numeric_retry_rounding
+            )
             vendor_code = self._vendor_error_code(error)
             error.close()
             if status in self._rate_limits:
@@ -196,14 +204,14 @@ class JsonHttpClient:
                     "RATE_LIMITED",
                     f"Vendor rate limit (HTTP {status}).",
                     status,
-                    retry_after_seconds=_retry_after(retry_after),
+                    retry_after_seconds=retry_after,
                     vendor_code=vendor_code,
                 ) from None
             raise VendorError(
                 "UPSTREAM_ERROR",
                 f"Vendor request failed (HTTP {status}).",
                 status,
-                retry_after_seconds=_retry_after(retry_after),
+                retry_after_seconds=retry_after,
                 vendor_code=vendor_code,
             ) from None
         except (URLError, OSError):

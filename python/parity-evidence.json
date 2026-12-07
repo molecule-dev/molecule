@@ -2239,6 +2239,63 @@
       }
     ]
   },
+  "@molecule/api-drug-database": {
+    "status": "verified",
+    "implementation": ["python/src/molecule_api/drug_database.py"],
+    "checks": [
+      {
+        "path": "python/tests/test_reference_bonds.py",
+        "case": "registry-backed drug search, details, identifiers, and interaction records",
+        "mode": "contract"
+      }
+    ]
+  },
+  "@molecule/api-drug-database-rxnorm": {
+    "status": "verified",
+    "implementation": ["python/src/molecule_api/bonds/drug_database_rxnorm.py"],
+    "checks": [
+      {
+        "path": "python/tests/test_reference_bonds.py",
+        "case": "concept and related groups, NDC cleanup, interaction severity, encoded paths, and retired endpoint behavior",
+        "mode": "stub-server"
+      },
+      {
+        "path": "python/tests/test_reference_bonds.py",
+        "case": "public NIH RxNorm ingredient details and marketed-product search",
+        "mode": "vendor-live"
+      }
+    ]
+  },
+  "@molecule/api-nutrition-database": {
+    "status": "verified",
+    "implementation": ["python/src/molecule_api/nutrition_database.py"],
+    "checks": [
+      {
+        "path": "python/tests/test_reference_bonds.py",
+        "case": "application-scoped paginated food search, barcode lookup, and provider ID lookup",
+        "mode": "contract"
+      }
+    ]
+  },
+  "@molecule/api-nutrition-database-open-food-facts": {
+    "status": "verified",
+    "implementation": [
+      "python/src/molecule_api/bonds/nutrition_open_food_facts.py",
+      "python/src/molecule_api/bonds/json_http.py"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_reference_bonds.py",
+        "case": "paged search parameters, fallback names, different reference units, serving composition, salt-to-sodium conversion, and 429 retry-after",
+        "mode": "stub-server"
+      },
+      {
+        "path": "python/tests/test_reference_bonds.py",
+        "case": "public barcode lookup and nutrient normalization against Open Food Facts",
+        "mode": "vendor-live"
+      }
+    ]
+  },
   "@molecule/api-ocr": {
     "status": "verified",
     "implementation": [
