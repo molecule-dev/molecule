@@ -1,0 +1,128 @@
+package app
+
+import (
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+
+	"github.com/molecule-dev/molecule/go/bonds/database/postgresql"
+	"github.com/molecule-dev/molecule/go/bonds/database/sqlite"
+	"github.com/molecule-dev/molecule/go/core/database"
+	"github.com/molecule-dev/molecule/go/internal/dbtest"
+	"github.com/molecule-dev/molecule/go/resources/meeting"
+)
+
+func TestSQLiteMeetingHTTP(t *testing.T) {
+	pool, err := sqlite.Open(t.Context(), filepath.Join(t.TempDir(), "go-meetings.sqlite"))
+	if err != nil {
+		t.Fatal("could not initialize SQLite meeting fixture")
+	}
+	meetingHTTP(t, pool)
+}
+
+func TestPostgreSQLMeetingHTTP(t *testing.T) {
+	pool, err := postgresql.Open(t.Context(), dbtest.PostgreSQLURL(t))
+	if err != nil {
+		t.Fatal("could not initialize PostgreSQL meeting fixture")
+	}
+	meetingHTTP(t, pool)
+}
+
+func meetingHTTP(t *testing.T, pool database.Pool) {
+	const root = "/api/meetings"
+	f := newResourceFixture(t, Config{Database: pool, Resources: []Resource{ResourceUser, ResourceMeeting}})
+	owner, ownerID := f.signup("go-meeting-owner")
+	other, otherID := f.signup("go-meeting-other")
+	if response := f.call(401, "GET", root, "", ""); !strings.Contains(response.Body.String(), `"error":"Unauthorized.`) {
+		t.Fatal("unauthenticated meeting list changed its response shape")
+	}
+	f.call(400, "POST", root, owner, `{"title":"go-invalid","attendees":[{"name":"go-guest","email":"invalid"}]}`)
+	f.call(400, "POST", root, owner, `{"title":"go-invalid","scheduled_at":"invalid date"}`)
+	read := func(response *httptest.ResponseRecorder) meeting.Meeting {
+		t.Helper()
+		var value meeting.Meeting
+		if json.Unmarshal(response.Body.Bytes(), &value) != nil || !isID(value.ID) || value.CreatedAt == "" {
+			t.Fatal("meeting response did not contain its wire identity")
+		}
+		return value
+	}
+	first := read(f.call(201, "POST", root, owner, `{"title":"go-planning","description":"go-notes",`+
+		`"owner_id":"`+otherID+`","scheduled_at":"2026-12-08T10:00:00+02:00","attendees":[{"name":"Go Guest","email":"go-guest@example.test"}]}`))
+	second := read(f.call(201, "POST", root, owner, `{"title":"go-standup","scheduled_at":"2026-12-08T14:00:00Z"}`))
+	completed := read(f.call(201, "POST", root, other, `{"title":"go-completed"}`))
+	if first.OwnerID != ownerID || first.Status != meeting.Scheduled || first.DurationSeconds != 0 || first.ScheduledAt == nil ||
+		*first.ScheduledAt != "2026-12-08T08:00:00.000Z" || len(first.Attendees) != 1 || completed.Status != meeting.Completed || completed.Attendees == nil {
+		t.Fatal("meeting creation changed defaults, normalization or owner scope")
+	}
+	var page meeting.Page
+	if json.Unmarshal(f.call(200, "GET", root+"?status=scheduled&page=1&limit=1", owner, "").Body.Bytes(), &page) != nil ||
+		page.Total != 2 || len(page.Data) != 1 || page.Data[0].ID != second.ID {
+		t.Fatal("meeting list did not retain status, pagination, or time order")
+	}
+	f.call(400, "GET", root+"?page=-1", owner, "")
+	path := root + "/" + first.ID
+	f.call(404, "GET", path, other, "")
+	f.call(404, "PUT", path, other, `{"title":"go-forged"}`)
+	f.call(404, "DELETE", path, other, "")
+	f.call(400, "PUT", path, owner, `{"title":null}`)
+	f.call(400, "PUT", path, owner, `{"recording_url":"javascript:void(0)"}`)
+	var callers sync.WaitGroup
+	for _, patch := range []string{`{"started_at":"2026-12-08T08:03:00Z"}`, `{"ended_at":"2026-12-08T08:17:30.750Z"}`} {
+		callers.Go(func() {
+			request := httptest.NewRequest(http.MethodPut, path, strings.NewReader(patch))
+			request.Header.Set("Authorization", "Bearer "+owner)
+			request.Header.Set("Content-Type", "application/json")
+			response := httptest.NewRecorder()
+			f.runtime.ServeHTTP(response, request)
+			if response.Code != http.StatusOK {
+				t.Errorf("concurrent meeting patch returned HTTP %d", response.Code)
+			}
+		})
+	}
+	callers.Wait()
+	updated := read(f.call(200, "PUT", path, owner, `{"status":"completed","recording_url":"https://example.test/go-recording",`+
+		`"attendees":[],"description":null,"transcript":"go-transcript","duration_seconds":999,"owner_id":"`+otherID+`"}`))
+	if updated.Status != meeting.Completed || updated.DurationSeconds != 871 || updated.Description != nil || updated.RecordingURL == nil ||
+		updated.Transcript == nil || updated.OwnerID != ownerID || updated.Attendees == nil || len(updated.Attendees) != 0 {
+		t.Fatal("duration was lost on concurrent updates or the patch changed unrelated fields")
+	}
+	f.call(400, "PUT", path, owner, `{"ended_at":"2026-12-08T07:00:00Z"}`)
+	reset := read(f.call(200, "PUT", path, owner, `{"ended_at":null}`))
+	if reset.DurationSeconds != 0 || reset.EndedAt != nil || reset.StartedAt == nil {
+		t.Fatal("explicit null did not clear the end and its derived duration")
+	}
+	items := path + "/action-items"
+	f.call(404, "GET", items, other, "")
+	f.call(404, "POST", items, other, `{"description":"go-other-item"}`)
+	response := f.call(201, "POST", items, owner, `{"description":"go-follow-up","assignee":"go-owner","due_date":"2026-12-12",`+
+		`"source_excerpt":"go-signed-off","meeting_id":"go-forged","is_completed":true}`)
+	var item meeting.ActionItem
+	if json.Unmarshal(response.Body.Bytes(), &item) != nil || !isID(item.ID) || item.MeetingID != first.ID || item.IsCompleted ||
+		item.DueDate == nil || *item.DueDate != "2026-12-12" {
+		t.Fatal("action creation trusted client scope or changed the date shape")
+	}
+	var actions []meeting.ActionItem
+	if json.Unmarshal(f.call(200, "GET", items, owner, "").Body.Bytes(), &actions) != nil || len(actions) != 1 || actions[0].ID != item.ID {
+		t.Fatal("created action item did not appear under its parent")
+	}
+	target := items + "/" + item.ID
+	f.call(404, "PUT", target, other, `{"is_completed":true}`)
+	f.call(404, "DELETE", root+"/"+second.ID+"/action-items/"+item.ID, owner, "")
+	if json.Unmarshal(f.call(200, "PUT", target, owner, `{"is_completed":true,"due_date":null}`).Body.Bytes(), &item) != nil ||
+		!item.IsCompleted || item.DueDate != nil || item.SourceExcerpt == nil {
+		t.Fatal("action item update changed scope or discarded untouched content")
+	}
+	f.call(204, "DELETE", target, owner, "")
+	f.call(404, "DELETE", target, owner, "")
+	f.call(201, "POST", items, owner, `{"description":"go-child-cleanup"}`)
+	f.call(204, "DELETE", path, owner, "")
+	f.call(404, "GET", items, owner, "")
+	rows, err := pool.Query(t.Context(), `SELECT "id" FROM "meeting_action_items" WHERE "meeting_id"=$1`, first.ID)
+	if err != nil || len(rows.Values) != 0 {
+		t.Fatal("deleting a meeting left child action items behind")
+	}
+}

@@ -8968,9 +8968,21 @@
         "@molecule/api-middleware-validation",
         "@molecule/api-resource"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/app/meetings_test.go",
+          "case": "TestSQLiteMeetingHTTP"
+        }
+      ],
+      "implementation": [
+        "go/resources/meeting/types.go",
+        "go/resources/meeting/meeting.go",
+        "go/resources/meeting/update.go",
+        "go/resources/meeting/actions.go",
+        "go/app/meetings.go"
+      ]
     },
     "@molecule/api-resource-message": {
       "group": "resources",

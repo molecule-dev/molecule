@@ -5174,6 +5174,23 @@
       }
     ]
   },
+  "@molecule/api-resource-meeting": {
+    "status": "partial",
+    "implementation": [
+      "go/resources/meeting/types.go",
+      "go/resources/meeting/meeting.go",
+      "go/resources/meeting/update.go",
+      "go/resources/meeting/actions.go",
+      "go/app/meetings.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/app/meetings_test.go",
+        "case": "TestSQLiteMeetingHTTP"
+      }
+    ]
+  },
   "@molecule/api-resource-message": {
     "status": "partial",
     "implementation": [
