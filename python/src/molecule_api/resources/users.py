@@ -227,7 +227,7 @@ class UserRoutes:
         return router
 
     async def _sign_in(self, user: Row, device_name: str, status: int) -> Response:
-        device_id, created = await self.device_service.register(
+        device_id, created = await self.device_service.register_in_transaction(
             user["id"], device_name or "Unknown"
         )
         claims = self.sessions.claims(user["id"], device_id)

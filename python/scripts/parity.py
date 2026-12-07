@@ -159,8 +159,15 @@ def validate_evidence(name: str, port: dict) -> None:
             raise ValueError(f"Invalid verification evidence for {name}")
         if "path" in check:
             paths.append(check["path"])
-            if check["mode"] == "browser-e2e":
+            if (
+                check["mode"] == "browser-e2e"
+                or check["path"] == "python/evidence/browser-e2e.json"
+            ):
                 validate_browser_receipt(check["path"])
+            elif check["mode"] in {"local-live", "vendor-live"} and check[
+                "path"
+            ].startswith("python/evidence/"):
+                validate_live_receipt(check["path"], check["mode"])
         elif check["mode"] == "client-e2e" and "url" in check:
             source = urlsplit(check["url"])
             if (
@@ -212,6 +219,69 @@ def validate_browser_receipt(relative: str) -> None:
     }
     if runs != expected:
         raise ValueError(f"Incomplete browser service matrix: {relative}")
+
+
+@cache
+def validate_live_receipt(relative: str, mode: str) -> None:
+    """Validate the revision, test locator, and sanitized live verification fields."""
+    path = (ROOT / relative).resolve()
+    if not path.is_relative_to(PYTHON / "evidence") or path.suffix != ".json":
+        raise ValueError(
+            f"Live verification requires a JSON receipt in python/evidence: {relative}"
+        )
+    receipt = load_json(path)
+    test, _, case = receipt.get("test", "").partition("::")
+    test_path = (ROOT / test).resolve()
+    operations = receipt.get("operations")
+    if (
+        receipt.get("schemaVersion") != 1
+        or receipt.get("mode") != mode
+        or receipt.get("result") != "passed"
+        or not re.fullmatch(r"[0-9a-f]{40}", receipt.get("backendRevision", ""))
+        or not test_path.is_relative_to(PYTHON / "tests")
+        or not test_path.is_file()
+        or not re.fullmatch(r"test_[A-Za-z0-9_]+", case)
+        or not isinstance(operations, list)
+        or not operations
+    ):
+        raise ValueError(f"Incomplete live verification receipt: {relative}")
+    common = {
+        "schemaVersion",
+        "mode",
+        "backendRevision",
+        "test",
+        "result",
+        "operations",
+    }
+    if receipt.get("service") == "docker-engine":
+        if (
+            receipt.keys()
+            - common
+            - {"service", "engineApiVersion", "image", "cgroupDriver"}
+            or not re.fullmatch(r"1\.[0-9]+", receipt.get("engineApiVersion", ""))
+            or not re.fullmatch(
+                r"[a-z0-9.:/-]+@sha256:[0-9a-f]{64}", receipt.get("image", "")
+            )
+            or (
+                "cgroupDriver" in receipt
+                and receipt["cgroupDriver"] not in {"none", "cgroupfs", "systemd"}
+            )
+            or any(
+                not isinstance(item, str)
+                or not re.fullmatch(r"[a-z]+(?:-[a-z]+)*", item)
+                for item in operations
+            )
+        ):
+            raise ValueError(f"Invalid Docker Engine verification data: {relative}")
+    elif receipt.get("vendor") == "github":
+        if receipt.keys() - common - {"vendor"} or any(
+            not isinstance(item, dict)
+            or set(item) != {"operation", "repository"}
+            or item["operation"] != "authenticated-repository-lookup"
+            or item["repository"] not in {"molecule-dev/molecule", "molecule-dev/mlcl"}
+            for item in operations
+        ):
+            raise ValueError(f"Invalid GitHub verification data: {relative}")
 
 
 def scorecard(packages: dict) -> str:

@@ -2648,6 +2648,11 @@
           "path": "python/tests/test_docker_sandbox.py",
           "case": "live Docker socket, scoped container and volume lifecycle, real loopback preview, command exit status and separate streams, binary files, tar transfer, passive reads, and explicit failure or cold restart when cgroups cannot enforce a requested feature",
           "mode": "local-live"
+        },
+        {
+          "path": "python/evidence/local-docker-sandbox.json",
+          "case": "secret-free live Docker Engine sandbox lifecycle with a pinned CPU image",
+          "mode": "local-live"
         }
       ],
       "implementation": [
@@ -3291,7 +3296,17 @@
         "@molecule/api-code-sandbox",
         "@molecule/api-deploy-rollout"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_sandbox_rollout.py",
+          "case": "live Docker preview readiness with the legacy health fallback, route join before old-instance retirement, bounded drain and scoped container teardown",
+          "mode": "local-live"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/sandbox_rollout.py"
+      ]
     },
     "@molecule/api-deploy-target": {
       "group": "core",

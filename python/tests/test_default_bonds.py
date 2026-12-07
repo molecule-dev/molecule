@@ -100,6 +100,7 @@ async def test_default_bonds_use_selected_auth_and_mount_order(
         bonds = app.state.bonds
         assert bonds.is_bonded("plans") and bonds.is_bonded("paymentRecords")
         assert isinstance(Analytics(bonds).get_provider(), NoopAnalytics)
+        signup_password = f"Aa1!{uuid4().hex}"
         async with httpx.AsyncClient(
             transport=httpx.ASGITransport(app=app), base_url="http://fixture.test"
         ) as client:
@@ -108,7 +109,7 @@ async def test_default_bonds_use_selected_auth_and_mount_order(
                 json={
                     "email": "default@example.test",
                     "name": "Default Profile",
-                    "password": "Blue-Test-7834",
+                    "password": signup_password,
                 },
             )
             assert signup.status_code == 201

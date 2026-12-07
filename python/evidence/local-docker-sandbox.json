@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "backendRevision": "4f495314369d8edf4b2b6cc43a26bc4bb648eb5f",
+  "service": "docker-engine",
+  "engineApiVersion": "1.56",
+  "image": "busybox@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec",
+  "cgroupDriver": "none",
+  "test": "python/tests/test_docker_sandbox.py::test_live_docker_sandbox_exec_files_preview_and_cleanup",
+  "operations": [
+    "create-volume",
+    "create-container",
+    "exec",
+    "loopback-preview",
+    "inspect",
+    "binary-file-roundtrip",
+    "archive-transfer",
+    "passive-read",
+    "hibernate",
+    "resume",
+    "stop",
+    "destroy",
+    "volume-cleanup"
+  ],
+  "result": "passed"
+}

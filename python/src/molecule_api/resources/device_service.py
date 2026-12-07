@@ -34,31 +34,36 @@ class DeviceService:
         return device_id
 
     async def register(self, user_id: str, device_name: str) -> tuple[str, bool]:
-        """Insert a device or touch an existing one within the caller's transaction."""
+        """Insert or update a device in a new transaction."""
         async with self.store.transaction():
-            await self.store.lock_key(f"molecule:devices:{user_id}:{device_name}")
-            existing = await self.store.find_one_for_update(
-                _TABLE, userId=user_id, name=device_name
+            return await self.register_in_transaction(user_id, device_name)
+
+    async def register_in_transaction(
+        self, user_id: str, device_name: str
+    ) -> tuple[str, bool]:
+        """Register in the authentication transaction shared by the user and device."""
+        await self.store.lock_key(f"molecule:devices:{user_id}:{device_name}")
+        existing = await self.store.find_one(_TABLE, userId=user_id, name=device_name)
+        now = datetime.now(UTC)
+        if existing is not None:
+            device_id = str(existing["id"])
+            updated = await self.store.update(
+                _TABLE, {"updatedAt": now}, id=device_id, userId=user_id
             )
-            now = datetime.now(UTC)
-            if existing is not None:
-                device_id = str(existing["id"])
-                await self.store.update(
-                    _TABLE, {"updatedAt": now}, id=device_id, userId=user_id
-                )
+            if updated is not None:
                 return device_id, False
-            device_id = str(uuid4())
-            await self.store.create(
-                _TABLE,
-                {
-                    "id": device_id,
-                    "createdAt": now,
-                    "updatedAt": now,
-                    "userId": user_id,
-                    "name": device_name,
-                },
-            )
-            return device_id, True
+        device_id = str(uuid4())
+        await self.store.create(
+            _TABLE,
+            {
+                "id": device_id,
+                "createdAt": now,
+                "updatedAt": now,
+                "userId": user_id,
+                "name": device_name,
+            },
+        )
+        return device_id, True
 
     async def track_registration(self, user_id: str, device_id: str) -> None:
         if not self.analytics.has_provider():

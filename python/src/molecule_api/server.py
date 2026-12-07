@@ -638,9 +638,11 @@ def create_app(
         app.state.sessions = sessions
         device = bonds.get("device")
         device_service = (
-            device if isinstance(device, DeviceService) else DeviceService(store, bonds)
+            device
+            if isinstance(device, DeviceService)
+            else DeviceService(store, bonds if DEVICE in selected else BondRegistry())
         )
-        if selected & {DEVICE, USER} and device is None:
+        if DEVICE in selected and device is None:
             bonds.bond("device", device_service)
         if AI_MODELS in selected:
             app.include_router(AIModelRoutes(bonds, sessions).router(), prefix="/api")
