@@ -48,6 +48,12 @@ jobs:
       - uses: actions/checkout@v7
       - name: Check Rust package inventory and evidence
         run: python3 rust/scripts/parity.py --check
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24.22.3'
+      - run: node rust/scripts/sync-locales.mjs --check
+      - run: node rust/scripts/sync-ai-models.mjs --check
+      - run: node rust/scripts/sync-email-templates.mjs --check
 
   build:
     runs-on: ubuntu-latest
