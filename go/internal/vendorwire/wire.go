@@ -82,6 +82,27 @@ func (t Transport) Do(ctx context.Context, request httpclient.Request) (httpclie
 	return response, nil
 }
 
+// Open starts a bounded-time stream without exposing failed upstream bodies.
+func (t Transport) Open(ctx context.Context, request httpclient.Request) (httpclient.StreamResponse, error) {
+	client, ok := t.client.(httpclient.StreamingClient)
+	if !ok || request.URL != "" && !strings.HasPrefix(request.URL, "/") {
+		return httpclient.StreamResponse{}, errors.New("provider HTTP: streaming transport or request path is unavailable")
+	}
+	request.URL = t.base + request.URL
+	request.Timeout = t.timeout
+	response, err := client.Open(ctx, request)
+	if err != nil || response.Status < 200 || response.Status >= 300 || response.Body == nil {
+		if response.Body != nil {
+			_ = response.Body.Close()
+		}
+		if ctx.Err() != nil {
+			return httpclient.StreamResponse{}, ctx.Err()
+		}
+		return httpclient.StreamResponse{}, &Failure{Status: response.Status, Cause: errors.New("provider HTTP: upstream stream failed")}
+	}
+	return response, nil
+}
+
 // Read returns typed JSON without retaining arbitrary vendor error messages.
 func Read[T any](ctx context.Context, transport Transport, path string, query url.Values, header http.Header, upstream error, limited error) (T, http.Header, error) {
 	var zero T

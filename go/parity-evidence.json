@@ -373,6 +373,70 @@
       }
     ]
   },
+  "@molecule/api-ai-speech": {
+    "status": "partial",
+    "implementation": [
+      "go/core/aispeech/speech.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/aispeech/conformance/speech_test.go",
+        "case": "TestOpenAISpeechProtocol"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/aispeech/conformance/speech_test.go",
+        "case": "TestOpenAISpeechLive"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/aispeech/conformance/speech_test.go",
+        "case": "TestElevenLabsSpeechProtocol"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/aispeech/conformance/speech_test.go",
+        "case": "TestElevenLabsSpeechLive"
+      }
+    ]
+  },
+  "@molecule/api-ai-speech-elevenlabs": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/aispeech/elevenlabs/elevenlabs.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/aispeech/conformance/speech_test.go",
+        "case": "TestElevenLabsSpeechProtocol"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/aispeech/conformance/speech_test.go",
+        "case": "TestElevenLabsSpeechLive"
+      }
+    ]
+  },
+  "@molecule/api-ai-speech-openai": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/aispeech/openai/openai.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/aispeech/conformance/speech_test.go",
+        "case": "TestOpenAISpeechProtocol"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/aispeech/conformance/speech_test.go",
+        "case": "TestOpenAISpeechLive"
+      }
+    ]
+  },
   "@molecule/api-ai-translation": {
     "status": "partial",
     "implementation": [
