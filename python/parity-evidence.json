@@ -1,4 +1,24 @@
 {
+  "@molecule/api-external-auth": {
+    "status": "verified",
+    "implementation": ["python/src/molecule_api/external_auth.py"],
+    "checks": [{"path": "python/tests/test_external_auth.py", "case": "app-scoped provider delegation, missing-provider error, and optional verified identity", "mode": "contract"}]
+  },
+  "@molecule/api-external-auth-supabase": {
+    "status": "partial",
+    "implementation": ["python/src/molecule_api/bonds/supabase_external_auth.py", "python/src/molecule_api/bonds/json_http.py"],
+    "checks": [{"path": "python/tests/test_external_auth.py", "case": "project-key and user bearer separation, GoTrue identity verification and expired-token handling, lazy settings, and scoped PostgREST wire requests", "mode": "stub-server"}]
+  },
+  "@molecule/api-staging": {
+    "status": "verified",
+    "implementation": ["python/src/molecule_api/staging.py"],
+    "checks": [{"path": "python/tests/test_staging_state.py", "case": "branch slug normalization and application-scoped staging driver registration", "mode": "contract"}]
+  },
+  "@molecule/api-staging-state": {
+    "status": "verified",
+    "implementation": ["python/src/molecule_api/staging_state.py"],
+    "checks": [{"path": "python/tests/test_staging_state.py", "case": "shared TypeScript state-file format, record mutations, port allocation, and atomic concurrent Python writes", "mode": "contract"}]
+  },
   "@molecule/api-image": {
     "status": "verified",
     "implementation": ["python/src/molecule_api/image.py"],
