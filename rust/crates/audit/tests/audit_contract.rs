@@ -1,0 +1,256 @@
+use std::{
+    fs,
+    num::{NonZeroU32, NonZeroU64},
+    path::PathBuf,
+    sync::Arc,
+};
+
+use molecule_api::{
+    audit::{AUDIT, AuditEntry, AuditError, AuditProvider, AuditQuery, AuditRecord, ExportFormat},
+    bond::Registry,
+    database::{Database, Parameter},
+};
+use molecule_api_audit_providers::{DatabaseAudit, FileAudit, FileOptions};
+use molecule_api_sqlx::{FailureReporter, Postgres, Sqlite};
+use serde_json::json;
+use uuid::Uuid;
+
+#[tokio::test]
+async fn sqlite_audit_bond_persists_and_filters_legacy_record_shape() {
+    let database = Sqlite::open("sqlite::memory:", FailureReporter::default())
+        .await
+        .unwrap();
+    let database: Arc<dyn Database> = Arc::new(database);
+    assert!(matches!(
+        DatabaseAudit::with_table(Arc::clone(&database), "records; other_table"),
+        Err(AuditError::InvalidOptions),
+    ));
+    exercise_database(database, "rust-audit-sqlite").await;
+}
+
+#[tokio::test]
+#[ignore = "requires MOLECULE_TEST_POSTGRESQL_URL pointing to a rust-prefixed test database"]
+async fn postgres_audit_bond_persists_and_filters_legacy_record_shape() {
+    let endpoint =
+        std::env::var("MOLECULE_TEST_POSTGRESQL_URL").expect("configure the audit test database");
+    assert!(
+        endpoint
+            .rsplit_once('/')
+            .is_some_and(|(_, db)| db.starts_with("rust-"))
+    );
+    let database = Postgres::open(&endpoint, FailureReporter::default())
+        .await
+        .expect("open the audit test database");
+    let database: Arc<dyn Database> = Arc::new(database);
+    let fixture = format!("rust-audit-{}", Uuid::new_v4());
+    let result = {
+        let (database, fixture) = (Arc::clone(&database), fixture.clone());
+        tokio::spawn(async move { exercise_database(database, &fixture).await }).await
+    };
+    database
+        .query(
+            "DELETE FROM audit_log WHERE resource = $1",
+            &[Parameter::Text(&fixture)],
+        )
+        .await
+        .expect("remove isolated audit fixtures");
+    result.unwrap();
+}
+
+async fn exercise_database(database: Arc<dyn Database>, resource: &str) {
+    let registry = Registry::default();
+    assert!(registry.require(AUDIT).is_err());
+    let audit = DatabaseAudit::open(database).await.unwrap();
+    registry.bond(AUDIT, Arc::new(audit));
+    let audit = registry.require(AUDIT).unwrap();
+    verify_query_and_export(&*audit, resource).await;
+}
+
+async fn verify_query_and_export(audit: &dyn AuditProvider, resource: &str) {
+    let mut first = event(resource, "rust-audit-actor", "create");
+    first.details =
+        Some(serde_json::from_value(json!({"before": [0, 1], "after": "rust-value"})).unwrap());
+    first.resource_id = Some("rust-audit-record".to_owned());
+    first.ip = Some("192.0.2.1".to_owned());
+    first.user_agent = Some("agent, \"quoted\"\nvalue".to_owned());
+    audit.log(first.clone()).await.unwrap();
+    audit
+        .log(event(resource, "rust-other-actor", "update"))
+        .await
+        .unwrap();
+
+    let everything = AuditQuery {
+        resource: Some(resource.to_owned()),
+        per_page: Some(NonZeroU32::MIN),
+        ..AuditQuery::default()
+    };
+    let first_page = audit.query(everything.clone()).await.unwrap();
+    assert_eq!(first_page.total, 2);
+    assert_eq!(first_page.total_pages, 2);
+    assert_eq!(first_page.data.len(), 1);
+    let second_page = audit
+        .query(AuditQuery {
+            page: NonZeroU32::new(2),
+            ..everything.clone()
+        })
+        .await
+        .unwrap();
+    assert_eq!(second_page.data.len(), 1);
+    assert_ne!(second_page.data[0].id, first_page.data[0].id);
+    assert!(first_page.data[0].timestamp >= second_page.data[0].timestamp);
+    let empty_page = audit
+        .query(AuditQuery {
+            page: NonZeroU32::new(3),
+            ..everything
+        })
+        .await
+        .unwrap();
+    assert_eq!(empty_page.total, 2);
+    assert!(empty_page.data.is_empty());
+
+    let mut query = AuditQuery {
+        actor: Some(first.actor.clone()),
+        action: Some(first.action.clone()),
+        resource: Some(resource.to_owned()),
+        resource_id: first.resource_id.clone(),
+        ..AuditQuery::default()
+    };
+    let recorded = audit.query(query.clone()).await.unwrap().data.remove(0);
+    assert!(Uuid::parse_str(&recorded.id).is_ok());
+    assert_eq!(recorded.entry, first);
+    query.start_date = Some(recorded.timestamp);
+    query.end_date = Some(recorded.timestamp);
+    assert_eq!(
+        audit.query(query.clone()).await.unwrap().data.as_slice(),
+        std::slice::from_ref(&recorded)
+    );
+    let csv = String::from_utf8(
+        audit
+            .export(query.clone(), ExportFormat::Csv)
+            .await
+            .unwrap(),
+    )
+    .unwrap();
+    assert!(
+        csv.starts_with("id,actor,action,resource,resourceId,details,ip,userAgent,timestamp\n")
+    );
+    assert!(csv.contains("\"agent, \"\"quoted\"\"\nvalue\""));
+    let encoded = audit.export(query, ExportFormat::Json).await.unwrap();
+    let output: Vec<AuditRecord> = serde_json::from_slice(&encoded).unwrap();
+    assert_eq!(output, [recorded]);
+}
+
+#[tokio::test]
+async fn file_audit_rotates_and_reads_existing_ndjson_without_losing_concurrent_appends() {
+    let directory = Scratch::new();
+    let file = FileAudit::new(FileOptions {
+        directory: directory.0.clone(),
+        max_file_size: NonZeroU64::MIN,
+        prefix: "rust-audit".to_owned(),
+    })
+    .unwrap();
+    let legacy = directory.0.join("rust-audit-2025-01-01.ndjson");
+    fs::write(&legacy, concat!(
+        "{\"id\":\"rust-old-record\",\"actor\":\"rust-legacy\",\"action\":\"create\",\"resource\":\"rust-legacy-resource\",\"timestamp\":\"2025-01-01T11:30:00.000Z\"}\n",
+        "{malformed fixture}\n",
+    )).unwrap();
+    verify_query_and_export(&file, "rust-audit-file").await;
+
+    let mut tasks = tokio::task::JoinSet::new();
+    for index in 0..16 {
+        let file = file.clone();
+        tasks.spawn(async move {
+            file.log(event(
+                "rust-concurrent-audit",
+                &format!("rust-actor-{index}"),
+                "update",
+            ))
+            .await
+        });
+    }
+    while let Some(result) = tasks.join_next().await {
+        result.unwrap().unwrap();
+    }
+    let all = file.query(AuditQuery::default()).await.unwrap();
+    assert_eq!(all.total, 19);
+    assert_eq!(all.data.len(), 19);
+    assert_eq!(all.data.last().unwrap().id, "rust-old-record");
+    assert!(fs::read_dir(&directory.0).unwrap().count() > 2);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        for entry in fs::read_dir(&directory.0).unwrap() {
+            let entry = entry.unwrap();
+            if entry.path() != legacy {
+                assert_eq!(
+                    entry.metadata().unwrap().permissions().mode() & 0o777,
+                    0o600
+                );
+            }
+        }
+    }
+}
+
+#[tokio::test]
+async fn file_audit_validates_paths_reports_missing_writes_and_exports_inert_csv() {
+    let directory = Scratch::new();
+    let invalid = FileAudit::new(FileOptions {
+        directory: directory.0.clone(),
+        prefix: "../ignored".to_owned(),
+        ..FileOptions::default()
+    });
+    assert!(matches!(invalid, Err(AuditError::InvalidOptions)));
+    let absent = FileAudit::new(FileOptions {
+        directory: directory.0.join("absent"),
+        ..FileOptions::default()
+    })
+    .unwrap();
+    assert_eq!(absent.query(AuditQuery::default()).await.unwrap().total, 0);
+    assert_eq!(
+        absent
+            .log(event("rust-audit-csv", "rust-file-actor", "create"))
+            .await,
+        Err(AuditError::Unavailable)
+    );
+
+    let file = FileAudit::new(FileOptions {
+        directory: directory.0.clone(),
+        ..FileOptions::default()
+    })
+    .unwrap();
+    file.log(event("rust-audit-csv", "=2+3", "create"))
+        .await
+        .unwrap();
+    let csv = String::from_utf8(
+        file.export(AuditQuery::default(), ExportFormat::Csv)
+            .await
+            .unwrap(),
+    )
+    .unwrap();
+    assert!(csv.contains(",'=2+3,create,"));
+}
+
+fn event(resource: &str, actor: &str, action: &str) -> AuditEntry {
+    AuditEntry {
+        actor: actor.to_owned(),
+        action: action.to_owned(),
+        resource: resource.to_owned(),
+        ..AuditEntry::default()
+    }
+}
+
+struct Scratch(PathBuf);
+
+impl Scratch {
+    fn new() -> Self {
+        let path = std::env::temp_dir().join(format!("rust-audit-{}", Uuid::new_v4()));
+        fs::create_dir(&path).unwrap();
+        Self(path)
+    }
+}
+
+impl Drop for Scratch {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}

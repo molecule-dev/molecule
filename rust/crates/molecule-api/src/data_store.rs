@@ -43,6 +43,7 @@ pub enum Comparison<'a> {
     LessThan(Parameter<'a>),
     GreaterThan(Parameter<'a>),
     AtLeast(Parameter<'a>),
+    AtMost(Parameter<'a>),
     In(&'a [Parameter<'a>]),
     IsNull,
     IsNotNull,
@@ -182,6 +183,41 @@ impl<'a> DataStore<'a> {
         query.sql.push_str(" OFFSET ");
         query.bind(Parameter::Integer(i64::from(page.offset)));
         Ok(query.execute(&self.access).await?.rows)
+    }
+
+    /// Fetch a page and its total in one database snapshot, including an empty page.
+    /// The column names `_molecule_total` and `_molecule_present` are reserved here.
+    pub async fn find_many_with_count(
+        &self,
+        table: &Identifier,
+        filters: &[Filter<'_>],
+        order: &[Order],
+        page: Page,
+    ) -> Result<(Vec<Row>, u64), DatabaseError> {
+        let mut query = Query::new(format!("WITH matching_rows AS (SELECT * FROM {table}"));
+        query.filters(filters);
+        query.sql.push_str(
+            ") SELECT page_rows.*, totals._molecule_total              FROM (SELECT COUNT(*) AS _molecule_total FROM matching_rows) AS totals              LEFT JOIN (SELECT matching_rows.*, 1 AS _molecule_present FROM matching_rows",
+        );
+        query.order(order);
+        query.sql.push_str(" LIMIT ");
+        query.bind(Parameter::Integer(i64::from(page.limit.get())));
+        query.sql.push_str(" OFFSET ");
+        query.bind(Parameter::Integer(i64::from(page.offset)));
+        query.sql.push_str(") AS page_rows ON TRUE");
+        query.order(order);
+
+        let mut rows = query.execute(&self.access).await?.rows;
+        let decode = || DatabaseError::new(ErrorKind::Decode, None, None);
+        let total = match rows.first().and_then(|row| row.get("_molecule_total")) {
+            Some(Cell::Integer(total)) => u64::try_from(*total).map_err(|_| decode())?,
+            _ => return Err(decode()),
+        };
+        rows.retain_mut(|row| {
+            row.remove("_molecule_total");
+            !matches!(row.remove("_molecule_present"), Some(Cell::Null) | None)
+        });
+        Ok((rows, total))
     }
 
     /// Return the complete ordered result when the resource contract exposes an unpaged list.
@@ -439,6 +475,7 @@ impl<'a> Query<'a> {
                 Comparison::LessThan(value) => ("< ", Some(value)),
                 Comparison::GreaterThan(value) => ("> ", Some(value)),
                 Comparison::AtLeast(value) => (">= ", Some(value)),
+                Comparison::AtMost(value) => ("<= ", Some(value)),
                 Comparison::In(values) => {
                     self.sql.push_str("IN (");
                     if values.is_empty() {
@@ -458,6 +495,20 @@ impl<'a> Query<'a> {
             if let Some(value) = value {
                 self.bind(value);
             }
+        }
+    }
+
+    fn order(&mut self, order: &[Order]) {
+        for (index, order) in order.iter().enumerate() {
+            self.sql
+                .push_str(if index == 0 { " ORDER BY " } else { ", " });
+            write!(
+                self.sql,
+                "{}{}",
+                order.column,
+                if order.descending { " DESC" } else { " ASC" }
+            )
+            .expect("writing SQL into a string cannot fail");
         }
     }
 
@@ -491,17 +542,6 @@ fn invalid_parameters() -> DatabaseError {
 fn select<'a>(table: &Identifier, filters: &[Filter<'a>], order: &[Order]) -> Query<'a> {
     let mut query = Query::new(format!("SELECT * FROM {table}"));
     query.filters(filters);
-    for (index, order) in order.iter().enumerate() {
-        query
-            .sql
-            .push_str(if index == 0 { " ORDER BY " } else { ", " });
-        write!(
-            query.sql,
-            "{}{}",
-            order.column,
-            if order.descending { " DESC" } else { " ASC" }
-        )
-        .expect("writing SQL into a string cannot fail");
-    }
+    query.order(order);
     query
 }

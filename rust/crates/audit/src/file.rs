@@ -1,0 +1,204 @@
+use std::{
+    fs::{self, File, OpenOptions},
+    io::{self, BufRead, BufReader, Write},
+    num::NonZeroU64,
+    path::{Path, PathBuf},
+    sync::{Arc, Mutex, PoisonError},
+};
+
+use async_trait::async_trait;
+use chrono::Utc;
+use molecule_api::audit::{
+    AuditEntry, AuditError, AuditProvider, AuditQuery, AuditRecord, ExportFormat, PaginatedResult,
+};
+
+use crate::{Pagination, export, filtered, make_record};
+
+#[derive(Clone, Debug)]
+pub struct FileOptions {
+    pub directory: PathBuf,
+    pub max_file_size: NonZeroU64,
+    pub prefix: String,
+}
+
+impl Default for FileOptions {
+    fn default() -> Self {
+        Self {
+            directory: PathBuf::from("./audit-logs"),
+            max_file_size: NonZeroU64::new(10_485_760).unwrap(),
+            prefix: "audit".to_owned(),
+        }
+    }
+}
+
+#[derive(Clone)]
+pub struct FileAudit {
+    inner: Arc<Storage>,
+}
+
+struct Storage {
+    options: FileOptions,
+    access: Mutex<()>,
+}
+
+impl FileAudit {
+    /// Open a local append-only store in an application-controlled directory.
+    pub fn new(options: FileOptions) -> Result<Self, AuditError> {
+        let prefix = &options.prefix;
+        if prefix.is_empty()
+            || prefix.len() > 128
+            || !prefix
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.'))
+        {
+            return Err(AuditError::InvalidOptions);
+        }
+        Ok(Self {
+            inner: Arc::new(Storage {
+                options,
+                access: Mutex::new(()),
+            }),
+        })
+    }
+
+    async fn on_disk<T: Send + 'static>(
+        &self,
+        operation: impl FnOnce(&Storage) -> Result<T, AuditError> + Send + 'static,
+    ) -> Result<T, AuditError> {
+        let inner = Arc::clone(&self.inner);
+        tokio::task::spawn_blocking(move || {
+            let _access = inner.access.lock().unwrap_or_else(PoisonError::into_inner);
+            operation(&inner)
+        })
+        .await
+        .map_err(|_| AuditError::Unavailable)?
+    }
+}
+
+#[async_trait]
+impl AuditProvider for FileAudit {
+    async fn log(&self, entry: AuditEntry) -> Result<(), AuditError> {
+        let record = make_record(entry);
+        let mut bytes = serde_json::to_vec(&record).map_err(|_| AuditError::CorruptRecord)?;
+        bytes.push(b'\n');
+        self.on_disk(move |storage| storage.append(&record, &bytes).map_err(io_unavailable))
+            .await
+    }
+
+    async fn query(&self, query: AuditQuery) -> Result<PaginatedResult<AuditRecord>, AuditError> {
+        let page = Pagination::from(&query);
+        let records = self.on_disk(move |storage| storage.read(&query)).await?;
+        let total = records.len() as u64;
+        let offset = usize::try_from(page.offset()).unwrap_or(usize::MAX);
+        let data = records
+            .into_iter()
+            .skip(offset)
+            .take(page.per_page.get() as usize)
+            .collect();
+        Ok(page.result(data, total))
+    }
+
+    async fn export(&self, query: AuditQuery, format: ExportFormat) -> Result<Vec<u8>, AuditError> {
+        let records = self.on_disk(move |storage| storage.read(&query)).await?;
+        export(&records, format)
+    }
+}
+
+impl Storage {
+    fn append(&self, record: &AuditRecord, bytes: &[u8]) -> io::Result<()> {
+        let date = record.timestamp.date_naive();
+        let base = format!("{}-{date}", self.options.prefix);
+        let path = self.options.directory.join(format!("{base}.ndjson"));
+        let mut file = writable(&path, false)?;
+        if file.metadata()?.len() >= self.options.max_file_size.get() {
+            let timestamp = Utc::now().timestamp_millis();
+            for suffix in 0..100u32 {
+                let name = if suffix == 0 {
+                    format!("{base}-{timestamp}.ndjson")
+                } else {
+                    format!("{base}-{timestamp}-{suffix}.ndjson")
+                };
+                match writable(&self.options.directory.join(name), true) {
+                    Ok(mut rotated) => return rotated.write_all(bytes),
+                    Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {}
+                    Err(error) => return Err(error),
+                }
+            }
+            return Err(io::ErrorKind::AlreadyExists.into());
+        }
+        file.write_all(bytes)
+    }
+
+    fn read(&self, query: &AuditQuery) -> Result<Vec<AuditRecord>, AuditError> {
+        let directory = match fs::read_dir(&self.options.directory) {
+            Ok(directory) => directory,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
+            Err(_) => return Err(AuditError::Unavailable),
+        };
+        let prefix = format!("{}-", self.options.prefix);
+        let mut records = Vec::new();
+        for candidate in directory {
+            let candidate = candidate.map_err(io_unavailable)?;
+            let name = candidate.file_name();
+            if !name
+                .to_str()
+                .is_some_and(|name| name.starts_with(&prefix) && name.ends_with(".ndjson"))
+                || !candidate.file_type().map_err(io_unavailable)?.is_file()
+            {
+                continue;
+            }
+            let mut options = OpenOptions::new();
+            options.read(true);
+            no_follow(&mut options);
+            let reader = BufReader::new(options.open(candidate.path()).map_err(io_unavailable)?);
+            for line in reader.lines() {
+                let line = line.map_err(io_unavailable)?;
+                if let Ok(record) = serde_json::from_str::<AuditRecord>(&line) {
+                    if matches(&record, query) {
+                        records.push(record);
+                    }
+                }
+            }
+        }
+        records.sort_by(|a, b| b.timestamp.cmp(&a.timestamp).then_with(|| a.id.cmp(&b.id)));
+        Ok(records)
+    }
+}
+
+fn writable(path: &Path, new_file: bool) -> io::Result<File> {
+    let mut options = OpenOptions::new();
+    options.append(true).create(!new_file).create_new(new_file);
+    no_follow(&mut options);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600);
+    }
+    options.open(path)
+}
+
+#[cfg(unix)]
+fn no_follow(options: &mut OpenOptions) {
+    use std::os::unix::fs::OpenOptionsExt;
+    options.custom_flags(libc::O_NOFOLLOW);
+}
+
+#[cfg(not(unix))]
+fn no_follow(_options: &mut OpenOptions) {}
+
+fn matches(record: &AuditRecord, query: &AuditQuery) -> bool {
+    let entry = &record.entry;
+    filtered(query.actor.as_deref()).is_none_or(|value| entry.actor == value)
+        && filtered(query.action.as_deref()).is_none_or(|value| entry.action == value)
+        && filtered(query.resource.as_deref()).is_none_or(|value| entry.resource == value)
+        && filtered(query.resource_id.as_deref())
+            .is_none_or(|value| entry.resource_id.as_deref() == Some(value))
+        && query
+            .start_date
+            .is_none_or(|start| record.timestamp >= start)
+        && query.end_date.is_none_or(|end| record.timestamp <= end)
+}
+
+fn io_unavailable(_: io::Error) -> AuditError {
+    AuditError::Unavailable
+}

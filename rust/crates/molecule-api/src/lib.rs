@@ -9,6 +9,7 @@ pub mod ai_speech;
 pub mod ai_translation;
 pub mod ai_video_generation;
 pub mod analytics;
+pub mod audit;
 pub mod bond;
 pub mod cache;
 pub mod channel;

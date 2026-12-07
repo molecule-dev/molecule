@@ -5434,5 +5434,56 @@
       "rust/crates/scheduler-postgresql/src/lib.rs"
     ],
     "status": "partial"
+  },
+  "@molecule/api-audit": {
+    "checks": [
+      {
+        "case": "sqlite_audit_bond_persists_and_filters_legacy_record_shape",
+        "mode": "contract",
+        "path": "rust/crates/audit/tests/audit_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/molecule-api/src/audit.rs"
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-audit-database": {
+    "checks": [
+      {
+        "case": "sqlite_audit_bond_persists_and_filters_legacy_record_shape",
+        "mode": "contract",
+        "path": "rust/crates/audit/tests/audit_contract.rs"
+      },
+      {
+        "case": "postgres_audit_bond_persists_and_filters_legacy_record_shape",
+        "mode": "local-live",
+        "path": "rust/crates/audit/tests/audit_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/audit/src/database.rs",
+      "rust/crates/audit/schema/audit_log.sql"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-audit-file": {
+    "checks": [
+      {
+        "case": "file_audit_rotates_and_reads_existing_ndjson_without_losing_concurrent_appends",
+        "mode": "contract",
+        "path": "rust/crates/audit/tests/audit_contract.rs"
+      },
+      {
+        "case": "file_audit_validates_paths_reports_missing_writes_and_exports_inert_csv",
+        "mode": "contract",
+        "path": "rust/crates/audit/tests/audit_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/audit/src/file.rs",
+      "rust/crates/audit/src/lib.rs"
+    ],
+    "status": "partial"
   }
 }

@@ -2911,6 +2911,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "molecule-api-audit-providers"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "chrono",
+ "libc",
+ "molecule-api",
+ "molecule-api-sqlx",
+ "serde_json",
+ "tokio",
+ "uuid",
+]
+
+[[package]]
 name = "molecule-api-auth"
 version = "0.1.0"
 dependencies = [
