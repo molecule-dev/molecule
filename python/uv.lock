@@ -928,6 +928,7 @@ document-pdf = [
 ]
 duckdb = [
     { name = "duckdb" },
+    { name = "pytz" },
 ]
 i18n = [
     { name = "babel" },
@@ -1047,6 +1048,7 @@ requires-dist = [
     { name = "pypdf", marker = "extra == 'document-pdf'", specifier = "==7.3.0" },
     { name = "python-multipart", marker = "extra == 'uploads'", specifier = "==0.0.34" },
     { name = "python-socketio", marker = "extra == 'realtime-socketio'", specifier = "==5.19.0" },
+    { name = "pytz", marker = "extra == 'duckdb'", specifier = "==2026.6" },
     { name = "qrcode", marker = "extra == 'qr-code'", specifier = "==8.2" },
     { name = "qrcode", marker = "extra == 'two-factor'", specifier = "==8.2" },
     { name = "readability-lxml", marker = "extra == 'web-content'", specifier = "==0.9" },
