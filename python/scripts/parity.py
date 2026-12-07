@@ -24,6 +24,7 @@ RESOURCE_SCHEMAS = {
     "notification": ["notifications"],
     "notifications-preferences": ["notifications_preferences"],
     "payment": ["payments"],
+    "payment-method": ["payment_methods"],
     "project": ["projects"],
     "reaction": ["reactions"],
     "task": ["tasks"],

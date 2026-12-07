@@ -525,7 +525,12 @@ class PaymentsCapture:
     async def get_payment_method(self, identifier: str) -> ProviderPaymentMethod | None:
         method = self._records.payment_methods.get(identifier)
         self._record("getPaymentMethod", "ok" if method else "null")
-        return method.details.copy() if method else None
+        if method is None:
+            return None
+        details = method.details.copy()
+        if method.customer_id:
+            details["customerId"] = method.customer_id
+        return details
 
     async def detach_payment_method(self, identifier: str) -> bool:
         method = self._records.payment_methods.get(identifier)

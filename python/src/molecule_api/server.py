@@ -50,6 +50,7 @@ from molecule_api.resources.notification_preferences import (
 )
 from molecule_api.resources.notifications import NotificationRoutes
 from molecule_api.resources.password_reset import UserPasswordReset
+from molecule_api.resources.payment_methods import PaymentMethodRoutes, PaymentMethods
 from molecule_api.resources.payment_records import PaymentPlans, PaymentRecords
 from molecule_api.resources.projects import ProjectRoutes, Projects
 from molecule_api.resources.reactions import ReactionRoutes, Reactions
@@ -79,6 +80,7 @@ EVENT_TYPE = "@molecule/api-resource-event-type"
 NOTIFICATION = "@molecule/api-resource-notification"
 NOTIFICATION_PREFERENCES = "@molecule/api-notifications-preferences"
 PAYMENT = "@molecule/api-resource-payment"
+PAYMENT_METHOD = "@molecule/api-resource-payment-method"
 SESSION_RESOURCES = {
     USER,
     DEVICE,
@@ -94,6 +96,7 @@ SESSION_RESOURCES = {
     EVENT_TYPE,
     NOTIFICATION,
     NOTIFICATION_PREFERENCES,
+    PAYMENT_METHOD,
 }
 
 
@@ -137,6 +140,8 @@ def create_app(
                 "plans",
                 PaymentPlans(i18n=i18n if isinstance(i18n, I18nProvider) else None),
             )
+    if PAYMENT_METHOD in selected:
+        schemas.extend(("payment_methods.sql", "payment_method_customers.sql"))
     for provider in Payments(bonds).get_providers().values():
         if isinstance(provider, PaymentBondsAware):
             provider.set_default_payment_bonds(bonds)
@@ -364,9 +369,20 @@ def create_app(
                 ).router(),
                 prefix="/api",
             )
-        rate_limit = bonds.get("rate-limit") if selected & {USER, COMMENT} else None
+        rate_limit = (
+            bonds.get("rate-limit")
+            if selected & {USER, COMMENT, PAYMENT_METHOD}
+            else None
+        )
         if rate_limit is not None and not isinstance(rate_limit, RateLimitProvider):
             raise TypeError("The rate-limit bond must implement RateLimitProvider")
+        if PAYMENT_METHOD in selected:
+            methods = PaymentMethods(store, bonds)
+            bonds.bond("payment-method", methods)
+            app.include_router(
+                PaymentMethodRoutes(methods, sessions, rate_limit).router(),
+                prefix="/api",
+            )
         if USER in selected:
             passwords = bonds.require("password", as_type=PasswordProvider)
             provider = bonds.get("two-factor")

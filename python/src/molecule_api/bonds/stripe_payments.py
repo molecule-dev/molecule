@@ -427,13 +427,16 @@ class StripePayments:
         month, year = card.get("exp_month"), card.get("exp_year")
         if not brand or not last4 or type(month) is not int or type(year) is not int:
             return None
-        return {
+        result: ProviderPaymentMethod = {
             "id": identifier,
             "brand": brand,
             "last4": last4,
             "expMonth": month,
             "expYear": year,
         }
+        if customer := _identifier(method.get("customer")):
+            result["customerId"] = customer
+        return result
 
     async def detach_payment_method(self, identifier: str) -> bool:
         if not _identifier(identifier):

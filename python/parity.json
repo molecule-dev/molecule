@@ -6507,7 +6507,19 @@
         "@molecule/api-resource",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_payment_methods.py",
+          "case": "authenticated SetupIntent and rate-limit headers, persisted customer ownership, idempotent attachment, single default under concurrent updates, and provider detach on SQLite and PostgreSQL",
+          "mode": "local-live"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/resources/payment_methods.py",
+        "python/src/molecule_api/schemas/payment_methods.sql",
+        "python/src/molecule_api/schemas/payment_method_customers.sql"
+      ]
     },
     "@molecule/api-resource-product": {
       "group": "resources",

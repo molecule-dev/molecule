@@ -2906,6 +2906,11 @@
       {"path": "python/tests/test_payment_records.py", "case": "transaction claims and concurrent conflict handling, customer metadata lookup, account and platform isolation, and deletion on SQLite and live PostgreSQL", "mode": "local-live"}
     ]
   },
+  "@molecule/api-resource-payment-method": {
+    "status": "partial",
+    "implementation": ["python/src/molecule_api/resources/payment_methods.py", "python/src/molecule_api/schemas/payment_methods.sql", "python/src/molecule_api/schemas/payment_method_customers.sql"],
+    "checks": [{"path": "python/tests/test_payment_methods.py", "case": "authenticated SetupIntent and rate-limit headers, persisted customer ownership, idempotent attachment, single default under concurrent updates, and provider detach on SQLite and PostgreSQL", "mode": "local-live"}]
+  },
   "@molecule/api-uploads-filesystem": {
     "status": "partial",
     "implementation": ["python/src/molecule_api/bonds/filesystem_uploads.py"],

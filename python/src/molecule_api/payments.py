@@ -108,6 +108,7 @@ class SetupIntentResult(TypedDict):
 
 class ProviderPaymentMethod(TypedDict):
     id: str
+    customerId: NotRequired[str]
     brand: str
     last4: str
     expMonth: int
