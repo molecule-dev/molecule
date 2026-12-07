@@ -15,6 +15,7 @@ import (
 	"github.com/ncruces/go-sqlite3/driver"
 	_ "github.com/ncruces/go-sqlite3/embed" // Embed SQLite for builds without cgo.
 
+	"github.com/molecule-dev/molecule/go/bonds/database/internal/sqlstore"
 	"github.com/molecule-dev/molecule/go/bonds/database/internal/transaction"
 	"github.com/molecule-dev/molecule/go/core/database"
 )
@@ -32,7 +33,10 @@ type Pool struct {
 	observe database.Observer
 }
 
-var _ database.Pool = (*Pool)(nil)
+var (
+	_ database.Pool   = (*Pool)(nil)
+	_ database.Stores = (*Pool)(nil)
+)
 
 // Open opens and validates a SQLite database.
 func Open(ctx context.Context, path string) (database.Pool, error) {
@@ -76,6 +80,9 @@ func dataSource(path string) (string, error) {
 	args.Add("_pragma", "journal_mode(WAL)")
 	return (&url.URL{Scheme: "file", Path: filepath.ToSlash(absolute), RawQuery: args.Encode()}).String(), nil
 }
+
+// DataStore returns a database-agnostic CRUD adapter over this pool.
+func (p *Pool) DataStore() database.DataStore { return sqlstore.New(p, " LIMIT -1") }
 
 // Ping verifies database availability.
 func (p *Pool) Ping(ctx context.Context) error {

@@ -12,10 +12,24 @@ import (
 
 type currentPoolKey struct{}
 
+type currentTransaction struct {
+	pool database.Pool
+	tx   database.Transaction
+}
+
 // PoolInContext reports whether ctx belongs to pool's transaction.
 func PoolInContext(ctx context.Context, pool database.Pool) bool {
-	current, _ := ctx.Value(currentPoolKey{}).(database.Pool)
-	return current == pool
+	current, _ := ctx.Value(currentPoolKey{}).(currentTransaction)
+	return current.pool == pool
+}
+
+// Executor returns the contextual transaction when ctx belongs to this pool.
+func Executor(ctx context.Context, pool database.Pool) database.Executor {
+	current, _ := ctx.Value(currentPoolKey{}).(currentTransaction)
+	if current.pool == pool {
+		return current.tx
+	}
+	return pool
 }
 
 // Within owns the transaction for the duration of fn. A panic or error rolls
@@ -34,7 +48,7 @@ func Within(ctx context.Context, pool database.Pool, fn func(context.Context, da
 		}
 	}()
 
-	if err = fn(context.WithValue(ctx, currentPoolKey{}, pool), tx); err != nil {
+	if err = fn(context.WithValue(ctx, currentPoolKey{}, currentTransaction{pool, tx}), tx); err != nil {
 		return err
 	}
 	return tx.Commit(ctx)

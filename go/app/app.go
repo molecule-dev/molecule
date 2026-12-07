@@ -14,10 +14,13 @@ import (
 	chiserver "github.com/molecule-dev/molecule/go/bonds/server/chi"
 	"github.com/molecule-dev/molecule/go/bonds/twofactor/totp"
 	"github.com/molecule-dev/molecule/go/core/database"
+	"github.com/molecule-dev/molecule/go/core/i18n"
 	"github.com/molecule-dev/molecule/go/core/jwt"
+	"github.com/molecule-dev/molecule/go/core/logger"
 	"github.com/molecule-dev/molecule/go/core/password"
 	"github.com/molecule-dev/molecule/go/core/twofactor"
 	"github.com/molecule-dev/molecule/go/infrastructure/bond"
+	"github.com/molecule-dev/molecule/go/locales"
 	"github.com/molecule-dev/molecule/go/middleware/httpmiddleware"
 )
 
@@ -34,12 +37,15 @@ const (
 // Config supplies database and authentication configuration to a Molecule app.
 type Config struct {
 	Database       database.Pool
+	DataStore      database.DataStore
 	JWTSecret      string
 	AllowedOrigins []string
 	// Optional provider overrides are registered as application-scoped bonds.
 	Tokens    jwt.Provider
 	Passwords password.Provider
 	TwoFactor twofactor.Provider
+	I18n      i18n.Provider
+	Logger    logger.Logger
 	// Resources defaults to the complete built-in selection when nil.
 	Resources     []Resource
 	SecureCookies bool
@@ -74,6 +80,17 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 	if err = bond.Register(registry, database.Category, cfg.Database); err != nil {
 		return nil, err
 	}
+	dataStore := cfg.DataStore
+	if dataStore == nil {
+		if provider, ok := cfg.Database.(database.Stores); ok {
+			dataStore = provider.DataStore()
+		}
+	}
+	if dataStore != nil {
+		if err = bond.Register(registry, database.StoreCategory, dataStore); err != nil {
+			return nil, err
+		}
+	}
 	tokens := cfg.Tokens
 	if tokens == nil {
 		tokens, err = hs256.New(cfg.JWTSecret)
@@ -98,6 +115,21 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 	if err = bond.Register(registry, twofactor.Category, twoFactor); err != nil {
 		return nil, err
 	}
+	translator := cfg.I18n
+	if translator == nil {
+		translator, err = locales.New("resource", "user", "device", "resource-api-key", "body-parser")
+		if err != nil {
+			return nil, err
+		}
+	}
+	if err = bond.Register(registry, i18n.Category, translator); err != nil {
+		return nil, err
+	}
+	if cfg.Logger != nil {
+		if err = bond.Register(registry, logger.Category, cfg.Logger); err != nil {
+			return nil, err
+		}
+	}
 	s := store{db: cfg.Database}
 	if err = s.migrate(ctx, resources); err != nil {
 		// Driver errors may contain private server details.
@@ -112,6 +144,10 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 		secure: cfg.SecureCookies, partitioned: cfg.PartitionedCookies,
 	}}
 	router := chiserver.NewRouter()
+	router.Use(httpmiddleware.TranslateErrors(translator))
+	if cfg.Logger != nil {
+		router.Use(httpmiddleware.RequestLog(cfg.Logger))
+	}
 	router.Use(policy.Wrap)
 	router.NotFound(func(w http.ResponseWriter, _ *http.Request) {
 		httpmiddleware.WriteError(w, http.StatusNotFound, "resource.error.notFound", "Not found.")

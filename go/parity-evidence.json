@@ -108,7 +108,8 @@
   "@molecule/api-database": {
     "status": "partial",
     "implementation": [
-      "go/core/database/database.go"
+      "go/core/database/database.go",
+      "go/core/database/store.go"
     ],
     "checks": [
       {
@@ -120,19 +121,35 @@
         "mode": "local-live",
         "path": "go/bonds/database/conformance/conformance_test.go",
         "case": "TestPostgreSQLConformance"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/database/conformance/store_test.go",
+        "case": "TestSQLiteDataStore"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/database/conformance/store_test.go",
+        "case": "TestPostgreSQLDataStore"
       }
     ]
   },
   "@molecule/api-database-postgresql": {
     "status": "partial",
     "implementation": [
-      "go/bonds/database/postgresql/postgresql.go"
+      "go/bonds/database/postgresql/postgresql.go",
+      "go/bonds/database/internal/sqlstore/store.go"
     ],
     "checks": [
       {
         "mode": "local-live",
         "path": "go/bonds/database/conformance/conformance_test.go",
         "case": "TestPostgreSQLConformance"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/database/conformance/store_test.go",
+        "case": "TestPostgreSQLDataStore"
       }
     ]
   },
@@ -140,13 +157,19 @@
     "status": "partial",
     "implementation": [
       "go/bonds/database/sqlite/sqlite.go",
-      "go/bonds/database/sqlite/bind.go"
+      "go/bonds/database/sqlite/bind.go",
+      "go/bonds/database/internal/sqlstore/store.go"
     ],
     "checks": [
       {
         "mode": "local-live",
         "path": "go/bonds/database/conformance/conformance_test.go",
         "case": "TestSQLiteConformance"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/database/conformance/store_test.go",
+        "case": "TestSQLiteDataStore"
       }
     ]
   },
@@ -161,6 +184,32 @@
         "mode": "contract",
         "path": "go/core/emailtemplates/defaults_test.go",
         "case": "TestEmbeddedEmailTemplates"
+      }
+    ]
+  },
+  "@molecule/api-i18n": {
+    "status": "partial",
+    "implementation": [
+      "go/core/i18n/i18n.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/middleware/httpmiddleware/translation_test.go",
+        "case": "TestLocalizedErrorsAndRequestLogging"
+      }
+    ]
+  },
+  "@molecule/api-i18n-simple": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/i18n/simple/simple.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/middleware/httpmiddleware/translation_test.go",
+        "case": "TestLocalizedErrorsAndRequestLogging"
       }
     ]
   },
@@ -708,6 +757,32 @@
       }
     ]
   },
+  "@molecule/api-logger": {
+    "status": "partial",
+    "implementation": [
+      "go/core/logger/logger.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/middleware/httpmiddleware/translation_test.go",
+        "case": "TestLocalizedErrorsAndRequestLogging"
+      }
+    ]
+  },
+  "@molecule/api-logger-console": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/logger/console/console.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/middleware/httpmiddleware/translation_test.go",
+        "case": "TestLocalizedErrorsAndRequestLogging"
+      }
+    ]
+  },
   "@molecule/api-middleware-body-parser": {
     "status": "partial",
     "implementation": [
@@ -813,6 +888,32 @@
         "mode": "local-live",
         "path": "go/app/app_test.go",
         "case": "TestPostgreSQLHTTPContract"
+      }
+    ]
+  },
+  "@molecule/api-middleware-request-logging": {
+    "status": "partial",
+    "implementation": [
+      "go/middleware/httpmiddleware/requestlog.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/middleware/httpmiddleware/translation_test.go",
+        "case": "TestLocalizedErrorsAndRequestLogging"
+      }
+    ]
+  },
+  "@molecule/api-middleware-validation": {
+    "status": "partial",
+    "implementation": [
+      "go/middleware/validation/validation.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/middleware/validation/validation_test.go",
+        "case": "TestValidationMiddleware"
       }
     ]
   },
@@ -957,6 +1058,19 @@
         "mode": "contract",
         "path": "go/bonds/twofactor/totp/totp_test.go",
         "case": "TestTOTPContract"
+      }
+    ]
+  },
+  "@molecule/api-utilities-validation": {
+    "status": "partial",
+    "implementation": [
+      "go/utilities/validation/validation.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/middleware/validation/validation_test.go",
+        "case": "TestResourceValidation"
       }
     ]
   }

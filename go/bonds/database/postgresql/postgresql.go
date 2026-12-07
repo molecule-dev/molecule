@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/molecule-dev/molecule/go/bonds/database/internal/sqlstore"
 	"github.com/molecule-dev/molecule/go/bonds/database/internal/transaction"
 	"github.com/molecule-dev/molecule/go/core/database"
 )
@@ -29,7 +30,10 @@ type Pool struct {
 	observe database.Observer
 }
 
-var _ database.Pool = (*Pool)(nil)
+var (
+	_ database.Pool   = (*Pool)(nil)
+	_ database.Stores = (*Pool)(nil)
+)
 
 // Open opens and validates the PostgreSQL connection pool.
 func Open(ctx context.Context, url string) (database.Pool, error) {
@@ -67,6 +71,9 @@ func OpenConfig(ctx context.Context, cfg Config) (*Pool, error) {
 	}
 	return pool, nil
 }
+
+// DataStore returns a database-agnostic CRUD adapter over this pool.
+func (p *Pool) DataStore() database.DataStore { return sqlstore.New(p, "") }
 
 // Ping verifies database availability.
 func (p *Pool) Ping(ctx context.Context) error {

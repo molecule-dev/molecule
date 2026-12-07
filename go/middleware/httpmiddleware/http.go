@@ -32,7 +32,22 @@ func WriteJSON(w http.ResponseWriter, status int, value any) {
 
 // WriteError writes a public status, translation key and fallback message.
 func WriteError(w http.ResponseWriter, status int, key, message string) {
-	WriteJSON(w, status, ErrorBody{Error: message, ErrorKey: key})
+	WriteJSON(w, status, ErrorBody{Error: ErrorMessage(w, key, message), ErrorKey: key})
+}
+
+// ErrorMessage resolves the active request's translation or returns the fallback.
+func ErrorMessage(w http.ResponseWriter, key, fallback string) string {
+	for writer := w; writer != nil; {
+		if translator, ok := writer.(interface{ translate(string, string) string }); ok {
+			return translator.translate(key, fallback)
+		}
+		wrapper, ok := writer.(interface{ Unwrap() http.ResponseWriter })
+		if !ok {
+			break
+		}
+		writer = wrapper.Unwrap()
+	}
+	return fallback
 }
 
 // ParseJSON reads exactly one JSON object with a bounded body.
