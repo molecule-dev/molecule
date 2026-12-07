@@ -64,6 +64,7 @@ pub mod shipping;
 pub mod sitemap;
 pub mod sms;
 pub mod staging;
+pub mod templating;
 pub mod two_factor;
 pub mod uploads;
 pub mod upstream_balancer;

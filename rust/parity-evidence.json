@@ -6009,6 +6009,70 @@
     ],
     "status": "verified"
   },
+  "@molecule/api-templating": {
+    "checks": [
+      {
+        "case": "handlebars_scopes_helpers_partials_and_provider_compiled_templates",
+        "mode": "contract",
+        "path": "rust/crates/templating/tests/templating_contract.rs"
+      },
+      {
+        "case": "mjml_renders_dynamic_responsive_content_with_no_include_loader",
+        "mode": "contract",
+        "path": "rust/crates/templating/tests/templating_contract.rs"
+      },
+      {
+        "case": "templates_limit_source_and_streamed_html_output",
+        "mode": "contract",
+        "path": "rust/crates/templating/tests/templating_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/molecule-api/src/templating.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-templating-handlebars": {
+    "checks": [
+      {
+        "case": "handlebars_scopes_helpers_partials_and_provider_compiled_templates",
+        "mode": "contract",
+        "path": "rust/crates/templating/tests/templating_contract.rs"
+      },
+      {
+        "case": "templates_limit_source_and_streamed_html_output",
+        "mode": "contract",
+        "path": "rust/crates/templating/tests/templating_contract.rs"
+      },
+      {
+        "case": "cyclic_partials_stop_before_rendering",
+        "mode": "contract",
+        "path": "rust/crates/templating/tests/templating_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/templating/src/lib.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-templating-mjml": {
+    "checks": [
+      {
+        "case": "mjml_renders_dynamic_responsive_content_with_no_include_loader",
+        "mode": "contract",
+        "path": "rust/crates/templating/tests/templating_contract.rs"
+      },
+      {
+        "case": "templates_limit_source_and_streamed_html_output",
+        "mode": "contract",
+        "path": "rust/crates/templating/tests/templating_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/templating/src/lib.rs"
+    ],
+    "status": "partial"
+  },
   "@molecule/api-testing": {
     "checks": [
       {
