@@ -4098,6 +4098,12 @@
         "case": "slack_formats_notifications_and_reports_status_without_echoing_credentials",
         "mode": "stub-server",
         "path": "rust/crates/notifications/tests/notifications_contract.rs"
+      },
+      {
+        "case": "slack_notifications_live_sends_one_prefixed_sandbox_record",
+        "mode": "vendor-live",
+        "path": "rust/crates/notifications/tests/notifications_contract.rs",
+        "receipt": "rust/evidence/slack-notifications-webhook-live.json"
       }
     ],
     "implementation": [

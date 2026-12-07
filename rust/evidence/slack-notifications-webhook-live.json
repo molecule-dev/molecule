@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "case": "slack_notifications_live_sends_one_prefixed_sandbox_record",
+  "mode": "vendor-live",
+  "result": "passed",
+  "verifiedAt": "2026-12-07T17:24:17Z",
+  "runtimeCommit": "b8b9bb02c281ae00a33f6500e5e7d51ee964e30d",
+  "sourceTree": "3ce15b28d4e4e43901eb8bcadfd9d6fee9e937f7",
+  "environment": "Codex Cloud",
+  "command": [
+    "cargo",
+    "test",
+    "--manifest-path",
+    "rust/Cargo.toml",
+    "--locked",
+    "-p",
+    "molecule-api-notifications",
+    "--test",
+    "notifications_contract",
+    "slack_notifications_live_sends_one_prefixed_sandbox_record",
+    "--",
+    "--ignored",
+    "--test-threads=1"
+  ],
+  "scope": {
+    "operation": "delivered one synthetic rust-prefixed notification to the configured Slack sandbox webhook"
+  },
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}
