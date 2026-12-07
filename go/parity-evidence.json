@@ -5077,7 +5077,8 @@
     "implementation": [
       "go/resources/booking/booking.go",
       "go/resources/booking/actions.go",
-      "go/app/bookings.go"
+      "go/app/bookings.go",
+      "go/internal/resourcewire/shards.go"
     ],
     "checks": [
       {
@@ -5320,6 +5321,23 @@
         "path": "go/app/forum_threads_test.go",
         "case": "TestPostgreSQLForumThreadsHTTP",
         "receipt": "go/evidence/local-live-369b0b9d75.json"
+      }
+    ]
+  },
+  "@molecule/api-resource-grade": {
+    "status": "partial",
+    "implementation": [
+      "go/resources/grade/types.go",
+      "go/resources/grade/catalog.go",
+      "go/resources/grade/aggregate.go",
+      "go/app/grades.go",
+      "go/internal/resourcewire/shards.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/app/grades_test.go",
+        "case": "TestSQLiteGradeHTTP"
       }
     ]
   },

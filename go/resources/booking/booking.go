@@ -3,7 +3,6 @@ package booking
 
 import (
 	"context"
-	"crypto/sha256"
 	"errors"
 	"math"
 	"strings"
@@ -16,7 +15,7 @@ import (
 
 const table = "bookings"
 const LockTable = "booking_locks"
-const LockCount = 64
+const LockCount = resourcewire.LockShardCount
 
 var (
 	ErrNotFound  = errors.New("booking: booking not found")
@@ -148,14 +147,7 @@ func endTime(start time.Time, minutes int) (time.Time, error) {
 }
 
 func mutex(ctx context.Context, tx database.DataStore, kind, id string) error {
-	// Each resource consistently shares a database lock across server instances.
-	digest := sha256.Sum256([]byte(kind + "\x00" + id))
-	slot := int(digest[0]) % LockCount
-	locked, err := tx.UpdateMany(ctx, LockTable, []database.Condition{field("slot", slot)}, database.Record{"slot": slot})
-	if err == nil && locked.Affected != 1 {
-		err = errors.New("booking: slot lock is unavailable")
-	}
-	return err
+	return resourcewire.LockShard(ctx, tx, LockTable, kind+"\x00"+id)
 }
 
 func resource(kind, id string) []database.Condition {

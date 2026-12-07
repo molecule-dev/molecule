@@ -9,6 +9,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"github.com/molecule-dev/molecule/go/internal/resourcewire"
 	"github.com/molecule-dev/molecule/go/middleware/httpmiddleware"
 	"github.com/molecule-dev/molecule/go/resources/booking"
 )
@@ -27,15 +28,15 @@ var bookingSchema = []string{
 	`CREATE INDEX IF NOT EXISTS "idx_bookings_status" ON "bookings" ("status")`,
 	`CREATE INDEX IF NOT EXISTS "idx_bookings_startTime" ON "bookings" ("startTime")`,
 	`CREATE TABLE IF NOT EXISTS "` + booking.LockTable + `" ("slot" INTEGER PRIMARY KEY NOT NULL)`,
-	bookingLockSeed(),
+	resourceLockSeed(booking.LockTable),
 }
 
-func bookingLockSeed() string {
-	rows := make([]string, booking.LockCount)
+func resourceLockSeed(table string) string {
+	rows := make([]string, resourcewire.LockShardCount)
 	for slot := range rows {
 		rows[slot] = "(" + strconv.Itoa(slot) + ")"
 	}
-	return `INSERT INTO "` + booking.LockTable + `" ("slot") VALUES ` + strings.Join(rows, ",") + ` ON CONFLICT ("slot") DO NOTHING`
+	return `INSERT INTO "` + table + `" ("slot") VALUES ` + strings.Join(rows, ",") + ` ON CONFLICT ("slot") DO NOTHING`
 }
 
 func (h handlers) mountBookings(r chi.Router) {

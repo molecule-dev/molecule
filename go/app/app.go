@@ -57,6 +57,7 @@ import (
 	"github.com/molecule-dev/molecule/go/resources/featureflag"
 	"github.com/molecule-dev/molecule/go/resources/follow"
 	"github.com/molecule-dev/molecule/go/resources/forumthread"
+	"github.com/molecule-dev/molecule/go/resources/grade"
 	"github.com/molecule-dev/molecule/go/resources/inventory"
 	"github.com/molecule-dev/molecule/go/resources/journal"
 	"github.com/molecule-dev/molecule/go/resources/meeting"
@@ -103,6 +104,7 @@ const (
 	ResourceFeatureFlag             Resource = "@molecule/api-resource-feature-flag"
 	ResourceFollow                  Resource = "@molecule/api-resource-follow"
 	ResourceForumThread             Resource = "@molecule/api-resource-forum-thread"
+	ResourceGrade                   Resource = "@molecule/api-resource-grade"
 	ResourceInventory               Resource = "@molecule/api-resource-inventory"
 	ResourceJournalEntry            Resource = "@molecule/api-resource-journal-entry"
 	ResourceMeeting                 Resource = "@molecule/api-resource-meeting"
@@ -353,6 +355,9 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 	}
 	if resources[ResourceJournalEntry] && !supportsTransactions {
 		return nil, fmt.Errorf("app: journal entries require a transactional database data store")
+	}
+	if resources[ResourceGrade] && !supportsTransactions {
+		return nil, fmt.Errorf("app: grade routes require a transactional database data store")
 	}
 	if resources[ResourceProject] && !supportsTransactions {
 		return nil, fmt.Errorf("app: project routes require a transactional database data store")
@@ -638,6 +643,12 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 			return nil, err
 		}
 	}
+	if resources[ResourceGrade] {
+		h.grades, err = grade.New(transactionalStore, cfg.Permissions, clock)
+		if err != nil {
+			return nil, err
+		}
+	}
 	if resources[ResourceReaction] || resources[ResourceComment] || resources[ResourceReview] {
 		access := parentAccess(cfg.ResourceAccess, resources)
 		if resources[ResourceReaction] {
@@ -781,7 +792,7 @@ func selectResources(requested []Resource) (map[Resource]bool, error) {
 	for _, resource := range requested {
 		switch resource {
 		case ResourceUser, ResourceDevice, ResourceDeviceAuthToken, ResourceAPIKey, ResourceBookmark, ResourceAddress, ResourceBooking,
-			ResourceFollow, ResourceFeatureFlag, ResourceNotification, ResourceNotificationPreferences, ResourceTag,
+			ResourceFollow, ResourceFeatureFlag, ResourceNotification, ResourceNotificationPreferences, ResourceTag, ResourceGrade,
 			ResourceVersionHistory, ResourceTrash, ResourceProject, ResourceProperty, ResourceTask, ResourceSubscriber, ResourceStatusPage, ResourceJournalEntry, ResourceCourse,
 			ResourceProduct, ResourceCart, ResourceInventory, ResourceOrder, ResourcePayment, ResourcePaymentMethod, ResourceReaction, ResourceComment, ResourceThread, ResourceForumThread, ResourceMessage, ResourceArticle, ResourceActivityFeed, ResourceReputation, ResourceWikiPage, ResourceStreak, ResourceReview, ResourceWorkspace, ResourceMeeting, ResourceEventType, ResourceRoomType:
 			selected[resource] = true
@@ -791,7 +802,7 @@ func selectResources(requested []Resource) (map[Resource]bool, error) {
 	}
 	if !selected[ResourceUser] && (selected[ResourceDevice] || selected[ResourceAPIKey] || selected[ResourceBookmark] ||
 		selected[ResourceAddress] || selected[ResourceArticle] || selected[ResourceBooking] || selected[ResourceActivityFeed] || selected[ResourceReputation] || selected[ResourceWikiPage] || selected[ResourceStreak] || selected[ResourceFollow] || selected[ResourceFeatureFlag] ||
-		selected[ResourceNotification] || selected[ResourceNotificationPreferences] || selected[ResourceTag] ||
+		selected[ResourceNotification] || selected[ResourceNotificationPreferences] || selected[ResourceTag] || selected[ResourceGrade] ||
 		selected[ResourceVersionHistory] || selected[ResourceTrash] || selected[ResourceProject] || selected[ResourceProperty] || selected[ResourceTask] || selected[ResourceJournalEntry] ||
 		selected[ResourceSubscriber] || selected[ResourceStatusPage] || selected[ResourceProduct] || selected[ResourceCart] ||
 		selected[ResourceInventory] || selected[ResourceOrder] || selected[ResourcePayment] || selected[ResourcePaymentMethod] || selected[ResourceReaction] || selected[ResourceComment] || selected[ResourceThread] || selected[ResourceForumThread] || selected[ResourceMessage] || selected[ResourceReview] || selected[ResourceWorkspace] || selected[ResourceMeeting] || selected[ResourceEventType] || selected[ResourceRoomType]) ||
@@ -830,6 +841,7 @@ type handlers struct {
 	roomTypes               *roomtype.Catalog
 	properties              *property.Catalog
 	journal                 *journal.Service
+	grades                  *grade.Catalog
 	comments                *comment.Service
 	products                *product.Catalog
 	carts                   *cart.Service
@@ -947,6 +959,9 @@ func (h handlers) mount(r chi.Router, resources map[Resource]bool) {
 	}
 	if resources[ResourceJournalEntry] {
 		h.mountJournal(r)
+	}
+	if resources[ResourceGrade] {
+		h.mountGrades(r)
 	}
 	if resources[ResourceArticle] {
 		h.mountArticles(r, resources)

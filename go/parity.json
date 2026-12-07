@@ -8675,7 +8675,8 @@
       "implementation": [
         "go/resources/booking/booking.go",
         "go/resources/booking/actions.go",
-        "go/app/bookings.go"
+        "go/app/bookings.go",
+        "go/internal/resourcewire/shards.go"
       ]
     },
     "@molecule/api-resource-bookmark": {
@@ -9025,9 +9026,21 @@
         "@molecule/api-permissions",
         "@molecule/api-resource"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/app/grades_test.go",
+          "case": "TestSQLiteGradeHTTP"
+        }
+      ],
+      "implementation": [
+        "go/resources/grade/types.go",
+        "go/resources/grade/catalog.go",
+        "go/resources/grade/aggregate.go",
+        "go/app/grades.go",
+        "go/internal/resourcewire/shards.go"
+      ]
     },
     "@molecule/api-resource-inventory": {
       "group": "resources",
