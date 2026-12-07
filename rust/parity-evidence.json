@@ -5212,7 +5212,8 @@
       {
         "case": "monitoring_live_checks_rust_postgres_and_redis",
         "mode": "local-live",
-        "path": "rust/crates/monitoring/tests/monitoring_contract.rs"
+        "path": "rust/crates/monitoring/tests/monitoring_contract.rs",
+        "receipt": "rust/evidence/docker-monitoring-status-page-live.json"
       }
     ],
     "implementation": [
@@ -5230,7 +5231,8 @@
       {
         "case": "monitoring_live_checks_rust_postgres_and_redis",
         "mode": "local-live",
-        "path": "rust/crates/monitoring/tests/monitoring_contract.rs"
+        "path": "rust/crates/monitoring/tests/monitoring_contract.rs",
+        "receipt": "rust/evidence/docker-monitoring-status-page-live.json"
       }
     ],
     "implementation": [
@@ -5248,7 +5250,8 @@
       {
         "case": "postgres_status_page_roles_snapshots_incidents_and_cascading_delete",
         "mode": "local-live",
-        "path": "rust/crates/status-page/tests/status_contract.rs"
+        "path": "rust/crates/status-page/tests/status_contract.rs",
+        "receipt": "rust/evidence/docker-monitoring-status-page-live.json"
       },
       {
         "case": "Injected status page HTTP preflight on standalone and React projects with SQLite and PostgreSQL, including public reads and write authorization errors",

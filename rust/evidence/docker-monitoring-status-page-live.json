@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "runtimeCommit": "3eb5f9670e8714049fb104a89788e7164e28b059",
+  "hostedJob": "https://github.com/molecule-dev/molecule/actions/runs/47914600592/job/146961147836",
+  "services": {
+    "PostgreSQL": {
+      "hostedDockerImage": "pgvector/pgvector:pg16",
+      "cases": [
+        {
+          "case": "monitoring_live_checks_rust_postgres_and_redis",
+          "path": "rust/crates/monitoring/tests/monitoring_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "postgres_status_page_roles_snapshots_incidents_and_cascading_delete",
+          "path": "rust/crates/status-page/tests/status_contract.rs",
+          "result": "passed"
+        }
+      ]
+    },
+    "Redis": {
+      "hostedDockerImage": "redis:7-alpine",
+      "cases": [
+        {
+          "case": "monitoring_live_checks_rust_postgres_and_redis",
+          "path": "rust/crates/monitoring/tests/monitoring_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  }
+}
