@@ -119,6 +119,21 @@
     "implementation": ["python/src/molecule_api/bonds/minimax_video.py", "python/src/molecule_api/bonds/video_http.py"],
     "checks": [{"path": "python/tests/test_hosted_video.py", "case": "local MiniMax H3 V2 submission, first-frame data URL, resolution and ratio selection, prompt expansion, validated tier limits, timestamp normalization, completion and cancellation", "mode": "stub-server"}]
   },
+  "@molecule/api-deploy-rollout": {
+    "status": "verified",
+    "implementation": ["python/src/molecule_api/deploy_rollout.py"],
+    "checks": [{"path": "python/tests/test_deploy_rollout.py", "case": "application-scoped provider lookup and both grow-then-shrink and in-place operation contracts", "mode": "contract"}]
+  },
+  "@molecule/api-deploy-rollout-default": {
+    "status": "partial",
+    "implementation": ["python/src/molecule_api/bonds/default_rollout.py"],
+    "checks": [{"path": "python/tests/test_deploy_rollout.py", "case": "ordered health gates and retirement, rollback policy and failure recovery, resume and capacity checks, and continuous soak timing", "mode": "contract"}]
+  },
+  "@molecule/api-deploy-rollout-fly": {
+    "status": "partial",
+    "implementation": ["python/src/molecule_api/bonds/fly_rollout.py", "python/src/molecule_api/command_process.py"],
+    "checks": [{"path": "python/tests/test_fly_rollout.py", "case": "Fly CLI protocol fixture for machine versions, image digest and readiness grace verification, stopped-machine recovery, ordered in-place rollback, and grow-then-shrink retirement", "mode": "contract"}]
+  },
   "@molecule/api-bonds-default-express": {
     "status": "partial",
     "implementation": ["python/src/molecule_api/default_bonds.py", "python/src/molecule_api/project.py", "python/src/molecule_api/billing_routes.py"],

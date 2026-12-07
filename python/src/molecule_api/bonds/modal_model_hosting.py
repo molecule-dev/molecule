@@ -13,6 +13,8 @@ from typing import Any
 
 import httpx
 
+from molecule_api.command_process import CommandResult as RunResult
+from molecule_api.command_process import run_command
 from molecule_api.model_hosting import (
     CostEstimate,
     DeployOptions,
@@ -48,13 +50,6 @@ MODAL_GPU_PRICES = {"T4": 0.000164, "L4": 0.000222}
 MODAL_CPU_PRICE = 0.0000131
 MODAL_MEMORY_PRICE = 0.00000222 / 3600
 MODAL_FUNCTION_NAME = "serve"
-
-
-@dataclass(frozen=True)
-class RunResult:
-    code: int
-    stdout: str = ""
-    stderr: str = ""
 
 
 type ModalRunner = Callable[
@@ -198,36 +193,13 @@ async def _run_modal(
     args: Sequence[str], environment: Mapping[str, str], cwd: Path | None
 ) -> RunResult:
     try:
-        process = await asyncio.create_subprocess_exec(
-            *args,
-            env={**os.environ, **environment},
-            cwd=cwd,
-            stdin=asyncio.subprocess.DEVNULL,
-            stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.PIPE,
-        )
+        return await run_command(args, cwd=cwd, environment=environment, timeout=900)
     except OSError:
         raise RuntimeError(
             "model-hosting (modal): unable to execute the Modal command"
         ) from None
-    try:
-        async with asyncio.timeout(900):
-            stdout, stderr = await process.communicate()
-    except (TimeoutError, asyncio.CancelledError) as error:
-        if process.returncode is None:
-            try:
-                process.kill()
-            except ProcessLookupError:
-                pass
-            await process.communicate()
-        if isinstance(error, asyncio.CancelledError):
-            raise
+    except TimeoutError:
         raise RuntimeError("model-hosting (modal): command timed out") from None
-    return RunResult(
-        process.returncode or 0,
-        stdout.decode(errors="replace"),
-        stderr.decode(errors="replace"),
-    )
 
 
 class ModalClient:

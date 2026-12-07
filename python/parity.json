@@ -3211,7 +3211,17 @@
       "dependencies": [
         "@molecule/api-bond"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_deploy_rollout.py",
+          "case": "application-scoped provider lookup and both grow-then-shrink and in-place operation contracts",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/deploy_rollout.py"
+      ]
     },
     "@molecule/api-deploy-rollout-default": {
       "group": "bonds",
@@ -3220,7 +3230,17 @@
       "dependencies": [
         "@molecule/api-deploy-rollout"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_deploy_rollout.py",
+          "case": "ordered health gates and retirement, rollback policy and failure recovery, resume and capacity checks, and continuous soak timing",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/default_rollout.py"
+      ]
     },
     "@molecule/api-deploy-rollout-fly": {
       "group": "bonds",
@@ -3229,7 +3249,18 @@
       "dependencies": [
         "@molecule/api-deploy-rollout"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_fly_rollout.py",
+          "case": "Fly CLI protocol fixture for machine versions, image digest and readiness grace verification, stopped-machine recovery, ordered in-place rollback, and grow-then-shrink retirement",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/fly_rollout.py",
+        "python/src/molecule_api/command_process.py"
+      ]
     },
     "@molecule/api-deploy-rollout-sandbox": {
       "group": "bonds",
