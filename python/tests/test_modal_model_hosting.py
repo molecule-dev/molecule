@@ -117,12 +117,12 @@ async def test_modal_cli_deploy_health_scaling_readback_and_idempotent_stop():
                     }
                 )
             return RunResult(0, json.dumps(entries))
-        if args == ("modal", "app", "stop", "--", "test-model"):
+        if args == ("modal", "app", "stop", "--yes", "--", "test-model"):
             if not deployed:
                 return RunResult(1, stderr="app not found")
             deployed = False
             return RunResult(0)
-        assert args[:2] == ("python3", "-c")
+        assert args[:2] == (sys.executable, "-c")
         assert "Function.from_name('test-model', 'serve')" in args[2]
         assert (
             "update_autoscaler(min_containers=1, max_containers=4, scaledown_window=120)"

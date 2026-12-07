@@ -4,8 +4,9 @@ import asyncio
 import json
 import os
 import re
+import sys
 from collections.abc import Awaitable, Callable, Mapping, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any
@@ -63,16 +64,16 @@ type ModalRunner = Callable[
 
 @dataclass(frozen=True)
 class ModalConfig:
-    token_id: str | None = None
-    token_secret: str | None = None
+    token_id: str | None = field(default=None, repr=False)
+    token_secret: str | None = field(default=None, repr=False)
     workspace: str | None = None
     environment: str | None = None
     environment_suffix: str | None = None
-    proxy_token_id: str | None = None
-    proxy_token_secret: str | None = None
+    proxy_token_id: str | None = field(default=None, repr=False)
+    proxy_token_secret: str | None = field(default=None, repr=False)
     add_python: str | None = None
     modal_bin: str = "modal"
-    python_bin: str = "python3"
+    python_bin: str = sys.executable
     startup_timeout_seconds: int = 600
     poll_interval_ms: int = 5000
 
@@ -280,7 +281,9 @@ class ModalClient:
 
     async def stop_app(self, app: str) -> None:
         result = await self._run(
-            (self.config.modal_bin, "app", "stop", "--", app), self.command_env(), None
+            (self.config.modal_bin, "app", "stop", "--yes", "--", app),
+            self.command_env(),
+            None,
         )
         if result.code and not re.search(
             r"not found|already stopped|no app",
