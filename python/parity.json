@@ -1717,8 +1717,13 @@
       "dependencies": [
         "@molecule/api-ai-translation"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
+        {
+          "path": "python/tests/test_bergamot_translation.py",
+          "case": "Pinned TypeScript adapter with injected Python engine and downloads, verified cache bytes, direct and pivot routes, distinct language lists, protected literal retries, caller markup, error metadata and shutdown",
+          "mode": "contract"
+        },
         {
           "path": "python/tests/test_bergamot_translation.py",
           "case": "native CPU English-to-German translation through the pinned Firefox Translations WASM runtime, protected placeholders, UTF-16 usage and process cleanup",

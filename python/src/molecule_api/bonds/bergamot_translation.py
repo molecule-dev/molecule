@@ -4,11 +4,13 @@ import asyncio
 import json
 import os
 import shutil
+from collections.abc import Awaitable, Callable
 from contextlib import suppress
 from importlib.resources import as_file, files
 from math import inf
 from pathlib import Path
-from typing import cast
+from tempfile import NamedTemporaryFile, TemporaryDirectory
+from typing import NotRequired, Protocol, TypedDict, cast
 
 from molecule_api.ai_translation import (
     LanguageType,
@@ -17,6 +19,7 @@ from molecule_api.ai_translation import (
     TranslationResult,
     TranslationUsage,
 )
+from molecule_api.http_client import HttpError, HttpRequestOptions, HttpResponse
 
 BERGAMOT_NPM_PACKAGE = "@molecule/api-ai-translation-bergamot"
 BERGAMOT_NPM_VERSION = "1.1.3"
@@ -34,8 +37,42 @@ _PASSTHROUGH = (
 )
 
 
+class BergamotModelFiles(TypedDict):
+    model: str
+    lex: str
+    vocab: NotRequired[str]
+    srcvocab: NotRequired[str]
+    trgvocab: NotRequired[str]
+
+
+BergamotModelSpec = TypedDict(
+    "BergamotModelSpec",
+    {"key": str, "from": str, "to": str, "files": BergamotModelFiles},
+)
+
+
+class BergamotRequest(TypedDict):
+    models: list[BergamotModelSpec]
+    texts: list[str]
+    html: bool
+
+
+class BergamotEngine(Protocol):
+    async def translate(self, request: BergamotRequest) -> list[str]: ...
+    async def close(self) -> None: ...
+
+
+type BergamotFetch = Callable[[str, HttpRequestOptions], Awaitable[HttpResponse]]
+
+
 class BergamotTranslationError(RuntimeError):
-    def __init__(self, code: str) -> None:
+    def __init__(
+        self,
+        code: str,
+        *,
+        source_lang: str | None = None,
+        target_lang: str | None = None,
+    ) -> None:
         messages = {
             "UNSUPPORTED_LANGUAGE_PAIR": "Bergamot has no model for this language pair",
             "BERGAMOT_START_FAILED": "Bergamot could not start. Check Node.js and the pinned runtime package.",
@@ -43,6 +80,8 @@ class BergamotTranslationError(RuntimeError):
         }
         super().__init__(messages[code])
         self.code = code
+        self.source_lang = source_lang
+        self.target_lang = target_lang
 
 
 class BergamotTranslation:
@@ -60,6 +99,8 @@ class BergamotTranslation:
         records_max_age_ms: float | None = None,
         wasm_path: str | Path | None = None,
         glue_path: str | Path | None = None,
+        engine: BergamotEngine | None = None,
+        fetch: BergamotFetch | None = None,
         timeout: float = 300,
     ) -> None:
         if (wasm_path is None) != (glue_path is None):
@@ -70,7 +111,14 @@ class BergamotTranslation:
             raise ValueError("The Bergamot request timeout must be positive and finite")
         self._packages = node_packages
         self._timeout = timeout
-        self._config: dict[str, str | float] = {}
+        self._engine = engine
+        self._engine_active = False
+        self._fetch = fetch
+        self._downloads: TemporaryDirectory | None = None
+        self._config: dict[str, str | float | bool] = {
+            "usePythonEngine": engine is not None,
+            "usePythonFetch": fetch is not None,
+        }
         for name, value in {
             "cacheDir": cache_dir,
             "recordsUrl": records_url,
@@ -141,6 +189,7 @@ class BergamotTranslation:
             async with asyncio.timeout(30):
                 if await self._process.stdout.readline() != b'{"ready":true}\n':
                     raise BergamotTranslationError("BERGAMOT_START_FAILED")
+        self._engine_active = self._engine is not None
         return self._process
 
     async def _stop(self) -> None:
@@ -157,10 +206,70 @@ class BergamotTranslation:
                 with suppress(ProcessLookupError):
                     process.kill()
                 await process.wait()
+        if self._downloads is not None:
+            self._downloads.cleanup()
+            self._downloads = None
 
     async def close(self) -> None:
         async with self._lock:
             await self._stop()
+            if self._engine_active and self._engine is not None:
+                self._engine_active = False
+                await self._engine.close()
+
+    async def _download_model(self, fetch: BergamotFetch, url: str) -> object:
+        try:
+            response = await fetch(
+                url, {"method": "GET", "responseType": "arraybuffer"}
+            )
+        except HttpError as error:
+            if error.response is None:
+                raise
+            response = error.response
+        status = response["status"]
+        if not 200 <= status < 300 or status in (204, 205):
+            return {"status": status}
+        content = response["data"]
+        if not isinstance(content, bytes):
+            raise TypeError("A Bergamot download must return bytes")
+        if self._downloads is None:
+            self._downloads = TemporaryDirectory(prefix="molecule-bergamot-")
+        with NamedTemporaryFile(dir=self._downloads.name, delete=False) as staged:
+            staged.write(content)
+            return {"status": status, "bodyFile": staged.name}
+
+    async def _callback_response(
+        self, callback: dict[str, object]
+    ) -> dict[str, object]:
+        method = callback.get("method")
+        callback_id = callback["id"]
+        try:
+            if method == "translate" and self._engine is not None:
+                result = await self._engine.translate(
+                    cast(BergamotRequest, callback["value"])
+                )
+            elif method == "fetch" and self._fetch is not None:
+                result = await self._download_model(
+                    self._fetch, cast(str, callback["value"])
+                )
+            else:
+                raise ValueError("Unknown Bergamot callback")
+            return {"callbackId": callback_id, "result": result}
+        except Exception:  # noqa: BLE001 - callbacks may include private transport data in errors
+            return {"callbackId": callback_id, "failed": True}
+
+    async def _read_result(
+        self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter
+    ) -> dict[str, object]:
+        while True:
+            response = json.loads(await reader.readline())
+            if not isinstance(response, dict):
+                raise BergamotTranslationError("BERGAMOT_RUNTIME_ERROR")
+            if "callback" not in response:
+                return response
+            reply = await self._callback_response(response["callback"])
+            writer.write(json.dumps(reply, ensure_ascii=True).encode() + b"\n")
+            await writer.drain()
 
     async def _call(self, operation: str, **values: object) -> object:
         request = json.dumps(
@@ -176,7 +285,7 @@ class BergamotTranslation:
                         raise BergamotTranslationError("BERGAMOT_START_FAILED")
                     process.stdin.write(request + b"\n")
                     await process.stdin.drain()
-                    response = json.loads(await process.stdout.readline())
+                    response = await self._read_result(process.stdout, process.stdin)
             except (ValueError, OSError, TimeoutError):
                 await self._stop()
                 raise BergamotTranslationError("BERGAMOT_RUNTIME_ERROR") from None
@@ -187,7 +296,11 @@ class BergamotTranslation:
                 "UNSUPPORTED_LANGUAGE_PAIR",
                 "BERGAMOT_RUNTIME_ERROR",
             }:
-                raise BergamotTranslationError(response["error"])
+                raise BergamotTranslationError(
+                    cast(str, response["error"]),
+                    source_lang=cast(str | None, response.get("sourceLang")),
+                    target_lang=cast(str | None, response.get("targetLang")),
+                )
             if "result" not in response:
                 raise BergamotTranslationError("BERGAMOT_RUNTIME_ERROR")
             return response["result"]

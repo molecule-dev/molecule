@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises'
+import { readFile, unlink } from 'node:fs/promises'
 import { join } from 'node:path'
 import { createInterface } from 'node:readline'
 import { pathToFileURL } from 'node:url'
@@ -10,12 +10,39 @@ async function run() {
     throw new Error('The required Bergamot runtime version is unavailable')
   }
   const runtime = await import(pathToFileURL(join(packageDirectory, 'dist', 'index.js')))
-  const provider = runtime.createProvider(JSON.parse(encodedConfig))
+  const { usePythonEngine, usePythonFetch, ...config } = JSON.parse(encodedConfig)
+  const callbacks = new Map()
+  let nextId = 0
+  function invoke(method, value) {
+    const id = ++nextId
+    return new Promise((resolve, reject) => {
+      callbacks.set(id, { resolve, reject })
+      process.stdout.write(JSON.stringify({ callback: { id, method, value } }) + '\n')
+    })
+  }
+  const provider = runtime.createProvider({
+    ...config,
+    ...(usePythonEngine
+      ? { engine: { translate: (request) => invoke('translate', request), async close() {} } }
+      : {}),
+    ...(usePythonFetch
+      ? {
+          async fetch(url) {
+            const { status, bodyFile } = await invoke('fetch', String(url))
+            if (!bodyFile) return new Response(null, { status })
+            try {
+              return new Response(await readFile(bodyFile), { status })
+            } finally {
+              await unlink(bodyFile)
+            }
+          },
+        }
+      : {}),
+  })
   const lines = createInterface({ input: process.stdin, crlfDelay: Infinity })
   process.stdout.write('{"ready":true}\n')
-  for await (const line of lines) {
+  async function execute(request) {
     try {
-      const request = JSON.parse(line)
       let result
       if (request.operation === 'translate') {
         result = await provider.translate(request.params)
@@ -29,11 +56,27 @@ async function run() {
       }
       process.stdout.write(JSON.stringify({ result }) + '\n')
     } catch (error) {
-      const code =
-        error?.code === 'UNSUPPORTED_LANGUAGE_PAIR' ? error.code : 'BERGAMOT_RUNTIME_ERROR'
-      process.stdout.write(JSON.stringify({ error: code }) + '\n')
+      const response = error?.code === 'UNSUPPORTED_LANGUAGE_PAIR'
+        ? { error: error.code, sourceLang: error.sourceLang, targetLang: error.targetLang }
+        : { error: 'BERGAMOT_RUNTIME_ERROR' }
+      process.stdout.write(JSON.stringify(response) + '\n')
     }
   }
+
+  let operation = Promise.resolve()
+  for await (const line of lines) {
+    const request = JSON.parse(line)
+    if ('callbackId' in request) {
+      const callback = callbacks.get(request.callbackId)
+      callbacks.delete(request.callbackId)
+      if (request.failed) callback?.reject(new Error('Bergamot callback failed'))
+      else callback?.resolve(request.result)
+    } else {
+      operation = operation.then(() => execute(request))
+    }
+  }
+  for (const callback of callbacks.values()) callback.reject(new Error('Bergamot input closed'))
+  await operation
 }
 
 await run().catch(() => {
