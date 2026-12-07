@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/activity-capture", "crates/address", "crates/ai-anthropic", "crates/ai-google", "crates/ai-models-resource", "crates/ai-openai", "crates/analytics-axiom", "crates/analytics-http", "crates/analytics-mixpanel", "crates/analytics-posthog", "crates/auth", "crates/aws-services", "crates/billing-routes", "crates/bookmark", "crates/cache", "crates/catalogs", "crates/channels", "crates/code-sandbox-e2b", "crates/comment", "crates/config-env", "crates/crypto-prices", "crates/email", "crates/embeddings", "crates/equity-prices", "crates/external-auth-supabase", "crates/feature-flag-resource", "crates/feature-flags", "crates/follow", "crates/geolocation-google", "crates/geolocation-mapbox", "crates/git-hosting", "crates/http", "crates/i18n", "crates/kyc-stripe-identity", "crates/medication", "crates/moderation", "crates/molecule-api", "crates/notification-center", "crates/notification-preferences", "crates/notification-resource", "crates/notifications", "crates/oauth-gitlab", "crates/password-bcrypt", "crates/payment-resource", "crates/payments-stripe", "crates/permissions-custom", "crates/queue", "crates/rate-limit", "crates/reaction", "crates/readings", "crates/reputation", "crates/s3", "crates/search", "crates/secrets-doppler", "crates/shipping", "crates/sms-twilio", "crates/speech-elevenlabs", "crates/sqlx", "crates/sqs", "crates/staging-compose", "crates/streak", "crates/task", "crates/translation-deepl", "crates/translation-google", "crates/two-factor", "crates/utilities", "crates/vector", "crates/video-rooms", "crates/weather", "crates/web-search"]
+members = ["crates/activity-capture", "crates/address", "crates/ai-anthropic", "crates/ai-google", "crates/ai-models-resource", "crates/ai-openai", "crates/analytics-axiom", "crates/analytics-http", "crates/analytics-mixpanel", "crates/analytics-posthog", "crates/auth", "crates/aws-services", "crates/billing-routes", "crates/bookmark", "crates/cache", "crates/catalogs", "crates/channels", "crates/code-sandbox-e2b", "crates/comment", "crates/config-env", "crates/crypto-prices", "crates/email", "crates/embeddings", "crates/encryption-aes", "crates/equity-prices", "crates/external-auth-supabase", "crates/feature-flag-resource", "crates/feature-flags", "crates/follow", "crates/geolocation-google", "crates/geolocation-mapbox", "crates/git-hosting", "crates/http", "crates/i18n", "crates/kyc-stripe-identity", "crates/medication", "crates/moderation", "crates/molecule-api", "crates/notification-center", "crates/notification-preferences", "crates/notification-resource", "crates/notifications", "crates/oauth-gitlab", "crates/password-bcrypt", "crates/payment-resource", "crates/payments-stripe", "crates/permissions-custom", "crates/queue", "crates/rate-limit", "crates/reaction", "crates/readings", "crates/reputation", "crates/s3", "crates/search", "crates/secrets-doppler", "crates/shipping", "crates/sms-twilio", "crates/speech-elevenlabs", "crates/sqlx", "crates/sqs", "crates/staging-compose", "crates/streak", "crates/task", "crates/translation-deepl", "crates/translation-google", "crates/two-factor", "crates/utilities", "crates/vector", "crates/video-rooms", "crates/weather", "crates/web-search"]
 resolver = "3"
 
 [workspace.package]
@@ -35,6 +35,7 @@ multer = "=3.1.0"
 memcache = { version = "=0.20.0", default-features = false }
 hmac = "=0.12.1"
 hex = "=0.4.3"
+hkdf = "=0.12.4"
 http = "=1.6.0"
 http-body = "=1.1.0"
 http-body-util = "=0.1.5"
@@ -43,11 +44,13 @@ futures-util = "=0.3.34"
 fs2 = "=0.4.3"
 indexmap = { version = "=2.14.2", features = ["serde"] }
 regex-lite = "=0.1.9"
+ring = "=0.17.14"
 reqwest = { version = "=0.13.5", default-features = false, features = ["json", "query", "rustls"] }
 sqlx = { version = "=0.8.6", default-features = false, features = ["runtime-tokio", "tls-rustls-ring-webpki", "sqlite", "postgres", "json", "chrono", "uuid", "bigdecimal"] }
 serde_path_to_error = "=0.1.20"
 serde_urlencoded = "=0.7.1"
 url = "=2.5.8"
+zeroize = "=1.9.2"
 uuid = { version = "=1.26.1", features = ["v4", "serde"] }
 serde = { version = "=1.0.229", features = ["derive"] }
 serde_json = "=1.0.149"

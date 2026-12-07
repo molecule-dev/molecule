@@ -3710,6 +3710,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "molecule-encryption-aes"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "hex",
+ "hkdf",
+ "hmac 0.12.1",
+ "indexmap",
+ "molecule-api",
+ "ring",
+ "serde_json",
+ "sha2 0.10.9",
+ "subtle",
+ "tokio",
+ "zeroize",
+]
+
+[[package]]
 name = "moxcms"
 version = "0.7.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"

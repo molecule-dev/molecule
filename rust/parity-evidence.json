@@ -4536,5 +4536,52 @@
       "rust/crates/kyc-stripe-identity/src/lib.rs"
     ],
     "status": "verified"
+  },
+  "@molecule/api-encryption": {
+    "checks": [
+      {
+        "case": "field_context_rotation_hashing_and_registry_contract",
+        "mode": "contract",
+        "path": "rust/crates/encryption-aes/tests/encryption_contract.rs"
+      },
+      {
+        "case": "stream_authenticates_the_header_context_and_last_record",
+        "mode": "contract",
+        "path": "rust/crates/encryption-aes/tests/encryption_contract.rs"
+      },
+      {
+        "case": "typescript_and_rust_read_each_others_field_and_stream_ciphertext",
+        "mode": "contract",
+        "path": "rust/crates/encryption-aes/tests/encryption_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/molecule-api/src/encryption.rs"
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-encryption-aes": {
+    "checks": [
+      {
+        "case": "field_context_rotation_hashing_and_registry_contract",
+        "mode": "contract",
+        "path": "rust/crates/encryption-aes/tests/encryption_contract.rs"
+      },
+      {
+        "case": "stream_authenticates_the_header_context_and_last_record",
+        "mode": "contract",
+        "path": "rust/crates/encryption-aes/tests/encryption_contract.rs"
+      },
+      {
+        "case": "typescript_and_rust_read_each_others_field_and_stream_ciphertext",
+        "mode": "contract",
+        "path": "rust/crates/encryption-aes/tests/encryption_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/encryption-aes/src/lib.rs",
+      "rust/crates/encryption-aes/src/stream.rs"
+    ],
+    "status": "verified"
   }
 }

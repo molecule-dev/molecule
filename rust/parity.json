@@ -3085,7 +3085,27 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "field_context_rotation_hashing_and_registry_contract",
+          "mode": "contract",
+          "path": "rust/crates/encryption-aes/tests/encryption_contract.rs"
+        },
+        {
+          "case": "stream_authenticates_the_header_context_and_last_record",
+          "mode": "contract",
+          "path": "rust/crates/encryption-aes/tests/encryption_contract.rs"
+        },
+        {
+          "case": "typescript_and_rust_read_each_others_field_and_stream_ciphertext",
+          "mode": "contract",
+          "path": "rust/crates/encryption-aes/tests/encryption_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/molecule-api/src/encryption.rs"
+      ]
     },
     "@molecule/api-encryption-aes": {
       "group": "bonds",
@@ -3095,7 +3115,28 @@
         "@molecule/api-encryption",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "field_context_rotation_hashing_and_registry_contract",
+          "mode": "contract",
+          "path": "rust/crates/encryption-aes/tests/encryption_contract.rs"
+        },
+        {
+          "case": "stream_authenticates_the_header_context_and_last_record",
+          "mode": "contract",
+          "path": "rust/crates/encryption-aes/tests/encryption_contract.rs"
+        },
+        {
+          "case": "typescript_and_rust_read_each_others_field_and_stream_ciphertext",
+          "mode": "contract",
+          "path": "rust/crates/encryption-aes/tests/encryption_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/encryption-aes/src/lib.rs",
+        "rust/crates/encryption-aes/src/stream.rs"
+      ]
     },
     "@molecule/api-entitlements": {
       "group": "core",
