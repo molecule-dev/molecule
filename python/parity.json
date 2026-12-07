@@ -7977,7 +7977,19 @@
         "@molecule/api-search",
         "@molecule/api-slug"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_wiki_pages.py",
+          "case": "all seven wiki routes, space and slug scoping, owner-only writes, atomic cycle rejection, breadcrumbs, legacy-safe subtree deletion, and SQLite and PostgreSQL search index synchronization",
+          "mode": "local-live"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/resources/wiki_pages.py",
+        "python/src/molecule_api/schemas/wiki_pages.sql",
+        "python/src/molecule_api/server.py"
+      ]
     },
     "@molecule/api-resource-workspace": {
       "group": "resources",

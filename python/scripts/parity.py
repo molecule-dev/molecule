@@ -43,6 +43,7 @@ RESOURCE_SCHEMAS = {
     "trash": ["trashedItems"],
     "user": ["users", "usersSecrets"],
     "version-history": ["versions"],
+    "wiki-page": ["wiki_pages"],
     "workspace": ["workspaces"],
 }
 SCHEMA_SOURCES = {

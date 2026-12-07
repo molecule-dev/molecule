@@ -86,6 +86,7 @@ from molecule_api.resources.trash import RestoreCallbacks, Trash, TrashRoutes
 from molecule_api.resources.two_factor import UserTwoFactor
 from molecule_api.resources.users import UserRoutes
 from molecule_api.resources.version_history import VersionRoutes, Versions
+from molecule_api.resources.wiki_pages import WikiPageRoutes, WikiPages
 from molecule_api.resources.workspaces import WorkspaceRoutes, Workspaces
 from molecule_api.search import Search
 from molecule_api.security import PasswordProvider, TokenProvider
@@ -120,6 +121,7 @@ SHARE = "@molecule/api-resource-share"
 WORKSPACE = "@molecule/api-resource-workspace"
 THREAD = "@molecule/api-resource-thread"
 FORUM_THREAD = "@molecule/api-resource-forum-thread"
+WIKI_PAGE = "@molecule/api-resource-wiki-page"
 MESSAGE = "@molecule/api-resource-message"
 REALTIME_ROOMS = "@molecule/api-realtime-rooms"
 PROJECT = "@molecule/api-resource-project"
@@ -153,6 +155,7 @@ SESSION_RESOURCES = {
     WORKSPACE,
     THREAD,
     FORUM_THREAD,
+    WIKI_PAGE,
     MESSAGE,
     PROJECT,
     EVENT_TYPE,
@@ -260,6 +263,8 @@ def create_app(
         schemas.append("threads.sql")
     if FORUM_THREAD in selected:
         schemas.append("forum_threads.sql")
+    if WIKI_PAGE in selected:
+        schemas.append("wiki_pages.sql")
     if MESSAGE in selected:
         schemas.append("messages.sql")
     if REALTIME_ROOMS in selected:
@@ -521,6 +526,12 @@ def create_app(
             bonds.bond("forum-thread", forum)
             app.include_router(
                 ForumRoutes(forum, sessions, moderator).router(), prefix="/api"
+            )
+        if WIKI_PAGE in selected:
+            wiki_pages = WikiPages(store, Search(bonds))
+            bonds.bond("wiki-page", wiki_pages)
+            app.include_router(
+                WikiPageRoutes(wiki_pages, sessions).router(), prefix="/api"
             )
         if MESSAGE in selected:
             messages = DirectMessages(store, realtime)
