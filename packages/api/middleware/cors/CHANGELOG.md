@@ -1,5 +1,11 @@
 # @molecule/api-middleware-cors
 
+## 1.1.0
+
+### Minor Changes
+
+- Share strict default origin configuration across Express and Hono.
+
 ## 1.0.1
 
 ### Patch Changes

@@ -1,5 +1,11 @@
 # @molecule/api-resource-user
 
+## 1.12.0
+
+### Minor Changes
+
+- Mount the default user routes on Fetch servers and support asynchronous session signing.
+
 ## 1.11.11
 
 ### Patch Changes

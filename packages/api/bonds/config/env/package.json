@@ -1,6 +1,6 @@
 {
   "name": "@molecule/api-config-env",
-  "version": "1.0.4",
+  "version": "1.1.0",
   "description": "Environment variables configuration provider",
   "type": "module",
   "main": "dist/index.js",

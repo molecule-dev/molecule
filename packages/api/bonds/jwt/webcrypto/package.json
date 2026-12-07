@@ -31,7 +31,7 @@
     "@molecule/api-jwt": "^1.1.0"
   },
   "devDependencies": {
-    "@molecule/api-jwt": "1.0.12",
+    "@molecule/api-jwt": "1.1.0",
     "@types/node": "26.6.5",
     "typescript": "6.0.3"
   },

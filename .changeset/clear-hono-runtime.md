@@ -1,14 +1,7 @@
 ---
 '@molecule/api-bonds-default-express': patch
-'@molecule/api-config-env': minor
-'@molecule/api-jwt': minor
-'@molecule/api-middleware-cors': minor
 '@molecule/api-middleware-cors-express': patch
 '@molecule/api-rate-limit-memory': patch
-'@molecule/api-resource': minor
-'@molecule/api-resource-device': minor
-'@molecule/api-resource-user': minor
-'@molecule/api-middleware-validation': minor
 '@molecule/api-resource-event-type': minor
 '@molecule/api-resource-feature-flag': minor
 '@molecule/api-resource-firmware': minor

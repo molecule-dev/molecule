@@ -1,5 +1,11 @@
 # @molecule/api-config-env
 
+## 1.1.0
+
+### Minor Changes
+
+- Accept explicit runtime bindings in the environment configuration provider.
+
 ## 1.0.4
 
 ### Patch Changes
