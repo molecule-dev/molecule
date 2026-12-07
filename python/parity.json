@@ -6285,7 +6285,17 @@
         "@molecule/api-model-hosting",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_koyeb_model_hosting.py",
+          "case": "Koyeb app and deployment REST fixture, GPU definition, private access policy, paging, scaling, and app deletion",
+          "mode": "stub-server"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/koyeb_model_hosting.py"
+      ]
     },
     "@molecule/api-model-hosting-modal": {
       "group": "bonds",

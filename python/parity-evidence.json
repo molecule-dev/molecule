@@ -99,6 +99,11 @@
     "implementation": ["python/src/molecule_api/bonds/runpod_model_hosting.py"],
     "checks": [{"path": "python/tests/test_runpod_model_hosting.py", "case": "RunPod REST and GraphQL fixture for GPU pool selection, template create and update, load-balancing deployment, authenticated health and invocation, scaling, and worker drain and teardown", "mode": "stub-server"}]
   },
+  "@molecule/api-model-hosting-koyeb": {
+    "status": "partial",
+    "implementation": ["python/src/molecule_api/bonds/koyeb_model_hosting.py"],
+    "checks": [{"path": "python/tests/test_koyeb_model_hosting.py", "case": "Koyeb app and deployment REST fixture, GPU definition, private access policy, paging, scaling, and app deletion", "mode": "stub-server"}]
+  },
   "@molecule/api-formula-engine": {
     "status": "verified",
     "implementation": ["python/src/molecule_api/formula_engine.py", "python/src/molecule_api/formula_syntax.py", "python/src/molecule_api/formula_values.py", "python/src/molecule_api/formula_functions.py"],
