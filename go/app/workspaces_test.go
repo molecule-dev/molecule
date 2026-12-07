@@ -78,6 +78,12 @@ func workspacesHTTP(t *testing.T, db database.Pool) {
 	if first.Slug != "go-group" || second.Slug == first.Slug || first.OwnerID != ownerID || first.DeletedAt != nil {
 		t.Fatal("creation did not derive unique slugs and trusted ownership")
 	}
+	longName := fmt.Sprintf(`{"name":%q}`, strings.Repeat("x", 255))
+	long := readWorkspace(f.call(201, "POST", root, outsider, longName))
+	longDuplicate := readWorkspace(f.call(201, "POST", root, outsider, longName))
+	if len(long.Slug) != 255 || len(longDuplicate.Slug) != 255 || !strings.HasSuffix(longDuplicate.Slug, "-2") {
+		t.Fatal("colliding slugs must fit the declared database length")
+	}
 	space := root + "/" + first.ID
 	got(403, "GET", space, outsider, "", "workspace.error.notAMember")
 	got(409, "PATCH", space+"/members/"+ownerID, owner, `{"role":"admin"}`, "workspace.error.lastOwner")

@@ -82,6 +82,13 @@ func Unique(ctx context.Context, text string, taken func(context.Context, string
 	if taken == nil {
 		return "", errors.New("slug: a uniqueness lookup is required")
 	}
+	limit := options.MaxLength
+	if limit == 0 {
+		limit = 80
+	}
+	if limit < 1 {
+		return "", errors.New("slug: maximum length must be positive")
+	}
 	base := Slugify(text, options.Options)
 	if base == "" {
 		base = options.Fallback
@@ -90,6 +97,20 @@ func Unique(ctx context.Context, text string, taken func(context.Context, string
 		base = "item"
 	}
 	joiner := separator(options.Options)
+	baseRunes, separatorRunes := []rune(base), len([]rune(joiner))
+	baseRunes = baseRunes[:min(limit, len(baseRunes))]
+	candidateWithSuffix := func(value string) string {
+		tail := []rune(value)
+		room := limit - len(tail) - separatorRunes
+		if room < 1 {
+			return string(tail[:min(len(tail), limit)])
+		}
+		prefix := strings.TrimSuffix(string(baseRunes[:min(room, len(baseRunes))]), joiner)
+		if prefix == "" {
+			return value
+		}
+		return prefix + joiner + value
+	}
 	probe := func(candidate string) (string, bool, error) {
 		if err := ctx.Err(); err != nil {
 			return "", false, err
@@ -102,12 +123,12 @@ func Unique(ctx context.Context, text string, taken func(context.Context, string
 	}
 	if options.AlwaysSuffix {
 		for range 5 {
-			if candidate, free, err := probe(base + joiner + suffix()); free || err != nil {
+			if candidate, free, err := probe(candidateWithSuffix(suffix())); free || err != nil {
 				return candidate, err
 			}
 		}
 	} else {
-		if candidate, free, err := probe(base); free || err != nil {
+		if candidate, free, err := probe(string(baseRunes)); free || err != nil {
 			return candidate, err
 		}
 		count := options.MaxNumbered
@@ -115,13 +136,13 @@ func Unique(ctx context.Context, text string, taken func(context.Context, string
 			count = 20
 		}
 		for n := 2; n <= count; n++ {
-			if candidate, free, err := probe(base + joiner + strconv.Itoa(n)); free || err != nil {
+			if candidate, free, err := probe(candidateWithSuffix(strconv.Itoa(n))); free || err != nil {
 				return candidate, err
 			}
 		}
 	}
 	for range 10 {
-		if candidate, free, err := probe(base + joiner + suffix() + suffix()); free || err != nil {
+		if candidate, free, err := probe(candidateWithSuffix(suffix() + suffix())); free || err != nil {
 			return candidate, err
 		}
 	}

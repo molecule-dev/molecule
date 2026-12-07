@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"regexp"
+	"strings"
 	"testing"
 
 	"github.com/molecule-dev/molecule/go/utilities/slug"
@@ -47,5 +48,34 @@ func TestSlugContract(t *testing.T) {
 		return false, nil
 	}, slug.UniqueOptions{}); !errors.Is(err, context.Canceled) {
 		t.Fatal("context cancellation was lost")
+	}
+}
+
+func TestUniqueSlugIncludesSuffixWithinLength(t *testing.T) {
+	const maxLength = 255
+	base := strings.Repeat("x", maxLength)
+	options := slug.UniqueOptions{Options: slug.Options{MaxLength: maxLength}}
+	slugged, err := slug.Unique(t.Context(), base, func(_ context.Context, candidate string) (bool, error) {
+		if len(candidate) > maxLength {
+			t.Fatal("lookup received a candidate larger than the schema column")
+		}
+		return candidate == base, nil
+	}, options)
+	if err != nil || slugged != base[:maxLength-2]+"-2" {
+		t.Fatal("collision suffix did not fit while preserving the original slug prefix")
+	}
+	options.AlwaysSuffix = true
+	slugged, err = slug.Unique(t.Context(), base, func(context.Context, string) (bool, error) {
+		return false, nil
+	}, options)
+	if err != nil || len(slugged) != maxLength || !regexp.MustCompile(`-[a-z0-9]{6}$`).MatchString(slugged) {
+		t.Fatal("random suffix exceeded the configured length")
+	}
+	options.AlwaysSuffix, options.MaxLength, options.MaxNumbered = false, 4, 1
+	slugged, err = slug.Unique(t.Context(), base, func(_ context.Context, candidate string) (bool, error) {
+		return candidate == "xxxx", nil
+	}, options)
+	if err != nil || len(slugged) != options.MaxLength {
+		t.Fatal("random fallback did not honor a short maximum length")
 	}
 }

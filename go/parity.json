@@ -9855,6 +9855,11 @@
           "mode": "contract",
           "path": "go/utilities/slug/slug_test.go",
           "case": "TestSlugContract"
+        },
+        {
+          "mode": "contract",
+          "path": "go/utilities/slug/slug_test.go",
+          "case": "TestUniqueSlugIncludesSuffixWithinLength"
         }
       ],
       "implementation": [
