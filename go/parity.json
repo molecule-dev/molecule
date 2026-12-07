@@ -3404,9 +3404,17 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/documenttext/pdfjs/pdf_test.go",
+          "case": "TestNativePDFTextPagesMetadataAndBounds"
+        }
+      ],
+      "implementation": [
+        "go/core/documenttext/document.go"
+      ]
     },
     "@molecule/api-document-text-molecule": {
       "group": "bonds",
@@ -3416,9 +3424,18 @@
         "@molecule/api-document-text",
         "@molecule/api-secrets"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/documenttext/molecule/molecule_test.go",
+          "case": "TestHostedPDFTextContractAndRefusals"
+        }
+      ],
+      "implementation": [
+        "go/bonds/documenttext/molecule/molecule.go",
+        "go/internal/hostedwire/client.go"
+      ]
     },
     "@molecule/api-document-text-pdfjs": {
       "group": "bonds",
@@ -3427,9 +3444,22 @@
       "dependencies": [
         "@molecule/api-document-text"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/documenttext/pdfjs/pdf_test.go",
+          "case": "TestNativePDFTextPagesMetadataAndBounds"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/documenttext/pdfjs/pdf_test.go",
+          "case": "TestNativePDFDecryptsSyntheticDocument"
+        }
+      ],
+      "implementation": [
+        "go/bonds/documenttext/pdfjs/pdf.go"
+      ]
     },
     "@molecule/api-drug-database": {
       "group": "core",

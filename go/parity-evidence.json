@@ -1728,6 +1728,51 @@
       }
     ]
   },
+  "@molecule/api-document-text": {
+    "status": "verified",
+    "implementation": [
+      "go/core/documenttext/document.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/documenttext/pdfjs/pdf_test.go",
+        "case": "TestNativePDFTextPagesMetadataAndBounds"
+      }
+    ]
+  },
+  "@molecule/api-document-text-molecule": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/documenttext/molecule/molecule.go",
+      "go/internal/hostedwire/client.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/documenttext/molecule/molecule_test.go",
+        "case": "TestHostedPDFTextContractAndRefusals"
+      }
+    ]
+  },
+  "@molecule/api-document-text-pdfjs": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/documenttext/pdfjs/pdf.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/documenttext/pdfjs/pdf_test.go",
+        "case": "TestNativePDFTextPagesMetadataAndBounds"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/documenttext/pdfjs/pdf_test.go",
+        "case": "TestNativePDFDecryptsSyntheticDocument"
+      }
+    ]
+  },
   "@molecule/api-email-templates": {
     "status": "partial",
     "implementation": [
