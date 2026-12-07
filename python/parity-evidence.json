@@ -1956,6 +1956,26 @@
       }
     ]
   },
+  "@molecule/api-resource-booking": {
+    "status": "partial",
+    "implementation": [
+      "python/src/molecule_api/server.py",
+      "python/src/molecule_api/resources/bookings.py",
+      "python/src/molecule_api/schemas/bookings.sql"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_bookings.py",
+        "case": "authenticated availability, booking lifecycle, date boundaries, cancellation metadata, and owner scoping on SQLite and PostgreSQL",
+        "mode": "local-live"
+      },
+      {
+        "path": "python/tests/test_bookings.py",
+        "case": "concurrent booking creation and rescheduling reject overlapping reservations on both database bonds",
+        "mode": "contract"
+      }
+    ]
+  },
   "@molecule/api-ocr": {
     "status": "verified",
     "implementation": [

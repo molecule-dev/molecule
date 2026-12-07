@@ -7508,7 +7508,24 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_bookings.py",
+          "case": "authenticated availability, booking lifecycle, date boundaries, cancellation metadata, and owner scoping on SQLite and PostgreSQL",
+          "mode": "local-live"
+        },
+        {
+          "path": "python/tests/test_bookings.py",
+          "case": "concurrent booking creation and rescheduling reject overlapping reservations on both database bonds",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/server.py",
+        "python/src/molecule_api/resources/bookings.py",
+        "python/src/molecule_api/schemas/bookings.sql"
+      ]
     },
     "@molecule/api-resource-bookmark": {
       "group": "resources",

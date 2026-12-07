@@ -54,6 +54,7 @@ from molecule_api.resources.ai_models import AIModelRoutes
 from molecule_api.resources.api_keys import ApiKeys
 from molecule_api.resources.article_search import ArticleSearch
 from molecule_api.resources.articles import ARTICLE_RESOURCE_TYPE, ArticleRoutes
+from molecule_api.resources.bookings import BookingRoutes, Bookings
 from molecule_api.resources.bookmarks import BookmarkRoutes, Bookmarks
 from molecule_api.resources.carts import CartRoutes, Carts
 from molecule_api.resources.comment_service import Comments
@@ -114,6 +115,7 @@ FOLLOW = "@molecule/api-resource-follow"
 REACTION = "@molecule/api-resource-reaction"
 COMMENT = "@molecule/api-resource-comment"
 BOOKMARK = "@molecule/api-resource-bookmark"
+BOOKING = "@molecule/api-resource-booking"
 FEATURE_FLAG = "@molecule/api-resource-feature-flag"
 ADDRESS = "@molecule/api-resource-address"
 TASK = "@molecule/api-resource-task"
@@ -156,6 +158,7 @@ SESSION_RESOURCES = {
     REACTION,
     COMMENT,
     BOOKMARK,
+    BOOKING,
     FEATURE_FLAG,
     ADDRESS,
     TASK,
@@ -302,6 +305,8 @@ def create_app(
         bonds.bond("inventory", inventory)
     if INVOICE in selected:
         schemas.append("invoices.sql")
+    if BOOKING in selected:
+        schemas.append("bookings.sql")
     if PRODUCT in selected:
         schemas.append("products.sql")
     if CART in selected:
@@ -759,6 +764,12 @@ def create_app(
             bonds.bond("invoice", invoices)
             app.include_router(
                 InvoiceRoutes(invoices, sessions).router(), prefix="/api"
+            )
+        if BOOKING in selected:
+            bookings = Bookings(store)
+            bonds.bond("booking", bookings)
+            app.include_router(
+                BookingRoutes(bookings, sessions).router(), prefix="/api"
             )
         if orders is not None:
             app.include_router(OrderRoutes(orders, sessions).router(), prefix="/api")
