@@ -3132,6 +3132,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "molecule-api-notifications"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "axum",
+ "chrono",
+ "hex",
+ "hmac 0.12.1",
+ "http",
+ "molecule-api",
+ "molecule-api-http",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "tokio",
+ "url",
+]
+
+[[package]]
 name = "molecule-api-oauth-gitlab"
 version = "0.1.0"
 dependencies = [

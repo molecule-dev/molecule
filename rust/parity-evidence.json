@@ -4065,5 +4065,44 @@
       "rust/crates/molecule-api/src/two_factor.rs"
     ],
     "status": "verified"
+  },
+  "@molecule/api-notifications": {
+    "checks": [
+      {
+        "case": "notify_all_runs_channels_concurrently_in_registration_order",
+        "mode": "contract",
+        "path": "rust/crates/notifications/tests/notifications_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/molecule-api/src/notifications.rs"
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-notifications-webhook": {
+    "checks": [
+      {
+        "case": "webhook_signs_exact_envelope_bytes_and_nests_metadata",
+        "mode": "stub-server",
+        "path": "rust/crates/notifications/tests/notifications_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/notifications/src/lib.rs"
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-notifications-slack": {
+    "checks": [
+      {
+        "case": "slack_formats_notifications_and_reports_status_without_echoing_credentials",
+        "mode": "stub-server",
+        "path": "rust/crates/notifications/tests/notifications_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/notifications/src/lib.rs"
+    ],
+    "status": "verified"
   }
 }
