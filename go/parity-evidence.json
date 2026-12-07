@@ -5906,6 +5906,23 @@
       }
     ]
   },
+  "@molecule/api-resource-template": {
+    "status": "partial",
+    "implementation": [
+      "go/resources/template/types.go",
+      "go/resources/template/substitute.go",
+      "go/resources/template/templates.go",
+      "go/resources/template/update.go",
+      "go/app/templates.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/app/templates_test.go",
+        "case": "TestSQLiteTemplateHTTP"
+      }
+    ]
+  },
   "@molecule/api-resource-thread": {
     "status": "partial",
     "implementation": [

@@ -9836,9 +9836,21 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/app/templates_test.go",
+          "case": "TestSQLiteTemplateHTTP"
+        }
+      ],
+      "implementation": [
+        "go/resources/template/types.go",
+        "go/resources/template/substitute.go",
+        "go/resources/template/templates.go",
+        "go/resources/template/update.go",
+        "go/app/templates.go"
+      ]
     },
     "@molecule/api-resource-thread": {
       "group": "resources",
