@@ -7048,7 +7048,24 @@
         "@molecule/api-middleware-validation",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "sqlite_medications_preserve_schedules_dose_history_ownership_and_adherence",
+          "mode": "contract",
+          "path": "rust/crates/medication/tests/medication_contract.rs"
+        },
+        {
+          "case": "postgres_medications_preserve_schedules_dose_history_ownership_and_adherence",
+          "mode": "local-live",
+          "path": "rust/crates/medication/tests/medication_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/medication/src/routes.rs",
+        "rust/crates/medication/src/store.rs",
+        "rust/crates/medication/src/schema.sql"
+      ]
     },
     "@molecule/api-resource-meeting": {
       "group": "resources",

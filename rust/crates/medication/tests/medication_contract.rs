@@ -1,0 +1,280 @@
+use std::sync::Arc;
+
+use axum::{
+    Router,
+    body::{Body, to_bytes},
+    extract::Request,
+    http::{StatusCode, header},
+};
+use molecule_api::{
+    bond::Registry,
+    database::{Cell, Database, Parameter},
+};
+use molecule_api_auth::{Auth, AuthConfig};
+use molecule_api_medication::{MedicationStore, Medications};
+use molecule_api_password_bcrypt::Bcrypt;
+use molecule_api_sqlx::{FailureReporter, Postgres, Sqlite};
+use serde_json::{Value, json};
+use tower::ServiceExt;
+use uuid::Uuid;
+
+async fn call(
+    router: &Router,
+    method: &str,
+    path: &str,
+    token: Option<&str>,
+    body: Value,
+) -> (StatusCode, Value) {
+    let mut request = Request::builder()
+        .method(method)
+        .uri(path)
+        .header(header::CONTENT_TYPE, "application/json");
+    if let Some(token) = token {
+        request = request.header(header::AUTHORIZATION, format!("Bearer {token}"));
+    }
+    let body = if body.is_null() {
+        Body::empty()
+    } else {
+        Body::from(body.to_string())
+    };
+    let response = router
+        .clone()
+        .oneshot(request.body(body).unwrap())
+        .await
+        .unwrap();
+    let status = response.status();
+    let bytes = to_bytes(response.into_body(), 1_000_000).await.unwrap();
+    let body = if bytes.is_empty() {
+        Value::Null
+    } else {
+        serde_json::from_slice(&bytes).unwrap()
+    };
+    (status, body)
+}
+
+async fn register(api: &Router) -> (Uuid, String) {
+    let username = format!("rust-{}", Uuid::new_v4().simple());
+    let (status, body) = call(
+        api,
+        "POST",
+        "/users",
+        None,
+        json!({
+            "username":username, "email":format!("{username}@example.test"),
+            "password":Uuid::new_v4().to_string()
+        }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED);
+    (
+        body["user"]["id"].as_str().unwrap().parse().unwrap(),
+        body["accessToken"].as_str().unwrap().to_owned(),
+    )
+}
+
+async fn assert_contract(db: Arc<dyn Database>) {
+    let seed = [Uuid::new_v4().into_bytes(), Uuid::new_v4().into_bytes()].concat();
+    let auth = Auth::with_password_provider(
+        db.clone(),
+        &seed,
+        AuthConfig::default(),
+        Arc::new(Bcrypt::new(4).unwrap()),
+    )
+    .await
+    .unwrap();
+    let store = MedicationStore::open(db.clone()).await.unwrap();
+    let app = auth
+        .router()
+        .merge(Medications::new(store.clone(), auth, Arc::new(Registry::default())).router());
+    let (owner, token) = register(&app).await;
+    let (other, other_token) = register(&app).await;
+    let as_owner = Some(token.as_str());
+    let as_other = Some(other_token.as_str());
+    assert_eq!(
+        call(&app, "GET", "/medications", None, Value::Null).await,
+        (StatusCode::UNAUTHORIZED, json!({"error":"Unauthorized."}))
+    );
+    let (status, invalid) = call(
+        &app,
+        "POST",
+        "/medications",
+        as_owner,
+        json!({"name":"","dosage":"unit fixture","times_of_day":["7:00"]}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(invalid["errors"][0]["field"], "name");
+    assert_eq!(invalid["errors"][1]["field"], "times_of_day.0");
+    let (status, second) = call(
+        &app,
+        "POST",
+        "/medications",
+        as_owner,
+        json!({
+            "name":"rust-Z Fixture", "dosage":"synthetic dose", "generic_name":"rust-generic",
+            "unit":"fixture unit","frequency":"twice_daily","times_of_day":["07:00","18:00"],
+            "start_date":"2026-01-04","end_date":"2026-02-01","notes":"rust-private-fixture",
+            "owner_id":other,"is_active":false
+        }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED);
+    assert_eq!(second["owner_id"], json!(owner));
+    assert_eq!(second["name"], "rust-Z Fixture");
+    assert_eq!(second["generic_name"], "rust-generic");
+    assert_eq!(second["dosage"], "synthetic dose");
+    assert_eq!(second["frequency"], "twice_daily");
+    assert_eq!(second["times_of_day"], json!(["07:00", "18:00"]));
+    assert_eq!(second["start_date"], "2026-01-04");
+    assert_eq!(second["end_date"], "2026-02-01");
+    assert_eq!(second["is_active"], true);
+    let id: Uuid = second["id"].as_str().unwrap().parse().unwrap();
+    let path = format!("/medications/{id}");
+    let logs = format!("{path}/logs");
+    let (status, first) = call(
+        &app,
+        "POST",
+        "/medications",
+        as_owner,
+        json!({"name":"rust-A Fixture","dosage":"synthetic dose"}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED);
+    assert_eq!(first["frequency"], "daily");
+    assert_eq!(first["times_of_day"], json!([]));
+    let (status, list) = call(&app, "GET", "/medications", as_owner, Value::Null).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(list[0]["id"], first["id"]);
+    assert_eq!(list[1]["id"], second["id"]);
+    assert_eq!(
+        call(&app, "GET", "/medications", as_other, Value::Null)
+            .await
+            .1,
+        json!([])
+    );
+    let (status, patched) = call(
+        &app,
+        "PUT",
+        &path,
+        as_owner,
+        json!({
+            "is_active":false,"notes":null,"end_date":null,"owner_id":other,
+        }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(patched["is_active"], false);
+    assert!(patched["notes"].is_null());
+    assert!(patched["end_date"].is_null());
+    assert_eq!(patched["start_date"], "2026-01-04");
+    assert_eq!(patched["generic_name"], "rust-generic");
+    assert_eq!(patched["owner_id"], json!(owner));
+    assert_eq!(store.list(owner, false).await.unwrap().len(), 1);
+    assert_eq!(store.list(owner, true).await.unwrap().len(), 2);
+    assert_eq!(
+        call(&app, "GET", &logs, as_owner, Value::Null).await,
+        (StatusCode::OK, json!([]))
+    );
+    let adherence = "/medications/adherence?from=2026-01-01&to=2026-02-01";
+    let empty = json!({"taken":0,"total":0,"rate":0.0});
+    assert_eq!(
+        call(&app, "GET", adherence, as_owner, Value::Null).await.1,
+        empty
+    );
+    for (time, status, expected) in [
+        ("2026-01-05T07:00:00Z", None, "taken"),
+        ("2026-01-05T18:00:00Z", Some("missed"), "missed"),
+        ("2026-02-02T18:00:00Z", Some("skipped"), "skipped"),
+    ] {
+        let mut input = json!({"taken_at":time, "notes":"rust-log-fixture","owner_id":other});
+        if let Some(status) = status {
+            input["status"] = json!(status);
+        }
+        let (http_status, log) = call(&app, "POST", &logs, as_owner, input).await;
+        assert_eq!(http_status, StatusCode::CREATED);
+        assert_eq!(log["status"], expected);
+        assert_eq!(log["medication_id"], json!(id));
+        assert_eq!(log["owner_id"], json!(owner));
+    }
+    let window = format!("{logs}?from=2026-01-05&to=2026-02-01");
+    let (status, list) = call(&app, "GET", &window, as_owner, Value::Null).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(list.as_array().unwrap().len(), 2);
+    assert_eq!(list[0]["status"], "missed");
+    assert_eq!(list[1]["status"], "taken");
+    assert_eq!(list[0]["taken_at"], "2026-01-05T18:00:00.000Z");
+    assert_eq!(
+        call(&app, "GET", adherence, as_owner, Value::Null).await.1,
+        json!({"taken":1,"total":2,"rate":0.5})
+    );
+    assert_eq!(
+        call(&app, "GET", adherence, as_other, Value::Null).await.1,
+        empty
+    );
+    for (method, route, body) in [
+        ("GET", &path, Value::Null),
+        ("PUT", &path, json!({"notes":"rust-unowned"})),
+        ("DELETE", &path, Value::Null),
+        ("GET", &logs, Value::Null),
+        ("POST", &logs, json!({"status":"taken"})),
+    ] {
+        assert_eq!(
+            call(&app, method, route, as_other, body).await,
+            (
+                StatusCode::NOT_FOUND,
+                json!({"error":"Medication not found"})
+            )
+        );
+    }
+    assert_eq!(
+        call(&app, "DELETE", &path, as_owner, Value::Null).await,
+        (StatusCode::NO_CONTENT, Value::Null)
+    );
+    let stored = db
+        .query(
+            "SELECT COUNT(*) AS remaining FROM medication_logs WHERE medication_id=$1",
+            &[Parameter::Uuid(id)],
+        )
+        .await
+        .unwrap();
+    assert_eq!(stored.rows[0]["remaining"], Cell::Integer(0));
+    for user in [owner, other] {
+        db.query(
+            "DELETE FROM medications WHERE owner_id=$1",
+            &[Parameter::Uuid(user)],
+        )
+        .await
+        .unwrap();
+        db.query(
+            "DELETE FROM users WHERE id=$1",
+            &[Parameter::Text(&user.to_string())],
+        )
+        .await
+        .unwrap();
+    }
+    db.close().await;
+}
+
+#[tokio::test]
+async fn sqlite_medications_preserve_schedules_dose_history_ownership_and_adherence() {
+    let db = Sqlite::open("sqlite::memory:", FailureReporter::default())
+        .await
+        .unwrap();
+    assert_contract(Arc::new(db)).await;
+}
+
+#[tokio::test]
+#[ignore = "requires a disposable PostgreSQL database named rust-* in MOLECULE_TEST_POSTGRESQL_URL"]
+async fn postgres_medications_preserve_schedules_dose_history_ownership_and_adherence() {
+    let url = std::env::var("MOLECULE_TEST_POSTGRESQL_URL")
+        .expect("set the disposable PostgreSQL database URL");
+    let parsed = url::Url::parse(&url).unwrap_or_else(|_| panic!("Invalid PostgreSQL fixture URL"));
+    assert!(
+        parsed.path().starts_with("/rust-"),
+        "database name must start with rust-"
+    );
+    let db = Postgres::open(&url, FailureReporter::default())
+        .await
+        .unwrap();
+    assert_contract(Arc::new(db)).await;
+}

@@ -6,7 +6,7 @@ use std::fmt;
 use std::future::Future;
 use std::pin::Pin;
 
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, NaiveDate, Utc};
 use serde_json::Value;
 use uuid::Uuid;
 
@@ -24,6 +24,7 @@ pub enum ParameterType {
     Text,
     Bytes,
     Uuid,
+    Date,
     Timestamp,
     Json,
 }
@@ -38,6 +39,7 @@ pub enum Parameter<'a> {
     Text(&'a str),
     Bytes(&'a [u8]),
     Uuid(Uuid),
+    Date(NaiveDate),
     Timestamp(DateTime<Utc>),
     Json(&'a Value),
 }

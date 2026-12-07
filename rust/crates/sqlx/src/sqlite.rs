@@ -80,6 +80,7 @@ async fn query_on<'a>(
             Parameter::Text(value) => query.bind(value),
             Parameter::Bytes(value) => query.bind(value),
             Parameter::Uuid(value) => query.bind(value.to_string()),
+            Parameter::Date(value) => query.bind(value.to_string()),
             Parameter::Timestamp(value) => {
                 query.bind(value.to_rfc3339_opts(SecondsFormat::Millis, true))
             }
