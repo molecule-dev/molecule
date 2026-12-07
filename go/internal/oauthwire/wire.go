@@ -3,6 +3,7 @@ package oauthwire
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"net"
@@ -25,6 +26,7 @@ type Config struct {
 	ClientID, ClientSecret string
 	AuthorizeURL, TokenURL string
 	ProfileURL, Scopes     string
+	TokenBasicAuth         bool
 	Client                 httpclient.Client
 }
 
@@ -38,7 +40,7 @@ func New(config Config) (Client, error) {
 		}
 	}
 	if config.Client == nil {
-		client, err := nethttp.New(nethttp.Config{Timeout: 10 * time.Second, MaxResponseBytes: 512 << 10})
+		client, err := nethttp.New(nethttp.Config{Timeout: 10 * time.Second, MaxResponseBytes: 512 << 10, RejectRedirects: true})
 		if err != nil {
 			return Client{}, err
 		}
@@ -106,6 +108,11 @@ func (c Client) AccessToken(ctx context.Context, exchange oauth.Exchange) (strin
 		body.Set("redirect_uri", exchange.RedirectURI)
 	}
 	header := http.Header{"Accept": {"application/json"}, "Content-Type": {"application/x-www-form-urlencoded"}}
+	if c.config.TokenBasicAuth {
+		body.Del("client_secret")
+		credentials := base64.StdEncoding.EncodeToString([]byte(c.config.ClientID + ":" + c.config.ClientSecret))
+		header.Set("Authorization", "Basic "+credentials)
+	}
 	type tokenBody struct {
 		AccessToken string `json:"access_token"`
 		Error       string `json:"error"`

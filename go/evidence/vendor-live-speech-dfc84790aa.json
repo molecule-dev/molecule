@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "dfc84790aad36dd86bbffc8f048282871dd00b40",
+  "mode": "vendor-live",
+  "recordedAt": "2026-12-07T14:58:41Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/aispeech/conformance/speech_test.go",
+      "case": "TestElevenLabsSpeechLive",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/aispeech/conformance/speech_test.go",
+      "case": "TestOpenAISpeechLive",
+      "status": "passed"
+    }
+  ]
+}

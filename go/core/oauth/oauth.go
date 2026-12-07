@@ -38,9 +38,9 @@ type User struct {
 	EmailVerified bool
 }
 
-// Provider builds an authorization URL using PKCE S256 and exchanges its code.
-// A provider must never return an access token in User or use an unverified
-// identity field for Subject.
+// Provider builds an authorization URL and exchanges its code. Providers
+// supporting PKCE use S256. Returned identities exclude access tokens and
+// use an authenticated provider subject.
 type Provider interface {
 	Authorize(Authorization) (*url.URL, error)
 	Verify(context.Context, Exchange) (User, error)

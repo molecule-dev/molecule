@@ -1109,7 +1109,8 @@
         {
           "mode": "vendor-live",
           "path": "go/bonds/aispeech/conformance/speech_test.go",
-          "case": "TestOpenAISpeechLive"
+          "case": "TestOpenAISpeechLive",
+          "receipt": "go/evidence/vendor-live-speech-dfc84790aa.json"
         },
         {
           "mode": "stub-server",
@@ -1119,7 +1120,8 @@
         {
           "mode": "vendor-live",
           "path": "go/bonds/aispeech/conformance/speech_test.go",
-          "case": "TestElevenLabsSpeechLive"
+          "case": "TestElevenLabsSpeechLive",
+          "receipt": "go/evidence/vendor-live-speech-dfc84790aa.json"
         }
       ],
       "implementation": [
@@ -1168,7 +1170,8 @@
         {
           "mode": "vendor-live",
           "path": "go/bonds/aispeech/conformance/speech_test.go",
-          "case": "TestElevenLabsSpeechLive"
+          "case": "TestElevenLabsSpeechLive",
+          "receipt": "go/evidence/vendor-live-speech-dfc84790aa.json"
         }
       ],
       "implementation": [
@@ -1229,7 +1232,8 @@
         {
           "mode": "vendor-live",
           "path": "go/bonds/aispeech/conformance/speech_test.go",
-          "case": "TestOpenAISpeechLive"
+          "case": "TestOpenAISpeechLive",
+          "receipt": "go/evidence/vendor-live-speech-dfc84790aa.json"
         }
       ],
       "implementation": [
@@ -5785,6 +5789,31 @@
           "mode": "stub-server",
           "path": "go/bonds/oauth/conformance/oauth_test.go",
           "case": "TestOAuthVendorProtocols/github"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/oauth/conformance/partners_test.go",
+          "case": "TestGitLabMicrosoftAndXOAuth/gitlab"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/oauth/conformance/partners_test.go",
+          "case": "TestGitLabMicrosoftAndXOAuth/microsoft"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/oauth/conformance/partners_test.go",
+          "case": "TestGitLabMicrosoftAndXOAuth/twitter"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/oauth/apple/apple_test.go",
+          "case": "TestAppleIdentityProtocol"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/oauth/apple/jwks_test.go",
+          "case": "TestAppleSigningKeysLive"
         }
       ],
       "implementation": [
@@ -5802,9 +5831,23 @@
         "@molecule/api-oauth",
         "@molecule/api-secrets"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/oauth/apple/apple_test.go",
+          "case": "TestAppleIdentityProtocol"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/oauth/apple/jwks_test.go",
+          "case": "TestAppleSigningKeysLive"
+        }
+      ],
+      "implementation": [
+        "go/bonds/oauth/apple/apple.go",
+        "go/bonds/oauth/apple/jwks.go"
+      ]
     },
     "@molecule/api-oauth-client": {
       "group": "core",
@@ -5863,9 +5906,18 @@
         "@molecule/api-oauth",
         "@molecule/api-secrets"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/oauth/conformance/partners_test.go",
+          "case": "TestGitLabMicrosoftAndXOAuth/gitlab"
+        }
+      ],
+      "implementation": [
+        "go/bonds/oauth/gitlab/gitlab.go",
+        "go/internal/oauthwire/wire.go"
+      ]
     },
     "@molecule/api-oauth-google": {
       "group": "bonds",
@@ -5901,9 +5953,18 @@
         "@molecule/api-oauth",
         "@molecule/api-secrets"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/oauth/conformance/partners_test.go",
+          "case": "TestGitLabMicrosoftAndXOAuth/microsoft"
+        }
+      ],
+      "implementation": [
+        "go/bonds/oauth/microsoft/microsoft.go",
+        "go/internal/oauthwire/wire.go"
+      ]
     },
     "@molecule/api-oauth-twitter": {
       "group": "bonds",
@@ -5916,9 +5977,18 @@
         "@molecule/api-oauth",
         "@molecule/api-secrets"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/oauth/conformance/partners_test.go",
+          "case": "TestGitLabMicrosoftAndXOAuth/twitter"
+        }
+      ],
+      "implementation": [
+        "go/bonds/oauth/twitter/twitter.go",
+        "go/internal/oauthwire/wire.go"
+      ]
     },
     "@molecule/api-ocr": {
       "group": "core",

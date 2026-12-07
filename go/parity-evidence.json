@@ -387,7 +387,8 @@
       {
         "mode": "vendor-live",
         "path": "go/bonds/aispeech/conformance/speech_test.go",
-        "case": "TestOpenAISpeechLive"
+        "case": "TestOpenAISpeechLive",
+        "receipt": "go/evidence/vendor-live-speech-dfc84790aa.json"
       },
       {
         "mode": "stub-server",
@@ -397,7 +398,8 @@
       {
         "mode": "vendor-live",
         "path": "go/bonds/aispeech/conformance/speech_test.go",
-        "case": "TestElevenLabsSpeechLive"
+        "case": "TestElevenLabsSpeechLive",
+        "receipt": "go/evidence/vendor-live-speech-dfc84790aa.json"
       }
     ]
   },
@@ -415,7 +417,8 @@
       {
         "mode": "vendor-live",
         "path": "go/bonds/aispeech/conformance/speech_test.go",
-        "case": "TestElevenLabsSpeechLive"
+        "case": "TestElevenLabsSpeechLive",
+        "receipt": "go/evidence/vendor-live-speech-dfc84790aa.json"
       }
     ]
   },
@@ -433,7 +436,8 @@
       {
         "mode": "vendor-live",
         "path": "go/bonds/aispeech/conformance/speech_test.go",
-        "case": "TestOpenAISpeechLive"
+        "case": "TestOpenAISpeechLive",
+        "receipt": "go/evidence/vendor-live-speech-dfc84790aa.json"
       }
     ]
   },
@@ -2664,6 +2668,50 @@
         "mode": "stub-server",
         "path": "go/bonds/oauth/conformance/oauth_test.go",
         "case": "TestOAuthVendorProtocols/github"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/oauth/conformance/partners_test.go",
+        "case": "TestGitLabMicrosoftAndXOAuth/gitlab"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/oauth/conformance/partners_test.go",
+        "case": "TestGitLabMicrosoftAndXOAuth/microsoft"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/oauth/conformance/partners_test.go",
+        "case": "TestGitLabMicrosoftAndXOAuth/twitter"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/oauth/apple/apple_test.go",
+        "case": "TestAppleIdentityProtocol"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/oauth/apple/jwks_test.go",
+        "case": "TestAppleSigningKeysLive"
+      }
+    ]
+  },
+  "@molecule/api-oauth-apple": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/oauth/apple/apple.go",
+      "go/bonds/oauth/apple/jwks.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/oauth/apple/apple_test.go",
+        "case": "TestAppleIdentityProtocol"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/oauth/apple/jwks_test.go",
+        "case": "TestAppleSigningKeysLive"
       }
     ]
   },
@@ -2680,6 +2728,20 @@
       }
     ]
   },
+  "@molecule/api-oauth-gitlab": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/oauth/gitlab/gitlab.go",
+      "go/internal/oauthwire/wire.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/oauth/conformance/partners_test.go",
+        "case": "TestGitLabMicrosoftAndXOAuth/gitlab"
+      }
+    ]
+  },
   "@molecule/api-oauth-google": {
     "status": "partial",
     "implementation": [
@@ -2690,6 +2752,34 @@
         "mode": "stub-server",
         "path": "go/bonds/oauth/conformance/oauth_test.go",
         "case": "TestOAuthVendorProtocols/google"
+      }
+    ]
+  },
+  "@molecule/api-oauth-microsoft": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/oauth/microsoft/microsoft.go",
+      "go/internal/oauthwire/wire.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/oauth/conformance/partners_test.go",
+        "case": "TestGitLabMicrosoftAndXOAuth/microsoft"
+      }
+    ]
+  },
+  "@molecule/api-oauth-twitter": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/oauth/twitter/twitter.go",
+      "go/internal/oauthwire/wire.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/oauth/conformance/partners_test.go",
+        "case": "TestGitLabMicrosoftAndXOAuth/twitter"
       }
     ]
   },
