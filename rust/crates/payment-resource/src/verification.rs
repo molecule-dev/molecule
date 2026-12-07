@@ -1,0 +1,276 @@
+use std::sync::Arc;
+
+use axum::extract::rejection::JsonRejection;
+use axum::extract::{Path, Query, State};
+use axum::http::StatusCode;
+use axum::middleware;
+use axum::routing::post;
+use axum::{Extension, Json, Router};
+use chrono::{DateTime, SecondsFormat, Utc};
+use molecule_api::bond::Registry;
+use molecule_api::data_store::{Comparison, DataStore, Filter, Identifier};
+use molecule_api::database::Parameter;
+use molecule_api::payments::{PAYMENTS, PLANS, PaymentError, VerifiedSubscription};
+use molecule_api::resource::Error;
+use molecule_api_auth::{Auth, ResourceUser, authenticate_resource};
+use serde::Deserialize;
+use serde_json::{Value, json};
+use uuid::Uuid;
+
+use crate::{NewRecord, PaymentRecords, RecordError};
+
+struct Verification {
+    bonds: Arc<Registry>,
+    records: Arc<PaymentRecords>,
+}
+
+/// Mount subscription checkout verification alongside user routes in the API.
+/// Payment ownership and the new user's plan are committed in one database transaction.
+pub async fn verification_router(
+    auth: Auth,
+    bonds: Arc<Registry>,
+    records: Arc<PaymentRecords>,
+) -> Result<Router, RecordError> {
+    // Rust databases created before billing need the optional plan columns.
+    for (select, alter) in [
+        (
+            r#"SELECT users."planKey" FROM users LIMIT 0"#,
+            r#"ALTER TABLE users ADD COLUMN "planKey" TEXT"#,
+        ),
+        (
+            r#"SELECT users."planExpiresAt" FROM users LIMIT 0"#,
+            r#"ALTER TABLE users ADD COLUMN "planExpiresAt" TEXT"#,
+        ),
+        (
+            r#"SELECT users."planAutoRenews" FROM users LIMIT 0"#,
+            r#"ALTER TABLE users ADD COLUMN "planAutoRenews" BOOLEAN NOT NULL DEFAULT FALSE"#,
+        ),
+    ] {
+        let database = &records.database;
+        if database.query(select, &[]).await.is_err() {
+            if let Err(error) = database.query(alter, &[]).await {
+                // Another worker may have finished the same migration after the read.
+                if database.query(select, &[]).await.is_err() {
+                    return Err(error.into());
+                }
+            }
+        }
+    }
+    Ok(Router::new()
+        .route("/users/{id}/verify-payment/{provider}", post(verify))
+        .route_layer(middleware::from_fn_with_state(auth, authenticate_resource))
+        .with_state(Arc::new(Verification { bonds, records })))
+}
+
+#[derive(Deserialize)]
+struct PaymentPath {
+    id: Uuid,
+    provider: String,
+}
+
+#[derive(Default, Deserialize)]
+struct RedirectQuery {
+    #[serde(rename = "subscriptionId")]
+    subscription_id: Option<String>,
+    #[serde(rename = "subscription_id")]
+    provider_subscription_id: Option<String>,
+    token: Option<String>,
+}
+
+async fn verify(
+    State(state): State<Arc<Verification>>,
+    Extension(ResourceUser(user)): Extension<ResourceUser>,
+    Path(path): Path<PaymentPath>,
+    Query(query): Query<RedirectQuery>,
+    payload: Result<Json<Value>, JsonRejection>,
+) -> Result<Json<Value>, Error> {
+    if path.id != user {
+        return Err(Error::not_found());
+    }
+    let name = path.provider.as_str();
+    let provider = state
+        .bonds
+        .get_named(PAYMENTS, name)
+        .ok_or_else(|| not_configured(name))?;
+    let plans = state.bonds.get(PLANS).ok_or_else(|| not_configured(name))?;
+    let body = payload.map_or(Value::Null, |Json(value)| value);
+    let id = body["subscriptionId"]
+        .as_str()
+        .or(query.subscription_id.as_deref())
+        .or(query.provider_subscription_id.as_deref())
+        .or(query.token.as_deref())
+        .filter(|id| !id.is_empty())
+        .ok_or_else(|| {
+            Error::new(
+                StatusCode::BAD_REQUEST,
+                "user.payment.subscriptionIdRequired",
+                "subscriptionId is required.",
+            )
+        })?;
+    let verified = provider
+        .verify_subscription(id)
+        .await
+        .map_err(|error| match error {
+            PaymentError::Unsupported => not_configured(name),
+            PaymentError::InvalidInput => verification_failed(name, StatusCode::BAD_REQUEST),
+            _ => verification_failed(name, StatusCode::INTERNAL_SERVER_ERROR),
+        })?
+        .ok_or_else(|| verification_failed(name, StatusCode::BAD_REQUEST))?;
+    let transaction_id = verified
+        .transaction_id
+        .as_deref()
+        .filter(|id| !id.is_empty())
+        .ok_or_else(|| verification_failed(name, StatusCode::BAD_REQUEST))?;
+    state.require_owner(user, name, &verified).await?;
+    let plan = plans
+        .find_by_provider_product(name, &verified.product_id)
+        .or_else(|| {
+            verified
+                .price_id
+                .as_deref()
+                .and_then(|price| plans.find_by_provider_product(name, price))
+        })
+        .ok_or_else(|| {
+            Error::new(
+                StatusCode::BAD_REQUEST,
+                "user.payment.unknownPlan",
+                "Unknown plan.",
+            )
+        })?;
+    let now = Utc::now();
+    if verified
+        .expires_at
+        .as_ref()
+        .is_some_and(|at| DateTime::parse_from_rfc3339(at).map_or(true, |expiry| expiry <= now))
+    {
+        return Err(verification_failed(name, StatusCode::BAD_REQUEST));
+    }
+
+    let records = &state.records;
+    let mut transaction = records
+        .database
+        .begin()
+        .await
+        .map_err(|_| verification_failed(name, StatusCode::INTERNAL_SERVER_ERROR))?;
+    records
+        .claim_in(
+            transaction.as_mut(),
+            NewRecord {
+                user,
+                platform: name,
+                transaction: transaction_id,
+                product: &verified.product_id,
+                data: Some(&verified.data),
+                receipt: None,
+            },
+        )
+        .await
+        .map_err(|error| match error {
+            RecordError::AlreadyClaimed => Error::new(
+                StatusCode::FORBIDDEN,
+                "user.payment.transactionAlreadyClaimed",
+                "This purchase is already associated with another account.",
+            ),
+            _ => verification_failed(name, StatusCode::INTERNAL_SERVER_ERROR),
+        })?;
+    let stamp = now.to_rfc3339_opts(SecondsFormat::Millis, true);
+    let mut values = vec![
+        (name_of("planKey"), Parameter::Text(&plan.plan_key)),
+        (name_of("updatedAt"), Parameter::Text(&stamp)),
+    ];
+    let mut props = json!({"planKey": plan.plan_key, "updatedAt": stamp});
+    if let Some(at) = verified.expires_at.as_deref() {
+        values.push((name_of("planExpiresAt"), Parameter::Text(at)));
+        props["planExpiresAt"] = json!(at);
+    }
+    if let Some(renews) = verified.auto_renews {
+        values.push((name_of("planAutoRenews"), Parameter::Boolean(renews)));
+        props["planAutoRenews"] = json!(renews);
+    }
+    let id = user.to_string();
+    let changed = DataStore::in_transaction(transaction.as_mut())
+        .update_count(
+            &name_of("users"),
+            &[Filter {
+                column: name_of("id"),
+                comparison: Comparison::Equal(Parameter::Text(&id)),
+            }],
+            &values,
+        )
+        .await
+        .map_err(|_| unable_to_update())?;
+    if changed != 1 {
+        return Err(unable_to_update());
+    }
+    transaction.commit().await.map_err(|_| unable_to_update())?;
+    Ok(Json(json!({"props": props})))
+}
+
+impl Verification {
+    async fn require_owner(
+        &self,
+        user: Uuid,
+        provider: &str,
+        verified: &VerifiedSubscription,
+    ) -> Result<(), Error> {
+        let previous = self
+            .records
+            .find_by_user(user, provider)
+            .await
+            .map_err(|_| verification_failed(provider, StatusCode::INTERNAL_SERVER_ERROR))?;
+        let existing = previous
+            .as_ref()
+            .and_then(|record| record.data["customerId"].as_str())
+            .filter(|id| !id.is_empty());
+        let customer = verified.data["customerId"]
+            .as_str()
+            .filter(|id| !id.is_empty());
+        let reference = verified.data["clientReferenceId"]
+            .as_str()
+            .and_then(|id| Uuid::parse_str(id).ok());
+        let owned = match existing {
+            Some(existing) => customer == Some(existing),
+            None => {
+                customer.is_some()
+                    && reference == Some(user)
+                    && verified.data["viaCheckoutSession"] == true
+            }
+        };
+        if owned {
+            return Ok(());
+        }
+        Err(Error::new(
+            StatusCode::FORBIDDEN,
+            "user.payment.subscriptionOwnershipMismatch",
+            "This subscription does not belong to your account.",
+        ))
+    }
+}
+
+fn name_of(value: &str) -> Identifier {
+    Identifier::new(value).expect("fixed SQL identifier")
+}
+
+fn not_configured(provider: &str) -> Error {
+    Error::new(
+        StatusCode::SERVICE_UNAVAILABLE,
+        "user.payment.verificationNotConfigured",
+        format!("Payment verification is not configured for {provider}."),
+    )
+}
+
+fn verification_failed(provider: &str, status: StatusCode) -> Error {
+    Error::new(
+        status,
+        "user.payment.verificationFailed",
+        format!("Payment verification failed for {provider}."),
+    )
+}
+
+fn unable_to_update() -> Error {
+    Error::new(
+        StatusCode::BAD_REQUEST,
+        "resource.error.unableToUpdate",
+        "Unable to update User.",
+    )
+}

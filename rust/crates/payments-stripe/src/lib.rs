@@ -13,8 +13,8 @@ use async_trait::async_trait;
 use http::{HeaderValue, Method, header};
 use molecule_api::http::HttpError;
 use molecule_api::payments::{
-    BillingOperations, PaymentError, PaymentMethod, PaymentProvider, SetupIntent,
-    SetupIntentParams, VerifiedSubscription,
+    BillingOperations, PaymentAccountLookup, PaymentError, PaymentMethod, PaymentProvider,
+    SetupIntent, SetupIntentParams, VerifiedSubscription,
 };
 use molecule_api_http::{ServiceClient, accepted, json, send};
 use serde::{Deserialize, Serialize};
@@ -117,6 +117,22 @@ impl Stripe {
             cancel_path,
         )?);
         Ok(self)
+    }
+
+    /// Connect billing to the shared verified payment records used by the app.
+    pub fn with_payment_records(
+        self,
+        records: Arc<dyn PaymentAccountLookup>,
+        origin: molecule_api::payments::AppOrigin,
+        updated_path: Option<&str>,
+        cancel_path: Option<&str>,
+    ) -> Result<Self> {
+        self.with_billing(
+            Arc::new(billing::RecordedAccounts(records)),
+            origin,
+            updated_path,
+            cancel_path,
+        )
     }
 
     /// Create a recurring checkout session and copy its metadata onto the resulting subscription.

@@ -11,11 +11,31 @@ use uuid::Uuid;
 use crate::bond::Category;
 use crate::http::HttpError;
 
+mod plan;
 mod redirect;
+pub use plan::{Capabilities, PLANS, Plan, PlanAlias, PlanPeriod, PlanService};
 pub use redirect::{AppOrigin, CheckoutRedirects, DEFAULT_PLAN_UPDATED_PATH, InvalidRedirect};
 
 /// Application category for named payment providers.
 pub const PAYMENTS: Category<dyn PaymentProvider> = Category::new("payments");
+/// Application source of verified payment records used to manage a customer account.
+pub const PAYMENT_RECORDS: Category<dyn PaymentAccountLookup> = Category::new("paymentRecords");
+
+/// Provider account details from the application's stored payment records.
+pub struct CustomerPayment {
+    pub data: Value,
+    pub transaction: Option<String>,
+}
+
+/// Look up previously verified payment data by authenticated user and named provider.
+#[async_trait]
+pub trait PaymentAccountLookup: Send + Sync {
+    async fn lookup(
+        &self,
+        user: Uuid,
+        provider: &str,
+    ) -> Result<Option<CustomerPayment>, PaymentError>;
+}
 
 /// Common subscription lifecycle across payment providers.
 #[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
@@ -163,6 +183,7 @@ pub struct BillingOperations<'a> {
 pub enum PaymentError {
     Unsupported,
     InvalidInput,
+    RecordsUnavailable,
     InvalidSignature,
     ExpiredSignature,
     InvalidEvent,
@@ -182,6 +203,9 @@ impl fmt::Display for PaymentError {
                 formatter.write_str("payment provider does not implement this operation")
             }
             Self::InvalidInput => formatter.write_str("invalid payment operation input"),
+            Self::RecordsUnavailable => {
+                formatter.write_str("verified payment records are unavailable")
+            }
             Self::InvalidSignature => formatter.write_str("invalid payment webhook signature"),
             Self::ExpiredSignature => {
                 formatter.write_str("payment webhook signature is outside the allowed window")

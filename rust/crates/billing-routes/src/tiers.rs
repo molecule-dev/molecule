@@ -181,11 +181,15 @@ pub(crate) fn format_usd(minor: u64, period: Period) -> String {
         (_, Period::Month) => "/mo",
         (_, Period::Year) => "/yr",
     };
+    format!("{}{suffix}", format_amount(minor))
+}
+
+pub(crate) fn format_amount(minor: u64) -> String {
     let major = minor / 100;
     let fractional = minor % 100;
     if fractional == 0 {
-        format!("${major}{suffix}")
+        format!("${major}")
     } else {
-        format!("${major}.{fractional:02}{suffix}")
+        format!("${major}.{fractional:02}")
     }
 }

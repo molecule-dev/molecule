@@ -8,10 +8,11 @@ use molecule_api::bond::Registry;
 use molecule_api::database::{DATABASE, Database, Parameter};
 use molecule_api::payments::{
     AppOrigin, BillingCancellation, BillingCheckout, BillingOperations, BillingPortal, PAYMENTS,
-    PaymentError, PaymentProvider, PortalSession, SubscriptionChange,
+    PLANS, PaymentError, PaymentProvider, PlanService, PortalSession, SubscriptionChange,
 };
 use molecule_api_auth::{Auth, AuthConfig};
 use molecule_api_billing_routes::{Options, TierError, Tiers, router};
+use molecule_api_payment_resource::Plans;
 use molecule_api_sqlx::{FailureReporter, Postgres, Sqlite};
 use serde_json::{Value, json};
 use tower::ServiceExt;
@@ -178,6 +179,8 @@ async fn billing_contract(database: Arc<dyn Database>, postgres: bool) {
     }
     let bonds = Arc::new(Registry::default());
     bonds.bond(DATABASE, database.clone());
+    let plans = Arc::new(Plans::defaults(false));
+    bonds.bond(PLANS, Arc::clone(&plans) as Arc<dyn PlanService>);
     let app = auth.router().nest(
         "/billing",
         router(
@@ -188,6 +191,12 @@ async fn billing_contract(database: Arc<dyn Database>, postgres: bool) {
     );
     let (status, pricing) = request(&app, "GET", "/billing/tiers", None, Value::Null).await;
     assert_eq!(status, StatusCode::OK);
+    let bridged = plans
+        .find_by_provider_product("stripe", "price_rust_pro")
+        .unwrap();
+    assert_eq!(bridged.plan_key, "rust-pro");
+    assert_eq!(bridged.price, "$120.5");
+    assert!(bridged.capabilities.premium);
     assert_eq!(
         pricing,
         json!({"data":[
@@ -220,15 +229,16 @@ async fn billing_contract(database: Arc<dyn Database>, postgres: bool) {
             .1,
         json!({"planKey":"free","category":"free","name":"Free","limits":{},"isFree":true})
     );
-    for (expected, expiry) in [
-        ("rust-pro", "2099-01-01T00:00:00Z"),
-        ("free", "2000-01-01T00:00:00Z"),
+    for (key, expected, expiry) in [
+        ("rust-pro", "rust-pro", "2099-01-01T00:00:00Z"),
+        ("rust-pro", "free", "2000-01-01T00:00:00Z"),
+        ("stripeMonthly", "stripeMonthly", "2099-01-01T00:00:00Z"),
     ] {
         database
             .query(
                 r#"UPDATE users SET "planKey" = $1, "planExpiresAt" = $2 WHERE id = $3"#,
                 &[
-                    Parameter::Text("rust-pro"),
+                    Parameter::Text(key),
                     Parameter::Text(expiry),
                     Parameter::Text(user),
                 ],

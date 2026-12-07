@@ -1788,11 +1788,27 @@
         "case": "portal_redirects_only_accept_same_origin_absolute_paths",
         "mode": "contract",
         "path": "rust/crates/molecule-api/src/payments/redirect.rs"
+      },
+      {
+        "case": "plans_resolve_provider_products_in_order_and_keep_leap_year_periods",
+        "mode": "contract",
+        "path": "rust/crates/payment-resource/tests/payment_contract.rs"
+      },
+      {
+        "case": "sqlite_payment_claims_are_atomic_and_account_scoped",
+        "mode": "contract",
+        "path": "rust/crates/payment-resource/tests/payment_contract.rs"
+      },
+      {
+        "case": "postgres_payment_claims_are_atomic_and_account_scoped",
+        "mode": "local-live",
+        "path": "rust/crates/payment-resource/tests/payment_contract.rs"
       }
     ],
     "implementation": [
       "rust/crates/molecule-api/src/payments.rs",
-      "rust/crates/molecule-api/src/payments/redirect.rs"
+      "rust/crates/molecule-api/src/payments/redirect.rs",
+      "rust/crates/molecule-api/src/payments/plan.rs"
     ],
     "status": "partial"
   },
@@ -2236,6 +2252,42 @@
     ],
     "status": "partial"
   },
+  "@molecule/api-resource-payment": {
+    "checks": [
+      {
+        "case": "plans_resolve_provider_products_in_order_and_keep_leap_year_periods",
+        "mode": "contract",
+        "path": "rust/crates/payment-resource/tests/payment_contract.rs"
+      },
+      {
+        "case": "sqlite_payment_claims_are_atomic_and_account_scoped",
+        "mode": "contract",
+        "path": "rust/crates/payment-resource/tests/payment_contract.rs"
+      },
+      {
+        "case": "postgres_payment_claims_are_atomic_and_account_scoped",
+        "mode": "local-live",
+        "path": "rust/crates/payment-resource/tests/payment_contract.rs"
+      },
+      {
+        "case": "sqlite_verification_binds_customer_and_grants_verified_prices",
+        "mode": "stub-server",
+        "path": "rust/crates/payment-resource/tests/verification_contract.rs"
+      },
+      {
+        "case": "postgres_verification_binds_customer_and_grants_verified_prices",
+        "mode": "local-live",
+        "path": "rust/crates/payment-resource/tests/verification_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/payment-resource/src/lib.rs",
+      "rust/crates/payment-resource/src/plans.rs",
+      "rust/crates/payment-resource/src/records.rs",
+      "rust/crates/payment-resource/src/verification.rs"
+    ],
+    "status": "partial"
+  },
   "@molecule/api-resource-reaction": {
     "checks": [
       {
@@ -2280,11 +2332,22 @@
         "run": "https://github.com/molecule-dev/mlcl/actions/runs/47778741932/job/146492411543",
         "runtimeCommit": "b0af89af7c99963ea1ec3ca3580ada764dcef6d4",
         "url": "https://github.com/molecule-dev/mlcl/blob/f467aae242ae7d42d664af6f7b70aef8aa55ca74/scripts/verify-rust-backend.mjs"
+      },
+      {
+        "case": "sqlite_verification_binds_customer_and_grants_verified_prices",
+        "mode": "stub-server",
+        "path": "rust/crates/payment-resource/tests/verification_contract.rs"
+      },
+      {
+        "case": "postgres_verification_binds_customer_and_grants_verified_prices",
+        "mode": "local-live",
+        "path": "rust/crates/payment-resource/tests/verification_contract.rs"
       }
     ],
     "implementation": [
       "rust/crates/auth/src/routes.rs",
-      "rust/crates/auth/src/store.rs"
+      "rust/crates/auth/src/store.rs",
+      "rust/crates/payment-resource/src/verification.rs"
     ],
     "status": "partial"
   },

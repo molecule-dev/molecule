@@ -12,12 +12,10 @@ use chrono::{DateTime, Utc};
 use hmac::{Hmac, Mac};
 use molecule_api::http::HttpError;
 use molecule_api::payments::{
-    AppOrigin, PaymentError, PaymentProvider, SetupIntentParams, SubscriptionChange,
-    SubscriptionStatus,
+    AppOrigin, CustomerPayment, PaymentAccountLookup, PaymentError, PaymentProvider,
+    SetupIntentParams, SubscriptionChange, SubscriptionStatus,
 };
-use molecule_api_payments_stripe::{
-    BillingAccounts, CheckoutOptions, Stripe, StripeAccount, Subscription, status, verify_webhook,
-};
+use molecule_api_payments_stripe::{CheckoutOptions, Stripe, Subscription, status, verify_webhook};
 use serde_json::{Value, json};
 use sha2::Sha256;
 use tokio::net::TcpListener;
@@ -40,8 +38,13 @@ struct Accounts {
 }
 
 #[async_trait]
-impl BillingAccounts for Accounts {
-    async fn lookup(&self, user: Uuid) -> Result<Option<StripeAccount>, PaymentError> {
+impl PaymentAccountLookup for Accounts {
+    async fn lookup(
+        &self,
+        user: Uuid,
+        provider: &str,
+    ) -> Result<Option<CustomerPayment>, PaymentError> {
+        assert_eq!(provider, "stripe");
         let (customer, subscription) = if user == self.active {
             ("cus_rust_fixture", "sub_rust_fixture")
         } else if user == self.unpaid {
@@ -51,9 +54,9 @@ impl BillingAccounts for Accounts {
         } else {
             return Ok(None);
         };
-        Ok(Some(StripeAccount {
-            customer_id: customer.to_owned(),
-            subscription_id: Some(subscription.to_owned()),
+        Ok(Some(CustomerPayment {
+            data: json!({"customerId": customer}),
+            transaction: Some(subscription.to_owned()),
         }))
     }
 }
@@ -77,7 +80,7 @@ async fn stripe_billing_changes_only_owned_paid_subscriptions_and_uses_same_orig
     };
     let (active, unpaid, mismatched) = (accounts.active, accounts.unpaid, accounts.mismatched);
     let provider = provider
-        .with_billing(
+        .with_payment_records(
             Arc::new(accounts),
             AppOrigin::new("https://app.example").unwrap(),
             None,

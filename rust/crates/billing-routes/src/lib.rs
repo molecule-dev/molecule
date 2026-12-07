@@ -16,7 +16,9 @@ use chrono::{DateTime, Utc};
 use molecule_api::bond::Registry;
 use molecule_api::data_store::{DataStore, Identifier};
 use molecule_api::database::{Cell, DATABASE, Parameter};
-use molecule_api::payments::{AppOrigin, PAYMENTS, PaymentProvider, SubscriptionChange};
+use molecule_api::payments::{
+    AppOrigin, Capabilities, PAYMENTS, PLANS, PaymentProvider, Plan, PlanPeriod, SubscriptionChange,
+};
 use molecule_api_auth::{Auth, AuthenticationError, ResourceUser};
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -74,11 +76,19 @@ struct Billing<Limits> {
 
 impl<Limits> Billing<Limits> {
     fn provider(&self) -> Option<Arc<dyn PaymentProvider>> {
+        self.named_provider().map(|(_, provider)| provider)
+    }
+
+    fn named_provider(&self) -> Option<(String, Arc<dyn PaymentProvider>)> {
         if let Some(provider) = &self.options.provider {
-            return Some(Arc::clone(provider));
+            let name = self.options.provider_name.as_deref().unwrap_or("stripe");
+            return Some((name.to_owned(), Arc::clone(provider)));
         }
         if let Some(name) = &self.options.provider_name {
-            return self.bonds.get_named(PAYMENTS, name);
+            return self
+                .bonds
+                .get_named(PAYMENTS, name)
+                .map(|provider| (name.clone(), provider));
         }
         let bonded = self.bonds.named(PAYMENTS);
         let checkout = bonded
@@ -86,22 +96,67 @@ impl<Limits> Billing<Limits> {
             .filter(|(_, provider)| provider.billing().checkout.is_some());
         preferred(checkout).or_else(|| preferred(bonded.iter()))
     }
+
+    fn register_tiers(&self) {
+        let Some(plans) = self.bonds.get(PLANS) else {
+            return;
+        };
+        let provider = self
+            .named_provider()
+            .map_or_else(|| "stripe".to_owned(), |(name, _)| name);
+        let plans_from_tiers = self
+            .options
+            .tiers
+            .get_pricing_tiers()
+            .iter()
+            .filter_map(|tier| {
+                let price = tier
+                    .stripe_price_id
+                    .as_deref()
+                    .filter(|price| !price.is_empty())?;
+                let yearly =
+                    tier.price_yearly.is_some() && tier.price_monthly.unwrap_or_default() == 0;
+                let minor = tier.price_monthly.or(tier.price_yearly).unwrap_or_default();
+                let mut display_price = tiers::format_amount(minor);
+                if minor % 100 != 0 && minor % 10 == 0 {
+                    display_price.pop();
+                }
+                Some(Plan {
+                    plan_key: tier.id.clone(),
+                    platform_key: provider.clone(),
+                    platform_product_id: price.to_owned(),
+                    platform_price_ids: vec![price.to_owned()],
+                    period: if yearly {
+                        PlanPeriod::Year
+                    } else {
+                        PlanPeriod::Month
+                    },
+                    price: display_price,
+                    auto_renews: Some(minor > 0),
+                    title: tier.name.clone(),
+                    description: tier.features.join(", "),
+                    capabilities: Capabilities { premium: minor > 0 },
+                    ..Plan::default()
+                })
+            });
+        plans.register(plans_from_tiers.collect());
+    }
 }
 
 fn preferred<'a>(
     mut entries: impl Iterator<Item = (&'a String, &'a Arc<dyn PaymentProvider>)>,
-) -> Option<Arc<dyn PaymentProvider>> {
+) -> Option<(String, Arc<dyn PaymentProvider>)> {
     let (name, first) = entries.next()?;
     if name == "stripe" {
-        return Some(Arc::clone(first));
+        return Some((name.clone(), Arc::clone(first)));
     }
     let Some(second) = entries.next() else {
-        return Some(Arc::clone(first));
+        return Some((name.clone(), Arc::clone(first)));
     };
     std::iter::once(second)
         .chain(entries)
         .find(|(name, _)| name.as_str() == "stripe")
-        .map(|(_, provider)| Arc::clone(provider))
+        .map(|(name, provider)| (name.clone(), Arc::clone(provider)))
 }
 
 /// Mount at `/billing` inside the application's API router.
@@ -109,6 +164,8 @@ pub fn router<Limits>(auth: Auth, bonds: Arc<Registry>, options: Options<Limits>
 where
     Limits: Clone + Default + Serialize + Send + Sync + 'static,
 {
+    let billing = Billing { options, bonds };
+    billing.register_tiers();
     Router::new()
         .route("/checkout", post(checkout::<Limits>))
         .route("/cancel", post(cancel::<Limits>))
@@ -116,7 +173,7 @@ where
         .route("/status", get(status::<Limits>))
         .route_layer(middleware::from_fn_with_state(auth, authenticate))
         .route("/tiers", get(pricing::<Limits>))
-        .with_state(Arc::new(Billing { options, bonds }))
+        .with_state(Arc::new(billing))
 }
 
 async fn authenticate(
@@ -305,10 +362,31 @@ async fn status<Limits: Clone + Default + Serialize + Send + Sync>(
         }
     }
     let tiers = &billing.options.tiers;
-    let tier = read_plan(&billing.bonds, user)
-        .await?
-        .and_then(|id| tiers.get_tier_by_id(&id));
-    Ok(Json(tier.unwrap_or_else(|| tiers.default_tier()).status()))
+    let Some(id) = read_plan(&billing.bonds, user).await? else {
+        return Ok(Json(tiers.default_tier().status()));
+    };
+    if let Some(tier) = tiers.get_tier_by_id(&id) {
+        return Ok(Json(tier.status()));
+    }
+    if let Some(plan) = billing.bonds.get(PLANS).and_then(|plans| plans.find(&id)) {
+        let is_free = !plan.capabilities.premium;
+        return Ok(Json(BillingStatus {
+            plan_key: id.clone(),
+            category: if is_free {
+                "free".to_owned()
+            } else {
+                id.clone()
+            },
+            name: if plan.title.is_empty() {
+                id
+            } else {
+                plan.title
+            },
+            limits: Limits::default(),
+            is_free,
+        }));
+    }
+    Ok(Json(tiers.default_tier().status()))
 }
 
 async fn read_plan(bonds: &Registry, user: Uuid) -> Result<Option<String>, Failure> {

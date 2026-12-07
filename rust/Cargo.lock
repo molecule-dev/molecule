@@ -2654,6 +2654,7 @@ dependencies = [
  "chrono",
  "molecule-api",
  "molecule-api-auth",
+ "molecule-api-payment-resource",
  "molecule-api-sqlx",
  "serde",
  "serde_json",
@@ -2862,6 +2863,24 @@ dependencies = [
  "tokio",
  "tower",
  "url",
+ "uuid",
+]
+
+[[package]]
+name = "molecule-api-payment-resource"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "axum",
+ "chrono",
+ "indexmap",
+ "molecule-api",
+ "molecule-api-auth",
+ "molecule-api-sqlx",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tower",
  "uuid",
 ]
 

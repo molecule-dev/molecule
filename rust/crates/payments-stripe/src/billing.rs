@@ -5,8 +5,8 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use chrono::{DateTime, SecondsFormat, Utc};
 use molecule_api::payments::{
-    AppOrigin, BillingCancellation, BillingCheckout, BillingPortal, PaymentError, PortalSession,
-    SubscriptionChange, UpdatedSubscription,
+    AppOrigin, BillingCancellation, BillingCheckout, BillingPortal, PaymentAccountLookup,
+    PaymentError, PortalSession, SubscriptionChange, UpdatedSubscription,
 };
 use sha2::{Digest, Sha256};
 use url::Url;
@@ -24,6 +24,32 @@ pub struct StripeAccount {
 #[async_trait]
 pub trait BillingAccounts: Send + Sync {
     async fn lookup(&self, user: Uuid) -> Result<Option<StripeAccount>>;
+}
+
+pub(crate) struct RecordedAccounts(pub(crate) Arc<dyn PaymentAccountLookup>);
+
+#[async_trait]
+impl BillingAccounts for RecordedAccounts {
+    async fn lookup(&self, user: Uuid) -> Result<Option<StripeAccount>> {
+        let Some(record) = self.0.lookup(user, "stripe").await? else {
+            return Ok(None);
+        };
+        let customer = record.data["customerId"]
+            .as_str()
+            .ok_or(PaymentError::RecordsUnavailable)?;
+        let subscription = record.data["subscriptionId"].as_str().or(record
+            .transaction
+            .as_deref()
+            .filter(|id| id.starts_with("sub_")));
+        validate_id(customer, "cus_")?;
+        if let Some(subscription) = subscription {
+            validate_id(subscription, "sub_")?;
+        }
+        Ok(Some(StripeAccount {
+            customer_id: customer.to_owned(),
+            subscription_id: subscription.map(str::to_owned),
+        }))
+    }
 }
 
 pub(crate) struct Config {
