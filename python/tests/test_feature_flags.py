@@ -7,7 +7,6 @@ from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
-
 from molecule_api.bond import BondRegistry
 from molecule_api.bonds.credentials import BcryptPassword, JwtSessionTokens
 from molecule_api.bonds.database_feature_flags import DatabaseFeatureFlags
@@ -136,6 +135,16 @@ def test_feature_flag_http_contract_with_database_bond_also_installed(
         base = "/api/flags"
         assert client.get(base).status_code == 401
         assert client.get(base, headers=owner, params={"limit": 201}).status_code == 400
+        repeated = client.get(
+            base, headers=owner, params=[("page", "1"), ("page", "2")]
+        )
+        assert repeated.status_code == 400
+        assert repeated.json()["errors"][0]["field"] == "page"
+        unicode_limit = client.post(
+            base, headers=owner, json={"name": "🔒" * 128, "key": "overlength"}
+        )
+        assert unicode_limit.status_code == 400
+        assert unicode_limit.json()["errors"][0]["field"] == "name"
         assert (
             client.post(
                 base, headers=owner, json={"name": "Bad", "key": "bad key"}
@@ -152,7 +161,7 @@ def test_feature_flag_http_contract_with_database_bond_also_installed(
         )
         project = str(uuid4())
         payload = {
-            "project_id": project,
+            "project_id": project.upper(),
             "key": "new-menu",
             "name": "New menu",
             "flag_type": "multivariate",
@@ -164,6 +173,7 @@ def test_feature_flag_http_contract_with_database_bond_also_installed(
         created = client.post(base, headers=owner, json=payload)
         assert created.status_code == 201
         row = created.json()
+        payload["project_id"] = project
         assert all(
             type(row[field]) is type(value) and row[field] == value
             for field, value in payload.items()
@@ -172,6 +182,20 @@ def test_feature_flag_http_contract_with_database_bond_also_installed(
         url = f"{base}/{row['id']}"
         assert client.get(url, headers=owner).json() == row
         assert client.get(url, headers=other).json() == {"error": "Flag not found"}
+
+        class Translations:
+            def translate(self, key, *args, **kwargs):
+                return {
+                    "flag.notFound": "Flag introuvable",
+                    "rule.notFound": "Règle introuvable",
+                }.get(key, kwargs.get("default", key))
+
+            def exists(self, key):
+                return key in {"flag.notFound", "rule.notFound"}
+
+        bonds.bond("i18n", Translations())
+        assert client.get(url, headers=other).json() == {"error": "Flag introuvable"}
+        bonds.unbond("i18n")
         assert client.put(url, headers=other, json={"state": "on"}).status_code == 404
         assert client.delete(url, headers=other).status_code == 404
         assert client.get(base, headers=other).json()["total"] == 0
@@ -192,10 +216,10 @@ def test_feature_flag_http_contract_with_database_bond_also_installed(
             base,
             headers=owner,
             params={
-                "project_id": project,
+                "project_id": project.upper(),
                 "environment": "staging",
                 "state": "on",
-                "limit": 1,
+                "limit": "0x1",
             },
         ).json()
         assert page == {"data": [update.json()], "total": 1, "page": 1, "limit": 1}

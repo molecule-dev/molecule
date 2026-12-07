@@ -615,8 +615,8 @@
         "mode": "browser-e2e"
       },
       {
-        "path": "python/evidence/browser-e2e-local-71072abd.json",
-        "case": "Live local Chromium with the 516-package CLI and Python runtime checkpoint containing the verified JWT bond",
+        "path": "python/evidence/browser-e2e-local-5feb1584.json",
+        "case": "Live local Chromium with the 516-package CLI pinned to the Python CORS and password verification checkpoint",
         "mode": "browser-e2e"
       }
     ]
@@ -643,8 +643,8 @@
         "mode": "browser-e2e"
       },
       {
-        "path": "python/evidence/browser-e2e-local-71072abd.json",
-        "case": "Live local Chromium with the 516-package CLI and Python runtime checkpoint containing the verified JWT bond",
+        "path": "python/evidence/browser-e2e-local-5feb1584.json",
+        "case": "Live local Chromium with the 516-package CLI pinned to the Python CORS and password verification checkpoint",
         "mode": "browser-e2e"
       }
     ]
@@ -1647,8 +1647,8 @@
         "mode": "browser-e2e"
       },
       {
-        "path": "python/evidence/browser-e2e-local-71072abd.json",
-        "case": "Live local Chromium with the 516-package CLI and Python runtime checkpoint containing the verified JWT bond",
+        "path": "python/evidence/browser-e2e-local-5feb1584.json",
+        "case": "Live local Chromium with the 516-package CLI pinned to the Python CORS and password verification checkpoint",
         "mode": "browser-e2e"
       }
     ]
@@ -1712,8 +1712,8 @@
         "mode": "browser-e2e"
       },
       {
-        "path": "python/evidence/browser-e2e-local-71072abd.json",
-        "case": "Live local Chromium with the 516-package CLI and Python runtime checkpoint containing the verified JWT bond",
+        "path": "python/evidence/browser-e2e-local-5feb1584.json",
+        "case": "Live local Chromium with the 516-package CLI pinned to the Python CORS and password verification checkpoint",
         "mode": "browser-e2e"
       }
     ]
@@ -1740,8 +1740,8 @@
         "mode": "browser-e2e"
       },
       {
-        "path": "python/evidence/browser-e2e-local-71072abd.json",
-        "case": "Live local Chromium with the 516-package CLI and Python runtime checkpoint containing the verified JWT bond",
+        "path": "python/evidence/browser-e2e-local-5feb1584.json",
+        "case": "Live local Chromium with the 516-package CLI pinned to the Python CORS and password verification checkpoint",
         "mode": "browser-e2e"
       }
     ]
@@ -3690,7 +3690,7 @@
     ]
   },
   "@molecule/api-resource-feature-flag": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "python/src/molecule_api/resources/feature_flags.py",
       "python/src/molecule_api/schemas/feature_flags.sql"
@@ -3698,7 +3698,7 @@
     "checks": [
       {
         "path": "python/tests/test_feature_flags.py",
-        "case": "all flag and rule HTTP routes, owner isolation, JSON values, filtered pages, and rule cascade on SQLite and live PostgreSQL",
+        "case": "All flag and targeting rule routes on SQLite and live PostgreSQL, including authorized filters, JavaScript numeric and UUID inputs, UTF-16 limits, duplicate query refusal, localized missing records, JSON variants, and rule ordering and cascade",
         "mode": "local-live"
       }
     ]
