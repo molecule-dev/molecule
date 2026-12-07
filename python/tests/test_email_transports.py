@@ -2,21 +2,33 @@
 
 import json
 import logging
+import os
+import shutil
+import subprocess
 import sys
 from base64 import b64decode, b64encode
 from dataclasses import dataclass, field, replace
 from email import policy
 from email.parser import BytesParser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from io import BytesIO
+from pathlib import Path
 from threading import Thread
 from uuid import uuid4
 
 import pytest
-
+from molecule_api.bond import BondRegistry
+from molecule_api.bonds.email_capture import EmailCapture
 from molecule_api.bonds.mailgun_email import MailgunEmail
 from molecule_api.bonds.sendgrid_email import SendGridEmail
 from molecule_api.bonds.sendmail_email import SendmailEmail
-from molecule_api.emails import Address, Attachment, EmailMessage
+from molecule_api.emails import (
+    Address,
+    Attachment,
+    EmailMessage,
+    Emails,
+    EmailSendResult,
+)
 from molecule_api.http import ApiError
 
 
@@ -81,6 +93,125 @@ def _message():
             Attachment("notes.txt", "SGVsbG8=", "text/plain", encoding="base64"),
         ),
     )
+
+
+@pytest.fixture
+def email_core_reference():
+    node, oracle = shutil.which("node"), os.getenv("MOLECULE_TEST_EMAIL_JS_DIR")
+    if node is None or not oracle:
+        pytest.skip("The pinned email core is unavailable")
+    package = Path(oracle) / "node_modules/@molecule/api-emails"
+    result = subprocess.run(
+        [
+            node,
+            "--input-type=module",
+            "-e",
+            """
+import { Readable } from 'node:stream';
+const core = await import(`${process.argv[1]}/dist/index.js`);
+let missing;
+try { core.getTransport(); } catch (error) { missing = error.message; }
+const presentBefore = core.hasTransport();
+let received;
+const transport = { async sendMail(message) {
+  const chunks = [];
+  for await (const data of message.attachments[0].content) chunks.push(data);
+  received = [message.subject, message.attachments[0].filename, Buffer.concat(chunks).toString(), message.subjectKey];
+  return { accepted: ['reader@example.test'], rejected: [], messageId: 'fixture-receipt' };
+}};
+core.setTransport(transport);
+const receipt = await core.sendMail({
+  from: 'sender@example.test', to: 'reader@example.test', subject: 'Notice', subjectKey: 'mail.notice',
+  attachments: [{ filename: 'notes.txt', content: Readable.from([Buffer.from('first '), Buffer.from('second')]) }],
+});
+console.log(JSON.stringify({ missing, presentBefore, presentAfter: core.hasTransport(), receipt, received }));
+""",
+            package.as_uri(),
+        ],
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=10,
+    )
+    return json.loads(result.stdout)
+
+
+async def test_email_core_matches_scoped_transport_and_stream_contract(
+    email_core_reference,
+):
+    emails = Emails(BondRegistry())
+    assert emails.has_transport() == email_core_reference["presentBefore"]
+    with pytest.raises(LookupError) as missing:
+        emails.get_transport()
+    assert str(missing.value) == email_core_reference["missing"]
+
+    async def chunks():
+        yield b"first "
+        yield b"second"
+
+    message = EmailMessage(
+        "sender@example.test",
+        "reader@example.test",
+        "Notice",
+        attachments=(Attachment("notes.txt", chunks()),),
+        subject_key="mail.notice",
+    )
+
+    class Transport:
+        async def send_mail(self, outgoing):
+            assert outgoing is message
+            payload = b"".join([part async for part in outgoing.attachments[0].content])
+            assert [
+                outgoing.subject,
+                outgoing.attachments[0].filename,
+                payload.decode(),
+                outgoing.subject_key,
+            ] == email_core_reference["received"]
+            return EmailSendResult(
+                ("reader@example.test",), message_id="fixture-receipt"
+            )
+
+    transport = Transport()
+    emails.set_transport(transport)
+    assert emails.has_transport() == email_core_reference["presentAfter"]
+    assert emails.get_transport() is transport
+    assert not Emails(BondRegistry()).has_transport()
+    receipt = await emails.send_mail(message)
+    assert {
+        "accepted": list(receipt.accepted),
+        "rejected": list(receipt.rejected),
+        "messageId": receipt.message_id,
+    } == email_core_reference["receipt"]
+
+
+async def test_builtin_email_transports_read_streams_before_serializing(mail_server):
+    base, records, replies = mail_server
+    replies.extend([(202, {"X-Message-Id": "fixture"}, {})] * 2)
+
+    async def chunks():
+        yield b"part one "
+        yield b"part two"
+
+    provider = SendGridEmail(api_key=uuid4().hex, base_url=base)
+    capture = EmailCapture(provider)
+    expected = [b"streamed file", b"part one part two"]
+    for transport in (provider, capture):
+        with BytesIO(expected[0]) as stream:
+            await transport.send_mail(
+                replace(
+                    _message(),
+                    attachments=(
+                        Attachment("file.txt", stream),
+                        Attachment("chunks.txt", chunks()),
+                    ),
+                )
+            )
+            assert not stream.closed
+        outgoing = json.loads(records[-1].payload)
+        assert [
+            b64decode(item["content"]) for item in outgoing["attachments"]
+        ] == expected
+    assert [item.content for item in capture.messages[-1].attachments] == expected
 
 
 async def test_sendgrid_sandbox_personalizations_and_receipt(

@@ -678,11 +678,22 @@
     ]
   },
   "@molecule/api-emails": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
-      "python/src/molecule_api/emails.py"
+      "python/src/molecule_api/emails.py",
+      "python/src/molecule_api/bonds/email_wire.py"
     ],
     "checks": [
+      {
+        "path": "python/tests/test_email_transports.py",
+        "case": "Published TypeScript accessor and delivery equivalence, missing transport diagnostics, app-scoped binding, untouched stream delegation and acceptance receipts",
+        "mode": "contract"
+      },
+      {
+        "path": "python/tests/test_email_transports.py",
+        "case": "Binary file and asynchronous chunk attachment serialization through SendGrid HTTP receiver and capture transports",
+        "mode": "stub-server"
+      },
       {
         "path": "python/tests/test_password_reset.py",
         "case": "email transport binding and send contract",

@@ -10,7 +10,7 @@ from botocore.exceptions import BotoCoreError, ClientError, NoCredentialsError
 
 from molecule_api.bonds.email_wire import MimeEnvelope, mime_envelope
 from molecule_api.bonds.private_aws import private_aws_request
-from molecule_api.emails import EmailMessage, EmailSendResult
+from molecule_api.emails import EmailMessage, EmailSendResult, materialize_attachments
 from molecule_api.http import ApiError
 from molecule_api.secrets import SecretDefinition
 
@@ -70,7 +70,7 @@ class SESEmail:
         )
 
     async def send_mail(self, message: EmailMessage) -> EmailSendResult:
-        envelope = mime_envelope(message, use_crlf=True)
+        envelope = mime_envelope(await materialize_attachments(message), use_crlf=True)
         try:
             with private_aws_request():
                 result = await self._send(envelope)

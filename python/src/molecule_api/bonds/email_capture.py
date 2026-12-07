@@ -6,7 +6,13 @@ from datetime import UTC, datetime
 from uuid import uuid4
 
 from molecule_api.activity import Activity, ActivityEvent, ActivityStatus
-from molecule_api.emails import Address, EmailMessage, EmailSendResult, EmailTransport
+from molecule_api.emails import (
+    Address,
+    EmailMessage,
+    EmailSendResult,
+    EmailTransport,
+    materialize_attachments,
+)
 
 
 class EmailCapture:
@@ -34,6 +40,7 @@ class EmailCapture:
 
     async def send_mail(self, message: EmailMessage) -> EmailSendResult:
         """Capture the message and use the forwarder's result when configured."""
+        message = await materialize_attachments(message)
         self._messages.append(message)
         recipients = (
             (message.to,) if isinstance(message.to, (str, Address)) else message.to

@@ -73,14 +73,19 @@ def recipients(value: Recipients) -> tuple[Recipient, ...]:
 
 
 def attachment_bytes(attachment: Attachment) -> bytes:
-    if isinstance(attachment.content, bytes):
-        return attachment.content
+    content = attachment.content
+    if isinstance(content, bytes):
+        return content
+    if not isinstance(content, str):
+        raise TypeError(
+            "An email attachment stream has to be read before serialization"
+        )
     encoding = attachment.encoding or "utf-8"
     if encoding == "base64":
-        return b64decode(attachment.content)
+        return b64decode(content)
     if encoding == "hex":
-        return bytes.fromhex(attachment.content)
-    return attachment.content.encode(encoding)
+        return bytes.fromhex(content)
+    return content.encode(encoding)
 
 
 @dataclass(frozen=True)

@@ -13,7 +13,13 @@ from molecule_api.bonds.email_wire import (
     recipients,
 )
 from molecule_api.bonds.private_endpoint import PrivateEndpoint, encode_payload
-from molecule_api.emails import Address, EmailMessage, EmailSendResult, Recipient
+from molecule_api.emails import (
+    Address,
+    EmailMessage,
+    EmailSendResult,
+    Recipient,
+    materialize_attachments,
+)
 from molecule_api.http import ApiError
 from molecule_api.secrets import SecretDefinition
 
@@ -86,7 +92,8 @@ class SendGridEmail:
             payload["headers"] = custom_headers(message.headers)
         if message.attachments:
             attachments = []
-            for item in message.attachments:
+            prepared = await materialize_attachments(message)
+            for item in prepared.attachments:
                 attachment = {
                     "filename": header_text(item.filename),
                     "content": b64encode(attachment_bytes(item)).decode(),

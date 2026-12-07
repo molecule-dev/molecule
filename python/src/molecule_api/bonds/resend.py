@@ -12,6 +12,7 @@ from molecule_api.emails import (
     EmailSendResult,
     Recipient,
     Recipients,
+    materialize_attachments,
 )
 
 
@@ -38,17 +39,22 @@ def _recipients(items: Recipients) -> list[Recipient]:
 
 
 def _attachment(item: Attachment) -> dict:
-    if isinstance(item.content, bytes):
-        content = item.content
+    source = item.content
+    if isinstance(source, bytes):
+        content = source
+    elif not isinstance(source, str):
+        raise TypeError(
+            "An email attachment stream has to be read before serialization"
+        )
     elif item.encoding == "base64":
-        content = base64.b64decode(item.content)
+        content = base64.b64decode(source)
     elif item.encoding == "hex":
-        content = bytes.fromhex(item.content)
+        content = bytes.fromhex(source)
     else:
         try:
-            content = item.content.encode(item.encoding or "utf-8")
+            content = source.encode(item.encoding or "utf-8")
         except LookupError:
-            content = item.content.encode()
+            content = source.encode()
     result = {"filename": item.filename, "content": base64.b64encode(content).decode()}
     if item.content_type:
         result["content_type"] = item.content_type
@@ -112,7 +118,8 @@ class ResendEmail:
             if value:
                 payload[field] = value
         if message.attachments:
-            payload["attachments"] = list(map(_attachment, message.attachments))
+            prepared = await materialize_attachments(message)
+            payload["attachments"] = list(map(_attachment, prepared.attachments))
         client = JsonHttpClient(
             self._base_url or os.getenv("RESEND_BASE_URL") or "https://api.resend.com",
             timeout=self._timeout,

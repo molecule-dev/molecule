@@ -4,7 +4,7 @@ import asyncio
 import os
 
 from molecule_api.bonds.email_wire import mime_envelope
-from molecule_api.emails import EmailMessage, EmailSendResult
+from molecule_api.emails import EmailMessage, EmailSendResult, materialize_attachments
 
 
 class SendmailEmail:
@@ -13,7 +13,7 @@ class SendmailEmail:
         self._timeout = timeout
 
     async def send_mail(self, message: EmailMessage) -> EmailSendResult:
-        envelope = mime_envelope(message, use_crlf=False)
+        envelope = mime_envelope(await materialize_attachments(message), use_crlf=False)
         try:
             process = await asyncio.create_subprocess_exec(
                 self._path,

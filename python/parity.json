@@ -3774,8 +3774,18 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
+        {
+          "path": "python/tests/test_email_transports.py",
+          "case": "Published TypeScript accessor and delivery equivalence, missing transport diagnostics, app-scoped binding, untouched stream delegation and acceptance receipts",
+          "mode": "contract"
+        },
+        {
+          "path": "python/tests/test_email_transports.py",
+          "case": "Binary file and asynchronous chunk attachment serialization through SendGrid HTTP receiver and capture transports",
+          "mode": "stub-server"
+        },
         {
           "path": "python/tests/test_password_reset.py",
           "case": "email transport binding and send contract",
@@ -3783,7 +3793,8 @@
         }
       ],
       "implementation": [
-        "python/src/molecule_api/emails.py"
+        "python/src/molecule_api/emails.py",
+        "python/src/molecule_api/bonds/email_wire.py"
       ]
     },
     "@molecule/api-emails-capture": {

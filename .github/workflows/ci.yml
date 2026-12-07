@@ -183,6 +183,7 @@ jobs:
           MOLECULE_TEST_MADLAD_TRANSLATION_JS_DIR: ${{ runner.temp }}/molecule-utility-test
           BERGAMOT_NODE_PACKAGES: ${{ runner.temp }}/molecule-utility-test
           MOLECULE_TEST_EMAIL_TEMPLATES_JS_DIR: ${{ runner.temp }}/molecule-utility-test
+          MOLECULE_TEST_EMAIL_JS_DIR: ${{ runner.temp }}/molecule-utility-test
           MOLECULE_TEST_ARCHIVE_JS_DIR: ${{ runner.temp }}/molecule-archive-test
           MOLECULE_TEST_ARCHIVE_D1_WRANGLER: ${{ runner.temp }}/molecule-d1-test/node_modules/.bin/wrangler
           PGLITE_NODE_PACKAGES: ${{ runner.temp }}/molecule-pglite-test

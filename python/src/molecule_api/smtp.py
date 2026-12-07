@@ -11,7 +11,12 @@ from pathlib import Path
 from typing import Literal
 
 from molecule_api.bonds.email_wire import MimeEnvelope, header_text, mime_envelope
-from molecule_api.emails import Attachment, EmailMessage, EmailSendResult
+from molecule_api.emails import (
+    Attachment,
+    EmailMessage,
+    EmailSendResult,
+    materialize_attachments,
+)
 
 type SmtpErrorCode = Literal[
     "invalid-config",
@@ -294,7 +299,9 @@ class SmtpClient:
             envelope = (
                 await asyncio.to_thread(message.envelope)
                 if isinstance(message, SmtpMessage)
-                else mime_envelope(message, use_crlf=True)
+                else mime_envelope(
+                    await materialize_attachments(message), use_crlf=True
+                )
             )
         except (ValueError, TypeError, OSError, LookupError):
             raise SmtpError(

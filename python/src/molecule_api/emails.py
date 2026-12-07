@@ -1,10 +1,12 @@
 """Email message, transport and delivery result contracts."""
 
-from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field
-from typing import Protocol, runtime_checkable
+import asyncio
+from collections.abc import AsyncIterable, Mapping, Sequence
+from dataclasses import dataclass, field, replace
+from typing import BinaryIO, Protocol, runtime_checkable
 
 from molecule_api.bond import BondRegistry
+from molecule_api.i18n import I18n
 
 
 @dataclass(frozen=True)
@@ -24,7 +26,7 @@ class Attachment:
     """A named email attachment or inline content item."""
 
     filename: str
-    content: str | bytes
+    content: str | bytes | BinaryIO | AsyncIterable[bytes]
     content_type: str | None = None
     encoding: str | None = None
     cid: str | None = None
@@ -47,6 +49,31 @@ class EmailMessage:
     text_key: str | None = None
     html_key: str | None = None
     headers: Mapping[str, str] = field(default_factory=dict)
+
+
+async def materialize_attachments(message: EmailMessage) -> EmailMessage:
+    """Read stream attachments for a transport that serializes a complete message."""
+    if all(isinstance(item.content, (str, bytes)) for item in message.attachments):
+        return message
+    attachments = []
+    for item in message.attachments:
+        content = item.content
+        if isinstance(content, (str, bytes)):
+            attachments.append(item)
+            continue
+        if isinstance(content, AsyncIterable):
+            buffer = bytearray()
+            async for chunk in content:
+                if not isinstance(chunk, bytes):
+                    raise TypeError("An email attachment stream must yield bytes")
+                buffer.extend(chunk)
+            body = bytes(buffer)
+        else:
+            body = await asyncio.to_thread(content.read)
+            if not isinstance(body, bytes):
+                raise TypeError("An email attachment stream must return bytes")
+        attachments.append(replace(item, content=body))
+    return replace(message, attachments=tuple(attachments))
 
 
 @dataclass(frozen=True)
@@ -78,7 +105,14 @@ class Emails:
 
     def get_transport(self) -> EmailTransport:
         """Return the active transport."""
-        return self.bonds.require("email", as_type=EmailTransport)
+        try:
+            return self.bonds.require("email", as_type=EmailTransport)
+        except LookupError as error:
+            message = I18n(self.bonds).translate(
+                "emails.error.noProvider",
+                default="Email transport not configured. Call setTransport() first.",
+            )
+            raise LookupError(message) from error
 
     def has_transport(self) -> bool:
         """Check whether an email transport is bonded."""

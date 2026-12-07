@@ -17,7 +17,7 @@ from molecule_api.bonds.email_wire import (
     recipients,
 )
 from molecule_api.bonds.private_endpoint import PrivateEndpoint
-from molecule_api.emails import EmailMessage, EmailSendResult
+from molecule_api.emails import EmailMessage, EmailSendResult, materialize_attachments
 from molecule_api.http import ApiError
 from molecule_api.secrets import SecretDefinition
 
@@ -116,7 +116,8 @@ class MailgunEmail:
             for item in recipients(destination):
                 parts.append((category, (None, mailbox(item))))
                 envelope.append(address_of(item))
-        for attachment in message.attachments:
+        prepared = await materialize_attachments(message)
+        for attachment in prepared.attachments:
             kind = "inline" if attachment.cid else "attachment"
             parts.append(
                 (
