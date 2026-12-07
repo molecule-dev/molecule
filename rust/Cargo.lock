@@ -3947,6 +3947,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "molecule-api-tag"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "axum",
+ "chrono",
+ "molecule-api",
+ "molecule-api-auth",
+ "molecule-api-sqlx",
+ "molecule-api-utilities",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tower",
+ "uuid",
+]
+
+[[package]]
 name = "molecule-api-task"
 version = "0.1.0"
 dependencies = [

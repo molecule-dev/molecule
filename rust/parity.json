@@ -8401,7 +8401,26 @@
         "@molecule/api-resource",
         "@molecule/api-slug"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "sqlite_tag_routes_cover_admin_taxonomy_and_owner_associations",
+          "mode": "contract",
+          "path": "rust/crates/tag/tests/tag_contract.rs"
+        },
+        {
+          "case": "postgres_tag_routes_cover_admin_taxonomy_and_owner_associations",
+          "mode": "local-live",
+          "path": "rust/crates/tag/tests/tag_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/tag/src/lib.rs",
+        "rust/crates/tag/src/routes.rs",
+        "rust/crates/tag/src/store.rs",
+        "rust/crates/tag/schema/postgresql.sql",
+        "rust/crates/tag/schema/sqlite.sql"
+      ]
     },
     "@molecule/api-resource-task": {
       "group": "resources",
