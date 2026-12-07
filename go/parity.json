@@ -1227,9 +1227,32 @@
       "dependencies": [
         "@molecule/api-bond"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/translation/conformance/translation_test.go",
+          "case": "TestDeepLWire"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/translation/conformance/translation_test.go",
+          "case": "TestDeepLUsageLive"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/translation/conformance/translation_test.go",
+          "case": "TestGoogleTranslationWire"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/translation/conformance/translation_test.go",
+          "case": "TestTranslationVendorsLive/google"
+        }
+      ],
+      "implementation": [
+        "go/core/translation/translation.go"
+      ]
     },
     "@molecule/api-ai-translation-amazon": {
       "group": "bonds",
@@ -1265,9 +1288,22 @@
         "@molecule/api-ai-translation",
         "@molecule/api-secrets"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/translation/conformance/translation_test.go",
+          "case": "TestDeepLWire"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/translation/conformance/translation_test.go",
+          "case": "TestDeepLUsageLive"
+        }
+      ],
+      "implementation": [
+        "go/bonds/translation/deepl/deepl.go"
+      ]
     },
     "@molecule/api-ai-translation-google": {
       "group": "bonds",
@@ -1277,9 +1313,22 @@
         "@molecule/api-ai-translation",
         "@molecule/api-secrets"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/translation/conformance/translation_test.go",
+          "case": "TestGoogleTranslationWire"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/translation/conformance/translation_test.go",
+          "case": "TestTranslationVendorsLive/google"
+        }
+      ],
+      "implementation": [
+        "go/bonds/translation/google/google.go"
+      ]
     },
     "@molecule/api-ai-translation-llm": {
       "group": "bonds",

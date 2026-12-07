@@ -105,3 +105,37 @@ func RetryAfter(raw string, now time.Time) *time.Duration {
 	}
 	return nil
 }
+
+// RequestJSON retries a bounded number of confirmed upstream refusal responses.
+// Transport failures return immediately because the remote operation may have run.
+func RequestJSON[T any](ctx context.Context, transport Transport, request httpclient.Request, attempts int, retry func(httpclient.Response) bool) (T, error) {
+	var zero T
+	if transport.client == nil {
+		return zero, errors.New("provider HTTP: initialize the transport first")
+	}
+	request.URL = transport.base + request.URL
+	request.Timeout = transport.timeout
+	for attempt := 0; ; attempt++ {
+		value, response, err := httpclient.JSON[T](ctx, transport.client, request)
+		if err == nil && response.Status >= 200 && response.Status < 300 {
+			return value, nil
+		}
+		if ctx.Err() != nil {
+			return zero, ctx.Err()
+		}
+		if attempt+1 >= attempts || !retry(response) {
+			return zero, &Failure{Status: response.Status, Cause: errors.New("provider HTTP: upstream request failed")}
+		}
+		delay := min(time.Second<<attempt, 30*time.Second)
+		if hint := RetryAfter(response.Header.Get("Retry-After"), time.Now()); hint != nil {
+			delay = min(*hint, time.Minute)
+		}
+		timer := time.NewTimer(delay)
+		select {
+		case <-timer.C:
+		case <-ctx.Done():
+			timer.Stop()
+			return zero, ctx.Err()
+		}
+	}
+}

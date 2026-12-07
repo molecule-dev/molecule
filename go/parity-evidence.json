@@ -340,6 +340,70 @@
       }
     ]
   },
+  "@molecule/api-ai-translation": {
+    "status": "partial",
+    "implementation": [
+      "go/core/translation/translation.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/translation/conformance/translation_test.go",
+        "case": "TestDeepLWire"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/translation/conformance/translation_test.go",
+        "case": "TestDeepLUsageLive"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/translation/conformance/translation_test.go",
+        "case": "TestGoogleTranslationWire"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/translation/conformance/translation_test.go",
+        "case": "TestTranslationVendorsLive/google"
+      }
+    ]
+  },
+  "@molecule/api-ai-translation-deepl": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/translation/deepl/deepl.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/translation/conformance/translation_test.go",
+        "case": "TestDeepLWire"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/translation/conformance/translation_test.go",
+        "case": "TestDeepLUsageLive"
+      }
+    ]
+  },
+  "@molecule/api-ai-translation-google": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/translation/google/google.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/translation/conformance/translation_test.go",
+        "case": "TestGoogleTranslationWire"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/translation/conformance/translation_test.go",
+        "case": "TestTranslationVendorsLive/google"
+      }
+    ]
+  },
   "@molecule/api-ai-vector-store": {
     "status": "partial",
     "implementation": [
