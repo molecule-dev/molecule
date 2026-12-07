@@ -538,7 +538,17 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_ai_decisions.py",
+          "case": "typed question and answer contract, app-scoped named and default registry, ambiguity handling, and model composition",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/ai_decisions.py"
+      ]
     },
     "@molecule/api-ai-decisions-intern-decision": {
       "group": "bonds",
@@ -548,7 +558,17 @@
         "@molecule/api-ai-decisions",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_ai_decisions.py",
+          "case": "local decisions protocol receiver and published TypeScript wire comparison, image encoding and request bounds, authorization and retries",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/systemone_decisions.py"
+      ]
     },
     "@molecule/api-ai-decisions-jeff": {
       "group": "bonds",
@@ -558,7 +578,17 @@
         "@molecule/api-ai-decisions",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_ai_decisions.py",
+          "case": "local SystemOne receiver and TypeScript wire comparison, image data URLs, model selection, permissions and retries",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/systemone_decisions.py"
+      ]
     },
     "@molecule/api-ai-decisions-jev": {
       "group": "bonds",
@@ -568,7 +598,17 @@
         "@molecule/api-ai-decisions",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_ai_decisions.py",
+          "case": "local authenticated TypeSafe protocol receiver with default model and retries, plus original TypeScript question and answer transformations",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/systemone_decisions.py"
+      ]
     },
     "@molecule/api-ai-decisions-kev": {
       "group": "bonds",
@@ -578,7 +618,17 @@
         "@molecule/api-ai-decisions",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_ai_decisions.py",
+          "case": "local Kev SystemOne receiver and TypeScript wire comparison, cancellation during Retry-After, request deadline, and response permissions",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/systemone_decisions.py"
+      ]
     },
     "@molecule/api-ai-decisions-laya": {
       "group": "bonds",
@@ -588,7 +638,17 @@
         "@molecule/api-ai-decisions",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_ai_decisions.py",
+          "case": "local Laya SystemOne receiver, optional model, asynchronous request headers, TypeScript wire equivalence, and authorization",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/systemone_decisions.py"
+      ]
     },
     "@molecule/api-ai-decisions-liquid-d1": {
       "group": "bonds",
@@ -598,7 +658,17 @@
         "@molecule/api-ai-decisions",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_ai_decisions.py",
+          "case": "hosted and self-hosted paths on a local receiver, free model capability limits, lazy credential resolution, and original TypeScript transformations",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/systemone_decisions.py"
+      ]
     },
     "@molecule/api-ai-decisions-llm": {
       "group": "bonds",
@@ -608,7 +678,18 @@
         "@molecule/api-ai",
         "@molecule/api-ai-decisions"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_ai_decisions.py",
+          "case": "real FastAPI application bond composition, named multimodal model, response parsing, normalized distributions, metering, and model-compatible omission of temperature",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/llm_decisions.py",
+        "python/src/molecule_api/structured_chat.py"
+      ]
     },
     "@molecule/api-ai-decisions-molecule": {
       "group": "bonds",
@@ -618,7 +699,18 @@
         "@molecule/api-ai-decisions",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_ai_decisions.py",
+          "case": "authenticated local Molecule broker fixture with native typed answers, stable errors, trusted URL rules, and hosted request size limits",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/molecule_decisions.py",
+        "python/src/molecule_api/bonds/molecule_service.py"
+      ]
     },
     "@molecule/api-ai-deepseek": {
       "group": "bonds",
@@ -2036,7 +2128,18 @@
       "dependencies": [
         "@molecule/api-queue"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_audio_render.py",
+          "case": "exact TypeScript filter graph and argv, effects and mute handling, asynchronous worker and cancellation, real ffmpeg WAV decoded at the sample level, and scoped ASGI paths",
+          "mode": "local-live"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/audio_render.py",
+        "python/src/molecule_api/media_paths.py"
+      ]
     },
     "@molecule/api-audit": {
       "group": "core",
@@ -2442,7 +2545,17 @@
       "source": "packages/api/utilities/canvas-render",
       "version": "1.0.5",
       "dependencies": [],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_canvas_render.py",
+          "case": "byte equivalence with public TypeScript SVG and ASCII PDF, valid UTF-8 SVG metadata within PDF, native PNG pixel and dimension checks, and ASGI attachment handling",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/canvas_render.py"
+      ]
     },
     "@molecule/api-channel": {
       "group": "core",
@@ -10348,7 +10461,22 @@
       "dependencies": [
         "@molecule/api-staging"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_docker_compose_staging.py",
+          "case": "isolated branch environment files and exact fallback port hash, Compose config, readiness, health, logs, scoped listing and teardown",
+          "mode": "contract"
+        },
+        {
+          "path": "python/evidence/local-docker-compose-staging.json",
+          "case": "native Compose validation and a real PostgreSQL and fixture web service lifecycle through published loopback ports",
+          "mode": "local-live"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/docker_compose_staging.py"
+      ]
     },
     "@molecule/api-staging-state": {
       "group": "utilities",

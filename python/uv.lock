@@ -3,10 +3,10 @@ revision = 5
 requires-python = ">=3.12"
 resolution-markers = [
     "python_full_version >= '3.15' and platform_python_implementation != 'PyPy'",
-    "python_full_version == '3.14.*' and platform_python_implementation != 'PyPy'",
-    "python_full_version < '3.14' and platform_python_implementation != 'PyPy'",
     "python_full_version >= '3.15' and platform_python_implementation == 'PyPy'",
+    "python_full_version == '3.14.*' and platform_python_implementation != 'PyPy'",
     "python_full_version == '3.14.*' and platform_python_implementation == 'PyPy'",
+    "python_full_version < '3.14' and platform_python_implementation != 'PyPy'",
     "python_full_version < '3.14' and platform_python_implementation == 'PyPy'",
 ]
 
@@ -1541,6 +1541,10 @@ dependencies = [
 aws = [
     { name = "boto3" },
 ]
+canvas-render = [
+    { name = "pyvips" },
+    { name = "pyvips-binary" },
+]
 casbin = [
     { name = "casbin" },
 ]
@@ -1739,7 +1743,9 @@ requires-dist = [
     { name = "python-multipart", marker = "extra == 'uploads'", specifier = "==0.0.34" },
     { name = "python-socketio", marker = "extra == 'realtime-socketio'", specifier = "==5.19.0" },
     { name = "pytz", marker = "extra == 'duckdb'", specifier = "==2026.6" },
+    { name = "pyvips", marker = "extra == 'canvas-render'", specifier = "==3.2.0" },
     { name = "pyvips", marker = "extra == 'image-sharp'", specifier = "==3.2.0" },
+    { name = "pyvips-binary", marker = "extra == 'canvas-render'", specifier = "==8.18.8" },
     { name = "pyvips-binary", marker = "extra == 'image-sharp'", specifier = "==8.18.8" },
     { name = "qrcode", marker = "extra == 'qr-code'", specifier = "==8.2" },
     { name = "qrcode", marker = "extra == 'two-factor'", specifier = "==8.2" },
@@ -1754,7 +1760,7 @@ requires-dist = [
     { name = "websockets", marker = "extra == 'realtime-socketio'", specifier = "==16.0" },
     { name = "websockets", marker = "extra == 'realtime-ws'", specifier = "==16.0" },
 ]
-provides-extras = ["postgresql", "redis", "redis-queue", "cron", "rabbitmq", "aws", "webhooks", "web-push", "two-factor", "i18n", "memcached", "kandinsky", "model-hosting-modal", "uploads", "markdown", "web-content", "local-embeddings", "casbin", "realtime-ws", "realtime-socketio", "realtime-yjs", "document-pdf", "speech-whistle", "imap", "qr-code", "duckdb", "mysql", "database-remote", "pglite", "image-sharp", "image-jimp", "templating-handlebars", "templating-mjml", "image-compositor", "pdf-local", "pdf-browser", "screenshots-browser"]
+provides-extras = ["postgresql", "redis", "redis-queue", "cron", "rabbitmq", "aws", "webhooks", "web-push", "two-factor", "i18n", "memcached", "kandinsky", "model-hosting-modal", "uploads", "markdown", "web-content", "local-embeddings", "casbin", "realtime-ws", "realtime-socketio", "realtime-yjs", "document-pdf", "speech-whistle", "imap", "qr-code", "duckdb", "mysql", "database-remote", "pglite", "image-sharp", "image-jimp", "templating-handlebars", "templating-mjml", "image-compositor", "canvas-render", "pdf-local", "pdf-browser", "screenshots-browser"]
 
 [package.metadata.requires-dev]
 dev = [

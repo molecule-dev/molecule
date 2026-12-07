@@ -98,6 +98,10 @@ templating-mjml = [
 image-compositor = [
     "pillow==13.0.0",
 ]
+canvas-render = [
+    "pyvips==3.2.0",
+    "pyvips-binary==8.18.8",
+]
 pdf-local = [
     "pypdf==7.3.0",
     "reportlab==5.1.3",
