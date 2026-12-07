@@ -1637,6 +1637,63 @@
       }
     ]
   },
+  "@molecule/api-kyc": {
+    "status": "partial",
+    "implementation": [
+      "go/core/kyc/kyc.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/kyc/stripeidentity/stripeidentity_test.go",
+        "case": "TestStripeIdentityProtocol"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/kyc/stripeidentity/stripeidentity_test.go",
+        "case": "TestStripeIdentityWebhook"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/kyc/stripeidentity/stripeidentity_test.go",
+        "case": "TestStripeIdentitySandboxLive"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/kyc/stripeidentity/stripeidentity_test.go",
+        "case": "TestStripeIdentityConfiguredWebhookLive"
+      }
+    ]
+  },
+  "@molecule/api-kyc-stripe-identity": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/kyc/stripeidentity/stripeidentity.go",
+      "go/internal/stripewire/signature.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/kyc/stripeidentity/stripeidentity_test.go",
+        "case": "TestStripeIdentityProtocol"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/kyc/stripeidentity/stripeidentity_test.go",
+        "case": "TestStripeIdentityWebhook"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/kyc/stripeidentity/stripeidentity_test.go",
+        "case": "TestStripeIdentitySandboxLive"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/kyc/stripeidentity/stripeidentity_test.go",
+        "case": "TestStripeIdentityConfiguredWebhookLive"
+      }
+    ]
+  },
   "@molecule/api-locales-ai": {
     "status": "verified",
     "implementation": [
@@ -4002,12 +4059,14 @@
       {
         "mode": "vendor-live",
         "path": "go/bonds/shipping/shippo/shippo_test.go",
-        "case": "TestShippoCredentialLive"
+        "case": "TestShippoCredentialLive",
+        "receipt": "go/evidence/vendor-live-shippo-83168f0004.json"
       },
       {
         "mode": "vendor-live",
         "path": "go/bonds/shipping/shippo/shippo_test.go",
-        "case": "TestShippoSyntheticTrackingLive"
+        "case": "TestShippoSyntheticTrackingLive",
+        "receipt": "go/evidence/vendor-live-shippo-83168f0004.json"
       }
     ]
   },
@@ -4026,12 +4085,14 @@
       {
         "mode": "vendor-live",
         "path": "go/bonds/shipping/shippo/shippo_test.go",
-        "case": "TestShippoCredentialLive"
+        "case": "TestShippoCredentialLive",
+        "receipt": "go/evidence/vendor-live-shippo-83168f0004.json"
       },
       {
         "mode": "vendor-live",
         "path": "go/bonds/shipping/shippo/shippo_test.go",
-        "case": "TestShippoSyntheticTrackingLive"
+        "case": "TestShippoSyntheticTrackingLive",
+        "receipt": "go/evidence/vendor-live-shippo-83168f0004.json"
       }
     ]
   },
