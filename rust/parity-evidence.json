@@ -5213,5 +5213,74 @@
       "rust/crates/status-page/src/types.rs"
     ],
     "status": "partial"
+  },
+  "@molecule/api-feed-rss": {
+    "checks": [
+      {
+        "case": "all_feed_formats_match_typescript_with_and_without_pretty_printing",
+        "mode": "contract",
+        "path": "rust/crates/feed-rss/tests/feed_contract.rs"
+      },
+      {
+        "case": "feed_helpers_handle_dates_durations_url_schemes_and_xml_boundaries",
+        "mode": "contract",
+        "path": "rust/crates/feed-rss/tests/feed_contract.rs"
+      },
+      {
+        "case": "feed_handler_maps_extensions_reuses_etags_and_reports_temporary_unavailability",
+        "mode": "contract",
+        "path": "rust/crates/feed-rss/tests/feed_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/feed-rss/src/lib.rs",
+      "rust/crates/feed-rss/src/xml.rs",
+      "rust/crates/feed-rss/src/json_feed.rs",
+      "rust/crates/feed-rss/src/handler.rs"
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-feed-podcast": {
+    "checks": [
+      {
+        "case": "podcast_serialization_matches_typescript_for_itunes_and_podcast_index",
+        "mode": "contract",
+        "path": "rust/crates/feed-podcast/tests/podcast_contract.rs"
+      },
+      {
+        "case": "podcast_http_handler_distinguishes_missing_load_failures_and_serialization_failures",
+        "mode": "contract",
+        "path": "rust/crates/feed-podcast/tests/podcast_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/feed-podcast/src/lib.rs"
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-feed-rss-parser": {
+    "checks": [
+      {
+        "case": "rss_and_atom_normalize_namespaces_enclosures_dates_and_source_order",
+        "mode": "contract",
+        "path": "rust/crates/feed-rss-parser/tests/parser_contract.rs"
+      },
+      {
+        "case": "rdf_and_json_normalize_authors_and_tags_and_strip_unsafe_html_by_default",
+        "mode": "contract",
+        "path": "rust/crates/feed-rss-parser/tests/parser_contract.rs"
+      },
+      {
+        "case": "format_detection_and_parser_errors_are_typed",
+        "mode": "contract",
+        "path": "rust/crates/feed-rss-parser/tests/parser_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/feed-rss-parser/src/lib.rs",
+      "rust/crates/feed-rss-parser/src/json_feed.rs",
+      "rust/crates/feed-rss-parser/src/xml.rs"
+    ],
+    "status": "partial"
   }
 }

@@ -1,0 +1,70 @@
+{
+  "input": {
+    "title": "Rust voices & guests",
+    "link": "https://example.org/podcast?season=2&month=12",
+    "description": "The <show> ]]> is here",
+    "language": "en-US",
+    "copyright": "All rights",
+    "author": "Rust Crew",
+    "imageUrl": "https://example.org/show.png",
+    "categories": [
+      {
+        "text": "Technology",
+        "subText": "Tech News"
+      },
+      {
+        "text": "News & Media"
+      }
+    ],
+    "explicit": false,
+    "type": "serial",
+    "owner": {
+      "name": "Rust & crew",
+      "email": "podcast@example.org"
+    },
+    "feedUrl": "https://example.org/feed.rss",
+    "lastBuildDate": "2026-12-07T09:08:07-04:00",
+    "episodes": [
+      {
+        "guid": "rust-episode-1",
+        "title": "A <good> start",
+        "link": "https://example.org/ep1",
+        "description": "Smaller ]]> text",
+        "contentEncoded": "<p>Story.</p>",
+        "author": "Guest",
+        "imageUrl": "https://example.org/ep1.jpg",
+        "publishedAt": "2026-12-06T14:30:02Z",
+        "durationSeconds": 64.9,
+        "episodeNumber": 2,
+        "seasonNumber": 1,
+        "episodeType": "trailer",
+        "explicit": true,
+        "enclosure": {
+          "url": "https://example.org/ep1.mp3?bucket=1&version=2",
+          "length": 60226.3,
+          "type": "audio/mpeg"
+        },
+        "transcripts": [
+          {
+            "url": "https://example.org/ep1.vtt",
+            "type": "text/vtt",
+            "language": "en",
+            "rel": "captions"
+          }
+        ]
+      },
+      {
+        "guid": "rust-episode-2",
+        "title": "The long episode",
+        "durationSeconds": 3661,
+        "enclosure": {
+          "url": "https://example.org/ep2.mp3",
+          "length": -3,
+          "type": "audio/mpeg"
+        }
+      }
+    ]
+  },
+  "expected": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<rss version=\"2.0\" xmlns:itunes=\"http://www.itunes.com/dtds/podcast-1.0.dtd\" xmlns:atom=\"http://www.w3.org/2005/Atom\" xmlns:content=\"http://purl.org/rss/1.0/modules/content/\" xmlns:podcast=\"https://podcastindex.org/namespace/1.0\">\n<channel>\n<title>Rust voices &amp; guests</title>\n<link>https://example.org/podcast?season=2&amp;month=12</link>\n<description><![CDATA[The <show> ]]]]><![CDATA[> is here]]></description>\n<language>en-US</language>\n<lastBuildDate>Mon, 07 Dec 2026 13:08:07 GMT</lastBuildDate>\n<generator>@molecule/api-feed-podcast</generator>\n<copyright>All rights</copyright>\n<atom:link href=\"https://example.org/feed.rss\" rel=\"self\" type=\"application/rss+xml\"/>\n<itunes:author>Rust Crew</itunes:author>\n<itunes:summary><![CDATA[The <show> ]]]]><![CDATA[> is here]]></itunes:summary>\n<itunes:image href=\"https://example.org/show.png\"/>\n<image>\n<url>https://example.org/show.png</url>\n<title>Rust voices &amp; guests</title>\n<link>https://example.org/podcast?season=2&amp;month=12</link>\n</image>\n<itunes:category text=\"Technology\">\n<itunes:category text=\"Tech News\"/>\n</itunes:category>\n<itunes:category text=\"News &amp; Media\"/>\n<itunes:explicit>false</itunes:explicit>\n<itunes:type>serial</itunes:type>\n<itunes:owner>\n<itunes:name>Rust &amp; crew</itunes:name>\n<itunes:email>podcast@example.org</itunes:email>\n</itunes:owner>\n<item>\n<title>A &lt;good&gt; start</title>\n<guid isPermaLink=\"false\">rust-episode-1</guid>\n<link>https://example.org/ep1</link>\n<pubDate>Sun, 06 Dec 2026 14:30:02 GMT</pubDate>\n<itunes:author>Guest</itunes:author>\n<description><![CDATA[Smaller ]]]]><![CDATA[> text]]></description>\n<itunes:summary><![CDATA[Smaller ]]]]><![CDATA[> text]]></itunes:summary>\n<content:encoded><![CDATA[<p>Story.</p>]]></content:encoded>\n<itunes:image href=\"https://example.org/ep1.jpg\"/>\n<itunes:duration>01:04</itunes:duration>\n<itunes:episode>2</itunes:episode>\n<itunes:season>1</itunes:season>\n<itunes:episodeType>trailer</itunes:episodeType>\n<itunes:explicit>true</itunes:explicit>\n<enclosure url=\"https://example.org/ep1.mp3?bucket=1&amp;version=2\" length=\"60226\" type=\"audio/mpeg\"/>\n<podcast:transcript url=\"https://example.org/ep1.vtt\" type=\"text/vtt\" language=\"en\" rel=\"captions\"/>\n</item>\n<item>\n<title>The long episode</title>\n<guid isPermaLink=\"false\">rust-episode-2</guid>\n<itunes:duration>01:01:01</itunes:duration>\n<itunes:episodeType>full</itunes:episodeType>\n<enclosure url=\"https://example.org/ep2.mp3\" length=\"0\" type=\"audio/mpeg\"/>\n</item>\n</channel>\n</rss>",
+  "strict": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<rss version=\"2.0\" xmlns:itunes=\"http://www.itunes.com/dtds/podcast-1.0.dtd\" xmlns:atom=\"http://www.w3.org/2005/Atom\" xmlns:content=\"http://purl.org/rss/1.0/modules/content/\">\n<channel>\n<title>Rust voices &amp; guests</title>\n<link>https://example.org/podcast?season=2&amp;month=12</link>\n<description><![CDATA[The <show> ]]]]><![CDATA[> is here]]></description>\n<language>en-US</language>\n<lastBuildDate>Tue, 08 Dec 2026 13:08:07 GMT</lastBuildDate>\n<generator>@molecule/api-feed-podcast</generator>\n<copyright>All rights</copyright>\n<atom:link href=\"https://example.org/feed.rss\" rel=\"self\" type=\"application/rss+xml\"/>\n<itunes:author>Rust Crew</itunes:author>\n<itunes:summary><![CDATA[The <show> ]]]]><![CDATA[> is here]]></itunes:summary>\n<itunes:image href=\"https://example.org/show.png\"/>\n<image>\n<url>https://example.org/show.png</url>\n<title>Rust voices &amp; guests</title>\n<link>https://example.org/podcast?season=2&amp;month=12</link>\n</image>\n<itunes:category text=\"Technology\">\n<itunes:category text=\"Tech News\"/>\n</itunes:category>\n<itunes:category text=\"News &amp; Media\"/>\n<itunes:explicit>false</itunes:explicit>\n<itunes:type>serial</itunes:type>\n<itunes:owner>\n<itunes:name>Rust &amp; crew</itunes:name>\n<itunes:email>podcast@example.org</itunes:email>\n</itunes:owner>\n<item>\n<title>A &lt;good&gt; start</title>\n<guid isPermaLink=\"false\">rust-episode-1</guid>\n<link>https://example.org/ep1</link>\n<pubDate>Sun, 06 Dec 2026 14:30:02 GMT</pubDate>\n<itunes:author>Guest</itunes:author>\n<description><![CDATA[Smaller ]]]]><![CDATA[> text]]></description>\n<itunes:summary><![CDATA[Smaller ]]]]><![CDATA[> text]]></itunes:summary>\n<content:encoded><![CDATA[<p>Story.</p>]]></content:encoded>\n<itunes:image href=\"https://example.org/ep1.jpg\"/>\n<itunes:duration>01:04</itunes:duration>\n<itunes:episode>2</itunes:episode>\n<itunes:season>1</itunes:season>\n<itunes:episodeType>trailer</itunes:episodeType>\n<itunes:explicit>true</itunes:explicit>\n<enclosure url=\"https://example.org/ep1.mp3?bucket=1&amp;version=2\" length=\"60226\" type=\"audio/mpeg\"/>\n</item>\n<item>\n<title>The long episode</title>\n<guid isPermaLink=\"false\">rust-episode-2</guid>\n<itunes:duration>01:01:01</itunes:duration>\n<itunes:episodeType>full</itunes:episodeType>\n<enclosure url=\"https://example.org/ep2.mp3\" length=\"0\" type=\"audio/mpeg\"/>\n</item>\n</channel>\n</rss>"
+}
