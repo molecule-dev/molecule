@@ -64,6 +64,11 @@
     "implementation": ["python/src/molecule_api/github_actions.py"],
     "checks": [{"path": "python/tests/test_github_actions.py", "case": "published TypeScript workflow presets and generated YAML, nested literals and preserved scalar types, long matrix arrays, and quoted environment-variable arguments for staging commands", "mode": "contract"}]
   },
+  "@molecule/api-mock-server": {
+    "status": "partial",
+    "implementation": ["python/src/molecule_api/mock_server.py"],
+    "checks": [{"path": "python/tests/test_mock_server.py", "case": "loopback HTTP fixture server, route precedence, custom status, request and persistent state overrides, CRUD fixtures, reports, cart, CORS, and fixture input errors", "mode": "local-live"}]
+  },
   "@molecule/api-testing": {
     "status": "verified",
     "implementation": ["python/src/molecule_api/testing.py", "python/src/molecule_api/testing_mocks.py"],
@@ -299,6 +304,11 @@
         "path": "python/tests/test_cache.py",
         "case": "live Redis prefix isolation, expiry, failure handling and bulk tag operations",
         "mode": "local-live"
+      },
+      {
+        "path": "python/evidence/browser-e2e.json",
+        "case": "Generated PostgreSQL browser project stores, retrieves, and deletes a test key in live Redis",
+        "mode": "local-live"
       }
     ]
   },
@@ -356,6 +366,11 @@
         "mode": "client-e2e",
         "case": "published Molecule auth client against an mlcl-generated Python API",
         "url": "https://github.com/molecule-dev/mlcl/actions/runs/47676892095/job/146168661153"
+      },
+      {
+        "path": "python/evidence/browser-e2e.json",
+        "case": "Real Chromium session creation and reload after mlcl swaps the generated SQLite database bond to live PostgreSQL",
+        "mode": "browser-e2e"
       }
     ]
   },
@@ -374,6 +389,11 @@
         "mode": "client-e2e",
         "case": "published Molecule auth client against an mlcl-generated Python API",
         "url": "https://github.com/molecule-dev/mlcl/actions/runs/47676892095/job/146168661153"
+      },
+      {
+        "path": "python/evidence/browser-e2e.json",
+        "case": "Real Chromium session creation and reload using the generated SQLite database",
+        "mode": "browser-e2e"
       }
     ]
   },
@@ -1356,6 +1376,11 @@
         "mode": "client-e2e",
         "case": "published Molecule auth client against an mlcl-generated Python API",
         "url": "https://github.com/molecule-dev/mlcl/actions/runs/47676892095/job/146168661153"
+      },
+      {
+        "path": "python/evidence/browser-e2e.json",
+        "case": "Sign-out revokes the device-backed browser session and private routes redirect to the login page",
+        "mode": "browser-e2e"
       }
     ]
   },
@@ -1411,6 +1436,11 @@
         "mode": "client-e2e",
         "case": "published Molecule auth client against an mlcl-generated Python API",
         "url": "https://github.com/molecule-dev/mlcl/actions/runs/47676892095/job/146168661153"
+      },
+      {
+        "path": "python/evidence/browser-e2e.json",
+        "case": "Real UI signup, database-backed session restoration, profile persistence, logout, private-route redirect, and both login outcomes on SQLite and PostgreSQL",
+        "mode": "browser-e2e"
       }
     ]
   },
@@ -1429,6 +1459,11 @@
         "mode": "client-e2e",
         "case": "published Molecule auth client against an mlcl-generated Python API",
         "url": "https://github.com/molecule-dev/mlcl/actions/runs/47676892095/job/146168661153"
+      },
+      {
+        "path": "python/evidence/browser-e2e.json",
+        "case": "Generated React Vite frontend and live ASGI backend in Chromium, with zero uncaught page errors or unexpected API 5xx responses",
+        "mode": "browser-e2e"
       }
     ]
   },
@@ -3474,6 +3509,11 @@
         "path": "python/tests/test_meilisearch.py",
         "case": "authenticated requests and sanitized task and document errors from a loopback stub",
         "mode": "stub-server"
+      },
+      {
+        "path": "python/evidence/browser-e2e.json",
+        "case": "Generated PostgreSQL browser project indexes and reads a test document in live Meilisearch",
+        "mode": "local-live"
       }
     ]
   },
@@ -4029,6 +4069,11 @@
         "path": "python/tests/test_queue.py",
         "case": "durable AMQP declaration, delay-queue delivery, pull and push settlement, dead-lettering, and automatic recovery after connection loss",
         "mode": "local-live"
+      },
+      {
+        "path": "python/evidence/browser-e2e.json",
+        "case": "Generated PostgreSQL browser project creates a RabbitMQ queue and sends, receives, and acknowledges a test message",
+        "mode": "local-live"
       }
     ]
   },
@@ -4040,6 +4085,11 @@
         "path": "python/tests/test_queue.py",
         "case": "ElasticMQ HTTP protocol for signed SDK operations, visibility and idempotent settlement, batch chunking, FIFO deduplication, and dead-letter redrive",
         "mode": "stub-server"
+      },
+      {
+        "path": "python/evidence/browser-e2e.json",
+        "case": "Generated PostgreSQL browser project swaps to ElasticMQ and sends, receives, and acknowledges a test message",
+        "mode": "local-live"
       }
     ]
   },
@@ -5136,7 +5186,12 @@
     "implementation": ["python/src/molecule_api/bonds/chroma_vector_store.py", "python/src/molecule_api/bonds/vector_wire.py"],
     "checks": [
       {"path": "python/tests/test_vector_services.py", "case": "live Chroma v2 collection lifecycle, filtered queries with all three distance metrics, metadata and content, dimension validation, fetch and deletion", "mode": "local-live"},
-      {"path": "python/tests/test_vector_services.py", "case": "authenticated request path, tenant encoding, and private failure diagnostics", "mode": "stub-server"}
+      {"path": "python/tests/test_vector_services.py", "case": "authenticated request path, tenant encoding, and private failure diagnostics", "mode": "stub-server"},
+      {
+        "path": "python/evidence/browser-e2e.json",
+        "case": "Generated PostgreSQL browser project creates, populates, queries, and deletes a live Chroma collection",
+        "mode": "local-live"
+      }
     ]
   },
   "@molecule/api-ai-vector-store-pinecone": {

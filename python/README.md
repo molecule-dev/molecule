@@ -12,6 +12,8 @@ Set `MOLECULE_TEST_ELASTICSEARCH_URL` for the live Elasticsearch contract. Appli
 
 Run `python3 scripts/parity.py --check` from this directory to verify that the generated scorecard, package inventory, and bundled resource DDL match the source checkout. Run it without `--check` after updating the evidence or source inventory.
 
+The live Playwright receipt records SQLite and PostgreSQL React user journeys, the connected service matrix, and results from the generated app's own Playwright suite. The GitHub receipt records authenticated lookups in the two public repositories. [Chromium receipt](evidence/browser-e2e.json) · [GitHub receipt](evidence/vendor-github.json)
+
 Run `node scripts/sync-locales.mjs --check` to compare every bundled locale dictionary with its public TypeScript export. The `molecule_api.locales` module reads these bundles by Molecule capability ID and language tag.
 
 The [mlcl draft](https://github.com/molecule-dev/mlcl/pull/1) exercises the installed Python runtime against the unchanged published Molecule auth client. Its verification covers `mlcl create`, `add --inject`, `swap`, and `check` on SQLite and live PostgreSQL.

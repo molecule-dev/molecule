@@ -132,10 +132,10 @@ jobs:
       - name: Prepare Chromium for PDF and screenshot tests
         working-directory: python
         run: |
-          if ! command -v chromium >/dev/null && ! command -v google-chrome >/dev/null; then
-            uv run --python 3.12 --locked --all-extras playwright install --with-deps chromium
-            echo 'MOLECULE_TEST_CHROMIUM=1' >> "$GITHUB_ENV"
-          fi
+          uv run --python 3.12 --locked --all-extras playwright install --with-deps chromium
+          chromium=$(uv run --python 3.12 --locked --all-extras python -c 'from playwright.sync_api import sync_playwright; playwright = sync_playwright().start(); print(playwright.chromium.executable_path); playwright.stop()')
+          test -x "$chromium"
+          echo "MOLECULE_TEST_CHROMIUM_PATH=$chromium" >> "$GITHUB_ENV"
       - run: curl --fail --silent --show-error --retry 10 --retry-connrefused --retry-delay 2 http://127.0.0.1:${{ job.services.chroma.ports[8000] }}/api/v2/heartbeat
       - run: uv run --python 3.12 --locked --all-extras pytest -q --tb=short
         working-directory: python
