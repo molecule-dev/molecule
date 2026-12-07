@@ -11128,9 +11128,17 @@
       "dependencies": [
         "@molecule/api-bond"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/utilities/stagingstate/state_test.go",
+          "case": "TestStagingSlugContract"
+        }
+      ],
+      "implementation": [
+        "go/core/staging/staging.go"
+      ]
     },
     "@molecule/api-staging-docker-compose": {
       "group": "staging",
@@ -11148,9 +11156,23 @@
       "source": "packages/api/utilities/staging-state",
       "version": "1.0.3",
       "dependencies": [],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/utilities/stagingstate/state_test.go",
+          "case": "TestStagingStateContract"
+        },
+        {
+          "mode": "contract",
+          "path": "go/utilities/stagingstate/state_test.go",
+          "case": "TestStagingReservationsAreExclusive"
+        }
+      ],
+      "implementation": [
+        "go/utilities/stagingstate/state.go",
+        "go/utilities/stagingstate/ports.go"
+      ]
     },
     "@molecule/api-streak": {
       "group": "resources",

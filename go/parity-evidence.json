@@ -7441,5 +7441,37 @@
         "case": "TestSentryEnvelopeProtocol"
       }
     ]
+  },
+  "@molecule/api-staging": {
+    "status": "partial",
+    "implementation": [
+      "go/core/staging/staging.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/utilities/stagingstate/state_test.go",
+        "case": "TestStagingSlugContract"
+      }
+    ]
+  },
+  "@molecule/api-staging-state": {
+    "status": "verified",
+    "implementation": [
+      "go/utilities/stagingstate/state.go",
+      "go/utilities/stagingstate/ports.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/utilities/stagingstate/state_test.go",
+        "case": "TestStagingStateContract"
+      },
+      {
+        "mode": "contract",
+        "path": "go/utilities/stagingstate/state_test.go",
+        "case": "TestStagingReservationsAreExclusive"
+      }
+    ]
   }
 }
