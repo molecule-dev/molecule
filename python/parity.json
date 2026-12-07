@@ -3626,7 +3626,17 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_account_bonds.py",
+          "case": "bond-scoped signature request creation, status, cancellation, signed document download, and authenticated events",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/esign.py"
+      ]
     },
     "@molecule/api-esign-hellosign": {
       "group": "bonds",
@@ -3637,7 +3647,18 @@
         "@molecule/api-esign",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_account_bonds.py",
+          "case": "Dropbox Sign Basic authentication, multipart bytes, URL and template JSON, cancellation, PDF recovery, and authenticated callback normalization",
+          "mode": "stub-server"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/esign_hellosign.py",
+        "python/src/molecule_api/bonds/account_http.py"
+      ]
     },
     "@molecule/api-export-pptx": {
       "group": "utilities",
@@ -4408,7 +4429,17 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_account_bonds.py",
+          "case": "application-scoped verification session creation, status, cancellation, and webhook verification",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/kyc.py"
+      ]
     },
     "@molecule/api-kyc-stripe-identity": {
       "group": "bonds",
@@ -4419,7 +4450,19 @@
         "@molecule/api-kyc",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_account_bonds.py",
+          "case": "Stripe API versioning, form metadata, normalized document verification, raw-body signatures, and stale and unsupported event rejection",
+          "mode": "stub-server"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/kyc_stripe_identity.py",
+        "python/src/molecule_api/bonds/account_http.py",
+        "python/src/molecule_api/bonds/stripe_webhooks.py"
+      ]
     },
     "@molecule/api-leaderboard": {
       "group": "utilities",

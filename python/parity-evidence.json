@@ -2188,6 +2188,57 @@
       }
     ]
   },
+  "@molecule/api-esign": {
+    "status": "verified",
+    "implementation": ["python/src/molecule_api/esign.py"],
+    "checks": [
+      {
+        "path": "python/tests/test_account_bonds.py",
+        "case": "bond-scoped signature request creation, status, cancellation, signed document download, and authenticated events",
+        "mode": "contract"
+      }
+    ]
+  },
+  "@molecule/api-esign-hellosign": {
+    "status": "verified",
+    "implementation": [
+      "python/src/molecule_api/bonds/esign_hellosign.py",
+      "python/src/molecule_api/bonds/account_http.py"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_account_bonds.py",
+        "case": "Dropbox Sign Basic authentication, multipart bytes, URL and template JSON, cancellation, PDF recovery, and authenticated callback normalization",
+        "mode": "stub-server"
+      }
+    ]
+  },
+  "@molecule/api-kyc": {
+    "status": "verified",
+    "implementation": ["python/src/molecule_api/kyc.py"],
+    "checks": [
+      {
+        "path": "python/tests/test_account_bonds.py",
+        "case": "application-scoped verification session creation, status, cancellation, and webhook verification",
+        "mode": "contract"
+      }
+    ]
+  },
+  "@molecule/api-kyc-stripe-identity": {
+    "status": "verified",
+    "implementation": [
+      "python/src/molecule_api/bonds/kyc_stripe_identity.py",
+      "python/src/molecule_api/bonds/account_http.py",
+      "python/src/molecule_api/bonds/stripe_webhooks.py"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_account_bonds.py",
+        "case": "Stripe API versioning, form metadata, normalized document verification, raw-body signatures, and stale and unsupported event rejection",
+        "mode": "stub-server"
+      }
+    ]
+  },
   "@molecule/api-ocr": {
     "status": "verified",
     "implementation": [
