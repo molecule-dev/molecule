@@ -3278,9 +3278,27 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/geolocation/conformance/geolocation_test.go",
+          "case": "TestGoogleWire"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/geolocation/conformance/geolocation_test.go",
+          "case": "TestMapboxWire"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/geolocation/conformance/geolocation_test.go",
+          "case": "TestGeolocationVendorsLive/mapbox"
+        }
+      ],
+      "implementation": [
+        "go/core/geolocation/geolocation.go"
+      ]
     },
     "@molecule/api-geolocation-google": {
       "group": "bonds",
@@ -3290,9 +3308,17 @@
         "@molecule/api-geolocation",
         "@molecule/api-secrets"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/geolocation/conformance/geolocation_test.go",
+          "case": "TestGoogleWire"
+        }
+      ],
+      "implementation": [
+        "go/bonds/geolocation/google/google.go"
+      ]
     },
     "@molecule/api-geolocation-mapbox": {
       "group": "bonds",
@@ -3302,9 +3328,22 @@
         "@molecule/api-geolocation",
         "@molecule/api-secrets"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/geolocation/conformance/geolocation_test.go",
+          "case": "TestMapboxWire"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/geolocation/conformance/geolocation_test.go",
+          "case": "TestGeolocationVendorsLive/mapbox"
+        }
+      ],
+      "implementation": [
+        "go/bonds/geolocation/mapbox/mapbox.go"
+      ]
     },
     "@molecule/api-geolocation-molecule": {
       "group": "bonds",

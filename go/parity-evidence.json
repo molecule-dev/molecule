@@ -912,6 +912,60 @@
       }
     ]
   },
+  "@molecule/api-geolocation": {
+    "status": "partial",
+    "implementation": [
+      "go/core/geolocation/geolocation.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/geolocation/conformance/geolocation_test.go",
+        "case": "TestGoogleWire"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/geolocation/conformance/geolocation_test.go",
+        "case": "TestMapboxWire"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/geolocation/conformance/geolocation_test.go",
+        "case": "TestGeolocationVendorsLive/mapbox"
+      }
+    ]
+  },
+  "@molecule/api-geolocation-google": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/geolocation/google/google.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/geolocation/conformance/geolocation_test.go",
+        "case": "TestGoogleWire"
+      }
+    ]
+  },
+  "@molecule/api-geolocation-mapbox": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/geolocation/mapbox/mapbox.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/geolocation/conformance/geolocation_test.go",
+        "case": "TestMapboxWire"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/geolocation/conformance/geolocation_test.go",
+        "case": "TestGeolocationVendorsLive/mapbox"
+      }
+    ]
+  },
   "@molecule/api-http": {
     "status": "partial",
     "implementation": [
