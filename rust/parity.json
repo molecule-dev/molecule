@@ -4746,12 +4746,8 @@
         {
           "case": "sqs_protocol_stub_scopes_queue_lifecycle_and_receipts",
           "mode": "stub-server",
-          "path": "rust/crates/sqs/tests/sqs_contract.rs"
-        },
-        {
-          "case": "sqs_live_dedicated_queue_and_receipts",
-          "mode": "vendor-live",
-          "path": "rust/crates/sqs/tests/sqs_contract.rs"
+          "path": "rust/crates/sqs/tests/sqs_contract.rs",
+          "run": "https://github.com/molecule-dev/molecule/actions/runs/47787018469/job/146519807427"
         }
       ],
       "implementation": [
@@ -4947,6 +4943,13 @@
           "case": "postgres_address_routes_and_owner_isolation",
           "mode": "local-live",
           "path": "rust/crates/address/tests/address_contract.rs"
+        },
+        {
+          "case": "Injected saved-address creation, shipping default, listing and deletion on both scaffold shapes and databases",
+          "mode": "client-e2e",
+          "run": "https://github.com/molecule-dev/mlcl/actions/runs/47783027661/job/146506349683",
+          "runtimeCommit": "506c35355b1a456f4353abbf02d64680986f492d",
+          "url": "https://github.com/molecule-dev/mlcl/blob/80dde359f7fce0b5bea7963baf027555c7010535/scripts/verify-rust-backend.mjs"
         }
       ],
       "implementation": [
