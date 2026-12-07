@@ -6923,6 +6923,16 @@
           "case": "postgres_payment_claims_are_atomic_and_account_scoped",
           "mode": "local-live",
           "path": "rust/crates/payment-resource/tests/payment_contract.rs"
+        },
+        {
+          "case": "sqlite_receipt_verification_grants_one_account",
+          "mode": "contract",
+          "path": "rust/crates/payment-resource/tests/verification_contract.rs"
+        },
+        {
+          "case": "postgres_receipt_verification_grants_one_account",
+          "mode": "local-live",
+          "path": "rust/crates/payment-resource/tests/verification_contract.rs"
         }
       ],
       "implementation": [
@@ -6942,7 +6952,22 @@
         "@molecule/api-payments",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "apple_receipt_protocol_normalizes_latest_and_denies_unentitled_purchases",
+          "mode": "stub-server",
+          "path": "rust/crates/payments-apple/tests/apple_receipt_contract.rs"
+        },
+        {
+          "case": "apple_sandbox_receipts_require_explicit_opt_in",
+          "mode": "stub-server",
+          "path": "rust/crates/payments-apple/tests/apple_receipt_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/payments-apple/src/lib.rs"
+      ]
     },
     "@molecule/api-payments-capture": {
       "group": "bonds",
@@ -6963,7 +6988,17 @@
         "@molecule/api-payments",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "google_play_protocol_verifies_receipts_refreshes_auth_and_acknowledges",
+          "mode": "stub-server",
+          "path": "rust/crates/payments-google/tests/google_play_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/payments-google/src/lib.rs"
+      ]
     },
     "@molecule/api-payments-paypal": {
       "group": "bonds",
@@ -8508,6 +8543,16 @@
           "case": "postgres_verification_binds_customer_and_grants_verified_prices",
           "mode": "local-live",
           "path": "rust/crates/payment-resource/tests/verification_contract.rs"
+        },
+        {
+          "case": "sqlite_receipt_verification_grants_one_account",
+          "mode": "contract",
+          "path": "rust/crates/payment-resource/tests/verification_contract.rs"
+        },
+        {
+          "case": "postgres_receipt_verification_grants_one_account",
+          "mode": "local-live",
+          "path": "rust/crates/payment-resource/tests/verification_contract.rs"
         }
       ],
       "implementation": [
@@ -8995,6 +9040,16 @@
           "runtimeCommit": "d2df8a5af82b30bd3bcf90543f429de2d68b0487",
           "url": "https://github.com/molecule-dev/mlcl/blob/ad2b555ff1021a744e57517e113674e1a2ead486/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
           "receipt": "rust/evidence/playwright-oauth-verified-live.json"
+        },
+        {
+          "case": "sqlite_receipt_verification_grants_one_account",
+          "mode": "contract",
+          "path": "rust/crates/payment-resource/tests/verification_contract.rs"
+        },
+        {
+          "case": "postgres_receipt_verification_grants_one_account",
+          "mode": "local-live",
+          "path": "rust/crates/payment-resource/tests/verification_contract.rs"
         }
       ],
       "implementation": [

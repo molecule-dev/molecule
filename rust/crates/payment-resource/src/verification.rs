@@ -10,7 +10,9 @@ use chrono::{DateTime, SecondsFormat, Utc};
 use molecule_api::bond::Registry;
 use molecule_api::data_store::{Comparison, DataStore, Filter, Identifier};
 use molecule_api::database::Parameter;
-use molecule_api::payments::{PAYMENTS, PLANS, PaymentError, VerifiedSubscription};
+use molecule_api::payments::{
+    PAYMENTS, PLANS, PaymentError, VerificationFlow, VerifiedSubscription,
+};
 use molecule_api::resource::Error;
 use molecule_api_auth::{Auth, ResourceUser, authenticate_resource};
 use serde::Deserialize;
@@ -94,22 +96,50 @@ async fn verify(
         .ok_or_else(|| not_configured(name))?;
     let plans = state.bonds.get(PLANS).ok_or_else(|| not_configured(name))?;
     let body = payload.map_or(Value::Null, |Json(value)| value);
-    let id = body["subscriptionId"]
-        .as_str()
-        .or(query.subscription_id.as_deref())
-        .or(query.provider_subscription_id.as_deref())
-        .or(query.token.as_deref())
-        .filter(|id| !id.is_empty())
-        .ok_or_else(|| {
-            Error::new(
-                StatusCode::BAD_REQUEST,
-                "user.payment.subscriptionIdRequired",
-                "subscriptionId is required.",
-            )
-        })?;
-    let verified = provider
-        .verify_subscription(id)
-        .await
+    let (verification, receipt) = match provider.verification_flow() {
+        VerificationFlow::Subscription => {
+            let id = body["subscriptionId"]
+                .as_str()
+                .or(query.subscription_id.as_deref())
+                .or(query.provider_subscription_id.as_deref())
+                .or(query.token.as_deref())
+                .filter(|id| !id.is_empty())
+                .ok_or_else(|| {
+                    Error::new(
+                        StatusCode::BAD_REQUEST,
+                        "user.payment.subscriptionIdRequired",
+                        "subscriptionId is required.",
+                    )
+                })?;
+            (provider.verify_subscription(id).await, None)
+        }
+        VerificationFlow::Receipt => {
+            let receipt = body["receipt"].as_str().filter(|value| !value.is_empty());
+            let plan_key = body["planKey"].as_str().filter(|value| !value.is_empty());
+            let (Some(receipt), Some(plan_key)) = (receipt, plan_key) else {
+                return Err(Error::new(
+                    StatusCode::BAD_REQUEST,
+                    "user.payment.receiptAndPlanRequired",
+                    "Receipt and plan are required.",
+                ));
+            };
+            let plan = plans
+                .find(plan_key)
+                .filter(|plan| plan.platform_key == name && !plan.platform_product_id.is_empty())
+                .ok_or_else(|| {
+                    Error::new(
+                        StatusCode::BAD_REQUEST,
+                        "user.payment.invalidPlan",
+                        "Invalid plan.",
+                    )
+                })?;
+            let verification = provider
+                .verify_receipt(receipt, &plan.platform_product_id)
+                .await;
+            (verification, Some((receipt, plan)))
+        }
+    };
+    let verified = verification
         .map_err(|error| match error {
             PaymentError::Unsupported => not_configured(name),
             PaymentError::InvalidInput => verification_failed(name, StatusCode::BAD_REQUEST),
@@ -121,7 +151,15 @@ async fn verify(
         .as_deref()
         .filter(|id| !id.is_empty())
         .ok_or_else(|| verification_failed(name, StatusCode::BAD_REQUEST))?;
-    state.require_owner(user, name, &verified).await?;
+    if receipt.is_none() {
+        state.require_owner(user, name, &verified).await?;
+    }
+    if receipt
+        .as_ref()
+        .is_some_and(|(_, plan)| !plan.matches_product(&verified.product_id))
+    {
+        return Err(verification_failed(name, StatusCode::BAD_REQUEST));
+    }
     let plan = plans
         .find_by_provider_product(name, &verified.product_id)
         .or_else(|| {
@@ -161,7 +199,7 @@ async fn verify(
                 transaction: transaction_id,
                 product: &verified.product_id,
                 data: Some(&verified.data),
-                receipt: None,
+                receipt: receipt.as_ref().map(|(receipt, _)| *receipt),
             },
         )
         .await

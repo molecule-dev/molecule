@@ -218,10 +218,21 @@ impl fmt::Display for PaymentError {
 
 impl std::error::Error for PaymentError {}
 
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum VerificationFlow {
+    #[default]
+    Subscription,
+    Receipt,
+}
+
 /// Swappable verification and stored-card operations for payment providers.
 #[async_trait]
 pub trait PaymentProvider: Send + Sync {
     fn provider_name(&self) -> &'static str;
+
+    fn verification_flow(&self) -> VerificationFlow {
+        VerificationFlow::Subscription
+    }
 
     fn billing(&self) -> BillingOperations<'_> {
         BillingOperations::default()
@@ -230,6 +241,14 @@ pub trait PaymentProvider: Send + Sync {
     async fn verify_subscription(
         &self,
         _subscription_id: &str,
+    ) -> Result<Option<VerifiedSubscription>, PaymentError> {
+        Err(PaymentError::Unsupported)
+    }
+
+    async fn verify_receipt(
+        &self,
+        _receipt: &str,
+        _product_id: &str,
     ) -> Result<Option<VerifiedSubscription>, PaymentError> {
         Err(PaymentError::Unsupported)
     }

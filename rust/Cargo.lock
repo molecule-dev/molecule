@@ -3821,6 +3821,42 @@ dependencies = [
 ]
 
 [[package]]
+name = "molecule-api-payments-apple"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "axum",
+ "base64 0.22.1",
+ "chrono",
+ "http",
+ "molecule-api",
+ "molecule-api-http",
+ "serde_json",
+ "tokio",
+ "url",
+]
+
+[[package]]
+name = "molecule-api-payments-google"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "axum",
+ "base64 0.22.1",
+ "chrono",
+ "http",
+ "molecule-api",
+ "molecule-api-http",
+ "molecule-api-jwt-jsonwebtoken",
+ "rand 0.8.8",
+ "rsa",
+ "serde",
+ "serde_json",
+ "tokio",
+ "url",
+]
+
+[[package]]
 name = "molecule-api-payments-stripe"
 version = "0.1.0"
 dependencies = [

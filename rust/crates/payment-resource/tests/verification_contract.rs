@@ -8,7 +8,7 @@ use axum::http::{Request, StatusCode, header};
 use molecule_api::bond::Registry;
 use molecule_api::database::{Database, Parameter};
 use molecule_api::payments::{
-    PAYMENTS, PLANS, PaymentError, PaymentProvider, Plan, VerifiedSubscription,
+    PAYMENTS, PLANS, PaymentError, PaymentProvider, Plan, VerificationFlow, VerifiedSubscription,
 };
 use molecule_api_auth::{Auth, AuthConfig};
 use molecule_api_payment_resource::{PaymentRecords, Plans, verification_router};
@@ -24,6 +24,40 @@ struct Proof {
 
 #[derive(Default)]
 struct Payments(RwLock<BTreeMap<&'static str, Proof>>);
+
+struct ReceiptPayments(String);
+
+#[async_trait]
+impl PaymentProvider for ReceiptPayments {
+    fn provider_name(&self) -> &'static str {
+        "rust-receipts"
+    }
+
+    fn verification_flow(&self) -> VerificationFlow {
+        VerificationFlow::Receipt
+    }
+
+    async fn verify_receipt(
+        &self,
+        receipt: &str,
+        product: &str,
+    ) -> Result<Option<VerifiedSubscription>, PaymentError> {
+        assert_eq!(product, "rust-receipt-product");
+        let verified_product = match receipt {
+            "rust-valid-receipt" => product,
+            "rust-wrong-product" => "rust-different-product",
+            _ => return Ok(None),
+        };
+        Ok(Some(VerifiedSubscription {
+            product_id: verified_product.to_owned(),
+            price_id: None,
+            transaction_id: Some(self.0.clone()),
+            expires_at: Some("2099-01-01T00:00:00.000Z".to_owned()),
+            auto_renews: Some(false),
+            data: Value::Null,
+        }))
+    }
+}
 
 #[async_trait]
 impl PaymentProvider for Payments {
@@ -81,6 +115,126 @@ async fn postgres_verification_binds_customer_and_grants_verified_prices() {
             .unwrap_or_else(|_| panic!("could not open PostgreSQL fixture")),
     );
     verification_contract(database).await;
+}
+
+#[tokio::test]
+async fn sqlite_receipt_verification_grants_one_account() {
+    let database = Arc::new(
+        Sqlite::open("sqlite::memory:", FailureReporter::default())
+            .await
+            .expect("SQLite"),
+    );
+    receipt_contract(database).await;
+}
+
+#[tokio::test]
+#[ignore = "requires an isolated rust-* PostgreSQL database"]
+async fn postgres_receipt_verification_grants_one_account() {
+    let url = std::env::var("MOLECULE_TEST_POSTGRESQL_URL").expect("PostgreSQL fixture URL");
+    assert!(
+        url.split('?')
+            .next()
+            .and_then(|url| url.rsplit('/').next())
+            .is_some_and(|database| database.starts_with("rust-"))
+    );
+    let database = Arc::new(
+        Postgres::open(&url, FailureReporter::default())
+            .await
+            .unwrap_or_else(|_| panic!("could not open PostgreSQL fixture")),
+    );
+    receipt_contract(database).await;
+}
+
+async fn receipt_contract(database: Arc<dyn Database>) {
+    let key = [*Uuid::new_v4().as_bytes(), *Uuid::new_v4().as_bytes()].concat();
+    let auth = Auth::new(database.clone(), &key, AuthConfig::default())
+        .await
+        .expect("auth");
+    let records = Arc::new(
+        PaymentRecords::open(database.clone())
+            .await
+            .expect("payment records"),
+    );
+    let bonds = Arc::new(Registry::default());
+    bonds.bond(
+        PLANS,
+        Arc::new(Plans::new(vec![Plan {
+            plan_key: "rust-receipt-plan".to_owned(),
+            platform_key: "rust-receipts".to_owned(),
+            platform_product_id: "rust-receipt-product".to_owned(),
+            ..Plan::default()
+        }])),
+    );
+    let transaction = format!("rust-receipt-{}", Uuid::new_v4());
+    bonds.bond_named(
+        PAYMENTS,
+        "rust-receipts",
+        Arc::new(ReceiptPayments(transaction.clone())),
+    );
+    let app = auth.router().merge(
+        verification_router(auth, bonds, records.clone())
+            .await
+            .expect("verification routes"),
+    );
+    let (first, first_token) = account(&app).await;
+    let (second, second_token) = account(&app).await;
+    let first_url = format!("/users/{first}/verify-payment/rust-receipts");
+    let second_url = format!("/users/{second}/verify-payment/rust-receipts");
+    for (body, expected) in [
+        (
+            json!({"receipt":"rust-valid-receipt"}),
+            "user.payment.receiptAndPlanRequired",
+        ),
+        (
+            json!({"receipt":"rust-valid-receipt","planKey":"rust-missing-plan"}),
+            "user.payment.invalidPlan",
+        ),
+        (
+            json!({"receipt":"rust-wrong-product","planKey":"rust-receipt-plan"}),
+            "user.payment.verificationFailed",
+        ),
+    ] {
+        let (status, error) = request(&app, "POST", &first_url, Some(&first_token), body).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        assert_eq!(error["errorKey"], expected);
+    }
+    let body = json!({"receipt":"rust-valid-receipt", "planKey":"rust-receipt-plan"});
+    let (first_result, second_result) = tokio::join!(
+        request(&app, "POST", &first_url, Some(&first_token), body.clone()),
+        request(&app, "POST", &second_url, Some(&second_token), body),
+    );
+    let (owner, result, blocked) = if first_result.0 == StatusCode::OK {
+        (first, first_result, second_result)
+    } else {
+        (second, second_result, first_result)
+    };
+    assert_eq!(result.0, StatusCode::OK);
+    assert_eq!(result.1["props"]["planKey"], "rust-receipt-plan");
+    assert_eq!(blocked.0, StatusCode::FORBIDDEN);
+    assert_eq!(
+        blocked.1["errorKey"],
+        "user.payment.transactionAlreadyClaimed"
+    );
+    assert_eq!(
+        records
+            .find_by_transaction("rust-receipts", &transaction)
+            .await
+            .expect("stored claimant"),
+        Some(owner)
+    );
+    records
+        .delete_by_user(owner)
+        .await
+        .expect("delete fixture record");
+    for user in [first, second] {
+        database
+            .query(
+                "DELETE FROM users WHERE id = $1",
+                &[Parameter::Text(&user.to_string())],
+            )
+            .await
+            .expect("delete fixture account");
+    }
 }
 
 async fn verification_contract(database: Arc<dyn Database>) {
