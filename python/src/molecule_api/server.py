@@ -68,6 +68,11 @@ from molecule_api.resources.device_tokens import DeviceTokens
 from molecule_api.resources.devices import DeviceRoutes
 from molecule_api.resources.event_types import EventTypeRoutes, EventTypes
 from molecule_api.resources.feature_flags import FeatureFlagRoutes, UserFeatureFlags
+from molecule_api.resources.firmware import Firmware, FirmwareDevices
+from molecule_api.resources.firmware_routes import (
+    FirmwareRoutes,
+    device_token_authorizer,
+)
 from molecule_api.resources.follows import FollowRoutes, Follows
 from molecule_api.resources.forum_threads import ForumRoutes, ForumThreads
 from molecule_api.resources.grades import GradeRoutes, Grades
@@ -156,6 +161,7 @@ COURSE = "@molecule/api-resource-course"
 GRADE = "@molecule/api-resource-grade"
 READINGS = "@molecule/api-resource-readings"
 MEDICATION = "@molecule/api-resource-medication"
+FIRMWARE = "@molecule/api-resource-firmware"
 MEETING = "@molecule/api-resource-meeting"
 CART = "@molecule/api-resource-cart"
 ORDER = "@molecule/api-resource-order"
@@ -203,6 +209,7 @@ SESSION_RESOURCES = {
     GRADE,
     READINGS,
     MEDICATION,
+    FIRMWARE,
     MEETING,
     CART,
     ORDER,
@@ -355,6 +362,8 @@ def create_app(
         schemas.append("readings.sql")
     if MEDICATION in selected:
         schemas.append("medications.sql")
+    if FIRMWARE in selected:
+        schemas.append("firmware.sql")
     if MEETING in selected:
         schemas.append("meetings.sql")
     if PRODUCT in selected:
@@ -407,7 +416,7 @@ def create_app(
         schemas.append("reactions.sql")
     if COMMENT in selected:
         schemas.extend(("comments.sql", "comment_numbers.sql"))
-    if DEVICE_TOKEN in selected:
+    if selected & {DEVICE_TOKEN, FIRMWARE}:
         schemas.append("device_auth_tokens.sql")
         bonds.bond("device-auth-token", DeviceTokens(store))
     if API_KEY in selected:
@@ -687,6 +696,7 @@ def create_app(
                 WORKSPACE,
                 AI_CONVERSATION,
                 CART,
+                FIRMWARE,
             }
             else None
         )
@@ -859,10 +869,37 @@ def create_app(
             app.include_router(
                 MedicationRoutes(medications, sessions).router(), prefix="/api"
             )
+        if FIRMWARE in selected:
+            devices = bonds.get("firmware-devices")
+            if devices is not None and not isinstance(devices, FirmwareDevices):
+                raise TypeError(
+                    "The firmware-devices bond must implement FirmwareDevices"
+                )
+            realtime = Realtime(bonds)
+            firmware = Firmware(
+                store,
+                devices=devices,
+                broadcast=realtime.broadcast if realtime.has_provider() else None,
+            )
+            bonds.bond("firmware", firmware)
+            custom_auth = bonds.get("firmware-device-auth")
+            if custom_auth is not None and not callable(custom_auth):
+                raise TypeError(
+                    "The firmware-device-auth bond must be a device authorizer"
+                )
+            authorize = custom_auth or device_token_authorizer(
+                firmware, bonds.require("device-auth-token", as_type=DeviceTokens)
+            )
+            app.include_router(
+                FirmwareRoutes(firmware, sessions, authorize, rate_limit).router(),
+                prefix="/api",
+            )
         if MEETING in selected:
             meetings = Meetings(store)
             bonds.bond("meeting", meetings)
-            app.include_router(MeetingRoutes(meetings, sessions).router(), prefix="/api")
+            app.include_router(
+                MeetingRoutes(meetings, sessions).router(), prefix="/api"
+            )
         if orders is not None:
             app.include_router(OrderRoutes(orders, sessions).router(), prefix="/api")
         if REVIEW in selected:

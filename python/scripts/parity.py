@@ -23,6 +23,7 @@ RESOURCE_SCHEMAS = {
     "device-auth-token": ["device_auth_tokens"],
     "event-type": ["event_types"],
     "feature-flag": ["feature_flags"],
+    "firmware": ["firmware"],
     "follow": ["follows"],
     "forum-thread": ["forum_threads"],
     "inventory": ["inventory"],

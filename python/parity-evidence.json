@@ -1,4 +1,9 @@
 {
+  "@molecule/api-resource-firmware": {
+    "status": "partial",
+    "implementation": ["python/src/molecule_api/resources/firmware.py", "python/src/molecule_api/resources/firmware_routes.py", "python/src/molecule_api/schemas/firmware.sql", "python/src/molecule_api/server.py"],
+    "checks": [{"path": "python/tests/test_firmware.py", "case": "live SQLite and PostgreSQL firmware release, owner and fleet scope, transactional command creation and rollback, scoped device authorization, and duplicate-safe progress reports", "mode": "local-live"}]
+  },
   "@molecule/api-wearable": {
     "status": "verified",
     "implementation": ["python/src/molecule_api/wearable.py"],

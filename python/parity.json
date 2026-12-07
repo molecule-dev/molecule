@@ -8135,7 +8135,20 @@
         "@molecule/api-realtime",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_firmware.py",
+          "case": "live SQLite and PostgreSQL firmware release, owner and fleet scope, transactional command creation and rollback, scoped device authorization, and duplicate-safe progress reports",
+          "mode": "local-live"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/resources/firmware.py",
+        "python/src/molecule_api/resources/firmware_routes.py",
+        "python/src/molecule_api/schemas/firmware.sql",
+        "python/src/molecule_api/server.py"
+      ]
     },
     "@molecule/api-resource-follow": {
       "group": "resources",
