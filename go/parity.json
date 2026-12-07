@@ -4820,9 +4820,17 @@
       "dependencies": [
         "@molecule/api-bond"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/externalauth/supabase/supabase_test.go",
+          "case": "TestSupabaseExternalAuthContract"
+        }
+      ],
+      "implementation": [
+        "go/core/externalauth/externalauth.go"
+      ]
     },
     "@molecule/api-external-auth-supabase": {
       "group": "bonds",
@@ -4831,9 +4839,22 @@
       "dependencies": [
         "@molecule/api-external-auth"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/externalauth/supabase/supabase_test.go",
+          "case": "TestSupabaseExternalAuthContract"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/externalauth/supabase/supabase_test.go",
+          "case": "TestSupabaseRejectsPrivilegedVerificationKey"
+        }
+      ],
+      "implementation": [
+        "go/bonds/externalauth/supabase/supabase.go"
+      ]
     },
     "@molecule/api-feature-flags": {
       "group": "core",

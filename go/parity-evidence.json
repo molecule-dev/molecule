@@ -8867,5 +8867,36 @@
         "case": "TestPostgreSQLRankedSearchAndLegacyIndex"
       }
     ]
+  },
+  "@molecule/api-external-auth": {
+    "status": "verified",
+    "implementation": [
+      "go/core/externalauth/externalauth.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/externalauth/supabase/supabase_test.go",
+        "case": "TestSupabaseExternalAuthContract"
+      }
+    ]
+  },
+  "@molecule/api-external-auth-supabase": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/externalauth/supabase/supabase.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/externalauth/supabase/supabase_test.go",
+        "case": "TestSupabaseExternalAuthContract"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/externalauth/supabase/supabase_test.go",
+        "case": "TestSupabaseRejectsPrivilegedVerificationKey"
+      }
+    ]
   }
 }
