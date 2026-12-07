@@ -2513,6 +2513,13 @@
         "case": "postgres_reputation_persists_atomic_scores_and_idempotent_badges",
         "mode": "local-live",
         "path": "rust/crates/reputation/tests/reputation_contract.rs"
+      },
+      {
+        "case": "Public reputation and badge reads after injection on both scaffold shapes and databases",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/47870612392/job/146808725927",
+        "runtimeCommit": "a680c92e07bcb95151680eb8d1ea0e67ad52b613",
+        "url": "https://github.com/molecule-dev/mlcl/blob/4b23379804023691534b9c9d080d9bcacef87d77/scripts/verify-rust-backend.mjs"
       }
     ],
     "implementation": [
@@ -3525,6 +3532,13 @@
         "case": "postgres_readings_persist_scoped_batches_and_compute_time_buckets",
         "mode": "local-live",
         "path": "rust/crates/readings/tests/readings_contract.rs"
+      },
+      {
+        "case": "Authenticated single and bulk ingestion, chronological filtering and five-minute aggregation on both scaffold shapes and databases",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/47870612392/job/146808725927",
+        "runtimeCommit": "a680c92e07bcb95151680eb8d1ea0e67ad52b613",
+        "url": "https://github.com/molecule-dev/mlcl/blob/4b23379804023691534b9c9d080d9bcacef87d77/scripts/verify-rust-backend.mjs"
       }
     ],
     "implementation": [
