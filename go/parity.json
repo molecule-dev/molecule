@@ -7643,9 +7643,17 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/oauthclient/generic/generic_test.go",
+          "case": "TestOAuthClientCodeRefreshRevocationAndResource"
+        }
+      ],
+      "implementation": [
+        "go/core/oauthclient/oauthclient.go"
+      ]
     },
     "@molecule/api-oauth-client-generic": {
       "group": "bonds",
@@ -7654,9 +7662,23 @@
       "dependencies": [
         "@molecule/api-oauth-client"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/oauthclient/generic/generic_test.go",
+          "case": "TestOAuthClientCodeRefreshRevocationAndResource"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/oauthclient/generic/generic_test.go",
+          "case": "TestOAuthBasicClientAndSafeErrors"
+        }
+      ],
+      "implementation": [
+        "go/bonds/oauthclient/generic/generic.go",
+        "go/bonds/oauthclient/generic/token.go"
+      ]
     },
     "@molecule/api-oauth-github": {
       "group": "bonds",

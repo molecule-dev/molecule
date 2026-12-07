@@ -8621,5 +8621,37 @@
         "receipt": "go/evidence/vendor-live-rxnorm-1e59974e3d.json"
       }
     ]
+  },
+  "@molecule/api-oauth-client": {
+    "status": "verified",
+    "implementation": [
+      "go/core/oauthclient/oauthclient.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/oauthclient/generic/generic_test.go",
+        "case": "TestOAuthClientCodeRefreshRevocationAndResource"
+      }
+    ]
+  },
+  "@molecule/api-oauth-client-generic": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/oauthclient/generic/generic.go",
+      "go/bonds/oauthclient/generic/token.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/oauthclient/generic/generic_test.go",
+        "case": "TestOAuthClientCodeRefreshRevocationAndResource"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/oauthclient/generic/generic_test.go",
+        "case": "TestOAuthBasicClientAndSafeErrors"
+      }
+    ]
   }
 }
