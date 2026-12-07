@@ -9304,9 +9304,20 @@
         "@molecule/api-resource",
         "@molecule/api-slug"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/app/properties_test.go",
+          "case": "TestSQLitePropertyHTTP"
+        }
+      ],
+      "implementation": [
+        "go/resources/property/catalog.go",
+        "go/resources/property/input.go",
+        "go/resources/property/children.go",
+        "go/app/properties.go"
+      ]
     },
     "@molecule/api-resource-reaction": {
       "group": "resources",

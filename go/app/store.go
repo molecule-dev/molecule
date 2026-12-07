@@ -182,6 +182,9 @@ func (s store) migrate(ctx context.Context, selected map[Resource]bool, withOAut
 	if selected[ResourceRoomType] {
 		schema = append(schema, roomTypeSchema...)
 	}
+	if selected[ResourceProperty] {
+		schema = append(schema, propertySchema...)
+	}
 	if selected[ResourceComment] {
 		schema = append(schema, commentSchema...)
 	}
@@ -223,6 +226,11 @@ func (s store) migrate(ctx context.Context, selected map[Resource]bool, withOAut
 		}
 		if selected[ResourceOrder] {
 			if err := migrateOrderPositions(ctx, tx); err != nil {
+				return err
+			}
+		}
+		if selected[ResourceProperty] {
+			if err := migratePropertyOwners(ctx, tx); err != nil {
 				return err
 			}
 		}

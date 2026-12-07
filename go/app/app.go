@@ -63,6 +63,7 @@ import (
 	"github.com/molecule-dev/molecule/go/resources/paymentmethod"
 	"github.com/molecule-dev/molecule/go/resources/product"
 	"github.com/molecule-dev/molecule/go/resources/project"
+	"github.com/molecule-dev/molecule/go/resources/property"
 	"github.com/molecule-dev/molecule/go/resources/reaction"
 	"github.com/molecule-dev/molecule/go/resources/reputation"
 	"github.com/molecule-dev/molecule/go/resources/review"
@@ -108,6 +109,7 @@ const (
 	ResourcePaymentMethod           Resource = "@molecule/api-resource-payment-method"
 	ResourceProduct                 Resource = "@molecule/api-resource-product"
 	ResourceProject                 Resource = "@molecule/api-resource-project"
+	ResourceProperty                Resource = "@molecule/api-resource-property"
 	ResourceReaction                Resource = "@molecule/api-resource-reaction"
 	ResourceReputation              Resource = "@molecule/api-reputation"
 	ResourceReview                  Resource = "@molecule/api-resource-review"
@@ -333,6 +335,9 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 	}
 	if resources[ResourceBooking] && !supportsTransactions {
 		return nil, fmt.Errorf("app: bookings require a transactional database data store")
+	}
+	if resources[ResourceProperty] && !supportsTransactions {
+		return nil, fmt.Errorf("app: properties require a transactional database data store")
 	}
 	if resources[ResourceProject] && !supportsTransactions {
 		return nil, fmt.Errorf("app: project routes require a transactional database data store")
@@ -603,6 +608,9 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 	if resources[ResourceRoomType] {
 		h.roomTypes = roomtype.New(dataStore, cfg.Permissions, clock)
 	}
+	if resources[ResourceProperty] {
+		h.properties = property.New(transactionalStore, clock)
+	}
 	if resources[ResourceReaction] || resources[ResourceComment] || resources[ResourceReview] {
 		access := parentAccess(cfg.ResourceAccess, resources)
 		if resources[ResourceReaction] {
@@ -747,7 +755,7 @@ func selectResources(requested []Resource) (map[Resource]bool, error) {
 		switch resource {
 		case ResourceUser, ResourceDevice, ResourceDeviceAuthToken, ResourceAPIKey, ResourceBookmark, ResourceAddress, ResourceBooking,
 			ResourceFollow, ResourceFeatureFlag, ResourceNotification, ResourceNotificationPreferences, ResourceTag,
-			ResourceVersionHistory, ResourceTrash, ResourceProject, ResourceTask, ResourceSubscriber, ResourceStatusPage,
+			ResourceVersionHistory, ResourceTrash, ResourceProject, ResourceProperty, ResourceTask, ResourceSubscriber, ResourceStatusPage,
 			ResourceProduct, ResourceCart, ResourceInventory, ResourceOrder, ResourcePayment, ResourcePaymentMethod, ResourceReaction, ResourceComment, ResourceThread, ResourceForumThread, ResourceMessage, ResourceArticle, ResourceActivityFeed, ResourceReputation, ResourceWikiPage, ResourceStreak, ResourceReview, ResourceWorkspace, ResourceMeeting, ResourceEventType, ResourceRoomType:
 			selected[resource] = true
 		default:
@@ -757,7 +765,7 @@ func selectResources(requested []Resource) (map[Resource]bool, error) {
 	if !selected[ResourceUser] && (selected[ResourceDevice] || selected[ResourceAPIKey] || selected[ResourceBookmark] ||
 		selected[ResourceAddress] || selected[ResourceArticle] || selected[ResourceBooking] || selected[ResourceActivityFeed] || selected[ResourceReputation] || selected[ResourceWikiPage] || selected[ResourceStreak] || selected[ResourceFollow] || selected[ResourceFeatureFlag] ||
 		selected[ResourceNotification] || selected[ResourceNotificationPreferences] || selected[ResourceTag] ||
-		selected[ResourceVersionHistory] || selected[ResourceTrash] || selected[ResourceProject] || selected[ResourceTask] ||
+		selected[ResourceVersionHistory] || selected[ResourceTrash] || selected[ResourceProject] || selected[ResourceProperty] || selected[ResourceTask] ||
 		selected[ResourceSubscriber] || selected[ResourceStatusPage] || selected[ResourceProduct] || selected[ResourceCart] ||
 		selected[ResourceInventory] || selected[ResourceOrder] || selected[ResourcePayment] || selected[ResourcePaymentMethod] || selected[ResourceReaction] || selected[ResourceComment] || selected[ResourceThread] || selected[ResourceForumThread] || selected[ResourceMessage] || selected[ResourceReview] || selected[ResourceWorkspace] || selected[ResourceMeeting] || selected[ResourceEventType] || selected[ResourceRoomType]) ||
 		selected[ResourceDeviceAuthToken] && !selected[ResourceDevice] {
@@ -793,6 +801,7 @@ type handlers struct {
 	eventTypes              *eventtype.Service
 	bookings                *booking.Service
 	roomTypes               *roomtype.Catalog
+	properties              *property.Catalog
 	comments                *comment.Service
 	products                *product.Catalog
 	carts                   *cart.Service
@@ -904,6 +913,9 @@ func (h handlers) mount(r chi.Router, resources map[Resource]bool) {
 	}
 	if resources[ResourceRoomType] {
 		h.mountRoomTypes(r)
+	}
+	if resources[ResourceProperty] {
+		h.mountProperties(r)
 	}
 	if resources[ResourceArticle] {
 		h.mountArticles(r, resources)

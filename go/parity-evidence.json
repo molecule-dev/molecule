@@ -5436,6 +5436,22 @@
       }
     ]
   },
+  "@molecule/api-resource-property": {
+    "status": "partial",
+    "implementation": [
+      "go/resources/property/catalog.go",
+      "go/resources/property/input.go",
+      "go/resources/property/children.go",
+      "go/app/properties.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/app/properties_test.go",
+        "case": "TestSQLitePropertyHTTP"
+      }
+    ]
+  },
   "@molecule/api-resource-reaction": {
     "status": "partial",
     "implementation": [
