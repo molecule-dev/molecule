@@ -9,10 +9,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/jackc/pgx/v5/pgconn"
-	"github.com/ncruces/go-sqlite3"
-	"golang.org/x/crypto/bcrypt"
-
+	"github.com/molecule-dev/molecule/go/core/database"
 	"github.com/molecule-dev/molecule/go/middleware/httpmiddleware"
 )
 
@@ -69,17 +66,11 @@ func validPassword(w http.ResponseWriter, password string) bool {
 
 // credentialConflict keeps native diagnostics private and produces the resource key.
 func credentialConflict(w http.ResponseWriter, err error) bool {
-	var native *pgconn.PgError
-	unique := false
-	if errors.As(err, &native) {
-		unique = native.Code == "23505"
-	} else {
-		unique = errors.Is(err, sqlite3.CONSTRAINT_UNIQUE)
-	}
-	if !unique {
+	var conflict *database.UniqueViolation
+	if !errors.As(err, &conflict) {
 		return false
 	}
-	if strings.Contains(err.Error(), "username") {
+	if strings.Contains(conflict.Constraint, "username") {
 		userError(w, http.StatusForbidden, "usernameUnavailable", "Username is unavailable.")
 	} else {
 		userError(w, http.StatusForbidden, "emailAlreadyRegistered", "Email is already registered.")
@@ -96,13 +87,13 @@ func (h handlers) signUp(w http.ResponseWriter, r *http.Request) {
 		userError(w, http.StatusBadRequest, "credentialsRequired", "An email or username is required.")
 		return
 	}
-	hash, err := bcrypt.GenerateFromPassword([]byte(input.Password), 12)
+	hash, err := h.passwords.Hash(input.Password)
 	if err != nil {
 		userError(w, http.StatusInternalServerError, "failedToHashPassword", "Could not hash the password.")
 		return
 	}
 	userID, deviceID := randomID(), randomID()
-	user, err := h.store.createUser(r.Context(), userID, deviceID, string(hash), h.clock().UTC(), input)
+	user, err := h.store.createUser(r.Context(), userID, deviceID, hash, h.clock().UTC(), input)
 	if err != nil {
 		if !credentialConflict(w, err) {
 			userError(w, http.StatusInternalServerError, "failedToCreateUser", "Could not create the user.")
@@ -150,8 +141,8 @@ func (h handlers) logIn(w http.ResponseWriter, r *http.Request) {
 	if probe == "" {
 		probe = dummyPasswordHash
 	}
-	matches := bcrypt.CompareHashAndPassword([]byte(probe), []byte(input.Password)) == nil
-	if hash == "" || !matches {
+	matches, compareErr := h.passwords.Compare(input.Password, probe)
+	if hash == "" || !matches || compareErr != nil {
 		invalidCredentials(w)
 		return
 	}
@@ -164,9 +155,9 @@ func (h handlers) logIn(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		secret, _ = row["twoFactorSecret"].(string)
-		var ok bool
-		step, ok = verifyTOTP(secret, input.TOTP, h.clock(), lastTimeStep(row))
-		if !ok {
+		verified := h.secondFactor.Verify(secret, input.TOTP, h.clock(), lastTimeStep(row))
+		step = verified.TimeStep
+		if !verified.Valid {
 			userError(w, http.StatusForbidden, "invalidTwoFactorToken", "Invalid two-factor code.")
 			return
 		}
@@ -312,7 +303,8 @@ func (h handlers) checkCurrentPassword(w http.ResponseWriter, r *http.Request, u
 		return false
 	}
 	oldHash, _ := row["passwordHash"].(string)
-	if len(password) > 72 || oldHash == "" || bcrypt.CompareHashAndPassword([]byte(oldHash), []byte(password)) != nil {
+	ok, compareErr := h.passwords.Compare(password, oldHash)
+	if oldHash == "" || !ok || compareErr != nil {
 		userError(w, http.StatusForbidden, "currentPasswordIncorrect", "Current password is incorrect.")
 		return false
 	}
@@ -345,15 +337,16 @@ func (h handlers) updatePassword(w http.ResponseWriter, r *http.Request, session
 			userError(w, http.StatusBadRequest, "currentPasswordRequired", "Current password is required.")
 			return
 		}
-		if len(input.Current) > 72 || bcrypt.CompareHashAndPassword([]byte(oldHash), []byte(input.Current)) != nil {
+		ok, compareErr := h.passwords.Compare(input.Current, oldHash)
+		if !ok || compareErr != nil {
 			userError(w, http.StatusForbidden, "currentPasswordIncorrect", "Current password is incorrect.")
 			return
 		}
 	}
-	newHash, err := bcrypt.GenerateFromPassword([]byte(input.New), 12)
+	newHash, err := h.passwords.Hash(input.New)
 	if err == nil {
 		var changed bool
-		changed, err = h.store.changePassword(r.Context(), session.UserID, session.DeviceID, oldHash, string(newHash))
+		changed, err = h.store.changePassword(r.Context(), session.UserID, session.DeviceID, oldHash, newHash)
 		if err == nil && !changed {
 			err = fmt.Errorf("password changed concurrently")
 		}

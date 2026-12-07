@@ -2974,9 +2974,17 @@
       "dependencies": [
         "@molecule/api-bond"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/jwt/hs256/jwt_test.go",
+          "case": "TestJWTContract"
+        }
+      ],
+      "implementation": [
+        "go/core/jwt/jwt.go"
+      ]
     },
     "@molecule/api-jwt-jsonwebtoken": {
       "group": "bonds",
@@ -2986,9 +2994,17 @@
         "@molecule/api-jwt",
         "@molecule/api-secrets"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/jwt/hs256/jwt_test.go",
+          "case": "TestJWTContract"
+        }
+      ],
+      "implementation": [
+        "go/bonds/jwt/hs256/jwt.go"
+      ]
     },
     "@molecule/api-kyc": {
       "group": "core",
@@ -4525,9 +4541,17 @@
       "dependencies": [
         "@molecule/api-bond"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/password/bcrypt/bcrypt_test.go",
+          "case": "TestPasswordContract"
+        }
+      ],
+      "implementation": [
+        "go/core/password/password.go"
+      ]
     },
     "@molecule/api-password-bcrypt": {
       "group": "bonds",
@@ -4537,9 +4561,17 @@
         "@molecule/api-analytics",
         "@molecule/api-password"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/password/bcrypt/bcrypt_test.go",
+          "case": "TestPasswordContract"
+        }
+      ],
+      "implementation": [
+        "go/bonds/password/bcrypt/bcrypt.go"
+      ]
     },
     "@molecule/api-payments": {
       "group": "core",
@@ -6490,9 +6522,17 @@
       "dependencies": [
         "@molecule/api-bond"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/twofactor/totp/totp_test.go",
+          "case": "TestTOTPContract"
+        }
+      ],
+      "implementation": [
+        "go/core/twofactor/twofactor.go"
+      ]
     },
     "@molecule/api-two-factor-otplib": {
       "group": "bonds",
@@ -6501,9 +6541,17 @@
       "dependencies": [
         "@molecule/api-two-factor"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/twofactor/totp/totp_test.go",
+          "case": "TestTOTPContract"
+        }
+      ],
+      "implementation": [
+        "go/bonds/twofactor/totp/totp.go"
+      ]
     },
     "@molecule/api-uploads": {
       "group": "core",

@@ -175,7 +175,7 @@ func (e executor) Exec(ctx context.Context, statement string, args ...any) (int6
 	}
 	result, err := e.pg.Exec(ctx, statement, args...)
 	e.p.record("exec", err)
-	return result.RowsAffected(), err
+	return result.RowsAffected(), normalizeError(err)
 }
 
 func (e executor) Query(ctx context.Context, statement string, args ...any) (result database.Rows, err error) {
@@ -185,7 +185,7 @@ func (e executor) Query(ctx context.Context, statement string, args ...any) (res
 	}
 	rows, err := e.pg.Query(ctx, statement, args...)
 	if err != nil {
-		return result, err
+		return result, normalizeError(err)
 	}
 	defer rows.Close()
 	fields := rows.FieldDescriptions()
@@ -202,9 +202,17 @@ func (e executor) Query(ctx context.Context, statement string, args ...any) (res
 		result.Values = append(result.Values, values)
 	}
 	if err = rows.Err(); err != nil {
-		return database.Rows{}, err
+		return database.Rows{}, normalizeError(err)
 	}
 	return result, nil
+}
+
+func normalizeError(err error) error {
+	var native *pgconn.PgError
+	if errors.As(err, &native) && native.Code == "23505" {
+		return &database.UniqueViolation{Constraint: native.ConstraintName, Cause: err}
+	}
+	return err
 }
 
 type connection struct {

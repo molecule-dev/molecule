@@ -3,7 +3,12 @@ package app
 import (
 	"bytes"
 	"context"
+	"crypto/hmac"
+	"crypto/sha1"
+	"encoding/base32"
+	"encoding/binary"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -148,7 +153,7 @@ func httpContract(t *testing.T, pool database.Pool) {
 	totpURL := "/api/users/" + firstID + "/verify-two-factor"
 	setup := call("POST", totpURL, firstToken, `{"action":"setup"}`, 200)
 	secret, _ := setup.body["secret"].(string)
-	secretBytes, err := totpEncoding.DecodeString(secret)
+	secretBytes, err := base32.StdEncoding.WithPadding(base32.NoPadding).DecodeString(secret)
 	if err != nil || len(secretBytes) != 20 {
 		t.Fatal("invalid TOTP setup secret")
 	}
@@ -173,4 +178,15 @@ func httpContract(t *testing.T, pool database.Pool) {
 	call("GET", "/api/users/me", rotated, "", 401)
 	call("GET", "/api/users/me", recentToken, "", 401)
 	call("GET", "/api/users/me", firstToken, "", 200)
+}
+
+func totpCode(key []byte, step int64) string {
+	var counter [8]byte
+	binary.BigEndian.PutUint64(counter[:], uint64(step))
+	probe := hmac.New(sha1.New, key)
+	_, _ = probe.Write(counter[:])
+	mac := probe.Sum(nil)
+	offset := mac[len(mac)-1] & 15
+	code := binary.BigEndian.Uint32(mac[offset:offset+4]) & 0x7fffffff
+	return fmt.Sprintf("%06d", code%1_000_000)
 }

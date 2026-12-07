@@ -76,6 +76,32 @@
       }
     ]
   },
+  "@molecule/api-jwt": {
+    "status": "partial",
+    "implementation": [
+      "go/core/jwt/jwt.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/jwt/hs256/jwt_test.go",
+        "case": "TestJWTContract"
+      }
+    ]
+  },
+  "@molecule/api-jwt-jsonwebtoken": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/jwt/hs256/jwt.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/jwt/hs256/jwt_test.go",
+        "case": "TestJWTContract"
+      }
+    ]
+  },
   "@molecule/api-locales-ai": {
     "status": "verified",
     "implementation": [
@@ -702,6 +728,32 @@
       }
     ]
   },
+  "@molecule/api-password": {
+    "status": "partial",
+    "implementation": [
+      "go/core/password/password.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/password/bcrypt/bcrypt_test.go",
+        "case": "TestPasswordContract"
+      }
+    ]
+  },
+  "@molecule/api-password-bcrypt": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/password/bcrypt/bcrypt.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/password/bcrypt/bcrypt_test.go",
+        "case": "TestPasswordContract"
+      }
+    ]
+  },
   "@molecule/api-resource-ai-models": {
     "status": "partial",
     "implementation": [
@@ -791,6 +843,32 @@
         "mode": "local-live",
         "path": "go/app/app_test.go",
         "case": "TestPostgreSQLHTTPContract"
+      }
+    ]
+  },
+  "@molecule/api-two-factor": {
+    "status": "partial",
+    "implementation": [
+      "go/core/twofactor/twofactor.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/twofactor/totp/totp_test.go",
+        "case": "TestTOTPContract"
+      }
+    ]
+  },
+  "@molecule/api-two-factor-otplib": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/twofactor/totp/totp.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/twofactor/totp/totp_test.go",
+        "case": "TestTOTPContract"
       }
     ]
   }

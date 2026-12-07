@@ -223,10 +223,15 @@ func (e executor) Query(ctx context.Context, statement string, args ...any) (res
 }
 
 func transactionError(err error) error {
-	if errors.Is(err, sql.ErrTxDone) || errors.Is(err, sqlite3.ABORT_ROLLBACK) {
+	switch {
+	case errors.Is(err, sql.ErrTxDone), errors.Is(err, sqlite3.ABORT_ROLLBACK):
 		return errors.Join(database.ErrTransactionFinished, err)
+	case errors.Is(err, sqlite3.CONSTRAINT_UNIQUE), errors.Is(err, sqlite3.CONSTRAINT_PRIMARYKEY):
+		_, constraint, _ := strings.Cut(err.Error(), "UNIQUE constraint failed: ")
+		return &database.UniqueViolation{Constraint: constraint, Cause: err}
+	default:
+		return err
 	}
-	return err
 }
 
 type connection struct {

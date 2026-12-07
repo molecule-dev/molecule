@@ -1,25 +1,11 @@
 package app
 
 import (
-	"crypto/hmac"
-	"crypto/rand"
-	"crypto/sha1"
-	"crypto/subtle"
-	"encoding/base32"
-	"encoding/base64"
-	"encoding/binary"
-	"fmt"
 	"net/http"
-	"net/url"
-	"strings"
-	"time"
 
-	qrcode "github.com/skip2/go-qrcode"
-
+	"github.com/molecule-dev/molecule/go/core/twofactor"
 	"github.com/molecule-dev/molecule/go/middleware/httpmiddleware"
 )
-
-var totpEncoding = base32.StdEncoding.WithPadding(base32.NoPadding)
 
 func (h handlers) twoFactor(w http.ResponseWriter, r *http.Request, session identity) {
 	var input struct {
@@ -60,12 +46,12 @@ func (h handlers) twoFactor(w http.ResponseWriter, r *http.Request, session iden
 			}
 			return
 		}
-		step, valid := verifyTOTP(secret, input.Token, h.clock(), lastTimeStep(secrets))
-		if !valid {
+		verified := h.secondFactor.Verify(secret, input.Token, h.clock(), lastTimeStep(secrets))
+		if !verified.Valid {
 			userError(w, http.StatusForbidden, "invalidToken", "Invalid two-factor code.")
 			return
 		}
-		updated, err := h.store.changeTOTP(r.Context(), session.UserID, secret, step, enabled, h.clock().UTC())
+		updated, err := h.store.changeTOTP(r.Context(), session.UserID, secret, verified.TimeStep, enabled, h.clock().UTC())
 		if err != nil {
 			userError(w, http.StatusInternalServerError, "twoFactorOperationFailed", "Two-factor operation failed.")
 			return
@@ -90,12 +76,8 @@ func (h handlers) setupTOTP(w http.ResponseWriter, r *http.Request, session iden
 	if name == "" {
 		name = session.UserID
 	}
-	raw := [20]byte{}
-	rand.Read(raw[:])
-	secret := totpEncoding.EncodeToString(raw[:])
-	parameters := url.Values{"secret": {secret}, "issuer": {"App"}}
-	keyURL := (&url.URL{Scheme: "otpauth", Host: "totp", Path: "/App:" + name, RawQuery: parameters.Encode()}).String()
-	image, err := qrcode.Encode(keyURL, qrcode.Medium, 256)
+	secret := h.secondFactor.GenerateSecret()
+	urls, err := h.secondFactor.URLs("App", name, secret)
 	if err == nil {
 		err = h.store.setPendingTOTP(r.Context(), session.UserID, secret)
 	}
@@ -103,37 +85,8 @@ func (h handlers) setupTOTP(w http.ResponseWriter, r *http.Request, session iden
 		userError(w, http.StatusInternalServerError, "twoFactorOperationFailed", "Two-factor operation failed.")
 		return
 	}
-	httpmiddleware.WriteJSON(w, http.StatusOK, object{
-		"keyUrl": keyURL, "QRImageUrl": "data:image/png;base64," + base64.StdEncoding.EncodeToString(image), "secret": secret,
-	})
-}
-
-func verifyTOTP(secret, token string, now time.Time, last int64) (int64, bool) {
-	token = strings.Join(strings.Fields(token), "")
-	if len(token) != 6 || strings.IndexFunc(token, func(r rune) bool { return r < '0' || r > '9' }) >= 0 {
-		return 0, false
-	}
-	key, err := totpEncoding.DecodeString(secret)
-	if err != nil || len(key) == 0 {
-		return 0, false
-	}
-	period := now.Unix() / 30
-	for _, offset := range []int64{0, -1, -2, 1} {
-		step := period + offset
-		if step > last && subtle.ConstantTimeCompare([]byte(totpCode(key, step)), []byte(token)) == 1 {
-			return step, true
-		}
-	}
-	return 0, false
-}
-
-func totpCode(key []byte, step int64) string {
-	value := [8]byte{}
-	binary.BigEndian.PutUint64(value[:], uint64(step))
-	mac := hmac.New(sha1.New, key) // TOTP authenticators default to HMAC-SHA-1.
-	mac.Write(value[:])
-	digest := mac.Sum(nil)
-	offset := digest[len(digest)-1] & 15
-	code := binary.BigEndian.Uint32(digest[offset:offset+4]) & 0x7fffffff
-	return fmt.Sprintf("%06d", code%1_000_000)
+	httpmiddleware.WriteJSON(w, http.StatusOK, struct {
+		twofactor.URLs
+		Secret string `json:"secret"`
+	}{URLs: urls, Secret: secret})
 }

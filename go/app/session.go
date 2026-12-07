@@ -6,27 +6,21 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
-	"github.com/golang-jwt/jwt/v5"
 
+	"github.com/molecule-dev/molecule/go/core/jwt"
 	"github.com/molecule-dev/molecule/go/middleware/httpmiddleware"
 )
 
 const sessionLifetime = 7 * 24 * time.Hour
 
-type claims struct {
-	UserID   string `json:"userId"`
-	DeviceID string `json:"deviceId"`
-	jwt.RegisteredClaims
-}
-
 type identity struct {
-	claims
+	jwt.Claims
 	headerToken string
 }
 
 type sessions struct {
 	store               store
-	key                 []byte
+	tokens              jwt.Provider
 	clock               func() time.Time
 	origins             httpmiddleware.OriginPolicy
 	secure, partitioned bool
@@ -43,7 +37,7 @@ func (s sessions) require(next authenticatedHandler) http.HandlerFunc {
 		}
 		w.Header().Set("Cache-Control", "no-store")
 		if r.URL.Path != "/users/logout" && r.URL.Path != "/api/users/logout" &&
-			s.clock().Sub(session.IssuedAt.Time) >= 30*time.Minute {
+			s.clock().Sub(session.IssuedAt) >= 30*time.Minute {
 			if token, err := s.issue(w, session.UserID, session.DeviceID); err == nil && session.headerToken != "" {
 				session.headerToken = token
 			}
@@ -80,11 +74,8 @@ func (s sessions) authenticate(r *http.Request) (identity, bool) {
 	if token == "" || len(token) > 4096 {
 		return identity{}, false
 	}
-	value := claims{}
-	parsed, err := jwt.ParseWithClaims(token, &value, func(_ *jwt.Token) (any, error) {
-		return s.key, nil
-	}, jwt.WithValidMethods([]string{"HS256"}), jwt.WithExpirationRequired(), jwt.WithIssuedAt(), jwt.WithTimeFunc(s.clock))
-	if err != nil || !parsed.Valid || value.UserID == "" || value.DeviceID == "" || value.IssuedAt == nil {
+	value, err := s.tokens.Verify(token, s.clock())
+	if err != nil {
 		return identity{}, false
 	}
 	active, err := s.store.activeDevice(r.Context(), value.UserID, value.DeviceID)
@@ -107,13 +98,9 @@ func (s sessions) allowCookie(r *http.Request) bool {
 
 func (s sessions) issue(w http.ResponseWriter, userID, deviceID string) (string, error) {
 	now := s.clock()
-	value := claims{
-		UserID: userID, DeviceID: deviceID,
-		RegisteredClaims: jwt.RegisteredClaims{
-			IssuedAt: jwt.NewNumericDate(now), ExpiresAt: jwt.NewNumericDate(now.Add(sessionLifetime)),
-		},
-	}
-	token, err := jwt.NewWithClaims(jwt.SigningMethodHS256, value).SignedString(s.key)
+	token, err := s.tokens.Sign(jwt.Claims{
+		UserID: userID, DeviceID: deviceID, IssuedAt: now, ExpiresAt: now.Add(sessionLifetime),
+	})
 	if err != nil {
 		return "", err
 	}

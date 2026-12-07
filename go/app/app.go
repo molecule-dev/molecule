@@ -5,13 +5,18 @@ import (
 	"context"
 	"fmt"
 	"net/http"
-	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
 
+	"github.com/molecule-dev/molecule/go/bonds/jwt/hs256"
+	"github.com/molecule-dev/molecule/go/bonds/password/bcrypt"
 	chiserver "github.com/molecule-dev/molecule/go/bonds/server/chi"
+	"github.com/molecule-dev/molecule/go/bonds/twofactor/totp"
 	"github.com/molecule-dev/molecule/go/core/database"
+	"github.com/molecule-dev/molecule/go/core/jwt"
+	"github.com/molecule-dev/molecule/go/core/password"
+	"github.com/molecule-dev/molecule/go/core/twofactor"
 	"github.com/molecule-dev/molecule/go/infrastructure/bond"
 	"github.com/molecule-dev/molecule/go/middleware/httpmiddleware"
 )
@@ -31,6 +36,10 @@ type Config struct {
 	Database       database.Pool
 	JWTSecret      string
 	AllowedOrigins []string
+	// Optional provider overrides are registered as application-scoped bonds.
+	Tokens    jwt.Provider
+	Passwords password.Provider
+	TwoFactor twofactor.Provider
 	// Resources defaults to the complete built-in selection when nil.
 	Resources     []Resource
 	SecureCookies bool
@@ -50,9 +59,6 @@ type Application struct {
 // New assembles the app and applies its schema. On success the application owns
 // the pool. On failure ownership remains with the caller.
 func New(ctx context.Context, cfg Config) (*Application, error) {
-	if len(cfg.JWTSecret) < 32 || strings.TrimSpace(cfg.JWTSecret) != cfg.JWTSecret {
-		return nil, fmt.Errorf("app: JWT secret must be at least 32 bytes with no surrounding whitespace")
-	}
 	if cfg.PartitionedCookies && (!cfg.SecureCookies || len(cfg.AllowedOrigins) == 0) {
 		return nil, fmt.Errorf("app: partitioned cookies require secure cookies and explicit allowed origins")
 	}
@@ -68,6 +74,30 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 	if err = bond.Register(registry, database.Category, cfg.Database); err != nil {
 		return nil, err
 	}
+	tokens := cfg.Tokens
+	if tokens == nil {
+		tokens, err = hs256.New(cfg.JWTSecret)
+		if err != nil {
+			return nil, err
+		}
+	}
+	if err = bond.Register(registry, jwt.Category, tokens); err != nil {
+		return nil, err
+	}
+	passwords := cfg.Passwords
+	if passwords == nil {
+		passwords = bcrypt.Provider{}
+	}
+	if err = bond.Register(registry, password.Category, passwords); err != nil {
+		return nil, err
+	}
+	twoFactor := cfg.TwoFactor
+	if twoFactor == nil {
+		twoFactor = totp.Provider{}
+	}
+	if err = bond.Register(registry, twofactor.Category, twoFactor); err != nil {
+		return nil, err
+	}
 	s := store{db: cfg.Database}
 	if err = s.migrate(ctx, resources); err != nil {
 		// Driver errors may contain private server details.
@@ -77,8 +107,8 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 	if clock == nil {
 		clock = time.Now
 	}
-	h := handlers{store: s, clock: clock, limiter: &accountLimiter{buckets: make(map[string]rateBucket), now: clock}, auth: sessions{
-		store: s, key: []byte(cfg.JWTSecret), clock: clock, origins: policy,
+	h := handlers{store: s, clock: clock, passwords: passwords, secondFactor: twoFactor, limiter: &accountLimiter{buckets: make(map[string]rateBucket), now: clock}, auth: sessions{
+		store: s, tokens: tokens, clock: clock, origins: policy,
 		secure: cfg.SecureCookies, partitioned: cfg.PartitionedCookies,
 	}}
 	router := chiserver.NewRouter()
@@ -123,10 +153,12 @@ func selectResources(requested []Resource) (map[Resource]bool, error) {
 }
 
 type handlers struct {
-	store   store
-	auth    sessions
-	clock   func() time.Time
-	limiter *accountLimiter
+	store        store
+	auth         sessions
+	clock        func() time.Time
+	limiter      *accountLimiter
+	passwords    password.Provider
+	secondFactor twofactor.Provider
 }
 
 func (h handlers) mount(r chi.Router, resources map[Resource]bool) {

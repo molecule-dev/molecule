@@ -75,3 +75,13 @@ type Failure struct {
 
 // Observer receives sanitized operation failures. Calls may be concurrent.
 type Observer func(Failure)
+
+// UniqueViolation exposes normalized uniqueness metadata and preserves the
+// native cause for code that explicitly handles driver diagnostics.
+type UniqueViolation struct {
+	Constraint string
+	Cause      error
+}
+
+func (e *UniqueViolation) Error() string { return "database: unique constraint violation" }
+func (e *UniqueViolation) Unwrap() error { return e.Cause }

@@ -1,0 +1,61 @@
+// Package hs256 implements signed Molecule session tokens using JWT HS256.
+package hs256
+
+import (
+	"errors"
+	"strings"
+	"time"
+
+	library "github.com/golang-jwt/jwt/v5"
+
+	"github.com/molecule-dev/molecule/go/core/jwt"
+)
+
+// Provider signs and validates tokens with a dedicated HMAC key.
+type Provider struct{ key []byte }
+
+var _ jwt.Provider = (*Provider)(nil)
+
+// New checks the key and returns a JWT provider.
+func New(secret string) (*Provider, error) {
+	if len(secret) < 32 || strings.TrimSpace(secret) != secret {
+		return nil, errors.New("jwt: secret must be at least 32 bytes with no surrounding whitespace")
+	}
+	return &Provider{key: []byte(secret)}, nil
+}
+
+type wireClaims struct {
+	UserID   string `json:"userId"`
+	DeviceID string `json:"deviceId"`
+	library.RegisteredClaims
+}
+
+// Sign signs a bounded-lifetime token identifying a user and device.
+func (p *Provider) Sign(claims jwt.Claims) (string, error) {
+	if claims.UserID == "" || claims.DeviceID == "" || claims.IssuedAt.IsZero() || !claims.ExpiresAt.After(claims.IssuedAt) {
+		return "", errors.New("jwt: complete device-bound claims and a valid lifespan are required")
+	}
+	wire := wireClaims{
+		UserID: claims.UserID, DeviceID: claims.DeviceID,
+		RegisteredClaims: library.RegisteredClaims{
+			IssuedAt: library.NewNumericDate(claims.IssuedAt), ExpiresAt: library.NewNumericDate(claims.ExpiresAt),
+		},
+	}
+	return library.NewWithClaims(library.SigningMethodHS256, wire).SignedString(p.key)
+}
+
+// Verify rejects malformed, expired, wrong-algorithm and incorrectly signed credentials.
+func (p *Provider) Verify(token string, now time.Time) (jwt.Claims, error) {
+	if token == "" || len(token) > 4096 {
+		return jwt.Claims{}, errors.New("jwt: invalid token")
+	}
+	wire := wireClaims{}
+	parsed, err := library.ParseWithClaims(token, &wire, func(_ *library.Token) (any, error) {
+		return p.key, nil
+	}, library.WithValidMethods([]string{"HS256"}), library.WithExpirationRequired(), library.WithIssuedAt(),
+		library.WithTimeFunc(func() time.Time { return now }))
+	if err != nil || !parsed.Valid || wire.UserID == "" || wire.DeviceID == "" || wire.IssuedAt == nil {
+		return jwt.Claims{}, errors.New("jwt: invalid token")
+	}
+	return jwt.Claims{UserID: wire.UserID, DeviceID: wire.DeviceID, IssuedAt: wire.IssuedAt.Time, ExpiresAt: wire.ExpiresAt.Time}, nil
+}
