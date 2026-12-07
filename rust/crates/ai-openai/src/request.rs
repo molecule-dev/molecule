@@ -8,7 +8,9 @@ const MAX_REPLAY_BYTES: usize = 1024 * 1024;
 
 fn replay_prefix(vendor: Vendor) -> &'static str {
     match vendor {
-        Vendor::OpenAi | Vendor::DeepSeek | Vendor::Local => "openai-responses-items:v1:",
+        Vendor::OpenAi | Vendor::DeepSeek | Vendor::Local | Vendor::Zhipu => {
+            "openai-responses-items:v1:"
+        }
         Vendor::Xai => "xai-responses-items:v1:",
     }
 }
@@ -93,12 +95,12 @@ pub(crate) fn body(
     {
         let field = match vendor {
             Vendor::OpenAi => "safety_identifier",
-            Vendor::Xai | Vendor::DeepSeek | Vendor::Local => "user",
+            Vendor::Xai | Vendor::DeepSeek | Vendor::Local | Vendor::Zhipu => "user",
         };
         body.insert(field.to_owned(), user.into());
     }
     if let Some(temperature) = params.temperature.filter(|_| {
-        !(matches!(vendor, Vendor::Xai | Vendor::DeepSeek)
+        !(matches!(vendor, Vendor::Xai | Vendor::DeepSeek | Vendor::Zhipu)
             && api == Api::ChatCompletions
             && params.thinking.is_some())
     }) {
@@ -150,7 +152,7 @@ pub(crate) fn body(
             let effort = effort.or_else(|| {
                 params.thinking.as_ref().and_then(|value| match vendor {
                     Vendor::OpenAi | Vendor::Local => None,
-                    Vendor::Xai => Some(if value.budget_tokens >= 8_000 {
+                    Vendor::Xai | Vendor::Zhipu => Some(if value.budget_tokens >= 8_000 {
                         "high"
                     } else {
                         "low"
@@ -205,6 +207,17 @@ pub(crate) fn body(
                     Some(Value::Object(config))
                 }));
             }
+            if vendor == Vendor::Zhipu {
+                tools.extend(params.server_tools.iter().map(|tool| {
+                    let kind = tool.kind.as_str();
+                    let mut config = tool.options.clone();
+                    config.remove("name");
+                    config.remove("type");
+                    config.entry("enable").or_insert_with(|| true.into());
+                    config.entry("search_result").or_insert_with(|| true.into());
+                    json!({"type":kind, (kind): config})
+                }));
+            }
         }
     }
     if !tools.is_empty() {
@@ -226,7 +239,8 @@ pub(crate) fn body(
         }
     }
     if params.stream
-        || matches!(vendor, Vendor::Xai | Vendor::DeepSeek) && api == Api::ChatCompletions
+        || matches!(vendor, Vendor::Xai | Vendor::DeepSeek | Vendor::Zhipu)
+            && api == Api::ChatCompletions
     {
         body.insert("stream".to_owned(), params.stream.into());
     }
@@ -319,7 +333,9 @@ fn chat_messages(params: &Chat, vendor: Vendor) -> Vec<Value> {
                 } => {
                     let input = match vendor {
                         Vendor::Xai => input.to_string(),
-                        Vendor::OpenAi | Vendor::DeepSeek | Vendor::Local => arguments(input),
+                        Vendor::OpenAi | Vendor::DeepSeek | Vendor::Local | Vendor::Zhipu => {
+                            arguments(input)
+                        }
                     };
                     calls.push(json!({"id":id,"type":"function","function":{"name":name,"arguments":input}}));
                 }

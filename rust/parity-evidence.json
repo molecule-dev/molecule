@@ -134,6 +134,13 @@
         "mode": "vendor-live",
         "path": "rust/crates/ai-openai/tests/deepseek_contract.rs",
         "receipt": "rust/evidence/deepseek-live.json"
+      },
+      {
+        "case": "The published auth client accesses the authenticated catalog with named DeepSeek and xAI providers on the standalone and React scaffolds on both databases",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/47828422386/job/146660657187",
+        "runtimeCommit": "5a165fe03760104a75fb761bceb2e30635a87fdb",
+        "url": "https://github.com/molecule-dev/mlcl/blob/4ceaba3fdac73c6dcbd3e105edaa02a9080d3279/scripts/verify-rust-backend.mjs"
       }
     ],
     "implementation": [
@@ -345,10 +352,33 @@
         "mode": "vendor-live",
         "path": "rust/crates/ai-openai/tests/xai_contract.rs",
         "receipt": "rust/evidence/xai-responses-live.json"
+      },
+      {
+        "case": "The published auth client accesses the authenticated catalog with named DeepSeek and xAI providers on the standalone and React scaffolds on both databases",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/47828422386/job/146660657187",
+        "runtimeCommit": "5a165fe03760104a75fb761bceb2e30635a87fdb",
+        "url": "https://github.com/molecule-dev/mlcl/blob/4ceaba3fdac73c6dcbd3e105edaa02a9080d3279/scripts/verify-rust-backend.mjs"
       }
     ],
     "implementation": [
       "rust/crates/ai-openai/src/xai.rs",
+      "rust/crates/ai-openai/src/request.rs",
+      "rust/crates/ai-openai/src/wire.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-ai-zhipu": {
+    "checks": [
+      {
+        "case": "zhipu_uses_native_tool_configuration_and_meters_a_search_once",
+        "mode": "stub-server",
+        "path": "rust/crates/ai-openai/tests/zhipu_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/ai-openai/src/zhipu.rs",
+      "rust/crates/ai-openai/src/lib.rs",
       "rust/crates/ai-openai/src/request.rs",
       "rust/crates/ai-openai/src/wire.rs"
     ],
@@ -2145,6 +2175,13 @@
         "run": "https://github.com/molecule-dev/mlcl/actions/runs/47820681941/job/146634103424",
         "runtimeCommit": "779ece498c9fb2203b407327d9245420d10e6a20",
         "url": "https://github.com/molecule-dev/mlcl/blob/9be661456f5acc0873352ebc678e530cb960a637/scripts/verify-rust-backend.mjs"
+      },
+      {
+        "case": "The published auth client accesses the authenticated catalog with named DeepSeek and xAI providers on the standalone and React scaffolds on both databases",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/47828422386/job/146660657187",
+        "runtimeCommit": "5a165fe03760104a75fb761bceb2e30635a87fdb",
+        "url": "https://github.com/molecule-dev/mlcl/blob/4ceaba3fdac73c6dcbd3e105edaa02a9080d3279/scripts/verify-rust-backend.mjs"
       }
     ],
     "implementation": [

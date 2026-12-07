@@ -5,7 +5,9 @@ mod local;
 mod request;
 mod wire;
 mod xai;
+mod zhipu;
 
+use std::collections::BTreeMap;
 use std::time::Duration;
 
 use http::{HeaderValue, Method, header};
@@ -25,6 +27,7 @@ use uuid::Uuid;
 pub use deepseek::{DeepSeek, DeepSeekOptions};
 pub use local::{Local, LocalOptions};
 pub use xai::{Xai, XaiOptions};
+pub use zhipu::{Zhipu, ZhipuOptions};
 
 const DEFAULT_URL: &str = "https://api.openai.com";
 const MAX_RETRIES: u64 = 3;
@@ -46,6 +49,7 @@ enum Vendor {
     Xai,
     DeepSeek,
     Local,
+    Zhipu,
 }
 
 impl Vendor {
@@ -55,7 +59,12 @@ impl Vendor {
             Self::Xai => "api.x.ai",
             Self::DeepSeek => "api.deepseek.com",
             Self::Local => "localhost",
+            Self::Zhipu => "api.z.ai",
         }
+    }
+
+    fn checked_tools(self) -> bool {
+        matches!(self, Self::DeepSeek | Self::Zhipu)
     }
 }
 
@@ -108,6 +117,34 @@ pub struct OpenAi {
     vendor: Vendor,
     official: bool,
     deepseek: Option<deepseek::Transport>,
+    completions: Option<Completions>,
+    supports_server_tools: bool,
+}
+
+struct Completions {
+    path: Vec<String>,
+    model_map: BTreeMap<String, String>,
+}
+
+impl Completions {
+    fn new(path: &str, model_map: BTreeMap<String, String>) -> Result<Self, HttpError> {
+        let path = path
+            .strip_prefix('/')
+            .ok_or(HttpError::InvalidConfiguration)?
+            .split('/')
+            .map(str::to_owned)
+            .collect::<Vec<_>>();
+        if path.iter().any(|segment| {
+            segment.is_empty()
+                || !segment.bytes().all(
+                    |byte| matches!(byte, b'a'..=b'z' | b'A'..=b'Z' | b'0'..=b'9' | b'-' | b'_'),
+                )
+        }) || model_map.values().any(String::is_empty)
+        {
+            return Err(HttpError::InvalidConfiguration);
+        }
+        Ok(Self { path, model_map })
+    }
 }
 
 impl OpenAi {
@@ -124,7 +161,9 @@ impl OpenAi {
         if !secure_endpoint(&url)
             || options.model.is_empty()
             || options.max_tokens == 0
-            || (official && vendor != Vendor::Local || vendor == Vendor::DeepSeek) && key.is_none()
+            || (official && vendor != Vendor::Local
+                || matches!(vendor, Vendor::DeepSeek | Vendor::Zhipu))
+                && key.is_none()
         {
             return Err(HttpError::InvalidConfiguration);
         }
@@ -142,13 +181,19 @@ impl OpenAi {
         let http = ServiceClient::new(url.as_str(), credential, options.timeout)?;
         Ok(Self {
             http,
-            origin: url.origin().ascii_serialization(),
+            origin: format!(
+                "{}{}",
+                url.origin().ascii_serialization(),
+                url.path().trim_end_matches('/')
+            ),
             options,
             api,
             native_quota,
             vendor,
             official,
             deepseek: None,
+            completions: None,
+            supports_server_tools: true,
         })
     }
 
@@ -183,9 +228,16 @@ impl OpenAi {
         }
         let request_header =
             HeaderValue::from_str(&request_id).map_err(|_| HttpError::InvalidRequest)?;
+        if !self.supports_server_tools {
+            params.server_tools.clear();
+        }
         let api = self.api_for(&params);
         let transport = self.deepseek.as_ref();
-        let path = transport.map_or_else(
+        let completions = self
+            .completions
+            .as_ref()
+            .filter(|_| api == Api::ChatCompletions);
+        let path = completions.map_or_else(
             || {
                 if self.vendor == Vendor::Local {
                     vec!["chat", "completions"]
@@ -195,10 +247,16 @@ impl OpenAi {
             },
             |settings| settings.path.iter().map(String::as_str).collect(),
         );
-        let remote_model = transport
+        let remote_model = self
+            .completions
+            .as_ref()
             .and_then(|settings| settings.model_map.get(&model))
             .unwrap_or(&model);
-        let body = request::body(&mut params, remote_model, max_tokens, api, self.vendor);
+        let mut body = request::body(&mut params, remote_model, max_tokens, api, self.vendor);
+        if self.vendor == Vendor::Zhipu {
+            // Zhipu allocates an upstream request ID unless the body supplies the caller ID.
+            body["request_id"] = request_id.clone().into();
+        }
         let endpoint = format!("{}/{}", self.origin, path.join("/"));
         let first = transport
             .filter(|_| params.stream)
@@ -290,7 +348,9 @@ impl OpenAi {
             }
             let delay = retry_after(response.headers().get(header::RETRY_AFTER), attempt);
             let detail = json::<Value>(response).await.unwrap_or(Value::Null);
-            let quota = self.native_quota && status == 429 && quota_exhausted(&detail["error"]);
+            let quota = self.native_quota
+                && status == 429
+                && quota_exhausted(&detail["error"], self.vendor);
             if attempt < MAX_RETRIES && matches!(status, 429 | 503) && !quota {
                 tokio::time::sleep(delay).await;
                 continue;
@@ -407,7 +467,16 @@ fn error_code(error: &Value) -> Option<&str> {
     error["code"].as_str().or_else(|| error["type"].as_str())
 }
 
-fn quota_exhausted(error: &Value) -> bool {
+fn quota_exhausted(error: &Value, vendor: Vendor) -> bool {
+    if vendor == Vendor::Zhipu {
+        return matches!(
+            error_code(error),
+            Some("1113" | "1308" | "1310" | "1316" | "1317" | "1318" | "1319" | "1320" | "1321")
+        ) || matches!(
+            error["code"].as_u64(),
+            Some(1113 | 1308 | 1310 | 1316 | 1317 | 1318 | 1319 | 1320 | 1321)
+        );
+    }
     matches!(
         error_code(error),
         Some(

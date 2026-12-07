@@ -4,7 +4,7 @@ use std::time::Duration;
 use molecule_api::ai::{AiProvider, Chat, ChatStream};
 use molecule_api::http::HttpError;
 
-use crate::{Api, OpenAi, Options, Vendor};
+use crate::{Api, Completions, OpenAi, Options, Vendor};
 
 /// Input model aliases, HTTPS endpoint, and timeout policy for a DeepSeek provider.
 pub struct DeepSeekOptions {
@@ -34,8 +34,6 @@ impl Default for DeepSeekOptions {
 }
 
 pub(crate) struct Transport {
-    pub(crate) path: Vec<String>,
-    pub(crate) model_map: BTreeMap<String, String>,
     pub(crate) first_token_timeout: Duration,
     pub(crate) stream_silence_timeout: Duration,
 }
@@ -45,15 +43,10 @@ pub struct DeepSeek(OpenAi);
 
 impl DeepSeek {
     pub fn new(key: Option<&str>, options: DeepSeekOptions) -> Result<Self, HttpError> {
-        let path = options
-            .completions_path
-            .strip_prefix('/')
-            .ok_or(HttpError::InvalidConfiguration)?;
-        let path = path.split('/').map(str::to_owned).collect::<Vec<_>>();
-        if options.first_token_timeout.is_zero() || options.stream_silence_timeout.is_zero()
-            || path.iter().any(|segment| segment.is_empty() || !segment.bytes().all(|byte| matches!(byte, b'a'..=b'z' | b'A'..=b'Z' | b'0'..=b'9' | b'-' | b'_')))
-            || options.model_map.values().any(String::is_empty)
-        { return Err(HttpError::InvalidConfiguration); }
+        let completions = Completions::new(&options.completions_path, options.model_map)?;
+        if options.first_token_timeout.is_zero() || options.stream_silence_timeout.is_zero() {
+            return Err(HttpError::InvalidConfiguration);
+        }
         let config = Options {
             base_url: options.base_url,
             model: options.model,
@@ -63,9 +56,8 @@ impl DeepSeek {
             native_quota_semantics: Some(false),
         };
         let mut provider = OpenAi::for_vendor(key, config, Vendor::DeepSeek)?;
+        provider.completions = Some(completions);
         provider.deepseek = Some(Transport {
-            path,
-            model_map: options.model_map,
             first_token_timeout: options.first_token_timeout,
             stream_silence_timeout: options.stream_silence_timeout,
         });

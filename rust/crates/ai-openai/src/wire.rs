@@ -203,7 +203,7 @@ fn chat_usage(usage: &ChatUsage, vendor: Vendor) -> Usage {
         output_tokens: completion.saturating_add(reasoning_extra),
         reasoning_output_tokens: reasoning,
         metered_output_tokens: (reasoning_extra > 0).then_some(completion),
-        cache_read_input_tokens: Some(cached),
+        cache_read_input_tokens: (cached > 0 || vendor != Vendor::Zhipu).then_some(cached),
         web_search_requests: searches,
         ..Usage::default()
     }
@@ -317,6 +317,7 @@ impl State {
         match api {
             Api::ChatCompletions => {
                 self.metadata(&event, &event)?;
+                self.observe_zhipu_search(&event);
                 let reply: ChatReply = parse(event)?;
                 if let Some(usage) = reply.usage {
                     self.chat_usage.update(usage);
@@ -338,9 +339,7 @@ impl State {
                             .update(call, &mut events)?;
                     }
                     if let Some(reason) = choice.finish_reason.as_deref() {
-                        if self.vendor == Vendor::DeepSeek
-                            && !matches!(reason, "tool_calls" | "stop")
-                        {
+                        if self.vendor.checked_tools() && !matches!(reason, "tool_calls" | "stop") {
                             let message = if reason == "length" {
                                 "AI response reached the output token limit before completion."
                             } else {
@@ -349,7 +348,7 @@ impl State {
                             events.push(api_error(message));
                             return Ok(events);
                         }
-                        if self.vendor == Vendor::DeepSeek
+                        if self.vendor.checked_tools()
                             && reason == "tool_calls"
                             && self.chat_calls.is_empty()
                         {
@@ -428,13 +427,14 @@ impl State {
         let mut events = Vec::new();
         match api {
             Api::ChatCompletions => {
+                self.observe_zhipu_search(&data);
                 let reply: ChatReply = parse(data)?;
                 let choice = reply.choices.into_iter().next();
                 let incomplete = choice
                     .as_ref()
                     .and_then(|choice| choice.finish_reason.as_deref())
                     .filter(|reason| {
-                        self.vendor == Vendor::DeepSeek && !matches!(*reason, "tool_calls" | "stop")
+                        self.vendor.checked_tools() && !matches!(*reason, "tool_calls" | "stop")
                     });
                 if let Some(reason) = incomplete {
                     let message = if reason == "length" {
@@ -458,7 +458,7 @@ impl State {
                             .unwrap_or_default();
                         let arguments = function.and_then(|detail| detail.arguments);
                         let input = tool_args(arguments.as_deref(), self.vendor)?;
-                        if self.vendor == Vendor::DeepSeek && (id.is_empty() || name.is_empty()) {
+                        if self.vendor.checked_tools() && (id.is_empty() || name.is_empty()) {
                             return Err(HttpError::InvalidResponse);
                         }
                         events.push(Event::ToolUse {
@@ -468,7 +468,7 @@ impl State {
                             signature: None,
                         });
                     }
-                } else if self.vendor == Vendor::DeepSeek {
+                } else if self.vendor.checked_tools() {
                     return Err(HttpError::InvalidResponse);
                 }
                 self.usage = Some(chat_usage(&reply.usage.unwrap_or_default(), self.vendor));
@@ -525,6 +525,16 @@ impl State {
         }
     }
 
+    fn observe_zhipu_search(&mut self, value: &Value) {
+        if self.vendor == Vendor::Zhipu
+            && value["web_search"]
+                .as_array()
+                .is_some_and(|results| !results.is_empty())
+        {
+            self.searches = 1;
+        }
+    }
+
     pub(crate) fn complete(&mut self, api: Api, streaming: bool) -> Result<Vec<Event>, HttpError> {
         if !self.terminal || api == Api::Responses && !self.response_calls.is_empty() {
             return Err(HttpError::InvalidResponse);
@@ -542,10 +552,13 @@ impl State {
                 signature: None,
             });
         }
-        let usage = self
+        let mut usage = self
             .usage
             .take()
             .unwrap_or_else(|| chat_usage(&ChatUsage::default(), self.vendor));
+        if self.vendor == Vendor::Zhipu && self.searches > 0 {
+            usage.web_search_requests = Some(self.searches);
+        }
         events.push(Event::Done {
             usage,
             provider: streaming.then(|| self.provider.clone()),
@@ -576,7 +589,7 @@ fn args(value: Option<&str>) -> Value {
 }
 
 fn tool_args(value: Option<&str>, vendor: Vendor) -> Result<Value, HttpError> {
-    if vendor != Vendor::DeepSeek {
+    if !vendor.checked_tools() {
         return Ok(args(value));
     }
     let input: Value =
