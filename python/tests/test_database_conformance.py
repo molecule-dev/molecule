@@ -238,6 +238,74 @@ async def test_transaction_scope_and_connection_release(database):
         await pool.query(f"DROP TABLE {table}")
 
 
+async def test_pool_leases_clear_open_transactions_and_track_waiters(database):
+    pool, _ = database
+    table = f"test_{uuid4().hex}"
+    await pool.query(f"CREATE TABLE {table} (id INTEGER PRIMARY KEY)")
+    try:
+        assert pool.stats() == {"total": 1, "idle": 1, "waiting": 0}
+        async with pool.connect() as dedicated:
+            assert pool.stats() == {"total": 1, "idle": 0, "waiting": 0}
+            started = asyncio.Event()
+
+            async def query_after_checkout():
+                started.set()
+                await pool.query("SELECT 1")
+
+            waiting = asyncio.create_task(query_after_checkout())
+            try:
+                await started.wait()
+                assert pool.stats()["waiting"] == 1
+            finally:
+                waiting.cancel()
+                with pytest.raises(asyncio.CancelledError):
+                    await waiting
+            assert pool.stats()["waiting"] == 0
+            await dedicated.query("BEGIN")
+            await dedicated.query(f"INSERT INTO {table} VALUES (1)")
+        assert (await pool.query(f"SELECT id FROM {table}")).rows == []
+        with pytest.raises(RuntimeError, match=r"Use pool\.connect"):
+            await pool.query("BEGIN")
+        async with pool.transaction():
+            with pytest.raises(RuntimeError, match=r"Use pool\.query"):
+                async with pool.connect():
+                    pytest.fail(
+                        "A separate checkout would leave the active transaction"
+                    )
+            await pool.query(f"INSERT INTO {table} VALUES (2)")
+        assert (await pool.query(f"SELECT id FROM {table}")).rows == [{"id": 2}]
+        assert pool.stats() == {"total": 1, "idle": 1, "waiting": 0}
+    finally:
+        await pool.query(f"DROP TABLE {table}")
+
+
+async def test_postgresql_connection_loss_notifies_active_listeners(database):
+    pool, _ = database
+    if pool.provider != "postgresql":
+        pytest.skip("SQLite has no physical network disconnect event")
+    notifications = []
+    unsubscribed = []
+    lost = asyncio.Event()
+
+    def notify(error):
+        notifications.append(error)
+        lost.set()
+
+    async with pool.connect() as dedicated:
+        remove = dedicated.on_connection_loss(unsubscribed.append)
+        remove()
+        remove()
+        dedicated.on_connection_loss(notify)
+        dedicated.driver.driver.terminate()
+        await asyncio.wait_for(lost.wait(), timeout=2)
+        assert len(notifications) == 1 and isinstance(notifications[0], ConnectionError)
+        assert unsubscribed == []
+        late = []
+        dedicated.on_connection_loss(late.append)
+        assert len(late) == 1 and isinstance(late[0], ConnectionError)
+    assert (await pool.query("SELECT 1 AS value")).rows == [{"value": 1}]
+
+
 async def test_commit_failure_driver_error_and_redacted_telemetry(database):
     pool, events = database
     parent, child = (f"test_{uuid4().hex}" for _ in range(2))

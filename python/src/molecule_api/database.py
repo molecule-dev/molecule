@@ -5,7 +5,7 @@ import re
 from collections.abc import Mapping, Sequence
 from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass
-from typing import Any, Protocol, runtime_checkable
+from typing import Any, Protocol, TypedDict, runtime_checkable
 
 Row = dict[str, Any]
 Values = Sequence[Any]
@@ -27,6 +27,12 @@ class QueryResult:
     rows: list[Row]
     row_count: int | None
     fields: tuple[Field, ...] = ()
+
+
+class PoolStatistics(TypedDict):
+    total: int
+    idle: int
+    waiting: int
 
 
 class Connection(Protocol):

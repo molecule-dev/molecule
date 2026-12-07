@@ -2,17 +2,20 @@
 
 import asyncio
 import json
+import logging
 import os
 import re
-from collections.abc import AsyncIterator, Sequence
-from contextlib import asynccontextmanager
+from collections.abc import AsyncIterator, Callable, Sequence
+from contextlib import asynccontextmanager, suppress
 from urllib.parse import parse_qs, unquote, urlsplit
 
 import asyncpg
 
 from molecule_api.bonds.sql_pool import DriverConnection, FailureSink, SqlPool
-from molecule_api.database import Field, QueryResult, Values
+from molecule_api.database import Field, PoolStatistics, QueryResult, Values
 from molecule_api.sql_script import migration_body
+
+_LOG = logging.getLogger(__name__)
 
 
 async def _configure(connection: asyncpg.Connection) -> None:
@@ -29,6 +32,43 @@ async def _configure(connection: asyncpg.Connection) -> None:
 class _PostgreSQLConnection(DriverConnection):
     def __init__(self, driver: asyncpg.Connection) -> None:
         self.driver = driver
+
+    def in_transaction(self) -> bool:
+        return self.driver.is_in_transaction()
+
+    def on_connection_loss(
+        self, listener: Callable[[ConnectionError], None]
+    ) -> Callable[[], None]:
+        driver = self.driver
+        subscribed = True
+
+        def disconnected(_connection: asyncpg.Connection) -> None:
+            if subscribed:
+                try:
+                    listener(ConnectionError("The PostgreSQL connection was closed."))
+                except Exception as error:  # noqa: BLE001 - a subscriber must not interrupt pool cleanup
+                    _LOG.warning(
+                        "PostgreSQL connection loss listener raised %s.",
+                        type(error).__name__,
+                    )
+
+        try:
+            if driver.is_closed():
+                disconnected(driver)
+            else:
+                driver.add_termination_listener(disconnected)
+        except asyncpg.InterfaceError:
+            disconnected(driver)
+
+        def unsubscribe() -> None:
+            nonlocal subscribed
+            if subscribed:
+                subscribed = False
+                with suppress(asyncpg.InterfaceError):
+                    if not driver.is_closed():
+                        driver.remove_termination_listener(disconnected)
+
+        return unsubscribe
 
     async def query(self, text: str, values: Values) -> QueryResult:
         statement = await self.driver.prepare(text)
@@ -70,6 +110,7 @@ class PostgreSQLPool(SqlPool):
         self._max_size = max_size
         self._lock = asyncio.Lock()
         self._pool: asyncpg.Pool | None = None
+        self._waiting = 0
 
     async def open(self) -> None:
         """Connect to PostgreSQL using explicit configuration or standard PG environment variables."""
@@ -123,7 +164,28 @@ class PostgreSQLPool(SqlPool):
 
     @asynccontextmanager
     async def _acquire(self) -> AsyncIterator[DriverConnection]:
-        if self._pool is None:
+        pool = self._pool
+        if pool is None:
             raise RuntimeError("The PostgreSQL pool is closed")
-        async with self._pool.acquire() as driver:
+        self._waiting += 1
+        try:
+            driver = await pool.acquire()
+        finally:
+            self._waiting -= 1
+        try:
             yield _PostgreSQLConnection(driver)
+        finally:
+            try:
+                with suppress(asyncpg.InterfaceError):
+                    if not driver.is_closed() and driver.is_in_transaction():
+                        await driver.execute("ROLLBACK")
+            finally:
+                await pool.release(driver)
+
+    def stats(self) -> PoolStatistics:
+        pool = self._pool
+        return {
+            "total": pool.get_size() if pool is not None else 0,
+            "idle": pool.get_idle_size() if pool is not None else 0,
+            "waiting": self._waiting,
+        }

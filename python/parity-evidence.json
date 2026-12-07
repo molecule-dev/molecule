@@ -604,7 +604,7 @@
     "checks": [
       {
         "path": "python/tests/test_database_conformance.py",
-        "case": "parameterized queries, store mutations, scoped transactions and rollback",
+        "case": "Parameterized queries, store mutations, scoped transactions, rollback, pool statistics, canceled raw checkouts and abandoned transaction cleanup",
         "mode": "contract"
       }
     ]
@@ -619,7 +619,7 @@
     "checks": [
       {
         "path": "python/tests/test_database_conformance.py",
-        "case": "PostgreSQL database conformance including live rollback, result counts and field metadata and concurrent provisioning of a disposable configured database",
+        "case": "PostgreSQL database conformance including rollback, row and field metadata, pool statistics, raw transaction cleanup, connection-loss callbacks and concurrent provisioning of a disposable configured database",
         "mode": "local-live"
       },
       {
@@ -655,7 +655,7 @@
     "checks": [
       {
         "path": "python/tests/test_database_conformance.py",
-        "case": "SQLite database conformance including default and configurable pragmas, row counts, rollback, error codes, trigger-body boundaries, conditional column drops and owner-scoped reconciliation",
+        "case": "SQLite database conformance including pragmas, row counts, rollback, error codes, pool statistics, raw transaction cleanup, trigger-body boundaries, conditional column drops and owner-scoped reconciliation",
         "mode": "local-live"
       },
       {

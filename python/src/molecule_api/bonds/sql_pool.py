@@ -16,6 +16,14 @@ logger = logging.getLogger(__name__)
 class DriverConnection(ABC):
     """Driver operations used by a pool lease."""
 
+    def in_transaction(self) -> bool:
+        return False
+
+    def on_connection_loss(
+        self, listener: Callable[[ConnectionError], None]
+    ) -> Callable[[], None] | None:
+        return None
+
     @abstractmethod
     async def query(self, text: str, values: Values) -> QueryResult: ...
 
@@ -36,6 +44,7 @@ class Lease:
         self.failure = failure
         self.owner = current_task()
         self.active = True
+        self._loss_subscriptions: set[Callable[[], None]] = set()
 
     def require_active(self) -> None:
         """Ensure the caller still owns this connection."""
@@ -52,6 +61,29 @@ class Lease:
         except Exception as error:
             self.failure("query", error)
             raise
+
+    def on_connection_loss(
+        self, listener: Callable[[ConnectionError], None]
+    ) -> Callable[[], None]:
+        """Listen for a physical disconnect until the lease ends or is unsubscribed."""
+        self.require_active()
+        remove = self.driver.on_connection_loss(listener)
+        if remove is None:
+            return lambda: None
+
+        def unsubscribe() -> None:
+            if remove in self._loss_subscriptions:
+                self._loss_subscriptions.remove(remove)
+                remove()
+
+        self._loss_subscriptions.add(remove)
+        return unsubscribe
+
+    def deactivate(self) -> None:
+        self.active = False
+        for remove in self._loss_subscriptions:
+            remove()
+        self._loss_subscriptions.clear()
 
 
 class SqlPool(ABC):
@@ -71,12 +103,16 @@ class SqlPool(ABC):
     @asynccontextmanager
     async def connect(self) -> AsyncIterator[Lease]:
         """Lease a dedicated connection until the context exits."""
+        if self._transaction.get() is not None:
+            raise RuntimeError(
+                "Use pool.query() inside a transaction instead of a separate connection."
+            )
         async with self._acquire() as driver:
             lease = Lease(driver, self._record_failure)
             try:
                 yield lease
             finally:
-                lease.active = False
+                lease.deactivate()
 
     async def query(self, text: str, values: Values = ()) -> QueryResult:
         """Run a query, reusing any transaction scoped to this task."""
@@ -84,7 +120,12 @@ class SqlPool(ABC):
         if active is not None:
             return await active.query(text, values)
         async with self.connect() as connection:
-            return await connection.query(text, values)
+            result = await connection.query(text, values)
+            if connection.driver.in_transaction():
+                raise RuntimeError(
+                    "Use pool.connect() or pool.transaction() to open a database transaction."
+                )
+            return result
 
     @asynccontextmanager
     async def transaction(self) -> AsyncIterator[Lease]:
@@ -112,7 +153,7 @@ class SqlPool(ABC):
             raise
         finally:
             self._transaction.reset(token)
-            lease.active = False
+            lease.deactivate()
 
     async def migrate(self, scripts: Sequence[str]) -> None:
         """Apply trusted migration scripts as one transaction."""

@@ -13,7 +13,7 @@ from uuid import uuid4
 import aiosqlite
 
 from molecule_api.bonds.sql_pool import DriverConnection, FailureSink, SqlPool
-from molecule_api.database import Field, QueryResult, Values
+from molecule_api.database import Field, PoolStatistics, QueryResult, Values
 from molecule_api.sql_script import migration_body, rewrite_sql_code, sql_code_mask
 
 _PARAMETER = re.compile(r"(?<![\w$])\$([0-9]+)")
@@ -109,6 +109,9 @@ class _SQLiteConnection(DriverConnection):
     def __init__(self, driver: aiosqlite.Connection) -> None:
         self.driver = driver
 
+    def in_transaction(self) -> bool:
+        return self.driver.in_transaction
+
     async def query(self, text: str, values: Values) -> QueryResult:
         if text.startswith("SELECT ") and text.endswith(" FOR UPDATE"):
             # BEGIN IMMEDIATE already holds the write lock for this transaction.
@@ -197,6 +200,7 @@ class SQLitePool(SqlPool):
         self._foreign_keys = foreign_keys
         self._lock = asyncio.Lock()
         self._driver: aiosqlite.Connection | None = None
+        self._waiting = 0
 
     async def open(self) -> None:
         """Open the configured file and apply the database bond pragmas."""
@@ -230,7 +234,26 @@ class SQLitePool(SqlPool):
 
     @asynccontextmanager
     async def _acquire(self) -> AsyncIterator[DriverConnection]:
-        async with self._lock:
-            if self._driver is None:
+        self._waiting += 1
+        try:
+            await self._lock.acquire()
+        finally:
+            self._waiting -= 1
+        try:
+            driver = self._driver
+            if driver is None:
                 raise RuntimeError("The SQLite pool is closed")
-            yield _SQLiteConnection(self._driver)
+            try:
+                yield _SQLiteConnection(driver)
+            finally:
+                if driver.in_transaction:
+                    await driver.rollback()
+        finally:
+            self._lock.release()
+
+    def stats(self) -> PoolStatistics:
+        return {
+            "total": int(self._driver is not None),
+            "idle": int(self._driver is not None and not self._lock.locked()),
+            "waiting": self._waiting,
+        }
