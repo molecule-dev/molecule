@@ -367,6 +367,22 @@ def validate_live_receipt(relative: str, mode: str) -> None:
             or operations != expected
         ):
             raise ValueError(f"Invalid Redis verification data: {relative}")
+    elif receipt.get("service") == "typesense":
+        if (
+            receipt.keys() != common | {"service", "serviceVersion"}
+            or not re.fullmatch(r"\d+\.\d+(?:\.\d+)?", receipt["serviceVersion"])
+            or case != "test_live_typesense_contract"
+            or operations
+            != [
+                "authenticated-index-lifecycle",
+                "document-retrieval",
+                "bulk-index-with-partial-failure",
+                "filters-facets-and-sorting",
+                "highlighting-and-pagination",
+                "document-deletion",
+            ]
+        ):
+            raise ValueError(f"Invalid Typesense verification data: {relative}")
     elif receipt.get("vendor") == "github" and (
         receipt.keys() - common - {"vendor"}
         or any(

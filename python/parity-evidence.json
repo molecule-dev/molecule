@@ -3849,6 +3849,11 @@
         "mode": "local-live"
       },
       {
+        "path": "python/evidence/local-typesense.json",
+        "case": "The configured loopback Typesense 29.0 service passed authenticated document, query and lifecycle operations",
+        "mode": "local-live"
+      },
+      {
         "path": "python/tests/test_typesense.py",
         "case": "authenticated NDJSON requests and transient retry against a loopback stub",
         "mode": "stub-server"
