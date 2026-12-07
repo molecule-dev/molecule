@@ -1915,8 +1915,10 @@
           "@molecule/api-reporting-database",
           "@molecule/api-resource",
           "@molecule/api-resource-device",
+          "@molecule/api-resource-device/mount.js",
           "@molecule/api-resource-payment",
           "@molecule/api-resource-user",
+          "@molecule/api-resource-user/mount.js",
           "@molecule/api-search",
           "@molecule/api-search-meilisearch",
           "@molecule/api-search-postgres",
@@ -1935,6 +1937,42 @@
         ],
         "externalImports": [
           "zod"
+        ]
+      }
+    },
+    "@molecule/api-bonds-default-hono": {
+      "path": "packages/api/infrastructure/bonds-default-hono",
+      "runtimes": {
+        "node": "needs-validation",
+        "bun": "needs-validation",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "needs-validation"
+      },
+      "evidence": {
+        "moleculeImports": [
+          "@molecule/api-bond",
+          "@molecule/api-config",
+          "@molecule/api-config-env",
+          "@molecule/api-database",
+          "@molecule/api-emails",
+          "@molecule/api-emails-capture",
+          "@molecule/api-jwt-webcrypto",
+          "@molecule/api-jwt/session.js",
+          "@molecule/api-middleware-body-parser",
+          "@molecule/api-middleware-body-parser-hono",
+          "@molecule/api-middleware-cookie-parser",
+          "@molecule/api-middleware-cookie-parser-hono",
+          "@molecule/api-middleware-cors",
+          "@molecule/api-middleware-cors-hono",
+          "@molecule/api-password",
+          "@molecule/api-password-scrypt",
+          "@molecule/api-rate-limit",
+          "@molecule/api-rate-limit-memory",
+          "@molecule/api-resource",
+          "@molecule/api-resource-device",
+          "@molecule/api-resource-device/mount.js",
+          "@molecule/api-resource-user",
+          "@molecule/api-resource-user/mount.js"
         ]
       }
     },
@@ -3313,6 +3351,16 @@
         ]
       }
     },
+    "@molecule/api-encryption-webcrypto": {
+      "path": "packages/api/bonds/encryption/webcrypto",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "portable-candidate",
+        "cloudflare-workers": "portable-candidate",
+        "deno": "portable-candidate"
+      },
+      "evidence": {}
+    },
     "@molecule/api-entitlements": {
       "path": "packages/api/core/entitlements",
       "runtimes": {
@@ -4190,6 +4238,20 @@
         ]
       }
     },
+    "@molecule/api-jwt-webcrypto": {
+      "path": "packages/api/bonds/jwt/webcrypto",
+      "runtimes": {
+        "node": "needs-validation",
+        "bun": "needs-validation",
+        "cloudflare-workers": "needs-validation",
+        "deno": "needs-validation"
+      },
+      "evidence": {
+        "externalImports": [
+          "jose"
+        ]
+      }
+    },
     "@molecule/api-kyc": {
       "path": "packages/api/core/kyc",
       "runtimes": {
@@ -4817,6 +4879,20 @@
         ]
       }
     },
+    "@molecule/api-middleware-body-parser-hono": {
+      "path": "packages/api/bonds/middleware/body-parser-hono",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "portable-candidate",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "portable-candidate"
+      },
+      "evidence": {
+        "moleculeImports": [
+          "@molecule/api-i18n"
+        ]
+      }
+    },
     "@molecule/api-middleware-cookie-parser": {
       "path": "packages/api/middleware/cookie-parser",
       "runtimes": {
@@ -4848,6 +4924,20 @@
         ]
       }
     },
+    "@molecule/api-middleware-cookie-parser-hono": {
+      "path": "packages/api/bonds/middleware/cookie-parser-hono",
+      "runtimes": {
+        "node": "needs-validation",
+        "bun": "needs-validation",
+        "cloudflare-workers": "needs-validation",
+        "deno": "needs-validation"
+      },
+      "evidence": {
+        "externalImports": [
+          "cookie"
+        ]
+      }
+    },
     "@molecule/api-middleware-cors": {
       "path": "packages/api/middleware/cors",
       "runtimes": {
@@ -4874,6 +4964,26 @@
       "evidence": {
         "globals": [
           "process"
+        ],
+        "moleculeImports": [
+          "@molecule/api-middleware-cors"
+        ],
+        "externalImports": [
+          "cors"
+        ]
+      }
+    },
+    "@molecule/api-middleware-cors-hono": {
+      "path": "packages/api/bonds/middleware/cors-hono",
+      "runtimes": {
+        "node": "needs-validation",
+        "bun": "needs-validation",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "needs-validation"
+      },
+      "evidence": {
+        "moleculeImports": [
+          "@molecule/api-middleware-cors"
         ],
         "externalImports": [
           "cors"
@@ -4903,9 +5013,6 @@
         "deno": "needs-validation"
       },
       "evidence": {
-        "expressTypes": [
-          "express"
-        ],
         "moleculeImports": [
           "@molecule/api-i18n"
         ],
@@ -5658,6 +5765,21 @@
         ],
         "nativeDependencies": [
           "bcrypt"
+        ]
+      }
+    },
+    "@molecule/api-password-scrypt": {
+      "path": "packages/api/bonds/password/scrypt",
+      "runtimes": {
+        "node": "needs-validation",
+        "bun": "needs-validation",
+        "cloudflare-workers": "needs-validation",
+        "deno": "needs-validation"
+      },
+      "evidence": {
+        "externalImports": [
+          "@noble/hashes",
+          "bcryptjs"
         ]
       }
     },
@@ -7567,7 +7689,7 @@
           "@molecule/api-database",
           "@molecule/api-entitlements",
           "@molecule/api-i18n",
-          "@molecule/api-jwt",
+          "@molecule/api-jwt/session.js",
           "@molecule/api-locales-user",
           "@molecule/api-locales-user-payments",
           "@molecule/api-password",
@@ -8014,6 +8136,28 @@
         ],
         "otherDeclaredDependencies": [
           "pem"
+        ]
+      }
+    },
+    "@molecule/api-server-default-hono": {
+      "path": "packages/api/infrastructure/server-default-hono",
+      "runtimes": {
+        "node": "needs-validation",
+        "bun": "needs-validation",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "needs-validation"
+      },
+      "evidence": {
+        "moleculeImports": [
+          "@molecule/api-error-tracking",
+          "@molecule/api-logger",
+          "@molecule/api-middleware-body-parser",
+          "@molecule/api-middleware-cookie-parser",
+          "@molecule/api-middleware-cookie-parser-hono",
+          "@molecule/api-middleware-cors"
+        ],
+        "externalImports": [
+          "hono"
         ]
       }
     },

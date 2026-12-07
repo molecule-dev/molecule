@@ -44,7 +44,7 @@ vi.mock('@molecule/api-password', async (importOriginal) => ({
   hash: async (p: string) => createHash('sha256').update(p).digest('hex'),
   compare: async (p: string, h: string) => createHash('sha256').update(p).digest('hex') === h,
 }))
-vi.mock('@molecule/api-jwt', async (importOriginal) => ({
+vi.mock('@molecule/api-jwt/session.js', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   sign: (session: unknown) => JSON.stringify(session),
   decode: () => null,

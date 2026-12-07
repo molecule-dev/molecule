@@ -1,0 +1,45 @@
+{
+  "name": "@molecule/api-encryption-webcrypto",
+  "version": "1.0.0",
+  "description": "AES-256-GCM field encryption through Web Crypto.",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "keywords": [
+    "molecule",
+    "encryption",
+    "webcrypto"
+  ],
+  "license": "Apache-2.0",
+  "peerDependencies": {
+    "@molecule/api-encryption": "^1.1.4"
+  },
+  "devDependencies": {
+    "@molecule/api-encryption": "1.1.4",
+    "@types/node": "26.6.5",
+    "typescript": "6.0.3"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/molecule-dev/molecule.git",
+    "directory": "packages/api/bonds/encryption/webcrypto"
+  },
+  "homepage": "https://www.molecule.dev/packages/api-encryption-webcrypto",
+  "bugs": "https://github.com/molecule-dev/molecule/issues",
+  "publishConfig": {
+    "access": "public"
+  }
+}

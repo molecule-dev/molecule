@@ -30,3 +30,34 @@ runs from the Worker's scheduled-event handler.
 Run `npm run check:api-runtime-matrix -- --write` after changing an API package,
 review the resulting inventory diff, and commit it with the affected code. CI
 recomputes the inventory and fails on drift or duplicate package names.
+
+## Hono conformance
+
+The [Hono workflow](../../.github/workflows/hono-runtime.yml) executes the same
+HTTP contract against four runtime processes. The contract uses the production
+Molecule auth and Fetch clients, account and device resources, and each
+runtime's database bond.
+
+| Runtime            | HTTP host                 | Databases exercised   |
+| ------------------ | ------------------------- | --------------------- |
+| Node               | Hono's Node listener      | SQLite and PostgreSQL |
+| Bun                | `Bun.serve`               | SQLite and PostgreSQL |
+| Deno               | `Deno.serve`              | SQLite and PostgreSQL |
+| Cloudflare Workers | Miniflare running workerd | Local D1              |
+
+The suite covers registration, sign-in, session cookies, profile CRUD, device
+sessions, CORS preflights, Express-format signed cookies, opaque error payloads,
+AES-GCM, and parameterized SQL. The Workers test also dispatches a scheduled
+event and checks its write to D1.
+
+Use `node scripts/test-hono-runtime.mjs <runtime>` after building the tested
+packages. The process runtimes exercise SQLite by default. Set
+`HONO_TEST_POSTGRES` to a local test server with permission to create and drop
+test-owned databases to exercise PostgreSQL. Workers use the compatibility date
+and `nodejs_compat` configuration in the test harness.
+
+For resources with prebuilt Express routers, import the resource's
+`/mount.js` entry and call its `mount…Routes` function with a Molecule resource
+router. The Express factory calls the same function. The Fetch entry avoids
+loading Express and keeps the existing route paths, validators, and
+authorization middleware.

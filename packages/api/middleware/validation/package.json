@@ -24,11 +24,13 @@
     "zod": "4.6.7"
   },
   "peerDependencies": {
-    "@molecule/api-i18n": "^1.0.1"
+    "@molecule/api-i18n": "^1.0.1",
+    "@molecule/api-resource": "^1.5.2"
   },
   "devDependencies": {
     "@molecule/api-bond": "1.0.5",
     "@molecule/api-i18n": "1.0.6",
+    "@molecule/api-resource": "1.5.2",
     "@types/express": "5.0.6",
     "@types/node": "26.6.5",
     "typescript": "6.0.3",

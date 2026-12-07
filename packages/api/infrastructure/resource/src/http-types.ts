@@ -27,6 +27,14 @@
  * `@molecule/api-bonds-default-express`'s `getParamId`).
  */
 export interface MoleculeRequest {
+  /** Native Fetch request when this handler is running on a Fetch server. */
+  fetchRequest?: Request
+  /** Original request method when supplied by the server. */
+  method?: string
+  /** Raw UTF-8 bytes decoded without JSON parsing, when captured by middleware. */
+  rawBody?: string
+  /** Values verified by the cookie parser. Invalid signatures are stored as false. */
+  signedCookies?: Record<string, unknown>
   body: any
   params: Record<string, any>
   query: Record<string, any>
@@ -50,7 +58,7 @@ export interface MoleculeResponse {
   status(code: number): this
   json(body: unknown): void
   send(body: unknown): void
-  end(): void
+  end(chunk?: string | Uint8Array): void
   set(headers: Record<string, string>): void
   setHeader(name: string, value: string): void
   cookie(name: string, value: string, options?: Record<string, unknown>): void
@@ -58,7 +66,7 @@ export interface MoleculeResponse {
   clearCookie?(name: string, options?: Record<string, unknown>): void
   /** Remove an outgoing header when the adapter supports it. */
   removeHeader?(name: string): void
-  write(chunk: string | Buffer): boolean
+  write(chunk: string | Uint8Array): boolean
   flushHeaders?(): void
   locals: Record<string, any>
 }
@@ -80,3 +88,12 @@ export type MoleculeRequestHandler = (
   res: MoleculeResponse,
   next: MoleculeNextFunction,
 ) => void | Promise<void>
+
+/** Shared subset of route registration used by the default resource route helpers. */
+export interface MoleculeRouter {
+  get(path: string, ...handlers: MoleculeRequestHandler[]): unknown
+  post(path: string, ...handlers: MoleculeRequestHandler[]): unknown
+  put(path: string, ...handlers: MoleculeRequestHandler[]): unknown
+  patch(path: string, ...handlers: MoleculeRequestHandler[]): unknown
+  delete(path: string, ...handlers: MoleculeRequestHandler[]): unknown
+}

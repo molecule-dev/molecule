@@ -456,7 +456,7 @@ export const logIn = ({ tableName }: types.HandlerResource) => {
       }
 
       // Set authorization.
-      const accessToken = authorization.set(req, res, { userId: user.id, deviceId })
+      const accessToken = await authorization.setAsync(req, res, { userId: user.id, deviceId })
 
       // Notify other devices about the login.
       notify({
