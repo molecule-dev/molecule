@@ -3454,6 +3454,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "molecule-api-video-rooms"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "axum",
+ "chrono",
+ "http",
+ "jsonwebtoken",
+ "molecule-api",
+ "molecule-api-http",
+ "serde",
+ "serde_json",
+ "tokio",
+ "url",
+ "uuid",
+]
+
+[[package]]
 name = "molecule-api-weather"
 version = "0.1.0"
 dependencies = [

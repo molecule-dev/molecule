@@ -8418,7 +8418,22 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "daily_rooms_use_provider_wire_shapes_and_encode_room_handles",
+          "mode": "contract",
+          "path": "rust/crates/video-rooms/tests/provider_contract.rs"
+        },
+        {
+          "case": "livekit_enforces_private_rooms_signs_scoped_tokens_and_maps_egress",
+          "mode": "contract",
+          "path": "rust/crates/video-rooms/tests/provider_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/molecule-api/src/video_rooms.rs"
+      ]
     },
     "@molecule/api-video-rooms-daily-co": {
       "group": "bonds",
@@ -8428,7 +8443,17 @@
         "@molecule/api-secrets",
         "@molecule/api-video-rooms"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "daily_rooms_use_provider_wire_shapes_and_encode_room_handles",
+          "mode": "stub-server",
+          "path": "rust/crates/video-rooms/tests/provider_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/video-rooms/src/daily.rs"
+      ]
     },
     "@molecule/api-video-rooms-livekit": {
       "group": "bonds",
@@ -8438,7 +8463,17 @@
         "@molecule/api-secrets",
         "@molecule/api-video-rooms"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "livekit_enforces_private_rooms_signs_scoped_tokens_and_maps_egress",
+          "mode": "stub-server",
+          "path": "rust/crates/video-rooms/tests/provider_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/video-rooms/src/livekit.rs"
+      ]
     },
     "@molecule/api-wallet-pass": {
       "group": "utilities",

@@ -41,6 +41,7 @@ pub mod sms;
 pub mod staging;
 pub mod uploads;
 pub mod vector;
+pub mod video_rooms;
 pub mod weather;
 pub mod web_search;
 pub mod webhook;

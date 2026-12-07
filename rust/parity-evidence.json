@@ -3942,5 +3942,49 @@
       "rust/crates/shipping/src/shippo.rs"
     ],
     "status": "verified"
+  },
+  "@molecule/api-video-rooms": {
+    "checks": [
+      {
+        "case": "daily_rooms_use_provider_wire_shapes_and_encode_room_handles",
+        "mode": "contract",
+        "path": "rust/crates/video-rooms/tests/provider_contract.rs"
+      },
+      {
+        "case": "livekit_enforces_private_rooms_signs_scoped_tokens_and_maps_egress",
+        "mode": "contract",
+        "path": "rust/crates/video-rooms/tests/provider_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/molecule-api/src/video_rooms.rs"
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-video-rooms-daily-co": {
+    "checks": [
+      {
+        "case": "daily_rooms_use_provider_wire_shapes_and_encode_room_handles",
+        "mode": "stub-server",
+        "path": "rust/crates/video-rooms/tests/provider_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/video-rooms/src/daily.rs"
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-video-rooms-livekit": {
+    "checks": [
+      {
+        "case": "livekit_enforces_private_rooms_signs_scoped_tokens_and_maps_egress",
+        "mode": "stub-server",
+        "path": "rust/crates/video-rooms/tests/provider_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/video-rooms/src/livekit.rs"
+    ],
+    "status": "verified"
   }
 }
