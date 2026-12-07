@@ -196,6 +196,7 @@ def _format_issue(issue: ErrorDetails) -> ValidationIssue:
         "string_type": "string",
         "int_type": "number",
         "int_parsing": "number",
+        "float_type": "number",
         "list_type": "array",
         "bool_type": "boolean",
     }.get(kind)

@@ -55,12 +55,17 @@ def test_readings_queries_filter_and_group_in_utc(resource_database):
         path = "/api/readings"
         template = {"sensor_id": "sensor", "metric": "temperature", "unit": "C"}
         assert client.get(path).status_code == 401
-        assert (
-            client.post(
-                path, headers=owner, json={**template, "value": "1"}
-            ).status_code
-            == 400
+        invalid_number = client.post(
+            path, headers=owner, json={**template, "value": "1"}
         )
+        assert invalid_number.status_code == 400
+        assert invalid_number.json()["errors"] == [
+            {
+                "field": "value",
+                "message": "Invalid input: expected number, received string",
+                "code": "invalid_type",
+            }
+        ]
         event = {
             **template,
             "value": 1.25,
@@ -103,6 +108,40 @@ def test_readings_queries_filter_and_group_in_utc(resource_database):
             "2027-03-04T09:03:00.000Z",
         ]
         assert [row["value"] for row in raw] == [1.25, 2.75]
+        assert (
+            client.get(path, headers=owner, params={**common, "limit": "0x2"}).json()
+            == raw
+        )
+        repeated = client.get(
+            path, headers=owner, params=[("limit", "1"), ("limit", "2")]
+        )
+        assert repeated.status_code == 400
+        assert repeated.json() == {
+            "error": "Validation failed",
+            "errors": [
+                {
+                    "field": "limit",
+                    "message": "Invalid input: expected number, received NaN",
+                    "code": "invalid_type",
+                }
+            ],
+        }
+        assert (
+            client.get(path, headers=owner, params={"from": "", "to": ""}).json()
+            == client.get(path, headers=owner).json()
+        )
+        for invalid in (
+            {"sensor_id": "😀" * 61},
+            {"metric": "😀" * 41},
+            {"unit": "😀" * 21},
+            {"metadata": None},
+            {"recorded_at": None},
+        ):
+            rejected = client.post(path, headers=owner, json={**event, **invalid})
+            assert rejected.status_code == 400
+            validation = rejected.json()
+            assert validation["error"] == "Validation failed"
+            assert validation["errors"][0]["field"] == next(iter(invalid))
         bins = client.get(
             path, headers=owner, params={**common, "granularity": "5min"}
         ).json()
@@ -133,10 +172,17 @@ def test_readings_queries_filter_and_group_in_utc(resource_database):
             path, headers=owner, params={"granularity": "5min", "limit": 1}
         ).json()
         assert earliest[0]["bucket_at"] == "1969-12-31T23:55:00.000Z"
-        assert (
-            client.get(path, headers=owner, params={"granularity": "week"}).status_code
-            == 400
+        invalid_granularity = client.get(
+            path, headers=owner, params={"granularity": "week"}
         )
+        assert invalid_granularity.status_code == 400
+        assert invalid_granularity.json()["errors"] == [
+            {
+                "field": "granularity",
+                "message": 'Invalid option: expected one of "raw"|"5min"|"hour"|"day"',
+                "code": "invalid_value",
+            }
+        ]
         assert (
             client.get(path, headers=owner, params={"from": "wrong"}).status_code == 400
         )

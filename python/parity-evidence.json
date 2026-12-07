@@ -3132,7 +3132,7 @@
     "checks": [
       {
         "path": "python/tests/test_readings.py",
-        "case": "owner isolation, batches, raw filtering, inclusive time ranges, and UTC aggregation on SQLite and PostgreSQL",
+        "case": "owner isolation, batches, raw filtering, inclusive time ranges, UTC aggregation, and Zod-style numeric and string query and body validation on SQLite and PostgreSQL",
         "mode": "local-live"
       },
       {

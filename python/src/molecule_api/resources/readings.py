@@ -2,25 +2,35 @@
 
 import json
 from datetime import UTC, datetime
+from functools import partial
 from itertools import batched
 from math import isfinite
-from typing import Annotated, Literal
+from typing import Annotated, Literal, cast
 
 from fastapi import APIRouter, Request, Response
 from pydantic import (
+    AfterValidator,
     BaseModel,
+    BeforeValidator,
     Field,
     StringConstraints,
-    ValidationError,
     field_validator,
 )
+from pydantic_core import PydanticCustomError
 
 from molecule_api.database import DataStore, Row
-from molecule_api.http import ApiError, json_response, parse_resource_input
+from molecule_api.http import ApiError, json_response
+from molecule_api.request_validation import (
+    coerce_numeric_query,
+    validate_body,
+    validate_query,
+)
 from molecule_api.session import Sessions, resource_id
+from molecule_api.validation import validate_utf16_limit
 
 type BucketSize = Literal["5min", "hour", "day"]
 type Granularity = Literal["raw", "5min", "hour", "day"]
+GRANULARITIES = ("raw", "5min", "hour", "day")
 _TABLE = "readings"
 _FIELDS = (
     "owner_id",
@@ -55,13 +65,41 @@ def _validated_timestamp(value: str | None) -> str | None:
     return value
 
 
+def _required_when_present(value: object, *, expected: str) -> object:
+    if value is None:
+        raise PydanticCustomError(
+            "invalid_type", f"Invalid input: expected {expected}, received null"
+        )
+    return value
+
+
 class ReadingInput(BaseModel):
-    sensor_id: Annotated[str, StringConstraints(min_length=1, max_length=120)]
-    metric: Annotated[str, StringConstraints(min_length=1, max_length=80)]
+    sensor_id: Annotated[
+        str,
+        StringConstraints(min_length=1, max_length=120),
+        AfterValidator(partial(validate_utf16_limit, maximum=120)),
+    ]
+    metric: Annotated[
+        str,
+        StringConstraints(min_length=1, max_length=80),
+        AfterValidator(partial(validate_utf16_limit, maximum=80)),
+    ]
     value: Annotated[float, Field(strict=True, allow_inf_nan=False)]
-    unit: Annotated[str, StringConstraints(max_length=40)] | None = None
-    recorded_at: str | None = None
-    metadata: dict[str, object] | None = None
+    unit: (
+        Annotated[
+            str,
+            StringConstraints(max_length=40),
+            AfterValidator(partial(validate_utf16_limit, maximum=40)),
+        ]
+        | None
+    ) = None
+    recorded_at: Annotated[
+        str | None, BeforeValidator(partial(_required_when_present, expected="string"))
+    ] = None
+    metadata: Annotated[
+        dict[str, object] | None,
+        BeforeValidator(partial(_required_when_present, expected="record")),
+    ] = None
 
     _valid_date = field_validator("recorded_at")(_validated_timestamp)
 
@@ -76,9 +114,30 @@ class ReadingQuery(BaseModel):
     start: str | None = Field(None, alias="from")
     end: str | None = Field(None, alias="to")
     granularity: Granularity = "raw"
-    limit: Annotated[int, Field(ge=1, le=10_000)] | None = None
+    limit: (
+        Annotated[int, Field(ge=1, le=10_000), BeforeValidator(coerce_numeric_query)]
+        | None
+    ) = None
 
-    _valid_dates = field_validator("start", "end")(_validated_timestamp)
+    @field_validator("start", "end")
+    @classmethod
+    def validate_bounds(cls, value: str | None) -> str | None:
+        return _validated_timestamp(value) if value else None
+
+    @field_validator("granularity", mode="before")
+    @classmethod
+    def validate_granularity(cls, value: object) -> object:
+        if value not in GRANULARITIES:
+            raise PydanticCustomError(
+                "invalid_value",
+                'Invalid option: expected one of "raw"|"5min"|"hour"|"day"',
+            )
+        return value
+
+
+_validate_reading = validate_body(ReadingInput)
+_validate_bulk_readings = validate_body(BulkReadingInput)
+_validate_reading_query = validate_query(ReadingQuery)
 
 
 def _owner(value: str) -> str:
@@ -216,34 +275,19 @@ class ReadingRoutes:
 
     async def create(self, request: Request) -> Response:
         user = (await self.sessions.authenticate(request)).user_id
-        body = await parse_resource_input(
-            request,
-            ReadingInput,
-            validation_key="validation.error.invalidInput",
-            message="Invalid reading",
-        )
+        body = cast(ReadingInput, (await _validate_reading(request)).body)
         return json_response(await self.readings.ingest_reading(user, body), 201)
 
     async def bulk(self, request: Request) -> Response:
         user = (await self.sessions.authenticate(request)).user_id
-        body = await parse_resource_input(
-            request,
-            BulkReadingInput,
-            validation_key="validation.error.invalidInput",
-            message="Invalid bulk readings",
-        )
+        body = cast(BulkReadingInput, (await _validate_bulk_readings(request)).body)
         return json_response(
             {"inserted": await self.readings.ingest_bulk(user, body.readings)}, 201
         )
 
     async def list(self, request: Request) -> Response:
         user = (await self.sessions.authenticate(request)).user_id
-        try:
-            query = ReadingQuery.model_validate(dict(request.query_params))
-        except ValidationError:
-            raise ApiError(
-                400, "validation.error.invalidInput", "Invalid reading filters"
-            ) from None
+        query = cast(ReadingQuery, (await _validate_reading_query(request)).query)
         rows = await (
             self.readings.list_raw_readings(user, query)
             if query.granularity == "raw"
