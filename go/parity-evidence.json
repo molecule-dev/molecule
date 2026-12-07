@@ -3841,6 +3841,66 @@
       }
     ]
   },
+  "@molecule/api-secrets": {
+    "status": "partial",
+    "implementation": [
+      "go/core/secrets/secrets.go",
+      "go/core/secrets/report.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/core/secrets/secrets_test.go",
+        "case": "TestSecretReports"
+      }
+    ]
+  },
+  "@molecule/api-secrets-doppler": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/secrets/doppler/doppler.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/secrets/doppler/doppler_test.go",
+        "case": "TestDopplerProtocol"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/secrets/doppler/doppler_test.go",
+        "case": "TestDopplerRejectsRedirect"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/secrets/doppler/doppler_test.go",
+        "case": "TestDopplerDenialInvalidatesInFlightRead"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/secrets/doppler/doppler_test.go",
+        "case": "TestDopplerCredentialLive"
+      }
+    ]
+  },
+  "@molecule/api-secrets-env": {
+    "status": "verified",
+    "implementation": [
+      "go/bonds/secrets/env/env.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/secrets/env/env_test.go",
+        "case": "TestLayeredEnvironmentSecrets"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/secrets/env/env_test.go",
+        "case": "TestEnvWritableSymlink"
+      }
+    ]
+  },
   "@molecule/api-server-default-express": {
     "status": "partial",
     "implementation": [

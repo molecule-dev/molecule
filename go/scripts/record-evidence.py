@@ -58,6 +58,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--mode", choices=MODES, required=True)
     parser.add_argument("--revision", default="HEAD", help="Git revision to test")
+    parser.add_argument("--case", action="append", help="run only this exact test name, repeat to select multiple cases")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
     revision = subprocess.check_output(
@@ -69,6 +70,11 @@ def main():
         subprocess.run(["tar", "-xf", str(archive), "-C", temporary], check=True)
         go_root = Path(temporary) / "go"
         checks = named_checks(go_root, args.mode)
+        if args.case:
+            selected = set(args.case)
+            checks = {key: path for key, path in checks.items() if key[1] in selected}
+            if selected != {name for _, name in checks}:
+                raise SystemExit("Some case names are absent from this revision's evidence inventory.")
         if not checks:
             raise SystemExit("No named verification cases found.")
         code, results = run_checks(go_root, checks)

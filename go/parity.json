@@ -8426,9 +8426,18 @@
       "dependencies": [
         "@molecule/api-bond"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/core/secrets/secrets_test.go",
+          "case": "TestSecretReports"
+        }
+      ],
+      "implementation": [
+        "go/core/secrets/secrets.go",
+        "go/core/secrets/report.go"
+      ]
     },
     "@molecule/api-secrets-doppler": {
       "group": "bonds",
@@ -8440,9 +8449,32 @@
         "@molecule/api-i18n",
         "@molecule/api-secrets"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/secrets/doppler/doppler_test.go",
+          "case": "TestDopplerProtocol"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/secrets/doppler/doppler_test.go",
+          "case": "TestDopplerRejectsRedirect"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/secrets/doppler/doppler_test.go",
+          "case": "TestDopplerDenialInvalidatesInFlightRead"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/secrets/doppler/doppler_test.go",
+          "case": "TestDopplerCredentialLive"
+        }
+      ],
+      "implementation": [
+        "go/bonds/secrets/doppler/doppler.go"
+      ]
     },
     "@molecule/api-secrets-env": {
       "group": "bonds",
@@ -8451,9 +8483,22 @@
       "dependencies": [
         "@molecule/api-secrets"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/secrets/env/env_test.go",
+          "case": "TestLayeredEnvironmentSecrets"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/secrets/env/env_test.go",
+          "case": "TestEnvWritableSymlink"
+        }
+      ],
+      "implementation": [
+        "go/bonds/secrets/env/env.go"
+      ]
     },
     "@molecule/api-secrets-molecule": {
       "group": "bonds",

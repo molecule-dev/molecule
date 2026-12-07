@@ -23,6 +23,7 @@ type Config struct {
 	MaxResponseBytes int64
 	Transport        http.RoundTripper
 	Header           http.Header
+	RejectRedirects  bool
 }
 
 // Client owns an outbound HTTP policy and bounded defaults.
@@ -57,7 +58,7 @@ func New(cfg Config) (*Client, error) {
 		}
 	}
 	native := &http.Client{Transport: cfg.Transport, CheckRedirect: func(next *http.Request, via []*http.Request) error {
-		if len(via) >= 5 || !sameOrigin(next.URL, via[0].URL) {
+		if cfg.RejectRedirects || len(via) >= 5 || !sameOrigin(next.URL, via[0].URL) {
 			return http.ErrUseLastResponse
 		}
 		next.Header.Del("Referer")
