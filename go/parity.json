@@ -7321,9 +7321,23 @@
         "@molecule/api-resource",
         "@molecule/api-slug"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/app/products_test.go",
+          "case": "TestSQLiteProductsHTTP"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/products_test.go",
+          "case": "TestPostgreSQLProductsHTTP"
+        }
+      ],
+      "implementation": [
+        "go/resources/product/product.go",
+        "go/app/products.go"
+      ]
     },
     "@molecule/api-resource-project": {
       "group": "resources",

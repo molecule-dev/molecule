@@ -44,6 +44,7 @@ import (
 	"github.com/molecule-dev/molecule/go/resources/featureflag"
 	"github.com/molecule-dev/molecule/go/resources/follow"
 	"github.com/molecule-dev/molecule/go/resources/notificationpreferences"
+	"github.com/molecule-dev/molecule/go/resources/product"
 	"github.com/molecule-dev/molecule/go/resources/project"
 	"github.com/molecule-dev/molecule/go/resources/statuspage"
 	"github.com/molecule-dev/molecule/go/resources/subscriber"
@@ -67,6 +68,7 @@ const (
 	ResourceFollow                  Resource = "@molecule/api-resource-follow"
 	ResourceNotification            Resource = "@molecule/api-resource-notification"
 	ResourceNotificationPreferences Resource = "@molecule/api-notifications-preferences"
+	ResourceProduct                 Resource = "@molecule/api-resource-product"
 	ResourceProject                 Resource = "@molecule/api-resource-project"
 	ResourceStatusPage              Resource = "@molecule/api-resource-status-page"
 	ResourceSubscriber              Resource = "@molecule/api-resource-subscriber"
@@ -199,6 +201,9 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 	if resources[ResourceProject] && !supportsTransactions {
 		return nil, fmt.Errorf("app: project routes require a transactional database data store")
 	}
+	if resources[ResourceProduct] && !supportsTransactions {
+		return nil, fmt.Errorf("app: product routes require a transactional database data store")
+	}
 	if resources[ResourceTask] && !supportsTransactions {
 		return nil, fmt.Errorf("app: task routes require a transactional database data store")
 	}
@@ -247,7 +252,7 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 		for _, localized := range []struct {
 			resource Resource
 			catalog  string
-		}{{ResourceProject, "project"}, {ResourceStatusPage, "status-page"}, {ResourceTag, "tag"},
+		}{{ResourceProduct, "product"}, {ResourceProject, "project"}, {ResourceStatusPage, "status-page"}, {ResourceTag, "tag"},
 			{ResourceTrash, "trash"}, {ResourceVersionHistory, "resource-version-history"}} {
 			if resources[localized.resource] {
 				modules = append(modules, localized.catalog)
@@ -328,6 +333,9 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 		cfg.TagOwners = registerProjectOwner(cfg.TagOwners, h.projects.Owns)
 		cfg.VersionOwners = registerProjectOwner(cfg.VersionOwners, h.projects.Owns)
 		cfg.TrashOwners = registerProjectOwner(cfg.TrashOwners, h.projects.Owns)
+	}
+	if resources[ResourceProduct] {
+		h.products = product.New(transactionalStore, cfg.Permissions, clock)
 	}
 	if resources[ResourceTag] {
 		h.tags = tag.New(tag.Config{Store: dataStore, Database: cfg.Database, Permissions: cfg.Permissions, Owners: cfg.TagOwners, Clock: clock})
@@ -443,7 +451,8 @@ func selectResources(requested []Resource) (map[Resource]bool, error) {
 		switch resource {
 		case ResourceUser, ResourceDevice, ResourceDeviceAuthToken, ResourceAPIKey, ResourceBookmark, ResourceAddress,
 			ResourceFollow, ResourceFeatureFlag, ResourceNotification, ResourceNotificationPreferences, ResourceTag,
-			ResourceVersionHistory, ResourceTrash, ResourceProject, ResourceTask, ResourceSubscriber, ResourceStatusPage:
+			ResourceVersionHistory, ResourceTrash, ResourceProject, ResourceTask, ResourceSubscriber, ResourceStatusPage,
+			ResourceProduct:
 			selected[resource] = true
 		default:
 			return nil, fmt.Errorf("app: unknown resource %q", resource)
@@ -453,7 +462,7 @@ func selectResources(requested []Resource) (map[Resource]bool, error) {
 		selected[ResourceAddress] || selected[ResourceFollow] || selected[ResourceFeatureFlag] ||
 		selected[ResourceNotification] || selected[ResourceNotificationPreferences] || selected[ResourceTag] ||
 		selected[ResourceVersionHistory] || selected[ResourceTrash] || selected[ResourceProject] || selected[ResourceTask] ||
-		selected[ResourceSubscriber] || selected[ResourceStatusPage]) ||
+		selected[ResourceSubscriber] || selected[ResourceStatusPage] || selected[ResourceProduct]) ||
 		selected[ResourceDeviceAuthToken] && !selected[ResourceDevice] {
 		return nil, fmt.Errorf("app: selected resources require user and device dependencies")
 	}
@@ -474,6 +483,7 @@ type handlers struct {
 	notifications           notificationcenter.Provider
 	notificationPreferences *notificationpreferences.Service
 	projects                *project.Service
+	products                *product.Catalog
 	statusPage              *statuspage.Page
 	subscribers             *subscriber.Service
 	resourceEvents          *requestanalytics.Middleware
@@ -540,6 +550,9 @@ func (h handlers) mount(r chi.Router, resources map[Resource]bool) {
 	}
 	if resources[ResourceProject] {
 		h.mountProjects(r)
+	}
+	if resources[ResourceProduct] {
+		h.mountProducts(r)
 	}
 	if resources[ResourceTag] {
 		r.Route("/tags", h.mountTags)

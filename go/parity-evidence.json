@@ -3016,6 +3016,25 @@
       }
     ]
   },
+  "@molecule/api-resource-product": {
+    "status": "partial",
+    "implementation": [
+      "go/resources/product/product.go",
+      "go/app/products.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/app/products_test.go",
+        "case": "TestSQLiteProductsHTTP"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/products_test.go",
+        "case": "TestPostgreSQLProductsHTTP"
+      }
+    ]
+  },
   "@molecule/api-resource-project": {
     "status": "partial",
     "implementation": [
