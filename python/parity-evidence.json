@@ -119,6 +119,16 @@
     "implementation": ["python/src/molecule_api/bonds/minimax_video.py", "python/src/molecule_api/bonds/video_http.py"],
     "checks": [{"path": "python/tests/test_hosted_video.py", "case": "local MiniMax H3 V2 submission, first-frame data URL, resolution and ratio selection, prompt expansion, validated tier limits, timestamp normalization, completion and cancellation", "mode": "stub-server"}]
   },
+  "@molecule/api-paracrine": {
+    "status": "verified",
+    "implementation": ["python/src/molecule_api/paracrine.py"],
+    "checks": [{"path": "python/tests/test_paracrine.py", "case": "registry isolation, runtime provider contract, and exact validation of agent identifiers", "mode": "contract"}]
+  },
+  "@molecule/api-paracrine-file": {
+    "status": "verified",
+    "implementation": ["python/src/molecule_api/bonds/paracrine_file.py", "python/src/molecule_api/bonds/paracrine_cli.py"],
+    "checks": [{"path": "python/tests/test_paracrine.py", "case": "live interchangeable SQLite mailboxes against the published Node provider, CLI access, non-destructive reads and retention, atomic receipt and lease ownership, concurrent initialization, and legacy-file import and quarantine", "mode": "local-live"}]
+  },
   "@molecule/api-formula-engine": {
     "status": "verified",
     "implementation": ["python/src/molecule_api/formula_engine.py", "python/src/molecule_api/formula_syntax.py", "python/src/molecule_api/formula_values.py", "python/src/molecule_api/formula_functions.py"],

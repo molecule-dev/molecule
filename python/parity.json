@@ -7010,7 +7010,17 @@
       "dependencies": [
         "@molecule/api-bond"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_paracrine.py",
+          "case": "registry isolation, runtime provider contract, and exact validation of agent identifiers",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/paracrine.py"
+      ]
     },
     "@molecule/api-paracrine-file": {
       "group": "bonds",
@@ -7019,7 +7029,18 @@
       "dependencies": [
         "@molecule/api-paracrine"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_paracrine.py",
+          "case": "live interchangeable SQLite mailboxes against the published Node provider, CLI access, non-destructive reads and retention, atomic receipt and lease ownership, concurrent initialization, and legacy-file import and quarantine",
+          "mode": "local-live"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/paracrine_file.py",
+        "python/src/molecule_api/bonds/paracrine_cli.py"
+      ]
     },
     "@molecule/api-password": {
       "group": "core",

@@ -14,6 +14,9 @@ dependencies = [
   "uvicorn==0.55.0",
 ]
 
+[project.scripts]
+paracrine = "molecule_api.bonds.paracrine_cli:main"
+
 [project.optional-dependencies]
 postgresql = ["asyncpg==0.32.0"]
 redis = ["redis==8.2.0"]
