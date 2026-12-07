@@ -63,7 +63,8 @@ func (h handlers) applyPaymentNotification(ctx context.Context, platform string,
 	if !found {
 		plan, found = h.billing.catalog.FindByIdentifier(platform, notice.PriceID)
 	}
-	return h.billing.store.WithinTransaction(ctx, func(ctx context.Context, tx database.DataStore) error {
+	changed := false
+	err = h.billing.store.WithinTransaction(ctx, func(ctx context.Context, tx database.DataStore) error {
 		user := verified.UserID
 		locked, err := resourcewire.LockOwner(ctx, tx, user)
 		if err != nil || !locked {
@@ -97,8 +98,13 @@ func (h handlers) applyPaymentNotification(ctx context.Context, platform string,
 			return nil
 		}
 		_, err = tx.UpdateByID(ctx, "users", user, fields)
+		changed = err == nil
 		return err
 	})
+	if changed && err == nil {
+		h.invalidatePlan(verified.UserID)
+	}
+	return err
 }
 
 func advancePaymentCursor(ctx context.Context, tx database.DataStore, platform string, notice payments.Notification) (bool, error) {

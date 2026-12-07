@@ -18,7 +18,9 @@ import (
 	"github.com/molecule-dev/molecule/go/bonds/database/sqlite"
 	"github.com/molecule-dev/molecule/go/bonds/payments/stripe"
 	"github.com/molecule-dev/molecule/go/core/database"
+	"github.com/molecule-dev/molecule/go/core/entitlements"
 	"github.com/molecule-dev/molecule/go/core/payments"
+	"github.com/molecule-dev/molecule/go/infrastructure/bond"
 	"github.com/molecule-dev/molecule/go/internal/dbtest"
 )
 
@@ -121,6 +123,18 @@ func userBillingHTTP(t *testing.T, pool database.Pool) {
 	user = userID
 	mu.Unlock()
 	path, otherPath, thirdPath := "/api/users/"+userID, "/api/users/"+otherID, "/api/users/"+thirdID
+	planCache, err := bond.Require[*entitlements.PlanCache](f.runtime.Registry(), entitlements.PlanCacheCategory)
+	if err != nil {
+		t.Fatal("app could not resolve the entitlement cache")
+	}
+	assertCachedPlan := func(plan string) {
+		t.Helper()
+		state, err := planCache.Resolve(t.Context(), userID)
+		if err != nil || state.PlanKey != plan {
+			t.Fatal("billing changes did not invalidate the user's warm entitlement cache")
+		}
+	}
+	assertCachedPlan("")
 	assertKey := func(body, key string) {
 		t.Helper()
 		if !strings.Contains(body, fmt.Sprintf(`"errorKey":%q`, key)) {
@@ -153,6 +167,7 @@ func userBillingHTTP(t *testing.T, pool database.Pool) {
 	assertKey(f.call(403, "GET", otherPath+"/verify-payment/stripe?subscriptionId=cs_go_complete", other, "").Body.String(),
 		"user.payment.subscriptionOwnershipMismatch")
 	assertPlan(f.call(200, "GET", path+"/verify-payment/stripe?sessionId=cs_go_complete", owner, "").Body.String(), "go-pro", true)
+	assertCachedPlan("go-pro")
 	assertPlan(f.call(200, "POST", path+"/verify-payment/stripe", owner, `{"subscriptionId":"sub_go_plan"}`).Body.String(), "go-pro", true)
 	assertKey(f.call(403, "GET", otherPath+"/verify-payment/stripe?subscriptionId=cs_go_complete", other, "").Body.String(), "user.payment.transactionAlreadyClaimed")
 	portal := f.call(200, "POST", path+"/billing-portal/stripe", owner, `{"returnPath":"//outside.test/go-portal"}`)
@@ -206,6 +221,7 @@ func userBillingHTTP(t *testing.T, pool database.Pool) {
 	postEvent(200, "evt_go_renewed", "customer.subscription.updated", "active", now.Add(-3*time.Minute), extended, true)
 	assertExpiry(nil)
 	assertPlan(f.call(200, "GET", path, owner, "").Body.String(), "", false)
+	assertCachedPlan("")
 	assertPlan(f.call(200, "POST", otherPath+"/verify-payment/go-store", other, `{"planKey":"go-native","receipt":"go-native-receipt"}`).Body.String(), "go-native", false)
 	assertKey(f.call(403, "POST", thirdPath+"/verify-payment/go-store", third, `{"planKey":"go-native","receipt":"go-native-receipt"}`).Body.String(),
 		"user.payment.transactionAlreadyClaimed")

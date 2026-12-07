@@ -376,6 +376,7 @@ func (h handlers) deleteUser(w http.ResponseWriter, r *http.Request, session ide
 		userError(w, http.StatusInternalServerError, "failedToDeleteUser", "Could not delete the user.")
 		return
 	}
+	h.invalidatePlan(session.UserID)
 	h.auth.clear(w)
 	httpmiddleware.WriteJSON(w, http.StatusOK, object{"props": object{"id": session.UserID}})
 }

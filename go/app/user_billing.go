@@ -190,6 +190,7 @@ func (h handlers) downgradeUserPlan(ctx context.Context, user string) (object, e
 	if err != nil {
 		return nil, err
 	}
+	h.invalidatePlan(user)
 	return h.store.user(ctx, user)
 }
 
@@ -294,6 +295,7 @@ func (h handlers) verifyUserPayment(w http.ResponseWriter, r *http.Request, view
 	err = h.applyVerifiedPlan(ctx, viewer.UserID, platform, flow, plan, verified, receipt)
 	var props object
 	if err == nil {
+		h.invalidatePlan(viewer.UserID)
 		props, err = h.store.user(ctx, viewer.UserID)
 	}
 	billingResult(w, err, 200, object{"props": props}, "user.payment.verificationFailed", "Could not verify the payment.")

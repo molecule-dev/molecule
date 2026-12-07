@@ -22,6 +22,7 @@ import (
 	"github.com/molecule-dev/molecule/go/core/analytics"
 	"github.com/molecule-dev/molecule/go/core/database"
 	"github.com/molecule-dev/molecule/go/core/emails"
+	"github.com/molecule-dev/molecule/go/core/entitlements"
 	"github.com/molecule-dev/molecule/go/core/featureflags"
 	"github.com/molecule-dev/molecule/go/core/i18n"
 	"github.com/molecule-dev/molecule/go/core/jwt"
@@ -132,6 +133,8 @@ type Config struct {
 	// BillingProviders verifies hosted subscriptions or native store receipts.
 	BillingProviders map[string]payments.Verifier
 	BillingRedirects payments.RedirectConfig
+	// EntitlementCache configures the app-scoped effective plan cache.
+	EntitlementCache entitlements.CacheConfig
 	// RateLimiter optionally shares account-route rate limits across app instances.
 	RateLimiter         ratelimit.Provider
 	OAuthProviders      map[string]oauth.Provider
@@ -395,8 +398,21 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 	if err = bond.Register(registry, ratelimit.Category, limiter); err != nil {
 		return nil, err
 	}
+	var planCache *entitlements.PlanCache
+	if resources[ResourceUser] && dataStore != nil {
+		if cfg.EntitlementCache.Clock == nil {
+			cfg.EntitlementCache.Clock = clock
+		}
+		planCache, err = entitlements.NewPlanCache(loadEntitlementPlan(dataStore), cfg.EntitlementCache)
+		if err != nil {
+			return nil, err
+		}
+		if err = bond.Register(registry, entitlements.PlanCacheCategory, planCache); err != nil {
+			return nil, err
+		}
+	}
 	h := handlers{
-		store: s, clock: clock, reset: reset, billing: billing, bookmarks: bookmark.New(dataStore, clock),
+		store: s, clock: clock, reset: reset, billing: billing, planCache: planCache, bookmarks: bookmark.New(dataStore, clock),
 		addresses: address.New(transactionalStore, clock), follows: follow.New(dataStore, clock),
 		passwords: passwords, secondFactor: twoFactor, limiter: accountLimiter{provider: limiter, log: cfg.Logger},
 		auth: sessions{store: s, tokens: tokens, clock: clock, origins: policy,
@@ -585,6 +601,7 @@ type handlers struct {
 	orders                  *order.Service
 	paymentMethods          *paymentmethod.Service
 	billing                 *userBilling
+	planCache               *entitlements.PlanCache
 	statusPage              *statuspage.Page
 	subscribers             *subscriber.Service
 	resourceEvents          *requestanalytics.Middleware

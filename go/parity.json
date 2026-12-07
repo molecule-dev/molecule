@@ -3211,9 +3211,35 @@
         "@molecule/api-i18n",
         "@molecule/api-rate-limit"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/core/entitlements/entitlements_test.go",
+          "case": "TestPlanCacheExpiryAndInvalidation"
+        },
+        {
+          "mode": "contract",
+          "path": "go/core/entitlements/entitlements_test.go",
+          "case": "TestPlanCacheInvalidationDuringLoad"
+        },
+        {
+          "mode": "contract",
+          "path": "go/core/entitlements/entitlements_test.go",
+          "case": "TestEntitlementGates"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/user_billing_test.go",
+          "case": "TestPostgreSQLUserBillingHTTP"
+        }
+      ],
+      "implementation": [
+        "go/core/entitlements/registry.go",
+        "go/core/entitlements/cache.go",
+        "go/core/entitlements/middleware.go",
+        "go/app/entitlements.go"
+      ]
     },
     "@molecule/api-equity-prices": {
       "group": "core",
