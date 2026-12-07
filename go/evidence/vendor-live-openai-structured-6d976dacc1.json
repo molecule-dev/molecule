@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "6d976dacc14003cb964a8a26dcfa726a23fd7d13",
+  "mode": "vendor-live",
+  "recordedAt": "2026-12-07T16:54:25Z",
+  "exitCode": 1,
+  "checks": [
+    {
+      "path": "go/ai/documentextraction/extraction_test.go",
+      "case": "TestOpenAIDocumentExtractionLive",
+      "status": "failed"
+    },
+    {
+      "path": "go/ai/moderationpipeline/pipeline_test.go",
+      "case": "TestOpenAIModerationPipelineLive",
+      "status": "passed"
+    },
+    {
+      "path": "go/ai/quizgeneration/quiz_test.go",
+      "case": "TestOpenAIQuizGenerationLive",
+      "status": "passed"
+    }
+  ]
+}

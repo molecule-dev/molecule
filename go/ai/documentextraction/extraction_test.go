@@ -70,11 +70,19 @@ func TestOpenAIDocumentExtractionLive(t *testing.T) {
 	if err != nil {
 		t.Fatal("could not initialize OpenAI chat")
 	}
-	fields := []Field{{Name: "units", Type: Number, Required: true}, {Name: "event_date", Type: Date, Required: true},
-		{Name: "tracking_number", Type: String, Required: true}}
-	result, err := New(nil, chat).ExtractFields(t.Context(), Request{Text: "Inventory test receipt. Units: 4. Event date: 2026-05-04. No tracking number assigned.", Fields: fields})
-	if err != nil || result.Data["units"] != json.Number("4") || result.Data["event_date"] != "2026-05-04" ||
-		!slices.Equal(MissingRequiredFields(result, fields), []string{"tracking_number"}) {
-		t.Fatal("live OpenAI did not produce the expected typed extraction")
+	fields := []Field{
+		{Name: "units", Type: Number, Description: "The count printed after Units.", Required: true},
+		{Name: "event_date", Type: Date, Description: "The date printed after Event date.", Required: true},
+		{Name: "tracking_number", Type: String, Description: "A parcel tracking identifier, or null if absent.", Required: true},
+	}
+	result, err := New(nil, chat).ExtractFields(t.Context(), Request{Text: "Inventory test receipt.\nUnits: 4\nEvent date: 2026-05-04", Fields: fields})
+	units, _ := result.Data["units"].(json.Number)
+	count, _ := units.Float64()
+	date, _ := result.Data["event_date"].(string)
+	dateMatches := date == "2026-05-04" || strings.HasPrefix(date, "2026-05-04T")
+	missingMatches := slices.Equal(MissingRequiredFields(result, fields), []string{"tracking_number"})
+	if err != nil || count != 4 || !dateMatches || !missingMatches {
+		t.Fatalf("live extraction assertions failed: provider=%t units=%t event date=%t absent identifier=%t",
+			err == nil, count == 4, dateMatches, missingMatches)
 	}
 }

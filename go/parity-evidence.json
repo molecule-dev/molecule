@@ -550,6 +550,24 @@
         "mode": "contract",
         "path": "go/ai/moderationpipeline/pipeline_test.go",
         "case": "TestModerationAuditSQLite"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/ai/moderationpipeline/pipeline_test.go",
+        "case": "TestOpenAIModerationPipelineLive",
+        "receipt": "go/evidence/vendor-live-openai-structured-6d976dacc1.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/ai/moderationpipeline/pipeline_test.go",
+        "case": "TestModerationAuditPostgreSQL",
+        "receipt": "go/evidence/local-live-moderation-audit-6d976dacc1.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/ai/moderationpipeline/pipeline_test.go",
+        "case": "TestModerationAuditSQLite",
+        "receipt": "go/evidence/local-live-moderation-audit-6d976dacc1.json"
       }
     ]
   },
@@ -611,6 +629,12 @@
         "mode": "contract",
         "path": "go/ai/quizgeneration/quiz_test.go",
         "case": "TestQuizGradesCannotExceedTrustedQuizAndSubmissions"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/ai/quizgeneration/quiz_test.go",
+        "case": "TestOpenAIQuizGenerationLive",
+        "receipt": "go/evidence/vendor-live-openai-structured-6d976dacc1.json"
       }
     ]
   },
