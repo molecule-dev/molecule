@@ -5050,7 +5050,7 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "stub-server",
@@ -5067,10 +5067,16 @@
           "path": "go/bonds/geolocation/conformance/geolocation_test.go",
           "case": "TestGeolocationVendorsLive/mapbox",
           "receipt": "go/evidence/vendor-live-fe85d1d113de.json"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/geolocation/conformance/osm_test.go",
+          "case": "TestMoleculeGeocodingHostedProtocol"
         }
       ],
       "implementation": [
-        "go/core/geolocation/geolocation.go"
+        "go/core/geolocation/geolocation.go",
+        "go/core/geolocation/service.go"
       ]
     },
     "@molecule/api-geolocation-google": {
@@ -5127,9 +5133,17 @@
         "@molecule/api-geolocation",
         "@molecule/api-secrets"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/geolocation/conformance/osm_test.go",
+          "case": "TestMoleculeGeocodingHostedProtocol"
+        }
+      ],
+      "implementation": [
+        "go/bonds/geolocation/molecule/molecule.go"
+      ]
     },
     "@molecule/api-geolocation-nominatim": {
       "group": "bonds",
@@ -5138,9 +5152,17 @@
       "dependencies": [
         "@molecule/api-geolocation"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/geolocation/conformance/osm_test.go",
+          "case": "TestNominatimSearchReverseAndAutocomplete"
+        }
+      ],
+      "implementation": [
+        "go/bonds/geolocation/nominatim/nominatim.go"
+      ]
     },
     "@molecule/api-geolocation-photon": {
       "group": "bonds",
@@ -5149,9 +5171,17 @@
       "dependencies": [
         "@molecule/api-geolocation"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/geolocation/conformance/osm_test.go",
+          "case": "TestPhotonCountryFilteringAndGeoJSON"
+        }
+      ],
+      "implementation": [
+        "go/bonds/geolocation/photon/photon.go"
+      ]
     },
     "@molecule/api-git-provider": {
       "group": "core",

@@ -2907,9 +2907,10 @@
     ]
   },
   "@molecule/api-geolocation": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
-      "go/core/geolocation/geolocation.go"
+      "go/core/geolocation/geolocation.go",
+      "go/core/geolocation/service.go"
     ],
     "checks": [
       {
@@ -2927,6 +2928,11 @@
         "path": "go/bonds/geolocation/conformance/geolocation_test.go",
         "case": "TestGeolocationVendorsLive/mapbox",
         "receipt": "go/evidence/vendor-live-fe85d1d113de.json"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/geolocation/conformance/osm_test.go",
+        "case": "TestMoleculeGeocodingHostedProtocol"
       }
     ]
   },
@@ -8486,6 +8492,45 @@
         "mode": "stub-server",
         "path": "go/bonds/esign/hellosign/hellosign_test.go",
         "case": "TestHelloSignLifecycleAndSignedWebhook"
+      }
+    ]
+  },
+  "@molecule/api-geolocation-molecule": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/geolocation/molecule/molecule.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/geolocation/conformance/osm_test.go",
+        "case": "TestMoleculeGeocodingHostedProtocol"
+      }
+    ]
+  },
+  "@molecule/api-geolocation-nominatim": {
+    "status": "verified",
+    "implementation": [
+      "go/bonds/geolocation/nominatim/nominatim.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/geolocation/conformance/osm_test.go",
+        "case": "TestNominatimSearchReverseAndAutocomplete"
+      }
+    ]
+  },
+  "@molecule/api-geolocation-photon": {
+    "status": "verified",
+    "implementation": [
+      "go/bonds/geolocation/photon/photon.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/geolocation/conformance/osm_test.go",
+        "case": "TestPhotonCountryFilteringAndGeoJSON"
       }
     ]
   }
