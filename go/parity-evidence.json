@@ -1209,7 +1209,8 @@
       {
         "mode": "vendor-live",
         "path": "go/bonds/emails/conformance/http_test.go",
-        "case": "TestMailgunCredentialLive"
+        "case": "TestMailgunCredentialLive",
+        "receipt": "go/evidence/vendor-live-mail-ad00d6ada5.json"
       }
     ]
   },
@@ -1228,7 +1229,8 @@
       {
         "mode": "vendor-live",
         "path": "go/bonds/emails/conformance/http_test.go",
-        "case": "TestSendGridCredentialLive"
+        "case": "TestSendGridCredentialLive",
+        "receipt": "go/evidence/vendor-live-mail-ad00d6ada5.json"
       }
     ]
   },
@@ -3120,6 +3122,25 @@
         "path": "go/app/reactions_test.go",
         "case": "TestPostgreSQLReactionsHTTP",
         "receipt": "go/evidence/local-live-369b0b9d75.json"
+      }
+    ]
+  },
+  "@molecule/api-resource-activity-feed": {
+    "status": "partial",
+    "implementation": [
+      "go/app/activity_feed.go",
+      "go/resources/activityfeed/activityfeed.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/app/activity_feed_test.go",
+        "case": "TestSQLiteActivityFeedHTTP"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/activity_feed_test.go",
+        "case": "TestPostgreSQLActivityFeedHTTP"
       }
     ]
   },

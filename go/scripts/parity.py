@@ -1,10 +1,12 @@
 """Generate the Go parity inventory from the same API workspaces as npm."""
 
 import argparse
-from functools import lru_cache
 import json
 import re
+from functools import lru_cache
 from pathlib import Path
+
+from browser_evidence import verify_receipt as verify_browser_receipt
 
 ROOT = Path(__file__).resolve().parents[2]
 GO = ROOT / "go"
@@ -38,6 +40,8 @@ def live_receipt(path):
         raise ValueError(f"{path}: receipt requires an immutable Git revision")
     if not isinstance(data.get("checks"), list) or not data["checks"]:
         raise ValueError(f"{path}: receipt has no named outcomes")
+    if data["mode"] == "browser-e2e":
+        verify_browser_receipt(data)
     return data
 
 

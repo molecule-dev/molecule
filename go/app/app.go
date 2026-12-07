@@ -41,6 +41,7 @@ import (
 	"github.com/molecule-dev/molecule/go/locales"
 	requestanalytics "github.com/molecule-dev/molecule/go/middleware/analytics"
 	"github.com/molecule-dev/molecule/go/middleware/httpmiddleware"
+	"github.com/molecule-dev/molecule/go/resources/activityfeed"
 	"github.com/molecule-dev/molecule/go/resources/address"
 	"github.com/molecule-dev/molecule/go/resources/apikey"
 	"github.com/molecule-dev/molecule/go/resources/article"
@@ -77,6 +78,7 @@ const (
 	ResourceDeviceAuthToken         Resource = "@molecule/api-resource-device-auth-token"
 	ResourceAPIKey                  Resource = "@molecule/api-resource-api-key"
 	ResourceBookmark                Resource = "@molecule/api-resource-bookmark"
+	ResourceActivityFeed            Resource = "@molecule/api-resource-activity-feed"
 	ResourceAddress                 Resource = "@molecule/api-resource-address"
 	ResourceArticle                 Resource = "@molecule/api-resource-article"
 	ResourceCart                    Resource = "@molecule/api-resource-cart"
@@ -276,6 +278,9 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 	}
 	if resources[ResourceArticle] && !supportsTransactions {
 		return nil, fmt.Errorf("app: articles require a transactional database data store")
+	}
+	if resources[ResourceActivityFeed] && !supportsTransactions {
+		return nil, fmt.Errorf("app: activity feed requires a transactional database data store")
 	}
 	if resources[ResourceProject] && !supportsTransactions {
 		return nil, fmt.Errorf("app: project routes require a transactional database data store")
@@ -500,6 +505,9 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 			Follows: resources[ResourceFollow], Reactions: resources[ResourceReaction], Comments: resources[ResourceComment], Clock: clock,
 		})
 	}
+	if resources[ResourceActivityFeed] {
+		h.activities = activityfeed.New(transactionalStore, clock)
+	}
 	if resources[ResourceReaction] || resources[ResourceComment] {
 		access := parentAccess(cfg.ResourceAccess, resources)
 		if resources[ResourceReaction] {
@@ -630,14 +638,14 @@ func selectResources(requested []Resource) (map[Resource]bool, error) {
 		case ResourceUser, ResourceDevice, ResourceDeviceAuthToken, ResourceAPIKey, ResourceBookmark, ResourceAddress,
 			ResourceFollow, ResourceFeatureFlag, ResourceNotification, ResourceNotificationPreferences, ResourceTag,
 			ResourceVersionHistory, ResourceTrash, ResourceProject, ResourceTask, ResourceSubscriber, ResourceStatusPage,
-			ResourceProduct, ResourceCart, ResourceInventory, ResourceOrder, ResourcePayment, ResourcePaymentMethod, ResourceReaction, ResourceComment, ResourceThread, ResourceForumThread, ResourceMessage, ResourceArticle:
+			ResourceProduct, ResourceCart, ResourceInventory, ResourceOrder, ResourcePayment, ResourcePaymentMethod, ResourceReaction, ResourceComment, ResourceThread, ResourceForumThread, ResourceMessage, ResourceArticle, ResourceActivityFeed:
 			selected[resource] = true
 		default:
 			return nil, fmt.Errorf("app: unknown resource %q", resource)
 		}
 	}
 	if !selected[ResourceUser] && (selected[ResourceDevice] || selected[ResourceAPIKey] || selected[ResourceBookmark] ||
-		selected[ResourceAddress] || selected[ResourceArticle] || selected[ResourceFollow] || selected[ResourceFeatureFlag] ||
+		selected[ResourceAddress] || selected[ResourceArticle] || selected[ResourceActivityFeed] || selected[ResourceFollow] || selected[ResourceFeatureFlag] ||
 		selected[ResourceNotification] || selected[ResourceNotificationPreferences] || selected[ResourceTag] ||
 		selected[ResourceVersionHistory] || selected[ResourceTrash] || selected[ResourceProject] || selected[ResourceTask] ||
 		selected[ResourceSubscriber] || selected[ResourceStatusPage] || selected[ResourceProduct] || selected[ResourceCart] ||
@@ -658,6 +666,7 @@ type handlers struct {
 	bookmarks               *bookmark.Service
 	addresses               *address.Service
 	articles                *article.Service
+	activities              *activityfeed.Service
 	follows                 *follow.Service
 	featureFlags            *featureflag.Service
 	notifications           notificationcenter.Provider
@@ -751,6 +760,9 @@ func (h handlers) mount(r chi.Router, resources map[Resource]bool) {
 	}
 	if resources[ResourceArticle] {
 		h.mountArticles(r, resources)
+	}
+	if resources[ResourceActivityFeed] {
+		h.mountActivityFeed(r)
 	}
 	if resources[ResourceComment] {
 		h.mountComments(r)

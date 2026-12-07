@@ -12,3 +12,5 @@ python3 go/scripts/record-evidence.py --mode vendor-live --revision HEAD --outpu
 A receipt preserves skipped, failed, and missing outcomes. The runner exits unsuccessfully if any selected check lacks a passing result. To cite a passing check in `parity-evidence.json`, add its receipt path to the existing check entry and regenerate the inventory. The drift gate verifies that the named test and receipt outcome match.
 
 Published Chromium receipts use `browser-e2e` and the immutable MLCL verifier revision. A browser receipt must match the test reference in the package inventory. MLCL CI retains the browser outcomes as a workflow artifact.
+
+After confirming the MLCL workflow job passed, use `go/scripts/browser_evidence.py` with its two downloaded JSON files, the full MLCL and Go runtime commits, and the GitHub Actions run and job IDs. The importer validates the generated app command, both databases, Redis, every browser journey step, and both error counters.
