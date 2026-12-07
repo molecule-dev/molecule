@@ -29,6 +29,7 @@ pub mod moderation;
 pub mod notification_center;
 pub mod notifications;
 pub mod oauth;
+pub mod ocr;
 pub mod password;
 pub mod payments;
 pub mod push;

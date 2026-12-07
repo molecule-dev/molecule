@@ -126,7 +126,8 @@ pub struct SupportedLanguage {
 #[serde(rename_all = "camelCase")]
 pub struct TranslationUsage {
     pub character_count: u64,
-    pub character_limit: u64,
+    /// A finite quota, or an unlimited provider when no quota is reported.
+    pub character_limit: Option<u64>,
 }
 
 #[async_trait]

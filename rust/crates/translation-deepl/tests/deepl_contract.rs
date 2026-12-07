@@ -203,7 +203,10 @@ async fn deepl_maps_usage_and_languages_retries_rate_limits_and_redacts_refusals
     )
     .unwrap();
     let usage = provider.usage().await.unwrap();
-    assert_eq!((usage.character_count, usage.character_limit), (12, 500000));
+    assert_eq!(
+        (usage.character_count, usage.character_limit),
+        (12, Some(500000))
+    );
     assert_eq!(observed.try_recv().unwrap().0, "/v2/usage");
     let languages = provider
         .supported_languages(Some(LanguageType::Target))

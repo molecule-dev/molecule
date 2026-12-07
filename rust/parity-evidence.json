@@ -4110,5 +4110,44 @@
       "rust/crates/notifications/src/lib.rs"
     ],
     "status": "verified"
+  },
+  "@molecule/api-ocr": {
+    "checks": [
+      {
+        "case": "textract_uses_document_bytes_and_only_line_confidence",
+        "mode": "contract",
+        "path": "rust/crates/aws-services/tests/aws_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/molecule-api/src/ocr.rs"
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-ocr-textract": {
+    "checks": [
+      {
+        "case": "textract_uses_document_bytes_and_only_line_confidence",
+        "mode": "stub-server",
+        "path": "rust/crates/aws-services/tests/aws_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/aws-services/src/textract.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-ai-translation-amazon": {
+    "checks": [
+      {
+        "case": "amazon_translate_preserves_order_placeholders_settings_and_usage",
+        "mode": "stub-server",
+        "path": "rust/crates/aws-services/tests/aws_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/aws-services/src/translate.rs"
+    ],
+    "status": "partial"
   }
 }
