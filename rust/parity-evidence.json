@@ -5704,5 +5704,43 @@
       "rust/crates/subscriber/schema/sqlite.sql"
     ],
     "status": "partial"
+  },
+  "@molecule/api-channel-whatsapp": {
+    "checks": [
+      {
+        "case": "whatsapp_cloud_contract_sends_text_buttons_media_and_preapproved_templates",
+        "mode": "stub-server",
+        "path": "rust/crates/channels/tests/meta_channel_contract.rs"
+      },
+      {
+        "case": "meta_signatures_bind_raw_bytes_and_inbound_events_preserve_channel_metadata",
+        "mode": "contract",
+        "path": "rust/crates/channels/tests/meta_channel_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/channels/src/whatsapp.rs",
+      "rust/crates/channels/src/graph.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-channel-messenger": {
+    "checks": [
+      {
+        "case": "messenger_send_contract_uses_bearer_and_switches_button_and_quick_reply_shapes",
+        "mode": "stub-server",
+        "path": "rust/crates/channels/tests/meta_channel_contract.rs"
+      },
+      {
+        "case": "meta_signatures_bind_raw_bytes_and_inbound_events_preserve_channel_metadata",
+        "mode": "contract",
+        "path": "rust/crates/channels/tests/meta_channel_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/channels/src/messenger.rs",
+      "rust/crates/channels/src/graph.rs"
+    ],
+    "status": "partial"
   }
 }
