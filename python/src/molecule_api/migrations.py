@@ -6,6 +6,7 @@ import os
 import sqlite3
 from collections.abc import Awaitable, Callable, Sequence
 from datetime import UTC, datetime
+from functools import partial
 from pathlib import Path
 
 from molecule_api.database import Database, DataStore
@@ -55,6 +56,7 @@ async def _apply_recorded(
     source: str,
     legacy_directories: tuple[Path, ...] | None,
     adopting: bool,
+    reconcile: Callable[[], Awaitable[None]] | None,
 ) -> None:
     identity = f"{namespace}/{filename}" if namespace else filename
     async with store.transaction():
@@ -70,6 +72,8 @@ async def _apply_recorded(
             or applied[identity] is not None
             or legacy_directories is None
         ):
+            if reconcile is not None:
+                await reconcile()
             return
         if filename in applied and applied[filename] is None:
             if legacy_directories is None or await asyncio.to_thread(
@@ -83,17 +87,30 @@ async def _apply_recorded(
                 f'UPDATE "{MIGRATION_LEDGER}" SET "file" = $1, "namespace" = $2 WHERE "file" = $3',
                 (identity, namespace, filename),
             )
-            return
-        try:
-            await store.database.migrate([source])
-        except Exception as error:
-            if not adopting or not _is_duplicate_ddl(error):
-                raise
-            _LOG.warning("Recording migration %s from the existing database", filename)
-        await store.database.query(
-            f'INSERT INTO "{MIGRATION_LEDGER}" ("file", "applied_at", "namespace") VALUES ($1, $2, $3)',
-            (identity, datetime.now(UTC), namespace),
-        )
+        else:
+            record = True
+            try:
+                await store.database.migrate([source])
+            except Exception as error:
+                if not _is_duplicate_ddl(error) or (not adopting and reconcile is None):
+                    raise
+                record = adopting
+                if adopting:
+                    _LOG.warning(
+                        "Recording migration %s from the existing database", filename
+                    )
+                else:
+                    _LOG.warning(
+                        "Skipping an already existing object during migration %s",
+                        filename,
+                    )
+            if record:
+                await store.database.query(
+                    f'INSERT INTO "{MIGRATION_LEDGER}" ("file", "applied_at", "namespace") VALUES ($1, $2, $3)',
+                    (identity, datetime.now(UTC), namespace),
+                )
+        if reconcile is not None:
+            await reconcile()
 
 
 def _is_duplicate_ddl(error: Exception) -> bool:
@@ -122,12 +139,13 @@ def create_migrator(
     )
 
     async def migrate() -> None:
-        await database.open()
+        await getattr(database, "open_for_migrations", database.open)()
         store = DataStore(database)
         provider = getattr(database, "provider", "")
         recorded = provider in {"sqlite", "postgresql"}
         prepared = False
         adopting = False
+        owners: dict[str, Path] = {}
         for root in (primary, *extra):
             try:
                 files = await asyncio.to_thread(list, root.iterdir())
@@ -143,10 +161,27 @@ def create_migrator(
                     adopting = await _prepare_ledger(store, provider)
                     prepared = True
                 source = await asyncio.to_thread(file.read_text, encoding="utf-8")
+                reconcile = None
+                if provider == "sqlite":
+                    from molecule_api.bonds.sqlite_schema import (
+                        owned_columns,
+                        reconcile_columns,
+                    )
+
+                    if tables := owned_columns(file, source, owners):
+                        reconcile = partial(
+                            reconcile_columns, database, file.name, tables
+                        )
                 try:
                     if recorded:
                         await _apply_recorded(
-                            store, file.name, prefix or "", source, legacy, adopting
+                            store,
+                            file.name,
+                            prefix or "",
+                            source,
+                            legacy,
+                            adopting,
+                            reconcile,
                         )
                     else:
                         await database.migrate([source])

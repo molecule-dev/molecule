@@ -2,9 +2,11 @@
 
 import asyncio
 import json
+import os
 import re
 from collections.abc import AsyncIterator, Sequence
 from contextlib import asynccontextmanager
+from urllib.parse import parse_qs, unquote, urlsplit
 
 import asyncpg
 
@@ -36,7 +38,9 @@ class _PostgreSQLConnection(DriverConnection):
             for attribute in statement.get_attributes()
         )
         status = statement.get_statusmsg() or ""
-        affected = re.fullmatch(r"(?:INSERT 0|UPDATE|DELETE|MERGE|COPY) (\d+)", status)
+        affected = re.fullmatch(
+            r"(?:INSERT 0|SELECT|UPDATE|DELETE|MERGE|COPY|FETCH|MOVE) (\d+)", status
+        )
         return QueryResult(rows, int(affected[1]) if affected else None, fields)
 
     @asynccontextmanager
@@ -78,6 +82,37 @@ class PostgreSQLPool(SqlPool):
                     init=_configure,
                     statement_cache_size=0,
                 )
+
+    async def open_for_migrations(self) -> None:
+        """Provision an explicitly configured database before applying migrations."""
+        try:
+            await self.open()
+        except asyncpg.InvalidCatalogNameError:
+            parsed = urlsplit(self._dsn or "")
+            query = parse_qs(parsed.query)
+            database = (
+                unquote(parsed.path.removeprefix("/"))
+                or (query.get("dbname") or query.get("database") or [""])[-1]
+                or os.getenv("PGDATABASE")
+            )
+            if not database:
+                raise
+            admin = await asyncpg.connect(self._dsn, database="postgres")
+            exists = "SELECT 1 FROM pg_catalog.pg_database WHERE datname = $1"
+            try:
+                if not await admin.fetchval(exists, database):
+                    quoted = database.replace('"', '""')
+                    try:
+                        await admin.execute(f'CREATE DATABASE "{quoted}"')
+                    except (
+                        asyncpg.DuplicateDatabaseError,
+                        asyncpg.UniqueViolationError,
+                    ):
+                        if not await admin.fetchval(exists, database):
+                            raise
+            finally:
+                await admin.close()
+            await self.open()
 
     async def close(self) -> None:
         """Close the pool after its leases finish."""

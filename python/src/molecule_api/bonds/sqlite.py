@@ -121,7 +121,7 @@ class _SQLiteConnection(DriverConnection):
                 else []
             )
             fields = tuple(Field(column[0]) for column in cursor.description or ())
-            row_count = cursor.rowcount if cursor.rowcount >= 0 else None
+            row_count = len(rows) if cursor.description else max(cursor.rowcount, 0)
             return QueryResult(rows, row_count, fields)
 
     async def _execute(self, sql: str) -> None:

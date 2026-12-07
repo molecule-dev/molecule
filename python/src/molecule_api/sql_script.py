@@ -43,6 +43,16 @@ def sql_code_mask(sql: str) -> str:
     return _PROTECTED.sub(lambda match: " " * len(match[0]), sql)
 
 
+def strip_sql_comments(sql: str) -> str:
+    """Blank comments while retaining the offsets and contents of quoted SQL."""
+    return _PROTECTED.sub(
+        lambda match: (
+            " " * len(match[0]) if match[0].startswith(("--", "/*")) else match[0]
+        ),
+        sql,
+    )
+
+
 def migration_body(sql: str) -> str:
     """Remove one outer transaction pair so the pool can commit data and history together."""
     body_start = 0

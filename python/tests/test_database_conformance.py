@@ -1,11 +1,14 @@
 """Python cases for the shared database bond CONFORMANCE.md contract."""
 
+import asyncio
 import os
 import sqlite3
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 from uuid import uuid4
 
 import pytest
 from molecule_api.bonds.sqlite import SQLitePool, convert_placeholders
+from molecule_api.migrations import create_migrator
 
 
 @pytest.fixture(params=["sqlite", "postgresql"])
@@ -80,6 +83,86 @@ async def test_sqlite_migration_preserves_trigger_statements_and_conditional_dro
         await pool.close()
 
 
+async def test_sqlite_reconciles_only_columns_declared_by_the_table_owner(tmp_path):
+    pool = SQLitePool(str(tmp_path / "ownership.sqlite"))
+    owner = tmp_path / "01.sql"
+    owner.write_text(
+        "CREATE TABLE IF NOT EXISTS fixtures (id TEXT PRIMARY KEY); "
+        "INSERT INTO fixtures VALUES ('old row');"
+    )
+    migrate = create_migrator(pool, tmp_path)
+    try:
+        await migrate()
+        owner.write_text("""
+            -- A comma in a comment, including text that resembles a column.
+            CREATE TABLE IF NOT EXISTS fixtures (
+                id TEXT PRIMARY KEY,
+                "owner label" TEXT DEFAULT 'quoted, value',
+                skipped TEXT NOT NULL,
+                CONSTRAINT valid_id CHECK (length(id) > 0)
+            );
+            INSERT INTO fixtures VALUES ('must not replay', NULL, '');
+        """)
+        (tmp_path / "02.sql").write_text(
+            "CREATE TABLE IF NOT EXISTS fixtures (id TEXT PRIMARY KEY, unrelated TEXT);"
+        )
+        await migrate()
+        await migrate()
+        assert [
+            row["name"]
+            for row in (await pool.query("PRAGMA table_info(fixtures)")).rows
+        ] == ["id", "owner label"]
+        assert (await pool.query("SELECT * FROM fixtures")).rows == [
+            {"id": "old row", "owner label": "quoted, value"}
+        ]
+    finally:
+        await pool.close()
+
+
+async def test_postgresql_migrator_provisions_an_explicit_missing_database(tmp_path):
+    url = os.getenv("MOLECULE_TEST_POSTGRESQL_URL")
+    if not url:
+        pytest.skip("The disposable PostgreSQL service is unavailable")
+    target = urlsplit(url)
+    if target.hostname not in {"localhost", "127.0.0.1", "::1"}:
+        pytest.skip("This live test provisions a database on the loopback fixture")
+    import asyncpg
+    from molecule_api.bonds.postgresql import PostgreSQLPool
+
+    name = "migration_fixture_" + uuid4().hex
+    query = urlencode(
+        [
+            (key, value)
+            for key, value in parse_qsl(target.query)
+            if key not in {"dbname", "database", "search_path"}
+        ]
+    )
+    pool = PostgreSQLPool(
+        urlunsplit(target._replace(path=f"/{name}", query=query)), max_size=1
+    )
+    admin = await asyncpg.connect(url, database="postgres")
+    try:
+        (tmp_path / "01.sql").write_text(
+            "CREATE TABLE initial_data (id INTEGER PRIMARY KEY)"
+        )
+        with pytest.raises(asyncpg.InvalidCatalogNameError):
+            await pool.open()
+        migrate = create_migrator(pool, tmp_path)
+        await asyncio.gather(migrate(), migrate())
+        assert (await pool.query("SELECT current_database() AS name")).rows == [
+            {"name": name}
+        ]
+        assert (await pool.query('SELECT "file" FROM "_molecule_migrations"')).rows == [
+            {"file": "01.sql"}
+        ]
+    finally:
+        await pool.close()
+        try:
+            await admin.execute(f'DROP DATABASE IF EXISTS "{name}"')
+        finally:
+            await admin.close()
+
+
 async def test_native_binding_and_returning(database):
     pool, _ = database
     table = f"test_{uuid4().hex}"
@@ -98,6 +181,8 @@ async def test_native_binding_and_returning(database):
     if pool.provider == "postgresql":
         expected["dollar"] = " $5 "
     assert result.rows == [expected]
+    assert result.row_count == 1
+    assert (await pool.query("SELECT 1 WHERE 1 = 0")).row_count == 0
     await pool.query(
         f"CREATE TABLE {table} (id INTEGER PRIMARY KEY, label TEXT UNIQUE)"
     )
