@@ -4610,5 +4610,76 @@
       "rust/crates/journal-entry/src/schema.sql"
     ],
     "status": "partial"
+  },
+  "@molecule/api-oauth-client": {
+    "checks": [
+      {
+        "case": "generic_oauth_exchanges_form_and_json_tokens_and_revokes_using_both_auth_methods",
+        "mode": "stub-server",
+        "path": "rust/crates/oauth-external/tests/generic_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/molecule-api/src/oauth_client.rs"
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-oauth-client-generic": {
+    "checks": [
+      {
+        "case": "generic_oauth_exchanges_form_and_json_tokens_and_revokes_using_both_auth_methods",
+        "mode": "stub-server",
+        "path": "rust/crates/oauth-external/tests/generic_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/oauth-external/src/client.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-oauth-google": {
+    "checks": [
+      {
+        "case": "oauth_providers_form_encode_exchange_and_verify_profiles_with_correct_email_trust",
+        "mode": "stub-server",
+        "path": "rust/crates/oauth-external/tests/oauth_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/oauth-external/src/lib.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-oauth-github": {
+    "checks": [
+      {
+        "case": "oauth_providers_form_encode_exchange_and_verify_profiles_with_correct_email_trust",
+        "mode": "stub-server",
+        "path": "rust/crates/oauth-external/tests/oauth_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/oauth-external/src/lib.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-oauth-microsoft": {
+    "checks": [
+      {
+        "case": "oauth_providers_form_encode_exchange_and_verify_profiles_with_correct_email_trust",
+        "mode": "stub-server",
+        "path": "rust/crates/oauth-external/tests/oauth_contract.rs"
+      },
+      {
+        "case": "microsoft_jwks_validates_signature_audience_expiry_and_pinned_tenant",
+        "mode": "stub-server",
+        "path": "rust/crates/oauth-external/tests/oauth_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/oauth-external/src/lib.rs",
+      "rust/crates/oauth-external/src/jwks.rs"
+    ],
+    "status": "partial"
   }
 }

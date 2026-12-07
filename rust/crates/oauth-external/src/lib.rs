@@ -1,0 +1,596 @@
+//! Google, GitHub, and Microsoft OAuth authorization-code providers.
+
+pub mod client;
+mod jwks;
+
+use std::time::Duration;
+
+use async_trait::async_trait;
+use http::header::{ACCEPT, AUTHORIZATION, CONTENT_TYPE, USER_AGENT};
+use http::{HeaderValue, Method, StatusCode};
+use molecule_api::http::HttpError;
+use molecule_api::oauth::{AuthorizeParams, OAuthProvider, OAuthUserProps, VerifyParams};
+use molecule_api::secrets::{Definition, Definitions, SecretValue};
+use molecule_api_http::ai_transport::secure_endpoint;
+use molecule_api_http::{ServiceClient, accepted, json, send};
+use serde::Deserialize;
+use serde::de::DeserializeOwned;
+use serde_json::{Map, Value};
+use url::{Url, form_urlencoded};
+
+use jwks::MicrosoftKeys;
+pub use jwks::{MicrosoftClaims, microsoft_issuers};
+
+const REQUEST_TIMEOUT: Duration = Duration::from_secs(15);
+const MAX_SAFE_INTEGER: u64 = 9_007_199_254_740_991;
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Kind {
+    Google,
+    Github,
+    Microsoft,
+}
+
+impl Kind {
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Google => "google",
+            Self::Github => "github",
+            Self::Microsoft => "microsoft",
+        }
+    }
+
+    const fn prefix(self) -> &'static str {
+        match self {
+            Self::Google => "OAUTH_GOOGLE",
+            Self::Github => "OAUTH_GITHUB",
+            Self::Microsoft => "OAUTH_MICROSOFT",
+        }
+    }
+
+    const fn default_scope(self) -> &'static str {
+        match self {
+            Self::Google => "openid email profile",
+            Self::Github => "read:user user:email",
+            Self::Microsoft => "openid email profile User.Read",
+        }
+    }
+
+    pub fn register_secrets(self, definitions: &Definitions) {
+        let prefix = self.prefix();
+        let name = self.name();
+        for (suffix, label) in [
+            ("CLIENT_ID", "application client identifier"),
+            ("CLIENT_SECRET", "application client secret"),
+        ] {
+            definitions.register(Definition::required(
+                format!("{prefix}_{suffix}"),
+                format!("{name} OAuth {label}."),
+            ));
+        }
+        if self == Self::Microsoft {
+            let mut tenant = Definition::required(
+                "OAUTH_MICROSOFT_TENANT_ID",
+                "Microsoft tenant authority. Defaults to common.",
+            );
+            tenant.required = false;
+            definitions.register(tenant);
+        }
+    }
+}
+
+pub struct Options {
+    pub authorize_endpoint: Url,
+    pub token_endpoint: Url,
+    pub profile_endpoint: Url,
+    pub emails_endpoint: Option<Url>,
+    pub jwks_endpoint: Option<Url>,
+    pub tenant: String,
+    pub redirect_uri: Option<String>,
+    pub scope: String,
+}
+
+impl Options {
+    pub fn for_provider(kind: Kind, tenant: Option<&str>) -> Result<Self, HttpError> {
+        let tenant = tenant
+            .filter(|tenant| !tenant.is_empty())
+            .unwrap_or("common");
+        let microsoft = |suffix: &str| {
+            let mut endpoint =
+                Url::parse("https://login.microsoftonline.com").expect("valid base URL");
+            endpoint
+                .path_segments_mut()
+                .expect("HTTP URL accepts path segments")
+                .push(tenant)
+                .extend(suffix.split('/'));
+            endpoint
+        };
+        let defaults = |url| Url::parse(url).expect("valid built-in OAuth endpoint");
+        let (authorize_endpoint, token_endpoint, profile_endpoint, emails_endpoint, jwks_endpoint) =
+            match kind {
+                Kind::Google => (
+                    defaults("https://accounts.google.com/o/oauth2/v2/auth"),
+                    defaults("https://www.googleapis.com/oauth2/v4/token"),
+                    defaults("https://www.googleapis.com/oauth2/v3/userinfo"),
+                    None,
+                    None,
+                ),
+                Kind::Github => (
+                    defaults("https://github.com/login/oauth/authorize"),
+                    defaults("https://github.com/login/oauth/access_token"),
+                    defaults("https://api.github.com/user"),
+                    Some(defaults("https://api.github.com/user/emails")),
+                    None,
+                ),
+                Kind::Microsoft => (
+                    microsoft("oauth2/v2.0/authorize"),
+                    microsoft("oauth2/v2.0/token"),
+                    defaults("https://graph.microsoft.com/v1.0/me"),
+                    None,
+                    Some(microsoft("discovery/v2.0/keys")),
+                ),
+            };
+        Ok(Self {
+            authorize_endpoint,
+            token_endpoint,
+            profile_endpoint,
+            emails_endpoint,
+            jwks_endpoint,
+            tenant: tenant.to_owned(),
+            redirect_uri: None,
+            scope: kind.default_scope().to_owned(),
+        })
+    }
+}
+
+pub struct ExternalOAuth {
+    kind: Kind,
+    client_id: Option<String>,
+    client_secret: Option<SecretValue>,
+    authorize_endpoint: Url,
+    token_endpoint: ServiceClient,
+    profile_endpoint: ServiceClient,
+    emails_endpoint: Option<ServiceClient>,
+    microsoft_keys: Option<MicrosoftKeys>,
+    redirect_uri: Option<String>,
+    scope: String,
+}
+
+#[derive(Debug)]
+pub struct TokenSet {
+    pub access_token: SecretValue,
+    pub id_token: Option<SecretValue>,
+    pub refresh_token: Option<SecretValue>,
+    pub token_type: String,
+    pub expires_in: Option<u64>,
+    pub scope: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct TokenResponse {
+    access_token: Option<String>,
+    id_token: Option<String>,
+    refresh_token: Option<String>,
+    token_type: Option<String>,
+    expires_in: Option<u64>,
+    scope: Option<String>,
+    error: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct GithubEmail {
+    email: String,
+    #[serde(default)]
+    primary: bool,
+    #[serde(default)]
+    verified: bool,
+}
+
+impl ExternalOAuth {
+    pub fn new(
+        kind: Kind,
+        client_id: Option<String>,
+        client_secret: Option<SecretValue>,
+        options: Options,
+    ) -> Result<Self, HttpError> {
+        validate_endpoint(&options.authorize_endpoint)?;
+        Ok(Self {
+            kind,
+            client_id: nonempty(client_id),
+            client_secret: client_secret.filter(|value| !value.expose().is_empty()),
+            authorize_endpoint: options.authorize_endpoint,
+            token_endpoint: service(&options.token_endpoint)?,
+            profile_endpoint: service(&options.profile_endpoint)?,
+            emails_endpoint: options.emails_endpoint.as_ref().map(service).transpose()?,
+            microsoft_keys: options
+                .jwks_endpoint
+                .as_ref()
+                .map(service)
+                .transpose()?
+                .map(|client| MicrosoftKeys::new(client, options.tenant)),
+            redirect_uri: nonempty(options.redirect_uri),
+            scope: options.scope,
+        })
+    }
+
+    pub fn from_environment(kind: Kind) -> Result<Self, HttpError> {
+        let read = |key| nonempty(std::env::var(format!("{}_{key}", kind.prefix())).ok());
+        let tenant = read("TENANT_ID");
+        let mut options = Options::for_provider(kind, tenant.as_deref())?;
+        for (property, key) in [
+            (&mut options.authorize_endpoint, "AUTHORIZE_URL"),
+            (&mut options.token_endpoint, "TOKEN_URL"),
+            (&mut options.profile_endpoint, "USER_URL"),
+        ] {
+            if let Some(value) = read(key) {
+                *property = Url::parse(&value).map_err(|_| HttpError::InvalidConfiguration)?;
+            }
+        }
+        if let Some(value) = read("EMAILS_URL") {
+            options.emails_endpoint =
+                Some(Url::parse(&value).map_err(|_| HttpError::InvalidConfiguration)?);
+        }
+        options.redirect_uri = std::env::var("APP_ORIGIN").ok();
+        Self::new(
+            kind,
+            read("CLIENT_ID"),
+            read("CLIENT_SECRET").map(SecretValue::new),
+            options,
+        )
+    }
+
+    pub async fn exchange_code(
+        &self,
+        params: VerifyParams<'_>,
+    ) -> Result<Option<TokenSet>, HttpError> {
+        if params.code.is_empty() {
+            return Ok(None);
+        }
+        self.token(&[
+            ("code", Some(params.code)),
+            ("grant_type", Some("authorization_code")),
+            ("code_verifier", params.code_verifier),
+            (
+                "redirect_uri",
+                params
+                    .redirect_uri
+                    .filter(|uri| !uri.is_empty())
+                    .or(self.redirect_uri.as_deref()),
+            ),
+        ])
+        .await
+    }
+
+    pub async fn refresh_access_token(
+        &self,
+        refresh_token: &SecretValue,
+    ) -> Result<TokenSet, HttpError> {
+        if self.kind != Kind::Microsoft || refresh_token.expose().is_empty() {
+            return Err(HttpError::InvalidRequest);
+        }
+        self.token(&[
+            ("grant_type", Some("refresh_token")),
+            ("refresh_token", Some(refresh_token.expose())),
+        ])
+        .await?
+        .ok_or(HttpError::Rejected(400))
+    }
+
+    pub async fn verify_id_token(&self, token: &SecretValue) -> Result<MicrosoftClaims, HttpError> {
+        let keys = self
+            .microsoft_keys
+            .as_ref()
+            .ok_or(HttpError::InvalidConfiguration)?;
+        let audience = self
+            .client_id
+            .as_deref()
+            .ok_or(HttpError::InvalidConfiguration)?;
+        keys.verify(token, audience).await
+    }
+
+    pub async fn clear_jwks_cache(&self) -> Result<(), HttpError> {
+        let keys = self
+            .microsoft_keys
+            .as_ref()
+            .ok_or(HttpError::InvalidConfiguration)?;
+        keys.clear().await;
+        Ok(())
+    }
+
+    pub async fn get_user_info(
+        &self,
+        access_token: &SecretValue,
+    ) -> Result<OAuthUserProps, HttpError> {
+        let profile: Map<String, Value> =
+            fetch_bearer(&self.profile_endpoint, access_token).await?;
+        let emails = match &self.emails_endpoint {
+            Some(client) if self.kind == Kind::Github => {
+                fetch_bearer::<Vec<GithubEmail>>(client, access_token)
+                    .await
+                    .unwrap_or_default()
+            }
+            _ => Vec::new(),
+        };
+        profile_user(self.kind, profile, &emails)
+    }
+
+    async fn token(
+        &self,
+        exchange: &[(&str, Option<&str>)],
+    ) -> Result<Option<TokenSet>, HttpError> {
+        let client_id = self
+            .client_id
+            .as_deref()
+            .ok_or(HttpError::InvalidConfiguration)?;
+        let secret = self
+            .client_secret
+            .as_ref()
+            .ok_or(HttpError::InvalidConfiguration)?;
+        let form = form_urlencoded::Serializer::new(String::new())
+            .extend_pairs(
+                [
+                    ("client_id", Some(client_id)),
+                    ("client_secret", Some(secret.expose())),
+                ]
+                .into_iter()
+                .chain(exchange.iter().copied())
+                .filter_map(|(name, value)| {
+                    value
+                        .filter(|value| !value.is_empty())
+                        .map(|value| (name, value))
+                }),
+            )
+            .finish();
+        let response = send(
+            self.token_endpoint
+                .request(Method::POST, &[])?
+                .header(ACCEPT, "application/json")
+                .header(CONTENT_TYPE, "application/x-www-form-urlencoded")
+                .header(USER_AGENT, "molecule-rust")
+                .body(form),
+        )
+        .await?;
+        let status = response.status();
+        if status != StatusCode::BAD_REQUEST && !status.is_success() {
+            return Err(HttpError::Rejected(status.as_u16()));
+        }
+        let body: TokenResponse = json(response).await?;
+        if status == StatusCode::BAD_REQUEST {
+            return if body.error.as_deref() == Some("invalid_grant") {
+                Ok(None)
+            } else {
+                Err(HttpError::Rejected(status.as_u16()))
+            };
+        }
+        if self.kind == Kind::Github && body.error.as_deref() == Some("bad_verification_code") {
+            return Ok(None);
+        }
+        if body.error.is_some() {
+            return Err(HttpError::Rejected(status.as_u16()));
+        }
+        let Some(access_token) = nonempty(body.access_token) else {
+            return if self.kind == Kind::Microsoft {
+                Err(HttpError::InvalidResponse)
+            } else {
+                Ok(None)
+            };
+        };
+        bearer_value(&access_token)?;
+        Ok(Some(TokenSet {
+            access_token: SecretValue::new(access_token),
+            id_token: nonempty(body.id_token).map(SecretValue::new),
+            refresh_token: nonempty(body.refresh_token).map(SecretValue::new),
+            token_type: nonempty(body.token_type).unwrap_or_else(|| "Bearer".to_owned()),
+            expires_in: body.expires_in,
+            scope: nonempty(body.scope),
+        }))
+    }
+}
+
+#[async_trait]
+impl OAuthProvider for ExternalOAuth {
+    fn server_name(&self) -> &'static str {
+        self.kind.name()
+    }
+
+    fn authorize_url(&self, params: AuthorizeParams<'_>) -> Result<Option<String>, HttpError> {
+        let Some(client_id) = &self.client_id else {
+            return Ok(None);
+        };
+        if params.state.trim().is_empty() {
+            return Err(HttpError::InvalidRequest);
+        }
+        let mut url = self.authorize_endpoint.clone();
+        let reserved = [
+            "client_id",
+            "redirect_uri",
+            "response_type",
+            "response_mode",
+            "state",
+            "scope",
+            "code_challenge",
+            "code_challenge_method",
+        ];
+        let existing: Vec<_> = url
+            .query_pairs()
+            .into_owned()
+            .filter(|(key, _)| !reserved.contains(&key.as_str()))
+            .collect();
+        {
+            let mut query = url.query_pairs_mut();
+            query.clear().extend_pairs(existing).extend_pairs([
+                ("client_id", client_id.as_str()),
+                ("state", params.state),
+                ("scope", self.scope.as_str()),
+            ]);
+            if self.kind != Kind::Github {
+                query.append_pair("response_type", "code");
+            }
+            if self.kind == Kind::Microsoft {
+                query.append_pair("response_mode", "query");
+            }
+            if let Some(redirect) = params.redirect_uri.filter(|value| !value.is_empty()) {
+                query.append_pair("redirect_uri", redirect);
+            }
+            if let Some(challenge) = params.code_challenge.filter(|value| !value.is_empty()) {
+                query.append_pair("code_challenge", challenge).append_pair(
+                    "code_challenge_method",
+                    params.code_challenge_method.as_str(),
+                );
+            }
+        }
+        Ok(Some(url.to_string()))
+    }
+
+    async fn verify(&self, params: VerifyParams<'_>) -> Result<Option<OAuthUserProps>, HttpError> {
+        let Some(token) = self.exchange_code(params).await? else {
+            return Ok(None);
+        };
+        self.get_user_info(&token.access_token).await.map(Some)
+    }
+}
+
+fn validate_endpoint(url: &Url) -> Result<(), HttpError> {
+    if !secure_endpoint(url)
+        || !url.username().is_empty()
+        || url.password().is_some()
+        || url.fragment().is_some()
+    {
+        return Err(HttpError::InvalidConfiguration);
+    }
+    Ok(())
+}
+
+fn service(url: &Url) -> Result<ServiceClient, HttpError> {
+    validate_endpoint(url)?;
+    ServiceClient::new(url.as_str(), None, REQUEST_TIMEOUT)
+}
+
+fn nonempty(value: Option<String>) -> Option<String> {
+    value.filter(|value| !value.is_empty())
+}
+
+fn bearer_value(token: &str) -> Result<HeaderValue, HttpError> {
+    let mut header = HeaderValue::from_str(&format!("Bearer {token}"))
+        .map_err(|_| HttpError::InvalidResponse)?;
+    header.set_sensitive(true);
+    Ok(header)
+}
+
+async fn fetch_bearer<T: DeserializeOwned>(
+    service: &ServiceClient,
+    access_token: &SecretValue,
+) -> Result<T, HttpError> {
+    let response = send(
+        service
+            .request(Method::GET, &[])?
+            .header(ACCEPT, "application/json")
+            .header(USER_AGENT, "molecule-rust")
+            .header(AUTHORIZATION, bearer_value(access_token.expose())?),
+    )
+    .await?;
+    json(accepted(response)?).await
+}
+
+fn profile_user(
+    kind: Kind,
+    mut data: Map<String, Value>,
+    emails: &[GithubEmail],
+) -> Result<OAuthUserProps, HttpError> {
+    let field = |key| {
+        data.get(key)
+            .and_then(Value::as_str)
+            .filter(|value| !value.trim().is_empty())
+    };
+    let name_from_parts = |first, last| {
+        nonempty(Some(
+            [field(first), field(last)]
+                .into_iter()
+                .flatten()
+                .collect::<Vec<_>>()
+                .join(" "),
+        ))
+    };
+    let identifier = if kind == Kind::Google { "sub" } else { "id" };
+    let id = field(identifier)
+        .map(str::to_owned)
+        .or_else(|| {
+            (kind == Kind::Github)
+                .then(|| {
+                    data.get(identifier)?
+                        .as_u64()
+                        .filter(|id| (1..=MAX_SAFE_INTEGER).contains(id))
+                        .map(|id| id.to_string())
+                })
+                .flatten()
+        })
+        .ok_or(HttpError::InvalidResponse)?;
+    let (username, name, bio, avatar, email, verified) = match kind {
+        Kind::Google => {
+            let email = field("email");
+            let verified = email.is_some()
+                && ["email_verified", "verified_email"]
+                    .iter()
+                    .any(|key| data.get(*key).and_then(Value::as_bool) == Some(true));
+            (
+                email.unwrap_or(&id).to_owned(),
+                field("name")
+                    .map(str::to_owned)
+                    .or_else(|| name_from_parts("given_name", "family_name")),
+                None,
+                field("picture").map(str::to_owned),
+                email.map(str::to_owned),
+                verified,
+            )
+        }
+        Kind::Github => {
+            let chosen = emails
+                .iter()
+                .filter(|item| item.verified && !item.email.is_empty())
+                .max_by_key(|item| item.primary);
+            let email = chosen
+                .map(|item| item.email.as_str())
+                .or_else(|| field("email"));
+            (
+                field("login").ok_or(HttpError::InvalidResponse)?.to_owned(),
+                field("name").map(str::to_owned),
+                field("bio").map(str::to_owned),
+                field("avatar_url").map(str::to_owned),
+                email.map(str::to_owned),
+                email.is_some(),
+            )
+        }
+        Kind::Microsoft => {
+            let email = field("mail").or_else(|| field("userPrincipalName"));
+            (
+                email.unwrap_or(&id).to_owned(),
+                field("displayName")
+                    .map(str::to_owned)
+                    .or_else(|| name_from_parts("givenName", "surname")),
+                None,
+                None,
+                email.map(str::to_owned),
+                false,
+            )
+        }
+    };
+    if kind == Kind::Microsoft {
+        data = Map::from_iter([("id".to_owned(), id.clone().into())]);
+        for (key, value) in [("email", &email), ("name", &name)] {
+            if let Some(value) = value {
+                data.insert(key.to_owned(), value.clone().into());
+            }
+        }
+    }
+    Ok(OAuthUserProps {
+        username: format!("{username}@{}", kind.name()),
+        name,
+        bio,
+        avatar,
+        email,
+        email_verified: Some(verified),
+        oauth_server: kind.name().to_owned(),
+        oauth_id: id,
+        oauth_data: data,
+    })
+}

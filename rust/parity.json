@@ -5737,7 +5737,17 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "generic_oauth_exchanges_form_and_json_tokens_and_revokes_using_both_auth_methods",
+          "mode": "stub-server",
+          "path": "rust/crates/oauth-external/tests/generic_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/molecule-api/src/oauth_client.rs"
+      ]
     },
     "@molecule/api-oauth-client-generic": {
       "group": "bonds",
@@ -5746,7 +5756,17 @@
       "dependencies": [
         "@molecule/api-oauth-client"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "generic_oauth_exchanges_form_and_json_tokens_and_revokes_using_both_auth_methods",
+          "mode": "stub-server",
+          "path": "rust/crates/oauth-external/tests/generic_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/oauth-external/src/client.rs"
+      ]
     },
     "@molecule/api-oauth-github": {
       "group": "bonds",
@@ -5759,7 +5779,17 @@
         "@molecule/api-oauth",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "oauth_providers_form_encode_exchange_and_verify_profiles_with_correct_email_trust",
+          "mode": "stub-server",
+          "path": "rust/crates/oauth-external/tests/oauth_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/oauth-external/src/lib.rs"
+      ]
     },
     "@molecule/api-oauth-gitlab": {
       "group": "bonds",
@@ -5805,7 +5835,17 @@
         "@molecule/api-oauth",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "oauth_providers_form_encode_exchange_and_verify_profiles_with_correct_email_trust",
+          "mode": "stub-server",
+          "path": "rust/crates/oauth-external/tests/oauth_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/oauth-external/src/lib.rs"
+      ]
     },
     "@molecule/api-oauth-microsoft": {
       "group": "bonds",
@@ -5818,7 +5858,23 @@
         "@molecule/api-oauth",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "oauth_providers_form_encode_exchange_and_verify_profiles_with_correct_email_trust",
+          "mode": "stub-server",
+          "path": "rust/crates/oauth-external/tests/oauth_contract.rs"
+        },
+        {
+          "case": "microsoft_jwks_validates_signature_audience_expiry_and_pinned_tenant",
+          "mode": "stub-server",
+          "path": "rust/crates/oauth-external/tests/oauth_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/oauth-external/src/lib.rs",
+        "rust/crates/oauth-external/src/jwks.rs"
+      ]
     },
     "@molecule/api-oauth-twitter": {
       "group": "bonds",

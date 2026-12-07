@@ -33,6 +33,7 @@ pub mod moderation;
 pub mod notification_center;
 pub mod notifications;
 pub mod oauth;
+pub mod oauth_client;
 pub mod ocr;
 pub mod password;
 pub mod payments;
