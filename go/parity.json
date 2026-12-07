@@ -7722,9 +7722,22 @@
       "dependencies": [
         "@molecule/api-bond"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/paracrine/file/store_test.go",
+          "case": "TestParacrineRegistryAndMailboxContract"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/paracrine/file/store_test.go",
+          "case": "TestParacrineRefusesUnsafeRootAndWireShape"
+        }
+      ],
+      "implementation": [
+        "go/core/paracrine/paracrine.go"
+      ]
     },
     "@molecule/api-paracrine-file": {
       "group": "bonds",
@@ -7733,9 +7746,48 @@
       "dependencies": [
         "@molecule/api-paracrine"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/paracrine/file/store_test.go",
+          "case": "TestParacrineRegistryAndMailboxContract"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/paracrine/file/store_test.go",
+          "case": "TestParacrineConcurrentClaimsAndLeaseOwnership"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/paracrine/file/store_test.go",
+          "case": "TestParacrinePublishedTypeScriptInteroperability"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/paracrine/file/legacy_test.go",
+          "case": "TestParacrineLegacyImportAndRetry"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/paracrine/file/legacy_test.go",
+          "case": "TestParacrineLegacyQuarantineDoesNotOverwrite"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/paracrine/file/cli_test.go",
+          "case": "TestParacrineCLIUsesSharedStore"
+        }
+      ],
+      "implementation": [
+        "go/bonds/paracrine/file/open.go",
+        "go/bonds/paracrine/file/schema.go",
+        "go/bonds/paracrine/file/store.go",
+        "go/bonds/paracrine/file/delivery.go",
+        "go/bonds/paracrine/file/legacy.go",
+        "go/bonds/paracrine/file/cli.go",
+        "go/cmd/paracrine/main.go"
+      ]
     },
     "@molecule/api-password": {
       "group": "core",
