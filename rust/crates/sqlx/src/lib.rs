@@ -1,0 +1,85 @@
+//! SQLx database bonds for Molecule's database contract.
+
+use std::sync::Arc;
+
+use molecule_api::database::{DatabaseError, ErrorKind};
+
+mod adapter;
+mod postgres;
+mod sqlite;
+
+pub use postgres::Postgres;
+pub use sqlite::Sqlite;
+
+/// The operation to classify when a pool or transaction reports a failure.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Operation {
+    Open,
+    Connect,
+    Query,
+    Begin,
+    Commit,
+    Rollback,
+}
+
+/// Redacted telemetry. A consumer receives neither statement text nor values.
+#[derive(Debug)]
+pub struct Failure {
+    pub operation: Operation,
+    pub kind: ErrorKind,
+    pub code: Option<String>,
+}
+
+/// Optional application telemetry for database operations.
+#[derive(Clone, Default)]
+pub struct FailureReporter(Option<Arc<dyn Fn(Failure) + Send + Sync>>);
+
+impl FailureReporter {
+    pub fn new(report: impl Fn(Failure) + Send + Sync + 'static) -> Self {
+        Self(Some(Arc::new(report)))
+    }
+
+    fn driver(&self, operation: Operation, error: sqlx::Error) -> DatabaseError {
+        let kind = match error
+            .as_database_error()
+            .map(sqlx::error::DatabaseError::kind)
+        {
+            Some(sqlx::error::ErrorKind::UniqueViolation) => ErrorKind::UniqueViolation,
+            Some(sqlx::error::ErrorKind::ForeignKeyViolation) => ErrorKind::ForeignKeyViolation,
+            Some(sqlx::error::ErrorKind::NotNullViolation) => ErrorKind::NotNullViolation,
+            Some(sqlx::error::ErrorKind::CheckViolation) => ErrorKind::CheckViolation,
+            _ => match &error {
+                sqlx::Error::ColumnDecode { .. } | sqlx::Error::Decode(_) => ErrorKind::Decode,
+                sqlx::Error::Io(_)
+                | sqlx::Error::Tls(_)
+                | sqlx::Error::PoolClosed
+                | sqlx::Error::PoolTimedOut => ErrorKind::Connection,
+                _ if matches!(operation, Operation::Open | Operation::Connect) => {
+                    ErrorKind::Connection
+                }
+                _ => ErrorKind::Query,
+            },
+        };
+        let code = error
+            .as_database_error()
+            .and_then(|error| error.code())
+            .map(|code| code.into_owned());
+        self.record(operation, kind, code.clone());
+        DatabaseError::new(kind, code, Some(Box::new(error)))
+    }
+
+    fn parameters(&self) -> DatabaseError {
+        self.record(Operation::Query, ErrorKind::InvalidParameters, None);
+        DatabaseError::new(ErrorKind::InvalidParameters, None, None)
+    }
+
+    fn record(&self, operation: Operation, kind: ErrorKind, code: Option<String>) {
+        if let Some(report) = &self.0 {
+            report(Failure {
+                operation,
+                kind,
+                code,
+            });
+        }
+    }
+}

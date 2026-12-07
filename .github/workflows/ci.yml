@@ -44,6 +44,17 @@ env:
 jobs:
   rust-parity:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_DB: rust-conformance
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
       - uses: actions/checkout@v7
       - name: Check Rust package inventory and evidence
@@ -62,6 +73,11 @@ jobs:
           cargo +stable fmt --all --check
           cargo +stable clippy --workspace --all-targets --locked -- -D warnings
           cargo +stable test --workspace --locked
+      - name: Run PostgreSQL database bond contract
+        working-directory: rust
+        env:
+          MOLECULE_TEST_POSTGRESQL_URL: postgres://postgres@127.0.0.1:${{ job.services.postgres.ports[5432] }}/rust-conformance?sslmode=disable
+        run: cargo +stable test -p molecule-api-sqlx --locked --test database_contract postgres -- --ignored
 
   build:
     runs-on: ubuntu-latest

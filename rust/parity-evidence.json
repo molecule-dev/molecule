@@ -12,6 +12,50 @@
     ],
     "status": "partial"
   },
+  "@molecule/api-database": {
+    "checks": [
+      {
+        "case": "sqlite_bindings_pragmas_returning_and_rollback",
+        "mode": "contract",
+        "path": "rust/crates/sqlx/tests/database_contract.rs"
+      },
+      {
+        "case": "postgres_bindings_metadata_errors_and_rollback",
+        "mode": "local-live",
+        "path": "rust/crates/sqlx/tests/database_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/molecule-api/src/database.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-database-postgresql": {
+    "checks": [
+      {
+        "case": "postgres_bindings_metadata_errors_and_rollback",
+        "mode": "local-live",
+        "path": "rust/crates/sqlx/tests/database_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/sqlx/src/postgres.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-database-sqlite": {
+    "checks": [
+      {
+        "case": "sqlite_bindings_pragmas_returning_and_rollback",
+        "mode": "contract",
+        "path": "rust/crates/sqlx/tests/database_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/sqlx/src/sqlite.rs"
+    ],
+    "status": "partial"
+  },
   "@molecule/api-email-templates": {
     "checks": [
       {

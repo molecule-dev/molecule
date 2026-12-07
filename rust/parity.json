@@ -1597,7 +1597,22 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "sqlite_bindings_pragmas_returning_and_rollback",
+          "mode": "contract",
+          "path": "rust/crates/sqlx/tests/database_contract.rs"
+        },
+        {
+          "case": "postgres_bindings_metadata_errors_and_rollback",
+          "mode": "local-live",
+          "path": "rust/crates/sqlx/tests/database_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/molecule-api/src/database.rs"
+      ]
     },
     "@molecule/api-database-d1": {
       "group": "bonds",
@@ -1668,7 +1683,17 @@
         "@molecule/api-database",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "postgres_bindings_metadata_errors_and_rollback",
+          "mode": "local-live",
+          "path": "rust/crates/sqlx/tests/database_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/sqlx/src/postgres.rs"
+      ]
     },
     "@molecule/api-database-remote": {
       "group": "utilities",
@@ -1689,7 +1714,17 @@
         "@molecule/api-database",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "sqlite_bindings_pragmas_returning_and_rollback",
+          "mode": "contract",
+          "path": "rust/crates/sqlx/tests/database_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/sqlx/src/sqlite.rs"
+      ]
     },
     "@molecule/api-deploy-rollout": {
       "group": "core",

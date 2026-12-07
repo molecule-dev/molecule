@@ -1,0 +1,21 @@
+[package]
+name = "molecule-api-sqlx"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+chrono.workspace = true
+futures-util.workspace = true
+molecule-api = { path = "../molecule-api", version = "=0.1.0" }
+serde_json.workspace = true
+sqlx.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+tokio.workspace = true
+url.workspace = true
+
+[lints]
+workspace = true

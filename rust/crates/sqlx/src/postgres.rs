@@ -1,0 +1,127 @@
+//! Native PostgreSQL queries, SQLSTATE errors and transactional connection leases.
+
+use std::str::FromStr;
+
+use chrono::{DateTime, NaiveDate, NaiveDateTime, SecondsFormat, Utc};
+use futures_util::TryStreamExt;
+use molecule_api::database::{
+    Cell, DatabaseError, Field, Parameter, ParameterType, QueryResult, Row,
+};
+use sqlx::postgres::{PgConnectOptions, PgPool, PgPoolOptions, PgRow};
+use sqlx::{Column, ConnectOptions, Either, Executor, Row as _, TypeInfo, ValueRef};
+use uuid::Uuid;
+
+use crate::FailureReporter;
+use crate::adapter::implement_pool;
+
+/// PostgreSQL pool using native numbered parameters.
+pub struct Postgres {
+    pool: PgPool,
+    reporter: FailureReporter,
+}
+
+impl Postgres {
+    /// Open PostgreSQL with the connection URL's TLS policy and disable SQL logging.
+    pub async fn open(url: &str, reporter: FailureReporter) -> Result<Self, DatabaseError> {
+        let options = PgConnectOptions::from_str(url)
+            .map_err(|error| reporter.driver(Operation::Open, error))?
+            .disable_statement_logging();
+        let pool = PgPoolOptions::new()
+            .connect_with(options)
+            .await
+            .map_err(|error| reporter.driver(Operation::Open, error))?;
+        Ok(Self { pool, reporter })
+    }
+}
+
+implement_pool!(Postgres, sqlx::Postgres);
+
+async fn query_on<'a>(
+    executor: &'a mut sqlx::PgConnection,
+    reporter: &'a FailureReporter,
+    text: &'a str,
+    parameters: &'a [Parameter<'a>],
+) -> Result<QueryResult, DatabaseError> {
+    let mut query = sqlx::query(text).persistent(false);
+    for &parameter in parameters {
+        query = match parameter {
+            Parameter::Null(ParameterType::Boolean) => query.bind(None::<bool>),
+            Parameter::Null(ParameterType::Integer) => query.bind(None::<i64>),
+            Parameter::Null(ParameterType::Float) => query.bind(None::<f64>),
+            Parameter::Null(ParameterType::Text) => query.bind(None::<&str>),
+            Parameter::Null(ParameterType::Bytes) => query.bind(None::<&[u8]>),
+            Parameter::Null(ParameterType::Json) => {
+                query.bind(None::<sqlx::types::Json<serde_json::Value>>)
+            }
+            Parameter::Boolean(value) => query.bind(value),
+            Parameter::Integer(value) => query.bind(value),
+            Parameter::Float(value) => query.bind(value),
+            Parameter::Text(value) => query.bind(value),
+            Parameter::Bytes(value) => query.bind(value),
+            Parameter::Json(value) => query.bind(sqlx::types::Json(value)),
+        };
+    }
+    let mut rows = executor.fetch_many(query);
+    let mut output = QueryResult::default();
+    while let Some(item) = rows
+        .try_next()
+        .await
+        .map_err(|error| reporter.driver(Operation::Query, error))?
+    {
+        match item {
+            Either::Left(result) => output.row_count = Some(result.rows_affected()),
+            Either::Right(row) => {
+                if output.fields.is_empty() {
+                    output.fields = row
+                        .columns()
+                        .iter()
+                        .map(|column| Field {
+                            name: column.name().to_owned(),
+                            data_type_id: column.type_info().oid().map(|oid| oid.0),
+                        })
+                        .collect();
+                }
+                output.rows.push(
+                    parse_row(&row).map_err(|error| reporter.driver(Operation::Query, error))?,
+                );
+            }
+        }
+    }
+    Ok(output)
+}
+
+fn parse_row(row: &PgRow) -> Result<Row, sqlx::Error> {
+    row.columns()
+        .iter()
+        .enumerate()
+        .map(|(index, column)| {
+            let raw = row.try_get_raw(index)?;
+            let cell = if raw.is_null() {
+                Cell::Null
+            } else {
+                match column.type_info().name() {
+                    "BOOL" => Cell::Boolean(row.try_get(index)?),
+                    "INT2" => Cell::Integer(i64::from(row.try_get::<i16, _>(index)?)),
+                    "INT4" => Cell::Integer(i64::from(row.try_get::<i32, _>(index)?)),
+                    "INT8" => Cell::Integer(row.try_get(index)?),
+                    "FLOAT4" => Cell::Float(f64::from(row.try_get::<f32, _>(index)?)),
+                    "FLOAT8" => Cell::Float(row.try_get(index)?),
+                    "BYTEA" => Cell::Bytes(row.try_get(index)?),
+                    "UUID" => Cell::Text(row.try_get::<Uuid, _>(index)?.to_string()),
+                    "TIMESTAMPTZ" => Cell::Text(
+                        row.try_get::<DateTime<Utc>, _>(index)?
+                            .to_rfc3339_opts(SecondsFormat::Millis, true),
+                    ),
+                    "TIMESTAMP" => Cell::Text(row.try_get::<NaiveDateTime, _>(index)?.to_string()),
+                    "DATE" => Cell::Text(row.try_get::<NaiveDate, _>(index)?.to_string()),
+                    "JSON" | "JSONB" => Cell::Json(
+                        row.try_get::<sqlx::types::Json<serde_json::Value>, _>(index)?
+                            .0,
+                    ),
+                    _ => Cell::Text(row.try_get(index)?),
+                }
+            };
+            Ok((column.name().to_owned(), cell))
+        })
+        .collect()
+}
