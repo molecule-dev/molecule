@@ -8120,7 +8120,24 @@
         "@molecule/api-permissions",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "sqlite_status_page_roles_snapshots_incidents_and_cascading_delete",
+          "mode": "contract",
+          "path": "rust/crates/status-page/tests/status_contract.rs"
+        },
+        {
+          "case": "postgres_status_page_roles_snapshots_incidents_and_cascading_delete",
+          "mode": "local-live",
+          "path": "rust/crates/status-page/tests/status_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/status-page/src/routes.rs",
+        "rust/crates/status-page/src/store.rs",
+        "rust/crates/status-page/src/types.rs"
+      ]
     },
     "@molecule/api-resource-subscriber": {
       "group": "resources",

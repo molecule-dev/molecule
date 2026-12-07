@@ -3696,6 +3696,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "molecule-api-status-page"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "chrono",
+ "molecule-api",
+ "molecule-api-auth",
+ "molecule-api-permissions-custom",
+ "molecule-api-sqlx",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tower",
+ "url",
+ "uuid",
+]
+
+[[package]]
 name = "molecule-api-streak"
 version = "0.1.0"
 dependencies = [
