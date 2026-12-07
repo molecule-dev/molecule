@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "case": "mapbox_live_search_box_returns_public_suggestions",
+  "mode": "vendor-live",
+  "result": "passed",
+  "verifiedAt": "2026-12-07T15:36:07Z",
+  "runtimeCommit": "422617bab91b1da2ea1de9e00532281babd5f539",
+  "sourceTree": "f086793a15f6c37f86730c1bb63de9cc7525d874",
+  "environment": "Codex Cloud",
+  "command": [
+    "cargo",
+    "test",
+    "--manifest-path",
+    "rust/Cargo.toml",
+    "--locked",
+    "-p",
+    "molecule-api-geolocation-mapbox",
+    "--test",
+    "mapbox_contract",
+    "mapbox_live_",
+    "--",
+    "--ignored",
+    "--test-threads=1"
+  ],
+  "scope": {
+    "operation": "retrieved public place suggestions using a fresh session"
+  },
+  "tests": {
+    "passed": 2,
+    "failed": 0,
+    "ignored": 0
+  }
+}

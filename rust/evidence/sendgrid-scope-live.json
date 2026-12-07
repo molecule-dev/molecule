@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "case": "sendgrid_live_scope_read_accepts_configured_credential",
+  "mode": "vendor-live",
+  "result": "passed",
+  "verifiedAt": "2026-12-07T15:36:07Z",
+  "runtimeCommit": "422617bab91b1da2ea1de9e00532281babd5f539",
+  "sourceTree": "f086793a15f6c37f86730c1bb63de9cc7525d874",
+  "environment": "Codex Cloud",
+  "command": [
+    "cargo",
+    "test",
+    "--manifest-path",
+    "rust/Cargo.toml",
+    "--locked",
+    "-p",
+    "molecule-api-email",
+    "--test",
+    "http_email_contract",
+    "sendgrid_live_scope_read_accepts_configured_credential",
+    "--",
+    "--ignored",
+    "--test-threads=1"
+  ],
+  "scope": {
+    "operation": "authenticated scope read confirmed mail.send permission"
+  },
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}
