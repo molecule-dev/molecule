@@ -643,7 +643,7 @@ export const logInOAuth = ({ name, tableName, schema = propsSchema }: types.Hand
       }
 
       // Set authorization.
-      authorization.set(req, res, {
+      await authorization.setAsync(req, res, {
         userId: user.id,
         deviceId,
         oauthServer: oauthProps.oauthServer,

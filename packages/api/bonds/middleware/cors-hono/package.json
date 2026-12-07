@@ -1,0 +1,50 @@
+{
+  "name": "@molecule/api-middleware-cors-hono",
+  "version": "1.0.0",
+  "description": "Credentialed CORS middleware for the Hono server.",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "keywords": [
+    "molecule",
+    "middleware",
+    "cors",
+    "hono"
+  ],
+  "license": "Apache-2.0",
+  "peerDependencies": {
+    "@molecule/api-middleware-cors": "^1.1.0"
+  },
+  "devDependencies": {
+    "@types/cors": "2.8.19",
+    "@molecule/api-middleware-cors": "1.1.0",
+    "@types/node": "26.6.5",
+    "typescript": "6.0.3"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/molecule-dev/molecule.git",
+    "directory": "packages/api/bonds/middleware/cors-hono"
+  },
+  "homepage": "https://www.molecule.dev/packages/api-middleware-cors-hono",
+  "bugs": "https://github.com/molecule-dev/molecule/issues",
+  "publishConfig": {
+    "access": "public"
+  },
+  "dependencies": {
+    "cors": "2.8.6"
+  }
+}

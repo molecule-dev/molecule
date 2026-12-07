@@ -1,5 +1,11 @@
 # @molecule/api-middleware-validation
 
+## 1.2.0
+
+### Minor Changes
+
+- Validate framework-neutral resource requests as well as Express middleware requests.
+
 ## 1.1.3
 
 ### Patch Changes

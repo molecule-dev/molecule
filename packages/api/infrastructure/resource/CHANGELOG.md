@@ -1,5 +1,11 @@
 # @molecule/api-resource
 
+## 1.6.0
+
+### Minor Changes
+
+- Expose framework-neutral route registration and Fetch request and response types.
+
 ## 1.5.2
 
 ### Patch Changes

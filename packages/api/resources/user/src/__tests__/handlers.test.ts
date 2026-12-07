@@ -100,9 +100,10 @@ vi.mock('@molecule/api-resource', async (importOriginal) => ({
   update: vi.fn(() => mockResourceUpdate),
 }))
 
-vi.mock('@molecule/api-jwt', async (importOriginal) => ({
+vi.mock('@molecule/api-jwt/session.js', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   sign: mockSign,
+  signSync: mockSign,
   decode: vi.fn(),
   verify: vi.fn(),
 }))
@@ -633,8 +634,8 @@ describe('logIn handler — password reset token', () => {
       }),
     })
 
-    vi.spyOn(authorization, 'set').mockImplementation((_req, _res, _session) => {
-      callOrder.push('authorization.set')
+    vi.spyOn(authorization, 'setAsync').mockImplementation(async (_req, _res, _session) => {
+      callOrder.push('authorization.setAsync')
       return 'mock-jwt-token'
     })
 
@@ -648,7 +649,7 @@ describe('logIn handler — password reset token', () => {
     expect(result?.statusCode).toBe(200)
     // The guarded consume must happen BEFORE authorization.set (grant auth).
     const clearIndex = callOrder.indexOf('updateMany')
-    const authIndex = callOrder.indexOf('authorization.set')
+    const authIndex = callOrder.indexOf('authorization.setAsync')
     expect(clearIndex).toBeGreaterThanOrEqual(0)
     expect(authIndex).toBeGreaterThanOrEqual(0)
     expect(clearIndex).toBeLessThan(authIndex)
@@ -884,7 +885,9 @@ describe('logInOAuth handler — CSRF state validation', () => {
     })
     mockUpdateById.mockResolvedValue({ affected: 1 })
 
-    vi.spyOn(authorization, 'set').mockImplementation((_req, _res, _session) => 'mock-jwt-token')
+    vi.spyOn(authorization, 'setAsync').mockImplementation(
+      async (_req, _res, _session) => 'mock-jwt-token',
+    )
 
     const req = makeReq({
       body: { server: 'google', code: 'auth-code', state: stateValue },
@@ -937,7 +940,9 @@ describe('logInOAuth handler — CSRF state validation', () => {
       oauthId: 'google-user-123',
     })
     mockUpdateById.mockResolvedValue({ affected: 1 })
-    vi.spyOn(authorization, 'set').mockImplementation((_req, _res, _session) => 'mock-jwt-token')
+    vi.spyOn(authorization, 'setAsync').mockImplementation(
+      async (_req, _res, _session) => 'mock-jwt-token',
+    )
 
     const req = makeReq({
       body: {
@@ -1041,7 +1046,9 @@ describe('logInOAuth handler — CSRF state validation', () => {
     })
     mockUpdateById.mockResolvedValue({ affected: 1 })
 
-    vi.spyOn(authorization, 'set').mockImplementation((_req, _res, _session) => 'mock-jwt-token')
+    vi.spyOn(authorization, 'setAsync').mockImplementation(
+      async (_req, _res, _session) => 'mock-jwt-token',
+    )
 
     const req = makeReq({
       body: { server: 'github', code: 'auth-code' },
@@ -1117,7 +1124,7 @@ describe('logInOAuth handler — email-collision account-takeover guard', () => 
       body: { props: { id: 'created-id', username: 'newuser', email: 'fresh@example.com' } },
     })
     mockStoreCreate.mockResolvedValue({ affected: 1 })
-    vi.spyOn(authorization, 'set').mockImplementation(() => 'mock-jwt-token')
+    vi.spyOn(authorization, 'setAsync').mockImplementation(async () => 'mock-jwt-token')
 
     const result = await handler(
       makeReq({ body: { server: 'google', code: 'auth-code' } }) as MoleculeRequest,
@@ -1138,7 +1145,9 @@ describe('logInOAuth handler — email-collision account-takeover guard', () => 
       oauthServer: 'google',
       oauthId: 'new-google-id',
     })
-    const setSpy = vi.spyOn(authorization, 'set').mockImplementation(() => 'mock-jwt-token')
+    const setSpy = vi
+      .spyOn(authorization, 'setAsync')
+      .mockImplementation(async () => 'mock-jwt-token')
 
     const result = await handler(
       makeReq({ body: { server: 'google', code: 'auth-code' } }) as MoleculeRequest,
@@ -1193,7 +1202,7 @@ describe('logInOAuth handler — profile capture on account creation', () => {
       body: { props: { id: 'created-id', username: 'newuser' } },
     })
     mockStoreCreate.mockResolvedValue({ affected: 1 })
-    vi.spyOn(authorization, 'set').mockImplementation(() => 'mock-jwt-token')
+    vi.spyOn(authorization, 'setAsync').mockImplementation(async () => 'mock-jwt-token')
   })
 
   it('persists the provider display name, bio, and avatar on the created account', async () => {
@@ -1503,7 +1512,7 @@ describe('logInOAuth handler — username derivation on account creation', () =>
       body: { props: { id: 'created-id', username: 'created' } },
     })
     mockStoreCreate.mockResolvedValue({ affected: 1 })
-    vi.spyOn(authorization, 'set').mockImplementation(() => 'mock-jwt-token')
+    vi.spyOn(authorization, 'setAsync').mockImplementation(async () => 'mock-jwt-token')
   })
 
   it('claims the provider handle (`vialoh@github` → `vialoh`), not the flattened mash', async () => {
@@ -1628,7 +1637,7 @@ describe('logInOAuth handler — email verification + verified-trust linking', (
     })
 
   beforeEach(() => {
-    vi.spyOn(authorization, 'set').mockImplementation(() => 'mock-jwt-token')
+    vi.spyOn(authorization, 'setAsync').mockImplementation(async () => 'mock-jwt-token')
     // These tests exercise post-auth collision/linking logic, not CSRF — opt out
     // of the mandatory state gate so the requests don't need a state+cookie pair.
     mockGetConfig.mockImplementation((key: string) =>
@@ -1791,7 +1800,7 @@ describe('logInOAuth handler — pre-account-hijacking defense (M1-1)', () => {
   ) => conditions.every((c) => row?.[c.field] === c.value)
 
   beforeEach(() => {
-    vi.spyOn(authorization, 'set').mockImplementation(() => 'mock-jwt-token')
+    vi.spyOn(authorization, 'setAsync').mockImplementation(async () => 'mock-jwt-token')
     // Exercise the post-auth claim logic, not CSRF — opt out of the state gate.
     mockGetConfig.mockImplementation((key: string) =>
       key === 'OAUTH_REQUIRE_STATE' ? 'false' : key === 'NODE_ENV' ? 'production' : undefined,
@@ -3092,7 +3101,7 @@ describe('auth responses strip secret user columns', () => {
     mockFindById.mockResolvedValue({ id: 'user-1', passwordHash: 'hash' })
     mockCompare.mockResolvedValue(true)
     mockGet.mockReturnValue({ createOrUpdate: vi.fn().mockResolvedValue('device-id') })
-    vi.spyOn(authorization, 'set').mockImplementation(() => 'token' as never)
+    vi.spyOn(authorization, 'setAsync').mockImplementation(async () => 'token' as never)
 
     const result = await handler(
       makeReq({ body: { username: 'testuser', password: 'correct-password' } }) as MoleculeRequest,
@@ -3119,7 +3128,7 @@ describe('auth responses strip secret user columns', () => {
       },
     })
     mockGet.mockReturnValue({ createOrUpdate: vi.fn().mockResolvedValue('device-id') })
-    vi.spyOn(authorization, 'set').mockImplementation(() => 'token' as never)
+    vi.spyOn(authorization, 'setAsync').mockImplementation(async () => 'token' as never)
 
     const result = await handler(
       makeReq({
@@ -3170,7 +3179,7 @@ describe('auth responses strip secret user columns', () => {
       oauthServer: 'google',
       ...SECRETS,
     })
-    vi.spyOn(authorization, 'set').mockImplementation(() => 'mock-jwt-token')
+    vi.spyOn(authorization, 'setAsync').mockImplementation(async () => 'mock-jwt-token')
 
     const result = await handler(
       makeReq({ body: { server: 'google', code: 'auth-code' } }) as MoleculeRequest,

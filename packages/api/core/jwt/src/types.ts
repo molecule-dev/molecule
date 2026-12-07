@@ -127,3 +127,13 @@ declare global {
     }
   }
 }
+
+/** JWT provider using asynchronous signing and verification, such as Web Crypto. */
+export interface AsyncJwtProvider {
+  /** Signs a new session using the provider's configured key, algorithm, and lifetime. */
+  signAsync(payload: JSONObject): Promise<string>
+  /** Accepts a session only after verifying its signature and registered claims. */
+  verifyAsync(token: string): Promise<JwtPayload>
+  /** Inspects a token without verifying it. The result is never a credential. */
+  decode(token: string): JwtPayload | null
+}

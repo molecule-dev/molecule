@@ -69,7 +69,11 @@ describe('CI npm installs do not download onnxruntime CUDA binaries', () => {
 
   it('finds the workflows that run npm ci (the guard cannot pass on none)', () => {
     const withCi = all.filter(({ text }) => npmCiIndents(text).length > 0)
-    expect(withCi.map(({ name }) => name).sort()).toEqual(['ci.yml', 'release.yml'])
+    expect(withCi.map(({ name }) => name).sort()).toEqual([
+      'ci.yml',
+      'hono-runtime.yml',
+      'release.yml',
+    ])
   })
 
   it('sets ONNXRUNTIME_NODE_INSTALL=skip at the workflow level wherever npm ci runs', () => {

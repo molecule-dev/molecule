@@ -1,5 +1,11 @@
 # @molecule/api-jwt
 
+## 1.1.0
+
+### Minor Changes
+
+- Support Fetch-native asynchronous signing and verification alongside synchronous JWT providers.
+
 ## 1.0.12
 
 ### Patch Changes

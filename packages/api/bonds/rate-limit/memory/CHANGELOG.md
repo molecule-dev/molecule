@@ -1,5 +1,11 @@
 # @molecule/api-rate-limit-memory
 
+## 1.1.1
+
+### Patch Changes
+
+- Expire rate-limit entries during requests so Workers can import the provider without starting a global timer.
+
 ## 1.1.0
 
 ### Minor Changes

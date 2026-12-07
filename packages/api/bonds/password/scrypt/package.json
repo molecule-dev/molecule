@@ -1,0 +1,49 @@
+{
+  "name": "@molecule/api-password-scrypt",
+  "version": "1.0.0",
+  "description": "Portable scrypt password hashes with bcrypt verification for existing accounts.",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "keywords": [
+    "molecule",
+    "password",
+    "scrypt"
+  ],
+  "license": "Apache-2.0",
+  "dependencies": {
+    "@noble/hashes": "2.5.0",
+    "bcryptjs": "3.0.3"
+  },
+  "peerDependencies": {
+    "@molecule/api-password": "^1.0.5"
+  },
+  "devDependencies": {
+    "@molecule/api-password": "1.0.5",
+    "@types/node": "26.6.5",
+    "typescript": "6.0.3"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/molecule-dev/molecule.git",
+    "directory": "packages/api/bonds/password/scrypt"
+  },
+  "homepage": "https://www.molecule.dev/packages/api-password-scrypt",
+  "bugs": "https://github.com/molecule-dev/molecule/issues",
+  "publishConfig": {
+    "access": "public"
+  }
+}
