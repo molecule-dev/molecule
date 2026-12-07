@@ -2627,11 +2627,11 @@
         "@molecule/api-http",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_calendar.py",
-          "case": "Google Calendar v3 list, insert, patch, delete, and free-busy protocol, all-day dates and attendees, encoded identifiers, expired token refresh and one 401 retry",
+          "case": "Pinned TypeScript Google Calendar requests and results for listing, inserting, updating, deleting and availability, all-day dates, attendees, URL encoding, expiry refresh and 401 replay, with form-encoded OAuth requests",
           "mode": "stub-server"
         }
       ],
@@ -2650,11 +2650,11 @@
         "@molecule/api-http",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_calendar.py",
-          "case": "Microsoft Graph calendars, calendarView, event writes and deletion, getSchedule, normalized timing and attendees, form scope and rotated refresh credentials",
+          "case": "Pinned TypeScript Microsoft Graph requests and results for listing, calendarView, event writes and deletion, getSchedule, all-day dates, attendees, normalized timing and rotated refresh credentials, with form-encoded OAuth requests",
           "mode": "stub-server"
         }
       ],

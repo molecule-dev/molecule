@@ -5437,14 +5437,14 @@
     "checks": [{"path": "python/tests/test_calendar.py", "case": "app-scoped provider access, delegation of all six operations, credentials envelope, and free-window computation against both original TypeScript providers", "mode": "contract"}]
   },
   "@molecule/api-calendar-google": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["python/src/molecule_api/bonds/google_calendar.py", "python/src/molecule_api/bonds/calendar_http.py"],
-    "checks": [{"path": "python/tests/test_calendar.py", "case": "Google Calendar v3 list, insert, patch, delete, and free-busy protocol, all-day dates and attendees, encoded identifiers, expired token refresh and one 401 retry", "mode": "stub-server"}]
+    "checks": [{"path": "python/tests/test_calendar.py", "case": "Pinned TypeScript Google Calendar requests and results for listing, inserting, updating, deleting and availability, all-day dates, attendees, URL encoding, expiry refresh and 401 replay, with form-encoded OAuth requests", "mode": "stub-server"}]
   },
   "@molecule/api-calendar-microsoft": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["python/src/molecule_api/bonds/microsoft_calendar.py", "python/src/molecule_api/bonds/calendar_http.py"],
-    "checks": [{"path": "python/tests/test_calendar.py", "case": "Microsoft Graph calendars, calendarView, event writes and deletion, getSchedule, normalized timing and attendees, form scope and rotated refresh credentials", "mode": "stub-server"}]
+    "checks": [{"path": "python/tests/test_calendar.py", "case": "Pinned TypeScript Microsoft Graph requests and results for listing, calendarView, event writes and deletion, getSchedule, all-day dates, attendees, normalized timing and rotated refresh credentials, with form-encoded OAuth requests", "mode": "stub-server"}]
   },
   "@molecule/api-ai-translation": {
     "status": "verified",

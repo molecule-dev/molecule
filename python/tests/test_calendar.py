@@ -1,5 +1,6 @@
 """Exercise Google and Microsoft calendar requests, refresh, and availability."""
 
+import asyncio
 import json
 import os
 import shutil
@@ -11,7 +12,6 @@ from urllib.parse import parse_qs, urlsplit
 from uuid import uuid4
 
 import pytest
-
 from molecule_api.bond import BondRegistry
 from molecule_api.bonds.calendar_http import CalendarRequestError
 from molecule_api.bonds.google_calendar import GoogleCalendar
@@ -142,9 +142,16 @@ def calendar_receiver(request):
             path = urlsplit(self.path)
             raw = self.rfile.read(int(self.headers.get("Content-Length", 0)))
             if path.path == "/token":
-                payload = parse_qs(raw.decode())
+                wire_format = "json" if raw.startswith(b"{") else "form"
+                payload = (
+                    json.loads(raw)
+                    if wire_format == "json"
+                    else {
+                        key: values[0] for key, values in parse_qs(raw.decode()).items()
+                    }
+                )
                 ok = all(
-                    payload.get(field) == [value]
+                    payload.get(field) == value
                     for field, value in {
                         "client_id": client_id,
                         "client_secret": secret,
@@ -152,7 +159,7 @@ def calendar_receiver(request):
                         "grant_type": "refresh_token",
                     }.items()
                 )
-                calls.append(("token", ok, "scope" in payload))
+                calls.append(("token", ok, "scope" in payload, wire_format))
                 data = {"access_token": access, "expires_in": 600}
                 if microsoft:
                     data["refresh_token"] = rotated
@@ -270,6 +277,7 @@ def calendar_receiver(request):
                 rotated,
                 calls,
                 base,
+                client_id,
                 secret,
             )
         finally:
@@ -277,8 +285,155 @@ def calendar_receiver(request):
             worker.join(timeout=1)
 
 
+async def test_calendar_matches_published_provider_over_http(calendar_receiver):
+    node, oracle = shutil.which("node"), os.getenv("MOLECULE_TEST_CALENDAR_JS_DIR")
+    if node is None or not oracle:
+        pytest.skip("The pinned calendar adapters are unavailable")
+    (
+        provider,
+        microsoft,
+        credentials,
+        access,
+        rotated,
+        calls,
+        base,
+        client_id,
+        secret,
+    ) = calendar_receiver
+    vendor = "microsoft" if microsoft else "google"
+    package = Path(oracle) / f"node_modules/@molecule/api-calendar-{vendor}"
+    event = {
+        "summary": "Fixture",
+        "start": "2026-08-01",
+        "end": "2026-08-02",
+        "allDay": True,
+        "description": "Notes",
+        "location": "Library",
+        "attendees": [
+            {"email": "guest@example.test", "displayName": "Guest", "optional": True}
+        ],
+    }
+    window = {"timeMin": START, "timeMax": END}
+    list_options = {
+        **window,
+        "singleEvents": False,
+        "orderBy": "updated",
+        "maxResults": 12,
+    }
+    free_options = {**window, "durationMinutes": 30, "timeZone": "UTC"}
+    result = await asyncio.to_thread(
+        subprocess.run,
+        [
+            node,
+            "--input-type=module",
+            "-e",
+            """
+import { readFileSync } from 'node:fs';
+const { settings, credentials, calendar, eventId, event, listOptions, freeOptions } = JSON.parse(readFileSync(0, 'utf8'));
+const { createProvider } = await import(`${process.argv[1]}/dist/index.js`);
+const provider = createProvider(settings);
+const initial = await provider.listCalendars(credentials);
+const proactive = await provider.listCalendars({ ...credentials, expiresAt: 0 });
+const active = initial.credentials;
+const result = [initial, proactive];
+result.push(await provider.listEvents(active, calendar, listOptions));
+result.push(await provider.createEvent(active, calendar, event));
+result.push(await provider.updateEvent(active, calendar, eventId, { summary: 'Changed' }));
+result.push(await provider.findFreeSlots(active, [calendar], freeOptions));
+result.push({ data: null, ...await provider.deleteEvent(active, calendar, eventId) });
+result.at(-1).data ??= null;
+console.log(JSON.stringify(result));
+""",
+            package.as_uri(),
+        ],
+        input=json.dumps(
+            {
+                "settings": {
+                    "clientId": client_id,
+                    "clientSecret": secret,
+                    "apiBaseUrl": base + "/v1",
+                    "tokenUrl": base + "/token",
+                },
+                "credentials": credentials,
+                "calendar": CALENDAR,
+                "eventId": EVENT,
+                "event": event,
+                "listOptions": list_options,
+                "freeOptions": free_options,
+            }
+        ),
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=15,
+    )
+    if result.returncode:
+        requests = [call[:2] if call[0] != "token" else ("token",) for call in calls]
+        pytest.fail(
+            f"The published {vendor} adapter exited after {requests}", pytrace=False
+        )
+    expected = json.loads(result.stdout)
+    expected_calls = calls.copy()
+    calls.clear()
+    try:
+        initial = await provider.list_calendars(credentials)
+        proactive = await provider.list_calendars({**credentials, "expiresAt": 0})
+        active = initial["credentials"]
+        actual = [
+            initial,
+            proactive,
+            await provider.list_events(active, CALENDAR, list_options),
+            await provider.create_event(active, CALENDAR, event),
+            await provider.update_event(
+                active, CALENDAR, EVENT, {"summary": "Changed"}
+            ),
+            await provider.find_free_slots(active, [CALENDAR], free_options),
+            await provider.delete_event(active, CALENDAR, EVENT),
+        ]
+        for python, typescript in zip(actual, expected, strict=True):
+            assert python["data"] == typescript["data"]
+            observed, reference = (
+                python.get("credentials"),
+                typescript.get("credentials"),
+            )
+            if reference is None:
+                assert observed is None
+                continue
+            if (
+                observed is None
+                or observed["accessToken"] != access
+                or observed["accessToken"] != reference["accessToken"]
+            ):
+                pytest.fail(
+                    "Access credential propagation differs from the original provider",
+                    pytrace=False,
+                )
+            if (
+                observed["refreshToken"]
+                != (rotated if microsoft else credentials["refreshToken"])
+                or observed["refreshToken"] != reference["refreshToken"]
+            ):
+                pytest.fail(
+                    "Refresh credential propagation differs from the original provider",
+                    pytrace=False,
+                )
+            assert abs(observed["expiresAt"] - reference["expiresAt"]) < 5000
+        assert [call[-1] for call in calls if call[0] == "token"] == ["form", "form"]
+        assert [call[-1] for call in expected_calls if call[0] == "token"] == [
+            "json",
+            "json",
+        ]
+
+        def logical_requests(requests):
+            return [call[:-1] if call[0] == "token" else call for call in requests]
+
+        assert logical_requests(calls) == logical_requests(expected_calls)
+    finally:
+        await provider.close()
+
+
 async def test_calendar_provider_wire_refresh_and_operations(calendar_receiver):
-    provider, microsoft, credentials, access, rotated, calls, base, secret = (
+    provider, microsoft, credentials, access, rotated, calls, base, _, secret = (
         calendar_receiver
     )
     calendar = Calendar(BondRegistry())
@@ -293,7 +448,7 @@ async def test_calendar_provider_wire_refresh_and_operations(calendar_receiver):
         assert [call[0] for call in calls] == ["GET", "token", "GET"]
         assert (
             calls[0][-1] is False
-            and calls[1] == ("token", True, microsoft)
+            and calls[1] == ("token", True, microsoft, "form")
             and calls[2][-1] is True
         )
         assert first["data"] == [
