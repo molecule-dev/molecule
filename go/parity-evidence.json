@@ -2314,6 +2314,68 @@
       }
     ]
   },
+  "@molecule/api-rate-limit": {
+    "status": "partial",
+    "implementation": [
+      "go/core/ratelimit/ratelimit.go",
+      "go/core/ratelimit/http.go",
+      "go/app/ratelimit.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/ratelimit/conformance/ratelimit_test.go",
+        "case": "TestMemoryAdmissionAndRefund"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/ratelimit/conformance/ratelimit_test.go",
+        "case": "TestRateLimitHTTPProtocol"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/ratelimit/conformance/ratelimit_test.go",
+        "case": "TestRedisSlidingWindowLive"
+      },
+      {
+        "mode": "contract",
+        "path": "go/app/ratelimit_test.go",
+        "case": "TestSharedAccountRateLimiter"
+      }
+    ]
+  },
+  "@molecule/api-rate-limit-memory": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/ratelimit/memory/memory.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/ratelimit/conformance/ratelimit_test.go",
+        "case": "TestMemoryAdmissionAndRefund"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/ratelimit/conformance/ratelimit_test.go",
+        "case": "TestRateLimitHTTPProtocol"
+      }
+    ]
+  },
+  "@molecule/api-rate-limit-redis": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/ratelimit/redis/redis.go",
+      "go/bonds/ratelimit/redis/scripts.go"
+    ],
+    "checks": [
+      {
+        "mode": "local-live",
+        "path": "go/bonds/ratelimit/conformance/ratelimit_test.go",
+        "case": "TestRedisSlidingWindowLive"
+      }
+    ]
+  },
   "@molecule/api-recurring-schedule": {
     "status": "partial",
     "implementation": [

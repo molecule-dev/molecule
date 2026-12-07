@@ -6208,9 +6208,34 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/ratelimit/conformance/ratelimit_test.go",
+          "case": "TestMemoryAdmissionAndRefund"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/ratelimit/conformance/ratelimit_test.go",
+          "case": "TestRateLimitHTTPProtocol"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/ratelimit/conformance/ratelimit_test.go",
+          "case": "TestRedisSlidingWindowLive"
+        },
+        {
+          "mode": "contract",
+          "path": "go/app/ratelimit_test.go",
+          "case": "TestSharedAccountRateLimiter"
+        }
+      ],
+      "implementation": [
+        "go/core/ratelimit/ratelimit.go",
+        "go/core/ratelimit/http.go",
+        "go/app/ratelimit.go"
+      ]
     },
     "@molecule/api-rate-limit-memory": {
       "group": "bonds",
@@ -6219,9 +6244,22 @@
       "dependencies": [
         "@molecule/api-rate-limit"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/ratelimit/conformance/ratelimit_test.go",
+          "case": "TestMemoryAdmissionAndRefund"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/ratelimit/conformance/ratelimit_test.go",
+          "case": "TestRateLimitHTTPProtocol"
+        }
+      ],
+      "implementation": [
+        "go/bonds/ratelimit/memory/memory.go"
+      ]
     },
     "@molecule/api-rate-limit-redis": {
       "group": "bonds",
@@ -6232,9 +6270,18 @@
         "@molecule/api-bond",
         "@molecule/api-rate-limit"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "local-live",
+          "path": "go/bonds/ratelimit/conformance/ratelimit_test.go",
+          "case": "TestRedisSlidingWindowLive"
+        }
+      ],
+      "implementation": [
+        "go/bonds/ratelimit/redis/redis.go",
+        "go/bonds/ratelimit/redis/scripts.go"
+      ]
     },
     "@molecule/api-realtime": {
       "group": "core",

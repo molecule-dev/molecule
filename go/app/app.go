@@ -15,6 +15,7 @@ import (
 	"github.com/molecule-dev/molecule/go/bonds/jwt/hs256"
 	notificationdb "github.com/molecule-dev/molecule/go/bonds/notificationcenter/database"
 	"github.com/molecule-dev/molecule/go/bonds/password/bcrypt"
+	memorylimit "github.com/molecule-dev/molecule/go/bonds/ratelimit/memory"
 	chiserver "github.com/molecule-dev/molecule/go/bonds/server/chi"
 	"github.com/molecule-dev/molecule/go/bonds/twofactor/totp"
 	"github.com/molecule-dev/molecule/go/core/analytics"
@@ -27,6 +28,7 @@ import (
 	"github.com/molecule-dev/molecule/go/core/notificationcenter"
 	"github.com/molecule-dev/molecule/go/core/oauth"
 	"github.com/molecule-dev/molecule/go/core/password"
+	"github.com/molecule-dev/molecule/go/core/ratelimit"
 	"github.com/molecule-dev/molecule/go/core/twofactor"
 	"github.com/molecule-dev/molecule/go/infrastructure/bond"
 	"github.com/molecule-dev/molecule/go/locales"
@@ -74,6 +76,8 @@ type Config struct {
 	AnalyticsMiddleware *requestanalytics.Config
 	FeatureFlags        featureflags.Provider
 	NotificationCenter  notificationcenter.Provider
+	// RateLimiter optionally shares account-route rate limits across app instances.
+	RateLimiter         ratelimit.Provider
 	OAuthProviders      map[string]oauth.Provider
 	OAuthOrigin         string
 	Emails              emails.Transport
@@ -238,10 +242,23 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 	if clock == nil {
 		clock = time.Now
 	}
-	h := handlers{store: s, clock: clock, reset: reset, bookmarks: bookmark.New(dataStore, clock), addresses: address.New(transactionalStore, clock), follows: follow.New(dataStore, clock), passwords: passwords, secondFactor: twoFactor, limiter: &accountLimiter{buckets: make(map[string]rateBucket), now: clock}, auth: sessions{
-		store: s, tokens: tokens, clock: clock, origins: policy,
-		secure: cfg.SecureCookies, partitioned: cfg.PartitionedCookies,
-	}}
+	limiter := cfg.RateLimiter
+	if limiter == nil {
+		limiter, err = memorylimit.New(memorylimit.Config{Capacity: 4096, Clock: clock})
+		if err != nil {
+			return nil, err
+		}
+	}
+	if err = bond.Register(registry, ratelimit.Category, limiter); err != nil {
+		return nil, err
+	}
+	h := handlers{
+		store: s, clock: clock, reset: reset, bookmarks: bookmark.New(dataStore, clock),
+		addresses: address.New(transactionalStore, clock), follows: follow.New(dataStore, clock),
+		passwords: passwords, secondFactor: twoFactor, limiter: accountLimiter{provider: limiter, log: cfg.Logger},
+		auth: sessions{store: s, tokens: tokens, clock: clock, origins: policy,
+			secure: cfg.SecureCookies, partitioned: cfg.PartitionedCookies},
+	}
 	if resources[ResourceFeatureFlag] {
 		h.featureFlags = featureflag.New(dataStore, clock)
 	}
@@ -347,7 +364,7 @@ type handlers struct {
 	store                   store
 	auth                    sessions
 	clock                   func() time.Time
-	limiter                 *accountLimiter
+	limiter                 accountLimiter
 	passwords               password.Provider
 	secondFactor            twofactor.Provider
 	bookmarks               *bookmark.Service

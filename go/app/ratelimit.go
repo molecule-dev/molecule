@@ -1,64 +1,31 @@
 package app
 
 import (
-	"net"
 	"net/http"
-	"sync"
 	"time"
 
+	"github.com/molecule-dev/molecule/go/core/logger"
+	"github.com/molecule-dev/molecule/go/core/ratelimit"
 	"github.com/molecule-dev/molecule/go/middleware/httpmiddleware"
 )
 
-type rateBucket struct {
-	end   time.Time
-	count int
-}
-
 type accountLimiter struct {
-	mu      sync.Mutex
-	buckets map[string]rateBucket
-	sweepAt time.Time
-	now     func() time.Time
+	provider ratelimit.Provider
+	log      logger.Logger
 }
 
-func (l *accountLimiter) wrap(scope string, limit int, next http.HandlerFunc) http.HandlerFunc {
+func (l accountLimiter) wrap(scope string, limit int64, next http.HandlerFunc) http.HandlerFunc {
+	policy := ratelimit.Override{Window: time.Minute, Max: &limit}
 	return func(w http.ResponseWriter, r *http.Request) {
-		peer, _, err := net.SplitHostPort(r.RemoteAddr)
-		if err != nil {
-			peer = r.RemoteAddr
+		result, err := l.provider.Consume(r.Context(), scope+":"+ratelimit.Peer(r), 1, policy)
+		if (err != nil || result.Degraded) && l.log != nil {
+			l.log.Log(r.Context(), logger.Error, "account rate limiter degraded", logger.Field{Key: "scope", Value: scope})
 		}
-		if !l.take(scope+":"+peer, limit) {
+		if err != nil || !result.Allowed {
 			w.Header().Set("Retry-After", "60")
 			httpmiddleware.WriteError(w, http.StatusTooManyRequests, "resource.error.rateLimited", "Too many requests.")
 			return
 		}
 		next(w, r)
 	}
-}
-
-func (l *accountLimiter) take(key string, limit int) bool {
-	now := l.now()
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	if !now.Before(l.sweepAt) {
-		for entry, bucket := range l.buckets {
-			if !now.Before(bucket.end) {
-				delete(l.buckets, entry)
-			}
-		}
-		l.sweepAt = now.Add(time.Minute)
-	}
-	bucket, ok := l.buckets[key]
-	if !ok && len(l.buckets) >= 4096 {
-		return false
-	}
-	if !now.Before(bucket.end) {
-		bucket = rateBucket{end: now.Add(time.Minute)}
-	}
-	if bucket.count >= limit {
-		return false
-	}
-	bucket.count++
-	l.buckets[key] = bucket
-	return true
 }
