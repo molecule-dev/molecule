@@ -2949,6 +2949,21 @@
     "implementation": ["python/src/molecule_api/bonds/overlap_provenance.py"],
     "checks": [{"path": "python/tests/test_text_provenance.py", "case": "Unicode and Markdown normalization, three-word overlap, user exclusions, short phrases and file edits, latest turn tie-breaking, and distinct prompt and model reporting", "mode": "contract"}]
   },
+  "@molecule/api-sitemap": {
+    "status": "verified",
+    "implementation": ["python/src/molecule_api/sitemap.py"],
+    "checks": [{"path": "python/tests/test_sitemap.py", "case": "app-scoped sitemap provider, URL accumulation and reset, index and feed delegation", "mode": "contract"}]
+  },
+  "@molecule/api-sitemap-xml": {
+    "status": "verified",
+    "implementation": ["python/src/molecule_api/bonds/xml_sitemap.py"],
+    "checks": [{"path": "python/tests/test_sitemap.py", "case": "byte-for-byte original TypeScript sitemap, sitemap index, RSS, and Atom output with XSL, alternate and image namespaces, escaped fields, and compact and pretty formatting", "mode": "contract"}]
+  },
+  "@molecule/api-middleware-analytics": {
+    "status": "partial",
+    "implementation": ["python/src/molecule_api/analytics_middleware.py", "python/src/molecule_api/server.py"],
+    "checks": [{"path": "python/tests/test_analytics_middleware.py", "case": "ASGI streaming completion, exclusions, status and duration reporting, lazy provider selection, redacted route templates, and best-effort delivery", "mode": "contract"}]
+  },
   "@molecule/api-uploads-filesystem": {
     "status": "partial",
     "implementation": ["python/src/molecule_api/bonds/filesystem_uploads.py"],

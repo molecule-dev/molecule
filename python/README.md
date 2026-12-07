@@ -83,3 +83,7 @@ Use `check_password` for a Have I Been Pwned lookup. The utility sends the five-
 Use `AgentTranscripts(app.state.bonds)` to normalize a transcript with the selected reader. The Markdown chat reader recognizes heading, bold, and plain speaker labels outside code fences. The overlap bond compares the supplied transcript turns and file writes against document paragraphs through `TextProvenance(app.state.bonds)`.
 
 The Codex and Claude Code readers accept both their JSONL logs and their exported conversations. They combine assistant prose with the file changes recorded in the export and skip harness-injected messages when the original format identifies them.
+
+Select the XML sitemap bond and use `Sitemaps(app.state.bonds)` to generate a sitemap, sitemap index, RSS feed, or Atom feed. The renderer supports stylesheets, alternate language URLs, and image metadata.
+
+Select the request analytics middleware with an analytics provider to record `api.request` events for completed responses. Events contain the HTTP method, route template, status, and timing. The default exclusion is `/health`.

@@ -10,6 +10,10 @@ from inspect import isawaitable
 from fastapi import FastAPI, Request, Response
 from fastapi.exceptions import RequestValidationError
 
+from molecule_api.analytics_middleware import (
+    AnalyticsMiddlewareOptions,
+    RequestAnalyticsMiddleware,
+)
 from molecule_api.body_parser import BodyParserProvider
 from molecule_api.bond import BondRegistry
 from molecule_api.bonds.asgi_lifecycle import LifecycleMiddleware
@@ -291,6 +295,15 @@ def create_app(
         if not isinstance(request_logging, RequestLogOptions):
             raise TypeError("The request-logging bond must contain RequestLogOptions")
         app.add_middleware(RequestLoggingMiddleware, options=request_logging)
+    request_analytics = bonds.get("analytics-middleware")
+    if request_analytics is not None:
+        if not isinstance(request_analytics, AnalyticsMiddlewareOptions):
+            raise TypeError(
+                "The analytics-middleware bond must contain AnalyticsMiddlewareOptions"
+            )
+        app.add_middleware(
+            RequestAnalyticsMiddleware, bonds=bonds, options=request_analytics
+        )
     if lifecycle is not None:
         app.add_middleware(LifecycleMiddleware, provider=lifecycle)
 
