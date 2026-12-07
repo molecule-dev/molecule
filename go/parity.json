@@ -7173,9 +7173,23 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/app/inventory_test.go",
+          "case": "TestSQLiteInventoryHTTP"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/inventory_test.go",
+          "case": "TestPostgreSQLInventoryHTTP"
+        }
+      ],
+      "implementation": [
+        "go/resources/inventory/inventory.go",
+        "go/app/inventory.go"
+      ]
     },
     "@molecule/api-resource-invoice": {
       "group": "resources",

@@ -44,6 +44,7 @@ import (
 	"github.com/molecule-dev/molecule/go/resources/deviceauthtoken"
 	"github.com/molecule-dev/molecule/go/resources/featureflag"
 	"github.com/molecule-dev/molecule/go/resources/follow"
+	"github.com/molecule-dev/molecule/go/resources/inventory"
 	"github.com/molecule-dev/molecule/go/resources/notificationpreferences"
 	"github.com/molecule-dev/molecule/go/resources/product"
 	"github.com/molecule-dev/molecule/go/resources/project"
@@ -68,6 +69,7 @@ const (
 	ResourceCart                    Resource = "@molecule/api-resource-cart"
 	ResourceFeatureFlag             Resource = "@molecule/api-resource-feature-flag"
 	ResourceFollow                  Resource = "@molecule/api-resource-follow"
+	ResourceInventory               Resource = "@molecule/api-resource-inventory"
 	ResourceNotification            Resource = "@molecule/api-resource-notification"
 	ResourceNotificationPreferences Resource = "@molecule/api-notifications-preferences"
 	ResourceProduct                 Resource = "@molecule/api-resource-product"
@@ -225,6 +227,9 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 	if resources[ResourceCart] && !supportsTransactions {
 		return nil, fmt.Errorf("app: carts require a transactional database data store")
 	}
+	if resources[ResourceInventory] && !supportsTransactions {
+		return nil, fmt.Errorf("app: inventory routes require a transactional database data store")
+	}
 	cartPricing := cfg.CartPricing
 	if resources[ResourceCart] && cartPricing == nil {
 		if !resources[ResourceProduct] {
@@ -362,6 +367,9 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 			return nil, err
 		}
 	}
+	if resources[ResourceInventory] {
+		h.inventory = inventory.New(transactionalStore, cfg.Permissions, clock)
+	}
 	if resources[ResourceTag] {
 		h.tags = tag.New(tag.Config{Store: dataStore, Database: cfg.Database, Permissions: cfg.Permissions, Owners: cfg.TagOwners, Clock: clock})
 	}
@@ -477,7 +485,7 @@ func selectResources(requested []Resource) (map[Resource]bool, error) {
 		case ResourceUser, ResourceDevice, ResourceDeviceAuthToken, ResourceAPIKey, ResourceBookmark, ResourceAddress,
 			ResourceFollow, ResourceFeatureFlag, ResourceNotification, ResourceNotificationPreferences, ResourceTag,
 			ResourceVersionHistory, ResourceTrash, ResourceProject, ResourceTask, ResourceSubscriber, ResourceStatusPage,
-			ResourceProduct, ResourceCart:
+			ResourceProduct, ResourceCart, ResourceInventory:
 			selected[resource] = true
 		default:
 			return nil, fmt.Errorf("app: unknown resource %q", resource)
@@ -487,7 +495,8 @@ func selectResources(requested []Resource) (map[Resource]bool, error) {
 		selected[ResourceAddress] || selected[ResourceFollow] || selected[ResourceFeatureFlag] ||
 		selected[ResourceNotification] || selected[ResourceNotificationPreferences] || selected[ResourceTag] ||
 		selected[ResourceVersionHistory] || selected[ResourceTrash] || selected[ResourceProject] || selected[ResourceTask] ||
-		selected[ResourceSubscriber] || selected[ResourceStatusPage] || selected[ResourceProduct] || selected[ResourceCart]) ||
+		selected[ResourceSubscriber] || selected[ResourceStatusPage] || selected[ResourceProduct] || selected[ResourceCart] ||
+		selected[ResourceInventory]) ||
 		selected[ResourceDeviceAuthToken] && !selected[ResourceDevice] {
 		return nil, fmt.Errorf("app: selected resources require user and device dependencies")
 	}
@@ -510,6 +519,7 @@ type handlers struct {
 	projects                *project.Service
 	products                *product.Catalog
 	carts                   *cart.Service
+	inventory               *inventory.Service
 	statusPage              *statuspage.Page
 	subscribers             *subscriber.Service
 	resourceEvents          *requestanalytics.Middleware
@@ -582,6 +592,9 @@ func (h handlers) mount(r chi.Router, resources map[Resource]bool) {
 	}
 	if resources[ResourceCart] {
 		h.mountCart(r)
+	}
+	if resources[ResourceInventory] {
+		h.mountInventory(r)
 	}
 	if resources[ResourceTag] {
 		r.Route("/tags", h.mountTags)

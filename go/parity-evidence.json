@@ -3017,6 +3017,25 @@
       }
     ]
   },
+  "@molecule/api-resource-inventory": {
+    "status": "partial",
+    "implementation": [
+      "go/resources/inventory/inventory.go",
+      "go/app/inventory.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/app/inventory_test.go",
+        "case": "TestSQLiteInventoryHTTP"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/inventory_test.go",
+        "case": "TestPostgreSQLInventoryHTTP"
+      }
+    ]
+  },
   "@molecule/api-resource-notification": {
     "status": "partial",
     "implementation": [
