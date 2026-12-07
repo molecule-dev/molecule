@@ -1,11 +1,13 @@
 //! Provider bonds for image generation and editing.
 
+mod minimax;
 mod openai;
 
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use molecule_api::ai_image_generation::ImageInput;
 use molecule_api::http::HttpError;
 
+pub use minimax::{MINIMAX_MAX_REFERENCES, MINIMAX_MODELS, MiniMax, MiniMaxConfig};
 pub use openai::{OpenAi, OpenAiConfig};
 
 fn decode_image(input: ImageInput<'_>, limit: usize) -> Result<Vec<u8>, HttpError> {

@@ -931,10 +931,10 @@
       {
         "case": "Playwright Chromium auth, password change, and Redis comment CRUD in both scaffold databases",
         "mode": "client-e2e",
-        "run": "https://github.com/molecule-dev/mlcl/actions/runs/47886431350/job/146864647117",
-        "runtimeCommit": "769e3aeec3f09826c067943a5b596f8d7c8ea7cf",
-        "url": "https://github.com/molecule-dev/mlcl/blob/ca63823d5ded6d5d308341cef824286f7d8d81d5/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
-        "receipt": "rust/evidence/playwright-medication-task-live.json"
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/47894688169/job/146893943323",
+        "runtimeCommit": "e7790a62e28dec5f44cfd43527eaad52426cafd6",
+        "url": "https://github.com/molecule-dev/mlcl/blob/c13492f62ecd9b41ad297fee03d88890c006daf2/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
+        "receipt": "rust/evidence/playwright-journal-live.json"
       }
     ],
     "implementation": [
@@ -960,10 +960,10 @@
       {
         "case": "Playwright Chromium auth, password change, and Redis comment CRUD in both scaffold databases",
         "mode": "client-e2e",
-        "run": "https://github.com/molecule-dev/mlcl/actions/runs/47886431350/job/146864647117",
-        "runtimeCommit": "769e3aeec3f09826c067943a5b596f8d7c8ea7cf",
-        "url": "https://github.com/molecule-dev/mlcl/blob/ca63823d5ded6d5d308341cef824286f7d8d81d5/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
-        "receipt": "rust/evidence/playwright-medication-task-live.json"
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/47894688169/job/146893943323",
+        "runtimeCommit": "e7790a62e28dec5f44cfd43527eaad52426cafd6",
+        "url": "https://github.com/molecule-dev/mlcl/blob/c13492f62ecd9b41ad297fee03d88890c006daf2/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
+        "receipt": "rust/evidence/playwright-journal-live.json"
       }
     ],
     "implementation": [
@@ -2100,10 +2100,10 @@
       {
         "case": "Playwright Chromium auth, password change, and Redis comment CRUD in both scaffold databases",
         "mode": "client-e2e",
-        "run": "https://github.com/molecule-dev/mlcl/actions/runs/47886431350/job/146864647117",
-        "runtimeCommit": "769e3aeec3f09826c067943a5b596f8d7c8ea7cf",
-        "url": "https://github.com/molecule-dev/mlcl/blob/ca63823d5ded6d5d308341cef824286f7d8d81d5/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
-        "receipt": "rust/evidence/playwright-medication-task-live.json"
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/47894688169/job/146893943323",
+        "runtimeCommit": "e7790a62e28dec5f44cfd43527eaad52426cafd6",
+        "url": "https://github.com/molecule-dev/mlcl/blob/c13492f62ecd9b41ad297fee03d88890c006daf2/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
+        "receipt": "rust/evidence/playwright-journal-live.json"
       },
       {
         "case": "axum_cookie_factory_binds_custom_decoding_and_rejects_empty_keys",
@@ -2557,10 +2557,10 @@
       {
         "case": "Playwright Chromium auth, password change, and Redis comment CRUD in both scaffold databases",
         "mode": "client-e2e",
-        "run": "https://github.com/molecule-dev/mlcl/actions/runs/47886431350/job/146864647117",
-        "runtimeCommit": "769e3aeec3f09826c067943a5b596f8d7c8ea7cf",
-        "url": "https://github.com/molecule-dev/mlcl/blob/ca63823d5ded6d5d308341cef824286f7d8d81d5/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
-        "receipt": "rust/evidence/playwright-medication-task-live.json"
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/47894688169/job/146893943323",
+        "runtimeCommit": "e7790a62e28dec5f44cfd43527eaad52426cafd6",
+        "url": "https://github.com/molecule-dev/mlcl/blob/c13492f62ecd9b41ad297fee03d88890c006daf2/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
+        "receipt": "rust/evidence/playwright-journal-live.json"
       }
     ],
     "implementation": [
@@ -2790,10 +2790,10 @@
       {
         "case": "Playwright Chromium auth, password change, and Redis comment CRUD in both scaffold databases",
         "mode": "client-e2e",
-        "run": "https://github.com/molecule-dev/mlcl/actions/runs/47886431350/job/146864647117",
-        "runtimeCommit": "769e3aeec3f09826c067943a5b596f8d7c8ea7cf",
-        "url": "https://github.com/molecule-dev/mlcl/blob/ca63823d5ded6d5d308341cef824286f7d8d81d5/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
-        "receipt": "rust/evidence/playwright-medication-task-live.json"
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/47894688169/job/146893943323",
+        "runtimeCommit": "e7790a62e28dec5f44cfd43527eaad52426cafd6",
+        "url": "https://github.com/molecule-dev/mlcl/blob/c13492f62ecd9b41ad297fee03d88890c006daf2/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
+        "receipt": "rust/evidence/playwright-journal-live.json"
       }
     ],
     "implementation": [
@@ -3016,10 +3016,10 @@
       {
         "case": "Playwright Chromium auth, password change, and Redis comment CRUD in both scaffold databases",
         "mode": "client-e2e",
-        "run": "https://github.com/molecule-dev/mlcl/actions/runs/47886431350/job/146864647117",
-        "runtimeCommit": "769e3aeec3f09826c067943a5b596f8d7c8ea7cf",
-        "url": "https://github.com/molecule-dev/mlcl/blob/ca63823d5ded6d5d308341cef824286f7d8d81d5/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
-        "receipt": "rust/evidence/playwright-medication-task-live.json"
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/47894688169/job/146893943323",
+        "runtimeCommit": "e7790a62e28dec5f44cfd43527eaad52426cafd6",
+        "url": "https://github.com/molecule-dev/mlcl/blob/c13492f62ecd9b41ad297fee03d88890c006daf2/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
+        "receipt": "rust/evidence/playwright-journal-live.json"
       }
     ],
     "implementation": [
@@ -3119,10 +3119,10 @@
       {
         "case": "Playwright Chromium auth, password change, and Redis comment CRUD in both scaffold databases",
         "mode": "client-e2e",
-        "run": "https://github.com/molecule-dev/mlcl/actions/runs/47886431350/job/146864647117",
-        "runtimeCommit": "769e3aeec3f09826c067943a5b596f8d7c8ea7cf",
-        "url": "https://github.com/molecule-dev/mlcl/blob/ca63823d5ded6d5d308341cef824286f7d8d81d5/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
-        "receipt": "rust/evidence/playwright-medication-task-live.json"
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/47894688169/job/146893943323",
+        "runtimeCommit": "e7790a62e28dec5f44cfd43527eaad52426cafd6",
+        "url": "https://github.com/molecule-dev/mlcl/blob/c13492f62ecd9b41ad297fee03d88890c006daf2/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
+        "receipt": "rust/evidence/playwright-journal-live.json"
       }
     ],
     "implementation": [
@@ -4601,6 +4601,13 @@
         "case": "postgres_journal_scopes_crud_and_preserves_encryption_mood_streaks_and_exports",
         "mode": "local-live",
         "path": "rust/crates/journal-entry/tests/journal_contract.rs"
+      },
+      {
+        "case": "Injected journal passes the authenticated CRUD, streak and export probes on SQLite and PostgreSQL scaffolds",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/47894688169/job/146893943323",
+        "runtimeCommit": "e7790a62e28dec5f44cfd43527eaad52426cafd6",
+        "url": "https://github.com/molecule-dev/mlcl/blob/c13492f62ecd9b41ad297fee03d88890c006daf2/scripts/verify-rust-backend.mjs"
       }
     ],
     "implementation": [
@@ -4723,6 +4730,20 @@
     ],
     "implementation": [
       "rust/crates/image-generation/src/openai.rs",
+      "rust/crates/image-generation/src/lib.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-ai-image-generation-minimax": {
+    "checks": [
+      {
+        "case": "minimax_images_preserves_reference_order_filters_failures_and_never_retries",
+        "mode": "stub-server",
+        "path": "rust/crates/image-generation/tests/minimax_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/image-generation/src/minimax.rs",
       "rust/crates/image-generation/src/lib.rs"
     ],
     "status": "partial"

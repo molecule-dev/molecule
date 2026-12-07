@@ -70,6 +70,7 @@ pub struct DetailedGenerate<'a> {
 pub enum ImageInput<'a> {
     Bytes(&'a [u8]),
     Base64(&'a str),
+    Uri(&'a str),
 }
 
 pub struct Edit<'a> {

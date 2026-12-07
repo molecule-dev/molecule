@@ -176,6 +176,7 @@ async fn openai_live_renders_one_synthetic_image() {
         .expect("OpenAI image endpoint configuration is invalid");
     let result=provider.generate(Generate {
         prompt:"rust-live fixture. A simple solid green circle centered on a plain white background. No text.",
+        model: Some("gpt-image-2"),
         count:Some(1),size:Some("1024x1024"),quality:Some("low"),response_format:Some(ResponseFormat::Base64),..Generate::default()
     }).await.expect("OpenAI image generation failed");
     assert_eq!(result.images.len(), 1);
