@@ -31,6 +31,8 @@ type Condition struct {
 	Field    string
 	Operator Operator
 	Value    any
+	// Chronological compares date values using the SQL bond's timestamp representation.
+	Chronological bool
 }
 
 // Order is a validated field and sort direction.
@@ -39,6 +41,8 @@ type Order struct {
 	Descending bool
 	// Chronological orders timestamps by time even when the SQL bond stores text.
 	Chronological bool
+	// NullsLast keeps missing values after present values in either direction.
+	NullsLast bool
 }
 
 // FindOptions configures a projection and a paginated, explicitly sorted query.

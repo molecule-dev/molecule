@@ -66,7 +66,7 @@ type Pool interface {
 }
 
 // TimestampSQL is an optional SQL bond capability for chronologically comparing
-// timestamps stored as text. Callers must supply an already quoted SQL column.
+// timestamps stored as text. It accepts a validated SQL column or placeholder.
 type TimestampSQL interface {
 	TimestampExpression(column string) string
 }

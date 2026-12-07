@@ -57,7 +57,10 @@ func identifiers(fields []string) ([]string, error) {
 	return result, nil
 }
 
-type statement struct{ args []any }
+type statement struct {
+	args []any
+	db   database.Pool
+}
 
 func (s *statement) bind(value any) string {
 	s.args = append(s.args, value)
@@ -92,7 +95,11 @@ func (s *statement) clause(filter database.Condition) (string, error) {
 		if filter.Value == nil {
 			return "", errors.New("data store: use a null filter to compare null")
 		}
-		return field + " " + string(filter.Operator) + " " + s.bind(filter.Value), nil
+		value := s.bind(filter.Value)
+		if filter.Chronological {
+			field, value = database.TimestampExpression(s.db, field), database.TimestampExpression(s.db, value)
+		}
+		return field + " " + string(filter.Operator) + " " + value, nil
 	case database.IsNull:
 		return field + " IS NULL", nil
 	case database.IsNotNull:
@@ -153,6 +160,9 @@ func (s *Store) sortOrder(table string, order []database.Order) (string, error) 
 		if item.Descending {
 			direction = " DESC"
 		}
+		if item.NullsLast {
+			direction += " NULLS LAST"
+		}
 		column := table + "." + field
 		if item.Chronological {
 			column = database.TimestampExpression(s.db, column)
@@ -204,7 +214,7 @@ func (s *Store) FindMany(ctx context.Context, table string, options database.Fin
 	if len(columns) > 0 {
 		selectList = strings.Join(columns, ", ")
 	}
-	stmt := statement{}
+	stmt := statement{db: s.db}
 	where, err := stmt.where(options.Where, false)
 	if err != nil {
 		return nil, err
@@ -238,7 +248,7 @@ func (s *Store) Count(ctx context.Context, table string, filters []database.Cond
 	if err != nil {
 		return 0, err
 	}
-	stmt := statement{}
+	stmt := statement{db: s.db}
 	where, err := stmt.where(filters, false)
 	if err != nil {
 		return 0, err
@@ -263,7 +273,7 @@ func (s *Store) Create(ctx context.Context, table string, data database.Record) 
 	if err != nil {
 		return database.Mutation{}, err
 	}
-	stmt := statement{}
+	stmt := statement{db: s.db}
 	columns, values, err := stmt.values(data)
 	if err != nil {
 		return database.Mutation{}, err
@@ -290,7 +300,7 @@ func (s *statement) values(record database.Record) ([]string, []string, error) {
 
 // UpdateByID updates one row and returns it when present.
 func (s *Store) UpdateByID(ctx context.Context, table string, id any, data database.Record) (database.Mutation, error) {
-	sql, stmt, err := update(table, []database.Condition{{Field: "id", Operator: database.Equal, Value: id}}, data)
+	sql, stmt, err := s.update(table, []database.Condition{{Field: "id", Operator: database.Equal, Value: id}}, data)
 	if err != nil {
 		return database.Mutation{}, err
 	}
@@ -299,7 +309,7 @@ func (s *Store) UpdateByID(ctx context.Context, table string, id any, data datab
 
 // UpdateMany updates a filtered set and returns its affected count.
 func (s *Store) UpdateMany(ctx context.Context, table string, where []database.Condition, data database.Record) (database.Mutation, error) {
-	sql, stmt, err := update(table, where, data)
+	sql, stmt, err := s.update(table, where, data)
 	if err != nil {
 		return database.Mutation{}, err
 	}
@@ -307,8 +317,8 @@ func (s *Store) UpdateMany(ctx context.Context, table string, where []database.C
 	return database.Mutation{Affected: count}, err
 }
 
-func update(table string, where []database.Condition, data database.Record) (string, statement, error) {
-	stmt := statement{}
+func (s *Store) update(table string, where []database.Condition, data database.Record) (string, statement, error) {
+	stmt := statement{db: s.db}
 	table, err := identifier(table)
 	if err != nil {
 		return "", stmt, err
@@ -350,7 +360,7 @@ func (s *Store) DeleteMany(ctx context.Context, table string, filters []database
 	if err != nil {
 		return database.Mutation{}, err
 	}
-	stmt := statement{}
+	stmt := statement{db: s.db}
 	where, err := stmt.where(filters, true)
 	if err != nil {
 		return database.Mutation{}, err

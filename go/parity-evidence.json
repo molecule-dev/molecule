@@ -2857,6 +2857,24 @@
       }
     ]
   },
+  "@molecule/api-realtime": {
+    "status": "partial",
+    "implementation": [
+      "go/core/realtime/realtime.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/app/direct_messages_test.go",
+        "case": "TestSQLiteDirectMessagesHTTP"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/direct_messages_test.go",
+        "case": "TestPostgreSQLDirectMessagesHTTP"
+      }
+    ]
+  },
   "@molecule/api-recurring-schedule": {
     "status": "partial",
     "implementation": [
@@ -3142,6 +3160,26 @@
         "mode": "local-live",
         "path": "go/app/inventory_test.go",
         "case": "TestPostgreSQLInventoryHTTP"
+      }
+    ]
+  },
+  "@molecule/api-resource-message": {
+    "status": "partial",
+    "implementation": [
+      "go/resources/message/types.go",
+      "go/resources/message/message.go",
+      "go/app/direct_messages.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/app/direct_messages_test.go",
+        "case": "TestSQLiteDirectMessagesHTTP"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/direct_messages_test.go",
+        "case": "TestPostgreSQLDirectMessagesHTTP"
       }
     ]
   },

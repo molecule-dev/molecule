@@ -33,6 +33,7 @@ import (
 	"github.com/molecule-dev/molecule/go/core/payments"
 	"github.com/molecule-dev/molecule/go/core/permissions"
 	"github.com/molecule-dev/molecule/go/core/ratelimit"
+	"github.com/molecule-dev/molecule/go/core/realtime"
 	"github.com/molecule-dev/molecule/go/core/twofactor"
 	"github.com/molecule-dev/molecule/go/infrastructure/bond"
 	"github.com/molecule-dev/molecule/go/infrastructure/resource"
@@ -50,6 +51,7 @@ import (
 	"github.com/molecule-dev/molecule/go/resources/follow"
 	"github.com/molecule-dev/molecule/go/resources/forumthread"
 	"github.com/molecule-dev/molecule/go/resources/inventory"
+	"github.com/molecule-dev/molecule/go/resources/message"
 	"github.com/molecule-dev/molecule/go/resources/notificationpreferences"
 	"github.com/molecule-dev/molecule/go/resources/order"
 	"github.com/molecule-dev/molecule/go/resources/paymentmethod"
@@ -81,6 +83,7 @@ const (
 	ResourceFollow                  Resource = "@molecule/api-resource-follow"
 	ResourceForumThread             Resource = "@molecule/api-resource-forum-thread"
 	ResourceInventory               Resource = "@molecule/api-resource-inventory"
+	ResourceMessage                 Resource = "@molecule/api-resource-message"
 	ResourceNotification            Resource = "@molecule/api-resource-notification"
 	ResourceNotificationPreferences Resource = "@molecule/api-notifications-preferences"
 	ResourceOrder                   Resource = "@molecule/api-resource-order"
@@ -115,7 +118,9 @@ type Config struct {
 	AnalyticsMiddleware *requestanalytics.Config
 	FeatureFlags        featureflags.Provider
 	NotificationCenter  notificationcenter.Provider
-	Permissions         permissions.Provider
+	// Realtime optionally broadcasts events to the app's authorized rooms.
+	Realtime    realtime.Publisher
+	Permissions permissions.Provider
 	// ResourceAccess configures explicit read and write policies for polymorphic parents.
 	ResourceAccess map[string]resource.AccessPolicy
 	// ForumThreadPath overrides the public forum router mount path.
@@ -237,6 +242,11 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 			return nil, err
 		}
 	}
+	if cfg.Realtime != nil {
+		if err = bond.Register(registry, realtime.Category, cfg.Realtime); err != nil {
+			return nil, err
+		}
+	}
 	if cfg.Permissions != nil {
 		if err = bond.Register(registry, permissions.Category, cfg.Permissions); err != nil {
 			return nil, err
@@ -292,6 +302,9 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 	}
 	if resources[ResourceCart] && !supportsTransactions {
 		return nil, fmt.Errorf("app: carts require a transactional database data store")
+	}
+	if resources[ResourceMessage] && !supportsTransactions {
+		return nil, fmt.Errorf("app: direct messages require a transactional database data store")
 	}
 	if resources[ResourceInventory] && !supportsTransactions {
 		return nil, fmt.Errorf("app: inventory routes require a transactional database data store")
@@ -465,6 +478,9 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 	if resources[ResourceInventory] {
 		h.inventory = inventory.New(transactionalStore, cfg.Permissions, clock)
 	}
+	if resources[ResourceMessage] {
+		h.directMessages = message.New(transactionalStore, cfg.Database, cfg.Realtime, clock)
+	}
 	if resources[ResourceOrder] {
 		h.orders, err = order.New(transactionalStore, orderPricing, cfg.OrderTerms, cfg.OrderMerchant, clock)
 		if err != nil {
@@ -604,7 +620,7 @@ func selectResources(requested []Resource) (map[Resource]bool, error) {
 		case ResourceUser, ResourceDevice, ResourceDeviceAuthToken, ResourceAPIKey, ResourceBookmark, ResourceAddress,
 			ResourceFollow, ResourceFeatureFlag, ResourceNotification, ResourceNotificationPreferences, ResourceTag,
 			ResourceVersionHistory, ResourceTrash, ResourceProject, ResourceTask, ResourceSubscriber, ResourceStatusPage,
-			ResourceProduct, ResourceCart, ResourceInventory, ResourceOrder, ResourcePayment, ResourcePaymentMethod, ResourceReaction, ResourceComment, ResourceThread, ResourceForumThread:
+			ResourceProduct, ResourceCart, ResourceInventory, ResourceOrder, ResourcePayment, ResourcePaymentMethod, ResourceReaction, ResourceComment, ResourceThread, ResourceForumThread, ResourceMessage:
 			selected[resource] = true
 		default:
 			return nil, fmt.Errorf("app: unknown resource %q", resource)
@@ -615,7 +631,7 @@ func selectResources(requested []Resource) (map[Resource]bool, error) {
 		selected[ResourceNotification] || selected[ResourceNotificationPreferences] || selected[ResourceTag] ||
 		selected[ResourceVersionHistory] || selected[ResourceTrash] || selected[ResourceProject] || selected[ResourceTask] ||
 		selected[ResourceSubscriber] || selected[ResourceStatusPage] || selected[ResourceProduct] || selected[ResourceCart] ||
-		selected[ResourceInventory] || selected[ResourceOrder] || selected[ResourcePayment] || selected[ResourcePaymentMethod] || selected[ResourceReaction] || selected[ResourceComment] || selected[ResourceThread] || selected[ResourceForumThread]) ||
+		selected[ResourceInventory] || selected[ResourceOrder] || selected[ResourcePayment] || selected[ResourcePaymentMethod] || selected[ResourceReaction] || selected[ResourceComment] || selected[ResourceThread] || selected[ResourceForumThread] || selected[ResourceMessage]) ||
 		selected[ResourceDeviceAuthToken] && !selected[ResourceDevice] {
 		return nil, fmt.Errorf("app: selected resources require user and device dependencies")
 	}
@@ -651,6 +667,7 @@ type handlers struct {
 	tags                    *tag.Service
 	tasks                   *task.Service
 	threads                 *thread.Service
+	directMessages          *message.Service
 	forum                   *forumthread.Service
 	forumPath               string
 	versions                *versionhistory.Service
@@ -749,6 +766,9 @@ func (h handlers) mount(r chi.Router, resources map[Resource]bool) {
 	}
 	if resources[ResourceThread] {
 		h.mountThreads(r)
+	}
+	if resources[ResourceMessage] {
+		h.mountDirectMessages(r)
 	}
 	if resources[ResourceForumThread] {
 		h.mountForumThreads(r)
