@@ -5740,6 +5740,21 @@
           "mode": "local-live",
           "path": "go/bonds/queue/rabbitmq/rabbitmq_test.go",
           "case": "TestRabbitMQLive"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/queue/memory/memory_test.go",
+          "case": "TestMemoryFIFOAndDeadLetter"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/queue/memory/memory_test.go",
+          "case": "TestMemoryLifecycle"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/queue/redis/redis_test.go",
+          "case": "TestRedisQueueLive"
         }
       ],
       "implementation": [
@@ -5754,9 +5769,22 @@
         "@molecule/api-bond",
         "@molecule/api-queue"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/queue/memory/memory_test.go",
+          "case": "TestMemoryFIFOAndDeadLetter"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/queue/memory/memory_test.go",
+          "case": "TestMemoryLifecycle"
+        }
+      ],
+      "implementation": [
+        "go/bonds/queue/memory/memory.go"
+      ]
     },
     "@molecule/api-queue-rabbitmq": {
       "group": "bonds",
@@ -5789,9 +5817,18 @@
         "@molecule/api-queue",
         "@molecule/api-secrets"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "local-live",
+          "path": "go/bonds/queue/redis/redis_test.go",
+          "case": "TestRedisQueueLive"
+        }
+      ],
+      "implementation": [
+        "go/bonds/queue/redis/redis.go",
+        "go/bonds/queue/redis/scripts.go"
+      ]
     },
     "@molecule/api-queue-sqs": {
       "group": "bonds",
@@ -6073,6 +6110,11 @@
           "mode": "local-live",
           "path": "go/app/addresses_test.go",
           "case": "TestPostgreSQLAddressHTTP"
+        },
+        {
+          "mode": "client-e2e",
+          "url": "https://github.com/molecule-dev/mlcl/blob/e96cb1f695bc4ad19e5613e1d130e9a95f407c33/scripts/verify-go-backend.mjs",
+          "case": "Opt-in Address injection and authenticated CRUD, default reassignment, and cross-account isolation on four scaffolds"
         }
       ],
       "implementation": [
@@ -6388,6 +6430,11 @@
           "mode": "local-live",
           "path": "go/app/app_test.go",
           "case": "TestPostgreSQLHTTPContract"
+        },
+        {
+          "mode": "client-e2e",
+          "url": "https://github.com/molecule-dev/mlcl/blob/e96cb1f695bc4ad19e5613e1d130e9a95f407c33/scripts/verify-go-backend.mjs",
+          "case": "Opt-in Follow injection, public followers, and authenticated following and membership on four scaffolds"
         }
       ],
       "implementation": [

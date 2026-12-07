@@ -1793,6 +1793,39 @@
         "mode": "local-live",
         "path": "go/bonds/queue/rabbitmq/rabbitmq_test.go",
         "case": "TestRabbitMQLive"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/queue/memory/memory_test.go",
+        "case": "TestMemoryFIFOAndDeadLetter"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/queue/memory/memory_test.go",
+        "case": "TestMemoryLifecycle"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/queue/redis/redis_test.go",
+        "case": "TestRedisQueueLive"
+      }
+    ]
+  },
+  "@molecule/api-queue-memory": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/queue/memory/memory.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/queue/memory/memory_test.go",
+        "case": "TestMemoryFIFOAndDeadLetter"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/queue/memory/memory_test.go",
+        "case": "TestMemoryLifecycle"
       }
     ]
   },
@@ -1806,6 +1839,20 @@
         "mode": "local-live",
         "path": "go/bonds/queue/rabbitmq/rabbitmq_test.go",
         "case": "TestRabbitMQLive"
+      }
+    ]
+  },
+  "@molecule/api-queue-redis": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/queue/redis/redis.go",
+      "go/bonds/queue/redis/scripts.go"
+    ],
+    "checks": [
+      {
+        "mode": "local-live",
+        "path": "go/bonds/queue/redis/redis_test.go",
+        "case": "TestRedisQueueLive"
       }
     ]
   },
@@ -1890,6 +1937,11 @@
         "mode": "local-live",
         "path": "go/app/addresses_test.go",
         "case": "TestPostgreSQLAddressHTTP"
+      },
+      {
+        "mode": "client-e2e",
+        "url": "https://github.com/molecule-dev/mlcl/blob/e96cb1f695bc4ad19e5613e1d130e9a95f407c33/scripts/verify-go-backend.mjs",
+        "case": "Opt-in Address injection and authenticated CRUD, default reassignment, and cross-account isolation on four scaffolds"
       }
     ]
   },
@@ -2017,6 +2069,11 @@
         "mode": "local-live",
         "path": "go/app/app_test.go",
         "case": "TestPostgreSQLHTTPContract"
+      },
+      {
+        "mode": "client-e2e",
+        "url": "https://github.com/molecule-dev/mlcl/blob/e96cb1f695bc4ad19e5613e1d130e9a95f407c33/scripts/verify-go-backend.mjs",
+        "case": "Opt-in Follow injection, public followers, and authenticated following and membership on four scaffolds"
       }
     ]
   },
