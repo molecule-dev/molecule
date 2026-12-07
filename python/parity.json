@@ -1005,7 +1005,17 @@
         "@molecule/api-i18n",
         "@molecule/api-semantic-search"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_rag.py",
+          "case": "app-scoped default and named RAG selection, single-named fallback and explicit default registration",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/ai_rag.py"
+      ]
     },
     "@molecule/api-ai-rag-llm": {
       "group": "bonds",
@@ -1017,7 +1027,18 @@
         "@molecule/api-i18n",
         "@molecule/api-semantic-search"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_rag.py",
+          "case": "generated app composition, ingestion, ranked and filtered retrieval, numbered grounding prompts, named model selection, cancellation signal forwarding, token usage and removal",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/llm_rag.py",
+        "python/src/molecule_api/server.py"
+      ]
     },
     "@molecule/api-ai-rag-qa": {
       "group": "ai",
@@ -1031,7 +1052,17 @@
         "@molecule/api-i18n",
         "@molecule/api-middleware-validation"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_rag.py",
+          "case": "UTF-16 chunk boundaries and overlapping excerpts match original TypeScript, chunk metadata and cleanup, source filters, empty-context behavior, prompts and streamed answers",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/rag_qa.py"
+      ]
     },
     "@molecule/api-ai-speech": {
       "group": "core",
@@ -7897,7 +7928,17 @@
         "@molecule/api-ai-embeddings",
         "@molecule/api-ai-vector-store"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_rag.py",
+          "case": "composed embedding and vector providers, automatic collection creation, model and metadata options, dimension validation, ordered retrieval and deletion",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/semantic_search.py"
+      ]
     },
     "@molecule/api-server-default-express": {
       "group": "infrastructure",

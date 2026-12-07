@@ -10,6 +10,7 @@ from inspect import isawaitable
 from fastapi import FastAPI, Request, Response
 from fastapi.exceptions import RequestValidationError
 
+from molecule_api.ai_rag import RagBondsAware
 from molecule_api.ai_translation import TranslationBondsAware
 from molecule_api.analytics_middleware import (
     AnalyticsMiddlewareOptions,
@@ -133,6 +134,9 @@ def create_app(
     translation = bonds.get("ai-translation")
     if isinstance(translation, TranslationBondsAware):
         translation.set_default_translation_bonds(bonds)
+    for rag in (bonds.get("ai-rag"), *bonds.get_all("ai-rag").values()):
+        if isinstance(rag, RagBondsAware):
+            rag.set_default_rag_bonds(bonds)
     selected = set(resources)
     unknown = selected - SESSION_RESOURCES - {DEVICE_TOKEN, API_KEY, PAYMENT}
     if unknown:

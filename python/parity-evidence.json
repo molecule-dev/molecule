@@ -3357,6 +3357,26 @@
       {"path": "python/tests/test_local_embeddings.py", "case": "live EmbeddingGemma 2 quantized CPU text embedding without network calls, query and document task prompts, ranking and text content at 128 and 768 dimensions", "mode": "local-live"}
     ]
   },
+  "@molecule/api-semantic-search": {
+    "status": "verified",
+    "implementation": ["python/src/molecule_api/semantic_search.py"],
+    "checks": [{"path": "python/tests/test_rag.py", "case": "composed embedding and vector providers, automatic collection creation, model and metadata options, dimension validation, ordered retrieval and deletion", "mode": "contract"}]
+  },
+  "@molecule/api-ai-rag": {
+    "status": "verified",
+    "implementation": ["python/src/molecule_api/ai_rag.py"],
+    "checks": [{"path": "python/tests/test_rag.py", "case": "app-scoped default and named RAG selection, single-named fallback and explicit default registration", "mode": "contract"}]
+  },
+  "@molecule/api-ai-rag-llm": {
+    "status": "partial",
+    "implementation": ["python/src/molecule_api/bonds/llm_rag.py", "python/src/molecule_api/server.py"],
+    "checks": [{"path": "python/tests/test_rag.py", "case": "generated app composition, ingestion, ranked and filtered retrieval, numbered grounding prompts, named model selection, cancellation signal forwarding, token usage and removal", "mode": "contract"}]
+  },
+  "@molecule/api-ai-rag-qa": {
+    "status": "verified",
+    "implementation": ["python/src/molecule_api/rag_qa.py"],
+    "checks": [{"path": "python/tests/test_rag.py", "case": "UTF-16 chunk boundaries and overlapping excerpts match original TypeScript, chunk metadata and cleanup, source filters, empty-context behavior, prompts and streamed answers", "mode": "contract"}]
+  },
   "@molecule/api-uploads-filesystem": {
     "status": "partial",
     "implementation": ["python/src/molecule_api/bonds/filesystem_uploads.py"],
