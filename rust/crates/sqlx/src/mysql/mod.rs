@@ -1,0 +1,167 @@
+//! MySQL queries bound through the driver, with session-aware positional markers.
+
+use std::str::FromStr;
+
+use chrono::{DateTime, NaiveDate, NaiveDateTime, SecondsFormat, Utc};
+use futures_util::TryStreamExt;
+use molecule_api::database::{Cell, DatabaseError, Field, Parameter, QueryResult, Row};
+use sqlx::mysql::types::MySqlTime;
+use sqlx::mysql::{MySqlConnectOptions, MySqlPool, MySqlPoolOptions, MySqlRow};
+use sqlx::{Column, ConnectOptions, Either, Executor, Row as _, TypeInfo, ValueRef};
+
+use crate::FailureReporter;
+use crate::adapter::implement_pool;
+
+mod parameters;
+use parameters::{Invalid, Syntax};
+
+/// MySQL 8.4 pool with native prepared values.
+pub struct Mysql {
+    pool: MySqlPool,
+    reporter: FailureReporter,
+}
+
+impl Mysql {
+    /// Open a MySQL pool using the URL's TLS policy and disable SQL logging.
+    pub async fn open(url: &str, reporter: FailureReporter) -> Result<Self, DatabaseError> {
+        let options = MySqlConnectOptions::from_str(url)
+            .map_err(|error| reporter.driver(Operation::Open, error))?
+            .timezone(Some("+00:00".to_owned()))
+            .disable_statement_logging();
+        let reset_reporter = reporter.clone();
+        let pool = MySqlPoolOptions::new()
+            .after_release(move |connection, _| {
+                let reporter = reset_reporter.clone();
+                Box::pin(async move {
+                    for statement in [
+                        "ROLLBACK",
+                        "SET SESSION autocommit = 1, sql_mode = DEFAULT, time_zone = '+00:00'",
+                    ] {
+                        if let Err(error) = (&mut *connection).execute(statement).await {
+                            reporter.driver(Operation::Reset, error);
+                            return Ok(false);
+                        }
+                    }
+                    Ok(true)
+                })
+            })
+            .connect_with(options)
+            .await
+            .map_err(|error| reporter.driver(Operation::Open, error))?;
+        Ok(Self { pool, reporter })
+    }
+}
+
+implement_pool!(Mysql, sqlx::MySql);
+
+async fn query_on<'a>(
+    connection: &'a mut sqlx::MySqlConnection,
+    reporter: &'a FailureReporter,
+    text: &'a str,
+    values: &'a [Parameter<'a>],
+) -> Result<QueryResult, DatabaseError> {
+    let syntax = if text.contains('\\') || text.contains("/*!") || text.contains("/*M!") {
+        let (mode, version): (String, String) =
+            sqlx::query_as("SELECT @@SESSION.sql_mode, VERSION()")
+                .fetch_one(&mut *connection)
+                .await
+                .map_err(|error| reporter.driver(Operation::Query, error))?;
+        Syntax::from_server(&mode, &version)
+    } else {
+        Syntax::from_server("", "")
+    };
+    let (text, values) = parameters::bind(text, values, &syntax).map_err(|error| match error {
+        Invalid::Parameters => reporter.parameters(),
+        Invalid::Transaction => reporter.transaction_required(),
+    })?;
+    let mut query = sqlx::query(text.as_ref()).persistent(false);
+    for parameter in values {
+        query = match parameter {
+            Parameter::Null(_) => query.bind(None::<String>),
+            Parameter::Boolean(value) => query.bind(value),
+            Parameter::Integer(value) => query.bind(value),
+            Parameter::Float(value) => query.bind(value),
+            Parameter::Text(value) => query.bind(value),
+            Parameter::Bytes(value) => query.bind(value),
+            Parameter::Uuid(value) => query.bind(value.to_string()),
+            Parameter::Timestamp(value) => query.bind(value),
+            Parameter::Json(value) => query.bind(sqlx::types::Json(value)),
+        };
+    }
+    let mut rows = connection.fetch_many(query);
+    let mut output = QueryResult::default();
+    while let Some(item) = rows
+        .try_next()
+        .await
+        .map_err(|error| reporter.driver(Operation::Query, error))?
+    {
+        match item {
+            Either::Left(result) => {
+                output.row_count = Some(if output.fields.is_empty() {
+                    result.rows_affected()
+                } else {
+                    output.rows.len() as u64
+                });
+            }
+            Either::Right(row) => {
+                if output.fields.is_empty() {
+                    output.fields = row
+                        .columns()
+                        .iter()
+                        .map(|column| Field {
+                            name: column.name().to_owned(),
+                            data_type_id: None,
+                        })
+                        .collect();
+                }
+                output.rows.push(
+                    parse_row(&row).map_err(|error| reporter.driver(Operation::Query, error))?,
+                );
+            }
+        }
+    }
+    Ok(output)
+}
+
+fn parse_row(row: &MySqlRow) -> Result<Row, sqlx::Error> {
+    row.columns()
+        .iter()
+        .enumerate()
+        .map(|(index, column)| {
+            let raw = row.try_get_raw(index)?;
+            let cell = if raw.is_null() {
+                Cell::Null
+            } else {
+                match column.type_info().name() {
+                    "BOOLEAN" => Cell::Boolean(row.try_get(index)?),
+                    "TINYINT" | "SMALLINT" | "MEDIUMINT" | "INT" | "BIGINT" => {
+                        Cell::Integer(row.try_get(index)?)
+                    }
+                    "TINYINT UNSIGNED" | "SMALLINT UNSIGNED" | "MEDIUMINT UNSIGNED"
+                    | "INT UNSIGNED" | "BIGINT UNSIGNED" | "YEAR" | "BIT" => {
+                        let number = row.try_get_unchecked::<u64, _>(index)?;
+                        i64::try_from(number)
+                            .map_or_else(|_| Cell::Text(number.to_string()), Cell::Integer)
+                    }
+                    "FLOAT" => Cell::Float(f64::from(row.try_get::<f32, _>(index)?)),
+                    "DOUBLE" => Cell::Float(row.try_get(index)?),
+                    "TIMESTAMP" => Cell::Text(
+                        row.try_get::<DateTime<Utc>, _>(index)?
+                            .to_rfc3339_opts(SecondsFormat::Millis, true),
+                    ),
+                    "DATETIME" => Cell::Text(row.try_get::<NaiveDateTime, _>(index)?.to_string()),
+                    "DATE" => Cell::Text(row.try_get::<NaiveDate, _>(index)?.to_string()),
+                    "TIME" => Cell::Text(row.try_get::<MySqlTime, _>(index)?.to_string()),
+                    "JSON" => Cell::Json(
+                        row.try_get::<sqlx::types::Json<serde_json::Value>, _>(index)?
+                            .0,
+                    ),
+                    "BINARY" | "VARBINARY" | "TINYBLOB" | "BLOB" | "MEDIUMBLOB" | "LONGBLOB"
+                    | "GEOMETRY" => Cell::Bytes(row.try_get_unchecked(index)?),
+                    _ => Cell::Text(row.try_get_unchecked(index)?),
+                }
+            };
+            Ok((column.name().to_owned(), cell))
+        })
+        .collect()
+}

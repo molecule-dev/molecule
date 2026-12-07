@@ -68,6 +68,16 @@ jobs:
         options: >-
           --health-cmd "rabbitmq-diagnostics -q ping"
           --health-interval 5s --health-timeout 5s --health-retries 10
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ALLOW_EMPTY_PASSWORD: 'yes'
+          MYSQL_DATABASE: rust-conformance
+        ports:
+          - 3306/tcp
+        options: >-
+          --health-cmd "mysqladmin ping --host=127.0.0.1 --silent"
+          --health-interval 5s --health-timeout 5s --health-retries 15
       postgres:
         image: pgvector/pgvector:pg16
         env:
@@ -94,8 +104,8 @@ jobs:
         working-directory: rust
         run: |
           cargo +stable fmt --all --check
-          cargo +stable clippy --workspace --all-targets --locked -- -D warnings
-          cargo +stable test --workspace --locked
+          cargo +stable clippy --workspace --all-targets --all-features --locked -- -D warnings
+          cargo +stable test --workspace --all-features --locked
       - name: Run PostgreSQL database bond contract
         working-directory: rust
         env:
@@ -110,6 +120,11 @@ jobs:
         run: |
           cargo +stable test -p molecule-api-auth --locked --test auth_contract postgres -- --ignored
           cargo +stable test -p molecule-api-address --locked --test address_contract postgres -- --ignored
+      - name: Run live MySQL database bond contract
+        working-directory: rust
+        env:
+          MOLECULE_TEST_MYSQL_URL: mysql://root@127.0.0.1:${{ job.services.mysql.ports[3306] }}/rust-conformance?ssl-mode=DISABLED
+        run: cargo +stable test -p molecule-api-sqlx --features mysql --locked --test database_contract mysql -- --ignored
       - name: Run live cache contracts
         working-directory: rust
         env:

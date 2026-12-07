@@ -5,9 +5,13 @@ use std::sync::Arc;
 use molecule_api::database::{DatabaseError, ErrorKind};
 
 mod adapter;
+#[cfg(feature = "mysql")]
+mod mysql;
 mod postgres;
 mod sqlite;
 
+#[cfg(feature = "mysql")]
+pub use mysql::Mysql;
 pub use postgres::Postgres;
 pub use sqlite::Sqlite;
 
@@ -20,6 +24,7 @@ pub enum Operation {
     Begin,
     Commit,
     Rollback,
+    Reset,
 }
 
 /// Redacted telemetry. A consumer receives neither statement text nor values.
@@ -71,6 +76,18 @@ impl FailureReporter {
     fn parameters(&self) -> DatabaseError {
         self.record(Operation::Query, ErrorKind::InvalidParameters, None);
         DatabaseError::new(ErrorKind::InvalidParameters, None, None)
+    }
+
+    #[cfg(feature = "mysql")]
+    fn transaction_required(&self) -> DatabaseError {
+        self.record(Operation::Query, ErrorKind::Query, None);
+        DatabaseError::new(
+            ErrorKind::Query,
+            None,
+            Some(Box::new(std::io::Error::other(
+                "use a Molecule transaction handle for MySQL transaction control",
+            ))),
+        )
     }
 
     fn record(&self, operation: Operation, kind: ErrorKind, code: Option<String>) {

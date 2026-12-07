@@ -106,6 +106,21 @@
     ],
     "status": "partial"
   },
+  "@molecule/api-database-mysql": {
+    "checks": [
+      {
+        "case": "mysql_bindings_session_modes_errors_and_rollback",
+        "mode": "local-live",
+        "path": "rust/crates/sqlx/tests/database_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/sqlx/src/mysql/mod.rs",
+      "rust/crates/sqlx/src/mysql/parameters.rs",
+      "rust/crates/sqlx/src/adapter.rs"
+    ],
+    "status": "partial"
+  },
   "@molecule/api-database-postgresql": {
     "checks": [
       {

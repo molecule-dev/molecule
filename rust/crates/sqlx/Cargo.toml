@@ -13,6 +13,9 @@ serde_json.workspace = true
 sqlx.workspace = true
 uuid.workspace = true
 
+[features]
+mysql = ["sqlx/mysql"]
+
 [dev-dependencies]
 tokio.workspace = true
 url.workspace = true

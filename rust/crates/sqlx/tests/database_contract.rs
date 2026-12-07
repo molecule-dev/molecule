@@ -33,18 +33,24 @@ fn failures() -> (Arc<Mutex<Vec<Failure>>>, FailureReporter) {
     (failures, reporter)
 }
 
-async fn transactions(database: &dyn Database, table: &str) {
-    let insert = format!("INSERT INTO {table} (id, value) VALUES ($1, $2) RETURNING value");
+async fn transactions(database: &dyn Database, table: &str, returning: bool) {
+    let mut insert = format!("INSERT INTO {table} (id, value) VALUES ($1, $2)");
+    if returning {
+        insert.push_str(" RETURNING value");
+    }
     let read = format!("SELECT value FROM {table} ORDER BY id");
     let content = |id| [Parameter::Integer(id), Parameter::Text("rust-transaction")];
 
     {
         let mut abandoned = database.begin().await.unwrap();
         let result = abandoned.query(&insert, &content(1)).await.unwrap();
-        assert_eq!(
-            result.rows[0]["value"],
-            Cell::Text("rust-transaction".into())
-        );
+        assert_eq!(result.row_count, Some(1));
+        if returning {
+            assert_eq!(
+                result.rows[0]["value"],
+                Cell::Text("rust-transaction".into())
+            );
+        }
     }
     assert!(database.query(&read, &[]).await.unwrap().rows.is_empty());
 
@@ -137,7 +143,7 @@ async fn sqlite_bindings_pragmas_returning_and_rollback() {
         )
         .await
         .unwrap();
-    transactions(&database, "example").await;
+    transactions(&database, "example", true).await;
     let result = database
         .query(
             "UPDATE example SET value = ? WHERE id = 2 RETURNING value",
@@ -230,7 +236,7 @@ async fn postgres_bindings_metadata_errors_and_rollback() {
         )
         .await
         .unwrap();
-    transactions(&database, &table).await;
+    transactions(&database, &table, true).await;
     let failure = database
         .query(
             &format!("INSERT INTO {table} (id, value) VALUES (3, 'rust-sensitive-sql')"),
@@ -273,4 +279,136 @@ async fn postgres_bindings_metadata_errors_and_rollback() {
             .any(|event| event.operation == Operation::Query
                 && event.code.as_deref() == Some("23505"))
     );
+}
+
+#[cfg(feature = "mysql")]
+#[tokio::test]
+#[ignore = "requires a disposable MySQL database named rust-* in MOLECULE_TEST_MYSQL_URL"]
+async fn mysql_bindings_session_modes_errors_and_rollback() {
+    use molecule_api_sqlx::Mysql;
+
+    let url = std::env::var("MOLECULE_TEST_MYSQL_URL").expect("set the disposable MySQL URL");
+    let parsed = Url::parse(&url).unwrap_or_else(|_| panic!("the MySQL test URL is invalid"));
+    assert!(
+        parsed.path().starts_with("/rust-"),
+        "database name must start with rust-"
+    );
+    let (events, reporter) = failures();
+    let database = Mysql::open(&url, reporter).await.unwrap();
+    let parameters = [
+        Parameter::Text("rust-first"),
+        Parameter::Text("rust-second"),
+    ];
+    let result = database
+        .query(
+            "SELECT $2 AS b, '$9 ?' AS quoted, $1 AS a, $2 AS c /* $122 */ -- $20",
+            &parameters,
+        )
+        .await
+        .unwrap();
+    assert_eq!(result.rows[0]["a"], Cell::Text("rust-first".into()));
+    assert_eq!(result.rows[0]["b"], Cell::Text("rust-second".into()));
+    assert_eq!(result.rows[0]["c"], result.rows[0]["b"]);
+    assert_eq!(result.rows[0]["quoted"], Cell::Text("$9 ?".into()));
+    for sql in [
+        "SELECT (2 /*!00000 + $1 */ /*!99999 + $9 */) AS id",
+        "SELECT (2 /*!00000 + ? */) AS id",
+    ] {
+        let result = database.query(sql, &[Parameter::Integer(4)]).await.unwrap();
+        assert_eq!(result.rows[0]["id"], Cell::Integer(6));
+    }
+    for (statement, values) in [
+        ("SELECT $1", &parameters[..]),
+        ("SELECT $0", &parameters[..1]),
+        ("SELECT $2", &parameters[..1]),
+        ("SELECT $1, ?", &parameters[..]),
+    ] {
+        assert_eq!(
+            database.query(statement, values).await.unwrap_err().kind(),
+            ErrorKind::InvalidParameters
+        );
+    }
+    assert_eq!(
+        database
+            .query("/* comment */ BEGIN", &[])
+            .await
+            .unwrap_err()
+            .kind(),
+        ErrorKind::Query
+    );
+
+    let mut connection = database.connect().await.unwrap();
+    connection
+        .query(
+            "SET SESSION sql_mode = 'NO_BACKSLASH_ESCAPES,ANSI_QUOTES'",
+            &[],
+        )
+        .await
+        .unwrap();
+    let result = connection
+        .query(
+            r#"SELECT 'C:\' AS path, CAST($1 AS SIGNED) AS "$alias""#,
+            &[Parameter::Integer(4)],
+        )
+        .await
+        .unwrap();
+    assert_eq!(result.rows[0]["path"], Cell::Text("C:\\".into()));
+    assert_eq!(result.rows[0]["$alias"], Cell::Integer(4));
+    connection.query("SET autocommit = 0", &[]).await.unwrap();
+    let identity = connection
+        .query("SELECT CONNECTION_ID() AS id", &[])
+        .await
+        .unwrap();
+    drop(connection);
+    let mut reused = false;
+    for _ in 0..20 {
+        let result = database
+            .query(
+                "SELECT CONNECTION_ID() AS id, @@SESSION.autocommit AS enabled",
+                &[],
+            )
+            .await
+            .unwrap();
+        assert!(matches!(
+            result.rows[0]["enabled"],
+            Cell::Integer(1) | Cell::Boolean(true)
+        ));
+        if result.rows[0]["id"] == identity.rows[0]["id"] {
+            reused = true;
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    }
+    assert!(reused, "the pool did not reuse the previous checkout");
+
+    let table = format!("`rust-{}`", Uuid::new_v4());
+    database
+        .query(
+            &format!(
+                "CREATE TABLE {table} (id BIGINT PRIMARY KEY, value TEXT NOT NULL) ENGINE=InnoDB"
+            ),
+            &[],
+        )
+        .await
+        .unwrap();
+    transactions(&database, &table, false).await;
+    let failure = database
+        .query(
+            &format!("INSERT INTO {table} VALUES (3, 'rust-sensitive-sql')"),
+            &[],
+        )
+        .await
+        .unwrap_err();
+    assert_eq!(failure.kind(), ErrorKind::UniqueViolation);
+    assert_eq!(failure.code(), Some("23000"));
+    assert!(failure.source().is_some());
+    assert!(!format!("{failure:?}").contains("rust-sensitive-sql"));
+    database
+        .query(&format!("DROP TABLE {table}"), &[])
+        .await
+        .unwrap();
+    database.close().await;
+    assert!(events.lock().unwrap().iter().any(|event| {
+        event.operation == Operation::Query && event.code.as_deref() == Some("23000")
+    }));
 }

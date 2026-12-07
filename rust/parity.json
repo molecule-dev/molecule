@@ -1720,7 +1720,19 @@
         "@molecule/api-database",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "mysql_bindings_session_modes_errors_and_rollback",
+          "mode": "local-live",
+          "path": "rust/crates/sqlx/tests/database_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/sqlx/src/mysql/mod.rs",
+        "rust/crates/sqlx/src/mysql/parameters.rs",
+        "rust/crates/sqlx/src/adapter.rs"
+      ]
     },
     "@molecule/api-database-pglite": {
       "group": "bonds",
