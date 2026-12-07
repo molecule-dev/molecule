@@ -1827,9 +1827,17 @@
       "dependencies": [
         "@molecule/api-bond"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/aivideo/minimax/minimax_test.go",
+          "case": "TestMiniMaxVideoSubmitAndStatusLifecycle"
+        }
+      ],
+      "implementation": [
+        "go/core/aivideo/video.go"
+      ]
     },
     "@molecule/api-ai-video-generation-kandinsky": {
       "group": "bonds",
@@ -1863,9 +1871,23 @@
         "@molecule/api-ai-video-generation",
         "@molecule/api-secrets"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/aivideo/minimax/minimax_test.go",
+          "case": "TestMiniMaxVideoModelAndRequestValidation"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/aivideo/minimax/minimax_test.go",
+          "case": "TestMiniMaxVideoSubmitAndStatusLifecycle"
+        }
+      ],
+      "implementation": [
+        "go/bonds/aivideo/minimax/minimax.go",
+        "go/bonds/aivideo/minimax/request.go"
+      ]
     },
     "@molecule/api-ai-workflow-engine": {
       "group": "ai",

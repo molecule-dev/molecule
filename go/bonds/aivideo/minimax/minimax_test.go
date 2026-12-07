@@ -1,0 +1,240 @@
+package minimax
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"math"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/molecule-dev/molecule/go/core/aivideo"
+	"github.com/molecule-dev/molecule/go/core/secrets"
+	"github.com/molecule-dev/molecule/go/infrastructure/bond"
+)
+
+func TestMiniMaxVideoModelAndRequestValidation(t *testing.T) {
+	cfg := Config{DefaultModel: DefaultModel}
+	params := aivideo.GenerateParams{Prompt: "a circle"}
+	body, err := generationRequest(params, cfg)
+	if err != nil || body.Model != DefaultModel || body.Duration != 5 || body.Resolution != "768P" || body.Ratio != "16:9" || len(body.Content) != 1 {
+		t.Fatal("text-to-video defaults changed")
+	}
+	params.Resolution = "2560x1440"
+	params.Width, params.Height = 640, 480
+	body, err = generationRequest(params, cfg)
+	if err != nil || body.Resolution != "2K" || body.Ratio != "16:9" {
+		t.Fatal("explicit resolution did not override dimensions")
+	}
+	params.Resolution, params.Model = "768x1024", MaxModel
+	params.Image = &aivideo.Media{Data: []byte("\x89PNG\r\n\x1a\n")}
+	cfg.PromptExpansionMode = Quality
+	body, err = generationRequest(params, cfg)
+	if err != nil || body.Resolution != "768P" || body.Ratio != "adaptive" || body.Extra == nil || body.Extra.PromptExpansionMode != Quality ||
+		len(body.Content) != 2 || body.Content[1].Role != "first_frame" || !strings.HasPrefix(body.Content[1].Image.URL, "data:image/png;base64,") {
+		t.Fatal("image-to-video configuration changed")
+	}
+	cfg.PromptExpansionMode = ""
+	for _, test := range []struct {
+		name   string
+		change func(*aivideo.GenerateParams)
+	}{
+		{"unknown model", func(p *aivideo.GenerateParams) { p.Model = "unknown" }},
+		{"480P on base", func(p *aivideo.GenerateParams) { p.Model, p.Resolution = DefaultModel, "640x480" }},
+		{"2K on Max", func(p *aivideo.GenerateParams) { p.Resolution = "2560x1440" }},
+		{"invalid duration", func(p *aivideo.GenerateParams) { value := math.NaN(); p.DurationSeconds = &value }},
+		{"adaptive on Lite", func(p *aivideo.GenerateParams) { p.Model = LiteModel }},
+		{"invalid dimensions", func(p *aivideo.GenerateParams) { p.Resolution = "0x720" }},
+		{"conflicting image inputs", func(p *aivideo.GenerateParams) {
+			p.Image = &aivideo.Media{Data: p.Image.Data, URL: "https://example.test/fixture.png"}
+		}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			invalid := params
+			test.change(&invalid)
+			if _, err := generationRequest(invalid, cfg); !errors.Is(err, aivideo.ErrInput) {
+				t.Fatal("invalid generation reached the provider")
+			}
+		})
+	}
+}
+
+func TestMiniMaxVideoSubmitAndStatusLifecycle(t *testing.T) {
+	var posts, polls atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer go-fixture-key" {
+			t.Error("missing MiniMax authorization")
+		}
+		w.Header().Set("Content-Type", "application/json")
+		if r.Method == http.MethodPost && r.URL.Path == submitPath {
+			posts.Add(1)
+			var inputs map[string]json.RawMessage
+			if json.NewDecoder(r.Body).Decode(&inputs) != nil || string(inputs["model"]) != `"MiniMax-H3-Highspeed"` ||
+				string(inputs["ratio"]) != `"3:4"` || string(inputs["resolution"]) != `"480P"` || string(inputs["duration"]) != "4" ||
+				len(inputs) != 5 || !strings.Contains(string(inputs["content"]), "go-fixture prompt") || r.Header.Get("Content-Type") != "application/json" {
+				t.Error("unexpected MiniMax video submit payload")
+			}
+			fmt.Fprint(w, `{"task_id":"go-test/path%2f+"}`)
+			return
+		}
+		if r.Method != http.MethodGet || r.URL.EscapedPath() != statusPath+"go-test/path%252f+" {
+			t.Error("task identifier escaped the query path")
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		phase := polls.Add(1)
+		switch phase {
+		case 1:
+			fmt.Fprint(w, `{"task":{"id":"go-t","status":"queued","created_at":1700000000}}`)
+		case 2:
+			fmt.Fprint(w, `{"task":{"id":"go-t","status":"running","updated_at":1700000001}}`)
+		case 3:
+			fmt.Fprint(w, `{"task":{"id":"go-t","status":"succeeded","updated_at":1700000002.123,"duration":4,"content":{"url":"https://example.test/go-fixture.mp4"}}}`)
+		case 4:
+			fmt.Fprint(w, `{"task":{"id":"go-t","status":"cancelled","updated_at":1700000003}}`)
+		case 5:
+			fmt.Fprint(w, `{"task":{"id":"go-t","status":"failed","error":{"code":101,"message":"private vendor text"}}}`)
+		case 6:
+			fmt.Fprint(w, `{"task":{"id":"go-t","status":"succeeded","content":{}}}`)
+		default:
+			w.WriteHeader(http.StatusTooManyRequests)
+			fmt.Fprint(w, `{"error":{"code":"rate_limited","message":"private vendor text"}}`)
+		}
+	}))
+	defer server.Close()
+	provider := New(Config{BaseURL: server.URL})
+	t.Setenv("MINIMAX_API_KEY", "")
+	var configError *secrets.ConfigError
+	if _, err := provider.GetStatus(t.Context(), "go-model"); !errors.As(err, &configError) {
+		t.Fatal("missing credentials did not return a deployment error")
+	}
+	t.Setenv("MINIMAX_API_KEY", "go-fixture-key")
+	t.Setenv("MINIMAX_VIDEO_MODEL", HighspeedModel)
+	var registry bond.Registry
+	if err := aivideo.SetProvider(&registry, provider); err != nil {
+		t.Fatal(err)
+	}
+	bound, err := aivideo.RequireProvider(&registry)
+	if err != nil || bound != provider || !aivideo.HasProvider(&registry) || aivideo.HasProvider(nil) {
+		t.Fatal("MiniMax video bond was not resolved")
+	}
+	duration := 4.1
+	job, err := bound.Generate(t.Context(), aivideo.GenerateParams{Prompt: "go-fixture prompt", Resolution: "480x640", DurationSeconds: &duration})
+	if err != nil || job.ID != "go-test/path%2f+" || job.Model != HighspeedModel || posts.Load() != 1 {
+		t.Fatalf("submission did not return exactly one pollable handle: %v", err)
+	}
+	for _, bad := range []string{"", "go/..", "%2e%2E", "go/", "a//b", "go?x=3", "go#example"} {
+		if _, err := bound.GetStatus(t.Context(), bad); !errors.Is(err, aivideo.ErrInput) {
+			t.Fatal("invalid handle reached the status endpoint")
+		}
+	}
+	for _, state := range []aivideo.State{aivideo.Pending, aivideo.Processing, aivideo.Completed, aivideo.Failed, aivideo.Failed} {
+		status, err := bound.GetStatus(t.Context(), job.ID)
+		if err != nil || status.Status != state || status.ID != job.ID {
+			t.Fatalf("unexpected %s state: %v", state, err)
+		}
+		switch polls.Load() {
+		case 1:
+			if status.CreatedAt != "2023-11-14T22:13:20.000Z" {
+				t.Fatal("job creation time changed representation")
+			}
+		case 2:
+			if status.CompletedAt != "" {
+				t.Fatal("a running job has a terminal timestamp")
+			}
+		case 3:
+			if status.CompletedAt != "2023-11-14T22:13:22.123Z" || status.Result == nil ||
+				status.Result.MIMEType != "video/mp4" || status.Result.DurationSeconds == nil || *status.Result.DurationSeconds != 4 {
+				t.Fatal("terminal video metadata changed")
+			}
+		case 4:
+			if status.Error == nil || status.Error.Type != "cancelled" {
+				t.Fatal("cancelled jobs must surface as terminal errors")
+			}
+		case 5:
+			if status.Error == nil || status.Error.Type != "101" || strings.Contains(status.Error.Message, "private") {
+				t.Fatal("failed task lost its safe error code")
+			}
+		}
+	}
+	if _, err := bound.GetStatus(t.Context(), job.ID); !errors.Is(err, aivideo.ErrResponse) {
+		t.Fatal("a completed job with a missing video was accepted")
+	}
+	_, err = bound.GetStatus(t.Context(), job.ID)
+	var failure *Failure
+	if !errors.As(err, &failure) || failure.Status != http.StatusTooManyRequests || failure.Code != "rate_limited" || strings.Contains(err.Error(), "private") {
+		t.Fatal("safe vendor status or rate limit code was lost")
+	}
+}
+
+func TestMiniMaxVideoLive(t *testing.T) {
+	if os.Getenv("MOLECULE_TEST_MINIMAX_VIDEO") != "1" || os.Getenv("MINIMAX_API_KEY") == "" {
+		t.Skip("requires an explicitly enabled MiniMax video credential")
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Minute)
+	defer cancel()
+	provider := New(Config{BaseURL: DefaultBaseURL, Timeout: 30 * time.Second})
+	duration := 4.0
+	job, err := provider.Generate(ctx, aivideo.GenerateParams{Prompt: "A single blue circle glides left to right across a plain white background. Static camera. Simple abstract animation.",
+		Model: LiteModel, Width: 640, Height: 480, DurationSeconds: &duration})
+	if err != nil {
+		t.Fatal(err)
+	}
+	interval := time.NewTicker(10 * time.Second)
+	defer interval.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			t.Fatal("MiniMax video job did not reach a terminal state in time")
+		case <-interval.C:
+			status, err := provider.GetStatus(ctx, job.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			switch status.Status {
+			case aivideo.Completed:
+				verifyMP4(t, ctx, status.Result.URL)
+				return
+			case aivideo.Failed:
+				t.Fatal("MiniMax video reported a terminal failure")
+			}
+		}
+	}
+}
+
+func verifyMP4(t *testing.T, ctx context.Context, address string) {
+	t.Helper()
+	client := &http.Client{Timeout: 45 * time.Second, CheckRedirect: func(request *http.Request, via []*http.Request) error {
+		if len(via) >= 5 || !mediaURL(request.URL.String()) || request.URL.Scheme != "https" {
+			return http.ErrUseLastResponse
+		}
+		return nil
+	}}
+	if !strings.HasPrefix(address, "https://") {
+		t.Fatal("video URL did not use HTTPS")
+	}
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, address, nil)
+	if err != nil {
+		t.Fatal("invalid video download URL")
+	}
+	request.Header.Set("Range", "bytes=0-63")
+	response, err := client.Do(request)
+	if err != nil {
+		t.Fatal("video download failed")
+	}
+	defer response.Body.Close()
+	if response.StatusCode != http.StatusOK && response.StatusCode != http.StatusPartialContent {
+		t.Fatalf("video download returned HTTP %d", response.StatusCode)
+	}
+	data := make([]byte, 12)
+	if _, err = io.ReadFull(response.Body, data); err != nil || string(data[4:8]) != "ftyp" {
+		t.Fatal("vendor download did not contain an MP4 header")
+	}
+}

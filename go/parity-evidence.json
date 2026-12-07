@@ -971,6 +971,36 @@
       }
     ]
   },
+  "@molecule/api-ai-video-generation": {
+    "status": "partial",
+    "implementation": ["go/core/aivideo/video.go"],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/aivideo/minimax/minimax_test.go",
+        "case": "TestMiniMaxVideoSubmitAndStatusLifecycle"
+      }
+    ]
+  },
+  "@molecule/api-ai-video-generation-minimax": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/aivideo/minimax/minimax.go",
+      "go/bonds/aivideo/minimax/request.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/aivideo/minimax/minimax_test.go",
+        "case": "TestMiniMaxVideoModelAndRequestValidation"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/aivideo/minimax/minimax_test.go",
+        "case": "TestMiniMaxVideoSubmitAndStatusLifecycle"
+      }
+    ]
+  },
   "@molecule/api-analytics": {
     "status": "partial",
     "implementation": [
