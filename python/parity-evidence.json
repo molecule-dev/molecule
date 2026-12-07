@@ -1,4 +1,14 @@
 {
+  "@molecule/api-payroll-tax-us": {
+    "status": "verified",
+    "implementation": ["python/src/molecule_api/payroll_tax_us.py"],
+    "checks": [{"path": "python/tests/test_payroll_tax_us.py", "case": "2,240 exact published TypeScript paycheck cases covering both supported years, every filing status, pay period and built-in state, plus exposed thresholds, deduction tables and custom state extensions", "mode": "contract"}]
+  },
+  "@molecule/api-ci-github-actions": {
+    "status": "partial",
+    "implementation": ["python/src/molecule_api/github_actions.py"],
+    "checks": [{"path": "python/tests/test_github_actions.py", "case": "published TypeScript workflow presets and generated YAML, nested literals and preserved scalar types, long matrix arrays, and quoted environment-variable arguments for staging commands", "mode": "contract"}]
+  },
   "@molecule/api-git-provider": {
     "status": "verified",
     "implementation": ["python/src/molecule_api/git_provider.py"],
