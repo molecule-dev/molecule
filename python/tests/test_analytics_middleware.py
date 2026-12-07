@@ -5,13 +5,14 @@ import logging
 from uuid import uuid4
 
 import httpx
-from fastapi.responses import StreamingResponse
+from fastapi.responses import Response, StreamingResponse
 from fastapi.testclient import TestClient
 from molecule_api.analytics import Analytics
 from molecule_api.analytics_middleware import AnalyticsMiddlewareOptions
 from molecule_api.bond import BondRegistry
 from molecule_api.bonds.sqlite import SQLitePool
 from molecule_api.server import create_app
+from starlette.background import BackgroundTask
 
 
 class RecordingAnalytics:
@@ -133,3 +134,36 @@ async def test_analytics_delivery_does_not_hold_the_completed_request():
             release.set()
         await asyncio.wait_for(delivered.wait(), 2)
     assert [item["properties"]["status"] for item in provider.events] == [200]
+
+
+async def test_analytics_dispatches_when_body_completes_before_background_work():
+    started = asyncio.Event()
+
+    class Observer(RecordingAnalytics):
+        async def track(self, event):
+            await super().track(event)
+            started.set()
+
+    bonds = BondRegistry()
+    bonds.bond("database", SQLitePool(":memory:"))
+    bonds.bond("analytics-middleware", AnalyticsMiddlewareOptions())
+    provider = Observer()
+    Analytics(bonds).set_provider(provider)
+    app = create_app(bonds)
+
+    async def background():
+        await asyncio.wait_for(started.wait(), 2)
+
+    @app.get("/complete")
+    async def complete():
+        return Response("completed", background=BackgroundTask(background))
+
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://test"
+    ) as client:
+        response = await client.get("/complete")
+    assert response.status_code == 200 and response.text == "completed"
+    assert [
+        (event["properties"]["path"], event["properties"]["status"])
+        for event in provider.events
+    ] == [("/complete", 200)]

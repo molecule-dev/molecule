@@ -7,6 +7,7 @@ from datetime import UTC, datetime
 from time import perf_counter
 from typing import Literal
 
+from molecule_api.i18n import I18n
 from molecule_api.logger import Logs
 from molecule_api.monitoring import (
     CheckEntry,
@@ -31,9 +32,11 @@ class DefaultMonitoring:
         self._latest: SystemHealth | None = None
         self._timeout = max(check_timeout_ms, 0)
         self._logs: Logs | None = None
+        self._locale: I18n | None = None
 
     def set_default_logger(self, logger: Logs) -> None:
         self._logs = logger
+        self._locale = I18n(logger.bonds)
 
     def _log(self, level: Literal["debug", "info", "warn"], message: str) -> None:
         if self._logs is not None and self._logs.has_logger():
@@ -66,9 +69,16 @@ class DefaultMonitoring:
                     "message": "Check returned an unknown status.",
                 }
         except TimeoutError:
+            message = f"Check timed out after {self._timeout}ms."
+            if self._locale is not None:
+                message = self._locale.translate(
+                    "monitoring.check.timedOut",
+                    {"timeoutMs": self._timeout},
+                    default="Check timed out after {{timeoutMs}}ms.",
+                )
             result = {
                 "status": "down",
-                "message": f"Check timed out after {self._timeout}ms.",
+                "message": message,
             }
         except Exception as error:  # noqa: BLE001 - custom health checks can raise arbitrary exceptions
             result = {
@@ -84,6 +94,7 @@ class DefaultMonitoring:
         }
 
     async def run_all(self) -> SystemHealth:
+        timestamp = _now()
         entries = await asyncio.gather(
             *(self._run(check) for check in self._checks.values())
         )
@@ -94,7 +105,7 @@ class DefaultMonitoring:
             default="operational",
             key=_RANK.__getitem__,
         )
-        self._latest = {"status": status, "checks": checks, "timestamp": _now()}
+        self._latest = {"status": status, "checks": checks, "timestamp": timestamp}
         for name, result in checks.items():
             prior = previous.get(name)
             transitioned = prior is None or prior["status"] != result["status"]

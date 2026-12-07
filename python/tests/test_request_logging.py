@@ -7,6 +7,7 @@ from fastapi.responses import StreamingResponse
 from fastapi.testclient import TestClient
 from molecule_api.bond import BondRegistry
 from molecule_api.bonds.sqlite import SQLitePool
+from molecule_api.logger import Logs
 from molecule_api.request_logging import RequestLogOptions
 from molecule_api.server import create_app
 
@@ -95,3 +96,47 @@ def test_completed_records_use_the_current_application_logger():
         ("info", "http.request", 200),
         ("warn", "http.request", 404),
     ]
+
+
+def test_request_logger_applies_level_gate_and_captures_unhandled_failures():
+    private = uuid4().hex
+    logged = []
+
+    class Sink:
+        def info(self, *args):
+            logged.append(args)
+
+        def warn(self, *args):
+            logged.append(args)
+
+        def error(self, *args):
+            logged.append(args)
+
+    bonds = BondRegistry()
+    bonds.bond("database", SQLitePool(":memory:"))
+    bonds.bond(
+        "request-logging",
+        RequestLogOptions(
+            base_fields={"authorization": private},
+            resolve_fields=lambda _scope, _status: {
+                "nested": {"client_secret": private}
+            },
+        ),
+    )
+    bonds.bond("logger", Sink())
+    Logs(bonds).set_level("error")
+    app = create_app(bonds)
+
+    @app.get("/unhandled")
+    async def unhandled():
+        raise RuntimeError(private)
+
+    with TestClient(app, raise_server_exceptions=False) as client:
+        assert client.get("/health/live").status_code == 200
+        assert client.get("/missing").status_code == 404
+        assert client.get("/unhandled").status_code == 500
+    requests = [event[1] for event in logged if event[0] == "http.request"]
+    assert len(requests) == 1
+    assert requests[0]["status"] == 500 and requests[0]["path"] == "/unhandled"
+    assert requests[0]["authorization"] == "[redacted]"
+    assert requests[0]["nested"]["client_secret"] == "[redacted]"

@@ -7,6 +7,7 @@ from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from molecule_api.bond import BondRegistry
+from molecule_api.http import response_finished
 from molecule_api.i18n import I18n
 from molecule_api.rate_limit import (
     RateLimitOptions,
@@ -70,15 +71,11 @@ class RateLimitMiddleware:
                 for name, value in headers.items():
                     response.setdefault(name, value)
             await send(message)
-            complete = (
-                message["type"] == "http.response.body"
-                and not trailers
-                and not message.get("more_body", False)
-            ) or (
-                message["type"] == "http.response.trailers"
-                and not message.get("more_trailers", False)
-            )
-            if complete and not settled and options is not None:
+            if (
+                not settled
+                and options is not None
+                and response_finished(message, trailers)
+            ):
                 settled = True
                 if (status >= 400 and options.skip_failed_requests) or (
                     0 < status < 400 and options.skip_successful_requests

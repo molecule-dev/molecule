@@ -7,12 +7,12 @@ from io import StringIO
 from uuid import uuid4
 
 import pytest
-
 from molecule_api.bond import BondRegistry
 from molecule_api.bonds.default_monitoring import DefaultMonitoring
 from molecule_api.bonds.memory_cache import MemoryCache
 from molecule_api.bonds.pino_logger import PinoLogger
 from molecule_api.bonds.sqlite import SQLitePool
+from molecule_api.i18n import I18n
 from molecule_api.logger import Logs
 from molecule_api.monitoring import (
     Monitoring,
@@ -102,8 +102,13 @@ async def test_optional_monitor_and_real_database_probe(resource_database):
     bonds = BondRegistry()
     monitor = Monitoring(bonds)
     assert not monitor.has_provider() and monitor.get_optional_provider() is None
-    assert monitor.get_latest() is None
-    with pytest.raises(LookupError, match="monitoring"):
+    with pytest.raises(LookupError, match="Monitoring provider not configured"):
+        monitor.get_latest()
+    locale = I18n(bonds)
+    locale.add_translations(
+        "en", {"monitoring.error.noProvider": "Missing application monitor"}
+    )
+    with pytest.raises(LookupError, match="Missing application monitor"):
         await monitor.run_all()
     monitor.set_provider(DefaultMonitoring())
     assert (await monitor.run_all())["status"] == "operational"
@@ -193,3 +198,50 @@ async def test_http_probe_custom_status_latency_timeout_and_privacy(
     assert timeout["status"] == "down" and timeout["message"] == "Request timed out."
     leaked = secret in caplog.text
     assert not leaked
+
+
+async def test_http_probe_resolves_localized_status_and_same_origin_redirects():
+    crossed = []
+
+    async def foreign(reader, writer):
+        crossed.append(True)
+        writer.close()
+        await writer.wait_closed()
+
+    separate = await asyncio.start_server(foreign, "127.0.0.1", 0)
+    foreign_port = separate.sockets[0].getsockname()[1]
+
+    async def configured(reader, writer):
+        try:
+            request = await reader.readuntil(b"\r\n\r\n")
+            if request.startswith(b"GET /same-origin"):
+                reply = "302 Found\r\nLocation: /health"
+            elif request.startswith(b"GET /other-origin"):
+                reply = f"302 Found\r\nLocation: http://127.0.0.1:{foreign_port}/health"
+            else:
+                reply = "204 No Content"
+            writer.write(
+                f"HTTP/1.1 {reply}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".encode()
+            )
+            await writer.drain()
+        finally:
+            writer.close()
+            await writer.wait_closed()
+
+    server = await asyncio.start_server(configured, "127.0.0.1", 0)
+    bonds = BondRegistry()
+    I18n(bonds).add_translations(
+        "en", {"monitoring.check.http.badStatus": "Unexpected status {{status}}"}
+    )
+    async with server, separate:
+        base = f"http://127.0.0.1:{server.sockets[0].getsockname()[1]}"
+        assert (await create_http_check(base + "/same-origin").check())[
+            "status"
+        ] == "operational"
+        assert (
+            await create_http_check(base + "/same-origin", expected_status=302).check()
+        )["status"] == "operational"
+        rejected = await create_http_check(base + "/other-origin", bonds=bonds).check()
+        assert rejected["status"] == "down"
+        assert rejected["message"] == "Unexpected status 302"
+    assert not crossed

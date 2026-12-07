@@ -143,6 +143,9 @@ class Logs:
             self.bonds.bond(_LEVEL_KEY, level)
         return level
 
+    def allows(self, level: MessageLevel) -> bool:
+        return LEVELS[level] >= LEVELS[self.get_level()]
+
     def _emit(self, level: MessageLevel, args: tuple[object, ...]) -> None:
         if not self._gate_bound:
             if self.has_logger():
@@ -153,7 +156,7 @@ class Logs:
             ):
                 getattr(_FALLBACK, level)(*args)
             return
-        if LEVELS[level] < LEVELS[self.get_level()]:
+        if not self.allows(level):
             return
         provider = (
             self.bonds.require(BOND_TYPE, as_type=Logger)

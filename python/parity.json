@@ -6370,7 +6370,7 @@
       "evidence": [
         {
           "path": "python/tests/test_analytics_middleware.py",
-          "case": "app-scoped factory and lazy provider, exact exclusions, response completion, asynchronous analytics delivery, and sanitized failure reporting",
+          "case": "App-scoped factory and lazy provider, exact exclusions, dispatch at final ASGI body or trailers before background work, nonblocking delivery, and sanitized route templates and failure reporting",
           "mode": "contract"
         }
       ],
@@ -6529,7 +6529,7 @@
       "evidence": [
         {
           "path": "python/tests/test_request_logging.py",
-          "case": "ASGI factory, current application logger and status severity, streamed completion, exclusion, structured fields and secret-safe route templates",
+          "case": "App-scoped response completion, level gating, handled and unhandled status reporting, configurable fields with credential redaction, and privacy-safe route templates",
           "mode": "contract"
         }
       ],
@@ -6726,12 +6726,12 @@
       "evidence": [
         {
           "path": "python/tests/test_monitoring.py",
-          "case": "app-scoped provider selection and real SQLite, PostgreSQL, Redis and Memcached probes including isolated concurrent cache sentinels",
+          "case": "App-scoped provider selection and localized missing-bond errors, plus live SQLite, PostgreSQL, Redis and Memcached probes with isolated concurrent cache sentinels",
           "mode": "local-live"
         },
         {
           "path": "python/tests/test_monitoring.py",
-          "case": "HTTP GET probe status, degraded latency, timeouts, and private response headers. HTTP probes evaluate the configured origin's response without following redirects.",
+          "case": "HTTP GET probes with one timeout budget across same-origin redirects, explicit status checks, degraded latency, localized status messages, and private response headers",
           "mode": "stub-server"
         }
       ],

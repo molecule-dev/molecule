@@ -11,8 +11,21 @@ from fastapi import Request
 from fastapi.encoders import jsonable_encoder
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ValidationError
+from starlette.types import Message
 
 _UNDEFINED = object()
+
+
+def response_finished(message: Message, trailers: bool) -> bool:
+    """Recognize an ASGI response's last body or trailers message."""
+    return (
+        message["type"] == "http.response.body"
+        and not trailers
+        and not message.get("more_body", False)
+    ) or (
+        message["type"] == "http.response.trailers"
+        and not message.get("more_trailers", False)
+    )
 
 
 class ApiError(Exception):

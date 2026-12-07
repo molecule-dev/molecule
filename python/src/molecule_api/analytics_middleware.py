@@ -9,6 +9,7 @@ from time import monotonic_ns
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from molecule_api.bond import BondRegistry
+from molecule_api.http import response_finished
 
 _log = logging.getLogger(__name__)
 
@@ -41,7 +42,7 @@ class RequestAnalyticsMiddleware:
         start = monotonic_ns()
         status = 0
         trailers = False
-        completed: int | None = None
+        completed = False
 
         async def track_response(message: Message) -> None:
             nonlocal completed, status, trailers
@@ -50,26 +51,16 @@ class RequestAnalyticsMiddleware:
             if message_type == "http.response.start":
                 status = message["status"]
                 trailers = message.get("trailers", False)
-            elif (
-                message_type == "http.response.body"
-                and not message.get("more_body", False)
-                and not trailers
-            ) or (
-                message_type == "http.response.trailers"
-                and not message.get("more_trailers", False)
-            ):
-                completed = monotonic_ns()
+            elif not completed and response_finished(message, trailers):
+                completed = True
+                self._schedule(scope, status, (monotonic_ns() - start) // 1_000_000)
 
         try:
             await self.app(scope, receive, track_response)
         except Exception:
-            if not status:
+            if not status and not completed:
                 self._schedule(scope, 500, (monotonic_ns() - start) // 1_000_000)
-            elif completed is not None:
-                self._schedule(scope, status, (completed - start) // 1_000_000)
             raise
-        if completed is not None:
-            self._schedule(scope, status, (completed - start) // 1_000_000)
 
     def _schedule(self, scope: Scope, status: int, duration_ms: int) -> None:
         route = getattr(scope.get("route"), "path", "<unmatched>")
