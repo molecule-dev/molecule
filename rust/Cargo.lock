@@ -3340,6 +3340,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "molecule-api-web-search"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "axum",
+ "http",
+ "molecule-api",
+ "molecule-api-http",
+ "serde",
+ "serde_json",
+ "tokio",
+ "url",
+]
+
+[[package]]
 name = "moxcms"
 version = "0.7.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"

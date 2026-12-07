@@ -7,13 +7,15 @@ use async_trait::async_trait;
 use http::{Method, header};
 use molecule_api::embeddings::{Batch, Embedder, Options, Usage};
 use molecule_api::http::HttpError;
+use molecule_api_http::hosted_services::{
+    DEFAULT_SERVICES_URL, is_service_key, secure_services_endpoint,
+};
 use molecule_api_http::{ServiceClient, json, send};
 use serde::{Deserialize, Serialize};
-use url::{Host, Url};
+use url::Url;
 
 use crate::{Result, add};
 
-const DEFAULT_SERVICES_URL: &str = "https://api.molecule.dev/api/v1/services";
 const MAX_INPUTS: usize = 256;
 const MAX_INPUT_CHARS: usize = 32_000;
 const MAX_BATCH_CHARS: usize = 400_000;
@@ -103,15 +105,7 @@ impl Molecule {
     pub fn new(key: Option<&str>, options: MoleculeOptions) -> Result<Self> {
         let endpoint =
             Url::parse(&options.services_url).map_err(|_| HttpError::InvalidConfiguration)?;
-        let private = match endpoint.host() {
-            Some(Host::Ipv4(address)) => address.is_loopback() || address.is_private(),
-            Some(Host::Ipv6(address)) => address.is_loopback(),
-            Some(Host::Domain(host)) => host == "localhost" || host.ends_with(".docker.internal"),
-            None => false,
-        };
-        if options.model.is_empty()
-            || !(endpoint.scheme() == "https" || endpoint.scheme() == "http" && private)
-        {
+        if options.model.is_empty() || !secure_services_endpoint(&endpoint) {
             return Err(HttpError::InvalidConfiguration);
         }
         let credential = key
@@ -222,14 +216,6 @@ struct Request<'a> {
 #[serde(rename_all = "camelCase")]
 struct ErrorReply {
     error_key: Option<String>,
-}
-
-fn is_service_key(key: &str) -> bool {
-    key.len() <= 100
-        && ["broker.error.", "hostedServices.error."]
-            .iter()
-            .filter_map(|prefix| key.strip_prefix(prefix))
-            .any(|id| !id.is_empty() && id.bytes().all(|byte| byte.is_ascii_alphanumeric()))
 }
 
 fn batches(inputs: &[String]) -> std::result::Result<Vec<Range<usize>>, MoleculeError> {

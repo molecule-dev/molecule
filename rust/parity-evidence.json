@@ -3547,5 +3547,44 @@
       "rust/crates/utilities/src/semantic_search.rs"
     ],
     "status": "verified"
+  },
+  "@molecule/api-web-search": {
+    "checks": [
+      {
+        "case": "brave_preserves_query_localization_result_order_and_redacts_refusals",
+        "mode": "contract",
+        "path": "rust/crates/web-search/tests/web_search_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/molecule-api/src/web_search.rs"
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-web-search-brave": {
+    "checks": [
+      {
+        "case": "brave_preserves_query_localization_result_order_and_redacts_refusals",
+        "mode": "stub-server",
+        "path": "rust/crates/web-search/tests/web_search_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/web-search/src/brave.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-web-search-molecule": {
+    "checks": [
+      {
+        "case": "molecule_search_forwards_project_scope_and_preserves_safe_error_keys",
+        "mode": "stub-server",
+        "path": "rust/crates/web-search/tests/web_search_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/web-search/src/molecule.rs"
+    ],
+    "status": "partial"
   }
 }

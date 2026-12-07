@@ -8306,7 +8306,17 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "brave_preserves_query_localization_result_order_and_redacts_refusals",
+          "mode": "contract",
+          "path": "rust/crates/web-search/tests/web_search_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/molecule-api/src/web_search.rs"
+      ]
     },
     "@molecule/api-web-search-brave": {
       "group": "bonds",
@@ -8316,7 +8326,17 @@
         "@molecule/api-secrets",
         "@molecule/api-web-search"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "brave_preserves_query_localization_result_order_and_redacts_refusals",
+          "mode": "stub-server",
+          "path": "rust/crates/web-search/tests/web_search_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/web-search/src/brave.rs"
+      ]
     },
     "@molecule/api-web-search-molecule": {
       "group": "bonds",
@@ -8326,7 +8346,17 @@
         "@molecule/api-secrets",
         "@molecule/api-web-search"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "molecule_search_forwards_project_scope_and_preserves_safe_error_keys",
+          "mode": "stub-server",
+          "path": "rust/crates/web-search/tests/web_search_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/web-search/src/molecule.rs"
+      ]
     },
     "@molecule/api-webhook": {
       "group": "core",
