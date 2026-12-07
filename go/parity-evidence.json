@@ -8321,5 +8321,42 @@
         "case": "TestWinstonConsoleAndSilentContract"
       }
     ]
+  },
+  "@molecule/api-multi-tenancy": {
+    "status": "verified",
+    "implementation": [
+      "go/core/multitenancy/tenancy.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/multitenancy/schema/schema_test.go",
+        "case": "TestTenantRegistryAndScopeContract"
+      }
+    ]
+  },
+  "@molecule/api-multi-tenancy-schema": {
+    "status": "verified",
+    "implementation": [
+      "go/bonds/multitenancy/schema/schema.go",
+      "go/bonds/multitenancy/schema/http.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/multitenancy/schema/schema_test.go",
+        "case": "TestTenantRegistryAndScopeContract"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/multitenancy/schema/schema_test.go",
+        "case": "TestTenantHeaderAuthorizationAndErrors"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/multitenancy/schema/schema_test.go",
+        "case": "TestConcurrentTenantRequestsRemainScoped"
+      }
+    ]
   }
 }
