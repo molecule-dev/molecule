@@ -3013,6 +3013,12 @@
           "mode": "contract",
           "path": "go/bonds/deploytarget/s3/deploy_test.go",
           "case": "TestConcurrentReleaseReservationAndCancellation"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/deploytarget/s3/deploy_test.go",
+          "case": "TestMinIODeployTargetLive",
+          "receipt": "go/evidence/local-live-minio-deploy-f3963d6c0a.json"
         }
       ],
       "implementation": [
@@ -3038,6 +3044,12 @@
           "mode": "contract",
           "path": "go/bonds/deploytarget/s3/deploy_test.go",
           "case": "TestConcurrentReleaseReservationAndCancellation"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/deploytarget/s3/deploy_test.go",
+          "case": "TestMinIODeployTargetLive",
+          "receipt": "go/evidence/local-live-minio-deploy-f3963d6c0a.json"
         }
       ],
       "implementation": [
