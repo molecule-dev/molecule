@@ -2852,6 +2852,14 @@
           "runtimeCommit": "d2df8a5af82b30bd3bcf90543f429de2d68b0487",
           "url": "https://github.com/molecule-dev/mlcl/blob/439d26618a1ecaf5b896bb511279107a4d67af15/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
           "receipt": "rust/evidence/playwright-oauth-scaffold-live.json"
+        },
+        {
+          "case": "Playwright Chromium app journey and separate OAuth protocol verification in both scaffold databases",
+          "mode": "client-e2e",
+          "run": "https://github.com/molecule-dev/mlcl/actions/runs/47905179370/job/146927977801",
+          "runtimeCommit": "d2df8a5af82b30bd3bcf90543f429de2d68b0487",
+          "url": "https://github.com/molecule-dev/mlcl/blob/ad2b555ff1021a744e57517e113674e1a2ead486/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
+          "receipt": "rust/evidence/playwright-oauth-verified-live.json"
         }
       ],
       "implementation": [
@@ -2907,6 +2915,14 @@
           "runtimeCommit": "d2df8a5af82b30bd3bcf90543f429de2d68b0487",
           "url": "https://github.com/molecule-dev/mlcl/blob/439d26618a1ecaf5b896bb511279107a4d67af15/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
           "receipt": "rust/evidence/playwright-oauth-scaffold-live.json"
+        },
+        {
+          "case": "Playwright Chromium app journey and separate OAuth protocol verification in both scaffold databases",
+          "mode": "client-e2e",
+          "run": "https://github.com/molecule-dev/mlcl/actions/runs/47905179370/job/146927977801",
+          "runtimeCommit": "d2df8a5af82b30bd3bcf90543f429de2d68b0487",
+          "url": "https://github.com/molecule-dev/mlcl/blob/ad2b555ff1021a744e57517e113674e1a2ead486/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
+          "receipt": "rust/evidence/playwright-oauth-verified-live.json"
         }
       ],
       "implementation": [
@@ -5499,6 +5515,14 @@
           "runtimeCommit": "d2df8a5af82b30bd3bcf90543f429de2d68b0487",
           "url": "https://github.com/molecule-dev/mlcl/blob/439d26618a1ecaf5b896bb511279107a4d67af15/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
           "receipt": "rust/evidence/playwright-oauth-scaffold-live.json"
+        },
+        {
+          "case": "Playwright Chromium app journey and separate OAuth protocol verification in both scaffold databases",
+          "mode": "client-e2e",
+          "run": "https://github.com/molecule-dev/mlcl/actions/runs/47905179370/job/146927977801",
+          "runtimeCommit": "d2df8a5af82b30bd3bcf90543f429de2d68b0487",
+          "url": "https://github.com/molecule-dev/mlcl/blob/ad2b555ff1021a744e57517e113674e1a2ead486/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
+          "receipt": "rust/evidence/playwright-oauth-verified-live.json"
         }
       ],
       "implementation": [
@@ -5973,6 +5997,14 @@
           "case": "postgres_oauth_binds_pkce_to_one_callback_and_revokes_claimed_credentials",
           "mode": "local-live",
           "path": "rust/crates/auth/tests/oauth_contract.rs"
+        },
+        {
+          "case": "OAuth providers verified through the HTTP fixture alongside each real Chromium app journey",
+          "mode": "client-e2e",
+          "run": "https://github.com/molecule-dev/mlcl/actions/runs/47905179370/job/146927977801",
+          "runtimeCommit": "d2df8a5af82b30bd3bcf90543f429de2d68b0487",
+          "url": "https://github.com/molecule-dev/mlcl/blob/ad2b555ff1021a744e57517e113674e1a2ead486/scripts/verify-rust-backend.mjs",
+          "receipt": "rust/evidence/playwright-oauth-verified-live.json"
         }
       ],
       "implementation": [
@@ -6056,6 +6088,14 @@
           "mode": "vendor-live",
           "path": "rust/crates/oauth-external/tests/oauth_contract.rs",
           "receipt": "rust/evidence/github-oauth-grant-live.json"
+        },
+        {
+          "case": "OAuth providers verified through the HTTP fixture alongside each real Chromium app journey",
+          "mode": "client-e2e",
+          "run": "https://github.com/molecule-dev/mlcl/actions/runs/47905179370/job/146927977801",
+          "runtimeCommit": "d2df8a5af82b30bd3bcf90543f429de2d68b0487",
+          "url": "https://github.com/molecule-dev/mlcl/blob/ad2b555ff1021a744e57517e113674e1a2ead486/scripts/verify-rust-backend.mjs",
+          "receipt": "rust/evidence/playwright-oauth-verified-live.json"
         }
       ],
       "implementation": [
@@ -6118,6 +6158,14 @@
           "mode": "vendor-live",
           "path": "rust/crates/oauth-external/tests/oauth_contract.rs",
           "receipt": "rust/evidence/google-oauth-grant-live.json"
+        },
+        {
+          "case": "OAuth providers verified through the HTTP fixture alongside each real Chromium app journey",
+          "mode": "client-e2e",
+          "run": "https://github.com/molecule-dev/mlcl/actions/runs/47905179370/job/146927977801",
+          "runtimeCommit": "d2df8a5af82b30bd3bcf90543f429de2d68b0487",
+          "url": "https://github.com/molecule-dev/mlcl/blob/ad2b555ff1021a744e57517e113674e1a2ead486/scripts/verify-rust-backend.mjs",
+          "receipt": "rust/evidence/playwright-oauth-verified-live.json"
         }
       ],
       "implementation": [
@@ -6152,6 +6200,14 @@
           "mode": "vendor-live",
           "path": "rust/crates/oauth-external/tests/oauth_contract.rs",
           "receipt": "rust/evidence/microsoft-oauth-grant-live.json"
+        },
+        {
+          "case": "OAuth providers verified through the HTTP fixture alongside each real Chromium app journey",
+          "mode": "client-e2e",
+          "run": "https://github.com/molecule-dev/mlcl/actions/runs/47905179370/job/146927977801",
+          "runtimeCommit": "d2df8a5af82b30bd3bcf90543f429de2d68b0487",
+          "url": "https://github.com/molecule-dev/mlcl/blob/ad2b555ff1021a744e57517e113674e1a2ead486/scripts/verify-rust-backend.mjs",
+          "receipt": "rust/evidence/playwright-oauth-verified-live.json"
         }
       ],
       "implementation": [
@@ -7011,6 +7067,14 @@
           "runtimeCommit": "d2df8a5af82b30bd3bcf90543f429de2d68b0487",
           "url": "https://github.com/molecule-dev/mlcl/blob/439d26618a1ecaf5b896bb511279107a4d67af15/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
           "receipt": "rust/evidence/playwright-oauth-scaffold-live.json"
+        },
+        {
+          "case": "Playwright Chromium app journey and separate OAuth protocol verification in both scaffold databases",
+          "mode": "client-e2e",
+          "run": "https://github.com/molecule-dev/mlcl/actions/runs/47905179370/job/146927977801",
+          "runtimeCommit": "d2df8a5af82b30bd3bcf90543f429de2d68b0487",
+          "url": "https://github.com/molecule-dev/mlcl/blob/ad2b555ff1021a744e57517e113674e1a2ead486/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
+          "receipt": "rust/evidence/playwright-oauth-verified-live.json"
         }
       ],
       "implementation": [
@@ -7465,6 +7529,14 @@
           "runtimeCommit": "d2df8a5af82b30bd3bcf90543f429de2d68b0487",
           "url": "https://github.com/molecule-dev/mlcl/blob/439d26618a1ecaf5b896bb511279107a4d67af15/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
           "receipt": "rust/evidence/playwright-oauth-scaffold-live.json"
+        },
+        {
+          "case": "Playwright Chromium app journey and separate OAuth protocol verification in both scaffold databases",
+          "mode": "client-e2e",
+          "run": "https://github.com/molecule-dev/mlcl/actions/runs/47905179370/job/146927977801",
+          "runtimeCommit": "d2df8a5af82b30bd3bcf90543f429de2d68b0487",
+          "url": "https://github.com/molecule-dev/mlcl/blob/ad2b555ff1021a744e57517e113674e1a2ead486/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
+          "receipt": "rust/evidence/playwright-oauth-verified-live.json"
         }
       ],
       "implementation": [
@@ -8231,6 +8303,14 @@
           "runtimeCommit": "d2df8a5af82b30bd3bcf90543f429de2d68b0487",
           "url": "https://github.com/molecule-dev/mlcl/blob/439d26618a1ecaf5b896bb511279107a4d67af15/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
           "receipt": "rust/evidence/playwright-oauth-scaffold-live.json"
+        },
+        {
+          "case": "Playwright Chromium app journey and separate OAuth protocol verification in both scaffold databases",
+          "mode": "client-e2e",
+          "run": "https://github.com/molecule-dev/mlcl/actions/runs/47905179370/job/146927977801",
+          "runtimeCommit": "d2df8a5af82b30bd3bcf90543f429de2d68b0487",
+          "url": "https://github.com/molecule-dev/mlcl/blob/ad2b555ff1021a744e57517e113674e1a2ead486/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
+          "receipt": "rust/evidence/playwright-oauth-verified-live.json"
         }
       ],
       "implementation": [
@@ -8617,6 +8697,14 @@
           "runtimeCommit": "d2df8a5af82b30bd3bcf90543f429de2d68b0487",
           "url": "https://github.com/molecule-dev/mlcl/blob/439d26618a1ecaf5b896bb511279107a4d67af15/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
           "receipt": "rust/evidence/playwright-oauth-scaffold-live.json"
+        },
+        {
+          "case": "Playwright Chromium app journey and separate OAuth protocol verification in both scaffold databases",
+          "mode": "client-e2e",
+          "run": "https://github.com/molecule-dev/mlcl/actions/runs/47905179370/job/146927977801",
+          "runtimeCommit": "d2df8a5af82b30bd3bcf90543f429de2d68b0487",
+          "url": "https://github.com/molecule-dev/mlcl/blob/ad2b555ff1021a744e57517e113674e1a2ead486/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
+          "receipt": "rust/evidence/playwright-oauth-verified-live.json"
         }
       ],
       "implementation": [
