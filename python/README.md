@@ -118,6 +118,8 @@ Use `Uptime(app.state.bonds).probe(...)` for a GET or HEAD health check with opt
 
 Use `WebSearch(app.state.bonds).search(query, options)` to get ranked titles, URLs, and descriptions. Configure `BRAVE_SEARCH_API_KEY` for direct Brave Search, or `MOLECULE_API_KEY` for the hosted provider. Options include `count`, `country`, and `searchLang`. Both bonds report rate limits without exposing upstream response bodies or forwarding authenticated requests through redirects.
 
+Use `WebContent(app.state.bonds).fetch_content(...)` for a URL or `extract_content(...)` for HTML you already have. The local Readability bond uses the `web-content` extra for Markdown tables and headings, plain text, and optional deduplicated link collection. Its Python article scoring and Markdown formatting can differ from the TypeScript provider. The local fetch accepts identity-encoded responses and verifies the public destination on every connection. Use the hosted bond with `MOLECULE_API_KEY` for browser rendering and `settleMs`.
+
 Select a Mailgun, SendGrid, Amazon SES, or sendmail transport through `Emails(app.state.bonds)`. Mailgun uses `MAILGUN_API_KEY` and `MAILGUN_DOMAIN`. SendGrid uses `SENDGRID_API_KEY`. Enable the relay's test mode with `MAILGUN_TEST_MODE=true` or `SENDGRID_TEST_MODE=true`. SES uses the AWS credential chain and `AWS_SES_REGION`. The sendmail transport runs the executable selected by `SENDMAIL_PATH`.
 
 Use `connect_smtp` to send through a configured SMTP relay. It supports implicit TLS, STARTTLS, password and XOAUTH2 authentication, separate recipient outcomes, attachments, and additional headers. SMTP errors expose stable codes and numeric server statuses.

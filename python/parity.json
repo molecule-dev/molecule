@@ -8344,7 +8344,17 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_web_content.py",
+          "case": "app-scoped registry, fetch and extract method delegation, source and options validation, and URL, hyperlink, and format data contracts",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/web_content.py"
+      ]
     },
     "@molecule/api-web-content-molecule": {
       "group": "bonds",
@@ -8354,7 +8364,18 @@
         "@molecule/api-secrets",
         "@molecule/api-web-content"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_web_content.py",
+          "case": "authenticated fetch and extract protocols, browser and settle options, private response diagnostics, size bounds, and rate-limit metadata",
+          "mode": "stub-server"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/molecule_web_content.py",
+        "python/src/molecule_api/bonds/molecule_service.py"
+      ]
     },
     "@molecule/api-web-content-readability": {
       "group": "bonds",
@@ -8363,7 +8384,24 @@
       "dependencies": [
         "@molecule/api-web-content"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_web_content.py",
+          "case": "local inert Readability extraction, Markdown table and emphasis output, plain text, descriptions, deduplicated links, fallback text, and output caps",
+          "mode": "contract"
+        },
+        {
+          "path": "python/tests/test_web_content.py",
+          "case": "bounded HTML fetch via local receiver, relative links resolved after redirects, source and response size, metadata, and public-only default dial",
+          "mode": "stub-server"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/readability_web_content.py",
+        "python/src/molecule_api/bonds/public_network.py",
+        "python/pyproject.toml"
+      ]
     },
     "@molecule/api-web-search": {
       "group": "core",

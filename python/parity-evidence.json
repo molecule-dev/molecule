@@ -3164,6 +3164,24 @@
     "implementation": ["python/src/molecule_api/bonds/molecule_web_search.py", "python/src/molecule_api/bonds/molecule_service.py"],
     "checks": [{"path": "python/tests/test_web_search.py", "case": "authenticated hosted search protocol, allowlisted options, result validation, input bounds, missing credentials, and redacted broker rate limits", "mode": "stub-server"}]
   },
+  "@molecule/api-web-content": {
+    "status": "verified",
+    "implementation": ["python/src/molecule_api/web_content.py"],
+    "checks": [{"path": "python/tests/test_web_content.py", "case": "app-scoped registry, fetch and extract method delegation, source and options validation, and URL, hyperlink, and format data contracts", "mode": "contract"}]
+  },
+  "@molecule/api-web-content-readability": {
+    "status": "partial",
+    "implementation": ["python/src/molecule_api/bonds/readability_web_content.py", "python/src/molecule_api/bonds/public_network.py", "python/pyproject.toml"],
+    "checks": [
+      {"path": "python/tests/test_web_content.py", "case": "local inert Readability extraction, Markdown table and emphasis output, plain text, descriptions, deduplicated links, fallback text, and output caps", "mode": "contract"},
+      {"path": "python/tests/test_web_content.py", "case": "bounded HTML fetch via local receiver, relative links resolved after redirects, source and response size, metadata, and public-only default dial", "mode": "stub-server"}
+    ]
+  },
+  "@molecule/api-web-content-molecule": {
+    "status": "partial",
+    "implementation": ["python/src/molecule_api/bonds/molecule_web_content.py", "python/src/molecule_api/bonds/molecule_service.py"],
+    "checks": [{"path": "python/tests/test_web_content.py", "case": "authenticated fetch and extract protocols, browser and settle options, private response diagnostics, size bounds, and rate-limit metadata", "mode": "stub-server"}]
+  },
   "@molecule/api-uploads-filesystem": {
     "status": "partial",
     "implementation": ["python/src/molecule_api/bonds/filesystem_uploads.py"],

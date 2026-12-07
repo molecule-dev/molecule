@@ -33,6 +33,7 @@ kandinsky = [
 ]
 uploads = ["python-multipart==0.0.34"]
 markdown = ["ruamel.yaml==0.19.1"]
+web-content = ["beautifulsoup4==4.15.0", "markdownify==1.2.4", "readability-lxml==0.9"]
 casbin = ["casbin==1.43.0"]
 
 [dependency-groups]
