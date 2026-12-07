@@ -88,10 +88,21 @@
         "case": "postgres_bindings_metadata_errors_and_rollback",
         "mode": "local-live",
         "path": "rust/crates/sqlx/tests/database_contract.rs"
+      },
+      {
+        "case": "sqlite_store_contract",
+        "mode": "contract",
+        "path": "rust/crates/sqlx/tests/store_contract.rs"
+      },
+      {
+        "case": "postgres_store_contract",
+        "mode": "local-live",
+        "path": "rust/crates/sqlx/tests/store_contract.rs"
       }
     ],
     "implementation": [
-      "rust/crates/molecule-api/src/database.rs"
+      "rust/crates/molecule-api/src/database.rs",
+      "rust/crates/molecule-api/src/data_store.rs"
     ],
     "status": "partial"
   },
@@ -1028,6 +1039,45 @@
     ],
     "implementation": [
       "rust/crates/auth/src/credentials.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-queue": {
+    "checks": [
+      {
+        "case": "memory_queue_contract_and_expired_receipts",
+        "mode": "contract",
+        "path": "rust/crates/queue/tests/queue_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/molecule-api/src/queue.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-queue-memory": {
+    "checks": [
+      {
+        "case": "memory_queue_contract_and_expired_receipts",
+        "mode": "contract",
+        "path": "rust/crates/queue/tests/queue_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/queue/src/memory.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-queue-rabbitmq": {
+    "checks": [
+      {
+        "case": "rabbitmq_live_queue_contract",
+        "mode": "local-live",
+        "path": "rust/crates/queue/tests/queue_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/queue/src/rabbitmq.rs"
     ],
     "status": "partial"
   },

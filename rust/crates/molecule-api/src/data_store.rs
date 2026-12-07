@@ -1,0 +1,347 @@
+//! Provider-independent row access with validated names and bound values.
+
+use std::fmt::{self, Write};
+use std::num::NonZeroU32;
+use std::sync::Arc;
+
+use crate::database::{
+    Cell, Database, DatabaseError, ErrorKind, Parameter, QueryResult, Row, Transaction,
+};
+
+/// A table or column name that is safe to quote in a store query.
+#[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
+pub struct Identifier(String);
+
+impl Identifier {
+    pub fn new(name: impl Into<String>) -> Result<Self, DatabaseError> {
+        let name = name.into();
+        let mut bytes = name.bytes();
+        let valid_first = bytes
+            .next()
+            .is_some_and(|byte| byte.is_ascii_alphabetic() || byte == b'_');
+        if !valid_first
+            || !bytes.all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'-'))
+        {
+            return Err(DatabaseError::new(ErrorKind::InvalidParameters, None, None));
+        }
+        Ok(Self(name))
+    }
+}
+
+impl fmt::Display for Identifier {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(formatter, "\"{}\"", self.0)
+    }
+}
+
+/// A bound comparison for a database column.
+#[derive(Clone, Copy)]
+pub enum Comparison<'a> {
+    Equal(Parameter<'a>),
+    NotEqual(Parameter<'a>),
+    LessThan(Parameter<'a>),
+    GreaterThan(Parameter<'a>),
+    IsNull,
+    IsNotNull,
+}
+
+/// One constraint in an AND-filtered store query.
+pub struct Filter<'a> {
+    pub column: Identifier,
+    pub comparison: Comparison<'a>,
+}
+
+/// Column ordering for a bounded result set.
+pub struct Order {
+    pub column: Identifier,
+    pub descending: bool,
+}
+
+/// Pagination with a nonzero row limit.
+#[derive(Clone, Copy)]
+pub struct Page {
+    pub limit: NonZeroU32,
+    pub offset: u32,
+}
+
+impl Default for Page {
+    fn default() -> Self {
+        Self {
+            limit: NonZeroU32::new(100).expect("fixed page size is nonzero"),
+            offset: 0,
+        }
+    }
+}
+
+/// Portable data access over one application database.
+/// SQL stays in the database layer and constructed clauses contain validated
+/// identifiers only. Caller-supplied values always go through binding.
+pub struct DataStore<'a> {
+    access: Access<'a>,
+}
+
+enum Access<'a> {
+    Pool(Arc<dyn Database>),
+    Transaction(tokio::sync::Mutex<&'a mut dyn Transaction>),
+}
+
+impl DataStore<'static> {
+    pub fn new(database: Arc<dyn Database>) -> Self {
+        Self {
+            access: Access::Pool(database),
+        }
+    }
+}
+
+impl<'a> DataStore<'a> {
+    /// Keep a series of resource operations on the caller's existing transaction.
+    pub fn in_transaction(transaction: &'a mut dyn Transaction) -> Self {
+        Self {
+            access: Access::Transaction(tokio::sync::Mutex::new(transaction)),
+        }
+    }
+
+    pub async fn find_one(
+        &self,
+        table: &Identifier,
+        filters: &[Filter<'_>],
+    ) -> Result<Option<Row>, DatabaseError> {
+        let page = Page {
+            limit: NonZeroU32::MIN,
+            offset: 0,
+        };
+        let rows = self.find_many(table, filters, &[], page).await?;
+        Ok(rows.into_iter().next())
+    }
+
+    pub async fn find_by_id(
+        &self,
+        table: &Identifier,
+        id: Parameter<'_>,
+    ) -> Result<Option<Row>, DatabaseError> {
+        self.find_one(
+            table,
+            &[Filter {
+                column: Identifier("id".to_owned()),
+                comparison: Comparison::Equal(id),
+            }],
+        )
+        .await
+    }
+
+    pub async fn find_many(
+        &self,
+        table: &Identifier,
+        filters: &[Filter<'_>],
+        order: &[Order],
+        page: Page,
+    ) -> Result<Vec<Row>, DatabaseError> {
+        let mut query = Query::new(format!("SELECT * FROM {table}"));
+        query.filters(filters);
+        for (index, order) in order.iter().enumerate() {
+            query
+                .sql
+                .push_str(if index == 0 { " ORDER BY " } else { ", " });
+            write!(
+                query.sql,
+                "{}{}",
+                order.column,
+                if order.descending { " DESC" } else { " ASC" }
+            )
+            .expect("writing SQL into a string cannot fail");
+        }
+        query.sql.push_str(" LIMIT ");
+        query.bind(Parameter::Integer(i64::from(page.limit.get())));
+        query.sql.push_str(" OFFSET ");
+        query.bind(Parameter::Integer(i64::from(page.offset)));
+        Ok(query.execute(&self.access).await?.rows)
+    }
+
+    pub async fn count(
+        &self,
+        table: &Identifier,
+        filters: &[Filter<'_>],
+    ) -> Result<u64, DatabaseError> {
+        let mut query = Query::new(format!("SELECT COUNT(*) AS \"count\" FROM {table}"));
+        query.filters(filters);
+        let result = query.execute(&self.access).await?;
+        let Some(Cell::Integer(count)) = result.rows.first().and_then(|row| row.get("count"))
+        else {
+            return Err(DatabaseError::new(ErrorKind::Decode, None, None));
+        };
+        u64::try_from(*count).map_err(|_| DatabaseError::new(ErrorKind::Decode, None, None))
+    }
+
+    /// Insert a record. If a conflict key was provided, an existing row yields `None`.
+    pub async fn create(
+        &self,
+        table: &Identifier,
+        fields: &[(Identifier, Parameter<'_>)],
+        conflict: &[Identifier],
+    ) -> Result<Option<Row>, DatabaseError> {
+        let mut query = Query::new(format!("INSERT INTO {table}"));
+        if fields.is_empty() {
+            if !conflict.is_empty() {
+                return Err(invalid_parameters());
+            }
+            query.sql.push_str(" DEFAULT VALUES");
+        } else {
+            query.sql.push_str(" (");
+            join_columns(&mut query.sql, fields.iter().map(|(key, _)| key));
+            query.sql.push_str(") VALUES (");
+            for (index, (_, value)) in fields.iter().enumerate() {
+                if index > 0 {
+                    query.sql.push_str(", ");
+                }
+                query.bind(*value);
+            }
+            query.sql.push(')');
+        }
+        if !conflict.is_empty() {
+            query.sql.push_str(" ON CONFLICT (");
+            join_columns(&mut query.sql, conflict.iter());
+            query.sql.push_str(") DO NOTHING");
+        }
+        query.sql.push_str(" RETURNING *");
+        Ok(query.execute(&self.access).await?.rows.into_iter().next())
+    }
+
+    /// Update one row. An empty field set performs a read without a write.
+    pub async fn update_by_id(
+        &self,
+        table: &Identifier,
+        id: Parameter<'_>,
+        fields: &[(Identifier, Parameter<'_>)],
+    ) -> Result<Option<Row>, DatabaseError> {
+        let filters = [Filter {
+            column: Identifier("id".to_owned()),
+            comparison: Comparison::Equal(id),
+        }];
+        if fields.is_empty() {
+            return self.find_one(table, &filters).await;
+        }
+        Ok(self
+            .update_where(table, &filters, fields)
+            .await?
+            .into_iter()
+            .next())
+    }
+
+    /// Update matching rows. Callers must supply at least one predicate and one field.
+    pub async fn update_where(
+        &self,
+        table: &Identifier,
+        filters: &[Filter<'_>],
+        fields: &[(Identifier, Parameter<'_>)],
+    ) -> Result<Vec<Row>, DatabaseError> {
+        if fields.is_empty() || filters.is_empty() {
+            return Err(invalid_parameters());
+        }
+        let mut query = Query::new(format!("UPDATE {table} SET "));
+        for (index, (column, value)) in fields.iter().enumerate() {
+            if index > 0 {
+                query.sql.push_str(", ");
+            }
+            write!(query.sql, "{column} = ").expect("writing SQL into a string cannot fail");
+            query.bind(*value);
+        }
+        query.filters(filters);
+        query.sql.push_str(" RETURNING *");
+        Ok(query.execute(&self.access).await?.rows)
+    }
+
+    /// Remove one row and return its previous values.
+    pub async fn delete_by_id(
+        &self,
+        table: &Identifier,
+        id: Parameter<'_>,
+    ) -> Result<Option<Row>, DatabaseError> {
+        let filters = [Filter {
+            column: Identifier("id".to_owned()),
+            comparison: Comparison::Equal(id),
+        }];
+        Ok(self.delete_where(table, &filters).await?.into_iter().next())
+    }
+
+    /// Delete only rows covered by application-provided predicates.
+    pub async fn delete_where(
+        &self,
+        table: &Identifier,
+        filters: &[Filter<'_>],
+    ) -> Result<Vec<Row>, DatabaseError> {
+        if filters.is_empty() {
+            return Err(invalid_parameters());
+        }
+        let mut query = Query::new(format!("DELETE FROM {table}"));
+        query.filters(filters);
+        query.sql.push_str(" RETURNING *");
+        Ok(query.execute(&self.access).await?.rows)
+    }
+}
+
+struct Query<'a> {
+    sql: String,
+    values: Vec<Parameter<'a>>,
+}
+
+impl<'a> Query<'a> {
+    fn new(sql: String) -> Self {
+        Self {
+            sql,
+            values: Vec::new(),
+        }
+    }
+
+    fn bind(&mut self, value: Parameter<'a>) {
+        self.values.push(value);
+        write!(self.sql, "${}", self.values.len()).expect("writing SQL into a string cannot fail");
+    }
+
+    fn filters(&mut self, filters: &[Filter<'a>]) {
+        for (index, filter) in filters.iter().enumerate() {
+            self.sql
+                .push_str(if index == 0 { " WHERE " } else { " AND " });
+            write!(self.sql, "{} ", filter.column).expect("writing SQL into a string cannot fail");
+            let (operator, value) = match filter.comparison {
+                Comparison::Equal(Parameter::Null(_)) | Comparison::IsNull => ("IS NULL", None),
+                Comparison::NotEqual(Parameter::Null(_)) | Comparison::IsNotNull => {
+                    ("IS NOT NULL", None)
+                }
+                Comparison::Equal(value) => ("= ", Some(value)),
+                Comparison::NotEqual(value) => ("<> ", Some(value)),
+                Comparison::LessThan(value) => ("< ", Some(value)),
+                Comparison::GreaterThan(value) => ("> ", Some(value)),
+            };
+            self.sql.push_str(operator);
+            if let Some(value) = value {
+                self.bind(value);
+            }
+        }
+    }
+
+    async fn execute(self, access: &Access<'_>) -> Result<QueryResult, DatabaseError> {
+        match access {
+            Access::Pool(database) => database.query(&self.sql, &self.values).await,
+            Access::Transaction(transaction) => {
+                transaction
+                    .lock()
+                    .await
+                    .query(&self.sql, &self.values)
+                    .await
+            }
+        }
+    }
+}
+
+fn join_columns<'a>(sql: &mut String, columns: impl IntoIterator<Item = &'a Identifier>) {
+    for (index, column) in columns.into_iter().enumerate() {
+        if index > 0 {
+            sql.push_str(", ");
+        }
+        write!(sql, "{column}").expect("writing SQL into a string cannot fail");
+    }
+}
+
+fn invalid_parameters() -> DatabaseError {
+    DatabaseError::new(ErrorKind::InvalidParameters, None, None)
+}

@@ -1658,10 +1658,21 @@
           "case": "postgres_bindings_metadata_errors_and_rollback",
           "mode": "local-live",
           "path": "rust/crates/sqlx/tests/database_contract.rs"
+        },
+        {
+          "case": "sqlite_store_contract",
+          "mode": "contract",
+          "path": "rust/crates/sqlx/tests/store_contract.rs"
+        },
+        {
+          "case": "postgres_store_contract",
+          "mode": "local-live",
+          "path": "rust/crates/sqlx/tests/store_contract.rs"
         }
       ],
       "implementation": [
-        "rust/crates/molecule-api/src/database.rs"
+        "rust/crates/molecule-api/src/database.rs",
+        "rust/crates/molecule-api/src/data_store.rs"
       ]
     },
     "@molecule/api-database-d1": {
@@ -4588,7 +4599,17 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "memory_queue_contract_and_expired_receipts",
+          "mode": "contract",
+          "path": "rust/crates/queue/tests/queue_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/molecule-api/src/queue.rs"
+      ]
     },
     "@molecule/api-queue-memory": {
       "group": "bonds",
@@ -4598,7 +4619,17 @@
         "@molecule/api-bond",
         "@molecule/api-queue"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "memory_queue_contract_and_expired_receipts",
+          "mode": "contract",
+          "path": "rust/crates/queue/tests/queue_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/queue/src/memory.rs"
+      ]
     },
     "@molecule/api-queue-rabbitmq": {
       "group": "bonds",
@@ -4610,7 +4641,17 @@
         "@molecule/api-queue",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "rabbitmq_live_queue_contract",
+          "mode": "local-live",
+          "path": "rust/crates/queue/tests/queue_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/queue/src/rabbitmq.rs"
+      ]
     },
     "@molecule/api-queue-redis": {
       "group": "bonds",

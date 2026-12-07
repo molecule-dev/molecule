@@ -3,7 +3,9 @@
 pub mod activity;
 pub mod bond;
 pub mod cache;
+pub mod data_store;
 pub mod database;
 pub mod email;
 pub mod middleware;
+pub mod queue;
 pub mod server;
