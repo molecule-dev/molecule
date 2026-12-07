@@ -8833,5 +8833,19 @@
         "receipt": "go/evidence/local-live-workflow-870dd56dba.json"
       }
     ]
+  },
+  "@molecule/api-search-sqlite": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/search/sqlite/provider.go",
+      "go/bonds/search/sqlite/query.go"
+    ],
+    "checks": [
+      {
+        "mode": "local-live",
+        "path": "go/bonds/search/sqlite/sqlite_test.go",
+        "case": "TestSQLiteFTS5SearchAndPersistence"
+      }
+    ]
   }
 }

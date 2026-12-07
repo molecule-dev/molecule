@@ -11598,9 +11598,18 @@
         "@molecule/api-database",
         "@molecule/api-search"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "local-live",
+          "path": "go/bonds/search/sqlite/sqlite_test.go",
+          "case": "TestSQLiteFTS5SearchAndPersistence"
+        }
+      ],
+      "implementation": [
+        "go/bonds/search/sqlite/provider.go",
+        "go/bonds/search/sqlite/query.go"
+      ]
     },
     "@molecule/api-search-typesense": {
       "group": "bonds",
