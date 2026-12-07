@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "case": "deepseek_live_chat_reports_text_and_native_usage",
+  "mode": "vendor-live",
+  "result": "passed",
+  "runtimeCommit": "cce4a0264261ad3e16ce63b35e86b290f187aac9",
+  "sourceTree": "97ed326e39f9cbf1707c6b7ec47dd94e1b56a5e3",
+  "runDate": "2026-12-07",
+  "environment": "Codex Cloud",
+  "command": [
+    "cargo",
+    "test",
+    "--manifest-path",
+    "rust/Cargo.toml",
+    "-p",
+    "molecule-api-ai-openai",
+    "--locked",
+    "--test",
+    "deepseek_contract",
+    "deepseek_live_chat_reports_text_and_native_usage",
+    "--",
+    "--ignored"
+  ],
+  "scope": {
+    "endpoint": "Chat Completions",
+    "requests": 1,
+    "model": "deepseek-flash",
+    "outputTokenLimit": 32,
+    "requestIdPrefix": "rust-",
+    "publicFixture": true
+  },
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

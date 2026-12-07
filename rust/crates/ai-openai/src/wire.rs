@@ -324,7 +324,9 @@ impl State {
                 }
                 for choice in reply.choices {
                     let delta = choice.delta;
-                    text(&mut events, delta.reasoning_content.as_deref(), true);
+                    if self.vendor != Vendor::Local {
+                        text(&mut events, delta.reasoning_content.as_deref(), true);
+                    }
                     text(&mut events, delta.content.as_deref(), false);
                     for call in &delta.tool_calls {
                         if call.index.unwrap_or(0) as usize >= MAX_TOOL_CALLS {
@@ -443,7 +445,9 @@ impl State {
                     return Ok(vec![api_error(message)]);
                 }
                 if let Some(message) = choice.and_then(|choice| choice.message) {
-                    text(&mut events, message.reasoning_content.as_deref(), true);
+                    if self.vendor != Vendor::Local {
+                        text(&mut events, message.reasoning_content.as_deref(), true);
+                    }
                     text(&mut events, message.content.as_deref(), false);
                     for call in message.tool_calls {
                         let function = call.function;

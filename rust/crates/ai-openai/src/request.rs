@@ -8,7 +8,7 @@ const MAX_REPLAY_BYTES: usize = 1024 * 1024;
 
 fn replay_prefix(vendor: Vendor) -> &'static str {
     match vendor {
-        Vendor::OpenAi | Vendor::DeepSeek => "openai-responses-items:v1:",
+        Vendor::OpenAi | Vendor::DeepSeek | Vendor::Local => "openai-responses-items:v1:",
         Vendor::Xai => "xai-responses-items:v1:",
     }
 }
@@ -61,7 +61,7 @@ pub(crate) fn body(
     api: Api,
     vendor: Vendor,
 ) -> Value {
-    let mut body = if vendor == Vendor::Xai && api == Api::ChatCompletions {
+    let mut body = if matches!(vendor, Vendor::Xai | Vendor::Local) && api == Api::ChatCompletions {
         serde_json::Map::new()
     } else {
         std::mem::take(&mut params.extra_body)
@@ -93,12 +93,14 @@ pub(crate) fn body(
     {
         let field = match vendor {
             Vendor::OpenAi => "safety_identifier",
-            Vendor::Xai | Vendor::DeepSeek => "user",
+            Vendor::Xai | Vendor::DeepSeek | Vendor::Local => "user",
         };
         body.insert(field.to_owned(), user.into());
     }
     if let Some(temperature) = params.temperature.filter(|_| {
-        !(vendor != Vendor::OpenAi && api == Api::ChatCompletions && params.thinking.is_some())
+        !(matches!(vendor, Vendor::Xai | Vendor::DeepSeek)
+            && api == Api::ChatCompletions
+            && params.thinking.is_some())
     }) {
         body.insert("temperature".to_owned(), json!(temperature));
     }
@@ -139,7 +141,7 @@ pub(crate) fn body(
                 "messages".to_owned(),
                 Value::Array(chat_messages(params, vendor)),
             );
-            let token_field = if vendor == Vendor::DeepSeek {
+            let token_field = if matches!(vendor, Vendor::DeepSeek | Vendor::Local) {
                 "max_tokens"
             } else {
                 "max_completion_tokens"
@@ -147,7 +149,7 @@ pub(crate) fn body(
             body.insert(token_field.to_owned(), max_tokens.into());
             let effort = effort.or_else(|| {
                 params.thinking.as_ref().and_then(|value| match vendor {
-                    Vendor::OpenAi => None,
+                    Vendor::OpenAi | Vendor::Local => None,
                     Vendor::Xai => Some(if value.budget_tokens >= 8_000 {
                         "high"
                     } else {
@@ -223,7 +225,9 @@ pub(crate) fn body(
             body.insert("tool_choice".to_owned(), choice);
         }
     }
-    if params.stream || vendor != Vendor::OpenAi && api == Api::ChatCompletions {
+    if params.stream
+        || matches!(vendor, Vendor::Xai | Vendor::DeepSeek) && api == Api::ChatCompletions
+    {
         body.insert("stream".to_owned(), params.stream.into());
     }
     Value::Object(body)
@@ -301,7 +305,7 @@ fn chat_messages(params: &Chat, vendor: Vendor) -> Vec<Value> {
             ));
             continue;
         };
-        if matches!(role, Role::System) && vendor == Vendor::OpenAi {
+        if matches!(role, Role::System) && matches!(vendor, Vendor::OpenAi | Vendor::Local) {
             messages.push(json!({"role":"system","content":""}));
             continue;
         }
@@ -315,7 +319,7 @@ fn chat_messages(params: &Chat, vendor: Vendor) -> Vec<Value> {
                 } => {
                     let input = match vendor {
                         Vendor::Xai => input.to_string(),
-                        Vendor::OpenAi | Vendor::DeepSeek => arguments(input),
+                        Vendor::OpenAi | Vendor::DeepSeek | Vendor::Local => arguments(input),
                     };
                     calls.push(json!({"id":id,"type":"function","function":{"name":name,"arguments":input}}));
                 }

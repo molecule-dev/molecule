@@ -1,6 +1,7 @@
 //! OpenAI Responses and Chat Completions over a bounded, cancellable HTTP stream.
 
 mod deepseek;
+mod local;
 mod request;
 mod wire;
 mod xai;
@@ -22,6 +23,7 @@ use url::Url;
 use uuid::Uuid;
 
 pub use deepseek::{DeepSeek, DeepSeekOptions};
+pub use local::{Local, LocalOptions};
 pub use xai::{Xai, XaiOptions};
 
 const DEFAULT_URL: &str = "https://api.openai.com";
@@ -43,6 +45,7 @@ enum Vendor {
     OpenAi,
     Xai,
     DeepSeek,
+    Local,
 }
 
 impl Vendor {
@@ -51,6 +54,7 @@ impl Vendor {
             Self::OpenAi => "api.openai.com",
             Self::Xai => "api.x.ai",
             Self::DeepSeek => "api.deepseek.com",
+            Self::Local => "localhost",
         }
     }
 }
@@ -120,7 +124,7 @@ impl OpenAi {
         if !secure_endpoint(&url)
             || options.model.is_empty()
             || options.max_tokens == 0
-            || (official || vendor == Vendor::DeepSeek) && key.is_none()
+            || (official && vendor != Vendor::Local || vendor == Vendor::DeepSeek) && key.is_none()
         {
             return Err(HttpError::InvalidConfiguration);
         }
@@ -182,7 +186,13 @@ impl OpenAi {
         let api = self.api_for(&params);
         let transport = self.deepseek.as_ref();
         let path = transport.map_or_else(
-            || api.path().to_vec(),
+            || {
+                if self.vendor == Vendor::Local {
+                    vec!["chat", "completions"]
+                } else {
+                    api.path().to_vec()
+                }
+            },
             |settings| settings.path.iter().map(String::as_str).collect(),
         );
         let remote_model = transport
@@ -287,6 +297,10 @@ impl OpenAi {
             }
             let message = if status == 402 && self.vendor == Vendor::DeepSeek {
                 "AI service is unavailable — provider credit balance too low."
+            } else if status == 404 && self.vendor == Vendor::Local {
+                "Local AI endpoint or model not found. Is the server running and the model pulled?"
+            } else if status == 403 && self.vendor == Vendor::Local {
+                "AI service configuration error."
             } else {
                 rejection_message(status, quota, &detail["error"])
             };

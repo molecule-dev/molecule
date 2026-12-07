@@ -307,6 +307,66 @@ async fn s3_vendor_live_scoped_static_release() {
     }
     let prefix = format!("rust-{}/", Uuid::new_v4().simple());
     let target = StaticSite::from_environment(prefix).unwrap();
+    scoped_static_release(target).await;
+}
+
+#[tokio::test]
+#[ignore = "requires a fresh isolated loopback MinIO started with deployment credentials"]
+async fn s3_configured_loopback_uses_deployment_credentials() {
+    assert_eq!(
+        std::env::var("MOLECULE_TEST_CONFIGURED_MINIO").as_deref(),
+        Ok("1")
+    );
+    let endpoint =
+        std::env::var("DEPLOY_TARGET_S3_ENDPOINT").expect("set configured fixture endpoint");
+    let endpoint =
+        Url::parse(&endpoint).unwrap_or_else(|_| panic!("invalid configured fixture endpoint"));
+    assert!(matches!(
+        endpoint.host_str(),
+        Some("127.0.0.1" | "localhost")
+    ));
+    let bucket = std::env::var("DEPLOY_TARGET_S3_BUCKET").expect("set configured fixture bucket");
+    let access =
+        std::env::var("DEPLOY_TARGET_S3_ACCESS_KEY_ID").expect("set configured fixture access key");
+    let secret = std::env::var("DEPLOY_TARGET_S3_SECRET_ACCESS_KEY")
+        .expect("set configured fixture secret key");
+    let client = Connection {
+        endpoint: Some(endpoint),
+        region: std::env::var("DEPLOY_TARGET_S3_REGION").unwrap_or_else(|_| "auto".to_owned()),
+        credentials: Credentials::new(access, secret, None, None, "rust-configured-minio"),
+        force_path_style: std::env::var("DEPLOY_TARGET_S3_FORCE_PATH_STYLE").as_deref()
+            == Ok("true"),
+    }
+    .open()
+    .unwrap_or_else(|_| panic!("could not connect to configured MinIO"));
+    assert!(
+        client.head_bucket().bucket(&bucket).send().await.is_err(),
+        "use a fresh isolated MinIO bucket"
+    );
+    client
+        .create_bucket()
+        .bucket(&bucket)
+        .send()
+        .await
+        .unwrap_or_else(|_| panic!("could not create configured fixture bucket"));
+    let prefix = format!("rust-{}/", Uuid::new_v4().simple());
+    let target = StaticSite::from_environment(prefix)
+        .unwrap_or_else(|_| panic!("failed to resolve the configured deployment target"));
+    let result = AssertUnwindSafe(scoped_static_release(target))
+        .catch_unwind()
+        .await;
+    client
+        .delete_bucket()
+        .bucket(bucket)
+        .send()
+        .await
+        .unwrap_or_else(|_| panic!("configured fixture bucket was not empty after cleanup"));
+    if let Err(failure) = result {
+        resume_unwind(failure);
+    }
+}
+
+async fn scoped_static_release(target: StaticSite) {
     let site = Id::new("rust-site").unwrap();
     let release = Id::new("rust-release").unwrap();
     let files = site_files();

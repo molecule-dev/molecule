@@ -97,6 +97,12 @@
         "case": "deepseek_retries_prefill_stalls_and_refuses_incomplete_or_invalid_outputs",
         "mode": "stub-server",
         "path": "rust/crates/ai-openai/tests/deepseek_contract.rs"
+      },
+      {
+        "case": "deepseek_live_chat_reports_text_and_native_usage",
+        "mode": "vendor-live",
+        "path": "rust/crates/ai-openai/tests/deepseek_contract.rs",
+        "receipt": "rust/evidence/deepseek-live.json"
       }
     ],
     "implementation": [
@@ -178,6 +184,22 @@
     ],
     "implementation": [
       "rust/crates/embeddings/src/openai.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-ai-local": {
+    "checks": [
+      {
+        "case": "local_gpu_stub_supports_keyless_callers_tool_history_and_wire_errors",
+        "mode": "stub-server",
+        "path": "rust/crates/ai-openai/tests/local_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/ai-openai/src/local.rs",
+      "rust/crates/ai-openai/src/lib.rs",
+      "rust/crates/ai-openai/src/request.rs",
+      "rust/crates/ai-openai/src/wire.rs"
     ],
     "status": "partial"
   },
@@ -580,6 +602,11 @@
     "checks": [
       {
         "case": "minio_live_static_release_contract",
+        "mode": "local-live",
+        "path": "rust/crates/s3/tests/s3_contract.rs"
+      },
+      {
+        "case": "s3_configured_loopback_uses_deployment_credentials",
         "mode": "local-live",
         "path": "rust/crates/s3/tests/s3_contract.rs"
       }
@@ -1964,6 +1991,13 @@
         "case": "catalog_pricing_windows_and_successors_match_typescript",
         "mode": "contract",
         "path": "rust/crates/catalogs/tests/model_pricing_contract.rs"
+      },
+      {
+        "case": "The unchanged client authenticates and reads the model catalog from standalone and React scaffolds on SQLite and PostgreSQL",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/47820681941/job/146634103424",
+        "runtimeCommit": "779ece498c9fb2203b407327d9245420d10e6a20",
+        "url": "https://github.com/molecule-dev/mlcl/blob/9be661456f5acc0873352ebc678e530cb960a637/scripts/verify-rust-backend.mjs"
       }
     ],
     "implementation": [
