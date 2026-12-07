@@ -1,0 +1,133 @@
+use std::collections::BTreeMap;
+
+use axum::extract::{Path, State};
+use axum::http::{HeaderMap, StatusCode};
+use axum::routing::{get, post};
+use axum::{Json, Router};
+use chrono::{DateTime, Utc};
+use molecule_api::sms::{Message, SendOptions, SmsProvider, Status};
+use molecule_api_sms_twilio::{Options, Twilio};
+use serde_json::{Value, json};
+use tokio::{net::TcpListener, sync::mpsc};
+use url::form_urlencoded;
+
+async fn reply(
+    State(observed): State<mpsc::UnboundedSender<(HeaderMap, BTreeMap<String, String>)>>,
+    headers: HeaderMap,
+    body: String,
+) -> Json<Value> {
+    let fields = form_urlencoded::parse(body.as_bytes())
+        .into_owned()
+        .collect::<BTreeMap<_, _>>();
+    let state = if fields["Body"] == "rust canceled fixture" {
+        "canceled"
+    } else {
+        "scheduled"
+    };
+    let to = fields["To"].clone();
+    observed.send((headers, fields)).unwrap();
+    Json(json!({"sid":"rust-message","status":state,"to":to}))
+}
+
+async fn message_status(Path(id): Path<String>) -> (StatusCode, Json<Value>) {
+    let status = match id.as_str() {
+        "rust-delivered.json" => "read",
+        "rust-failed.json" => "undelivered",
+        _ => return (StatusCode::NOT_FOUND, Json(json!({}))),
+    };
+    (
+        StatusCode::OK,
+        Json(
+            json!({"sid":id.trim_end_matches(".json"),"status":status,"date_updated":"Wed, 24 Aug 2016 18:01:14 +0000","error_message":if status=="undelivered" {Some("rust failure")} else {None}}),
+        ),
+    )
+}
+
+#[tokio::test]
+async fn twilio_encodes_scheduling_and_callback_options_and_normalizes_delivery() {
+    let (observed, mut requests) = mpsc::unbounded_channel();
+    let app = Router::new()
+        .route(
+            "/2010-04-01/Accounts/rust-account/Messages.json",
+            post(reply),
+        )
+        .route(
+            "/2010-04-01/Accounts/rust-account/Messages/{id}",
+            get(message_status),
+        )
+        .with_state(observed);
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let base_url = format!("http://{}", listener.local_addr().unwrap());
+    let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    let provider = Twilio::new(
+        Some("rust-account"),
+        Some("rust-sms-fixture"),
+        Options {
+            base_url,
+            from: Some("rust-from".to_owned()),
+            ..Options::default()
+        },
+    )
+    .unwrap();
+    let when = "2026-03-07T23:00:00Z".parse::<DateTime<Utc>>().unwrap();
+    let options = SendOptions {
+        from: Some("rust-override".to_owned()),
+        scheduled_at: Some(when),
+        callback_url: Some("https://example.test/rust-callback".to_owned()),
+    };
+    let result = provider
+        .send("rust-destination", "rust + test", Some(&options))
+        .await
+        .unwrap();
+    assert_eq!(result.status, Status::Queued);
+    let (headers, fields) = requests.try_recv().unwrap();
+    assert_eq!(headers["content-type"], "application/x-www-form-urlencoded");
+    assert_eq!(fields["To"], "rust-destination");
+    assert_eq!(fields["From"], "rust-override");
+    assert_eq!(fields["Body"], "rust + test");
+    assert_eq!(fields["SendAt"], "2026-03-07T23:00:00.000Z");
+    assert_eq!(fields["ScheduleType"], "fixed");
+    assert_eq!(
+        fields["StatusCallback"],
+        "https://example.test/rust-callback"
+    );
+    let results = provider
+        .send_bulk(&[
+            Message {
+                to: "rust-first".to_owned(),
+                message: "rust works".to_owned(),
+                options: None,
+            },
+            Message {
+                to: "rust-second".to_owned(),
+                message: "rust canceled fixture".to_owned(),
+                options: None,
+            },
+        ])
+        .await
+        .unwrap();
+    assert_eq!(
+        (results.total, results.successful, results.failed),
+        (2, 1, 1)
+    );
+    let success = provider.status("rust-delivered").await.unwrap();
+    assert_eq!(success.status, Status::Delivered);
+    assert!(success.delivered_at.is_some());
+    let failed = provider.status("rust-failed").await.unwrap();
+    assert_eq!(failed.status, Status::Failed);
+    assert!(failed.delivered_at.is_none());
+    assert_eq!(failed.error.as_deref(), Some("rust failure"));
+    assert!(provider.status("rust-missing").await.is_err());
+    server.abort();
+}
+
+#[tokio::test]
+#[ignore = "requires configured Twilio credentials and calls only the read-only Account API"]
+async fn twilio_live_account_read_accepts_configured_credential() {
+    let provider =
+        Twilio::from_env().unwrap_or_else(|_| panic!("Twilio provider configuration unavailable"));
+    provider
+        .verify_account()
+        .await
+        .unwrap_or_else(|error| panic!("Twilio account verification failed: {error}"));
+}

@@ -2758,7 +2758,17 @@
         "@molecule/api-emails",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "mailgun_submits_mime_and_scopes_synthetic_replies_to_sandbox_policy",
+          "mode": "stub-server",
+          "path": "rust/crates/email/tests/http_email_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/email/src/mailgun.rs"
+      ]
     },
     "@molecule/api-emails-resend": {
       "group": "bonds",
@@ -2782,7 +2792,17 @@
         "@molecule/api-emails",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "sendgrid_preserves_named_addresses_content_inline_parts_and_sandbox_mode",
+          "mode": "stub-server",
+          "path": "rust/crates/email/tests/http_email_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/email/src/sendgrid.rs"
+      ]
     },
     "@molecule/api-emails-sendmail": {
       "group": "bonds",
@@ -3099,7 +3119,17 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "mapbox_preserves_v6_coordinates_structured_addresses_and_suggestions",
+          "mode": "contract",
+          "path": "rust/crates/geolocation-mapbox/tests/mapbox_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/molecule-api/src/geolocation.rs"
+      ]
     },
     "@molecule/api-geolocation-google": {
       "group": "bonds",
@@ -3119,7 +3149,17 @@
         "@molecule/api-geolocation",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "mapbox_preserves_v6_coordinates_structured_addresses_and_suggestions",
+          "mode": "stub-server",
+          "path": "rust/crates/geolocation-mapbox/tests/mapbox_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/geolocation-mapbox/src/lib.rs"
+      ]
     },
     "@molecule/api-geolocation-molecule": {
       "group": "bonds",
@@ -7368,7 +7408,17 @@
         "@molecule/api-secrets",
         "@molecule/api-sms"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "twilio_encodes_scheduling_and_callback_options_and_normalizes_delivery",
+          "mode": "stub-server",
+          "path": "rust/crates/sms-twilio/tests/twilio_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/sms-twilio/src/lib.rs"
+      ]
     },
     "@molecule/api-sms-vonage": {
       "group": "bonds",

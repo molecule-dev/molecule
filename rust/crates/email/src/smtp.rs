@@ -188,7 +188,10 @@ fn address(address: &Address) -> Result<Mailbox, EmailError> {
     }
 }
 
-fn mime_message(message: Message, message_id: &str) -> Result<lettre::Message, EmailError> {
+pub(crate) fn mime_message(
+    message: Message,
+    message_id: &str,
+) -> Result<lettre::Message, EmailError> {
     let mut builder = lettre::Message::builder()
         .from(address(&message.from)?)
         .subject(message.subject)
@@ -234,17 +237,24 @@ fn encode_attachment(attachment: EmailAttachment) -> Result<SinglePart, EmailErr
             .unwrap_or("application/octet-stream"),
     )
     .map_err(|_| EmailError::InvalidMessage)?;
-    let content = match (attachment.content, attachment.encoding.as_deref()) {
-        (Content::Bytes(bytes), _) => bytes,
-        (Content::Text(text), Some("base64")) => STANDARD
-            .decode(text.trim())
-            .map_err(|_| EmailError::InvalidMessage)?,
-        (Content::Text(text), None | Some("utf8" | "utf-8")) => text.into_bytes(),
-        (Content::Text(_), _) => return Err(EmailError::InvalidMessage),
-    };
+    let content = attachment_bytes(attachment.content, attachment.encoding.as_deref())?;
     let part = match attachment.cid {
         Some(cid) => Attachment::new_inline_with_name(cid, attachment.filename),
         None => Attachment::new(attachment.filename),
     };
     Ok(part.body(content, media))
+}
+
+pub(crate) fn attachment_bytes(
+    content: Content,
+    encoding: Option<&str>,
+) -> Result<Vec<u8>, EmailError> {
+    match (content, encoding) {
+        (Content::Bytes(bytes), _) => Ok(bytes),
+        (Content::Text(text), Some("base64")) => STANDARD
+            .decode(text.trim())
+            .map_err(|_| EmailError::InvalidMessage),
+        (Content::Text(text), None | Some("utf8" | "utf-8")) => Ok(text.into_bytes()),
+        (Content::Text(_), _) => Err(EmailError::InvalidMessage),
+    }
 }
