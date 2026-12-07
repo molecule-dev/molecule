@@ -5474,6 +5474,22 @@
       }
     ]
   },
+  "@molecule/api-resource-medication": {
+    "status": "partial",
+    "implementation": [
+      "go/resources/medication/types.go",
+      "go/resources/medication/medication.go",
+      "go/resources/medication/logs.go",
+      "go/app/medications.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/app/medications_test.go",
+        "case": "TestSQLiteMedicationHTTP"
+      }
+    ]
+  },
   "@molecule/api-resource-meeting": {
     "status": "partial",
     "implementation": [

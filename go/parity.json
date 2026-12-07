@@ -9214,9 +9214,20 @@
         "@molecule/api-middleware-validation",
         "@molecule/api-resource"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/app/medications_test.go",
+          "case": "TestSQLiteMedicationHTTP"
+        }
+      ],
+      "implementation": [
+        "go/resources/medication/types.go",
+        "go/resources/medication/medication.go",
+        "go/resources/medication/logs.go",
+        "go/app/medications.go"
+      ]
     },
     "@molecule/api-resource-meeting": {
       "group": "resources",
