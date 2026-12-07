@@ -1463,6 +1463,21 @@
       }
     ]
   },
+  "@molecule/api-resource-template": {
+    "status": "partial",
+    "implementation": [
+      "python/src/molecule_api/resources/templates.py",
+      "python/src/molecule_api/schemas/resource-templates.sql",
+      "python/src/molecule_api/server.py"
+    ],
+    "checks": [
+      {
+        "path": "python/tests/test_templates.py",
+        "case": "all six authenticated template routes, snapshot substitution, owned or public visibility, atomic versions, and scalar JSON on SQLite and PostgreSQL",
+        "mode": "local-live"
+      }
+    ]
+  },
   "@molecule/api-resource-address": {
     "status": "partial",
     "implementation": [

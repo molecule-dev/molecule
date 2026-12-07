@@ -64,6 +64,7 @@ from molecule_api.resources.payment_records import PaymentPlans, PaymentRecords
 from molecule_api.resources.projects import ProjectRoutes, Projects
 from molecule_api.resources.reactions import ReactionRoutes, Reactions
 from molecule_api.resources.tasks import TaskRoutes, Tasks
+from molecule_api.resources.templates import TemplateRoutes, Templates
 from molecule_api.resources.two_factor import UserTwoFactor
 from molecule_api.resources.users import UserRoutes
 from molecule_api.search import Search
@@ -84,6 +85,7 @@ BOOKMARK = "@molecule/api-resource-bookmark"
 FEATURE_FLAG = "@molecule/api-resource-feature-flag"
 ADDRESS = "@molecule/api-resource-address"
 TASK = "@molecule/api-resource-task"
+TEMPLATE = "@molecule/api-resource-template"
 PROJECT = "@molecule/api-resource-project"
 EVENT_TYPE = "@molecule/api-resource-event-type"
 NOTIFICATION = "@molecule/api-resource-notification"
@@ -101,6 +103,7 @@ SESSION_RESOURCES = {
     FEATURE_FLAG,
     ADDRESS,
     TASK,
+    TEMPLATE,
     PROJECT,
     EVENT_TYPE,
     NOTIFICATION,
@@ -173,6 +176,8 @@ def create_app(
         schemas.append("addresses.sql")
     if TASK in selected:
         schemas.append("tasks.sql")
+    if TEMPLATE in selected:
+        schemas.append("resource-templates.sql")
     if PROJECT in selected:
         if USER not in selected:
             schemas.append("users.sql")
@@ -486,6 +491,12 @@ def create_app(
             tasks = Tasks(store)
             bonds.bond("task", tasks)
             app.include_router(TaskRoutes(tasks, sessions).router(), prefix="/api")
+        if TEMPLATE in selected:
+            templates = Templates(database)
+            bonds.bond("template", templates)
+            app.include_router(
+                TemplateRoutes(templates, sessions).router(), prefix="/api"
+            )
         if PROJECT in selected:
             projects = Projects(store)
             bonds.bond("project", projects)

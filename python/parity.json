@@ -7621,7 +7621,19 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_templates.py",
+          "case": "all six authenticated template routes, snapshot substitution, owned or public visibility, atomic versions, and scalar JSON on SQLite and PostgreSQL",
+          "mode": "local-live"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/resources/templates.py",
+        "python/src/molecule_api/schemas/resource-templates.sql",
+        "python/src/molecule_api/server.py"
+      ]
     },
     "@molecule/api-resource-thread": {
       "group": "resources",

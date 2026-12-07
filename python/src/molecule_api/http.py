@@ -59,7 +59,7 @@ async def parse_resource_input[T: BaseModel](
         raise ApiError(400, validation_key, message) from error
 
 
-def resource_pagination(request: Request) -> dict[str, int]:
+def resource_pagination(request: Request, *, default_limit: int = 20) -> dict[str, int]:
     """Resolve bounded page coordinates used by the polymorphic resource routes."""
 
     def integer(name: str, fallback: int) -> int:
@@ -68,6 +68,6 @@ def resource_pagination(request: Request) -> dict[str, int]:
         return (int(digits[0][:22]) or fallback) if digits is not None else fallback
 
     return {
-        "limit": min(500, max(1, integer("limit", 20))),
+        "limit": min(500, max(1, integer("limit", default_limit))),
         "offset": min(2**31 - 1, max(0, integer("offset", 0))),
     }

@@ -28,6 +28,7 @@ RESOURCE_SCHEMAS = {
     "project": ["projects"],
     "reaction": ["reactions"],
     "task": ["tasks"],
+    "template": ["resource-templates"],
     "user": ["users", "usersSecrets"],
 }
 
