@@ -7989,5 +7989,46 @@
         "case": "TestFixtureServerStatesOverHTTP"
       }
     ]
+  },
+  "@molecule/api-agent-transcript-codex": {
+    "status": "verified",
+    "implementation": [
+      "go/bonds/agenttranscript/codex/codex.go",
+      "go/bonds/agenttranscript/codex/markdown.go",
+      "go/bonds/agenttranscript/codex/rollout.go",
+      "go/bonds/agenttranscript/codex/writes.go",
+      "go/bonds/agenttranscript/internal/patch/patch.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/agenttranscript/codex/codex_test.go",
+        "case": "TestCodexExportAndRollout"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/agenttranscript/codex/codex_test.go",
+        "case": "TestCodexPatchAndMixedModelTurns"
+      }
+    ]
+  },
+  "@molecule/api-agent-transcript-opencode": {
+    "status": "verified",
+    "implementation": [
+      "go/bonds/agenttranscript/opencode/opencode.go",
+      "go/bonds/agenttranscript/internal/patch/patch.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/agenttranscript/opencode/opencode_test.go",
+        "case": "TestOpenCodeSessionContract"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/agenttranscript/opencode/opencode_test.go",
+        "case": "TestOpenCodeDetectionAndPatches"
+      }
+    ]
   }
 }
