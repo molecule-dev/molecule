@@ -7811,7 +7811,24 @@
         "@molecule/api-middleware-validation",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_invoices.py",
+          "case": "owner-scoped invoice CRUD, fractional line quantities, numeric tax totals, and partial and full payment records on SQLite and PostgreSQL",
+          "mode": "local-live"
+        },
+        {
+          "path": "python/tests/test_invoices.py",
+          "case": "parallel invoice numbering and payment recording preserve unique invoice numbers and all recorded amounts",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/server.py",
+        "python/src/molecule_api/resources/invoices.py",
+        "python/src/molecule_api/schemas/invoices.sql"
+      ]
     },
     "@molecule/api-resource-journal-entry": {
       "group": "resources",

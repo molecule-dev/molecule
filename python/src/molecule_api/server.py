@@ -66,6 +66,7 @@ from molecule_api.resources.feature_flags import FeatureFlagRoutes, UserFeatureF
 from molecule_api.resources.follows import FollowRoutes, Follows
 from molecule_api.resources.forum_threads import ForumRoutes, ForumThreads
 from molecule_api.resources.inventory import Inventory, InventoryRoutes
+from molecule_api.resources.invoices import InvoiceRoutes, Invoices
 from molecule_api.resources.journal_entries import JournalEntries, JournalRoutes
 from molecule_api.resources.messages import DirectMessageRoutes, DirectMessages
 from molecule_api.resources.notification_preferences import (
@@ -134,6 +135,7 @@ JOURNAL_ENTRY = "@molecule/api-resource-journal-entry"
 MESSAGE = "@molecule/api-resource-message"
 REALTIME_ROOMS = "@molecule/api-realtime-rooms"
 INVENTORY = "@molecule/api-resource-inventory"
+INVOICE = "@molecule/api-resource-invoice"
 PRODUCT = "@molecule/api-resource-product"
 CART = "@molecule/api-resource-cart"
 ORDER = "@molecule/api-resource-order"
@@ -173,6 +175,7 @@ SESSION_RESOURCES = {
     JOURNAL_ENTRY,
     MESSAGE,
     INVENTORY,
+    INVOICE,
     PRODUCT,
     CART,
     ORDER,
@@ -297,6 +300,8 @@ def create_app(
     if inventory is not None:
         schemas.append("inventory.sql")
         bonds.bond("inventory", inventory)
+    if INVOICE in selected:
+        schemas.append("invoices.sql")
     if PRODUCT in selected:
         schemas.append("products.sql")
     if CART in selected:
@@ -748,6 +753,12 @@ def create_app(
         if inventory is not None:
             app.include_router(
                 InventoryRoutes(inventory, sessions).router(), prefix="/api"
+            )
+        if INVOICE in selected:
+            invoices = Invoices(store)
+            bonds.bond("invoice", invoices)
+            app.include_router(
+                InvoiceRoutes(invoices, sessions).router(), prefix="/api"
             )
         if orders is not None:
             app.include_router(OrderRoutes(orders, sessions).router(), prefix="/api")

@@ -26,6 +26,7 @@ RESOURCE_SCHEMAS = {
     "follow": ["follows"],
     "forum-thread": ["forum_threads"],
     "inventory": ["inventory"],
+    "invoice": ["invoices"],
     "journal-entry": ["journal_entries"],
     "message": ["messages"],
     "notification": ["notifications"],
