@@ -126,15 +126,58 @@ func (p *Provider) List(ctx context.Context) ([]string, error) {
 	return slices.Sorted(maps.Keys(p.queues)), nil
 }
 
+// Snapshot copies each queue's pending and leased messages without receiving them.
+func (p *Provider) Snapshot(ctx context.Context) (map[string][]queue.Message, error) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if p.closed {
+		return nil, queuewire.ErrClosed
+	}
+	queues := make(map[string][]queue.Message, len(p.queues))
+	for name, q := range p.queues {
+		messages := make([]queue.Message, 0, len(q.messages))
+		for _, item := range q.messages {
+			message, err := queuewire.Snapshot(item.message, 0)
+			if err != nil {
+				return nil, err
+			}
+			messages = append(messages, message)
+		}
+		queues[name] = messages
+	}
+	return queues, nil
+}
+
+// Reset disposes of all queues while keeping the provider open for reuse.
+func (p *Provider) Reset(ctx context.Context) error {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if p.closed {
+		return queuewire.ErrClosed
+	}
+	p.clear()
+	return nil
+}
+
 func (p *Provider) Close() error {
 	p.mu.Lock()
 	defer p.mu.Unlock()
+	p.clear()
+	p.closed = true
+	return nil
+}
+
+func (p *Provider) clear() {
 	for _, q := range p.queues {
 		q.close()
 	}
 	clear(p.queues)
-	p.closed = true
-	return nil
 }
 
 type dedupEntry struct {

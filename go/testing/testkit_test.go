@@ -3,7 +3,10 @@ package testkit
 import (
 	"context"
 	"errors"
+	"fmt"
+	"net"
 	"net/mail"
+	"strings"
 	"testing"
 	"time"
 
@@ -12,6 +15,7 @@ import (
 	"github.com/molecule-dev/molecule/go/core/emails"
 	"github.com/molecule-dev/molecule/go/core/logger"
 	"github.com/molecule-dev/molecule/go/core/queue"
+	"github.com/molecule-dev/molecule/go/infrastructure/bond"
 )
 
 func TestIsolatedProviderFixtures(t *testing.T) {
@@ -130,5 +134,188 @@ func TestPortableFixturesAndHelpers(t *testing.T) {
 	cancel()
 	if err := WaitFor(canceled, time.Second, func() bool { return false }); !errors.Is(err, context.Canceled) {
 		t.Fatal("wait helper ignored cancellation")
+	}
+}
+
+func TestProviderSnapshotsAndReset(t *testing.T) {
+	ctx := t.Context()
+	cacheProvider, err := NewCache()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = cacheProvider.Close() })
+	if err := cacheProvider.Set(ctx, "go-fixture", []byte("go-value"), cache.Options{Tags: []string{"go-tag"}}); err != nil {
+		t.Fatal(err)
+	}
+	entries, err := cacheProvider.Snapshot(ctx)
+	if err != nil || string(entries["go-fixture"].Value) != "go-value" || len(entries["go-fixture"].Tags) != 1 || entries["go-fixture"].Tags[0] != "go-tag" {
+		t.Fatal("cache snapshot did not expose the stored value and tag")
+	}
+	entries["go-fixture"].Value[0] = 'x'
+	entries["go-fixture"].Tags[0] = "go-changed"
+	if err := cacheProvider.InvalidateTag(ctx, "go-tag"); err != nil {
+		t.Fatal(err)
+	}
+	if entries, err := cacheProvider.Snapshot(ctx); err != nil || len(entries) != 0 {
+		t.Fatal("mutating a cache snapshot affected provider state")
+	}
+	if err := cacheProvider.Clear(ctx); err != nil {
+		t.Fatal(err)
+	}
+	queueProvider, err := NewQueue()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = queueProvider.Close() })
+	handle, err := queueProvider.Queue(ctx, "go-fixture")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := handle.Send(ctx, queue.Message{Body: []byte(`"go-queued"`)}); err != nil {
+		t.Fatal(err)
+	}
+	queues, err := queueProvider.Snapshot(ctx)
+	if err != nil || len(queues["go-fixture"]) != 1 || string(queues["go-fixture"][0].Body) != `"go-queued"` {
+		t.Fatal("queue snapshot did not expose the pending message")
+	}
+	queues["go-fixture"][0].Body[1] = 'x'
+	deliveries, err := handle.Receive(ctx, queue.ReceiveOptions{Limit: 1})
+	if err != nil || len(deliveries) != 1 || string(deliveries[0].Message().Body) != `"go-queued"` || deliveries[0].ReceiveCount() != 1 {
+		t.Fatal("queue snapshot changed or leased the pending message")
+	}
+	if err := queueProvider.Reset(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if names, err := queueProvider.List(ctx); err != nil || len(names) != 0 {
+		t.Fatal("queue reset retained a previous queue")
+	}
+	if _, err := handle.Send(ctx, queue.Message{Body: []byte(`"go-expired"`)}); err == nil {
+		t.Fatal("a previous handle could send after queue reset")
+	}
+	if _, err := queueProvider.Queue(ctx, "go-fixture"); err != nil {
+		t.Fatal(err)
+	}
+	mailbox := new(Email)
+	message := emails.Message{To: []mail.Address{{Address: "go-to@example.invalid"}}, CC: []mail.Address{{Address: "go-cc@example.invalid"}}}
+	if result, err := mailbox.SendMail(ctx, message); err != nil || len(result.Accepted) != 1 || result.Accepted[0] != "go-to@example.invalid" || result.Rejected == nil || result.Response != "OK" || !strings.HasPrefix(result.MessageID, "go-mock-") {
+		t.Fatal("email result lost the mock transport's direct recipient or delivery metadata")
+	}
+	mailbox.Messages()[0].CC[0].Address = "go-change@example.invalid"
+	if mailbox.Messages()[0].CC[0].Address != "go-cc@example.invalid" {
+		t.Fatal("email snapshot allowed mutation of recorded messages")
+	}
+	mailbox.FailNext(errors.New("go-mail failure"))
+	mailbox.Reset()
+	if len(mailbox.Messages()) != 0 {
+		t.Fatal("email reset retained a previously recorded message")
+	}
+	if _, err := mailbox.SendMail(ctx, message); err != nil {
+		t.Fatal("email reset retained a pending failure")
+	}
+	log := new(Logger)
+	log.SetLevel(logger.Error)
+	if log.GetLevel() != logger.Trace {
+		t.Fatal("the capture logger must expose its all-level setting")
+	}
+	log.Log(ctx, logger.Trace, "go-trace")
+	if len(log.ByLevel(logger.Trace)) != 1 {
+		t.Fatal("a configured threshold suppressed a captured test message")
+	}
+}
+
+func TestSpyFailuresAndDeadlineHelpers(t *testing.T) {
+	expected := &net.AddrError{Err: "go-unavailable", Addr: "go-address"}
+	if found, err := ExpectError[*net.AddrError](func() error { return fmt.Errorf("go-wrapped: %w", expected) }); err != nil || found != expected {
+		t.Fatal("typed error helper failed to inspect a wrapped error")
+	}
+	if _, err := ExpectError[*net.AddrError](func() error { return context.Canceled }); !errors.Is(err, context.Canceled) {
+		t.Fatal("typed error mismatch discarded its original cause")
+	}
+	if _, err := ExpectError[error](func() error { return nil }); err == nil {
+		t.Fatal("error helper passed an operation that succeeded")
+	}
+	var spy *Spy[int, int]
+	spy = NewSpy(func(value int) int {
+		if spy.Count() == 0 {
+			t.Fatal("spy must record the call before invoking the operation")
+		}
+		if value < 0 {
+			panic(expected)
+		}
+		return value * 2
+	})
+	func() {
+		defer func() {
+			if recover() != expected {
+				t.Error("spy swallowed or changed the operation panic")
+			}
+		}()
+		spy.Invoke(-1)
+	}()
+	if result := spy.Invoke(2); result != 4 {
+		t.Fatal("spy failed to return the underlying result")
+	}
+	if calls := spy.Calls(); len(calls) != 2 || calls[0].Argument != -1 || calls[0].Returned || !calls[1].Returned || calls[1].Result != 4 {
+		t.Fatal("spy failed to distinguish a panic from a returned result")
+	}
+	spy.Reset()
+	if spy.Count() != 0 {
+		t.Fatal("spy reset retained calls")
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
+	defer cancel()
+	if err := WaitFor(ctx, time.Hour, func() bool { return errors.Is(ctx.Err(), context.DeadlineExceeded) }); err != nil {
+		t.Fatalf("wait helper skipped the final deadline check: %v", err)
+	}
+}
+
+func TestMockQueueSubscription(t *testing.T) {
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	provider, err := NewQueue()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = provider.Close() })
+	registry := new(bond.Registry)
+	if err := queue.SetProvider(registry, provider); err != nil {
+		t.Fatal(err)
+	}
+	const name = "go-fixture-subscription"
+	received := make(chan string, 1)
+	subscription, err := queue.Subscribe(ctx, registry, name, queue.ReceiveOptions{Limit: 1, Wait: time.Second}, func(ctx context.Context, delivery queue.Delivery) error {
+		if err := delivery.Ack(ctx); err != nil {
+			return err
+		}
+		received <- string(delivery.Message().Body)
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer subscription.Stop()
+	channel, err := provider.Queue(ctx, name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := channel.Send(ctx, queue.Message{Body: []byte(`"go-event"`)}); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case value := <-received:
+		if value != `"go-event"` {
+			t.Fatalf("subscriber received the wrong test payload: %s", value)
+		}
+	case <-ctx.Done():
+		t.Fatal("test queue did not deliver to the subscriber")
+	}
+	subscription.Stop()
+	select {
+	case <-subscription.Done:
+	case <-ctx.Done():
+		t.Fatal("test queue subscription did not stop")
+	}
+	if waiting, err := channel.Size(ctx); err != nil || waiting != 0 {
+		t.Fatal("subscriber acknowledgment did not remove its message")
 	}
 }

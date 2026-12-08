@@ -39,6 +39,10 @@ func (e *Email) SendMail(ctx context.Context, message emails.Message) (emails.Re
 	}
 	result, err := e.capture.SendMail(ctx, message)
 	if err == nil {
+		result.Accepted = make([]string, len(message.To))
+		for i, recipient := range message.To {
+			result.Accepted[i] = recipient.Address
+		}
 		result.MessageID = "go-mock-" + result.MessageID
 		result.Response = "OK"
 	}
@@ -93,6 +97,11 @@ func (l *Logger) Entries() []LogEntry {
 func (l *Logger) ByLevel(level logger.Level) []LogEntry {
 	return slices.DeleteFunc(l.Entries(), func(entry LogEntry) bool { return entry.Level != level })
 }
+
+// SetLevel satisfies the configurable logger contract. This recorder captures every level.
+func (*Logger) SetLevel(logger.Level) {}
+
+func (*Logger) GetLevel() logger.Level { return logger.Trace }
 
 func (l *Logger) Reset() {
 	l.mu.Lock()

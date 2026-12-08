@@ -140,6 +140,31 @@ func (p *Provider) liveEntry(key string) *list.Element {
 
 func (e entry) expired(now time.Time) bool { return !e.until.IsZero() && !now.Before(e.until) }
 
+// EntrySnapshot is a detached view of a live cache entry.
+type EntrySnapshot struct {
+	Value     []byte
+	Tags      []string
+	ExpiresAt time.Time
+}
+
+// Snapshot copies the live entries without changing the LRU order.
+func (p *Provider) Snapshot(ctx context.Context) (map[string]EntrySnapshot, error) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if err := p.available(ctx); err != nil {
+		return nil, err
+	}
+	now := p.cfg.Clock()
+	entries := make(map[string]EntrySnapshot, len(p.entries))
+	for key, element := range p.entries {
+		item := element.Value.(entry)
+		if !item.expired(now) {
+			entries[key] = EntrySnapshot{slices.Clone(item.value), slices.Clone(item.tags), item.until}
+		}
+	}
+	return entries, nil
+}
+
 // Set stores a value and atomically updates its lifetime and tags.
 func (p *Provider) Set(ctx context.Context, key string, value []byte, options cache.Options) error {
 	if key == "" || options.TTL < 0 || options.NoExpiration && options.TTL != 0 {

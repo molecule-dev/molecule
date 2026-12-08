@@ -31,6 +31,7 @@ func TestBrowserImportGuard(t *testing.T) {
 		{"feed", "utilities/feed"},
 		{"ci-github-actions", "ci/githubactions"},
 		{"staging-docker-compose", "staging/dockercompose"},
+		{"testing", "testing"},
 	} {
 		t.Run(module.name, func(t *testing.T) { verifyModuleGuard(t, node, module.name, module.path) })
 	}
@@ -73,7 +74,13 @@ WebAssembly.instantiate(fs.readFileSync(host.argv[2]), go.importObject)
 			output, err := exec.CommandContext(t.Context(), node, "-e", runner, wasmExec, wasm, mode).CombinedOutput()
 			guardMessage := "molecule " + name + " is server-only"
 			if mode == "browser" {
-				if err == nil || !strings.Contains(string(output), guardMessage) {
+				guarded := strings.Contains(string(output), guardMessage)
+				if name == "testing" {
+					// Go initializes the test kit's server-only providers before the test kit.
+					guarded = guarded || strings.Contains(string(output), "molecule cache-memory is server-only") ||
+						strings.Contains(string(output), "molecule emails-capture is server-only")
+				}
+				if err == nil || !guarded {
 					t.Fatal("browser import was not rejected by the server guard")
 				}
 			} else if err != nil {

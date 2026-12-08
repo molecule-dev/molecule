@@ -29,18 +29,48 @@ func WaitFor(ctx context.Context, interval time.Duration, predicate func() bool)
 	if predicate == nil {
 		return errors.New("testkit: wait predicate required")
 	}
-	if interval <= 0 {
-		interval = 10 * time.Millisecond
+	if err := ctx.Err(); err != nil {
+		return err
 	}
-	for ctx.Err() == nil {
+	if _, hasDeadline := ctx.Deadline(); !hasDeadline {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, 5*time.Second)
+		defer cancel()
+	}
+	if interval <= 0 {
+		interval = 100 * time.Millisecond
+	}
+	for {
 		if predicate() {
 			return nil
 		}
+		if err := ctx.Err(); err != nil {
+			return err
+		}
 		if err := Wait(ctx, interval); err != nil {
+			if errors.Is(err, context.DeadlineExceeded) && predicate() {
+				return nil
+			}
 			return err
 		}
 	}
-	return ctx.Err()
+}
+
+// ExpectError returns a matching error from an operation, including wrapped errors.
+// Use error as E to accept any error.
+func ExpectError[E error](operation func() error) (E, error) {
+	var zero E
+	if operation == nil {
+		return zero, errors.New("testkit: operation required")
+	}
+	err := operation()
+	if err == nil {
+		return zero, errors.New("testkit: expected operation to return an error")
+	}
+	if matched, ok := errors.AsType[E](err); ok {
+		return matched, nil
+	}
+	return zero, errors.Join(errors.New("testkit: unexpected error type"), err)
 }
 
 type Deferred[T any] struct {
@@ -74,31 +104,46 @@ func (d *Deferred[T]) Await(ctx context.Context) (T, error) {
 type Call[A, R any] struct {
 	Argument A
 	Result   R
+	Returned bool
 }
 
 type Spy[A, R any] struct {
 	mu    sync.Mutex
 	next  func(A) R
-	calls []Call[A, R]
+	calls []*Call[A, R]
 }
 
 func NewSpy[A, R any](function func(A) R) *Spy[A, R] { return &Spy[A, R]{next: function} }
 
 func (s *Spy[A, R]) Invoke(argument A) R {
+	call := &Call[A, R]{Argument: argument}
+	s.mu.Lock()
+	s.calls = append(s.calls, call)
+	s.mu.Unlock()
 	var result R
 	if s.next != nil {
 		result = s.next(argument)
 	}
 	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.calls = append(s.calls, Call[A, R]{argument, result})
+	call.Result, call.Returned = result, true
+	s.mu.Unlock()
 	return result
 }
 
 func (s *Spy[A, R]) Calls() []Call[A, R] {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return append([]Call[A, R](nil), s.calls...)
+	var calls []Call[A, R]
+	for _, call := range s.calls {
+		calls = append(calls, *call)
+	}
+	return calls
+}
+
+func (s *Spy[A, R]) Count() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return len(s.calls)
 }
 
 func (s *Spy[A, R]) Reset() {
