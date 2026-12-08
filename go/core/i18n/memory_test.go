@@ -5,6 +5,7 @@ import (
 	"math"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/molecule-dev/molecule/go/infrastructure/bond"
 )
@@ -42,6 +43,10 @@ func TestMemoryTranslationContract(t *testing.T) {
 		Translate(nil, "missing", map[string]any{"value": 42}, Options{Fallback: "Number {{ value }}"}) != "Number 42" {
 		t.Fatal("translation fallback semantics diverged")
 	}
+	stamp := time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC)
+	if got := Interpolate("Date {{ date }} {{ missing }}", map[string]any{"date": stamp}); got != "Date 12/8/2026 {{missing}}" {
+		t.Fatal("translation interpolation lost the date or unknown placeholder")
+	}
 	if err := translator.SetLocale("ar"); err != nil || translator.Direction() != "rtl" {
 		t.Fatal("Arabic text direction did not resolve")
 	}
@@ -54,6 +59,62 @@ func TestMemoryTranslationContract(t *testing.T) {
 	}
 	if _, ok := GetProvider(&secondary); ok {
 		t.Fatal("translator leaked into a different application registry")
+	}
+}
+
+func TestLocaleConfigurationWithTranslations(t *testing.T) {
+	translator := NewMemory("en")
+	translations := Translations{"greeting": "Salut"}
+	if err := translator.AddLocale(LocaleConfig{Code: "fr", Name: "French", Translations: translations}); err != nil {
+		t.Fatal(err)
+	}
+	translations["greeting"] = "outside mutation"
+	locales := translator.Locales()
+	locales[1].Translations["greeting"] = "snapshot mutation"
+	if text, ok := translator.Match("greeting", "fr"); !ok || text != "Salut" || translator.Locales()[1].Translations["greeting"] != "Salut" {
+		t.Fatal("locale configuration did not retain private ownership of its translations")
+	}
+}
+
+func TestPluralTranslationPrefersLocaleVariant(t *testing.T) {
+	translator := NewMemory("en")
+	if err := translator.AddTranslations("en", Translations{
+		"item": "an item", "item_one": "{{count}} item", "item_other": "{{count}} items",
+	}, ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := translator.AddTranslations("ru", Translations{
+		"item": "предмет", "item_few": "{{count}} предмета", "item_other": "{{count}} предметов",
+	}, ""); err != nil {
+		t.Fatal(err)
+	}
+	one, two := 1.0, 2.0
+	if got := Translate(translator, "item", nil, Options{Count: &one}); got != "1 item" {
+		t.Fatal("the base translation hid the plural form")
+	}
+	if got := Translate(translator, "item", nil, Options{Count: &two, Languages: []string{"ru-RU"}}); got != "2 предмета" {
+		t.Fatal("the regional language lost its cardinal category")
+	}
+	if got := Translate(translator, "missing", nil, Options{Count: &two, Fallback: "{{count}} missing"}); got != "2 missing" {
+		t.Fatal("missing plural translation lost fallback interpolation")
+	}
+}
+
+func TestDefaultTranslationProviderIsAppScoped(t *testing.T) {
+	var first, second bond.Registry
+	fallback, err := DefaultProvider(&first)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if found, ok := GetProvider(&first); !ok || found != fallback {
+		t.Fatal("the application lost its fallback provider")
+	}
+	if _, ok := GetProvider(&second); ok {
+		t.Fatal("the translation fallback leaked across applications")
+	}
+	one := "single"
+	if rule := (PluralRule{One: &one, Other: "many"}); rule.Select(1, "en") != "single" || rule.Select(3, "en") != "many" {
+		t.Fatal("typed plural rule lost its configured or default form")
 	}
 }
 

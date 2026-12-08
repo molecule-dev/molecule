@@ -16,8 +16,11 @@ type Translations map[string]any
 
 // LocaleConfig describes a locale available to an application.
 type LocaleConfig struct {
-	Code, Name, NativeName string
-	Direction              string
+	Code         string       `json:"code"`
+	Name         string       `json:"name"`
+	NativeName   string       `json:"nativeName,omitempty"`
+	Direction    string       `json:"direction,omitempty"`
+	Translations Translations `json:"translations,omitempty"`
 }
 
 var ErrUnknownLocale = errors.New("i18n: locale is not registered")
@@ -32,6 +35,9 @@ type Memory struct {
 	order       []string
 	messages    map[string]Translations
 }
+
+var _ Formatter = (*Memory)(nil)
+var _ PluralProvider = (*Memory)(nil)
 
 // NewMemory creates a standalone provider with an explicit default locale.
 func NewMemory(defaultLocale string) *Memory {
@@ -69,7 +75,11 @@ func (p *Memory) Locales() []LocaleConfig {
 	defer p.mu.RUnlock()
 	result := make([]LocaleConfig, 0, len(p.order))
 	for _, code := range p.order {
-		result = append(result, p.locales[code])
+		locale := p.locales[code]
+		if locale.Translations != nil {
+			locale.Translations, _ = cloneTranslations(locale.Translations, 0)
+		}
+		result = append(result, locale)
 	}
 	return result
 }
@@ -86,9 +96,20 @@ func (p *Memory) AddLocale(config LocaleConfig) error {
 	if config.Name == "" {
 		config.Name = config.Code
 	}
+	var dictionary Translations
+	if config.Translations != nil {
+		dictionary, err = cloneTranslations(config.Translations, 0)
+		if err != nil {
+			return err
+		}
+		config.Translations, _ = cloneTranslations(dictionary, 0)
+	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.setLocaleConfig(code, config)
+	if dictionary != nil {
+		p.addTranslations(code, config.Code, dictionary)
+	}
 	return nil
 }
 
@@ -178,26 +199,47 @@ func (p *Memory) RegisterLocaleModule(module map[string]Translations) error {
 // Match follows the caller's preference order, each regional base, and the
 // application's fallback locale. English is available as a final fallback.
 func (p *Memory) Match(key string, languages ...string) (string, bool) {
+	return p.match(key, nil, languages)
+}
+
+// MatchPlural prefers the locale's cardinal variant and falls back to other, then the base key.
+func (p *Memory) MatchPlural(key string, count float64, languages ...string) (string, bool) {
+	return p.match(key, &count, languages)
+}
+
+func (p *Memory) match(key string, count *float64, languages []string) (string, bool) {
 	p.mu.RLock()
 	defer p.mu.RUnlock()
 	if len(languages) == 0 {
 		languages = []string{p.current}
 	}
+	lookup := func(messages Translations, locale string) (string, bool) {
+		if count != nil {
+			category := GetPluralForm(*count, locale)
+			if text, ok := NestedValue(messages, key+"_"+string(category)); ok && text != "" {
+				return text, true
+			}
+			if text, ok := NestedValue(messages, key+"_other"); ok {
+				return text, true
+			}
+		}
+		return NestedValue(messages, key)
+	}
 	for _, locale := range languages {
 		code := normalize(locale)
-		if text, ok := NestedValue(p.messages[code], key); ok {
+		if text, ok := lookup(p.messages[code], locale); ok {
 			return text, true
 		}
 		if base, _, regional := strings.Cut(code, "-"); regional {
-			if text, ok := NestedValue(p.messages[base], key); ok {
+			if text, ok := lookup(p.messages[base], locale); ok {
 				return text, true
 			}
 		}
 	}
-	if text, ok := NestedValue(p.messages[p.defaultCode], key); ok {
+	if text, ok := lookup(p.messages[p.defaultCode], languages[0]); ok {
 		return text, true
 	}
-	return NestedValue(p.messages["en"], key)
+	return lookup(p.messages["en"], languages[0])
 }
 
 // Exists reports whether the active locale owns a key.
@@ -205,6 +247,14 @@ func (p *Memory) Exists(key string) bool {
 	p.mu.RLock()
 	defer p.mu.RUnlock()
 	_, ok := NestedValue(p.messages[p.current], key)
+	return ok
+}
+
+// ExistsIn checks a locale dictionary without selecting a fallback.
+func (p *Memory) ExistsIn(key, locale string) bool {
+	p.mu.RLock()
+	defer p.mu.RUnlock()
+	_, ok := NestedValue(p.messages[normalize(locale)], key)
 	return ok
 }
 

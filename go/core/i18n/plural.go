@@ -20,6 +20,25 @@ const (
 	Many  PluralForm = "many"
 )
 
+// PluralRule maps CLDR categories to a string with an explicit default.
+type PluralRule struct {
+	Zero  *string `json:"zero,omitempty"`
+	One   *string `json:"one,omitempty"`
+	Two   *string `json:"two,omitempty"`
+	Few   *string `json:"few,omitempty"`
+	Many  *string `json:"many,omitempty"`
+	Other string  `json:"other"`
+}
+
+// Select chooses the matching localized form or the default.
+func (rule PluralRule) Select(count float64, locale string) string {
+	forms := map[PluralForm]*string{Zero: rule.Zero, One: rule.One, Two: rule.Two, Few: rule.Few, Many: rule.Many}
+	if value := forms[GetPluralForm(count, locale)]; value != nil {
+		return *value
+	}
+	return rule.Other
+}
+
 // GetPluralForm selects a CLDR cardinal category using ordinary decimal rounding.
 func GetPluralForm(count float64, locale string) PluralForm {
 	if math.IsNaN(count) || math.IsInf(count, 0) {

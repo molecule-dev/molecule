@@ -25,6 +25,7 @@ type localeFormats struct {
 	Alternate map[ListType][][]string
 	Relative  map[RelativeUnit]relativeFormat
 	Number    numericFormats
+	Date      dateFormats
 }
 
 type relativeFormat struct {
@@ -144,6 +145,8 @@ const (
 type RelativeTimeOptions struct {
 	Unit RelativeUnit
 	Now  time.Time
+	// PreciseThresholds picks the unit before rounding the difference to seconds.
+	PreciseThresholds bool
 }
 
 var unitMilliseconds = map[RelativeUnit]float64{
@@ -164,9 +167,12 @@ func FormatRelativeTime(when time.Time, locale string, options RelativeTimeOptio
 	difference := float64(when.UnixMilli()) - float64(options.Now.UnixMilli())
 	unit := RelativeUnit(strings.TrimSuffix(string(options.Unit), "s"))
 	if unit == "" {
-		seconds := math.Floor(difference/1000 + 0.5)
+		seconds := difference / 1000
+		if !options.PreciseThresholds {
+			seconds = math.Floor(seconds + 0.5)
+			difference = seconds * 1000
+		}
 		unit = relativeUnit(seconds)
-		difference = seconds * 1000
 	}
 	scale, ok := unitMilliseconds[unit]
 	if !ok {

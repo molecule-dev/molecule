@@ -7663,7 +7663,7 @@
       "dependencies": [
         "@molecule/api-bond"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "contract",
@@ -7704,6 +7704,31 @@
           "mode": "contract",
           "path": "go/core/i18n/number_test.go",
           "case": "TestLocaleNumberFormatting"
+        },
+        {
+          "mode": "contract",
+          "path": "go/core/i18n/date_test.go",
+          "case": "TestLocalizedDateTimeStyles"
+        },
+        {
+          "mode": "contract",
+          "path": "go/core/i18n/date_test.go",
+          "case": "TestAllEmbeddedDateTimeLayouts"
+        },
+        {
+          "mode": "contract",
+          "path": "go/core/i18n/memory_test.go",
+          "case": "TestLocaleConfigurationWithTranslations"
+        },
+        {
+          "mode": "contract",
+          "path": "go/core/i18n/memory_test.go",
+          "case": "TestPluralTranslationPrefersLocaleVariant"
+        },
+        {
+          "mode": "contract",
+          "path": "go/core/i18n/memory_test.go",
+          "case": "TestDefaultTranslationProviderIsAppScoped"
         }
       ],
       "implementation": [
@@ -7713,7 +7738,8 @@
         "go/core/i18n/formats.go",
         "go/core/i18n/formats.json",
         "go/scripts/sync-locale-formats.mjs",
-        "go/core/i18n/number.go"
+        "go/core/i18n/number.go",
+        "go/core/i18n/date.go"
       ]
     },
     "@molecule/api-i18n-simple": {
@@ -7723,7 +7749,7 @@
       "dependencies": [
         "@molecule/api-i18n"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "contract",
@@ -7759,6 +7785,36 @@
           "mode": "contract",
           "path": "go/core/i18n/number_test.go",
           "case": "TestLocaleNumberFormatting"
+        },
+        {
+          "mode": "contract",
+          "path": "go/core/i18n/date_test.go",
+          "case": "TestLocalizedDateTimeStyles"
+        },
+        {
+          "mode": "contract",
+          "path": "go/core/i18n/date_test.go",
+          "case": "TestAllEmbeddedDateTimeLayouts"
+        },
+        {
+          "mode": "contract",
+          "path": "go/core/i18n/memory_test.go",
+          "case": "TestLocaleConfigurationWithTranslations"
+        },
+        {
+          "mode": "contract",
+          "path": "go/core/i18n/memory_test.go",
+          "case": "TestPluralTranslationPrefersLocaleVariant"
+        },
+        {
+          "mode": "contract",
+          "path": "go/core/i18n/memory_test.go",
+          "case": "TestDefaultTranslationProviderIsAppScoped"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/i18n/simple/simple_test.go",
+          "case": "TestSimpleBondUsesFallbackAndPreciseThresholds"
         }
       ],
       "implementation": [
@@ -7768,7 +7824,8 @@
         "go/core/i18n/formats.go",
         "go/core/i18n/formats.json",
         "go/scripts/sync-locale-formats.mjs",
-        "go/core/i18n/number.go"
+        "go/core/i18n/number.go",
+        "go/core/i18n/date.go"
       ]
     },
     "@molecule/api-image": {

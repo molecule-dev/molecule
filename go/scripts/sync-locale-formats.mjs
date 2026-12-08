@@ -5,7 +5,24 @@ import { syncData } from './sync-data.mjs'
 
 const source = new URL('../locales/data/', import.meta.url)
 const target = new URL('../core/i18n/formats.json', import.meta.url)
-const locales = new Set(['en'])
+const locales = new Set([
+  'en',
+  'en-GB',
+  'en-US',
+  'en-CA',
+  'en-AU',
+  'fr-CA',
+  'pt-BR',
+  'pt-PT',
+  'es-419',
+  'es-MX',
+  'zh-CN',
+  'zh-HK',
+  'hi-IN',
+  'ar-EG',
+  'fa-IR',
+  'th-TH',
+])
 for (const file of (await readdir(source)).sort()) {
   if (!file.endsWith('.json')) continue
   const catalog = JSON.parse(await readFile(new URL(file, source), 'utf8'))
@@ -171,6 +188,106 @@ function numericPatterns(locale) {
   }
 }
 
+const dateStyles = ['', 'short', 'medium', 'long', 'full']
+const clockSample = new Date('2006-11-09T15:04:05Z')
+
+function exactDateParts(formatter, date) {
+  const parts = formatter.formatToParts(date)
+  const formatted = formatter.format(date)
+  if (parts.reduce((length, part) => length + part.value.length, 0) !== formatted.length) {
+    throw new Error('Date formatter and part lengths disagree')
+  }
+  let offset = 0
+  return parts.map(({ type, value }) => {
+    const end = offset + value.length
+    const part = { type, value: formatted.slice(offset, end) }
+    offset = end
+    return part
+  })
+}
+
+function datePatterns(locale) {
+  const calendar = new Intl.DateTimeFormat(locale).resolvedOptions().calendar
+  const numeric = new Intl.DateTimeFormat(locale, {
+    timeZone: 'UTC',
+    numberingSystem: 'latn',
+    month: 'numeric',
+    day: 'numeric',
+  })
+  const samples = Array.from({ length: 366 }, (_, day) => {
+    const date = new Date(Date.UTC(2024, 0, day + 1, 15, 4, 5))
+    if (calendar !== 'persian') {
+      return {
+        date,
+        day: date.getUTCDate(),
+        month: date.getUTCMonth() + 1,
+        weekday: date.getUTCDay(),
+      }
+    }
+    const parts = numeric.formatToParts(date)
+    return {
+      date,
+      day: Number(parts.find((p) => p.type === 'day').value.match(/[0-9]+/)[0]),
+      month: Number(parts.find((p) => p.type === 'month').value.match(/[0-9]+/)[0]),
+      weekday: date.getUTCDay(),
+    }
+  })
+  const choices = (dateStyle, timeStyle) => ({
+    timeZone: 'UTC',
+    dateStyle: dateStyle || undefined,
+    timeStyle: timeStyle || undefined,
+  })
+  const dates = Object.fromEntries(
+    dateStyles.map((dateStyle) => {
+      const formatter = new Intl.DateTimeFormat(locale, choices(dateStyle, ''))
+      const table = { day: [], month: [], weekday: [] }
+      for (const sample of samples) {
+        for (const part of exactDateParts(formatter, sample.date)) {
+          if (!Object.hasOwn(table, part.type)) continue
+          const index = sample[part.type] - (part.type === 'weekday' ? 0 : 1)
+          table[part.type][index] = part.value
+        }
+      }
+      return [dateStyle, table]
+    }),
+  )
+  const times = Object.fromEntries(
+    dateStyles.filter(Boolean).map((timeStyle) => {
+      const formatter = new Intl.DateTimeFormat(locale, choices('', timeStyle))
+      const table = { hour: [], dayPeriod: [] }
+      for (let hour = 0; hour < 24; hour++) {
+        const time = new Date(clockSample)
+        time.setUTCHours(hour)
+        for (const part of exactDateParts(formatter, time)) {
+          if (Object.hasOwn(table, part.type)) table[part.type][hour] = part.value
+        }
+      }
+      return [timeStyle, table]
+    }),
+  )
+  const fixedParts = new Set(['literal', 'timeZoneName', 'era'])
+  const variableWidth = new Set(['year', 'minute', 'second'])
+  const oldSample = new Date(clockSample)
+  oldSample.setUTCFullYear(-106)
+  const encode = (parts) =>
+    parts.map(({ type, value }) => {
+      if (fixedParts.has(type)) return [type, value]
+      if (variableWidth.has(type)) return [type, String([...value].length)]
+      return [type]
+    })
+  const layouts = Object.fromEntries(
+    dateStyles.flatMap((dateStyle) =>
+      dateStyles.map((timeStyle) => {
+        const formatter = new Intl.DateTimeFormat(locale, choices(dateStyle, timeStyle))
+        const current = encode(exactDateParts(formatter, clockSample))
+        const ancient = encode(exactDateParts(formatter, oldSample))
+        return [`${dateStyle}/${timeStyle}`, { current, ancient }]
+      }),
+    ),
+  )
+  return { calendar, layouts, dates, times }
+}
+
 const lines = []
 for (const locale of [...locales].sort()) {
   const language = new Intl.Locale(locale).language
@@ -193,6 +310,7 @@ for (const locale of [...locales].sort()) {
     alternate,
     relative: relativePatterns(locale),
     number: numericPatterns(locale),
+    date: datePatterns(locale),
   }
   lines.push(`  ${JSON.stringify(locale.toLowerCase())}: ${JSON.stringify(value)}`)
 }
