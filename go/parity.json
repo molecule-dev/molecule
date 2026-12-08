@@ -9984,9 +9984,30 @@
         "@molecule/api-database",
         "@molecule/api-realtime"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/utilities/realtimerooms/rooms_test.go",
+          "case": "TestRealtimeRoomsLiveSQLite"
+        },
+        {
+          "mode": "contract",
+          "path": "go/utilities/realtimerooms/rooms_test.go",
+          "case": "TestRealtimeRoomsLivePostgreSQL"
+        },
+        {
+          "mode": "contract",
+          "path": "go/internal/realtimehub/revocation_test.go",
+          "case": "TestConcurrentRevocationRejectsStaleJoin"
+        }
+      ],
+      "implementation": [
+        "go/utilities/realtimerooms/rooms.go",
+        "go/utilities/realtimerooms/events.go",
+        "go/utilities/realtimerooms/codes.go",
+        "go/internal/realtimehub/hub.go"
+      ]
     },
     "@molecule/api-realtime-socketio": {
       "group": "bonds",

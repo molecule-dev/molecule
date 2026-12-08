@@ -10049,5 +10049,31 @@
         "receipt": "go/evidence/local-live-chromium-pdf-8563b3e060.json"
       }
     ]
+  },
+  "@molecule/api-realtime-rooms": {
+    "status": "partial",
+    "implementation": [
+      "go/utilities/realtimerooms/rooms.go",
+      "go/utilities/realtimerooms/events.go",
+      "go/utilities/realtimerooms/codes.go",
+      "go/internal/realtimehub/hub.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/utilities/realtimerooms/rooms_test.go",
+        "case": "TestRealtimeRoomsLiveSQLite"
+      },
+      {
+        "mode": "contract",
+        "path": "go/utilities/realtimerooms/rooms_test.go",
+        "case": "TestRealtimeRoomsLivePostgreSQL"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/realtimehub/revocation_test.go",
+        "case": "TestConcurrentRevocationRejectsStaleJoin"
+      }
+    ]
   }
 }

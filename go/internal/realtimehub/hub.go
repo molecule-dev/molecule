@@ -45,6 +45,7 @@ type Hub struct {
 	mu         sync.Mutex
 	cfg        Config
 	closed     bool
+	accessRev  uint64
 	clients    map[string]*connection
 	rooms      map[string]*room
 	guards     []realtime.JoinGuard
@@ -116,6 +117,49 @@ func (h *Hub) MatchesSubject(id, subject string) bool {
 	defer h.mu.Unlock()
 	client := h.clients[id]
 	return client != nil && client.subject == subject
+}
+
+func (h *Hub) ClientSubject(id string) string {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if client := h.clients[id]; client != nil {
+		return client.subject
+	}
+	return ""
+}
+
+func (h *Hub) RevokeRoomSubject(roomID, subject string) {
+	if subject == "" {
+		return
+	}
+	h.revokeRoom(roomID, subject)
+}
+
+func (h *Hub) RemoveTransportRoom(roomID string) { h.revokeRoom(roomID, "") }
+
+func (h *Hub) revokeRoom(roomID, subject string) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.accessRev++
+	entry := h.rooms[roomID]
+	if entry == nil {
+		return
+	}
+	ack, _ := encode(realtime.LeftEvent, map[string]string{"room": roomID})
+	for id := range entry.members {
+		client := h.clients[id]
+		if client == nil || subject != "" && client.subject != subject {
+			continue
+		}
+		if h.remove(roomID, id) && entry.protocol {
+			_ = h.enqueue(id, ack)
+		}
+	}
+	if subject == "" {
+		delete(h.rooms, roomID)
+	} else if entry.protocol {
+		h.sendPresence(roomID)
+	}
 }
 
 func (h *Hub) Disconnect(id, reason string) {

@@ -64,14 +64,14 @@ func (h *Hub) ProtocolJoin(ctx context.Context, clientID, name string) error {
 		h.mu.Unlock()
 		return realtime.ErrUnknownClient
 	}
-	guards := slices.Clone(h.guards)
+	guards, accessRevision := slices.Clone(h.guards), h.accessRev
 	h.mu.Unlock()
 
 	allowed := len(guards) > 0 || h.cfg.AllowUnrestrictedJoins
 	check, cancel := context.WithTimeout(ctx, 2*time.Second)
 	defer cancel()
 	for _, guard := range guards {
-		if !allow(check, guard, realtime.JoinRequest{ClientID: clientID, Room: name, Auth: maps.Clone(client.auth), Headers: client.headers.Clone()}) {
+		if !allow(check, guard, realtime.JoinRequest{ClientID: clientID, Subject: client.subject, Room: name, Auth: maps.Clone(client.auth), Headers: client.headers.Clone()}) {
 			allowed = false
 			break
 		}
@@ -82,7 +82,7 @@ func (h *Hub) ProtocolJoin(ctx context.Context, clientID, name string) error {
 		return realtime.ErrUnknownClient
 	}
 	entry := h.rooms[name]
-	if !allowed || check.Err() != nil || len(guards) != len(h.guards) || entry != nil && !entry.protocol {
+	if !allowed || check.Err() != nil || len(guards) != len(h.guards) || accessRevision != h.accessRev || entry != nil && !entry.protocol {
 		return h.denyJoin(clientID, name, "not authorized")
 	}
 	if entry == nil {

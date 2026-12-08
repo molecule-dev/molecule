@@ -49,9 +49,11 @@ type Presence struct {
 
 type JoinRequest struct {
 	ClientID string
-	Room     string
-	Auth     map[string]string
-	Headers  http.Header
+	// Subject is assigned by the server's transport authentication hook.
+	Subject string
+	Room    string
+	Auth    map[string]string
+	Headers http.Header
 }
 
 type JoinGuard func(context.Context, JoinRequest) (bool, error)
