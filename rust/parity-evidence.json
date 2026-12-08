@@ -10862,6 +10862,16 @@
   "@molecule/api-sms": {
     "checks": [
       {
+        "case": "sms_singleton_delegates_options_batches_and_status_with_typescript_wire_shapes",
+        "mode": "contract",
+        "path": "rust/crates/molecule-api/tests/sms_contract.rs"
+      },
+      {
+        "case": "sms_requires_the_application_singleton_and_localizes_missing_provider",
+        "mode": "contract",
+        "path": "rust/crates/molecule-api/tests/sms_contract.rs"
+      },
+      {
         "case": "sms_capture_counts_batch_failures_without_aborting_delivery",
         "mode": "contract",
         "path": "rust/crates/activity-capture/tests/delivery_contract.rs"
@@ -10870,7 +10880,7 @@
     "implementation": [
       "rust/crates/molecule-api/src/sms.rs"
     ],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-sms-capture": {
     "checks": [

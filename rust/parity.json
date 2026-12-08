@@ -14375,8 +14375,18 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
+        {
+          "case": "sms_singleton_delegates_options_batches_and_status_with_typescript_wire_shapes",
+          "mode": "contract",
+          "path": "rust/crates/molecule-api/tests/sms_contract.rs"
+        },
+        {
+          "case": "sms_requires_the_application_singleton_and_localizes_missing_provider",
+          "mode": "contract",
+          "path": "rust/crates/molecule-api/tests/sms_contract.rs"
+        },
         {
           "case": "sms_capture_counts_batch_failures_without_aborting_delivery",
           "mode": "contract",
