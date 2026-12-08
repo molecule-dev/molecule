@@ -11782,7 +11782,8 @@
         "rust/crates/auth/src/store.rs",
         "rust/crates/auth/src/session.rs",
         "rust/crates/auth/src/device_push_route.rs",
-        "rust/crates/auth/src/device_query.rs"
+        "rust/crates/auth/src/device_query.rs",
+        "rust/crates/auth/src/device_update.rs"
       ]
     },
     "@molecule/api-resource-device-auth-token": {

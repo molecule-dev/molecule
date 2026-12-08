@@ -237,6 +237,63 @@ async fn browser_session_contract(database: Arc<dyn Database>) {
     .await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(body["props"]["name"], "Rust browser");
+    assert_eq!(body["props"].as_object().unwrap().len(), 2);
+    assert!(body["props"]["updatedAt"].is_string());
+
+    let device_path = format!("/devices/{device}");
+    for invalid in [
+        json!({"name":null}),
+        json!({"pushPlatform":"rust-invalid"}),
+        json!({"pushSubscription":["rust-invalid"]}),
+        json!({"pushSubscription":{"keys":[]}}),
+        json!({"hasPushSubscription":null}),
+        json!([]),
+    ] {
+        let (status, _, refusal) = call(&app, "PATCH", &device_path, Some(access), invalid).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        assert_eq!(refusal["errorKey"], "device.error.badRequest");
+    }
+    let (status, _, saved) = call(
+        &app, "PATCH", &device_path, Some(access), json!({
+            "pushPlatform":"fcm", "hasPushSubscription":true, "userId":"rust-untrusted",
+            "pushSubscription":{"registrationId":"rust-push-token","registrationType":"FCM","ignored":"rust-untrusted"}
+        }),
+    ).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(saved["props"].as_object().unwrap().len(), 4);
+    assert_eq!(
+        saved["props"]["pushSubscription"],
+        json!({"registrationId":"rust-push-token","registrationType":"FCM"})
+    );
+    let (status, _, details) = call(&app, "GET", &device_path, Some(access), Value::Null).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(details["props"]["name"], "Rust browser");
+    assert_eq!(details["props"]["userId"], user);
+    assert_eq!(
+        details["props"]["pushSubscription"],
+        saved["props"]["pushSubscription"]
+    );
+    assert!(details["props"].get("isCurrent").is_none());
+
+    let (status, _, removed) = call(
+        &app,
+        "PATCH",
+        &device_path,
+        Some(access),
+        json!({"pushSubscription":null,"hasPushSubscription":false}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(removed["props"].get("pushSubscription"), Some(&Value::Null));
+    assert_eq!(removed["props"]["hasPushSubscription"], false);
+    let stored = database
+        .query(
+            r#"SELECT "pushSubscription" FROM devices WHERE id = $1"#,
+            &[Parameter::Text(device)],
+        )
+        .await
+        .unwrap();
+    assert_eq!(stored.rows[0]["pushSubscription"], Cell::Null);
 
     let password_path = format!("/users/{user}/password");
     let new_password = Uuid::new_v4().to_string();

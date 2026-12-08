@@ -3,6 +3,7 @@
 mod api_key;
 mod credentials;
 mod device_query;
+mod device_update;
 mod resource;
 mod routes;
 mod session;

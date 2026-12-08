@@ -34,8 +34,9 @@ use uuid::Uuid;
 use crate::api_key::ApiKeys;
 use crate::credentials::Passwords;
 use crate::device_query::DeviceQuery;
+use crate::device_update::DeviceUpdate;
 use crate::session::{Credential, Sessions};
-use crate::store::{DeviceInput, PrivateUser, ProfileInput, Store, User};
+use crate::store::{PrivateUser, ProfileInput, Store, User};
 
 /// Auth settings. Production cookies require HTTPS and have host-only names.
 pub struct AuthConfig {
@@ -839,7 +840,8 @@ async fn devices(
             credential.claims.device_id,
             &query,
         )
-        .await?;
+        .await
+        .map_err(|_| device_bad_request())?;
     Ok(response(StatusCode::OK, json!(devices)))
 }
 
@@ -852,7 +854,7 @@ async fn read_device(
     let id = Uuid::parse_str(&id).map_err(|_| unauthorized())?;
     let device = state
         .store
-        .device(credential.claims.user_id, id, credential.claims.device_id)
+        .device(credential.claims.user_id, id)
         .await?
         .ok_or_else(unauthorized)?;
     Ok(response(StatusCode::OK, json!({ "props": device })))
@@ -862,21 +864,29 @@ async fn update_device(
     State(state): State<Arc<Inner>>,
     headers: HeaderMap,
     Path(id): Path<String>,
-    JsonBody { value, .. }: JsonBody<DeviceInput>,
+    JsonBody { value, .. }: JsonBody<Value>,
 ) -> ResultResponse {
     let credential = authenticate(&state, &headers, &Method::PATCH).await?;
     let id = Uuid::parse_str(&id).map_err(|_| unauthorized())?;
+    if !value.is_object() {
+        return Err(device_bad_request());
+    }
+    let fields: DeviceUpdate = serde_json::from_value(value).map_err(|_| device_bad_request())?;
     let device = state
         .store
-        .update_device(
-            credential.claims.user_id,
-            id,
-            credential.claims.device_id,
-            value,
-        )
-        .await?
+        .update_device(credential.claims.user_id, id, fields)
+        .await
+        .map_err(|_| device_bad_request())?
         .ok_or_else(unauthorized)?;
     Ok(response(StatusCode::OK, json!({ "props": device })))
+}
+
+fn device_bad_request() -> ApiFailure {
+    ApiFailure(
+        StatusCode::BAD_REQUEST,
+        "device.error.badRequest",
+        "Bad request.",
+    )
 }
 
 async fn remove_device(

@@ -14,6 +14,7 @@ use serde::Serialize;
 use uuid::Uuid;
 
 use crate::device_query::DeviceQuery;
+use crate::device_update::{DeviceUpdate, PushPlatform, UpdatedDevice};
 
 pub(crate) use oauth::OAuthLogin;
 pub(crate) use password_reset::ResetCredential;
@@ -106,15 +107,6 @@ pub(crate) struct Device {
     has_push_subscription: bool,
     push_platform: Option<String>,
     push_subscription: Option<serde_json::Value>,
-}
-
-#[derive(Default, serde::Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub(crate) struct DeviceInput {
-    name: Option<String>,
-    push_platform: Option<String>,
-    push_subscription: Option<serde_json::Value>,
-    has_push_subscription: Option<bool>,
 }
 
 #[derive(Clone)]
@@ -324,7 +316,7 @@ impl Store {
         let mut devices: Vec<Device> = result
             .rows
             .iter()
-            .map(|row| Device::parse(row, current))
+            .map(|row| Device::parse(row, Some(current)))
             .collect::<Result<_, _>>()?;
         if let Some(index) = devices.iter().position(|device| device.is_current) {
             devices[..=index].rotate_right(1);
@@ -336,7 +328,6 @@ impl Store {
         &self,
         user: Uuid,
         id: Uuid,
-        current: Uuid,
     ) -> Result<Option<Device>, DatabaseError> {
         let user = user.to_string();
         let id = id.to_string();
@@ -350,7 +341,7 @@ impl Store {
         result
             .rows
             .first()
-            .map(|row| Device::parse(row, current))
+            .map(|row| Device::parse(row, None))
             .transpose()
     }
 
@@ -358,30 +349,42 @@ impl Store {
         &self,
         user: Uuid,
         id: Uuid,
-        current: Uuid,
-        input: DeviceInput,
-    ) -> Result<Option<Device>, DatabaseError> {
+        input: DeviceUpdate,
+    ) -> Result<Option<UpdatedDevice>, DatabaseError> {
         let user = user.to_string();
         let id = id.to_string();
-        let name = input
-            .name
-            .as_deref()
-            .map(|value| value.chars().take(255).collect::<String>());
         let subscription = input
             .push_subscription
             .as_ref()
-            .map(serde_json::Value::to_string);
+            .and_then(Option::as_ref)
+            .map(serde_json::to_string)
+            .transpose()
+            .map_err(|_| decode_error())?;
         let has_subscription = input
             .has_push_subscription
             .map_or(Parameter::Null(ParameterType::Boolean), Parameter::Boolean);
-        let result = self.0.query(r#"UPDATE devices SET name = COALESCE($3, name), "pushPlatform" = COALESCE($4, "pushPlatform"), "pushSubscription" = COALESCE($5, "pushSubscription"), "hasPushSubscription" = COALESCE($6, "hasPushSubscription"), "updatedAt" = $7 WHERE id = $1 AND "userId" = $2 RETURNING *"#,
-            &[Parameter::Text(&id), Parameter::Text(&user), nullable(name.as_deref()), nullable(input.push_platform.as_deref()), nullable(subscription.as_deref()), has_subscription, Parameter::Text(&timestamp())],
-        ).await?;
-        result
-            .rows
-            .first()
-            .map(|row| Device::parse(row, current))
-            .transpose()
+        let updated_at = timestamp();
+        let result = self.0.query(
+            r#"UPDATE devices SET name = COALESCE($3, name), "pushPlatform" = COALESCE($4, "pushPlatform"),
+                "pushSubscription" = CASE WHEN $8 THEN $5 ELSE "pushSubscription" END,
+                "hasPushSubscription" = COALESCE($6, "hasPushSubscription"), "updatedAt" = $7
+                WHERE id = $1 AND "userId" = $2 RETURNING id"#,
+            &[
+                Parameter::Text(&id),
+                Parameter::Text(&user),
+                nullable(input.name.as_deref()),
+                nullable(input.push_platform.as_ref().map(PushPlatform::name)),
+                nullable(subscription.as_deref()),
+                has_subscription,
+                Parameter::Text(&updated_at),
+                Parameter::Boolean(input.push_subscription.is_some()),
+            ],
+        )
+        .await?;
+        Ok((!result.rows.is_empty()).then_some(UpdatedDevice {
+            updated_at,
+            fields: input,
+        }))
     }
 
     pub(crate) async fn update(
@@ -568,19 +571,22 @@ impl TryFrom<&Row> for PrivateUser {
 }
 
 impl Device {
-    fn parse(row: &Row, current: Uuid) -> Result<Self, DatabaseError> {
+    fn parse(row: &Row, current: Option<Uuid>) -> Result<Self, DatabaseError> {
         let id = identifier(row, "id")?;
-        let subscription = text(row, "pushSubscription")
-            .map(|value| serde_json::from_str(&value))
-            .transpose()
-            .map_err(|_| decode_error())?;
+        let subscription = match row.get("pushSubscription") {
+            Some(Cell::Json(value)) => Some(value.clone()),
+            _ => text(row, "pushSubscription")
+                .map(|value| serde_json::from_str(&value))
+                .transpose()
+                .map_err(|_| decode_error())?,
+        };
         Ok(Self {
             id,
             user_id: identifier(row, "userId")?,
             name: required(row, "name")?,
             created_at: required(row, "createdAt")?,
             updated_at: required(row, "updatedAt")?,
-            is_current: id == current,
+            is_current: Some(id) == current,
             has_push_subscription: boolean(row, "hasPushSubscription"),
             push_platform: text(row, "pushPlatform"),
             push_subscription: subscription,
