@@ -4656,7 +4656,7 @@
         "@molecule/api-bond",
         "@molecule/api-fx-rates"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_fx_rates.py",
@@ -4672,6 +4672,16 @@
           "path": "python/evidence/vendor-ecb.json",
           "case": "public keyless ECB daily feed returning its published EUR-pivot currency snapshot",
           "mode": "vendor-live"
+        },
+        {
+          "path": "python/tests/test_fx_rates.py",
+          "case": "Pinned fast-xml-parser and original TypeScript ECB comparison for request headers, XML parsing, quoted rates, weekend fallback, signed rounding, errors and supported currencies",
+          "mode": "contract"
+        },
+        {
+          "path": "python/tests/test_fx_rates.py",
+          "case": "Read the original TypeScript snapshot format on live Redis and test local cache refresh and timestamp rehydration",
+          "mode": "local-live"
         }
       ],
       "implementation": [
@@ -4688,12 +4698,22 @@
         "@molecule/api-fx-rates",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_fx_rates.py",
           "case": "authenticated latest, historical and catalogue paths, pivot normalization, caching, rounding and sanitized error handling",
           "mode": "stub-server"
+        },
+        {
+          "path": "python/tests/test_fx_rates.py",
+          "case": "Original TypeScript comparison for authenticated latest, historical and catalog requests, custom base, same-day lookup, conversions, redacted upstream errors and secret definitions",
+          "mode": "contract"
+        },
+        {
+          "path": "python/tests/test_fx_rates.py",
+          "case": "Read and write the original TypeScript Open Exchange Rates snapshot format on live Redis",
+          "mode": "local-live"
         }
       ],
       "implementation": [

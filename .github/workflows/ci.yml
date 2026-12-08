@@ -107,7 +107,7 @@ jobs:
       - run: node python/scripts/sync-locales.mjs --check
       - run: node python/scripts/sync-email-templates.mjs --check
       - run: node python/scripts/sync-ai-models.mjs --check
-      - run: npm install --prefix "$RUNNER_TEMP/molecule-python-test" --package-lock=false --ignore-scripts --no-audit --no-fund socket.io-client@4.8.4 yjs@13.6.33 y-protocols@1.0.7 unpdf@2.2.2 @molecule/api-qr-code@1.0.4 @molecule/api-staging-state@1.0.3
+      - run: npm install --prefix "$RUNNER_TEMP/molecule-python-test" --package-lock=false --ignore-scripts --no-audit --no-fund socket.io-client@4.8.4 yjs@13.6.33 y-protocols@1.0.7 unpdf@2.2.2 fast-xml-parser@5.12.1 @molecule/api-qr-code@1.0.4 @molecule/api-staging-state@1.0.3
       - run: npm install --prefix "$RUNNER_TEMP/molecule-pglite-test" --package-lock=false --ignore-scripts --no-audit --no-fund --legacy-peer-deps @electric-sql/pglite@0.5.11 @electric-sql/pglite-socket@0.2.14
       - run: npm install --prefix "$RUNNER_TEMP/molecule-image-test" --package-lock=false --ignore-scripts --no-audit --no-fund --legacy-peer-deps @molecule/api-image-sharp@1.0.5 @molecule/api-image-jimp@1.0.4 @molecule/api-image-compositor@1.0.5 sharp@0.35.5 jimp@1.6.1
       - run: npm install --prefix "$RUNNER_TEMP/molecule-template-test" --package-lock=false --ignore-scripts --no-audit --no-fund --legacy-peer-deps @molecule/api-templating-handlebars@1.0.5 @molecule/api-templating-mjml@1.0.5 handlebars@4.7.10 mjml@5.4.1
@@ -155,6 +155,7 @@ jobs:
           MOLECULE_TEST_REDIS_URL: redis://127.0.0.1:${{ job.services.redis.ports[6379] }}/0
           MOLECULE_TEST_SQS_ENDPOINT: http://127.0.0.1:${{ job.services.sqs.ports[9324] }}
           MOLECULE_TEST_SOCKETIO_JS_PATH: ${{ runner.temp }}/molecule-python-test/node_modules/socket.io-client/build/esm-debug/index.js
+          MOLECULE_TEST_ECB_JS_DIR: ${{ runner.temp }}/molecule-python-test
           MOLECULE_TEST_YJS_JS_DIR: ${{ runner.temp }}/molecule-python-test
           MOLECULE_TEST_PDFJS_JS_DIR: ${{ runner.temp }}/molecule-python-test
           MOLECULE_TEST_QR_JS_DIR: ${{ runner.temp }}/molecule-python-test

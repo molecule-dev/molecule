@@ -459,14 +459,22 @@ def validate_live_receipt(relative: str, mode: str) -> None:
         expected = {
             "open-meteo": (
                 "test_open_meteo_live",
-                ["current-conditions", "daily-forecast", "hourly-forecast"],
+                [["current-conditions", "daily-forecast", "hourly-forecast"]],
             ),
-            "ecb": ("test_live_ecb_reference_feed", ["daily-eur-reference-rates"]),
+            "ecb": (
+                "test_live_ecb_reference_feed",
+                [
+                    ["daily-eur-reference-rates"],
+                    ["daily-eur-reference-rates", "historical-eur-reference-rates"],
+                ],
+            ),
         }
+        expected_case, allowed_operations = expected[vendor]
         if (
             receipt.keys() != common | {"vendor"}
             or mode != "vendor-live"
-            or (case, operations) != expected[vendor]
+            or case != expected_case
+            or operations not in allowed_operations
         ):
             raise ValueError(f"Invalid vendor verification data: {relative}")
     elif receipt.get("vendor") == "public-metadata" and (

@@ -3,7 +3,8 @@
 import asyncio
 import math
 import os
-from datetime import UTC, datetime
+import re
+from datetime import UTC, datetime, timedelta
 from hashlib import sha256
 from xml.etree import ElementTree
 
@@ -13,11 +14,25 @@ from molecule_api.bonds.fx_snapshots import (
     as_utc,
     day_key,
 )
+from molecule_api.bonds.fx_snapshots import (
+    compute_rate as _compute_rate,
+)
 from molecule_api.bonds.json_http import JsonHttpClient, VendorError
 from molecule_api.cache import CacheProvider
-from molecule_api.fx_rates import FxDailyRates, FxRatesOptions
+from molecule_api.fx_rates import CurrencyCode, FxDailyRates, FxRatesOptions
 
 _DEFAULT_URL = "https://www.ecb.europa.eu/stats/eurofxref"
+_DEFAULT_DAILY = "eurofxref-daily.xml"
+_DEFAULT_HISTORY = "eurofxref-hist-90d.xml"
+_CACHE_NAMESPACE = "molecule:fx-rates:ecb"
+_PUBLICATION_DATE = re.compile(r"([0-9]{4})-([0-9]{2})-([0-9]{2})")
+
+
+def compute_rate(
+    snapshot: FxDailyRates, source: CurrencyCode, target: CurrencyCode
+) -> float:
+    """Calculate a cross-rate using an ECB reference snapshot."""
+    return _compute_rate(snapshot, source, target, namespace="ECB")
 
 
 def parse_ecb_xml(xml: str) -> list[FxDailyRates]:
@@ -29,11 +44,20 @@ def parse_ecb_xml(xml: str) -> list[FxDailyRates]:
     except ElementTree.ParseError:
         raise ValueError("ECB returned invalid XML") from None
     snapshots = []
-    for cube in envelope.findall(".//{*}Cube[@time]"):
+    cubes = (
+        envelope.findall("./{*}Cube/{*}Cube")
+        if envelope.tag.rsplit("}", 1)[-1] == "Envelope"
+        else []
+    )
+    for cube in cubes:
+        match = _PUBLICATION_DATE.fullmatch(cube.get("time", ""))
+        if not match:
+            raise ValueError("ECB returned an invalid publication date")
+        year, month, day = map(int, match.groups())
         try:
-            moment = datetime.strptime(cube.attrib["time"], "%Y-%m-%d").replace(
-                tzinfo=UTC
-            )
+            if not 1 <= day <= 31:
+                raise ValueError("Date is out of range")
+            moment = datetime(year, month, 1, tzinfo=UTC) + timedelta(days=day - 1)
         except ValueError:
             raise ValueError("ECB returned an invalid publication date") from None
         rates = {"EUR": 1.0}
@@ -55,21 +79,29 @@ def parse_ecb_xml(xml: str) -> list[FxDailyRates]:
 class EcbFxRates(SnapshotFxRates):
     """Read the keyless daily and 90-day feeds with weekend and holiday fallback."""
 
+    provider_name = "ECB"
+
     def __init__(
         self,
         *,
         base_url: str = _DEFAULT_URL,
-        daily_path: str = "eurofxref-daily.xml",
-        historical_path: str = "eurofxref-hist-90d.xml",
+        daily_path: str = _DEFAULT_DAILY,
+        historical_path: str = _DEFAULT_HISTORY,
         timeout: float = 10,
         cache_ttl_ms: int = 3_600_000,
         cache: CacheProvider | None = None,
     ) -> None:
-        namespace = sha256(
-            f"{base_url}|{daily_path}|{historical_path}".encode()
-        ).hexdigest()
+        base_url = base_url.rstrip("/")
+        namespace = _CACHE_NAMESPACE
+        if (base_url, daily_path, historical_path) != (
+            _DEFAULT_URL,
+            _DEFAULT_DAILY,
+            _DEFAULT_HISTORY,
+        ):
+            source = f"{base_url}|{daily_path}|{historical_path}".encode()
+            namespace = f"{namespace}:{sha256(source).hexdigest()}"
         super().__init__(
-            FxSnapshotCache(f"molecule:fx-rates:ecb:{namespace}", cache_ttl_ms, cache)
+            FxSnapshotCache(namespace, cache_ttl_ms, cache, default_pivot="EUR")
         )
         self._client = JsonHttpClient(base_url, timeout=timeout)
         self._daily = daily_path
@@ -83,7 +115,10 @@ class EcbFxRates(SnapshotFxRates):
 
     async def _fetch(self, path: str) -> list[FxDailyRates]:
         _, body = await self._client.request(
-            "GET", path, headers={"Accept": "application/xml"}, response_format="bytes"
+            "GET",
+            path,
+            headers={"Accept": "application/xml, text/xml"},
+            response_format="bytes",
         )
         try:
             return parse_ecb_xml(body.decode("utf-8-sig"))
@@ -120,7 +155,7 @@ class EcbFxRates(SnapshotFxRates):
             )
             if target is None:
                 raise ValueError(
-                    f"ECB historical feed has no snapshot at or before {key} in its 90-day window"
+                    f"ECB historical feed has no snapshot at or before {key} (90-day window only)"
                 )
             for snapshot in history:
                 await self.snapshots.set(day_key(snapshot["asOf"]), snapshot)

@@ -22,7 +22,11 @@ def day_key(moment: datetime) -> str:
 
 
 def compute_rate(
-    snapshot: FxDailyRates, source: CurrencyCode, target: CurrencyCode
+    snapshot: FxDailyRates,
+    source: CurrencyCode,
+    target: CurrencyCode,
+    *,
+    namespace: str = "FX",
 ) -> float:
     """Convert two quoted rates with the same pivot into a cross-rate."""
     if source == target:
@@ -30,7 +34,9 @@ def compute_rate(
     rates = snapshot["rates"]
     for code, role in ((source, "source"), (target, "target")):
         if code not in rates:
-            raise ValueError(f"FX snapshot does not include {role} currency: {code}")
+            raise ValueError(
+                f"{namespace} snapshot does not include {role} currency: {code}"
+            )
     return rates[target] / rates[source]
 
 
@@ -38,13 +44,21 @@ class FxSnapshotCache:
     """Use a per-provider TTL cache backed by an optional shared cache bond."""
 
     def __init__(
-        self, namespace: str, ttl_ms: int, cache: CacheProvider | None
+        self,
+        namespace: str,
+        ttl_ms: int,
+        cache: CacheProvider | None,
+        *,
+        default_pivot: CurrencyCode | None = None,
+        pivot_field: str = "pivot",
     ) -> None:
         if ttl_ms < 0:
             raise ValueError("An FX cache TTL cannot be negative")
         self.namespace = namespace
         self.ttl = ttl_ms / 1000
         self.cache = cache
+        self.default_pivot = default_pivot
+        self.pivot_field = pivot_field
         self._local: dict[str, tuple[float, FxDailyRates]] = {}
 
     def _remember(self, key: str, snapshot: FxDailyRates) -> None:
@@ -70,8 +84,11 @@ class FxSnapshotCache:
                 return None
             rates = body["rates"]
             moment = body["asOf"]
+            pivot = body.get(self.pivot_field, body.get("pivot", self.default_pivot))
+            if not isinstance(pivot, str) or not isinstance(rates, dict):
+                return None
             snapshot: FxDailyRates = {
-                "pivot": body["pivot"],
+                "pivot": pivot,
                 "asOf": as_utc(datetime.fromisoformat(moment)),
                 "rates": rates,
             }
@@ -85,7 +102,11 @@ class FxSnapshotCache:
         self._remember(key, snapshot)
         if self.cache is not None:
             try:
-                body = {**snapshot, "asOf": snapshot["asOf"].isoformat()}
+                body = {
+                    "asOf": snapshot["asOf"].isoformat(),
+                    "rates": snapshot["rates"],
+                    self.pivot_field: snapshot["pivot"],
+                }
                 await self.cache.set(
                     f"{self.namespace}:{key}",
                     body,
@@ -97,6 +118,8 @@ class FxSnapshotCache:
 
 class SnapshotFxRates(ABC):
     """Implement common FX operations over a provider's dated snapshots."""
+
+    provider_name = "FX"
 
     def __init__(self, snapshots: FxSnapshotCache) -> None:
         self.snapshots = snapshots
@@ -123,7 +146,9 @@ class SnapshotFxRates(ABC):
         options: FxRatesOptions | None = None,
     ) -> float:
         """Read the source and target rates for a historical or latest snapshot."""
-        return compute_rate(await self._resolve(options), source, target)
+        return compute_rate(
+            await self._resolve(options), source, target, namespace=self.provider_name
+        )
 
     async def convert(
         self,
@@ -133,9 +158,9 @@ class SnapshotFxRates(ABC):
         options: FxRatesOptions | None = None,
     ) -> int:
         """Apply the cross-rate and round to the nearest minor unit."""
-        return math.floor(
-            amount_minor * await self.get_rate(source, target, options) + 0.5
-        )
+        converted = amount_minor * await self.get_rate(source, target, options)
+        lower = math.floor(converted)
+        return lower + (converted - lower >= 0.5)
 
     async def list_supported_currencies(self) -> list[CurrencyCode]:
         """List the currency codes in the latest snapshot."""
