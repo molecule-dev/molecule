@@ -12611,9 +12611,10 @@
     ]
   },
   "@molecule/api-weather-open-meteo": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
-      "go/bonds/weather/openmeteo/openmeteo.go"
+      "go/bonds/weather/openmeteo/openmeteo.go",
+      "go/bonds/weather/openmeteo/browser_js.go"
     ],
     "checks": [
       {
@@ -12626,6 +12627,22 @@
         "path": "go/bonds/weather/openmeteo/openmeteo_test.go",
         "case": "TestOpenMeteoLive",
         "receipt": "go/evidence/vendor-live-fe85d1d113de.json"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/weather/openmeteo/openmeteo_test.go",
+        "case": "TestOpenMeteoMeasurementAndScopedCredentialContract"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/weather-open-meteo"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/weather/openmeteo/openmeteo_test.go",
+        "case": "TestOpenMeteoLive",
+        "receipt": "go/evidence/vendor-live-open-meteo-b8ee9479c1.json"
       }
     ]
   },
