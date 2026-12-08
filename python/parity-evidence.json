@@ -5908,11 +5908,11 @@
     "checks": [{"path": "python/tests/test_scheduler.py", "case": "Real Workerd scheduled events and the Python callback agree on start and stop, sequential dispatch, nested overlap, default and interval-gated triggers, disabled tasks, counters, and sanitized failure and recovery status.", "mode": "contract"}]
   },
   "@molecule/api-scheduler-postgresql": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["python/src/molecule_api/bonds/postgres_scheduler.py", "python/src/molecule_api/bonds/default_scheduler.py", "python/src/molecule_api/bonds/scheduler_runtime.py"],
     "checks": [
       {"path": "python/tests/test_scheduler.py", "case": "TypeScript-compatible UTF-16 task lock hashes, contended tick accounting, and skip on missing lock configuration", "mode": "contract"},
-      {"path": "python/tests/test_scheduler.py", "case": "two live PostgreSQL sessions, concurrent distinct tasks, hold windows, release after a failed run, handler cancellation after losing a connection, and reacquisition", "mode": "local-live"}
+      {"path": "python/tests/test_scheduler.py", "case": "Native and original Node schedulers contend for the same live PostgreSQL advisory key in both directions. Tests cover distinct keys, active and held runs, release after a failed job, graceful stop, restart, and native cancellation when the connection is lost.", "mode": "local-live"}
     ]
   },
   "@molecule/api-oauth-client": {

@@ -504,3 +504,179 @@ async def test_live_postgres_lock_coordinates_active_and_held_runs():
         await asyncio.gather(run, return_exceptions=True)
         await first.close()
         await second.close()
+
+
+async def test_live_postgres_scheduler_completes_active_handlers_when_stopped():
+    pytest.importorskip("asyncpg")
+    from molecule_api.bonds.postgres_scheduler import PostgresScheduler, PostgresTaskRunLock
+
+    dsn = os.getenv("MOLECULE_TEST_POSTGRESQL_URL")
+    if not dsn:
+        pytest.skip("Live PostgreSQL is required for scheduler stop and restart")
+
+    name = f"scheduler-stop-{uuid4().hex}"
+    scheduler = PostgresScheduler(dsn, stagger_ms=0)
+    contender = PostgresTaskRunLock(dsn)
+    entered, release = asyncio.Event(), asyncio.Event()
+    calls = 0
+
+    async def handler():
+        nonlocal calls
+        calls += 1
+        entered.set()
+        await release.wait()
+        if calls == 1:
+            raise ValueError("synthetic scheduler failure")
+        scheduler.stop()
+
+    async def no_op():
+        pass
+
+    scheduler.schedule(ScheduledTask(name, 20_000, handler))
+    scheduler.start()
+    try:
+        await asyncio.wait_for(entered.wait(), 4)
+        scheduler.stop()
+        assert scheduler.get_status(name)["nextRunAt"] is None
+        assert not await contender.run_exclusive(name, no_op)
+        release.set()
+        async with asyncio.timeout(4):
+            while not await contender.run_exclusive(name, no_op):
+                await asyncio.sleep(0.01)
+        failed = scheduler.get_status(name)
+        assert failed["totalRuns"] == failed["totalFailures"] == 1
+        assert failed["lastError"] == "synthetic scheduler failure"
+        assert failed["nextRunAt"] is None
+        entered.clear()
+        scheduler.start()
+        await asyncio.wait_for(entered.wait(), 4)
+        async with asyncio.timeout(4):
+            while scheduler.get_status(name)["totalRuns"] != 2:
+                await asyncio.sleep(0.01)
+        recovered = scheduler.get_status(name)
+        assert recovered["lastError"] is None
+        assert recovered["lastSuccessAt"] and recovered["nextRunAt"] is None
+    finally:
+        release.set()
+        await scheduler.close()
+        await contender.close()
+
+
+async def test_live_postgres_scheduler_advisory_locks_interoperate_with_node():
+    pytest.importorskip("asyncpg")
+    from molecule_api.bonds.postgres_scheduler import PostgresTaskRunLock
+
+    dsn = os.getenv("MOLECULE_TEST_POSTGRESQL_URL")
+    fixture = os.getenv("MOLECULE_TEST_POSTGRES_SCHEDULER_JS_DIR")
+    node = shutil.which("node")
+    source = (
+        Path(__file__).resolve().parents[2]
+        / "packages/api/bonds/scheduler/postgresql/src/lock.ts"
+    )
+    if not dsn or not node or not fixture or not source.is_file():
+        pytest.skip("Live PostgreSQL and the pinned original Node driver are required")
+    child = await asyncio.create_subprocess_exec(
+        node, "--input-type=module", "-e", """
+        import { createRequire, registerHooks } from 'node:module';
+        import { createInterface } from 'node:readline';
+        import { pathToFileURL } from 'node:url';
+        const driver = pathToFileURL(createRequire(process.argv[2]).resolve('pg')).href;
+        registerHooks({ resolve(name, context, next) {
+          if (name === 'pg') return {shortCircuit:true, url:driver};
+          if (name === '@molecule/api-bond') return {
+            shortCircuit: true,
+            url: 'data:text/javascript,export const getLogger=()=>({warn(){},debug(){}})',
+          };
+          return next(name, context);
+        } });
+        const {createPostgresTaskRunLock} = await import(process.argv[1]);
+        let lock, active, release;
+        try {
+          for await (const line of createInterface({input:process.stdin})) {
+            const request = JSON.parse(line);
+            let result = true;
+            if (request.action === 'connect') {
+              lock = createPostgresTaskRunLock({connectionString:request.dsn});
+            } else if (request.action === 'hold') {
+              let entered;
+              const started = new Promise(resolve => {entered = resolve});
+              const wait = new Promise(resolve => {release = resolve});
+              active = lock.runExclusive(request.name, async () => {entered(true); await wait}, {holdMs:700});
+              result = await Promise.race([started, active]);
+            } else if (request.action === 'finish') {
+              release();
+              result = await active;
+            } else {
+              result = await lock.runExclusive(request.name, async () => {});
+            }
+            process.stdout.write(JSON.stringify(result) + '\\n');
+          }
+        } finally {
+          release?.();
+          await lock?.close();
+        }
+        """, source.as_uri(), str(Path(fixture).resolve() / "package.json"),
+        stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.DEVNULL,
+        env={"PATH": os.environ.get("PATH", os.defpath)},
+    )
+    assert child.stdin is not None and child.stdout is not None
+
+    async def command(action, name=None):
+        payload = {"action": action, "name": name}
+        if action == "connect":
+            payload["dsn"] = dsn
+        try:
+            child.stdin.write(json.dumps(payload).encode() + b"\n")
+            await child.stdin.drain()
+            response = await asyncio.wait_for(child.stdout.readline(), 8)
+        except (OSError, TimeoutError):
+            pytest.fail("The private Node probe channel closed", pytrace=False)
+        if response not in {b"true\n", b"false\n"}:
+            pytest.fail("The live Node advisory-lock probe did not respond", pytrace=False)
+        return response == b"true\n"
+
+    name = f"shared-scheduler-東京-{uuid4().hex}"
+    entered, release = asyncio.Event(), asyncio.Event()
+    owner = PostgresTaskRunLock(dsn)
+    observer = PostgresTaskRunLock(dsn)
+
+    async def held():
+        entered.set()
+        await release.wait()
+
+    async def no_op():
+        pass
+
+    active = asyncio.create_task(owner.run_exclusive(name, held, hold_ms=700))
+    try:
+        assert await command("connect")
+        await asyncio.wait_for(entered.wait(), 5)
+        assert not await command("try", name)
+        assert await command("try", f"{name}-different")
+        release.set()
+        assert await active
+        assert not await command("try", name)
+        async with asyncio.timeout(4):
+            while not await command("hold", name):
+                await asyncio.sleep(0.035)
+        assert not await command("try", name)
+        assert not await observer.run_exclusive(name, no_op)
+        assert await observer.run_exclusive(f"{name}-different", no_op)
+        assert await command("finish")
+        assert not await observer.run_exclusive(name, no_op)
+        async with asyncio.timeout(4):
+            while not await observer.run_exclusive(name, no_op):
+                await asyncio.sleep(0.035)
+    finally:
+        release.set()
+        await asyncio.gather(active, return_exceptions=True)
+        await owner.close()
+        await observer.close()
+        child.stdin.close()
+        try:
+            await asyncio.wait_for(child.wait(), 3)
+        except TimeoutError:
+            child.kill()
+            await child.wait()
+    assert child.returncode == 0

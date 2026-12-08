@@ -71,6 +71,23 @@ describe('createPostgresTaskRunLock', () => {
     await lock.close()
   })
 
+  it('shares one connection and skips a reentrant advisory key', async () => {
+    const client = makeClient(true)
+    const connect = vi.fn(async () => client as unknown as pg.Client)
+    const lock = createPostgresTaskRunLock({ connectionString: 'postgres://example/db', connect })
+    const handler = vi.fn(async () => {})
+    const first = lock.runExclusive('shared', async () => {
+      expect(await lock.runExclusive('shared', handler)).toBe(false)
+    })
+    const duplicate = lock.runExclusive('shared', handler)
+    const distinct = lock.runExclusive('separate', handler)
+    await expect(Promise.all([first, duplicate, distinct])).resolves.toEqual([true, false, true])
+    expect(handler).toHaveBeenCalledTimes(1)
+    expect(connect).toHaveBeenCalledTimes(1)
+    expect(client.connect).not.toHaveBeenCalled()
+    await lock.close()
+  })
+
   it('does not run the handler when another instance holds the lock', async () => {
     const client = makeClient(false)
     const lock = createPostgresTaskRunLock({

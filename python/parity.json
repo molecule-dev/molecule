@@ -10664,7 +10664,7 @@
         "@molecule/api-bond",
         "@molecule/api-scheduler"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_scheduler.py",
@@ -10673,7 +10673,7 @@
         },
         {
           "path": "python/tests/test_scheduler.py",
-          "case": "two live PostgreSQL sessions, concurrent distinct tasks, hold windows, release after a failed run, handler cancellation after losing a connection, and reacquisition",
+          "case": "Native and original Node schedulers contend for the same live PostgreSQL advisory key in both directions. Tests cover distinct keys, active and held runs, release after a failed job, graceful stop, restart, and native cancellation when the connection is lost.",
           "mode": "local-live"
         }
       ],

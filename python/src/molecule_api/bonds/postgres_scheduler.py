@@ -5,6 +5,7 @@ import logging
 import os
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
+from functools import partial
 from math import floor
 
 import asyncpg
@@ -217,23 +218,48 @@ class PostgresScheduler(DefaultScheduler):
         lock: SchedulerTaskRunLock | None = None,
     ) -> None:
         super().__init__(stagger_ms=stagger_ms)
-        self._lock = (
-            lock
-            if lock is not None
-            else PostgresTaskRunLock(
-                dsn,
-                lock_class_id=lock_class_id,
-                run_uncoordinated_on_lock_error=run_uncoordinated_on_lock_error,
-                connect=connect,
-            )
+        self._build_lock = partial(
+            PostgresTaskRunLock,
+            dsn,
+            lock_class_id=lock_class_id,
+            run_uncoordinated_on_lock_error=run_uncoordinated_on_lock_error,
+            connect=connect,
         )
+        self._provided_lock = lock
+        self._lock = lock if lock is not None else self._build_lock()
+        self._retiring: set[asyncio.Task[None]] = set()
+
+    def stop(self) -> None:
+        if not self._started:
+            return
+        super().stop()
+        previous = self._lock
+        self._lock = self._provided_lock if self._provided_lock is not None else self._build_lock()
+        if not callable(close := getattr(previous, "close", None)):
+            return
+
+        async def retire(*runs: asyncio.Task[None]) -> None:
+            await asyncio.gather(*runs, return_exceptions=True)
+            try:
+                await close()
+            except Exception as error:  # noqa: BLE001 - host-supplied lock cleanup
+                _log.warning("Scheduler lock cleanup failed (%s).", type(error).__name__)
+
+        retirement = asyncio.create_task(retire(*self._runs.values()))
+        self._retiring.add(retirement)
+        retirement.add_done_callback(self._retiring.discard)
 
     async def _execute(self, item: TaskRun) -> None:
         interval_ms = item.task.interval_ms
         margin = max(1, min(250, floor(interval_ms * 0.1)))
-        await item.execute(self._lock, hold_ms=max(0, interval_ms - margin))
+        await item.execute(
+            self._lock,
+            hold_ms=max(0, interval_ms - margin),
+            include_failure_message=True,
+        )
 
     async def close(self) -> None:
         await super().close()
+        await asyncio.gather(*self._retiring)
         if callable(close := getattr(self._lock, "close", None)):
             await close()
