@@ -23,6 +23,7 @@ require (
 	github.com/google/uuid v1.6.0
 	github.com/jackc/pgx/v5 v5.13.0
 	github.com/ledongthuc/pdf v0.0.0-20261125152515-e8918f005efa
+	github.com/mailgun/raymond/v2 v2.0.48
 	github.com/ncruces/go-sqlite3 v0.38.2
 	github.com/pdfcpu/pdfcpu v0.16.4
 	github.com/robfig/cron/v3 v3.0.1
@@ -66,6 +67,7 @@ require (
 	github.com/mattn/go-runewidth v0.0.31 // indirect
 	github.com/quic-go/qpack v0.5.1 // indirect
 	github.com/quic-go/quic-go v0.53.0 // indirect
+	github.com/sirupsen/logrus v1.10.2 // indirect
 	github.com/vmihailenco/msgpack/v5 v5.4.1 // indirect
 	github.com/vmihailenco/tagparser/v2 v2.0.0 // indirect
 	github.com/xdg-go/stringprep v1.0.4 // indirect

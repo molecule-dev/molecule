@@ -12910,9 +12910,17 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/templating/handlebars/handlebars_test.go",
+          "case": "TestHandlebarsScopedOptionsAndReusableCompilation"
+        }
+      ],
+      "implementation": [
+        "go/core/templating/templating.go"
+      ]
     },
     "@molecule/api-templating-handlebars": {
       "group": "bonds",
@@ -12921,9 +12929,22 @@
       "dependencies": [
         "@molecule/api-templating"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/templating/handlebars/handlebars_test.go",
+          "case": "TestHandlebarsScopedOptionsAndReusableCompilation"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/templating/handlebars/handlebars_test.go",
+          "case": "TestHandlebarsNodeCompatibilityLive"
+        }
+      ],
+      "implementation": [
+        "go/bonds/templating/handlebars/handlebars.go"
+      ]
     },
     "@molecule/api-templating-mjml": {
       "group": "bonds",
@@ -12932,9 +12953,17 @@
       "dependencies": [
         "@molecule/api-templating"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "local-live",
+          "path": "go/bonds/templating/mjml/mjml_test.go",
+          "case": "TestMJMLNodeResponsiveHTMLLive"
+        }
+      ],
+      "implementation": [
+        "go/bonds/templating/mjml/mjml.go"
+      ]
     },
     "@molecule/api-testing": {
       "group": "testing",
