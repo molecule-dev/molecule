@@ -3,16 +3,17 @@
 import asyncio
 import base64
 import json
+import os
 from datetime import UTC, datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Thread
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
-
 from molecule_api.bond import BondRegistry
 from molecule_api.bonds.json_http import VendorError
 from molecule_api.bonds.video_meetings_zoom import ZoomVideoMeetings
+from molecule_api.http import json_response
 from molecule_api.video_meetings import VideoMeetings
 
 
@@ -212,3 +213,85 @@ async def test_zoom_external_token_and_redacted_failures(zoom_server, monkeypatc
         )
     finally:
         await zoom.close()
+
+
+async def test_zoom_matches_original_oauth_and_meeting_contract(
+    zoom_server, run_original_provider
+):
+    url, received = zoom_server
+    reference = await run_original_provider(
+        "bonds/video-meetings/zoom",
+        """
+        let clock = 100_000;
+        const credentials = {accountId:'fixture / account', clientId:'fixture-client', clientSecret:'fixture-secret'};
+        const zoom = provider.createProvider({...data, ...credentials, now:() => clock});
+        const created = await zoom.createMeeting({topic:'Team call', startTime:new Date('2027-03-01T10:00:00+02:00'),
+          type:'recurring', durationMinutes:45, settings:{hostVideo:false,waitingRoom:true,extra:{private_setting:'fixture'}}},
+          'person+tag@example.org');
+        const revised = await zoom.updateMeeting('42', {topic:'Revised'});
+        const found = await zoom.getMeeting('42');
+        const missing = await zoom.getMeeting('missing');
+        await zoom.deleteMeeting('42');
+        await zoom.deleteMeeting('missing');
+        const list = await zoom.listMeetings('me', {type:'instant',pageSize:7,pageToken:'token+/='});
+        clock = 161_000;
+        await zoom.updateMeeting('42', {topic:'Team call'});
+        const user = provider.createProvider({...data,accessToken:() => 'fixture-user'});
+        const userMeeting = await user.createMeeting({topic:'Instant'});
+        process.stdout.write(JSON.stringify([created,revised,found,missing,list,userMeeting]));
+        """,
+        {"baseUrl": url + "/v2", "oauthUrl": url + "/oauth/token"},
+        fixtures=(os.getenv("MOLECULE_TEST_HOSTED_JS_DIR"),),
+    )
+    expected_wire = received.copy()
+    received.clear()
+    clock = [100.0]
+    zoom = ZoomVideoMeetings(
+        account_id="fixture / account",
+        client_id="fixture-client",
+        client_secret="fixture-secret",
+        base_url=url + "/v2",
+        oauth_url=url + "/oauth/token",
+        now=lambda: clock[0],
+    )
+    user = ZoomVideoMeetings(access_token=lambda: "fixture-user", base_url=url + "/v2")
+    try:
+        created = await zoom.create_meeting(
+            {
+                "topic": "Team call",
+                "startTime": datetime.fromisoformat("2027-03-01T10:00:00+02:00"),
+                "type": "recurring",
+                "durationMinutes": 45,
+                "settings": {
+                    "hostVideo": False,
+                    "waitingRoom": True,
+                    "extra": {"private_setting": "fixture"},
+                },
+            },
+            "person+tag@example.org",
+        )
+        revised = await zoom.update_meeting("42", {"topic": "Revised"})
+        found = await zoom.get_meeting("42")
+        missing = await zoom.get_meeting("missing")
+        await zoom.delete_meeting("42")
+        await zoom.delete_meeting("missing")
+        page = await zoom.list_meetings(
+            "me", {"type": "instant", "pageSize": 7, "pageToken": "token+/="}
+        )
+        clock[0] = 161
+        await zoom.update_meeting("42", {"topic": "Team call"})
+        user_meeting = await user.create_meeting({"topic": "Instant"})
+    finally:
+        await user.close()
+        await zoom.close()
+    assert (
+        json.loads(
+            json_response([created, revised, found, missing, page, user_meeting]).body
+        )
+        == reference
+    )
+    assert [item[:4] for item in received] == [item[:4] for item in expected_wire]
+    assert len(received) == len(expected_wire) and all(
+        actual[4] == original[4]
+        for actual, original in zip(received, expected_wire, strict=True)
+    )

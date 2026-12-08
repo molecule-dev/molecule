@@ -11,11 +11,11 @@ from uuid import uuid4
 
 import jwt
 import pytest
-
 from molecule_api.bond import BondRegistry
 from molecule_api.bonds.json_http import VendorError
 from molecule_api.bonds.video_rooms_daily import DailyVideoRooms
 from molecule_api.bonds.video_rooms_livekit import LiveKitVideoRooms
+from molecule_api.http import json_response
 from molecule_api.video_rooms import VideoRooms
 
 _JWT_KEY = "fixture-control-signing-key-only-for-tests"
@@ -238,6 +238,62 @@ async def test_daily_via_bond_with_room_tokens_and_recordings(room_server):
         await daily.close()
 
 
+async def test_daily_matches_original_room_and_recording_contract(
+    room_server, run_original_provider
+):
+    url, received = room_server
+    reference = await run_original_provider(
+        "bonds/video-rooms/daily-co",
+        """
+        const rooms = provider.createProvider({baseUrl:data.url, apiKey:'fixture-daily'});
+        const date = new Date(data.date);
+        const result = [
+          await rooms.createRoom({}),
+          await rooms.createRoom({name:'Fixture room', privacy:'private', recording:false,
+                                  maxParticipants:4, expiresAt:date}),
+          await rooms.getRoom('Fixture room'),
+          await rooms.getRoom('missing'),
+          await rooms.createMeetingToken('Fixture room'),
+          await rooms.createMeetingToken('Fixture room', {isOwner:false, userName:'Guest', expiresAt:date}),
+          await rooms.listRecordings('Fixture / room'),
+          await rooms.deleteRoom('missing'),
+        ];
+        process.stdout.write(JSON.stringify(result));
+        """,
+        {"url": url + "/v1", "date": _START.isoformat()},
+        fixtures=(os.getenv("MOLECULE_TEST_HOSTED_JS_DIR"),),
+    )
+    expected_wire = received.copy()
+    received.clear()
+    rooms = DailyVideoRooms(api_key="fixture-daily", base_url=url + "/v1")
+    try:
+        actual = [
+            await rooms.create_room({}),
+            await rooms.create_room(
+                {
+                    "name": "Fixture room",
+                    "privacy": "private",
+                    "recording": False,
+                    "maxParticipants": 4,
+                    "expiresAt": _START,
+                }
+            ),
+            await rooms.get_room("Fixture room"),
+            await rooms.get_room("missing"),
+            await rooms.create_meeting_token("Fixture room"),
+            await rooms.create_meeting_token(
+                "Fixture room",
+                {"isOwner": False, "userName": "Guest", "expiresAt": _START},
+            ),
+            await rooms.list_recordings("Fixture / room"),
+            await rooms.delete_room("missing"),
+        ]
+    finally:
+        await rooms.close()
+    assert json.loads(json_response(actual).body) == reference
+    assert received == expected_wire
+
+
 async def test_livekit_wire_grants_join_tokens_and_egress(room_server):
     url, requests = room_server
     discovered = []
@@ -340,6 +396,112 @@ async def test_provider_configuration_and_redacted_errors(room_server, monkeypat
             await livekit.get_room("missing")
     finally:
         await livekit.close()
+
+
+@pytest.mark.parametrize("live", [False, True], ids=["twirp-fixture", "live-server"])
+@pytest.mark.filterwarnings(
+    "ignore:The HMAC key is:jwt.warnings.InsecureKeyLengthWarning"
+)
+async def test_livekit_matches_original_sdk_through_twirp(
+    live, room_server, run_original_provider
+):
+    fixture = os.getenv("MOLECULE_TEST_LIVEKIT_JS_DIR")
+    if not fixture:
+        pytest.skip("The pinned LiveKit JavaScript SDK fixture is required")
+    host, received = room_server
+    port = os.getenv("MOLECULE_TEST_LIVEKIT_PORT")
+    if live and not port:
+        pytest.skip("The local LiveKit server is opt-in")
+    api_key, api_secret = "fixture-control", _JWT_KEY
+    name = "twirp-room"
+    if live:
+        host = f"http://127.0.0.1:{port}"
+        api_key, api_secret = "devkey", "secret"
+        name = "cross-language-" + uuid4().hex
+    expires = datetime.now(UTC).replace(microsecond=0) + timedelta(minutes=5)
+    reference = await run_original_provider(
+        "bonds/video-rooms/livekit",
+        """
+        const {createHmac, timingSafeEqual} = await import('node:crypto');
+        const agent = provider.createProvider(data.config);
+        function claims(token) {
+          const [header, body, signature] = token.split('.');
+          const expected = createHmac('sha256', data.config.apiSecret).update(`${header}.${body}`).digest();
+          if (!timingSafeEqual(expected, Buffer.from(signature,'base64url'))) throw new Error('Invalid signature');
+          const parsed = JSON.parse(Buffer.from(body,'base64url'));
+          if (parsed.iss !== data.config.apiKey || parsed.exp <= Date.now()/1000) throw new Error('Invalid claims');
+          return {video:parsed.video, ...(parsed.name ? {name:parsed.name,sub:parsed.sub} : {})};
+        }
+        const {token, ...created} = await agent.createRoom({name:data.name,maxParticipants:8,
+          privacy:'private',expiresAt:new Date(data.expires)});
+        const found = await agent.getRoom(data.name);
+        const guest = await agent.createMeetingToken(data.name,{userName:'Guest',isOwner:false});
+        const recordings = data.live ? [] : await agent.listRecordings(data.name);
+        await agent.deleteRoom(data.name);
+        await agent.deleteRoom(data.name);
+        const missing = await agent.getRoom(data.live ? data.name : 'missing');
+        process.stdout.write(JSON.stringify({created,found,owner:claims(token),guest:claims(guest),recordings,missing}));
+        """,
+        {
+            "config": {"host": host, "apiKey": api_key, "apiSecret": api_secret},
+            "expires": expires.isoformat(),
+            "name": name,
+            "live": live,
+        },
+        fixtures=(fixture, os.getenv("MOLECULE_TEST_HOSTED_JS_DIR")),
+    )
+    expected_wire = received.copy()
+    received.clear()
+    provider = LiveKitVideoRooms(host=host, api_key=api_key, api_secret=api_secret)
+    try:
+        room = await provider.create_room(
+            {
+                "name": name,
+                "maxParticipants": 8,
+                "privacy": "private",
+                "expiresAt": expires,
+            }
+        )
+        found = await provider.get_room(name)
+        guest_token = await provider.create_meeting_token(
+            name, {"userName": "Guest", "isOwner": False}
+        )
+        recordings = [] if live else await provider.list_recordings(name)
+        await provider.delete_room(name)
+        await provider.delete_room(name)
+        missing = await provider.get_room(name if live else "missing")
+    finally:
+        if live:
+            await provider.delete_room(name)
+        await provider.close()
+    owner = jwt.decode(
+        room.pop("token"), api_secret, algorithms=["HS256"], issuer=api_key
+    )
+    guest = jwt.decode(guest_token, api_secret, algorithms=["HS256"], issuer=api_key)
+    assert (
+        json.loads(
+            json_response(
+                {
+                    "created": room,
+                    "found": found,
+                    "owner": {"video": owner["video"]},
+                    "guest": {key: guest[key] for key in ("name", "sub", "video")},
+                    "recordings": recordings,
+                    "missing": missing,
+                }
+            ).body
+        )
+        == reference
+    )
+    if not live:
+        for actual, original in zip(received, expected_wire, strict=True):
+            # The SDK computes the room expiration using its own wall clock.
+            if actual[1].endswith("/CreateRoom"):
+                assert (
+                    abs(actual[3].pop("emptyTimeout") - original[3].pop("emptyTimeout"))
+                    <= 1
+                )
+            assert actual == original
 
 
 @pytest.mark.skipif(

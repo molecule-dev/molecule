@@ -12632,11 +12632,16 @@
         "@molecule/api-secrets",
         "@molecule/api-video-meetings"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_video_meetings_zoom.py",
           "case": "server-to-server OAuth and user tokens, locked token cache and expiry, encoded IDs and pagination, normalized types and settings, patch-refetch, and redacted errors",
+          "mode": "stub-server"
+        },
+        {
+          "path": "python/tests/test_video_meetings_zoom.py",
+          "case": "Original TypeScript matches account OAuth and refresh timing, user-provided access tokens, UTC meeting options, encoded account and user IDs, update-refetch, idempotent deletion, and paginated results through a loopback receiver",
           "mode": "stub-server"
         }
       ],
@@ -12692,11 +12697,16 @@
         "@molecule/api-secrets",
         "@molecule/api-video-rooms"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_video_rooms.py",
           "case": "Bearer authorization, room privacy and limits, expiring join tokens, recording statuses and download fields, and redacted failures",
+          "mode": "stub-server"
+        },
+        {
+          "path": "python/tests/test_video_rooms.py",
+          "case": "Original TypeScript matches the exact Daily.co room and token request fields, explicit false flags, expiration dates, encoded names, missing rooms, idempotent deletion, and normalized recording results",
           "mode": "stub-server"
         }
       ],
@@ -12712,7 +12722,7 @@
         "@molecule/api-secrets",
         "@molecule/api-video-rooms"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_video_rooms.py",
@@ -12722,6 +12732,11 @@
         {
           "path": "python/tests/test_video_rooms.py",
           "case": "create, inspect, issue and verify a room token, and idempotently delete a room on self-hosted LiveKit",
+          "mode": "local-live"
+        },
+        {
+          "path": "python/tests/test_video_rooms.py",
+          "case": "Pinned TypeScript SDK and Python match live room creation, inspection, scoped signed owner and guest grants, and idempotent deletion. The SDK also matches signed Twirp methods and recording states, duration and nanosecond start time through a fixture server.",
           "mode": "local-live"
         }
       ],
