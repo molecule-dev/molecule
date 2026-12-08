@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "ce400ed6571ffa436ef93b6aa2b56f73bb154df7",
+  "sourceTree": "baf26246aec96680d5d3725e99907bcf6f294855",
+  "environment": "Molecule Codex Cloud",
+  "verifiedAt": "2026-12-08T21:43:56Z",
+  "command": [
+    "cargo",
+    "test",
+    "--manifest-path",
+    "rust/Cargo.toml",
+    "--locked",
+    "-j1",
+    "-p",
+    "molecule-api-sqlx",
+    "--features",
+    "mysql",
+    "--test",
+    "database_contract",
+    "mysql_provisions_the_selected_database_for_concurrent_migration_startup",
+    "--",
+    "--ignored",
+    "--exact"
+  ],
+  "services": {
+    "MySQL": {
+      "version": "8.4",
+      "fixtureDatabasePrefix": "rust-mysql-provision-",
+      "databaseCleanup": "passed",
+      "cases": [
+        {
+          "case": "mysql_provisions_the_selected_database_for_concurrent_migration_startup",
+          "path": "rust/crates/sqlx/tests/database_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "coverage": "Verified regular open declined an absent database, two explicit migration starts provisioned the selected database concurrently, the migration ran once, the second start saw its row, and the disposable database was removed.",
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

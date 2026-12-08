@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "af75b752730038fcddf110a2f75fd30e57fb0bf7",
+  "sourceTree": "45356402d0fe4f69bafab3c1e79194c18ae44059",
+  "environment": "Molecule Codex Cloud",
+  "verifiedAt": "2026-12-08T22:01:38Z",
+  "command": [
+    "cargo",
+    "test",
+    "--manifest-path",
+    "rust/Cargo.toml",
+    "--locked",
+    "-j1",
+    "-p",
+    "molecule-api-sqlx",
+    "--features",
+    "mysql",
+    "--test",
+    "database_contract",
+    "mysql_data_store_uses_portable_filters_projections_and_scoped_counts",
+    "--",
+    "--ignored",
+    "--exact"
+  ],
+  "services": {
+    "MySQL": {
+      "version": "8.4",
+      "fixtureDatabasePrefix": "rust-",
+      "fixtureTablePrefix": "rust-store-",
+      "tableCleanup": "passed",
+      "cases": [
+        {
+          "case": "mysql_data_store_uses_portable_filters_projections_and_scoped_counts",
+          "path": "rust/crates/sqlx/tests/database_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "coverage": "Verified portable filters, limited ordered pages and totals, visible projections, grouped counts, case-insensitive comparisons on a case-sensitive column, preservation of actual binary data, and scoped count mutations including rollback.",
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}
