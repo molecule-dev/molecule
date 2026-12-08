@@ -1,10 +1,12 @@
 //! Pool lifecycle and transaction ownership are identical for the SQLx drivers.
 
 macro_rules! implement_pool {
-    ($provider:ident, $db:ty) => {
+    ($provider:ident, $db:ty, $dialect:ident) => {
         use std::{future::Future, pin::Pin};
 
-        use molecule_api::database::{Connection, Database, DatabaseFuture, Transaction};
+        use molecule_api::database::{
+            Connection, Database, DatabaseFuture, SqlDialect, Transaction,
+        };
         use sqlx::Acquire;
 
         use crate::Operation;
@@ -20,6 +22,10 @@ macro_rules! implement_pool {
         }
 
         impl Database for $provider {
+            fn sql_dialect(&self) -> SqlDialect {
+                SqlDialect::$dialect
+            }
+
             fn query<'a>(
                 &'a self,
                 text: &'a str,
@@ -69,6 +75,10 @@ macro_rules! implement_pool {
         }
 
         impl Connection for Dedicated {
+            fn sql_dialect(&self) -> SqlDialect {
+                SqlDialect::$dialect
+            }
+
             fn query<'a>(
                 &'a mut self,
                 text: &'a str,
@@ -84,6 +94,10 @@ macro_rules! implement_pool {
         }
 
         impl Connection for TransactionHandle<'_> {
+            fn sql_dialect(&self) -> SqlDialect {
+                SqlDialect::$dialect
+            }
+
             fn query<'a>(
                 &'a mut self,
                 text: &'a str,

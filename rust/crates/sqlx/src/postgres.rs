@@ -170,7 +170,7 @@ fn connection_options(input: &str) -> Result<PgConnectOptions, sqlx::Error> {
     Ok(options.ssl_mode(mode))
 }
 
-implement_pool!(Postgres, sqlx::Postgres);
+implement_pool!(Postgres, sqlx::Postgres, Postgres);
 crate::migrations::implement_migrator!(
     Postgres,
     "BEGIN",

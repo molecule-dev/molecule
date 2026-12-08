@@ -75,7 +75,7 @@ impl Sqlite {
     }
 }
 
-implement_pool!(Sqlite, sqlx::Sqlite);
+implement_pool!(Sqlite, sqlx::Sqlite, Sqlite);
 crate::migrations::implement_migrator!(
     Sqlite,
     "BEGIN IMMEDIATE",

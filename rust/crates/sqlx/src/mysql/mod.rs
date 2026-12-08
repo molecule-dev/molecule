@@ -133,7 +133,7 @@ fn error_number(error: &sqlx::Error) -> Option<u16> {
         .map(MySqlDatabaseError::number)
 }
 
-implement_pool!(Mysql, sqlx::MySql);
+implement_pool!(Mysql, sqlx::MySql, Mysql);
 
 async fn query_on<'a>(
     connection: &'a mut sqlx::MySqlConnection,

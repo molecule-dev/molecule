@@ -679,3 +679,182 @@ async fn mysql_provisions_the_selected_database_for_concurrent_migration_startup
     admin.close().await;
     outcome.unwrap();
 }
+
+#[cfg(feature = "mysql")]
+#[tokio::test]
+#[ignore = "requires a disposable MySQL database named rust-* in MOLECULE_TEST_MYSQL_URL"]
+async fn mysql_data_store_uses_portable_filters_projections_and_scoped_counts() {
+    use molecule_api::data_store::{Comparison, DataStore, Filter, Identifier, Order, Page};
+    use molecule_api_sqlx::Mysql;
+    use std::num::NonZeroU32;
+
+    let url = std::env::var("MOLECULE_TEST_MYSQL_URL").expect("set the disposable MySQL URL");
+    let parsed = Url::parse(&url).unwrap_or_else(|_| panic!("the MySQL test URL is invalid"));
+    assert!(
+        parsed.path().starts_with("/rust-"),
+        "database name must start with rust-"
+    );
+    let database = Arc::new(Mysql::open(&url, FailureReporter::default()).await.unwrap());
+    let name = format!("rust-store-{}", Uuid::new_v4());
+    let raw = format!("`{name}`");
+    let table = Identifier::new(name).unwrap();
+    database.query(&format!("CREATE TABLE {raw} (id INT PRIMARY KEY, `group` VARCHAR(36) COLLATE utf8mb4_bin NOT NULL, `label` VARCHAR(36) COLLATE utf8mb4_bin, n INT NOT NULL, `bytes` VARBINARY(12) NOT NULL)"), &[]).await.unwrap();
+    let connection = database.clone();
+    let fixture_table = raw.clone();
+
+    let outcome = tokio::spawn(async move {
+        for (id, group, label, n) in [
+            (1, "rust-one", Parameter::Text("Rust%Label"), 30),
+            (2, "rust-one", Parameter::Text("rustXlabel"), 20),
+            (
+                3,
+                "rust-two",
+                Parameter::Null(molecule_api::database::ParameterType::Text),
+                10,
+            ),
+        ] {
+            connection
+                .query(
+                    &format!("INSERT INTO {fixture_table} VALUES (?, ?, ?, ?, ?)"),
+                    &[
+                        Parameter::Integer(id),
+                        Parameter::Text(group),
+                        label,
+                        Parameter::Integer(n),
+                        Parameter::Bytes(b"rust-one"),
+                    ],
+                )
+                .await
+                .unwrap();
+        }
+        let store = DataStore::new(connection.clone());
+        let id = Identifier::new("id").unwrap();
+        let label = Identifier::new("label").unwrap();
+        let group = Identifier::new("group").unwrap();
+        let n = Identifier::new("n").unwrap();
+        let order = [Order {
+            column: n.clone(),
+            descending: true,
+        }];
+        let filter = |column: &Identifier, comparison| {
+            [Filter {
+                column: column.clone(),
+                comparison,
+            }]
+        };
+        let matches = filter(&label, Comparison::Like("rust%LABEL"));
+        assert_eq!(store.count(&table, &matches).await.unwrap(), 2);
+        let literal = filter(&label, Comparison::ILike("%lAbEl"));
+        let projected = store
+            .project(
+                &table,
+                &[id.clone(), group.clone(), Identifier::new("bytes").unwrap()],
+                &literal,
+            )
+            .await
+            .unwrap();
+        assert_eq!(projected.len(), 1);
+        assert_eq!(projected[0]["id"], Cell::Integer(1));
+        assert_eq!(projected[0]["group"], Cell::Text("rust-one".into()));
+        assert_eq!(projected[0]["bytes"], Cell::Bytes(b"rust-one".to_vec()));
+        assert_eq!(
+            store
+                .count(&table, &filter(&label, Comparison::Like(r"rust\%label")))
+                .await
+                .unwrap(),
+            1
+        );
+        assert_eq!(
+            store
+                .count(&table, &filter(&label, Comparison::NotIn(&[])))
+                .await
+                .unwrap(),
+            3
+        );
+        assert_eq!(
+            store
+                .count(&table, &filter(&label, Comparison::In(&[])))
+                .await
+                .unwrap(),
+            0
+        );
+        assert_eq!(
+            store
+                .count(&table, &filter(&label, Comparison::IsNull))
+                .await
+                .unwrap(),
+            1
+        );
+        let page = |offset| Page {
+            limit: NonZeroU32::MIN,
+            offset,
+        };
+        let (records, total) = store
+            .find_many_with_count(&table, &matches, &order, page(1))
+            .await
+            .unwrap();
+        assert_eq!(total, 2);
+        assert_eq!(records[0]["id"], Cell::Integer(2));
+        let (records, total) = store
+            .find_many_with_count(&table, &matches, &order, page(9))
+            .await
+            .unwrap();
+        assert_eq!(total, 2);
+        assert!(records.is_empty());
+        assert_eq!(
+            store
+                .count_by(&table, &group, &[])
+                .await
+                .unwrap()
+                .into_iter()
+                .collect::<Vec<_>>(),
+            [("rust-one".into(), 2), ("rust-two".into(), 1)]
+        );
+
+        let mut transaction = connection.begin().await.unwrap();
+        let scoped = DataStore::in_transaction(transaction.as_mut());
+        let second = filter(&id, Comparison::Equal(Parameter::Integer(2)));
+        assert_eq!(
+            scoped
+                .update_count(&table, &second, &[(n.clone(), Parameter::Integer(90))])
+                .await
+                .unwrap(),
+            1
+        );
+        assert_eq!(
+            scoped
+                .find_by_id(&table, Parameter::Integer(2))
+                .await
+                .unwrap()
+                .unwrap()["n"],
+            Cell::Integer(90)
+        );
+        assert!(scoped.delete_count(&table, &[]).await.is_err());
+        assert!(
+            scoped
+                .update_count(&table, &[], &[(n, Parameter::Integer(80))])
+                .await
+                .is_err()
+        );
+        drop(scoped);
+        transaction.rollback().await.unwrap();
+        assert_eq!(
+            store
+                .find_by_id(&table, Parameter::Integer(2))
+                .await
+                .unwrap()
+                .unwrap()["n"],
+            Cell::Integer(20)
+        );
+        assert_eq!(store.delete_count(&table, &second).await.unwrap(), 1);
+        assert_eq!(store.count(&table, &[]).await.unwrap(), 2);
+    })
+    .await;
+
+    database
+        .query(&format!("DROP TABLE {raw}"), &[])
+        .await
+        .unwrap();
+    database.close().await;
+    outcome.unwrap();
+}

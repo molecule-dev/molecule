@@ -6,8 +6,10 @@ use std::num::NonZeroU32;
 use std::sync::Arc;
 
 use crate::database::{
-    Cell, Database, DatabaseError, ErrorKind, Parameter, QueryResult, Row, Transaction,
+    Cell, Database, DatabaseError, ErrorKind, Parameter, QueryResult, Row, SqlDialect, Transaction,
 };
+
+mod mysql;
 
 /// A table or column name that is safe to quote in a store query.
 #[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
@@ -27,11 +29,33 @@ impl Identifier {
         }
         Ok(Self(name))
     }
+
+    fn sql(&self, dialect: SqlDialect) -> QuotedIdentifier<'_> {
+        QuotedIdentifier(self, dialect.identifier_quote())
+    }
 }
 
 impl fmt::Display for Identifier {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(formatter, "\"{}\"", self.0)
+        self.sql(SqlDialect::default()).fmt(formatter)
+    }
+}
+
+struct QuotedIdentifier<'a>(&'a Identifier, char);
+
+impl fmt::Display for QuotedIdentifier<'_> {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let Self(identifier, quote) = self;
+        write!(formatter, "{quote}{}{quote}", identifier.0)
+    }
+}
+
+impl SqlDialect {
+    fn identifier_quote(self) -> char {
+        match self {
+            Self::Postgres | Self::Sqlite => '"',
+            Self::Mysql => '`',
+        }
     }
 }
 
@@ -129,6 +153,7 @@ impl Default for Page {
 /// identifiers only. Caller-supplied values always go through binding.
 pub struct DataStore<'a> {
     access: Access<'a>,
+    dialect: SqlDialect,
 }
 
 enum Access<'a> {
@@ -139,6 +164,7 @@ enum Access<'a> {
 impl DataStore<'static> {
     pub fn new(database: Arc<dyn Database>) -> Self {
         Self {
+            dialect: database.sql_dialect(),
             access: Access::Pool(database),
         }
     }
@@ -148,6 +174,7 @@ impl<'a> DataStore<'a> {
     /// Keep a series of resource operations on the caller's existing transaction.
     pub fn in_transaction(transaction: &'a mut dyn Transaction) -> Self {
         Self {
+            dialect: transaction.sql_dialect(),
             access: Access::Transaction(tokio::sync::Mutex::new(transaction)),
         }
     }
@@ -200,10 +227,11 @@ impl<'a> DataStore<'a> {
         page: Page,
     ) -> Result<Vec<Row>, DatabaseError> {
         let mut query = if columns.is_empty() {
-            select(table, filters, order)
+            select(self.dialect, table, filters, order)
         } else {
-            let mut query = Query::new("SELECT ".to_owned());
-            join_columns(&mut query.sql, columns.iter());
+            let table = table.sql(self.dialect);
+            let mut query = Query::new(self.dialect, "SELECT ".to_owned());
+            query.columns(columns.iter());
             write!(query.sql, " FROM {table}").expect("writing SQL into a String succeeds");
             query.filters(filters);
             query.order(order);
@@ -213,7 +241,7 @@ impl<'a> DataStore<'a> {
         query.bind(Parameter::Integer(i64::from(page.limit.get())));
         query.sql.push_str(" OFFSET ");
         query.bind(Parameter::Integer(i64::from(page.offset)));
-        Ok(query.execute(&self.access).await?.rows)
+        self.rows(table, query).await
     }
 
     /// Fetch a page and its total in one database snapshot, including an empty page.
@@ -225,7 +253,13 @@ impl<'a> DataStore<'a> {
         order: &[Order],
         page: Page,
     ) -> Result<(Vec<Row>, u64), DatabaseError> {
-        let mut query = Query::new(format!("WITH matching_rows AS (SELECT * FROM {table}"));
+        let mut query = Query::new(
+            self.dialect,
+            format!(
+                "WITH matching_rows AS (SELECT * FROM {}",
+                table.sql(self.dialect)
+            ),
+        );
         query.filters(filters);
         query.sql.push_str(
             ") SELECT page_rows.*, totals._molecule_total              FROM (SELECT COUNT(*) AS _molecule_total FROM matching_rows) AS totals              LEFT JOIN (SELECT matching_rows.*, 1 AS _molecule_present FROM matching_rows",
@@ -238,7 +272,7 @@ impl<'a> DataStore<'a> {
         query.sql.push_str(") AS page_rows ON TRUE");
         query.order(order);
 
-        let mut rows = query.execute(&self.access).await?.rows;
+        let mut rows = self.rows(table, query).await?;
         let decode = || DatabaseError::new(ErrorKind::Decode, None, None);
         let total = match rows.first().and_then(|row| row.get("_molecule_total")) {
             Some(Cell::Integer(total)) => u64::try_from(*total).map_err(|_| decode())?,
@@ -258,10 +292,8 @@ impl<'a> DataStore<'a> {
         filters: &[Filter<'_>],
         order: &[Order],
     ) -> Result<Vec<Row>, DatabaseError> {
-        Ok(select(table, filters, order)
-            .execute(&self.access)
-            .await?
-            .rows)
+        self.rows(table, select(self.dialect, table, filters, order))
+            .await
     }
 
     /// Fetch only the requested columns, for example when projecting a public user profile.
@@ -274,11 +306,12 @@ impl<'a> DataStore<'a> {
         if columns.is_empty() {
             return Err(invalid_parameters());
         }
-        let mut query = Query::new("SELECT ".to_owned());
-        join_columns(&mut query.sql, columns.iter());
-        query.sql.push_str(&format!(" FROM {table}"));
+        let mut query = Query::new(self.dialect, "SELECT ".to_owned());
+        query.columns(columns.iter());
+        write!(query.sql, " FROM {}", table.sql(self.dialect))
+            .expect("writing SQL into a string cannot fail");
         query.filters(filters);
-        Ok(query.execute(&self.access).await?.rows)
+        self.rows(table, query).await
     }
 
     pub async fn count(
@@ -286,7 +319,12 @@ impl<'a> DataStore<'a> {
         table: &Identifier,
         filters: &[Filter<'_>],
     ) -> Result<u64, DatabaseError> {
-        let mut query = Query::new(format!("SELECT COUNT(*) AS \"count\" FROM {table}"));
+        let table = table.sql(self.dialect);
+        let quote = self.dialect.identifier_quote();
+        let mut query = Query::new(
+            self.dialect,
+            format!("SELECT COUNT(*) AS {quote}count{quote} FROM {table}"),
+        );
         query.filters(filters);
         let result = query.execute(&self.access).await?;
         let Some(Cell::Integer(count)) = result.rows.first().and_then(|row| row.get("count"))
@@ -303,9 +341,21 @@ impl<'a> DataStore<'a> {
         column: &Identifier,
         filters: &[Filter<'_>],
     ) -> Result<BTreeMap<String, u64>, DatabaseError> {
-        let mut query = Query::new(format!(
-            "SELECT {column} AS \"group_value\", COUNT(*) AS \"count\" FROM {table}"
-        ));
+        let table = table.sql(self.dialect);
+        let column = column.sql(self.dialect);
+        let quote = self.dialect.identifier_quote();
+        let value = match self.dialect {
+            SqlDialect::Mysql => {
+                format!("CAST({column} AS CHAR CHARACTER SET utf8mb4) COLLATE utf8mb4_0900_ai_ci")
+            }
+            _ => column.to_string(),
+        };
+        let mut query = Query::new(
+            self.dialect,
+            format!(
+                "SELECT {value} AS {quote}group_value{quote}, COUNT(*) AS {quote}count{quote} FROM {table}"
+            ),
+        );
         query.filters(filters);
         write!(query.sql, " GROUP BY {column}").expect("writing SQL into a string cannot fail");
         query
@@ -332,7 +382,8 @@ impl<'a> DataStore<'a> {
         fields: &[(Identifier, Parameter<'_>)],
         conflict: &[Identifier],
     ) -> Result<Option<Row>, DatabaseError> {
-        let mut query = Query::new(format!("INSERT INTO {table}"));
+        let table = table.sql(self.dialect);
+        let mut query = Query::new(self.dialect, format!("INSERT INTO {table}"));
         if fields.is_empty() {
             if !conflict.is_empty() {
                 return Err(invalid_parameters());
@@ -340,7 +391,7 @@ impl<'a> DataStore<'a> {
             query.sql.push_str(" DEFAULT VALUES");
         } else {
             query.sql.push_str(" (");
-            join_columns(&mut query.sql, fields.iter().map(|(key, _)| key));
+            query.columns(fields.iter().map(|(key, _)| key));
             query.sql.push_str(") VALUES (");
             for (index, (_, value)) in fields.iter().enumerate() {
                 if index > 0 {
@@ -352,7 +403,7 @@ impl<'a> DataStore<'a> {
         }
         if !conflict.is_empty() {
             query.sql.push_str(" ON CONFLICT (");
-            join_columns(&mut query.sql, conflict.iter());
+            query.columns(conflict.iter());
             query.sql.push_str(") DO NOTHING");
         }
         query.sql.push_str(" RETURNING *");
@@ -387,7 +438,7 @@ impl<'a> DataStore<'a> {
         filters: &[Filter<'_>],
         fields: &[(Identifier, Parameter<'_>)],
     ) -> Result<Vec<Row>, DatabaseError> {
-        let mut query = update(table, filters, fields)?;
+        let mut query = update(self.dialect, table, filters, fields)?;
         query.sql.push_str(" RETURNING *");
         Ok(query.execute(&self.access).await?.rows)
     }
@@ -399,7 +450,7 @@ impl<'a> DataStore<'a> {
         filters: &[Filter<'_>],
         fields: &[(Identifier, Parameter<'_>)],
     ) -> Result<u64, DatabaseError> {
-        update(table, filters, fields)?
+        update(self.dialect, table, filters, fields)?
             .execute(&self.access)
             .await?
             .row_count
@@ -425,7 +476,7 @@ impl<'a> DataStore<'a> {
         table: &Identifier,
         filters: &[Filter<'_>],
     ) -> Result<Vec<Row>, DatabaseError> {
-        let mut query = delete(table, filters)?;
+        let mut query = delete(self.dialect, table, filters)?;
         query.sql.push_str(" RETURNING *");
         Ok(query.execute(&self.access).await?.rows)
     }
@@ -436,24 +487,38 @@ impl<'a> DataStore<'a> {
         table: &Identifier,
         filters: &[Filter<'_>],
     ) -> Result<u64, DatabaseError> {
-        delete(table, filters)?
+        delete(self.dialect, table, filters)?
             .execute(&self.access)
             .await?
             .row_count
             .ok_or_else(|| DatabaseError::new(ErrorKind::Decode, None, None))
     }
+
+    async fn rows(&self, table: &Identifier, query: Query<'_>) -> Result<Vec<Row>, DatabaseError> {
+        let mut rows = query.execute(&self.access).await?.rows;
+        if self.dialect == SqlDialect::Mysql {
+            mysql::normalize_text_columns(&self.access, table, &mut rows).await?;
+        }
+        Ok(rows)
+    }
 }
 
-fn delete<'a>(table: &Identifier, filters: &[Filter<'a>]) -> Result<Query<'a>, DatabaseError> {
+fn delete<'a>(
+    dialect: SqlDialect,
+    table: &Identifier,
+    filters: &[Filter<'a>],
+) -> Result<Query<'a>, DatabaseError> {
     if filters.is_empty() {
         return Err(invalid_parameters());
     }
-    let mut query = Query::new(format!("DELETE FROM {table}"));
+    let table = table.sql(dialect);
+    let mut query = Query::new(dialect, format!("DELETE FROM {table}"));
     query.filters(filters);
     Ok(query)
 }
 
 fn update<'a>(
+    dialect: SqlDialect,
     table: &Identifier,
     filters: &[Filter<'a>],
     fields: &[(Identifier, Parameter<'a>)],
@@ -461,12 +526,14 @@ fn update<'a>(
     if fields.is_empty() || filters.is_empty() {
         return Err(invalid_parameters());
     }
-    let mut query = Query::new(format!("UPDATE {table} SET "));
+    let table = table.sql(dialect);
+    let mut query = Query::new(dialect, format!("UPDATE {table} SET "));
     for (index, (column, value)) in fields.iter().enumerate() {
         if index > 0 {
             query.sql.push_str(", ");
         }
-        write!(query.sql, "{column} = ").expect("writing SQL into a string cannot fail");
+        write!(query.sql, "{} = ", column.sql(dialect))
+            .expect("writing SQL into a string cannot fail");
         query.bind(*value);
     }
     query.filters(filters);
@@ -474,15 +541,27 @@ fn update<'a>(
 }
 
 struct Query<'a> {
+    dialect: SqlDialect,
     sql: String,
     values: Vec<Parameter<'a>>,
 }
 
 impl<'a> Query<'a> {
-    fn new(sql: String) -> Self {
+    fn new(dialect: SqlDialect, sql: String) -> Self {
         Self {
+            dialect,
             sql,
             values: Vec::new(),
+        }
+    }
+
+    fn columns<'b>(&mut self, columns: impl IntoIterator<Item = &'b Identifier>) {
+        for (index, column) in columns.into_iter().enumerate() {
+            if index > 0 {
+                self.sql.push_str(", ");
+            }
+            write!(self.sql, "{}", column.sql(self.dialect))
+                .expect("writing SQL into a string cannot fail");
         }
     }
 
@@ -493,6 +572,7 @@ impl<'a> Query<'a> {
 
     fn filters(&mut self, filters: &[Filter<'a>]) {
         for (index, filter) in filters.iter().enumerate() {
+            let column = filter.column.sql(self.dialect);
             self.sql
                 .push_str(if index == 0 { " WHERE " } else { " AND " });
             match filter.comparison {
@@ -505,9 +585,9 @@ impl<'a> Query<'a> {
                     continue;
                 }
                 Comparison::Like(_) | Comparison::ILike(_) => {
-                    write!(self.sql, "LOWER({}) ", filter.column)
+                    write!(self.sql, "LOWER({column}) ")
                 }
-                _ => write!(self.sql, "{} ", filter.column),
+                _ => write!(self.sql, "{column} "),
             }
             .expect("writing SQL into a string cannot fail");
             let (operator, value) = match filter.comparison {
@@ -573,7 +653,7 @@ impl<'a> Query<'a> {
             write!(
                 self.sql,
                 "{}{}",
-                order.column,
+                order.column.sql(self.dialect),
                 if order.descending { " DESC" } else { " ASC" }
             )
             .expect("writing SQL into a string cannot fail");
@@ -594,21 +674,18 @@ impl<'a> Query<'a> {
     }
 }
 
-fn join_columns<'a>(sql: &mut String, columns: impl IntoIterator<Item = &'a Identifier>) {
-    for (index, column) in columns.into_iter().enumerate() {
-        if index > 0 {
-            sql.push_str(", ");
-        }
-        write!(sql, "{column}").expect("writing SQL into a string cannot fail");
-    }
-}
-
 fn invalid_parameters() -> DatabaseError {
     DatabaseError::new(ErrorKind::InvalidParameters, None, None)
 }
 
-fn select<'a>(table: &Identifier, filters: &[Filter<'a>], order: &[Order]) -> Query<'a> {
-    let mut query = Query::new(format!("SELECT * FROM {table}"));
+fn select<'a>(
+    dialect: SqlDialect,
+    table: &Identifier,
+    filters: &[Filter<'a>],
+    order: &[Order],
+) -> Query<'a> {
+    let table = table.sql(dialect);
+    let mut query = Query::new(dialect, format!("SELECT * FROM {table}"));
     query.filters(filters);
     query.order(order);
     query

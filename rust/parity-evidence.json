@@ -2913,6 +2913,11 @@
   "@molecule/api-database": {
     "checks": [
       {
+        "case": "mysql_data_store_uses_portable_filters_projections_and_scoped_counts",
+        "mode": "local-live",
+        "path": "rust/crates/sqlx/tests/database_contract.rs"
+      },
+      {
         "case": "sqlite_enforces_declared_sql_features",
         "mode": "contract",
         "path": "rust/crates/sqlx/tests/sql_capabilities_contract.rs"
@@ -2972,6 +2977,7 @@
     "implementation": [
       "rust/crates/molecule-api/src/database.rs",
       "rust/crates/molecule-api/src/data_store.rs",
+      "rust/crates/molecule-api/src/data_store/mysql.rs",
       "rust/crates/molecule-api/src/database/migration.rs",
       "rust/crates/molecule-api/src/database/sql_compatibility.rs"
     ],
@@ -3083,6 +3089,11 @@
         "case": "mysql_provisions_the_selected_database_for_concurrent_migration_startup",
         "mode": "local-live",
         "path": "rust/crates/sqlx/tests/database_contract.rs"
+      },
+      {
+        "case": "mysql_data_store_uses_portable_filters_projections_and_scoped_counts",
+        "mode": "local-live",
+        "path": "rust/crates/sqlx/tests/database_contract.rs"
       }
     ],
     "implementation": [
@@ -3091,6 +3102,7 @@
       "rust/crates/sqlx/src/mysql/parameters.rs",
       "rust/crates/sqlx/src/mysql/preflight.rs",
       "rust/crates/sqlx/src/mysql/schema.rs",
+      "rust/crates/molecule-api/src/data_store/mysql.rs",
       "rust/crates/sqlx/src/adapter.rs"
     ],
     "status": "partial"

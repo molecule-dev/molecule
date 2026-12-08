@@ -145,8 +145,21 @@ impl Error for DatabaseError {
 pub type DatabaseFuture<'a, T> =
     Pin<Box<dyn Future<Output = Result<T, DatabaseError>> + Send + 'a>>;
 
+/// SQL syntax selected by the database binding for portable store operations.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum SqlDialect {
+    #[default]
+    Postgres,
+    Sqlite,
+    Mysql,
+}
+
 /// A thread-safe pool that can lease connections and start transactions.
 pub trait Database: Send + Sync {
+    fn sql_dialect(&self) -> SqlDialect {
+        SqlDialect::default()
+    }
+
     fn query<'a>(
         &'a self,
         text: &'a str,
@@ -159,6 +172,10 @@ pub trait Database: Send + Sync {
 
 /// One exclusive connection. Dropping the handle returns it to its pool.
 pub trait Connection: Send {
+    fn sql_dialect(&self) -> SqlDialect {
+        SqlDialect::default()
+    }
+
     fn query<'a>(
         &'a mut self,
         text: &'a str,
