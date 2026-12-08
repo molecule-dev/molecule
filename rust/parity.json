@@ -8032,7 +8032,7 @@
       "dependencies": [
         "@molecule/api-bond"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "parsing_preserves_json_bytes_cookies_and_response_shapes",
@@ -8048,6 +8048,11 @@
           "case": "axum_cookie_factory_binds_custom_decoding_and_rejects_empty_keys",
           "mode": "contract",
           "path": "rust/crates/molecule-api/tests/cookie_contract.rs"
+        },
+        {
+          "case": "hono_webcrypto_and_rust_verify_cookie_signatures_across_key_rotation",
+          "mode": "contract",
+          "path": "rust/crates/molecule-api/tests/cookie_contract.rs"
         }
       ],
       "implementation": [
@@ -8061,7 +8066,7 @@
       "dependencies": [
         "@molecule/api-middleware-cookie-parser"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "parsing_preserves_json_bytes_cookies_and_response_shapes",
@@ -8114,6 +8119,11 @@
           "runtimeCommit": "d2df8a5af82b30bd3bcf90543f429de2d68b0487",
           "url": "https://github.com/molecule-dev/mlcl/blob/ad2b555ff1021a744e57517e113674e1a2ead486/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
           "receipt": "rust/evidence/playwright-oauth-verified-live.json"
+        },
+        {
+          "case": "hono_webcrypto_and_rust_verify_cookie_signatures_across_key_rotation",
+          "mode": "contract",
+          "path": "rust/crates/molecule-api/tests/cookie_contract.rs"
         }
       ],
       "implementation": [

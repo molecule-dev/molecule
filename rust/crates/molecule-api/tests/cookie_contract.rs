@@ -41,11 +41,10 @@ fn hono_webcrypto_and_rust_verify_cookie_signatures_across_key_rotation() {
     let result: serde_json::Value = serde_json::from_slice(&result.stdout).unwrap();
     assert_eq!(result["accepted"], true);
     assert_eq!(result["acceptedByPrevious"], false);
-    let wire = result["wire"].as_str().unwrap();
     let mut headers = HeaderMap::new();
     headers.insert(
         header::COOKIE,
-        format!("old={wire}; invalid={wire}x").parse().unwrap(),
+        result["header"].as_str().unwrap().parse().unwrap(),
     );
     let cookies = parser.parse(&headers);
     assert_eq!(
@@ -53,6 +52,13 @@ fn hono_webcrypto_and_rust_verify_cookie_signatures_across_key_rotation() {
         Some(&json!({"name":"rust-雪.part"}))
     );
     assert_eq!(cookies.get_signed("invalid"), Some(&json!(false)));
+    for name in ["current", "old", "invalid"] {
+        assert_eq!(cookies.get_signed(name), Some(&result["signed"][name]));
+        assert!(cookies.get(name).is_none());
+    }
+    for name in ["first", "data", "falsy"] {
+        assert_eq!(cookies.get(name), Some(&result["plain"][name]));
+    }
     let current_only = CookieParser::with_signing_keys(vec![current.into()]).unwrap();
     assert_eq!(
         current_only.parse(&headers).get_signed("old"),
@@ -116,7 +122,8 @@ async fn axum_cookie_factory_binds_custom_decoding_and_rejects_empty_keys() {
     use molecule_api::{
         bond::Registry,
         middleware::cookies::{
-            AxumCookieParser, COOKIE_PARSER, COOKIE_PARSER_FACTORY, CookieOptions, Cookies,
+            AxumCookieParser, COOKIE_PARSER, COOKIE_PARSER_FACTORY, CookieOptions,
+            CookieParserError, Cookies, create_cookie_parser,
         },
         secrets::SecretValue,
     };
@@ -125,24 +132,31 @@ async fn axum_cookie_factory_binds_custom_decoding_and_rejects_empty_keys() {
 
     let registry = Arc::new(Registry::default());
     assert!(registry.get(COOKIE_PARSER).is_none());
+    assert!(matches!(
+        create_cookie_parser(&registry, CookieOptions::default()),
+        Err(CookieParserError::MissingFactory(_))
+    ));
     registry.bond(COOKIE_PARSER_FACTORY, Arc::new(AxumCookieParser));
-    let factory = registry.require(COOKIE_PARSER_FACTORY).unwrap();
-    assert!(
-        factory
-            .create(CookieOptions {
+    assert!(matches!(
+        create_cookie_parser(
+            &registry,
+            CookieOptions {
                 signing_keys: Some(vec![]),
                 ..CookieOptions::default()
-            })
-            .is_err()
-    );
-    let parser = factory
-        .create(CookieOptions {
+            }
+        ),
+        Err(CookieParserError::InvalidSigningKeys(_))
+    ));
+    let parser = create_cookie_parser(
+        &registry,
+        CookieOptions {
             signing_keys: Some(vec![SecretValue::new("rust-cookie-key")]),
             decoder: Some(Arc::new(|value| {
                 value.strip_prefix("rust-encoded:").map(str::to_owned)
             })),
-        })
-        .unwrap();
+        },
+    )
+    .unwrap();
     registry.bond(COOKIE_PARSER, Arc::new(parser));
     let router = Router::new()
         .route(

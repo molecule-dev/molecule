@@ -1,4 +1,5 @@
 import { registerHooks } from 'node:module'
+import { cookieParserFactory } from '../../../../packages/api/bonds/middleware/cookie-parser-express/src/provider.ts'
 
 const unusedSerializer =
   'data:text/javascript,export function stringifySetCookie() {throw new Error("The fixture only exercises the signing contract")}'
@@ -23,4 +24,12 @@ const acceptedByPrevious = await verifyCookie(value, mac, previousKey)
 const bytes = new TextEncoder().encode(value)
 const signature = Buffer.from(await crypto.subtle.sign('HMAC', previousKey, bytes))
 const wire = encodeURIComponent(`s:${value}.${signature.toString('base64').slice(0, -1)}`)
-process.stdout.write(JSON.stringify({ accepted, acceptedByPrevious, wire }))
+const header = `current=${encodeURIComponent(rust)}; old=${wire}; invalid=${wire}x; first="rust%20cookie"; first=ignored; data=j:%7B%22number%22%3A42%7D; falsy=j:false`
+const express = { headers: { cookie: header } }
+let called = false
+cookieParserFactory([current, previous])(express, {}, () => { called = true })
+if (!called) throw new Error('Express cookie middleware did not continue')
+process.stdout.write(JSON.stringify({
+  accepted, acceptedByPrevious, header,
+  plain: express.cookies, signed: express.signedCookies,
+}))

@@ -15,7 +15,7 @@ use serde_json::Value;
 use sha2::Sha256;
 
 use crate::{
-    bond::{Category, Registry},
+    bond::{Category, MissingBond, Registry},
     secrets::SecretValue,
 };
 
@@ -47,6 +47,35 @@ pub struct AxumCookieParser;
 
 pub trait CookieParserFactory: Send + Sync {
     fn create(&self, options: CookieOptions) -> Result<CookieParser, InvalidSigningKeys>;
+}
+
+#[derive(Debug)]
+pub enum CookieParserError {
+    MissingFactory(MissingBond),
+    InvalidSigningKeys(InvalidSigningKeys),
+}
+
+impl fmt::Display for CookieParserError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::MissingFactory(error) => error.fmt(formatter),
+            Self::InvalidSigningKeys(error) => error.fmt(formatter),
+        }
+    }
+}
+
+impl std::error::Error for CookieParserError {}
+
+/// Create a parser through the configured factory and validate signing keys at startup.
+pub fn create_cookie_parser(
+    registry: &Registry,
+    options: CookieOptions,
+) -> Result<CookieParser, CookieParserError> {
+    registry
+        .require(COOKIE_PARSER_FACTORY)
+        .map_err(CookieParserError::MissingFactory)?
+        .create(options)
+        .map_err(CookieParserError::InvalidSigningKeys)
 }
 
 impl CookieParserFactory for AxumCookieParser {
