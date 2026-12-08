@@ -1,9 +1,7 @@
 """CSV and SpreadsheetML formatting for imported and exported records."""
 
-import csv
 import re
-from collections.abc import Mapping, Sequence
-from io import StringIO
+from collections.abc import Iterator, Mapping, Sequence
 from xml.sax.saxutils import escape
 
 _NUMERIC_STRING = re.compile(r"-?[0-9]+(?:\.[0-9]+)?")
@@ -22,20 +20,65 @@ def validate_delimiter(delimiter: str) -> str:
     return delimiter
 
 
-def parse_csv(text: str, delimiter: str = ",") -> list[dict[str, str]]:
-    reader = csv.reader(
-        StringIO(text.removeprefix("\ufeff"), newline=""),
-        delimiter=validate_delimiter(delimiter),
+def parse_csv(
+    text: str, delimiter: str = ",", *, max_rows: int | None = None
+) -> list[dict[str, str]]:
+    rows = (
+        row for row in _rows(text.removeprefix("\ufeff"), validate_delimiter(delimiter))
+        if any(row)
     )
-    rows = (row for row in reader if any(row))
     headers = next(rows, ())
-    return [
-        {
+    records = []
+    for row in rows:
+        if max_rows is not None and len(records) >= max_rows:
+            raise ValueError(
+                f"This CSV has more than {max_rows} rows, and was not read past that. "
+                "Pass a larger maxImportRows to the provider to import it."
+            )
+        records.append({
             name: row[index] if index < len(row) else ""
             for index, name in enumerate(headers)
-        }
-        for row in rows
-    ]
+        })
+    return records
+
+
+def _rows(text: str, delimiter: str) -> Iterator[list[str]]:
+    separator = re.compile(f'[{re.escape(delimiter)}"\r\n]')
+    row: list[str] = []
+    field: list[str] = []
+    index = 0
+    quoted = False
+    while index < len(text):
+        if quoted:
+            end = text.find('"', index)
+            if end < 0:
+                break
+            field.append(text[index:end])
+            index = end + 1
+            if text.startswith('"', index):
+                field.append('"')
+                index += 1
+            else:
+                quoted = False
+            continue
+        match = separator.search(text, index)
+        if match is None:
+            break
+        field.append(text[index : match.start()])
+        character = match[0]
+        index = match.end()
+        if character == '"':
+            quoted = True
+            continue
+        row.append("".join(field))
+        field.clear()
+        if character != delimiter:
+            if character == "\r" and text.startswith("\n", index):
+                index += 1
+            yield row
+            row = []
+    row.append("".join((*field, text[index:])))
+    yield row
 
 
 def _text(value: object) -> str:

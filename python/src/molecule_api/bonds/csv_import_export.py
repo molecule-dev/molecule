@@ -3,7 +3,9 @@
 from asyncio import CancelledError
 from codecs import getincrementaldecoder
 from collections.abc import Awaitable, Callable, Mapping, Sequence
+from contextlib import suppress
 from copy import deepcopy
+from io import StringIO
 from math import floor
 from sqlite3 import SQLITE_CONSTRAINT_PRIMARYKEY, SQLITE_CONSTRAINT_UNIQUE
 from uuid import uuid4
@@ -76,14 +78,47 @@ def _duplicate(error: Exception) -> bool:
     }
 
 
-async def _decode(data: CsvSource) -> str:
+def _too_large(max_bytes: int) -> ValueError:
+    return ValueError(
+        f"This import is larger than {max_bytes} bytes, and was not read past that. "
+        "Pass a larger maxImportBytes to the provider to import it."
+    )
+
+
+async def _decode(data: CsvSource, max_bytes: int) -> str:
     if isinstance(data, str):
+        if len(data) > max_bytes:
+            raise _too_large(max_bytes)
+        if not data.isascii():
+            remaining = max_bytes
+            for start in range(0, len(data), 16384):
+                remaining -= len(
+                    data[start : start + 16_384].encode("utf-8", errors="replace")
+                )
+                if remaining < 0:
+                    raise _too_large(max_bytes)
         return data
     if isinstance(data, bytes):
-        return data.decode("utf-8-sig", errors="replace")
-    decode = getincrementaldecoder("utf-8-sig")(errors="replace").decode
-    pieces = [decode(chunk) async for chunk in data]
-    return "".join((*pieces, decode(b"", final=True)))
+        if len(data) > max_bytes:
+            raise _too_large(max_bytes)
+        return data.decode("utf-8", errors="replace")
+    decode = getincrementaldecoder("utf-8")(errors="replace").decode
+    reader = aiter(data)
+    remaining = max_bytes
+    with StringIO() as text:
+        try:
+            async for chunk in reader:
+                remaining -= len(chunk)
+                if remaining < 0:
+                    raise _too_large(max_bytes)
+                text.write(decode(chunk))
+        except (Exception, CancelledError):
+            if callable(close := getattr(reader, "aclose", None)):
+                with suppress(Exception):
+                    await close()
+            raise
+        text.write(decode(b"", final=True))
+        return text.getvalue()
 
 
 class CsvImportExport:
@@ -94,13 +129,22 @@ class CsvImportExport:
         delimiter: str = ",",
         default_batch_size: int = 1000,
         max_export_rows: int = 50_000,
+        max_import_bytes: int = 50 * 1024 * 1024,
+        max_import_rows: int = 250_000,
     ) -> None:
         self._store = store
         self._delimiter = validate_delimiter(delimiter)
         self._batch_size = default_batch_size
         self._max_export_rows = max_export_rows
+        self._max_import_bytes = max_import_bytes
+        self._max_import_rows = max_import_rows
         if default_batch_size < 1 or max_export_rows < 1:
             raise ValueError("Import batch size and export row limit must be positive")
+        if any(
+            type(limit) is not int or limit < 0
+            for limit in (max_import_bytes, max_import_rows)
+        ):
+            raise ValueError("Import byte and row limits must be nonnegative integers")
         self._jobs: dict[str, ImportJobStatus] = {}
 
     def set_default_store(self, store: DataStore) -> None:
@@ -181,7 +225,8 @@ class CsvImportExport:
         self, table: str, data: CsvSource, options: ImportOptions | None = None
     ) -> ImportResult:
         async def read() -> Sequence[Mapping[str, object]]:
-            return parse_csv(await _decode(data), self._delimiter)
+            text = await _decode(data, self._max_import_bytes)
+            return parse_csv(text, self._delimiter, max_rows=self._max_import_rows)
 
         return await self._import(table, read, options)
 

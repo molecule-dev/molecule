@@ -22,7 +22,7 @@ export const parseCSV = (
   delimiter = ',',
   maxRows = Number.POSITIVE_INFINITY,
 ): Record<string, string>[] => {
-  const rows = parseRows(text, delimiter, maxRows)
+  const rows = parseRows(text.replace(/^\uFEFF/, ''), delimiter, maxRows)
   if (rows.length === 0) return []
 
   const headers = rows[0]

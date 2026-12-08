@@ -28,7 +28,11 @@ def test_csv_format_matches_typescript():
         {"note": "a\rb", "qty": 3.5, "flag": None},
     ]
     columns = ["flag", "qty", "note"]
-    sample = 'label;note\r\n\r\n"Tartu";"row one\r\nrow two"\r\n;\r\nTallinn\r\n'
+    samples = [
+        '\ufefflabel;note\r\n\r\n"Tartu";"row one\r\nrow two"\r\n;\r\nTallinn\r\n',
+        'label;note\n"A";un"usual"\n"B";"open quote',
+        'label;note\n"A";"' + ('õ' * 150_000) + '"',
+    ]
     result = subprocess.run(
         [
             node,
@@ -37,15 +41,15 @@ def test_csv_format_matches_typescript():
             """
 import { readFileSync } from 'node:fs';
 const { formatCSV, formatExcel, parseCSV } = await import(process.argv[1]);
-const { rows, columns, sample } = JSON.parse(readFileSync(0, 'utf8'));
+const { rows, columns, samples } = JSON.parse(readFileSync(0, 'utf8'));
 console.log(JSON.stringify([
   formatCSV(rows, columns, ';'), formatExcel(rows, columns), formatExcel([]),
-  parseCSV(sample, ';'),
+  samples.map(sample => parseCSV(sample, ';')),
 ]));
 """,
             source.as_uri(),
         ],
-        input=json.dumps({"rows": rows, "columns": columns, "sample": sample}),
+        input=json.dumps({"rows": rows, "columns": columns, "samples": samples}),
         text=True,
         capture_output=True,
         timeout=10,
@@ -55,9 +59,38 @@ console.log(JSON.stringify([
         format_csv(rows, columns, ";"),
         format_excel(rows, columns),
         format_excel([]),
-        parse_csv(sample, ";"),
+        [parse_csv(sample, ";") for sample in samples],
     ] == json.loads(result.stdout)
     assert "'=1+1" in format_csv(rows)
+
+
+async def test_csv_rejects_oversized_input_before_any_database_writes(resource_database):
+    bonds = BondRegistry()
+    bonds.bond("database", resource_database)
+    imports = ImportExport(bonds)
+    imports.set_provider(CsvImportExport(max_import_bytes=32, max_import_rows=2))
+    app = create_app(bonds)
+    produced = []
+    closed = []
+
+    async def chunks():
+        try:
+            for chunk in (b"id,label\n", b"a," + b"x" * 32, b"b,never consumed\n"):
+                produced.append(len(chunk))
+                yield chunk
+        finally:
+            closed.append(True)
+
+    async with app.router.lifespan_context(app):
+        await resource_database.query('CREATE TABLE "imports" ("id" TEXT PRIMARY KEY, "label" TEXT)')
+        with pytest.raises(ValueError, match="larger than 32 bytes"):
+            await imports.import_csv("imports", chunks())
+        assert len(produced) == 2 and closed == [True]
+        with pytest.raises(ValueError, match="more than 2 rows"):
+            await imports.import_csv("imports", b"id,label\na,one\nb,two\nc,three\n")
+        assert await imports.export_json("imports") == []
+        result = await imports.import_csv("imports", "\ufeffid,label\na,õ\nb,é\n".encode())
+        assert result["importedRows"] == 2
 
 
 async def test_import_export_registry_and_database_support(resource_database):

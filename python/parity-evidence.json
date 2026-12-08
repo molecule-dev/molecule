@@ -5772,8 +5772,8 @@
     "status": "partial",
     "implementation": ["python/src/molecule_api/bonds/csv_format.py", "python/src/molecule_api/bonds/csv_import_export.py"],
     "checks": [
-      {"path": "python/tests/test_csv_import_export.py", "case": "quoted CSV with custom delimiters and newline handling, Unicode, formula escaping and XML spreadsheet output compared to the original TypeScript", "mode": "contract"},
-      {"path": "python/tests/test_csv_import_export.py", "case": "UTF-8 stream import, column mapping, duplicate skipping, sanitized row failures, typed JSON, job progress, and filtered exports on both SQL engines", "mode": "local-live"}
+      {"path": "python/tests/test_csv_import_export.py", "case": "Quoted CSV with custom delimiters, BOM, newlines, long and partially quoted fields, Unicode, formula escaping, and byte-exact XML spreadsheet output compared to TypeScript", "mode": "contract"},
+      {"path": "python/tests/test_csv_import_export.py", "case": "UTF-8 stream and byte limit with early reader closure, row limit before mutation, column mapping, duplicate skipping, sanitized row failures, typed JSON, job progress, and bounded filtered exports on both SQL engines", "mode": "local-live"}
     ]
   },
   "@molecule/api-uptime": {
