@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"path"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -18,9 +19,11 @@ import (
 
 const imageGo = "golang:1.26.11-alpine"
 const imageNode = "node:22.23.4-alpine"
+const imageNginx = "nginx@sha256:a8b39bd9cf0f83869a2162827a0caf6137ddf759d50a171451b335cecc87d236"
 
 const buildIgnore = `**/.git
 **/.env*
+**/.keys
 **/node_modules
 **/.npmrc
 **/.mlcl-build
@@ -44,16 +47,19 @@ EXPOSE 4000
 ENTRYPOINT ["/usr/local/bin/api"]
 `
 
-const appDockerfile = `FROM ` + imageNode + ` AS compile
+const appCompile = `FROM ` + imageNode + ` AS compile
 WORKDIR /src
+RUN apk add --no-cache ca-certificates python3 make g++
 COPY package.json package-lock.json ./
 COPY app/package.json ./app/package.json
 RUN npm ci
 COPY app/ ./app/
 ARG VITE_API_URL=/api
 ENV VITE_API_URL=${VITE_API_URL}
-RUN npm run build --workspace=app
-FROM nginx:1.28-alpine
+`
+
+const appRuntime = `RUN npm run build --workspace=app
+FROM ` + imageNginx + `
 COPY --from=compile /src/app/dist /usr/share/nginx/html
 COPY --from=staging nginx.conf /etc/nginx/conf.d/default.conf
 `
@@ -61,6 +67,7 @@ COPY --from=staging nginx.conf /etc/nginx/conf.d/default.conf
 const nginx = `server {
   listen 80;
   root /usr/share/nginx/html;
+  index index.html;
   location /api/ {
     proxy_pass http://api:4000;
     proxy_http_version 1.1;
@@ -68,7 +75,12 @@ const nginx = `server {
     proxy_set_header X-Forwarded-Proto $scheme;
     proxy_buffering off;
   }
+  location ~ ^/(assets|_app/immutable)/ {
+    add_header Cache-Control "public, max-age=31536000, immutable";
+    try_files $uri =404;
+  }
   location / {
+    add_header Cache-Control "no-cache";
     try_files $uri $uri/ /index.html;
   }
 }
@@ -80,6 +92,8 @@ var environmentKey = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 type Layout struct {
 	APIContext string
 	Frontend   bool
+	// FrontendBuildKeys names Vite variables that may be included in browser assets.
+	FrontendBuildKeys []string
 }
 
 type Artifacts struct {
@@ -87,9 +101,31 @@ type Artifacts struct {
 	Files   map[string]string
 }
 
+// GenerateAPIDockerfile returns the non-root Go backend deployment image definition.
+func GenerateAPIDockerfile() string { return apiDockerfile }
+
+// GenerateAppDockerfile exposes only explicitly named public Vite build arguments.
+func GenerateAppDockerfile(keys ...string) (string, error) {
+	var arguments strings.Builder
+	for _, key := range slices.Compact(slices.Sorted(slices.Values(keys))) {
+		if key == "VITE_API_URL" {
+			continue
+		}
+		if !strings.HasPrefix(key, "VITE_") || !environmentKey.MatchString(key) {
+			return "", errors.New("staging compose: frontend build arguments must be Vite variables")
+		}
+		fmt.Fprintf(&arguments, "ARG %s\nENV %s=${%s}\n", key, key, key)
+	}
+	return appCompile + arguments.String() + appRuntime, nil
+}
+
+// GenerateNginxConfig returns the frontend routing and caching configuration.
+func GenerateNginxConfig() string { return nginx }
+
 type build struct {
 	Context            string            `yaml:"context"`
 	Dockerfile         string            `yaml:"dockerfile"`
+	Args               map[string]string `yaml:"args,omitempty"`
 	AdditionalContexts map[string]string `yaml:"additional_contexts,omitempty"`
 }
 
@@ -171,7 +207,7 @@ func Generate(environment staging.Environment, ports stagingstate.Ports, layout 
 	api := service{Build: &build{Context: path.Join("../..", layout.APIContext)},
 		Ports: []string{bind(ports.API, 4000)}, EnvFile: envFiles,
 		Environment: apiEnv, Depends: map[string]map[string]string{"db": {"condition": "service_healthy"}}, Volumes: []string{"api-data:/srv/data"},
-		Health: health("wget", "-qO", "/dev/null", "http://127.0.0.1:4000/health/ready")}
+		Health: health("wget", "-Y", "off", "-qO", "/dev/null", "http://127.0.0.1:4000/health/ready")}
 	if layout.APIContext == "." {
 		api.Build.Dockerfile = path.Join(".molecule/staging", slug, "Dockerfile.api")
 	} else {
@@ -181,12 +217,20 @@ func Generate(environment staging.Environment, ports stagingstate.Ports, layout 
 		Environment: map[string]string{"POSTGRES_USER": "go_stage", "POSTGRES_DB": database}, Volumes: []string{"db-data:/var/lib/postgresql/data"},
 		Health: health("pg_isready", "-U", "go_stage", "-d", database)}
 	definition := composeFile{Services: map[string]service{"api": api, "db": db}, Volumes: map[string]struct{}{"api-data": {}, "db-data": {}}}
-	files := map[string]string{"Dockerfile.api": apiDockerfile, "Dockerfile.api.dockerignore": buildIgnore}
+	files := map[string]string{"Dockerfile.api": GenerateAPIDockerfile(), "Dockerfile.api.dockerignore": buildIgnore}
 	if layout.Frontend {
+		frontend, err := GenerateAppDockerfile(layout.FrontendBuildKeys...)
+		if err != nil {
+			return Artifacts{}, err
+		}
+		args := make(map[string]string, len(layout.FrontendBuildKeys))
+		for _, key := range layout.FrontendBuildKeys {
+			args[key] = "${" + key + "}"
+		}
 		definition.Services["app"] = service{Build: &build{Context: "../..", Dockerfile: path.Join(".molecule/staging", slug, "Dockerfile.app"),
-			AdditionalContexts: map[string]string{"staging": artifacts + "/web"}}, Ports: []string{bind(ports.App, 80)},
-			Depends: map[string]map[string]string{"api": {"condition": "service_healthy"}}, Health: health("wget", "-qO", "/dev/null", "http://127.0.0.1:80/")}
-		files["Dockerfile.app"], files["Dockerfile.app.dockerignore"], files["web/nginx.conf"] = appDockerfile, buildIgnore, nginx
+			Args: args, AdditionalContexts: map[string]string{"staging": artifacts + "/web"}}, Ports: []string{bind(ports.App, 80)},
+			Depends: map[string]map[string]string{"api": {"condition": "service_healthy"}}, Health: health("wget", "-Y", "off", "-qO", "/dev/null", "http://127.0.0.1:80/")}
+		files["Dockerfile.app"], files["Dockerfile.app.dockerignore"], files["web/nginx.conf"] = frontend, buildIgnore, GenerateNginxConfig()
 	}
 	data, err := yaml.Marshal(definition)
 	if err != nil {

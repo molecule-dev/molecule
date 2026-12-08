@@ -38,7 +38,9 @@ func prepareProject(t *testing.T, frontend bool) string {
 
 func TestStagingComposeArtifacts(t *testing.T) {
 	env := staging.Environment{Slug: "go-stage-test", Branch: "go-branch\nservices: ${GO_STAGE_BRANCH}", CreatedAt: "2026-12-07T21:00:00.000Z"}
-	artifacts, err := Generate(env, stagingstate.Ports{API: 38000, App: 38001, DB: 38002}, Layout{APIContext: "api", Frontend: true}, []string{"JWT_SECRET", "PROVIDER_API_KEY"})
+	ports := stagingstate.Ports{API: 38000, App: 38001, DB: 38002}
+	layout := Layout{APIContext: "api", Frontend: true, FrontendBuildKeys: []string{"VITE_PUBLIC_LABEL"}}
+	artifacts, err := Generate(env, ports, layout, []string{"JWT_SECRET", "PROVIDER_API_KEY"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -46,18 +48,26 @@ func TestStagingComposeArtifacts(t *testing.T) {
 	if err := yaml.Unmarshal(artifacts.Compose, &result); err != nil || !slices.Equal(result.Services["api"].Ports, []string{"127.0.0.1:38000:4000"}) ||
 		result.Services["api"].Build.Dockerfile != "../.molecule/staging/go-stage-test/Dockerfile.api" ||
 		result.Services["api"].Environment["JWT_SECRET"] != "${JWT_SECRET}" || result.Services["db"].EnvFile[0].Path == result.Services["api"].EnvFile[3].Path ||
-		result.Services["app"].Build.AdditionalContexts["staging"] != "./go-stage-test/web" || result.Services["db"].Environment["POSTGRES_DB"] != "go-stage-go-stage-test" {
+		result.Services["app"].Build.AdditionalContexts["staging"] != "./go-stage-test/web" || result.Services["db"].Environment["POSTGRES_DB"] != "go-stage-go-stage-test" ||
+		len(result.Services["app"].Build.Args) != 1 || result.Services["app"].Build.Args["VITE_PUBLIC_LABEL"] != "${VITE_PUBLIC_LABEL}" {
 		t.Fatal("native staging setup failed to isolate port bindings, credentials, or the Go and React build contexts")
 	}
 	if !strings.Contains(artifacts.Files["Dockerfile.api"], "CGO_ENABLED=0 go build") || !strings.Contains(artifacts.Files["Dockerfile.api.dockerignore"], "**/.env*") ||
+		!strings.Contains(artifacts.Files["Dockerfile.api.dockerignore"], "**/.keys") ||
+		!strings.Contains(artifacts.Files["Dockerfile.app"], "ENV VITE_PUBLIC_LABEL=${VITE_PUBLIC_LABEL}") ||
+		strings.Contains(artifacts.Files["Dockerfile.app"], "JWT_SECRET") ||
 		!strings.Contains(artifacts.Files["web/nginx.conf"], "proxy_pass http://api:4000") || strings.Contains(string(artifacts.Compose), "\nservices: ${GO_STAGE_BRANCH}") {
 		t.Fatal("Go artifacts did not compile and route the runtime without embedding local env files")
 	}
 	if result.Services["api"].Environment["STAGING_BRANCH"] != "go-branch services: $${GO_STAGE_BRANCH}" {
 		t.Fatal("branch metadata was interpreted as a Compose variable")
 	}
-	if _, err := Generate(staging.Environment{Slug: "../go-invalid"}, stagingstate.Ports{API: 38000, App: 38001, DB: 38002}, Layout{APIContext: "."}, nil); err == nil {
+	if _, err := Generate(staging.Environment{Slug: "../go-invalid"}, ports, Layout{APIContext: "."}, nil); err == nil {
 		t.Fatal("a branch could leave the environment's staging directory")
+	}
+	layout.FrontendBuildKeys = []string{"JWT_SECRET"}
+	if _, err := Generate(env, ports, layout, nil); err == nil {
+		t.Fatal("a runtime-only variable could enter the frontend build")
 	}
 }
 
