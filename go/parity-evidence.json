@@ -11100,7 +11100,7 @@
     ]
   },
   "@molecule/api-resource-task": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/resources/task/task.go",
       "go/app/tasks.go",
@@ -11145,6 +11145,23 @@
         "path": "go/app/tasks_test.go",
         "case": "TestPostgreSQLTasksHTTP",
         "receipt": "go/evidence/local-live-task-validation-ff30f1ffc4.json"
+      },
+      {
+        "mode": "contract",
+        "path": "go/resources/task/task_test.go",
+        "case": "TestTaskPublicProjection"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/tasks_test.go",
+        "case": "TestSQLiteTasksHTTP",
+        "receipt": "go/evidence/local-live-task-projection-aa1eaaf64f.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/tasks_test.go",
+        "case": "TestPostgreSQLTasksHTTP",
+        "receipt": "go/evidence/local-live-task-projection-aa1eaaf64f.json"
       }
     ]
   },
