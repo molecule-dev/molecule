@@ -2307,6 +2307,28 @@
       }
     ]
   },
+  "@molecule/api-database-duckdb": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/database/duckdb/pool.go",
+      "go/bonds/database/duckdb/execute.go",
+      "go/bonds/database/duckdb/migrate.go",
+      "go/bonds/database/duckdb/driver_native.go",
+      "go/bonds/database/duckdb/driver_unavailable.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/database/duckdb/duckdb_test.go",
+        "case": "TestDuckDBResourceCompatibilityPreflight"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/database/duckdb/duckdb_test.go",
+        "case": "TestLiveDuckDBPoolAndDataStore"
+      }
+    ]
+  },
   "@molecule/api-database-mysql": {
     "status": "partial",
     "implementation": [
