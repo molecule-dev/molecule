@@ -4263,6 +4263,11 @@
   "@molecule/api-feature-flags": {
     "checks": [
       {
+        "case": "feature_flags_core_localizes_startup_and_delegates_the_complete_provider_surface",
+        "mode": "contract",
+        "path": "rust/crates/feature-flags/tests/feature_flag_contract.rs"
+      },
+      {
         "case": "targeting_matches_typescript_rules_and_utf16_rollout",
         "mode": "contract",
         "path": "rust/crates/feature-flags/tests/feature_flag_contract.rs"
@@ -4276,7 +4281,7 @@
     "implementation": [
       "rust/crates/molecule-api/src/feature_flags.rs"
     ],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-feature-flags-database": {
     "checks": [

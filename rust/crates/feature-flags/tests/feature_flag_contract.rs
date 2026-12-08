@@ -182,3 +182,129 @@ async fn postgres_flag_provider_contract() {
         .unwrap();
     database_contract(Arc::new(database)).await;
 }
+
+#[tokio::test]
+async fn feature_flags_core_localizes_startup_and_delegates_the_complete_provider_surface() {
+    use molecule_api::{
+        bond::{Configure, MissingBond},
+        feature_flags::FeatureFlagsClient,
+        i18n::{I18N, TranslateOptions, Translator, Values},
+    };
+    use std::error::Error as _;
+    struct Localized;
+    impl Translator for Localized {
+        fn translate(&self, key: &str, _: Option<&Values>, _: TranslateOptions<'_>) -> String {
+            format!("rust-{key}")
+        }
+    }
+    let registry = Registry::default();
+    let client = FeatureFlagsClient::new(&registry);
+    assert_eq!(
+        registry.validate_bonds().unwrap_err().missing,
+        ["feature-flags"]
+    );
+    assert!(!client.has_provider());
+    for error in [
+        client.provider().err().unwrap(),
+        client.get_flag("rust-absent").await.unwrap_err(),
+        client.is_enabled("rust-absent", None).await.unwrap_err(),
+        client.get_all_flags().await.unwrap_err(),
+        client
+            .set_flag(definition("rust-fixture", true))
+            .await
+            .unwrap_err(),
+        client.delete_flag("rust-absent").await.unwrap_err(),
+        client
+            .evaluate_for_user("rust-account", None)
+            .await
+            .unwrap_err(),
+    ] {
+        assert_eq!(
+            error.to_string(),
+            "Feature flag provider not configured. Bond one first using bond('feature-flags', provider)."
+        );
+        assert_eq!(
+            error
+                .source()
+                .unwrap()
+                .downcast_ref::<MissingBond>()
+                .unwrap()
+                .category,
+            "feature-flags"
+        );
+    }
+    registry.bond(I18N, Arc::new(Localized));
+    assert_eq!(
+        client.provider().err().unwrap().to_string(),
+        "rust-featureFlags.error.noProvider"
+    );
+    let database = Arc::new(
+        Sqlite::open("sqlite::memory:", FailureReporter::default())
+            .await
+            .unwrap(),
+    );
+    let table = Identifier::new(format!("rust-flags-{}", Uuid::new_v4())).unwrap();
+    database.query(&format!("CREATE TABLE {table} (id UUID PRIMARY KEY, name TEXT UNIQUE NOT NULL, enabled BOOLEAN NOT NULL, description TEXT, rules TEXT, percentage INTEGER, created_at TIMESTAMPTZ NOT NULL, updated_at TIMESTAMPTZ NOT NULL)"), &[]).await.unwrap();
+    let adapter: Arc<dyn FeatureFlagProvider> =
+        Arc::new(DatabaseFeatureFlags::new(database.clone(), table.clone()));
+    client.set_provider(adapter.clone()).unwrap();
+    assert!(registry.validate_bonds().is_ok());
+    assert!(client.has_provider());
+    assert!(Arc::ptr_eq(&client.provider().unwrap(), &adapter));
+    registry.configure(Configure {
+        strict: Some(true),
+        ..Configure::default()
+    });
+    assert_eq!(
+        client.set_provider(adapter).unwrap_err().category,
+        "feature-flags"
+    );
+    assert!(client.get_flag("rust-absent").await.unwrap().is_none());
+    assert!(!client.is_enabled("rust-absent", None).await.unwrap());
+    let active = client
+        .set_flag(definition("rust-active", true))
+        .await
+        .unwrap();
+    let disabled = client
+        .set_flag(definition("rust-disabled", false))
+        .await
+        .unwrap();
+    assert!(
+        client
+            .is_enabled("rust-active", Some(&Context::default()))
+            .await
+            .unwrap()
+    );
+    assert_eq!(client.get_all_flags().await.unwrap(), [active, disabled]);
+    let all = BTreeMap::from([
+        ("rust-active".to_owned(), true),
+        ("rust-disabled".to_owned(), false),
+    ]);
+    assert_eq!(
+        client
+            .evaluate_for_user("rust-account", None)
+            .await
+            .unwrap(),
+        all
+    );
+    assert_eq!(
+        client
+            .evaluate_for_user("rust-account", Some(&[]))
+            .await
+            .unwrap(),
+        all
+    );
+    assert_eq!(
+        client
+            .evaluate_for_user(
+                "rust-account",
+                Some(&["rust-active".into(), "rust-absent".into()])
+            )
+            .await
+            .unwrap(),
+        BTreeMap::from([("rust-active".to_owned(), true)])
+    );
+    client.delete_flag("rust-active").await.unwrap();
+    assert!(client.get_flag("rust-active").await.unwrap().is_none());
+    database.close().await;
+}

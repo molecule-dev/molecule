@@ -5794,8 +5794,13 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
+        {
+          "case": "feature_flags_core_localizes_startup_and_delegates_the_complete_provider_surface",
+          "mode": "contract",
+          "path": "rust/crates/feature-flags/tests/feature_flag_contract.rs"
+        },
         {
           "case": "targeting_matches_typescript_rules_and_utf16_rollout",
           "mode": "contract",

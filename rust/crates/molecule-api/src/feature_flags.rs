@@ -2,13 +2,15 @@
 
 use std::collections::BTreeMap;
 use std::fmt;
+use std::sync::Arc;
 
 use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
-use crate::bond::Category;
+use crate::bond::{AlreadyBonded, Category, MissingBond, Registry};
 use crate::database::DatabaseError;
+use crate::i18n::{TranslateOptions, translate};
 
 /// The application feature flag provider.
 pub const FEATURE_FLAGS: Category<dyn FeatureFlagProvider> = Category::new("feature-flags");
@@ -92,6 +94,10 @@ pub struct Flag {
 pub enum FeatureFlagError {
     InvalidPercentage,
     Missing,
+    ProviderNotConfigured {
+        message: String,
+        source: MissingBond,
+    },
     Database(DatabaseError),
 }
 
@@ -102,12 +108,21 @@ impl fmt::Display for FeatureFlagError {
                 formatter.write_str("rollout percentage must be between zero and one hundred")
             }
             Self::Missing => formatter.write_str("feature flag was not found"),
+            Self::ProviderNotConfigured { message, .. } => formatter.write_str(message),
             Self::Database(error) => error.fmt(formatter),
         }
     }
 }
 
-impl std::error::Error for FeatureFlagError {}
+impl std::error::Error for FeatureFlagError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::ProviderNotConfigured { source, .. } => Some(source),
+            Self::Database(error) => Some(error),
+            _ => None,
+        }
+    }
+}
 
 impl From<DatabaseError> for FeatureFlagError {
     fn from(error: DatabaseError) -> Self {
@@ -138,6 +153,71 @@ pub trait FeatureFlagProvider: Send + Sync {
             .get_flag(name)
             .await?
             .is_some_and(|flag| evaluate(&flag.definition, context)))
+    }
+}
+
+/// Feature flag operations use the active provider in the application's registry.
+pub struct FeatureFlagsClient<'a>(&'a Registry);
+
+impl<'a> FeatureFlagsClient<'a> {
+    pub fn new(registry: &'a Registry) -> Self {
+        registry.expect_bond(FEATURE_FLAGS);
+        Self(registry)
+    }
+
+    pub fn set_provider(
+        &self,
+        provider: Arc<dyn FeatureFlagProvider>,
+    ) -> Result<(), AlreadyBonded> {
+        self.0.register(FEATURE_FLAGS, provider).map(|_| ())
+    }
+
+    pub fn has_provider(&self) -> bool {
+        self.0.is_bonded(FEATURE_FLAGS)
+    }
+
+    pub fn provider(&self) -> Result<Arc<dyn FeatureFlagProvider>, FeatureFlagError> {
+        self.0.require(FEATURE_FLAGS).map_err(|source| FeatureFlagError::ProviderNotConfigured {
+            message: translate(self.0, "featureFlags.error.noProvider", None, TranslateOptions {
+                default_value: Some("Feature flag provider not configured. Bond one first using bond('feature-flags', provider)."),
+                ..TranslateOptions::default()
+            }),
+            source,
+        })
+    }
+
+    pub async fn is_enabled(
+        &self,
+        flag: &str,
+        context: Option<&Context>,
+    ) -> Result<bool, FeatureFlagError> {
+        self.provider()?.is_enabled(flag, context).await
+    }
+
+    pub async fn get_flag(&self, flag: &str) -> Result<Option<Flag>, FeatureFlagError> {
+        self.provider()?.get_flag(flag).await
+    }
+
+    pub async fn set_flag(&self, flag: Definition) -> Result<Flag, FeatureFlagError> {
+        self.provider()?.set_flag(flag).await
+    }
+
+    pub async fn get_all_flags(&self) -> Result<Vec<Flag>, FeatureFlagError> {
+        self.provider()?.get_all_flags().await
+    }
+
+    pub async fn delete_flag(&self, flag: &str) -> Result<(), FeatureFlagError> {
+        self.provider()?.delete_flag(flag).await
+    }
+
+    pub async fn evaluate_for_user(
+        &self,
+        user: &str,
+        names: Option<&[String]>,
+    ) -> Result<BTreeMap<String, bool>, FeatureFlagError> {
+        self.provider()?
+            .evaluate_for_user(user, names.unwrap_or_default())
+            .await
     }
 }
 
