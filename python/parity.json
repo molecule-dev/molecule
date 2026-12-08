@@ -3591,6 +3591,11 @@
           "mode": "local-live"
         },
         {
+          "path": "python/evidence/local-python-suite-d51a720b.json",
+          "case": "The exact 360-Verified native suite recorded 1,269 passes, 62 skips and zero failures with live services and both Meilisearch and Redis clients. The unavailable public Photon probe remained excluded.",
+          "mode": "local-live"
+        },
+        {
           "path": "python/evidence/local-python-suite-5c81f9ef.json",
           "case": "The exact 322-Verified runtime passed 1,225 native cases with zero failures, including the live database, Docker, and authenticated protocol fixtures",
           "mode": "local-live"
