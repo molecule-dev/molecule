@@ -6967,16 +6967,28 @@
         "@molecule/api-equity-prices",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "stub-server",
           "path": "go/bonds/equityprices/iex/iex_test.go",
           "case": "TestIEXRetiredProtocol"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/equityprices/iex/iex_test.go",
+          "case": "TestIEXRetiredDefaultsAndValueFreeConfiguration"
+        },
+        {
+          "mode": "contract",
+          "path": "go/internal/serveronly/guard_test.go",
+          "case": "TestBrowserImportGuard/equity-prices-iex"
         }
       ],
       "implementation": [
-        "go/bonds/equityprices/iex/iex.go"
+        "go/bonds/equityprices/iex/iex.go",
+        "go/bonds/equityprices/iex/browser_js.go",
+        "go/bonds/equityprices/iex/secrets.go"
       ]
     },
     "@molecule/api-equity-prices-polygon": {
