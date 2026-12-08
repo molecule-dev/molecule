@@ -11360,12 +11360,14 @@
         {
           "mode": "local-live",
           "path": "go/app/ai_models_test.go",
-          "case": "TestSQLiteAIModelCatalogHTTP"
+          "case": "TestSQLiteAIModelCatalogHTTP",
+          "receipt": "go/evidence/local-live-ai-models-64506e2619.json"
         },
         {
           "mode": "local-live",
           "path": "go/app/ai_models_test.go",
-          "case": "TestPostgreSQLAIModelCatalogHTTP"
+          "case": "TestPostgreSQLAIModelCatalogHTTP",
+          "receipt": "go/evidence/local-live-ai-models-64506e2619.json"
         }
       ],
       "implementation": [
