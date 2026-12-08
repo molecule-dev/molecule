@@ -830,6 +830,9 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 	}
 	if resources[ResourceTrash] {
 		h.trash = trash.New(transactionalStore, cfg.TrashOwners, cfg.TrashRestore, clock)
+		if err := bond.Register(registry, trash.Category, h.trash); err != nil {
+			return nil, err
+		}
 	}
 	h.notifications = cfg.NotificationCenter
 	if resources[ResourceNotification] && h.notifications == nil {

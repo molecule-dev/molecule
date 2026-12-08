@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"maps"
+	"sync"
 	"time"
 	"unicode/utf16"
 
@@ -14,6 +15,7 @@ import (
 	"github.com/molecule-dev/molecule/go/internal/uuid"
 )
 
+const Category = "trash"
 const table = "trashedItems"
 
 var (
@@ -23,6 +25,7 @@ var (
 	ErrInvalidData   = errors.New("trash: invalid snapshot")
 	ErrInvalidReason = errors.New("trash: invalid reason")
 	ErrInvalidTTL    = errors.New("trash: invalid retention window")
+	ErrRestoreFailed = errors.New("trash: parent restoration failed")
 )
 
 var columns = []string{"id", "resourceType", "resourceId", "userId", "snapshot", "reason",
@@ -70,10 +73,45 @@ type Page struct {
 }
 
 type Service struct {
-	store     database.TransactionalDataStore
-	owners    map[string]OwnerResolver
-	callbacks map[string]RestoreCallback
-	clock     func() time.Time
+	store       database.TransactionalDataStore
+	owners      map[string]OwnerResolver
+	callbacksMu sync.RWMutex
+	callbacks   map[string]RestoreCallback
+	clock       func() time.Time
+}
+
+func (s *Service) SetRestoreCallback(resourceType string, callback RestoreCallback) error {
+	if !resourcewire.ReferenceSegment(resourceType) || callback == nil {
+		return ErrNoRestore
+	}
+	s.callbacksMu.Lock()
+	defer s.callbacksMu.Unlock()
+	if s.callbacks == nil {
+		s.callbacks = make(map[string]RestoreCallback)
+	}
+	s.callbacks[resourceType] = callback
+	return nil
+}
+
+func (s *Service) GetRestoreCallback(resourceType string) (RestoreCallback, bool) {
+	s.callbacksMu.RLock()
+	defer s.callbacksMu.RUnlock()
+	callback, found := s.callbacks[resourceType]
+	return callback, found
+}
+
+func (s *Service) RemoveRestoreCallback(resourceType string) bool {
+	s.callbacksMu.Lock()
+	defer s.callbacksMu.Unlock()
+	_, present := s.callbacks[resourceType]
+	delete(s.callbacks, resourceType)
+	return present
+}
+
+func (s *Service) ClearRestoreCallbacks() {
+	s.callbacksMu.Lock()
+	defer s.callbacksMu.Unlock()
+	clear(s.callbacks)
 }
 
 func New(store database.TransactionalDataStore, owners map[string]OwnerResolver, callbacks map[string]RestoreCallback, clock func() time.Time) *Service {
@@ -119,6 +157,15 @@ func (s *Service) Create(ctx context.Context, parent OwnerContext, input Input) 
 
 func (s *Service) Read(ctx context.Context, owner, id string) (TrashedItem, error) {
 	return read(ctx, s.store, owner, id)
+}
+
+// ActiveForResource returns the latest active snapshot belonging to the owner.
+func (s *Service) ActiveForResource(ctx context.Context, parent OwnerContext) (TrashedItem, error) {
+	where, err := scopeResource(parent)
+	if err != nil {
+		return TrashedItem{}, err
+	}
+	return first(ctx, s.store, active(where))
 }
 
 func (s *Service) Count(ctx context.Context, owner string, options Options) (int64, error) {
@@ -169,8 +216,8 @@ func (s *Service) Restore(ctx context.Context, owner, id string) (TrashedItem, e
 		if item.RestoredAt != nil || item.PurgedAt != nil {
 			return ErrResolved
 		}
-		callback := s.callbacks[item.ResourceType]
-		if callback == nil {
+		callback, found := s.GetRestoreCallback(item.ResourceType)
+		if !found || callback == nil {
 			return ErrNoRestore
 		}
 		now := s.clock().UTC()
@@ -181,8 +228,8 @@ func (s *Service) Restore(ctx context.Context, owner, id string) (TrashedItem, e
 		if claimed.Affected != 1 {
 			return ErrResolved
 		}
-		if err = callback(ctx, tx, item); err != nil {
-			return errors.New("trash: parent restoration failed")
+		if err = restoreParent(ctx, tx, item, callback); err != nil {
+			return err
 		}
 		result, err = read(ctx, tx, owner, id)
 		return err
@@ -191,6 +238,18 @@ func (s *Service) Restore(ctx context.Context, owner, id string) (TrashedItem, e
 		return TrashedItem{}, err
 	}
 	return result, nil
+}
+
+func restoreParent(ctx context.Context, store database.DataStore, item TrashedItem, callback RestoreCallback) (err error) {
+	defer func() {
+		if recover() != nil {
+			err = ErrRestoreFailed
+		}
+	}()
+	if callback(ctx, store, item) != nil {
+		return ErrRestoreFailed
+	}
+	return nil
 }
 
 func (s *Service) Purge(ctx context.Context, owner, id string) (TrashedItem, error) {
@@ -218,17 +277,53 @@ func (s *Service) Purge(ctx context.Context, owner, id string) (TrashedItem, err
 
 // PurgeExpired is a maintenance operation that soft-purges active expired rows.
 func (s *Service) PurgeExpired(ctx context.Context, now time.Time) (int64, error) {
+	if now.IsZero() {
+		now = s.clock()
+	}
 	where := active([]database.Condition{{Field: "expiresAt", Operator: database.AtMost, Value: now.UTC()}})
 	result, err := s.store.UpdateMany(ctx, table, where, database.Record{"purgedAt": now.UTC()})
 	return result.Affected, err
+}
+
+// PurgeHard permanently removes one snapshot belonging to the given owner.
+func (s *Service) PurgeHard(ctx context.Context, owner, id string) (bool, error) {
+	if !uuid.Valid(owner) || !uuid.Valid(id) {
+		return false, ErrNotFound
+	}
+	result, err := s.store.DeleteMany(ctx, table, scope(owner, id))
+	return result.Affected == 1, err
+}
+
+// DeleteForResource permanently removes the given owner's snapshots for one parent.
+func (s *Service) DeleteForResource(ctx context.Context, parent OwnerContext) (int64, error) {
+	where, err := scopeResource(parent)
+	if err != nil {
+		return 0, err
+	}
+	result, err := s.store.DeleteMany(ctx, table, where)
+	return result.Affected, err
+}
+
+func scopeResource(parent OwnerContext) ([]database.Condition, error) {
+	if !uuid.Valid(parent.UserID) || !resourcewire.ReferenceSegment(parent.ResourceType) || !resourcewire.ReferenceSegment(parent.ResourceID) {
+		return nil, ErrNotFound
+	}
+	return []database.Condition{{Field: "userId", Operator: database.Equal, Value: parent.UserID},
+		{Field: "resourceType", Operator: database.Equal, Value: parent.ResourceType},
+		{Field: "resourceId", Operator: database.Equal, Value: parent.ResourceID}}, nil
 }
 
 func read(ctx context.Context, store database.DataStore, owner, id string) (TrashedItem, error) {
 	if !uuid.Valid(owner) || !uuid.Valid(id) {
 		return TrashedItem{}, ErrNotFound
 	}
+	return first(ctx, store, scope(owner, id))
+}
+
+func first(ctx context.Context, store database.DataStore, where []database.Condition) (TrashedItem, error) {
 	limit := 1
-	rows, err := store.FindMany(ctx, table, database.FindOptions{Select: columns, AsText: []string{"snapshot"}, Where: scope(owner, id), Limit: &limit})
+	rows, err := store.FindMany(ctx, table, database.FindOptions{Select: columns, AsText: []string{"snapshot"}, Where: where, Limit: &limit,
+		Order: []database.Order{{Field: "trashedAt", Descending: true}, {Field: "id"}}})
 	if err != nil {
 		return TrashedItem{}, err
 	}

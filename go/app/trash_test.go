@@ -14,7 +14,9 @@ import (
 	"github.com/molecule-dev/molecule/go/bonds/database/postgresql"
 	"github.com/molecule-dev/molecule/go/bonds/database/sqlite"
 	"github.com/molecule-dev/molecule/go/core/database"
+	"github.com/molecule-dev/molecule/go/infrastructure/bond"
 	"github.com/molecule-dev/molecule/go/internal/dbtest"
+	"github.com/molecule-dev/molecule/go/middleware/httpmiddleware"
 	"github.com/molecule-dev/molecule/go/resources/trash"
 )
 
@@ -70,7 +72,11 @@ func trashHTTP(t *testing.T, pool database.Pool) {
 	}
 	owner, id := f.signup("go-trash-owner")
 	ownerID = id
-	outsider, _ := f.signup("go-trash-outsider")
+	outsider, outsiderID := f.signup("go-trash-outsider")
+	service, err := bond.RequireSingleton[*trash.Service](f.runtime.Registry(), trash.Category)
+	if err != nil {
+		t.Fatal("trash service was not bound to the application's registry")
+	}
 	read := func(responseBody []byte) trash.TrashedItem {
 		t.Helper()
 		var result trash.TrashedItem
@@ -96,6 +102,12 @@ func trashHTTP(t *testing.T, pool database.Pool) {
 	f.call(400, "POST", parentPath+"go-trash-main/trash", owner, `{"snapshot":1,"ttlMs":1.5}`)
 	f.call(400, "POST", parentPath+"go-trash-main/trash", owner, `{"snapshot":1,"ttlMs":0}`)
 	f.call(400, "POST", parentPath+"go-trash-main/trash", owner, `{"reason":"go-missing"}`)
+	invalid := f.call(400, "POST", parentPath+"go-trash-main/trash", owner, `{"reason":8,"ttlMs":1.5}`)
+	var validationError httpmiddleware.ErrorBody
+	if err := json.Unmarshal(invalid.Body.Bytes(), &validationError); err != nil || validationError.ErrorKey != "trash.error.validationFailed" ||
+		validationError.Error != "snapshot: Invalid input, reason: Invalid input: expected string, received number, ttlMs: Invalid input: expected int, received number" {
+		t.Fatal("invalid trash creation did not return the public TypeScript field errors in order")
+	}
 	item := create(parentPath+"go-trash-main", `{"snapshot":"null","reason":"go-audit","ttlMs":1000,"userId":"go-forged"}`)
 	if item.UserID == nil || *item.UserID != ownerID || item.ExpiresAt == nil || item.Reason == nil || *item.Reason != "go-audit" ||
 		item.RestoredAt != nil || item.PurgedAt != nil || string(item.Snapshot) != `"null"` {
@@ -107,6 +119,10 @@ func trashHTTP(t *testing.T, pool database.Pool) {
 		t.Fatal("expiry did not use the requested retention window")
 	}
 	path := entries + "/" + item.ID
+	parent := trash.OwnerContext{UserID: ownerID, ResourceType: item.ResourceType, ResourceID: item.ResourceID}
+	if active, err := service.ActiveForResource(t.Context(), parent); err != nil || active.ID != item.ID {
+		t.Fatal("owner could not find the active resource snapshot")
+	}
 	f.call(404, "GET", path, outsider, "")
 	f.call(404, "POST", path+"/restore", outsider, "")
 	f.call(404, "POST", path+"/purge", outsider, "")
@@ -127,7 +143,6 @@ func trashHTTP(t *testing.T, pool database.Pool) {
 		t.Fatal("failed restore marked the snapshot as restored")
 	}
 	fail.Store(false)
-	service := trash.New(store, owners, callbacks, clock)
 	var wg sync.WaitGroup
 	var successes atomic.Int32
 	for range 8 {
@@ -172,4 +187,47 @@ func trashHTTP(t *testing.T, pool database.Pool) {
 		len(page.Data) != 1 || page.Data[0].ID != untimed.ID || page.Total != 3 || page.Limit != 1 {
 		t.Fatal("trash page did not preserve total, order and pagination")
 	}
+	callback, ok := service.GetRestoreCallback("go-projects")
+	if !ok || !service.RemoveRestoreCallback("go-projects") || service.RemoveRestoreCallback("go-projects") {
+		t.Fatal("registered restore callback could not be removed once")
+	}
+	pending := create(parentPath+"go-trash-panic", `{"snapshot":{"go-value":42}}`)
+	f.call(501, "POST", entries+"/"+pending.ID+"/restore", owner, "")
+	if err := service.SetRestoreCallback("go-projects", func(ctx context.Context, tx database.DataStore, item trash.TrashedItem) error {
+		if _, err := tx.Create(ctx, "go_trash_parents", database.Record{"id": item.ResourceID, "snapshot": "go-panic-fixture"}); err != nil {
+			return err
+		}
+		panic("go-private-restore-error")
+	}); err != nil {
+		t.Fatal("could not install the failing callback")
+	}
+	failed := f.call(500, "POST", entries+"/"+pending.ID+"/restore", owner, "")
+	if !strings.Contains(failed.Body.String(), "trash.error.restoreFailed") || strings.Contains(failed.Body.String(), "go-private-restore-error") {
+		t.Fatal("callback panic escaped the public restore error")
+	}
+	if row, err := store.FindByID(t.Context(), "go_trash_parents", pending.ResourceID); err != nil || row != nil {
+		t.Fatal("callback panic did not roll back the parent write")
+	}
+	service.ClearRestoreCallbacks()
+	if _, exists := service.GetRestoreCallback("go-projects"); exists || service.SetRestoreCallback("go-projects", callback) != nil {
+		t.Fatal("restore registry could not be reset and reconfigured")
+	}
+	second := create(parentPath+"go-trash-panic", `{"snapshot":["go-second"]}`)
+	target := trash.OwnerContext{UserID: ownerID, ResourceType: pending.ResourceType, ResourceID: pending.ResourceID}
+	if active, err := service.ActiveForResource(t.Context(), target); err != nil || active.ID != second.ID {
+		t.Fatal("active snapshot lookup returned an older item")
+	}
+	if deleted, err := service.PurgeHard(t.Context(), outsiderID, second.ID); deleted || err != nil {
+		t.Fatal("hard purge reached another owner's snapshot")
+	}
+	if deleted, err := service.PurgeHard(t.Context(), ownerID, second.ID); !deleted || err != nil {
+		t.Fatal("owner could not permanently remove one snapshot")
+	}
+	if n, err := service.DeleteForResource(t.Context(), target); n != 1 || err != nil {
+		t.Fatal("parent cleanup did not remove the remaining scoped snapshot")
+	}
+	if _, err := service.ActiveForResource(t.Context(), target); !errors.Is(err, trash.ErrNotFound) {
+		t.Fatal("parent cleanup left an active snapshot")
+	}
+	f.call(200, "GET", entries+"/"+untimed.ID, owner, "")
 }

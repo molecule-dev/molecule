@@ -2,6 +2,8 @@
 package validation
 
 import (
+	"bytes"
+	"encoding/json"
 	"fmt"
 	"regexp"
 	"strings"
@@ -16,6 +18,28 @@ type Issue struct {
 
 // Schema validates an input and returns a typed result when successful.
 type Schema[T any] func(any) (T, []Issue)
+
+// JSONType reports the wire type of a raw JSON value. An absent value is undefined.
+func JSONType(value json.RawMessage) string {
+	value = bytes.TrimSpace(value)
+	if len(value) == 0 {
+		return "undefined"
+	}
+	switch value[0] {
+	case '"':
+		return "string"
+	case 'n':
+		return "null"
+	case 't', 'f':
+		return "boolean"
+	case '[':
+		return "array"
+	case '{':
+		return "object"
+	default:
+		return "number"
+	}
+}
 
 // SafeParse validates input and returns the detailed failure when invalid.
 func SafeParse[T any](schema Schema[T], input any) (T, []Issue) { return schema(input) }

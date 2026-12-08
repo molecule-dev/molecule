@@ -3,13 +3,13 @@ package app
 import (
 	"encoding/json"
 	"errors"
-	"math"
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
 
 	"github.com/molecule-dev/molecule/go/middleware/httpmiddleware"
 	"github.com/molecule-dev/molecule/go/resources/trash"
+	"github.com/molecule-dev/molecule/go/utilities/validation"
 )
 
 var trashSchema = []string{
@@ -40,21 +40,11 @@ func (h handlers) createTrash(w http.ResponseWriter, r *http.Request, viewer ide
 	if !httpmiddleware.ParseJSON(r, w, &body) {
 		return
 	}
-	input := trash.Input{Snapshot: body["snapshot"]}
-	if raw, present := body["reason"]; present && json.Unmarshal(raw, &input.Reason) != nil {
-		trashResponse(w, 400, nil, trash.ErrInvalidReason, "", "")
+	input, issues := trash.ParseInput(body)
+	if len(issues) != 0 {
+		message := (&validation.IssuesError{Issues: issues}).Error()
+		httpmiddleware.WriteJSON(w, 400, httpmiddleware.ErrorBody{Error: message, ErrorKey: "trash.error.validationFailed"})
 		return
-	}
-	if raw, present := body["ttlMs"]; present {
-		var ttl *float64
-		if err := json.Unmarshal(raw, &ttl); err != nil || ttl != nil && (*ttl < 1 || *ttl > 8640000000000000 || math.Trunc(*ttl) != *ttl) {
-			trashResponse(w, 400, nil, trash.ErrInvalidTTL, "", "")
-			return
-		}
-		if ttl != nil {
-			millis := int64(*ttl)
-			input.TTLMillis = &millis
-		}
 	}
 	parent := trash.OwnerContext{UserID: viewer.UserID,
 		ResourceType: chi.URLParam(r, "resourceType"), ResourceID: chi.URLParam(r, "resourceId")}
