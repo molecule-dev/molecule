@@ -25,6 +25,8 @@ from molecule_api.database import (
 from molecule_api.secrets import SecretDefinition
 from molecule_api.sql_script import migration_body, rewrite_sql_code, sql_code_mask
 
+_QUEUE_WAIT_SECONDS = 30
+
 SQL_CAPABILITIES: SqlCapabilities = {
     "fk-referential-action": {
         "support": "native",
@@ -249,53 +251,76 @@ class SQLitePool(SqlPool):
         self._lock = asyncio.Lock()
         self._driver: aiosqlite.Connection | None = None
         self._waiting = 0
+        self._closed = False
 
     async def open(self) -> None:
         """Open the configured file and apply the database bond pragmas."""
         async with self._lock:
-            if self._driver is not None:
-                return
-            file_database = self.path not in (":memory:", "")
-            if file_database:
-                Path(self.path).parent.mkdir(parents=True, exist_ok=True)
-            driver = await aiosqlite.connect(self.path, isolation_level=None)
-            driver.row_factory = sqlite3.Row
-            connection = _SQLiteConnection(driver)
-            try:
-                await connection.query("PRAGMA busy_timeout = 5000", ())
-                foreign_keys = "ON" if self._foreign_keys else "OFF"
-                await connection.query(f"PRAGMA foreign_keys = {foreign_keys}", ())
-                if file_database and self._wal_mode:
-                    await connection.query("PRAGMA journal_mode = WAL", ())
-                await driver.create_function("molecule_uuid", 0, lambda: str(uuid4()))
-            except BaseException:
-                await driver.close()
-                raise
-            self._driver = driver
+            await self._open_driver()
+            self._closed = False
+
+    async def _open_driver(self) -> None:
+        if self._driver is not None:
+            return
+        file_database = self.path not in (":memory:", "")
+        if file_database:
+            Path(self.path).parent.mkdir(parents=True, exist_ok=True)
+        driver = await aiosqlite.connect(self.path, isolation_level=None)
+        driver.row_factory = sqlite3.Row
+        connection = _SQLiteConnection(driver)
+        try:
+            await connection.query("PRAGMA busy_timeout = 5000", ())
+            foreign_keys = "ON" if self._foreign_keys else "OFF"
+            await connection.query(f"PRAGMA foreign_keys = {foreign_keys}", ())
+            if file_database and self._wal_mode:
+                await connection.query("PRAGMA journal_mode = WAL", ())
+            await driver.create_function("molecule_uuid", 0, lambda: str(uuid4()))
+        except BaseException:
+            await driver.close()
+            raise
+        self._driver = driver
 
     async def close(self) -> None:
         """Close the SQLite connection after any current lease finishes."""
         async with self._lock:
+            self._closed = True
             if self._driver is not None:
-                await self._driver.close()
-                self._driver = None
+                driver, self._driver = self._driver, None
+                await driver.close()
 
     @asynccontextmanager
     async def _acquire(self) -> AsyncIterator[DriverConnection]:
         self._waiting += 1
         try:
-            await self._lock.acquire()
+            async with asyncio.timeout(_QUEUE_WAIT_SECONDS):
+                await self._lock.acquire()
+        except TimeoutError:
+            raise TimeoutError("Timed out waiting for a SQLite connection") from None
         finally:
             self._waiting -= 1
         try:
-            driver = self._driver
-            if driver is None:
+            if self._closed:
                 raise RuntimeError("The SQLite pool is closed")
+            await self._open_driver()
+            driver = self._driver
+            assert driver is not None
             try:
                 yield _SQLiteConnection(driver)
             finally:
                 if driver.in_transaction:
-                    await driver.rollback()
+                    try:
+                        await driver.rollback()
+                    except Exception as rollback_error:
+                        self._driver = None
+                        self._closed = True
+                        try:
+                            await driver.close()
+                        except Exception as close_error:
+                            raise ExceptionGroup(
+                                "SQLite rollback and close failed",
+                                [rollback_error, close_error],
+                            ) from close_error
+                        raise
         finally:
             self._lock.release()
 

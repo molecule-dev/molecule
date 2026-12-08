@@ -155,6 +155,62 @@ async def test_sqlite_factory_honors_explicit_options_and_declares_optional_path
     assert configured.is_file() and pool.stats()["total"] == 0
 
 
+@pytest.mark.parametrize("provider", ["sqlite", "postgresql"])
+async def test_database_factory_connects_on_demand_and_ends_cleanly(provider, tmp_path):
+    if provider == "sqlite":
+        from molecule_api.bonds.sqlite import SQLiteConfig, create_pool
+
+        pool = create_pool(SQLiteConfig(path=str(tmp_path / "lazy.sqlite")))
+    else:
+        from molecule_api.bonds.postgresql import create_pool
+        from molecule_api.database import DatabaseConfig
+
+        dsn = os.getenv("MOLECULE_TEST_POSTGRESQL_URL")
+        if not dsn:
+            pytest.skip("The live PostgreSQL URL is required")
+        pool = create_pool(DatabaseConfig(connection_string=dsn))
+    try:
+        assert pool.stats()["total"] == 0
+        rows = await asyncio.gather(*(pool.query("SELECT 1 AS value") for _ in range(3)))
+        assert [result.rows for result in rows] == [[{"value": 1}]] * 3
+        await pool.close()
+        with pytest.raises(RuntimeError, match="pool is closed"):
+            await pool.query("SELECT 1")
+        await pool.open()
+        assert (await pool.query("SELECT 2 AS value")).rows == [{"value": 2}]
+    finally:
+        await pool.close()
+
+
+async def test_sqlite_queue_deadline_and_discard_after_rollback_failure(tmp_path, monkeypatch):
+    from molecule_api.bonds import sqlite
+
+    pool = sqlite.SQLitePool(str(tmp_path / "queue.sqlite"))
+    await pool.query("CREATE TABLE records (id INTEGER PRIMARY KEY)")
+    try:
+        monkeypatch.setattr(sqlite, "_QUEUE_WAIT_SECONDS", 0.02)
+        async with pool.connect():
+            with pytest.raises(TimeoutError, match="waiting for a SQLite connection"):
+                await asyncio.create_task(pool.query("SELECT 1"))
+        assert pool.stats()["waiting"] == 0
+
+        async def failed_rollback():
+            raise OSError("rollback fixture")
+
+        with pytest.raises(OSError, match="rollback fixture"):
+            async with pool.connect() as leased:
+                await leased.query("BEGIN")
+                await leased.query("INSERT INTO records VALUES (1)")
+                monkeypatch.setattr(leased.driver.driver, "rollback", failed_rollback)
+        assert pool.stats()["total"] == 0
+        with pytest.raises(RuntimeError, match="pool is closed"):
+            await pool.query("SELECT id FROM records")
+        await pool.open()
+        assert (await pool.query("SELECT id FROM records")).rows == []
+    finally:
+        await pool.close()
+
+
 async def test_postgresql_factory_connects_with_explicit_secure_configuration():
     from molecule_api.bonds.postgresql import create_pool
 

@@ -253,6 +253,7 @@ class PostgreSQLPool(SqlPool):
         self._lock = asyncio.Lock()
         self._pool: asyncpg.Pool | None = None
         self._waiting = 0
+        self._closed = False
 
     def _tls_options(self) -> ssl.SSLContext | bool | None:
         if self._tls is not None:
@@ -264,18 +265,22 @@ class PostgreSQLPool(SqlPool):
     async def open(self) -> None:
         """Connect to PostgreSQL using explicit configuration or standard PG environment variables."""
         async with self._lock:
-            if self._pool is None:
-                self._pool = await asyncpg.create_pool(
-                    self._dsn,
-                    min_size=self._min_size,
-                    max_size=self._max_size,
-                    ssl=self._tls_options(),
-                    timeout=self._connection_timeout,
-                    max_inactive_connection_lifetime=self._idle_timeout,
-                    init=_configure,
-                    statement_cache_size=0,
-                    **self._connection_options,
-                )
+            await self._open_pool()
+            self._closed = False
+
+    async def _open_pool(self) -> None:
+        if self._pool is None:
+            self._pool = await asyncpg.create_pool(
+                self._dsn,
+                min_size=self._min_size,
+                max_size=self._max_size,
+                ssl=self._tls_options(),
+                timeout=self._connection_timeout,
+                max_inactive_connection_lifetime=self._idle_timeout,
+                init=_configure,
+                statement_cache_size=0,
+                **self._connection_options,
+            )
 
     async def open_for_migrations(self) -> None:
         """Provision an explicitly configured database before applying migrations."""
@@ -320,15 +325,21 @@ class PostgreSQLPool(SqlPool):
     async def close(self) -> None:
         """Close the pool after its leases finish."""
         async with self._lock:
+            self._closed = True
             if self._pool is not None:
-                await self._pool.close()
-                self._pool = None
+                pool, self._pool = self._pool, None
+                await pool.close()
 
     @asynccontextmanager
     async def _acquire(self) -> AsyncIterator[DriverConnection]:
         pool = self._pool
         if pool is None:
-            raise RuntimeError("The PostgreSQL pool is closed")
+            async with self._lock:
+                if self._closed:
+                    raise RuntimeError("The PostgreSQL pool is closed")
+                await self._open_pool()
+                pool = self._pool
+                assert pool is not None
         self._waiting += 1
         try:
             driver = await pool.acquire(timeout=self._connection_timeout)
