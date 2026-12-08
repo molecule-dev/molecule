@@ -54,20 +54,25 @@ class ApiError(Exception):
 
 
 class ResourceOperationFailure(RuntimeError):
-    def __init__(self, key: str, message: str) -> None:
+    def __init__(self, key: str, message: str, headers: dict[str, str] | None) -> None:
         super().__init__(message)
         self.key = key
+        self.headers = headers
 
 
 @contextmanager
-def resource_operation(key: str, message: str) -> Iterator[None]:
+def resource_operation(
+    key: str, message: str, *, headers: dict[str, str] | None = None
+) -> Iterator[None]:
     """Keep operation-specific public errors on the sanitized exception path."""
     try:
         yield
-    except ApiError:
+    except ApiError as error:
+        if headers:
+            error.headers = {**headers, **(error.headers or {})}
         raise
     except Exception as error:
-        raise ResourceOperationFailure(key, message) from error
+        raise ResourceOperationFailure(key, message, headers) from error
 
 
 def json_response(data: object, status: int = 200) -> JSONResponse:

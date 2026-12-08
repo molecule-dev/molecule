@@ -593,7 +593,9 @@ def create_app(
                             "Resource error translation failed (%s)",
                             type(translation_error).__name__,
                         )
-            response = ApiError(500, key, message).response()
+            response = ApiError(
+                500, key, message, headers=failure.headers if failure else None
+            ).response()
         response.headers["X-Content-Type-Options"] = "nosniff"
         return response
 

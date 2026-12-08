@@ -3620,7 +3620,7 @@
     ]
   },
   "@molecule/api-resource-subscriber": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "python/src/molecule_api/resources/subscribers.py",
       "python/src/molecule_api/schemas/subscribers.sql",
@@ -3629,8 +3629,13 @@
     "checks": [
       {
         "path": "python/tests/test_subscribers.py",
-        "case": "admin-only issuance, atomic duplicate rejection, public confirmation and unsubscribe, metadata decoding, redacted response views and configured rate-limit headers on SQLite and PostgreSQL",
+        "case": "All six subscriber routes on SQLite and PostgreSQL, with admin-only token issuance, atomic duplicate rejection, idempotent confirmation and unsubscribe, pagination, public-safe views, rate-limit headers and sanitized operation errors",
         "mode": "local-live"
+      },
+      {
+        "path": "python/tests/test_subscribers.py",
+        "case": "Original TypeScript address validation, enum guards, metadata parsing, token lengths, public projections, and trusted administrator claims",
+        "mode": "contract"
       }
     ]
   },
