@@ -165,7 +165,9 @@ async fn contract(database: Arc<dyn Database>, dialect: Dialect, prefix: &str) {
     let auth = Auth::new(database.clone(), &key, AuthConfig::default())
         .await
         .unwrap();
-    let store = PaymentMethodStore::open(database, dialect).await.unwrap();
+    let store = PaymentMethodStore::open(database.clone(), dialect)
+        .await
+        .unwrap();
     let registry = Arc::new(Registry::default());
     let provider = Arc::new(Provider::default());
     let app = auth
@@ -213,6 +215,18 @@ async fn contract(database: Arc<dyn Database>, dialect: Dialect, prefix: &str) {
         .unwrap();
     assert!(first.is_default);
     assert!(!second.is_default);
+    // Sequential inserts can share the same timestamp at SQLite's precision.
+    // Use distinct creation times to exercise newest-first ordering independently.
+    for (index, saved) in [&first, &second].into_iter().enumerate() {
+        let at = chrono::DateTime::from_timestamp(1_770_000_000 + index as i64, 0).unwrap();
+        database
+            .query(
+                "UPDATE payment_methods SET \"createdAt\" = $1 WHERE id = $2",
+                &[Parameter::Timestamp(at), Parameter::Uuid(saved.id)],
+            )
+            .await
+            .unwrap();
+    }
     assert_eq!(
         store
             .attach(attachment(
