@@ -171,6 +171,7 @@ export const createProvider = (config: BullMQCronConfig): CronProvider => {
           errorType: diagnostic(error),
           jobId: jobName,
         })
+        // eslint-disable-next-line preserve-caught-error -- BullMQ persists failures, so omit private handler messages and causes.
         throw new Error('The scheduled cron handler failed.')
       } finally {
         record.running -= 1

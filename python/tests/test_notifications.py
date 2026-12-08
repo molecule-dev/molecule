@@ -2,10 +2,14 @@
 
 import asyncio
 import json
+import os
 import secrets
 import subprocess
+from contextlib import asynccontextmanager
 from pathlib import Path
 from shutil import which
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
+from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
@@ -13,6 +17,7 @@ from fastapi.testclient import TestClient
 from molecule_api.bond import BondRegistry
 from molecule_api.bonds.credentials import BcryptPassword, JwtSessionTokens
 from molecule_api.bonds.database_notifications import DatabaseNotificationCenter
+from molecule_api.bonds.sqlite import SQLitePool
 from molecule_api.database import DataStore
 from molecule_api.notification_center import NotificationCenter
 from molecule_api.resources.notification_preferences import NotificationPreferences
@@ -391,3 +396,148 @@ def test_event_preferences_match_typescript_for_partially_populated_rows(
             "error": "Failed to update notification preferences",
             "errorKey": "notificationsPreferences.error.updateFailed",
         }
+
+
+async def test_database_notification_center_matches_node_on_the_same_live_database(
+    resource_database, tmp_path
+):
+    fixture = os.getenv("MOLECULE_TEST_NOTIFICATION_JS_DIR")
+    node = which("node")
+    repo = Path(__file__).resolve().parents[2]
+    source = repo / "packages/api/bonds/notifications/database/src/provider.ts"
+    if not fixture or not node or not source.is_file():
+        pytest.skip("The pinned Node notification database drivers are required")
+    database = resource_database
+    if database.provider == "sqlite":
+        connection = str(tmp_path / "notification-parity.sqlite")
+        database = SQLitePool(connection)
+    else:
+        parts = urlsplit(database._dsn)
+        query = dict(parse_qsl(parts.query))
+        schema = query.pop("search_path")
+        query["options"] = f"-c search_path={schema}"
+        connection = urlunsplit(parts._replace(query=urlencode(query)))
+
+    script = """
+    import {readFileSync} from 'node:fs';
+    import {registerHooks} from 'node:module';
+    import {pathToFileURL} from 'node:url';
+    const root = pathToFileURL(process.argv[2]).href;
+    registerHooks({resolve(specifier, context, next) {
+      if (specifier === '@molecule/api-database' || specifier.startsWith('@molecule/api-database-')) {
+        return next(specifier, {...context, parentURL:root});
+      }
+      return next(specifier, context);
+    }});
+    const {provider,connection,owner,other,seed} = JSON.parse(readFileSync(0,'utf8'));
+    if (provider === 'sqlite') process.env.SQLITE_PATH = connection;
+    else process.env.DATABASE_URL = connection;
+    const {setPool,setStore} = await import('@molecule/api-database');
+    const driver = await import(`@molecule/api-database-${provider}`);
+    const {createProvider} = await import(process.argv[1]);
+    setPool(driver.pool);
+    setStore(driver.store);
+    const inbox = createProvider();
+    try {
+      const before = await inbox.getAll(owner);
+      const foreignUpdate = await inbox.markRead(other, seed);
+      const foreignDelete = await inbox.delete(other, seed);
+      const ownerUpdate = await inbox.markRead(owner, seed);
+      await Promise.all([
+        inbox.setPreferences(owner,{email:false}),
+        inbox.setPreferences(owner,{push:false}),
+        inbox.setPreferences(owner,{sms:true,channels:{release:true}}),
+      ]);
+      const preferences = await inbox.getPreferences(owner);
+      let rolledBack = false;
+      try {
+        await inbox.sendBulk([
+          {userId:owner,notification:{type:'rollback',title:'sentinel',body:'discard'}},
+          {userId:owner,notification:{type:'rollback',body:'missing title'}},
+        ]);
+      } catch {rolledBack = (await inbox.getAll(owner,{type:'rollback'})).total === 0;}
+      await inbox.sendBulk([
+        {userId:owner,notification:{type:'release',title:'created by Node',body:'visible',data:{version:2}}},
+        {userId:other,notification:{type:'release',title:'other inbox',body:'private'}},
+      ]);
+      const page = await inbox.getAll(owner,{type:'release',read:false,limit:1,offset:0});
+      console.log(JSON.stringify({
+        before:{total:before.total, data:before.items[0]?.data},
+        foreignUpdate,foreignDelete,ownerUpdate,preferences,rolledBack,
+        page:{total:page.total,title:page.items[0]?.title},
+      }));
+    } finally {
+      await driver.closeDefaultPool();
+    }
+    """
+    try:
+        await database.migrate([(repo / "python/src/molecule_api/schemas/notifications.sql").read_text()])
+        inbox = DatabaseNotificationCenter(database)
+        owner, other = str(uuid4()), str(uuid4())
+        seed = await inbox.send(owner, {
+            "type": "welcome", "title": "created by Python", "body": "seed", "data": {"version": 1},
+        })
+        payload = {"provider": database.provider, "connection": connection,
+                   "owner": owner, "other": other, "seed": seed["id"]}
+        process = await asyncio.create_subprocess_exec(
+            node, "--input-type=module", "-e", script, source.as_uri(),
+            str(Path(fixture).resolve() / "package.json"),
+            stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.DEVNULL,
+            env={"PATH": os.environ.get("PATH", os.defpath)},
+        )
+        try:
+            output, _ = await asyncio.wait_for(process.communicate(json.dumps(payload).encode()), 20)
+        except TimeoutError:
+            if process.returncode is None:
+                process.kill()
+                await process.wait()
+            pytest.fail("The isolated Node database notification fixture timed out", pytrace=False)
+        if process.returncode != 0:
+            pytest.fail("The isolated Node database notification fixture failed", pytrace=False)
+        observed = json.loads(output.splitlines()[-1])
+        assert observed == {
+            "before": {"total": 1, "data": {"version": 1}},
+            "foreignUpdate": False, "foreignDelete": False, "ownerUpdate": True,
+            "preferences": {"email": False, "push": False, "sms": True, "channels": {"release": True}},
+            "rolledBack": True, "page": {"total": 1, "title": "created by Node"},
+        }
+        assert await inbox.get_preferences(owner) == observed["preferences"]
+        result = await inbox.get_all(owner, {"type": "release", "read": False, "limit": 1})
+        assert result["total"] == 1 and result["items"][0]["data"] == {"version": 2}
+        assert await inbox.get_unread_count(owner) == await inbox.get_unread_count(other) == 1
+        assert (await inbox.get_all(owner, {"type": "rollback"}))["total"] == 0
+    finally:
+        await database.close()
+
+
+async def test_notification_writes_allow_a_database_without_interactive_transactions():
+    class NonInteractiveDatabase(SQLitePool):
+        transactions_supported = True
+
+        @asynccontextmanager
+        async def transaction(self):
+            if not self.transactions_supported:
+                raise NotImplementedError("Interactive transactions are unavailable")
+            async with super().transaction() as lease:
+                yield lease
+
+    database = NonInteractiveDatabase(":memory:")
+    schema = Path(__file__).resolve().parents[1] / "src/molecule_api/schemas/notifications.sql"
+    owner = str(uuid4())
+    inbox = DatabaseNotificationCenter(database)
+    try:
+        await database.migrate([schema.read_text()])
+        database.transactions_supported = False
+        [message] = await inbox.send_bulk([
+            {"userId": owner, "notification": {"type": "notice", "title": "Queued", "body": "one"}},
+        ])
+        assert message["userId"] == owner
+        assert await inbox.get_unread_count(owner) == 1
+        await inbox.set_preferences(owner, {"email": False})
+        await inbox.set_preferences(owner, {"push": False})
+        assert await inbox.get_preferences(owner) == {
+            "email": False, "push": False, "sms": False, "channels": {},
+        }
+    finally:
+        await database.close()

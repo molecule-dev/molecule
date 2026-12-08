@@ -1,6 +1,8 @@
 """Owner-scoped in-app notifications backed by the selected database."""
 
-from collections.abc import Sequence
+import json
+from collections.abc import AsyncIterator, Sequence
+from contextlib import AsyncExitStack, asynccontextmanager
 from datetime import UTC, datetime
 from uuid import uuid4
 
@@ -31,8 +33,14 @@ def _wire(row: Row) -> Notification:
         if stamp.tzinfo is None
         else stamp.astimezone(UTC),
     }
-    if row.get("data") is not None:
-        record["data"] = json_object(row["data"])
+    data = row.get("data")
+    if isinstance(data, str):
+        try:
+            data = json.loads(data)
+        except ValueError:
+            data = None
+    if isinstance(data, dict):
+        record["data"] = data
     return record
 
 
@@ -59,6 +67,17 @@ class DatabaseNotificationCenter:
         provider.migration = "notifications.sql"
         return provider
 
+    @asynccontextmanager
+    async def _write_scope(self) -> AsyncIterator[None]:
+        # Bind every write when the database supports interactive transactions.
+        # D1 rejects entry before any write has taken place.
+        async with AsyncExitStack() as stack:
+            try:
+                await stack.enter_async_context(self.store.transaction())
+            except NotImplementedError:
+                pass
+            yield
+
     async def send(
         self, user_id: str, notification: CreateNotification
     ) -> Notification:
@@ -83,7 +102,9 @@ class DatabaseNotificationCenter:
     async def send_bulk(
         self, notifications: Sequence[BulkNotification]
     ) -> list[Notification]:
-        async with self.store.transaction():
+        if not notifications:
+            return []
+        async with self._write_scope():
             return [
                 await self.send(entry["userId"], entry["notification"])
                 for entry in notifications
@@ -149,13 +170,17 @@ class DatabaseNotificationCenter:
             for key, value in preferences.items()
             if key in {"email", "push", "sms", "channels"}
         }
-        async with self.store.transaction():
-            await self.store.lock_key(f"{self.preferences_table}:{user_id}")
-            if (
+        async with self._write_scope():
+            if fields:
+                updated = await self.store.update(self.preferences_table, fields, user_id=user_id)
+                if updated is not None:
+                    return
+            await self.store.create(
+                self.preferences_table,
+                {"id": str(uuid4()), "user_id": user_id, **_defaults(), **fields},
+                unique=("user_id",),
+            )
+            # The no-op conflict path may have returned an owner row inserted
+            # by another process. Merge only this request's patch into it.
+            if fields:
                 await self.store.update(self.preferences_table, fields, user_id=user_id)
-                is None
-            ):
-                await self.store.create(
-                    self.preferences_table,
-                    {"id": str(uuid4()), "user_id": user_id, **_defaults(), **fields},
-                )

@@ -7326,11 +7326,11 @@
         "@molecule/api-database",
         "@molecule/api-notification-center"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_notifications.py",
-          "case": "live authenticated inbox, date and JSON column normalization, owner-scoped writes, and concurrent partial preferences on SQLite and PostgreSQL",
+          "case": "Original Node database bonds and native Python share live SQLite and PostgreSQL inboxes. Verified tenant ownership, deterministic pagination, JSON normalization, concurrent preference creation, bulk rollback, and the fallback for stores without interactive transactions.",
           "mode": "local-live"
         }
       ],
