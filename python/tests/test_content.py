@@ -1,5 +1,11 @@
 """Verify content parsing, directory traversal, and draft validation."""
 
+import asyncio
+import json
+import os
+import shutil
+from pathlib import Path
+
 import pytest
 
 from molecule_api.bond import BondRegistry
@@ -117,3 +123,87 @@ def test_invalid_markdown_reports_file_and_line(source, message, line):
         MarkdownContent().parse({"path": "example.md", "source": source}, needed)
     assert invalid.value.path == "example.md"
     assert invalid.value.line == line
+
+
+async def test_markdown_frontmatter_and_directory_match_original_provider(tmp_path):
+    node = shutil.which("node")
+    root = Path(__file__).resolve().parents[2]
+    source = root / "packages/api/bonds/content/markdown/src/provider.ts"
+    oracle = Path(os.getenv("MOLECULE_TEST_MARKDOWN_JS_DIR", str(source.parents[1])))
+    metadata = oracle / "node_modules/yaml/package.json"
+    if node is None or not source.is_file() or not metadata.is_file():
+        pytest.skip("Node, original Markdown provider, and its pinned YAML dependency are required")
+    dependencies = json.loads(source.parents[1].joinpath("package.json").read_text())
+    assert json.loads(metadata.read_text())["version"] == dependencies["dependencies"]["yaml"]
+    sub = tmp_path / "nested"
+    sub.mkdir()
+    rich = """\ufeff---
+    title: Books
+    published: 2026-02-31T00:01:00+02:00
+    slug: configured
+    hidden: false
+    base: &base {yes: true, rate: 1e2}
+    child: {<<: *base, hex: 0x20, octal: 0o20, preserve: 1_000}
+    mixed: {true: truth, 1: one, null: blank, [foo, bar]: complex}
+    labels: {__proto__: safe, constructor: valid}
+    ---
+
+    # Content
+    """
+    rich = "\n".join(line.removeprefix("    ") for line in rich.split("\n"))
+    (sub / "catalog.MD").write_text(rich, encoding="utf-8")
+    (tmp_path / "draft.md").write_text("---\nhidden: true\n---\nDraft", encoding="utf-8")
+    (tmp_path / "legacy.markdown").write_bytes(b"Body with \xff replacement")
+    fixtures = [
+        rich, "Body only\r\nNext", "---\npublished: 2025-12\n---\n",
+        "---\n- not a mapping\n---", "---\nkey: x\nkey: y\n---",
+        "---\npublished: invalid\n---", "---\nkey: never closes",
+    ]
+    script = """
+      import {registerHooks} from 'node:module';
+      import {readFileSync} from 'node:fs';
+      registerHooks({resolve(name, context, next) {
+        if (name === 'yaml') return next(name, {...context, parentURL: process.argv[2]});
+        return next(name, context);
+      }});
+      const {createProvider, splitFrontMatter} = await import(process.argv[1]);
+      const {directory, fixtures} = JSON.parse(readFileSync(0, 'utf8'));
+      const provider = createProvider({draftField: 'hidden', dateField: 'published'});
+      const path = 'fixture.Md';
+      const parsed = fixtures.map(source => {
+        try {
+          return {record: provider.parse({path, source}), parts: splitFrontMatter(source, path)};
+        } catch (error) {
+          return {code: error.code, path: error.path, line: error.line ?? null};
+        }
+      });
+      const included = await provider.readDirectory(directory, {includeDrafts: true});
+      const published = await provider.readDirectory(directory, {includeDrafts: false});
+      process.stdout.write(JSON.stringify({parsed, included, published}));
+    """
+    process = await asyncio.create_subprocess_exec(
+        node, "--input-type=module", "-e", script, source.as_uri(),
+        (oracle / "package.json").as_uri(),
+        stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.PIPE, env={},
+    )
+    data, _ = await asyncio.wait_for(
+        process.communicate(json.dumps({"fixtures": fixtures, "directory": str(tmp_path)}).encode()),
+        10,
+    )
+    assert process.returncode == 0
+    expected = json.loads(data)
+    provider = MarkdownContent(draft_field="hidden", date_field="published")
+    observed = []
+    for source_text in fixtures:
+        try:
+            record = provider.parse({"path": "fixture.Md", "source": source_text})
+            parts = split_front_matter(source_text, "fixture.Md")
+            observed.append({"record": record, "parts": {
+                "yaml": parts.yaml, "body": parts.body, "bodyLine": parts.body_line,
+            }})
+        except ContentValidationError as error:
+            observed.append({"code": error.code, "path": error.path, "line": error.line})
+    assert observed == expected["parsed"]
+    assert await provider.read_directory(tmp_path, {"includeDrafts": True}) == expected["included"]
+    assert await provider.read_directory(tmp_path) == expected["published"]

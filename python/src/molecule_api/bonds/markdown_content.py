@@ -1,18 +1,22 @@
 """Read Markdown files with YAML 1.2 front matter through the content bond."""
 
 import asyncio
+import json
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import UTC, date, datetime, time
+from datetime import UTC, date, datetime, time, timedelta
 from email.utils import parsedate_to_datetime
 from os import PathLike, scandir
+from os.path import splitext
 from pathlib import Path
 from typing import Literal
 
 from ruamel.yaml import YAML
-from ruamel.yaml.constructor import SafeConstructor
+from ruamel.yaml.constructor import ConstructorError, SafeConstructor
 from ruamel.yaml.error import YAMLError
+from ruamel.yaml.nodes import MappingNode, ScalarNode, SequenceNode
+from ruamel.yaml.resolver import VersionedResolver
 
 from molecule_api.content import (
     ContentReadOptions,
@@ -20,19 +24,62 @@ from molecule_api.content import (
     ContentSource,
     ContentValidationError,
 )
+from molecule_api.js_values import js_string
 
 SLUG_PATTERN = re.compile(r"[a-z0-9][a-z0-9-]*")
 _UNSET = object()
 
 
+class _CoreSchemaResolver(VersionedResolver):
+    def resolve(self, kind, value, implicit):
+        tag = super().resolve(kind, value, implicit)
+        if kind is ScalarNode and self.processing_version == (1, 2):
+            # The TypeScript package uses the YAML 1.2 core schema without merge keys.
+            if tag in ("tag:yaml.org,2002:timestamp", "tag:yaml.org,2002:merge"):
+                return self.DEFAULT_SCALAR_TAG
+            if tag == "tag:yaml.org,2002:int" and not re.fullmatch(
+                r"(?:[+-]?[0-9]+|0o[0-7]+|0x[0-9a-fA-F]+)", value
+            ):
+                return self.DEFAULT_SCALAR_TAG
+            if tag == "tag:yaml.org,2002:float" and "_" in value:
+                return self.DEFAULT_SCALAR_TAG
+        return tag
+
+
+def _flow_key(node) -> str:
+    if isinstance(node, ScalarNode):
+        return node.value if node.style not in ("'", '"') else json.dumps(node.value)
+    if isinstance(node, SequenceNode):
+        return "[ " + ", ".join(map(_flow_key, node.value)) + " ]" if node.value else "[]"
+    if not node.value:
+        return "{}"
+    pairs = (f"{_flow_key(key)}: {_flow_key(value)}" for key, value in node.value)
+    return "{ " + ", ".join(pairs) + " }"
+
+
 class _CoreSchemaConstructor(SafeConstructor):
-    """Keep YAML 1.2 core schema dates as text in parsed metadata."""
+    """Resolve uniqueness on YAML scalar identity and expose object-compatible keys."""
 
-
-_CoreSchemaConstructor.add_constructor(
-    "tag:yaml.org,2002:timestamp",
-    _CoreSchemaConstructor.construct_scalar,
-)
+    def construct_mapping(self, node, deep=False):
+        if not isinstance(node, MappingNode) or self.resolver.processing_version != (1, 2):
+            return super().construct_mapping(node, deep=deep)
+        result = {}
+        seen = set()
+        for key, item in node.value:
+            if isinstance(key, ScalarNode):
+                value = self.construct_object(key, deep=True)
+                kind = float if type(value) in (float, int) else type(value)
+                identity = (kind, value)
+                if identity in seen:
+                    raise ConstructorError(
+                        None, None, "mapping keys must be unique", key.start_mark
+                    )
+                seen.add(identity)
+                name = "" if value is None else js_string(value)
+            else:
+                name = _flow_key(key)
+            result[name] = self.construct_object(item, deep=deep)
+        return result
 
 
 @dataclass(frozen=True)
@@ -67,9 +114,10 @@ def parse_front_matter(source: str, path: str) -> dict[str, object]:
         return {}
     yaml = YAML(typ="safe", pure=True)
     yaml.Constructor = _CoreSchemaConstructor
+    yaml.Resolver = _CoreSchemaResolver
     try:
         value = yaml.load(source)
-    except YAMLError as error:
+    except (YAMLError, RecursionError) as error:
         mark = getattr(error, "problem_mark", None)
         line = mark.line + 2 if mark is not None else None
         reason = getattr(error, "problem", None) or "malformed YAML document"
@@ -80,7 +128,25 @@ def parse_front_matter(source: str, path: str) -> dict[str, object]:
         raise ContentValidationError(
             path, "front matter must be a YAML mapping (key: value lines)", 2
         )
-    return {str(key): item for key, item in value.items()}
+    return {js_string(key): item for key, item in value.items()}
+
+
+_ISO_DATE = re.compile(r"[0-9]{4}(?:-[0-9]{2}(?:-[0-9]{2})?)?\Z")
+_ISO_DAY = re.compile(r"([0-9]{4})-([0-9]{2})-([0-9]{2})(.*)\Z")
+
+
+def _parse_date(text: str) -> datetime:
+    try:
+        if _ISO_DATE.fullmatch(text):
+            pieces = text.split("-")
+            text += "-01" * (3 - len(pieces))
+        return datetime.fromisoformat(text)
+    except ValueError:
+        # Date.parse normalizes a day from 29 through 31 past the month's end.
+        if (parts := _ISO_DAY.fullmatch(text)) and 1 <= int(parts[3]) <= 31:
+            start = datetime.fromisoformat(f"{parts[1]}-{parts[2]}-01{parts[4]}")
+            return start + timedelta(days=int(parts[3]) - 1)
+        return parsedate_to_datetime(text)
 
 
 def _normalize_date(raw: object, path: str, field: str) -> str | None:
@@ -88,18 +154,28 @@ def _normalize_date(raw: object, path: str, field: str) -> str | None:
         return None
     if isinstance(raw, datetime):
         value = raw
+        date_only = False
     elif isinstance(raw, date):
         value = datetime.combine(raw, time.min)
+        date_only = True
     else:
-        text = str(raw)
+        text = js_string(raw).strip()
+        date_only = bool(_ISO_DATE.fullmatch(text))
         try:
-            value = datetime.fromisoformat(text)
-        except ValueError:
-            try:
-                value = parsedate_to_datetime(text)
-            except ValueError:
-                raise ContentValidationError(path, f"{field} is not a date") from None
-    value = value.replace(tzinfo=UTC) if value.tzinfo is None else value.astimezone(UTC)
+            value = _parse_date(text)
+        except (ValueError, OverflowError):
+            rendered = json.dumps(
+                raw, ensure_ascii=False, separators=(",", ":"), default=str
+            )
+            raise ContentValidationError(
+                path, f"{field} is not a date: {rendered}"
+            ) from None
+    if value.tzinfo is not None:
+        value = value.astimezone(UTC)
+    elif date_only:
+        value = value.replace(tzinfo=UTC)
+    else:
+        value = datetime.fromtimestamp(value.timestamp(), UTC)
     return value.isoformat(timespec="milliseconds").replace("+00:00", "Z")
 
 
@@ -138,7 +214,7 @@ class MarkdownContent:
         slug = (
             metadata["slug"]
             if self._front_matter_slug and "slug" in metadata
-            else Path(path).stem.lower()
+            else splitext(Path(path).name)[0].lower()
         )
         if not isinstance(slug, str):
             raise ContentValidationError(path, "slug must be a string")
@@ -191,7 +267,10 @@ class MarkdownContent:
         self, directory: Path, options: ContentReadOptions
     ) -> list[ContentRecord]:
         try:
-            files = sorted(self._files(directory))
+            files = sorted(
+                self._files(directory),
+                key=lambda path: str(path).encode("utf-16-be", "surrogatepass"),
+            )
         except NotADirectoryError:
             raise ContentValidationError(
                 str(directory), "content path is not a directory"
@@ -204,7 +283,7 @@ class MarkdownContent:
         seen: dict[str, str] = {}
         for path in files:
             record = self.parse(
-                {"source": path.read_bytes().decode("utf-8"), "path": str(path)},
+                {"source": path.read_bytes().decode("utf-8", errors="replace"), "path": str(path)},
                 options,
             )
             slug = record["slug"]

@@ -3135,11 +3135,11 @@
       "dependencies": [
         "@molecule/api-content"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_content.py",
-          "case": "YAML front matter, UTF-8 BOM, ISO dates, configurable metadata, recursive ordering and duplicate validation including drafts",
+          "case": "Pinned TypeScript YAML reference for YAML 1.2 scalar and mapping keys, merge-key behavior and aliases, front matter offsets and errors, ISO date normalization, UTF-8 file handling, configurable metadata, and draft-aware recursive ordering and duplicate validation",
           "mode": "contract"
         }
       ],
