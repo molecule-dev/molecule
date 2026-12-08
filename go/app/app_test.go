@@ -330,6 +330,24 @@ func httpContract(t *testing.T, pool database.Pool) {
 	login := `{"username":"go-first","password":"case-example-1"`
 	call("POST", "/api/users/log-in", "", login+"}", 206)
 	call("POST", "/api/users/log-in", "", login+`,"twoFactorToken":"`+enableCode+`"}`, 403)
+	updateSecret := func(value any) {
+		t.Helper()
+		data := pool.(database.Stores).DataStore()
+		result, err := data.UpdateMany(t.Context(), "usersSecrets", []database.Condition{{Field: "id", Operator: database.Equal, Value: firstID}},
+			database.Record{"twoFactorSecret": value})
+		if err != nil || result.Affected != 1 {
+			t.Fatal("could not prepare the stored two-factor test state")
+		}
+	}
+	updateSecret(nil)
+	if result := call("POST", "/api/users/log-in", "", login+"}", 500); result.body["errorKey"] != "user.error.twoFactorVerificationUnavailable" {
+		t.Fatal("missing configured two-factor secret returned the wrong error")
+	}
+	updateSecret("go-malformed-fixture")
+	if result := call("POST", "/api/users/log-in", "", login+`,"twoFactorToken":"`+enableCode+`"}`, 500); result.body["errorKey"] != "user.error.twoFactorVerificationUnavailable" {
+		t.Fatal("corrupt two-factor secret was reported as a user input failure")
+	}
+	updateSecret(secret)
 	now = now.Add(30 * time.Second)
 	nextCode := totpCode(secretBytes, now.Unix()/30)
 	signIn := call("POST", "/api/users/log-in", "", login+`,"twoFactorToken":"`+nextCode+`"}`, 200)

@@ -15478,12 +15478,17 @@
       "dependencies": [
         "@molecule/api-bond"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "contract",
           "path": "go/bonds/twofactor/totp/totp_test.go",
           "case": "TestTOTPContract"
+        },
+        {
+          "mode": "contract",
+          "path": "go/core/twofactor/twofactor_test.go",
+          "case": "TestTwoFactorRegistryContract"
         }
       ],
       "implementation": [
@@ -15497,12 +15502,22 @@
       "dependencies": [
         "@molecule/api-two-factor"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "contract",
           "path": "go/bonds/twofactor/totp/totp_test.go",
           "case": "TestTOTPContract"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/twofactor/totp/totp_test.go",
+          "case": "TestTOTPVerificationReasonsAndCustomWindow"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/twofactor/totp/totp_test.go",
+          "case": "TestAuthenticatorURIContractWithReservedCharacters"
         }
       ],
       "implementation": [

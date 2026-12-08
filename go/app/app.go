@@ -611,7 +611,7 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 	h := handlers{
 		store: s, registry: registry, clock: clock, reset: reset, billing: billing, planCache: planCache, bookmarks: bookmark.New(dataStore, clock),
 		addresses: address.New(transactionalStore, clock), follows: follow.New(dataStore, clock),
-		passwords: passwords, secondFactor: twoFactor, limiter: accountLimiter{provider: limiter, log: cfg.Logger},
+		passwords: passwords, limiter: accountLimiter{provider: limiter, log: cfg.Logger},
 		auth: sessions{store: s, tokens: tokens, clock: clock, origins: policy,
 			secure: cfg.SecureCookies, partitioned: cfg.PartitionedCookies},
 	}
@@ -954,7 +954,6 @@ type handlers struct {
 	clock                   func() time.Time
 	limiter                 accountLimiter
 	passwords               password.Provider
-	secondFactor            twofactor.Provider
 	bookmarks               *bookmark.Service
 	aiModels                http.HandlerFunc
 	addresses               *address.Service

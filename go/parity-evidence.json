@@ -9632,7 +9632,7 @@
     ]
   },
   "@molecule/api-two-factor": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/core/twofactor/twofactor.go"
     ],
@@ -9641,11 +9641,16 @@
         "mode": "contract",
         "path": "go/bonds/twofactor/totp/totp_test.go",
         "case": "TestTOTPContract"
+      },
+      {
+        "mode": "contract",
+        "path": "go/core/twofactor/twofactor_test.go",
+        "case": "TestTwoFactorRegistryContract"
       }
     ]
   },
   "@molecule/api-two-factor-otplib": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/bonds/twofactor/totp/totp.go"
     ],
@@ -9654,6 +9659,16 @@
         "mode": "contract",
         "path": "go/bonds/twofactor/totp/totp_test.go",
         "case": "TestTOTPContract"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/twofactor/totp/totp_test.go",
+        "case": "TestTOTPVerificationReasonsAndCustomWindow"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/twofactor/totp/totp_test.go",
+        "case": "TestAuthenticatorURIContractWithReservedCharacters"
       }
     ]
   },

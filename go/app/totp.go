@@ -46,7 +46,14 @@ func (h handlers) twoFactor(w http.ResponseWriter, r *http.Request, session iden
 			}
 			return
 		}
-		verified := h.secondFactor.Verify(secret, input.Token, h.clock(), lastTimeStep(secrets))
+		after := lastTimeStep(secrets)
+		verified, err := twofactor.Verify(h.registry, twofactor.VerifyParams{
+			Secret: secret, Token: input.Token, Now: h.clock(), AfterTimeStep: &after,
+		})
+		if err != nil {
+			userError(w, http.StatusInternalServerError, "twoFactorOperationFailed", "Two-factor operation failed.")
+			return
+		}
 		if !verified.Valid {
 			userError(w, http.StatusForbidden, "invalidToken", "Invalid two-factor code.")
 			return
@@ -76,8 +83,12 @@ func (h handlers) setupTOTP(w http.ResponseWriter, r *http.Request, session iden
 	if name == "" {
 		name = session.UserID
 	}
-	secret := h.secondFactor.GenerateSecret()
-	urls, err := h.secondFactor.URLs(h.reset.appName, name, secret)
+	secret, err := twofactor.GenerateSecret(h.registry)
+	if err != nil {
+		userError(w, http.StatusInternalServerError, "twoFactorOperationFailed", "Two-factor operation failed.")
+		return
+	}
+	urls, err := twofactor.GetURLs(h.registry, h.reset.appName, name, secret)
 	if err == nil {
 		err = h.store.setPendingTOTP(r.Context(), session.UserID, secret)
 	}

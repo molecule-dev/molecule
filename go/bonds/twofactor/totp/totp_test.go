@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"encoding/base32"
 	"encoding/base64"
+	"encoding/json"
+	"errors"
 	"image/png"
 	"net/url"
 	"strings"
@@ -11,6 +13,7 @@ import (
 	"time"
 
 	"github.com/molecule-dev/molecule/go/bonds/twofactor/totp"
+	"github.com/molecule-dev/molecule/go/core/twofactor"
 )
 
 func TestTOTPContract(t *testing.T) {
@@ -51,5 +54,76 @@ func TestTOTPContract(t *testing.T) {
 	}
 	if _, err = png.Decode(bytes.NewReader(decoded)); err != nil {
 		t.Fatal("invalid QR image")
+	}
+}
+
+func TestTOTPVerificationReasonsAndCustomWindow(t *testing.T) {
+	provider := totp.Provider{}
+	secret := base32.StdEncoding.WithPadding(base32.NoPadding).EncodeToString([]byte("12345678901234567890"))
+	params := twofactor.VerifyParams{Secret: strings.ToLower(secret), Token: "287\uFEFF082", Now: time.Unix(59, 0)}
+	valid, err := provider.VerifyWithOptions(params)
+	if err != nil || !valid.Valid || valid.TimeStep != 1 || valid.Reason != "" {
+		t.Fatalf("RFC code or common Authenticator whitespace failed: %v", err)
+	}
+	params.AfterTimeStep = &valid.TimeStep
+	replayed, err := provider.VerifyWithOptions(params)
+	if err != nil || replayed.Valid || replayed.Reason != twofactor.Replay {
+		t.Fatalf("consumed step was not classified as a replay: %v", err)
+	}
+	params.Now = time.Unix(14, 0)
+	params.EpochTolerance = &twofactor.Tolerance{Future: 45 * time.Second}
+	cursor := int64(2)
+	params.AfterTimeStep = &cursor
+	replayed, err = provider.VerifyWithOptions(params)
+	if err != nil || replayed.Valid || replayed.Reason != twofactor.Replay {
+		t.Fatalf("unreachable clock cursor did not produce a user-level replay result: %v", err)
+	}
+	params.AfterTimeStep = nil
+	params.EpochTolerance.Future = 15 * time.Second
+	if result, err := provider.VerifyWithOptions(params); err != nil || result.Valid || result.Reason != "" {
+		t.Fatalf("narrow acceptance window incorrectly allowed a future code: %v", err)
+	}
+	params.EpochTolerance.Future = 16 * time.Second
+	if result, err := provider.VerifyWithOptions(params); err != nil || !result.Valid || result.TimeStep != 1 {
+		t.Fatalf("custom window did not accept a code at the exact boundary: %v", err)
+	}
+	params.EpochTolerance.Future = -time.Second
+	if _, err := provider.VerifyWithOptions(params); !errors.Is(err, twofactor.ErrInvalidTolerance) {
+		t.Fatalf("invalid custom window did not fail explicitly: %v", err)
+	}
+	params.EpochTolerance = nil
+	params.Secret = "go-malformed-fixture"
+	if _, err := provider.VerifyWithOptions(params); !errors.Is(err, twofactor.ErrInvalidSecret) {
+		t.Fatalf("malformed stored secret was treated as a wrong code: %v", err)
+	}
+	params.Token = "12345"
+	if result, err := provider.VerifyWithOptions(params); err != nil || result.Valid || result.Reason != twofactor.Format {
+		t.Fatalf("malformed user input did not receive format feedback: %v", err)
+	}
+	for _, fixture := range []struct {
+		result twofactor.Result
+		wire   string
+	}{
+		{twofactor.Result{Valid: true}, `{"valid":true,"timeStep":0}`},
+		{twofactor.Result{Reason: twofactor.Replay}, `{"valid":false,"reason":"replay"}`},
+		{twofactor.Result{}, `{"valid":false}`},
+	} {
+		if body, err := json.Marshal(fixture.result); err != nil || string(body) != fixture.wire {
+			t.Fatalf("TOTP result did not match the published JSON envelope: %v", err)
+		}
+	}
+}
+
+func TestAuthenticatorURIContractWithReservedCharacters(t *testing.T) {
+	provider := totp.Provider{}
+	secret := provider.GenerateSecret()
+	result, err := provider.URLs("Go !:App/Space", "go.test+name@example.test", secret)
+	if err != nil {
+		t.Fatal("could not render an authenticator URI")
+	}
+	uri, err := url.Parse(result.KeyURL)
+	if err != nil || uri.EscapedPath() != "/Go%20!:App%2FSpace:go.test%2Bname%40example.test" ||
+		uri.Query().Get("issuer") != "Go !:App/Space" || uri.Query().Get("secret") != secret || len(uri.Query()) != 2 {
+		t.Fatal("authenticator URI differed from the pinned TypeScript format")
 	}
 }

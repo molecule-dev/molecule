@@ -10,6 +10,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/molecule-dev/molecule/go/core/database"
+	"github.com/molecule-dev/molecule/go/core/twofactor"
 	"github.com/molecule-dev/molecule/go/middleware/httpmiddleware"
 )
 
@@ -156,12 +157,23 @@ func (h handlers) logIn(w http.ResponseWriter, r *http.Request) {
 	userID, _ := row["id"].(string)
 	secret, step := "", int64(0)
 	if row["twoFactorEnabled"] == true {
+		secret, _ = row["twoFactorSecret"].(string)
+		if secret == "" {
+			userError(w, http.StatusInternalServerError, "twoFactorVerificationUnavailable", "Two-factor verification is unavailable.")
+			return
+		}
 		if input.TOTP == "" {
 			httpmiddleware.WriteJSON(w, http.StatusPartialContent, object{"twoFactorRequired": true})
 			return
 		}
-		secret, _ = row["twoFactorSecret"].(string)
-		verified := h.secondFactor.Verify(secret, input.TOTP, h.clock(), lastTimeStep(row))
+		after := lastTimeStep(row)
+		verified, err := twofactor.Verify(h.registry, twofactor.VerifyParams{
+			Secret: secret, Token: input.TOTP, Now: h.clock(), AfterTimeStep: &after,
+		})
+		if err != nil {
+			userError(w, http.StatusInternalServerError, "twoFactorVerificationUnavailable", "Two-factor verification is unavailable.")
+			return
+		}
 		step = verified.TimeStep
 		if !verified.Valid {
 			userError(w, http.StatusForbidden, "invalidTwoFactorToken", "Invalid two-factor code.")
