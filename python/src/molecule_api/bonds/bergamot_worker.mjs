@@ -56,9 +56,10 @@ async function run() {
       }
       process.stdout.write(JSON.stringify({ result }) + '\n')
     } catch (error) {
-      const response = error?.code === 'UNSUPPORTED_LANGUAGE_PAIR'
-        ? { error: error.code, sourceLang: error.sourceLang, targetLang: error.targetLang }
-        : { error: 'BERGAMOT_RUNTIME_ERROR' }
+      const response =
+        error?.code === 'UNSUPPORTED_LANGUAGE_PAIR'
+          ? { error: error.code, sourceLang: error.sourceLang, targetLang: error.targetLang }
+          : { error: 'BERGAMOT_RUNTIME_ERROR' }
       process.stdout.write(JSON.stringify(response) + '\n')
     }
   }
