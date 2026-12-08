@@ -1382,6 +1382,12 @@
         "path": "go/bonds/translation/bergamot/bergamot_test.go",
         "case": "TestLiveBergamotGermanTranslation",
         "receipt": "go/evidence/local-live-bergamot-4d3410d49d.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/translation/bergamot/bergamot_test.go",
+        "case": "TestLiveBergamotGermanTranslation",
+        "receipt": "go/evidence/local-live-standard-bonds-c13158dc2f.json"
       }
     ]
   },
@@ -11523,6 +11529,12 @@
         "mode": "contract",
         "path": "go/infrastructure/defaultbonds/standard_test.go",
         "case": "TestStandardBondsRequireExplicitMailFallback"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/infrastructure/defaultbonds/standard_test.go",
+        "case": "TestStandardBondsServeSQLiteAndExpressCompatibleMiddleware",
+        "receipt": "go/evidence/local-live-standard-bonds-c13158dc2f.json"
       }
     ]
   },
