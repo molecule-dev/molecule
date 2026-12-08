@@ -4,7 +4,9 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::routing::post;
 use axum::{Json, Router};
 use base64::{Engine, engine::general_purpose::STANDARD};
-use molecule_api::email::{Address, Attachment, Content, EmailTransport, Message, Recipients};
+use molecule_api::email::{
+    Address, Attachment, Content, EmailError, EmailTransport, Message, Recipients,
+};
 use molecule_api_email::{Mailgun, MailgunOptions, SendGrid, SendGridOptions};
 use serde_json::{Value, json};
 use tokio::{net::TcpListener, sync::mpsc};
@@ -214,6 +216,52 @@ async fn sendgrid_live_scope_read_accepts_configured_credential() {
         .verify_send_scope()
         .await
         .unwrap_or_else(|error| panic!("SendGrid scope verification failed: {error}"));
+}
+
+#[tokio::test]
+#[ignore = "requires a SendGrid sandbox account without an authenticated sender, and only submits a provider-sandbox fixture"]
+async fn sendgrid_live_account_confirms_sender_catalogs_and_sandbox_refusal() {
+    let key = std::env::var("SENDGRID_API_KEY").expect("set the SendGrid sandbox credential");
+    let client = reqwest::Client::builder()
+        .redirect(reqwest::redirect::Policy::none())
+        .timeout(std::time::Duration::from_secs(10))
+        .build()
+        .expect("build the sender catalog client");
+    for path in ["verified_senders", "whitelabel/domains"] {
+        let response = client
+            .get(format!("https://api.sendgrid.com/v3/{path}"))
+            .bearer_auth(&key)
+            .query(&[("limit", 10)])
+            .send()
+            .await
+            .unwrap_or_else(|_| panic!("SendGrid sender catalog unavailable"));
+        assert_eq!(response.status(), StatusCode::OK);
+        let result: Value = response
+            .json()
+            .await
+            .unwrap_or_else(|_| panic!("invalid sender catalog"));
+        let items = result
+            .as_array()
+            .or_else(|| result.get("results").and_then(Value::as_array));
+        assert_eq!(
+            items.map(Vec::len),
+            Some(0),
+            "expected the empty sandbox sender catalog"
+        );
+    }
+    let provider = SendGrid::new(
+        &key,
+        SendGridOptions {
+            sandbox: true,
+            ..SendGridOptions::default()
+        },
+    )
+    .unwrap();
+    provider.verify_send_scope().await.unwrap();
+    assert!(matches!(
+        provider.send_mail(message()).await,
+        Err(EmailError::AuthFailed)
+    ));
 }
 
 #[tokio::test]
