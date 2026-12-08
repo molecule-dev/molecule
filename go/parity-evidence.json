@@ -8472,10 +8472,12 @@
     ]
   },
   "@molecule/api-resource-device": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/app/devices.go",
-      "go/app/store.go"
+      "go/app/store.go",
+      "go/resources/device/service.go",
+      "go/resources/device/input.go"
     ],
     "checks": [
       {
@@ -8503,6 +8505,48 @@
         "mode": "contract",
         "path": "go/app/device_push_test.go",
         "case": "TestDevicePushPublicKey"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/device_push_test.go",
+        "case": "TestDevicePushPublicKey",
+        "receipt": "go/evidence/local-live-device-0e1f658d81.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/device_contract_test.go",
+        "case": "TestPostgreSQLDeviceResourceContract",
+        "receipt": "go/evidence/local-live-device-0e1f658d81.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/app_test.go",
+        "case": "TestPostgreSQLHTTPContract",
+        "receipt": "go/evidence/local-live-device-0e1f658d81.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/oauth_test.go",
+        "case": "TestPostgreSQLOAuthHTTP",
+        "receipt": "go/evidence/local-live-device-0e1f658d81.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/device_contract_test.go",
+        "case": "TestSQLiteDeviceResourceContract",
+        "receipt": "go/evidence/local-live-device-0e1f658d81.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/app_test.go",
+        "case": "TestSQLiteHTTPContract",
+        "receipt": "go/evidence/local-live-device-0e1f658d81.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/oauth_test.go",
+        "case": "TestSQLiteOAuthHTTP",
+        "receipt": "go/evidence/local-live-device-0e1f658d81.json"
       }
     ]
   },
@@ -9923,6 +9967,30 @@
         "url": "https://github.com/molecule-dev/mlcl/blob/51b45392c9ca63f780c19b80c202b797f092f4c2/scripts/verify-go-backend.mjs",
         "case": "Generated React Chromium journey on PostgreSQL",
         "receipt": "go/evidence/browser-e2e-51b45392c9.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/app_test.go",
+        "case": "TestPostgreSQLHTTPContract",
+        "receipt": "go/evidence/local-live-device-0e1f658d81.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/oauth_test.go",
+        "case": "TestPostgreSQLOAuthHTTP",
+        "receipt": "go/evidence/local-live-device-0e1f658d81.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/app_test.go",
+        "case": "TestSQLiteHTTPContract",
+        "receipt": "go/evidence/local-live-device-0e1f658d81.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/oauth_test.go",
+        "case": "TestSQLiteOAuthHTTP",
+        "receipt": "go/evidence/local-live-device-0e1f658d81.json"
       }
     ]
   },
