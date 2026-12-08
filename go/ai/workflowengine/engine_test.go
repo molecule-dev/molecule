@@ -207,24 +207,24 @@ func TestWorkflowOpenAILive(t *testing.T) {
 	}
 	engine, err := New(Options{Registry: registry,
 		Triggers: map[string]Trigger{"go-start": func(context.Context, map[string]any) (map[string]any, error) {
-			return map[string]any{"reviewCode": "GO-CEDAR"}, nil
+			return map[string]any{"subject": "a blue ceramic mug"}, nil
 		}},
 		Actions: map[string]Handler{"go-capture": func(_ context.Context, params map[string]any) (any, error) {
-			value, _ := params["code"].(string)
-			return strings.TrimSpace(value) == "GO-CEDAR", nil
+			value, _ := params["caption"].(string)
+			return strings.Contains(strings.ToLower(value), "mug"), nil
 		}},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	run := engine.Execute(t.Context(), Definition{Trigger: "go-start", Steps: []Step{
-		Condition{Expression: "$.reviewCode === 'GO-CEDAR'"},
-		AIPrompt{Prompt: "Return exactly this fixture code, with no punctuation or formatting: ${$.reviewCode}", Output: "review.result"},
-		Action{Name: "go-capture", Params: map[string]any{"code": "${$.review.result}"}, Output: "recorded"},
+		Condition{Expression: "$.subject === 'a blue ceramic mug'"},
+		AIPrompt{Prompt: "Write a short caption for ${$.subject}. The caption must include the word mug.", Output: "review.result"},
+		Action{Name: "go-capture", Params: map[string]any{"caption": "${$.review.result}"}, Output: "recorded"},
 	}})
 	if !run.OK || len(run.Trace) != 3 || run.Trace[0].Outcome != Executed || run.Trace[1].Outcome != Executed ||
 		run.Trace[2].Outcome != Executed || run.Context["recorded"] != true {
-		t.Fatal("live workflow did not retain the resolved answer and deterministic action result")
+		t.Fatalf("live workflow contract failed: trace=%v captured=%t", run.Trace, run.Context["recorded"] == true)
 	}
 }
 
