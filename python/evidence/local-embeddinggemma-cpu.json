@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "backendRevision": "622bc78f843c7de7330d51c53ebf9cd199845bd4",
+  "test": "python/tests/test_local_embeddings.py::test_embeddinggemma_multimodal_matches_original_cpu_model",
+  "result": "passed",
+  "operations": [
+    "offline-query-and-documents",
+    "image",
+    "audio",
+    "interleaved-media",
+    "matryoshka-truncation"
+  ],
+  "service": "embeddinggemma-cpu",
+  "model": "onnx-community/embeddinggemma-2-ONNX",
+  "modelRevision": "daa72c51243991dfcaf9f9137d2c573d8f7790c0",
+  "weightsSha256": {
+    "text": "278a7ff1248c3618e4bd11a607fc54f7bdc7778854230f3956d3f86bd9db4f3b",
+    "image": "3dabd69c0a36e9a8771ad82030dde74daa5a0e02b7047a5d3f3382b1137bab89",
+    "audio": "aa6361d898e1f1d6303f8dd2b5fabf4fd3629e15fd709e9cb06ac5cb9416a030"
+  },
+  "minimumCosine": 0.999
+}

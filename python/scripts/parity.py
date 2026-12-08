@@ -478,6 +478,25 @@ def validate_live_receipt(relative: str, mode: str) -> None:
             ]
         ):
             raise ValueError(f"Invalid BGE CPU verification data: {relative}")
+    elif receipt.get("service") == "embeddinggemma-cpu":
+        fields = {"service", "model", "modelRevision", "weightsSha256", "minimumCosine"}
+        weights = receipt["weightsSha256"]
+        if (
+            receipt.keys() != common | fields
+            or mode != "local-live"
+            or case != "test_embeddinggemma_multimodal_matches_original_cpu_model"
+            or receipt["model"] != "onnx-community/embeddinggemma-2-ONNX"
+            or not re.fullmatch(r"[a-f0-9]{40}", receipt["modelRevision"])
+            or not isinstance(weights, dict)
+            or set(weights) != {"text", "image", "audio"}
+            or any(not re.fullmatch(r"[a-f0-9]{64}", sha) for sha in weights.values())
+            or receipt["minimumCosine"] != 0.999
+            or operations != [
+                "offline-query-and-documents", "image", "audio", "interleaved-media",
+                "matryoshka-truncation",
+            ]
+        ):
+            raise ValueError(f"Invalid EmbeddingGemma CPU verification data: {relative}")
     elif receipt.get("service") == "whistle-cpu":
         fields = {
             "service",

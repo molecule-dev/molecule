@@ -907,7 +907,7 @@
       "dependencies": [
         "@molecule/api-ai-embeddings"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_local_embeddings.py",
@@ -927,6 +927,11 @@
         {
           "path": "python/tests/test_local_embeddings.py",
           "case": "live quantized vision and audio encoders, file and inline inputs, combined text and media with explicit or appended placeholders, and normalized Matryoshka outputs",
+          "mode": "local-live"
+        },
+        {
+          "path": "python/evidence/local-embeddinggemma-cpu.json",
+          "case": "Actual offline q8 text, image and audio ONNX encoders match original Transformers.js query, document, image, audio, and interleaved embeddings at cosine similarity of at least 0.999, including normalized 128-dimensional output.",
           "mode": "local-live"
         }
       ],
