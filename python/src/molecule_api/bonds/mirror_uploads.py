@@ -58,7 +58,7 @@ def encode_mirror_id(copies: Sequence[MirrorCopy]) -> str:
         [[copy["target"], copy["id"]] for copy in copies],
         ensure_ascii=False,
         separators=(",", ":"),
-    ).encode()
+    ).encode("utf-8", "backslashreplace")
     return MIRROR_ID_PREFIX + urlsafe_b64encode(raw).decode("ascii").rstrip("=")
 
 
@@ -150,7 +150,7 @@ class MirrorUploads:
             raise ValueError("Mirror uploads require at least one target.")
         self._by_name: dict[str, MirrorTarget] = {}
         self._on_failure = on_target_failure
-        self._pending: dict[int, asyncio.Task[None]] = {}
+        self._pending: dict[int, tuple[str, asyncio.Task[None]]] = {}
         for target in self._targets:
             if (
                 not MIRROR_TARGET_NAME_PATTERN.fullmatch(target.name)
@@ -252,6 +252,7 @@ class MirrorUploads:
         by_task = {branch.settled: branch for branch in branches}
         pending = {*by_task, pump}
         successful: set[str] = set()
+        failures: dict[str, Exception] = {}
         try:
             while pending:
                 done, pending = await asyncio.wait(
@@ -264,17 +265,30 @@ class MirrorUploads:
                     if (error := branch.settled.result()) is None:
                         successful.add(branch.target.name)
                     else:
+                        failures[branch.target.name] = error
                         self._failure(branch.target.name, "upload", error)
                         if branch.target.required:
                             raise error
-            copies: list[MirrorCopy] = [
-                {"target": branch.target.name, "id": branch.file.id}
+            stored = [
+                (branch.target, branch.file)
                 for branch in branches
                 if branch.file is not None and branch.target.name in successful
             ]
-            if not copies:
-                raise RuntimeError("No upload mirror target stored the file.")
+            if not stored:
+                raise next(
+                    (
+                        failures[branch.target.name]
+                        for branch in branches
+                        if branch.target.name in failures
+                    ),
+                    RuntimeError("No upload mirror target stored the file."),
+                )
+            copies: list[MirrorCopy] = [
+                {"target": target.name, "id": stored_file.id}
+                for target, stored_file in stored
+            ]
             file.id = encode_mirror_id(copies)
+            file.size = max(file.size, *(stored_file.size for _, stored_file in stored))
             file.uploaded = True
             completion.set_result(None)
         except (Exception, asyncio.CancelledError) as error:  # noqa: BLE001 - restore every copy before releasing the handle.
@@ -315,14 +329,33 @@ class MirrorUploads:
             file.report_failure_to(on_error)
 
         branches = [self._start(target, fieldname, info) for target in self._targets]
+        file.id = encode_mirror_id(
+            [
+                {
+                    "target": branch.target.name,
+                    "id": branch.file.id if branch.file else "",
+                }
+                for branch in branches
+            ]
+        )
         reference = id(file)
         wait_task = loop.create_task(self._replicate(file, stream, branches))
-        self._pending[reference] = wait_task
+        self._pending[reference] = (file.id, wait_task)
         wait_task.add_done_callback(lambda _: self._pending.pop(reference, None))
         return file
 
     async def abort_upload(self, file: UploadedFile) -> None:
-        if (task := self._pending.get(id(file))) is not None and not task.done():
+        active = self._pending.get(id(file))
+        if active is None and file.id:
+            active = next(
+                (
+                    pending
+                    for pending in reversed(self._pending.values())
+                    if pending[0] == file.id
+                ),
+                None,
+            )
+        if active is not None and not (task := active[1]).done():
             # Allow a newly scheduled worker to enter its cleanup scope first.
             await asyncio.sleep(0)
             if task.done():
@@ -348,8 +381,7 @@ class MirrorUploads:
             if target is None:
                 raise LookupError(f"Unknown upload mirror target {copy['target']!r}.")
             if mode == "delete":
-                with suppress(FileNotFoundError):
-                    await target.provider.delete_file(copy["id"])
+                await target.provider.delete_file(copy["id"])
             elif file is not None:
                 await target.provider.abort_upload(replace(file, id=copy["id"]))
 

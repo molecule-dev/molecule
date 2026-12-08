@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 import shutil
+from dataclasses import replace
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import Thread
@@ -21,8 +22,10 @@ from molecule_api.bonds.encrypted_uploads import (
 )
 from molecule_api.bonds.filesystem_uploads import FilesystemUploads
 from molecule_api.bonds.mirror_uploads import (
+    MIRROR_ID_PREFIX,
     MirrorTarget,
     MirrorUploads,
+    decode_mirror_id,
     encode_mirror_id,
 )
 from molecule_api.encryption import EncryptionStreamError
@@ -111,6 +114,7 @@ async def test_mirror_optional_target_and_fallback_and_required_cleanup(tmp_path
     )
     data = b"fixture file" * 10
     record = mirror.upload("file", chunks(data[:5], data[5:]), _INFO)
+    assert record.id.startswith(MIRROR_ID_PREFIX)
     await record.wait()
     copies = mirror.parse_id(record.id)
     assert (
@@ -125,7 +129,8 @@ async def test_mirror_optional_target_and_fallback_and_required_cleanup(tmp_path
     await primary.delete_file(copies[0]["id"])
     assert await read(mirror, record.id) == data
     assert (await mirror.locate(record.id))[0]["present"] == "unknown"
-    await mirror.delete_file(record.id)
+    with pytest.raises(FileNotFoundError):
+        await mirror.delete_file(record.id)
     assert await mirror.get_file(record.id) is None
     assert mirror.parse_id(encode_mirror_id([copies[0], copies[0]])) is None
     mandatory = MirrorUploads(
@@ -157,11 +162,89 @@ async def test_mirrored_abort_stops_every_target_and_can_be_repeated(tmp_path):
     failures = []
     record = mirror.upload("file", source(), _INFO, failures.append)
     await asyncio.wait_for(active.wait(), 3)
-    await asyncio.gather(mirror.abort_upload(record), mirror.abort_upload(record))
+    assert mirror.is_mirror_id(record.id)
+    await asyncio.gather(
+        mirror.abort_upload(replace(record)), mirror.abort_upload(record)
+    )
     with pytest.raises(UploadAbortedError):
         await asyncio.wait_for(record.wait(), 3)
     assert failures == []
     assert all(not list((tmp_path / name).glob("[0-9a-f]*")) for name in ("one", "two"))
+
+
+async def test_mirror_ids_match_typescript_for_unicode_object_ids():
+    source = (
+        Path(__file__).resolve().parents[2]
+        / "packages/api/bonds/uploads/mirror/src/id.ts"
+    )
+    node = shutil.which("node")
+    if node is None or not source.is_file():
+        pytest.skip("Node and the original mirror ID codec are required")
+    copies = [
+        {"target": "primary", "id": "folder/雪"},
+        {"target": "backup", "id": "escaped-\ud83d"},
+    ]
+    script = """
+      import {readFileSync} from 'node:fs';
+      const {encodeMirrorId, decodeMirrorId} = await import(process.argv[1]);
+      const {copies, nativeId} = JSON.parse(readFileSync(0, 'utf8'));
+      process.stdout.write(JSON.stringify({
+        originalId: encodeMirrorId(copies), decodedNative: decodeMirrorId(nativeId),
+      }));
+    """
+    native_id = encode_mirror_id(copies)
+    process = await asyncio.create_subprocess_exec(
+        node,
+        "--input-type=module",
+        "-e",
+        script,
+        source.as_uri(),
+        env={},
+        stdin=asyncio.subprocess.PIPE,
+        stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.PIPE,
+    )
+    data, _ = await asyncio.wait_for(
+        process.communicate(
+            json.dumps({"copies": copies, "nativeId": native_id}).encode()
+        ),
+        10,
+    )
+    assert process.returncode == 0
+    known = json.loads(data)
+    assert known["originalId"] == native_id
+    assert known["decodedNative"] == decode_mirror_id(native_id) == copies
+
+
+async def test_mirror_reports_the_first_error_when_every_optional_target_fails(
+    tmp_path,
+):
+    class UnavailableUploads(FilesystemUploads):
+        def __init__(self, directory, failure):
+            super().__init__(directory)
+            self.failure = failure
+
+        def upload(self, *_args):
+            raise self.failure
+
+    first, second = (
+        OSError("first unavailable fixture"),
+        OSError("second unavailable fixture"),
+    )
+    mirror = MirrorUploads(
+        [
+            MirrorTarget("first", UnavailableUploads(tmp_path / "first", first), False),
+            MirrorTarget(
+                "second", UnavailableUploads(tmp_path / "second", second), False
+            ),
+        ]
+    )
+    errors = []
+    file = mirror.upload("asset", chunks(b"fixture"), _INFO, errors.append)
+    with pytest.raises(OSError) as failure:
+        await file.wait()
+    assert failure.value is first and errors == [first]
+    assert not file.uploaded
 
 
 @pytest.fixture
