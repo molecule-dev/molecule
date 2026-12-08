@@ -136,6 +136,8 @@ type Proof struct {
 	Reference string
 	Receipt   string
 	ProductID string
+	// BuyerRef comes from the authenticated request context, never from its payload.
+	BuyerRef string
 }
 
 type Verified struct {

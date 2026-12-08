@@ -248,7 +248,7 @@ func (h handlers) verifyUserPayment(w http.ResponseWriter, r *http.Request, view
 		return
 	}
 	flow := provider.VerificationFlow()
-	var proof payments.Proof
+	proof := payments.Proof{BuyerRef: viewer.UserID}
 	if flow == payments.HostedSubscription {
 		query := r.URL.Query()
 		proof.Reference = firstSet(body.SubscriptionID, body.SessionID, query.Get("subscriptionId"), query.Get("sessionId"),

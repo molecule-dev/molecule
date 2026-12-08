@@ -1,0 +1,311 @@
+// Package revenuecat verifies authenticated subscriber entitlements and webhook events.
+package revenuecat
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/http"
+	"net/url"
+	"os"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+	"unicode"
+
+	"github.com/molecule-dev/molecule/go/core/httpclient"
+	"github.com/molecule-dev/molecule/go/core/payments"
+	"github.com/molecule-dev/molecule/go/core/secrets"
+	"github.com/molecule-dev/molecule/go/internal/vendorwire"
+)
+
+const DefaultBaseURL = "https://api.revenuecat.com/v1"
+
+type Config struct {
+	APIKey, BaseURL, WebhookAuthorization, WebhookSecret string
+	AllowSandbox                                         bool
+	WebhookTolerance, Timeout                            time.Duration
+	ResolveAppUserID                                     func(context.Context, string) (string, error)
+	Now                                                  func() time.Time
+	Client                                               httpclient.Client
+}
+
+type Provider struct {
+	apiKey, webhookAuthorization, webhookSecret string
+	allowSandbox                                bool
+	tolerance                                   time.Duration
+	now                                         func() time.Time
+	resolve                                     func(context.Context, string) (string, error)
+	wire                                        vendorwire.Transport
+}
+
+var _ payments.Verifier = (*Provider)(nil)
+
+var integerID = regexp.MustCompile(`^[0-9]{1,100}$`)
+
+type Entitlement struct {
+	ProductID string `json:"product_identifier"`
+}
+
+type Subscription struct {
+	ResumeAt      string          `json:"auto_resume_date"`
+	BillingIssue  string          `json:"billing_issues_detected_at"`
+	ExpiresAt     string          `json:"expires_date"`
+	GraceUntil    string          `json:"grace_period_expires_date"`
+	IsSandbox     bool            `json:"is_sandbox"`
+	PeriodType    string          `json:"period_type"`
+	PurchasedAt   string          `json:"purchase_date"`
+	RefundedAt    string          `json:"refunded_at"`
+	Transaction   json.RawMessage `json:"store_transaction_id"`
+	UnsubscribeAt string          `json:"unsubscribe_detected_at"`
+}
+
+type Subscriber struct {
+	Entitlements   map[string]Entitlement  `json:"entitlements"`
+	Subscriptions  map[string]Subscription `json:"subscriptions"`
+	OriginalUserID string                  `json:"original_app_user_id"`
+}
+
+type Match struct {
+	ProductID, EntitlementID string
+	Subscription             Subscription
+}
+
+type APIError struct {
+	Status int
+}
+
+func (e *APIError) Error() string {
+	return fmt.Sprintf("RevenueCat subscriber lookup failed (HTTP %d)", e.Status)
+}
+
+func New(config Config) (*Provider, error) {
+	if config.APIKey == "" {
+		config.APIKey = os.Getenv("REVENUECAT_SECRET_API_KEY")
+	}
+	if config.WebhookAuthorization == "" {
+		config.WebhookAuthorization = os.Getenv("REVENUECAT_WEBHOOK_AUTHORIZATION")
+	}
+	if config.WebhookSecret == "" {
+		config.WebhookSecret = os.Getenv("REVENUECAT_WEBHOOK_SIGNING_SECRET")
+	}
+	if config.BaseURL == "" {
+		config.BaseURL = os.Getenv("REVENUECAT_BASE_URL")
+		if config.BaseURL == "" {
+			config.BaseURL = DefaultBaseURL
+		}
+	}
+	if config.WebhookTolerance < 0 {
+		return nil, payments.ErrProviderConfig
+	}
+	if config.WebhookTolerance == 0 {
+		config.WebhookTolerance = 5 * time.Minute
+		if seconds, err := strconv.ParseUint(os.Getenv("REVENUECAT_WEBHOOK_TOLERANCE_SECONDS"), 10, 32); err == nil && seconds > 0 {
+			config.WebhookTolerance = time.Duration(seconds) * time.Second
+		}
+	}
+	if config.Now == nil {
+		config.Now = time.Now
+	}
+	if config.ResolveAppUserID == nil {
+		config.ResolveAppUserID = func(_ context.Context, user string) (string, error) { return user, nil }
+	}
+	wire, err := vendorwire.New(config.BaseURL, config.Timeout, config.Client)
+	if err != nil {
+		return nil, err
+	}
+	return &Provider{
+		apiKey: config.APIKey, webhookAuthorization: config.WebhookAuthorization, webhookSecret: config.WebhookSecret,
+		tolerance: config.WebhookTolerance, now: config.Now, resolve: config.ResolveAppUserID, wire: wire,
+		allowSandbox: config.AllowSandbox || os.Getenv("REVENUECAT_ALLOW_SANDBOX") == "true",
+	}, nil
+}
+
+func (*Provider) Name() string                                { return "revenuecat" }
+func (*Provider) String() string                              { return "RevenueCat payment provider" }
+func (p *Provider) GoString() string                          { return p.String() }
+func (*Provider) VerificationFlow() payments.VerificationFlow { return payments.StoreReceipt }
+
+func validID(id string) bool {
+	return strings.TrimSpace(id) != "" && len(id) <= 1024 && id != "." && id != ".." && !strings.ContainsFunc(id, unicode.IsControl)
+}
+
+func (p *Provider) GetSubscriber(ctx context.Context, id string) (Subscriber, error) {
+	if p.apiKey == "" {
+		return Subscriber{}, errors.Join(payments.ErrProviderConfig, secrets.New(nil).NotConfigured("REVENUECAT_SECRET_API_KEY", "purchase verification"))
+	}
+	if !validID(id) {
+		return Subscriber{}, payments.ErrInvalidProof
+	}
+	headers := make(http.Header)
+	headers.Set("Authorization", "Bearer "+p.apiKey)
+	headers.Set("Accept", "application/json")
+	path := "/subscribers/" + strings.ReplaceAll(url.QueryEscape(id), "+", "%20")
+	response, err := p.wire.Do(ctx, httpclient.Request{Method: http.MethodGet, URL: path, Header: headers})
+	if err != nil {
+		if ctx.Err() != nil {
+			return Subscriber{}, ctx.Err()
+		}
+		if response.Status == http.StatusNotFound {
+			return Subscriber{}, payments.ErrInvalidProof
+		}
+		return Subscriber{}, &APIError{Status: response.Status}
+	}
+	var body struct{ Subscriber *Subscriber }
+	if json.Unmarshal(response.Body, &body) != nil || body.Subscriber == nil {
+		return Subscriber{}, &APIError{Status: response.Status}
+	}
+	return *body.Subscriber, nil
+}
+
+func FindSubscription(subscriber Subscriber, id string) (Match, bool) {
+	match := Match{ProductID: id}
+	if entitlement, ok := subscriber.Entitlements[id]; ok {
+		match.ProductID, match.EntitlementID = entitlement.ProductID, id
+	} else {
+		var matching []string
+		for entitlementID, entitlement := range subscriber.Entitlements {
+			if entitlement.ProductID == id {
+				matching = append(matching, entitlementID)
+			}
+		}
+		if len(matching) != 0 {
+			slices.Sort(matching)
+			match.EntitlementID = matching[0]
+		}
+	}
+	sub, ok := subscriber.Subscriptions[match.ProductID]
+	match.Subscription = sub
+	return match, ok
+}
+
+func LatestSubscription(subscriber Subscriber) (Match, bool) {
+	var latest Match
+	var expiry time.Time
+	for id, candidate := range subscriber.Subscriptions {
+		end := EffectiveExpiry(candidate)
+		if end.After(expiry) || !end.IsZero() && end.Equal(expiry) && id < latest.ProductID {
+			expiry = end
+			if match, ok := FindSubscription(subscriber, id); ok {
+				latest = match
+			} else {
+				latest = Match{ProductID: id, Subscription: candidate}
+			}
+		}
+	}
+	return latest, !expiry.IsZero()
+}
+
+func date(value string) time.Time {
+	result, err := time.Parse(time.RFC3339Nano, value)
+	if err != nil {
+		return time.Time{}
+	}
+	return result.UTC()
+}
+
+func EffectiveExpiry(sub Subscription) time.Time {
+	end, grace := date(sub.ExpiresAt), date(sub.GraceUntil)
+	if grace.After(end) {
+		return grace
+	}
+	return end
+}
+
+func TransactionID(sub Subscription) string {
+	var id string
+	if json.Unmarshal(sub.Transaction, &id) == nil && validID(id) {
+		return id
+	}
+	if raw := string(sub.Transaction); integerID.MatchString(raw) {
+		return raw
+	}
+	return ""
+}
+
+func Active(sub Subscription, now time.Time) bool {
+	return sub.RefundedAt == "" && EffectiveExpiry(sub).After(now)
+}
+
+func WillRenew(sub Subscription) bool { return sub.UnsubscribeAt == "" && sub.RefundedAt == "" }
+
+func Status(sub Subscription, now time.Time) payments.SubscriptionStatus {
+	switch {
+	case sub.RefundedAt != "":
+		return payments.Canceled
+	case !Active(sub, now):
+		return payments.Expired
+	case sub.ResumeAt != "":
+		return payments.Paused
+	case sub.BillingIssue != "":
+		return payments.PastDue
+	case strings.EqualFold(sub.PeriodType, "trial"):
+		return payments.Trialing
+	default:
+		return payments.Active
+	}
+}
+
+func NormalizeSubscription(product string, sub Subscription, now time.Time) payments.Subscription {
+	id := TransactionID(sub)
+	if id == "" {
+		id = product
+	}
+	status := Status(sub, now)
+	canceled := date(sub.RefundedAt)
+	if canceled.IsZero() {
+		canceled = date(sub.UnsubscribeAt)
+	}
+	return payments.Subscription{
+		Provider: "revenuecat", ID: id, ProductID: product, Status: status, Active: payments.IsActiveStatus(status),
+		CurrentPeriodStart: millis(date(sub.PurchasedAt)), CurrentPeriodEnd: millis(EffectiveExpiry(sub)),
+		WillRenew: WillRenew(sub), CanceledAt: millis(canceled),
+	}
+}
+
+func millis(at time.Time) *int64 {
+	if at.IsZero() {
+		return nil
+	}
+	value := at.UnixMilli()
+	return &value
+}
+
+func (p *Provider) VerifyPayment(ctx context.Context, proof payments.Proof) (payments.Verified, error) {
+	if err := ctx.Err(); err != nil {
+		return payments.Verified{}, err
+	}
+	if !validID(proof.BuyerRef) || !validID(proof.Receipt) || !validID(proof.ProductID) {
+		return payments.Verified{}, payments.ErrInvalidProof
+	}
+	bound, err := p.resolve(ctx, proof.BuyerRef)
+	if err != nil {
+		return payments.Verified{}, err
+	}
+	if bound != proof.Receipt {
+		return payments.Verified{}, payments.ErrInvalidProof
+	}
+	subscriber, err := p.GetSubscriber(ctx, bound)
+	if err != nil {
+		return payments.Verified{}, err
+	}
+	match, ok := FindSubscription(subscriber, proof.ProductID)
+	sub := match.Subscription
+	transaction := TransactionID(sub)
+	if !ok || transaction == "" || sub.IsSandbox && !p.allowSandbox || !Active(sub, p.now()) {
+		return payments.Verified{}, payments.ErrInvalidProof
+	}
+	customer := subscriber.OriginalUserID
+	if customer == "" {
+		customer = bound
+	}
+	if !validID(customer) {
+		return payments.Verified{}, errors.New("RevenueCat returned an invalid subscriber identity")
+	}
+	expires, renews := EffectiveExpiry(sub), WillRenew(sub)
+	return payments.Verified{ProductID: match.ProductID, PriceID: match.EntitlementID, TransactionID: transaction,
+		CustomerID: customer, BuyerRef: proof.BuyerRef, ExpiresAt: &expires, AutoRenews: &renews}, nil
+}

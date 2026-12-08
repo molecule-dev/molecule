@@ -9314,9 +9314,30 @@
         "@molecule/api-payments",
         "@molecule/api-secrets"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/payments/revenuecat/revenuecat_test.go",
+          "case": "TestRevenueCatVerificationBindsAuthenticatedSubscriber"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/payments/revenuecat/revenuecat_test.go",
+          "case": "TestRevenueCatWebhookRequiresAllConfiguredProofs"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/app/revenuecat_billing_test.go",
+          "case": "TestRevenueCatBillingRouteBindsBuyer"
+        }
+      ],
+      "implementation": [
+        "go/bonds/payments/revenuecat/revenuecat.go",
+        "go/bonds/payments/revenuecat/webhook.go",
+        "go/core/payments/payments.go",
+        "go/app/user_billing.go"
+      ]
     },
     "@molecule/api-payments-stripe": {
       "group": "bonds",
