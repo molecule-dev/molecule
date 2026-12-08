@@ -9115,7 +9115,24 @@
       "dependencies": [
         "@molecule/api-pdf"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "native_programmatic_pdf_renders_markup_templates_and_measured_pages",
+          "mode": "contract",
+          "path": "rust/crates/render-hosted/tests/programmatic_pdf_contract.rs"
+        },
+        {
+          "case": "native_programmatic_pdf_merges_inherited_resources_and_watermarks_every_page",
+          "mode": "contract",
+          "path": "rust/crates/render-hosted/tests/programmatic_pdf_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/render-hosted/src/programmatic_pdf.rs",
+        "rust/crates/render-hosted/src/programmatic_pdf/layout.rs",
+        "rust/crates/render-hosted/src/programmatic_pdf/compose.rs"
+      ]
     },
     "@molecule/api-pdf-puppeteer": {
       "group": "bonds",

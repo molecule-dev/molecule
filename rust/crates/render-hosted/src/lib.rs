@@ -2,6 +2,7 @@
 
 pub mod image;
 pub mod pdf;
+pub mod programmatic_pdf;
 pub mod screenshot;
 
 use base64::{Engine, engine::general_purpose::STANDARD};

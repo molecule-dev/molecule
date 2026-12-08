@@ -210,7 +210,7 @@ fn validate_document(pdf: &[u8]) -> Result<(), ServiceError> {
     Ok(())
 }
 
-fn parse_metadata(bytes: &[u8]) -> Result<Metadata, ServiceError> {
+pub(crate) fn parse_metadata(bytes: &[u8]) -> Result<Metadata, ServiceError> {
     let doc = Document::load_mem(bytes).map_err(|_| invalid_input())?;
     if doc.is_encrypted() {
         return Err(invalid_input());

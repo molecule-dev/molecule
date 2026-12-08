@@ -5698,6 +5698,7 @@ dependencies = [
  "axum",
  "base64 0.22.1",
  "chrono",
+ "encoding_rs",
  "lopdf",
  "molecule-api",
  "molecule-api-http",
