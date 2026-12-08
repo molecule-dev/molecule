@@ -42,8 +42,8 @@ export interface KpiCardProps {
    */
   accentSide?: KpiCardAccentSide
   /**
-   * Tailwind class for the accent bar's color, e.g. `'border-primary'` or
-   * `'border-success'`. Defaults to the ClassMap's accent color. Ignored when
+   * ClassMap border colour class for the accent bar, e.g. `cm.borderColor('primary')`
+   * or `cm.borderColor('success')`. Defaults to `cm.kpiCardAccentColor`. Ignored when
    * `accentSide === 'none'`.
    */
   accentColor?: string

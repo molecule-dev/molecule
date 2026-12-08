@@ -7,6 +7,8 @@
  * @module
  */
 
+import { classMap } from '@molecule/app-ui-tailwind'
+
 import type { FeatureCases } from '../spec.js'
 
 /** The label/value pair almost every card case shares. */
@@ -66,12 +68,12 @@ export const kpiCardFeature: FeatureCases = {
         { name: 'no accent side', props: { accentSide: 'none' }, slots: { title, value } },
         {
           name: 'a custom accent colour',
-          props: { accentSide: 'left', accentColor: 'border-success' },
+          props: { accentSide: 'left', accentColor: classMap.borderTone('success') },
           slots: { title, value },
         },
         {
           name: 'a custom accent colour with no accent drawn',
-          props: { accentColor: 'border-success' },
+          props: { accentColor: classMap.borderTone('success') },
           slots: { title, value },
         },
         { name: 'an uppercase label', props: { upperLabel: true }, slots: { title, value } },

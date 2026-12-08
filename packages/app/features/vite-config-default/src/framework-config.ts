@@ -16,6 +16,7 @@ import type { VitePluginPWAAPI, VitePWAOptions } from 'vite-plugin-pwa'
 
 import { releaseNotesPlugin } from '@molecule/app-version/build'
 
+import { classMapCandidatesPlugin } from './class-map-candidates.js'
 import { moleculeDistWithoutSourcemap } from './molecule-dist-sourcemap.js'
 import { vitePwa } from './optional-pwa.js'
 import { moleculePushServiceWorkerPlugin, PUSH_SW_FILENAME } from './push-sw.js'
@@ -314,6 +315,14 @@ function declaredTestSetupFiles(appRoot: string, packages: string[]): string[] {
  *   createFrameworkViteConfig({ APP_NAME, APP_DESCRIPTION, BRAND_COLOR }, { plugins: [vue()] }),
  * )
  * ```
+ *
+ * The config also gives Tailwind the classes of the app's class-map calls. Tailwind writes CSS
+ * only for class names it finds written out, and `cm.sp('px', 4)` does not contain `px-4`: a
+ * plugin reads every call in the app and in its `@molecule` packages and adds the classes they
+ * return to the stylesheet that imports `tailwindcss`, before the Tailwind plugin compiles it,
+ * and gives that stylesheet the Tailwind bond's theme without its list of every value a primitive
+ * can return. A call with a value the build cannot see (a prop, a number computed while the app
+ * runs) stops the build with the file, the line and what to write.
  *
  * @param branding - The PWA manifest's name, description and theme color.
  * @param options - The framework's plugins, SvelteKit hooks and the dev server warmup.
@@ -615,6 +624,8 @@ export function createFrameworkViteConfig(
 
   return {
     plugins: [
+      // Before the framework's `tailwindcss()`: the stylesheet it compiles gets the classes of the app's class-map calls.
+      classMapCandidatesPlugin({ moleculeDir, packages: declaredMoleculePackages }),
       ...options.plugins,
       pwaPlugins,
       pwaRegistrationPlugin(Boolean(svelteKit), (api) => (pwa = api)),

@@ -1,0 +1,619 @@
+/* =============================================================================
+ * The molecule theme: how a color reaches the screen (and where to recolor).
+ *
+ * Layer 1 (this file): the `@theme` block below defines every Tailwind/ClassMap
+ *   color token. Each CORE token reads `--color-X: var(--mol-color-X, <default>)`
+ *   — i.e. from the theme bond, with a literal fallback. Every other token
+ *   (hover/active, Material containers, on-*, surface tiers, fixed, inverse) is
+ *   AUTO-DERIVED from the cores via color-mix() or an alias. So changing a core
+ *   recolors all of its shades for free.
+ *   src/tokens.generated.ts carries the same table as data for runtimes with no
+ *   color-mix() (React Native): run `npm run gen:tokens` after editing @theme.
+ * Layer 2 (theme bond, app/src/bonds/app-theme-css-variables.ts): sets the
+ *   `--mol-color-*` the cores fall back to, and toggles light/dark via
+ *   `data-mol-mode`. This is the palette for CUSTOM builds (no app theme.css).
+ * Layer 3 (app/src/theme.css, template apps only): hardcodes `--color-*` on
+ *   `:root` / `[data-mol-mode='dark']`. Same :root specificity as Layer 1 and
+ *   loaded last, so it OVERRIDES (shadows) Layers 1+2. When present, the app's
+ *   theme.css is the single source of truth for colors — recolor THERE, not here.
+ *
+ * Precedence: the app's theme.css (L3) > bond `--mol-color-*` (L2) > base defaults (L1).
+ *
+ * Every build loads this file. `base.css` imports it and adds one thing: the list of every
+ * spacing step, text size, font weight and width a class-map call can return, for a build that
+ * cannot read the app's calls (`@molecule/app-vite-config-default` reads them and loads this
+ * file alone).
+ * ============================================================================= */
+
+/* cm.grid({ cols }) — fixed columns (opt-out `responsive: false` / single col). */
+@source inline("grid-cols-{1,2,3,4,5,6,12}");
+
+/* cm.grid({ cols }) — responsive-by-default ramp (see `gridResponsiveCols` in
+ * @molecule/app-ui-tailwind layout.ts). 1 col on phones → `cols` at sm/lg/xl so
+ * KPI / listing / card grids collapse on mobile. Emitted via runtime function
+ * calls, so Tailwind's static scanner needs these safelisted explicitly. */
+@source inline("sm:grid-cols-2 lg:grid-cols-{3,4,6} xl:grid-cols-{5,6,12}");
+
+/* cm.flex({ direction, align, justify, wrap }) variants — referenced via runtime
+ * function calls inside @molecule/app-sidebar-layout-react and other shared
+ * packages, so Tailwind's static scanner cannot detect them in this app's source. */
+@source inline("flex flex-row flex-col flex-row-reverse flex-col-reverse flex-wrap flex-nowrap items-start items-center items-end items-stretch items-baseline justify-start justify-center justify-end justify-between justify-around justify-evenly shrink-0");
+
+/* SidebarLayout default sidebar width + active-nav text token. */
+@source inline("w-60 w-64 text-on-primary-container hover:text-on-surface hover:bg-surface-container");
+
+@theme {
+  --font-sans: var(--mol-font-sans, system-ui, -apple-system, sans-serif);
+  --font-mono: var(--mol-font-mono, SFMono-Regular, Menlo, Monaco, Consolas, monospace);
+  /* The ClassMap's type roles (font-body, font-label, font-display, font-headline).
+     The app's sans font until a theme or theme.css names one. */
+  --font-body: var(--mol-font-body, var(--font-sans));
+  --font-label: var(--mol-font-label, var(--font-sans));
+  --font-display: var(--mol-font-display, var(--font-sans));
+  --font-headline: var(--mol-font-headline, var(--font-sans));
+  --color-primary: var(--mol-color-primary, #4070e0);
+  --color-primary-light: var(--mol-color-primary-light, #6090f0);
+  --color-primary-dark: var(--mol-color-primary-dark, #3060c0);
+  --color-secondary: var(--mol-color-secondary, #808080);
+  --color-secondary-light: var(--mol-color-secondary-light, #a0a0a0);
+  --color-secondary-dark: var(--mol-color-secondary-dark, #606060);
+  --color-background: var(--mol-color-background, #f6f6f6);
+  --color-background-secondary: var(--mol-color-background-secondary, #eeeeee);
+  --color-background-tertiary: var(--mol-color-background-tertiary, #e8e8e8);
+  --color-surface: var(--mol-color-surface, #ffffff);
+  --color-surface-secondary: var(--mol-color-surface-secondary, #f8f8f8);
+  --color-input-background: var(--mol-color-input-background, #ffffff);
+  --color-surface-hover: color-mix(in srgb, var(--color-surface) 90%, black);
+  --color-primary-hover: color-mix(in srgb, var(--color-primary) 85%, black);
+  --color-primary-active: color-mix(in srgb, var(--color-primary) 75%, black);
+  --color-secondary-hover: color-mix(in srgb, var(--color-secondary) 85%, black);
+  --color-secondary-active: color-mix(in srgb, var(--color-secondary) 75%, black);
+  --color-success-hover: color-mix(in srgb, var(--color-success) 85%, black);
+  --color-success-active: color-mix(in srgb, var(--color-success) 75%, black);
+  --color-error-hover: color-mix(in srgb, var(--color-error) 85%, black);
+  --color-error-active: color-mix(in srgb, var(--color-error) 75%, black);
+  --color-foreground: var(--mol-color-text, #333333);
+  --color-foreground-secondary: var(--mol-color-text-secondary, #686868);
+  --color-foreground-tertiary: var(--mol-color-text-tertiary, #555555);
+  --color-foreground-inverse: var(--mol-color-text-inverse, #ffffff);
+  --color-success: var(--mol-color-success, #309000);
+  --color-success-light: var(--mol-color-success-light, #dcfce7);
+  --color-warning: var(--mol-color-warning, #e0e040);
+  --color-warning-light: var(--mol-color-warning-light, #fef3c7);
+  --color-error: var(--mol-color-error, #d02000);
+  --color-error-light: var(--mol-color-error-light, #fee2e2);
+  --color-info: var(--mol-color-info, #17a2b8);
+  --color-info-light: var(--mol-color-info-light, #cffafe);
+  --color-border: var(--mol-color-border, #e0e0e0);
+  --color-border-secondary: var(--mol-color-border-secondary, #d0d0d0);
+  --color-border-focus: var(--mol-color-border-focus, #4070e0);
+  --color-overlay: var(--mol-color-overlay, rgba(0, 0, 0, 0.5));
+  /* Button text colors on tinted (bg-<color>/25) backgrounds. The per-variant
+     base percentages are the HIGHEST values still passing WCAG AA 4.5:1 against
+     the light theme's 25%-tinted button backgrounds (computed over both #f6f6f6
+     and #ffffff) — raising one reintroduces an axe color-contrast failure.
+     Mixing with --color-foreground (not black) keeps dark mode correct: the
+     dark foreground lightens the text for dark tinted backgrounds. */
+  /* Brand-tinted TEXT. The soft button variants pair each of these with a 25%
+     fill of the same color (`bg-success/25 text-success-text`), so the tint is
+     the background they have to clear — not the page. At 55-70% they did not:
+     presentation-builder's cyan login button measured 3.98:1, and a sweep over
+     the fleet's brand colors put the worst case at 4.20:1, i.e. the pairing was
+     failing AA by construction for the lighter hues (yellow, lime, amber).
+     Capped at 45%, worst case is 5.33:1 and the text is still plainly branded.
+     warning stays at 34% — already darker, and raising it would lighten it. */
+  --color-primary-text: color-mix(in srgb, var(--color-primary) 45%, var(--color-foreground));
+  --color-secondary-text: color-mix(in srgb, var(--color-secondary) 45%, var(--color-foreground));
+  --color-success-text: color-mix(in srgb, var(--color-success) 45%, var(--color-foreground));
+  --color-warning-text: color-mix(in srgb, var(--color-warning) 34%, var(--color-foreground));
+  --color-error-text: color-mix(in srgb, var(--color-error) 45%, var(--color-foreground));
+
+  /* Material 3 derivative tokens — filled by scripts/fill-material3-tokens.mjs */
+  --color-primary-container: color-mix(in srgb, var(--color-primary) 30%, var(--color-surface));
+  --color-on-primary: var(--color-foreground-inverse, #ffffff);
+  --color-on-primary-container: color-mix(
+    in srgb,
+    var(--color-primary) 25%,
+    var(--color-foreground)
+  );
+  --color-secondary-container: color-mix(in srgb, var(--color-secondary) 30%, var(--color-surface));
+  --color-on-secondary: var(--color-foreground-inverse, #ffffff);
+  --color-on-secondary-container: color-mix(
+    in srgb,
+    var(--color-secondary) 25%,
+    var(--color-foreground)
+  );
+  --color-error-container: color-mix(in srgb, var(--color-error) 30%, var(--color-surface));
+  --color-on-error: var(--color-foreground-inverse, #ffffff);
+  --color-on-error-container: color-mix(in srgb, var(--color-error) 25%, var(--color-foreground));
+  --color-tertiary: color-mix(in srgb, var(--color-primary) 60%, #aa286b);
+  --color-tertiary-container: color-mix(in srgb, var(--color-tertiary) 30%, var(--color-surface));
+  --color-on-tertiary: var(--color-foreground-inverse, #ffffff);
+  --color-on-tertiary-container: color-mix(
+    in srgb,
+    var(--color-tertiary) 25%,
+    var(--color-foreground)
+  );
+  --color-on-background: var(--color-foreground);
+  --color-on-surface: var(--color-foreground);
+  --color-on-surface-variant: var(--color-foreground-secondary);
+  --color-outline: var(--color-border);
+  --color-outline-variant: color-mix(in srgb, var(--color-border) 60%, var(--color-surface));
+  --color-surface-container-lowest: color-mix(in srgb, var(--color-surface) 95%, white);
+  --color-surface-container-low: color-mix(
+    in srgb,
+    var(--color-surface) 95%,
+    var(--color-foreground)
+  );
+  --color-surface-container: color-mix(in srgb, var(--color-surface) 90%, var(--color-foreground));
+  --color-surface-container-high: color-mix(
+    in srgb,
+    var(--color-surface) 85%,
+    var(--color-foreground)
+  );
+  --color-surface-container-highest: color-mix(
+    in srgb,
+    var(--color-surface) 80%,
+    var(--color-foreground)
+  );
+  --color-surface-bright: color-mix(in srgb, var(--color-surface) 95%, white);
+  --color-surface-dim: color-mix(in srgb, var(--color-surface) 85%, var(--color-foreground));
+  --color-surface-tint: var(--color-primary);
+  --color-surface-variant: color-mix(in srgb, var(--color-surface) 90%, var(--color-foreground));
+  /* Material-3 "fixed" pairs. `*-fixed` is a LIGHT tone (~90) and `on-*-fixed`
+     is a NEAR-BLACK one (~10) — the pair has to be legible on its own, since a
+     fixed chip carries its colors into both light and dark themes.
+
+     These mixed 60%/80% of the source color, which lands both members in the
+     mid-tones: every primary in the fleet measured 2.2–2.9:1 for
+     `bg-primary-fixed` + `text-on-primary-fixed`, i.e. the pair failed WCAG AA
+     for all of them, not just for an unlucky brand color. (mind-mapping's
+     landing chip: #334dbd on #8ca0f4 = 2.87:1, an axe serious violation.)
+     Re-mixed toward the M3 tones: worst case across the fleet's primaries is
+     now 4.81:1, and the on/fixed pairing itself is ~11:1. */
+  --color-primary-fixed: color-mix(in srgb, var(--color-primary) 30%, white);
+  --color-primary-fixed-dim: color-mix(in srgb, var(--color-primary) 45%, white);
+  --color-on-primary-fixed: color-mix(in srgb, var(--color-primary) 25%, black);
+  --color-on-primary-fixed-variant: color-mix(in srgb, var(--color-primary) 45%, black);
+  --color-secondary-fixed: color-mix(in srgb, var(--color-secondary) 30%, white);
+  --color-secondary-fixed-dim: color-mix(in srgb, var(--color-secondary) 45%, white);
+  --color-on-secondary-fixed: color-mix(in srgb, var(--color-secondary) 25%, black);
+  --color-on-secondary-fixed-variant: color-mix(in srgb, var(--color-secondary) 45%, black);
+  --color-tertiary-fixed: color-mix(in srgb, var(--color-tertiary) 30%, white);
+  --color-tertiary-fixed-dim: color-mix(in srgb, var(--color-tertiary) 45%, white);
+  --color-on-tertiary-fixed: color-mix(in srgb, var(--color-tertiary) 25%, black);
+  --color-on-tertiary-fixed-variant: color-mix(in srgb, var(--color-tertiary) 45%, black);
+  --color-inverse-surface: color-mix(in srgb, var(--color-foreground) 90%, var(--color-surface));
+  --color-inverse-on-surface: color-mix(in srgb, var(--color-surface) 95%, var(--color-foreground));
+  --color-inverse-primary: color-mix(in srgb, var(--color-primary) 50%, white);
+  --color-success-container: color-mix(in srgb, var(--color-success) 30%, var(--color-surface));
+  --color-on-success-container: color-mix(
+    in srgb,
+    var(--color-success) 25%,
+    var(--color-foreground)
+  );
+  --color-warning-container: color-mix(in srgb, var(--color-warning) 30%, var(--color-surface));
+  --color-on-warning-container: color-mix(
+    in srgb,
+    var(--color-warning) 25%,
+    var(--color-foreground)
+  );
+  --color-info-container: color-mix(in srgb, var(--color-info) 30%, var(--color-surface));
+  --color-on-info-container: color-mix(in srgb, var(--color-info) 25%, var(--color-foreground));
+}
+
+/* `dark:` utilities follow the ACTIVE theme, not the browser's preference. The
+   theme bond stamps data-mol-mode on <html>; Tailwind's default `dark:` reads
+   prefers-color-scheme, which shows dark utilities under a light-themed app (and
+   light ones under a dark-themed app) whenever the two disagree. */
+@custom-variant dark (&:where([data-mol-mode='dark'], [data-mol-mode='dark'] *));
+
+/* The checkbox/radio ClassMap classes opt in to custom appearances. The token
+   generator reads the same mask paths for the marks on native. */
+@layer components {
+  :root {
+    --mol-check-mark-checked: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8l1.5-1.5L7 9l4.5-4.5L13 6l-6 6z'/%3E%3C/svg%3E");
+    --mol-check-mark-mixed: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 7h10v2H3z'/%3E%3C/svg%3E");
+    --mol-check-mark-radio: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M8 4a4 4 0 1 1 0 8 4 4 0 1 1 0-8z'/%3E%3C/svg%3E");
+  }
+
+  @media (forced-colors: none) {
+    :where(input[type='checkbox'].peer, input[type='radio'].aspect-square) {
+      @apply appearance-none;
+      position: relative;
+    }
+
+    :where(input[type='checkbox'].peer):is(:checked, :indeterminate) {
+      --mol-check-image: var(--mol-check-mark-checked);
+      --mol-check-ink: var(--color-on-primary);
+      background-color: var(--color-primary);
+    }
+
+    :where(input[type='checkbox'].peer.border-error):is(:checked, :indeterminate) {
+      --mol-check-ink: var(--color-on-error);
+      background-color: var(--color-error);
+    }
+
+    :where(input[type='checkbox'].peer):indeterminate {
+      --mol-check-image: var(--mol-check-mark-mixed);
+    }
+
+    :where(input[type='radio'].aspect-square):checked {
+      --mol-check-image: var(--mol-check-mark-radio);
+      --mol-check-ink: var(--color-primary);
+    }
+
+    :where(input[type='radio'].aspect-square.border-error):checked {
+      --mol-check-ink: var(--color-error);
+    }
+
+    :where(input[type='checkbox'].peer, input[type='radio'].aspect-square)::before {
+      position: absolute;
+      inset: 0;
+      content: '';
+      background-color: var(--mol-check-ink, transparent);
+      mask: var(--mol-check-image, none) center / contain no-repeat;
+    }
+  }
+}
+
+@layer base {
+  /* Tell the browser which widget scheme matches the ACTIVE theme (the theme
+     bond stamps data-mol-mode on <html>). Without this, native UI the page
+     can't style — <select> option popups, UA scrollbars — renders in the
+     BROWSER's preferred scheme: a dark-mode browser shows dark option lists
+     under a light-themed app, making them unreadable. */
+  :root {
+    color-scheme: light dark;
+  }
+  [data-mol-mode='light'] {
+    color-scheme: light;
+  }
+  [data-mol-mode='dark'] {
+    color-scheme: dark;
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
+    background-color: var(--color-background);
+    color: var(--color-foreground);
+    font-family: var(--mol-font-sans, system-ui, sans-serif);
+    margin: 0 auto;
+    padding: 0;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    touch-action: manipulation;
+  }
+
+  body {
+    overscroll-behavior: contain;
+  }
+
+  /* Honor the OS reduce-motion setting: collapse every animation/transition
+     to an instant. WCAG 2.3.3 — vestibular-trigger animations (button/toggle/
+     modal transitions, spinners) must be suppressible. 0.01ms (not 0) so
+     transitionend/animationend still fire for JS that waits on them. */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  svg {
+    fill: currentColor;
+    max-width: 100%;
+    max-height: 100%;
+  }
+
+  /*
+   * Material Symbols icon font. Flagship templates render icons as
+   * `<span class="material-symbols-outlined">icon_name</span>` and rely on
+   * this class to swap the ligature text for the glyph. The @font-face is
+   * loaded via the Google Fonts <link> in each app's index.html.
+   */
+  .material-symbols-outlined {
+    font-family: 'Material Symbols Outlined';
+    font-weight: normal;
+    font-style: normal;
+    line-height: 1;
+    letter-spacing: normal;
+    text-transform: none;
+    display: inline-block;
+    white-space: nowrap;
+    word-wrap: normal;
+    direction: ltr;
+    font-variation-settings:
+      'FILL' 0,
+      'wght' 400,
+      'GRAD' 0,
+      'opsz' 24;
+    -webkit-font-feature-settings: 'liga';
+    -webkit-font-smoothing: antialiased;
+    vertical-align: middle;
+  }
+
+  /* Thin scrollbars with subtle styling */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(128, 128, 128, 0.35) transparent;
+  }
+
+  *::-webkit-scrollbar {
+    width: 4px;
+    height: 4px;
+  }
+
+  *::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  *::-webkit-scrollbar-thumb {
+    background-color: rgba(128, 128, 128, 0.35);
+    border-radius: 20px;
+    border: none;
+  }
+
+  /* Hide scrollbars on small mobile */
+  @media (max-width: 400px) {
+    html,
+    body,
+    #root {
+      scrollbar-width: none;
+      scrollbar-color: transparent;
+    }
+    html::-webkit-scrollbar,
+    body::-webkit-scrollbar,
+    #root::-webkit-scrollbar {
+      width: 0;
+    }
+    html::-webkit-scrollbar-thumb,
+    body::-webkit-scrollbar-thumb,
+    #root::-webkit-scrollbar-thumb {
+      background-color: transparent;
+      border: 0 solid transparent;
+    }
+  }
+
+  /* Autofill overrides — theme-aware background + text */
+  input:-webkit-autofill,
+  input:-webkit-autofill:hover,
+  input:-webkit-autofill:active,
+  input:-webkit-autofill:focus {
+    -webkit-box-shadow: 0 0 0 1000px var(--color-background-tertiary) inset !important;
+    -webkit-text-fill-color: var(--color-foreground) !important;
+    transition: background-color 5000s ease-in-out 0s;
+  }
+
+  /* Hide number input spinners */
+  input[type='number'] {
+    -moz-appearance: textfield;
+  }
+  input[type='number']::-webkit-outer-spin-button,
+  input[type='number']::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+
+  /* Accessible keyboard focus ring across interactive controls. */
+  :where(a, button, input, textarea, select, summary, [tabindex]):focus-visible {
+    outline: 2px solid var(--color-border-focus);
+    outline-offset: 2px;
+  }
+
+  /* Skip-to-content link used by AppShellLayout: visually hidden until keyboard focused. */
+  .mol-skip-link {
+    position: absolute;
+    left: -9999px;
+    top: auto;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    z-index: 9999;
+  }
+
+  .mol-skip-link:focus,
+  .mol-skip-link:focus-visible {
+    position: fixed;
+    left: 1rem;
+    top: 0.75rem;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    padding: 0.5rem 0.875rem;
+    border-radius: 0.375rem;
+    background-color: var(--color-surface);
+    color: var(--color-foreground);
+    border: 2px solid var(--color-border-focus);
+    font-size: 0.875rem;
+    font-weight: 600;
+    text-decoration: none;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+/*
+ * `mol-pulse` — the shared pulse animation for live/recording status dots.
+ * Referenced by name (never redefined) from feature packages such as
+ * `@molecule/app-audio-recorder-react` (the mic dot pulses while recording:
+ * `animation: mol-pulse 1.2s ease-in-out infinite`). Shipped here in the base
+ * ClassMap stylesheet so every app that loads it gets the animation for free;
+ * a keyframes at-rule is global and not affected by @layer ordering.
+ */
+@keyframes mol-pulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.4;
+    transform: scale(0.85);
+  }
+}
+
+/*
+ * Enter and exit animations the ClassMap names: `animate-in fade-in-0 zoom-in-95`,
+ * `data-[state=closed]:animate-out fade-out-0 zoom-out-95`, the toast's slides.
+ * They compose: `animate-in` runs `mol-enter`, and each fade, zoom or slide sets
+ * the value `mol-enter` starts from (or `mol-exit` ends on). `cm.enter({ opacity: 0 })`
+ * writes the classes of an edge; each side has its own slide.
+ */
+@keyframes mol-enter {
+  from {
+    opacity: var(--mol-enter-opacity, 1);
+    transform: translate3d(var(--mol-enter-translate-x, 0), var(--mol-enter-translate-y, 0), 0)
+      scale(var(--mol-enter-scale, 1));
+  }
+}
+
+@keyframes mol-exit {
+  to {
+    opacity: var(--mol-exit-opacity, 1);
+    transform: translate3d(var(--mol-exit-translate-x, 0), var(--mol-exit-translate-y, 0), 0)
+      scale(var(--mol-exit-scale, 1));
+  }
+}
+
+@utility animate-in {
+  animation: mol-enter 150ms ease-out;
+}
+
+@utility animate-out {
+  animation: mol-exit 150ms ease-in forwards;
+}
+
+@utility fade-in-* {
+  --mol-enter-opacity: calc(--value(integer) * 1%);
+}
+
+@utility fade-out-* {
+  --mol-exit-opacity: calc(--value(integer) * 1%);
+}
+
+@utility zoom-in-* {
+  --mol-enter-scale: calc(--value(integer) * 1%);
+}
+
+@utility zoom-out-* {
+  --mol-exit-scale: calc(--value(integer) * 1%);
+}
+
+@utility slide-in-from-top-full {
+  --mol-enter-translate-y: -100%;
+}
+
+@utility slide-in-from-bottom-full {
+  --mol-enter-translate-y: 100%;
+}
+
+@utility slide-in-from-left-full {
+  --mol-enter-translate-x: -100%;
+}
+
+@utility slide-in-from-right-full {
+  --mol-enter-translate-x: 100%;
+}
+
+@utility slide-out-to-top-full {
+  --mol-exit-translate-y: -100%;
+}
+
+@utility slide-out-to-bottom-full {
+  --mol-exit-translate-y: 100%;
+}
+
+@utility slide-out-to-right-full {
+  --mol-exit-translate-x: 100%;
+}
+
+@utility slide-out-to-left-full {
+  --mol-exit-translate-x: -100%;
+}
+
+/* Accordion content opening and closing (the component sets data-state). */
+@keyframes mol-accordion-down {
+  from {
+    opacity: 0;
+    transform: translateY(-0.25rem);
+  }
+}
+
+@keyframes mol-accordion-up {
+  to {
+    opacity: 0;
+    transform: translateY(-0.25rem);
+  }
+}
+
+@utility animate-accordion-down {
+  animation: mol-accordion-down 200ms ease-out;
+}
+
+@utility animate-accordion-up {
+  animation: mol-accordion-up 200ms ease-in forwards;
+}
+
+/* An indeterminate progress bar: the full-width bar sweeps across its track. */
+@keyframes mol-indeterminate-progress {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+
+@utility animate-indeterminate-progress {
+  animation: mol-indeterminate-progress 1.5s ease-in-out infinite;
+}
+
+/* A skeleton's wave: its 200%-wide gradient moves across it. */
+@keyframes mol-shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
+}
+
+@utility animate-shimmer {
+  animation: mol-shimmer 1.5s linear infinite;
+}
+
+/* A text input in the font of the text around it (the Textarea ClassMap entry). */
+@utility font-inherit {
+  font-family: inherit;
+}
+
+/* A scrolling row with no visible scrollbar (it still scrolls by touch, wheel and keys). */
+@utility hide-scrollbar {
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}

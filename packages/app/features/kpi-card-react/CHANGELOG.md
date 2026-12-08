@@ -1,5 +1,11 @@
 # @molecule/app-kpi-card-react
 
+## 4.1.2
+
+### Patch Changes
+
+- Document `KpiCardProps.accentColor` with `cm.borderColor(...)` instead of a raw Tailwind class name.
+
 ## 4.1.1
 
 ### Patch Changes

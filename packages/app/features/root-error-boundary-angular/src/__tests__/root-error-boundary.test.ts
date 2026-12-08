@@ -24,9 +24,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { provideDomPlacement } from '@molecule/app-angular'
 
-// Proxy ClassMap echoing each accessed member back as its token (e.g. `flex`),
-// so tests can assert which cm.* class was applied without a real bond — the
-// same mock the React tests use.
+// Proxy ClassMap echoing each accessed member back as its `cm-` token (e.g.
+// `cm-flex`), so tests can assert which cm.* class was applied without a real
+// bond — the same mock the React tests use. The prefix keeps a member whose name
+// is also a class (`cm-flex`) apart from it.
 vi.mock('@molecule/app-ui', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   getClassMap: () => {
@@ -40,7 +41,7 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
               .filter((c) => typeof c === 'string' && c.length > 0)
               .join(' ')
         }
-        const token = String(prop)
+        const token = `cm-${String(prop)}`
         return (..._args: unknown[]) => token
       },
     }
@@ -225,8 +226,8 @@ describe('RootErrorBoundary', () => {
     const alert = m.host.querySelector('[role="alert"]')
     expect(alert).not.toBeNull()
     expect(alert?.textContent).toBe('An unexpected error occurred.')
-    expect(alert?.className).toBe('flex sp')
-    expect(alert?.querySelector('p')?.className).toBe('textSize fontWeight')
+    expect(alert?.className).toBe('cm-flex cm-sp')
+    expect(alert?.querySelector('p')?.className).toBe('cm-textSize cm-fontWeight')
   })
 
   it("renders React's elements with no host or capture element of its own", async () => {

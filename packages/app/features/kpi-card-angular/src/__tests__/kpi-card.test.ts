@@ -25,9 +25,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { provideDomPlacement } from '@molecule/app-angular'
 
-// A ClassMap proxy echoing each accessed member back as its token (e.g.
-// `kpiCardAccentLeft`), so tests can assert which cm.* class was applied
-// without a real bond — the same mock the React tests use.
+// A ClassMap proxy giving each accessed member a `cm-` prefixed token (e.g.
+// `cm-kpiCardAccentLeft`), so tests can assert which cm.* class was applied
+// without a real bond — the same mock the React tests use. The prefix keeps a
+// member whose name is also a class apart from it, and the set records every
+// token handed out. `fontWeight` names its argument (`cm-fontWeight-extrabold`),
+// so the emphasis assertion can only match when the code calls
+// `cm.fontWeight('extrabold')`.
+const given = vi.hoisted(() => new Set<string>())
 vi.mock('@molecule/app-ui', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   getClassMap: () => {
@@ -41,9 +46,16 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
               .filter((c) => typeof c === 'string' && c.length > 0)
               .join(' ')
         }
-        const token = String(prop)
-        // A method call carries its arguments (`fontWeight:extrabold`), so variants are assertable.
-        return (...args: unknown[]) => (args.length > 0 ? `${token}:${args.join(',')}` : token)
+        if (prop === 'fontWeight') {
+          return (w: string) => {
+            const token = `cm-fontWeight-${w}`
+            given.add(token)
+            return token
+          }
+        }
+        const token = `cm-${String(prop)}`
+        given.add(token)
+        return (..._args: unknown[]) => token
       },
     }
     return new Proxy({}, handler)
@@ -293,8 +305,8 @@ describe('KpiCard', () => {
       accentSide: 'left',
     })
     const classes = m.host.querySelector('[mol-kpi-card]')?.getAttribute('class') ?? ''
-    expect(classes).toContain('kpiCardAccentLeft')
-    expect(classes).toContain('kpiCardAccentColor')
+    expect(classes).toContain('cm-kpiCardAccentLeft')
+    expect(classes).toContain('cm-kpiCardAccentColor')
   })
 
   it('emits a top-edge accent class when accentSide="top"', async () => {
@@ -302,24 +314,26 @@ describe('KpiCard', () => {
       accentSide: 'top',
     })
     expect(m.host.querySelector('[mol-kpi-card]')?.getAttribute('class')).toContain(
-      'kpiCardAccentTop',
+      'cm-kpiCardAccentTop',
     )
   })
 
   it('emits no accent class by default (accentSide="none")', async () => {
     const m = await renderCard('<span slot="title">T</span><span slot="value">V</span>')
     const classes = m.host.querySelector('[mol-kpi-card]')?.getAttribute('class') ?? ''
-    expect(classes).not.toContain('kpiCardAccentLeft')
-    expect(classes).not.toContain('kpiCardAccentTop')
+    expect(classes).not.toContain('cm-kpiCardAccentLeft')
+    expect(classes).not.toContain('cm-kpiCardAccentTop')
   })
 
   it('honours a custom accentColor', async () => {
+    // A caller-supplied accent class, under an invented token so the test never
+    // writes a styling library's class: the card must forward it verbatim.
     const m = await renderCard('<span slot="title">T</span><span slot="value">V</span>', {
       accentSide: 'left',
-      accentColor: 'border-success',
+      accentColor: 'kpi-accent-tone',
     })
     expect(m.host.querySelector('[mol-kpi-card]')?.getAttribute('class')).toContain(
-      'border-success',
+      'kpi-accent-tone',
     )
   })
 
@@ -328,14 +342,14 @@ describe('KpiCard', () => {
       hoverLift: true,
     })
     expect(m.host.querySelector('[mol-kpi-card]')?.getAttribute('class')).toContain(
-      'kpiCardHoverLift',
+      'cm-kpiCardHoverLift',
     )
   })
 
   it('omits the hover-lift class by default', async () => {
     const m = await renderCard('<span slot="title">T</span><span slot="value">V</span>')
     expect(m.host.querySelector('[mol-kpi-card]')?.getAttribute('class')).not.toContain(
-      'kpiCardHoverLift',
+      'cm-kpiCardHoverLift',
     )
   })
 
@@ -353,14 +367,14 @@ describe('KpiCard', () => {
     const m = await renderCard('<span slot="title">T</span><span slot="value">V</span>', {
       upperLabel: true,
     })
-    expect(m.host.innerHTML).toContain('kpiCardTitleUppercase')
+    expect(m.host.innerHTML).toContain('cm-kpiCardTitleUppercase')
   })
 
   it('emits the extrabold weight for the value when emphasizeValue is true', async () => {
     const m = await renderCard('<span slot="title">T</span><span slot="value">V</span>', {
       emphasizeValue: true,
     })
-    expect(m.host.innerHTML).toContain('fontWeight:extrabold')
+    expect(m.host.innerHTML).toContain('cm-fontWeight-extrabold')
   })
 
   it('keeps a consumer list in order when an item is inserted in the middle of the trend slot', async () => {

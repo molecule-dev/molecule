@@ -11,6 +11,7 @@ import { flushSync, mount } from 'svelte'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { createSimpleI18nProvider, setProvider } from '@molecule/app-i18n'
+import { getClassMap } from '@molecule/app-ui'
 
 import HttpInspector from '../HttpInspector.svelte'
 import type { HttpInspectorProps } from '../types.js'
@@ -20,6 +21,9 @@ const i18n = createSimpleI18nProvider('en', [
   { code: 'en', name: 'English', direction: 'ltr', translations: {} },
 ])
 setProvider(i18n)
+
+/** The bonded ClassMap, so assertions name what it gives, never a class of a styling library. */
+const classMap = getClassMap()
 
 /** The current case's root element. */
 const root = (): HTMLElement => document.body.firstElementChild as HTMLElement
@@ -100,12 +104,12 @@ describe('HttpInspector', () => {
       Array.from(render({ response: { statusCode, body: '' } }).querySelectorAll('span')).find(
         (span) => (span.textContent ?? '').trim() === String(statusCode),
       ) as HTMLElement
-    expect(badge(204).className).toContain('bg-success')
-    expect(badge(302).className).toContain('bg-info')
-    expect(badge(404).className).toContain('bg-warning')
-    expect(badge(500).className).toContain('bg-error')
-    // The colour is the theme's (a ClassMap class), never a literal in a style.
-    expect(badge(204).className).toContain('text-foreground-inverse')
+    expect(badge(204).className).toContain(classMap.bgTone('success'))
+    expect(badge(302).className).toContain(classMap.bgTone('info'))
+    expect(badge(404).className).toContain(classMap.bgTone('warning'))
+    expect(badge(500).className).toContain(classMap.bgTone('error'))
+    // The badge text uses the on-tone colour the ClassMap gives, never a literal in a style.
+    expect(badge(204).className).toContain(classMap.textOnTone)
     expect(badge(204).style.backgroundColor).toBe('')
   })
 

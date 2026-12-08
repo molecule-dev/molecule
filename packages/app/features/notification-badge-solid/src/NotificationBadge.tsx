@@ -14,18 +14,7 @@ import { Show } from 'solid-js'
 import { getClassMap } from '@molecule/app-ui'
 
 import type { NotificationBadgeProps } from './types.js'
-
-// Each variant maps to the background class emitted by a real ClassMap theme
-// token. `neutral` uses the `surface-secondary` surface token (what
-// `cm.surfaceSecondary` resolves to) — a visible neutral fill in both light and
-// dark themes.
-const VARIANT_BG: Record<NonNullable<NotificationBadgeProps['variant']>, string> = {
-  error: 'bg-error',
-  warning: 'bg-warning',
-  info: 'bg-info',
-  success: 'bg-success',
-  neutral: 'bg-surface-secondary',
-}
+import { variantBackground } from './variantBackground.js'
 
 /**
  * Small count pill — typically attached to a nav item, icon button, or
@@ -53,7 +42,7 @@ export const NotificationBadge: Component<NotificationBadgeProps> = (props) => {
           cm.roundedFull,
           cm.textSize('xs'),
           cm.fontWeight('bold'),
-          VARIANT_BG[variant()],
+          variantBackground(cm, variant()),
           props.className,
         )}
         style={{ 'min-width': '20px', height: '20px' }}

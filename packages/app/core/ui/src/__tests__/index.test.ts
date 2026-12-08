@@ -43,6 +43,7 @@ import type {
 } from '../index.js'
 import type { UIClassMap } from '../index.js'
 import {
+  createEchoClassMap,
   getClassMap,
   getProvider,
   hasClassMap,
@@ -1537,8 +1538,8 @@ describe('@molecule/app-ui', () => {
         paginationNext: 'pagination-next',
         paginationEllipsis: 'pagination-ellipsis',
         center: 'center',
-        srOnly: 'sr-only',
-        notSrOnly: 'not-sr-only',
+        srOnly: 'cm-srOnly',
+        notSrOnly: 'cm-notSrOnly',
       } as UIClassMap
       setClassMap(mockClassMap)
       expect(getClassMap()).toBe(mockClassMap)
@@ -1558,6 +1559,44 @@ describe('@molecule/app-ui', () => {
       const cm = { button: () => 'btn' } as unknown as UIClassMap
       setClassMap(cm)
       expect(getClassMap() === cm).toBe(true)
+    })
+  })
+
+  describe('createEchoClassMap', () => {
+    it('returns real strings for static tokens and deterministic tokens for methods', () => {
+      const cm = createEchoClassMap()
+      expect(typeof cm.surface).toBe('string')
+      expect(cm.surface).toBe('surface')
+      expect(cm.hideScrollbar).toBe('hideScrollbar')
+      expect(cm.bgColor('primary', 10)).toBe('bgColor(primary,10)')
+      expect(cm.button({ variant: 'solid', color: 'primary' })).toBe(
+        'button(color=primary,variant=solid)',
+      )
+      expect(cm.enter()).toBe('enter()')
+      expect(cm.enter({ opacity: 0, side: 'bottom' })).toBe('enter(opacity=0,side=bottom)')
+      expect(cm.sp('p', 4)).toBe('sp(p,4)')
+      expect(cm.sp({ p: 4 })).toEqual({})
+      expect(cm.splitForNative).toBeUndefined()
+    })
+
+    it('chains cm.when(...) and joins classes via cm.cn(...)', () => {
+      const cm = createEchoClassMap({ surface: 'custom-surface' })
+      expect(cm.surface).toBe('custom-surface')
+      expect(cm.when({ on: 'hover' }).textColor('primary')).toBe(
+        'when(on=hover):textColor(primary)',
+      )
+      expect(cm.when({ from: 'md' }).when({ on: 'hover' }).hideScrollbar).toBe(
+        'when(from=md):when(on=hover):hideScrollbar',
+      )
+      const omitted = false
+      expect(
+        cm.cn(
+          cm.surface,
+          ['a', omitted ? 'b' : undefined],
+          { active: true, off: false },
+          cm.gap(4),
+        ),
+      ).toBe('custom-surface a active gap(4)')
     })
   })
 })

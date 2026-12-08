@@ -3,8 +3,13 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { getClassMap } from '@molecule/app-ui'
+
 import { HeroMetricCard } from '../HeroMetricCard.js'
 import type { HeroMetricAccent } from '../types.js'
+
+/** The bonded ClassMap: what it gives for an accent's color variant is what the bar must carry. */
+const classMap = getClassMap()
 
 afterEach(() => {
   cleanup()
@@ -88,13 +93,15 @@ describe('<HeroMetricCard>', () => {
     // Each semantic accent must resolve to a REAL, theme-aware ClassMap color
     // token — `danger → error`, `neutral → secondary` (the theme has no
     // `danger`/`neutral` token) — and NEVER a nonexistent `--mol-color-*` var.
+    // The expected value is what `cm.progressColor()` gives for the variant the
+    // component routes the accent through, never a class written as text.
     const cases: Array<[HeroMetricAccent, string]> = [
-      ['primary', 'bg-primary'],
-      ['success', 'bg-success'],
-      ['warning', 'bg-warning'],
-      ['danger', 'bg-error'],
-      ['info', 'bg-info'],
-      ['neutral', 'bg-secondary'],
+      ['primary', classMap.progressColor('primary')],
+      ['success', classMap.progressColor('success')],
+      ['warning', classMap.progressColor('warning')],
+      ['danger', classMap.progressColor('error')],
+      ['info', classMap.progressColor('info')],
+      ['neutral', classMap.progressColor('secondary')],
     ]
     for (const [accent, expectedClass] of cases) {
       const { container, unmount } = render(<HeroMetricCard title="X" value="1" accent={accent} />)
@@ -120,13 +127,11 @@ describe('<HeroMetricCard>', () => {
     expect(bar!.style.backgroundColor).not.toBe('')
   })
 
-  it('styles muted text with a real theme token, not the phantom on-surface-variant class', () => {
+  it('styles muted text with the real theme token (cm.textMuted)', () => {
     const { container } = render(
       <HeroMetricCard title="Calories" value="1,820" unit="kcal" subtitle="today" />,
     )
-    const html = container.innerHTML
-    expect(html).not.toContain('text-on-surface-variant')
-    expect(html).toContain('text-foreground-secondary')
+    expect(container.innerHTML).toContain(classMap.textMuted)
   })
 
   it('accepts a dataMolId prop without crashing (forwarded if Card supports it)', () => {

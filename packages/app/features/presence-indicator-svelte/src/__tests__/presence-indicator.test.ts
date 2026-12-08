@@ -10,9 +10,14 @@ import '@molecule/app-framework-conformance/ui/setup'
 import { createRawSnippet, flushSync, mount, type Snippet, unmount } from 'svelte'
 import { afterEach, describe, expect, it } from 'vitest'
 
+import { getClassMap } from '@molecule/app-ui'
+
 import AvatarWithPresence from '../AvatarWithPresence.svelte'
 import PresenceDot from '../PresenceDot.svelte'
 import type { AvatarWithPresenceProps, PresenceDotProps } from '../types.js'
+
+/** The bonded ClassMap, so assertions name what it gives, never a class of a styling library. */
+const classMap = getClassMap()
 
 /** A snippet rendering the given markup, the way a caller fills a slot. */
 const raw = (html: string): Snippet => createRawSnippet(() => ({ render: () => html }))
@@ -69,10 +74,10 @@ describe('PresenceDot', () => {
 
   it('colors the dot by status through theme tone classes, never a hardcoded hex', () => {
     const online = renderDot({ status: 'online' })
-    expect(online).toContain('bg-success')
-    expect(renderDot({ status: 'away' })).toContain('bg-warning')
-    expect(renderDot({ status: 'busy' })).toContain('bg-error')
-    expect(renderDot({ status: 'offline' })).toContain('bg-border')
+    expect(online).toContain(classMap.progressColor('success'))
+    expect(renderDot({ status: 'away' })).toContain(classMap.progressColor('warning'))
+    expect(renderDot({ status: 'busy' })).toContain(classMap.progressColor('error'))
+    expect(renderDot({ status: 'offline' })).toContain(classMap.bgBorder)
     expect(online).not.toMatch(/#[0-9a-fA-F]{3,8}\b/)
     expect(online).not.toContain('background:')
   })

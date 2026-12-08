@@ -2,6 +2,13 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 
+// A Proxy ClassMap that gives each accessed member a `cm-` prefixed token (e.g.
+// `cm-authBrandHeaderTagline`), so tests can assert *which* cm.* member a class
+// came from without naming the class of any styling library: the prefix keeps a
+// member whose name is also a class (`cm-uppercase`) apart from it. It also
+// records every token it handed out: a class in the markup that is not one of
+// them was written by the component or the caller.
+const given = vi.hoisted(() => new Set<string>())
 vi.mock('@molecule/app-ui', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   getClassMap: () => {
@@ -15,7 +22,8 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
               .filter((c) => typeof c === 'string' && c.length > 0)
               .join(' ')
         }
-        const token = String(prop)
+        const token = `cm-${String(prop)}`
+        given.add(token)
         return (..._args: unknown[]) => token
       },
     }
@@ -42,6 +50,13 @@ const { AuthBrandHeader, AuthBrandHeaderChip, AuthBrandHeaderWordmark, AuthBrand
 
 const html = (el: Parameters<typeof renderToStaticMarkup>[0]): string => renderToStaticMarkup(el)
 
+/** The class tokens the markup carries, from every `class="…"` attribute. */
+function classTokens(markup: string): string[] {
+  return Array.from(markup.matchAll(/\sclass="([^"]*)"/g)).flatMap(([, value]) =>
+    value.split(/\s+/),
+  )
+}
+
 describe('AuthBrandHeader (preset mode)', () => {
   it('renders the appName in an <h1> and the tagline in a <p>', () => {
     const markup = html(createElement(AuthBrandHeader, { appName: 'Acme', tagline: 'Ship faster' }))
@@ -55,10 +70,10 @@ describe('AuthBrandHeader (preset mode)', () => {
     const withIcon = html(
       createElement(AuthBrandHeader, { appName: 'A', tagline: 'T', icon: 'rocket_launch' }),
     )
-    expect(withIcon).toContain('iconGlyphFont')
+    expect(withIcon).toContain('cm-iconGlyphFont')
     expect(withIcon).toContain('rocket_launch')
     const without = html(createElement(AuthBrandHeader, { appName: 'A', tagline: 'T' }))
-    expect(without).not.toContain('iconGlyphFont')
+    expect(without).not.toContain('cm-iconGlyphFont')
   })
 
   it('applies the wordmarkColor as an inline color on the <h1>', () => {
@@ -104,13 +119,14 @@ describe('AuthBrandHeaderChip', () => {
     )
     expect(markup).toContain('star')
     expect(markup).toContain('background:linear-gradient(red, blue)')
-    expect(markup).toContain('authBrandHeaderChipSquare')
+    expect(markup).toContain('cm-authBrandHeaderChipSquare')
   })
 
   it('falls back to the primary background when no chipGradient is supplied so the white icon stays visible', () => {
     const markup = html(createElement(AuthBrandHeaderChip, { icon: 'description' }))
     expect(markup).toContain('description')
-    expect(markup).toContain('bgPrimary')
+    // Whole tokens: `cm-bgPrimary` is the start of `cm-bgPrimarySubtle`.
+    expect(classTokens(markup)).toContain('cm-bgPrimary')
     expect(markup).not.toContain('background:')
   })
 
@@ -121,7 +137,8 @@ describe('AuthBrandHeaderChip', () => {
         chipGradient: 'linear-gradient(red, blue)',
       }),
     )
-    expect(markup).not.toContain('bgPrimary')
+    // Whole tokens: `cm-bgPrimary` is the start of `cm-bgPrimarySubtle`.
+    expect(classTokens(markup)).not.toContain('cm-bgPrimary')
     expect(markup).toContain('background:linear-gradient(red, blue)')
   })
 })
@@ -143,18 +160,19 @@ describe('AuthBrandHeaderWordmark', () => {
 
   it('includes the wordmark ink by default so it stays legible in both themes', () => {
     const markup = html(createElement(AuthBrandHeaderWordmark, { children: 'Reverb' }))
-    expect(markup).toContain('authBrandHeaderWordmark')
+    expect(markup).toContain('cm-authBrandHeaderWordmark')
   })
 })
 
 describe('AuthBrandHeaderTagline', () => {
   it('renders children in a <p> and appends className', () => {
+    // A caller's class under an invented token: the tagline must forward it.
     const markup = html(
-      createElement(AuthBrandHeaderTagline, { children: 'Ship faster', className: 'font-mono' }),
+      createElement(AuthBrandHeaderTagline, { children: 'Ship faster', className: 'tagline-cls' }),
     )
     expect(markup).toContain('<p')
     expect(markup).toContain('Ship faster')
-    expect(markup).toContain('authBrandHeaderTagline')
-    expect(markup).toContain('font-mono')
+    expect(markup).toContain('cm-authBrandHeaderTagline')
+    expect(markup).toContain('tagline-cls')
   })
 })

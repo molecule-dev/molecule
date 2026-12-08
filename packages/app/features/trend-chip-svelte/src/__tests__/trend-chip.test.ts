@@ -3,14 +3,20 @@
  * Unit tests for `TrendChip`, ported from
  * `@molecule/app-trend-chip-react`'s own suite: the same behavioral
  * assertions, rendered with a real mount (jsdom) and the bonded ClassMap —
- * so the assertions name the bond's real tone classes (`text-success`).
+ * so the assertions name what the ClassMap gives for a tone (`classMap.textTone('success')`),
+ * never a class written as text.
  */
 import '@molecule/app-framework-conformance/ui/setup'
 import { createRawSnippet, flushSync, mount, type Snippet, unmount } from 'svelte'
 import { afterEach, describe, expect, it } from 'vitest'
 
+import { getClassMap } from '@molecule/app-ui'
+
 import TrendChip from '../TrendChip.svelte'
 import type { TrendChipProps } from '../types.js'
+
+/** The bonded ClassMap: what it gives for a tone is what the chip must carry. */
+const classMap = getClassMap()
 
 /** A snippet rendering the given markup, the way a caller fills a slot. */
 const raw = (html: string): Snippet => createRawSnippet(() => ({ render: () => html }))
@@ -44,7 +50,7 @@ describe('TrendChip', () => {
     const markup = render({ delta: 12 })
     expect(markup).toContain('▲')
     expect(markup).toContain('12%')
-    expect(markup).toContain('text-success')
+    expect(markup).toContain(classMap.textTone('success'))
     expect(markup).not.toContain('style=')
   })
 
@@ -52,19 +58,19 @@ describe('TrendChip', () => {
     const markup = render({ delta: -8 })
     expect(markup).toContain('▼')
     expect(markup).toContain('8%')
-    expect(markup).toContain('text-error')
+    expect(markup).toContain(classMap.textTone('error'))
   })
 
   it('renders the secondary tone for a zero delta', () => {
     const markup = render({ delta: 0 })
     expect(markup).toContain('–')
-    expect(markup).toContain('text-secondary')
+    expect(markup).toContain(classMap.textTone('secondary'))
   })
 
   it('honours an explicit direction override', () => {
     const markup = render({ delta: 5, direction: 'down' })
     expect(markup).toContain('▼')
-    expect(markup).toContain('text-error')
+    expect(markup).toContain(classMap.textTone('error'))
   })
 
   it('uses the default "%" suffix and a custom suffix', () => {
@@ -74,8 +80,8 @@ describe('TrendChip', () => {
 
   it('renders the tonal pill fill for the pill variant', () => {
     const markup = render({ delta: 4, variant: 'pill' })
-    expect(markup).toContain('bg-success')
-    expect(markup).toContain('text-foreground-inverse')
+    expect(markup).toContain(classMap.bgTone('success'))
+    expect(markup).toContain(classMap.textOnTone)
     expect(markup).toContain('border-radius: 999px')
     expect(markup).not.toContain('background:')
     expect(markup).not.toContain('color:')

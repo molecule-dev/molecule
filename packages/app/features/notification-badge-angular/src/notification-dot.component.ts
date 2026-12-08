@@ -11,18 +11,7 @@ import type { UIClassMap } from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
 
 import type { NotificationDotProps } from './types.js'
-
-// Each variant maps to the background class emitted by a real ClassMap theme
-// token. `neutral` uses the `surface-secondary` surface token (what
-// `cm.surfaceSecondary` resolves to) — a visible neutral fill in both light and
-// dark themes.
-const VARIANT_BG: Record<NonNullable<NotificationDotProps['variant']>, string> = {
-  error: 'bg-error',
-  warning: 'bg-warning',
-  info: 'bg-info',
-  success: 'bg-success',
-  neutral: 'bg-surface-secondary',
-}
+import { variantBackground } from './variant-background.js'
 
 /**
  * NotificationDot component.
@@ -80,11 +69,15 @@ export class NotificationDot {
   }
 
   /**
-   * The dot's class list (React's `cm.cn(cm.roundedFull, VARIANT_BG[variant], className)`).
+   * The dot's class list (React's `cm.cn(cm.roundedFull, variantBackground(cm, variant), className)`).
    * @returns The class string.
    */
   classes(): string {
-    return this.cm().cn(this.cm().roundedFull, VARIANT_BG[this.variant ?? 'error'], this.className)
+    return this.cm().cn(
+      this.cm().roundedFull,
+      variantBackground(this.cm(), this.variant ?? 'error'),
+      this.className,
+    )
   }
 
   /**

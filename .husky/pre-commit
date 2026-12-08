@@ -175,7 +175,7 @@ fi
 # Everything else needs only the staged file checks, including formatting docs.
 if printf '%s\n' "$ALL_STAGED" | grep -qE '^packages/.+/src/' ||
   printf '%s\n' "$ALL_STAGED" |
-    grep -E '^(packages/|scripts/|package(-lock)?\.json$|tsconfig[^/]*\.json$|\.npmrc$)' |
+    grep -E '^(packages/|scripts/|eslint-rules/|eslint\.config\.js$|package(-lock)?\.json$|tsconfig[^/]*\.json$|\.npmrc$)' |
     grep -qvE '\.(md|mdx)$'; then
   # A lockfile dry run can judge scripts and config without consulting npm.
   if ! printf '%s\n' "$ALL_STAGED" | grep -qE '(^|/)package\.json$|(^|/)src/'; then

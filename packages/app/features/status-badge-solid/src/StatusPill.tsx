@@ -10,14 +10,6 @@ import { getClassMap } from '@molecule/app-ui'
 
 import type { StatusKind, StatusPillProps } from './types.js'
 
-const DOT_COLOR: Record<StatusKind, string> = {
-  success: 'bg-success',
-  warning: 'bg-warning',
-  error: 'bg-error',
-  info: 'bg-info',
-  neutral: 'bg-outline',
-}
-
 /**
  * Rounded status pill with an optional leading colored dot. The pill has NO
  * background surface of its own — only the dot carries color — so add a
@@ -28,6 +20,9 @@ const DOT_COLOR: Record<StatusKind, string> = {
  */
 export const StatusPill: Component<StatusPillProps> = (props) => {
   const cm = getClassMap()
+  /** The dot's fill for a kind, as the ClassMap gives it: a tone's solid colour or the outline colour. */
+  const dotColor = (kind: StatusKind): string =>
+    kind === 'neutral' ? cm.statusDotNeutral : cm.bgTone(kind)
 
   return (
     <span
@@ -43,7 +38,7 @@ export const StatusPill: Component<StatusPillProps> = (props) => {
     >
       {(props.dot ?? true) && (
         <span
-          class={cm.cn(cm.w(2), cm.h(2), cm.roundedFull, DOT_COLOR[props.kind ?? 'neutral'])}
+          class={cm.cn(cm.w(2), cm.h(2), cm.roundedFull, dotColor(props.kind ?? 'neutral'))}
           aria-hidden="true"
         />
       )}

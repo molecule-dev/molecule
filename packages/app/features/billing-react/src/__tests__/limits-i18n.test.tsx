@@ -14,7 +14,10 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 // The limits the tier carries; each test sets its own before mounting.
-const state = vi.hoisted(() => ({ limits: {} as Record<string, unknown> }))
+const state = vi.hoisted(() => ({
+  limits: {} as Record<string, unknown>,
+  rawResponse: undefined as unknown,
+}))
 
 // Class tokens echo their own name; Icon records its glyph.
 vi.mock('@molecule/app-ui', async (importOriginal) => ({
@@ -44,16 +47,19 @@ vi.mock('@molecule/app-react', async (importOriginal) => ({
 // The tiers endpoint's answer, so the page renders its default limit rows.
 vi.mock('../hooks.js', () => ({
   usePricingTiers: () => ({
-    data: {
-      data: [
-        {
-          key: 'pro',
-          name: 'Pro',
-          prices: [{ period: 'month', price: '$19/mo', stripePriceId: 'price_pro_m' }],
-          limits: state.limits,
-        },
-      ],
-    },
+    data:
+      state.rawResponse !== undefined
+        ? state.rawResponse
+        : {
+            data: [
+              {
+                key: 'pro',
+                name: 'Pro',
+                prices: [{ period: 'month', price: '$19/mo', stripePriceId: 'price_pro_m' }],
+                limits: state.limits,
+              },
+            ],
+          },
     loading: false,
     error: null,
   }),
@@ -66,6 +72,7 @@ let root: Root | null = null
 let host: HTMLElement | null = null
 
 afterEach(async () => {
+  state.rawResponse = undefined
   if (root) await act(async () => root?.unmount())
   host?.remove()
   root = null
@@ -105,5 +112,11 @@ describe('PricingPage default limits text', () => {
     // A number below the sentinel stays a number.
     expect(text).toContain('500')
     expect(text).not.toContain('Unlimited')
+  })
+
+  it('renders the error fallback when tiers payload is not an array', async () => {
+    state.rawResponse = '<!doctype html><html></html>'
+    await mountPage()
+    expect(host?.textContent).toContain('«billing.pricing.error»')
   })
 })

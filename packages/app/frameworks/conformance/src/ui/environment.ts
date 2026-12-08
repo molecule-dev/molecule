@@ -15,7 +15,6 @@ import {
 import { type IconSet, setIconSet } from '@molecule/app-icons'
 import { iconSet } from '@molecule/app-icons-molecule'
 import { setClassMap } from '@molecule/app-ui'
-import { classMap } from '@molecule/app-ui-tailwind'
 
 import { notifyResize } from './globals.js'
 import {
@@ -28,8 +27,30 @@ import {
 } from './page.js'
 import { installPseudoLocaleIntl } from './pseudo-locale-intl.js'
 import type { ClickModifiers, Interaction, UICase } from './spec.js'
+import { type StyleBond, tailwindStyleBond } from './style-bond.js'
 
 let installed = false
+let activeStyleBond: StyleBond = tailwindStyleBond
+
+/**
+ * Returns the {@link StyleBond} currently bonded for UI conformance runs.
+ *
+ * @returns The active style bond (defaults to {@link tailwindStyleBond}).
+ */
+export function getStyleBond(): StyleBond {
+  return activeStyleBond
+}
+
+/**
+ * Switches the active {@link StyleBond} for UI conformance runs and immediately
+ * bonds its ClassMap via `setClassMap(...)`.
+ *
+ * @param bond - The style bond to activate.
+ */
+export function setStyleBond(bond: StyleBond): void {
+  activeStyleBond = bond
+  setClassMap(bond.classMap)
+}
 
 /**
  * The locale a case's `locale` step switches to. Every string `t()` returns in it reads
@@ -152,14 +173,18 @@ function createConformanceI18nProvider(): I18nProvider {
 }
 
 /**
- * Bonds the ClassMap, icon set and i18n provider once per test file. Every
- * adapter renders against these same bonds, so class strings and icons are
- * produced by one implementation.
+ * Bonds the ClassMap (from the active {@link StyleBond}), icon set and i18n
+ * provider once per test file. Every adapter renders against these same bonds,
+ * so class strings and icons are produced by one implementation.
+ *
+ * @param bond - Optional {@link StyleBond} override (defaults to the active bond,
+ *   which starts as {@link tailwindStyleBond}).
  */
-export function installSharedBonds(): void {
+export function installSharedBonds(bond?: StyleBond): void {
+  if (bond) setStyleBond(bond)
   if (installed) return
   installed = true
-  setClassMap(classMap)
+  setClassMap(activeStyleBond.classMap)
   setIconSet(createConformanceIconSet())
   setI18nProvider(createConformanceI18nProvider())
   installPseudoLocaleIntl(PSEUDO_LOCALE)

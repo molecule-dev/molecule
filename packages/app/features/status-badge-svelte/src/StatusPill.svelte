@@ -11,15 +11,10 @@
 
   let { kind = 'neutral', children, dot = true, className }: StatusPillProps = $props()
 
-  const DOT_COLOR: Record<StatusKind, string> = {
-    success: 'bg-success',
-    warning: 'bg-warning',
-    error: 'bg-error',
-    info: 'bg-info',
-    neutral: 'bg-outline',
-  }
-
   const cm = $derived(getClassMap())
+  /** The dot's fill for a kind, as the ClassMap gives it: a tone's solid colour or the outline colour. */
+  const dotColor = (kind: StatusKind): string =>
+    kind === 'neutral' ? cm.statusDotNeutral : cm.bgTone(kind)
 </script>
 
 <span
@@ -33,7 +28,7 @@
     className,
   )}
 >
-  {#if dot}<span class={cm.cn(cm.w(2), cm.h(2), cm.roundedFull, DOT_COLOR[kind])} aria-hidden="true"
+  {#if dot}<span class={cm.cn(cm.w(2), cm.h(2), cm.roundedFull, dotColor(kind))} aria-hidden="true"
     ></span>{/if}
   {@render children?.()}
 </span>
