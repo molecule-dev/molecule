@@ -459,6 +459,25 @@ def validate_live_receipt(relative: str, mode: str) -> None:
             )
         ):
             raise ValueError(f"Invalid Docker Engine verification data: {relative}")
+    elif receipt.get("service") == "bge-cpu":
+        fields = {"service", "model", "modelRevision", "weightsSha256", "absoluteTolerance"}
+        if (
+            receipt.keys() != common | fields
+            or mode != "local-live"
+            or case != "test_bge_small_matches_original_cpu_worker"
+            or receipt["model"] != "Xenova/bge-small-en-v1.5"
+            or not re.fullmatch(r"[a-f0-9]{40}", receipt["modelRevision"])
+            or not re.fullmatch(r"[a-f0-9]{64}", receipt["weightsSha256"])
+            or receipt["absoluteTolerance"] != 0.00001
+            or operations != [
+                "offline-batched-inference",
+                "normalized-cls",
+                "unnormalized-mean",
+                "overlength-token-truncation",
+                "unpooled-output-rejection",
+            ]
+        ):
+            raise ValueError(f"Invalid BGE CPU verification data: {relative}")
     elif receipt.get("service") == "whistle-cpu":
         fields = {
             "service",

@@ -970,7 +970,7 @@
       "dependencies": [
         "@molecule/api-ai-embeddings"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_local_embeddings.py",
@@ -980,6 +980,11 @@
         {
           "path": "python/tests/test_local_embeddings.py",
           "case": "actual BGE small CPU inference from bundled ONNX weights, normalized CLS and unnormalized mean pooling, similarity, input order and zero token usage",
+          "mode": "local-live"
+        },
+        {
+          "path": "python/evidence/local-bge-cpu.json",
+          "case": "Original Transformers.js and Python workers compare all 384 dimensions from the identical offline BGE model across uneven batches, multilingual and overlength input, CLS and mean pooling, and unpooled output rejection.",
           "mode": "local-live"
         }
       ],

@@ -6599,11 +6599,12 @@
     ]
   },
   "@molecule/api-ai-embeddings-local": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["python/src/molecule_api/bonds/local_embeddings.py", "python/src/molecule_api/bonds/embedding_worker.py"],
     "checks": [
       {"path": "python/tests/test_local_embeddings.py", "case": "isolated batched worker startup, deadlines that include queue time, failure recovery, cancellation, shutdown and offline file diagnostics", "mode": "contract"},
-      {"path": "python/tests/test_local_embeddings.py", "case": "actual BGE small CPU inference from bundled ONNX weights, normalized CLS and unnormalized mean pooling, similarity, input order and zero token usage", "mode": "local-live"}
+      {"path": "python/tests/test_local_embeddings.py", "case": "actual BGE small CPU inference from bundled ONNX weights, normalized CLS and unnormalized mean pooling, similarity, input order and zero token usage", "mode": "local-live"},
+      {"path": "python/evidence/local-bge-cpu.json", "case": "Original Transformers.js and Python workers compare all 384 dimensions from the identical offline BGE model across uneven batches, multilingual and overlength input, CLS and mean pooling, and unpooled output rejection.", "mode": "local-live"}
     ]
   },
   "@molecule/api-ai-embeddings-embeddinggemma": {
