@@ -590,3 +590,92 @@ async fn mysql_migrator_translates_constraints_and_resumes_after_a_known_failure
     admin.close().await;
     outcome.unwrap();
 }
+
+#[cfg(feature = "mysql")]
+#[tokio::test]
+#[ignore = "requires a disposable MySQL database named rust-* in MOLECULE_TEST_MYSQL_URL"]
+async fn mysql_provisions_the_selected_database_for_concurrent_migration_startup() {
+    use molecule_api::database::migration::{MigrationPlan, Migrator};
+    use molecule_api_sqlx::Mysql;
+
+    let url = std::env::var("MOLECULE_TEST_MYSQL_URL").expect("set the disposable MySQL URL");
+    let mut target = Url::parse(&url).unwrap_or_else(|_| panic!("the MySQL test URL is invalid"));
+    assert!(
+        target.path().starts_with("/rust-"),
+        "database name must start with rust-"
+    );
+    let admin = Mysql::open(&url, FailureReporter::default()).await.unwrap();
+    let name = format!("rust-mysql-provision-{}", Uuid::new_v4());
+    target.set_path(&format!("/{name}"));
+    let expected_schema = name.clone();
+
+    let outcome = tokio::spawn(async move {
+        let reporter = FailureReporter::default();
+        assert!(
+            Mysql::open(target.as_str(), reporter.clone())
+                .await
+                .is_err()
+        );
+        let (first, second) = tokio::join!(
+            Mysql::open_for_migrations(target.as_str(), reporter.clone()),
+            Mysql::open_for_migrations(target.as_str(), reporter),
+        );
+        let first = first.unwrap();
+        let second = second.unwrap();
+        for database in [&first, &second] {
+            let query = database
+                .query("SELECT DATABASE() AS name", &[])
+                .await
+                .unwrap();
+            assert_eq!(query.rows[0]["name"], Cell::Text(expected_schema.clone()));
+        }
+        let scratch = Scratch::new();
+        std::fs::write(
+            scratch.0.join("001.sql"),
+            r#"
+            CREATE TABLE "rust-startup" ("id" INTEGER PRIMARY KEY);
+            INSERT INTO "rust-startup" VALUES (7);
+        "#,
+        )
+        .unwrap();
+        let plan = MigrationPlan::load(&scratch.0, Some("rust-app")).unwrap();
+        let (first_migration, second_migration) =
+            tokio::join!(first.migrate(&plan), second.migrate(&plan));
+        let first_result = first_migration.unwrap();
+        let second_result = second_migration.unwrap();
+        assert_eq!(
+            first_result
+                .applied
+                .iter()
+                .chain(&second_result.applied)
+                .collect::<Vec<_>>(),
+            ["rust-app/001.sql"]
+        );
+        assert_eq!(
+            first_result
+                .skipped
+                .iter()
+                .chain(&second_result.skipped)
+                .collect::<Vec<_>>(),
+            ["rust-app/001.sql"]
+        );
+        assert_eq!(
+            second
+                .query("SELECT id FROM `rust-startup`", &[])
+                .await
+                .unwrap()
+                .rows[0]["id"],
+            Cell::Integer(7)
+        );
+        first.close().await;
+        second.close().await;
+    })
+    .await;
+
+    admin
+        .query(&format!("DROP DATABASE IF EXISTS `{name}`"), &[])
+        .await
+        .unwrap();
+    admin.close().await;
+    outcome.unwrap();
+}

@@ -9,8 +9,9 @@ use molecule_api::database::{
     sql_compatibility::{SqlCapabilities, SqlCapability, SqlFeature, SqlSupport},
 };
 use sqlx::mysql::types::MySqlTime;
-use sqlx::mysql::{MySqlConnectOptions, MySqlPool, MySqlPoolOptions, MySqlRow};
+use sqlx::mysql::{MySqlConnectOptions, MySqlDatabaseError, MySqlPool, MySqlPoolOptions, MySqlRow};
 use sqlx::{Column, ConnectOptions, Either, Executor, Row as _, TypeInfo, ValueRef};
+use url::Url;
 
 use crate::FailureReporter;
 use crate::adapter::implement_pool;
@@ -49,31 +50,87 @@ impl Mysql {
     /// Open a MySQL pool using the URL's TLS policy and disable SQL logging.
     pub async fn open(url: &str, reporter: FailureReporter) -> Result<Self, DatabaseError> {
         let options = MySqlConnectOptions::from_str(url)
-            .map_err(|error| reporter.driver(Operation::Open, error))?
-            .timezone(Some("+00:00".to_owned()))
-            .disable_statement_logging();
-        let reset_reporter = reporter.clone();
-        let pool = MySqlPoolOptions::new()
-            .after_release(move |connection, _| {
-                let reporter = reset_reporter.clone();
-                Box::pin(async move {
-                    for statement in [
-                        "ROLLBACK",
-                        "SET SESSION autocommit = 1, sql_mode = DEFAULT, time_zone = '+00:00'",
-                    ] {
-                        if let Err(error) = (&mut *connection).execute(statement).await {
-                            reporter.driver(Operation::Reset, error);
-                            return Ok(false);
-                        }
-                    }
-                    Ok(true)
-                })
-            })
-            .connect_with(options)
+            .map_err(|error| reporter.driver(Operation::Open, error))?;
+        let pool = standard_pool(reporter.clone())
+            .connect_with(isolated_options(options))
             .await
             .map_err(|error| reporter.driver(Operation::Open, error))?;
         Ok(Self { pool, reporter })
     }
+
+    /// Open the selected database, provisioning it when MySQL confirms it is absent.
+    pub async fn open_for_migrations(
+        url: &str,
+        reporter: FailureReporter,
+    ) -> Result<Self, DatabaseError> {
+        let configuration = |error| reporter.driver(Operation::Open, error);
+        let mut server_url = Url::parse(url)
+            .map_err(|error| configuration(sqlx::Error::Configuration(Box::new(error))))?;
+        let options =
+            isolated_options(MySqlConnectOptions::from_url(&server_url).map_err(configuration)?);
+        let initial = match standard_pool(reporter.clone())
+            .connect_with(options.clone())
+            .await
+        {
+            Ok(pool) => return Ok(Self { pool, reporter }),
+            Err(error) => error,
+        };
+        let Some(database) = options.get_database().filter(|name| {
+            error_number(&initial) == Some(1049)
+                && (1..=64).contains(&name.chars().count())
+                && !name.contains(['\0', '/', '\\', '.'])
+                && !name.ends_with(' ')
+        }) else {
+            return Err(configuration(initial));
+        };
+        server_url.set_path("");
+        let server_options = MySqlConnectOptions::from_url(&server_url).map_err(configuration)?;
+        let mut admin = isolated_options(server_options)
+            .connect()
+            .await
+            .map_err(configuration)?;
+        let identifier = database.replace('`', "``");
+        admin
+            .execute(format!("CREATE DATABASE IF NOT EXISTS `{identifier}`").as_str())
+            .await
+            .map_err(|error| reporter.driver(Operation::Migrate, error))?;
+        let pool = standard_pool(reporter.clone())
+            .connect_with(options)
+            .await
+            .map_err(configuration)?;
+        Ok(Self { pool, reporter })
+    }
+}
+
+fn isolated_options(options: MySqlConnectOptions) -> MySqlConnectOptions {
+    options
+        .timezone(Some("+00:00".to_owned()))
+        .disable_statement_logging()
+}
+
+fn standard_pool(reporter: FailureReporter) -> MySqlPoolOptions {
+    MySqlPoolOptions::new().after_release(move |connection, _| {
+        let reporter = reporter.clone();
+        Box::pin(async move {
+            for statement in [
+                "ROLLBACK",
+                "SET SESSION autocommit = 1, sql_mode = DEFAULT, time_zone = '+00:00'",
+            ] {
+                if let Err(error) = (&mut *connection).execute(statement).await {
+                    reporter.driver(Operation::Reset, error);
+                    return Ok(false);
+                }
+            }
+            Ok(true)
+        })
+    })
+}
+
+fn error_number(error: &sqlx::Error) -> Option<u16> {
+    error
+        .as_database_error()?
+        .try_downcast_ref::<MySqlDatabaseError>()
+        .map(MySqlDatabaseError::number)
 }
 
 implement_pool!(Mysql, sqlx::MySql);

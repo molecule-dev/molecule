@@ -4,10 +4,10 @@ use molecule_api::database::{
     migration::{MigrationError, MigrationFuture, MigrationPlan, MigrationSummary, Migrator},
 };
 use sha2::{Digest, Sha256};
-use sqlx::{Connection, Executor, MySqlConnection, mysql::MySqlDatabaseError};
+use sqlx::{Connection, Executor, MySqlConnection};
 
 use super::{
-    Mysql, Operation,
+    Mysql, Operation, error_number,
     schema::{ConditionalDdl, Statement, translate},
 };
 use crate::migrations::{Dialect, transaction_body};
@@ -232,10 +232,7 @@ async fn apply_statement(
         .await
         .map_err(&fail)?;
     if let Err(error) = connection.execute(sqlx::raw_sql(&statement.sql)).await {
-        let native = error
-            .as_database_error()
-            .and_then(|error| error.try_downcast_ref::<MySqlDatabaseError>())
-            .map(MySqlDatabaseError::number);
+        let native = error_number(&error);
         let already_exists = matches!(
             (statement.conditional, native),
             (Some(ConditionalDdl::Column), Some(1060)) | (Some(ConditionalDdl::Index), Some(1061))
