@@ -623,3 +623,31 @@ async def test_redis_default_is_lazy_and_closes_in_the_asgi_lifecycle(monkeypatc
     await provider.ping()
     assert provider.default_provider_created()
     await provider.close()
+
+
+async def test_memcached_unavailability_keeps_read_and_tag_paths_fail_open(monkeypatch, caplog):
+    pytest.importorskip("aiomcache")
+    from molecule_api.bonds.memcached_cache import MemcachedCache
+
+    provider = MemcachedCache(servers="127.0.0.1:11211")
+    attempted = []
+
+    async def failed(self, key):
+        attempted.append(key)
+        raise OSError("private memcached diagnostic")
+
+    client = provider._clients[0]
+    monkeypatch.setattr(type(client), "get", failed)
+    try:
+        assert await provider.get("key") is None
+        assert await provider.has("key") is False
+        assert await provider.get_many(["key"]) == {}
+        assert await provider.delete("key") is False
+        assert await provider.invalidate_tag("tag") is None
+        with pytest.raises(OSError):
+            await provider.ping()
+        assert attempted[-1] == b"__molecule_readiness_probe__"
+        assert "private memcached diagnostic" not in caplog.text
+        assert "Memcached tag invalidation failed (OSError)" in caplog.text
+    finally:
+        await provider.close()

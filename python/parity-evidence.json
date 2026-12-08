@@ -2168,14 +2168,14 @@
     ]
   },
   "@molecule/api-cache-memcached": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "python/src/molecule_api/bonds/memcached_cache.py"
     ],
     "checks": [
       {
         "path": "python/tests/test_cache.py",
-        "case": "live Memcached explicit host, port and server list precedence, optional environment configuration report, get, set, bulk operations, TTL, tagged writes, scoped clears, outages and cache-aside",
+        "case": "live Memcached explicit host, port and server list precedence, optional environment configuration report, get, set, bulk operations, TTL, tagged writes, scoped clears, fail-open read and invalidation, real noncritical readiness by cache read, and cache-aside",
         "mode": "local-live"
       },
       {

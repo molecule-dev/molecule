@@ -2587,11 +2587,11 @@
         "@molecule/api-cache",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_cache.py",
-          "case": "live Memcached explicit host, port and server list precedence, optional environment configuration report, get, set, bulk operations, TTL, tagged writes, scoped clears, outages and cache-aside",
+          "case": "live Memcached explicit host, port and server list precedence, optional environment configuration report, get, set, bulk operations, TTL, tagged writes, scoped clears, fail-open read and invalidation, real noncritical readiness by cache read, and cache-aside",
           "mode": "local-live"
         },
         {

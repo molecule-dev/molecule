@@ -372,28 +372,31 @@ class MemcachedCache:
         return removed
 
     async def invalidate_tag(self, tag: str) -> None:
-        namespace = await self._namespace()
-        label = tag.encode()
-        target = self._wire_key(namespace + b"_tag:" + label)
-        client = self._client(target)
-        for _ in range(4):
-            raw, token = await self._run(client.gets(target))
-            if not raw or token is None:
-                break
-            if await self._run(client.cas(target, b"", token)):
-                for entry in set(_read_log(raw)):
-                    if not entry.startswith(namespace):
-                        continue
-                    name = entry[len(namespace) :]
-                    if label in _read_log(
-                        await self._get(namespace + b"_tags:" + name)
-                    ):
-                        await self._detach(namespace, name)
-                        await self._delete(entry)
-                break
-        legacy = await self._legacy_namespace()
-        if legacy is not None:
-            await self._replace_generation(self._key(legacy, b"tag", tag))
+        try:
+            namespace = await self._namespace()
+            label = tag.encode()
+            target = self._wire_key(namespace + b"_tag:" + label)
+            client = self._client(target)
+            for _ in range(4):
+                raw, token = await self._run(client.gets(target))
+                if not raw or token is None:
+                    break
+                if await self._run(client.cas(target, b"", token)):
+                    for entry in set(_read_log(raw)):
+                        if not entry.startswith(namespace):
+                            continue
+                        name = entry[len(namespace) :]
+                        if label in _read_log(
+                            await self._get(namespace + b"_tags:" + name)
+                        ):
+                            await self._detach(namespace, name)
+                            await self._delete(entry)
+                    break
+            legacy = await self._legacy_namespace()
+            if legacy is not None:
+                await self._replace_generation(self._key(legacy, b"tag", tag))
+        except _UNAVAILABLE as error:
+            logger.warning("Memcached tag invalidation failed (%s)", type(error).__name__)
 
     async def clear(self) -> None:
         version = await self._version()
@@ -406,7 +409,7 @@ class MemcachedCache:
 
     async def ping(self) -> None:
         for client in self._clients:
-            await self._run(client.version())
+            await self._run(client.get(b"__molecule_readiness_probe__"))
 
     async def close(self) -> None:
         for client in self._clients:
