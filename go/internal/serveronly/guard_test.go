@@ -111,7 +111,8 @@ WebAssembly.instantiate(fs.readFileSync(host.argv[2]), go.importObject)
 				if name == "testing" {
 					// Go initializes the test kit's server-only providers before the test kit.
 					guarded = guarded || strings.Contains(string(output), "molecule cache-memory is server-only") ||
-						strings.Contains(string(output), "molecule emails-capture is server-only")
+						strings.Contains(string(output), "molecule emails-capture is server-only") ||
+						strings.Contains(string(output), "molecule queue-memory is server-only")
 				}
 				if name == "logger-axiom" {
 					guarded = guarded || strings.Contains(string(output), "molecule logger-console is server-only")
