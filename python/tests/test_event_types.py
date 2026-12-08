@@ -6,7 +6,6 @@ import os
 import secrets
 import shutil
 import subprocess
-from datetime import date
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -19,6 +18,7 @@ from molecule_api.resources.event_types import (
     EventTypeCreate,
     EventTypePatch,
     EventTypes,
+    _calendar_day,
     generate_slots,
 )
 from molecule_api.server import EVENT_TYPE, USER, create_app
@@ -84,7 +84,32 @@ def test_event_type_routes_and_atomic_replacement(resource_database):
         assert client.delete(private_url, headers=other).status_code == 404
         assert client.get(base, headers=other).json() == []
         assert client.get(rules_url).status_code == 401
-        assert client.get(slots_url).status_code == 400
+        missing_date = client.get(slots_url)
+        assert missing_date.status_code == 400
+        assert missing_date.json() == {
+            "error": "Validation failed",
+            "errors": [
+                {
+                    "field": "date",
+                    "message": "Invalid input: expected string, received undefined",
+                    "code": "invalid_type",
+                }
+            ],
+        }
+        bad_format = client.get(slots_url, params={"date": "March 2026"})
+        assert bad_format.status_code == 400
+        assert bad_format.json()["errors"] == [
+            {
+                "field": "date",
+                "message": "date must be YYYY-MM-DD",
+                "code": "invalid_format",
+            }
+        ]
+        duplicate = client.get(slots_url + "?date=2026-03-02&date=2026-03-03")
+        assert duplicate.status_code == 400
+        assert "received array" in duplicate.json()["errors"][0]["message"]
+        assert client.get(f"{base}/malformed").status_code == 401
+        assert client.get(f"{base}/malformed", headers=owner).status_code == 404
         assert (
             client.get(slots_url, params={"date": "2026-03-02"}).json()["slots"] == []
         )
@@ -127,6 +152,13 @@ def test_event_type_routes_and_atomic_replacement(resource_database):
         assert (
             client.get(slots_url, params={"date": "2026-03-03"}).json()["slots"] == []
         )
+        assert (
+            client.get(slots_url, params={"date": "2026-02-30"}).json() == monday.json()
+        )
+        assert client.get(slots_url, params={"date": "2026-19-10"}).json() == {
+            "slots": [],
+            "duration_minutes": 30,
+        }
 
         async def replace_concurrently():
             events = bonds.require("event-type", as_type=EventTypes)
@@ -195,6 +227,7 @@ async def test_event_type_validation_and_slot_generation_match_typescript():
             "rules": [{"day_of_week": 0, "start_minute": 15, "end_minute": 150}],
         },
     ]
+    slots.extend({**slots[0], "date": value} for value in ("2026-02-30", "2026-19-10"))
     with TemporaryDirectory(dir=oracle) as temporary:
         target = Path(temporary)
         for name in ("service", "validation"):
@@ -249,11 +282,13 @@ async def test_event_type_validation_and_slot_generation_match_typescript():
     assert validated == expected["inputs"]
     assert [
         generate_slots(
-            date.fromisoformat(case["date"]),
+            day,
             case["durationMinutes"],
             case["rules"],
             buffer_before_minutes=case.get("bufferBeforeMinutes", 0),
             buffer_after_minutes=case.get("bufferAfterMinutes", 0),
         )
+        if (day := _calendar_day(case["date"])) is not None
+        else []
         for case in slots
     ] == expected["slots"]

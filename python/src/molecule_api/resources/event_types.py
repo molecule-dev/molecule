@@ -1,9 +1,9 @@
 """Bookable event types, recurring availability rules, and UTC slots."""
 
 import json
+import re
 from datetime import UTC, date, datetime, time, timedelta
 from typing import Annotated, Literal, Self, TypedDict
-from uuid import UUID
 
 from fastapi import APIRouter, Request, Response
 from pydantic import (
@@ -20,12 +20,14 @@ from pydantic import (
 
 from molecule_api.bond import BondRegistry
 from molecule_api.database import DataStore, Row
-from molecule_api.http import ApiError, json_response, parse_resource_input
+from molecule_api.http import json_response, parse_resource_input
 from molecule_api.i18n import I18n
-from molecule_api.session import Sessions
+from molecule_api.request_validation import RequestValidationError, ValidateOptions
+from molecule_api.session import Sessions, resource_id
 
 _EVENTS = "event_types"
 _RULES = "availability_rules"
+_CALENDAR_DATE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 _NULLABLE = {"description", "location_value", "max_per_day", "color"}
 EventName = Annotated[str, StringConstraints(min_length=1, max_length=120)]
 EventSlug = Annotated[
@@ -98,6 +100,16 @@ class AvailabilitySlot(TypedDict):
     start: str
     end: str
     available: bool
+
+
+def _calendar_day(raw: str) -> date | None:
+    year, month, day_of_month = map(int, raw.split("-"))
+    if not 1 <= day_of_month <= 31:
+        return None
+    try:
+        return date(year, month, 1) + timedelta(days=day_of_month - 1)
+    except ValueError:
+        return None
 
 
 def generate_slots(
@@ -283,18 +295,27 @@ class EventTypeRoutes:
         body = await self._parse(request, EventTypeCreate)
         return json_response(await self.events.create(owner, body), 201)
 
-    async def read(self, request: Request, event_id: UUID) -> Response:
-        event = await self.events.get(await self._owner(request), str(event_id))
-        return json_response(event) if event is not None else self._not_found()
-
-    async def update(self, request: Request, event_id: UUID) -> Response:
+    async def read(self, request: Request, event_id: str) -> Response:
         owner = await self._owner(request)
-        body = await self._parse(request, EventTypePatch)
-        event = await self.events.update(owner, str(event_id), body)
+        normalized = resource_id(event_id)
+        event = (
+            await self.events.get(owner, normalized) if normalized is not None else None
+        )
         return json_response(event) if event is not None else self._not_found()
 
-    async def delete(self, request: Request, event_id: UUID) -> Response:
-        removed = await self.events.delete(await self._owner(request), str(event_id))
+    async def update(self, request: Request, event_id: str) -> Response:
+        owner = await self._owner(request)
+        normalized = resource_id(event_id)
+        if normalized is None:
+            return self._not_found()
+        body = await self._parse(request, EventTypePatch)
+        event = await self.events.update(owner, normalized, body)
+        return json_response(event) if event is not None else self._not_found()
+
+    async def delete(self, request: Request, event_id: str) -> Response:
+        owner = await self._owner(request)
+        normalized = resource_id(event_id)
+        removed = normalized is not None and await self.events.delete(owner, normalized)
         return Response(status_code=204) if removed else self._not_found()
 
     async def published(self, slug: str) -> Response:
@@ -306,25 +327,37 @@ class EventTypeRoutes:
         )
 
     async def availability(self, request: Request, slug: str) -> Response:
-        raw = request.query_params.get("date", "")
-        try:
-            day = date.fromisoformat(raw)
-            if day.isoformat() != raw:
-                raise ValueError
-        except ValueError:
-            raise ApiError(
-                400, "validation.error.invalidQuery", "date must be YYYY-MM-DD"
-            ) from None
+        dates = request.query_params.getlist("date")
+        if len(dates) != 1 or not _CALENDAR_DATE.fullmatch(dates[0]):
+            error = (
+                ("date must be YYYY-MM-DD", "invalid_format")
+                if len(dates) == 1
+                else (
+                    "Invalid input: expected string, received "
+                    + ("array" if dates else "undefined"),
+                    "invalid_type",
+                )
+            )
+            raise RequestValidationError(
+                [{"field": "date", "message": error[0], "code": error[1]}],
+                ValidateOptions(),
+                self.locale.translate("validation.failed", default="Validation failed"),
+            )
         event = await self.events.find_active(slug)
         if event is None:
             return self._not_found()
         rules = await self.events.list_rules(event["owner_id"])
-        slots = generate_slots(
-            day,
-            event["duration_minutes"],
-            rules,
-            buffer_before_minutes=event["buffer_before_minutes"],
-            buffer_after_minutes=event["buffer_after_minutes"],
+        day = _calendar_day(dates[0])
+        slots = (
+            generate_slots(
+                day,
+                event["duration_minutes"],
+                rules,
+                buffer_before_minutes=event["buffer_before_minutes"],
+                buffer_after_minutes=event["buffer_after_minutes"],
+            )
+            if day is not None
+            else []
         )
         return json_response(
             {"slots": slots, "duration_minutes": event["duration_minutes"]}
