@@ -14,7 +14,7 @@ import (
 
 var (
 	ErrUnknownTemplate = errors.New("email templates: unknown template")
-	ErrUnbonded        = errors.New("email templates: email transport is not configured")
+	ErrUnbonded        = emails.ErrUnbonded
 	ErrInvalidSubject  = errors.New("email templates: a subject must fit on one line")
 )
 
@@ -46,10 +46,6 @@ func (s *Service) Send(ctx context.Context, key string, options SendOptions) (em
 		message := translate(translator, "emailTemplates.error.unknownTemplate", `sendTemplate: no template registered with key "{{key}}".`, options.Locale)
 		return emails.Result{}, fmt.Errorf("%w: %s", ErrUnknownTemplate, fillText(message, Variables{"key": key}))
 	}
-	transport, found := bond.GetSingleton[emails.Transport](s.bonds, emails.Category)
-	if !found {
-		return emails.Result{}, ErrUnbonded
-	}
 	rendered := s.Render(template, options.Variables, options.Locale)
 	if strings.ContainsAny(rendered.Subject, "\r\n\x00") {
 		return emails.Result{}, ErrInvalidSubject
@@ -59,5 +55,5 @@ func (s *Service) Send(ctx context.Context, key string, options SendOptions) (em
 	if rendered.HTML != nil {
 		message.HTML = *rendered.HTML
 	}
-	return transport.SendMail(ctx, message)
+	return emails.SendMail(ctx, s.bonds, message)
 }
