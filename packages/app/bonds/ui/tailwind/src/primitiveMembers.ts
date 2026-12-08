@@ -11,6 +11,7 @@
  */
 
 import type {
+  AnimationEdge,
   Measure,
   NegativeSpacingScale,
   SafeAreaInset,
@@ -24,9 +25,13 @@ import type {
 import {
   checkSpacing,
   conditionAround,
+  type Edge,
+  EDGE_TAKES,
   emitPrimitive,
   type PrimitiveName,
+  reject,
   rejected,
+  writeEdge,
 } from './primitives.js'
 import { PRIMITIVE_SPECS } from './primitiveSpecs.js'
 
@@ -175,6 +180,21 @@ export interface HandWrittenPrimitives {
  * browser, and the one the browsers of WebKit and Blink keep beside it.
  */
 const HIDE_SCROLLBAR = '[scrollbar-width:none] [&::-webkit-scrollbar]:hidden'
+
+/**
+ * The classes of an element entering or leaving by an edge, each one under the condition. A class
+ * for an edge the member does not take gets no rule, so a development build says so.
+ */
+function edgeClasses(
+  edge: Edge,
+  value: AnimationEdge | undefined,
+  every: (classes: string) => string,
+): string {
+  const written = writeEdge(edge, value)
+  if (written !== null) return every(written)
+  // As `reject` says: nothing outside a development build.
+  return reject(edge, value === undefined ? [] : [value], 0, EDGE_TAKES)
+}
 
 /**
  * Builds the primitives for a class map.
@@ -363,6 +383,8 @@ export function createPrimitives(hand: HandWrittenPrimitives): UIClassMapPrimiti
       duration: (milliseconds) => emit('duration', milliseconds),
       ease: (value) => emit('ease', value),
       animation: (value) => emit('animation', value),
+      enter: (edge) => edgeClasses('enter', edge, every),
+      exit: (edge) => edgeClasses('exit', edge, every),
       scale: (value) => emit('scale', value),
       rotate: (degrees) => emit('rotate', degrees),
       rotateX: (degrees) => emit('rotateX', degrees),

@@ -1275,8 +1275,19 @@ export const PRIMITIVE_SPECS = {
   ...SURFACE_SPECS,
 } satisfies Record<PrimitiveName, PrimitiveSpec>
 
-/** The members of the interface this table provides; `when`, `sp`, `stack`, `hideScrollbar`, `hiddenBelow`, `hiddenFrom` and `appStyle` are written by hand. */
+/**
+ * The members of the interface this table provides; `when`, `sp`, `stack`, `hideScrollbar`,
+ * `hiddenBelow`, `hiddenFrom`, `enter`, `exit` and `appStyle` are written by hand.
+ */
 type PrimitiveName = Exclude<
   keyof UIClassMapPrimitives,
-  'when' | 'sp' | 'stack' | 'hideScrollbar' | 'hiddenBelow' | 'hiddenFrom' | 'appStyle'
+  | 'when'
+  | 'sp'
+  | 'stack'
+  | 'hideScrollbar'
+  | 'hiddenBelow'
+  | 'hiddenFrom'
+  | 'enter'
+  | 'exit'
+  | 'appStyle'
 >

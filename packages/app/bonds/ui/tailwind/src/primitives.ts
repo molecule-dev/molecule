@@ -497,6 +497,111 @@ function readGradient(text: string, app?: AppNames): unknown {
   return { ...gradient, stops }
 }
 
+// ---- An element entering or leaving ----
+
+/** Which way an element crosses the edge of the view: in, or out. */
+export type Edge = 'enter' | 'exit'
+
+/**
+ * One part of an animation's edge: the key of the argument it stands for, and the class that says
+ * it, around its value (`fade-in-0`, `slide-in-from-bottom-full`).
+ */
+export interface EdgePart {
+  readonly key: string
+  /** The class before its value. */
+  readonly prefix: string
+  /** The class after its value. */
+  readonly suffix: string
+  /** The names the value takes, where it is not a whole percentage. */
+  readonly names?: readonly string[]
+}
+
+/** The sides an element is a whole element's size away from. */
+export const EDGE_SIDES: readonly string[] = ['top', 'bottom', 'left', 'right']
+
+/** The parts of each edge, in the order the class map writes their classes. */
+export const EDGE_PARTS: Readonly<Record<Edge, readonly EdgePart[]>> = {
+  enter: [
+    { key: 'opacity', prefix: 'fade-in-', suffix: '' },
+    { key: 'scale', prefix: 'zoom-in-', suffix: '' },
+    { key: 'side', prefix: 'slide-in-from-', suffix: '-full', names: EDGE_SIDES },
+  ],
+  exit: [
+    { key: 'opacity', prefix: 'fade-out-', suffix: '' },
+    { key: 'scale', prefix: 'zoom-out-', suffix: '' },
+    { key: 'side', prefix: 'slide-out-to-', suffix: '-full', names: EDGE_SIDES },
+  ],
+}
+
+/** The class that runs the animation of an edge. */
+export const edgeAnimation = (edge: Edge): string =>
+  edge === 'enter' ? 'animate-in' : 'animate-out'
+
+/** What an edge takes, for a message. */
+export const EDGE_TAKES = "where the element is as { opacity: 0, scale: 95, side: 'bottom' }"
+
+const isWhole = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 100
+
+/**
+ * The classes of an element entering or leaving by an edge: the animation, then one class for each
+ * part of the edge in the order of {@link EDGE_PARTS}, or the animation alone where none is given.
+ *
+ * @param edge - Which way the element crosses the edge of the view.
+ * @param value - The edge, or `undefined` for the animation alone.
+ * @returns The classes, or `null` for a value the edge does not take.
+ */
+export function writeEdge(edge: Edge, value: unknown): string | null {
+  const parts = EDGE_PARTS[edge]
+  if (value === undefined) return edgeAnimation(edge)
+  if (!isRecord(value)) return null
+  // A key the edge has no part for would say nothing.
+  if (!Object.keys(value).every((key) => parts.some((part) => part.key === key))) return null
+  const classes = [edgeAnimation(edge)]
+  for (const part of parts) {
+    const given: unknown = value[part.key]
+    if (given === undefined) continue
+    if (part.names ? typeof given !== 'string' || !part.names.includes(given) : !isWhole(given))
+      return null
+    classes.push(`${part.prefix}${String(given)}${part.suffix}`)
+  }
+  return classes.join(' ')
+}
+
+/**
+ * The classes that stand with the animation of an edge, read into the edge that gives them, its
+ * keys in the order of {@link EDGE_PARTS}.
+ *
+ * @param edge - Which way the element crosses the edge of the view.
+ * @param classes - The classes after the animation's own.
+ * @returns The edge; an empty object where there is none. `null` where one is not the class of a
+ *   part of this edge, or where a part is given twice.
+ */
+export function readEdge(edge: Edge, classes: readonly string[]): Record<string, unknown> | null {
+  const value: Record<string, unknown> = {}
+  for (const className of classes) {
+    const read = EDGE_PARTS[edge].flatMap((part) => {
+      if (!className.startsWith(part.prefix)) return []
+      const rest = className.slice(part.prefix.length)
+      const given = part.names
+        ? part.names.find((name) => `${name}${part.suffix}` === rest)
+        : /^\d+$/.test(rest) && Number(rest) <= 100
+          ? Number(rest)
+          : undefined
+      return given === undefined ? [] : [{ part, given }]
+    })
+    // One class is the class of one part, or of none.
+    const [one, ...more] = read
+    if (more.length || one === undefined || Object.hasOwn(value, one.part.key)) return null
+    value[one.part.key] = one.given
+  }
+  return Object.fromEntries(
+    EDGE_PARTS[edge].flatMap((part) =>
+      Object.hasOwn(value, part.key) ? [[part.key, value[part.key]]] : [],
+    ),
+  )
+}
+
 /** The side or corner a gradient line runs to, as {@link GradientSide} names it. */
 const GRADING_SIDE = /^(?:(?:top|bottom|left|right)|(?:top|bottom)-(?:right|left))$/
 
@@ -1354,7 +1459,7 @@ function readCondition(match: RegExpMatchArray): ReadCondition[] {
  *   `null` when a prefix is not a condition this interface has. A class written as the one that
  *   wins, by a `!` after it or, as Tailwind 3 wrote it, in front of it, has `important`.
  */
-function splitCondition(className: string): {
+export function splitCondition(className: string): {
   readonly condition: StyleCondition
   readonly rest: string
   readonly important: boolean

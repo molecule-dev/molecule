@@ -483,6 +483,19 @@ const GOLDEN: readonly Golden[] = [
   { call: (p) => p.ease('in-out'), className: 'ease-in-out' },
   { call: (p) => p.animation('spin'), className: 'animate-spin' },
   { call: (p) => p.animation('none'), className: 'animate-none' },
+  // An element entering or leaving: the animation, then a class for each part of the edge.
+  { call: (p) => p.enter(), className: 'animate-in' },
+  { call: (p) => p.exit(), className: 'animate-out' },
+  {
+    call: (p) => p.enter({ opacity: 0, scale: 95, side: 'bottom' }),
+    className: 'animate-in fade-in-0 zoom-in-95 slide-in-from-bottom-full',
+  },
+  { call: (p) => p.enter({ side: 'left' }), className: 'animate-in slide-in-from-left-full' },
+  {
+    call: (p) => p.exit({ opacity: 0, side: 'right' }),
+    className: 'animate-out fade-out-0 slide-out-to-right-full',
+  },
+  { call: (p) => p.exit({ scale: 80 }), className: 'animate-out zoom-out-80' },
   { call: (p) => p.scale(110), className: 'scale-110' },
   { call: (p) => p.scale({ ratio: 0.98 }), className: 'scale-[0.98]' },
   { call: (p) => p.scale({ ratio: -1 }), className: 'scale-[-1]' },
@@ -607,6 +620,8 @@ describe('the class each call writes', () => {
         'hideScrollbar',
         'hiddenBelow',
         'hiddenFrom',
+        'enter',
+        'exit',
         'appStyle',
       ].sort(),
     )
@@ -1266,6 +1281,11 @@ describe('conditions', () => {
     expect(classMap.when({ important: true }).hideScrollbar).toBe(
       '[scrollbar-width:none]! [&::-webkit-scrollbar]:hidden!',
     )
+    // Each class of an element's edge goes under the condition.
+    expect(classMap.when({ on: 'open' }).enter({ opacity: 0, side: 'bottom' })).toBe(
+      'open:animate-in open:fade-in-0 open:slide-in-from-bottom-full',
+    )
+    expect(classMap.when({ important: true }).exit()).toBe('animate-out!')
     expect(classMap.when({ important: true }).appStyle('dot-grid')).toBe('dot-grid!')
     expect(classMap.when({ important: true }).when({ important: true }).gap(2)).toBe('gap-2!')
     // The same classes, read back.
@@ -1420,6 +1440,19 @@ describe('an argument a member does not take', () => {
     expect(() => classMap.when({ name: 'reaction' } as StyleCondition)).toThrowError(
       "cm.when({ name: 'reaction' }): a name is written with 'group' or 'peer'. It takes a name beside one of them.",
     )
+    // An edge takes a whole percentage, a side it can come from, and no key beside its three.
+    expect(() => untyped('enter')({ opacity: 0.5 })).toThrowError(
+      "cm.enter({ opacity: 0.5 }): { opacity: 0.5 } is not a value it takes. It takes where the element is as { opacity: 0, scale: 95, side: 'bottom' }.",
+    )
+    expect(() => untyped('enter')({ side: 'up' })).toThrowError(
+      /^cm\.enter\(\{ side: 'up' \}\): \{ side: 'up' \} is not a value it takes\. It takes where the element is as/,
+    )
+    expect(() => untyped('enter')({ colour: 'primary' })).toThrowError(
+      /^cm\.enter\(\{ colour: 'primary' \}\): \{ colour: 'primary' \} is not a value it takes/,
+    )
+    expect(() => untyped('exit')('fade')).toThrowError(
+      /^cm\.exit\('fade'\): 'fade' is not a value it takes\. It takes where the element is as/,
+    )
   })
 
   it('stops a padding that is given the room kept clear at an edge, where it is not one side', () => {
@@ -1431,6 +1464,7 @@ describe('an argument a member does not take', () => {
   it('renders nothing outside a development build', () => {
     vi.stubEnv('DEV', false)
     expect(untyped('gap')(3.7)).toBe('')
+    expect(untyped('enter')({ opacity: 0.5 })).toBe('')
     expect(untyped('sp')('q', 3)).toBe('q-3')
     expect(classMap.when({ on: 'mouseover' } as StyleCondition).gap(2)).toBe('mouseover:gap-2')
   })
@@ -1508,6 +1542,12 @@ describe('the Tailwind build', () => {
       '-ms-2',
       'truncate',
       'text-center',
+      // No scrollbar drawn, and an element entering or leaving from every side.
+      ...classMap.hideScrollbar.split(/\s+/),
+      ...['top', 'bottom', 'left', 'right'].flatMap((side) => [
+        ...classMap.enter({ opacity: 0, scale: 50, side }).split(/\s+/),
+        ...classMap.exit({ opacity: 0, scale: 50, side }).split(/\s+/),
+      ]),
     ]
     const candidates = classes.flatMap((className) =>
       CONDITIONS.map((prefix) => prefix + className),

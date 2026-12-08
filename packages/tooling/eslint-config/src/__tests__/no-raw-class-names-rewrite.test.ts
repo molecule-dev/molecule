@@ -154,6 +154,35 @@ const withPhrases = (): Record<string, unknown> => {
   }
 }
 
+/** The classes of an element entering from invisible, as a list writes them. */
+const EDGE = 'animate-in fade-in-0'
+
+/**
+ * The reading of a workspace whose class map takes an edge for an element entering
+ * (`cm.enter({ opacity: 0 })`): where the animation and a part of the edge stand next to each
+ * other, the list is read as that call.
+ */
+const withEdges = (): Record<string, unknown> => {
+  const all = [...CLASSES, 'animate-in', 'fade-in-0']
+  return {
+    'molecule-local': {
+      ...settings['molecule-local'],
+      tailwind: {
+        isClass: (token: string) => all.includes(token),
+        isUtilityPrefix: (fragment: string) => all.some((name) => name.startsWith(fragment)),
+      },
+      classCallSource: (token: string) =>
+        token === EDGE ? 'cm.enter({ opacity: 0 })' : (CALLS[token] ?? null),
+      foldClassPhrases: (tokens: string[]) => {
+        const at = tokens.indexOf('animate-in')
+        return tokens[at + 1] === 'fade-in-0'
+          ? [...tokens.slice(0, at), EDGE, ...tokens.slice(at + 2)]
+          : tokens
+      },
+    },
+  }
+}
+
 /**
  * The reading of a workspace whose app loads font families by name, as its build turns `font-[…]`
  * into CSS; the families not yet declared are named undeclared.
@@ -298,6 +327,20 @@ ruleTester.run('no-raw-class-names (the calls, and the fix)', noRawClassNames, {
           data: { text: '[scrollbar-width:none]', calls: 'cm.flex()' },
         },
       ],
+    },
+    {
+      name: 'an element entering, with the part of the edge it starts from beside its animation, is read as the one call that takes that edge',
+      code: 'import { getClassMap } from \'@molecule/app-ui\'\nfunction Card() {\n  const cm = getClassMap()\n  return <div className="flex animate-in fade-in-0 gap-4" />\n}',
+      options: tailwindMode,
+      settings: withEdges(),
+      errors: [
+        calls(
+          'flex animate-in fade-in-0 gap-4',
+          'cm.cn(cm.flex(), cm.enter({ opacity: 0 }), cm.gap(4))',
+        ),
+      ],
+      output:
+        "import { getClassMap } from '@molecule/app-ui'\nfunction Card() {\n  const cm = getClassMap()\n  return <div className={cm.cn(cm.flex(), cm.enter({ opacity: 0 }), cm.gap(4))} />\n}",
     },
     {
       name: 'a font family the app has not declared is named with the declaration that makes the call compile, and nothing is written',

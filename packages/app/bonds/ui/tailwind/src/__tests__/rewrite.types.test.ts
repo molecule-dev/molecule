@@ -174,6 +174,10 @@ describe('the calls the reader writes', () => {
         "cm.sp('pb', { safeArea: 'bottom' })",
         'cm.hideScrollbar',
         classCallSource('[scrollbar-width:none] [&::-webkit-scrollbar]:hidden')!,
+        'cm.enter()',
+        'cm.enter({ opacity: 0, scale: 95, side: "bottom" })',
+        'cm.exit({ side: "right" })',
+        classCallSource('animate-in fade-in-0')!,
         "cm.outlineStyle('dashed')",
         'cm.grayscale()',
         'cm.grayscale(30)',
@@ -196,6 +200,10 @@ describe('the calls the reader writes', () => {
         'cm.outlineStyle("none")',
         'cm.when({ from: { px: "480" } })',
         'cm.when({ descendants: true })',
+        // An edge takes one of its sides, and no other key.
+        'cm.enter({ side: "up" })',
+        'cm.enter({ colour: "primary" })',
+        'cm.enter("fade")',
       ]
       expect([...refused(notTaken).keys()]).toEqual(notTaken.map((_, at) => at))
     },

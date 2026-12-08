@@ -15,7 +15,16 @@
  */
 
 import { classMap } from './classMap.js'
-import { type AppNames, type ParsedPrimitive, primitiveReadings } from './primitives.js'
+import {
+  type AppNames,
+  type Edge,
+  EDGE_PARTS,
+  edgeAnimation,
+  type ParsedPrimitive,
+  primitiveReadings,
+  readEdge,
+  splitCondition,
+} from './primitives.js'
 import { type ArgSpec, PRIMITIVE_SPECS, type PrimitiveSpec } from './primitiveSpecs.js'
 
 /**
@@ -37,11 +46,15 @@ export interface ClassListCalls {
  * A member that returns several classes, read where all of them stand together in a class list.
  * `extra` holds classes that are written beside them and are left out with them: a declaration
  * no browser in use honours (`-ms-overflow-style`, which only Internet Explorer and the old Edge had).
+ * `edge` marks a member that takes an animation's edge (`cm.enter({ opacity: 0 })`): the classes
+ * that stand right after its first are the parts of that edge, each read into the key it stands for.
  */
 export interface ClassPhrase {
   readonly member: string
+  /** The classes the member returns with no argument, in the order it writes them. */
   readonly classes: readonly string[]
   readonly extra?: readonly string[]
+  readonly edge?: Edge
 }
 
 /** The class phrases of the Tailwind class map. */
@@ -51,15 +64,15 @@ export const CLASS_PHRASES: readonly ClassPhrase[] = [
     classes: classMap.hideScrollbar.split(/\s+/),
     extra: ['[-ms-overflow-style:none]'],
   },
+  { member: 'enter', classes: [edgeAnimation('enter')], edge: 'enter' },
+  { member: 'exit', classes: [edgeAnimation('exit')], edge: 'exit' },
 ]
-
-/** A phrase's classes as the one text that stands for them in a class list. */
-const phraseText = (phrase: ClassPhrase): string => phrase.classes.join(' ')
 
 /**
  * Reads a list of class names with each phrase of {@link CLASS_PHRASES} that is in it as the one
  * text that stands for its call: the phrase's classes in the order its member writes them, where
- * the first of them stood. The classes it leaves out go with them.
+ * the first of them stood. The classes it leaves out go with them. The parts of an edge are the
+ * classes that stand right after the animation's own, under the same condition.
  *
  * @param tokens - The class names of a list, in order.
  * @returns The class names, each phrase as one of them.
@@ -69,21 +82,95 @@ export function foldClassPhrases(tokens: readonly string[]): readonly string[] {
   const stands = new Map<number, string>()
   const leftOut = new Set<number>()
   for (const phrase of CLASS_PHRASES) {
-    const found = phrase.classes.map((own) =>
-      tokens.findIndex((token, at) => token === own && !leftOut.has(at)),
-    )
-    // The phrase is in the list where each of its classes is.
-    if (found.includes(-1)) continue
-    for (const at of found) leftOut.add(at)
-    for (const own of phrase.extra ?? []) {
-      const at = tokens.findIndex((token, index) => token === own && !leftOut.has(index))
-      if (at !== -1) leftOut.add(at)
+    if (!phrase.edge) {
+      const found = phrase.classes.map((own) =>
+        tokens.findIndex((token, at) => token === own && !leftOut.has(at)),
+      )
+      // The phrase is in the list where each of its classes is.
+      if (found.includes(-1)) continue
+      for (const at of found) leftOut.add(at)
+      for (const own of phrase.extra ?? []) {
+        const at = tokens.findIndex((token, index) => token === own && !leftOut.has(index))
+        if (at !== -1) leftOut.add(at)
+      }
+      stands.set(Math.min(...found), phraseText(phrase))
+      continue
     }
-    stands.set(Math.min(...found), phraseText(phrase))
+    // Each class's condition, and the class without it; nothing where its prefix is none of this interface.
+    const places = tokens.map(splitCondition)
+    // Two classes stand under one condition.
+    const together = (at: number, other: number): boolean =>
+      places[at] !== null &&
+      places[other] !== null &&
+      JSON.stringify(places[at]?.condition) === JSON.stringify(places[other]?.condition)
+    const parts = EDGE_PARTS[phrase.edge]
+    for (let at = 0; at < tokens.length; at++) {
+      if (leftOut.has(at) || places[at]?.rest !== phrase.classes[0]) continue
+      leftOut.add(at)
+      // The parts in the order the member writes them, each the class it stood as.
+      const taken = new Map<string, string>()
+      for (let next = at + 1; next < tokens.length && together(at, next); next++) {
+        const [key] = Object.keys(readEdge(phrase.edge, [places[next]?.rest ?? '']) ?? {})
+        // A class that is not the class of a part, or the second of one part, ends the edge.
+        if (key === undefined || taken.has(key)) break
+        taken.set(key, tokens[next])
+        leftOut.add(next)
+      }
+      stands.set(
+        at,
+        [
+          tokens[at],
+          ...parts.flatMap((part) => (taken.has(part.key) ? [taken.get(part.key)] : [])),
+        ].join(' '),
+      )
+    }
   }
   return tokens.flatMap((token, at) =>
     stands.has(at) ? [stands.get(at) ?? ''] : leftOut.has(at) ? [] : [token],
   )
+}
+
+/** A phrase's classes as the one text that stands for them in a class list. */
+const phraseText = (phrase: ClassPhrase): string => phrase.classes.join(' ')
+
+/**
+ * A class list read as one member that returns several classes: a phrase's own classes as the
+ * member writes them, or, for an edge, its classes under one condition, where those after the
+ * animation's own are the parts of the edge.
+ *
+ * @param token - The classes of one phrase, separated by spaces.
+ * @returns The call, or `null` where these are not the classes of one phrase.
+ */
+function readPhrase(token: string): ParsedPrimitive | null {
+  const whole = CLASS_PHRASES.find(
+    (candidate) => !candidate.edge && phraseText(candidate) === token,
+  )
+  if (whole) return { method: whole.member, args: [], condition: {}, phrase: true }
+  const places = token.split(/\s+/).map(splitCondition)
+  const first = places[0]
+  if (
+    !first ||
+    places.some(
+      (place) => !place || JSON.stringify(place.condition) !== JSON.stringify(first.condition),
+    )
+  )
+    return null
+  const phrase = CLASS_PHRASES.find(
+    (candidate) => candidate.edge && candidate.classes[0] === first.rest,
+  )
+  if (!phrase?.edge) return null
+  const rests = places.map((place) => place?.rest ?? '')
+  const condition = first.condition
+  const edge = readEdge(phrase.edge, rests.slice(1))
+  // An edge with no part is left out of the call.
+  return edge === null
+    ? null
+    : {
+        method: phrase.member,
+        args: Object.keys(edge).length ? [edge] : [],
+        condition,
+        phrase: true,
+      }
 }
 
 /**
@@ -193,14 +280,10 @@ function writtenArgs(call: ParsedPrimitive): string[] | null {
  * @returns The call as source text, or `null` when the interface takes no such call.
  */
 export function callSource(call: ParsedPrimitive): string | null {
-  // The classes a member returns as several are read or called as that member is.
-  const member: unknown = Reflect.get(classMap, call.method)
-  if (call.phrase === true) {
-    return `cm.${call.method}${typeof member === 'function' ? '()' : ''}`
-  }
   const args = writtenArgs(call)
   if (args === null) return null
   // A member that is a class of its own is read, not called.
+  const member: unknown = Reflect.get(classMap, call.method)
   if (typeof member !== 'function' && args.length) return null
   const access = `${call.method}${typeof member === 'function' ? `(${args.join(', ')})` : ''}`
   const condition = said(call.condition)
@@ -233,8 +316,9 @@ export function classCallOf(
   app?: AppNames,
 ): ParsedPrimitive | null {
   // A member that returns several classes, read where they all stand in the list.
-  const phrase = CLASS_PHRASES.find((candidate) => phraseText(candidate) === token)
-  if (phrase) return { method: phrase.member, args: [], condition: {}, phrase: true }
+  const phrase = readPhrase(token)
+  // Made on the real map, as every reading is: the call gives back the very classes.
+  if (phrase && emitted(phrase) === token) return phrase
   for (const parsed of primitiveReadings(token, colours, app)) {
     const out = emitted(parsed)
     if (out === null) continue
@@ -269,11 +353,14 @@ export function classCallOf(
  * classCallSource('bg-accent', new Set(['accent'])) // "cm.bgColor('accent')"
  * classCallSource('flex-shrink-0', undefined, sameRule) // "cm.flexShrink(0)"
  * classCallSource('[scrollbar-width:none] [&::-webkit-scrollbar]:hidden') // "cm.hideScrollbar"
+ * classCallSource('animate-in fade-in-0 slide-in-from-bottom-full') // "cm.enter({ opacity: 0, side: 'bottom' })"
  * ```
  *
  * @remarks
  * The classes a member returns as several of them ({@link CLASS_PHRASES}) are read where they all
- * stand in one class list, as the one call that returns them.
+ * stand in one class list under one condition, as the one call that returns them; the parts of an
+ * animation's edge are the classes that stand right after its animation (`animate-in fade-in-0` is
+ * `cm.enter({ opacity: 0 })`).
  * @param token - One class, with any conditions.
  * @param colours - The colours of the caller's workspace the table does not name, such as the ones
  *   its stylesheet declares (`--color-accent`); without them a class naming one is left unread.

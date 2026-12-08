@@ -478,7 +478,8 @@
  * Enter and exit animations the ClassMap names: `animate-in fade-in-0 zoom-in-95`,
  * `data-[state=closed]:animate-out fade-out-0 zoom-out-95`, the toast's slides.
  * They compose: `animate-in` runs `mol-enter`, and each fade, zoom or slide sets
- * the value `mol-enter` starts from (or `mol-exit` ends on).
+ * the value `mol-enter` starts from (or `mol-exit` ends on). `cm.enter({ opacity: 0 })`
+ * writes the classes of an edge; each side has its own slide.
  */
 @keyframes mol-enter {
   from {
@@ -528,8 +529,28 @@
   --mol-enter-translate-y: 100%;
 }
 
+@utility slide-in-from-left-full {
+  --mol-enter-translate-x: -100%;
+}
+
+@utility slide-in-from-right-full {
+  --mol-enter-translate-x: 100%;
+}
+
+@utility slide-out-to-top-full {
+  --mol-exit-translate-y: -100%;
+}
+
+@utility slide-out-to-bottom-full {
+  --mol-exit-translate-y: 100%;
+}
+
 @utility slide-out-to-right-full {
   --mol-exit-translate-x: 100%;
+}
+
+@utility slide-out-to-left-full {
+  --mol-exit-translate-x: -100%;
 }
 
 /* Accordion content opening and closing (the component sets data-state). */

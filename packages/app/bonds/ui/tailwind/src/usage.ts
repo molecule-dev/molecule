@@ -168,6 +168,10 @@ const WRITTEN_BY_HAND: Readonly<Record<string, readonly ArgSpec[]>> = {
   hiddenBelow: [BREAKPOINTS],
   hiddenFrom: [BREAKPOINTS],
   hideScrollbar: [],
+  // An edge is one object whose parts are no list a call can stand for: written out, it is read
+  // as it is; held in a variable, it is reported with the call that shows how it is written.
+  enter: [],
+  exit: [],
 }
 /** A call that shows how each is written. */
 const WRITTEN_EXAMPLE: Readonly<Record<string, string>> = {
@@ -176,6 +180,8 @@ const WRITTEN_EXAMPLE: Readonly<Record<string, string>> = {
   hiddenBelow: "hiddenBelow('md')",
   hiddenFrom: "hiddenFrom('md')",
   hideScrollbar: 'hideScrollbar',
+  enter: "enter({ opacity: 0, scale: 95, side: 'bottom' })",
+  exit: "exit({ opacity: 0, side: 'right' })",
 }
 /**
  * What each key of a condition takes; the switches take `true` or `false`. A name of a group, a

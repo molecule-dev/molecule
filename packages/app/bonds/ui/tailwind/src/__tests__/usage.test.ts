@@ -479,6 +479,27 @@ describe('a value the file does not write out', () => {
     ])
   })
 
+  it("gives the classes of an element's edge written in the call, and reports one held in a variable with the call that shows how it is written", () => {
+    const used = read(
+      'Card.tsx',
+      `${SETUP}cm.enter()\ncm.when({ on: 'open' }).enter({ opacity: 0, side: 'bottom' })\ncm.exit(edge)\n`,
+    )
+    same(used.classes, [
+      'animate-in',
+      'open:animate-in',
+      'open:fade-in-0',
+      'open:slide-in-from-bottom-full',
+    ])
+    expect(used.unseen).toEqual([
+      {
+        line: 5,
+        column: 1,
+        written: 'cm.exit(edge)',
+        fix: "Write the value in the call, for example cm.exit({ opacity: 0, side: 'right' }), or choose between a few values in the call. A value known only when the app runs is an inline style.",
+      },
+    ])
+  })
+
   it('is not reported for a component helper, whose options the bond covers itself', () => {
     expect(
       classes(

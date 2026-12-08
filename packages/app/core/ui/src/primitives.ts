@@ -631,6 +631,25 @@ export type Ease = 'linear' | 'in' | 'out' | 'in-out'
 /** The theme's named animations. */
 export type Animation = 'none' | 'spin' | 'ping' | 'pulse' | 'bounce'
 
+/**
+ * Where an element is at the far end of its animation into or out of view: each part left out is
+ * the element's own.
+ */
+export interface AnimationEdge {
+  /**
+   * Its opacity, as a whole percentage: `0` is invisible. Checked as the app runs, in a
+   * development build.
+   */
+  opacity?: Whole
+  /**
+   * Its size, as a whole percentage of its own: `95` is a little smaller. Checked as the app runs,
+   * in a development build.
+   */
+  scale?: Whole
+  /** The side it is a whole element's size away from. */
+  side?: 'top' | 'bottom' | 'left' | 'right'
+}
+
 /** The mouse pointer shape over an element. */
 export type Cursor =
   | 'pointer'
@@ -1194,6 +1213,23 @@ export interface UIClassMapPrimitives {
   ease(value: Ease): string
   /** A named animation: a spinner's `spin`, a skeleton's `pulse`, a live dot's `ping`, a `bounce`. Web only; a platform without it shows the element still. */
   animation(value: Animation): string
+  /**
+   * An element coming into view: in a short moment it moves from the state given to the one it has.
+   *
+   * @example
+   * ```tsx
+   * cm.enter() // the theme's own entrance
+   * cm.enter({ opacity: 0, side: 'bottom' }) // fading in while rising a whole element's height
+   * ```
+   *
+   * Web only; a platform without it shows the element as it is.
+   */
+  enter(edge?: AnimationEdge): string
+  /**
+   * An element going out of view: in a short moment it moves from the state it has to the one given,
+   * and stays there. Web only; a platform without it shows the element as it is.
+   */
+  exit(edge?: AnimationEdge): string
   /** Scales the element by a whole percentage of its size (`110` is 10% larger), or by a ratio (`{ ratio: 0.98 }` is 2% smaller). */
   scale(value: number | { ratio: number }): string
   /** Turns the element by a whole number of degrees, about the axis that faces the viewer. */

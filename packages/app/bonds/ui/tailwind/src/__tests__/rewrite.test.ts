@@ -369,6 +369,50 @@ describe('classListCalls', () => {
       '[-ms-overflow-style:none]',
     ])
   })
+
+  it("reads an element's edge as the one call that returns its classes, its parts in the order the member writes them", () => {
+    // Where the animation stood; the classes after it under its condition are the parts of the edge.
+    expect(foldClassPhrases(['p-4', 'animate-in', 'zoom-in-95', 'fade-in-0', 'flex'])).toEqual([
+      'p-4',
+      'animate-in fade-in-0 zoom-in-95',
+      'flex',
+    ])
+    expect(classCallSource('animate-in fade-in-0 zoom-in-95')).toBe(
+      'cm.enter({ opacity: 0, scale: 95 })',
+    )
+    expect(classCallSource('animate-in fade-in-0 slide-in-from-bottom-full')).toBe(
+      "cm.enter({ opacity: 0, side: 'bottom' })",
+    )
+    expect(classCallSource('animate-in')).toBe('cm.enter()')
+    expect(classCallSource('animate-out fade-out-80 slide-out-to-right-full')).toBe(
+      "cm.exit({ opacity: 80, side: 'right' })",
+    )
+    // Under one condition, each class as it stood.
+    expect(classListCalls('open:animate-in open:fade-in-0')).toEqual({
+      calls: ["cm.when({ on: 'open' }).enter({ opacity: 0 })"],
+      unread: [],
+    })
+    expect(classCallSource('animate-in! fade-in-0!')).toBe(
+      'cm.when({ important: true }).enter({ opacity: 0 })',
+    )
+    expect(classCallSource('hover:animate-in')).toBe("cm.when({ on: 'hover' }).enter()")
+    // A class of another kind ends the edge, and so does the second class of one part.
+    expect(foldClassPhrases(['animate-in', 'fade-in-0', 'p-4', 'zoom-in-95'])).toEqual([
+      'animate-in fade-in-0',
+      'p-4',
+      'zoom-in-95',
+    ])
+    expect(foldClassPhrases(['animate-in', 'fade-in-0', 'fade-in-50'])).toEqual([
+      'animate-in fade-in-0',
+      'fade-in-50',
+    ])
+    // A part under another condition is no part of the edge, and neither is a share no edge takes.
+    expect(foldClassPhrases(['hover:animate-in', 'fade-in-0'])).toEqual([
+      'hover:animate-in',
+      'fade-in-0',
+    ])
+    expect(foldClassPhrases(['animate-in', 'fade-in-150'])).toEqual(['animate-in', 'fade-in-150'])
+  })
 })
 
 describe('a class under another spelling', () => {
