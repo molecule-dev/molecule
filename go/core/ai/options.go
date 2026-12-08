@@ -53,6 +53,25 @@ func (chat Chat) ReportHTTPRejection(status int) {
 	chat.OnProviderHTTPError(status, http.StatusText(status))
 }
 
+// RateLimitEvent reports one confirmed upstream rejection and its retry plan.
+type RateLimitEvent struct {
+	Provider          string   `json:"provider"`
+	Model             string   `json:"model"`
+	Status            int      `json:"status"`
+	Attempt           int      `json:"attempt"`
+	WillRetry         bool     `json:"willRetry"`
+	RetryInMS         int64    `json:"retryInMs"`
+	RetryAfterSeconds *float64 `json:"retryAfterSeconds,omitempty"`
+}
+
+// ReportRateLimit isolates observability callbacks from the chat request.
+func ReportRateLimit(callback func(RateLimitEvent), event RateLimitEvent) {
+	if callback != nil {
+		defer func() { _ = recover() }()
+		callback(event)
+	}
+}
+
 // EndUserID is an opaque, stable proxy identifier derived on the server.
 type EndUserID struct{ value string }
 

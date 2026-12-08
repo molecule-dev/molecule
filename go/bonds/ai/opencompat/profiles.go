@@ -76,8 +76,12 @@ func Configuration(name string) (Config, error) {
 				model = configured
 			}
 		}
-		return Config{Name: name, Endpoint: strings.TrimRight(base, "/") + path, APIKey: key, DefaultModel: model,
-			AllowAnonymous: profile.Anonymous, IncludeUsage: profile.IncludeUsage, UseCompletionTokenLimit: profile.CompletionTokenLimit}, nil
+		configured := Config{Name: name, Endpoint: strings.TrimRight(base, "/") + path, APIKey: key, DefaultModel: model,
+			AllowAnonymous: profile.Anonymous, IncludeUsage: profile.IncludeUsage, UseCompletionTokenLimit: profile.CompletionTokenLimit}
+		if name == "deepseek" {
+			configured.Retry.MaxRetries = 3
+		}
+		return configured, nil
 	}
 	return Config{}, errors.New("ai: unknown chat provider profile")
 }

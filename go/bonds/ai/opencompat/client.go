@@ -26,6 +26,8 @@ type Config struct {
 	IncludeUsage                         bool
 	UseCompletionTokenLimit              bool
 	ModelAliases                         map[string]string
+	Retry                                RetryPolicy
+	OnRateLimit                          func(ai.RateLimitEvent)
 	Timeout                              time.Duration
 	Client                               httpclient.StreamingClient
 }
@@ -53,6 +55,10 @@ func New(cfg Config) (*Provider, error) {
 	}
 	if cfg.Timeout < 0 {
 		return nil, ai.ErrProviderConfig
+	}
+	cfg.Retry, err = cfg.Retry.withDefaults()
+	if err != nil {
+		return nil, err
 	}
 	if cfg.Client == nil {
 		cfg.Client, err = nethttp.New(nethttp.Config{BaseURL: address.Scheme + "://" + address.Host, Timeout: cfg.Timeout, MaxResponseBytes: 16 << 20})
@@ -108,13 +114,26 @@ func (p *Provider) Chat(ctx context.Context, input ai.Chat, emit ai.Emit) error 
 	if input.RequestID == "" {
 		input.RequestID = uuid.New()
 	}
-	request, err := p.request(input)
+	model := input.Model
+	if model == "" {
+		model = p.cfg.DefaultModel
+	}
+	model = p.upstreamModel(model)
+	request, err := p.request(input, model)
 	if err != nil {
 		return err
 	}
+	ctx, cancel := context.WithTimeout(ctx, p.cfg.Timeout)
+	defer cancel()
 	metadata := ai.Meta{RequestID: input.RequestID, Endpoint: p.host}
 	if input.NonStreaming {
-		decoded, response, err := httpclient.JSON[chunk](ctx, p.client, request)
+		var decoded chunk
+		var response httpclient.Response
+		err := p.retry(ctx, input, model, func() (int, http.Header, func(), error) {
+			value, reply, err := httpclient.JSON[chunk](ctx, p.client, request)
+			decoded, response = value, reply
+			return reply.Status, reply.Header, nil, err
+		})
 		if err != nil {
 			var upstream *httpclient.Error
 			if errors.As(err, &upstream) {
@@ -132,8 +151,20 @@ func (p *Provider) Chat(ctx context.Context, input ai.Chat, emit ai.Emit) error 
 		}
 		return state.done()
 	}
-	response, err := p.client.Open(ctx, request)
+	var response httpclient.StreamResponse
+	err = p.retry(ctx, input, model, func() (int, http.Header, func(), error) {
+		reply, err := p.client.Open(ctx, request)
+		response = reply
+		return reply.Status, reply.Header, func() {
+			if reply.Body != nil {
+				_ = reply.Body.Close()
+			}
+		}, err
+	})
 	if err != nil {
+		if response.Body != nil {
+			_ = response.Body.Close()
+		}
 		return errors.Join(ai.ErrProvider, err)
 	}
 	defer response.Body.Close()
@@ -159,7 +190,7 @@ func traceID(header http.Header) string {
 	return ""
 }
 
-func (p *Provider) request(input ai.Chat) (httpclient.Request, error) {
+func (p *Provider) request(input ai.Chat, model string) (httpclient.Request, error) {
 	messages, err := history(input.Messages)
 	if err != nil {
 		return httpclient.Request{}, err
@@ -167,11 +198,6 @@ func (p *Provider) request(input ai.Chat) (httpclient.Request, error) {
 	if input.System != "" {
 		messages = append([]map[string]any{{"role": ai.System, "content": input.System}}, messages...)
 	}
-	model := input.Model
-	if model == "" {
-		model = p.cfg.DefaultModel
-	}
-	model = p.upstreamModel(model)
 	if input.MaxTokens < 0 || strings.TrimSpace(model) != model || model == "" {
 		return httpclient.Request{}, errors.New("ai: invalid model or token limit")
 	}

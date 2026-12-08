@@ -75,6 +75,8 @@ type Chat struct {
 	Stop         []string
 	EndUserID    EndUserID
 	ExtraBody    map[string]json.RawMessage
+	// OnProviderWait reports a deliberate backoff for this request.
+	OnProviderWait func(RateLimitEvent)
 	// OnProviderHTTPError receives a safe diagnostic when the transport rejects a call.
 	OnProviderHTTPError func(status int, detail string)
 	// CachePrompt requests ephemeral caching where the selected provider supports it.
