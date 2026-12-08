@@ -40,7 +40,7 @@ class FileAudit:
         max_file_size: int = _MAX_SIZE,
         file_prefix: str = "audit",
     ) -> None:
-        if max_file_size < 1:
+        if type(max_file_size) is not int or max_file_size < 1:
             raise ValueError("Audit log rotation size must be positive.")
         if re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9._-]*", file_prefix) is None:
             raise ValueError(
@@ -95,7 +95,8 @@ class FileAudit:
                 if path.is_symlink():
                     continue
                 try:
-                    with path.open("rb") as stream:
+                    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+                    with os.fdopen(os.open(path, flags), "rb") as stream:
                         for line in stream:
                             try:
                                 record = from_file(json.loads(line))

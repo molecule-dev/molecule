@@ -9,7 +9,8 @@
  * @module
  */
 
-import { readdir, readFile, stat, writeFile } from 'node:fs/promises'
+import { constants } from 'node:fs'
+import { appendFile, open, readdir, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 
 import type {
@@ -56,7 +57,7 @@ const matchesQuery = (record: AuditRecord, query: AuditQuery): boolean => {
  * @returns The escaped CSV field string.
  */
 const escapeCsv = (value: string): string => {
-  if (value.includes('"') || value.includes(',') || value.includes('\n')) {
+  if (/[",\r\n]/.test(value)) {
     return `"${value.replace(/"/g, '""')}"`
   }
   return value
@@ -100,32 +101,41 @@ export const createProvider = (config?: FileAuditConfig): AuditProvider => {
   const directory = config?.directory ?? DEFAULT_DIRECTORY
   const maxFileSize = config?.maxFileSize ?? DEFAULT_MAX_FILE_SIZE
   const filePrefix = config?.filePrefix ?? DEFAULT_PREFIX
+  const noFollow = constants.O_NOFOLLOW ?? 0
+  if (!/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(filePrefix)) {
+    throw new TypeError('Audit file prefix must be a name without path separators.')
+  }
+  if (!Number.isSafeInteger(maxFileSize) || maxFileSize < 1) {
+    throw new RangeError('Audit log rotation size must be positive.')
+  }
+  let currentFile: { date: string; path: string } | undefined
+  let pendingWrite = Promise.resolve()
 
   /**
    * Returns the path for the current log file.
    *
+   * @param date - The date of the record being appended.
    * @returns The path to the current log file.
    */
-  const getCurrentFilePath = (): string => {
-    const date = new Date().toISOString().slice(0, 10)
-    return join(directory, `${filePrefix}-${date}.ndjson`)
-  }
+  const getCurrentFilePath = (date: string): string =>
+    currentFile?.date === date ? currentFile.path : join(directory, `${filePrefix}-${date}.ndjson`)
 
   /**
    * Determines the file path to write the next entry to, rotating
    * if the current file exceeds `maxFileSize`.
    *
+   * @param date - The date of the record being appended.
+   * @param length - The record size in bytes.
    * @returns The file path to append to.
    */
-  const getWriteFilePath = async (): Promise<string> => {
-    const filePath = getCurrentFilePath()
+  const getWriteFilePath = async (date: string, length: number): Promise<string> => {
+    const filePath = getCurrentFilePath(date)
     try {
       const stats = await stat(filePath)
-      if (stats.size >= maxFileSize) {
-        const timestamp = Date.now()
+      if (stats.size > 0 && stats.size + length > maxFileSize) {
         return join(
           directory,
-          `${filePrefix}-${new Date().toISOString().slice(0, 10)}-${timestamp}.ndjson`,
+          `${filePrefix}-${date}-${Date.now()}${process.hrtime.bigint()}.ndjson`,
         )
       }
     } catch (_error) {
@@ -141,8 +151,10 @@ export const createProvider = (config?: FileAuditConfig): AuditProvider => {
    */
   const listLogFiles = async (): Promise<string[]> => {
     try {
-      const entries = await readdir(directory)
+      const entries = await readdir(directory, { withFileTypes: true })
       const logFiles = entries
+        .filter((entry) => entry.isFile())
+        .map((entry) => entry.name)
         .filter((f) => f.startsWith(filePrefix) && f.endsWith('.ndjson'))
         .sort()
         .reverse()
@@ -165,15 +177,30 @@ export const createProvider = (config?: FileAuditConfig): AuditProvider => {
 
     for (const filePath of files) {
       try {
-        const content = await readFile(filePath, 'utf-8')
-        const lines = content.trim().split('\n')
-        for (const line of lines) {
-          if (!line) continue
-          const raw = JSON.parse(line) as SerializedRecord
-          const record = deserialize(raw)
-          if (matchesQuery(record, query)) {
-            records.push(record)
+        const file = await open(filePath, constants.O_RDONLY | noFollow)
+        try {
+          const content = await file.readFile('utf-8')
+          for (const line of content.split('\n')) {
+            if (!line) continue
+            try {
+              const raw = JSON.parse(line) as SerializedRecord
+              const record = deserialize(raw)
+              if (
+                typeof record.id === 'string' &&
+                typeof record.actor === 'string' &&
+                typeof record.action === 'string' &&
+                typeof record.resource === 'string' &&
+                Number.isFinite(record.timestamp.getTime()) &&
+                matchesQuery(record, query)
+              ) {
+                records.push(record)
+              }
+            } catch (_error) {
+              // An incomplete line does not invalidate the rest of the file.
+            }
           }
+        } finally {
+          await file.close()
         }
       } catch (_error) {
         // Skip unreadable or corrupt log files; ignore is safe — other files still load.
@@ -181,13 +208,15 @@ export const createProvider = (config?: FileAuditConfig): AuditProvider => {
     }
 
     // Sort newest first
-    records.sort((a, b) => b.timestamp.getTime() - a.timestamp.getTime())
+    records.sort(
+      (a, b) =>
+        b.timestamp.getTime() - a.timestamp.getTime() || (a.id < b.id ? 1 : a.id > b.id ? -1 : 0),
+    )
     return records
   }
 
   return {
     async log(entry: AuditEntry): Promise<void> {
-      const filePath = await getWriteFilePath()
       const record: SerializedRecord = {
         id: crypto.randomUUID(),
         actor: entry.actor,
@@ -199,16 +228,18 @@ export const createProvider = (config?: FileAuditConfig): AuditProvider => {
         ...(entry.userAgent !== undefined && { userAgent: entry.userAgent }),
         timestamp: new Date().toISOString(),
       }
-      const line = JSON.stringify(record) + '\n'
-
-      // Append to the file (create if missing)
-      let existing = ''
-      try {
-        existing = await readFile(filePath, 'utf-8')
-      } catch (_error) {
-        // File doesn't exist yet — start with empty content; ignore is safe here.
-      }
-      await writeFile(filePath, existing + line, 'utf-8')
+      const line = Buffer.from(JSON.stringify(record) + '\n')
+      const date = record.timestamp.slice(0, 10)
+      const write = pendingWrite.then(async () => {
+        const filePath = await getWriteFilePath(date, line.byteLength)
+        await appendFile(filePath, line, {
+          flag: constants.O_WRONLY | constants.O_CREAT | constants.O_APPEND | noFollow,
+          mode: 0o600,
+        })
+        currentFile = { date, path: filePath }
+      })
+      pendingWrite = write.catch(() => undefined)
+      await write
     },
 
     async query(queryOptions: AuditQuery): Promise<PaginatedResult<AuditRecord>> {

@@ -101,7 +101,7 @@ const buildQueryOptions = (
  * @returns The escaped CSV field string.
  */
 const escapeCsv = (value: string): string => {
-  if (value.includes('"') || value.includes(',') || value.includes('\n')) {
+  if (/[",\r\n]/.test(value)) {
     return `"${value.replace(/"/g, '""')}"`
   }
   return value

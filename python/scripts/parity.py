@@ -305,7 +305,7 @@ def validate_live_receipt(relative: str, mode: str) -> None:
             or len(services) != len(set(services))
             or not LOCAL_SUITE_SERVICES
             <= set(services)
-            <= LOCAL_SUITE_SERVICES | {"garage-s3"}
+            <= LOCAL_SUITE_SERVICES | {"garage-s3", "mysql", "pglite", "wrangler-d1"}
         ):
             raise ValueError(f"Invalid local suite verification data: {relative}")
         return

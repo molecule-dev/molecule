@@ -3,9 +3,12 @@
 import asyncio
 import csv
 import json
+import shutil
+from base64 import b64decode
 from datetime import UTC, datetime, timedelta, timezone
 from importlib.resources import files
 from io import StringIO
+from pathlib import Path
 
 import pytest
 
@@ -106,6 +109,43 @@ async def test_file_audit_rotation_and_safe_concurrent_append(tmp_path):
     assert (await audit.query({}))["total"] == 18
     with pytest.raises(ValueError, match="without path separators"):
         FileAudit(tmp_path, file_prefix="../escape")
+
+
+async def test_file_audit_interoperates_with_the_original_typescript(tmp_path):
+    node = shutil.which("node")
+    module = (
+        Path(__file__).resolve().parents[2]
+        / "packages/api/bonds/audit/file/src/provider.ts"
+    )
+    if node is None or not module.is_file():
+        pytest.skip("Node and the original TypeScript File Audit provider are required")
+    audit = FileAudit(tmp_path, max_file_size=4096)
+    await audit.log({
+        "actor": "fixture", "action": "python-row", "resource": "note",
+        "details": {"location": "Pärnu"}, "userAgent": 'Example, "client"\r\nline two',
+    })
+    path = next(tmp_path.glob("audit-*.ndjson"))
+    with path.open("ab") as stream:
+        stream.write(b"{damaged line\n")
+    script = """
+const { createProvider } = await import(process.argv[1]);
+const provider = createProvider({ directory: process.argv[2], maxFileSize: 4096 });
+const first = await provider.query({ actor: 'fixture' });
+await Promise.all(Array.from({ length: 8 }, (_, index) => provider.log({
+  actor: 'fixture', resource: 'note', action: `node-row-${index}`,
+})));
+process.stdout.write(JSON.stringify({ before: first.total, csv: (await provider.export({}, 'csv')).toString('base64') }));
+"""
+    proc = await asyncio.create_subprocess_exec(
+        node, "--input-type=module", "--eval", script, module.as_uri(), str(tmp_path),
+        stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
+    )
+    result, _ = await asyncio.wait_for(proc.communicate(), 20)
+    assert proc.returncode == 0, "The TypeScript File Audit fixture did not complete"
+    original = json.loads(result)
+    assert original["before"] == 1
+    assert (await audit.query({"actor": "fixture"}))["total"] == 9
+    assert await audit.export({}, "csv") == b64decode(original["csv"])
 
 
 async def test_database_audit_migrates_generated_apps_and_reads_existing_tables(

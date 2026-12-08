@@ -21,6 +21,9 @@
     "rabbitmq",
     "sqs-emulator",
     "docker",
-    "garage-s3"
+    "garage-s3",
+    "mysql",
+    "pglite",
+    "wrangler-d1"
   ]
 }

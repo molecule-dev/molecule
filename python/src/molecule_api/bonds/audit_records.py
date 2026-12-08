@@ -1,10 +1,8 @@
 """Shared audit timestamps, pagination, and wire formats."""
 
-import csv
 import json
 from collections.abc import Sequence
 from datetime import UTC, datetime
-from io import StringIO
 from typing import cast
 from uuid import uuid4
 
@@ -115,13 +113,17 @@ def export_records(records: Sequence[AuditRecord], format: AuditExportFormat) ->
         return record_json(records, indent=2).encode("utf-8")
     if format != "csv":
         raise ValueError("Unsupported audit export format.")
-    output = StringIO(newline="")
-    writer = csv.writer(output, lineterminator="\r\n")
-    writer.writerow(_COLUMNS)
+    lines = [",".join(_COLUMNS)]
     for record in records:
         row = dict(record)
         row["timestamp"] = timestamp_text(record["timestamp"])
         if "details" in record:
             row["details"] = record_json(record["details"])
-        writer.writerow(row.get(key, "") for key in _COLUMNS)
-    return output.getvalue().removesuffix("\r\n").encode("utf-8")
+        lines.append(",".join(_csv_cell(str(row.get(key) or "")) for key in _COLUMNS))
+    return "\n".join(lines).encode("utf-8")
+
+
+def _csv_cell(value: str) -> str:
+    if any(character in value for character in ('"', ',', '\r', '\n')):
+        return '"' + value.replace('"', '""') + '"'
+    return value

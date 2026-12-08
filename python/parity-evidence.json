@@ -4735,7 +4735,7 @@
     ]
   },
   "@molecule/api-audit-file": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "python/src/molecule_api/bonds/file_audit.py",
       "python/src/molecule_api/bonds/audit_records.py"
@@ -4743,7 +4743,7 @@
     "checks": [
       {
         "path": "python/tests/test_audit.py",
-        "case": "concurrent private NDJSON append, size rotation, corrupt-line recovery, inclusive filters, pagination, and CSV and JSON export",
+        "case": "Concurrent private NDJSON append, size rotation, corrupt-line recovery, inclusive filters, pagination, shared files read and written by both runtimes, and byte-exact CSV",
         "mode": "contract"
       }
     ]

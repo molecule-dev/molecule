@@ -2317,11 +2317,11 @@
       "dependencies": [
         "@molecule/api-audit"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_audit.py",
-          "case": "concurrent private NDJSON append, size rotation, corrupt-line recovery, inclusive filters, pagination, and CSV and JSON export",
+          "case": "Concurrent private NDJSON append, size rotation, corrupt-line recovery, inclusive filters, pagination, shared files read and written by both runtimes, and byte-exact CSV",
           "mode": "contract"
         }
       ],
