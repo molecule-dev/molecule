@@ -30,6 +30,7 @@ class _LimitedMultipartParser(MultiPartParser):
     def __init__(self, request: Request, options: ReceiveUploadsOptions) -> None:
         self.options = options
         self.file_bytes = 0
+        self.finished = False
         super().__init__(
             request.headers,
             self._bounded_stream(request),
@@ -52,6 +53,11 @@ class _LimitedMultipartParser(MultiPartParser):
             if total > maximum:
                 raise _failure(413, "fileTooLarge", "The upload is too large.")
             yield chunk
+        if not self.finished:
+            raise _failure(400, "badRequest", "The upload did not finish.")
+
+    def on_end(self) -> None:
+        self.finished = True
 
     def on_part_begin(self) -> None:
         self.file_bytes = 0

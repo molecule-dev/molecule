@@ -11571,17 +11571,28 @@
         "@molecule/api-encryption",
         "@molecule/api-uploads"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_upload_bonds.py",
-          "case": "portable enc1 IDs, authenticated streaming storage, context validation, tamper rejection, legacy plaintext reads, deletion, and active MIME policy",
+          "case": "Original TypeScript and Python encrypt, read, and delete the same filesystem objects, including legacy plaintext, authenticated streams, portable enc1 Unicode IDs, scoped reads, and ciphertext sizes",
+          "mode": "local-live"
+        },
+        {
+          "path": "python/tests/test_upload_bonds.py",
+          "case": "Lazy provider binding, safe analytics, single failure callback, context and tamper rejection, stream interruption cleanup, active-MIME policy, and abort through a copied handle",
+          "mode": "contract"
+        },
+        {
+          "path": "python/tests/test_uploads.py",
+          "case": "Real ASGI multipart rejects oversized and unterminated forms before persisting encrypted objects and accepts a complete upload",
           "mode": "contract"
         }
       ],
       "implementation": [
         "python/src/molecule_api/bonds/encrypted_uploads.py",
-        "python/src/molecule_api/bonds/aes_encryption.py"
+        "python/src/molecule_api/bonds/aes_encryption.py",
+        "python/src/molecule_api/bonds/multipart_uploads.py"
       ]
     },
     "@molecule/api-uploads-filesystem": {

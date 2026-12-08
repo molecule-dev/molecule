@@ -6,14 +6,17 @@ import json
 import shutil
 import subprocess
 from pathlib import Path
+from secrets import token_hex
 from typing import Annotated
 
 import pytest
 from fastapi import Depends, Request, Response
 from fastapi.testclient import TestClient
 from molecule_api.bond import BondRegistry
+from molecule_api.bonds.aes_encryption import AesEncryption
 from molecule_api.bonds.asgi_body_parser import AsgiBodyParser
 from molecule_api.bonds.asgi_lifecycle import ASGILifecycle
+from molecule_api.bonds.encrypted_uploads import EncryptedUploads, parse_encrypted_id
 from molecule_api.bonds.filesystem_uploads import FilesystemUploads
 from molecule_api.bonds.sqlite import SQLitePool
 from molecule_api.process_lifecycle import ProcessLifecycle
@@ -429,3 +432,45 @@ def test_multipart_uploads_are_owned_by_the_route_until_it_succeeds(tmp_path):
             ".gitignore",
             file["id"],
         }
+
+
+
+def test_encrypted_multipart_refuses_truncated_and_oversized_forms_before_writing(tmp_path):
+    provider = EncryptedUploads(
+        FilesystemUploads(tmp_path), encryption=AesEncryption(token_hex(32))
+    )
+    bonds = BondRegistry()
+    bonds.bond("database", SQLitePool(":memory:"))
+    bonds.bond("uploads", provider)
+    bonds.bond("body-parser", AsgiBodyParser())
+    app = create_app(bonds)
+    receive = receive_uploads(
+        ReceiveUploadsOptions(field="document", max_files=2, max_file_bytes=16)
+    )
+
+    @app.post("/file", status_code=201)
+    async def upload(files: Annotated[list[UploadedFile], Depends(receive)]):
+        return [file.id for file in files]
+
+    item = (
+        b'--fixture\r\nContent-Disposition: form-data; name="document"; filename="test.txt"'
+        b"\r\nContent-Type: text/plain\r\n\r\n"
+    )
+    headers = {"Content-Type": "multipart/form-data; boundary=fixture"}
+    with TestClient(app) as client:
+        truncated = client.post(
+            "/file", headers=headers, content=item + b"complete\r\n" + item + b"cut"
+        )
+        assert truncated.status_code == 400
+        oversized = client.post(
+            "/file", files={"document": ("fixture.txt", b"x" * 17, "text/plain")}
+        )
+        assert oversized.status_code == 413
+        assert list(tmp_path.iterdir()) == []
+        complete = client.post(
+            "/file", headers=headers, content=item + b"done\r\n--fixture--\r\n"
+        )
+        assert complete.status_code == 201
+        parsed = parse_encrypted_id(complete.json()[0])
+        assert parsed is not None
+        assert (tmp_path / parsed.inner_id).read_bytes().startswith(b"MOLAEAD2")

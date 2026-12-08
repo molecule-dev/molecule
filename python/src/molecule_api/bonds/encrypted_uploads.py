@@ -3,12 +3,12 @@
 import asyncio
 import re
 from base64 import b64decode, urlsafe_b64encode
-from binascii import Error as Base64Error
 from collections.abc import AsyncIterable, AsyncIterator, Callable
 from contextlib import suppress
 from dataclasses import dataclass, replace
 from typing import Protocol, TypedDict, cast
 
+from molecule_api.analytics import Analytics
 from molecule_api.bond import BondRegistry
 from molecule_api.bonds.aes_encryption import AesEncryption
 from molecule_api.bonds.filesystem_uploads import FilesystemUploads
@@ -61,8 +61,13 @@ class ParsedEncryptedId:
     inner_id: str
 
 
+def _unicode_context(context: str) -> str:
+    return context.encode("utf-16-le", "surrogatepass").decode("utf-16-le", "replace")
+
+
 def encode_encrypted_id(context: str, inner_id: str) -> str:
-    encoded = urlsafe_b64encode(context.encode()).decode("ascii").rstrip("=")
+    normalized = _unicode_context(context).encode()
+    encoded = urlsafe_b64encode(normalized).decode("ascii").rstrip("=")
     return f"{ENCRYPTED_ID_PREFIX}{encoded}.{inner_id}"
 
 
@@ -72,13 +77,13 @@ def parse_encrypted_id(file_id: str) -> ParsedEncryptedId | None:
     context, _, inner_id = file_id[len(ENCRYPTED_ID_PREFIX) :].partition(".")
     if not inner_id or not _BASE64_URL.fullmatch(context):
         return None
-    try:
-        decoded = b64decode(
-            context + "=" * (-len(context) % 4), altchars=b"-_", validate=True
-        ).decode()
-    except (Base64Error, UnicodeDecodeError):
-        return None
-    return ParsedEncryptedId(decoded, inner_id) if decoded else None
+    # Node discards a dangling base64 sextet and replaces invalid UTF-8.
+    if len(context) % 4 == 1:
+        context = context[:-1]
+    decoded = b64decode(
+        context + "=" * (-len(context) % 4), altchars=b"-_"
+    ).decode(errors="replace")
+    return ParsedEncryptedId(decoded, inner_id)
 
 
 @dataclass(frozen=True)
@@ -105,6 +110,7 @@ class EncryptedUploads:
         self._context = context
         self._chunk_bytes = chunk_bytes
         self._pending: dict[int, _Upload] = {}
+        self._discarding: set[asyncio.Task[None]] = set()
 
     @classmethod
     def from_environment(cls) -> "EncryptedUploads":
@@ -123,20 +129,15 @@ class EncryptedUploads:
             )
         return provider
 
-    def upload(
-        self,
-        fieldname: str,
-        stream: AsyncIterable[bytes],
-        info: FileInfo,
-        on_error: UploadErrorHandler | None = None,
-    ) -> UploadedFile:
-        if refusal := blocked_type_refusal(info):
-            if on_error is None:
-                raise refusal
-            on_error(refusal)
-            return UploadedFile(
-                "", fieldname, info.filename or "", info.encoding, info.mime_type
+    def _failure(self, operation: str, error: Exception) -> None:
+        if self._bonds is not None:
+            Analytics(self._bonds).track_bond_failure(
+                "uploads-encrypted", operation, error
             )
+
+    def _start_encryption(
+        self, fieldname: str, stream: AsyncIterable[bytes], info: FileInfo
+    ) -> tuple[str, AsyncIterator[bytes]]:
         ciphertext = self._streams()
         context = (
             self._context(
@@ -146,44 +147,107 @@ class EncryptedUploads:
                     "mimeType": info.mime_type,
                 }
             )
-            if self._context
+            if self._context is not None
             else fieldname
         )
         if not isinstance(context, str) or not context:
             raise InvalidEncryptionContextError(
                 "The encryption context must be a non-empty string."
             )
+        context = _unicode_context(context)
         if self._chunk_bytes is None:
-            encrypted = ciphertext.encrypt_stream(stream, context=context)
-        else:
-            encrypted = cast(ConfigurableChunkEncryption, ciphertext).encrypt_stream(
-                stream, context=context, chunk_bytes=self._chunk_bytes
+            return context, ciphertext.encrypt_stream(stream, context=context)
+        return context, cast(ConfigurableChunkEncryption, ciphertext).encrypt_stream(
+            stream, context=context, chunk_bytes=self._chunk_bytes
+        )
+
+    def upload(
+        self,
+        fieldname: str,
+        stream: AsyncIterable[bytes],
+        info: FileInfo,
+        on_error: UploadErrorHandler | None = None,
+    ) -> UploadedFile:
+        try:
+            if refusal := blocked_type_refusal(info):
+                raise refusal
+            context, encrypted = self._start_encryption(fieldname, stream, info)
+        except Exception as error:  # noqa: BLE001 - external provider setup can fail synchronously.
+            self._failure("upload", error)
+            if on_error is None:
+                raise
+            async def discard() -> None:
+                with suppress(Exception):
+                    async for _ in stream:
+                        pass
+
+            task = asyncio.create_task(discard())
+            self._discarding.add(task)
+            task.add_done_callback(self._discarding.discard)
+            rejection = asyncio.get_running_loop().create_future()
+            rejection.set_exception(error)
+            rejection.exception()
+            on_error(error)
+            return UploadedFile(
+                "",
+                fieldname,
+                info.filename or "",
+                info.encoding,
+                info.mime_type,
+                completion=rejection,
             )
-        inner = self.inner.upload(fieldname, encrypted, info)
+
+        stream_error: Exception | None = None
+
+        async def observe() -> AsyncIterator[bytes]:
+            nonlocal stream_error
+            try:
+                async for chunk in encrypted:
+                    yield chunk
+            except Exception as error:  # noqa: BLE001 - record stream failures without changing their type.
+                stream_error = error
+                self._failure("encrypt", error)
+                raise
+            finally:
+                if callable(close := getattr(encrypted, "aclose", None)):
+                    await close()
+
+        inner = self.inner.upload(fieldname, observe(), info)
         loop = asyncio.get_running_loop()
         completion: asyncio.Future[None] = loop.create_future()
         file = UploadedFile(
             encode_encrypted_id(context, inner.id) if inner.id else "",
             fieldname,
-            inner.filename,
-            inner.encoding,
-            inner.mimetype,
+            info.filename or "",
+            info.encoding,
+            info.mime_type,
             completion=completion,
         )
 
         if on_error is not None:
             file.report_failure_to(on_error)
+        else:
+            completion.add_done_callback(
+                lambda done: done.exception() if not done.cancelled() else None
+            )
 
         async def wait() -> None:
             try:
                 await inner.wait()
+                if stream_error is not None:
+                    raise stream_error
             except asyncio.CancelledError:
                 if not completion.done():
                     completion.set_exception(UploadAbortedError())
                 raise
             except Exception as error:  # noqa: BLE001 - preserve the error that reached the upload handle.
+                if stream_error is not None:
+                    with suppress(Exception):
+                        await self.inner.abort_upload(inner)
                 if not completion.done():
-                    completion.set_exception(error)
+                    completion.set_exception(
+                        stream_error if stream_error is not None else error
+                    )
             else:
                 file.id = encode_encrypted_id(context, inner.id) if inner.id else ""
                 file.size, file.location, file.uploaded = (
@@ -239,6 +303,9 @@ class EncryptedUploads:
                     source, context=parsed.context
                 ):
                     yield chunk
+            except Exception as error:  # noqa: BLE001 - stream errors remain visible to the reader.
+                self._failure("decrypt", error)
+                raise
             finally:
                 if callable(close := getattr(source, "aclose", None)):
                     await close()

@@ -8,15 +8,20 @@ import shutil
 from dataclasses import replace
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from secrets import token_hex
 from threading import Thread
 from urllib.parse import parse_qs, urlsplit
 from uuid import uuid4
 
 import pytest
+from molecule_api.analytics import Analytics
+from molecule_api.bond import BondRegistry
 from molecule_api.bonds.aes_encryption import AesEncryption
 from molecule_api.bonds.encrypted_uploads import (
     EncryptedUploads,
     EncryptionContextMismatchError,
+    EncryptionUnavailableError,
+    InvalidEncryptionContextError,
     encode_encrypted_id,
     parse_encrypted_id,
 )
@@ -28,7 +33,7 @@ from molecule_api.bonds.mirror_uploads import (
     decode_mirror_id,
     encode_mirror_id,
 )
-from molecule_api.encryption import EncryptionStreamError
+from molecule_api.encryption import Encryption, EncryptionStreamError
 from molecule_api.uploads import FileInfo, UploadAbortedError, UploadRefusedError
 
 _INFO = FileInfo("fixture.txt", "utf-8", "text/plain")
@@ -89,8 +94,189 @@ async def test_encrypted_upload_ciphertext_context_and_legacy_reads(tmp_path):
         FileInfo("active.svg", "utf-8", "image/svg+xml"),
         failures.append,
     )
-    assert not refusal.uploaded and refusal.completion is None
+    assert not refusal.uploaded
+    with pytest.raises(UploadRefusedError):
+        await refusal.wait()
     assert len(failures) == 1 and isinstance(failures[0], UploadRefusedError)
+
+
+async def test_encrypted_upload_reports_unavailable_invalid_and_truncated_sources(tmp_path):
+    bonds = BondRegistry()
+    events = []
+
+    class RecordingAnalytics:
+        async def identify(self, user):
+            pass
+
+        async def page(self, page):
+            pass
+
+        async def track(self, event):
+            events.append(event)
+
+    Analytics(bonds).set_provider(RecordingAnalytics())
+    storage = FilesystemUploads(tmp_path)
+    provider = EncryptedUploads(storage, bonds=bonds)
+    reported = []
+    drained = asyncio.Event()
+
+    async def finite_source():
+        yield b"discarded body"
+        drained.set()
+
+    unavailable = provider.upload("doc", finite_source(), _INFO, reported.append)
+    with pytest.raises(EncryptionUnavailableError):
+        await unavailable.wait()
+    await asyncio.wait_for(drained.wait(), 2)
+    assert len(reported) == 1 and unavailable.id == ""
+
+    Encryption(bonds).set_provider(AesEncryption(token_hex(32)))
+    invalid = EncryptedUploads(storage, bonds=bonds, context=lambda _: "")
+    rejected = invalid.upload("doc", chunks(b"never stored"), _INFO, reported.append)
+    with pytest.raises(InvalidEncryptionContextError):
+        await rejected.wait()
+
+    class InterruptedUpload(Exception):
+        pass
+
+    async def interrupted_source():
+        yield b"unpublished block" * 100_000
+        raise InterruptedUpload("fixture")
+
+    partial = provider.upload("doc", interrupted_source(), _INFO, reported.append)
+    with pytest.raises(InterruptedUpload):
+        await partial.wait()
+    assert len(reported) == 3 and isinstance(reported[-1], InterruptedUpload)
+    assert await provider.get_file(partial.id) is None
+    assert list(tmp_path.iterdir()) == []
+
+    future = asyncio.Event()
+
+    async def waiting_source():
+        yield b"first block" * 100_000
+        await future.wait()
+
+    active = provider.upload("doc", waiting_source(), _INFO, reported.append)
+    await asyncio.sleep(0)
+    await provider.abort_upload(replace(active))
+    with pytest.raises(UploadAbortedError):
+        await active.wait()
+    assert await provider.get_file(active.id) is None
+    assert len(reported) == 3
+    await asyncio.sleep(0)
+    assert [event["name"] for event in events] == ["bond.failure"] * 3
+    assert [event["properties"] for event in events] == [
+        {"bond": "uploads-encrypted", "operation": "upload", "errorName": error}
+        for error in ("EncryptionUnavailableError", "InvalidEncryptionContextError")
+    ] + [
+        {"bond": "uploads-encrypted", "operation": "encrypt", "errorName": "InterruptedUpload"}
+    ]
+
+
+async def test_encrypted_uploads_interoperate_with_original_node_provider(tmp_path):
+    node = shutil.which("node")
+    bonds = Path(__file__).resolve().parents[2] / "packages/api/bonds"
+    if node is None or not (bonds / "uploads/encrypted/src/provider.ts").is_file():
+        pytest.skip("Node and the original encrypted upload provider are required")
+    root = tmp_path / "shared"
+    storage = FilesystemUploads(root)
+    key = token_hex(32)
+    context = "archive.ñ😀"
+    provider = EncryptedUploads(storage, encryption=AesEncryption(key), chunk_bytes=4096)
+    data = b"python payload" * 1024
+    native = provider.upload(context, chunks(data), _INFO)
+    legacy = storage.upload("doc", chunks(b"legacy payload"), _INFO)
+    await native.wait()
+    await legacy.wait()
+    script = r"""
+      import {registerHooks} from 'node:module';
+      import {readFileSync} from 'node:fs';
+      import {Readable} from 'node:stream';
+      const stubs = {
+        '@molecule/api-analytics': 'export function trackBondFailure() {}',
+        '@molecule/api-bond': 'export const getLogger = () => ({warn() {}, error() {}, debug() {}});',
+        '@molecule/api-encryption': 'export const getProvider = () => undefined; export const hasStreamEncryption = p => !!p?.encryptStream && !!p?.decryptStream;',
+        '@molecule/api-i18n': 'export const t = (_, __, opts) => opts.defaultValue;',
+        '@molecule/api-process-lifecycle': 'export function registerReadinessCheck() {}',
+        '@molecule/api-uploads': 'export const blockedTypeRefusal = () => null; export class UploadAbortedError extends Error {}',
+      };
+      registerHooks({resolve(name, context, next) {
+        if (name in stubs || name === './secrets.js') {
+          return {url: 'data:text/javascript,' + encodeURIComponent(stubs[name] ?? 'export {}'), shortCircuit: true};
+        }
+        if (name.startsWith('./') && name.endsWith('.js')) {
+          return next(name.slice(0, -3) + '.ts', context);
+        }
+        return next(name, context);
+      }});
+      const {createProvider, encodeEncryptedId, parseEncryptedId} = await import(process.argv[1]);
+      const {createProvider: aes} = await import(process.argv[2]);
+      const {provider: inner} = await import(process.argv[3]);
+      const {key, context, native, legacy, identifiers} = JSON.parse(readFileSync(0, 'utf8'));
+      const provider = createProvider({inner, encryption: aes({key}), chunkBytes: 4096});
+      async function read(id, expectContext) {
+        const stream = await provider.getFile(id, {expectContext});
+        const content = [];
+        for await (const chunk of stream) content.push(chunk);
+        return Buffer.concat(content).toString();
+      }
+      const python = await read(native, context);
+      const plaintext = await read(legacy, 'ignored');
+      const mismatch = await provider.getFile(native, {expectContext: 'other'}).then(
+        () => null, error => error.name);
+      const file = provider.upload(context, Readable.from([Buffer.from('node payload'.repeat(1200))]),
+        {filename: 'fixture.txt', encoding: 'utf-8', mimeType: 'text/plain'}, () => {});
+      await file.uploadPromise;
+      await provider.deleteFile(native);
+      process.stdout.write(JSON.stringify({
+        python, plaintext, mismatch, nodeId: file.id, size: file.size,
+        parsed: identifiers.map(parseEncryptedId),
+        surrogateId: encodeEncryptedId('prefix\ud800', 'file'),
+      }));
+    """
+    identifiers = [
+        "enc1.A.inner", "enc1._w.inner.with.dots", "enc1.w4.inner", native.id, legacy.id
+    ]
+    child = await asyncio.create_subprocess_exec(
+        node,
+        "--input-type=module",
+        "-e",
+        script,
+        (bonds / "uploads/encrypted/src/provider.ts").as_uri(),
+        (bonds / "encryption/aes/src/provider.ts").as_uri(),
+        (bonds / "uploads/filesystem/src/provider.ts").as_uri(),
+        env={"FILE_UPLOAD_PATH": str(root)},
+        stdin=asyncio.subprocess.PIPE,
+        stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.PIPE,
+    )
+    private_fixture = {
+        "key": key,
+        "context": context,
+        "native": native.id,
+        "legacy": legacy.id,
+        "identifiers": identifiers,
+    }
+    result, _ = await asyncio.wait_for(
+        child.communicate(json.dumps(private_fixture).encode()), 12
+    )
+    assert child.returncode == 0
+    observed = json.loads(result)
+    for value, decoded in zip(identifiers, observed["parsed"], strict=True):
+        parsed = parse_encrypted_id(value)
+        assert decoded == (
+            {"context": parsed.context, "innerId": parsed.inner_id} if parsed else None
+        )
+    assert observed["surrogateId"] == encode_encrypted_id("prefix\ud800", "file")
+    assert observed["python"] == data.decode() and observed["plaintext"] == "legacy payload"
+    assert observed["mismatch"] == "EncryptionContextMismatchError"
+    assert await provider.get_file(native.id) is None
+    node_file = parse_encrypted_id(observed["nodeId"])
+    assert node_file is not None and node_file.context == context
+    assert len((root / node_file.inner_id).read_bytes()) == observed["size"]
+    assert await read(provider, observed["nodeId"], expect_context=context) == b"node payload" * 1200
+    await provider.delete_file(observed["nodeId"])
+    assert await provider.get_file(observed["nodeId"]) is None
 
 
 async def test_mirror_optional_target_and_fallback_and_required_cleanup(tmp_path):
