@@ -5994,6 +5994,13 @@
         "mode": "local-live",
         "path": "rust/crates/invoice/tests/invoice_contract.rs",
         "receipt": "rust/evidence/docker-postgres-invoice-saved-card-live.json"
+      },
+      {
+        "case": "Generated standalone and React APIs on SQLite and PostgreSQL enforce account-scoped invoice reads and writes, calculate fractional line totals and tax, record partial and full payments, and delete invoices",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/47984428912/job/147201281959",
+        "runtimeCommit": "16b9d137a515c2d97d239db64f0e6a54799bcc33",
+        "url": "https://github.com/molecule-dev/mlcl/blob/62ae67b1c4a52b2fdf6ecee3cd2a0743a8413118/scripts/verify-rust-backend.mjs"
       }
     ],
     "implementation": [
