@@ -129,7 +129,28 @@
         "@molecule/api-ai-tools",
         "@molecule/api-code-sandbox"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "claude_cli_invokes_with_tools_disabled_and_redacts_the_output",
+          "mode": "contract",
+          "path": "rust/crates/agent-runtime-claude-code/tests/claude_cli_contract.rs"
+        },
+        {
+          "case": "claude_cli_bounds_runtime_and_aborts_before_spawning_when_cancelled",
+          "mode": "contract",
+          "path": "rust/crates/agent-runtime-claude-code/tests/claude_cli_contract.rs"
+        },
+        {
+          "case": "claude_cli_live_returns_structured_usage_from_anthropic_with_tools_disabled",
+          "mode": "vendor-live",
+          "path": "rust/crates/agent-runtime-claude-code/tests/claude_cli_contract.rs",
+          "receipt": "rust/evidence/anthropic-claude-cli-live.json"
+        }
+      ],
+      "implementation": [
+        "rust/crates/agent-runtime-claude-code/src/lib.rs"
+      ]
     },
     "@molecule/api-agent-runtime-pi": {
       "group": "bonds",
