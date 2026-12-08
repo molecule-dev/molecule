@@ -9624,5 +9624,34 @@
         "case": "TestAmadeusHotelBatchesOffersAndBookingRefusal"
       }
     ]
+  },
+  "@molecule/api-travel": {
+    "status": "verified",
+    "implementation": [
+      "go/core/travel/travel.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/travel/amadeus/amadeus_test.go",
+        "case": "TestAmadeusTripAggregationAndGeographicActivities"
+      }
+    ]
+  },
+  "@molecule/api-travel-amadeus": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/travel/amadeus/amadeus.go",
+      "go/bonds/hotels/amadeus/inventory.go",
+      "go/bonds/flights/amadeus/amadeus.go",
+      "go/internal/amadeuswire/client.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/travel/amadeus/amadeus_test.go",
+        "case": "TestAmadeusTripAggregationAndGeographicActivities"
+      }
+    ]
   }
 }

@@ -86,7 +86,9 @@ func amount(raw string) (float64, bool) {
 type offersResponse struct {
 	Data []struct {
 		Hotel struct {
-			ID string `json:"hotelId"`
+			ID     string          `json:"hotelId"`
+			Name   string          `json:"name"`
+			Rating json.RawMessage `json:"rating"`
 		} `json:"hotel"`
 		Offers []offerRow `json:"offers"`
 	} `json:"data"`

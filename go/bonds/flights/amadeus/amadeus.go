@@ -99,13 +99,9 @@ func (p *Provider) SearchFlights(ctx context.Context, options flights.SearchOpti
 	response.Data = response.Data[:min(len(response.Data), p.capacity)]
 	offers := make([]flights.Offer, len(response.Data))
 	for i, raw := range response.Data {
-		var value wireOffer
-		if len(raw) > 256<<10 || json.Unmarshal(raw, &value) != nil || value.ID == "" {
-			return nil, invalidResponse()
-		}
 		// Amadeus ids can repeat between search results. Keep each cached payload addressable.
 		id := flights.OfferID("amadeus-" + strings.ToLower(rand.Text()))
-		offer, err := normalize(value, id)
+		offer, err := decodeOffer(raw, id)
 		if err != nil {
 			return nil, err
 		}
@@ -123,6 +119,23 @@ func (p *Provider) SearchFlights(ctx context.Context, options flights.SearchOpti
 		}
 	}
 	return offers, nil
+}
+
+// DecodeSearchOffer normalizes an Amadeus search row without allocating a repricing cache entry.
+func DecodeSearchOffer(raw json.RawMessage) (flights.Offer, error) {
+	value, err := decodeOffer(raw, "")
+	return value.Offer, err
+}
+
+func decodeOffer(raw json.RawMessage, id flights.OfferID) (flights.OfferDetail, error) {
+	var value wireOffer
+	if len(raw) > 256<<10 || json.Unmarshal(raw, &value) != nil || value.ID == "" {
+		return flights.OfferDetail{}, invalidResponse()
+	}
+	if id == "" {
+		id = flights.OfferID(value.ID)
+	}
+	return normalize(value, id)
 }
 
 func searchQuery(options flights.SearchOptions) (url.Values, error) {
