@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "4f207975a69406224de54c6eb192fbf9849722c2",
+  "mode": "local-live",
+  "recordedAt": "2026-12-08T06:14:50Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/projectarchive/pglite/pglite_test.go",
+      "case": "TestLivePGliteArchiveRestoresRowsAndSequence",
+      "status": "passed"
+    }
+  ]
+}

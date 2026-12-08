@@ -9978,7 +9978,8 @@
         {
           "mode": "local-live",
           "path": "go/bonds/projectarchive/pglite/pglite_test.go",
-          "case": "TestLivePGliteArchiveRestoresRowsAndSequence"
+          "case": "TestLivePGliteArchiveRestoresRowsAndSequence",
+          "receipt": "go/evidence/local-live-pglite-archive-4f207975a6.json"
         }
       ],
       "implementation": [
