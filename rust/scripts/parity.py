@@ -88,7 +88,7 @@ def validate_evidence(name: str, port: dict) -> None:
             if (
                 source.scheme != "https"
                 or source.netloc != "github.com"
-                or not source.path.startswith("/molecule-dev/mlcl/")
+                or not re.fullmatch(r"/molecule-dev/mlcl/blob/[a-f0-9]{40}/.+", source.path)
                 or run.scheme != "https"
                 or run.netloc != "github.com"
                 or not re.fullmatch(r"/molecule-dev/mlcl/actions/runs/\d+(?:/job/\d+)?", run.path)
