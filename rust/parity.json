@@ -4395,6 +4395,14 @@
           "runtimeCommit": "4e7ab7aa1ddddcd2e0c52722a1c0d2ceb73ce123",
           "url": "https://github.com/molecule-dev/mlcl/blob/29ae34046275b917b0edb30fdd7f934d1f6e25bd/scripts/verify-rust-backend.mjs",
           "receipt": "rust/evidence/playwright-scaffold-migrations-live.json"
+        },
+        {
+          "case": "Hosted React Chromium with SQLite and PostgreSQL and the preserved Redis limiter after incremental resource injection",
+          "mode": "client-e2e",
+          "run": "https://github.com/molecule-dev/mlcl/actions/runs/48142669033/job/147748497318",
+          "runtimeCommit": "4e7ab7aa1ddddcd2e0c52722a1c0d2ceb73ce123",
+          "url": "https://github.com/molecule-dev/mlcl/blob/b2886ea5193112f7978d6527bba31bd6757a3cfe/scripts/verify-rust-backend.mjs",
+          "receipt": "rust/evidence/playwright-incremental-rate-limit-live.json"
         }
       ],
       "implementation": [
@@ -4537,6 +4545,14 @@
           "runtimeCommit": "4e7ab7aa1ddddcd2e0c52722a1c0d2ceb73ce123",
           "url": "https://github.com/molecule-dev/mlcl/blob/29ae34046275b917b0edb30fdd7f934d1f6e25bd/scripts/verify-rust-backend.mjs",
           "receipt": "rust/evidence/playwright-scaffold-migrations-live.json"
+        },
+        {
+          "case": "Hosted React Chromium with SQLite and PostgreSQL and the preserved Redis limiter after incremental resource injection",
+          "mode": "client-e2e",
+          "run": "https://github.com/molecule-dev/mlcl/actions/runs/48142669033/job/147748497318",
+          "runtimeCommit": "4e7ab7aa1ddddcd2e0c52722a1c0d2ceb73ce123",
+          "url": "https://github.com/molecule-dev/mlcl/blob/b2886ea5193112f7978d6527bba31bd6757a3cfe/scripts/verify-rust-backend.mjs",
+          "receipt": "rust/evidence/playwright-incremental-rate-limit-live.json"
         }
       ],
       "implementation": [
@@ -10924,6 +10940,14 @@
           "case": "core_rate_limiter_dispatches_through_the_current_bond_and_scopes_route_limits",
           "mode": "contract",
           "path": "rust/crates/rate-limit/tests/rate_limit_contract.rs"
+        },
+        {
+          "case": "Hosted React Chromium with SQLite and PostgreSQL and the preserved Redis limiter after incremental resource injection",
+          "mode": "client-e2e",
+          "run": "https://github.com/molecule-dev/mlcl/actions/runs/48142669033/job/147748497318",
+          "runtimeCommit": "4e7ab7aa1ddddcd2e0c52722a1c0d2ceb73ce123",
+          "url": "https://github.com/molecule-dev/mlcl/blob/b2886ea5193112f7978d6527bba31bd6757a3cfe/scripts/verify-rust-backend.mjs",
+          "receipt": "rust/evidence/playwright-incremental-rate-limit-live.json"
         }
       ],
       "implementation": [
@@ -13315,6 +13339,14 @@
           "runtimeCommit": "4e7ab7aa1ddddcd2e0c52722a1c0d2ceb73ce123",
           "url": "https://github.com/molecule-dev/mlcl/blob/29ae34046275b917b0edb30fdd7f934d1f6e25bd/scripts/verify-rust-backend.mjs",
           "receipt": "rust/evidence/playwright-scaffold-migrations-live.json"
+        },
+        {
+          "case": "Hosted React Chromium with SQLite and PostgreSQL and the preserved Redis limiter after incremental resource injection",
+          "mode": "client-e2e",
+          "run": "https://github.com/molecule-dev/mlcl/actions/runs/48142669033/job/147748497318",
+          "runtimeCommit": "4e7ab7aa1ddddcd2e0c52722a1c0d2ceb73ce123",
+          "url": "https://github.com/molecule-dev/mlcl/blob/b2886ea5193112f7978d6527bba31bd6757a3cfe/scripts/verify-rust-backend.mjs",
+          "receipt": "rust/evidence/playwright-incremental-rate-limit-live.json"
         }
       ],
       "implementation": [
