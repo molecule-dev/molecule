@@ -1,13 +1,14 @@
 """Exercise the LTX and MiniMax video contracts through a loopback HTTP server."""
 
 import json
+import os
+from base64 import b64encode
 from collections import Counter
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Thread
 from uuid import uuid4
 
 import pytest
-
 from molecule_api.ai_video_generation import VideoUpscaleProvider
 from molecule_api.bonds.ltx_video import LtxVideo, LtxVideoError
 from molecule_api.bonds.minimax_video import MinimaxVideo, MinimaxVideoError
@@ -255,3 +256,57 @@ async def test_video_validations_and_configuration_do_not_submit(
         await MinimaxVideo().generate({"prompt": "test"})
     assert missing.value.status == 503 and missing.value.key == "config.notConfigured"
     assert not calls
+
+
+@pytest.mark.parametrize("name", ["minimax", "ltx"])
+async def test_hosted_video_matches_original_protocol(
+    name, video_server, run_original_provider
+):
+    fixture = os.getenv("MOLECULE_TEST_ZOD_JS_DIR")
+    if not fixture:
+        pytest.skip("The pinned original API dependencies are required")
+    calls, bodies, token = video_server
+    if name == "minimax":
+        base_url = os.environ["MINIMAX_BASE_URL"]
+        params = {"prompt": "hills", "resolution": "768x1280", "image": JPEG}
+        config = {"defaultModel": "MiniMax-H3-Max", "promptExpansionMode": "quality"}
+        provider = MinimaxVideo(
+            default_model="MiniMax-H3-Max", prompt_expansion_mode="quality"
+        )
+    else:
+        base_url = os.environ["LTX_BASE_URL"]
+        params = {
+            "prompt": "waves",
+            "image": JPEG,
+            "width": 720,
+            "height": 1280,
+            "fps": 23.5,
+            "generateAudio": False,
+            "cameraMotion": "static",
+        }
+        config = {}
+        provider = LtxVideo()
+    created = await provider.generate(params)
+    status = await provider.get_status(created["id"])
+    if status["status"] == "pending":
+        status = await provider.get_status(created["id"])
+    original = await run_original_provider(
+        f"bonds/ai-video-generation/{name}",
+        """
+        const video = provider.createProvider({...data.config,apiKey:data.key,baseUrl:data.baseUrl});
+        const job = await video.generate({...data.params,image:Buffer.from(data.params.image,'base64')});
+        const result = await video.getStatus(job.id);
+        process.stdout.write(JSON.stringify({job,result}));
+        """,
+        {
+            "baseUrl": base_url,
+            "key": token,
+            "params": {**params, "image": b64encode(JPEG).decode()},
+            "config": config,
+        },
+        fixtures=(fixture,),
+    )
+    assert original == {"job": created, "result": status}
+    assert len(bodies) == 2 and bodies[0] == bodies[1]
+    if name == "ltx":
+        assert calls["/bucket?signature=synthetic"] == 2

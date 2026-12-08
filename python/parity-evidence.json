@@ -248,14 +248,14 @@
     "checks": [{"path": "python/tests/test_modal_model_hosting.py", "case": "Modal app source, GPU selection, dated price estimates, private proxy health probes, deployment and autoscaler CLI fixtures, temporary source cleanup and idempotent stop", "mode": "stub-server"}]
   },
   "@molecule/api-ai-video-generation-ltx": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["python/src/molecule_api/bonds/ltx_video.py", "python/src/molecule_api/bonds/video_http.py"],
-    "checks": [{"path": "python/tests/test_hosted_video.py", "case": "local LTX V2 text and image jobs, presigned upload authorization boundary, model and duration validation, poll status and video result, and redacted upstream failure", "mode": "stub-server"}]
+    "checks": [{"path": "python/tests/test_hosted_video.py", "case": "local LTX V2 text and image jobs, presigned upload authorization boundary, model and duration validation, poll status and video result, and redacted upstream failure", "mode": "stub-server"}, {"path": "python/tests/test_hosted_video.py", "case": "Original TypeScript and Python submit identical image jobs and return equal completed result metadata against an authenticated loopback receiver. Both upload the exact bytes with scoped upload headers.", "mode": "stub-server"}]
   },
   "@molecule/api-ai-video-generation-minimax": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["python/src/molecule_api/bonds/minimax_video.py", "python/src/molecule_api/bonds/video_http.py"],
-    "checks": [{"path": "python/tests/test_hosted_video.py", "case": "local MiniMax H3 V2 submission, first-frame data URL, resolution and ratio selection, prompt expansion, validated tier limits, timestamp normalization, completion and cancellation", "mode": "stub-server"}]
+    "checks": [{"path": "python/tests/test_hosted_video.py", "case": "local MiniMax H3 V2 submission, first-frame data URL, resolution and ratio selection, prompt expansion, validated tier limits, timestamp normalization, completion and cancellation", "mode": "stub-server"}, {"path": "python/tests/test_hosted_video.py", "case": "Original TypeScript and Python submit the same authenticated MiniMax H3 Max request, encode identical first-frame bytes, and return equal job and completed status metadata.", "mode": "stub-server"}]
   },
   "@molecule/api-code-sandbox": {
     "status": "verified",

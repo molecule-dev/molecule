@@ -2121,11 +2121,16 @@
         "@molecule/api-ai-video-generation",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_hosted_video.py",
           "case": "local LTX V2 text and image jobs, presigned upload authorization boundary, model and duration validation, poll status and video result, and redacted upstream failure",
+          "mode": "stub-server"
+        },
+        {
+          "path": "python/tests/test_hosted_video.py",
+          "case": "Original TypeScript and Python submit identical image jobs and return equal completed result metadata against an authenticated loopback receiver. Both upload the exact bytes with scoped upload headers.",
           "mode": "stub-server"
         }
       ],
@@ -2142,11 +2147,16 @@
         "@molecule/api-ai-video-generation",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_hosted_video.py",
           "case": "local MiniMax H3 V2 submission, first-frame data URL, resolution and ratio selection, prompt expansion, validated tier limits, timestamp normalization, completion and cancellation",
+          "mode": "stub-server"
+        },
+        {
+          "path": "python/tests/test_hosted_video.py",
+          "case": "Original TypeScript and Python submit the same authenticated MiniMax H3 Max request, encode identical first-frame bytes, and return equal job and completed status metadata.",
           "mode": "stub-server"
         }
       ],
