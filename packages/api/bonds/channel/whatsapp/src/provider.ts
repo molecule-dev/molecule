@@ -43,18 +43,6 @@ const SIGNATURE_HEADER = 'x-hub-signature-256'
 const SIGNATURE_PREFIX = 'sha256='
 
 /**
- * Strips long-lived (`EAA…`) WhatsApp / Meta access tokens from a
- * string so leaked tokens cannot be re-emitted by this provider.
- *
- * @param input - Arbitrary string (typically an error message).
- * @returns A copy of `input` with any `EAA…` tokens replaced by
- *   `[redacted]`.
- */
-function redactToken(input: string): string {
-  return input.replace(/EAA[A-Za-z0-9]+/g, '[redacted]')
-}
-
-/**
  * Static capability matrix for the WhatsApp Cloud API.
  *
  * @returns The {@link ChannelFeatures} flags advertised by the
@@ -556,51 +544,50 @@ export class WhatsAppChannelProvider implements ChannelProvider {
    * @returns The parsed Cloud API response body on `{ messages: ... }`
    *   success.
    * @throws {Error} On non-2xx responses, error envelopes, or network
-   *   failures. Errors quote the redacted endpoint URL only.
+   *   failures. Diagnostics omit the request URL and upstream body.
    */
   private async callCloudApi<T>(body: unknown): Promise<T> {
     const url = `${this.apiBaseUrl}/${this.apiVersion}/${this.phoneNumberId}/messages`
-
     const controller = new AbortController()
     const timer = setTimeout(() => controller.abort(), this.timeoutMs)
 
-    let response: Response
     try {
-      response = await fetch(url, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${this.accessToken}`,
-        },
-        body: JSON.stringify(body),
-        signal: controller.signal,
-      })
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error)
-      throw new Error(`WhatsApp Cloud API request failed (${url}): ${redactToken(message)}`, {
-        cause: error,
-      })
+      let response: Response
+      try {
+        response = await fetch(url, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${this.accessToken}`,
+          },
+          body: JSON.stringify(body),
+          signal: controller.signal,
+          redirect: 'manual',
+        })
+      } catch (error) {
+        const errorType = error instanceof Error ? error.constructor.name : typeof error
+        // eslint-disable-next-line preserve-caught-error -- Upstream causes may contain private request or authentication data.
+        throw new Error(`WhatsApp channel request failed (${errorType}).`)
+      }
+      if (!response.ok) {
+        // Use the status without retaining potentially sensitive vendor diagnostics.
+        void response.body?.cancel().catch((_error) => undefined)
+        throw new Error(`WhatsApp channel request returned HTTP ${response.status}.`)
+      }
+      let parsed: unknown
+      try {
+        parsed = await response.json()
+      } catch (_error) {
+        // eslint-disable-next-line preserve-caught-error -- A JSON parse cause can contain private response data.
+        throw new Error('WhatsApp channel returned invalid JSON.')
+      }
+      if (!(parsed && typeof parsed === 'object' && !Array.isArray(parsed))) {
+        throw new TypeError('WhatsApp channel returned an invalid response.')
+      }
+      return parsed as T
     } finally {
       clearTimeout(timer)
     }
-
-    let parsed: unknown
-    try {
-      parsed = await response.json()
-    } catch (error) {
-      throw new Error(
-        `WhatsApp Cloud API returned non-JSON response (${url}, HTTP ${response.status}).`,
-        { cause: error },
-      )
-    }
-
-    if (!response.ok) {
-      const errorBody = (parsed as WhatsAppSendResponse | undefined)?.error
-      const description = errorBody?.message ?? `HTTP ${response.status}`
-      throw new Error(`WhatsApp Cloud API call failed: ${redactToken(description)}`)
-    }
-
-    return parsed as T
   }
 }
 

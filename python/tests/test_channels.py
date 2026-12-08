@@ -448,7 +448,9 @@ async def _node_channel(vendor, config, recipient, message, headers, signature_b
       await channel.sendMessage(data.recipient,data.message);
     } catch (error) {
       const diagnostic = inspect(error);
-      privateFailure = /HTTP 429/.test(diagnostic) && !diagnostic.includes(data.config.botToken);
+      const privateValues = [data.config.botToken,data.config.pageAccessToken,data.config.accessToken,
+        data.config.webhookSecret,data.config.appSecret].filter(Boolean);
+      privateFailure = /HTTP 429/.test(diagnostic) && privateValues.every(value => !diagnostic.includes(value));
     }
     console.log(JSON.stringify({receipt,accepted,rejected,privateFailure,inbound:{
       from:inbound.from,text:inbound.text,thread:inbound.thread_id ?? null,
@@ -531,6 +533,61 @@ async def test_discord_and_telegram_match_original_wire_and_signature_contract(v
         parsed = provider.parse_inbound(inbound)
         assert original["inbound"] == {
             "from": parsed["from"], "text": parsed["text"], "thread": parsed.get("thread_id"),
+        }
+    finally:
+        await provider.close()
+
+
+@pytest.mark.parametrize("vendor", ("messenger", "whatsapp"))
+async def test_meta_channels_match_original_graph_messages_and_signed_replies(vendor, channel_server):
+    endpoint, requests, responses = channel_server
+    token, secret = uuid4().hex, uuid4().hex
+    body = '{"signed":true}'
+    headers = {"X-Hub-Signature-256": "sha256=" + hmac.new(secret.encode(), body.encode(), "sha256").hexdigest()}
+    message = {"kind": "rich", "text": "Select", "buttons": [
+        {"label": str(index), "value": str(index)} for index in range(5)
+    ]}
+    config = {"apiBaseUrl": endpoint, "appSecret": secret}
+    if vendor == "messenger":
+        provider = MessengerChannel(token, secret, endpoint=endpoint)
+        config["pageAccessToken"] = token
+        inbound = {"entry": [{"messaging": [{
+            "sender": {"id": "owner"}, "message": {"quick_reply": {"payload": "choice"}},
+        }]}]}
+        receipt = {"message_id": "graph-201"}
+    else:
+        provider = WhatsAppChannel(token, "phone", secret, endpoint=endpoint)
+        config.update({"accessToken": token, "phoneNumberId": "phone"})
+        inbound = {"entry": [{"changes": [{"value": {"messages": [{
+            "from": "owner", "type": "interactive", "interactive": {"list_reply": {"id": "choice"}},
+        }]}}]}]}
+        receipt = {"messages": [{"id": "graph-201"}]}
+    try:
+        for _ in range(2):
+            responses.put_nowait((200, receipt))
+        for _ in range(2):
+            responses.put_nowait((429, {"error": {"message": token, "code": 429}}))
+        expected = await provider.send_message("31", message)
+        original = await _node_channel(vendor, config, "31", message, headers, body, inbound)
+        with pytest.raises(RuntimeError, match="HTTP 429") as failure:
+            await provider.send_message("31", message)
+        if token in str(failure.value):
+            pytest.fail("A Graph channel exposed a private credential in an error", pytrace=False)
+        assert original["privateFailure"]
+        native_request, original_request = requests[:2]
+        if not (
+            hmac.compare_digest(native_request.target, original_request.target)
+            and hmac.compare_digest(native_request.authorization, original_request.authorization)
+        ):
+            pytest.fail("The Graph channel authentication did not match across runtimes", pytrace=False)
+        assert native_request.body == original_request.body
+        assert original["receipt"]["messageId"] == expected["messageId"]
+        assert original["accepted"] == provider.verify_webhook_signature(headers, body.encode())
+        assert original["rejected"] == provider.verify_webhook_signature({}, body.encode())
+        inbound_message = provider.parse_inbound(inbound)
+        assert original["inbound"] == {
+            "from": inbound_message["from"], "text": inbound_message["text"],
+            "thread": inbound_message.get("thread_id"),
         }
     finally:
         await provider.close()

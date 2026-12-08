@@ -5368,23 +5368,23 @@
     ]
   },
   "@molecule/api-channel-messenger": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["python/src/molecule_api/bonds/messenger_channel.py", "python/src/molecule_api/bonds/meta_channel.py", "python/src/molecule_api/bonds/channel_http.py", "python/src/molecule_api/bonds/private_endpoint.py"],
     "checks": [
       {
         "path": "python/tests/test_channels.py",
-        "case": "Graph API path and token authentication, quick reply rendering, signed event normalization, and redacted diagnostic output",
+        "case": "Original Node and Python share the authenticated Messenger Graph endpoint and agree on quick replies, receipts, signed inbound normalization, and private rate-limit diagnostics.",
         "mode": "stub-server"
       }
     ]
   },
   "@molecule/api-channel-whatsapp": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["python/src/molecule_api/bonds/whatsapp_channel.py", "python/src/molecule_api/bonds/meta_channel.py", "python/src/molecule_api/bonds/channel_http.py", "python/src/molecule_api/bonds/private_endpoint.py"],
     "checks": [
       {
         "path": "python/tests/test_channels.py",
-        "case": "Cloud API Bearer authentication, templates, button limits, media payloads, signed replies, and redacted diagnostic output",
+        "case": "Original Node and Python share the Bearer-authenticated WhatsApp Graph endpoint, including button limits, message receipts, signatures, and private rate-limit diagnostics. Native fixtures also exercise templates and media sends.",
         "mode": "stub-server"
       }
     ]
