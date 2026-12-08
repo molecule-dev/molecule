@@ -15700,7 +15700,7 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "contract",
@@ -15717,11 +15717,25 @@
           "mode": "contract",
           "path": "go/app/resource_routes_test.go",
           "case": "TestTypeScriptResourceRoutesAreMounted/@molecule/api-trash"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/trash_test.go",
+          "case": "TestPostgreSQLTrashHTTP",
+          "receipt": "go/evidence/local-live-trash-contract-41bdb8b4c5.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/trash_test.go",
+          "case": "TestSQLiteTrashHTTP",
+          "receipt": "go/evidence/local-live-trash-contract-41bdb8b4c5.json"
         }
       ],
       "implementation": [
         "go/resources/trash/trash.go",
-        "go/app/trash.go"
+        "go/app/trash.go",
+        "go/resources/trash/access.go",
+        "go/resources/trash/validation.go"
       ]
     },
     "@molecule/api-travel": {
