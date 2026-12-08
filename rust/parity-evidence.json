@@ -3208,6 +3208,14 @@
         "runtimeCommit": "4e7ab7aa1ddddcd2e0c52722a1c0d2ceb73ce123",
         "url": "https://github.com/molecule-dev/mlcl/blob/b2886ea5193112f7978d6527bba31bd6757a3cfe/scripts/verify-rust-backend.mjs",
         "receipt": "rust/evidence/playwright-incremental-rate-limit-live.json"
+      },
+      {
+        "case": "Hosted and independent React Chromium journeys on both databases from the scaffold matrix that provisions a missing PostgreSQL database",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48159964880/job/147809543882",
+        "runtimeCommit": "dc8bf54c696b457adc3633fe883c53e0a57c4053",
+        "url": "https://github.com/molecule-dev/mlcl/blob/1629ed955bb9f9609ae33e93535c97e888a9884d/scripts/verify-rust-backend.mjs",
+        "receipt": "rust/evidence/playwright-postgres-provisioning-live.json"
       }
     ],
     "implementation": [
@@ -3353,6 +3361,14 @@
         "runtimeCommit": "4e7ab7aa1ddddcd2e0c52722a1c0d2ceb73ce123",
         "url": "https://github.com/molecule-dev/mlcl/blob/b2886ea5193112f7978d6527bba31bd6757a3cfe/scripts/verify-rust-backend.mjs",
         "receipt": "rust/evidence/playwright-incremental-rate-limit-live.json"
+      },
+      {
+        "case": "Hosted and independent React Chromium journeys on both databases from the scaffold matrix that provisions a missing PostgreSQL database",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48159964880/job/147809543882",
+        "runtimeCommit": "dc8bf54c696b457adc3633fe883c53e0a57c4053",
+        "url": "https://github.com/molecule-dev/mlcl/blob/1629ed955bb9f9609ae33e93535c97e888a9884d/scripts/verify-rust-backend.mjs",
+        "receipt": "rust/evidence/playwright-postgres-provisioning-live.json"
       }
     ],
     "implementation": [
@@ -8263,6 +8279,14 @@
         "runtimeCommit": "4e7ab7aa1ddddcd2e0c52722a1c0d2ceb73ce123",
         "url": "https://github.com/molecule-dev/mlcl/blob/b2886ea5193112f7978d6527bba31bd6757a3cfe/scripts/verify-rust-backend.mjs",
         "receipt": "rust/evidence/playwright-incremental-rate-limit-live.json"
+      },
+      {
+        "case": "Hosted and independent React Chromium journeys on both databases from the scaffold matrix that provisions a missing PostgreSQL database",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48159964880/job/147809543882",
+        "runtimeCommit": "dc8bf54c696b457adc3633fe883c53e0a57c4053",
+        "url": "https://github.com/molecule-dev/mlcl/blob/1629ed955bb9f9609ae33e93535c97e888a9884d/scripts/verify-rust-backend.mjs",
+        "receipt": "rust/evidence/playwright-postgres-provisioning-live.json"
       }
     ],
     "implementation": [
@@ -10145,6 +10169,14 @@
         "runtimeCommit": "4e7ab7aa1ddddcd2e0c52722a1c0d2ceb73ce123",
         "url": "https://github.com/molecule-dev/mlcl/blob/b2886ea5193112f7978d6527bba31bd6757a3cfe/scripts/verify-rust-backend.mjs",
         "receipt": "rust/evidence/playwright-incremental-rate-limit-live.json"
+      },
+      {
+        "case": "Hosted and independent React Chromium journeys on both databases from the scaffold matrix that provisions a missing PostgreSQL database",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48159964880/job/147809543882",
+        "runtimeCommit": "dc8bf54c696b457adc3633fe883c53e0a57c4053",
+        "url": "https://github.com/molecule-dev/mlcl/blob/1629ed955bb9f9609ae33e93535c97e888a9884d/scripts/verify-rust-backend.mjs",
+        "receipt": "rust/evidence/playwright-postgres-provisioning-live.json"
       }
     ],
     "implementation": [
