@@ -7639,7 +7639,12 @@
     "implementation": [
       "go/bonds/payments/stripe/stripe.go",
       "go/bonds/payments/stripe/webhook.go",
-      "go/bonds/payments/stripe/verify.go"
+      "go/bonds/payments/stripe/verify.go",
+      "go/bonds/payments/stripe/addon.go",
+      "go/bonds/payments/stripe/connect.go",
+      "go/bonds/payments/stripe/subscription.go",
+      "go/bonds/payments/stripe/secrets.go",
+      "go/bonds/payments/stripe/browser_js.go"
     ],
     "checks": [
       {
@@ -7679,6 +7684,43 @@
         "mode": "contract",
         "path": "go/bonds/payments/stripe/stripe_test.go",
         "case": "TestStripeRedactsCredentialsWhenFormatted"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/payments/stripe/connect_test.go",
+        "case": "TestStripeConnectProtocol"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/payments/stripe/connect_test.go",
+        "case": "TestStripeConnectWebhookBindsSignedAccountScope"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/payments/stripe/addon_test.go",
+        "case": "TestStripeChargeSettlementAndOverageProtocol"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/payments/stripe/subscription_test.go",
+        "case": "TestStripeCheckoutAndSubscriptionManagement"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/payments-stripe"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/payments/stripe/connect_test.go",
+        "case": "TestStripeConnectSandboxOnboarding",
+        "receipt": "go/evidence/vendor-live-stripe-connect-settlement-7ba5376141.json"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/payments/stripe/stripe_test.go",
+        "case": "TestStripeSavedCardSandbox/OffSessionSettlement",
+        "receipt": "go/evidence/vendor-live-stripe-connect-settlement-7ba5376141.json"
       }
     ]
   },
