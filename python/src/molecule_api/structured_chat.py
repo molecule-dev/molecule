@@ -51,7 +51,7 @@ def _reject_constant(_: str) -> None:
 def first_chat_object(raw: str) -> object | None:
     """Find the first balanced JSON object in model output or a Markdown fence."""
     fenced = _FENCE.search(raw)
-    content = fenced[1] if fenced else raw
+    content = fenced[1] if fenced and fenced[1] else raw
     start = content.find("{")
     if start < 0:
         return None

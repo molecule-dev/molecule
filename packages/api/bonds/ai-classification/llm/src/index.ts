@@ -38,9 +38,8 @@
  *   `instructions` to give the model label definitions or extra guidance.
  * - `result.labels` is restricted to the candidate set, sorted descending by
  *   score; missing labels default to `0` and out-of-range scores are clamped
- *   to `0..1`. Unparseable model output THROWS (with an output snippet) rather
- *   than returning silent garbage. Fenced ```json``` blocks and surrounding
- *   prose are tolerated.
+ *   to `0..1`. Invalid model output fails with a safe diagnostic.
+ *   Fenced ```json``` blocks and surrounding prose are tolerated.
  *
  * @module
  */

@@ -13,6 +13,9 @@ from molecule_api.ai_text_tasks import (
     SummarizeResult,
 )
 from molecule_api.bond import BondRegistry
+from molecule_api.config import parse_config_number
+from molecule_api.i18n import I18n
+from molecule_api.js_values import js_string
 from molecule_api.structured_chat import complete_chat, first_chat_object
 
 _ENDERS = r"""[.!?]["')\]”’]*"""
@@ -79,10 +82,13 @@ class _RegistryChat:
         if self._bonds is None:
             self._bonds = bonds
 
-    def _resolve(self, name: str | None) -> AIProvider:
+    def _registry(self) -> BondRegistry:
         if self._bonds is None:
             raise LookupError("No AI bond registry is available for this text task")
-        ai = AI(self._bonds)
+        return self._bonds
+
+    def _resolve(self, name: str | None) -> AIProvider:
+        ai = AI(self._registry())
         if not name:
             return ai.require_provider()
         provider = ai.get_provider_by_name(name)
@@ -92,25 +98,40 @@ class _RegistryChat:
 
 
 def _score(value: object) -> float:
-    if isinstance(value, (str, int, float)):
-        try:
-            score = float(value)
-        except (ValueError, OverflowError):
-            return 0.0
-        return max(0.0, min(1.0, score)) if isfinite(score) else 0.0
-    return 0.0
+    if isinstance(value, bool):
+        return float(value)
+    score = parse_config_number(js_string(value))
+    if score is None or not isfinite(score):
+        return 0.0
+    return max(0.0, min(1.0, score))
 
 
 class LlmClassification(_RegistryChat):
     name = "llm"
 
     async def classify(self, data: ClassifyInput) -> ClassifyResult:
+        translate = I18n(self._bonds or BondRegistry()).translate
         labels = data.get("labels")
         if not isinstance(labels, list) or not labels:
             raise ValueError(
-                "Classification requires a non-empty list of candidate labels"
+                translate(
+                    "ai-classification.error.noLabels",
+                    default="classify() requires a non-empty `labels` array of candidate labels.",
+                )
             )
-        provider = self._resolve(data.get("provider"))
+        ai = AI(self._registry())
+        if name := data.get("provider"):
+            provider = ai.get_provider_by_name(name)
+            if provider is None:
+                raise LookupError(
+                    translate(
+                        "ai-classification.error.aiProviderNotFound",
+                        {"name": name},
+                        default='AI provider "{{name}}" is not bonded. Bond it before classifying.',
+                    )
+                )
+        else:
+            provider = ai.require_provider()
         choice = (
             "Multiple labels may apply; score each label independently."
             if data.get("multiLabel")
@@ -148,7 +169,16 @@ class LlmClassification(_RegistryChat):
         value = first_chat_object(text)
         scores = value.get("scores") if isinstance(value, dict) else None
         if not isinstance(scores, dict):
-            raise TypeError("AI classification could not parse a JSON scores object")
+            raise TypeError(
+                translate(
+                    "ai-classification.error.parseFailed",
+                    {"snippet": "[redacted]"},
+                    default=(
+                        "AI classification could not parse a JSON scores object "
+                        "from the model output: {{snippet}}"
+                    ),
+                )
+            )
         ordered: list[LabelScore] = [
             {"label": label, "score": _score(scores.get(label))} for label in labels
         ]

@@ -118,15 +118,15 @@ describe('ai-classification-llm provider', () => {
     ).rejects.toThrow(/not bonded/i)
   })
 
-  it('throws with an output snippet when the model returns unparseable output', async () => {
-    bondAI('sorry, I cannot do that')
+  it('rejects malformed scores without including model output in the error', async () => {
+    bondAI('{"scores": ["private-model-output"]}')
 
     await expect(provider.classify({ text: 'x', labels: ['spam', 'ham'] })).rejects.toThrow(
-      /could not parse/i,
+      'AI classification could not parse a JSON scores object from the model output: [redacted]',
     )
   })
 
-  it('surfaces an error event from the ai provider', async () => {
+  it('surfaces a safe error when the provider fails', async () => {
     bond('ai', {
       name: 'boom',
       async *chat() {
@@ -135,7 +135,7 @@ describe('ai-classification-llm provider', () => {
     } as AIProvider)
 
     await expect(provider.classify({ text: 'x', labels: ['spam', 'ham'] })).rejects.toThrow(
-      /upstream exploded/,
+      'The AI provider returned an error',
     )
   })
 })

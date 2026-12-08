@@ -575,11 +575,11 @@
         "@molecule/api-ai-classification",
         "@molecule/api-i18n"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_ai_text_tasks.py",
-          "case": "original TypeScript prompt and fixture results, fenced JSON, candidate filtering, stable score ordering and clamping, and metered model calls",
+          "case": "Original TypeScript comparison for metered model prompts, empty and populated fences, candidate filtering, stable score coercion and ordering, localized validation, and credential-safe malformed output and provider failures",
           "mode": "contract"
         }
       ],

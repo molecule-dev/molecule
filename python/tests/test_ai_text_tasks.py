@@ -25,6 +25,7 @@ from molecule_api.bonds.llm_text_tasks import (
 from molecule_api.bonds.molecule_service import MoleculeServiceError
 from molecule_api.bonds.molecule_summarization import MoleculeSummarization
 from molecule_api.bonds.sqlite import SQLitePool
+from molecule_api.i18n import I18n
 from molecule_api.server import create_app
 
 
@@ -37,7 +38,8 @@ class ScriptedChat:
 
     async def chat(self, data):
         self.requests.append(copy.deepcopy(data))
-        yield {"type": "text", "content": next(self.replies)}
+        reply = next(self.replies)
+        yield {"type": "text", "content": reply} if isinstance(reply, str) else reply
         yield {"type": "done", "usage": {"inputTokens": 9, "outputTokens": 3}}
 
 
@@ -123,7 +125,22 @@ async def test_original_typescript_prompts_and_sentence_contract():
         "text": "A wet day",
         "labels": ["snow", "rain", "cloud", "clear"],
     }
-    local = ScriptedChat(*responses, classifier_raw)
+    coercion_controls = {
+        "text": "More labels",
+        "labels": ["true", "hex", "array", "bad", "constructor", "\u00e9"],
+        "multiLabel": True,
+        "instructions": "Keep ranks stable",
+        "model": "fixture-model",
+    }
+    invalid_response = '{"scores":["private-model-output"]}'
+    upstream_error = {"type": "error", "message": "private-provider-response"}
+    classifier_responses = [
+        classifier_raw,
+        '`````` {"scores":{"true":true,"hex":"0x1","array":["0.6"],"bad":"0_1","\u00e9":"0.6", "ignored":1}}',
+        invalid_response,
+        upstream_error,
+    ]
+    local = ScriptedChat(*responses, *classifier_responses)
     bonds = BondRegistry()
     bonds.bond("ai", local)
     cases = [
@@ -141,7 +158,7 @@ async def test_original_typescript_prompts_and_sentence_contract():
           const shim = specifier === '@molecule/api-ai'
             ? 'export const requireProvider = () => globalThis.fixture; export const getProviderByName = requireProvider;'
             : specifier === '@molecule/api-i18n'
-              ? 'export const t = (key, params, options) => options.defaultValue;'
+              ? 'export const t = (key, params, options) => options.defaultValue.replace(/{{([A-Za-z]+)}}/g, (_, name) => params?.[name] ?? name);'
               : null;
           if (shim) return {url: 'data:text/javascript,' + encodeURIComponent(shim), shortCircuit: true};
           return next(specifier, context);
@@ -149,15 +166,23 @@ async def test_original_typescript_prompts_and_sentence_contract():
         const root = pathToFileURL(process.argv[1] + '/');
         const summarization = await import(new URL('ai-summarization/llm/src/provider.ts', root));
         const classification = await import(new URL('ai-classification/llm/src/provider.ts', root));
-        const { replies, controls, classifier, cases } = JSON.parse(readFileSync(0, 'utf8'));
+        const { replies, controls, classifiers, cases } = JSON.parse(readFileSync(0, 'utf8'));
         const requests = [];
         globalThis.fixture = { name: 'fixture', async *chat(data) {
           requests.push(structuredClone(data));
-          yield { type: 'text', content: replies.shift() };
+          const reply = replies.shift();
+          yield typeof reply === 'string' ? {type: 'text', content: reply} : reply;
           yield { type: 'done', usage: { inputTokens: 9, outputTokens: 3 } };
         }};
         const summary = await summarization.provider.summarize(controls);
-        const labels = await classification.provider.classify(classifier);
+        const labels = [];
+        for (const input of classifiers) {
+          try {
+            labels.push(await classification.provider.classify(input));
+          } catch (error) {
+            labels.push(error.message);
+          }
+        }
         const helpers = cases.map(raw => {
           const cleaned = summarization.cleanSummary(raw);
           const first = summarization.firstSentences(cleaned, 2);
@@ -170,9 +195,14 @@ async def test_original_typescript_prompts_and_sentence_contract():
         [node, "--input-type=module", "-e", source, str(root)],
         input=json.dumps(
             {
-                "replies": [*responses, classifier_raw],
+                "replies": [*responses, *classifier_responses],
                 "controls": controls,
-                "classifier": classifier_controls,
+                "classifiers": [
+                    classifier_controls,
+                    coercion_controls,
+                    classifier_controls,
+                    classifier_controls,
+                ],
                 "cases": cases,
             }
         ),
@@ -185,10 +215,18 @@ async def test_original_typescript_prompts_and_sentence_contract():
     summary = await LlmSummarization(bonds).summarize(controls)
     assert summary["withinCap"] and summary["attempts"] == 2
     assert summary == reference["summary"]
-    assert (
-        await LlmClassification(bonds).classify(classifier_controls)
-        == reference["labels"]
-    )
+    classifier = LlmClassification(bonds)
+    assert await classifier.classify(classifier_controls) == reference["labels"][0]
+    normalized = await classifier.classify(coercion_controls)
+    assert normalized == reference["labels"][1]
+    assert [label["score"] for label in normalized["labels"]] == [1, 1, 0.6, 0.6, 0, 0]
+    with pytest.raises(TypeError, match="could not parse") as parsed:
+        await classifier.classify(classifier_controls)
+    with pytest.raises(RuntimeError, match="provider returned an error") as upstream:
+        await classifier.classify(classifier_controls)
+    assert list(map(str, (parsed.value, upstream.value))) == reference["labels"][2:]
+    assert "private-" not in str(parsed.value)
+    assert "private-" not in str(upstream.value)
     assert local.requests == reference["requests"]
     helpers = []
     for raw in cases:
@@ -196,6 +234,25 @@ async def test_original_typescript_prompts_and_sentence_contract():
         first = first_sentences(cleaned, 2)
         helpers.append([cleaned, first, count_words(first), meets_cap(first, 8)])
     assert helpers == reference["helpers"]
+
+
+async def test_classification_localizes_validation_and_named_provider_errors():
+    bonds = BondRegistry()
+    i18n = I18n(bonds)
+    i18n.add_translations(
+        "en",
+        {
+            "ai-classification.error.noLabels": "Add candidate labels.",
+            "ai-classification.error.aiProviderNotFound": "Unknown model {{name}}.",
+        },
+    )
+    classifier = LlmClassification(bonds)
+    with pytest.raises(ValueError, match=r"^Add candidate labels\.$"):
+        await classifier.classify({"text": "Probe", "labels": []})
+    with pytest.raises(LookupError, match=r"^Unknown model fixture\.$"):
+        await classifier.classify(
+            {"text": "Probe", "labels": ["ok"], "provider": "fixture"}
+        )
 
 
 @pytest.fixture

@@ -3740,7 +3740,7 @@
     ]
   },
   "@molecule/api-ai-classification-llm": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "python/src/molecule_api/bonds/llm_text_tasks.py",
       "python/src/molecule_api/structured_chat.py"
@@ -3748,7 +3748,7 @@
     "checks": [
       {
         "path": "python/tests/test_ai_text_tasks.py",
-        "case": "original TypeScript prompt and fixture results, fenced JSON, candidate filtering, stable score ordering and clamping, and metered model calls",
+        "case": "Original TypeScript comparison for metered model prompts, empty and populated fences, candidate filtering, stable score coercion and ordering, localized validation, and credential-safe malformed output and provider failures",
         "mode": "contract"
       }
     ]
