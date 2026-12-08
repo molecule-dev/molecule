@@ -5,11 +5,23 @@ from collections.abc import Iterable
 from fastapi import APIRouter, Request, Response
 
 from molecule_api.database import DataStore, Row
-from molecule_api.http import json_response, resource_pagination
+from molecule_api.http import (
+    ApiError,
+    json_response,
+    resource_operation,
+    resource_pagination,
+)
 from molecule_api.session import Sessions
 
 _TABLE = "follows"
 _KEY = ("followerId", "targetType", "targetId")
+
+
+def _require_target(target_type: str, target_id: str) -> None:
+    if not target_type or not target_id:
+        raise ApiError(
+            400, "follow.error.missingTarget", "Target type and ID are required"
+        )
 
 
 class Follows:
@@ -134,42 +146,55 @@ class FollowRoutes:
         self, request: Request, target_type: str, target_id: str
     ) -> Response:
         session = await self.sessions.authenticate(request)
-        return json_response(
-            await self.follows.follow(session.user_id, target_type, target_id), 201
-        )
+        _require_target(target_type, target_id)
+        with resource_operation("follow.error.createFailed", "Failed to follow"):
+            return json_response(
+                await self.follows.follow(session.user_id, target_type, target_id), 201
+            )
 
     async def delete(
         self, request: Request, target_type: str, target_id: str
     ) -> Response:
         session = await self.sessions.authenticate(request)
-        await self.follows.unfollow(session.user_id, target_type, target_id)
+        _require_target(target_type, target_id)
+        with resource_operation("follow.error.deleteFailed", "Failed to unfollow"):
+            await self.follows.unfollow(session.user_id, target_type, target_id)
         return Response(status_code=204)
 
     async def list(
         self, request: Request, target_type: str, target_id: str
     ) -> Response:
-        return json_response(
-            await self.follows.get_followers(
-                target_type, target_id, **resource_pagination(request)
+        _require_target(target_type, target_id)
+        with resource_operation("follow.error.listFailed", "Failed to list followers"):
+            return json_response(
+                await self.follows.get_followers(
+                    target_type, target_id, **resource_pagination(request)
+                )
             )
-        )
 
     async def following(self, request: Request) -> Response:
         session = await self.sessions.authenticate(request)
-        return json_response(
-            await self.follows.get_following(
-                session.user_id, **resource_pagination(request)
+        with resource_operation(
+            "follow.error.followingFailed", "Failed to list following"
+        ):
+            return json_response(
+                await self.follows.get_following(
+                    session.user_id, **resource_pagination(request)
+                )
             )
-        )
 
     async def check(
         self, request: Request, target_type: str, target_id: str
     ) -> Response:
         session = await self.sessions.authenticate(request)
-        return json_response(
-            {
-                "following": await self.follows.is_following(
-                    session.user_id, target_type, target_id
-                ),
-            }
-        )
+        _require_target(target_type, target_id)
+        with resource_operation(
+            "follow.error.checkFailed", "Failed to check follow status"
+        ):
+            return json_response(
+                {
+                    "following": await self.follows.is_following(
+                        session.user_id, target_type, target_id
+                    )
+                }
+            )

@@ -3775,7 +3775,7 @@
     ]
   },
   "@molecule/api-resource-follow": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "python/src/molecule_api/resources/follows.py",
       "python/src/molecule_api/schemas/follows.sql"
@@ -3783,7 +3783,7 @@
     "checks": [
       {
         "path": "python/tests/test_follows.py",
-        "case": "concurrent idempotent writes, pagination, follow status and all five HTTP routes on SQLite and live PostgreSQL",
+        "case": "Concurrent idempotent writes, pagination, counts, bulk follow state, all five HTTP routes and their sanitized operation-specific errors on SQLite and live PostgreSQL",
         "mode": "local-live"
       }
     ]

@@ -5,7 +5,6 @@ import secrets
 from uuid import uuid4
 
 from fastapi.testclient import TestClient
-
 from molecule_api.bond import BondRegistry
 from molecule_api.bonds.credentials import BcryptPassword, JwtSessionTokens
 from molecule_api.resources.follows import Follows
@@ -123,3 +122,60 @@ def test_follow_endpoints_and_publication_filtered_feed(resource_database):
             client.get("/api/articles/feed", headers=viewer_headers).json()["total"]
             == 0
         )
+
+
+def test_follow_errors_preserve_public_operation_keys(resource_database, monkeypatch):
+    bonds = _bonds(resource_database)
+    app = create_app(bonds, [USER, FOLLOW])
+    failure_detail = f"database fixture detail {uuid4().hex}"
+
+    async def fail(*args, **kwargs):
+        raise RuntimeError(failure_detail)
+
+    with TestClient(app) as client:
+        viewer = client.post(
+            "/api/users", json={"username": "viewer", "password": "valid-password"}
+        )
+        assert viewer.status_code == 201
+        authorization = {"Authorization": viewer.headers["authorization"]}
+        client.cookies.clear()
+        target = f"project/{uuid4()}"
+        service = bonds.require("follow", as_type=Follows)
+        for method, path, operation, error_key, message in (
+            ("POST", f"/follow/{target}", "follow", "createFailed", "Failed to follow"),
+            (
+                "DELETE",
+                f"/follow/{target}",
+                "unfollow",
+                "deleteFailed",
+                "Failed to unfollow",
+            ),
+            (
+                "GET",
+                f"/{target}/followers",
+                "get_followers",
+                "listFailed",
+                "Failed to list followers",
+            ),
+            (
+                "GET",
+                "/following",
+                "get_following",
+                "followingFailed",
+                "Failed to list following",
+            ),
+            (
+                "GET",
+                f"/follow/check/{target}",
+                "is_following",
+                "checkFailed",
+                "Failed to check follow status",
+            ),
+        ):
+            monkeypatch.setattr(service, operation, fail)
+            response = client.request(method, f"/api{path}", headers=authorization)
+            assert response.status_code == 500
+            assert response.json() == {
+                "error": message,
+                "errorKey": f"follow.error.{error_key}",
+            }
