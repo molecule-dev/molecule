@@ -13696,11 +13696,13 @@
     ]
   },
   "@molecule/api-webhook-http": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/bonds/webhook/http/http.go",
       "go/internal/webhookwire/state.go",
-      "go/internal/webhookwire/transport.go"
+      "go/internal/webhookwire/transport.go",
+      "go/bonds/webhook/http/safe_fetch.go",
+      "go/bonds/webhook/http/browser_js.go"
     ],
     "checks": [
       {
@@ -13717,6 +13719,21 @@
         "mode": "contract",
         "path": "go/internal/webhookwire/transport_test.go",
         "case": "TestWebhookDoesNotFollowRedirects"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/webhook/http/safe_fetch_test.go",
+        "case": "TestSafeFetchRejectsNonpublicDestinations"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/webhookwire/transport_test.go",
+        "case": "TestWebhookSafeFetchUsesValidatedTransport"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/webhook-http"
       }
     ]
   },
@@ -16222,7 +16239,8 @@
       "go/utilities/realtimerooms/events.go",
       "go/utilities/realtimerooms/codes.go",
       "go/internal/realtimehub/hub.go",
-      "go/utilities/realtimerooms/browser_js.go"
+      "go/utilities/realtimerooms/browser_js.go",
+      "go/utilities/realtimerooms/errors.go"
     ],
     "checks": [
       {
@@ -16258,6 +16276,18 @@
         "path": "go/utilities/realtimerooms/rooms_test.go",
         "case": "TestRealtimeRoomsLivePostgreSQL",
         "receipt": "go/evidence/local-live-realtime-scoped-cc12797d69.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/utilities/realtimerooms/rooms_test.go",
+        "case": "TestRealtimeRoomsLivePostgreSQL",
+        "receipt": "go/evidence/local-live-realtime-room-errors-ffe975e6d9.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/utilities/realtimerooms/rooms_test.go",
+        "case": "TestRealtimeRoomsLiveSQLite",
+        "receipt": "go/evidence/local-live-realtime-room-errors-ffe975e6d9.json"
       }
     ]
   },
