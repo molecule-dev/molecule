@@ -2,10 +2,14 @@ package conformance_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"slices"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -202,6 +206,82 @@ func TestRedisSlidingWindowLive(t *testing.T) {
 		result, err := unavailable.Consume(ctx, "go-outage", 1, ratelimit.Override{})
 		if err != nil || !result.Degraded || result.Allowed != mode || !observed.Load() {
 			t.Fatal("Redis apply failure policy did not match the configured mode")
+		}
+	}
+}
+
+func TestRedisFailurePoliciesLive(t *testing.T) {
+	raw := os.Getenv("REDIS_URL")
+	if raw == "" {
+		t.Skip("set REDIS_URL for the live Redis contract")
+	}
+	for _, test := range []struct {
+		name, environment string
+		mode              redis.FailMode
+		allowed           bool
+	}{
+		{"default-closed", "", "", false},
+		{"environment-open", "open", "", true},
+		{"explicit-closed", "open", redis.ModeClosed, false},
+		{"invalid-environment", "go-invalid", "", false},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			t.Setenv("REDIS_RATE_LIMIT_FAIL_MODE", test.environment)
+			ctx := t.Context()
+			var operations []string
+			provider, err := redis.Open(ctx, redis.Config{URL: raw, Namespace: "go-policy-" + uuid.New(), FailMode: test.mode,
+				Observe: func(operation string, err error) {
+					if err == nil || err.Error() != "rate limit redis: backend operation failed" {
+						t.Error("the degradation observer received raw connection details")
+					}
+					operations = append(operations, operation)
+				}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := provider.Close(); err != nil {
+				t.Fatal(err)
+			}
+			state, err := provider.Check(ctx, "go-check")
+			if err != nil || !state.Degraded || state.Allowed != test.allowed {
+				t.Fatal("read-only inspection did not apply the configured failure policy")
+			}
+			state, err = provider.Consume(ctx, "go-consume", 1, ratelimit.Override{})
+			if err != nil || !state.Degraded || state.Allowed != test.allowed {
+				t.Fatal("atomic admission did not apply the configured failure policy")
+			}
+			remaining, err := provider.GetRemaining(ctx, "go-remaining")
+			if err != nil || (remaining > 0) != test.allowed {
+				t.Fatal("remaining capacity disagreed with the current failure policy")
+			}
+			if err := provider.Refund(ctx, "go-refund", 1); err != nil {
+				t.Fatal("a failed direct refund should leave the token charged without failing the request")
+			}
+			if err := provider.Reset(ctx, "go-reset"); err == nil {
+				t.Fatal("a failed explicit reset was reported as successful")
+			}
+			if !slices.Equal(operations, []string{"check", "consume", "getRemaining", "refund", "reset"}) {
+				t.Fatalf("failure telemetry did not identify each failed operation: %v", operations)
+			}
+		})
+	}
+}
+
+func TestRedisConfigurationDoesNotExposeCredentials(t *testing.T) {
+	config := redis.Config{URL: "redis://127.0.0.1:1", Password: "go-synthetic-password"}
+	// A failed connection would make construction fail if this API probed early.
+	provider, err := redis.New(config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer provider.Close()
+	encoded, err := json.Marshal(config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, rendered := range []string{string(encoded), fmt.Sprintf("%+v %#v", config, config), fmt.Sprintf("%+v %#v", provider, provider)} {
+		if strings.Contains(rendered, config.URL) || strings.Contains(rendered, config.Password) {
+			t.Fatal("Redis settings exposed private credentials or connection details")
 		}
 	}
 }
