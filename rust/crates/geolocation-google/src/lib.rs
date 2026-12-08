@@ -117,6 +117,13 @@ impl GoogleMaps {
 
 #[async_trait]
 impl GeolocationProvider for GoogleMaps {
+    fn capabilities(&self) -> molecule_api::geolocation::Capabilities {
+        molecule_api::geolocation::Capabilities {
+            autocomplete: true,
+            timezone: true,
+        }
+    }
+
     async fn geocode(&self, address: &str) -> Result<Vec<GeoResult>, HttpError> {
         self.geocode_query(&[("address", address.to_owned())]).await
     }

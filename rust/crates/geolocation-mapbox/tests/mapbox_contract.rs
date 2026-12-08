@@ -1,9 +1,12 @@
-use std::collections::BTreeMap;
+use std::{collections::BTreeMap, sync::Arc};
 
 use axum::extract::{OriginalUri, State};
 use axum::routing::get;
 use axum::{Json, Router};
-use molecule_api::geolocation::{AutocompleteOptions, DistanceUnit, GeolocationProvider, LatLng};
+use molecule_api::bond::Registry;
+use molecule_api::geolocation::{
+    AutocompleteOptions, DistanceUnit, GeolocationClient, GeolocationProvider, LatLng,
+};
 use molecule_api_geolocation_mapbox::{Mapbox, Options};
 use serde_json::{Value, json};
 use tokio::{net::TcpListener, sync::mpsc};
@@ -127,9 +130,9 @@ async fn mapbox_preserves_v6_coordinates_structured_addresses_and_suggestions() 
 #[tokio::test]
 #[ignore = "requires configured Mapbox credentials and uses public geocoding lookups"]
 async fn mapbox_live_forward_and_reverse_geocoding_returns_public_results() {
-    let provider =
-        Mapbox::from_env().unwrap_or_else(|_| panic!("Mapbox configuration unavailable"));
-    let matches = provider
+    let registry = Registry::default();
+    let client = configured_mapbox(&registry);
+    let matches = client
         .geocode("Rust, Baden-Württemberg, Germany")
         .await
         .unwrap_or_else(|error| panic!("Mapbox forward geocoding failed: {error}"));
@@ -140,7 +143,7 @@ async fn mapbox_live_forward_and_reverse_geocoding_returns_public_results() {
                 && (47.0..50.0).contains(&item.location.lat)
         })
         .expect("Mapbox returned no matching public place");
-    let reverse = provider
+    let reverse = client
         .reverse_geocode(expected.location)
         .await
         .unwrap_or_else(|error| panic!("Mapbox reverse geocoding failed: {error}"));
@@ -155,9 +158,9 @@ async fn mapbox_live_forward_and_reverse_geocoding_returns_public_results() {
 #[tokio::test]
 #[ignore = "requires configured Mapbox credentials for one public Search Box query"]
 async fn mapbox_live_search_box_returns_public_suggestions() {
-    let provider =
-        Mapbox::from_env().unwrap_or_else(|_| panic!("Mapbox configuration unavailable"));
-    let results = provider
+    let registry = Registry::default();
+    let client = configured_mapbox(&registry);
+    let results = client
         .autocomplete(
             "Berlin",
             Some(&AutocompleteOptions {
@@ -175,4 +178,13 @@ async fn mapbox_live_search_box_returns_public_suggestions() {
             .any(|item| !item.place_id.is_empty() && !item.main_text.is_empty()),
         "Mapbox produced no usable suggestions"
     );
+}
+
+fn configured_mapbox(registry: &Registry) -> GeolocationClient<'_> {
+    let provider =
+        Mapbox::from_env().unwrap_or_else(|_| panic!("Mapbox configuration unavailable"));
+    let client = GeolocationClient::new(registry);
+    client.set_provider(Arc::new(provider)).unwrap();
+    registry.validate_bonds().unwrap();
+    client
 }

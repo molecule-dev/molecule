@@ -4597,6 +4597,11 @@
   "@molecule/api-geolocation": {
     "checks": [
       {
+        "case": "geolocation_core_dispatches_public_operations_and_localizes_optional_feature_errors",
+        "mode": "contract",
+        "path": "rust/crates/molecule-api/tests/geolocation_core_contract.rs"
+      },
+      {
         "case": "mapbox_preserves_v6_coordinates_structured_addresses_and_suggestions",
         "mode": "contract",
         "path": "rust/crates/geolocation-mapbox/tests/mapbox_contract.rs"
@@ -4605,7 +4610,7 @@
     "implementation": [
       "rust/crates/molecule-api/src/geolocation.rs"
     ],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-geolocation-google": {
     "checks": [

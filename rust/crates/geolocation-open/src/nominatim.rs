@@ -119,6 +119,13 @@ impl Nominatim {
 
 #[async_trait]
 impl GeolocationProvider for Nominatim {
+    fn capabilities(&self) -> molecule_api::geolocation::Capabilities {
+        molecule_api::geolocation::Capabilities {
+            autocomplete: true,
+            timezone: false,
+        }
+    }
+
     async fn geocode(&self, address: &str) -> Result<Vec<GeoResult>, HttpError> {
         if address.trim().is_empty() {
             return Err(HttpError::InvalidRequest);
