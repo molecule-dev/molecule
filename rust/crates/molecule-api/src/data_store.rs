@@ -45,6 +45,8 @@ pub enum Comparison<'a> {
     AtLeast(Parameter<'a>),
     AtMost(Parameter<'a>),
     In(&'a [Parameter<'a>]),
+    /// Exclude the supplied values. An empty exclusion matches every row, including NULL.
+    NotIn(&'a [Parameter<'a>]),
     IsNull,
     IsNotNull,
 }
@@ -464,6 +466,17 @@ impl<'a> Query<'a> {
         for (index, filter) in filters.iter().enumerate() {
             self.sql
                 .push_str(if index == 0 { " WHERE " } else { " AND " });
+            match filter.comparison {
+                Comparison::In([]) => {
+                    self.sql.push_str("1 = 0");
+                    continue;
+                }
+                Comparison::NotIn([]) => {
+                    self.sql.push_str("1 = 1");
+                    continue;
+                }
+                _ => {}
+            }
             write!(self.sql, "{} ", filter.column).expect("writing SQL into a string cannot fail");
             let (operator, value) = match filter.comparison {
                 Comparison::Equal(Parameter::Null(_)) | Comparison::IsNull => ("IS NULL", None),
@@ -476,11 +489,11 @@ impl<'a> Query<'a> {
                 Comparison::GreaterThan(value) => ("> ", Some(value)),
                 Comparison::AtLeast(value) => (">= ", Some(value)),
                 Comparison::AtMost(value) => ("<= ", Some(value)),
-                Comparison::In(values) => {
-                    self.sql.push_str("IN (");
-                    if values.is_empty() {
-                        self.sql.push_str("NULL");
+                Comparison::In(values) | Comparison::NotIn(values) => {
+                    if matches!(filter.comparison, Comparison::NotIn(_)) {
+                        self.sql.push_str("NOT ");
                     }
+                    self.sql.push_str("IN (");
                     for (index, value) in values.iter().enumerate() {
                         if index > 0 {
                             self.sql.push_str(", ");
