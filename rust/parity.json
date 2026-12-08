@@ -3548,7 +3548,22 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "mailgun_inbound_verifies_and_normalizes_headers_attachments_and_thread_ids",
+          "path": "rust/crates/email-inbound/tests/mailgun_inbound_contract.rs"
+        },
+        {
+          "mode": "stub-server",
+          "case": "inbound_mailgun_reply_reuses_mailgun_mime_and_retains_threading_headers",
+          "path": "rust/crates/email-inbound/tests/mailgun_inbound_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/molecule-api/src/email_inbound.rs"
+      ]
     },
     "@molecule/api-emails-inbound-agentmail": {
       "group": "bonds",
@@ -3569,7 +3584,27 @@
         "@molecule/api-emails-inbound",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "mailgun_inbound_verifies_and_normalizes_headers_attachments_and_thread_ids",
+          "path": "rust/crates/email-inbound/tests/mailgun_inbound_contract.rs"
+        },
+        {
+          "mode": "contract",
+          "case": "mailgun_inbound_fallback_id_survives_webhook_retries",
+          "path": "rust/crates/email-inbound/tests/mailgun_inbound_contract.rs"
+        },
+        {
+          "mode": "stub-server",
+          "case": "inbound_mailgun_reply_reuses_mailgun_mime_and_retains_threading_headers",
+          "path": "rust/crates/email-inbound/tests/mailgun_inbound_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/email-inbound/src/lib.rs"
+      ]
     },
     "@molecule/api-emails-inbound-ses": {
       "group": "bonds",

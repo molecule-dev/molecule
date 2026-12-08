@@ -145,4 +145,13 @@ pub type SendFuture<'a> = Pin<Box<dyn Future<Output = Result<SendResult, EmailEr
 /// A provider that can accept a new email for delivery.
 pub trait EmailTransport: Send + Sync {
     fn send_mail(&self, message: Message) -> SendFuture<'_>;
+
+    /// Deliver mail carrying additional MIME headers such as threading information.
+    fn send_mail_with_headers(&self, message: Message, headers: http::HeaderMap) -> SendFuture<'_> {
+        if headers.is_empty() {
+            self.send_mail(message)
+        } else {
+            Box::pin(async { Err(EmailError::InvalidMessage) })
+        }
+    }
 }

@@ -130,10 +130,15 @@ impl Smtp {
 
 impl EmailTransport for Smtp {
     fn send_mail(&self, message: Message) -> SendFuture<'_> {
+        self.send_mail_with_headers(message, http::HeaderMap::new())
+    }
+
+    fn send_mail_with_headers(&self, message: Message, headers: http::HeaderMap) -> SendFuture<'_> {
         Box::pin(async move {
             let transport = self.connection()?;
             let message_id = format!("<{}@molecule.local>", Uuid::new_v4());
-            let encoded = mime_message(message, &message_id)?;
+            let mut encoded = mime_message(message, &message_id)?;
+            apply_headers(&mut encoded, &headers)?;
             let accepted = encoded
                 .envelope()
                 .to()
@@ -227,6 +232,40 @@ pub(crate) fn mime_message(
     builder
         .multipart(parts)
         .map_err(|_| EmailError::InvalidMessage)
+}
+
+pub(crate) fn apply_headers(
+    message: &mut lettre::Message,
+    headers: &http::HeaderMap,
+) -> Result<(), EmailError> {
+    for (key, value) in headers {
+        let name = key.as_str();
+        if matches!(
+            name,
+            "from"
+                | "to"
+                | "cc"
+                | "bcc"
+                | "subject"
+                | "sender"
+                | "return-path"
+                | "message-id"
+                | "mime-version"
+        ) || name.starts_with("content-")
+        {
+            return Err(EmailError::InvalidMessage);
+        }
+        let name = lettre::message::header::HeaderName::new_from_ascii(name.to_owned())
+            .map_err(|_| EmailError::InvalidMessage)?;
+        let value = value.to_str().map_err(|_| EmailError::InvalidMessage)?;
+        message
+            .headers_mut()
+            .insert_raw(lettre::message::header::HeaderValue::new(
+                name,
+                value.to_owned(),
+            ));
+    }
+    Ok(())
 }
 
 fn encode_attachment(attachment: EmailAttachment) -> Result<SinglePart, EmailError> {

@@ -13,7 +13,7 @@ use serde_json::Value;
 use url::Url;
 use uuid::Uuid;
 
-use crate::smtp::mime_message;
+use crate::smtp::{apply_headers, mime_message};
 
 pub struct MailgunOptions {
     pub base_url: String,
@@ -109,6 +109,10 @@ impl Mailgun {
 
 impl EmailTransport for Mailgun {
     fn send_mail(&self, message: Message) -> SendFuture<'_> {
+        self.send_mail_with_headers(message, http::HeaderMap::new())
+    }
+
+    fn send_mail_with_headers(&self, message: Message, headers: http::HeaderMap) -> SendFuture<'_> {
         Box::pin(async move {
             if message.subject.contains(['\r', '\n']) || message.to.as_slice().is_empty() {
                 return Err(EmailError::InvalidMessage);
@@ -120,7 +124,9 @@ impl EmailTransport for Mailgun {
                 .map(|address| address.as_str().to_owned())
                 .collect::<Vec<_>>();
             let id = format!("<{}@{}>", Uuid::new_v4(), self.domain);
-            let encoded = mime_message(message, &id)?.formatted();
+            let mut encoded = mime_message(message, &id)?;
+            apply_headers(&mut encoded, &headers)?;
+            let encoded = encoded.formatted();
             let part = Part::bytes(encoded)
                 .file_name("molecule.eml")
                 .mime_str("message/rfc822")

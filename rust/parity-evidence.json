@@ -2017,6 +2017,47 @@
     ],
     "status": "verified"
   },
+  "@molecule/api-emails-inbound": {
+    "status": "partial",
+    "implementation": [
+      "rust/crates/molecule-api/src/email_inbound.rs"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "mailgun_inbound_verifies_and_normalizes_headers_attachments_and_thread_ids",
+        "path": "rust/crates/email-inbound/tests/mailgun_inbound_contract.rs"
+      },
+      {
+        "mode": "stub-server",
+        "case": "inbound_mailgun_reply_reuses_mailgun_mime_and_retains_threading_headers",
+        "path": "rust/crates/email-inbound/tests/mailgun_inbound_contract.rs"
+      }
+    ]
+  },
+  "@molecule/api-emails-inbound-mailgun": {
+    "status": "partial",
+    "implementation": [
+      "rust/crates/email-inbound/src/lib.rs"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "case": "mailgun_inbound_verifies_and_normalizes_headers_attachments_and_thread_ids",
+        "path": "rust/crates/email-inbound/tests/mailgun_inbound_contract.rs"
+      },
+      {
+        "mode": "contract",
+        "case": "mailgun_inbound_fallback_id_survives_webhook_retries",
+        "path": "rust/crates/email-inbound/tests/mailgun_inbound_contract.rs"
+      },
+      {
+        "mode": "stub-server",
+        "case": "inbound_mailgun_reply_reuses_mailgun_mime_and_retains_threading_headers",
+        "path": "rust/crates/email-inbound/tests/mailgun_inbound_contract.rs"
+      }
+    ]
+  },
   "@molecule/api-emails-mailgun": {
     "checks": [
       {
