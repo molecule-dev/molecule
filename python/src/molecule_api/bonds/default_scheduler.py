@@ -68,7 +68,7 @@ class DefaultScheduler(TaskBook):
             run.add_done_callback(lambda _: self._runs.pop(name, None))
 
     async def _execute(self, item: TaskRun) -> None:
-        await item.execute()
+        await item.execute(include_failure_message=True)
 
     async def close(self) -> None:
         self.stop()

@@ -10643,11 +10643,11 @@
         "@molecule/api-bond",
         "@molecule/api-scheduler"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_scheduler.py",
-          "case": "immediate and staggered starts, replacement of pending timers, skip overlapping runs, restart, failure counters, and exception-class diagnostics",
+          "case": "Original Node and Python event loop timers agree on running status, overlap prevention, failure messages confined to status, recovery counters, disabled tasks, and clearing the next run on stop. Native tests also exercise staggered replacement, one-off tasks, and restart.",
           "mode": "contract"
         }
       ],
@@ -11137,6 +11137,11 @@
           "mode": "browser-e2e"
         },
         {
+          "path": "python/evidence/browser-e2e-hosted-cf3a7d82.json",
+          "case": "Checksum-verified GitHub Actions Chromium at exact backend 9d7c40b2 and CLI merge a2b1e722 from draft head cf3a7d82. Nine browser and CLI checks and six scaffold tests passed on the three live configurations with zero page errors and unexpected API 5xx responses.",
+          "mode": "browser-e2e"
+        },
+        {
           "path": "python/evidence/browser-e2e-hosted-0ed4b7a4.json",
           "case": "GitHub Actions Chromium at backend ca889d4f and CLI merge e4b84fa6 from draft head 0ed4b7a4 passed nine browser journey and CLI checks and all six generated Playwright tests on three live configurations. No uncaught page errors or unexpected API 5xx responses were recorded.",
           "mode": "browser-e2e"
@@ -11556,6 +11561,11 @@
         {
           "path": "python/evidence/local-docker-compose-staging.json",
           "case": "native Compose validation and a real PostgreSQL and fixture web service lifecycle through published loopback ports",
+          "mode": "local-live"
+        },
+        {
+          "path": "python/evidence/hosted-docker-compose-9d7c40b2.json",
+          "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule merge c9073d07 and draft head 9d7c40b2.",
           "mode": "local-live"
         }
       ],

@@ -157,7 +157,8 @@ describe('@molecule/api-scheduler-default × REAL timers + REAL bond registry', 
     expect(s).not.toBeNull()
     expect(s!.lastRunAt).not.toBeNull() // …but it DID run — ≠ never-ran
     expect(s?.totalRuns).toBeGreaterThanOrEqual(2)
-    expect(console.error).toHaveBeenCalledWith(expect.stringContaining('db unreachable'))
+    expect(console.error).toHaveBeenCalledWith("Scheduler task 'failing' failed: Error")
+    expect(console.error).not.toHaveBeenCalledWith(expect.stringContaining('db unreachable'))
 
     // Unknown task is a third, distinct answer: null, not a throw, not a zeroed status.
     expect(provider.getStatus('no-such-task')).toBeNull()

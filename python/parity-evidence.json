@@ -255,7 +255,7 @@
   "@molecule/api-staging-docker-compose": {
     "status": "partial",
     "implementation": ["python/src/molecule_api/bonds/docker_compose_staging.py"],
-    "checks": [{"path": "python/tests/test_docker_compose_staging.py", "case": "isolated branch environment files and exact fallback port hash, Compose config, readiness, health, logs, scoped listing and teardown", "mode": "contract"}, {"path": "python/evidence/local-docker-compose-staging.json", "case": "native Compose validation and a real PostgreSQL and fixture web service lifecycle through published loopback ports", "mode": "local-live"}]
+    "checks": [{"path": "python/tests/test_docker_compose_staging.py", "case": "isolated branch environment files and exact fallback port hash, Compose config, readiness, health, logs, scoped listing and teardown", "mode": "contract"}, {"path": "python/evidence/local-docker-compose-staging.json", "case": "native Compose validation and a real PostgreSQL and fixture web service lifecycle through published loopback ports", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-9d7c40b2.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule merge c9073d07 and draft head 9d7c40b2.", "mode": "local-live"}]
   },
   "@molecule/api-code-sandbox-docker": {
     "status": "partial",
@@ -2159,6 +2159,11 @@
       {
         "path": "python/evidence/browser-e2e-hosted-779cd3c8.json",
         "case": "GitHub Actions Chromium passed nine browser and CLI checks and all six scaffold cases across three live setups for backend d51a720b and CLI merge ef5547d8 from draft head 779cd3c8, with zero browser errors or unexpected API 5xx responses.",
+        "mode": "browser-e2e"
+      },
+      {
+        "path": "python/evidence/browser-e2e-hosted-cf3a7d82.json",
+        "case": "Checksum-verified GitHub Actions Chromium at exact backend 9d7c40b2 and CLI merge a2b1e722 from draft head cf3a7d82. Nine browser and CLI checks and six scaffold tests passed on the three live configurations with zero page errors and unexpected API 5xx responses.",
         "mode": "browser-e2e"
       },
       {
@@ -5893,9 +5898,9 @@
     "checks": [{"path": "python/tests/test_scheduler.py", "case": "app-scoped scheduler selection, scheduled and unscheduled task status, start and stop, and optional provider access", "mode": "contract"}]
   },
   "@molecule/api-scheduler-default": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["python/src/molecule_api/bonds/default_scheduler.py", "python/src/molecule_api/bonds/scheduler_runtime.py"],
-    "checks": [{"path": "python/tests/test_scheduler.py", "case": "immediate and staggered starts, replacement of pending timers, skip overlapping runs, restart, failure counters, and exception-class diagnostics", "mode": "contract"}]
+    "checks": [{"path": "python/tests/test_scheduler.py", "case": "Original Node and Python event loop timers agree on running status, overlap prevention, failure messages confined to status, recovery counters, disabled tasks, and clearing the next run on stop. Native tests also exercise staggered replacement, one-off tasks, and restart.", "mode": "contract"}]
   },
   "@molecule/api-scheduler-cloudflare": {
     "status": "verified",

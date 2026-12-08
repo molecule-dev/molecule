@@ -277,6 +277,27 @@ def validate_live_receipt(relative: str, mode: str) -> None:
             f"Live verification requires a JSON receipt in python/evidence: {relative}"
         )
     receipt = load_json(path)
+    if receipt.get("environment") == "github-actions":
+        origin = receipt.get("githubActions", {})
+        identifiers = {"runId", "jobId", "artifactId"}
+        if (
+            set(receipt) != {
+                "schemaVersion", "mode", "backendRevision", "environment", "case",
+                "services", "passed", "githubActions",
+            }
+            or receipt["schemaVersion"] != 1
+            or receipt["mode"] != mode or mode != "local-live"
+            or not re.fullmatch(r"[0-9a-f]{40}", receipt["backendRevision"])
+            or receipt["case"] != "test_live_docker_compose_lifecycle"
+            or receipt["services"] != ["docker-compose", "postgresql"]
+            or type(receipt["passed"]) is not int or receipt["passed"] != 1
+            or not isinstance(origin, dict)
+            or set(origin) != identifiers | {"sha256"}
+            or any(type(origin[key]) is not int or origin[key] <= 0 for key in identifiers)
+            or not re.fullmatch(r"[0-9a-f]{64}", origin["sha256"])
+        ):
+            raise ValueError(f"Invalid hosted Docker Compose receipt: {relative}")
+        return
     if receipt.get("suite") == "mlcl-python-contracts-isolated-replay":
         phases = (
             "project-archives-and-deployment",

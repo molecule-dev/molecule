@@ -98,6 +98,112 @@ async def test_default_scheduler_replaces_pending_timers_and_supports_one_off():
         await provider.close()
 
 
+async def test_default_scheduler_matches_original_timer_lifecycle(caplog):
+    node = shutil.which("node")
+    source = (
+        Path(__file__).resolve().parents[2]
+        / "packages/api/bonds/scheduler/default/src/provider.ts"
+    )
+    if not node or not source.is_file():
+        pytest.skip("Node and the original default scheduler are required")
+    process = await asyncio.create_subprocess_exec(
+        node, "--input-type=module", "-e", """
+        import { registerHooks } from 'node:module';
+        import { setTimeout as delay, setImmediate as idle } from 'node:timers/promises';
+        const diagnostics = [];
+        const marker = 'synthetic handler detail';
+        globalThis.record = (message) => diagnostics.push(message);
+        registerHooks({resolve(name, context, next) {
+          if (name === '@molecule/api-bond') return {
+            shortCircuit: true,
+            url: 'data:text/javascript,export const getLogger=()=>({debug(){},warn(){},error(m){globalThis.record(m)}})',
+          };
+          return next(name, context);
+        }});
+        const {createProvider} = await import(process.argv[1]);
+        const provider = createProvider({staggerMs: 0});
+        let opened, release, done, previous, calls = 0;
+        const first = new Promise(resolve => {opened = resolve});
+        const held = new Promise(resolve => {release = resolve});
+        const finished = new Promise(resolve => {done = resolve});
+        provider.schedule({name: 'worker', intervalMs: 10, async handler() {
+          if (++calls === 1) {
+            opened();
+            await held;
+            throw new TypeError(marker);
+          }
+          previous = provider.getStatus('worker').lastError;
+          provider.stop();
+          done();
+        }});
+        provider.schedule({name: 'disabled', intervalMs: 10, enabled: false, async handler(){}});
+        const holdLoop = setTimeout(() => {process.exitCode = 1}, 5000);
+        provider.start();
+        try {
+          await first;
+          await delay(45);
+          const countWhileHeld = calls;
+          const running = provider.getStatus('worker').isRunning;
+          release();
+          await finished;
+          await idle();
+          const state = provider.getStatus('worker');
+          console.log(JSON.stringify({
+            countWhileHeld, running, previousMatched: previous === marker, totalRuns: state.totalRuns,
+            failures: state.totalFailures, error: state.lastError, next: state.nextRunAt,
+            success: !!state.lastSuccessAt, disabled: provider.getStatus('disabled').totalRuns,
+            privateLogs: diagnostics.every(message => !message.includes(marker)),
+          }));
+        } finally {
+          provider.stop();
+          clearTimeout(holdLoop);
+        }
+        """, source.as_uri(), stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL,
+    )
+    output, _ = await asyncio.wait_for(process.communicate(), 8)
+    assert process.returncode == 0
+    original = json.loads(output)
+    provider = DefaultScheduler(stagger_ms=0)
+    started, release, finished = asyncio.Event(), asyncio.Event(), asyncio.Event()
+    calls, previous = 0, None
+    marker = "synthetic handler detail"
+
+    async def work():
+        nonlocal calls, previous
+        calls += 1
+        if calls == 1:
+            started.set()
+            await release.wait()
+            raise TypeError(marker)
+        previous = provider.get_status("worker")["lastError"]
+        provider.stop()
+        finished.set()
+
+    provider.schedule(ScheduledTask("worker", 10, work))
+    provider.schedule(ScheduledTask("disabled", 10, work, enabled=False))
+    provider.start()
+    try:
+        await asyncio.wait_for(started.wait(), 2)
+        await asyncio.sleep(0.045)
+        count_while_held = calls
+        running = provider.get_status("worker")["isRunning"]
+        release.set()
+        await asyncio.wait_for(finished.wait(), 2)
+        status = provider.get_status("worker")
+        assert original == {
+            "countWhileHeld": count_while_held, "running": running,
+            "previousMatched": previous == marker, "totalRuns": status["totalRuns"],
+            "failures": status["totalFailures"], "error": status["lastError"],
+            "next": status["nextRunAt"], "success": bool(status["lastSuccessAt"]),
+            "disabled": provider.get_status("disabled")["totalRuns"],
+            "privateLogs": marker not in caplog.text,
+        }
+        assert count_while_held == 1 and running and previous == marker
+    finally:
+        release.set()
+        await provider.close()
+
+
 async def test_cloudflare_cron_dispatch_runs_tasks_sequentially_and_isolates_failures():
     provider = CloudflareScheduler(respect_interval_within_isolate=True)
     calls = []

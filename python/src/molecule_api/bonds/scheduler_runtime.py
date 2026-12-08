@@ -31,7 +31,11 @@ class TaskRun:
     failures: int = 0
 
     async def execute(
-        self, lock: SchedulerTaskRunLock | None = None, *, hold_ms: float = 0
+        self,
+        lock: SchedulerTaskRunLock | None = None,
+        *,
+        hold_ms: float = 0,
+        include_failure_message: bool = False,
     ) -> None:
         if self.running:
             return
@@ -50,9 +54,10 @@ class TaskRun:
             else:
                 await lock.run_exclusive(self.task.name, run, hold_ms=hold_ms)
         except Exception as error:  # noqa: BLE001 - isolate failures from subsequent runs
-            self.error = type(error).__name__
+            error_type = type(error).__name__
+            self.error = str(error) if include_failure_message else error_type
             self.failures += 1
-            _log.warning("Scheduled handler failed (%s).", self.error)
+            _log.warning("Scheduled handler failed (%s).", error_type)
         else:
             if not ran:
                 return
