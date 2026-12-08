@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "runtimeCommit": "e01a6d1e02a5e98a63e5e6ca8d3033699cd56ed3",
+  "services": {
+    "Wrangler D1 emulator": {
+      "wranglerVersion": "4.171.1",
+      "cases": [
+        {
+          "case": "d1_archive_local_engine_roundtrips_rows_keys_triggers_and_indexes",
+          "path": "rust/crates/project-archive-d1/tests/d1_archive_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "coverage": "Wrangler exported and restored a disposable rust-prefixed D1 database in its local engine. Binary bytes, a foreign key, an index, and a trigger survived restore. A new insert fired the restored trigger."
+}
