@@ -7923,5 +7923,43 @@
       "rust/crates/activity-capture/src/event.rs"
     ],
     "status": "partial"
+  },
+  "@molecule/api-webhook-http": {
+    "checks": [
+      {
+        "case": "http_webhook_signs_exact_bytes_and_reuses_the_logical_id_for_retries",
+        "mode": "stub-server",
+        "path": "rust/crates/webhook-dispatch/tests/webhook_dispatch_contract.rs"
+      },
+      {
+        "case": "webhook_transport_refuses_private_destinations_and_never_follows_redirects",
+        "mode": "stub-server",
+        "path": "rust/crates/webhook-dispatch/tests/webhook_dispatch_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/webhook-dispatch/src/lib.rs",
+      "rust/crates/webhook-dispatch/src/network.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-webhook-queue": {
+    "checks": [
+      {
+        "case": "queued_webhook_acceptance_is_distinct_from_the_final_delivery_and_records_bounded_retries",
+        "mode": "stub-server",
+        "path": "rust/crates/webhook-dispatch/tests/webhook_dispatch_contract.rs"
+      },
+      {
+        "case": "webhook_transport_refuses_private_destinations_and_never_follows_redirects",
+        "mode": "stub-server",
+        "path": "rust/crates/webhook-dispatch/tests/webhook_dispatch_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/webhook-dispatch/src/queue.rs",
+      "rust/crates/webhook-dispatch/src/network.rs"
+    ],
+    "status": "partial"
   }
 }

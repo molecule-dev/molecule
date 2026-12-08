@@ -5372,6 +5372,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "molecule-api-webhook-dispatch"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "axum",
+ "bytes",
+ "chrono",
+ "futures-util",
+ "hex",
+ "http",
+ "indexmap",
+ "molecule-api",
+ "reqwest",
+ "ring",
+ "serde_json",
+ "tokio",
+ "uuid",
+]
+
+[[package]]
 name = "molecule-api-workspace"
 version = "0.1.0"
 dependencies = [
