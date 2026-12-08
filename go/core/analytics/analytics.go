@@ -5,11 +5,82 @@ import (
 	"context"
 	"errors"
 	"time"
+
+	"github.com/molecule-dev/molecule/go/infrastructure/bond"
 )
 
 const Category = "analytics"
 
-var ErrGroupUnsupported = errors.New("analytics: provider does not support groups")
+var (
+	ErrUnbonded         = errors.New("analytics provider is not configured")
+	ErrGroupUnsupported = errors.New("analytics: provider does not support groups")
+)
+
+func SetProvider(registry *bond.Registry, provider Provider) error {
+	return bond.Replace(registry, Category, provider)
+}
+
+func GetProvider(registry *bond.Registry) (Provider, error) {
+	if registry != nil {
+		if provider, ok := bond.Get[Provider](registry, Category); ok {
+			return provider, nil
+		}
+	}
+	return nil, ErrUnbonded
+}
+
+func HasProvider(registry *bond.Registry) bool {
+	_, err := GetProvider(registry)
+	return err == nil
+}
+
+func Identify(ctx context.Context, registry *bond.Registry, user User) error {
+	provider, err := GetProvider(registry)
+	if err != nil {
+		return err
+	}
+	return provider.Identify(ctx, user)
+}
+
+func Track(ctx context.Context, registry *bond.Registry, event Event) error {
+	provider, err := GetProvider(registry)
+	if err != nil {
+		return err
+	}
+	return provider.Track(ctx, event)
+}
+
+func Page(ctx context.Context, registry *bond.Registry, page PageView) error {
+	provider, err := GetProvider(registry)
+	if err != nil {
+		return err
+	}
+	return provider.Page(ctx, page)
+}
+
+func GroupForApp(ctx context.Context, registry *bond.Registry, groupID string, traits Properties) error {
+	provider, err := GetProvider(registry)
+	if err != nil {
+		return err
+	}
+	return Group(ctx, provider, groupID, traits)
+}
+
+func FlushForApp(ctx context.Context, registry *bond.Registry) error {
+	provider, err := GetProvider(registry)
+	if err != nil {
+		return err
+	}
+	return Flush(ctx, provider)
+}
+
+func ResetForApp(ctx context.Context, registry *bond.Registry) error {
+	provider, err := GetProvider(registry)
+	if err != nil {
+		return err
+	}
+	return Reset(ctx, provider)
+}
 
 type Properties map[string]any
 

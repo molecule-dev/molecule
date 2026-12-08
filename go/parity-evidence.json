@@ -1650,9 +1650,10 @@
     ]
   },
   "@molecule/api-analytics": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
-      "go/core/analytics/analytics.go"
+      "go/core/analytics/analytics.go",
+      "go/core/analytics/bond_failure.go"
     ],
     "checks": [
       {
@@ -1664,6 +1665,16 @@
         "mode": "stub-server",
         "path": "go/bonds/analytics/conformance/analytics_test.go",
         "case": "TestAnalyticsHTTPProtocol"
+      },
+      {
+        "mode": "contract",
+        "path": "go/core/analytics/analytics_test.go",
+        "case": "TestScopedAnalyticsContract"
+      },
+      {
+        "mode": "contract",
+        "path": "go/core/analytics/analytics_test.go",
+        "case": "TestBondFailureThrottleWindowAndCapacity"
       }
     ]
   },
