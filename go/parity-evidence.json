@@ -9141,6 +9141,26 @@
       }
     ]
   },
+  "@molecule/api-wallet-pass": {
+    "status": "partial",
+    "implementation": [
+      "go/utilities/walletpass/wallet.go",
+      "go/utilities/walletpass/google.go",
+      "go/utilities/walletpass/http.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/utilities/walletpass/wallet_test.go",
+        "case": "TestApplePassDetachedCMSAndManifest"
+      },
+      {
+        "mode": "contract",
+        "path": "go/utilities/walletpass/wallet_test.go",
+        "case": "TestGoogleWalletRS256TypesAndHandlers"
+      }
+    ]
+  },
   "@molecule/api-web-content": {
     "status": "verified",
     "implementation": [
