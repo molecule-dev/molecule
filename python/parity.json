@@ -3507,7 +3507,7 @@
           "mode": "browser-e2e"
         },
         {
-          "path": "python/evidence/local-python-suite-f104ac53.json",
+          "path": "python/evidence/local-python-suite-a9435495.json",
           "case": "Complete Python suite with live local infrastructure fixtures",
           "mode": "local-live"
         }
@@ -3588,7 +3588,7 @@
           "mode": "browser-e2e"
         },
         {
-          "path": "python/evidence/local-python-suite-f104ac53.json",
+          "path": "python/evidence/local-python-suite-a9435495.json",
           "case": "Complete Python suite with live local infrastructure fixtures",
           "mode": "local-live"
         }
@@ -11087,7 +11087,7 @@
       "evidence": [
         {
           "path": "python/tests/test_templating.py",
-          "case": "exact published Handlebars output for escaping, nested scopes, includeZero, helpers and partials, and reusable compiled templates",
+          "case": "exact published Handlebars output for escaping, nested scopes, includeZero, helpers, partials, array and number coercion, UTF-16 string length and reusable compiled templates",
           "mode": "contract"
         }
       ],

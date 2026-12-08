@@ -8,7 +8,6 @@ import subprocess
 
 import pytest
 from bs4 import BeautifulSoup
-
 from molecule_api.bond import BondRegistry
 from molecule_api.templating import Templates
 
@@ -79,7 +78,6 @@ def _semantic_email(html):
 async def test_mjml_compilation_warning_levels_and_bounded_local_includes(tmp_path):
     pytest.importorskip("mjml")
     from mjml import MjmlError
-
     from molecule_api.bonds.mjml_templating import MjmlTemplates, MjmlValidationError
 
     data = {
@@ -139,6 +137,7 @@ for (const [name, key] of [['handlebars','hbs'], ['mjml','markup']]) {
     const {createProvider} = await import(pathToFileURL(file));
     const provider = createProvider({helpers:{up:value=>value.toUpperCase()},partials:{head:'<h1>{{headline}}</h1>'}});
     out[key] = await provider.render(fixture[key], fixture.data);
+    if (key === 'hbs') out.values = await provider.render(fixture.values, fixture.data);
 }
 process.stdout.write(JSON.stringify(out));
 """
@@ -149,11 +148,16 @@ process.stdout.write(JSON.stringify(out));
         "title": "Receipt",
         "name": "Ada & Lee",
         "url": "https://example.test/order?t=2&x=3",
+        "values": [2.0, 1e-6, 1e21, None, {"label": "map"}],
+        "unicode": "é😀",
     }
+    values_template = "{{values}} / {{unicode.length}}"
     completed = await asyncio.to_thread(
         subprocess.run,
         ["node", "--input-type=module", "-e", script, directory],
-        input=json.dumps({"hbs": _HBS, "markup": _MJML, "data": data}),
+        input=json.dumps(
+            {"hbs": _HBS, "markup": _MJML, "values": values_template, "data": data}
+        ),
         text=True,
         capture_output=True,
         check=True,
@@ -165,6 +169,13 @@ process.stdout.write(JSON.stringify(out));
         partials={"head": "<h1>{{headline}}</h1>"},
     )
     assert await handlebars.render(_HBS, data) == expected["hbs"]
+    assert await handlebars.render(values_template, data) == expected["values"]
+    assert (
+        await handlebars.render(
+            "{{#if value}}present{{else}}empty{{/if}}", {"value": float("nan")}
+        )
+        == "empty"
+    )
     assert _semantic_email(
         await MjmlTemplates().render(_MJML, data)
     ) == _semantic_email(expected["markup"])

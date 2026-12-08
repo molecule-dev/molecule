@@ -5,11 +5,13 @@ from asyncio import to_thread
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from itertools import count
+from math import isnan
 from threading import Lock
 from typing import Any
 
 from pybars import Compiler, Scope, strlist
 
+from molecule_api.js_values import js_string
 from molecule_api.templating import (
     CompiledTemplate,
     RenderOptions,
@@ -54,6 +56,8 @@ def _lookup(value: object, name: str) -> object:
         return value.get(name)
     if isinstance(value, (list, tuple, str)):
         if name == "length":
+            if isinstance(value, str):
+                return len(value.encode("utf-16-le", errors="surrogatepass")) // 2
             return len(value)
         if (
             len(name) < 18
@@ -83,19 +87,13 @@ def _resolve(context: object, *segments: str) -> object:
 
 
 def _text(value: object) -> str:
-    if value is None:
-        return ""
-    if isinstance(value, bool):
-        return "true" if value else "false"
-    if isinstance(value, Mapping):
-        return "[object Object]"
-    if isinstance(value, (list, tuple)):
-        return ",".join(map(_text, value))
-    return str(value) if isinstance(value, (str, int, float)) else ""
+    if isinstance(value, (str, bool, int, float, Mapping, list, tuple)):
+        return js_string(value)
+    return ""
 
 
 def _truthy(value: object, *, include_zero: bool) -> bool:
-    if value is None or value is False:
+    if value is None or value is False or (isinstance(value, float) and isnan(value)):
         return False
     if isinstance(value, (list, tuple, str)):
         return bool(value)
