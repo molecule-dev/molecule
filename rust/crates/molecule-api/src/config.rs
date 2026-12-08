@@ -88,6 +88,11 @@ pub trait ConfigProvider: Send + Sync {
     fn get(&self, key: &str) -> Option<SecretValue>;
     fn get_all(&self) -> Values;
 
+    fn required(&self, key: &str) -> Result<SecretValue, ConfigError> {
+        self.get(key)
+            .ok_or_else(|| ConfigError::MissingValue(key.to_owned()))
+    }
+
     fn has(&self, key: &str) -> bool {
         self.get(key).is_some()
     }
@@ -105,6 +110,11 @@ pub trait ConfigProvider: Send + Sync {
 pub struct Config(std::sync::Arc<dyn ConfigProvider>);
 
 impl Config {
+    /// Check the application registry for a configuration provider.
+    pub fn is_bonded(registry: &Registry) -> bool {
+        registry.get(CONFIG).is_some()
+    }
+
     pub fn from_registry(registry: &Registry) -> Result<Self, ConfigError> {
         registry
             .require(CONFIG)
@@ -117,9 +127,7 @@ impl Config {
     }
 
     pub fn required(&self, key: &str) -> Result<SecretValue, ConfigError> {
-        self.0
-            .get(key)
-            .ok_or_else(|| ConfigError::MissingValue(key.to_owned()))
+        self.0.required(key)
     }
 
     pub fn number(&self, key: &str, default: Option<f64>) -> Option<f64> {
@@ -150,6 +158,14 @@ impl Config {
 
     pub fn has(&self, key: &str) -> bool {
         self.0.has(key)
+    }
+
+    pub fn values(&self) -> Values {
+        self.0.get_all()
+    }
+
+    pub fn set(&self, key: &str, value: &Value) -> Result<(), ConfigError> {
+        self.0.set(key, value)
     }
 
     pub fn validate(&self, schema: &[Schema]) -> Result<Validation, ConfigError> {

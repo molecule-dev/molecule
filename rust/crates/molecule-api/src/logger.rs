@@ -2,8 +2,8 @@
 
 use std::io::{self, Write};
 use std::str::FromStr;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicU8, Ordering};
+use std::sync::{Arc, LazyLock};
 
 use serde::Serialize;
 use serde_json::{Map, Value};
@@ -12,6 +12,8 @@ use crate::bond::{Category, Registry};
 
 /// Application logger provider category.
 pub const LOGGER: Category<dyn Logger> = Category::new("logger");
+const UNRESOLVED_LEVEL: u8 = u8::MAX;
+static CONSOLE_LOGGER: LazyLock<Arc<dyn Logger>> = LazyLock::new(|| Arc::new(Console));
 
 /// Message priority and the threshold that suppresses all output.
 #[repr(u8)]
@@ -111,9 +113,12 @@ impl Log {
         }
     }
 
-    /// Read `LOG_LEVEL` when the application builds its logger. Invalid values use `info`.
+    /// Read `LOG_LEVEL` on the first use. Invalid values use `info`.
     pub fn from_env(registry: Arc<Registry>) -> Self {
-        Self::new(registry, Level::from_env())
+        Self {
+            registry,
+            minimum: AtomicU8::new(UNRESOLVED_LEVEL),
+        }
     }
 
     /// Make the new minimum apply to future events on this handle.
@@ -123,6 +128,23 @@ impl Log {
 
     /// Return the current minimum.
     pub fn level(&self) -> Level {
+        self.resolve_level(Level::from_env)
+    }
+
+    fn resolve_level(&self, environment: impl FnOnce() -> Level) -> Level {
+        let mut level = self.minimum.load(Ordering::Relaxed);
+        if level == UNRESOLVED_LEVEL {
+            let configured = environment() as u8;
+            level = match self.minimum.compare_exchange(
+                UNRESOLVED_LEVEL,
+                configured,
+                Ordering::Relaxed,
+                Ordering::Relaxed,
+            ) {
+                Ok(_) => configured,
+                Err(current) => current,
+            };
+        }
         [
             Level::Trace,
             Level::Debug,
@@ -130,7 +152,24 @@ impl Log {
             Level::Warn,
             Level::Error,
             Level::Silent,
-        ][usize::from(self.minimum.load(Ordering::Relaxed))]
+        ][usize::from(level)]
+    }
+
+    /// Use a provider from this application for subsequent events.
+    pub fn set_logger(&self, logger: Arc<dyn Logger>) {
+        self.registry.bond(LOGGER, logger);
+    }
+
+    /// Restore the console logger for this application.
+    pub fn reset_logger(&self) {
+        self.set_logger(CONSOLE_LOGGER.clone());
+    }
+
+    /// Check whether the application has an active custom logger.
+    pub fn has_logger(&self) -> bool {
+        self.registry
+            .get(LOGGER)
+            .is_some_and(|logger| !Arc::ptr_eq(&logger, &CONSOLE_LOGGER))
     }
 
     /// Emit one event if it meets the current threshold.
@@ -143,5 +182,77 @@ impl Log {
         } else {
             Console.emit(entry);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::Mutex;
+
+    #[derive(Default)]
+    struct Capture(Mutex<Vec<(Level, String)>>);
+
+    impl Logger for Capture {
+        fn emit(&self, entry: Entry<'_>) {
+            self.0
+                .lock()
+                .unwrap()
+                .push((entry.level, entry.message.to_owned()));
+        }
+    }
+
+    #[test]
+    fn logger_resolves_late_levels_and_honors_a_concurrent_override() {
+        let setting = Log::from_env(Arc::new(Registry::default()));
+        assert_eq!(setting.resolve_level(|| Level::Warn), Level::Warn);
+        assert_eq!(
+            setting.resolve_level(|| panic!("configured level should have been cached")),
+            Level::Warn
+        );
+        let setting = Log::from_env(Arc::new(Registry::default()));
+        assert_eq!(
+            setting.resolve_level(|| {
+                setting.set_level(Level::Error);
+                Level::Debug
+            }),
+            Level::Error
+        );
+        assert_eq!(setting.level(), Level::Error);
+    }
+
+    #[test]
+    fn logger_dispatches_filtered_events_to_the_current_registry_provider() {
+        let registry = Arc::new(Registry::default());
+        let log = Log::new(registry.clone(), Level::Info);
+        let receiver = Arc::new(Capture::default());
+        let replacement = Arc::new(Capture::default());
+        assert!(!log.has_logger());
+        log.set_logger(receiver.clone());
+        assert!(log.has_logger());
+        let fields = Map::new();
+        let event = |level, message| Entry {
+            level,
+            message,
+            fields: &fields,
+        };
+        log.emit(event(Level::Debug, "ignored"));
+        log.emit(event(Level::Info, "rust-configured"));
+        registry.bond(LOGGER, replacement.clone());
+        log.emit(event(Level::Warn, "rust-replacement"));
+        log.set_level(Level::Silent);
+        log.emit(event(Level::Error, "suppressed"));
+        assert_eq!(
+            *receiver.0.lock().unwrap(),
+            [(Level::Info, "rust-configured".into())]
+        );
+        assert_eq!(
+            *replacement.0.lock().unwrap(),
+            [(Level::Warn, "rust-replacement".into())]
+        );
+        log.reset_logger();
+        assert!(registry.get(LOGGER).is_some());
+        assert!(!log.has_logger());
+        assert_eq!(log.level(), Level::Silent);
     }
 }

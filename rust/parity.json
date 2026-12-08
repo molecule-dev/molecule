@@ -3693,7 +3693,7 @@
       "dependencies": [
         "@molecule/api-bond"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "env_config_keeps_overrides_scoped_and_provides_exact_typed_casts",
@@ -3702,6 +3702,11 @@
         },
         {
           "case": "env_config_validates_required_bounds_patterns_and_enums_without_secret_echo",
+          "mode": "contract",
+          "path": "rust/crates/config-env/tests/config_contract.rs"
+        },
+        {
+          "case": "core_config_resolves_bonds_and_keeps_required_provider_behavior",
           "mode": "contract",
           "path": "rust/crates/config-env/tests/config_contract.rs"
         }
@@ -7610,12 +7615,22 @@
       "dependencies": [
         "@molecule/api-bond"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "logger_filters_levels_and_uses_the_current_bond",
           "mode": "contract",
           "path": "rust/crates/molecule-api/tests/request_logging_contract.rs"
+        },
+        {
+          "case": "logger_resolves_late_levels_and_honors_a_concurrent_override",
+          "mode": "contract",
+          "path": "rust/crates/molecule-api/src/logger.rs"
+        },
+        {
+          "case": "logger_dispatches_filtered_events_to_the_current_registry_provider",
+          "mode": "contract",
+          "path": "rust/crates/molecule-api/src/logger.rs"
         }
       ],
       "implementation": [
