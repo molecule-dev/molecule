@@ -4278,7 +4278,33 @@
       "dependencies": [
         "@molecule/api-deploy-rollout"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "rust/crates/deploy-rollout-fly/tests/fly_contract.rs",
+          "case": "parses_fly_image_shapes_and_version_grace_and_rejects_unsafe_targets"
+        },
+        {
+          "mode": "contract",
+          "path": "rust/crates/deploy-rollout-fly/tests/fly_contract.rs",
+          "case": "restarts_parked_machines_and_reports_timeout_or_rejected_identifiers"
+        },
+        {
+          "mode": "contract",
+          "path": "rust/crates/deploy-rollout-fly/tests/fly_contract.rs",
+          "case": "both_rollout_topologies_use_readiness_and_lifecycle_hooks_with_fly_argv"
+        },
+        {
+          "mode": "contract",
+          "path": "rust/crates/deploy-rollout-fly/tests/fly_contract.rs",
+          "case": "local_flyctl_runner_invokes_an_exec_without_a_shell"
+        }
+      ],
+      "implementation": [
+        "rust/crates/deploy-rollout-fly/src/lib.rs",
+        "rust/crates/deploy-rollout-fly/src/machines.rs"
+      ]
     },
     "@molecule/api-deploy-rollout-sandbox": {
       "group": "bonds",
@@ -9798,7 +9824,27 @@
       "dependencies": [
         "@molecule/api-project-archive"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "rust/crates/project-archive-duckdb/tests/duckdb_state_contract.rs",
+          "case": "duckdb_copies_main_and_wal_and_restores_to_declared_paths"
+        },
+        {
+          "mode": "contract",
+          "path": "rust/crates/project-archive-duckdb/tests/duckdb_state_contract.rs",
+          "case": "duckdb_fails_closed_on_missing_databases_untrusted_records_and_size_limits"
+        },
+        {
+          "mode": "local-live",
+          "path": "rust/crates/project-archive-duckdb/tests/duckdb_state_contract.rs",
+          "case": "duckdb_archive_reopens_with_the_real_pinned_engine"
+        }
+      ],
+      "implementation": [
+        "rust/crates/project-archive-duckdb/src/lib.rs"
+      ]
     },
     "@molecule/api-project-archive-external-state-motherduck": {
       "group": "bonds",
@@ -14372,7 +14418,23 @@
       "dependencies": [
         "@molecule/api-queue"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "rust/crates/video-render/tests/video_contract.rs",
+          "case": "video_builds_the_typed_node_argv_and_rejects_out_of_range_options"
+        },
+        {
+          "mode": "local-live",
+          "path": "rust/crates/video-render/tests/video_contract.rs",
+          "case": "video_ffmpeg_renders_local_fixture_and_preserves_completed_output"
+        }
+      ],
+      "implementation": [
+        "rust/crates/video-render/src/lib.rs",
+        "rust/crates/video-render/src/worker.rs"
+      ]
     },
     "@molecule/api-video-rooms": {
       "group": "core",
