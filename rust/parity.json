@@ -9342,6 +9342,14 @@
           "case": "postgres_article_contract",
           "mode": "local-live",
           "path": "rust/crates/article/tests/article_contract.rs"
+        },
+        {
+          "case": "Published-client preflight exercises draft ownership, public listing, publication and deletion on both scaffold shapes and databases",
+          "mode": "client-e2e",
+          "run": "https://github.com/molecule-dev/mlcl/actions/runs/48004654402/job/147267854707",
+          "runtimeCommit": "5bcbd014eafdd36164983da08069ddb041cffffa",
+          "url": "https://github.com/molecule-dev/mlcl/blob/8ac0d67e1aa419b32d0e78cbf65e92242547b84d/scripts/verify-rust-backend.mjs",
+          "receipt": "rust/evidence/playwright-article-thread-cart-live.json"
         }
       ],
       "implementation": [
@@ -9448,6 +9456,14 @@
           "case": "postgres_cart_contract",
           "mode": "local-live",
           "path": "rust/crates/cart/tests/cart_contract.rs"
+        },
+        {
+          "case": "Published-client preflight verifies isolated carts, decimal totals, merged quantities and clearing on both scaffold shapes and databases",
+          "mode": "client-e2e",
+          "run": "https://github.com/molecule-dev/mlcl/actions/runs/48004654402/job/147267854707",
+          "runtimeCommit": "5bcbd014eafdd36164983da08069ddb041cffffa",
+          "url": "https://github.com/molecule-dev/mlcl/blob/8ac0d67e1aa419b32d0e78cbf65e92242547b84d/scripts/verify-rust-backend.mjs",
+          "receipt": "rust/evidence/playwright-article-thread-cart-live.json"
         }
       ],
       "implementation": [
@@ -9517,6 +9533,14 @@
           "runtimeCommit": "d2df8a5af82b30bd3bcf90543f429de2d68b0487",
           "url": "https://github.com/molecule-dev/mlcl/blob/ad2b555ff1021a744e57517e113674e1a2ead486/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
           "receipt": "rust/evidence/playwright-oauth-verified-live.json"
+        },
+        {
+          "case": "Chromium creates a published article parent and exercises Redis-backed comment creation, editing, reading and deletion on both scaffold databases",
+          "mode": "client-e2e",
+          "run": "https://github.com/molecule-dev/mlcl/actions/runs/48004654402/job/147267854707",
+          "runtimeCommit": "5bcbd014eafdd36164983da08069ddb041cffffa",
+          "url": "https://github.com/molecule-dev/mlcl/blob/8ac0d67e1aa419b32d0e78cbf65e92242547b84d/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
+          "receipt": "rust/evidence/playwright-article-thread-cart-live.json"
         }
       ],
       "implementation": [
@@ -10631,6 +10655,14 @@
           "case": "postgres_thread_contract",
           "mode": "local-live",
           "path": "rust/crates/thread/tests/thread_contract.rs"
+        },
+        {
+          "case": "Published-client preflight verifies creator scope, message pagination, unread cursors and closed threads on both scaffold shapes and databases",
+          "mode": "client-e2e",
+          "run": "https://github.com/molecule-dev/mlcl/actions/runs/48004654402/job/147267854707",
+          "runtimeCommit": "5bcbd014eafdd36164983da08069ddb041cffffa",
+          "url": "https://github.com/molecule-dev/mlcl/blob/8ac0d67e1aa419b32d0e78cbf65e92242547b84d/scripts/verify-rust-backend.mjs",
+          "receipt": "rust/evidence/playwright-article-thread-cart-live.json"
         }
       ],
       "implementation": [
