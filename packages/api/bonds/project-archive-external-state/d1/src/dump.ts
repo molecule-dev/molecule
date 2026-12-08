@@ -6,6 +6,12 @@ import { basename } from 'node:path'
 
 const TOOL_TIMEOUT_MS = 30 * 60_000
 
+/**
+ * Runs the archive tool without logging its private output.
+ * @param command - Configured Wrangler executable.
+ * @param args - Arguments for the export or restore operation.
+ * @returns A promise that resolves when Wrangler exits successfully.
+ */
 function runWrangler(command: string, args: readonly string[]): Promise<void> {
   return new Promise((resolve, reject) => {
     const tool = basename(command)
@@ -31,7 +37,10 @@ export async function dumpToFile(
   destPath: string,
 ): Promise<number> {
   await runWrangler(command, args)
-  const info = await lstat(destPath).catch(() => undefined)
+  const info = await lstat(destPath).catch((_error) => {
+    // Report an unavailable export without surfacing the private path.
+    return undefined
+  })
   if (!info?.isFile()) throw new Error('Wrangler did not produce the D1 SQL export.')
   return info.size
 }

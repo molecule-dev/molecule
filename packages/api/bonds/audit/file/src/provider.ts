@@ -238,7 +238,9 @@ export const createProvider = (config?: FileAuditConfig): AuditProvider => {
         })
         currentFile = { date, path: filePath }
       })
-      pendingWrite = write.catch(() => undefined)
+      pendingWrite = write.catch((_error) => {
+        // The caller receives this write's error. Leave the queue available to future writes.
+      })
       await write
     },
 
