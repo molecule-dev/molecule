@@ -8171,6 +8171,12 @@
   "@molecule/api-push-notifications": {
     "checks": [
       {
+        "case": "configured_vapid_keys_sign_and_encrypt_to_isolated_receiver",
+        "mode": "credential-live",
+        "path": "rust/crates/web-push/tests/web_push_contract.rs",
+        "receipt": "rust/evidence/web-push-vapid-credentials-live.json"
+      },
+      {
         "case": "push_core_keeps_provider_optional_and_delegates_delivery_and_vapid_operations",
         "mode": "contract",
         "path": "rust/crates/molecule-api/tests/push_core_contract.rs"
