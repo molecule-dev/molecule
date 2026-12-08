@@ -32,6 +32,7 @@ func TestBrowserImportGuard(t *testing.T) {
 		{"ci-github-actions", "ci/githubactions"},
 		{"staging-docker-compose", "staging/dockercompose"},
 		{"testing", "testing"},
+		{"mock-server", "testing/mockserver"},
 	} {
 		t.Run(module.name, func(t *testing.T) { verifyModuleGuard(t, node, module.name, module.path) })
 	}

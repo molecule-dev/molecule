@@ -43,6 +43,11 @@ func compilePath(path string) (*regexp.Regexp, int, error) {
 	pattern.WriteString("(?i)^")
 	count := 0
 	path = strings.TrimRight(apiPath(path), "/")
+	for segment := range strings.SplitSeq(path, "/") {
+		if strings.HasPrefix(segment, ":") {
+			count++
+		}
+	}
 	for i := 0; i < len(path); i++ {
 		switch path[i] {
 		case ':', '*':
@@ -53,7 +58,6 @@ func compilePath(path string) (*regexp.Regexp, int, error) {
 				} else {
 					pattern.WriteString("(.+?)")
 				}
-				count++
 				i += len(name)
 				continue
 			}

@@ -2,9 +2,11 @@ package mockserver
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net"
 	"net/http"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
@@ -24,13 +26,17 @@ type State struct {
 	Name       StateName
 	Delay      time.Duration
 	StatusCode int
+	// NoDelay explicitly clears an inherited request delay.
+	NoDelay bool
 }
 
 type Config struct {
-	Fixtures []Fixture
-	Default  State
-	Host     string
-	Port     int
+	AppType      string
+	Fixtures     []Fixture
+	FixturesPath string
+	Default      State
+	Host         string
+	Port         int
 }
 
 type Server struct {
@@ -40,6 +46,7 @@ type Server struct {
 	state     State
 	overrides map[string]State
 	http      *http.Server
+	appType   string
 }
 
 func validState(value StateName) bool {
@@ -55,7 +62,7 @@ func normalized(state State) (State, error) {
 	if state.Name == "" {
 		state.Name = Success
 	}
-	if !validState(state.Name) || state.Delay < 0 || state.StatusCode != 0 && (state.StatusCode < 200 || state.StatusCode > 599) {
+	if !validState(state.Name) || state.Delay < 0 || state.NoDelay && state.Delay != 0 || state.StatusCode != 0 && (state.StatusCode < 200 || state.StatusCode > 599) {
 		return State{}, errors.New("mock server: invalid response state")
 	}
 	state.Delay = min(60*time.Second, state.Delay)
@@ -63,6 +70,16 @@ func normalized(state State) (State, error) {
 }
 
 func New(config Config) (*Server, error) {
+	if config.Fixtures == nil && config.FixturesPath != "" {
+		loaded, err := LoadFixtures(config.FixturesPath)
+		if err != nil {
+			return nil, err
+		}
+		config.Fixtures = loaded
+		if config.AppType == "" {
+			config.AppType = filepath.Base(config.FixturesPath)
+		}
+	}
 	routes, err := fixtures(config.Fixtures)
 	if err != nil {
 		return nil, err
@@ -71,7 +88,7 @@ func New(config Config) (*Server, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Server{routes: routes, state: state, overrides: make(map[string]State)}, nil
+	return &Server{routes: routes, state: state, overrides: make(map[string]State), appType: config.AppType}, nil
 }
 
 func Start(ctx context.Context, config Config) (*Server, error) {
@@ -141,14 +158,9 @@ func requestOption(r *http.Request, key, header string) string {
 
 func (s *Server) responseState(w http.ResponseWriter, r *http.Request, routeKey string) State {
 	s.mu.RLock()
-	state, exists := s.overrides[routeKey]
-	if !exists {
-		state = s.state
-	}
+	state := s.state
+	override, exists := s.overrides[routeKey]
 	s.mu.RUnlock()
-	if exists {
-		return state
-	}
 	if raw := requestOption(r, "_state", "X-Mock-State"); raw != "" {
 		if name := StateName(strings.ToLower(strings.TrimSpace(raw))); validState(name) {
 			state.Name = name
@@ -162,19 +174,38 @@ func (s *Server) responseState(w http.ResponseWriter, r *http.Request, routeKey 
 	if status, err := strconv.Atoi(requestOption(r, "_status", "X-Mock-Status")); err == nil && status >= 200 && status <= 599 {
 		state.StatusCode = status
 	}
+	if exists {
+		state.Name = override.Name
+		if override.Delay != 0 || override.NoDelay {
+			state.Delay = override.Delay
+		}
+		if override.StatusCode != 0 {
+			state.StatusCode = override.StatusCode
+		}
+	}
 	return state
 }
 
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Access-Control-Allow-Origin", "*")
-	w.Header().Set("Access-Control-Allow-Headers", "Content-Type, X-Mock-State, X-Mock-Delay, X-Mock-Status")
-	w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
+	w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Mock-State, X-Mock-Delay, X-Mock-Status")
+	w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS, PATCH")
+	w.Header().Set("Access-Control-Max-Age", "86400")
 	if r.Method == http.MethodOptions {
 		w.WriteHeader(204)
 		return
 	}
 	path := r.URL.EscapedPath()
-	if path != "/api" && !strings.HasPrefix(strings.ToLower(path), "/api/") {
+	if (r.Method == http.MethodGet || r.Method == http.MethodHead) && strings.EqualFold(strings.TrimSuffix(path, "/"), "/health") {
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		_ = json.NewEncoder(w).Encode(struct {
+			Status    string `json:"status"`
+			AppType   string `json:"appType"`
+			Endpoints int    `json:"endpoints"`
+		}{"ok", s.appType, len(s.routes)})
+		return
+	}
+	if !strings.EqualFold(path, "/api") && !strings.HasPrefix(strings.ToLower(path), "/api/") {
 		http.NotFound(w, r)
 		return
 	}
@@ -186,12 +217,14 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			break
 		}
 	}
-	key := keyFor(r.Method, path)
+	key := ""
 	if matched != nil {
 		key = matched.key
+	} else {
+		w.Header().Set("X-Mock-Unmatched", "true")
 	}
 	state := s.responseState(w, r, key)
-	if state.Delay > 0 {
+	if matched != nil && state.Delay > 0 {
 		timer := time.NewTimer(state.Delay)
 		defer timer.Stop()
 		select {
@@ -201,7 +234,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	status, body := response(matched, r.Method, state)
-	if status == 204 || status == 304 {
+	if status == 204 || status == 304 || string(body) == "null" || body == nil {
 		w.WriteHeader(status)
 		return
 	}
@@ -211,31 +244,33 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 func response(matched *route, method string, state State) (int, []byte) {
+	if matched == nil {
+		switch {
+		case state.Name == Error:
+			return 500, []byte(`{"error":"Internal server error"}`)
+		case state.Name == Unauthorized:
+			return 401, []byte(`{"error":"Unauthorized"}`)
+		case method == http.MethodGet:
+			return 200, []byte(`[]`)
+		case method == http.MethodDelete:
+			return 204, nil
+		default:
+			return 200, []byte(`{}`)
+		}
+	}
 	status, body := 200, []byte(`{}`)
 	switch state.Name {
 	case Unauthorized:
 		status, body = 401, []byte(`{"error":"Unauthorized"}`)
 	case Error:
-		status, body = 500, []byte(`{"error":"Internal server error"}`)
-		if matched != nil {
-			body = matched.failure
-		}
+		status, body = 500, matched.failure
 	case Empty:
-		if matched != nil {
-			body = matched.empty
-		} else if method == "GET" {
-			body = []byte(`[]`)
-		}
+		body = matched.empty
 	default:
-		if matched != nil {
-			body = matched.success
-		}
-		if matched == nil && method == "GET" {
-			body = []byte(`[]`)
-		}
-		if method == "DELETE" {
-			status = 204
-		} else if matched != nil && method == "POST" {
+		body = matched.success
+		if method == http.MethodDelete {
+			status, body = 204, nil
+		} else if method == http.MethodPost {
 			status = 201
 		}
 	}
