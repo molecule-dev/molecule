@@ -4282,6 +4282,37 @@
     ],
     "status": "partial"
   },
+  "@molecule/api-imap": {
+    "status": "partial",
+    "implementation": [
+      "rust/crates/imap/src/lib.rs",
+      "rust/crates/imap/src/client.rs",
+      "rust/crates/imap/src/transport.rs",
+      "rust/crates/imap/src/message.rs"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "rust/crates/imap/tests/imap_contract.rs",
+        "case": "imap_uid_listing_decodes_mime_and_scopes_mailbox_changes"
+      },
+      {
+        "mode": "stub-server",
+        "path": "rust/crates/imap/tests/imap_contract.rs",
+        "case": "imap_xoauth2_refusal_is_opaque_and_starttls_refusal_prevents_auth"
+      },
+      {
+        "mode": "contract",
+        "path": "rust/crates/imap/tests/imap_contract.rs",
+        "case": "imap_header_parser_unfolds_repeats_and_preserves_internal_spacing"
+      },
+      {
+        "mode": "stub-server",
+        "path": "rust/crates/imap/tests/tls_contract.rs",
+        "case": "imap_authenticates_only_inside_implicit_tls_and_starttls"
+      }
+    ]
+  },
   "@molecule/api-import-export": {
     "checks": [
       {
