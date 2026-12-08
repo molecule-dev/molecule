@@ -55,9 +55,9 @@
     "checks": [{"path": "python/tests/test_git_workspace.py", "case": "native Git discovery, checkpoint with unused global filters, active filter refusal before staging, ref and detached HEAD bundling, independent restoration, corrupt bundle refusal, offsite remote tip check, and unarchived-file detection", "mode": "local-live"}, {"path": "python/tests/test_git_workspace.py", "case": "Original TypeScript and Python discover the same native repository and restore each other’s bundles, including refs, symlinks, paths containing spaces, truncated archives, and fail-closed reporting of hidden index state.", "mode": "local-live"}]
   },
   "@molecule/api-video-render": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["python/src/molecule_api/video_render.py", "python/src/molecule_api/media_paths.py"],
-    "checks": [{"path": "python/tests/test_video_render.py", "case": "exact TypeScript argv for the shared fixture, native queued MP4 render and confined ASGI output, progress reporting, and cancellation that retains the prior output", "mode": "local-live"}]
+    "checks": [{"path": "python/tests/test_video_render.py", "case": "exact TypeScript argv for the shared fixture, native queued MP4 render and confined ASGI output, progress reporting, and cancellation that retains the prior output", "mode": "local-live"}, {"path": "python/tests/test_video_render.py", "case": "Original TypeScript and Python filter and encode the same queued video with the pinned FFmpeg binary and produce identical decoded frames. Duplicate dispatch, unknown and terminal status, and preservation of prior output during cancellation are covered.", "mode": "local-live"}]
   },
   "@molecule/api-export-pptx": {
     "status": "partial",

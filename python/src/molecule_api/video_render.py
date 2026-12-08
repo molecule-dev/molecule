@@ -361,7 +361,11 @@ class VideoRenderer:
     async def render_video(
         self, timeline: VideoTimeline, options: RenderVideoOptions
     ) -> RenderJob:
-        job_id = options.get("jobId") or str(uuid4())
+        job_id = options.get("jobId")
+        if job_id is None:
+            job_id = f"vrj_{uuid4().hex[:16]}"
+        if not isinstance(job_id, str) or not job_id:
+            raise TypeError("jobId must be a non-empty string")
         if await self.store.get(job_id):
             raise ValueError("Video render job id is already in use")
         queue = options.get("queueName", DEFAULT_VIDEO_RENDER_QUEUE)
@@ -380,9 +384,11 @@ class VideoRenderer:
         return {"jobId": job_id, "status": "queued", "queueName": queue}
 
     async def get_render_status(self, job_id: str) -> RenderJobStatus:
+        if not isinstance(job_id, str) or not job_id:
+            raise TypeError("jobId must be a non-empty string")
         current = await self.store.get(job_id)
         if current is None:
-            raise LookupError("Video render job not found")
+            return {"status": "failed", "error": "Unknown jobId"}
         return current
 
     async def cancel_render(self, job_id: str) -> RenderJobStatus:
@@ -404,8 +410,8 @@ class VideoRenderer:
         current = await self.store.get(identifier)
         if current is not None and current["status"] in _TERMINAL:
             return current
-        if identifier in self._running:
-            raise RuntimeError("Video job is already rendering")
+        if identifier in self._running and current is not None:
+            return current
         started_at = datetime.now(UTC)
         await self.store.put(
             identifier, {"status": "rendering", "startedAt": started_at, "progress": 0}
@@ -442,6 +448,9 @@ class VideoRenderer:
                     await asyncio.gather(task, return_exceptions=True)
                     return stored
             exit_code = task.result()
+            stored = await self.store.get(identifier)
+            if stored and stored["status"] == "cancelled":
+                return stored
             if exit_code == 0:
                 staged.replace(destination)
                 status = {
@@ -524,18 +533,18 @@ def create_video_render_routes(
 
     @router.get("/render/jobs/{job_id}")
     async def status(job_id: str) -> JSONResponse:
-        try:
-            return JSONResponse(
-                jsonable_encoder(await renderer.get_render_status(job_id))
-            )
-        except LookupError:
-            return JSONResponse({"error": "Video render job not found"}, 404)
+        result = await renderer.get_render_status(job_id)
+        return JSONResponse(
+            jsonable_encoder(result),
+            404 if result.get("error") == "Unknown jobId" else 200,
+        )
 
     @router.delete("/render/jobs/{job_id}")
     async def cancel(job_id: str) -> JSONResponse:
-        try:
-            return JSONResponse(jsonable_encoder(await renderer.cancel_render(job_id)))
-        except LookupError:
-            return JSONResponse({"error": "Video render job not found"}, 404)
+        result = await renderer.cancel_render(job_id)
+        return JSONResponse(
+            jsonable_encoder(result),
+            404 if result.get("error") == "Unknown jobId" else 200,
+        )
 
     return router

@@ -12872,11 +12872,16 @@
       "dependencies": [
         "@molecule/api-queue"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_video_render.py",
           "case": "exact TypeScript argv for the shared fixture, native queued MP4 render and confined ASGI output, progress reporting, and cancellation that retains the prior output",
+          "mode": "local-live"
+        },
+        {
+          "path": "python/tests/test_video_render.py",
+          "case": "Original TypeScript and Python filter and encode the same queued video with the pinned FFmpeg binary and produce identical decoded frames. Duplicate dispatch, unknown and terminal status, and preservation of prior output during cancellation are covered.",
           "mode": "local-live"
         }
       ],

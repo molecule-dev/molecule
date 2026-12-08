@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import os
 import shutil
 import subprocess
 from pathlib import Path
@@ -9,10 +10,10 @@ from pathlib import Path
 import httpx
 import pytest
 from fastapi import FastAPI
-
 from molecule_api.bond import BondRegistry
 from molecule_api.bonds.memory_queue import MemoryQueues
 from molecule_api.command_process import run_command
+from molecule_api.queue import Queues
 from molecule_api.video_render import (
     RenderJobMessage,
     VideoRenderer,
@@ -93,6 +94,117 @@ console.log(JSON.stringify(buildFfmpegArgs(JSON.parse(readFileSync(0, 'utf8'))))
         parse_ffmpeg_progress_seconds("frame=10 time=01:02:03.50 bitrate=42") == 3723.5
     )
     assert parse_ffmpeg_progress_seconds("time=N/A") is None
+
+
+@pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="Requires native ffmpeg")
+async def test_original_and_python_queued_video_frames_match(
+    tmp_path, run_original_provider
+):
+    fixture = os.getenv("MOLECULE_TEST_AUDIO_JS_DIR")
+    if not fixture:
+        pytest.skip("The pinned original queue dependencies are required")
+    source = tmp_path / "source.mp4"
+    generated = await run_command(
+        [
+            "ffmpeg",
+            "-nostdin",
+            "-v",
+            "error",
+            "-f",
+            "lavfi",
+            "-i",
+            "testsrc2=size=64x64:rate=10:duration=1",
+            "-c:v",
+            "libx264",
+            str(source),
+        ],
+        timeout=10,
+    )
+    assert generated.code == 0
+    native_file, python_file = tmp_path / "native.mp4", tmp_path / "python.mp4"
+    timeline = {
+        **FIXTURE["timeline"],
+        "duration": 1,
+        "tracks": [
+            {
+                "id": "clip",
+                "kind": "video",
+                "clips": [
+                    {"id": "source", "source": str(source), "start": 0, "duration": 1}
+                ],
+            }
+        ],
+    }
+    reference = await run_original_provider(
+        "utilities/video-render",
+        """
+        const queue=await import('@molecule/api-queue');
+        const memory=await import('@molecule/api-queue-memory');
+        queue.setProvider(memory.provider);
+        const missing=await provider.cancelRender('missing');
+        const started=await provider.renderVideo(data.timeline,{outputPath:data.output,jobId:'fixture'});
+        let duplicate=false;
+        try { await provider.renderVideo(data.timeline,{outputPath:data.output,jobId:'fixture'}); }
+        catch (error) { duplicate=/already in use/.test(error.message); }
+        const pending=await queue.receive(started.queueName,{maxMessages:2});
+        if(pending.length!==1) throw Error('unexpected queued render count');
+        const done=await provider.processRenderJob(pending[0].body);
+        await pending[0].ack();
+        const terminal=await provider.cancelRender(started.jobId);
+        process.stdout.write(JSON.stringify({missing,started,duplicate,
+          done:[done.status,done.progress],terminal:terminal.status}));
+        """,
+        {"timeline": timeline, "output": str(native_file)},
+        fixtures=(fixture,),
+    )
+    queues = MemoryQueues()
+    bonds = BondRegistry()
+    bonds.bond("queue", queues)
+    renderer = VideoRenderer(bonds)
+    options = {"outputPath": str(python_file), "jobId": "fixture"}
+    try:
+        missing = await renderer.cancel_render("missing")
+        started = await renderer.render_video(timeline, options)
+        with pytest.raises(ValueError, match="already in use"):
+            await renderer.render_video(timeline, options)
+        [pending] = await Queues(bonds).receive(
+            started["queueName"], {"maxMessages": 2}
+        )
+        done = await renderer.process_render_job(pending.body)
+        await pending.ack()
+        terminal = await renderer.cancel_render(started["jobId"])
+    finally:
+        await queues.close()
+    assert reference == {
+        "missing": missing,
+        "started": started,
+        "duplicate": True,
+        "done": [done["status"], done["progress"]],
+        "terminal": terminal["status"],
+    }
+    frames = []
+    for output in (native_file, python_file):
+        result = await asyncio.to_thread(
+            subprocess.run,
+            [
+                "ffmpeg",
+                "-nostdin",
+                "-v",
+                "error",
+                "-i",
+                str(output),
+                "-pix_fmt",
+                "yuv420p",
+                "-f",
+                "rawvideo",
+                "-",
+            ],
+            capture_output=True,
+            check=True,
+            timeout=10,
+        )
+        frames.append(result.stdout)
+    assert frames[0] and frames[0] == frames[1]
 
 
 @pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="Requires native ffmpeg")
