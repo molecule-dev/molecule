@@ -11,6 +11,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgtype"
+
 	"github.com/molecule-dev/molecule/go/core/database"
 	"github.com/molecule-dev/molecule/go/core/featureflags"
 	"github.com/molecule-dev/molecule/go/internal/uuid"
@@ -20,6 +22,10 @@ import (
 // administered through the feature-flag HTTP resource. A legacy installation
 // can explicitly select its existing provider table.
 const DefaultTable = "feature_flag_definitions"
+
+// LegacyTable is the table name used by the TypeScript provider. Its schema
+// differs from the admin HTTP resource, which also uses that table name.
+const LegacyTable = "feature_flags"
 
 const columns = `"name", "enabled", "description", "rules", "percentage", "created_at", "updated_at"`
 
@@ -31,10 +37,12 @@ type Config struct {
 }
 
 type Provider struct {
-	db    database.Pool
-	store database.DataStore
-	table string
-	clock func() time.Time
+	db                database.Pool
+	store             database.DataStore
+	table             string
+	clock             func() time.Time
+	integerEnabled    bool
+	integerPercentage bool
 }
 
 var _ featureflags.Provider = (*Provider)(nil)
@@ -66,8 +74,17 @@ func Open(ctx context.Context, pool database.Pool, config Config) (*Provider, er
 	}
 	// A site may already use the configured name for an incompatible table.
 	qualified := "provider." + strings.ReplaceAll(columns, ", ", ", provider.")
-	if _, err := pool.Query(ctx, `SELECT provider."id", `+qualified+` FROM `+quoted+` AS provider LIMIT 0`); err != nil {
+	shape, err := pool.Query(ctx, `SELECT provider."id", `+qualified+` FROM `+quoted+` AS provider LIMIT 0`)
+	if err != nil {
 		return nil, fmt.Errorf("featureflags: validate schema: %w", err)
+	}
+	// Legacy PostgreSQL migrations may store the two numeric values as integers.
+	for _, field := range shape.Fields {
+		switch field.DataTypeID {
+		case pgtype.Int2OID, pgtype.Int4OID, pgtype.Int8OID:
+			p.integerEnabled = p.integerEnabled || field.Name == "enabled"
+			p.integerPercentage = p.integerPercentage || field.Name == "percentage"
+		}
 	}
 	return p, nil
 }
@@ -96,6 +113,20 @@ func (p *Provider) SetFlag(ctx context.Context, flag featureflags.Definition) (f
 	if flag.Percentage != nil && (math.IsNaN(*flag.Percentage) || *flag.Percentage < 0 || *flag.Percentage > 100) {
 		return featureflags.Flag{}, errors.New("featureflags: rollout must be between 0 and 100")
 	}
+	var enabled any = flag.Enabled
+	if p.integerEnabled {
+		enabled = int64(0)
+		if flag.Enabled {
+			enabled = int64(1)
+		}
+	}
+	var percentage any = flag.Percentage
+	if p.integerPercentage && flag.Percentage != nil {
+		if math.Trunc(*flag.Percentage) != *flag.Percentage {
+			return featureflags.Flag{}, errors.New("featureflags: this table requires a whole rollout percentage")
+		}
+		percentage = int64(*flag.Percentage)
+	}
 	var rules any
 	if flag.Rules != nil {
 		value, err := json.Marshal(flag.Rules)
@@ -109,7 +140,7 @@ func (p *Provider) SetFlag(ctx context.Context, flag featureflags.Definition) (f
 		VALUES ($1, $2, $3, $4, $5, $6, $7, $7)
 		ON CONFLICT ("name") DO UPDATE SET "enabled"=excluded."enabled", "description"=excluded."description",
 		"rules"=excluded."rules", "percentage"=excluded."percentage", "updated_at"=excluded."updated_at"
-		RETURNING `+columns, uuid.New(), flag.Name, flag.Enabled, flag.Description, rules, flag.Percentage, now.Format(time.RFC3339Nano))
+		RETURNING `+columns, uuid.New(), flag.Name, enabled, flag.Description, rules, percentage, now.Format(time.RFC3339Nano))
 	if err != nil {
 		return featureflags.Flag{}, err
 	}
@@ -178,6 +209,10 @@ func decode(row database.Record) (featureflags.Flag, error) {
 	switch value := row["enabled"].(type) {
 	case bool:
 		flag.Enabled = value
+	case int16:
+		flag.Enabled = value != 0
+	case int32:
+		flag.Enabled = value != 0
 	case int64:
 		flag.Enabled = value != 0
 	}
@@ -187,6 +222,15 @@ func decode(row database.Record) (featureflags.Flag, error) {
 	switch value := row["percentage"].(type) {
 	case float64:
 		flag.Percentage = &value
+	case float32:
+		percentage := float64(value)
+		flag.Percentage = &percentage
+	case int16:
+		percentage := float64(value)
+		flag.Percentage = &percentage
+	case int32:
+		percentage := float64(value)
+		flag.Percentage = &percentage
 	case int64:
 		percentage := float64(value)
 		flag.Percentage = &percentage

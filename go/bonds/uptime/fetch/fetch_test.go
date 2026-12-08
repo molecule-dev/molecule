@@ -1,11 +1,13 @@
 package fetch
 
 import (
+	"context"
 	"crypto/x509"
 	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"os"
 	"strings"
 	"sync/atomic"
@@ -121,5 +123,61 @@ func TestUptimePublicProbeLive(t *testing.T) {
 	if err != nil || result.Status == uptime.Down || result.HTTPStatus == nil || *result.HTTPStatus != 200 ||
 		result.TLS == nil || result.BodyBytesRead == nil || *result.BodyBytesRead == 0 {
 		t.Fatal("public HTTPS endpoint failed the live fetch probe")
+	}
+}
+
+type fixtureResolver func(context.Context, string, string) ([]netip.Addr, error)
+
+func (f fixtureResolver) LookupNetIP(ctx context.Context, network, host string) ([]netip.Addr, error) {
+	return f(ctx, network, host)
+}
+
+func TestUptimeResolverTLSAndBodyDecoding(t *testing.T) {
+	var requests atomic.Int32
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests.Add(1)
+		if r.UserAgent() != "go-fixture-uptime" || r.Header.Get("Accept") != "*/*" {
+			t.Error("probe did not send the configured identity and content negotiation")
+		}
+		_, _ = w.Write([]byte{0xef, 0xbb, 0xbf, 0xff, 0xff, 0xe2, 0x82})
+	}))
+	defer server.Close()
+
+	resolver := fixtureResolver(func(_ context.Context, network, host string) ([]netip.Addr, error) {
+		if network != "ip" || host != "go-fixture.example.com" {
+			t.Error("resolver did not see the target hostname and address family")
+		}
+		return []netip.Addr{netip.MustParseAddr("1.1.1.1"), netip.MustParseAddr("127.0.0.1")}, nil
+	})
+	result, err := New(Config{Resolver: resolver}).Probe(t.Context(), uptime.Spec{URL: "https://go-fixture.example.com/"})
+	if err != nil || result.Status != uptime.Down || result.Message != `"go-fixture.example.com" does not resolve to a public address — refused.` {
+		t.Fatal("injected resolver bypassed whole-answer address verification")
+	}
+	result, err = New(Config{AllowPrivateTargets: true}).Probe(t.Context(), uptime.Spec{URL: server.URL})
+	if err != nil || result.Status != uptime.Down || result.Message != "UNABLE_TO_VERIFY_LEAF_SIGNATURE" || requests.Load() != 0 {
+		t.Fatal("untrusted TLS did not return a safe certificate failure verdict")
+	}
+	roots := x509.NewCertPool()
+	roots.AddCert(server.Certificate())
+	text := "\uFEFF\uFFFD\uFFFD\uFFFD"
+	result, err = New(Config{AllowPrivateTargets: true, Roots: roots, UserAgent: "go-fixture-uptime"}).Probe(t.Context(),
+		uptime.Spec{URL: server.URL, ExpectText: &text})
+	if err != nil || result.Status != uptime.Operational || result.ExpectTextMatched == nil || !*result.ExpectTextMatched || requests.Load() != 1 {
+		t.Fatal("probe did not match Node UTF-8 decoding with BOM and malformed input")
+	}
+}
+
+func TestUptimeMailpitLive(t *testing.T) {
+	base := os.Getenv("MOLECULE_TEST_MAILPIT_URL")
+	if base == "" {
+		t.Skip("provide the local Mailpit URL to verify an internal uptime probe")
+	}
+	wantStatus := http.StatusOK
+	text := "Mailpit"
+	result, err := New(Config{AllowPrivateTargets: true}).Probe(t.Context(), uptime.Spec{URL: strings.TrimRight(base, "/") + "/",
+		ExpectStatus: &wantStatus, ExpectText: &text})
+	if err != nil || result.Status == uptime.Down || result.ExpectTextMatched == nil || !*result.ExpectTextMatched ||
+		result.LatencyMS == nil || result.BodyBytesRead == nil || *result.BodyBytesRead == 0 {
+		t.Fatal("live Docker service did not return the expected availability result")
 	}
 }

@@ -5,11 +5,18 @@ import (
 	"context"
 	"time"
 
+	"github.com/molecule-dev/molecule/go/core/secrets"
 	"github.com/molecule-dev/molecule/go/core/uptime"
 	"github.com/molecule-dev/molecule/go/internal/moleculewire"
 )
 
 const DefaultServicesURL = moleculewire.DefaultServicesURL
+
+const (
+	MinIntervalSeconds = 60
+	MaxIntervalSeconds = 86_400
+	MaxHistoryLimit    = 500
+)
 
 type Config = moleculewire.Config
 type Error = moleculewire.Error
@@ -24,7 +31,17 @@ func New(config Config) (*Provider, error) {
 	return &Provider{transport: transport}, nil
 }
 
-func (*Provider) Name() string { return "molecule" }
+func (*Provider) Name() string      { return "molecule" }
+func (Provider) String() string     { return "Molecule hosted uptime provider" }
+func (p Provider) GoString() string { return p.String() }
+
+func SecretDefinitions() []secrets.Definition {
+	required := true
+	return []secrets.Definition{{
+		Key: "MOLECULE_API_KEY", Required: &required, HelpURL: "https://www.molecule.dev", Example: "mk_...",
+		Description: "molecule.dev project API key — Create one for your project with `mlcl apikey create --project <id> --name <name>` (keys start with mk_).",
+	}}
+}
 
 func (p *Provider) Probe(ctx context.Context, spec uptime.Spec) (uptime.Result, error) {
 	normalized, err := uptime.Normalize(spec)
@@ -53,6 +70,9 @@ type PushSubscription struct {
 		Auth   string `json:"auth"`
 	} `json:"keys"`
 }
+
+func (PushSubscription) String() string     { return "Uptime alert push subscription" }
+func (s PushSubscription) GoString() string { return s.String() }
 
 type ScheduleInput struct {
 	uptime.Spec
@@ -107,7 +127,7 @@ type Removal struct {
 
 func (p *Provider) ScheduleMonitor(ctx context.Context, input ScheduleInput) (Monitor, error) {
 	normalized, err := uptime.Normalize(input.Spec)
-	if err != nil || input.IntervalSeconds < 60 || input.IntervalSeconds > 86_400 || input.ClearAlert && input.AlertPush != nil {
+	if err != nil || input.IntervalSeconds < MinIntervalSeconds || input.IntervalSeconds > MaxIntervalSeconds || input.ClearAlert && input.AlertPush != nil {
 		return Monitor{}, moleculewire.InvalidInput()
 	}
 	body := struct {
@@ -149,7 +169,7 @@ func (p *Provider) MonitorHistory(ctx context.Context, id string, limit int) (Hi
 	if limit == 0 {
 		limit = 100
 	}
-	if id == "" || limit < 1 || limit > 500 {
+	if id == "" || limit < 1 || limit > MaxHistoryLimit {
 		return History{}, moleculewire.InvalidInput()
 	}
 	return moleculewire.Post[History](ctx, p.transport, "/uptime/history", struct {

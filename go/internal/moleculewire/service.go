@@ -26,11 +26,17 @@ type Config struct {
 	Client              httpclient.Client
 }
 
+func (Config) String() string     { return "Molecule service configuration" }
+func (c Config) GoString() string { return c.String() }
+
 type Transport struct {
 	client       httpclient.Client
 	key, baseURL string
 	timeout      time.Duration
 }
+
+func (Transport) String() string     { return "Molecule service transport" }
+func (t Transport) GoString() string { return t.String() }
 
 type Error struct {
 	Status   int
@@ -47,11 +53,9 @@ func (e *Error) Error() string {
 var stableErrorKey = regexp.MustCompile(`^(?:broker|hostedServices)\.error\.[A-Za-z][A-Za-z0-9.]{0,64}$`)
 
 func New(config Config, timeout time.Duration, responseLimit int64) (Transport, error) {
-	if config.APIKey == "" {
-		config.APIKey = os.Getenv("MOLECULE_API_KEY")
-	}
+	environmentURL := strings.TrimRight(os.Getenv("MOLECULE_SERVICES_URL"), "/")
 	if config.ServicesURL == "" {
-		config.ServicesURL = os.Getenv("MOLECULE_SERVICES_URL")
+		config.ServicesURL = environmentURL
 	}
 	if config.ServicesURL == "" {
 		config.ServicesURL = DefaultServicesURL
@@ -71,6 +75,9 @@ func New(config Config, timeout time.Duration, responseLimit int64) (Transport, 
 		ip != nil && (ip.IsLoopback() || ip.To4() != nil && ip.IsPrivate())
 	if target.Scheme != "https" && !(target.Scheme == "http" && private) {
 		return Transport{}, errors.New("molecule service: URL requires HTTPS outside a private network")
+	}
+	if config.APIKey == "" && (base == DefaultServicesURL || base == environmentURL) {
+		config.APIKey = os.Getenv("MOLECULE_API_KEY")
 	}
 	client := config.Client
 	if client == nil {

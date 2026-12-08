@@ -13,11 +13,16 @@ import (
 	"net"
 	"net/http"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/molecule-dev/molecule/go/core/uptime"
 	"github.com/molecule-dev/molecule/go/internal/publicnet"
+	"golang.org/x/text/encoding/unicode"
 )
+
+// Resolver supplies candidate addresses. The provider verifies each address before dialing.
+type Resolver = publicnet.Resolver
 
 type Config struct {
 	// AllowPrivateTargets permits trusted, operator-configured internal probes.
@@ -25,6 +30,7 @@ type Config struct {
 	AllowPrivateTargets bool
 	UserAgent           string
 	Roots               *x509.CertPool
+	Resolver            Resolver
 }
 
 type Provider struct {
@@ -41,7 +47,7 @@ func New(config Config) *Provider {
 	dialer := &net.Dialer{Timeout: 5 * time.Second, KeepAlive: 30 * time.Second}
 	dial := dialer.DialContext
 	if !config.AllowPrivateTargets {
-		dial = publicnet.Dial(net.DefaultResolver, dial)
+		dial = publicnet.Dial(config.Resolver, dial)
 	}
 	transport := &http.Transport{
 		DialContext:            dial,
@@ -92,9 +98,9 @@ func (p *Provider) Probe(ctx context.Context, input uptime.Spec) (uptime.Result,
 		response, err := p.client.Do(request)
 		if err != nil {
 			if errors.Is(err, publicnet.ErrDestination) {
-				return fail("Target does not resolve to a public address — refused.")
+				return fail(fmt.Sprintf("%q does not resolve to a public address — refused.", current.Hostname()))
 			}
-			return fail("Request failed.")
+			return fail(connectionFailure(err))
 		}
 		if location := response.Header.Get("Location"); shouldFollow(response.StatusCode) && location != "" && redirected < uptime.MaxRedirects {
 			next, err := response.Location()
@@ -102,9 +108,12 @@ func (p *Provider) Probe(ctx context.Context, input uptime.Spec) (uptime.Result,
 			if err != nil {
 				return fail("Redirect to an invalid URL.")
 			}
+			if next.Scheme != "http" && next.Scheme != "https" {
+				return fail("Redirect to a non-http(s) URL — refused.")
+			}
 			next, err = uptime.Target(next.String())
 			if err != nil {
-				return fail("Redirect to a non-HTTP destination — refused.")
+				return fail("Redirect to an invalid URL — refused.")
 			}
 			if response.StatusCode == http.StatusSeeOther && method == http.MethodHead {
 				method = http.MethodGet
@@ -131,12 +140,40 @@ func (p *Provider) Probe(ctx context.Context, input uptime.Spec) (uptime.Result,
 		result.Headers = echoedHeaders(response.Header)
 		result.TLS = tlsSummary(response.TLS, now)
 		if spec.ExpectText != nil {
-			result.ExpectTextMatched = ptr(bytes.Contains(bytes.ToValidUTF8(body, []byte("\uFFFD")), []byte(*spec.ExpectText)))
+			decoded, err := unicode.UTF8.NewDecoder().Bytes(body)
+			if err != nil {
+				return fail("Response body failed to read.")
+			}
+			result.ExpectTextMatched = ptr(bytes.Contains(decoded, []byte(*spec.ExpectText)))
 		}
 		result.Status, result.Message = uptime.Derive(uptime.Observation{
 			HTTPStatus: result.HTTPStatus, ExpectTextMatched: result.ExpectTextMatched, LatencyMS: result.LatencyMS,
 		}, spec)
 		return result, nil
+	}
+}
+
+// Report recognizable failure codes without echoing raw URLs or transport errors.
+func connectionFailure(err error) string {
+	var invalid x509.CertificateInvalidError
+	var hostname x509.HostnameError
+	var authority x509.UnknownAuthorityError
+	switch {
+	case errors.As(err, &invalid):
+		if invalid.Reason == x509.Expired {
+			return "CERT_HAS_EXPIRED"
+		}
+		return "TLS certificate is invalid."
+	case errors.As(err, &hostname):
+		return "ERR_TLS_CERT_ALTNAME_INVALID"
+	case errors.As(err, &authority):
+		return "UNABLE_TO_VERIFY_LEAF_SIGNATURE"
+	case errors.Is(err, syscall.ECONNREFUSED):
+		return "ECONNREFUSED"
+	case errors.Is(err, syscall.ECONNRESET):
+		return "ECONNRESET"
+	default:
+		return "Request failed."
 	}
 }
 

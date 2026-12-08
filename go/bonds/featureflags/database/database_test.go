@@ -33,6 +33,77 @@ func TestPostgreSQLFeatureFlagBond(t *testing.T) {
 	contract(t, pool)
 }
 
+func TestLegacyFeatureFlagTablesLive(t *testing.T) {
+	for _, test := range []struct {
+		name string
+		open func(*testing.T) (database.Pool, error)
+	}{
+		{"sqlite", func(t *testing.T) (database.Pool, error) {
+			return sqlite.Open(t.Context(), filepath.Join(t.TempDir(), "go-legacy-flags.sqlite"))
+		}},
+		{"postgresql", func(t *testing.T) (database.Pool, error) {
+			return postgresql.Open(t.Context(), dbtest.PostgreSQLURL(t))
+		}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			ctx := t.Context()
+			pool, err := test.open(t)
+			if err != nil {
+				t.Fatal("could not open the isolated legacy feature flags database")
+			}
+			t.Cleanup(func() { _ = pool.Close() })
+			if _, err := pool.Exec(ctx, `CREATE TABLE feature_flags (
+				id TEXT PRIMARY KEY, name TEXT NOT NULL UNIQUE, enabled SMALLINT NOT NULL,
+				description TEXT, rules TEXT, percentage INTEGER, created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+			)`); err != nil {
+				t.Fatal("could not create the TypeScript provider schema")
+			}
+			if _, err := pool.Exec(ctx, `INSERT INTO feature_flags (id, name, enabled, rules, percentage, created_at, updated_at)
+				VALUES ('go-legacy-row', 'go-existing', 1, '[{"attribute":"plan","operator":"eq","value":"team"}]', 100,
+				'2025-02-01T00:00:00.000Z', '2025-02-01T00:00:00.000Z')`); err != nil {
+				t.Fatal("could not seed the existing TypeScript provider row")
+			}
+			now := time.Date(2026, 12, 7, 5, 0, 0, 0, time.UTC)
+			legacy, err := flagdb.Open(ctx, pool, flagdb.Config{Table: flagdb.LegacyTable, Clock: func() time.Time { return now }})
+			if err != nil {
+				t.Fatal("Go could not open the TypeScript schema")
+			}
+			existing, err := legacy.GetFlag(ctx, "go-existing")
+			if err != nil || existing == nil || !existing.Enabled || len(existing.Rules) != 1 ||
+				existing.Percentage == nil || *existing.Percentage != 100 || existing.CreatedAt.Year() != 2025 {
+				t.Fatal("Go did not decode the existing flag and its legacy column types")
+			}
+			updated, err := legacy.SetFlag(ctx, featureflags.Definition{Name: existing.Name})
+			if err != nil || updated.Enabled || updated.Rules != nil || updated.Percentage != nil ||
+				!updated.CreatedAt.Equal(existing.CreatedAt) || !updated.UpdatedAt.Equal(now) {
+				t.Fatal("Go did not preserve creation time when atomically clearing legacy settings")
+			}
+			percent := 92.0
+			created, err := legacy.SetFlag(ctx, featureflags.Definition{Name: "go-new", Enabled: true, Percentage: &percent})
+			if err != nil || !created.Enabled || created.Percentage == nil || *created.Percentage != percent {
+				t.Fatal("Go did not write a flag into the existing integer-based schema")
+			}
+			if test.name == "postgresql" {
+				fraction := 92.5
+				if _, err := legacy.SetFlag(ctx, featureflags.Definition{Name: created.Name, Percentage: &fraction}); err == nil {
+					t.Fatal("integer rollout silently lost precision")
+				}
+			}
+			all, err := legacy.GetAllFlags(ctx)
+			if err != nil || len(all) != 2 || all[0].Name != "go-existing" || all[1].Name != "go-new" || !all[1].Enabled {
+				t.Fatal("legacy flags did not retain normalized values and sorted names")
+			}
+			separate, err := flagdb.Open(ctx, pool, flagdb.Config{})
+			if err != nil {
+				t.Fatal("current and legacy tables could not coexist")
+			}
+			if flag, err := separate.GetFlag(ctx, existing.Name); err != nil || flag != nil {
+				t.Fatal("opening the new default table imported a legacy flag implicitly")
+			}
+		})
+	}
+}
+
 func contract(t *testing.T, pool database.Pool) {
 	t.Helper()
 	ctx := t.Context()
