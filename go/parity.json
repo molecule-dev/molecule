@@ -5771,7 +5771,7 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "contract",
@@ -5792,10 +5792,34 @@
           "mode": "contract",
           "path": "go/bonds/encryption/aes/provider_test.go",
           "case": "TestMissingKeyFailsClosed"
+        },
+        {
+          "mode": "contract",
+          "path": "go/core/encryption/encryption_test.go",
+          "case": "TestEncryptionRegistryAndStreamContract"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/journal_test.go",
+          "case": "TestSQLiteJournalHTTP",
+          "receipt": "go/evidence/local-live-core-encryption-e55398ca9d.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/journal_test.go",
+          "case": "TestPostgreSQLJournalHTTP",
+          "receipt": "go/evidence/local-live-core-encryption-e55398ca9d.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/encryption/webcrypto/webcrypto_test.go",
+          "case": "TestWebCryptoAESNodeInterop",
+          "receipt": "go/evidence/local-live-core-encryption-e55398ca9d.json"
         }
       ],
       "implementation": [
-        "go/core/encryption/encryption.go"
+        "go/core/encryption/encryption.go",
+        "go/app/app.go"
       ]
     },
     "@molecule/api-encryption-aes": {
