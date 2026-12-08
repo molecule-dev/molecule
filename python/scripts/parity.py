@@ -533,6 +533,22 @@ def validate_live_receipt(relative: str, mode: str) -> None:
             ]
         ):
             raise ValueError(f"Invalid Wrangler D1 verification data: {relative}")
+    elif receipt.get("service") == "pglite":
+        if (
+            receipt.keys() != common | {"service", "serviceVersion"}
+            or mode != "local-live"
+            or not re.fullmatch(r"\d+\.\d+\.\d+", receipt["serviceVersion"])
+            or case != "test_pglite_shares_persistent_tables_and_rollback_with_original_node_pool"
+            or operations != [
+                "node-insert",
+                "node-rollback",
+                "python-reopen-and-read",
+                "python-insert",
+                "python-savepoint-rollback",
+                "node-reopen-and-read",
+            ]
+        ):
+            raise ValueError(f"Invalid PGlite verification data: {relative}")
     elif receipt.get("service") == "garage-s3":
         expected = {
             "test_s3_live_streams_to_a_local_compatible_service": [

@@ -3488,7 +3488,10 @@
       "python/src/molecule_api/bonds/pglite_server.mjs",
       "python/src/molecule_api/migrations.py"
     ],
-    "checks": [{"path": "python/tests/test_database_pglite.py", "case": "Real PGlite over a private Unix socket and bidirectional interchange of its durable database with the original Node provider. Includes typed JSON and bigint, rollback, savepoints, resolved paths, bounded leases, atomic file migrations, and unchanged signup and login routes.", "mode": "local-live"}]
+    "checks": [
+      {"path": "python/tests/test_database_pglite.py", "case": "Real PGlite over a private Unix socket and bidirectional interchange of its durable database with the original Node provider. Includes typed JSON and bigint, rollback, savepoints, resolved paths, bounded leases, atomic file migrations, and unchanged signup and login routes.", "mode": "local-live"},
+      {"path": "python/evidence/local-pglite-node-interchange.json", "case": "Node and Python each wrote and rolled back changes against the same durable PGlite 0.5.11 database, then reopened it to confirm the committed data.", "mode": "local-live"}
+    ]
   },
   "@molecule/api-database-remote": {
     "status": "partial",
