@@ -1,0 +1,219 @@
+package docker
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"net/url"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/molecule-dev/molecule/go/core/codesandbox"
+	"github.com/molecule-dev/molecule/go/core/httpclient"
+)
+
+type inspection struct {
+	ID      string
+	Created time.Time
+	Config  struct{ Labels map[string]string }
+	State   struct {
+		Running   bool
+		Paused    bool
+		StartedAt time.Time
+	}
+	NetworkSettings struct {
+		Ports map[string][]struct{ HostIP, HostPort string }
+	}
+}
+
+func (p *Provider) inspect(ctx context.Context, id string) (inspection, error) {
+	if !idSyntax.MatchString(id) {
+		return inspection{}, codesandbox.ErrNotFound
+	}
+	var result inspection
+	if _, err := p.api(ctx, httpclient.Request{URL: "/containers/" + id + "/json"}, &result); err != nil {
+		return inspection{}, err
+	}
+	if result.ID != id || result.Config.Labels[labelScope] != p.config.Scope {
+		return inspection{}, codesandbox.ErrNotFound
+	}
+	return result, nil
+}
+
+func (p *Provider) Get(ctx context.Context, id string) (codesandbox.Sandbox, error) {
+	if _, err := p.inspect(ctx, id); err != nil {
+		return nil, err
+	}
+	return &sandbox{p, id}, nil
+}
+
+func (p *Provider) Describe(ctx context.Context, id string) (codesandbox.Descriptor, error) {
+	value, err := p.inspect(ctx, id)
+	if err != nil {
+		return codesandbox.Descriptor{}, err
+	}
+	return p.descriptor(value), nil
+}
+
+func (p *Provider) descriptor(value inspection) codesandbox.Descriptor {
+	labels := value.Config.Labels
+	expires := p.deadline(value)
+	status := codesandbox.Sleeping
+	if value.State.Running && !value.State.Paused {
+		status = codesandbox.Running
+	}
+	started := value.State.StartedAt
+	if started.IsZero() {
+		started = value.Created
+	}
+	metadata := make(map[string]string)
+	for key, label := range labels {
+		if !strings.HasPrefix(key, "molecule.sandbox.") {
+			metadata[key] = label
+		}
+	}
+	return codesandbox.Descriptor{ID: value.ID, ProjectID: labels[labelProject], Status: status, Labels: metadata,
+		StartedAt: started, EndsAt: expires, Template: labels[labelTemplate], VolumeName: labels[labelVolume]}
+}
+
+func (p *Provider) deadline(value inspection) time.Time {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	expires := p.leases[value.ID]
+	if expires.IsZero() {
+		expires, _ = time.Parse(time.RFC3339Nano, value.Config.Labels[labelDeadline])
+	}
+	return expires
+}
+
+func (p *Provider) List(ctx context.Context, options codesandbox.Query) ([]codesandbox.Descriptor, error) {
+	if (options.ProjectID != "" && !nameSyntax.MatchString(options.ProjectID)) ||
+		(options.Status != "" && options.Status != codesandbox.Running && options.Status != codesandbox.Sleeping) {
+		return nil, codesandbox.ErrInput
+	}
+	labels := []string{labelScope + "=" + p.config.Scope}
+	if options.ProjectID != "" {
+		labels = append(labels, labelProject+"="+options.ProjectID)
+	}
+	filter, _ := json.Marshal(map[string][]string{"label": labels})
+	var entries []struct{ ID string }
+	if _, err := p.api(ctx, httpclient.Request{URL: "/containers/json", Query: url.Values{"all": {"1"}, "filters": {string(filter)}}}, &entries); err != nil {
+		return nil, err
+	}
+	result := make([]codesandbox.Descriptor, 0, len(entries))
+	for _, entry := range entries {
+		sandbox, err := p.Describe(ctx, entry.ID)
+		if errors.Is(err, codesandbox.ErrNotFound) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		if (options.ProjectID == "" || sandbox.ProjectID == options.ProjectID) && (options.Status == "" || sandbox.Status == options.Status) {
+			result = append(result, sandbox)
+		}
+	}
+	slices.SortFunc(result, func(a, b codesandbox.Descriptor) int { return strings.Compare(a.ID, b.ID) })
+	return result, nil
+}
+
+func (p *Provider) Destroy(ctx context.Context, id string) error {
+	if _, err := p.inspect(ctx, id); err != nil {
+		if errors.Is(err, codesandbox.ErrNotFound) {
+			return nil
+		}
+		return err
+	}
+	_, err := p.api(ctx, httpclient.Request{Method: http.MethodDelete, URL: "/containers/" + id, Query: url.Values{"force": {"true"}}}, nil)
+	if err == nil || errors.Is(err, codesandbox.ErrNotFound) {
+		p.mu.Lock()
+		delete(p.leases, id)
+		p.mu.Unlock()
+		return nil
+	}
+	return err
+}
+
+func (s *sandbox) usable(ctx context.Context, running bool) (inspection, error) {
+	value, err := s.provider.inspect(ctx, s.id)
+	if err != nil {
+		return inspection{}, err
+	}
+	if deadline := s.provider.deadline(value); !deadline.IsZero() && !time.Now().Before(deadline) {
+		return inspection{}, codesandbox.ErrNotFound
+	}
+	if running && (!value.State.Running || value.State.Paused) {
+		return inspection{}, codesandbox.ErrUnsupported
+	}
+	return value, nil
+}
+
+func (s *sandbox) PreviewURL(port int) (string, error) {
+	if !slices.Contains(s.provider.config.PreviewPorts, port) {
+		return "", codesandbox.ErrUnsupported
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	value, err := s.usable(ctx, true)
+	if err != nil {
+		return "", err
+	}
+	for _, binding := range value.NetworkSettings.Ports[strconv.Itoa(port)+"/tcp"] {
+		if number, err := strconv.Atoi(binding.HostPort); err == nil && number > 0 && number <= 65535 && binding.HostIP == "127.0.0.1" {
+			return "http://127.0.0.1:" + binding.HostPort, nil
+		}
+	}
+	return "", codesandbox.ErrUnsupported
+}
+
+func (s *sandbox) Sleep(ctx context.Context) error {
+	value, err := s.usable(ctx, false)
+	if err != nil || value.State.Paused || !value.State.Running {
+		return err
+	}
+	response, err := s.provider.api(ctx, httpclient.Request{Method: http.MethodPost, URL: "/containers/" + s.id + "/pause"}, nil)
+	if err != nil && ctx.Err() == nil {
+		if current, check := s.provider.inspect(ctx, s.id); check == nil && current.State.Paused {
+			return nil
+		}
+		var problem struct{ Message string }
+		if json.Unmarshal(response.Body, &problem) == nil && strings.Contains(problem.Message, "freezer not supported") {
+			return codesandbox.ErrUnsupported
+		}
+	}
+	return err
+}
+
+func (s *sandbox) Wake(ctx context.Context) error {
+	value, err := s.usable(ctx, false)
+	if err != nil || value.State.Running && !value.State.Paused {
+		return err
+	}
+	action := "/start"
+	if value.State.Paused {
+		action = "/unpause"
+	}
+	_, err = s.provider.api(ctx, httpclient.Request{Method: http.MethodPost, URL: "/containers/" + s.id + action}, nil)
+	if err != nil && ctx.Err() == nil {
+		if current, check := s.provider.inspect(ctx, s.id); check == nil && current.State.Running && !current.State.Paused {
+			return nil
+		}
+	}
+	return err
+}
+
+func (s *sandbox) KeepAlive(ctx context.Context, duration time.Duration) error {
+	if !validLifetime(duration) {
+		return codesandbox.ErrInput
+	}
+	if _, err := s.usable(ctx, false); err != nil {
+		return err
+	}
+	s.provider.mu.Lock()
+	defer s.provider.mu.Unlock()
+	s.provider.leases[s.id] = time.Now().UTC().Add(duration)
+	return nil
+}

@@ -3336,9 +3336,26 @@
         "@molecule/api-code-sandbox",
         "@molecule/api-i18n"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/codesandbox/docker/docker_test.go",
+          "case": "TestWorkspacePath"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/codesandbox/docker/docker_test.go",
+          "case": "TestEngineLifecycleContract"
+        }
+      ],
+      "implementation": [
+        "go/bonds/codesandbox/docker/docker.go",
+        "go/bonds/codesandbox/docker/exec.go",
+        "go/bonds/codesandbox/docker/files.go",
+        "go/bonds/codesandbox/docker/lifecycle.go",
+        "go/bonds/codesandbox/docker/network.go"
+      ]
     },
     "@molecule/api-code-sandbox-e2b": {
       "group": "bonds",

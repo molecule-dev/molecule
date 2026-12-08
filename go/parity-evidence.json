@@ -1816,6 +1816,28 @@
       }
     ]
   },
+  "@molecule/api-code-sandbox-docker": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/codesandbox/docker/docker.go",
+      "go/bonds/codesandbox/docker/exec.go",
+      "go/bonds/codesandbox/docker/files.go",
+      "go/bonds/codesandbox/docker/lifecycle.go",
+      "go/bonds/codesandbox/docker/network.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/codesandbox/docker/docker_test.go",
+        "case": "TestWorkspacePath"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/codesandbox/docker/docker_test.go",
+        "case": "TestEngineLifecycleContract"
+      }
+    ]
+  },
   "@molecule/api-code-sandbox-e2b": {
     "status": "partial",
     "implementation": [
