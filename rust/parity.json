@@ -10685,6 +10685,12 @@
           "mode": "credential-live",
           "path": "rust/crates/web-push/tests/web_push_contract.rs",
           "receipt": "rust/evidence/web-push-vapid-credentials-live.json"
+        },
+        {
+          "case": "configured_vapid_device_route_returns_only_the_public_key",
+          "mode": "credential-live",
+          "path": "rust/crates/auth/tests/device_push_live.rs",
+          "receipt": "rust/evidence/device-vapid-route-configured-live.json"
         }
       ],
       "implementation": [
@@ -11795,6 +11801,12 @@
           "case": "device_push_public_key_is_public_and_resolves_the_bonded_provider_at_request_time",
           "mode": "contract",
           "path": "rust/crates/auth/tests/auth_contract.rs"
+        },
+        {
+          "case": "configured_vapid_device_route_returns_only_the_public_key",
+          "mode": "credential-live",
+          "path": "rust/crates/auth/tests/device_push_live.rs",
+          "receipt": "rust/evidence/device-vapid-route-configured-live.json"
         }
       ],
       "implementation": [
