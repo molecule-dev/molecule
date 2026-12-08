@@ -9394,5 +9394,54 @@
         "receipt": "go/evidence/local-live-gdpr-d8518928b3.json"
       }
     ]
+  },
+  "@molecule/api-encryption-webcrypto": {
+    "status": "verified",
+    "implementation": [
+      "go/bonds/encryption/webcrypto/webcrypto.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/encryption/webcrypto/webcrypto_test.go",
+        "case": "TestWebCryptoAESKeyring"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/encryption/webcrypto/webcrypto_test.go",
+        "case": "TestWebCryptoAESNodeInterop"
+      }
+    ]
+  },
+  "@molecule/api-jwt-webcrypto": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/jwt/webcrypto/webcrypto.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/jwt/webcrypto/webcrypto_test.go",
+        "case": "TestWebCryptoJWTContract"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/jwt/webcrypto/webcrypto_test.go",
+        "case": "TestWebCryptoJWTNodeInterop"
+      }
+    ]
+  },
+  "@molecule/api-password-scrypt": {
+    "status": "verified",
+    "implementation": [
+      "go/bonds/password/scrypt/scrypt.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/password/scrypt/scrypt_test.go",
+        "case": "TestPortableScryptAndLegacyBcrypt"
+      }
+    ]
   }
 }

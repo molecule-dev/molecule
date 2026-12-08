@@ -4718,9 +4718,22 @@
       "dependencies": [
         "@molecule/api-encryption"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/encryption/webcrypto/webcrypto_test.go",
+          "case": "TestWebCryptoAESKeyring"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/encryption/webcrypto/webcrypto_test.go",
+          "case": "TestWebCryptoAESNodeInterop"
+        }
+      ],
+      "implementation": [
+        "go/bonds/encryption/webcrypto/webcrypto.go"
+      ]
     },
     "@molecule/api-entitlements": {
       "group": "core",
@@ -5875,9 +5888,22 @@
       "dependencies": [
         "@molecule/api-jwt"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/jwt/webcrypto/webcrypto_test.go",
+          "case": "TestWebCryptoJWTContract"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/jwt/webcrypto/webcrypto_test.go",
+          "case": "TestWebCryptoJWTNodeInterop"
+        }
+      ],
+      "implementation": [
+        "go/bonds/jwt/webcrypto/webcrypto.go"
+      ]
     },
     "@molecule/api-kyc": {
       "group": "core",
@@ -8484,9 +8510,17 @@
       "dependencies": [
         "@molecule/api-password"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/password/scrypt/scrypt_test.go",
+          "case": "TestPortableScryptAndLegacyBcrypt"
+        }
+      ],
+      "implementation": [
+        "go/bonds/password/scrypt/scrypt.go"
+      ]
     },
     "@molecule/api-payments": {
       "group": "core",
