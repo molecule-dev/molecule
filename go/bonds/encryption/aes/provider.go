@@ -9,12 +9,15 @@ import (
 	"crypto/subtle"
 	"encoding/hex"
 	"errors"
+	"fmt"
+	"os"
 	"slices"
 	"strconv"
 	"strings"
 	"sync"
 
 	"github.com/molecule-dev/molecule/go/core/encryption"
+	"github.com/molecule-dev/molecule/go/core/secrets"
 )
 
 const nonceSize = 12
@@ -43,7 +46,7 @@ var _ encryption.StreamingProvider = (*Provider)(nil)
 // New validates all keys before the application starts using the bond.
 func New(cfg Config) (*Provider, error) {
 	if cfg.ChunkBytes == 0 {
-		cfg.ChunkBytes = defaultChunk
+		cfg.ChunkBytes = DefaultStreamChunkBytes
 	}
 	if !validChunk(cfg.ChunkBytes) {
 		return nil, errors.New("aes: invalid streaming chunk size")
@@ -69,6 +72,27 @@ func New(cfg Config) (*Provider, error) {
 		p.keys[previous] = key
 	}
 	return p, nil
+}
+
+func SecretDefinitions() []secrets.Definition {
+	return []secrets.Definition{{Key: "ENCRYPTION_KEY", Description: "AES-256-GCM encryption key encoded as exactly 64 hexadecimal characters."}}
+}
+
+// NewFromEnv fills an omitted key from the application's environment.
+func NewFromEnv(cfg Config) (*Provider, error) {
+	if cfg.Key == "" {
+		cfg.Key = os.Getenv("ENCRYPTION_KEY")
+	}
+	if cfg.Key == "" {
+		service := secrets.New(nil)
+		_ = service.Register(SecretDefinitions()...)
+		return nil, service.NotConfigured("ENCRYPTION_KEY", "encryption")
+	}
+	return New(cfg)
+}
+
+func MissingKeyMessage(version uint16) string {
+	return fmt.Sprintf("No encryption key available for key version %d; seed it via priorKeys or do not prune it before re-encrypting its ciphertext", version)
 }
 
 func decodeKey(raw string) ([32]byte, error) {
@@ -137,7 +161,7 @@ func (p *Provider) Decrypt(ciphertext, associatedData string) (string, error) {
 	}
 	key, exists := p.lookup(uint16(version))
 	if !exists {
-		return "", errors.New("aes: requested key version is unavailable")
+		return "", errors.New(MissingKeyMessage(uint16(version)))
 	}
 	nonce, err := hex.DecodeString(parts[1])
 	if err != nil || len(nonce) != nonceSize {

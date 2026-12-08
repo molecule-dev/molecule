@@ -3,12 +3,17 @@ package aes_test
 import (
 	"bytes"
 	"encoding/base64"
+	"encoding/hex"
+	"encoding/json"
 	"errors"
+	"os"
+	"os/exec"
 	"strings"
 	"testing"
 
 	"github.com/molecule-dev/molecule/go/bonds/encryption/aes"
 	"github.com/molecule-dev/molecule/go/core/encryption"
+	"github.com/molecule-dev/molecule/go/core/secrets"
 )
 
 func TestMissingKeyFailsClosed(t *testing.T) {
@@ -115,5 +120,92 @@ func TestAuthenticatedStreamFailures(t *testing.T) {
 				t.Fatal("stream error code did not match failure")
 			}
 		})
+	}
+}
+
+func TestAESEnvironmentConfiguration(t *testing.T) {
+	t.Setenv("ENCRYPTION_KEY", "")
+	provider, err := aes.NewFromEnv(aes.Config{})
+	var missing *secrets.ConfigError
+	if provider != nil || !errors.As(err, &missing) || missing.StatusCode() != 503 || missing.ErrorKey() != "config.notConfigured" {
+		t.Fatal("missing encryption key did not fail startup with an actionable error")
+	}
+	const value = "go-test field"
+	version := uint16(8)
+	t.Setenv("ENCRYPTION_KEY", strings.Repeat("3a", 32))
+	provider, err = aes.NewFromEnv(aes.Config{Version: &version})
+	if err != nil {
+		t.Fatal("configured encryption key could not initialize the AES provider")
+	}
+	sealed, err := provider.Encrypt(value, "go-scope")
+	if err != nil || !strings.HasPrefix(sealed, "v8:") || provider.Verify(value, strings.Repeat("é", 64)) {
+		t.Fatal("environment config lost its key version or accepted a malformed digest")
+	}
+	other, err := aes.NewFromEnv(aes.Config{Key: strings.Repeat("4b", 32)})
+	if err != nil {
+		t.Fatal("explicit encryption configuration failed")
+	}
+	if _, err := other.Decrypt(sealed, "go-scope"); err == nil || err.Error() != aes.MissingKeyMessage(8) {
+		t.Fatal("missing historical version did not provide its wire configuration error")
+	}
+}
+
+func TestAESGoStreamOpensInNode(t *testing.T) {
+	if os.Getenv("MOLECULE_TEST_NODE_CRYPTO") != "1" {
+		t.Skip("enable live Node crypto interoperability")
+	}
+	const scope = "go-node-aes-fixture"
+	input := strings.Repeat("go AES fixture Å\n", 650)
+	provider, err := aes.New(aes.Config{Key: strings.Repeat("3a", 32), ChunkBytes: aes.MinStreamChunkBytes})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var wire bytes.Buffer
+	if err := provider.EncryptStream(t.Context(), &wire, strings.NewReader(input), encryption.StreamOptions{AssociatedData: scope}); err != nil {
+		t.Fatal(err)
+	}
+	const script = `
+import {createDecipheriv, createHmac, hkdfSync} from 'node:crypto';
+import {readFileSync} from 'node:fs';
+const wire = readFileSync(0);
+const key = Buffer.alloc(32, 0x3a);
+const header = wire.subarray(0, 54);
+if (header.subarray(0, 8).toString() !== 'MOLAEAD2') process.exit(1);
+const id = createHmac('sha256', key).update('mol-aead-chunked-v2/kid').digest().subarray(0, 8);
+if (!header.subarray(46, 54).equals(id)) process.exit(2);
+const material = Buffer.from(hkdfSync('sha256', key, header.subarray(14, 46), 'mol-aead-chunked-v2', 40));
+const size = header.readUInt32BE(10) + 16;
+const decoded = [];
+for (let offset = 54, counter = 0; offset < wire.length; offset += size, counter++) {
+  const chunk = wire.subarray(offset, offset + size);
+  const nonce = Buffer.alloc(12);
+  material.copy(nonce, 0, 32);
+  nonce.writeUInt32BE(counter, 8);
+  const marker = Buffer.alloc(5);
+  marker.writeUInt32BE(counter, 0);
+  marker[4] = offset + chunk.length === wire.length ? 1 : 0;
+  const decipher = createDecipheriv('aes-256-gcm', material.subarray(0, 32), nonce);
+  decipher.setAAD(Buffer.concat([header, Buffer.from('go-node-aes-fixture'), marker]));
+  decipher.setAuthTag(chunk.subarray(-16));
+  decoded.push(decipher.update(chunk.subarray(0, -16)), decipher.final());
+}
+process.stdout.write(JSON.stringify({plain: Buffer.concat(decoded).toString(), id: id.toString('hex'), material: material.toString('hex')}));`
+	command := exec.CommandContext(t.Context(), "node", "--input-type=module", "--eval", script)
+	command.Stdin = bytes.NewReader(wire.Bytes())
+	result, err := command.Output()
+	if err != nil {
+		t.Fatal("Node could not authenticate and decrypt the Go stream")
+	}
+	var node struct{ Plain, ID, Material string }
+	if err := json.Unmarshal(result, &node); err != nil || node.Plain != input {
+		t.Fatal("Node and Go disagreed on the complete decoded plaintext")
+	}
+	var key [32]byte
+	copy(key[:], bytes.Repeat([]byte{0x3a}, len(key)))
+	material, err := aes.DeriveStreamMaterial(key, [aes.StreamSaltBytes]byte(wire.Bytes()[14:46]))
+	id := aes.StreamKeyID(key)
+	derived := append(material.Key[:], material.NoncePrefix[:]...)
+	if err != nil || node.ID != hex.EncodeToString(id[:]) || node.Material != hex.EncodeToString(derived) {
+		t.Fatal("Node and Go disagreed on stream key identity or derived material")
 	}
 }

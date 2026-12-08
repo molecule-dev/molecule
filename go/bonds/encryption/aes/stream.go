@@ -16,19 +16,46 @@ import (
 )
 
 const (
-	streamMagic  = "MOLAEAD2"
-	headerBytes  = 54
-	saltStart    = 14
-	keyIDStart   = 46
-	defaultChunk = 1 << 20
+	StreamMagic             = "MOLAEAD2"
+	StreamSaltBytes         = 32
+	StreamKeyIDBytes        = 8
+	StreamHeaderBytes       = 54
+	DefaultStreamChunkBytes = 1 << 20
+	MinStreamChunkBytes     = 4 << 10
+	MaxStreamChunkBytes     = 16 << 20
+	saltStart               = 14
+	keyIDStart              = saltStart + StreamSaltBytes
 )
 
-func validChunk(size int) bool { return size >= 4<<10 && size <= 16<<20 }
+func validChunk(size int) bool { return size >= MinStreamChunkBytes && size <= MaxStreamChunkBytes }
 
-func keyID(key [32]byte) []byte {
+// StreamKeyID identifies the configured key without disclosing it.
+func StreamKeyID(key [32]byte) [StreamKeyIDBytes]byte {
 	mac := hmac.New(sha256.New, key[:])
 	mac.Write([]byte(encryption.StreamFormat + "/kid"))
-	return mac.Sum(nil)[:8]
+	var result [StreamKeyIDBytes]byte
+	copy(result[:], mac.Sum(nil))
+	return result
+}
+
+// StreamMaterial holds the derived encryption key and nonce prefix for one stream.
+type StreamMaterial struct {
+	Key         [32]byte `json:"-"`
+	NoncePrefix [8]byte
+}
+
+func (StreamMaterial) String() string     { return "AES stream material" }
+func (m StreamMaterial) GoString() string { return m.String() }
+
+func DeriveStreamMaterial(key [32]byte, salt [StreamSaltBytes]byte) (StreamMaterial, error) {
+	var result StreamMaterial
+	material, err := hkdf.Key(sha256.New, key[:], salt[:], encryption.StreamFormat, len(result.Key)+len(result.NoncePrefix))
+	if err != nil {
+		return result, err
+	}
+	copy(result.Key[:], material)
+	copy(result.NoncePrefix[:], material[len(result.Key):])
+	return result, nil
 }
 
 type framing struct {
@@ -39,12 +66,12 @@ type framing struct {
 }
 
 func frame(key [32]byte, header []byte, associatedData string) (framing, error) {
-	material, err := hkdf.Key(sha256.New, key[:], header[saltStart:keyIDStart], encryption.StreamFormat, 40)
+	material, err := DeriveStreamMaterial(key, [StreamSaltBytes]byte(header[saltStart:keyIDStart]))
 	if err != nil {
 		return framing{}, err
 	}
-	result := framing{cipher: authenticated(material[:32])}
-	copy(result.nonce[:8], material[32:])
+	result := framing{cipher: authenticated(material.Key[:])}
+	copy(result.nonce[:8], material.NoncePrefix[:])
 	result.aad = make([]byte, len(header)+len(associatedData)+5)
 	copy(result.aad, header)
 	copy(result.aad[len(header):], associatedData)
@@ -82,12 +109,13 @@ func (p *Provider) EncryptStream(ctx context.Context, dst io.Writer, src io.Read
 	if !validChunk(size) {
 		return &encryption.StreamError{Code: encryption.StreamInternal}
 	}
-	header := [headerBytes]byte{}
-	copy(header[:], streamMagic)
+	header := [StreamHeaderBytes]byte{}
+	copy(header[:], StreamMagic)
 	binary.BigEndian.PutUint16(header[8:10], version)
 	binary.BigEndian.PutUint32(header[10:14], uint32(size))
 	rand.Read(header[saltStart:keyIDStart])
-	copy(header[keyIDStart:], keyID(key))
+	keyID := StreamKeyID(key)
+	copy(header[keyIDStart:], keyID[:])
 	framing, err := frame(key, header[:], options.AssociatedData)
 	if err != nil {
 		return err
@@ -127,20 +155,21 @@ func (p *Provider) DecryptStream(ctx context.Context, dst io.Writer, src io.Read
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	header := [headerBytes]byte{}
+	header := [StreamHeaderBytes]byte{}
 	if _, err := io.ReadFull(src, header[:]); err != nil {
 		return &encryption.StreamError{Code: encryption.StreamBadHeader, Cause: err}
 	}
 	size := int(binary.BigEndian.Uint32(header[10:14]))
-	if string(header[:8]) != streamMagic || !validChunk(size) {
+	if string(header[:8]) != StreamMagic || !validChunk(size) {
 		return &encryption.StreamError{Code: encryption.StreamBadHeader}
 	}
 	version := binary.BigEndian.Uint16(header[8:10])
 	key, exists := p.lookup(version)
 	if !exists {
-		return &encryption.StreamError{Code: encryption.StreamUnknownKeyVersion}
+		return &encryption.StreamError{Code: encryption.StreamUnknownKeyVersion, Cause: errors.New(MissingKeyMessage(version))}
 	}
-	if !hmac.Equal(keyID(key), header[keyIDStart:]) {
+	keyID := StreamKeyID(key)
+	if !hmac.Equal(keyID[:], header[keyIDStart:]) {
 		return &encryption.StreamError{Code: encryption.StreamUnknownKey}
 	}
 	framing, err := frame(key, header[:], options.AssociatedData)
