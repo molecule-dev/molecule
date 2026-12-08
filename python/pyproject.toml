@@ -91,6 +91,7 @@ image-sharp = [
     "pyvips-binary==8.18.8",
 ]
 image-jimp = [
+    "numpy==2.5.5",
     "pillow==13.0.0",
 ]
 templating-handlebars = [

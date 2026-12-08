@@ -280,23 +280,39 @@ def validate_live_receipt(relative: str, mode: str) -> None:
     if receipt.get("environment") == "github-actions":
         origin = receipt.get("githubActions", {})
         identifiers = {"runId", "jobId", "artifactId"}
+        services = {
+            "test_live_docker_compose_lifecycle": ["docker-compose", "postgresql"],
+            "test_live_generated_python_api_image": ["docker-buildkit", "fastapi"],
+        }
         if (
-            set(receipt) != {
-                "schemaVersion", "mode", "backendRevision", "environment", "case",
-                "services", "passed", "githubActions",
+            set(receipt)
+            != {
+                "schemaVersion",
+                "mode",
+                "backendRevision",
+                "environment",
+                "case",
+                "services",
+                "passed",
+                "githubActions",
             }
             or receipt["schemaVersion"] != 1
-            or receipt["mode"] != mode or mode != "local-live"
+            or receipt["mode"] != mode
+            or mode != "local-live"
             or not re.fullmatch(r"[0-9a-f]{40}", receipt["backendRevision"])
-            or receipt["case"] != "test_live_docker_compose_lifecycle"
-            or receipt["services"] != ["docker-compose", "postgresql"]
-            or type(receipt["passed"]) is not int or receipt["passed"] != 1
+            or not isinstance(receipt["case"], str)
+            or receipt["case"] not in services
+            or receipt["services"] != services[receipt["case"]]
+            or type(receipt["passed"]) is not int
+            or receipt["passed"] != 1
             or not isinstance(origin, dict)
             or set(origin) != identifiers | {"sha256"}
-            or any(type(origin[key]) is not int or origin[key] <= 0 for key in identifiers)
+            or any(
+                type(origin[key]) is not int or origin[key] <= 0 for key in identifiers
+            )
             or not re.fullmatch(r"[0-9a-f]{64}", origin["sha256"])
         ):
-            raise ValueError(f"Invalid hosted Docker Compose receipt: {relative}")
+            raise ValueError(f"Invalid hosted deployment receipt: {relative}")
         return
     if receipt.get("suite") == "mlcl-python-contracts-isolated-replay":
         phases = (

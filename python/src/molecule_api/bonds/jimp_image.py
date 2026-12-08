@@ -1,11 +1,14 @@
 """A Python image bond matching Jimp's codec and option surface."""
 
 from asyncio import to_thread
+from collections.abc import Iterator
 from dataclasses import dataclass
 from io import BytesIO
-from math import ceil, cos, floor, isfinite, radians, sin
+from math import ceil, cos, floor, fmod, isfinite, pi, sin
 from typing import cast
 
+import numpy as np
+from numpy.typing import NDArray
 from PIL import Image, ImageOps
 
 from molecule_api.image import (
@@ -63,30 +66,137 @@ def _save(image: Image.Image, format: str, quality: int = 100) -> bytes:
 
 
 def _dimension(value: float) -> int:
-    if not isfinite(value) or value <= 0:
-        raise ValueError("Image dimensions must be positive and finite.")
+    if not isfinite(value) or value < 0:
+        raise ValueError("Image dimensions must be nonnegative and finite.")
     return max(1, floor(value + 0.5))
+
+
+type _RgbaArray = NDArray[np.uint8] | NDArray[np.float32]
+
+
+def _area_weights(
+    size: int, target: int, stride: int
+) -> Iterator[list[tuple[int, float]]]:
+    """Partition the source into the weighted spans used by Jimp's shrink passes."""
+    ratio = size / target
+    index = 0
+    consumed = 0.0
+    for _ in range(target):
+        remaining = ratio
+        weights = []
+        while remaining > 0 and index < size:
+            available = 1 + index * stride - consumed
+            weights.append((index, min(remaining, available)))
+            if remaining < available:
+                consumed += remaining
+                break
+            remaining -= available
+            index += 1
+            consumed = float(index * stride)
+        yield weights
+
+
+def _resize_axis(source: _RgbaArray, target: int, axis: int) -> _RgbaArray:
+    samples = np.moveaxis(source, axis, 0)
+    size, length, _ = samples.shape
+    if size == target:
+        return source
+    output = np.zeros((target, length, 4), dtype=np.float32 if axis == 1 else np.uint8)
+
+    def put(index: int, values: NDArray[np.float64]) -> None:
+        output[index] = values if axis == 1 else np.floor(values + 0.5)
+
+    ratio = size / target
+    if ratio < 1:
+        position = 0.0
+        for index in range(target):
+            offset = position - 1 / 3
+            if offset < 0:
+                values = samples[0]
+            elif offset >= size - 1:
+                values = samples[-1]
+            else:
+                first = floor(offset)
+                weight = offset - first
+                values = (
+                    samples[first].astype(np.float64) * (1 - weight)
+                    + samples[first + 1].astype(np.float64) * weight
+                )
+            put(index, values.astype(np.float64, copy=False))
+            position += ratio
+    else:
+        stride = 4 if axis == 1 else length * 4
+        for index, weights in enumerate(_area_weights(size, target, stride)):
+            channels = np.zeros((length, 4), dtype=np.float32)
+            covered = np.zeros(length, dtype=np.float64)
+            for source_index, weight in weights:
+                rgba = samples[source_index].astype(np.float64)
+                visible = rgba[:, 3] != 0
+                channels[:, :3] = (
+                    channels[:, :3] + rgba[:, :3] * visible[:, None] * weight
+                )
+                channels[:, 3] = channels[:, 3] + rgba[:, 3] * weight
+                covered += visible * weight
+            values = channels.astype(np.float64)
+            denominator = covered[:, None]
+            values[:, :3] = np.divide(
+                values[:, :3],
+                denominator,
+                out=np.zeros_like(values[:, :3]),
+                where=denominator != 0,
+            )
+            values[:, 3] *= 1 / ratio
+            put(index, values)
+    return np.moveaxis(output, 0, axis)
+
+
+def _resize(image: Image.Image, width: int, height: int) -> Image.Image:
+    if image.size == (width, height):
+        return image
+    pixels = _resize_axis(np.asarray(image), width, 1)
+    pixels = _resize_axis(pixels, height, 0)
+    return Image.fromarray(pixels.astype(np.uint8, copy=False))
 
 
 def _rotate(image: Image.Image, angle: float) -> Image.Image:
     if not isfinite(angle):
         raise ValueError("Image rotation angle must be finite.")
-    angle %= 360
+    angle = fmod(angle, 360)
     if angle % 90 == 0:
         return image.rotate(angle, expand=True)
-    cosine, sine = cos(radians(angle)), sin(radians(angle))
+    radians = angle * pi / 180
+    cosine, sine = cos(radians), sin(radians)
     width = ceil(abs(image.width * cosine) + abs(image.height * sine)) + 1
     height = ceil(abs(image.width * sine) + abs(image.height * cosine)) + 1
     width += width % 2
     height += height % 2
     side = max(width, height, image.width, image.height)
-    canvas = Image.new("RGBA", (side, side))
-    canvas.alpha_composite(
-        image, ((side - image.width + 1) // 2, (side - image.height + 1) // 2)
+    pixels = np.zeros((side, side, 4), dtype=np.uint8)
+    alpha_source = np.asarray(image, dtype=np.float64) / 255
+    alpha = alpha_source[:, :, 3:4]
+    rgb = alpha_source[:, :, :3]
+    rgb[:] = np.divide(rgb * alpha, alpha, out=np.zeros_like(rgb), where=alpha != 0)
+    image_x = (side - image.width + 1) // 2
+    image_y = (side - image.height + 1) // 2
+    pixels[image_y : image_y + image.height, image_x : image_x + image.width] = (
+        alpha_source * 255
     )
-    canvas = canvas.rotate(angle)
     left, top = (side - width + 1) // 2, (side - height + 1) // 2
-    return canvas.crop((left, top, left + width, top + height))
+    output = np.zeros((height, width, 4), dtype=np.uint8)
+    midpoint = side / 2
+    centre = midpoint + 0.5
+    x = np.arange(left + 1, left + width + 1, dtype=np.float64) - midpoint
+    for row in range(height):
+        y = top + row + 1 - midpoint
+        source_x = cosine * x - sine * y + centre
+        source_y = cosine * y + sine * x + centre
+        visible = (
+            (source_x >= 0) & (source_x < side) & (source_y >= 0) & (source_y < side)
+        )
+        output[row, visible] = pixels[
+            source_y[visible].astype(np.intp), source_x[visible].astype(np.intp)
+        ]
+    return Image.fromarray(output)
 
 
 class JimpImageProvider:
@@ -105,9 +215,7 @@ class JimpImageProvider:
             elif height is None:
                 height = _dimension(image.height * width / image.width)
             return _save(
-                image.resize(
-                    (_dimension(width), _dimension(height)), Image.Resampling.BILINEAR
-                ),
+                _resize(image, _dimension(width), _dimension(height)),
                 format,
             )
 
@@ -149,7 +257,7 @@ class JimpImageProvider:
                 _dimension(ratio * image.width),
                 _dimension(ratio * image.height),
             )
-            image = image.resize((width, height), Image.Resampling.BILINEAR)
+            image = _resize(image, width, height)
             left, top = (width - target + 1) // 2, (height - target + 1) // 2
             return _save(image.crop((left, top, left + target, top + target)), format)
 

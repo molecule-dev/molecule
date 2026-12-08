@@ -11,7 +11,6 @@ from io import BytesIO
 from threading import Thread
 
 import pytest
-
 from molecule_api.bond import BondRegistry
 from molecule_api.bonds.molecule_image import MoleculeImageProvider
 from molecule_api.bonds.molecule_service import MoleculeServiceError
@@ -203,6 +202,93 @@ process.stdout.write(JSON.stringify(result));
         assert [pixels(output) for output in actual] == [
             pixels(base64.b64decode(output)) for output in expected[name]
         ]
+
+
+@pytest.mark.parametrize("name", ["sharp", "jimp"])
+async def test_exact_resize_pixels_and_metadata_from_original_provider(name):
+    fixture = os.getenv("MOLECULE_TEST_IMAGE_JS_DIR")
+    if not fixture or not shutil.which("node"):
+        pytest.skip("The pinned image contract fixture is required")
+    pytest.importorskip("pyvips")
+    from molecule_api.bonds.jimp_image import JimpImageProvider
+    from molecule_api.bonds.sharp_image import SharpImageProvider
+
+    data = png()
+    source = PIL.new("RGB", (31, 23))
+    source.putdata(
+        [(x * 7, y * 11, (x * y) % 255) for y in range(23) for x in range(31)]
+    )
+    photo = BytesIO()
+    source.save(photo, "JPEG", quality=95)
+    options = [
+        {"width": 3, "height": 4, "fit": "cover"},
+        {"width": 5, "height": 7, "fit": "contain", "background": "transparent"},
+        {
+            "width": 3,
+            "height": 4,
+            "fit": "contain",
+            "background": "rgba(40, 120, 62, 0.5)",
+        },
+        {"width": 3, "height": 2, "fit": "fill"},
+        {"width": 3, "height": 2, "fit": "inside"},
+        {"width": 3, "height": 2, "fit": "outside"},
+        {"width": 13},
+        {"width": 7, "fit": "fill"},
+        {"width": 9, "height": 11, "withoutEnlargement": True},
+    ]
+    script = """
+        import {pathToFileURL} from 'node:url';
+        import {join} from 'node:path';
+        import {readFileSync} from 'node:fs';
+        const {input,options,photo}=JSON.parse(readFileSync(0,'utf8'));
+        const data=Buffer.from(input,'base64');
+        const entry=join(process.argv[1],'node_modules','@molecule',`api-image-${process.argv[2]}`,'dist','provider.js');
+        const {createProvider}=await import(pathToFileURL(entry));
+        const api=createProvider();
+        const results=await Promise.all(options.map(value=>api.resize(data,value)));
+        console.log(JSON.stringify({
+          image:await api.getMetadata(data),
+          thumbnail:(await api.thumbnail(data,4)).toString('base64'),
+          rotated:(await api.rotate(data,{angle:32,background:'transparent'})).toString('base64'),
+          reduced:(await api.resize(Buffer.from(photo,'base64'),{width:4,height:3})).toString('base64'),
+          pixels:results.map(result=>result.toString('base64')),
+        }));
+    """
+    original = await to_thread(
+        subprocess.run,
+        ["node", "--input-type=module", "-e", script, fixture, name],
+        input=json.dumps(
+            {
+                "input": base64.b64encode(data).decode(),
+                "options": options,
+                "photo": base64.b64encode(photo.getvalue()).decode(),
+            }
+        ),
+        capture_output=True,
+        check=True,
+        timeout=20,
+        text=True,
+    )
+    expected = json.loads(original.stdout)
+    provider = SharpImageProvider() if name == "sharp" else JimpImageProvider()
+    assert await provider.get_metadata(data) == expected["image"]
+    assert pixels(await provider.thumbnail(data, 4)) == pixels(
+        base64.b64decode(expected["thumbnail"])
+    )
+    assert pixels(
+        await provider.rotate(data, {"angle": 32, "background": "transparent"})
+    ) == pixels(base64.b64decode(expected["rotated"]))
+    for request, encoded in zip(options, expected["pixels"], strict=True):
+        assert pixels(await provider.resize(data, request)) == pixels(
+            base64.b64decode(encoded)
+        ), request
+    actual_photo = pixels(
+        await provider.resize(photo.getvalue(), {"width": 4, "height": 3})
+    )
+    expected_photo = pixels(base64.b64decode(expected["reduced"]))
+    assert actual_photo[0] == expected_photo[0]
+    if name == "sharp":
+        assert actual_photo[1] == expected_photo[1]
 
 
 async def test_hosted_transform_wire_contract_and_private_diagnostics():

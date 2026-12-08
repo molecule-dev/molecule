@@ -5404,11 +5404,16 @@
         "@molecule/api-image",
         "@molecule/api-image-sharp"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_image_compositor.py",
           "case": "exact decoded RGBA matrix against the TypeScript compositor for clipping, masks, gradients, alpha, and blend modes, plus Pillow raster encoding and binary HTTP responses",
+          "mode": "contract"
+        },
+        {
+          "path": "python/tests/test_image_compositor.py",
+          "case": "Original TypeScript and FastAPI comparison of renderer validation messages, document metadata, Node Buffer JSON, attachment headers and binary output, plus localized raster-codec errors.",
           "mode": "contract"
         }
       ],
@@ -5425,11 +5430,16 @@
       "dependencies": [
         "@molecule/api-image"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_image.py",
           "case": "Jimp codec capabilities and format refusals, fit option handling, and lossless pixel output for crop, rotate, flip, and flop compared with Jimp",
+          "mode": "contract"
+        },
+        {
+          "path": "python/tests/test_image.py",
+          "case": "Exact decoded pixels for both passes of Jimp resampling, non-right-angle rotation, thumbnail cropping and standalone locked image extra, with format and metadata comparisons.",
           "mode": "contract"
         }
       ],
@@ -5465,11 +5475,16 @@
       "dependencies": [
         "@molecule/api-image"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_image.py",
           "case": "real libvips codecs and resize modes, EXIF auto-orientation, default metadata stripping, and lossless pixel output for crop, rotate, flip, and flop compared with Sharp",
+          "mode": "contract"
+        },
+        {
+          "path": "python/tests/test_image.py",
+          "case": "Exact decoded pixels for all five fit modes, single-axis scaling, alpha-aware resizing and rotation, thumbnail and JPEG shrink-on-load, plus density metadata compared with pinned Sharp.",
           "mode": "contract"
         }
       ],
@@ -11789,6 +11804,16 @@
         {
           "path": "python/evidence/local-python-deployment-48c40130.json",
           "case": "The exact implementation commit passed a native Docker build of a locked Python workspace, a non-root FastAPI health request, and the local PostgreSQL Compose lifecycle.",
+          "mode": "local-live"
+        },
+        {
+          "path": "python/evidence/hosted-docker-compose-5fb030bb.json",
+          "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule draft head 5fb030bb.",
+          "mode": "local-live"
+        },
+        {
+          "path": "python/evidence/hosted-python-deployment-5fb030bb.json",
+          "case": "Checksum-verified hosted Docker BuildKit image build and non-root FastAPI health path from Molecule draft head 5fb030bb.",
           "mode": "local-live"
         }
       ],

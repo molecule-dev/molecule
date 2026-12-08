@@ -10,8 +10,9 @@ from io import BytesIO
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-
 from molecule_api.bond import BondRegistry
+from molecule_api.bonds.simple_i18n import SimpleI18n
+from molecule_api.i18n import I18n
 from molecule_api.image_compositor import (
     RawImage,
     blend_channel,
@@ -107,7 +108,13 @@ def _document():
 
 async def test_raw_image_clipping_mask_and_bond_resolution():
     registry = BondRegistry()
-    with pytest.raises(LookupError):
+    translator = SimpleI18n()
+    translator.add_translations(
+        "fr", {"image-compositor.error.noImageProvider": "Aucun moteur de rendu"}
+    )
+    translator.set_locale("fr")
+    I18n(registry).set_provider(translator)
+    with pytest.raises(LookupError, match="Aucun moteur de rendu"):
         get_raster_codec(registry)
     registry.bond("image", object())
     with pytest.raises(TypeError):
@@ -156,6 +163,105 @@ process.stdout.write(raster.data.toString('hex'));
         timeout=20,
     )
     assert actual.data.hex() == completed.stdout
+
+
+async def test_composite_handler_matches_original_errors_metadata_and_binary(
+    run_original_provider,
+):
+    fixture = os.getenv("MOLECULE_TEST_COMPOSITOR_JS_DIR")
+    if not fixture:
+        pytest.skip("The pinned compositor dependency fixture is required")
+    doc = _document()
+    for layer in doc["layers"]:
+        if "src" in layer:
+            layer["src"] = {
+                "type": "Buffer",
+                "data": [float(value) for value in layer["src"]],
+            }
+        if "mask" in layer:
+            layer["mask"]["data"] = {
+                "type": "Buffer",
+                "data": list(layer["mask"]["data"]),
+            }
+    cases = [
+        None,
+        {},
+        {"doc": {"width": 4}},
+        {"doc": {**doc, "width": "4"}},
+        {"doc": {**doc, "background": False}},
+        {"doc": {**doc, "layers": [{"kind": "invalid"}]}},
+        {"doc": doc, "options": {"format": "svg"}},
+        {"doc": doc, "options": {"resize": {"width": "4"}}},
+        {"doc": {**doc, "tag": "deny"}},
+        {
+            "document": {**doc, "width": 5.0, "tag": "allowed"},
+            "options": {"note": "retained"},
+        },
+    ]
+    original = await run_original_provider(
+        "utilities/image-compositor",
+        """
+        const seen = [];
+        const handle = provider.createImageCompositeHandler({
+          filename:'fixture', deps:{raster:{
+            decode:data=>({data,width:2,height:2}),
+            encode:raw=>raw.data,
+            resizeRaw:()=>{ throw new Error('unexpected resize'); },
+          }},
+          async validate(doc,options) {
+            seen.push([doc.tag ?? null,options.note ?? null]);
+            if (doc.tag==='deny') throw new Error('Fixture was rejected');
+          },
+        });
+        const results = [];
+        for (const body of data) {
+          const result={headers:{}};
+          await handle({body},{
+            setHeader:(name,value)=>{result.headers[name.toLowerCase()]=value;},
+            setStatus:status=>{result.status=status;},
+            sendBuffer:buffer=>{result.body=buffer.toString('hex');},
+            sendJson:payload=>{result.body=payload;},
+          });
+          results.push(result);
+        }
+        console.log(JSON.stringify({seen,results}));
+        """,
+        cases,
+        fixtures=(fixture,),
+    )
+    seen = []
+
+    async def validate(document, options):
+        seen.append([document.get("tag"), options.get("note")])
+        if document.get("tag") == "deny":
+            raise RuntimeError("Fixture was rejected")
+
+    app = FastAPI()
+    app.add_api_route(
+        "/render",
+        create_image_composite_handler(
+            raster=RawFixture(), filename="fixture", validate=validate
+        ),
+        methods=["POST"],
+    )
+    with TestClient(app) as client:
+        results = []
+        for body in cases:
+            response = client.post(
+                "/render",
+                content=json.dumps(body),
+                headers={"content-type": "application/json"},
+            )
+            if response.status_code == 200:
+                names = ("content-type", "content-disposition", "content-length")
+                headers = {name: response.headers[name] for name in names}
+                payload = response.content.hex()
+            else:
+                headers, payload = {}, response.json()
+            results.append(
+                {"headers": headers, "status": response.status_code, "body": payload}
+            )
+    assert {"seen": seen, "results": results} == original
 
 
 def test_image_composite_http_decodes_node_buffers_and_returns_requested_format():

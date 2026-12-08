@@ -6,9 +6,10 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from itertools import pairwise
 from math import floor, isfinite, sqrt
-from typing import Literal, NotRequired, Protocol, TypedDict, runtime_checkable
+from typing import Literal, NotRequired, Protocol, TypedDict, cast, runtime_checkable
 
 from molecule_api.bond import BondRegistry
+from molecule_api.i18n import I18n
 
 CompositeFormat = Literal["png", "jpeg", "webp"]
 BlendMode = Literal["normal", "multiply", "screen", "overlay"]
@@ -130,20 +131,30 @@ class RasterCodec(Protocol):
 
 
 def is_raster_codec(value: object) -> bool:
-    return isinstance(value, RasterCodec)
+    return all(
+        callable(getattr(value, name, None))
+        for name in ("decode", "encode", "resize_raw")
+    )
 
 
 def get_raster_codec(bonds: BondRegistry) -> RasterCodec:
     provider = bonds.get("image")
+    locale = I18n(bonds)
     if provider is None:
         raise LookupError(
-            "No image provider bonded. Register one or pass a raster codec."
+            locale.translate(
+                "image-compositor.error.noImageProvider",
+                default='No image provider bonded. Call bond("image", provider) at startup, or pass deps.raster explicitly.',
+            )
         )
-    if not isinstance(provider, RasterCodec):
+    if not is_raster_codec(provider):
         raise TypeError(
-            "The bonded image provider does not expose decode, encode, and resize_raw."
+            locale.translate(
+                "image-compositor.error.providerMissingRasterMethods",
+                default="Bonded image provider does not expose decode/encode/resizeRaw. Pass deps.raster explicitly, or extend your image bond.",
+            )
         )
-    return provider
+    return cast(RasterCodec, provider)
 
 
 def clamp(value: float, low: float, high: float) -> float:

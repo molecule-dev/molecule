@@ -15,6 +15,7 @@ from molecule_api.image import (
     ResizeOptions,
     RotateOptions,
 )
+from molecule_api.image_compositor import parse_css_color
 
 _EXTENSIONS = {
     "jpeg": ".jpg",
@@ -63,78 +64,96 @@ def _has_png_density(data: bytes) -> bool:
     return False
 
 
-def _background(image: pyvips.Image, color: str) -> tuple[pyvips.Image, list[int]]:
-    channels = ImageColor.getcolor(
-        "#00000000" if color.lower() == "transparent" else color, "RGBA"
-    )
-    assert isinstance(channels, tuple)
-    bands = list(channels)
+def _background(image: pyvips.Image, color: str) -> tuple[pyvips.Image, list[float]]:
+    channels = parse_css_color(color)
+    if channels is None:
+        channels = ImageColor.getcolor(color, "RGBA")
+    bands: list[float] = list(channels)
     image = image.colourspace("srgb")
     if bands[3] < 255 and not image.hasalpha():
         image = image.addalpha()
     return image, bands[: image.bands]
 
 
-def _resample(image: pyvips.Image, width: int, height: int) -> pyvips.Image:
-    if (width, height) == (image.width, image.height):
-        return image
-    alpha = image.hasalpha()
-    source = image.premultiply() if alpha else image
-    result = source.resize(
-        width / image.width, vscale=height / image.height, kernel="lanczos3"
-    )
-    return result.unpremultiply().cast(image.format) if alpha else result
-
-
-def _resize(image: pyvips.Image, options: ResizeOptions) -> pyvips.Image:
+def _shrink(
+    source_width: int, source_height: int, options: ResizeOptions
+) -> tuple[float, float]:
     width = _size(options["width"]) if "width" in options else None
     height = _size(options["height"]) if "height" in options else None
-    if width is None and height is None:
-        return image
     fit = options.get("fit", "cover")
     if fit not in ("fill", "inside", "outside", "contain", "cover"):
         raise ValueError(f"Unsupported image fit {fit!r}.")
-    limit = options.get("withoutEnlargement", False)
-    source_width, source_height = image.width, image.height
-    if width and height and fit == "fill":
-        return _resample(
-            image,
-            min(width, source_width) if limit else width,
-            min(height, source_height) if limit else height,
-        )
-    factors = [
-        target / original
-        for target, original in ((width, source_width), (height, source_height))
-        if target is not None
-    ]
-    scale = max(factors) if fit in ("cover", "outside") else min(factors)
-    if limit:
-        scale = min(scale, 1)
-    image = _resample(
-        image,
-        max(1, floor(source_width * scale + 0.5)),
-        max(1, floor(source_height * scale + 0.5)),
+    horizontal = source_width / width if width else 1.0
+    vertical = source_height / height if height else 1.0
+    if fit != "fill":
+        if width and height:
+            factor = min if fit in {"cover", "outside"} else max
+            horizontal = vertical = factor(horizontal, vertical)
+        else:
+            horizontal = vertical = horizontal if width else vertical
+    if options.get("withoutEnlargement"):
+        horizontal, vertical = max(horizontal, 1.0), max(vertical, 1.0)
+    return min(horizontal, source_width), min(vertical, source_height)
+
+
+def _resize(image: pyvips.Image, options: ResizeOptions) -> pyvips.Image:
+    horizontal, vertical = _shrink(image.width, image.height, options)
+    format = image.format
+    resize = (horizontal, vertical) != (1.0, 1.0)
+    premultiplied = resize and image.hasalpha()
+    if premultiplied:
+        image = image.premultiply().cast(format)
+    if resize:
+        image = image.resize(1 / horizontal, vscale=1 / vertical, kernel="lanczos3")
+    width, height = (
+        options.get("width", image.width),
+        options.get("height", image.height),
     )
-    if not width or not height:
-        return image
-    if fit == "cover":
+    fit = options.get("fit", "cover")
+    if fit == "cover" and (width, height) != (image.width, image.height):
         width, height = min(width, image.width), min(height, image.height)
-        return image.crop(
+        image = image.crop(
             (image.width - width + 1) // 2,
             (image.height - height + 1) // 2,
             width,
             height,
         )
-    if fit == "contain" and (width, height) != (image.width, image.height):
+    elif fit == "contain" and (width, height) != (image.width, image.height):
         image, background = _background(image, options.get("background", "black"))
-        return image.embed(
-            (width - image.width) // 2,
-            (height - image.height) // 2,
-            width,
-            height,
+        if premultiplied and len(background) == 4:
+            background = [
+                *(channel * background[3] / 255 for channel in background[:3]),
+                background[3],
+            ]
+        image = image.embed(
+            max(0, (width - image.width) // 2),
+            max(0, (height - image.height) // 2),
+            max(width, image.width),
+            max(height, image.height),
             extend="background",
             background=background,
         )
+    return image.unpremultiply().cast(format) if premultiplied else image
+
+
+def _shrink_on_load(
+    image: pyvips.Image, data: bytes, format: str, shrink: float
+) -> pyvips.Image:
+    if format == "jpeg":
+        factor = next((value for value in (8, 4, 2) if shrink >= value), 1)
+        if factor > 1 and int(shrink) == factor:
+            factor //= 2
+        if factor > 1:
+            return pyvips.Image.jpegload_buffer(data, shrink=factor, fail_on="error")
+    if format == "webp" and shrink > 1:
+        return pyvips.Image.webpload_buffer(data, scale=1 / shrink, fail_on="error")
+    if format in {"svg", "pdf"} and shrink != 1:
+        load = (
+            pyvips.Image.svgload_buffer
+            if format == "svg"
+            else pyvips.Image.pdfload_buffer
+        )
+        return load(data, scale=1 / shrink, fail_on="error")
     return image
 
 
@@ -219,6 +238,16 @@ class SharpImageProvider:
     def _resize(self, data: bytes, options: ResizeOptions, orient: bool) -> bytes:
         image = self._load(data)
         format = _format(image)
+        width, height = image.width, image.height
+        if (
+            orient
+            and image.get_typeof("orientation")
+            and image.get("orientation") in {5, 6, 7, 8}
+        ):
+            width, height = height, width
+        image = _shrink_on_load(
+            image, data, format, min(_shrink(width, height, options))
+        )
         if orient:
             image = image.autorot()
         return self._save(
@@ -287,6 +316,8 @@ class SharpImageProvider:
             }
             if image.xres > 1:
                 result["density"] = floor(image.xres * 25.4 + 0.5)
+            elif format == "png" and not _has_png_density(data):
+                result["density"] = 72
             if image.get_typeof("orientation"):
                 result["orientation"] = int(image.get("orientation"))
             return result
