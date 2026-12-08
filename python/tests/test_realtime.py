@@ -303,12 +303,8 @@ async def test_live_sse_subscribe_post_and_stream_shutdown():
                 ).status_code == 403
 
 
-@asynccontextmanager
-async def _serve_node_sse():
-    node = shutil.which("node")
+def _serve_node_sse():
     source = Path(__file__).resolve().parents[2] / "packages/api/bonds/realtime/sse/src/provider.ts"
-    if not node or not source.is_file():
-        pytest.skip("The original Node SSE provider is required")
     script = """
     import { createServer } from 'node:http';
     import { registerHooks } from 'node:module';
@@ -337,8 +333,16 @@ async def _serve_node_sse():
       await new Promise(resolve => server.close(resolve));
     }
     """
+    return _serve_node_realtime(source, script)
+
+
+@asynccontextmanager
+async def _serve_node_realtime(source, script, *arguments):
+    node = shutil.which("node")
+    if not node or not source.is_file():
+        pytest.skip("The original Node realtime provider is required")
     child = await asyncio.create_subprocess_exec(
-        node, "--input-type=module", "-e", script, source.as_uri(),
+        node, "--input-type=module", "-e", script, source.as_uri(), *arguments,
         stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
         stderr=asyncio.subprocess.DEVNULL,
         env={"PATH": os.environ.get("PATH", os.defpath)},
@@ -346,7 +350,7 @@ async def _serve_node_sse():
     assert child.stdout is not None and child.stdin is not None
     try:
         line = await asyncio.wait_for(child.stdout.readline(), 10)
-        assert line.strip().isdigit(), "The original SSE fixture did not expose a port"
+        assert line.strip().isdigit(), "The original realtime fixture did not expose a port"
         yield int(line)
     finally:
         child.stdin.close()
@@ -421,3 +425,97 @@ async def test_sse_runtimes_share_authenticated_http_contract(runtime):
                 leave = {"clientId": hello["clientId"], "event": "molecule:leave", "data": {"room": "workspace"}}
                 assert (await client.post("/events", json=leave, headers=headers)).status_code == 202
                 assert await _sse_event(lines) == ("molecule:left", {"room": "workspace"})
+
+
+def _serve_node_websocket():
+    fixture = os.getenv("MOLECULE_TEST_WS_JS_DIR")
+    if not fixture:
+        pytest.skip("The pinned Node WebSocket driver is required")
+    source = Path(__file__).resolve().parents[2] / "packages/api/bonds/realtime/ws/src/provider.ts"
+    script = """
+    import {createServer} from 'node:http';
+    import {createRequire, registerHooks} from 'node:module';
+    import {pathToFileURL} from 'node:url';
+    const manifest = pathToFileURL(createRequire(process.argv[2]).resolve('ws/package.json'));
+    const driver = new URL('./wrapper.mjs', manifest).href;
+    registerHooks({resolve(name, context, next) {
+      if (name === 'ws') return {shortCircuit:true, url:driver};
+      if (name === '@molecule/api-bond') return {
+        shortCircuit:true,
+        url:'data:text/javascript,export const getLogger=()=>({debug(){},info(){},warn(){},error(){}})',
+      };
+      return next(name, context);
+    }});
+    const {createProvider} = await import(process.argv[1]);
+    const server = createServer();
+    const provider = createProvider({httpServer:server, serverOptions:{path:'/ws'}});
+    provider.onJoinRequest(({auth,headers,room}) => room === 'workspace' && auth.tenant === 'demo'
+      && headers['x-tenant'] === 'demo');
+    provider.onMessage((room, _client, event, data) => {
+      void provider.broadcast(room, 'echo', {event, data});
+    });
+    await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+    process.stdout.write(String(server.address().port) + '\\n');
+    process.stdin.resume();
+    try {
+      await new Promise(resolve => process.stdin.once('end', resolve));
+    } finally {
+      await provider.close();
+      await new Promise(resolve => server.close(resolve));
+    }
+    """
+    return _serve_node_realtime(source, script, str(Path(fixture).resolve() / "package.json"))
+
+
+@pytest.mark.parametrize("runtime", ("python", "node"))
+async def test_raw_websocket_runtimes_share_auth_frames_and_byte_limits(runtime):
+    client = pytest.importorskip("websockets.asyncio.client")
+    errors = pytest.importorskip("websockets.exceptions")
+    if runtime == "node":
+        listener = _serve_node_websocket()
+    else:
+        bonds = _bonds()
+        realtime = Realtime(bonds)
+        realtime.set_provider(WebSocketRealtime("/ws"))
+        realtime.on_join_request(
+            lambda request: (
+                request["room"] == "workspace"
+                and request["auth"].get("tenant") == "demo"
+                and request["headers"].get("x-tenant") == "demo"
+            )
+        )
+
+        async def bounce(room, _client, event, data):
+            await realtime.broadcast(room, "echo", {"event": event, "data": data})
+
+        realtime.on_message(bounce)
+        listener = _serve(create_app(bonds))
+
+    join = json.dumps({"event": "molecule:join", "data": {"room": "workspace"}})
+    async with listener as port:
+        uri = f"ws://127.0.0.1:{port}/ws?tenant=demo"
+        async with client.connect(uri, additional_headers={"x-tenant": "other"}) as denied:
+            await denied.send(join)
+            assert await _receive(denied) == {
+                "event": "molecule:join-denied", "data": {"room": "workspace", "reason": "denied"},
+            }
+        headers = {"x-tenant": "demo"}
+        async with client.connect(uri, additional_headers=headers) as socket_:
+            for invalid in ("null", "7", '{"event":12}', "{"):
+                await socket_.send(invalid)
+            await socket_.send(join.encode())
+            assert await _receive(socket_) == {"event": "molecule:joined", "data": {"room": "workspace"}}
+            assert (await _receive(socket_))["event"] == "molecule:presence"
+            packet = {"event": "ping", "room": "workspace", "data": {"count": 3}}
+            await socket_.send(json.dumps(packet).encode())
+            assert await _receive(socket_) == {
+                "event": "echo", "data": {"event": "ping", "data": {"count": 3}},
+            }
+            large = json.dumps({"event": "ping", "data": "é" * 600_000}, ensure_ascii=False)
+            await socket_.send(large)
+            with pytest.raises(errors.ConnectionClosedError) as failure:
+                await asyncio.wait_for(socket_.recv(), 4)
+            assert failure.value.rcvd.code == 1009
+        async with client.connect(uri, additional_headers=headers) as recovered:
+            await recovered.send(join)
+            assert (await _receive(recovered))["event"] == "molecule:joined"

@@ -255,7 +255,7 @@
   "@molecule/api-staging-docker-compose": {
     "status": "partial",
     "implementation": ["python/src/molecule_api/bonds/docker_compose_staging.py"],
-    "checks": [{"path": "python/tests/test_docker_compose_staging.py", "case": "isolated branch environment files and exact fallback port hash, Compose config, readiness, health, logs, scoped listing and teardown", "mode": "contract"}, {"path": "python/evidence/local-docker-compose-staging.json", "case": "native Compose validation and a real PostgreSQL and fixture web service lifecycle through published loopback ports", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-9d7c40b2.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule merge c9073d07 and draft head 9d7c40b2.", "mode": "local-live"}]
+    "checks": [{"path": "python/tests/test_docker_compose_staging.py", "case": "isolated branch environment files and exact fallback port hash, Compose config, readiness, health, logs, scoped listing and teardown", "mode": "contract"}, {"path": "python/evidence/local-docker-compose-staging.json", "case": "native Compose validation and a real PostgreSQL and fixture web service lifecycle through published loopback ports", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-9d7c40b2.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule merge c9073d07 and draft head 9d7c40b2.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-515901fb.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle on Molecule merge 348be1fd from draft head 515901fb.", "mode": "local-live"}]
   },
   "@molecule/api-code-sandbox-docker": {
     "status": "partial",
@@ -2162,6 +2162,11 @@
         "mode": "browser-e2e"
       },
       {
+        "path": "python/evidence/browser-e2e-hosted-9d53e9c8.json",
+        "case": "Checksum-verified hosted Playwright against exact backend 515901fb and mlcl draft head 9d53e9c8. Three live configurations passed all nine browser and CLI checks and all six generated scaffold cases with zero uncaught page errors or unexpected API 5xx responses.",
+        "mode": "browser-e2e"
+      },
+      {
         "path": "python/evidence/browser-e2e-hosted-cf3a7d82.json",
         "case": "Checksum-verified GitHub Actions Chromium at exact backend 9d7c40b2 and CLI merge a2b1e722 from draft head cf3a7d82. Nine browser and CLI checks and six scaffold tests passed on the three live configurations with zero page errors and unexpected API 5xx responses.",
         "mode": "browser-e2e"
@@ -2621,7 +2626,7 @@
     ]
   },
   "@molecule/api-realtime-ws": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "python/src/molecule_api/bonds/websocket_realtime.py",
       "python/src/molecule_api/bonds/realtime_hub.py",
@@ -2630,7 +2635,7 @@
     "checks": [
       {
         "path": "python/tests/test_realtime.py",
-        "case": "live ASGI WebSocket frames, handshake auth and guards, two-client presence, scoped room sends and disconnect delivery on the HTTP server port",
+        "case": "Original ws on Node and native ASGI agree on live handshake headers and query guards, binary and text JSON, malformed frames, multibyte close code 1009, and subsequent connections. Native also verifies two-client presence, scoped messages, and disconnect broadcasts.",
         "mode": "local-live"
       }
     ]

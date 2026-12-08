@@ -6666,6 +6666,7 @@
           "http"
         ],
         "globals": [
+          "Buffer",
           "process"
         ],
         "moleculeImports": [

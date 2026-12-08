@@ -63,7 +63,8 @@ class WebSocketRealtime(RealtimeHub):
                 raw = message.get("text") or message.get("bytes")
                 if not raw:
                     continue
-                if len(raw) > _MAX_FRAME:
+                wire_length = len(raw.encode("utf-8")) if isinstance(raw, str) else len(raw)
+                if wire_length > _MAX_FRAME:
                     reason = "close:1009"
                     async with lock:
                         await websocket.close(1009)
