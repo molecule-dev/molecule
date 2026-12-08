@@ -11372,7 +11372,7 @@
       "dependencies": [
         "@molecule/api-bond"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "stub-server",
@@ -11388,10 +11388,34 @@
           "mode": "contract",
           "path": "go/bonds/pushnotifications/capture/capture_test.go",
           "case": "TestPushCapturePreservesPrivatePayloadAndDeadEndpoints"
+        },
+        {
+          "mode": "contract",
+          "path": "go/core/pushnotifications/provider_test.go",
+          "case": "TestPushNotificationProviderRegistryAndBatch"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/device_push_test.go",
+          "case": "TestDevicePushPublicKey",
+          "receipt": "go/evidence/local-live-push-core-6d0c4477b4.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/pushnotifications/capture/capture_test.go",
+          "case": "TestCaptureConfiguredVAPIDPublicKeyLive",
+          "receipt": "go/evidence/local-live-push-core-6d0c4477b4.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/pushnotifications/webpush/webpush_test.go",
+          "case": "TestConfiguredVAPIDKeysSignLocalPush",
+          "receipt": "go/evidence/local-live-push-core-6d0c4477b4.json"
         }
       ],
       "implementation": [
-        "go/core/pushnotifications/push.go"
+        "go/core/pushnotifications/push.go",
+        "go/core/pushnotifications/provider.go"
       ]
     },
     "@molecule/api-push-notifications-molecule": {
