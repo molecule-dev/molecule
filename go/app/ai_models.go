@@ -18,7 +18,7 @@ func modelCatalogHandler(auth sessions, registry *bond.Registry, configured ai.P
 		return nil, err
 	}
 	list := func(w http.ResponseWriter, _ *http.Request, _ identity) {
-		active, err := bond.Named[ai.Provider](registry, ai.Category)
+		active, err := ai.GetAllProviders(registry)
 		if err != nil {
 			httpmiddleware.WriteError(w, http.StatusInternalServerError, "resource.error.internal", "Internal server error.")
 			return

@@ -4,11 +4,13 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -16,6 +18,113 @@ import (
 	"github.com/molecule-dev/molecule/go/core/ai"
 	"github.com/molecule-dev/molecule/go/core/httpclient"
 )
+
+func TestDeepSeekImageEstimateUsesResolvedVendorEndpoint(t *testing.T) {
+	for _, item := range []struct {
+		name, endpoint, model, mime string
+		known                       bool
+	}{
+		{"deepseek", "https://api.deepseek.com/v1/chat/completions", "deepseek-flash", "image/jpeg", true},
+		{"deepseek", "https://api.deepseek.com:443/chat/completions", "go-vision-alias", "IMAGE/GIF", true},
+		{"deepseek", "https://api.deepseek.com/v1/chat/completions", "go-vision-alias", "image/svg+xml", false},
+		{"deepseek", "https://api.deepseek.com/v1/chat/completions", "go-unknown-model", "image/jpeg", false},
+		{"deepseek", "https://api.deepseek.com/v1/chat/completions/", "deepseek-flash", "image/jpeg", false},
+		{"deepseek", "https://api.deepseek.com:8080/chat/completions", "deepseek-flash", "image/jpeg", false},
+		{"deepseek", "https://api.deepseek.com.example.test/chat/completions", "deepseek-flash", "image/jpeg", false},
+		{"deepseek", "http://api.deepseek.com/chat/completions", "deepseek-flash", "image/webp", false},
+		{"openai", "https://api.deepseek.com/chat/completions", "deepseek-flash", "image/png", false},
+	} {
+		aliases := map[string]string{"go-vision-alias": "deepseek-v4-flash-vision-exp"}
+		cfg := opencompat.Config{Name: item.name, Endpoint: item.endpoint, DefaultModel: "go-unknown-model",
+			APIKey: "go-private-provider-fixture", ModelAliases: aliases}
+		provider, err := opencompat.New(cfg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		aliases["go-vision-alias"] = "go-unknown-model"
+		bound, ok := ai.EstimateImageInputTokens(provider, ai.ImageInputSize{Model: item.model, MediaType: item.mime})
+		if ok != item.known || ok && bound != 1024 {
+			t.Fatalf("documented image estimate did not match for endpoint %s and model %s", item.endpoint, item.model)
+		}
+		if strings.Contains(fmt.Sprintf("%#v %+v", cfg, provider), "go-private-") {
+			t.Fatal("OpenAI-compatible provider diagnostics exposed credentials")
+		}
+	}
+}
+
+func TestCompatibleRequestControls(t *testing.T) {
+	const localIdentity = "go-private-user@example.test"
+	userID, err := ai.DeriveEndUserID([]byte(strings.Repeat("g", 32)), localIdentity)
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, request *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if request.URL.Path == "/rejected" {
+			w.WriteHeader(429)
+			_, _ = io.WriteString(w, `{"error":{"message":"go-private-upstream-detail"}}`)
+			return
+		}
+		var body struct {
+			Model, User string
+			Messages    []map[string]string
+			Max         int `json:"max_tokens"`
+			BothLimits  int `json:"max_completion_tokens"`
+			Stop        []string
+			TopP        float64        `json:"top_p"`
+			ToolChoice  map[string]any `json:"tool_choice"`
+			Thinking    string         `json:"reasoning_effort"`
+		}
+		if err := json.NewDecoder(request.Body).Decode(&body); err != nil {
+			t.Error("could not decode the provider request")
+		}
+		if body.Model != "go-native-model" || body.User != userID.Value() || body.Max != 90 || body.BothLimits != 0 || body.TopP != 0.8 ||
+			body.Thinking != "low" || len(body.Messages) != 2 || body.Messages[0]["role"] != "system" || body.Messages[0]["content"] != "go-system" ||
+			len(body.Stop) != 4 || body.Stop[0] != "go-first" || body.ToolChoice["type"] != "function" || request.Header.Get("X-Client-Request-Id") == "" {
+			t.Error("provider controls or trusted structural fields were lost")
+		}
+		name, ok := body.ToolChoice["function"].(map[string]any)
+		if !ok || name["name"] != "go-tool" {
+			t.Error("request did not select the declared tool")
+		}
+		_, _ = io.WriteString(w, `{"id":"go-response","model":"go-native-model","choices":[{"message":{"content":"go-result"},"finish_reason":"stop"}],"usage":{"prompt_tokens":6,"completion_tokens":2}}`)
+	}))
+	defer server.Close()
+	config := opencompat.Config{Name: "openai", Endpoint: server.URL, DefaultModel: "go-catalog-model", APIKey: "go-private-provider-fixture",
+		ModelAliases: map[string]string{"go-catalog-model": "go-native-model"}}
+	provider, err := opencompat.New(config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	message := "go-user"
+	call := ai.Chat{Messages: []ai.Message{{Role: ai.User, Text: &message}}, System: "go-system", MaxTokens: 90, NonStreaming: true,
+		EndUserID: userID, ToolChoice: &ai.ToolChoice{Mode: ai.ToolNamed, Name: "go-tool"}, Thinking: &ai.Thinking{Effort: "low"},
+		Stop:  []string{"go-first", "go-second", "go-third", "go-fourth", "go-discarded"},
+		Tools: []ai.Tool{{Name: "go-tool", Schema: json.RawMessage(`{"type":"object"}`)}},
+		ExtraBody: map[string]json.RawMessage{"top_p": json.RawMessage(`0.8`), "user": json.RawMessage(`"go-unsafe"`),
+			"model": json.RawMessage(`"go-forged"`), "max_completion_tokens": json.RawMessage(`9`), "messages": json.RawMessage(`[]`)}}
+	var last ai.Event
+	if err := provider.Chat(t.Context(), call, func(event ai.Event) error { last = event; return nil }); err != nil ||
+		last.Type != "done" || last.Provider == nil || last.Provider.RequestID == "" || last.Provider.ResponseID != "go-response" {
+		t.Fatalf("the provider did not correlate and complete the request: %v", err)
+	}
+	config.Endpoint = server.URL + "/rejected"
+	rejected, err := opencompat.New(config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	reports := 0
+	call.OnProviderHTTPError = func(status int, detail string) {
+		reports++
+		if status != 429 || detail != "Too Many Requests" {
+			t.Error("provider did not report the safe rejection diagnostic")
+		}
+		panic("fixture callbacks must be isolated")
+	}
+	if err := rejected.Chat(t.Context(), call, func(ai.Event) error { return nil }); !errors.Is(err, ai.ErrProvider) || reports != 1 {
+		t.Fatal("provider rejection and callback behavior diverged")
+	}
+}
 
 func TestCompatibleChatProtocols(t *testing.T) {
 	const prompt = "go chat protocol fixture"

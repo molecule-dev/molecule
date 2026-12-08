@@ -65,11 +65,18 @@ type Chat struct {
 	Model        string
 	Messages     []Message
 	Tools        []Tool
+	System       string
 	Temperature  *float64
 	MaxTokens    int
 	RequestID    string
 	NonStreaming bool
 	Thinking     *Thinking
+	ToolChoice   *ToolChoice
+	Stop         []string
+	EndUserID    EndUserID
+	ExtraBody    map[string]json.RawMessage
+	// OnProviderHTTPError receives a safe diagnostic when the transport rejects a call.
+	OnProviderHTTPError func(status int, detail string)
 	// CachePrompt requests ephemeral caching where the selected provider supports it.
 	CachePrompt bool
 }
@@ -78,6 +85,7 @@ type Chat struct {
 type Usage struct {
 	InputTokens         int    `json:"inputTokens"`
 	OutputTokens        int    `json:"outputTokens"`
+	MeteredOutputTokens *int   `json:"meteredOutputTokens,omitempty"`
 	ReasoningTokens     int    `json:"reasoningOutputTokens,omitempty"`
 	CachedTokens        int    `json:"cacheReadInputTokens,omitempty"`
 	CacheCreationTokens int    `json:"cacheCreationInputTokens,omitempty"`
@@ -105,6 +113,8 @@ type Event struct {
 	Usage     *Usage          `json:"usage,omitempty"`
 	Provider  *Meta           `json:"provider,omitempty"`
 	Signature string          `json:"signature,omitempty"`
+	// InputDelta is for server-side stream consumers. It never appears in JSON events.
+	InputDelta string `json:"-"`
 }
 
 // Emit applies backpressure to the upstream and can cancel the current request.

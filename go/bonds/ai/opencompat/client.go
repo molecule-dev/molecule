@@ -5,6 +5,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"maps"
+	"math"
 	"mime"
 	"net/http"
 	"net/url"
@@ -23,15 +25,17 @@ type Config struct {
 	AllowAnonymous                       bool
 	IncludeUsage                         bool
 	UseCompletionTokenLimit              bool
+	ModelAliases                         map[string]string
 	Timeout                              time.Duration
 	Client                               httpclient.StreamingClient
 }
 
 // Provider implements one OpenAI-compatible chat endpoint.
 type Provider struct {
-	cfg    Config
-	client httpclient.StreamingClient
-	host   string
+	cfg            Config
+	client         httpclient.StreamingClient
+	host           string
+	nativeDeepSeek bool
 }
 
 var _ ai.Provider = (*Provider)(nil)
@@ -39,7 +43,7 @@ var _ ai.Provider = (*Provider)(nil)
 // New validates an endpoint and assembles the transport.
 func New(cfg Config) (*Provider, error) {
 	address, err := url.Parse(cfg.Endpoint)
-	if err != nil || address.Hostname() == "" || address.User != nil || address.RawQuery != "" || address.Fragment != "" ||
+	if err != nil || address.Hostname() == "" || address.User != nil || address.RawQuery != "" || address.ForceQuery || address.Fragment != "" ||
 		(address.Scheme != "http" && address.Scheme != "https") || cfg.Name == "" || cfg.DefaultModel == "" ||
 		cfg.APIKey == "" && !cfg.AllowAnonymous {
 		return nil, ai.ErrProviderConfig
@@ -56,28 +60,66 @@ func New(cfg Config) (*Provider, error) {
 			return nil, err
 		}
 	}
-	return &Provider{cfg: cfg, client: cfg.Client, host: address.Hostname()}, nil
+	cfg.ModelAliases = maps.Clone(cfg.ModelAliases)
+	nativeDeepSeek := cfg.Name == "deepseek" && address.Scheme == "https" && strings.EqualFold(address.Hostname(), "api.deepseek.com") &&
+		(address.Port() == "" || address.Port() == "443") && (address.EscapedPath() == "/chat/completions" || address.EscapedPath() == "/v1/chat/completions")
+	return &Provider{cfg: cfg, client: cfg.Client, host: address.Hostname(), nativeDeepSeek: nativeDeepSeek}, nil
 }
 
 // Name identifies the registered service.
 func (p *Provider) Name() string { return p.cfg.Name }
+
+func (Config) String() string        { return "OpenAI-compatible chat configuration" }
+func (c Config) GoString() string    { return c.String() }
+func (*Provider) String() string     { return "OpenAI-compatible chat provider" }
+func (p *Provider) GoString() string { return p.String() }
+
+func (p *Provider) upstreamModel(catalogModel string) string {
+	if upstream, found := p.cfg.ModelAliases[catalogModel]; found {
+		return upstream
+	}
+	return catalogModel
+}
+
+// EstimateImageInputTokens uses DeepSeek's documented per-image limit only
+// for its own supported endpoint, models, and media types.
+func (p *Provider) EstimateImageInputTokens(image ai.ImageInputSize) (int, bool) {
+	if !p.nativeDeepSeek {
+		return 0, false
+	}
+	switch p.upstreamModel(image.Model) {
+	case "deepseek-flash", "deepseek-v4-flash-vision-exp":
+	default:
+		return 0, false
+	}
+	switch strings.ToLower(image.MediaType) {
+	case "image/jpeg", "image/png", "image/gif", "image/webp":
+		return 1024, true
+	default:
+		return 0, false
+	}
+}
 
 // Chat normalizes a one-shot or SSE completion while preserving event order.
 func (p *Provider) Chat(ctx context.Context, input ai.Chat, emit ai.Emit) error {
 	if emit == nil {
 		return errors.New("ai: event consumer is required")
 	}
+	if input.RequestID == "" {
+		input.RequestID = uuid.New()
+	}
 	request, err := p.request(input)
 	if err != nil {
 		return err
 	}
 	metadata := ai.Meta{RequestID: input.RequestID, Endpoint: p.host}
-	if metadata.RequestID == "" {
-		metadata.RequestID = uuid.New()
-	}
 	if input.NonStreaming {
 		decoded, response, err := httpclient.JSON[chunk](ctx, p.client, request)
 		if err != nil {
+			var upstream *httpclient.Error
+			if errors.As(err, &upstream) {
+				input.ReportHTTPRejection(upstream.Status)
+			}
 			return errors.Join(ai.ErrProvider, err)
 		}
 		state := streamState{meta: metadata, emit: emit, tools: make(map[int]*toolState)}
@@ -96,6 +138,7 @@ func (p *Provider) Chat(ctx context.Context, input ai.Chat, emit ai.Emit) error 
 	}
 	defer response.Body.Close()
 	if response.Status < 200 || response.Status >= 300 {
+		input.ReportHTTPRejection(response.Status)
 		return errors.Join(ai.ErrProvider, &httpclient.Error{Code: "UPSTREAM_STATUS", Status: response.Status})
 	}
 	kind, _, err := mime.ParseMediaType(response.Header.Get("Content-Type"))
@@ -121,14 +164,32 @@ func (p *Provider) request(input ai.Chat) (httpclient.Request, error) {
 	if err != nil {
 		return httpclient.Request{}, err
 	}
+	if input.System != "" {
+		messages = append([]map[string]any{{"role": ai.System, "content": input.System}}, messages...)
+	}
 	model := input.Model
 	if model == "" {
 		model = p.cfg.DefaultModel
 	}
+	model = p.upstreamModel(model)
 	if input.MaxTokens < 0 || strings.TrimSpace(model) != model || model == "" {
 		return httpclient.Request{}, errors.New("ai: invalid model or token limit")
 	}
-	payload := map[string]any{"model": model, "messages": messages, "stream": !input.NonStreaming}
+	if len(input.RequestID) > 128 || strings.ContainsAny(input.RequestID, "\r\n\x00") {
+		return httpclient.Request{}, errors.New("ai: invalid request identity")
+	}
+	payload := make(map[string]any, len(input.ExtraBody)+8)
+	for key, value := range input.ExtraBody {
+		switch strings.ToLower(key) {
+		case "model", "messages", "stream", "tools", "tool_choice", "stop", "user", "max_tokens", "max_completion_tokens", "stream_options":
+			continue
+		}
+		if key == "" || strings.TrimSpace(key) != key || !json.Valid(value) {
+			return httpclient.Request{}, errors.New("ai: invalid provider request extension")
+		}
+		payload[key] = value
+	}
+	payload["model"], payload["messages"], payload["stream"] = model, messages, !input.NonStreaming
 	if input.MaxTokens > 0 {
 		field := "max_tokens"
 		if p.cfg.UseCompletionTokenLimit {
@@ -137,7 +198,29 @@ func (p *Provider) request(input ai.Chat) (httpclient.Request, error) {
 		payload[field] = input.MaxTokens
 	}
 	if input.Temperature != nil {
+		if math.IsNaN(*input.Temperature) || math.IsInf(*input.Temperature, 0) {
+			return httpclient.Request{}, errors.New("ai: temperature must be finite")
+		}
 		payload["temperature"] = *input.Temperature
+	}
+	if input.Thinking != nil && input.Thinking.Effort != "" {
+		payload["reasoning_effort"] = input.Thinking.Effort
+	}
+	if id := input.EndUserID.Value(); id != "" {
+		payload["user"] = id
+	}
+	if len(input.Stop) != 0 {
+		limit := 4
+		if p.cfg.Name == "deepseek" {
+			limit = 16
+		}
+		stop := input.Stop[:min(limit, len(input.Stop))]
+		for _, sequence := range stop {
+			if sequence == "" || len(sequence) > 1000 {
+				return httpclient.Request{}, errors.New("ai: invalid stop sequence")
+			}
+		}
+		payload["stop"] = stop
 	}
 	if p.cfg.IncludeUsage && !input.NonStreaming {
 		payload["stream_options"] = map[string]bool{"include_usage": true}
@@ -153,6 +236,16 @@ func (p *Provider) request(input ai.Chat) (httpclient.Request, error) {
 			}})
 		}
 		payload["tools"] = tools
+	}
+	if choice := input.ToolChoice; choice != nil {
+		if err := choice.Validate(input.Tools); err != nil {
+			return httpclient.Request{}, err
+		}
+		if choice.Mode == ai.ToolNamed {
+			payload["tool_choice"] = map[string]any{"type": "function", "function": map[string]string{"name": choice.Name}}
+		} else {
+			payload["tool_choice"] = choice.Mode
+		}
 	}
 	header := make(http.Header)
 	if p.cfg.APIKey != "" {

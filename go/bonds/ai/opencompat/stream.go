@@ -167,7 +167,7 @@ func (s *streamState) accept(input chunk) error {
 				}
 			}
 			if t.started && partial.Function.Arguments != "" {
-				if err := emit(ai.Event{Type: "tool_input_delta", ID: t.id.String(), Chars: len(partial.Function.Arguments)}); err != nil {
+				if err := emit(ai.Event{Type: "tool_input_delta", ID: t.id.String(), Chars: len(partial.Function.Arguments), InputDelta: partial.Function.Arguments}); err != nil {
 					return err
 				}
 			}

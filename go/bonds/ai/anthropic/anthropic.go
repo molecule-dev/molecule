@@ -76,17 +76,21 @@ func (p *Provider) Chat(ctx context.Context, input ai.Chat, emit ai.Emit) error 
 	if emit == nil {
 		return errors.New("ai: event consumer is required")
 	}
+	if input.RequestID == "" {
+		input.RequestID = uuid.New()
+	}
 	request, err := p.request(input)
 	if err != nil {
 		return err
 	}
 	state := stream{emit: emit, tools: make(map[int]*tool), metadata: ai.Meta{RequestID: input.RequestID, Endpoint: p.host}}
-	if state.metadata.RequestID == "" {
-		state.metadata.RequestID = uuid.New()
-	}
 	if input.NonStreaming {
 		body, reply, err := httpclient.JSON[response](ctx, p.cfg.Transport, request)
 		if err != nil {
+			var upstream *httpclient.Error
+			if errors.As(err, &upstream) {
+				input.ReportHTTPRejection(upstream.Status)
+			}
 			return errors.Join(ai.ErrProvider, err)
 		}
 		state.metadata.TraceID = reply.Header.Get("Request-Id")
@@ -112,6 +116,7 @@ func (p *Provider) Chat(ctx context.Context, input ai.Chat, emit ai.Emit) error 
 	}
 	defer reply.Body.Close()
 	if reply.Status < 200 || reply.Status >= 300 {
+		input.ReportHTTPRejection(reply.Status)
 		return errors.Join(ai.ErrProvider, &httpclient.Error{Code: "UPSTREAM_STATUS", Status: reply.Status})
 	}
 	state.metadata.TraceID = reply.Header.Get("Request-Id")
@@ -121,6 +126,9 @@ func (p *Provider) Chat(ctx context.Context, input ai.Chat, emit ai.Emit) error 
 func (p *Provider) request(input ai.Chat) (httpclient.Request, error) {
 	messages := make([]map[string]any, 0, len(input.Messages))
 	system := make([]map[string]any, 0)
+	if input.System != "" {
+		system = append(system, map[string]any{"type": "text", "text": input.System})
+	}
 	for _, message := range input.Messages {
 		if message.Role != ai.User && message.Role != ai.Assistant && message.Role != ai.System ||
 			message.Text != nil && len(message.Blocks) > 0 {
@@ -189,6 +197,29 @@ func (p *Provider) request(input ai.Chat) (httpclient.Request, error) {
 			tools[len(tools)-1]["cache_control"] = payload["cache_control"]
 		}
 		payload["tools"] = tools
+	}
+	if choice := input.ToolChoice; choice != nil {
+		if err := choice.Validate(input.Tools); err != nil {
+			return httpclient.Request{}, err
+		}
+		if input.Thinking != nil && choice.Mode != ai.ToolAuto {
+			return httpclient.Request{}, errors.New("anthropic: thinking requires automatic tool choice")
+		}
+		mode := string(choice.Mode)
+		if choice.Mode == ai.ToolRequired {
+			mode = "any"
+		}
+		wire := map[string]string{"type": mode}
+		if choice.Name != "" {
+			wire["name"] = choice.Name
+		}
+		payload["tool_choice"] = wire
+	}
+	if len(input.Stop) > 0 {
+		payload["stop_sequences"] = input.Stop
+	}
+	if user := input.EndUserID.Value(); user != "" {
+		payload["metadata"] = map[string]string{"user_id": user}
 	}
 	header := make(http.Header)
 	header.Set("X-Api-Key", p.cfg.APIKey)
@@ -388,7 +419,7 @@ func (s *stream) read(source io.Reader) error {
 					return false, ai.ErrIncomplete
 				}
 				call.input.WriteString(event.Delta.PartialJSON)
-				return false, s.emit(ai.Event{Type: "tool_input_delta", ID: call.id, Chars: len(event.Delta.PartialJSON)})
+				return false, s.emit(ai.Event{Type: "tool_input_delta", ID: call.id, Chars: len(event.Delta.PartialJSON), InputDelta: event.Delta.PartialJSON})
 			}
 		case "content_block_stop":
 			return false, s.finishTool(event.Index)

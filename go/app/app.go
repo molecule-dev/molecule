@@ -196,14 +196,16 @@ type Config struct {
 	// Analytics is caller-owned. AnalyticsMiddleware enables API request events.
 	Analytics           analytics.Provider
 	AnalyticsMiddleware *requestanalytics.Config
-	// ChatProvider enables generation for project conversations.
+	// ChatProvider chooses the default when multiple chat providers are configured.
 	ChatProvider ai.Provider
-	Decisions    aidecisions.Provider
-	Embeddings   embeddings.Provider
-	Translation  translation.Provider
-	VectorStore  vectorstore.Provider
-	Speech       aispeech.Provider
-	Video        aivideo.Provider
+	// ChatProviders lists named backends available to application code and the catalog.
+	ChatProviders map[string]ai.Provider
+	Decisions     aidecisions.Provider
+	Embeddings    embeddings.Provider
+	Translation   translation.Provider
+	VectorStore   vectorstore.Provider
+	Speech        aispeech.Provider
+	Video         aivideo.Provider
 	// ConversationModels lists models that authenticated callers may request by name.
 	ConversationModels []string
 	FeatureFlags       featureflags.Provider
@@ -445,6 +447,11 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 	}
 	if cfg.Permissions != nil {
 		if err = bond.Register(registry, permissions.Category, cfg.Permissions); err != nil {
+			return nil, err
+		}
+	}
+	for _, name := range slices.Sorted(maps.Keys(cfg.ChatProviders)) {
+		if err = bond.RegisterNamed(registry, ai.Category, name, cfg.ChatProviders[name]); err != nil {
 			return nil, err
 		}
 	}
@@ -976,7 +983,8 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 		}
 	}
 	if resources[ResourceAIConversation] {
-		h.conversations, err = aiconversation.New(transactionalStore, cfg.ChatProvider, cfg.ConversationModels, cfg.Analytics, clock)
+		chat, _ := ai.GetProvider(registry)
+		h.conversations, err = aiconversation.New(transactionalStore, chat, cfg.ConversationModels, cfg.Analytics, clock)
 		if err != nil {
 			return nil, err
 		}

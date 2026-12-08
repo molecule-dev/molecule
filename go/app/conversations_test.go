@@ -134,7 +134,7 @@ func conversationHTTP(t *testing.T, pool database.Pool) {
 		}
 		return nil
 	})
-	f := newResourceFixture(t, Config{Database: pool, ChatProvider: provider, ConversationModels: []string{"go-model"},
+	f := newResourceFixture(t, Config{Database: pool, ChatProviders: map[string]ai.Provider{provider.Name(): provider}, ConversationModels: []string{"go-model"},
 		Resources: []Resource{ResourceUser, ResourceProject, ResourceAIConversation}})
 	owner, ownerID := f.signup("go-conversation-owner")
 	outsider, _ := f.signup("go-conversation-outsider")
