@@ -11,22 +11,71 @@ import (
 
 	"github.com/molecule-dev/molecule/go/bonds/ai/opencompat"
 	"github.com/molecule-dev/molecule/go/core/ai"
+	"github.com/molecule-dev/molecule/go/infrastructure/bond"
 	"github.com/molecule-dev/molecule/go/internal/aicompose"
 )
 
 type scriptedExtraction struct {
 	text string
 	call ai.Chat
+	err  error
 }
 
 func (*scriptedExtraction) Name() string { return "go-fixture" }
 
 func (p *scriptedExtraction) Chat(_ context.Context, call ai.Chat, emit ai.Emit) error {
 	p.call = call
-	if err := emit(ai.Event{Type: "text", Content: p.text}); err != nil {
-		return err
+	if p.err != nil {
+		return p.err
 	}
-	return emit(ai.Event{Type: "done"})
+	before, after := p.text[:len(p.text)/2], p.text[len(p.text)/2:]
+	for _, event := range []ai.Event{{Type: "text", Content: before}, {Type: "tool_use"}, {Type: "text", Content: after}, {Type: "done"}} {
+		if err := emit(event); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func TestDocumentExtractionProviderAndPartialEvidenceContract(t *testing.T) {
+	primary := &scriptedExtraction{text: `{"data":{"account":"go-fixture","units":9007199254740993,"invalid":1e999},"confidence":{"account":0.9,"units":"invalid","invalid":1},"reasoning":["not a string"]}`}
+	secondary := &scriptedExtraction{text: `{"data":{"account":"go-secondary"}}`}
+	registry := new(bond.Registry)
+	if err := errors.Join(
+		bond.RegisterNamed[ai.Provider](registry, ai.Category, "go-primary", primary),
+		bond.RegisterNamed[ai.Provider](registry, ai.Category, "go-secondary", secondary),
+	); err != nil {
+		t.Fatal(err)
+	}
+	temperature := 0.25
+	input := Request{Text: "go-extraction-document", Temperature: &temperature, Model: "go-model", Fields: []Field{
+		{Name: "account", Type: String, Required: true}, {Name: "units", Type: Number}, {Name: "invalid", Type: Number, Required: true},
+	}}
+	extractor := New(registry, nil)
+	if _, err := extractor.ExtractFields(t.Context(), input); !errors.Is(err, aicompose.ErrProvider) {
+		t.Fatal("multiple named providers were silently resolved without a default")
+	}
+	if err := bond.Register[ai.Provider](registry, ai.Category, primary); err != nil {
+		t.Fatal(err)
+	}
+	out, err := extractor.ExtractFields(t.Context(), input)
+	if err != nil || out.Data["account"] != "go-fixture" || out.Data["units"] != json.Number("9007199254740993") ||
+		!slices.Equal(MissingRequiredFields(out, input.Fields), []string{"invalid"}) || len(out.Confidence) != 1 || out.Confidence["account"] != 0.9 || out.Reasoning != "" {
+		t.Fatal("extraction did not retain valid values while discarding malformed optional evidence")
+	}
+	if primary.call.Model != "go-model" || primary.call.Temperature == nil || *primary.call.Temperature != 0.25 || len(secondary.call.Messages) != 0 {
+		t.Fatal("the default extraction call lost its explicit model and temperature")
+	}
+	primary.err = errors.New("go-private-provider-diagnostic")
+	if result, err := extractor.ExtractFields(t.Context(), input); !errors.Is(err, aicompose.ErrResponse) ||
+		strings.Contains(err.Error(), "go-private-provider-diagnostic") || len(result.Data) > 0 || result.Reasoning != "" {
+		t.Fatal("a provider outage was confused with malformed model text or leaked diagnostics")
+	}
+	canceled, cancel := context.WithCancel(t.Context())
+	cancel()
+	if _, err := extractor.ExtractFields(canceled, input); !errors.Is(err, context.Canceled) {
+		t.Fatal("extraction did not preserve context cancellation")
+	}
 }
 
 func TestDocumentExtractionPreservesTypesAndFlagsUnknownValues(t *testing.T) {
@@ -47,6 +96,11 @@ func TestDocumentExtractionPreservesTypesAndFlagsUnknownValues(t *testing.T) {
 		chat.call.Model != "go-model" || chat.call.Temperature == nil || *chat.call.Temperature != 0 ||
 		!strings.Contains(*chat.call.Messages[1].Text, "go-invoice") {
 		t.Fatal("extraction lost confidence, reasoning or request options")
+	}
+	var prompt Request
+	if json.Unmarshal([]byte(*chat.call.Messages[1].Text), &prompt) != nil || len(prompt.Fields) != len(fields) ||
+		prompt.Text != "go-document" || !prompt.Fields[1].Required || prompt.Fields[1].Type != Number || prompt.Fields[1].Name != "total" {
+		t.Fatal("the model request lost the trusted field schema or document")
 	}
 	chat.text = `{"data":[]}`
 	result, err = extractor.ExtractFields(t.Context(), Request{Text: "go-document", Fields: fields})

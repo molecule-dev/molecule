@@ -62,6 +62,9 @@ unconfirmed data. Use ISO 8601 for dates and JSON numbers for numbers. Respond o
 
 func (e *Extractor) ExtractFields(ctx context.Context, request Request) (Result, error) {
 	out := Result{Data: make(map[string]any)}
+	if err := ctx.Err(); err != nil {
+		return out, err
+	}
 	if !validRequest(request) {
 		return out, ErrInput
 	}
@@ -82,16 +85,20 @@ func (e *Extractor) ExtractFields(ctx context.Context, request Request) (Result,
 	if ctx.Err() != nil {
 		return out, ctx.Err()
 	}
-	var reply struct {
-		Data       map[string]json.RawMessage
-		Confidence map[string]*float64
-		Reasoning  string
+	if err != nil {
+		return out, err
 	}
-	if err != nil || aicompose.Object(text, &reply) != nil || reply.Data == nil {
+	var reply struct {
+		Data       map[string]json.RawMessage `json:"data"`
+		Confidence json.RawMessage            `json:"confidence"`
+		Reasoning  json.RawMessage            `json:"reasoning"`
+	}
+	if aicompose.Object(text, &reply) != nil || reply.Data == nil {
 		out.Reasoning = "AI returned malformed JSON"
 		return out, nil
 	}
-	out.Confidence = make(map[string]float64)
+	var confidenceFields map[string]json.RawMessage
+	_ = json.Unmarshal(reply.Confidence, &confidenceFields)
 	for _, field := range request.Fields {
 		raw, found := reply.Data[field.Name]
 		if !found {
@@ -99,12 +106,17 @@ func (e *Extractor) ExtractFields(ctx context.Context, request Request) (Result,
 		}
 		value := typedValue(raw, field.Type)
 		out.Data[field.Name] = value
-		if confidence := reply.Confidence[field.Name]; value != nil && confidence != nil {
+		var confidence *float64
+		if value != nil && json.Unmarshal(confidenceFields[field.Name], &confidence) == nil && confidence != nil {
+			if out.Confidence == nil {
+				out.Confidence = make(map[string]float64)
+			}
 			out.Confidence[field.Name] = max(0, min(1, *confidence))
 		}
 	}
-	if len(reply.Reasoning) <= 4000 {
-		out.Reasoning = reply.Reasoning
+	var reasoning string
+	if json.Unmarshal(reply.Reasoning, &reasoning) == nil && len(reasoning) <= 4000 {
+		out.Reasoning = reasoning
 	}
 	return out, nil
 }
@@ -120,7 +132,7 @@ func MissingRequiredFields(result Result, fields []Field) []string {
 }
 
 func validRequest(request Request) bool {
-	if strings.TrimSpace(request.Text) == "" || !utf8.ValidString(request.Text) ||
+	if strings.TrimSpace(request.Text) == "" || !utf8.ValidString(request.Text) || !utf8.ValidString(request.Context) ||
 		len(request.Text) > 384<<10 || len(request.Context) > 8<<10 || len(request.Fields) == 0 || len(request.Fields) > 100 ||
 		request.Temperature != nil && !(*request.Temperature >= 0 && *request.Temperature <= 2) {
 		return false
@@ -128,7 +140,7 @@ func validRequest(request Request) bool {
 	seen := make(map[string]bool, len(request.Fields))
 	for _, field := range request.Fields {
 		if field.Name == "" || len(field.Name) > 128 || strings.TrimSpace(field.Name) != field.Name || seen[field.Name] ||
-			len(field.Description) > 4000 {
+			len(field.Description) > 4000 || !utf8.ValidString(field.Name) || !utf8.ValidString(field.Description) {
 			return false
 		}
 		switch field.Type {
@@ -155,7 +167,9 @@ func typedValue(raw json.RawMessage, field FieldType) any {
 		}
 	case json.Number:
 		if field == Number {
-			return value
+			if _, err := typed.Float64(); err == nil {
+				return value
+			}
 		}
 	case bool:
 		if field == Boolean {
