@@ -9121,7 +9121,31 @@
         "@molecule/api-middleware-validation",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "invoice_totals_match_typescript_currency_rounding_and_fractional_quantity",
+          "mode": "contract",
+          "path": "rust/crates/invoice/tests/invoice_contract.rs"
+        },
+        {
+          "case": "sqlite_invoices_scope_records_and_accumulate_payments_without_lost_updates",
+          "mode": "contract",
+          "path": "rust/crates/invoice/tests/invoice_contract.rs"
+        },
+        {
+          "case": "postgres_invoices_scope_records_and_accumulate_payments_without_lost_updates",
+          "mode": "local-live",
+          "path": "rust/crates/invoice/tests/invoice_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/invoice/src/lib.rs",
+        "rust/crates/invoice/src/model.rs",
+        "rust/crates/invoice/src/store.rs",
+        "rust/crates/invoice/schema/postgresql.sql",
+        "rust/crates/invoice/schema/sqlite.sql"
+      ]
     },
     "@molecule/api-resource-journal-entry": {
       "group": "resources",
