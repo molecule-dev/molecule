@@ -11254,16 +11254,16 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_streaks.py",
-          "case": "same-window, continuation, missed-period, out-of-order and freeze transitions checked against the TypeScript engine",
+          "case": "Same-window, continuation, missed-period, out-of-order and freeze transitions checked against the TypeScript engine, plus exact operation error envelopes from the original read, record and freeze handlers",
           "mode": "contract"
         },
         {
           "path": "python/tests/test_streaks.py",
-          "case": "authenticated clock and plan policy, user isolation, concurrent caps, and stale streak audit on SQLite and PostgreSQL",
+          "case": "All three authenticated API routes, server-owned clock and plan policy, resolver registration and fallback, user isolation, concurrent caps, and stale streak audit on SQLite and PostgreSQL",
           "mode": "local-live"
         }
       ],

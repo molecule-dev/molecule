@@ -13,7 +13,7 @@ from uuid import uuid4
 from fastapi import APIRouter, Request, Response
 
 from molecule_api.database import DataStore, Row
-from molecule_api.http import ApiError, json_response
+from molecule_api.http import ApiError, json_response, resource_operation
 from molecule_api.session import Sessions
 
 logger = logging.getLogger(__name__)
@@ -78,16 +78,15 @@ class StreakConfigRegistry:
             try:
                 result = self._resolver(StreakConfigContext(activity_kind, user_id))
                 overrides = await result if isawaitable(result) else result
-                hours = overrides.get("reset_after_hours", 24)
-                freezes = overrides.get("freezes_per_period", 0)
-                if (
-                    type(hours) in {float, int}
-                    and isfinite(hours)
-                    and hours > 0
-                    and type(freezes) is int
-                    and freezes >= 0
-                ):
-                    return StreakConfig(activity_kind, hours, freezes)
+                hours = overrides.get("reset_after_hours")
+                freezes = overrides.get("freezes_per_period")
+                return StreakConfig(
+                    activity_kind,
+                    hours
+                    if type(hours) in {float, int} and isfinite(hours) and hours > 0
+                    else 24,
+                    freezes if type(freezes) is int and freezes >= 0 else 0,
+                )
             except Exception:  # noqa: BLE001 - configuration failures fall back to platform defaults
                 logger.warning("Streak configuration resolver failed")
         return StreakConfig(activity_kind)
@@ -107,6 +106,13 @@ def initial_state(
     }
 
 
+def _instant(value: datetime) -> datetime:
+    """Interpret old SQLite timestamps in UTC and compare at Date precision."""
+    return value.replace(
+        tzinfo=value.tzinfo or UTC, microsecond=(value.microsecond // 1000) * 1000
+    ).astimezone(UTC)
+
+
 def compute_update(
     previous: StreakState | None, config: StreakConfig, when: datetime
 ) -> StreakUpdate:
@@ -124,7 +130,7 @@ def compute_update(
             "reset": False,
         }
     window = config.reset_after_hours * 3600
-    elapsed = (when - last).total_seconds()
+    elapsed = (_instant(when) - _instant(last)).total_seconds()
     state = previous.copy()
     freeze = reset = False
     if elapsed >= 0:
@@ -157,21 +163,24 @@ def is_stale(
     last = state["last_activity_date"]
     return (
         last is not None
-        and ((now or datetime.now(UTC)) - last).total_seconds()
+        and (_instant(now or datetime.now(UTC)) - _instant(last)).total_seconds()
         >= config.reset_after_hours * 7200
     )
 
 
 def _state(row: Row) -> StreakState:
     last = row["last_activity_date"]
+    if isinstance(last, str):
+        try:
+            last = datetime.fromisoformat(last)
+        except ValueError:
+            last = None
     return {
         "user_id": row["user_id"],
         "activity_kind": row["activity_kind"],
         "current_streak": row["current_streak"],
         "longest_streak": row["longest_streak"],
-        "last_activity_date": datetime.fromisoformat(last)
-        if isinstance(last, str)
-        else last,
+        "last_activity_date": _instant(last) if isinstance(last, datetime) else None,
         "freezes_used": row["freezes_used"],
     }
 
@@ -193,7 +202,7 @@ class Streaks:
     async def record(
         self, user_id: str, config: StreakConfig, when: datetime | None = None
     ) -> StreakUpdate:
-        when = when or datetime.now(UTC)
+        when = _instant(when or datetime.now(UTC))
         async with self.store.transaction():
             await self._lock(user_id, config.activity_kind)
             prior = await self._find(user_id, config.activity_kind)
@@ -268,7 +277,17 @@ class StreakRoutes:
         return router
 
     async def _actor(self, request: Request, activity: str) -> str:
-        session = await self.sessions.authenticate(request)
+        try:
+            session = await self.sessions.authenticate(request)
+        except ApiError as error:
+            if error.status != 401:
+                raise
+            raise ApiError(
+                401,
+                "resource.error.unauthorized",
+                "Unauthorized.",
+                headers=error.headers,
+            ) from None
         if not activity or len(activity) > 64:
             raise ApiError(
                 400, "streak.error.missingActivityKind", "activity_kind is required"
@@ -277,20 +296,26 @@ class StreakRoutes:
 
     async def record(self, activityKind: str, request: Request) -> Response:
         actor = await self._actor(request, activityKind)
-        return json_response(
-            await self.streaks.record(
+        with resource_operation(
+            "streak.error.recordFailed", "Failed to record streak activity"
+        ):
+            result = await self.streaks.record(
                 actor, await self.config.resolve(activityKind, actor)
             )
-        )
+        return json_response(result)
 
     async def read(self, activityKind: str, request: Request) -> Response:
         actor = await self._actor(request, activityKind)
-        return json_response(await self.streaks.get(actor, activityKind))
+        with resource_operation("streak.error.readFailed", "Failed to read streak"):
+            state = await self.streaks.get(actor, activityKind)
+        return json_response(state)
 
     async def freeze(self, activityKind: str, request: Request) -> Response:
         actor = await self._actor(request, activityKind)
-        return json_response(
-            await self.streaks.freeze(
+        with resource_operation(
+            "streak.error.freezeFailed", "Failed to consume streak freeze"
+        ):
+            result = await self.streaks.freeze(
                 actor, await self.config.resolve(activityKind, actor)
             )
-        )
+        return json_response(result)
