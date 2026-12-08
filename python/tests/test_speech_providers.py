@@ -13,7 +13,6 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
-
 from molecule_api.ai_speech import (
     AISpeech,
     SpeechSynthesizer,
@@ -51,7 +50,6 @@ _TRANSCRIPT = {
 @pytest.fixture
 def speech_receiver():
     requests = []
-    retry = set()
 
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *args):
@@ -121,8 +119,7 @@ def speech_receiver():
             data = json.loads(raw)
             requests.append((self.path, secret, data))
             if path == "/v1/audio/speech" or path.startswith("/v1/text-to-speech/"):
-                if path not in retry:
-                    retry.add(path)
+                if sum(urlsplit(item[0]).path == path for item in requests) == 1:
                     self._json(
                         {"error": "test retry"},
                         status=429,
@@ -295,6 +292,123 @@ async def test_molecule_hosted_speech_and_base64_representation(speech_receiver)
     assert too_large.value.status == 413
 
 
+@pytest.mark.parametrize("service", ["openai", "elevenlabs", "molecule"])
+async def test_speech_requests_and_results_match_original_loopback(
+    service,
+    speech_receiver,
+    run_original_provider,
+):
+    fixtures = os.getenv("MOLECULE_TEST_HOSTED_JS_DIR")
+    if not fixtures:
+        pytest.skip("The original provider dependencies are required")
+    origin, requests = speech_receiver
+    base = origin + "/api/v1/services"
+    key = "speech-comparison-fixture"
+    tts = {
+        "input": "A synthetic audio fixture",
+        "voice": "nova",
+        "responseFormat": "opus",
+        "speed": 1.2,
+        "instructions": "Read slowly",
+    }
+    voice = {
+        "text": "A synthetic audio fixture",
+        "voiceId": "fixture voice",
+        "outputFormat": "pcm_16000",
+        "languageCode": "en",
+        "stability": 0.75,
+        "similarityBoost": 0.8,
+        "style": 0,
+        "useSpeakerBoost": False,
+    }
+    recognize = {
+        "filename": "speech.ogg",
+        "language": "de",
+        "model": "whisper-1",
+        "prompt": "Fixture vocabulary",
+        "temperature": 1e-7,
+        "timestampGranularity": "both",
+    }
+    reference = await run_original_provider(
+        f"bonds/ai-speech/{service}",
+        """
+        const subject = provider.createProvider({
+          apiKey: data.key, baseUrl: data.origin, servicesUrl: data.base,
+        });
+        const bytes = Buffer.from(data.audio, 'base64');
+        const encoded = ({audio, ...others}) => ({...others, audio: Buffer.from(audio).toString('base64')});
+        const result = [];
+        if (data.service === 'elevenlabs') {
+          result.push(encoded(await subject.synthesizeSpeech(data.voice)));
+          const chunks = [];
+          for await (const chunk of subject.synthesizeStream(data.voice)) chunks.push(Buffer.from(chunk));
+          result.push(Buffer.concat(chunks).toString('base64'));
+          result.push(await subject.listVoices());
+        } else {
+          result.push(encoded(await subject.synthesize(data.tts)));
+          result.push(await subject.transcribe({...data.recognize, audio: bytes}));
+          if (data.service === 'openai') {
+            result.push(await subject.transcribe({audio: bytes, responseFormat: 'vtt'}));
+            result.push(await subject.translate({audio: bytes, prompt: 'Translate'}));
+          } else {
+            try { await subject.transcribe({audio: Buffer.alloc(12 * 1024 * 1024 + 1)}); }
+            catch (error) { result.push([error.status, error.errorKey]); }
+          }
+        }
+        process.stdout.write(JSON.stringify(result));
+        """,
+        {
+            "service": service,
+            "origin": origin,
+            "base": base,
+            "key": key,
+            "audio": b64encode(_AUDIO).decode(),
+            "tts": tts,
+            "voice": voice,
+            "recognize": recognize,
+        },
+        fixtures=(fixtures,),
+    )
+    original_requests = requests.copy()
+    requests.clear()
+
+    def encoded(result):
+        return {**result, "audio": b64encode(result["audio"]).decode()}
+
+    if service == "elevenlabs":
+        client = ElevenLabsSpeech(key, base_url=origin)
+        actual = [
+            encoded(await client.synthesize_speech(voice)),
+            b64encode(
+                b"".join([chunk async for chunk in client.synthesize_stream(voice)])
+            ).decode(),
+            await client.list_voices(),
+        ]
+    else:
+        client = (
+            OpenAISpeech(key, base_url=origin)
+            if service == "openai"
+            else MoleculeSpeech(key, services_url=base)
+        )
+        actual = [
+            encoded(await client.synthesize(tts)),
+            await client.transcribe({**recognize, "audio": _AUDIO}),
+        ]
+        if isinstance(client, OpenAISpeech):
+            actual.append(
+                await client.transcribe({"audio": _AUDIO, "responseFormat": "vtt"})
+            )
+            actual.append(
+                await client.translate({"audio": _AUDIO, "prompt": "Translate"})
+            )
+        else:
+            with pytest.raises(MoleculeServiceError) as error:
+                await client.transcribe({"audio": bytes(12 * 1024 * 1024 + 1)})
+            actual.append([error.value.status, error.value.error_key])
+    assert actual == reference
+    assert requests == original_requests
+
+
 async def test_model_speech_requests_audio_capability_and_speaker_labels():
     class SampleModel:
         name = "fixture-model"
@@ -362,6 +476,7 @@ def test_model_speech_helpers_match_typescript():
         "speaker_3: A\ntext\n**SPEAKER_04**: B",
         "Unlabelled",
         "Heading\nspeaker 0: One",
+        "\ufeffspeaker_0001: One\nSpeaker 9007199254740993: Two",
     ]
     names = ["a.OPUS", "sample.mp4", "x.oga", "plain"]
     result = subprocess.run(
@@ -395,6 +510,106 @@ def test_model_speech_helpers_match_typescript():
         [parse_speaker_lines(value) for value in fixtures],
         [audio_media_type(name) for name in names],
     ] == json.loads(result.stdout)
+
+
+async def test_model_speech_stream_and_prompt_match_original(run_original_provider):
+    fixtures = os.getenv("MOLECULE_TEST_HOSTED_JS_DIR")
+    if not fixtures:
+        pytest.skip("The original provider dependencies are required")
+    cases = [
+        {
+            "size": 65_580,
+            "config": {
+                "language": "en",
+                "model": "fixture-audio",
+                "instructions": "Use full stops.",
+            },
+            "params": {"filename": "fixture.oga", "temperature": 0.0},
+            "chunks": ["\ufeff```text\nA plain ", "transcript.\n```\ufeff"],
+        },
+        {
+            "size": 7,
+            "config": {"language": "en", "maxOutputTokens": 300},
+            "params": {
+                "filename": "fixture.m4a",
+                "language": "et",
+                "model": "fixture-named",
+                "diarize": True,
+                "maxSpeakers": 2,
+                "prompt": "Tartu and Tallinn",
+            },
+            "chunks": ["speaker_01: Hello", "\ncontinued\n", "**Speaker-2**: Yes."],
+        },
+    ]
+    reference = await run_original_provider(
+        "bonds/ai-speech/llm",
+        """
+        const cases = [];
+        for (const entry of data) {
+          let chat;
+          const ai = {async *chat(input) {
+            chat = input;
+            for (const content of entry.chunks) yield {type: 'text', content};
+          }};
+          const subject = provider.createProvider({...entry.config, ai});
+          const output = await subject.transcribe({
+            ...entry.params, audio: Buffer.alloc(entry.size, 85),
+          });
+          cases.push({output, chat});
+        }
+        const ai = {async *chat() {
+          yield {type: 'error', message: 'Fixture diagnostics', errorKey: 'ai.error.fixture'};
+        }};
+        const subject = provider.createProvider({ai});
+        let errorKey;
+        try { await subject.transcribe({audio: Buffer.alloc(0)}); }
+        catch (error) { errorKey = error.errorKey; }
+        process.stdout.write(JSON.stringify({cases, errorKey}));
+        """,
+        cases,
+        fixtures=(fixtures,),
+    )
+
+    class FixtureModel:
+        name = "fixture"
+
+        def __init__(self, chunks):
+            self.chunks = chunks
+            self.request = None
+
+        async def chat(self, params):
+            self.request = params
+            for event in self.chunks:
+                yield event
+
+    actual = []
+    for case in cases:
+        model = FixtureModel(
+            [{"type": "text", "content": item} for item in case["chunks"]]
+        )
+        settings = {
+            "max_output_tokens" if key == "maxOutputTokens" else key: value
+            for key, value in case["config"].items()
+        }
+        subject = LlmSpeech(ai=model, **settings)
+        result = await subject.transcribe(
+            {**case["params"], "audio": b"U" * case["size"]}
+        )
+        actual.append({"output": result, "chat": model.request})
+    assert actual == reference["cases"]
+    model = FixtureModel(
+        [
+            {
+                "type": "error",
+                "message": "Fixture diagnostics",
+                "errorKey": "ai.error.fixture",
+            }
+        ]
+    )
+    with pytest.raises(SpeechServiceError) as error:
+        await LlmSpeech(ai=model).transcribe({"audio": b""})
+    assert error.value.error_key == reference["errorKey"]
+    assert "Fixture diagnostics" not in str(error.value)
 
 
 @pytest.mark.parametrize(

@@ -25,6 +25,7 @@ from molecule_api.bonds.molecule_service import (
     HostedMoleculeClient,
     MoleculeServiceError,
 )
+from molecule_api.js_values import js_string
 from molecule_api.secrets import SecretDefinition
 
 _FORMAT_CONTENT_TYPES = {
@@ -42,9 +43,12 @@ SPEECH_SERVICE_LIMITS = {"maxTranscribeBytes": 12 * 1024 * 1024}
 
 
 class SpeechServiceError(RuntimeError):
-    def __init__(self, message: str, status: int | None = None) -> None:
+    def __init__(
+        self, message: str, status: int | None = None, *, error_key: str | None = None
+    ) -> None:
         super().__init__(message)
         self.status = status
+        self.error_key = error_key
 
 
 def _transcript(
@@ -92,7 +96,9 @@ class OpenAISpeech:
             help_url="https://platform.openai.com/api-keys",
         ),
         SecretDefinition(
-            "OPENAI_BASE_URL", "Optional OpenAI-compatible endpoint override."
+            "OPENAI_BASE_URL",
+            "Optional OpenAI-compatible endpoint override.",
+            required=False,
         ),
     )
 
@@ -187,7 +193,7 @@ class OpenAISpeech:
         if "prompt" in params:
             form["prompt"] = params["prompt"]
         if "temperature" in params:
-            form["temperature"] = str(params["temperature"]).removesuffix(".0")
+            form["temperature"] = js_string(params["temperature"])
         if not translation:
             transcription = cast(TranscribeParams, params)
             if "language" in transcription:
@@ -195,7 +201,7 @@ class OpenAISpeech:
             granularities = transcription.get("timestampGranularity")
             if granularities == "both":
                 form["timestamp_granularities[]"] = ["word", "segment"]
-            elif granularities is not None:
+            elif granularities in ("word", "segment"):
                 form["timestamp_granularities[]"] = [granularities]
         response = await self._post(
             "translations" if translation else "transcriptions",

@@ -1466,11 +1466,16 @@
         "@molecule/api-ai-speech",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_speech_providers.py",
           "case": "voice-specific synthesis and binary streaming, format and voice settings, optional voice discovery, and retry on rate limits through a protocol receiver",
+          "mode": "stub-server"
+        },
+        {
+          "path": "python/tests/test_speech_providers.py",
+          "case": "Original TypeScript comparison of exact voice settings and paths, retries, synthesized audio and aggregated stream bytes, and voice catalog metadata",
           "mode": "stub-server"
         }
       ],
@@ -1486,11 +1491,16 @@
         "@molecule/api-ai",
         "@molecule/api-ai-speech"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_speech_providers.py",
           "case": "original TypeScript filename and speaker parsing plus app-scoped model calls, audio blocks, transcription prompts, and subtitle refusal",
+          "mode": "contract"
+        },
+        {
+          "path": "python/tests/test_speech_providers.py",
+          "case": "Original TypeScript comparison of model requests, audio blocks and MIME, exact language and diarization prompts, output-token limits, streamed text, labelled speaker segments and stable error keys",
           "mode": "contract"
         }
       ],
@@ -1507,11 +1517,16 @@
         "@molecule/api-ai-speech",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_speech_providers.py",
           "case": "authenticated synthesis and transcription, nested audio base64, optional language fields, and 12 MB upload caps against a protocol receiver",
+          "mode": "stub-server"
+        },
+        {
+          "path": "python/tests/test_speech_providers.py",
+          "case": "Original TypeScript comparison of exact authenticated hosted request fields, omitted unsupported settings, decoded audio, transcription results and upload-limit error keys",
           "mode": "stub-server"
         }
       ],
@@ -1550,11 +1565,16 @@
         "@molecule/api-ai-speech",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_speech_providers.py",
           "case": "authenticated binary synthesis, retried rate limits, multipart transcription with repeated timestamp fields, Whisper translation, and subtitle responses against a protocol receiver",
+          "mode": "stub-server"
+        },
+        {
+          "path": "python/tests/test_speech_providers.py",
+          "case": "Original TypeScript comparison of authenticated speech bytes, retry sequence, multipart timestamp options and numeric fields, transcription metadata, subtitle text, and translation",
           "mode": "stub-server"
         }
       ],
@@ -10864,7 +10884,7 @@
         },
         {
           "path": "python/tests/test_screenshot_providers.py",
-          "case": "Exact decoded viewport PNG, delayed fractional-scale capture, and full-page PNG and JPEG pixels from Python Playwright and the original pinned Puppeteer on the same Chromium binary",
+          "case": "Exact decoded viewport PNG, delayed fractional-scale PNG and full-page PNG pixels, plus bounded full-page JPEG color differences, from Python Playwright and the original pinned Puppeteer on the same Chromium binary",
           "mode": "local-live"
         },
         {

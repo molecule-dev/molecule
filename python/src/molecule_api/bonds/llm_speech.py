@@ -11,6 +11,7 @@ from molecule_api.ai_speech import (
 )
 from molecule_api.bond import BondRegistry
 from molecule_api.bonds.speech_transports import SpeechServiceError
+from molecule_api.js_values import JS_SPACE_CLASS, js_number, js_string, js_trim
 
 _MEDIA_TYPES = {
     "wav": "audio/wav",
@@ -26,7 +27,12 @@ _MEDIA_TYPES = {
     "webm": "audio/webm",
     "flac": "audio/flac",
 }
-_SPEAKER = re.compile(r"^\**\s*speaker[_\s-]?([0-9]+)\s*\**\s*:\s*(.*)$", re.IGNORECASE)
+_SPACE = f"[{JS_SPACE_CLASS}]"
+_SPEAKER = re.compile(
+    rf"^\**{_SPACE}*speaker[_{JS_SPACE_CLASS}-]?([0-9]+){_SPACE}*"
+    rf"\**{_SPACE}*:{_SPACE}*([^\r\n\u2028\u2029]*)$",
+    re.IGNORECASE | re.ASCII,
+)
 _FENCE = re.compile(r"^```[A-Za-z]*\n(.*?)\n```$", re.DOTALL)
 _TRANSCRIPTION = """You are a speech-to-text engine. Transcribe EXACTLY the words spoken in the audio.
 - Output only the transcript: no commentary, no markdown fences, no preamble.
@@ -46,8 +52,8 @@ def audio_media_type(filename: str | None) -> str:
 
 def parse_speaker_lines(transcript: str) -> TranscribeResult | None:
     segments: list[TranscriptionSegment] = []
-    for line in transcript.splitlines():
-        trimmed = line.strip()
+    for line in transcript.split("\n"):
+        trimmed = js_trim(line)
         if not trimmed:
             continue
         match = _SPEAKER.fullmatch(trimmed)
@@ -57,8 +63,8 @@ def parse_speaker_lines(transcript: str) -> TranscribeResult | None:
                     "id": len(segments),
                     "start": 0,
                     "end": 0,
-                    "text": match[2].strip(),
-                    "speaker": f"speaker_{int(match[1])}",
+                    "text": js_trim(match[2]),
+                    "speaker": f"speaker_{js_string(js_number(match[1]))}",
                 }
             )
         elif segments:
@@ -71,6 +77,31 @@ def parse_speaker_lines(transcript: str) -> TranscribeResult | None:
         "segments": segments,
         "text": "\n".join(segment["text"] for segment in segments),
     }
+
+
+def system_prompt(
+    *,
+    diarize: bool = False,
+    max_speakers: int | None = None,
+    instructions: str | None = None,
+) -> str:
+    system = [_TRANSCRIPTION]
+    if diarize:
+        system.append(_DIARIZATION)
+        if max_speakers:
+            system.append(f"- There are at most {max_speakers} speakers.")
+    if instructions:
+        system.append(f"- {instructions}")
+    return "\n".join(system)
+
+
+def user_prompt(language: str | None = None, context: str | None = None) -> str:
+    user = "Transcribe this audio."
+    if language:
+        user += f' The speech is expected to be in "{language}".'
+    if context:
+        user += f" Context and spellings to expect: {context}"
+    return user
 
 
 class LlmSpeech:
@@ -105,24 +136,16 @@ class LlmSpeech:
                 raise LookupError("A bond registry is required for model-backed speech")
             provider = AI(self._bonds).require_provider()
         language = params.get("language", self._language)
-        user = "Transcribe this audio."
-        if language:
-            user += f' The speech is expected to be in "{language}".'
-        if context := params.get("prompt"):
-            user += f" Context and spellings to expect: {context}"
-        system = [_TRANSCRIPTION]
-        if params.get("diarize"):
-            system.append(_DIARIZATION)
-            if max_speakers := params.get("maxSpeakers"):
-                system.append(f"- There are at most {max_speakers} speakers.")
-        if self._instructions:
-            system.append(f"- {self._instructions}")
         audio = params["audio"]
         cap = self._max_output_tokens
         if cap is None:
             cap = max(1024, min(32_000, (len(audio) + 63) // 64))
         chat: ChatParams = {
-            "system": "\n".join(system),
+            "system": system_prompt(
+                diarize=params.get("diarize", False),
+                max_speakers=params.get("maxSpeakers"),
+                instructions=self._instructions,
+            ),
             "messages": [
                 {
                     "role": "user",
@@ -132,7 +155,10 @@ class LlmSpeech:
                             "mediaType": audio_media_type(params.get("filename")),
                             "data": b64encode(audio).decode("ascii"),
                         },
-                        {"type": "text", "text": user},
+                        {
+                            "type": "text",
+                            "text": user_prompt(language, params.get("prompt")),
+                        },
                     ],
                 }
             ],
@@ -147,8 +173,11 @@ class LlmSpeech:
             if event["type"] == "text":
                 fragments.append(event["content"])
             elif event["type"] == "error":
-                raise SpeechServiceError("The transcription model returned an error")
-        text = "".join(fragments).strip()
+                raise SpeechServiceError(
+                    "The transcription model returned an error",
+                    error_key=event.get("errorKey"),
+                )
+        text = js_trim("".join(fragments))
         if fenced := _FENCE.match(text):
             text = fenced[1]
         parsed = parse_speaker_lines(text) if params.get("diarize") else None

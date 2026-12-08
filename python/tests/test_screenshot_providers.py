@@ -224,6 +224,7 @@ async def test_screenshots_match_original_chromium_output(run_original_provider)
         pytest.skip("The pinned Puppeteer and Chromium fixtures are required")
     pytest.importorskip("playwright")
     image = pytest.importorskip("PIL.Image")
+    image_chops = pytest.importorskip("PIL.ImageChops")
     from molecule_api.bonds.puppeteer_screenshots import (
         PuppeteerScreenshots,
         PuppeteerScreenshotsConfig,
@@ -277,10 +278,18 @@ async def test_screenshots_match_original_chromium_output(run_original_provider)
                 image.open(BytesIO(base64.b64decode(expected["data"]))) as original,
             ):
                 assert rendered.format == original.format
-                assert (
-                    rendered.convert("RGB").tobytes()
-                    == original.convert("RGB").tobytes()
-                )
+                rgb, reference_rgb = rendered.convert("RGB"), original.convert("RGB")
+                if rendered.format == "JPEG":
+                    # Raster and lossy encoder rounding can shift decoded channels slightly.
+                    delta = image_chops.difference(rgb, reference_rgb)
+                    peak = max(upper for _, upper in delta.getextrema())
+                    mean = sum(
+                        (value % 256) * count
+                        for value, count in enumerate(delta.histogram())
+                    ) / (3 * delta.width * delta.height)
+                    assert peak <= 8 and mean <= 1, (options, peak, mean)
+                else:
+                    assert rgb.tobytes() == reference_rgb.tobytes(), options
     finally:
         await provider.close()
 
