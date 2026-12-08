@@ -3381,6 +3381,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "molecule-api-booking"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "chrono",
+ "molecule-api",
+ "molecule-api-auth",
+ "molecule-api-password-bcrypt",
+ "molecule-api-sqlx",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "tokio",
+ "tower",
+ "uuid",
+]
+
+[[package]]
 name = "molecule-api-bookmark"
 version = "0.1.0"
 dependencies = [

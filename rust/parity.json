@@ -8264,7 +8264,26 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "sqlite_bookings_atomically_reserve_and_transition",
+          "mode": "contract",
+          "path": "rust/crates/booking/tests/booking_contract.rs"
+        },
+        {
+          "case": "postgres_bookings_atomically_reserve_and_transition",
+          "mode": "local-live",
+          "path": "rust/crates/booking/tests/booking_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/booking/src/lib.rs",
+        "rust/crates/booking/src/routes.rs",
+        "rust/crates/booking/src/store.rs",
+        "rust/crates/booking/schema/postgresql.sql",
+        "rust/crates/booking/schema/sqlite.sql"
+      ]
     },
     "@molecule/api-resource-bookmark": {
       "group": "resources",
