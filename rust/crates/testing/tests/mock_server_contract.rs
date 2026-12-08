@@ -1,0 +1,200 @@
+use std::{
+    net::{Ipv4Addr, SocketAddr},
+    time::{Duration, Instant},
+};
+
+use axum::http::StatusCode;
+use molecule_api_testing::mock_server::{
+    Config, FixtureSet, MockServer, ResponseState, Routes, Scenario,
+};
+use serde_json::{Value, json};
+
+fn fixtures() -> FixtureSet {
+    serde_json::from_value(json!({
+        "appType":"rust-test",
+        "endpoints":[
+            ["GET /profile/:id",{
+                "endpoint":{"method":"GET","path":"/profile/:id"},
+                "successResponse":{"route":"rust-param"},"emptyResponse":{},
+                "errorResponse":{"error":"rust-parameter-error"}
+            }],
+            ["GET /profile/me",{
+                "endpoint":{"method":"GET","path":"/profile/me"},
+                "successResponse":{"route":"rust-static"},"emptyResponse":{},
+                "errorResponse":{"error":"rust-static-error"}
+            }],
+            ["GET /docs{/*rest}",{
+                "endpoint":{"method":"GET","path":"/docs{/*rest}"},
+                "successResponse":{"route":"rust-docs"},"emptyResponse":{},
+                "errorResponse":{"error":"rust-docs-error"}
+            }],
+            ["POST /profile",{
+                "endpoint":{"method":"POST","path":"/profile"},
+                "successResponse":{"id":"rust-created"},"emptyResponse":{},
+                "errorResponse":{"error":"rust-create-error"}
+            }],
+            ["DELETE /profile/:id",{
+                "endpoint":{"method":"DELETE","path":"/profile/:id"},
+                "successResponse":null,"emptyResponse":null,
+                "errorResponse":{"error":"rust-delete-error"}
+            }]
+        ]
+    }))
+    .unwrap()
+}
+
+#[test]
+fn mock_routes_prioritize_static_markers_and_decode_express_parameters() {
+    let fixture = fixtures();
+    let routes = Routes::new(fixture.endpoints).unwrap();
+    assert_eq!(routes.len(), 5);
+    assert_eq!(
+        routes.find("get", "/api/PROFILE/ME/").unwrap().key,
+        "GET /profile/me"
+    );
+    let route = routes.find("GET", "/api/Profile/rust%20fixture").unwrap();
+    assert_eq!(route.params["id"], "rust fixture");
+    let (status, body) = route.serve(ResponseState {
+        state: Scenario::Error,
+        ..ResponseState::default()
+    });
+    assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
+    assert_eq!(body, json!({"error":"rust-parameter-error"}));
+    assert_eq!(
+        routes.find("GET", "/api/docs").unwrap().key,
+        "GET /docs{/*rest}"
+    );
+    assert_eq!(
+        routes.find("GET", "/api/docs/rust/a%20b").unwrap().params["rest"],
+        "rust/a b"
+    );
+    assert!(routes.find("GET", "/api/profile/rust/other").is_none());
+    assert!(routes.find("PUT", "/api/profile/rust").is_none());
+}
+
+#[tokio::test]
+async fn mock_http_fixture_server_enforces_state_precedence_and_shuts_down() {
+    let server = MockServer::start(
+        Config {
+            address: SocketAddr::from((Ipv4Addr::LOCALHOST, 0)),
+            ..Config::default()
+        },
+        fixtures(),
+    )
+    .await
+    .unwrap();
+    let origin = format!("http://{}", server.address());
+    let client = reqwest::Client::builder()
+        .no_proxy()
+        .timeout(Duration::from_secs(5))
+        .build()
+        .unwrap();
+    let health: Value = client
+        .get(format!("{origin}/health"))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(
+        health,
+        json!({"status":"ok","appType":"rust-test","endpoints":5})
+    );
+    let profile = format!("{origin}/api/profile/me");
+    let hit: Value = client
+        .get(&profile)
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(hit, json!({"route":"rust-static"}));
+    server.set_default_state(Scenario::Unauthorized);
+    let rejected = client.get(&profile).send().await.unwrap();
+    assert_eq!(rejected.status(), StatusCode::UNAUTHORIZED);
+    let overridden = client
+        .get(format!("{profile}?_state=empty"))
+        .header("X-Mock-State", "error")
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(overridden.status(), StatusCode::OK);
+    assert_eq!(overridden.json::<Value>().await.unwrap(), json!({}));
+    server.set_state(
+        "GET /api/profile/me",
+        ResponseState {
+            state: Scenario::Error,
+            status: Some(StatusCode::IM_A_TEAPOT),
+            delay: None,
+        },
+    );
+    let before = Instant::now();
+    let delayed = client
+        .get(format!("{profile}?_state=success&_delay=20&_status=409"))
+        .send()
+        .await
+        .unwrap();
+    assert!(before.elapsed() >= Duration::from_millis(15));
+    assert_eq!(delayed.status(), StatusCode::IM_A_TEAPOT);
+    assert_eq!(
+        delayed.json::<Value>().await.unwrap(),
+        json!({"error":"rust-static-error"})
+    );
+    server.clear_state("GET /api/profile/me");
+    let malformed = client
+        .get(format!("{profile}?_state=rust-spelling"))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(malformed.status(), StatusCode::UNAUTHORIZED);
+    assert_eq!(malformed.headers()["x-mock-invalid-state"], "rust-spelling");
+    let repeated = client
+        .get(format!("{profile}?_state=error&_state=empty"))
+        .header("X-Mock-State", "success")
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(repeated.status(), StatusCode::OK);
+    let preflight = client
+        .request(reqwest::Method::OPTIONS, &profile)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(preflight.status(), StatusCode::NO_CONTENT);
+    assert_eq!(preflight.headers()["access-control-allow-origin"], "*");
+    server.set_default_state(Scenario::Success);
+    let unknown = client
+        .get(format!("{origin}/api/never-configured"))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(unknown.headers()["x-mock-unmatched"], "true");
+    assert_eq!(unknown.json::<Value>().await.unwrap(), json!([]));
+    let created = client
+        .post(format!("{origin}/api/profile"))
+        .json(&json!({}))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(created.status(), StatusCode::CREATED);
+    let invalid = client
+        .post(format!("{origin}/api/profile"))
+        .header("Content-Type", "application/json")
+        .body("{rust")
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(invalid.status(), StatusCode::BAD_REQUEST);
+    let deleted = client
+        .delete(format!("{origin}/api/profile/rust-record"))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(deleted.status(), StatusCode::NO_CONTENT);
+    assert!(deleted.bytes().await.unwrap().is_empty());
+    let address = server.address();
+    server.close().await.unwrap();
+    assert!(tokio::net::TcpStream::connect(address).await.is_err());
+}

@@ -3,6 +3,7 @@
 mod database;
 mod fixtures;
 mod helpers;
+pub mod mock_server;
 mod recording;
 
 pub use database::{DatabaseEvent, MockDatabase, RecordedQuery};

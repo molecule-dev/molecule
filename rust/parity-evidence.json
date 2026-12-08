@@ -4244,6 +4244,25 @@
     ],
     "status": "partial"
   },
+  "@molecule/api-mock-server": {
+    "checks": [
+      {
+        "case": "mock_routes_prioritize_static_markers_and_decode_express_parameters",
+        "mode": "contract",
+        "path": "rust/crates/testing/tests/mock_server_contract.rs"
+      },
+      {
+        "case": "mock_http_fixture_server_enforces_state_precedence_and_shuts_down",
+        "mode": "contract",
+        "path": "rust/crates/testing/tests/mock_server_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/testing/src/mock_server.rs",
+      "rust/crates/testing/src/mock_server/fixtures.rs"
+    ],
+    "status": "partial"
+  },
   "@molecule/api-monitoring": {
     "checks": [
       {
