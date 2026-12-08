@@ -1,8 +1,11 @@
 """Cron registry, local schedule behavior, and live BullMQ contracts."""
 
 import asyncio
+import json
 import os
+import shutil
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from uuid import uuid4
 from zoneinfo import ZoneInfo
 
@@ -119,7 +122,7 @@ async def test_local_cron_skips_overlapping_ticks_and_recovers_from_a_throw():
         ),
         (
             datetime(2026, 10, 25, 1, tzinfo=UTC),
-            datetime(2026, 10, 26, 1, 30, tzinfo=UTC),
+            datetime(2026, 10, 25, 1, 30, tzinfo=UTC),
         ),
     ],
 )
@@ -146,6 +149,113 @@ async def test_local_cron_keeps_wall_clock_time_across_timezone_changes(
         assert job.next_run == next_run
     finally:
         await provider.close()
+
+
+async def test_local_cron_next_dates_match_original_provider(monkeypatch):
+    from molecule_api.bonds import local_cron
+
+    node = shutil.which("node")
+    dependencies = os.getenv("MOLECULE_TEST_CRON_NODE_DIR")
+    source = (
+        Path(__file__).resolve().parents[2]
+        / "packages/api/bonds/cron/node-cron/src/provider.ts"
+    )
+    if node is None or not dependencies or not source.is_file():
+        pytest.skip("Node and the pinned node-cron provider are required")
+
+    cases = [
+        ["2026-02-26T01:00:01Z", "@DaIlY"],
+        ["2026-02-26T01:00:01Z", "*/15 0-8/2 4 * * *"],
+        ["2026-02-26T01:00:01Z", "0 12 L-2 * *"],
+        ["2026-02-26T01:00:01Z", "0 12 1W * *"],
+        ["2026-02-26T01:00:01Z", "0 12 LW * *"],
+        ["2026-02-26T01:00:01Z", "0 12 L,3W * *"],
+        ["2026-02-26T01:00:01Z", "0 12 * FEBRUARY FridayL"],
+        ["2026-02-26T01:00:01Z", "0 12 ? * Sunday#1"],
+        ["2026-02-26T01:00:01Z", "0 12 * * Fri-Mon"],
+        ["2026-02-26T01:00:01Z", "0 12 13 * Fri"],
+        ["2026-02-26T01:00:01Z", "0 12 0W * *"],
+        ["2026-02-26T01:00:01Z", "0 12 * * 2#6"],
+        ["2026-02-26T01:00:01Z", "0 12 L-31 * *"],
+        ["2026-02-26T01:00:01Z", "0 12 * * 8-2"],
+        ["2026-03-28T03:00:00Z", "30 3 * * *"],
+        ["2026-10-25T00:10:00Z", "30 3 * * *"],
+        ["2026-10-25T00:40:00Z", "30 3 * * *"],
+        ["2026-10-25T01:00:00Z", "30 3 * * *"],
+    ]
+    child = await asyncio.create_subprocess_exec(
+        node,
+        "--input-type=module",
+        "-e",
+        """
+        import { readFileSync } from 'node:fs';
+        import { registerHooks } from 'node:module';
+        import { pathToFileURL } from 'node:url';
+        const [source, dependencies] = process.argv.slice(1);
+        const parentURL = pathToFileURL(dependencies + '/package.json').href;
+        registerHooks({ resolve(name, context, next) {
+          if (name === 'node-cron') return next(name, { ...context, parentURL });
+          if (name === '@molecule/api-logger') return next(
+            'data:text/javascript,export const logger={error(){}}', context);
+          return next(name, context);
+        } });
+        const { createProvider } = await import(source);
+        const NativeDate = Date;
+        const values = [];
+        for (const [instant, pattern] of JSON.parse(readFileSync(0, 'utf8'))) {
+          const frozen = NativeDate.parse(instant);
+          globalThis.Date = class extends NativeDate {
+            constructor(...args) { super(...(args.length ? args : [frozen])); }
+            static now() { return frozen; }
+          };
+          const provider = createProvider({ timezone: 'Europe/Tallinn' });
+          try {
+            await provider.schedule('calendar', pattern, async () => {});
+            const [job] = await provider.list();
+            values.push(job.nextRun?.toISOString() ?? null);
+          } catch (error) {
+            if (!error.message.includes('Invalid cron expression for job')) throw error;
+            values.push(null);
+          } finally {
+            await provider.close();
+          }
+        }
+        process.stdout.write(JSON.stringify(values));
+        """,
+        source.as_uri(),
+        dependencies,
+        env={"TZ": "UTC"},
+        stdin=asyncio.subprocess.PIPE,
+        stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.DEVNULL,
+    )
+    output, _ = await asyncio.wait_for(child.communicate(json.dumps(cases).encode()), 15)
+    assert child.returncode == 0
+    original = json.loads(output)
+
+    class FrozenClock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return now.astimezone(tz)
+
+    monkeypatch.setattr(local_cron, "datetime", FrozenClock)
+
+    async def work():
+        pass
+
+    for (instant, pattern), expected in zip(cases, original, strict=True):
+        now = datetime.fromisoformat(instant)
+        provider = local_cron.LocalCron(timezone="Europe/Tallinn")
+        try:
+            if expected is None:
+                with pytest.raises(ValueError, match="Invalid cron expression for job"):
+                    await provider.schedule("calendar", pattern, work)
+            else:
+                await provider.schedule("calendar", pattern, work)
+                [job] = await provider.list()
+                assert job.next_run == datetime.fromisoformat(expected), (instant, pattern)
+        finally:
+            await provider.close()
 
 
 @pytest.mark.asyncio

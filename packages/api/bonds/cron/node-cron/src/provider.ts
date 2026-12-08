@@ -85,7 +85,10 @@ export const createProvider = (config: NodeCronConfig = {}): CronProvider => {
       const task = cron.schedule(
         cronExpression,
         async () => {
-          if (record.status !== 'active') {
+          if (
+            record.status !== 'active' ||
+            (record.maxRuns !== undefined && record.runCount >= record.maxRuns)
+          ) {
             return
           }
 
@@ -134,7 +137,6 @@ export const createProvider = (config: NodeCronConfig = {}): CronProvider => {
         {
           timezone,
           name,
-          maxExecutions: options?.maxRuns,
           // node-cron 4 natively skips a tick while the previous execution's
           // promise is still pending (and logs a warning) — no bookkeeping
           // needed on our side. Defaults to false (current behavior) when
@@ -188,6 +190,10 @@ export const createProvider = (config: NodeCronConfig = {}): CronProvider => {
       if (!record) {
         throw new Error(`Cron job not found: ${jobId}`)
       }
+      if (record.maxRuns !== undefined && record.runCount >= record.maxRuns) {
+        record.status = 'completed'
+        return
+      }
       record.task.start()
       record.status = 'active'
     },
@@ -197,16 +203,18 @@ export const createProvider = (config: NodeCronConfig = {}): CronProvider => {
       if (!record) {
         throw new Error(`Cron job not found: ${jobId}`)
       }
+      if (record.maxRuns !== undefined && record.runCount >= record.maxRuns) {
+        throw new Error(`Cron job ${jobId} reached its execution limit.`)
+      }
       record.runCount += 1
       record.lastRun = new Date()
-      await record.handler()
-
-      // Manual runs count toward maxRuns too — without this, runNow() could
-      // push a capped job's total executions past maxRuns before the next
-      // scheduled tick finally catches up and marks it 'completed'.
-      if (record.maxRuns !== undefined && record.runCount >= record.maxRuns) {
-        record.status = 'completed'
-        record.task.stop()
+      try {
+        await record.handler()
+      } finally {
+        if (record.maxRuns !== undefined && record.runCount >= record.maxRuns) {
+          record.status = 'completed'
+          record.task.stop()
+        }
       }
     },
 

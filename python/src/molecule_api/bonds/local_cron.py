@@ -8,22 +8,33 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta, tzinfo
 from uuid import uuid4
 
-from croniter import CroniterBadDateError, croniter
-
 from molecule_api.bonds.cron_schedule import (
     Execution,
     optional_datetime,
     timezone_for,
-    validate_expression,
 )
+from molecule_api.bonds.local_cron_pattern import LocalCronPattern
 from molecule_api.cron import CronHandler, CronJob, CronOptions
 
 logger = logging.getLogger(__name__)
 
 
+def _to_instant(local: datetime, timezone: tzinfo) -> datetime:
+    chosen = local.replace(tzinfo=timezone)
+    other = chosen.replace(fold=1)
+    if chosen.utcoffset() != other.utcoffset():
+        # node-cron resolves overlaps using the zone offset at the wall time
+        # interpreted initially as UTC.
+        guessed_offset = local.replace(tzinfo=UTC).astimezone(timezone).utcoffset()
+        if other.utcoffset() == guessed_offset:
+            chosen = other
+    return chosen.astimezone(UTC)
+
+
 @dataclass
 class _Scheduled:
     execution: Execution
+    pattern: LocalCronPattern
     timezone: tzinfo
     start: datetime | None
     end: datetime | None
@@ -48,24 +59,17 @@ class LocalCron:
         start = now
         if record.start is not None and record.start > now:
             start = record.start - timedelta(microseconds=1)
-        expression = record.execution.cron
         base = start.astimezone(record.timezone).replace(tzinfo=None)
-        iterator = croniter(expression, base, day_or=False, second_at_beginning=True)
-        try:
-            while True:
-                local = iterator.get_next(datetime)
-                candidate = local.replace(tzinfo=record.timezone).astimezone(UTC)
-                if record.end is not None and candidate > record.end:
-                    return None
-                # Evaluate the expression in wall-clock time and skip nonexistent times.
-                if (
-                    candidate >= start
-                    and candidate.astimezone(record.timezone).replace(tzinfo=None)
-                    == local
-                ):
-                    return candidate
-        except CroniterBadDateError:
-            return None
+        for local in record.pattern.after(base):
+            candidate = _to_instant(local, record.timezone)
+            if record.end is not None and candidate > record.end:
+                break
+            if (
+                candidate >= start
+                and candidate.astimezone(record.timezone).replace(tzinfo=None) == local
+            ):
+                return candidate
+        return None
 
     async def schedule(
         self,
@@ -75,7 +79,7 @@ class LocalCron:
         options: CronOptions | None = None,
     ) -> str:
         options = options or {}
-        validate_expression(cron, name)
+        pattern = LocalCronPattern.parse(cron, name)
         identifier = str(uuid4())
         record = _Scheduled(
             Execution(
@@ -85,6 +89,7 @@ class LocalCron:
                 handler,
                 no_overlap=options.get("noOverlap", False),
             ),
+            pattern,
             timezone_for(options.get("timezone", self._timezone)),
             optional_datetime(options.get("startDate")),
             optional_datetime(options.get("endDate")),

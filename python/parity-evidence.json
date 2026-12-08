@@ -5133,11 +5133,11 @@
   },
   "@molecule/api-cron-node-cron": {
     "status": "partial",
-    "implementation": ["python/src/molecule_api/bonds/local_cron.py", "python/src/molecule_api/bonds/cron_schedule.py"],
+    "implementation": ["python/src/molecule_api/bonds/local_cron.py", "python/src/molecule_api/bonds/local_cron_pattern.py", "python/src/molecule_api/bonds/cron_schedule.py"],
     "checks": [
       {
         "path": "python/tests/test_cron.py",
-        "case": "five and six cron fields, timezone conversion through DST changes, start and end bounds, execution limits, overlap control, and continued scheduling after handler failure",
+        "case": "Original node-cron 4.6.0 and Python match next-run times for aliases, five and six fields, steps, wrapped ranges, named days and months, calendar modifiers and both DST transitions. Native tests cover scheduling bounds, overlap control and recovery from a throwing handler.",
         "mode": "contract"
       }
     ]
