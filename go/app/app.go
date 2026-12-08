@@ -10,6 +10,7 @@ import (
 	"net/mail"
 	"net/url"
 	"os"
+	"slices"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -25,6 +26,7 @@ import (
 	"github.com/molecule-dev/molecule/go/core/aispeech"
 	"github.com/molecule-dev/molecule/go/core/aivideo"
 	"github.com/molecule-dev/molecule/go/core/analytics"
+	"github.com/molecule-dev/molecule/go/core/channel"
 	"github.com/molecule-dev/molecule/go/core/database"
 	"github.com/molecule-dev/molecule/go/core/emails"
 	"github.com/molecule-dev/molecule/go/core/emailsinbound"
@@ -209,6 +211,9 @@ type Config struct {
 	Uploads uploads.Provider
 	// Search supplies the application-scoped full-text search provider.
 	Search search.Provider
+	// Channel is the explicit default, with optional named messaging providers.
+	Channel          channel.Provider
+	ChannelProviders map[string]channel.Provider
 	// Realtime optionally broadcasts events to the app's authorized rooms.
 	Realtime realtime.Publisher
 	// RealtimeSetup registers the app's realtime handlers and guards before binding its transport.
@@ -664,6 +669,16 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 	}
 	if cfg.Search != nil {
 		if err = search.SetProvider(registry, cfg.Search); err != nil {
+			return nil, err
+		}
+	}
+	if cfg.Channel != nil {
+		if err = channel.SetProvider(registry, cfg.Channel); err != nil {
+			return nil, err
+		}
+	}
+	for _, name := range slices.Sorted(maps.Keys(cfg.ChannelProviders)) {
+		if err = channel.SetNamedProvider(registry, name, cfg.ChannelProviders[name]); err != nil {
 			return nil, err
 		}
 	}
