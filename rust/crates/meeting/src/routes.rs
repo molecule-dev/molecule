@@ -2,7 +2,7 @@ use std::{num::NonZeroU32, sync::Arc};
 
 use axum::{
     Extension, Json, Router,
-    extract::{Path, Query, Request, State},
+    extract::{Path, RawQuery, Request, State},
     http::StatusCode,
     middleware::{Next, from_fn_with_state},
     response::{IntoResponse, Response},
@@ -12,14 +12,18 @@ use molecule_api::{
     bond::Registry,
     data_store::Page,
     i18n::{TranslateOptions, translate},
-    middleware::body::JsonBody,
+    middleware::{
+        body::JsonBody,
+        validation::{coerce_number, query_values},
+    },
 };
 use molecule_api_auth::{Auth, ResourceUser, authenticate_resource};
-use serde::Deserialize;
-use serde_json::json;
+use serde_json::{Value, json};
 use uuid::Uuid;
 
-use crate::{ActionPatch, CreateAction, CreateMeeting, MeetingPatch, MeetingStore, StoreError};
+use crate::{
+    ActionPatch, CreateAction, CreateMeeting, MeetingPage, MeetingPatch, MeetingStore, StoreError,
+};
 
 #[derive(Clone)]
 struct Resource {
@@ -161,36 +165,42 @@ fn message(bonds: &Registry, key: &str, default: &str) -> String {
 
 type ApiResult = Result<Response, Failure>;
 
-#[derive(Deserialize)]
-struct ListQuery {
-    status: Option<String>,
-    page: Option<u32>,
-    limit: Option<String>,
-}
-
 async fn list(
     State(resource): State<Resource>,
     Extension(owner): Extension<ResourceUser>,
-    Query(query): Query<ListQuery>,
+    RawQuery(query): RawQuery,
 ) -> ApiResult {
-    let mut page = Page::from_query(
-        query.limit.as_deref(),
-        None,
-        NonZeroU32::new(50).expect("positive page size"),
-        NonZeroU32::MAX,
-    );
-    page.offset = query
-        .page
-        .unwrap_or(1)
-        .saturating_sub(1)
-        .saturating_mul(page.limit.get());
-    Ok(Json(
+    let query = query_values(query.as_deref().unwrap_or_default());
+    let number = |field, default| {
+        query
+            .get(field)
+            .filter(|value| value.is_string())
+            .map(coerce_number)
+            .filter(|number| !number.is_nan())
+            .unwrap_or(default)
+    };
+    let status = query.get("status").and_then(Value::as_str);
+    let limit = number("limit", 50.0);
+    let result = if let Some(size) = NonZeroU32::new(limit.clamp(0.0, 10_000.0) as u32) {
+        let offset = ((number("page", 1.0) - 1.0) * limit).max(0.0) as u32;
         resource
             .store
-            .list(owner.0, query.status.as_deref(), page)
-            .await?,
-    )
-    .into_response())
+            .list(
+                owner.0,
+                status,
+                Page {
+                    limit: size,
+                    offset,
+                },
+            )
+            .await?
+    } else {
+        MeetingPage {
+            data: Vec::new(),
+            total: resource.store.count(owner.0, status).await?,
+        }
+    };
+    Ok(Json(result).into_response())
 }
 
 async fn create(

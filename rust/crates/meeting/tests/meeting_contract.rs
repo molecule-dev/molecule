@@ -163,6 +163,27 @@ async fn contract(database: Arc<dyn Database>, dialect: Dialect) {
     )
     .await;
     assert_eq!(next, json!({"data":[],"total":1}));
+    for route in [
+        "/meetings?status=scheduled&page=0x2&limit=0b1",
+        "/meetings?status=scheduled&page=1&limit=0",
+        "/meetings?status=scheduled&page=1&limit=-1",
+    ] {
+        assert_eq!(
+            call(&api, "GET", route, owner_token, Value::Null).await,
+            (StatusCode::OK, json!({"data":[],"total":1}))
+        );
+    }
+    let (status, repeated) = call(
+        &api,
+        "GET",
+        "/meetings?page=1&page=2&status=scheduled&status=completed",
+        owner_token,
+        Value::Null,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(repeated["total"], 2);
+    assert_eq!(repeated["data"].as_array().unwrap().len(), 2);
     let (_, stranger) = call(&api, "GET", root, stranger_token, Value::Null).await;
     assert_eq!(stranger, json!({"data":[],"total":0}));
 

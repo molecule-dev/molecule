@@ -78,10 +78,7 @@ impl MeetingStore {
     }
 
     pub async fn list(&self, owner: Uuid, status: Option<&str>, page: Page) -> Result<MeetingPage> {
-        let mut filters = vec![equal("owner_id", Parameter::Uuid(owner))];
-        if let Some(status) = status.filter(|status| !status.is_empty()) {
-            filters.push(equal("status", Parameter::Text(status)));
-        }
+        let filters = meeting_filters(owner, status);
         let (rows, total) = self
             .data()
             .find_many_with_count(
@@ -96,6 +93,14 @@ impl MeetingStore {
             .map(decode)
             .collect::<std::result::Result<Vec<_>, _>>()?;
         Ok(MeetingPage { data, total })
+    }
+
+    /// Count matching meetings when the requested page contains zero rows.
+    pub async fn count(&self, owner: Uuid, status: Option<&str>) -> Result<u64> {
+        Ok(self
+            .data()
+            .count(&column("meetings"), &meeting_filters(owner, status))
+            .await?)
     }
 
     pub async fn get(&self, id: Uuid, owner: Uuid) -> Result<Option<Meeting>> {
@@ -342,6 +347,14 @@ impl MeetingStore {
                 == Some(1)),
         }
     }
+}
+
+fn meeting_filters(owner: Uuid, status: Option<&str>) -> Vec<Filter<'_>> {
+    let mut filters = vec![equal("owner_id", Parameter::Uuid(owner))];
+    if let Some(status) = status.filter(|status| !status.is_empty()) {
+        filters.push(equal("status", Parameter::Text(status)));
+    }
+    filters
 }
 
 fn validate_meeting(title: Option<&str>, details: &MeetingDetails) -> Result<()> {
