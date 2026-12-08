@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "runtimeCommit": "56ca7a10186e28f1ef9e8a7008744cf70481ef7c",
+  "hostedJob": "https://github.com/molecule-dev/molecule/actions/runs/48060775204/job/147457967724",
+  "services": {
+    "MySQL": {
+      "dockerImage": "mysql:8.4",
+      "cases": [
+        {
+          "case": "mysql_archive_live_preserves_binary_rows_keys_and_stored_programs",
+          "path": "rust/crates/project-archive-mysql/tests/mysql_archive_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "coverage": "The hosted Rust job created and cleaned up a disposable rust-archive database on its MySQL 8.4 Docker service. The native archive round trip preserved binary data, foreign keys, a trigger, a stored procedure, and a disabled event."
+}

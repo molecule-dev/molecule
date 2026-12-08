@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "runtimeCommit": "56ca7a10186e28f1ef9e8a7008744cf70481ef7c",
+  "hostedJob": "https://github.com/molecule-dev/molecule/actions/runs/48060775204/job/147457967724",
+  "services": {
+    "Docker Engine": {
+      "fixtureImage": "axllent/mailpit:v1.24.0",
+      "cases": [
+        {
+          "case": "docker_model_hosting_live_deploys_scales_rolls_back_and_removes_scoped_container",
+          "path": "rust/crates/model-hosting-docker/tests/docker_hosting_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "coverage": "The hosted Rust job started a scoped CPU fixture through the Docker Unix socket. It exercised scale down and up, a failed health probe, rollback to the running image, a healthy replacement, scope refusal, and complete container cleanup."
+}

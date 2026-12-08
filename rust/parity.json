@@ -7701,7 +7701,8 @@
         {
           "case": "docker_model_hosting_live_deploys_scales_rolls_back_and_removes_scoped_container",
           "mode": "local-live",
-          "path": "rust/crates/model-hosting-docker/tests/docker_hosting_contract.rs"
+          "path": "rust/crates/model-hosting-docker/tests/docker_hosting_contract.rs",
+          "receipt": "rust/evidence/docker-model-hosting-hosted.json"
         }
       ],
       "implementation": [
@@ -9406,7 +9407,8 @@
         {
           "case": "mysql_archive_live_preserves_binary_rows_keys_and_stored_programs",
           "mode": "local-live",
-          "path": "rust/crates/project-archive-mysql/tests/mysql_archive_contract.rs"
+          "path": "rust/crates/project-archive-mysql/tests/mysql_archive_contract.rs",
+          "receipt": "rust/evidence/docker-mysql-project-archive-hosted.json"
         },
         {
           "case": "archive_process_rejects_signalled_and_oversized_dumps",
