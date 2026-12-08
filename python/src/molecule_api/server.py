@@ -30,6 +30,7 @@ from molecule_api.bonds.database_audit import DatabaseAudit
 from molecule_api.bonds.database_feature_flags import DatabaseFeatureFlags
 from molecule_api.bonds.database_notifications import DatabaseNotificationCenter
 from molecule_api.bonds.workflow_database import DatabaseWorkflow
+from molecule_api.cache import CacheLifecycleAware
 from molecule_api.config import ConfigLocaleAware
 from molecule_api.cookie_parser import CookieParsers
 from molecule_api.cors import Cors, CorsOptions, create_cors
@@ -480,9 +481,18 @@ def create_app(
     async def check_database() -> None:
         await database.query("SELECT 1")
 
+    lifecycle_cache = bonds.get("cache")
+    cache_owns_lifecycle = lifecycle is not None and isinstance(
+        lifecycle_cache, CacheLifecycleAware
+    )
     if lifecycle is not None:
         lifecycle.register_readiness_check(LifecycleCheck("database", check_database))
-        for name in ("cache", "queue"):
+        probes = ("queue",)
+        if cache_owns_lifecycle:
+            lifecycle_cache.register_lifecycle(process)
+        else:
+            probes = ("cache", "queue")
+        for name in probes:
             if callable(ping := getattr(bonds.get(name), "ping", None)):
                 lifecycle.register_readiness_check(
                     LifecycleCheck(name, ping, timeout_ms=1000, critical=False)
@@ -510,6 +520,8 @@ def create_app(
             if lifecycle is not None:
                 stack.push_async_callback(database.close)
             for provider in managed_providers:
+                if cache_owns_lifecycle and provider is lifecycle_cache:
+                    continue
                 if callable(close := getattr(provider, "close", None)):
                     stack.push_async_callback(close_bond, close)
             if lifecycle is not None:

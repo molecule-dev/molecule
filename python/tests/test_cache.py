@@ -423,3 +423,65 @@ async def test_redis_cache_prefers_explicit_target_and_exposes_unprefixed_client
         await provider.clear()
         await provider.close()
         await raw.aclose()
+
+
+async def test_redis_default_is_lazy_and_closes_in_the_asgi_lifecycle(monkeypatch):
+    url = os.getenv("MOLECULE_TEST_REDIS_URL")
+    if not url:
+        pytest.skip("MOLECULE_TEST_REDIS_URL is required for cache lifecycle")
+    from molecule_api.bonds.asgi_lifecycle import ASGILifecycle
+    from molecule_api.bonds.redis_cache import RedisCache
+    from molecule_api.bonds.redis_queue import RedisQueues
+    from molecule_api.bonds.sqlite import SQLitePool
+    from molecule_api.process_lifecycle import ProcessLifecycle, ShutdownHook
+    from molecule_api.project import from_environment
+    from molecule_api.secrets import Secrets
+
+    class TrackedRedis(RedisCache):
+        async def close(self):
+            phases.append("cache")
+            await super().close()
+
+    phases = []
+    # The default provider resolves its environment at first use.
+    monkeypatch.setenv("REDIS_URL", "redis://127.0.0.1:1")
+    provider = TrackedRedis.from_environment(prefix=f"lifecycle:{uuid4().hex}:")
+    database = SQLitePool(":memory:")
+    app = from_environment(
+        database,
+        (),
+        providers={"cache": provider, "process-lifecycle": ASGILifecycle()},
+    )
+    lifecycle = ProcessLifecycle(app.state.bonds)
+    lifecycle.register_shutdown_hook(
+        ShutdownHook("consumer", lambda: phases.append("consumer"), order=10)
+    )
+
+    async def check_stopped_cache():
+        assert not provider.default_provider_created()
+        await database.query("SELECT 1")
+        phases.append("database-alive")
+
+    lifecycle.register_shutdown_hook(
+        ShutdownHook("verify-cache-closed", check_stopped_cache, order=30)
+    )
+    assert not provider.default_provider_created()
+    monkeypatch.setenv("REDIS_URL", url)
+    secret = Secrets(app.state.bonds).get_secret_definition("REDIS_URL")
+    assert secret == RedisQueues.secret_definitions[0]
+    assert secret is not None and not secret.required
+    async with app.router.lifespan_context(app):
+        assert not provider.default_provider_created()
+        ready = await lifecycle.is_ready()
+        assert [
+            (check["name"], check["ok"], check["critical"]) for check in ready["checks"]
+        ] == [
+            ("database", True, True),
+            ("cache", True, False),
+        ]
+        assert provider.default_provider_created()
+    assert phases == ["consumer", "cache", "database-alive"]
+    assert not provider.default_provider_created()
+    await provider.ping()
+    assert provider.default_provider_created()
+    await provider.close()

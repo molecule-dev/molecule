@@ -5,6 +5,11 @@ from dataclasses import dataclass
 from typing import Any, Protocol, TypeVar, runtime_checkable
 
 from molecule_api.bond import BondRegistry
+from molecule_api.process_lifecycle import (
+    LifecycleCheck,
+    ProcessLifecycle,
+    ShutdownHook,
+)
 
 T = TypeVar("T")
 
@@ -37,6 +42,31 @@ class CacheAware(Protocol):
     """An optional hook for a provider that can use the application's cache bond."""
 
     def set_default_cache(self, provider: CacheProvider) -> None: ...
+
+
+@runtime_checkable
+class CacheLifecycleAware(Protocol):
+    """A remote cache that participates in startup and ordered shutdown."""
+
+    def register_lifecycle(self, lifecycle: ProcessLifecycle) -> None: ...
+
+
+def register_remote_cache_lifecycle(
+    lifecycle: ProcessLifecycle,
+    *,
+    description: str,
+    ping: Callable[[], Awaitable[None]],
+    close: Callable[[], Awaitable[None]],
+) -> None:
+    """Wire a bounded noncritical probe and close the cache before the database."""
+    lifecycle.register_readiness_check(
+        LifecycleCheck(
+            "cache", ping, timeout_ms=1000, critical=False, description=description
+        )
+    )
+    lifecycle.register_shutdown_hook(
+        ShutdownHook("cache", close, order=20, timeout_ms=5000)
+    )
 
 
 class Cache:

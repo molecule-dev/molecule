@@ -5,6 +5,7 @@ import logging
 import math
 import os
 from collections.abc import Awaitable, Callable, Iterable
+from functools import partial
 from typing import Any, TypeVar
 
 from redis.asyncio import Redis
@@ -12,8 +13,14 @@ from redis.asyncio.retry import Retry
 from redis.backoff import ExponentialBackoff
 from redis.exceptions import RedisError
 
-from molecule_api.cache import DEFAULT_CACHE_OPTIONS, CacheOptions
+from molecule_api.bonds.redis_connection import REDIS_SECRET_DEFINITIONS
+from molecule_api.cache import (
+    DEFAULT_CACHE_OPTIONS,
+    CacheOptions,
+    register_remote_cache_lifecycle,
+)
 from molecule_api.config import parse_config_json
+from molecule_api.process_lifecycle import ProcessLifecycle
 
 logger = logging.getLogger(__name__)
 T = TypeVar("T")
@@ -140,11 +147,23 @@ def create_client(
 class RedisCache:
     """Store JSON entries with TTL and scope all operations to one key prefix."""
 
-    def __init__(self, client: Redis, *, prefix: str = "molecule:") -> None:
+    secret_definitions = REDIS_SECRET_DEFINITIONS
+
+    def __init__(
+        self, client: Redis | Callable[[], Redis], *, prefix: str = "molecule:"
+    ) -> None:
         if not prefix:
             raise ValueError("A Redis cache needs a non-empty key prefix")
-        self._client = client
+        self._connection = None if callable(client) else client
+        self._create_connection = client if callable(client) else None
         self._prefix = prefix
+
+    @property
+    def _client(self) -> Redis:
+        if self._connection is None:
+            assert callable(self._create_connection)
+            self._connection = self._create_connection()
+        return self._connection
 
     @classmethod
     def from_url(
@@ -158,7 +177,19 @@ class RedisCache:
         cls, url: str | None = None, *, prefix: str = "molecule:", **options: Any
     ) -> "RedisCache":
         """Build an isolated cache from a URL, individual settings or the environment."""
-        return cls(create_client(url, **options), prefix=prefix)
+        return cls(partial(create_client, url, **options), prefix=prefix)
+
+    def register_lifecycle(self, lifecycle: ProcessLifecycle) -> None:
+        register_remote_cache_lifecycle(
+            lifecycle,
+            description="Redis answers a cache read",
+            ping=self.ping,
+            close=self.close,
+        )
+
+    def default_provider_created(self) -> bool:
+        """Report whether this app's provider has created its Redis client."""
+        return self._connection is not None
 
     def _keys(self, key: str) -> tuple[str, str]:
         if key.startswith(("_tag:", "_tags:")):
@@ -279,7 +310,11 @@ class RedisCache:
 
     async def close(self) -> None:
         """Close the Redis client connection pool."""
-        await self._client.aclose()
+        connection = self._connection
+        if connection is not None:
+            if self._create_connection is not None:
+                self._connection = None
+            await connection.aclose()
 
     async def ping(self) -> None:
         """Check Redis availability and propagate connection errors."""

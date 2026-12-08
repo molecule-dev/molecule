@@ -11,7 +11,11 @@ from bullmq import Job, Queue, Worker
 from redis.exceptions import ConnectionError as RedisConnectionError
 from redis.exceptions import TimeoutError as RedisTimeoutError
 
-from molecule_api.bonds.redis_connection import fail_fast_redis, redis_url
+from molecule_api.bonds.redis_connection import (
+    REDIS_SECRET_DEFINITIONS,
+    fail_fast_redis,
+    redis_url,
+)
 from molecule_api.queue import (
     MessageHandler,
     QueueCreateOptions,
@@ -19,7 +23,6 @@ from molecule_api.queue import (
     ReceivedMessage,
     ReceiveOptions,
 )
-from molecule_api.secrets import SecretDefinition
 
 logger = logging.getLogger(__name__)
 T = TypeVar("T")
@@ -201,15 +204,7 @@ class RedisQueue:
 class RedisQueues:
     """Create Redis queues on demand and close their workers on application shutdown."""
 
-    secret_definitions = (
-        SecretDefinition(
-            "REDIS_URL",
-            "Redis connection URL. Use rediss:// for TLS.",
-            required=False,
-            example="redis://localhost:6379",
-            default="redis://localhost:6379",
-        ),
-    )
+    secret_definitions = REDIS_SECRET_DEFINITIONS
 
     def __init__(
         self, url: str, *, prefix: str = "molecule:queue:", timeout: float = 2

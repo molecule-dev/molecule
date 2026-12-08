@@ -7,6 +7,21 @@ from redis.asyncio import Redis
 from redis.asyncio.retry import Retry
 from redis.backoff import NoBackoff
 
+from molecule_api.secrets import SecretDefinition
+
+REDIS_SECRET_DEFINITIONS = (
+    SecretDefinition(
+        "REDIS_URL",
+        "Redis connection URL — Redis connection string (redis:// or rediss:// for TLS). "
+        "molecule.dev runs a Redis inside your app's container automatically (dev and production) "
+        "— set this only to use an external/managed Redis; locally, the Docker Compose default works. "
+        "Provisioned automatically in molecule.dev sandboxes.",
+        required=False,
+        example="redis://localhost:6379",
+        default="redis://localhost:6379",
+    ),
+)
+
 
 def redis_url() -> str:
     url = os.environ.get("REDIS_URL")

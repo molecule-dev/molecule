@@ -2627,11 +2627,16 @@
         "@molecule/api-cache",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_cache.py",
           "case": "live Redis connection option precedence and raw client access, prefix isolation, expiry, failure handling, legacy and canonical tag membership, colliding prefix-like keys, and cross-language reads and tag invalidation with the pinned Node provider",
+          "mode": "local-live"
+        },
+        {
+          "path": "python/tests/test_cache.py",
+          "case": "Lazy app-scoped default, optional shared REDIS_URL registration, a noncritical live readiness round trip, ordered shutdown before the database, and clean recreation after shutdown",
           "mode": "local-live"
         },
         {
@@ -2651,7 +2656,9 @@
         }
       ],
       "implementation": [
-        "python/src/molecule_api/bonds/redis_cache.py"
+        "python/src/molecule_api/bonds/redis_cache.py",
+        "python/src/molecule_api/bonds/redis_connection.py",
+        "python/src/molecule_api/server.py"
       ]
     },
     "@molecule/api-calendar": {
