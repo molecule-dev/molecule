@@ -1,5 +1,6 @@
 //! Molecule hosted document and page rendering providers.
 
+pub mod image;
 pub mod pdf;
 pub mod screenshot;
 

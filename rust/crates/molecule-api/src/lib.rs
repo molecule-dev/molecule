@@ -44,6 +44,7 @@ pub mod git_provider;
 pub mod hotels;
 pub mod http;
 pub mod i18n;
+pub mod image;
 pub mod import_export;
 pub mod instance_leadership;
 pub mod jwt;

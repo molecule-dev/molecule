@@ -1,4 +1,5 @@
 use std::{
+    num::NonZeroU32,
     sync::{Arc, Mutex},
     time::Duration,
 };
@@ -15,11 +16,16 @@ use lopdf::{Document, Object, dictionary, text_string};
 use molecule_api::{
     bond::Registry,
     http::{HttpError, ServiceError},
+    image::{self, IMAGE},
     pdf::{Options as PdfOptions, PDF, PageFormat, PdfProvider, Watermark},
     screenshots::{Format, Options as ScreenshotOptions, SCREENSHOTS, Source},
 };
 use molecule_api_http::hosted_services::GatewayConfig;
-use molecule_api_render_hosted::{pdf::MoleculePdf, screenshot::MoleculeScreenshot};
+use molecule_api_render_hosted::{
+    image::{MoleculeImage, Operation},
+    pdf::MoleculePdf,
+    screenshot::MoleculeScreenshot,
+};
 use serde_json::{Map, Value, json};
 
 const FIXTURE_KEY: &str = "rust-fixture-credential";
@@ -238,6 +244,160 @@ async fn hosted_pdf_refuses_invalid_document_requests_before_billing() {
     assert!(fixture.requests.lock().unwrap().is_empty());
 }
 
+#[tokio::test]
+async fn hosted_image_chains_typed_operations_in_one_scoped_request() {
+    let (endpoint, fixture) = server().await;
+    let registry = Registry::default();
+    let provider = Arc::new(MoleculeImage::new(Some(FIXTURE_KEY), config(&endpoint)).unwrap());
+    registry.bond(IMAGE, provider.clone());
+    let image = STANDARD.decode(PNG).unwrap();
+    let crop = image::Crop {
+        left: 0,
+        top: 0,
+        width: NonZeroU32::MIN,
+        height: NonZeroU32::MIN,
+    };
+    let resize = image::Resize {
+        width: NonZeroU32::new(12),
+        without_enlargement: Some(true),
+        ..image::Resize::default()
+    };
+    let result = provider
+        .transform(
+            &image,
+            &[
+                Operation::Resize(resize.clone()),
+                Operation::Crop(crop),
+                Operation::Optimize(image::Optimize {
+                    quality: Some(80),
+                    strip_metadata: Some(true),
+                    ..image::Optimize::default()
+                }),
+            ],
+        )
+        .await
+        .unwrap();
+    assert_eq!(result.image, image);
+    assert_eq!(result.format, image::Format::Png);
+    assert_eq!(
+        (result.width, result.height, result.mime_type.as_str()),
+        (1, 1, "image/png")
+    );
+    let bonded = registry.require(IMAGE).unwrap();
+    assert_eq!(bonded.resize(&image, resize).await.unwrap(), image);
+    assert_eq!(bonded.crop(&image, crop).await.unwrap(), image);
+    assert_eq!(
+        bonded
+            .convert(&image, image::Format::Png, Some(90))
+            .await
+            .unwrap(),
+        image
+    );
+    assert_eq!(
+        bonded.thumbnail(&image, NonZeroU32::MIN).await.unwrap(),
+        image
+    );
+    assert_eq!(bonded.optimize(&image, None).await.unwrap(), image);
+    assert_eq!(
+        bonded
+            .rotate(
+                &image,
+                image::Rotate {
+                    angle: 90.0,
+                    background: None
+                }
+            )
+            .await
+            .unwrap(),
+        image
+    );
+    assert_eq!(bonded.flip(&image).await.unwrap(), image);
+    assert_eq!(bonded.flop(&image).await.unwrap(), image);
+    assert_eq!(
+        bonded.metadata(&image).await.unwrap_err().kind,
+        HttpError::Rejected(400)
+    );
+    let captured = fixture.requests.lock().unwrap();
+    assert_eq!(captured.len(), 9);
+    assert!(
+        captured
+            .iter()
+            .all(|request| request.0 == "image/transform" && request.1["image"] == PNG)
+    );
+    assert_eq!(
+        captured[0].1["ops"],
+        json!([
+            {"op":"resize","width":12,"withoutEnlargement":true},
+            {"op":"crop","left":0,"top":0,"width":1,"height":1},
+            {"op":"optimize","quality":80,"stripMetadata":true},
+        ])
+    );
+    assert_eq!(
+        captured[3].1["ops"][0],
+        json!({"op":"convert","format":"png","quality":90})
+    );
+    assert_eq!(captured[4].1["ops"][0], json!({"op":"thumbnail","size":1}));
+    assert_eq!(captured[6].1["ops"][0], json!({"op":"rotate","angle":90.0}));
+    assert_eq!(captured[7].1["ops"][0], json!({"op":"flip"}));
+    assert_eq!(captured[8].1["ops"][0], json!({"op":"flop"}));
+}
+
+#[tokio::test]
+async fn hosted_image_rejects_empty_oversize_and_invalid_operations_before_network() {
+    let (endpoint, fixture) = server().await;
+    let provider = MoleculeImage::new(Some(FIXTURE_KEY), config(&endpoint)).unwrap();
+    let image = STANDARD.decode(PNG).unwrap();
+    assert_eq!(
+        provider
+            .transform(&[], &[Operation::Flip])
+            .await
+            .err()
+            .unwrap()
+            .kind,
+        HttpError::Rejected(400)
+    );
+    assert_eq!(
+        provider.transform(&image, &[]).await.err().unwrap().kind,
+        HttpError::Rejected(400)
+    );
+    assert_eq!(
+        provider
+            .transform(
+                &image,
+                &[
+                    Operation::Flip,
+                    Operation::Flop,
+                    Operation::Flip,
+                    Operation::Flop,
+                    Operation::Flip,
+                    Operation::Flop,
+                    Operation::Flip
+                ]
+            )
+            .await
+            .err()
+            .unwrap()
+            .kind,
+        HttpError::Rejected(413)
+    );
+    assert_eq!(
+        provider
+            .transform(
+                &image,
+                &[Operation::Convert {
+                    format: image::Format::Png,
+                    quality: Some(101)
+                }]
+            )
+            .await
+            .err()
+            .unwrap()
+            .kind,
+        HttpError::Rejected(400)
+    );
+    assert!(fixture.requests.lock().unwrap().is_empty());
+}
+
 struct Fixture {
     requests: Mutex<Vec<(String, Value)>>,
     pdf: Vec<u8>,
@@ -285,6 +445,15 @@ async fn reply(
         return (
             StatusCode::OK,
             Json(json!({"data":PNG,"mimeType":"image/png","width":1,"height":1,"bytes":bytes})),
+        );
+    }
+    if service == "image" {
+        let bytes = STANDARD.decode(PNG).unwrap().len();
+        return (
+            StatusCode::OK,
+            Json(
+                json!({"data":PNG,"mimeType":"image/png","format":"png","width":1,"height":1,"bytes":bytes}),
+            ),
         );
     }
     (

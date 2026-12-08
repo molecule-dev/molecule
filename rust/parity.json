@@ -5445,7 +5445,22 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "hosted_image_chains_typed_operations_in_one_scoped_request",
+          "mode": "stub-server",
+          "path": "rust/crates/render-hosted/tests/hosted_contract.rs"
+        },
+        {
+          "case": "hosted_image_rejects_empty_oversize_and_invalid_operations_before_network",
+          "mode": "stub-server",
+          "path": "rust/crates/render-hosted/tests/hosted_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/molecule-api/src/image.rs"
+      ]
     },
     "@molecule/api-image-compositor": {
       "group": "utilities",
@@ -5476,7 +5491,22 @@
         "@molecule/api-image",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "hosted_image_chains_typed_operations_in_one_scoped_request",
+          "mode": "stub-server",
+          "path": "rust/crates/render-hosted/tests/hosted_contract.rs"
+        },
+        {
+          "case": "hosted_image_rejects_empty_oversize_and_invalid_operations_before_network",
+          "mode": "stub-server",
+          "path": "rust/crates/render-hosted/tests/hosted_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/render-hosted/src/image.rs"
+      ]
     },
     "@molecule/api-image-sharp": {
       "group": "bonds",
