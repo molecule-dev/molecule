@@ -235,7 +235,10 @@
   "@molecule/api-ai": {
     "status": "partial",
     "implementation": [
-      "go/core/ai/chat.go"
+      "go/core/ai/chat.go",
+      "go/core/ai/providers.go",
+      "go/core/ai/options.go",
+      "go/core/ai/message.go"
     ],
     "checks": [
       {
@@ -252,7 +255,7 @@
         "mode": "vendor-live",
         "path": "go/bonds/ai/opencompat/client_test.go",
         "case": "TestCompatibleVendorsLive/openai",
-        "receipt": "go/evidence/vendor-live-fe85d1d113de.json"
+        "receipt": "go/evidence/vendor-live-ai-native-05ac94b496.json"
       },
       {
         "mode": "stub-server",
@@ -263,7 +266,7 @@
         "mode": "vendor-live",
         "path": "go/bonds/ai/opencompat/client_test.go",
         "case": "TestCompatibleVendorsLive/deepseek",
-        "receipt": "go/evidence/vendor-live-fe85d1d113de.json"
+        "receipt": "go/evidence/vendor-live-ai-native-05ac94b496.json"
       },
       {
         "mode": "stub-server",
@@ -334,7 +337,7 @@
         "mode": "vendor-live",
         "path": "go/bonds/ai/conformance/native_test.go",
         "case": "TestNativeVendorsLive/anthropic",
-        "receipt": "go/evidence/vendor-live-fe85d1d113de.json"
+        "receipt": "go/evidence/vendor-live-ai-native-05ac94b496.json"
       },
       {
         "mode": "stub-server",
@@ -345,7 +348,61 @@
         "mode": "vendor-live",
         "path": "go/bonds/ai/conformance/native_test.go",
         "case": "TestNativeVendorsLive/google",
-        "receipt": "go/evidence/vendor-live-fe85d1d113de.json"
+        "receipt": "go/evidence/vendor-live-ai-native-05ac94b496.json"
+      },
+      {
+        "mode": "contract",
+        "path": "go/core/ai/providers_test.go",
+        "case": "TestProviderRegistry"
+      },
+      {
+        "mode": "contract",
+        "path": "go/core/ai/providers_test.go",
+        "case": "TestOptionalImageEstimate"
+      },
+      {
+        "mode": "contract",
+        "path": "go/core/ai/providers_test.go",
+        "case": "TestOpaqueAttributionAndPrivateProgress"
+      },
+      {
+        "mode": "contract",
+        "path": "go/core/ai/providers_test.go",
+        "case": "TestChatMessageWire"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/ai/opencompat/client_test.go",
+        "case": "TestDeepSeekImageEstimateUsesResolvedVendorEndpoint"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/ai/opencompat/client_test.go",
+        "case": "TestCompatibleRequestControls"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/ai_models_test.go",
+        "case": "TestPostgreSQLAIModelCatalogHTTP",
+        "receipt": "go/evidence/local-live-ai-native-05ac94b496.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/conversations_test.go",
+        "case": "TestPostgreSQLConversationHTTP",
+        "receipt": "go/evidence/local-live-ai-native-05ac94b496.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/ai_models_test.go",
+        "case": "TestSQLiteAIModelCatalogHTTP",
+        "receipt": "go/evidence/local-live-ai-native-05ac94b496.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/conversations_test.go",
+        "case": "TestSQLiteConversationHTTP",
+        "receipt": "go/evidence/local-live-ai-native-05ac94b496.json"
       }
     ]
   },
@@ -390,7 +447,7 @@
         "mode": "vendor-live",
         "path": "go/bonds/ai/conformance/native_test.go",
         "case": "TestNativeVendorsLive/anthropic",
-        "receipt": "go/evidence/vendor-live-fe85d1d113de.json"
+        "receipt": "go/evidence/vendor-live-ai-native-05ac94b496.json"
       }
     ]
   },
@@ -733,7 +790,12 @@
         "mode": "vendor-live",
         "path": "go/bonds/ai/opencompat/client_test.go",
         "case": "TestCompatibleVendorsLive/deepseek",
-        "receipt": "go/evidence/vendor-live-fe85d1d113de.json"
+        "receipt": "go/evidence/vendor-live-ai-native-05ac94b496.json"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/ai/opencompat/client_test.go",
+        "case": "TestDeepSeekImageEstimateUsesResolvedVendorEndpoint"
       }
     ]
   },
@@ -890,7 +952,7 @@
         "mode": "vendor-live",
         "path": "go/bonds/ai/conformance/native_test.go",
         "case": "TestNativeVendorsLive/google",
-        "receipt": "go/evidence/vendor-live-fe85d1d113de.json"
+        "receipt": "go/evidence/vendor-live-ai-native-05ac94b496.json"
       }
     ]
   },
@@ -1153,7 +1215,12 @@
         "mode": "vendor-live",
         "path": "go/bonds/ai/opencompat/client_test.go",
         "case": "TestCompatibleVendorsLive/openai",
-        "receipt": "go/evidence/vendor-live-fe85d1d113de.json"
+        "receipt": "go/evidence/vendor-live-ai-native-05ac94b496.json"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/ai/opencompat/client_test.go",
+        "case": "TestCompatibleRequestControls"
       }
     ]
   },
@@ -8705,13 +8772,13 @@
         "mode": "local-live",
         "path": "go/app/conversations_test.go",
         "case": "TestSQLiteConversationHTTP",
-        "receipt": "go/evidence/local-live-conversation-fb312cdd2a.json"
+        "receipt": "go/evidence/local-live-ai-native-05ac94b496.json"
       },
       {
         "mode": "local-live",
         "path": "go/app/conversations_test.go",
         "case": "TestPostgreSQLConversationHTTP",
-        "receipt": "go/evidence/local-live-conversation-fb312cdd2a.json"
+        "receipt": "go/evidence/local-live-ai-native-05ac94b496.json"
       },
       {
         "mode": "local-live",
