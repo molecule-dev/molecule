@@ -11,7 +11,9 @@ use sha2::{Digest, Sha256};
 use subtle::ConstantTimeEq;
 use uuid::Uuid;
 
-use crate::store::{decode_error, identifier, nullable, required, text, timestamp};
+use crate::store::{
+    AccountColumns, AccountId, decode_error, identifier, nullable, required, text, timestamp,
+};
 
 const DEFAULT_PREFIX: &str = "sk_";
 
@@ -54,13 +56,31 @@ pub struct IssuedKey {
 
 /// Issue, verify, rotate and revoke API credentials backed by the app's database.
 #[derive(Clone)]
-pub struct ApiKeys(Arc<dyn Database>);
+pub struct ApiKeys {
+    database: Arc<dyn Database>,
+    columns: AccountColumns,
+}
 
 impl ApiKeys {
     /// Enable key storage after the user table has been initialized.
     pub async fn open(database: Arc<dyn Database>) -> Result<Self, DatabaseError> {
-        database.query(SCHEMA, &[]).await?;
-        Ok(Self(database))
+        let columns = AccountColumns::detect(&*database).await?;
+        Self::open_for_columns(database, columns).await
+    }
+
+    pub(crate) async fn open_for_columns(
+        database: Arc<dyn Database>,
+        columns: AccountColumns,
+    ) -> Result<Self, DatabaseError> {
+        match columns {
+            AccountColumns::Text => database.query(SCHEMA, &[]).await?,
+            AccountColumns::PostgresNative => {
+                database
+                    .query(&SCHEMA.replace("user_id TEXT", "user_id UUID"), &[])
+                    .await?
+            }
+        };
+        Ok(Self { database, columns })
     }
 
     /// Issue a new key and its one-time delivery value.
@@ -84,18 +104,27 @@ impl ApiKeys {
         expires: Option<DateTime<Utc>>,
         prefix: &str,
     ) -> Result<IssuedKey, DatabaseError> {
-        let mut connection = self.0.connect().await?;
-        insert(connection.as_mut(), user, name, scopes, expires, prefix).await
+        let mut connection = self.database.connect().await?;
+        insert(
+            connection.as_mut(),
+            self.columns,
+            user,
+            name,
+            scopes,
+            expires,
+            prefix,
+        )
+        .await
     }
 
     /// Return keys belonging to a user in newest-first order.
     pub async fn list(&self, user: Uuid) -> Result<Vec<ApiKey>, DatabaseError> {
-        let user = user.to_string();
+        let user = AccountId::new(user);
         let result = self
-            .0
+            .database
             .query(
                 "SELECT * FROM api_keys WHERE user_id = $1 ORDER BY created_at DESC, id LIMIT 100",
-                &[Parameter::Text(&user)],
+                &[self.columns.id(&user)],
             )
             .await?;
         result.rows.iter().map(ApiKey::try_from).collect()
@@ -103,18 +132,18 @@ impl ApiKeys {
 
     /// Delete the validity of an owned credential immediately.
     pub async fn revoke(&self, user: Uuid, key: Uuid) -> Result<bool, DatabaseError> {
-        let user = user.to_string();
+        let user = AccountId::new(user);
         let key = key.to_string();
-        let result = self.0.query("UPDATE api_keys SET revoked_at = COALESCE(revoked_at, $3) WHERE user_id = $1 AND id = $2 RETURNING id", &[Parameter::Text(&user), Parameter::Text(&key), Parameter::Text(&timestamp())]).await?;
+        let result = self.database.query("UPDATE api_keys SET revoked_at = COALESCE(revoked_at, $3) WHERE user_id = $1 AND id = $2 RETURNING id", &[self.columns.id(&user), Parameter::Text(&key), Parameter::Text(&timestamp())]).await?;
         Ok(!result.rows.is_empty())
     }
 
     /// Issue a replacement with the same scope and expiry in the revocation transaction.
     pub async fn rotate(&self, user: Uuid, key: Uuid) -> Result<Option<IssuedKey>, DatabaseError> {
-        let user_id = user.to_string();
+        let user_id = AccountId::new(user);
         let key = key.to_string();
-        let mut tx = self.0.begin().await?;
-        let previous = tx.query("UPDATE api_keys SET revoked_at = $3 WHERE user_id = $1 AND id = $2 AND revoked_at IS NULL RETURNING *", &[Parameter::Text(&user_id), Parameter::Text(&key), Parameter::Text(&timestamp())]).await?;
+        let mut tx = self.database.begin().await?;
+        let previous = tx.query("UPDATE api_keys SET revoked_at = $3 WHERE user_id = $1 AND id = $2 AND revoked_at IS NULL RETURNING *", &[self.columns.id(&user_id), Parameter::Text(&key), Parameter::Text(&timestamp())]).await?;
         let Some(previous) = previous.rows.first() else {
             tx.rollback().await?;
             return Ok(None);
@@ -123,6 +152,7 @@ impl ApiKeys {
         let expires = previous.expires_at.as_deref().map(parse_date).transpose()?;
         let result = insert(
             tx.as_mut(),
+            self.columns,
             user,
             &previous.name,
             &previous.scopes,
@@ -138,7 +168,7 @@ impl ApiKeys {
     pub async fn verify(&self, plaintext: &str) -> Result<Option<ApiKey>, DatabaseError> {
         let digest = hash(plaintext);
         let result = self
-            .0
+            .database
             .query(
                 "SELECT * FROM api_keys WHERE hashed_token = $1",
                 &[Parameter::Text(&digest)],
@@ -164,7 +194,7 @@ impl ApiKeys {
     /// Record a successful authentication even if the key was revoked before this write.
     pub async fn record_use(&self, key: Uuid) -> Result<(), DatabaseError> {
         let key = key.to_string();
-        self.0
+        self.database
             .query(
                 "UPDATE api_keys SET last_used_at = $2 WHERE id = $1",
                 &[Parameter::Text(&key), Parameter::Text(&timestamp())],
@@ -176,6 +206,7 @@ impl ApiKeys {
 
 async fn insert(
     connection: &mut (impl Connection + ?Sized),
+    columns: AccountColumns,
     user: Uuid,
     name: &str,
     scopes: &[String],
@@ -188,13 +219,13 @@ async fn insert(
     let plaintext = format!("{prefix}{base}");
     let masked = format!("{prefix}…{}", &base[base.len() - 4..]);
     let digest = hash(&plaintext);
-    let user = user.to_string();
+    let user = AccountId::new(user);
     let id = Uuid::new_v4().to_string();
     let scopes = serde_json::to_string(scopes).map_err(|_| decode_error())?;
     let expires = expires.map(|value| value.to_rfc3339_opts(SecondsFormat::Millis, true));
     let result = connection.query(
         "INSERT INTO api_keys (id, user_id, name, hashed_token, masked, scopes, expires_at, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING *",
-        &[Parameter::Text(&id), Parameter::Text(&user), Parameter::Text(name), Parameter::Text(&digest), Parameter::Text(&masked), Parameter::Text(&scopes), nullable(expires.as_deref()), Parameter::Text(&timestamp())],
+        &[Parameter::Text(&id), columns.id(&user), Parameter::Text(name), Parameter::Text(&digest), Parameter::Text(&masked), Parameter::Text(&scopes), nullable(expires.as_deref()), Parameter::Text(&timestamp())],
     ).await?;
     let api_key = ApiKey::try_from(result.rows.first().ok_or_else(decode_error)?)?;
     Ok(IssuedKey { api_key, plaintext })

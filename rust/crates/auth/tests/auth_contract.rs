@@ -1,4 +1,5 @@
 use std::{
+    path::Path,
     sync::{Arc, Mutex},
     time::Duration,
 };
@@ -10,14 +11,19 @@ use chrono::Utc;
 use molecule_api::{
     analytics::{ANALYTICS, Analytics, AnalyticsError, Event, PageView, User as AnalyticsUser},
     bond::Registry,
-    database::{Cell, Database, Parameter},
+    database::{
+        Cell, Database, Parameter,
+        migration::{MigrationPlan, Migrator},
+    },
     logger::{Entry, LOGGER, Level, Logger},
+    password::PasswordProvider,
     push::{
         Notification, PUSH, PushError, PushProvider, SendOptions, SendResult, Subscription,
         VapidConfig, VapidKeys,
     },
 };
 use molecule_api_auth::{ApiKeys, Auth, AuthConfig, DeviceRevocation};
+use molecule_api_password_bcrypt::Bcrypt;
 use molecule_api_sqlx::{FailureReporter, Postgres, Sqlite};
 use serde_json::{Value, json};
 use totp_rs::{Algorithm, Secret, TOTP};
@@ -782,4 +788,218 @@ async fn postgres_auth_contract() {
         .await
         .unwrap();
     browser_session_contract(Arc::new(database)).await;
+}
+
+#[tokio::test]
+#[ignore = "requires an isolated PostgreSQL service with CREATE DATABASE privileges"]
+async fn postgres_auth_opens_existing_typescript_user_and_device_tables() {
+    let url = std::env::var("MOLECULE_TEST_POSTGRESQL_URL")
+        .expect("configure an isolated PostgreSQL service");
+    let mut target = url::Url::parse(&url).unwrap_or_else(|_| panic!("invalid test database URL"));
+    assert!(target.path().starts_with("/rust-"));
+    let name = format!("rust-legacy-auth-{}", Uuid::new_v4().simple());
+    target.set_path(&format!("/{name}"));
+    let database = Arc::new(
+        Postgres::open_for_migrations(target.as_str(), FailureReporter::default())
+            .await
+            .unwrap(),
+    );
+    let checked = tokio::spawn({
+        let database = Arc::clone(&database);
+        async move {
+            let resources =
+                Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../packages/api/resources");
+            for resource in ["user", "device"] {
+                let source = resources.join(resource).join("src/__setup__");
+                database
+                    .migrate(&MigrationPlan::load(&source, Some(resource)).unwrap())
+                    .await
+                    .unwrap();
+            }
+            let signing_key = [*Uuid::new_v4().as_bytes(), *Uuid::new_v4().as_bytes()].concat();
+            let email = format!("rust-{}@example.test", Uuid::new_v4());
+            let password = Uuid::new_v4().to_string();
+            let original_owner = Uuid::new_v4();
+            let original_device = Uuid::new_v4();
+            let original_email = format!("rust-{}@example.test", Uuid::new_v4());
+            let original_hash = Bcrypt::new(4).unwrap().hash(&password, None).await.unwrap();
+            database
+                .query(
+                    "INSERT INTO users (id, email) VALUES ($1, $2)",
+                    &[
+                        Parameter::Uuid(original_owner),
+                        Parameter::Text(&original_email),
+                    ],
+                )
+                .await
+                .unwrap();
+            database
+                .query(
+                    r#"INSERT INTO "usersSecrets" (id, "passwordHash") VALUES ($1, $2)"#,
+                    &[
+                        Parameter::Uuid(original_owner),
+                        Parameter::Text(&original_hash),
+                    ],
+                )
+                .await
+                .unwrap();
+            database
+                .query(
+                    r#"INSERT INTO devices (id, "userId") VALUES ($1, $2)"#,
+                    &[
+                        Parameter::Uuid(original_device),
+                        Parameter::Uuid(original_owner),
+                    ],
+                )
+                .await
+                .unwrap();
+            let auth = Auth::new(database.clone(), &signing_key, AuthConfig::default())
+                .await
+                .unwrap();
+            let app = auth.router();
+            exercise_legacy_account(
+                &database,
+                &app,
+                original_owner,
+                original_device,
+                &original_email,
+                &password,
+            )
+            .await;
+            let request = json!({"email":email,"password":password,"name":"rust-existing-schema"});
+            let (status, _, registered) = call(&app, "POST", "/users", None, request).await;
+            assert_eq!(status, StatusCode::CREATED);
+            let id = Uuid::parse_str(registered["user"]["id"].as_str().unwrap()).unwrap();
+            let stored = database
+                .query(
+                    "SELECT email FROM users WHERE id = $1",
+                    &[Parameter::Uuid(id)],
+                )
+                .await
+                .unwrap();
+            assert_eq!(stored.rows[0]["email"], Cell::Text(email.clone()));
+
+            let restarted = Auth::new(database, &signing_key, AuthConfig::default())
+                .await
+                .unwrap()
+                .router();
+            let (status, _, signed_in) = call(
+                &restarted,
+                "POST",
+                "/users/log-in",
+                None,
+                json!({"email":email,"password":password}),
+            )
+            .await;
+            assert_eq!(status, StatusCode::OK);
+            let token = signed_in["accessToken"].as_str().unwrap();
+            let (status, _, current) =
+                call(&restarted, "GET", "/users/me", Some(token), Value::Null).await;
+            assert_eq!(status, StatusCode::OK);
+            assert_eq!(current["user"]["id"], json!(id));
+        }
+    })
+    .await;
+    database.close().await;
+    let admin = Postgres::open(&url, FailureReporter::default())
+        .await
+        .unwrap();
+    admin
+        .query(&format!("DROP DATABASE \"{name}\" WITH (FORCE)"), &[])
+        .await
+        .unwrap();
+    admin.close().await;
+    checked.unwrap();
+}
+
+async fn exercise_legacy_account(
+    database: &Postgres,
+    app: &Router,
+    owner: Uuid,
+    original_device: Uuid,
+    email: &str,
+    password: &str,
+) {
+    let login = json!({"email":email,"password":password,"deviceName":"rust-native-device"});
+    assert_eq!(
+        call(app, "POST", "/users/log-in", None, login.clone())
+            .await
+            .0,
+        StatusCode::OK
+    );
+    let (status, _, signed_in) = call(app, "POST", "/users/log-in", None, login).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(signed_in["user"]["id"], json!(owner));
+    let token = signed_in["accessToken"].as_str();
+    assert!(token.is_some());
+    let (status, _, devices) = call(app, "GET", "/devices", token, Value::Null).await;
+    assert_eq!(status, StatusCode::OK);
+    let devices = devices.as_array().unwrap();
+    assert_eq!(devices.len(), 2);
+    assert_eq!(devices[0]["isCurrent"], true);
+    assert_eq!(devices[1]["id"], json!(original_device));
+    assert!(devices[1].get("name").is_none());
+    let device_path = format!("/devices/{}", devices[0]["id"].as_str().unwrap());
+    let subscription = json!({"registrationId":"rust-native-push","registrationType":"FCM"});
+    let (status, _, _) = call(
+        app,
+        "PATCH",
+        &device_path,
+        token,
+        json!({
+            "pushPlatform":"fcm", "hasPushSubscription":true, "pushSubscription":subscription,
+        }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    let native_json = database.query(r#"SELECT "pushSubscription" FROM devices WHERE "userId" = $1 AND "hasPushSubscription""#,
+        &[Parameter::Uuid(owner)]).await.unwrap();
+    assert_eq!(
+        native_json.rows[0]["pushSubscription"],
+        Cell::Json(subscription)
+    );
+
+    let (status, _, created) = call(
+        app,
+        "POST",
+        "/api-keys",
+        token,
+        json!({"name":"rust-native-scoped","scopes":["read"]}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED);
+    assert_eq!(created["apiKey"]["user_id"], json!(owner));
+    let key_path = format!("/api-keys/{}", created["apiKey"]["id"].as_str().unwrap());
+    assert_eq!(
+        call(app, "DELETE", &key_path, token, Value::Null).await.0,
+        StatusCode::OK
+    );
+
+    assert_eq!(
+        call(
+            app,
+            "DELETE",
+            &format!("/users/{owner}"),
+            token,
+            Value::Null
+        )
+        .await
+        .0,
+        StatusCode::OK
+    );
+    for statement in [
+        "SELECT id FROM users WHERE id = $1",
+        r#"SELECT id FROM "usersSecrets" WHERE id = $1"#,
+        r#"SELECT id FROM devices WHERE "userId" = $1"#,
+        "SELECT id FROM api_keys WHERE user_id = $1",
+    ] {
+        assert!(
+            database
+                .query(statement, &[Parameter::Uuid(owner)])
+                .await
+                .unwrap()
+                .rows
+                .is_empty()
+        );
+    }
 }

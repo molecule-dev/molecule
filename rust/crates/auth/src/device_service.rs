@@ -11,7 +11,10 @@ use serde_json::{Map, Value};
 use tokio::sync::broadcast;
 use uuid::Uuid;
 
-use super::{Store, decode_error, identifier, push_subscription, text, timestamp};
+use super::{
+    AccountColumns, AccountId, AccountTimestamp, Store, decode_error, identifier,
+    push_subscription, text,
+};
 
 pub const DEVICE: Category<dyn DeviceService> = Category::new("device");
 
@@ -79,25 +82,48 @@ impl Store {
 #[async_trait]
 impl DeviceService for Store {
     async fn create_or_update(&self, user_id: Uuid, name: &str) -> Result<Uuid, DatabaseError> {
-        let user = user_id.to_string();
+        let user = AccountId::new(user_id);
         let candidate = Uuid::new_v4();
-        let device = candidate.to_string();
-        let now = timestamp();
-        let result = self.database.query(
-            r#"INSERT INTO devices (id, "userId", name, "createdAt", "updatedAt") VALUES ($1, $2, $3, $4, $4)
-               ON CONFLICT ("userId", name) DO UPDATE SET "updatedAt" = excluded."updatedAt" RETURNING id"#,
-            &[Parameter::Text(&device), Parameter::Text(&user), Parameter::Text(name), Parameter::Text(&now)],
-        ).await?;
-        let id = identifier(result.rows.first().ok_or_else(decode_error)?, "id")?;
+        let device = AccountId::new(candidate);
+        let now = AccountTimestamp::now();
+        let id = if self.columns == AccountColumns::PostgresNative {
+            let mut tx = self.database.begin().await?;
+            self.columns.lock_devices(tx.as_mut(), &user).await?;
+            let owner = tx
+                .query(
+                    "SELECT id FROM users WHERE id = $1",
+                    &[self.columns.id(&user)],
+                )
+                .await?;
+            if owner.rows.is_empty() {
+                return Err(DatabaseError::new(
+                    molecule_api::database::ErrorKind::ForeignKeyViolation,
+                    None,
+                    None,
+                ));
+            }
+            let id = self
+                .legacy_device(tx.as_mut(), &user, &device, name, &now)
+                .await?;
+            tx.commit().await?;
+            id
+        } else {
+            let result = self.database.query(
+                r#"INSERT INTO devices (id, "userId", name, "createdAt", "updatedAt") VALUES ($1, $2, $3, $4, $4)
+                   ON CONFLICT ("userId", name) DO UPDATE SET "updatedAt" = excluded."updatedAt" RETURNING id"#,
+                &[self.columns.id(&device), self.columns.id(&user), Parameter::Text(name), self.columns.timestamp(&now)],
+            ).await?;
+            identifier(result.rows.first().ok_or_else(decode_error)?, "id")?
+        };
         if id == candidate {
             self.track_device_event(
                 None,
                 Event {
                     name: "device.registered".to_owned(),
-                    user_id: Some(user),
+                    user_id: Some(user.as_str().to_owned()),
                     properties: Some(Map::from_iter([(
                         "deviceId".to_owned(),
-                        Value::String(device),
+                        Value::String(device.as_str().to_owned()),
                     )])),
                     ..Event::default()
                 },
@@ -111,8 +137,8 @@ impl DeviceService for Store {
             .query(
                 r#"UPDATE devices SET "updatedAt" = $2 WHERE id = $1"#,
                 &[
-                    Parameter::Text(&device_id.to_string()),
-                    Parameter::Text(&timestamp()),
+                    self.columns.id(&AccountId::new(device_id)),
+                    self.columns.timestamp(&AccountTimestamp::now()),
                 ],
             )
             .await?;
@@ -124,7 +150,7 @@ impl DeviceService for Store {
             .database
             .query(
                 "SELECT id FROM devices WHERE id = $1",
-                &[Parameter::Text(&device_id.to_string())],
+                &[self.columns.id(&AccountId::new(device_id))],
             )
             .await?;
         Ok(!result.rows.is_empty())
@@ -134,7 +160,7 @@ impl DeviceService for Store {
         self.database
             .query(
                 "DELETE FROM devices WHERE id = $1",
-                &[Parameter::Text(&device_id.to_string())],
+                &[self.columns.id(&AccountId::new(device_id))],
             )
             .await?;
         self.notify_revoked(DeviceRevocation::Device(device_id));
@@ -145,7 +171,7 @@ impl DeviceService for Store {
         self.database
             .query(
                 r#"DELETE FROM devices WHERE "userId" = $1"#,
-                &[Parameter::Text(&user_id.to_string())],
+                &[self.columns.id(&AccountId::new(user_id))],
             )
             .await?;
         self.notify_revoked(DeviceRevocation::User(user_id));
@@ -161,8 +187,8 @@ impl DeviceService for Store {
             .query(
                 r#"DELETE FROM devices WHERE "userId" = $1 AND id <> $2"#,
                 &[
-                    Parameter::Text(&user_id.to_string()),
-                    Parameter::Text(&keep_device.to_string()),
+                    self.columns.id(&AccountId::new(user_id)),
+                    self.columns.id(&AccountId::new(keep_device)),
                 ],
             )
             .await?;
@@ -173,7 +199,7 @@ impl DeviceService for Store {
     async fn subscriptions(&self, user_id: Uuid) -> Result<Vec<SubscribedDevice>, DatabaseError> {
         let result = self.database.query(
             r#"SELECT id, "pushPlatform", "pushSubscription" FROM devices WHERE "userId" = $1 AND "hasPushSubscription" = TRUE"#,
-            &[Parameter::Text(&user_id.to_string())],
+            &[self.columns.id(&AccountId::new(user_id))],
         ).await?;
         result
             .rows

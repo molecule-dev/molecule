@@ -4,7 +4,10 @@ use molecule_api::oauth::OAuthUserProps;
 use serde_json::Value;
 use uuid::Uuid;
 
-use super::{Store, User, boolean, decode_error, identifier, nullable, timestamp};
+use super::{
+    AccountColumns, AccountId, AccountTimestamp, Store, User, boolean, decode_error, identifier,
+    nullable,
+};
 
 const OAUTH_FLOWS: &str = r#"CREATE TABLE IF NOT EXISTS "oauthFlows" (
     state_hash TEXT PRIMARY KEY NOT NULL,
@@ -147,23 +150,24 @@ impl Store {
         device_name: &str,
     ) -> Result<OAuthLogin, DatabaseError> {
         let profile = Profile::new(props);
-        let at = timestamp();
+        let at = AccountTimestamp::now();
         let mut tx = self.database.begin().await?;
         let mut reclaimed = false;
         let user = if let Some(row) = select_identity(tx.as_mut(), &profile).await? {
-            backfill_existing(tx.as_mut(), &row, &profile, &at).await?
+            backfill_existing(tx.as_mut(), self.columns, &row, &profile, &at).await?
         } else if let Some(row) = select_email(tx.as_mut(), profile.email.as_deref()).await? {
             if !profile.verified || boolean(&row, "emailVerified") {
                 tx.rollback().await?;
                 return Ok(OAuthLogin::EmailCollision);
             }
-            let Some(user) = claim_existing(tx.as_mut(), &row, &profile, &at).await? else {
+            let Some(user) = claim_existing(tx.as_mut(), self.columns, &row, &profile, &at).await?
+            else {
                 tx.rollback().await?;
                 return Ok(OAuthLogin::EmailCollision);
             };
             reclaimed = true;
             user
-        } else if let Some(user) = insert_user(tx.as_mut(), &profile, &at).await? {
+        } else if let Some(user) = insert_user(tx.as_mut(), self.columns, &profile, &at).await? {
             user
         } else {
             tx.rollback().await?;
@@ -173,18 +177,24 @@ impl Store {
             tx.commit().await?;
             return Ok(OAuthLogin::TwoFactorRequired);
         }
-        let id = Uuid::new_v4().to_string();
-        let user_id = user.id.to_string();
-        let result=tx.query(r#"INSERT INTO devices (id,"userId",name,"createdAt","updatedAt")
+        let id = AccountId::new(Uuid::new_v4());
+        let user_id = AccountId::new(user.id);
+        let device = if self.columns == AccountColumns::PostgresNative {
+            self.columns.lock_devices(tx.as_mut(), &user_id).await?;
+            self.legacy_device(tx.as_mut(), &user_id, &id, device_name, &at)
+                .await?
+        } else {
+            let result=tx.query(r#"INSERT INTO devices (id,"userId",name,"createdAt","updatedAt")
             SELECT $1,id,$3,$4,$4 FROM users WHERE id=$2 AND NOT "twoFactorEnabled" AND "oauthServer"=$5 AND "oauthId"=$6
             ON CONFLICT ("userId",name) DO UPDATE SET "updatedAt"=excluded."updatedAt" RETURNING id"#,&[
-            Parameter::Text(&id),Parameter::Text(&user_id),Parameter::Text(device_name),Parameter::Text(&at),Parameter::Text(profile.provider),Parameter::Text(profile.subject),
-        ]).await?;
-        let Some(row) = result.rows.first() else {
-            tx.rollback().await?;
-            return Ok(OAuthLogin::TwoFactorRequired);
+            self.columns.id(&id),self.columns.id(&user_id),Parameter::Text(device_name),self.columns.timestamp(&at),Parameter::Text(profile.provider),Parameter::Text(profile.subject),
+            ]).await?;
+            let Some(row) = result.rows.first() else {
+                tx.rollback().await?;
+                return Ok(OAuthLogin::TwoFactorRequired);
+            };
+            identifier(row, "id")?
         };
-        let device = identifier(row, "id")?;
         tx.commit().await?;
         if reclaimed {
             self.notify_revoked(super::DeviceRevocation::User(user.id));
@@ -232,47 +242,51 @@ async fn select_email(
 
 async fn backfill_existing(
     tx: &mut dyn Transaction,
+    columns: AccountColumns,
     row: &Row,
     profile: &Profile<'_>,
-    at: &str,
+    at: &AccountTimestamp,
 ) -> Result<User, DatabaseError> {
-    let user_id = identifier(row, "id")?.to_string();
+    let user_id = AccountId::new(identifier(row, "id")?);
+    columns.lock_devices(tx, &user_id).await?;
     let email = profile.email.as_deref().filter(|_| profile.verified);
     let result=tx.query(r#"UPDATE users SET name=COALESCE(NULLIF(name,''),$2),bio=COALESCE(NULLIF(bio,''),$3),
         email=CASE WHEN email IS NULL AND $4 IS NOT NULL AND NOT EXISTS (SELECT 1 FROM users peer WHERE peer.email=$4 AND peer.id<>$1) THEN $4 ELSE email END,
         "emailVerified"=CASE WHEN $4 IS NOT NULL AND (email=$4 OR (email IS NULL AND NOT EXISTS (SELECT 1 FROM users peer WHERE peer.email=$4 AND peer.id<>$1))) THEN TRUE ELSE "emailVerified" END,
         "oauthData"=$5,"updatedAt"=$6 WHERE id=$1 AND "oauthServer"=$7 AND "oauthId"=$8 RETURNING *"#,&[
-            Parameter::Text(&user_id),nullable(profile.name.as_deref()),nullable(profile.bio.as_deref()),nullable(email),
-            Parameter::Json(&profile.data),Parameter::Text(at),Parameter::Text(profile.provider),Parameter::Text(profile.subject),
+            columns.id(&user_id),nullable(profile.name.as_deref()),nullable(profile.bio.as_deref()),nullable(email),
+            Parameter::Json(&profile.data),columns.timestamp(at),Parameter::Text(profile.provider),Parameter::Text(profile.subject),
     ]).await?;
     User::try_from(result.rows.first().ok_or_else(decode_error)?)
 }
 
 async fn claim_existing(
     tx: &mut dyn Transaction,
+    columns: AccountColumns,
     row: &Row,
     profile: &Profile<'_>,
-    at: &str,
+    at: &AccountTimestamp,
 ) -> Result<Option<User>, DatabaseError> {
-    let id = identifier(row, "id")?.to_string();
+    let id = AccountId::new(identifier(row, "id")?);
+    columns.lock_devices(tx, &id).await?;
     let result=tx.query(r#"UPDATE users SET "oauthServer"=$2,"oauthId"=$3,"oauthData"=$4,"emailVerified"=TRUE,
         "twoFactorEnabled"=FALSE,"updatedAt"=$5 WHERE id=$1 AND email=$6 AND NOT "emailVerified" RETURNING *"#,&[
-        Parameter::Text(&id),Parameter::Text(profile.provider),Parameter::Text(profile.subject),Parameter::Json(&profile.data),Parameter::Text(at),nullable(profile.email.as_deref()),
+        columns.id(&id),Parameter::Text(profile.provider),Parameter::Text(profile.subject),Parameter::Json(&profile.data),columns.timestamp(at),nullable(profile.email.as_deref()),
     ]).await?;
     let Some(row) = result.rows.first() else {
         return Ok(None);
     };
     tx.query(r#"INSERT INTO "usersSecrets" (id,"passwordHash") VALUES ($1,'')
         ON CONFLICT (id) DO UPDATE SET "passwordHash"='', "passwordResetToken"=NULL,"passwordResetTokenAt"=NULL,
-        "twoFactorSecret"=NULL,"pendingTwoFactorSecret"=NULL,"lastTwoFactorTimeStep"=-1"#,&[Parameter::Text(&id)]).await?;
+        "twoFactorSecret"=NULL,"pendingTwoFactorSecret"=NULL,"lastTwoFactorTimeStep"=-1"#,&[columns.id(&id)]).await?;
     tx.query(
         r#"DELETE FROM devices WHERE "userId"=$1"#,
-        &[Parameter::Text(&id)],
+        &[columns.id(&id)],
     )
     .await?;
     tx.query(
         "UPDATE api_keys SET revoked_at=$2 WHERE user_id=$1 AND revoked_at IS NULL",
-        &[Parameter::Text(&id), Parameter::Text(at)],
+        &[columns.id(&id), Parameter::Text(at.as_str())],
     )
     .await?;
     Ok(Some(User::try_from(row)?))
@@ -288,10 +302,11 @@ fn sanitize_handle(raw: &str) -> String {
 
 async fn insert_user(
     tx: &mut dyn Transaction,
+    columns: AccountColumns,
     profile: &Profile<'_>,
-    at: &str,
+    at: &AccountTimestamp,
 ) -> Result<Option<User>, DatabaseError> {
-    let id = Uuid::new_v4().to_string();
+    let id = AccountId::new(Uuid::new_v4());
     let base = sanitize_handle(profile.handle);
     let base = if base.is_empty() {
         sanitize_handle(profile.subject)
@@ -299,7 +314,7 @@ async fn insert_user(
         base
     };
     let base = if base.is_empty() {
-        format!("user{}", &id[..8])
+        format!("user{}", &id.as_str()[..8])
     } else {
         base
     };
@@ -307,25 +322,27 @@ async fn insert_user(
         let suffix = match attempt {
             0 => String::new(),
             1..=10 => (attempt + 1).to_string(),
-            _ => format!("{}{attempt}", &id[..8]),
+            _ => format!("{}{attempt}", &id.as_str()[..8]),
         };
         let prefix_limit = base.len().min(255 - suffix.len());
         let username = format!("{}{suffix}", &base[..prefix_limit]);
         let result=tx.query(r#"INSERT INTO users (id,username,email,name,bio,"createdAt","updatedAt","emailVerified","oauthServer","oauthId","oauthData")
             VALUES ($1,$2,$3,$4,$5,$6,$6,$7,$8,$9,$10) ON CONFLICT DO NOTHING RETURNING *"#,&[
-            Parameter::Text(&id), Parameter::Text(&username), nullable(profile.email.as_deref()),nullable(profile.name.as_deref()),nullable(profile.bio.as_deref()),
-            Parameter::Text(at),Parameter::Boolean(profile.verified),Parameter::Text(profile.provider),Parameter::Text(profile.subject),Parameter::Json(&profile.data),
+            columns.id(&id), Parameter::Text(&username), nullable(profile.email.as_deref()),nullable(profile.name.as_deref()),nullable(profile.bio.as_deref()),
+            columns.timestamp(at),Parameter::Boolean(profile.verified),Parameter::Text(profile.provider),Parameter::Text(profile.subject),Parameter::Json(&profile.data),
         ]).await?;
         if let Some(row) = result.rows.first() {
             tx.query(
                 r#"INSERT INTO "usersSecrets" (id,"passwordHash") VALUES ($1,'')"#,
-                &[Parameter::Text(&id)],
+                &[columns.id(&id)],
             )
             .await?;
             return Ok(Some(User::try_from(row)?));
         }
         if let Some(row) = select_identity(tx, profile).await? {
-            return backfill_existing(tx, &row, profile, at).await.map(Some);
+            return backfill_existing(tx, columns, &row, profile, at)
+                .await
+                .map(Some);
         }
         if select_email(tx, profile.email.as_deref()).await?.is_some() {
             return Ok(None);

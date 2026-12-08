@@ -1,7 +1,7 @@
 use molecule_api::database::{Database, DatabaseError, Parameter, Transaction};
 use uuid::Uuid;
 
-use super::{Store, identifier, timestamp};
+use super::{AccountColumns, AccountId, AccountTimestamp, Store, identifier};
 
 pub(super) async fn initialize(database: &dyn Database) -> Result<(), DatabaseError> {
     database
@@ -26,7 +26,7 @@ impl Store {
         email: &str,
         digest: &str,
     ) -> Result<bool, DatabaseError> {
-        let at = timestamp();
+        let at = AccountTimestamp::now();
         let result = self
             .database
             .query(
@@ -35,7 +35,7 @@ impl Store {
                 &[
                     Parameter::Text(email),
                     Parameter::Text(digest),
-                    Parameter::Text(&at),
+                    self.columns.timestamp(&at),
                 ],
             )
             .await?;
@@ -72,8 +72,9 @@ impl Store {
         reset: ResetCredential,
         password_hash: &str,
     ) -> Result<bool, DatabaseError> {
-        let user = reset.id.to_string();
+        let user = AccountId::new(reset.id);
         let mut tx = self.database.begin().await?;
+        self.columns.lock_devices(tx.as_mut(), &user).await?;
         let updated = tx
             .query(
                 r#"UPDATE "usersSecrets" SET "passwordHash" = $4,
@@ -81,9 +82,9 @@ impl Store {
                    WHERE id = $1 AND "passwordResetToken" = $2 AND "passwordResetTokenAt" = $3
                    RETURNING id"#,
                 &[
-                    Parameter::Text(&user),
+                    self.columns.id(&user),
                     Parameter::Text(&reset.digest),
-                    Parameter::Text(&reset.issued_at),
+                    self.columns.stored_timestamp(&reset.issued_at)?,
                     Parameter::Text(password_hash),
                 ],
             )
@@ -94,7 +95,7 @@ impl Store {
         }
         tx.query(
             r#"DELETE FROM devices WHERE "userId" = $1"#,
-            &[Parameter::Text(&user)],
+            &[self.columns.id(&user)],
         )
         .await?;
         tx.commit().await?;
@@ -105,18 +106,19 @@ impl Store {
 
 pub(super) async fn spend_reset_token(
     transaction: &mut dyn Transaction,
+    columns: AccountColumns,
     reset: &ResetCredential,
 ) -> Result<bool, DatabaseError> {
-    let user = reset.id.to_string();
+    let user = AccountId::new(reset.id);
     let result = transaction
         .query(
             r#"UPDATE "usersSecrets" SET "passwordResetToken" = NULL, "passwordResetTokenAt" = NULL
                WHERE id = $1 AND "passwordResetToken" = $2 AND "passwordResetTokenAt" = $3
                RETURNING id"#,
             &[
-                Parameter::Text(&user),
+                columns.id(&user),
                 Parameter::Text(&reset.digest),
-                Parameter::Text(&reset.issued_at),
+                columns.stored_timestamp(&reset.issued_at)?,
             ],
         )
         .await?;

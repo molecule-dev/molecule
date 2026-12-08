@@ -174,7 +174,7 @@ impl Auth {
         let store = Store::open(Arc::clone(&database))
             .await
             .map_err(StartupError::Database)?;
-        let api_keys = ApiKeys::open(database)
+        let api_keys = ApiKeys::open_for_columns(database, store.columns())
             .await
             .map_err(StartupError::Database)?;
         let sessions = Sessions::new(signing_key, config.secure_cookies, config.trusted_origins);

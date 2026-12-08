@@ -4,7 +4,10 @@ pub(crate) mod device_service;
 mod oauth;
 #[path = "password_reset_store.rs"]
 mod password_reset;
+#[path = "storage.rs"]
+mod storage;
 
+use std::borrow::Cow;
 use std::sync::{Arc, Weak};
 
 use chrono::{SecondsFormat, Utc};
@@ -23,6 +26,7 @@ use device_service::DeviceRevocation;
 
 pub(crate) use oauth::OAuthLogin;
 pub(crate) use password_reset::ResetCredential;
+pub(crate) use storage::{AccountColumns, AccountId, AccountTimestamp};
 
 const USERS: &str = r#"CREATE TABLE IF NOT EXISTS users (
     id TEXT PRIMARY KEY,
@@ -104,7 +108,8 @@ pub(crate) struct PrivateUser {
 pub(crate) struct Device {
     id: Uuid,
     user_id: Uuid,
-    name: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    name: Option<String>,
     created_at: String,
     updated_at: String,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
@@ -117,6 +122,7 @@ pub(crate) struct Device {
 #[derive(Clone)]
 pub(crate) struct Store {
     database: Arc<dyn Database>,
+    columns: AccountColumns,
     revocations: broadcast::Sender<DeviceRevocation>,
     analytics_permits: Arc<Semaphore>,
     analytics_bonds: Option<Weak<Registry>>,
@@ -125,19 +131,46 @@ pub(crate) struct Store {
 impl Store {
     pub(crate) async fn open(database: Arc<dyn Database>) -> Result<Self, DatabaseError> {
         let mut transaction = database.begin().await?;
-        for statement in [USERS, SECRETS, DEVICES] {
-            transaction.query(statement, &[]).await?;
+        transaction.query(USERS, &[]).await?;
+        let layout = transaction
+            .query(AccountColumns::ID_PROJECTION, &[])
+            .await?;
+        let columns = AccountColumns::from_id_projection(&layout);
+        let (secrets, devices) = match columns {
+            AccountColumns::Text => (Cow::Borrowed(SECRETS), Cow::Borrowed(DEVICES)),
+            AccountColumns::PostgresNative => (
+                Cow::Owned(SECRETS.replace("id TEXT", "id UUID").replace(
+                    r#""passwordResetTokenAt" TEXT"#,
+                    r#""passwordResetTokenAt" TIMESTAMPTZ"#,
+                )),
+                Cow::Owned(
+                    DEVICES
+                        .replace("id TEXT", "id UUID")
+                        .replace(r#""userId" TEXT"#, r#""userId" UUID"#)
+                        .replace(r#""createdAt" TEXT"#, r#""createdAt" TIMESTAMPTZ"#)
+                        .replace(r#""updatedAt" TEXT"#, r#""updatedAt" TIMESTAMPTZ"#)
+                        .replace(r#""pushSubscription" TEXT"#, r#""pushSubscription" JSONB"#),
+                ),
+            ),
+        };
+        for statement in [secrets, devices] {
+            transaction.query(&statement, &[]).await?;
         }
         transaction.commit().await?;
-        ensure_reset_columns(&*database).await?;
+        ensure_reset_columns(&*database, columns).await?;
         password_reset::initialize(&*database).await?;
         oauth::initialize(&*database).await?;
         Ok(Self {
             database,
+            columns,
             revocations: broadcast::channel(64).0,
             analytics_permits: Arc::new(Semaphore::new(32)),
             analytics_bonds: None,
         })
+    }
+
+    pub(crate) fn columns(&self) -> AccountColumns {
+        self.columns
     }
 
     pub(crate) fn with_device_analytics(&self, bonds: &Arc<Registry>) -> Self {
@@ -157,26 +190,27 @@ impl Store {
         password_hash: &str,
         device: &str,
     ) -> Result<(User, Uuid), DatabaseError> {
-        let user_id = Uuid::new_v4().to_string();
-        let at = timestamp();
+        let user_id = AccountId::new(Uuid::new_v4());
+        let at = AccountTimestamp::now();
         let mut tx = self.database.begin().await?;
         let user = tx.query(
             r#"INSERT INTO users (id, username, email, name, "createdAt", "updatedAt") VALUES ($1, $2, $3, $4, $5, $5) RETURNING *"#,
-            &[Parameter::Text(&user_id), nullable(input.username.as_deref()), nullable(input.email.as_deref()), nullable(input.name.as_deref()), Parameter::Text(&at)],
+            &[self.columns.id(&user_id), nullable(input.username.as_deref()), nullable(input.email.as_deref()), nullable(input.name.as_deref()), self.columns.timestamp(&at)],
         ).await?;
         let user = User::try_from(user.rows.first().ok_or_else(decode_error)?)?;
         tx.query(
             r#"INSERT INTO "usersSecrets" (id, "passwordHash") VALUES ($1, $2)"#,
-            &[Parameter::Text(&user_id), Parameter::Text(password_hash)],
+            &[self.columns.id(&user_id), Parameter::Text(password_hash)],
         )
         .await?;
-        let id = Uuid::new_v4().to_string();
+        let device_id = Uuid::new_v4();
+        let id = AccountId::new(device_id);
         tx.query(
             r#"INSERT INTO devices (id, "userId", name, "createdAt", "updatedAt") VALUES ($1, $2, $3, $4, $4)"#,
-            &[Parameter::Text(&id), Parameter::Text(&user_id), Parameter::Text(device), Parameter::Text(&at)],
+            &[self.columns.id(&id), self.columns.id(&user_id), Parameter::Text(device), self.columns.timestamp(&at)],
         ).await?;
         tx.commit().await?;
-        Ok((user, Uuid::parse_str(&id).map_err(|_| decode_error())?))
+        Ok((user, device_id))
     }
 
     pub(crate) async fn lookup(
@@ -195,8 +229,8 @@ impl Store {
     }
 
     pub(crate) async fn find(&self, id: Uuid) -> Result<Option<PrivateUser>, DatabaseError> {
-        let id = id.to_string();
-        let result = self.database.query(r#"SELECT users.*, secrets."passwordHash", secrets."twoFactorSecret", secrets."pendingTwoFactorSecret", secrets."lastTwoFactorTimeStep" FROM users INNER JOIN "usersSecrets" secrets USING (id) WHERE users.id = $1"#, &[Parameter::Text(&id)]).await?;
+        let id = AccountId::new(id);
+        let result = self.database.query(r#"SELECT users.*, secrets."passwordHash", secrets."twoFactorSecret", secrets."pendingTwoFactorSecret", secrets."lastTwoFactorTimeStep" FROM users INNER JOIN "usersSecrets" secrets USING (id) WHERE users.id = $1"#, &[self.columns.id(&id)]).await?;
         result.rows.first().map(PrivateUser::try_from).transpose()
     }
 
@@ -206,45 +240,111 @@ impl Store {
         name: &str,
         reset: Option<&ResetCredential>,
     ) -> Result<Option<Uuid>, DatabaseError> {
-        let user_id = user.user.id.to_string();
-        let id = Uuid::new_v4().to_string();
-        let at = timestamp();
+        let user_id = AccountId::new(user.user.id);
+        let device_id = Uuid::new_v4();
+        let id = AccountId::new(device_id);
+        let at = AccountTimestamp::now();
         let mut tx = self.database.begin().await?;
+        self.columns.lock_devices(tx.as_mut(), &user_id).await?;
         // Serialize successful login against password rotation before touching devices.
         let unchanged = tx.query(
             r#"UPDATE "usersSecrets" SET "passwordHash" = "passwordHash" WHERE id = $1 AND "passwordHash" = $2 RETURNING id"#,
-            &[Parameter::Text(&user_id), Parameter::Text(&user.password_hash)],
+            &[self.columns.id(&user_id), Parameter::Text(&user.password_hash)],
         ).await?;
         if unchanged.rows.is_empty()
             || match reset {
-                Some(reset) => !password_reset::spend_reset_token(tx.as_mut(), reset).await?,
+                Some(reset) => {
+                    !password_reset::spend_reset_token(tx.as_mut(), self.columns, reset).await?
+                }
                 None => false,
             }
         {
             tx.rollback().await?;
             return Ok(None);
         }
-        let result = tx.query(
+        let device = if self.columns == AccountColumns::PostgresNative {
+            let permitted = tx
+                .query(
+                    r#"SELECT users.id FROM users INNER JOIN "usersSecrets" secrets USING (id)
+                   WHERE users.id = $1 AND users."twoFactorEnabled" = $2
+                   AND COALESCE(secrets."twoFactorSecret", '') = $3"#,
+                    &[
+                        self.columns.id(&user_id),
+                        Parameter::Boolean(user.user.two_factor_enabled),
+                        Parameter::Text(user.two_factor_secret.as_deref().unwrap_or_default()),
+                    ],
+                )
+                .await?;
+            if permitted.rows.is_empty() {
+                None
+            } else {
+                Some(
+                    self.legacy_device(tx.as_mut(), &user_id, &id, name, &at)
+                        .await?,
+                )
+            }
+        } else {
+            let result = tx.query(
             r#"INSERT INTO devices (id, "userId", name, "createdAt", "updatedAt")
                SELECT $1, users.id, $3, $4, $4 FROM users INNER JOIN "usersSecrets" secrets USING (id)
                WHERE users.id = $2 AND users."twoFactorEnabled" = $5
                AND COALESCE(secrets."twoFactorSecret", '') = $6
                ON CONFLICT ("userId", name) DO UPDATE SET "updatedAt" = excluded."updatedAt" RETURNING id"#,
-            &[Parameter::Text(&id), Parameter::Text(&user_id), Parameter::Text(name), Parameter::Text(&at),
+            &[self.columns.id(&id), self.columns.id(&user_id), Parameter::Text(name), self.columns.timestamp(&at),
               Parameter::Boolean(user.user.two_factor_enabled),
               Parameter::Text(user.two_factor_secret.as_deref().unwrap_or_default())],
-        ).await?;
-        let device = result
-            .rows
-            .first()
-            .map(|row| identifier(row, "id"))
-            .transpose()?;
+            ).await?;
+            result
+                .rows
+                .first()
+                .map(|row| identifier(row, "id"))
+                .transpose()?
+        };
         if device.is_none() && reset.is_some() {
             tx.rollback().await?;
         } else {
             tx.commit().await?;
         }
         Ok(device)
+    }
+
+    async fn legacy_device(
+        &self,
+        tx: &mut dyn molecule_api::database::Transaction,
+        user: &AccountId,
+        candidate: &AccountId,
+        name: &str,
+        at: &AccountTimestamp,
+    ) -> Result<Uuid, DatabaseError> {
+        // Existing TypeScript tables permit multiple devices with the same name.
+        let existing = tx
+            .query(
+                r#"UPDATE devices SET "updatedAt" = $3 WHERE id = (
+                 SELECT id FROM devices WHERE "userId" = $1 AND name = $2
+                 ORDER BY "updatedAt" DESC, id LIMIT 1) RETURNING id"#,
+                &[
+                    self.columns.id(user),
+                    Parameter::Text(name),
+                    self.columns.timestamp(at),
+                ],
+            )
+            .await?;
+        if let Some(row) = existing.rows.first() {
+            return identifier(row, "id");
+        }
+        let inserted = tx
+            .query(
+                r#"INSERT INTO devices (id, "userId", name, "createdAt", "updatedAt")
+               VALUES ($1, $2, $3, $4, $4) RETURNING id"#,
+                &[
+                    self.columns.id(candidate),
+                    self.columns.id(user),
+                    Parameter::Text(name),
+                    self.columns.timestamp(at),
+                ],
+            )
+            .await?;
+        identifier(inserted.rows.first().ok_or_else(decode_error)?, "id")
     }
 
     pub(crate) async fn change_password(
@@ -254,15 +354,16 @@ impl Store {
         expected_hash: &str,
         new_hash: &str,
     ) -> Result<bool, DatabaseError> {
-        let user_id = user.to_string();
-        let device = current_device.to_string();
+        let user_id = AccountId::new(user);
+        let device = AccountId::new(current_device);
         let mut tx = self.database.begin().await?;
+        self.columns.lock_devices(tx.as_mut(), &user_id).await?;
         let updated = tx.query(
             r#"UPDATE "usersSecrets" SET "passwordHash" = $3, "passwordResetToken" = NULL, "passwordResetTokenAt" = NULL
                WHERE id = $1 AND "passwordHash" = $2
                  AND EXISTS (SELECT 1 FROM devices WHERE "userId" = $1 AND id = $4)
                RETURNING id"#,
-            &[Parameter::Text(&user_id), Parameter::Text(expected_hash), Parameter::Text(new_hash), Parameter::Text(&device)],
+            &[self.columns.id(&user_id), Parameter::Text(expected_hash), Parameter::Text(new_hash), self.columns.id(&device)],
         ).await?;
         if updated.rows.is_empty() {
             tx.rollback().await?;
@@ -270,7 +371,7 @@ impl Store {
         }
         tx.query(
             r#"DELETE FROM devices WHERE "userId" = $1 AND id <> $2"#,
-            &[Parameter::Text(&user_id), Parameter::Text(&device)],
+            &[self.columns.id(&user_id), self.columns.id(&device)],
         )
         .await?;
         tx.commit().await?;
@@ -279,35 +380,49 @@ impl Store {
     }
 
     pub(crate) async fn remove_user(&self, user: Uuid) -> Result<(), DatabaseError> {
-        self.database
-            .query(
+        let id = AccountId::new(user);
+        if self.columns == AccountColumns::PostgresNative {
+            let mut tx = self.database.begin().await?;
+            self.columns.lock_devices(tx.as_mut(), &id).await?;
+            for statement in [
+                r#"DELETE FROM "usersSecrets" WHERE id = $1"#,
+                r#"DELETE FROM devices WHERE "userId" = $1"#,
                 "DELETE FROM users WHERE id = $1",
-                &[Parameter::Text(&user.to_string())],
-            )
-            .await?;
+            ] {
+                tx.query(statement, &[self.columns.id(&id)]).await?;
+            }
+            tx.commit().await?;
+        } else {
+            self.database
+                .query("DELETE FROM users WHERE id = $1", &[self.columns.id(&id)])
+                .await?;
+        }
         self.notify_revoked(DeviceRevocation::User(user));
         Ok(())
     }
 
     pub(crate) async fn has_device(&self, user: Uuid, device: Uuid) -> Result<bool, DatabaseError> {
-        let user = user.to_string();
-        let device = device.to_string();
+        let user = AccountId::new(user);
+        let device = AccountId::new(device);
         let result = self
             .database
             .query(
                 r#"SELECT id FROM devices WHERE id = $1 AND "userId" = $2"#,
-                &[Parameter::Text(&device), Parameter::Text(&user)],
+                &[self.columns.id(&device), self.columns.id(&user)],
             )
             .await?;
         Ok(!result.rows.is_empty())
     }
 
     pub(crate) async fn revoke(&self, user: Uuid, device: Uuid) -> Result<(), DatabaseError> {
-        let user = user.to_string();
+        let user = AccountId::new(user);
         self.database
             .query(
                 r#"DELETE FROM devices WHERE id = $1 AND "userId" = $2"#,
-                &[Parameter::Text(&device.to_string()), Parameter::Text(&user)],
+                &[
+                    self.columns.id(&AccountId::new(device)),
+                    self.columns.id(&user),
+                ],
             )
             .await?;
         self.notify_revoked(DeviceRevocation::Device(device));
@@ -320,16 +435,20 @@ impl Store {
         current: Uuid,
         query: &DeviceQuery,
     ) -> Result<Vec<Device>, DatabaseError> {
-        let user = user.to_string();
+        let user = AccountId::new(user);
         let mut sql = r#"SELECT * FROM devices WHERE "userId" = $1"#.to_owned();
-        let mut bindings = vec![Parameter::Text(&user)];
+        let mut bindings = vec![self.columns.id(&user)];
         for cursor in &query.cursors {
             let (field, operator, value) = cursor.parts();
             bindings.push(Parameter::Text(value));
+            let index = bindings.len();
+            let parameter = match self.columns {
+                AccountColumns::Text => format!("${index}"),
+                AccountColumns::PostgresNative => format!("CAST(${index} AS TIMESTAMPTZ)"),
+            };
             sql.push_str(&format!(
-                r#" AND "{}" {operator} ${}"#,
-                field.name(),
-                bindings.len()
+                r#" AND "{}" {operator} {parameter}"#,
+                field.name()
             ));
         }
         let direction = match query.order {
@@ -359,13 +478,13 @@ impl Store {
         user: Uuid,
         id: Uuid,
     ) -> Result<Option<Device>, DatabaseError> {
-        let user = user.to_string();
-        let id = id.to_string();
+        let user = AccountId::new(user);
+        let id = AccountId::new(id);
         let result = self
             .database
             .query(
                 r#"SELECT * FROM devices WHERE id = $1 AND "userId" = $2"#,
-                &[Parameter::Text(&id), Parameter::Text(&user)],
+                &[self.columns.id(&id), self.columns.id(&user)],
             )
             .await?;
         result
@@ -381,38 +500,48 @@ impl Store {
         id: Uuid,
         input: DeviceUpdate,
     ) -> Result<Option<UpdatedDevice>, DatabaseError> {
-        let user = user.to_string();
-        let id = id.to_string();
-        let subscription = input
+        let user = AccountId::new(user);
+        let id = AccountId::new(id);
+        let json = input
             .push_subscription
             .as_ref()
             .and_then(Option::as_ref)
-            .map(serde_json::to_string)
+            .map(serde_json::to_value)
             .transpose()
             .map_err(|_| decode_error())?;
+        let text;
+        let subscription = match self.columns {
+            AccountColumns::Text => {
+                text = json.as_ref().map(serde_json::Value::to_string);
+                nullable(text.as_deref())
+            }
+            AccountColumns::PostgresNative => json
+                .as_ref()
+                .map_or(Parameter::Null(ParameterType::Json), Parameter::Json),
+        };
         let has_subscription = input
             .has_push_subscription
             .map_or(Parameter::Null(ParameterType::Boolean), Parameter::Boolean);
-        let updated_at = timestamp();
+        let updated_at = AccountTimestamp::now();
         let result = self.database.query(
             r#"UPDATE devices SET name = COALESCE($3, name), "pushPlatform" = COALESCE($4, "pushPlatform"),
                 "pushSubscription" = CASE WHEN $8 THEN $5 ELSE "pushSubscription" END,
                 "hasPushSubscription" = COALESCE($6, "hasPushSubscription"), "updatedAt" = $7
                 WHERE id = $1 AND "userId" = $2 RETURNING id"#,
             &[
-                Parameter::Text(&id),
-                Parameter::Text(&user),
+                self.columns.id(&id),
+                self.columns.id(&user),
                 nullable(input.name.as_deref()),
                 nullable(input.push_platform.as_ref().map(PushPlatform::name)),
-                nullable(subscription.as_deref()),
+                subscription,
                 has_subscription,
-                Parameter::Text(&updated_at),
+                self.columns.timestamp(&updated_at),
                 Parameter::Boolean(input.push_subscription.is_some()),
             ],
         )
         .await?;
         Ok((!result.rows.is_empty()).then_some(UpdatedDevice {
-            updated_at,
+            updated_at: updated_at.as_str().to_owned(),
             fields: input,
         }))
     }
@@ -422,13 +551,13 @@ impl Store {
         user: Uuid,
         profile: ProfileInput,
     ) -> Result<Option<User>, DatabaseError> {
-        let user = user.to_string();
-        let at = timestamp();
+        let user = AccountId::new(user);
+        let at = AccountTimestamp::now();
         let result = self.database.query(
             r#"UPDATE users SET username = COALESCE($2, username), name = COALESCE($3, name), email = COALESCE($4, email),
               "emailVerified" = CASE WHEN $4 IS NOT NULL AND $4 <> email THEN FALSE ELSE "emailVerified" END,
               avatar = COALESCE($5, avatar), bio = COALESCE($6, bio), "updatedAt" = $7 WHERE id = $1 RETURNING *"#,
-            &[Parameter::Text(&user), nullable(profile.username.as_deref()), nullable(profile.name.as_deref()), nullable(profile.email.as_deref()), nullable(profile.avatar.as_deref()), nullable(profile.bio.as_deref()), Parameter::Text(&at)],
+            &[self.columns.id(&user), nullable(profile.username.as_deref()), nullable(profile.name.as_deref()), nullable(profile.email.as_deref()), nullable(profile.avatar.as_deref()), nullable(profile.bio.as_deref()), self.columns.timestamp(&at)],
         ).await?;
         result.rows.first().map(User::try_from).transpose()
     }
@@ -439,8 +568,8 @@ impl Store {
         secret: &str,
         step: i64,
     ) -> Result<bool, DatabaseError> {
-        let user = user.to_string();
-        let result = self.database.query(r#"UPDATE "usersSecrets" SET "lastTwoFactorTimeStep" = $3 WHERE id = $1 AND "twoFactorSecret" = $2 AND "lastTwoFactorTimeStep" < $3 RETURNING id"#, &[Parameter::Text(&user), Parameter::Text(secret), Parameter::Integer(step)]).await?;
+        let user = AccountId::new(user);
+        let result = self.database.query(r#"UPDATE "usersSecrets" SET "lastTwoFactorTimeStep" = $3 WHERE id = $1 AND "twoFactorSecret" = $2 AND COALESCE("lastTwoFactorTimeStep", -1) < $3 RETURNING id"#, &[self.columns.id(&user), Parameter::Text(secret), Parameter::Integer(step)]).await?;
         Ok(!result.rows.is_empty())
     }
 
@@ -449,11 +578,11 @@ impl Store {
         user: Uuid,
         secret: &str,
     ) -> Result<(), DatabaseError> {
-        let user = user.to_string();
+        let user = AccountId::new(user);
         self.database
             .query(
                 r#"UPDATE "usersSecrets" SET "pendingTwoFactorSecret" = $2 WHERE id = $1"#,
-                &[Parameter::Text(&user), Parameter::Text(secret)],
+                &[self.columns.id(&user), Parameter::Text(secret)],
             )
             .await?;
         Ok(())
@@ -466,18 +595,18 @@ impl Store {
         step: i64,
         enable: bool,
     ) -> Result<bool, DatabaseError> {
-        let user = user.to_string();
+        let user = AccountId::new(user);
         let mut tx = self.database.begin().await?;
         let query = if enable {
-            r#"UPDATE "usersSecrets" SET "twoFactorSecret" = $2, "pendingTwoFactorSecret" = NULL, "lastTwoFactorTimeStep" = $3 WHERE id = $1 AND "pendingTwoFactorSecret" = $2 AND "lastTwoFactorTimeStep" < $3 RETURNING id"#
+            r#"UPDATE "usersSecrets" SET "twoFactorSecret" = $2, "pendingTwoFactorSecret" = NULL, "lastTwoFactorTimeStep" = $3 WHERE id = $1 AND "pendingTwoFactorSecret" = $2 AND COALESCE("lastTwoFactorTimeStep", -1) < $3 RETURNING id"#
         } else {
-            r#"UPDATE "usersSecrets" SET "twoFactorSecret" = NULL, "pendingTwoFactorSecret" = NULL, "lastTwoFactorTimeStep" = $3 WHERE id = $1 AND "twoFactorSecret" = $2 AND "lastTwoFactorTimeStep" < $3 RETURNING id"#
+            r#"UPDATE "usersSecrets" SET "twoFactorSecret" = NULL, "pendingTwoFactorSecret" = NULL, "lastTwoFactorTimeStep" = $3 WHERE id = $1 AND "twoFactorSecret" = $2 AND COALESCE("lastTwoFactorTimeStep", -1) < $3 RETURNING id"#
         };
         let changed = tx
             .query(
                 query,
                 &[
-                    Parameter::Text(&user),
+                    self.columns.id(&user),
                     Parameter::Text(secret),
                     Parameter::Integer(step),
                 ],
@@ -489,7 +618,7 @@ impl Store {
         }
         tx.query(
             r#"UPDATE users SET "twoFactorEnabled" = $2 WHERE id = $1"#,
-            &[Parameter::Text(&user), Parameter::Boolean(enable)],
+            &[self.columns.id(&user), Parameter::Boolean(enable)],
         )
         .await?;
         tx.commit().await?;
@@ -524,7 +653,10 @@ pub(crate) fn identifier(row: &Row, column: &str) -> Result<Uuid, DatabaseError>
     Uuid::parse_str(&required(row, column)?).map_err(|_| decode_error())
 }
 
-async fn ensure_reset_columns(database: &dyn Database) -> Result<(), DatabaseError> {
+async fn ensure_reset_columns(
+    database: &dyn Database,
+    layout: AccountColumns,
+) -> Result<(), DatabaseError> {
     // Both supported engines return the column metadata for this single all-NULL row.
     const PROJECTION: &str =
         r#"SELECT secrets.* FROM (SELECT 1) AS one LEFT JOIN "usersSecrets" AS secrets ON FALSE"#;
@@ -536,7 +668,14 @@ async fn ensure_reset_columns(database: &dyn Database) -> Result<(), DatabaseErr
         ),
         (
             "passwordResetTokenAt",
-            r#"ALTER TABLE "usersSecrets" ADD COLUMN "passwordResetTokenAt" TEXT"#,
+            match layout {
+                AccountColumns::Text => {
+                    r#"ALTER TABLE "usersSecrets" ADD COLUMN "passwordResetTokenAt" TEXT"#
+                }
+                AccountColumns::PostgresNative => {
+                    r#"ALTER TABLE "usersSecrets" ADD COLUMN "passwordResetTokenAt" TIMESTAMPTZ"#
+                }
+            },
         ),
     ] {
         if columns.fields.iter().any(|field| field.name == column) {
@@ -606,7 +745,7 @@ impl Device {
         Ok(Self {
             id,
             user_id: identifier(row, "userId")?,
-            name: required(row, "name")?,
+            name: text(row, "name"),
             created_at: required(row, "createdAt")?,
             updated_at: required(row, "updatedAt")?,
             is_current: Some(id) == current,

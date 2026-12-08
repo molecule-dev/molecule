@@ -8666,6 +8666,11 @@
         "path": "rust/crates/auth/tests/auth_contract.rs"
       },
       {
+        "case": "postgres_auth_opens_existing_typescript_user_and_device_tables",
+        "mode": "local-live",
+        "path": "rust/crates/auth/tests/auth_contract.rs"
+      },
+      {
         "case": "Key issuance, rotation and revocation over HTTP on both scaffold shapes and databases",
         "mode": "client-e2e",
         "run": "https://github.com/molecule-dev/mlcl/actions/runs/47778741932/job/146492411543",
@@ -8918,6 +8923,11 @@
       },
       {
         "case": "postgres_auth_contract",
+        "mode": "local-live",
+        "path": "rust/crates/auth/tests/auth_contract.rs"
+      },
+      {
+        "case": "postgres_auth_opens_existing_typescript_user_and_device_tables",
         "mode": "local-live",
         "path": "rust/crates/auth/tests/auth_contract.rs"
       },
@@ -9931,6 +9941,11 @@
       },
       {
         "case": "postgres_auth_contract",
+        "mode": "local-live",
+        "path": "rust/crates/auth/tests/auth_contract.rs"
+      },
+      {
+        "case": "postgres_auth_opens_existing_typescript_user_and_device_tables",
         "mode": "local-live",
         "path": "rust/crates/auth/tests/auth_contract.rs"
       },
