@@ -5673,7 +5673,7 @@
       "dependencies": [
         "@molecule/api-bond"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "contract",
@@ -5690,10 +5690,18 @@
           "path": "go/bonds/deploytarget/s3/deploy_test.go",
           "case": "TestMinIODeployTargetLive",
           "receipt": "go/evidence/local-live-minio-deploy-f3963d6c0a.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/deploytarget/s3/deploy_test.go",
+          "case": "TestMinIODeployTargetLive",
+          "receipt": "go/evidence/local-live-deploytarget-4689d49b52.json"
         }
       ],
       "implementation": [
-        "go/core/deploytarget/deploytarget.go"
+        "go/core/deploytarget/deploytarget.go",
+        "go/core/deploytarget/registry.go",
+        "go/app/app.go"
       ]
     },
     "@molecule/api-deploy-target-s3": {
@@ -5721,6 +5729,12 @@
           "path": "go/bonds/deploytarget/s3/deploy_test.go",
           "case": "TestMinIODeployTargetLive",
           "receipt": "go/evidence/local-live-minio-deploy-f3963d6c0a.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/deploytarget/s3/deploy_test.go",
+          "case": "TestMinIODeployTargetLive",
+          "receipt": "go/evidence/local-live-deploytarget-4689d49b52.json"
         }
       ],
       "implementation": [
