@@ -44,7 +44,10 @@ pub enum Comparison<'a> {
     GreaterThan(Parameter<'a>),
     AtLeast(Parameter<'a>),
     AtMost(Parameter<'a>),
+    /// Case-insensitive raw SQL pattern with backslash escaping.
     Like(&'a str),
+    /// Case-insensitive literal substring, including any wildcard characters.
+    ILike(&'a str),
     Between(Parameter<'a>, Parameter<'a>),
     In(&'a [Parameter<'a>]),
     /// Exclude the supplied values. An empty exclusion matches every row, including NULL.
@@ -498,9 +501,12 @@ impl<'a> Query<'a> {
                     self.sql.push_str("1 = 1");
                     continue;
                 }
-                _ => {}
+                Comparison::Like(_) | Comparison::ILike(_) => {
+                    write!(self.sql, "LOWER({}) ", filter.column)
+                }
+                _ => write!(self.sql, "{} ", filter.column),
             }
-            write!(self.sql, "{} ", filter.column).expect("writing SQL into a string cannot fail");
+            .expect("writing SQL into a string cannot fail");
             let (operator, value) = match filter.comparison {
                 Comparison::Equal(Parameter::Null(_)) | Comparison::IsNull => ("IS NULL", None),
                 Comparison::NotEqual(Parameter::Null(_)) | Comparison::IsNotNull => {
@@ -512,7 +518,22 @@ impl<'a> Query<'a> {
                 Comparison::GreaterThan(value) => ("> ", Some(value)),
                 Comparison::AtLeast(value) => (">= ", Some(value)),
                 Comparison::AtMost(value) => ("<= ", Some(value)),
-                Comparison::Like(pattern) => ("LIKE ", Some(Parameter::Text(pattern))),
+                Comparison::Like(pattern) => {
+                    self.sql.push_str("LIKE LOWER(");
+                    self.bind(Parameter::Text(pattern));
+                    self.sql.push_str(") ESCAPE ");
+                    self.bind(Parameter::Text("\\"));
+                    continue;
+                }
+                Comparison::ILike(needle) => {
+                    // Escape the literal escape character before either wildcard.
+                    self.sql
+                        .push_str("LIKE CONCAT('%', REPLACE(REPLACE(REPLACE(LOWER(");
+                    self.bind(Parameter::Text(needle));
+                    self.sql
+                        .push_str("), '!', '!!'), '%', '!%'), '_', '!_'), '%') ESCAPE '!'");
+                    continue;
+                }
                 Comparison::Between(start, end) => {
                     self.sql.push_str("BETWEEN ");
                     self.bind(start);
