@@ -81,7 +81,10 @@ try {
       created,
       private: (await request(`/${fixture.root}`, { user: fixture.visitor }))[0],
       unauthenticated: (await request(`/${fixture.root}`, { user: '' }))[0],
-      duplicate: (await request('', { method: 'POST', body: data }))[0],
+      duplicate: await request('', { method: 'POST', body: data }),
+      invalidParent: await request('', {
+        method: 'POST', body: { ...data, title: 'Rejected Parent', parent_id: fixture.visitor },
+      }),
       outOfRange: (await request('', { method: 'POST', body: { ...data, position: 2 ** 31 } }))[0],
       breadcrumbs: (await request(`/${created.id}/breadcrumbs`))[1],
       published: (await request(`?space_id=${fixture.space}&is_published=false`))[1],
@@ -182,8 +185,25 @@ async def test_wiki_pages_share_a_live_database_with_the_original_router(
         )
         result = await original("create")
         assert [
-            result[name] for name in ("private", "unauthenticated", "duplicate", "outOfRange")
-        ] == [404, 401, 409, 400]
+            result[name] for name in ("private", "unauthenticated", "outOfRange")
+        ] == [404, 401, 400]
+        for name, status, key, fields in (
+            ("duplicate", 409, "pageSlugConflict", {}),
+            (
+                "invalidParent",
+                400,
+                "invalidPageParent",
+                {"parent_id": payload["visitor"], "title": "Rejected Parent"},
+            ),
+        ):
+            rejected = await client.post(
+                "/api/pages",
+                headers=headers,
+                json={"space_id": space["id"], "title": "Typed Child", **fields},
+            )
+            assert rejected.status_code == status
+            assert rejected.json()["errorKey"] == f"resource.error.{key}"
+            assert [rejected.status_code, rejected.json()] == result[name]
         assert result["root"]["slug"] == "cafe-root"
         child_id = result["created"]["id"]
         assert [page["id"] for page in result["published"]] == [child_id]
