@@ -211,46 +211,51 @@ export class TelegramChannelProvider implements ChannelProvider {
    * @param body - JSON-serializable request payload.
    * @returns The `result` field of a `{ ok: true }` Bot API envelope.
    * @throws {Error} On non-2xx responses, `{ ok: false }` envelopes, or
-   *   network failures. Errors quote the redacted method URL only.
+   *   network failures. Diagnostics omit the URL and upstream response body.
    */
   private async callBotApi<T>(method: string, body: unknown): Promise<T> {
     const url = `${this.apiBaseUrl}/bot${this.botToken}/${method}`
-    const safeUrl = `${this.apiBaseUrl}/bot<redacted>/${method}`
-
     const controller = new AbortController()
     const timer = setTimeout(() => controller.abort(), this.timeoutMs)
 
-    let response: Response
     try {
-      response = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-        signal: controller.signal,
-      })
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error)
-      throw new Error(`Telegram Bot API request failed (${safeUrl}): ${message}`, { cause: error })
+      let response: Response
+      try {
+        response = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+          signal: controller.signal,
+          redirect: 'manual',
+        })
+      } catch (error) {
+        const errorType = error instanceof Error ? error.constructor.name : typeof error
+        // eslint-disable-next-line preserve-caught-error -- The Bot API token is part of the request URL.
+        throw new Error(`Telegram channel request failed (${errorType}).`)
+      }
+      if (!response.ok) {
+        // Provider error bodies may echo the token or message.
+        void response.body?.cancel().catch((_error) => undefined)
+        throw new Error(`Telegram channel request returned HTTP ${response.status}.`)
+      }
+      let parsed: unknown
+      try {
+        parsed = await response.json()
+      } catch (_error) {
+        // eslint-disable-next-line preserve-caught-error -- Avoid putting private reply text in the exception cause.
+        throw new Error('Telegram channel returned invalid JSON.')
+      }
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        throw new TypeError('Telegram channel returned an invalid response.')
+      }
+      const envelope = parsed as { ok?: boolean; result?: T }
+      if (envelope.ok !== true || envelope.result === undefined) {
+        throw new Error(`Telegram rejected ${method}.`)
+      }
+      return envelope.result
     } finally {
       clearTimeout(timer)
     }
-
-    let parsed: { ok: boolean; result?: T; description?: string }
-    try {
-      parsed = (await response.json()) as { ok: boolean; result?: T; description?: string }
-    } catch (error) {
-      throw new Error(
-        `Telegram Bot API returned non-JSON response (${safeUrl}, HTTP ${response.status}).`,
-        { cause: error },
-      )
-    }
-
-    if (!response.ok || !parsed.ok || parsed.result === undefined) {
-      const description = parsed.description ?? `HTTP ${response.status}`
-      throw new Error(`Telegram Bot API call ${method} failed: ${description}`)
-    }
-
-    return parsed.result
   }
 }
 

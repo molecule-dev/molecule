@@ -3,7 +3,10 @@
 import asyncio
 import hmac
 import json
+import os
+import shutil
 from dataclasses import dataclass, field
+from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 from uuid import uuid4
 
@@ -39,9 +42,10 @@ async def channel_server(monkeypatch):
             head = (await reader.readuntil(b"\r\n\r\n")).decode().split("\r\n")
             _, target, _ = head[0].split(" ", 2)
             headers = dict(line.split(": ", 1) for line in head[1:] if line)
-            content = await reader.readexactly(int(headers["Content-Length"]))
+            headers = {key.lower(): value for key, value in headers.items()}
+            content = await reader.readexactly(int(headers["content-length"]))
             requests.append(
-                Request(target, headers.get("Authorization", ""), json.loads(content))
+                Request(target, headers.get("authorization", ""), json.loads(content))
             )
             status, data = (
                 responses.get_nowait() if not responses.empty() else (400, {})
@@ -407,3 +411,126 @@ async def test_meta_graph_messenger_and_whatsapp_outbound_and_receipts(
         await messenger.close()
         await whatsapp.close()
     assert fixture_token not in caplog.text and fixture_secret not in caplog.text
+
+
+async def _node_channel(vendor, config, recipient, message, headers, signature_body, inbound):
+    node = shutil.which("node")
+    root = Path(__file__).resolve().parents[2]
+    fixture = os.getenv("MOLECULE_TEST_CHANNEL_JS_DIR") or os.getenv("MOLECULE_TEST_UTILITY_JS_DIR")
+    if not node or not fixture:
+        pytest.skip("The original Node channel providers and pinned peers are required")
+    source = root / f"packages/api/bonds/channel/{vendor}/src/provider.ts"
+    script = """
+    import {existsSync, readFileSync} from 'node:fs';
+    import {registerHooks} from 'node:module';
+    import {pathToFileURL} from 'node:url';
+    import {inspect} from 'node:util';
+    const fixture = pathToFileURL(process.argv[2]).href;
+    registerHooks({resolve(specifier,context,next) {
+      if (specifier.startsWith('.') && specifier.endsWith('.js') && context.parentURL?.startsWith('file:')) {
+        const actual = new URL(specifier.replace(/\\.js$/, '.ts'), context.parentURL);
+        if (existsSync(actual)) return {shortCircuit:true,url:actual.href};
+      }
+      if (specifier.startsWith('@molecule/') || specifier.startsWith('@slack/')) {
+        return next(specifier,{...context,parentURL:fixture});
+      }
+      return next(specifier,context);
+    }});
+    const {createProvider} = await import(process.argv[1]);
+    const data = JSON.parse(readFileSync(0,'utf8'));
+    const channel = createProvider(data.config);
+    const receipt = await channel.sendMessage(data.recipient,data.message);
+    const accepted = channel.verifyWebhookSignature(data.headers,data.body);
+    const rejected = channel.verifyWebhookSignature({},data.body);
+    const inbound = channel.parseInbound(data.inbound);
+    let privateFailure = false;
+    try {
+      await channel.sendMessage(data.recipient,data.message);
+    } catch (error) {
+      const diagnostic = inspect(error);
+      privateFailure = /HTTP 429/.test(diagnostic) && !diagnostic.includes(data.config.botToken);
+    }
+    console.log(JSON.stringify({receipt,accepted,rejected,privateFailure,inbound:{
+      from:inbound.from,text:inbound.text,thread:inbound.thread_id ?? null,
+    }}));
+    """
+    process = await asyncio.create_subprocess_exec(
+        node, "--input-type=module", "-e", script, source.as_uri(),
+        str(Path(fixture).resolve() / "package.json"),
+        stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.DEVNULL,
+        env={"PATH": os.environ.get("PATH", os.defpath), "NO_PROXY": "127.0.0.1"},
+    )
+    payload = {
+        "config": config, "recipient": recipient, "message": message,
+        "headers": headers, "body": signature_body, "inbound": inbound,
+    }
+    try:
+        output, _ = await asyncio.wait_for(process.communicate(json.dumps(payload).encode()), 15)
+    except TimeoutError:
+        if process.returncode is None:
+            process.kill()
+            await process.wait()
+        pytest.fail("The isolated Node channel fixture timed out", pytrace=False)
+    if process.returncode != 0:
+        pytest.fail(f"The original {vendor} channel fixture did not complete", pytrace=False)
+    return json.loads(output.splitlines()[-1])
+
+
+@pytest.mark.parametrize("vendor", ("discord", "telegram"))
+async def test_discord_and_telegram_match_original_wire_and_signature_contract(vendor, channel_server):
+    endpoint, requests, responses = channel_server
+    token = uuid4().hex
+    body = '{"fixture":true}'
+    message = {"kind": "rich", "text": "Choose a file", "thread_id": "8", "buttons": [
+        {"label": "Open", "value": "fixture-open"},
+    ]}
+    if vendor == "discord":
+        signing_key = Ed25519PrivateKey.generate()
+        public = signing_key.public_key().public_bytes_raw().hex()
+        stamp = "1760000000"
+        headers = {"X-Signature-Timestamp": stamp,
+                   "X-Signature-Ed25519": signing_key.sign((stamp + body).encode()).hex()}
+        provider = DiscordChannel(token, public, endpoint=endpoint)
+        config = {"apiBaseUrl": endpoint, "botToken": token, "publicKey": public}
+        inbound = {"type": 2, "data": {"name": "open"},
+                   "member": {"user": {"id": "12"}}, "channel_id": "8"}
+        receipt = {"id": "201", "timestamp": "2026-03-05T05:30:00Z"}
+    else:
+        secret = uuid4().hex
+        headers = {"X-Telegram-Bot-Api-Secret-Token": secret}
+        provider = TelegramChannel(token, secret, endpoint=endpoint)
+        config = {"apiBaseUrl": endpoint, "botToken": token, "webhookSecret": secret}
+        inbound = {"callback_query": {"data": "open", "from": {"id": 12},
+                                      "message": {"message_thread_id": 8}}}
+        receipt = {"ok": True, "result": {"message_id": 201, "date": 1760000000}}
+    try:
+        for _ in range(2):
+            responses.put_nowait((200, receipt))
+        for _ in range(2):
+            responses.put_nowait((429, {"description": token, "retry_after": 10}))
+        expected = await provider.send_message("31", message)
+        original = await _node_channel(vendor, config, "31", message, headers, body, inbound)
+        with pytest.raises(RuntimeError, match="HTTP 429") as failure:
+            await provider.send_message("31", message)
+        if token in str(failure.value):
+            pytest.fail("The channel exposed a private credential in an error", pytrace=False)
+        assert original["privateFailure"]
+        native_request, original_request = requests[:2]
+        # These fields can carry the fixture credentials, so compare them without
+        # placing either value in an assertion diagnostic.
+        if not (
+            hmac.compare_digest(native_request.target, original_request.target)
+            and hmac.compare_digest(native_request.authorization, original_request.authorization)
+        ):
+            pytest.fail("The Node and Python channel destinations or credentials differ", pytrace=False)
+        assert native_request.body == original_request.body
+        assert original["receipt"]["messageId"] == expected["messageId"]
+        assert original["accepted"] == provider.verify_webhook_signature(headers, body.encode())
+        assert original["rejected"] == provider.verify_webhook_signature({}, body.encode())
+        parsed = provider.parse_inbound(inbound)
+        assert original["inbound"] == {
+            "from": parsed["from"], "text": parsed["text"], "thread": parsed.get("thread_id"),
+        }
+    finally:
+        await provider.close()

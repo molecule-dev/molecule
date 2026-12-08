@@ -283,20 +283,39 @@ export class DiscordChannelProvider implements ChannelProvider {
     const timer = setTimeout(() => controller.abort(), this.timeoutMs)
 
     try {
-      const response = await fetch(`${this.apiBaseUrl}${route}`, {
-        method: 'POST',
-        headers: {
-          Authorization: `Bot ${this.botToken!}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(body),
-        signal: controller.signal,
-      })
-
-      if (!response.ok) {
-        throw new Error(`Discord REST returned HTTP ${response.status}`)
+      let response: Response
+      try {
+        response = await fetch(`${this.apiBaseUrl}${route}`, {
+          method: 'POST',
+          headers: {
+            Authorization: `Bot ${this.botToken!}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify(body),
+          signal: controller.signal,
+          redirect: 'manual',
+        })
+      } catch (error) {
+        const errorType = error instanceof Error ? error.constructor.name : typeof error
+        // eslint-disable-next-line preserve-caught-error -- Transport causes can contain credential-bearing request data.
+        throw new Error(`Discord channel request failed (${errorType}).`)
       }
-      return (await response.json()) as DiscordMessageResponse
+      if (!response.ok) {
+        // The status identifies a rejection without forwarding its body.
+        void response.body?.cancel().catch((_error) => undefined)
+        throw new Error(`Discord channel request returned HTTP ${response.status}.`)
+      }
+      let parsed: unknown
+      try {
+        parsed = await response.json()
+      } catch (_error) {
+        // eslint-disable-next-line preserve-caught-error -- A JSON parse cause can contain private response data.
+        throw new Error('Discord channel returned invalid JSON.')
+      }
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        throw new TypeError('Discord channel returned an invalid response.')
+      }
+      return parsed as DiscordMessageResponse
     } finally {
       clearTimeout(timer)
     }

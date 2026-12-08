@@ -231,6 +231,7 @@ jobs:
           MOLECULE_TEST_MEMORY_CACHE_JS_DIR: ${{ runner.temp }}/molecule-utility-test
           MOLECULE_TEST_REDIS_CACHE_JS_DIR: ${{ runner.temp }}/molecule-utility-test
           MOLECULE_TEST_MEMCACHED_JS_DIR: ${{ runner.temp }}/molecule-utility-test
+          MOLECULE_TEST_CHANNEL_JS_DIR: ${{ runner.temp }}/molecule-utility-test
           MOLECULE_TEST_DEEPL_JS_DIR: ${{ runner.temp }}/molecule-utility-test
           MOLECULE_TEST_GOOGLE_TRANSLATION_JS_DIR: ${{ runner.temp }}/molecule-utility-test
           MOLECULE_TEST_AMAZON_TRANSLATION_JS_DIR: ${{ runner.temp }}/molecule-utility-test

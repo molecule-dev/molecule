@@ -2805,11 +2805,11 @@
         "@molecule/api-channel",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_channels.py",
-          "case": "Bot authentication, channel and component payloads, Ed25519 validation, and interaction normalization",
+          "case": "Original Node and Python post the same Bot-authenticated channel message and components to a local Discord REST fixture. Tests verify receipts, Ed25519 signatures, interaction normalization, and private diagnostics for rate-limit failures.",
           "mode": "stub-server"
         }
       ],
@@ -2872,11 +2872,11 @@
         "@molecule/api-channel",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_channels.py",
-          "case": "credential-bearing Bot API path, photo and document delivery, thread and button rendering, token verification, and callback normalization",
+          "case": "Original Node and Python share the authenticated Telegram Bot API fixture and agree on thread and button payloads, receipts, callback normalization, token checks, and private rate-limit failures. Native tests also exercise photo and document routes.",
           "mode": "stub-server"
         }
       ],
