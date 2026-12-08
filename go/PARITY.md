@@ -7,7 +7,7 @@ Run `python3 go/scripts/parity.py` from the repository root to regenerate this s
 | --- | ---: | ---: | ---: | ---: |
 | ai | 7 | 0 | 7 | 0 |
 | bonds | 277 | 73 | 204 | 0 |
-| ci | 1 | 0 | 1 | 0 |
+| ci | 1 | 1 | 0 | 0 |
 | core | 101 | 99 | 2 | 0 |
 | infrastructure | 6 | 1 | 5 | 0 |
 | locales | 37 | 37 | 0 | 0 |
@@ -16,7 +16,7 @@ Run `python3 go/scripts/parity.py` from the repository root to regenerate this s
 | staging | 1 | 0 | 1 | 0 |
 | testing | 2 | 0 | 2 | 0 |
 | utilities | 34 | 19 | 15 | 0 |
-| **All packages** | 524 | 249 | 275 | 0 |
+| **All packages** | 524 | 250 | 274 | 0 |
 
 Evidence modes count packages and may overlap.
 
@@ -27,7 +27,7 @@ Evidence modes count packages and may overlap.
 | client-e2e | 29 |
 | contract | 363 |
 | local-live | 189 |
-| stub-server | 195 |
+| stub-server | 196 |
 | vendor-live | 105 |
 
 Every row in [the inventory](parity.json) comes from an API package in the root npm workspaces. Packages start as unported. Add implementation files, named test cases and verification modes to [the evidence file](parity-evidence.json) as contracts pass. Use partial for a subset of a public contract and verified for its complete contract.

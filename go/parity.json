@@ -4257,7 +4257,7 @@
       "source": "packages/api/ci/github-actions",
       "version": "1.0.3",
       "dependencies": [],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "contract",
@@ -4268,11 +4268,28 @@
           "mode": "contract",
           "path": "go/ci/githubactions/workflow_test.go",
           "case": "TestGoProjectCI"
+        },
+        {
+          "mode": "contract",
+          "path": "go/ci/githubactions/templates_test.go",
+          "case": "TestNodeWorkflowTemplates"
+        },
+        {
+          "mode": "contract",
+          "path": "go/ci/githubactions/templates_test.go",
+          "case": "TestStagingWorkflowUsesScopedBranchAndRunner"
+        },
+        {
+          "mode": "contract",
+          "path": "go/internal/serveronly/guard_test.go",
+          "case": "TestBrowserImportGuard/ci-github-actions"
         }
       ],
       "implementation": [
         "go/ci/githubactions/workflow.go",
-        "go/ci/githubactions/project.go"
+        "go/ci/githubactions/project.go",
+        "go/ci/githubactions/templates.go",
+        "go/ci/githubactions/browser_js.go"
       ]
     },
     "@molecule/api-code-sandbox": {
@@ -17152,6 +17169,11 @@
           "mode": "contract",
           "path": "go/internal/serveronly/guard_test.go",
           "case": "TestBrowserImportGuard/sms-capture"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/utilities/activitycapture/setup_test.go",
+          "case": "TestActivityCaptureSandboxAndTee"
         }
       ],
       "implementation": [
