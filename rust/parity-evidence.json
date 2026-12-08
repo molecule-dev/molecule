@@ -80,6 +80,19 @@
     ],
     "status": "verified"
   },
+  "@molecule/api-agent-transcript-aider": {
+    "checks": [
+      {
+        "case": "aider_history_merges_sessions_and_records_only_applied_file_writes",
+        "mode": "contract",
+        "path": "rust/crates/agent-transcript/tests/tool_export_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/agent-transcript/src/aider.rs"
+    ],
+    "status": "partial"
+  },
   "@molecule/api-agent-transcript-autodetect": {
     "checks": [
       {
@@ -116,6 +129,19 @@
       "rust/crates/agent-transcript/src/patch.rs"
     ],
     "status": "partial"
+  },
+  "@molecule/api-agent-transcript-copilot-chat": {
+    "checks": [
+      {
+        "case": "copilot_export_merges_markdown_and_file_edits_while_skipping_hidden_requests",
+        "mode": "contract",
+        "path": "rust/crates/agent-transcript/tests/tool_export_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/agent-transcript/src/copilot.rs"
+    ],
+    "status": "verified"
   },
   "@molecule/api-agent-transcript-cursor": {
     "checks": [
@@ -160,6 +186,20 @@
       "rust/crates/agent-transcript/src/molecule_ide.rs"
     ],
     "status": "verified"
+  },
+  "@molecule/api-agent-transcript-opencode": {
+    "checks": [
+      {
+        "case": "opencode_export_retains_user_prose_completed_writes_and_timestamp",
+        "mode": "contract",
+        "path": "rust/crates/agent-transcript/tests/tool_export_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/agent-transcript/src/opencode.rs",
+      "rust/crates/agent-transcript/src/patch.rs"
+    ],
+    "status": "partial"
   },
   "@molecule/api-ai": {
     "checks": [
@@ -5323,6 +5363,43 @@
     ],
     "status": "partial"
   },
+  "@molecule/api-pdf": {
+    "checks": [
+      {
+        "case": "hosted_pdf_uses_exact_render_merge_and_watermark_protocol_and_local_metadata",
+        "mode": "stub-server",
+        "path": "rust/crates/render-hosted/tests/hosted_contract.rs"
+      },
+      {
+        "case": "hosted_pdf_refuses_invalid_document_requests_before_billing",
+        "mode": "stub-server",
+        "path": "rust/crates/render-hosted/tests/hosted_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/molecule-api/src/pdf.rs"
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-pdf-molecule": {
+    "checks": [
+      {
+        "case": "hosted_pdf_uses_exact_render_merge_and_watermark_protocol_and_local_metadata",
+        "mode": "stub-server",
+        "path": "rust/crates/render-hosted/tests/hosted_contract.rs"
+      },
+      {
+        "case": "hosted_pdf_refuses_invalid_document_requests_before_billing",
+        "mode": "stub-server",
+        "path": "rust/crates/render-hosted/tests/hosted_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/render-hosted/src/pdf.rs",
+      "rust/crates/render-hosted/src/lib.rs"
+    ],
+    "status": "partial"
+  },
   "@molecule/api-permissions": {
     "checks": [
       {
@@ -7181,6 +7258,43 @@
     ],
     "implementation": [
       "rust/crates/scheduler-postgresql/src/lib.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-screenshots": {
+    "checks": [
+      {
+        "case": "hosted_screenshot_sends_typed_sources_and_returns_verified_image_metadata",
+        "mode": "stub-server",
+        "path": "rust/crates/render-hosted/tests/hosted_contract.rs"
+      },
+      {
+        "case": "hosted_screenshot_rejects_unbounded_requests_and_preserves_service_errors",
+        "mode": "stub-server",
+        "path": "rust/crates/render-hosted/tests/hosted_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/molecule-api/src/screenshots.rs"
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-screenshots-molecule": {
+    "checks": [
+      {
+        "case": "hosted_screenshot_sends_typed_sources_and_returns_verified_image_metadata",
+        "mode": "stub-server",
+        "path": "rust/crates/render-hosted/tests/hosted_contract.rs"
+      },
+      {
+        "case": "hosted_screenshot_rejects_unbounded_requests_and_preserves_service_errors",
+        "mode": "stub-server",
+        "path": "rust/crates/render-hosted/tests/hosted_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/render-hosted/src/screenshot.rs",
+      "rust/crates/render-hosted/src/lib.rs"
     ],
     "status": "partial"
   },

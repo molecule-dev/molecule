@@ -171,16 +171,20 @@ pub fn accepted(response: Incoming) -> Result<Incoming> {
 }
 
 /// Read a response while enforcing the transport's body limit.
-pub async fn body(mut response: Incoming) -> Result<Vec<u8>> {
+pub async fn body(response: Incoming) -> Result<Vec<u8>> {
+    body_with_limit(response, MAX_RESPONSE).await
+}
+
+async fn body_with_limit(mut response: Incoming, limit: usize) -> Result<Vec<u8>> {
     if response
         .content_length()
-        .is_some_and(|length| length > MAX_RESPONSE as u64)
+        .is_some_and(|length| length > limit as u64)
     {
         return Err(HttpError::InvalidResponse);
     }
     let mut bytes = Vec::new();
     while let Some(chunk) = response.chunk().await.map_err(transport_error)? {
-        if chunk.len() > MAX_RESPONSE - bytes.len() {
+        if chunk.len() > limit - bytes.len() {
             return Err(HttpError::InvalidResponse);
         }
         bytes.extend_from_slice(&chunk);
@@ -190,5 +194,10 @@ pub async fn body(mut response: Incoming) -> Result<Vec<u8>> {
 
 /// Read a bounded JSON response into its provider-specific type.
 pub async fn json<T: DeserializeOwned>(response: Incoming) -> Result<T> {
-    serde_json::from_slice(&body(response).await?).map_err(|_| HttpError::InvalidResponse)
+    json_with_limit(response, MAX_RESPONSE).await
+}
+
+async fn json_with_limit<T: DeserializeOwned>(response: Incoming, limit: usize) -> Result<T> {
+    serde_json::from_slice(&body_with_limit(response, limit).await?)
+        .map_err(|_| HttpError::InvalidResponse)
 }

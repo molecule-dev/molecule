@@ -1,13 +1,14 @@
 //! Shared credential and error-key rules for the Molecule hosted services gateway.
 
-use std::{fmt, time::Duration};
+use std::time::Duration;
 
 use http::{Method, header};
 use molecule_api::http::HttpError;
+pub use molecule_api::http::ServiceError;
 use reqwest::Url;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 
-use crate::{ServiceClient, json, send};
+use crate::{MAX_RESPONSE, ServiceClient, json, json_with_limit, send};
 
 pub const DEFAULT_SERVICES_URL: &str = "https://api.molecule.dev/api/v1/services";
 
@@ -60,38 +61,6 @@ impl GatewayConfig {
     }
 }
 
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct ServiceError {
-    pub kind: HttpError,
-    pub error_key: Option<String>,
-}
-
-impl ServiceError {
-    pub fn refused(status: u16, key: Option<&str>) -> Self {
-        Self {
-            kind: HttpError::Rejected(status),
-            error_key: key.map(str::to_owned),
-        }
-    }
-}
-
-impl From<HttpError> for ServiceError {
-    fn from(kind: HttpError) -> Self {
-        Self {
-            kind,
-            error_key: None,
-        }
-    }
-}
-
-impl fmt::Display for ServiceError {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        self.kind.fmt(formatter)
-    }
-}
-
-impl std::error::Error for ServiceError {}
-
 pub struct HostedClient {
     http: ServiceClient,
     authenticated: bool,
@@ -121,6 +90,19 @@ impl HostedClient {
         input: &impl Serialize,
         missing_key: &'static str,
     ) -> Result<T, ServiceError> {
+        self.post_with_limit(service, endpoint, input, missing_key, MAX_RESPONSE)
+            .await
+    }
+
+    /// Send a service request with an explicit successful-response cap.
+    pub async fn post_with_limit<T: DeserializeOwned>(
+        &self,
+        service: &str,
+        endpoint: &str,
+        input: &impl Serialize,
+        missing_key: &'static str,
+        limit: usize,
+    ) -> Result<T, ServiceError> {
         if !self.authenticated {
             return Err(ServiceError::refused(401, Some(missing_key)));
         }
@@ -131,7 +113,7 @@ impl HostedClient {
         )
         .await?;
         if response.status().is_success() {
-            return json(response).await.map_err(Into::into);
+            return json_with_limit(response, limit).await.map_err(Into::into);
         }
         let status = response.status().as_u16();
         let key = json::<Refusal>(response)

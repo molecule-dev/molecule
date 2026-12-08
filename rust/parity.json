@@ -164,7 +164,17 @@
       "dependencies": [
         "@molecule/api-agent-transcript"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "aider_history_merges_sessions_and_records_only_applied_file_writes",
+          "mode": "contract",
+          "path": "rust/crates/agent-transcript/tests/tool_export_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/agent-transcript/src/aider.rs"
+      ]
     },
     "@molecule/api-agent-transcript-autodetect": {
       "group": "bonds",
@@ -251,7 +261,17 @@
       "dependencies": [
         "@molecule/api-agent-transcript"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "copilot_export_merges_markdown_and_file_edits_while_skipping_hidden_requests",
+          "mode": "contract",
+          "path": "rust/crates/agent-transcript/tests/tool_export_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/agent-transcript/src/copilot.rs"
+      ]
     },
     "@molecule/api-agent-transcript-cursor": {
       "group": "bonds",
@@ -331,7 +351,18 @@
       "dependencies": [
         "@molecule/api-agent-transcript"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "opencode_export_retains_user_prose_completed_writes_and_timestamp",
+          "mode": "contract",
+          "path": "rust/crates/agent-transcript/tests/tool_export_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/agent-transcript/src/opencode.rs",
+        "rust/crates/agent-transcript/src/patch.rs"
+      ]
     },
     "@molecule/api-agent-transcript-pi": {
       "group": "bonds",
@@ -8658,7 +8689,22 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "hosted_pdf_uses_exact_render_merge_and_watermark_protocol_and_local_metadata",
+          "mode": "stub-server",
+          "path": "rust/crates/render-hosted/tests/hosted_contract.rs"
+        },
+        {
+          "case": "hosted_pdf_refuses_invalid_document_requests_before_billing",
+          "mode": "stub-server",
+          "path": "rust/crates/render-hosted/tests/hosted_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/molecule-api/src/pdf.rs"
+      ]
     },
     "@molecule/api-pdf-molecule": {
       "group": "bonds",
@@ -8668,7 +8714,23 @@
         "@molecule/api-pdf",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "hosted_pdf_uses_exact_render_merge_and_watermark_protocol_and_local_metadata",
+          "mode": "stub-server",
+          "path": "rust/crates/render-hosted/tests/hosted_contract.rs"
+        },
+        {
+          "case": "hosted_pdf_refuses_invalid_document_requests_before_billing",
+          "mode": "stub-server",
+          "path": "rust/crates/render-hosted/tests/hosted_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/render-hosted/src/pdf.rs",
+        "rust/crates/render-hosted/src/lib.rs"
+      ]
     },
     "@molecule/api-pdf-pdfkit": {
       "group": "bonds",
@@ -11758,7 +11820,22 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "hosted_screenshot_sends_typed_sources_and_returns_verified_image_metadata",
+          "mode": "stub-server",
+          "path": "rust/crates/render-hosted/tests/hosted_contract.rs"
+        },
+        {
+          "case": "hosted_screenshot_rejects_unbounded_requests_and_preserves_service_errors",
+          "mode": "stub-server",
+          "path": "rust/crates/render-hosted/tests/hosted_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/molecule-api/src/screenshots.rs"
+      ]
     },
     "@molecule/api-screenshots-molecule": {
       "group": "bonds",
@@ -11768,7 +11845,23 @@
         "@molecule/api-screenshots",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "hosted_screenshot_sends_typed_sources_and_returns_verified_image_metadata",
+          "mode": "stub-server",
+          "path": "rust/crates/render-hosted/tests/hosted_contract.rs"
+        },
+        {
+          "case": "hosted_screenshot_rejects_unbounded_requests_and_preserves_service_errors",
+          "mode": "stub-server",
+          "path": "rust/crates/render-hosted/tests/hosted_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/render-hosted/src/screenshot.rs",
+        "rust/crates/render-hosted/src/lib.rs"
+      ]
     },
     "@molecule/api-screenshots-puppeteer": {
       "group": "bonds",

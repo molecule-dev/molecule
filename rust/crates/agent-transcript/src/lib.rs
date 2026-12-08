@@ -1,15 +1,21 @@
 //! Transcript readers for explicit inputs.
 
+mod aider;
 mod codex;
+mod copilot;
 mod cursor;
 mod markdown;
 mod molecule_ide;
+mod opencode;
 mod patch;
 
+pub use aider::{AiderReader, EditBlock, edit_blocks};
 pub use codex::CodexReader;
+pub use copilot::CopilotReader;
 pub use cursor::CursorReader;
 pub use markdown::{ASSISTANT_NAMES, ChatStyle, MarkdownChat, USER_NAMES, chat_style};
 pub use molecule_ide::MoleculeIdeReader;
+pub use opencode::OpenCodeReader;
 
 use std::sync::Arc;
 
@@ -37,6 +43,12 @@ fn append_prose(turn: &mut Turn, text: &str) {
         turn.text.push_str("\n\n");
     }
     turn.text.push_str(text);
+}
+
+fn timestamp_millis(value: Option<f64>) -> Option<String> {
+    let millis = value.filter(|millis| millis.is_finite() && millis.abs() <= 8.64e15)? as i64;
+    chrono::DateTime::from_timestamp_millis(millis)
+        .map(|date| date.to_rfc3339_opts(chrono::SecondsFormat::Millis, true))
 }
 
 /// Compose readers in priority order and dispatch to the first recognized format.

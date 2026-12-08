@@ -1,0 +1,326 @@
+use std::{
+    sync::{Arc, Mutex},
+    time::Duration,
+};
+
+use axum::{
+    Json, Router,
+    extract::{Path, State},
+    http::{HeaderMap, StatusCode},
+    response::IntoResponse,
+    routing::post,
+};
+use base64::{Engine, engine::general_purpose::STANDARD};
+use lopdf::{Document, Object, dictionary, text_string};
+use molecule_api::{
+    bond::Registry,
+    http::{HttpError, ServiceError},
+    pdf::{Options as PdfOptions, PDF, PageFormat, PdfProvider, Watermark},
+    screenshots::{Format, Options as ScreenshotOptions, SCREENSHOTS, Source},
+};
+use molecule_api_http::hosted_services::GatewayConfig;
+use molecule_api_render_hosted::{pdf::MoleculePdf, screenshot::MoleculeScreenshot};
+use serde_json::{Map, Value, json};
+
+const FIXTURE_KEY: &str = "rust-fixture-credential";
+const PNG: &str =
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+Xm7sAAAAASUVORK5CYII=";
+
+#[tokio::test]
+async fn hosted_screenshot_sends_typed_sources_and_returns_verified_image_metadata() {
+    let (endpoint, fixture) = server().await;
+    let registry = Registry::default();
+    let provider = Arc::new(MoleculeScreenshot::new(Some(FIXTURE_KEY), config(&endpoint)).unwrap());
+    registry.bond(SCREENSHOTS, provider.clone());
+    let options = ScreenshotOptions {
+        width: Some(320),
+        height: Some(200),
+        full_page: Some(false),
+        delay_ms: Some(100),
+        ..ScreenshotOptions::default()
+    };
+    let capture = provider
+        .capture_with_metadata(Source::Html("<h1>Rust test</h1>".into()), Some(options))
+        .await
+        .unwrap();
+    assert_eq!(
+        (capture.width, capture.height, capture.format),
+        (1, 1, Format::Png)
+    );
+    assert_eq!(capture.image, STANDARD.decode(PNG).unwrap());
+    let url = Source::Url("https://example.test/rust-page".parse().unwrap());
+    let image = registry
+        .require(SCREENSHOTS)
+        .unwrap()
+        .capture(url, None)
+        .await
+        .unwrap();
+    assert_eq!(image, capture.image);
+
+    let requests = fixture.requests.lock().unwrap();
+    assert_eq!(requests.len(), 2);
+    assert_eq!(requests[0].0, "screenshots/capture");
+    assert_eq!(
+        requests[0].1,
+        json!({"html":"<h1>Rust test</h1>","options":{"width":320,"height":200,"fullPage":false,"delayMs":100}})
+    );
+    assert_eq!(
+        requests[1].1,
+        json!({"url":"https://example.test/rust-page"})
+    );
+}
+
+#[tokio::test]
+async fn hosted_screenshot_rejects_unbounded_requests_and_preserves_service_errors() {
+    let (endpoint, fixture) = server().await;
+    let provider = MoleculeScreenshot::new(Some(FIXTURE_KEY), config(&endpoint)).unwrap();
+    let no_key = MoleculeScreenshot::new(None, config(&endpoint)).unwrap();
+    let source = || Source::Html("<p>Rust</p>".into());
+    let error = no_key
+        .capture_with_metadata(source(), None)
+        .await
+        .err()
+        .unwrap();
+    assert_eq!(
+        error,
+        ServiceError::refused(401, Some("hostedServices.error.tokenInvalid"))
+    );
+    let large_scene = ScreenshotOptions {
+        width: Some(3840),
+        height: Some(3840),
+        full_page: Some(true),
+        scale: Some(3.0),
+        ..ScreenshotOptions::default()
+    };
+    assert_eq!(
+        provider
+            .capture_with_metadata(source(), Some(large_scene))
+            .await
+            .err()
+            .unwrap()
+            .kind,
+        HttpError::Rejected(400)
+    );
+    assert_eq!(
+        provider
+            .capture_with_metadata(Source::Html("a".repeat(2_000_001)), None)
+            .await
+            .err()
+            .unwrap()
+            .kind,
+        HttpError::Rejected(413)
+    );
+    assert!(fixture.requests.lock().unwrap().is_empty());
+
+    let limited = provider
+        .capture_with_metadata(Source::Html("rust-rate-limited".into()), None)
+        .await
+        .err()
+        .unwrap();
+    assert_eq!(
+        limited,
+        ServiceError::refused(429, Some("hostedServices.error.rateLimited"))
+    );
+    let inconsistent = provider
+        .capture_with_metadata(Source::Html("rust-inconsistent".into()), None)
+        .await
+        .err()
+        .unwrap();
+    assert_eq!(inconsistent.kind, HttpError::InvalidResponse);
+}
+
+#[tokio::test]
+async fn hosted_pdf_uses_exact_render_merge_and_watermark_protocol_and_local_metadata() {
+    let (endpoint, fixture) = server().await;
+    let registry = Registry::default();
+    let provider = Arc::new(MoleculePdf::new(Some(FIXTURE_KEY), config(&endpoint)).unwrap());
+    registry.bond(PDF, provider.clone());
+    let bonded = registry.require(PDF).unwrap();
+    let options = PdfOptions {
+        format: Some(PageFormat::A4),
+        landscape: Some(true),
+        page_ranges: Some("1".into()),
+        ..PdfOptions::default()
+    };
+    let result = provider
+        .render("<p>Rust PDF</p>", Some(&options))
+        .await
+        .unwrap();
+    assert_eq!(result.page_count, 1);
+    assert_eq!(result.document, fixture.pdf);
+    let metadata = bonded.metadata(&fixture.pdf).await.unwrap();
+    assert_eq!(metadata.title.as_deref(), Some("Rust fixture ∑"));
+    assert_eq!(metadata.author.as_deref(), Some("Molecule"));
+    assert_eq!(
+        metadata.creation_date.unwrap().to_rfc3339(),
+        "2026-01-01T01:02:03+00:00"
+    );
+    assert_eq!(bonded.page_count(&fixture.pdf).await.unwrap(), 1);
+    assert_eq!(
+        bonded.merge(&[&fixture.pdf, &fixture.pdf]).await.unwrap(),
+        fixture.pdf
+    );
+    let watermark = Watermark {
+        opacity: Some(0.15),
+        ..Watermark::default()
+    };
+    assert_eq!(
+        bonded
+            .watermark(&fixture.pdf, "Rust fixture", Some(&watermark))
+            .await
+            .unwrap(),
+        fixture.pdf
+    );
+
+    let requests = fixture.requests.lock().unwrap();
+    assert_eq!(requests.len(), 3);
+    assert_eq!(requests[0].0, "pdf/from-html");
+    assert_eq!(
+        requests[0].1,
+        json!({"html":"<p>Rust PDF</p>","options":{"format":"A4","landscape":true,"pageRanges":"1"}})
+    );
+    assert_eq!(requests[1].0, "pdf/merge");
+    assert_eq!(requests[1].1["pdfs"][0], STANDARD.encode(&fixture.pdf));
+    assert_eq!(requests[1].1["pdfs"].as_array().unwrap().len(), 2);
+    assert_eq!(requests[2].0, "pdf/watermark");
+    assert_eq!(requests[2].1["pdf"], STANDARD.encode(&fixture.pdf));
+    assert_eq!(requests[2].1["text"], "Rust fixture");
+    assert_eq!(requests[2].1["options"]["opacity"], 0.15);
+}
+
+#[tokio::test]
+async fn hosted_pdf_refuses_invalid_document_requests_before_billing() {
+    let (endpoint, fixture) = server().await;
+    let provider = MoleculePdf::new(Some(FIXTURE_KEY), config(&endpoint)).unwrap();
+    let invalid = HttpError::Rejected(400);
+    assert_eq!(
+        provider.render_html("", None).await.unwrap_err().kind,
+        invalid
+    );
+    assert_eq!(
+        provider
+            .render_template("Hello", &Map::new(), None)
+            .await
+            .unwrap_err()
+            .kind,
+        invalid
+    );
+    assert_eq!(provider.merge(&[]).await.unwrap_err().kind, invalid);
+    assert_eq!(
+        provider
+            .merge(&[fixture.pdf.as_slice(); 21])
+            .await
+            .unwrap_err()
+            .kind,
+        HttpError::Rejected(413)
+    );
+    assert_eq!(
+        provider
+            .watermark(&fixture.pdf, " ", None)
+            .await
+            .unwrap_err()
+            .kind,
+        invalid
+    );
+    assert_eq!(
+        provider.page_count(b"plain text").await.unwrap_err().kind,
+        invalid
+    );
+    assert_eq!(
+        provider
+            .to_images(&fixture.pdf, None)
+            .await
+            .unwrap_err()
+            .error_key
+            .as_deref(),
+        Some("pdf.error.toImagesNotSupported")
+    );
+    assert!(fixture.requests.lock().unwrap().is_empty());
+}
+
+struct Fixture {
+    requests: Mutex<Vec<(String, Value)>>,
+    pdf: Vec<u8>,
+}
+
+async fn server() -> (String, Arc<Fixture>) {
+    let state = Arc::new(Fixture {
+        requests: Mutex::default(),
+        pdf: pdf_fixture(),
+    });
+    let router = Router::new()
+        .route("/services/{service}/{action}", post(reply))
+        .with_state(state.clone());
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let origin = format!("http://{}/services", listener.local_addr().unwrap());
+    tokio::spawn(async move { axum::serve(listener, router).await.unwrap() });
+    (origin, state)
+}
+
+async fn reply(
+    State(state): State<Arc<Fixture>>,
+    Path((service, action)): Path<(String, String)>,
+    headers: HeaderMap,
+    Json(body): Json<Value>,
+) -> impl IntoResponse {
+    assert_eq!(headers["authorization"], format!("Bearer {FIXTURE_KEY}"));
+    state
+        .requests
+        .lock()
+        .unwrap()
+        .push((format!("{service}/{action}"), body.clone()));
+    if service == "screenshots" {
+        if body["html"] == "rust-rate-limited" {
+            return (
+                StatusCode::TOO_MANY_REQUESTS,
+                Json(
+                    json!({"error":"fixture response","errorKey":"hostedServices.error.rateLimited"}),
+                ),
+            );
+        }
+        let mut bytes = STANDARD.decode(PNG).unwrap().len();
+        if body["html"] == "rust-inconsistent" {
+            bytes += 1;
+        }
+        return (
+            StatusCode::OK,
+            Json(json!({"data":PNG,"mimeType":"image/png","width":1,"height":1,"bytes":bytes})),
+        );
+    }
+    (
+        StatusCode::OK,
+        Json(
+            json!({"data":STANDARD.encode(&state.pdf),"mimeType":"application/pdf","pageCount":1,"bytes":state.pdf.len()}),
+        ),
+    )
+}
+
+fn config(endpoint: &str) -> GatewayConfig {
+    GatewayConfig {
+        services_url: endpoint.into(),
+        timeout: Duration::from_secs(3),
+    }
+}
+
+fn pdf_fixture() -> Vec<u8> {
+    let mut doc = Document::with_version("1.7");
+    let pages = doc.new_object_id();
+    let page = doc.add_object(dictionary! { "Type" => "Page", "Parent" => pages });
+    doc.objects.insert(
+        pages,
+        Object::Dictionary(dictionary! {
+            "Type" => "Pages", "Kids" => vec![Object::Reference(page)], "Count" => 1,
+            "MediaBox" => vec![0.into(), 0.into(), 300.into(), 200.into()],
+        }),
+    );
+    let root = doc.add_object(dictionary! { "Type" => "Catalog", "Pages" => pages });
+    let info = doc.add_object(dictionary! {
+        "Title" => text_string("Rust fixture ∑"), "Author" => text_string("Molecule"),
+        "CreationDate" => Object::string_literal("D:20260101010203Z"),
+    });
+    doc.trailer.set("Root", root);
+    doc.trailer.set("Info", info);
+    let mut bytes = Vec::new();
+    doc.save_to(&mut bytes).unwrap();
+    bytes
+}

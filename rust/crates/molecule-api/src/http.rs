@@ -39,6 +39,39 @@ impl fmt::Display for HttpError {
 
 impl std::error::Error for HttpError {}
 
+/// Outbound service failure with an optional public translation key.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ServiceError {
+    pub kind: HttpError,
+    pub error_key: Option<String>,
+}
+
+impl ServiceError {
+    pub fn refused(status: u16, key: Option<&str>) -> Self {
+        Self {
+            kind: HttpError::Rejected(status),
+            error_key: key.map(str::to_owned),
+        }
+    }
+}
+
+impl From<HttpError> for ServiceError {
+    fn from(kind: HttpError) -> Self {
+        Self {
+            kind,
+            error_key: None,
+        }
+    }
+}
+
+impl fmt::Display for ServiceError {
+    fn fmt(&self, out: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.kind.fmt(out)
+    }
+}
+
+impl std::error::Error for ServiceError {}
+
 /// A client that sends an HTTP request with an optional per-request deadline.
 #[async_trait]
 pub trait HttpClient: Send + Sync {
