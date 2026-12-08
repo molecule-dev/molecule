@@ -53,6 +53,7 @@ func TestBrowserImportGuard(t *testing.T) {
 		{"resource-subscriber", "resources/subscriber"},
 		{"queue-memory", "bonds/queue/memory"},
 		{"queue-sqs", "bonds/queue/sqs"},
+		{"queue-rabbitmq", "bonds/queue/rabbitmq"},
 		{"crypto-prices-coingecko", "bonds/cryptoprices/coingecko"}, {"crypto-prices-coinmarketcap", "bonds/cryptoprices/coinmarketcap"},
 		{"http-fetch", "bonds/http/fetch"}, {"http-axios", "bonds/http/axios"},
 		{"http-relay", "bonds/http/relay"},
