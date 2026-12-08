@@ -11057,6 +11057,12 @@
         "path": "go/utilities/audiorender/render_test.go",
         "case": "TestAudioRenderFFmpegFormatsAndTimeline",
         "receipt": "go/evidence/local-live-media-and-parquet-5ebfdb88d0.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/utilities/audiorender/render_test.go",
+        "case": "TestAudioQueuedWorkerAndCancellation",
+        "receipt": "go/evidence/local-live-audio-worker-0dde608ef7.json"
       }
     ]
   },
