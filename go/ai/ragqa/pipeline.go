@@ -17,7 +17,12 @@ import (
 	"github.com/molecule-dev/molecule/go/utilities/semanticsearch"
 )
 
-const unknown = "I don't know based on the provided sources."
+const (
+	unknown           = "I don't know based on the provided sources."
+	maxGroundingBytes = 2 << 20
+)
+
+var ErrPrompt = errors.New("RAG QA: prompt must include {{CONTEXT}} and {{QUESTION}} within the size limit")
 
 const defaultPrompt = `You are a helpful assistant answering questions using ONLY the provided context.
 
@@ -147,6 +152,15 @@ func (p *Pipeline) Retrieve(ctx context.Context, input RetrievalInput) ([]Retrie
 }
 
 func (p *Pipeline) AnswerQuestion(ctx context.Context, input AnswerInput) (Answer, error) {
+	if input.PromptTemplate == "" {
+		input.PromptTemplate = defaultPrompt
+	}
+	if len(input.PromptTemplate) > 64<<10 || !strings.Contains(input.PromptTemplate, "{{CONTEXT}}") || !strings.Contains(input.PromptTemplate, "{{QUESTION}}") {
+		return Answer{}, ErrPrompt
+	}
+	if len(input.Question) > 64<<10 {
+		return Answer{}, semanticsearch.ErrInput
+	}
 	hits, err := p.Retrieve(ctx, RetrievalInput{Collection: input.Collection, Query: input.Question, TopK: input.TopK, Filters: input.Filters})
 	if err != nil {
 		return Answer{}, err
@@ -164,13 +178,16 @@ func (p *Pipeline) AnswerQuestion(ctx context.Context, input AnswerInput) (Answe
 			excerpts.WriteString("\n\n")
 		}
 		fmt.Fprintf(&excerpts, "[%d] %s", i+1, hit.Text)
-		if excerpts.Len() > 2<<20 {
+		if excerpts.Len() > maxGroundingBytes {
 			return Answer{}, errors.New("RAG QA: retrieved context exceeds the prompt limit")
 		}
 	}
 	contextText := excerpts.String()
-	if input.PromptTemplate == "" {
-		input.PromptTemplate = defaultPrompt
+	promptSize := int64(len(input.PromptTemplate)) +
+		int64(strings.Count(input.PromptTemplate, "{{CONTEXT}}"))*int64(len(contextText)-len("{{CONTEXT}}")) +
+		int64(strings.Count(input.PromptTemplate, "{{QUESTION}}"))*int64(len(input.Question)-len("{{QUESTION}}"))
+	if promptSize > maxGroundingBytes {
+		return Answer{}, ErrPrompt
 	}
 	// Rewrite only placeholders from the template, never tokens embedded in
 	// retrieved data or in the user's question.

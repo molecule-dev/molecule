@@ -36,6 +36,7 @@ func TestBrowserImportGuard(t *testing.T) {
 		{"ai-image-generation-pipeline", "ai/imagepipeline"},
 		{"ai-email-composer", "ai/emailcomposer"},
 		{"ai-quiz-generation", "ai/quizgeneration"},
+		{"ai-rag-qa", "ai/ragqa"},
 		{"search-meilisearch", "bonds/search/meilisearch"}, {"search-typesense", "bonds/search/typesense"},
 		{"feed", "utilities/feed"},
 		{"ci-github-actions", "ci/githubactions"},
@@ -97,7 +98,7 @@ WebAssembly.instantiate(fs.readFileSync(host.argv[2]), go.importObject)
 				if name == "payments-stripe" {
 					guarded = guarded || strings.Contains(string(output), "molecule payments is server-only")
 				}
-				if name == "ai-document-extraction" || name == "ai-image-generation-pipeline" || name == "ai-email-composer" || name == "ai-quiz-generation" {
+				if strings.HasPrefix(name, "ai-") {
 					guarded = guarded || strings.Contains(string(output), "molecule ai is server-only")
 				}
 				if err == nil || !guarded {
