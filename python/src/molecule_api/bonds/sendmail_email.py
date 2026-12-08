@@ -3,16 +3,38 @@
 import asyncio
 import os
 
+from molecule_api.analytics import Analytics
 from molecule_api.bonds.email_wire import mime_envelope
 from molecule_api.emails import EmailMessage, EmailSendResult, materialize_attachments
 
 
 class SendmailEmail:
-    def __init__(self, *, path: str | None = None, timeout: float = 15) -> None:
+    def __init__(
+        self,
+        *,
+        path: str | None = None,
+        timeout: float = 15,
+        analytics: Analytics | None = None,
+    ) -> None:
         self._path = path or os.getenv("SENDMAIL_PATH") or "/usr/sbin/sendmail"
         self._timeout = timeout
+        self._analytics = analytics
+
+    def set_default_analytics(self, analytics: Analytics) -> None:
+        if self._analytics is None:
+            self._analytics = analytics
 
     async def send_mail(self, message: EmailMessage) -> EmailSendResult:
+        try:
+            return await self._deliver(message)
+        except Exception:
+            if self._analytics is not None:
+                self._analytics.track_bond_failure(
+                    "emails-sendmail", "send", error_name="SendmailError"
+                )
+            raise
+
+    async def _deliver(self, message: EmailMessage) -> EmailSendResult:
         envelope = mime_envelope(await materialize_attachments(message), use_crlf=False)
         try:
             process = await asyncio.create_subprocess_exec(

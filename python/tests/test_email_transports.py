@@ -1,5 +1,6 @@
 """Verify vendor mail wire formats and local sendmail envelope handling."""
 
+import asyncio
 import json
 import logging
 import os
@@ -17,11 +18,13 @@ from threading import Thread
 from uuid import uuid4
 
 import pytest
+from molecule_api.analytics import Analytics
 from molecule_api.bond import BondRegistry
 from molecule_api.bonds.email_capture import EmailCapture
 from molecule_api.bonds.mailgun_email import MailgunEmail
 from molecule_api.bonds.sendgrid_email import SendGridEmail
 from molecule_api.bonds.sendmail_email import SendmailEmail
+from molecule_api.default_bonds import NoopAnalytics
 from molecule_api.emails import (
     Address,
     Attachment,
@@ -406,8 +409,103 @@ async def test_sendmail_uses_argument_vector_and_omits_bcc_from_mime(tmp_path):
         if part.get_filename() is not None
     }
     assert attachments == {"notes.txt": b"Hello", "image.png": b"sample image"}
+    node = shutil.which("node")
+    node_packages = os.getenv("MOLECULE_TEST_JSONWEBTOKEN_DIR")
+    source = (
+        Path(__file__).resolve().parents[2]
+        / "packages/api/bonds/emails/sendmail/src/sendMail.ts"
+    )
+    if node is not None and node_packages and source.is_file():
+        reference = await asyncio.to_thread(
+            subprocess.run,
+            [
+                node,
+                "--input-type=module",
+                "-e",
+                """
+            import { readFileSync } from 'node:fs';
+            import { createRequire, registerHooks } from 'node:module';
+            import { pathToFileURL } from 'node:url';
+            const { source, nodeRoot } = JSON.parse(readFileSync(0, 'utf8'));
+            const require = createRequire(pathToFileURL(`${nodeRoot}/package.json`));
+            const mailer = pathToFileURL(require.resolve('nodemailer')).href;
+            registerHooks({ resolve(name, context, next) {
+              if (name === 'nodemailer') return next(mailer, context);
+              if (name === './transport.js') return next(new URL('./transport.ts', source).href, context);
+              if (name === '@molecule/api-analytics') {
+                return next('data:text/javascript,export const trackBondFailure = () => {}', context);
+              }
+              return next(name, context);
+            }});
+            const { sendMail } = await import(source);
+            const result = await sendMail({
+              from: {address:'sender@example.test', name:'Project, Inc.'},
+              to: [{address:'recipient@example.test', name:'Recipient'}, 'another@example.test'],
+              subject: 'Project notice', text: 'Plain text', html: "<p>Rich text</p><img src='cid:cover'>",
+              cc: 'copy@example.test', bcc: 'private@example.test', replyTo: 'reply@example.test',
+              attachments: [
+                {filename:'image.png', content:Buffer.from('sample image'), contentType:'image/png', cid:'cover'},
+                {filename:'notes.txt', content:'SGVsbG8=', contentType:'text/plain', encoding:'base64'},
+              ],
+            });
+            console.log(JSON.stringify(result));
+            """,
+            ],
+            input=json.dumps({"source": source.as_uri(), "nodeRoot": node_packages}),
+            env={"SENDMAIL_PATH": str(executable)},
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=15,
+        )
+        assert reference.returncode == 0, reference.stderr
+        expected = json.loads(reference.stdout)
+        received = BytesParser(policy=policy.default).parsebytes(
+            (tmp_path / "message.eml").read_bytes()
+        )
+        assert (list(result.accepted), list(result.rejected), result.response) == (
+            expected["accepted"],
+            expected["rejected"],
+            expected["response"],
+        )
+        assert received["Message-ID"] == expected["messageId"]
+        for field in ("From", "To", "Cc", "Reply-To", "Subject"):
+            assert received[field] == message[field]
+        for media_type in ("plain", "html"):
+            assert (
+                received.get_body(preferencelist=(media_type,)).get_content().strip()
+                == message.get_body(preferencelist=(media_type,)).get_content().strip()
+            )
+        assert {
+            part.get_filename(): part.get_payload(decode=True)
+            for part in received.walk()
+            if part.get_filename() is not None
+        } == attachments
     executable.write_text(
         f"#!{sys.executable}\nraise SystemExit(7)\n", encoding="utf-8"
     )
+    failure_reported = asyncio.Event()
+    reports = []
+
+    class CaptureAnalytics(NoopAnalytics):
+        async def track(self, event):
+            reports.append(event)
+            failure_reported.set()
+
+    analytics = Analytics(BondRegistry())
+    analytics.set_provider(CaptureAnalytics())
     with pytest.raises(RuntimeError, match="exited with status 7"):
-        await SendmailEmail(path=str(executable)).send_mail(_message())
+        await SendmailEmail(path=str(executable), analytics=analytics).send_mail(
+            _message()
+        )
+    await asyncio.wait_for(failure_reported.wait(), 2)
+    assert reports == [
+        {
+            "name": "bond.failure",
+            "properties": {
+                "bond": "emails-sendmail",
+                "operation": "send",
+                "errorName": "SendmailError",
+            },
+        }
+    ]

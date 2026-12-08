@@ -198,7 +198,7 @@ async def test_open_meteo_wire_and_weather_fields_match_original_typescript(
         input=json.dumps(
             {"config": config, "location": location, "codes": range_codes}
         ),
-        env={**os.environ, "TZ": "UTC"},
+        env={"TZ": "UTC"},
         capture_output=True,
         check=True,
         text=True,

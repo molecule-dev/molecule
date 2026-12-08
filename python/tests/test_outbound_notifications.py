@@ -3,7 +3,6 @@
 import asyncio
 import hmac
 import json
-import os
 import shutil
 import subprocess
 from pathlib import Path
@@ -170,7 +169,7 @@ async def test_configured_webhook_and_slack_wire_and_provider_lifetime(
                     source.as_uri(),
                 ],
                 input=json.dumps({"destination": origin}),
-                env={**os.environ, "NO_PROXY": "127.0.0.1"},
+                env={"NO_PROXY": "127.0.0.1"},
                 capture_output=True,
                 text=True,
                 check=True,
@@ -244,7 +243,7 @@ async def test_configured_webhook_and_slack_wire_and_provider_lifetime(
                         "timestamp": decoded["timestamp"],
                     }
                 ),
-                env={**os.environ, "NO_PROXY": "127.0.0.1"},
+                env={"NO_PROXY": "127.0.0.1"},
                 capture_output=True,
                 text=True,
                 check=True,

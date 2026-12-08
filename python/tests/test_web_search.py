@@ -212,7 +212,7 @@ async def test_brave_search_request_and_results_match_original_typescript(
             source.as_uri(),
         ],
         input=json.dumps(config),
-        env={**os.environ, "NO_PROXY": "127.0.0.1"},
+        env={"NO_PROXY": "127.0.0.1"},
         capture_output=True,
         text=True,
         check=True,
