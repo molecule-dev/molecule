@@ -32,6 +32,15 @@ func (format Format) ContentType() string {
 
 var ErrInput = errors.New("feed: invalid format or document")
 
+// SerializeError reports the output format and the invalid feed requirement.
+type SerializeError struct {
+	Format  Format
+	Message string
+}
+
+func (e *SerializeError) Error() string { return e.Message }
+func (e *SerializeError) Unwrap() error { return ErrInput }
+
 type Author struct{ Name, Email, URL, AvatarURL string }
 
 type Enclosure struct {
@@ -86,12 +95,23 @@ type Options struct {
 }
 
 func Serialize(value Feed, format Format, options Options) ([]byte, error) {
-	if format.ContentType() == "" || value.Title == "" || value.Link == "" || format == RSS2 && value.Description == "" {
-		return nil, ErrInput
+	problem := ""
+	switch {
+	case format.ContentType() == "":
+		problem = "unsupported feed output format"
+	case value.Title == "":
+		problem = "feed.title is required"
+	case value.Link == "":
+		problem = "feed.link is required"
+	case format == RSS2 && value.Description == "":
+		problem = "feed.description is required for RSS 2.0"
+	}
+	if problem != "" {
+		return nil, &SerializeError{Format: format, Message: problem}
 	}
 	for i, item := range value.Items {
 		if item.ID == "" {
-			return nil, fmt.Errorf("%w: items[%d].id is required", ErrInput, i)
+			return nil, &SerializeError{Format: format, Message: fmt.Sprintf("feed.items[%d].id is required", i)}
 		}
 	}
 	pretty := format != JSONFeed
@@ -106,7 +126,7 @@ func Serialize(value Feed, format Format, options Options) ([]byte, error) {
 		declaration = *options.Declaration
 	}
 	if !validDeclaration(declaration) {
-		return nil, fmt.Errorf("%w: invalid UTF-8 XML declaration", ErrInput)
+		return nil, &SerializeError{Format: format, Message: "invalid UTF-8 XML declaration"}
 	}
 	builder := xmlBuilder{pretty: pretty}
 	if declaration != "" {
@@ -118,6 +138,48 @@ func Serialize(value Feed, format Format, options Options) ([]byte, error) {
 		builder.atom(value, options.Clock)
 	}
 	return []byte(builder.String()), nil
+}
+
+// SerializeRSS2 produces RSS 2.0 with an optional XML layout.
+func SerializeRSS2(value Feed, options Options) ([]byte, error) {
+	return Serialize(value, RSS2, options)
+}
+
+// SerializeAtom1 produces Atom 1.0 with an optional XML layout.
+func SerializeAtom1(value Feed, options Options) ([]byte, error) {
+	return Serialize(value, Atom1, options)
+}
+
+// SerializeJSONFeed produces JSON Feed 1.1.
+func SerializeJSONFeed(value Feed, options Options) ([]byte, error) {
+	return Serialize(value, JSONFeed, options)
+}
+
+// EscapeURL normalizes allowed feed links and XML-escapes their text.
+func EscapeURL(value string) string { return EscapeXML(safeURL(value)) }
+
+// EscapeAttribute encodes the same characters as XML text, including both quotes.
+func EscapeAttribute(value string) string { return EscapeXML(value) }
+
+// LooksLikeHTTPURL reports whether an identifier uses an HTTP or HTTPS prefix.
+func LooksLikeHTTPURL(value string) bool {
+	value = strings.ToLower(strings.TrimSpace(value))
+	return strings.HasPrefix(value, "http://") || strings.HasPrefix(value, "https://")
+}
+
+// Indent adds the requested spaces to nonempty lines.
+func Indent(body string, width int) string {
+	if body == "" || width <= 0 {
+		return body
+	}
+	lines := strings.Split(body, "\n")
+	prefix := strings.Repeat(" ", width)
+	for index, line := range lines {
+		if line != "" {
+			lines[index] = prefix + line
+		}
+	}
+	return strings.Join(lines, "\n")
 }
 
 func validDeclaration(declaration string) bool {
@@ -152,14 +214,16 @@ func safeURL(raw string) string {
 	}
 }
 
-func iso(when time.Time) string {
+// FormatISO renders the timestamp in UTC with millisecond precision.
+func FormatISO(when time.Time) string {
 	if when.IsZero() {
 		return ""
 	}
 	return when.UTC().Format("2006-01-02T15:04:05.000Z")
 }
 
-func rfc822(when time.Time) string {
+// FormatRFC822 renders the timestamp in GMT for RSS publication dates.
+func FormatRFC822(when time.Time) string {
 	if when.IsZero() {
 		return ""
 	}

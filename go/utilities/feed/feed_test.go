@@ -31,11 +31,98 @@ func TestTypeScriptFeedWire(t *testing.T) {
 			PublishedAt: time.Date(2026, 12, 5, 7, 15, 0, 0, time.UTC),
 			Enclosures:  []Enclosure{{URL: "https://example.test/go.mp3", Length: &length, DurationSeconds: &duration}}}},
 	}
+	serializers := map[Format]func(Feed, Options) ([]byte, error){RSS2: SerializeRSS2, Atom1: SerializeAtom1, JSONFeed: SerializeJSONFeed}
 	for format, want := range expected {
-		got, err := Serialize(value, format, Options{})
+		got, err := serializers[format](value, Options{})
 		if err != nil || string(got) != want {
 			t.Errorf("%s differs from the TypeScript feed output: %v\n%s\nwant:\n%s", format, err, got, want)
 		}
+	}
+}
+
+func TestPublicFeedFormattingAndErrors(t *testing.T) {
+	when := time.Date(2026, 12, 7, 11, 45, 59, 200_000_000, time.FixedZone("go-east", 2*60*60))
+	if FormatISO(when) != "2026-12-07T09:45:59.200Z" || FormatRFC822(when) != "Mon, 07 Dec 2026 09:45:59 GMT" ||
+		FormatDuration(3601.8) != "01:00:01" || !LooksLikeHTTPURL(" HTTPS://example.test/go ") || LooksLikeHTTPURL("ftp://example.test/go") {
+		t.Fatal("feed dates, durations or HTTP identifier helpers changed")
+	}
+	if got := EscapeURL(" https://example.test/go?a=1&b=2 "); got != "https://example.test/go?a=1&amp;b=2" ||
+		EscapeAttribute("go 'item'") != "go &apos;item&apos;" || Indent("go-first\n\ngo-last", 2) != "  go-first\n\n  go-last" {
+		t.Fatal("feed text and attributes were not formatted as requested")
+	}
+	var invalid *SerializeError
+	_, err := SerializeAtom1(Feed{Title: "go-feed"}, Options{})
+	if !errors.Is(err, ErrInput) || !errors.As(err, &invalid) || invalid.Format != Atom1 || invalid.Message != "feed.link is required" {
+		t.Fatal("serialization error lost the requested format or missing field")
+	}
+	var invalidBody *ParseError
+	_, err = Parse([]byte(`{`), ParseOptions{})
+	if !errors.Is(err, ErrParse) || !errors.As(err, &invalidBody) || invalidBody.Format != JSONFeed {
+		t.Fatal("parse error lost its detected format")
+	}
+	_, err = Parse([]byte("go-unclassified"), ParseOptions{})
+	if !errors.As(err, &invalidBody) || invalidBody.Format != "" {
+		t.Fatal("unclassified parse error reported a format that was not detected")
+	}
+	if value, err := FormatPodcastDuration(61.5); err != nil || value != "01:01" {
+		t.Fatal("podcast duration did not use the short layout")
+	}
+	if _, err := FormatPodcastDuration(-1); !errors.Is(err, ErrInput) {
+		t.Fatal("podcast duration accepted a negative value")
+	}
+}
+
+func TestFeedLoaderFailureRemainsAnEmpty503(t *testing.T) {
+	var shouldFail atomic.Bool
+	shouldFail.Store(true)
+	var failed atomic.Int32
+	loader := func() {
+		if shouldFail.Load() {
+			panic("go fixture loader panic")
+		}
+	}
+	report := func(err error) {
+		if !errors.Is(err, errLoader) {
+			t.Error("loader did not report a sanitized failure")
+		}
+		failed.Add(1)
+		panic("go fixture callback panic")
+	}
+	feedHandler, err := NewHandler(HandlerOptions{
+		Load: func(context.Context) (Feed, error) {
+			loader()
+			return Feed{Title: "go-recovered", Link: "https://example.test", Description: "go fixture"}, nil
+		}, OnError: report,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	podcastHandler, err := NewPodcastHandler(PodcastHandlerOptions{
+		Load: func(context.Context, string) (*Podcast, error) {
+			loader()
+			return &Podcast{Title: "go-recovered", Link: "https://example.test", Description: "go fixture"}, nil
+		}, OnError: report,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, handler := range []http.Handler{feedHandler, podcastHandler} {
+		request := httptest.NewRequest(http.MethodGet, "/go-feed.rss", nil)
+		request.SetPathValue("id", "go-podcast")
+		response := httptest.NewRecorder()
+		handler.ServeHTTP(response, request)
+		if response.Code != http.StatusServiceUnavailable || response.Body.Len() != 0 {
+			t.Fatal("failed feed request returned a nonempty response or wrong status")
+		}
+	}
+	if failed.Load() != 2 {
+		t.Fatal("error reporter did not receive both independent failures")
+	}
+	shouldFail.Store(false)
+	response := httptest.NewRecorder()
+	feedHandler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/go-feed.rss", nil))
+	if response.Code != http.StatusOK || !strings.Contains(response.Body.String(), "go-recovered") {
+		t.Fatal("failed feed load blocked future requests")
 	}
 }
 

@@ -58,7 +58,7 @@ func serializeJSON(feed Feed, pretty bool) ([]byte, error) {
 	for _, item := range feed.Items {
 		link := safeURL(item.Link)
 		out := jsonItem{ID: item.ID, Title: item.Title, URL: link, External: link, Summary: item.Summary,
-			Published: iso(item.PublishedAt), Modified: iso(item.UpdatedAt), Authors: jsonAuthors(item.Authors), Tags: item.Categories}
+			Published: FormatISO(item.PublishedAt), Modified: FormatISO(item.UpdatedAt), Authors: jsonAuthors(item.Authors), Tags: item.Categories}
 		if asHTML(item) {
 			out.ContentHTML = item.Content
 		} else {

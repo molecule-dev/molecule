@@ -16,6 +16,8 @@ import (
 
 type Loader func(context.Context) (Feed, error)
 
+var errLoader = errors.New("feed: loader failed unexpectedly")
+
 type HandlerOptions struct {
 	Load       Loader
 	CacheTTL   *time.Duration
@@ -133,19 +135,33 @@ func (h *handler) cached(format Format) (cacheEntry, bool) {
 }
 
 func (h *handler) load(ctx context.Context, format Format) (entry cacheEntry, err error) {
-	value, err := h.options.Load(ctx)
+	value, err := loadSafely(func() (Feed, error) { return h.options.Load(ctx) })
 	if err == nil {
 		entry.body, err = Serialize(value, format, Options{Clock: h.options.Clock})
 	}
 	if err != nil {
-		if h.options.OnError != nil {
-			h.options.OnError(err)
-		}
+		reportError(h.options.OnError, err)
 		return cacheEntry{}, err
 	}
 	entry.generatedAt = h.options.Clock()
 	entry.etag = etag(string(entry.body))
 	return entry, nil
+}
+
+func loadSafely[T any](load func() (T, error)) (value T, err error) {
+	defer func() {
+		if recover() != nil {
+			err = errLoader
+		}
+	}()
+	return load()
+}
+
+func reportError(report func(error), err error) {
+	if report != nil {
+		defer func() { _ = recover() }()
+		report(err)
+	}
 }
 
 func etag(body string) string {

@@ -23,6 +23,15 @@ const (
 
 var ErrParse = errors.New("feed: malformed or unsupported document")
 
+// ParseError reports the format when a response body cannot be parsed.
+type ParseError struct {
+	Format  Format
+	Message string
+}
+
+func (e *ParseError) Error() string { return e.Message }
+func (e *ParseError) Unwrap() error { return ErrParse }
+
 type ParseOptions struct {
 	ContentType        string
 	Format             Format
@@ -96,8 +105,11 @@ func DetectFormat(body []byte, contentType string) Format {
 // HTML content is sanitized unless explicitly preserved by the caller.
 func Parse(body []byte, options ParseOptions) (ParsedFeed, error) {
 	body = trimFeed(body)
-	if len(body) == 0 || len(body) > maxFeedSize {
-		return ParsedFeed{}, fmt.Errorf("%w: body is empty or too large", ErrParse)
+	if len(body) == 0 {
+		return ParsedFeed{}, &ParseError{Message: "Feed body is empty"}
+	}
+	if len(body) > maxFeedSize {
+		return ParsedFeed{}, &ParseError{Format: options.Format, Message: "Feed body exceeds the supported size"}
 	}
 	format := options.Format
 	if format == "" {
@@ -107,11 +119,15 @@ func Parse(body []byte, options ParseOptions) (ParsedFeed, error) {
 		return parseJSON(body, options.PreserveUnsafeHTML)
 	}
 	if format != RSS2 && format != Atom1 && format != RDF1 {
-		return ParsedFeed{}, fmt.Errorf("%w: unknown format", ErrParse)
+		message := "Unsupported feed format"
+		if format == "" {
+			message = "Unable to detect feed format — pass options.format to override"
+		}
+		return ParsedFeed{}, &ParseError{Format: format, Message: message}
 	}
 	root, err := readXML(body)
 	if err != nil || rootFormat(root.name.Local) != format {
-		return ParsedFeed{}, fmt.Errorf("%w: invalid %s root", ErrParse, format)
+		return ParsedFeed{}, &ParseError{Format: format, Message: fmt.Sprintf("Invalid %s document", format)}
 	}
 	if format == Atom1 {
 		return readAtom(root, body, options.PreserveUnsafeHTML), nil
@@ -157,7 +173,7 @@ func normalizeDate(value string) string {
 	for _, layout := range []string{time.RFC3339Nano, time.RFC1123Z, time.RFC1123, time.RFC822Z, time.RFC822,
 		"Mon, 2 Jan 2006 15:04:05 -0700", "Mon, 2 Jan 2006 15:04:05 MST", time.RFC850, time.DateOnly} {
 		if when, err := time.Parse(layout, value); err == nil {
-			return iso(when)
+			return FormatISO(when)
 		}
 	}
 	return ""
@@ -203,10 +219,10 @@ func parseJSON(body []byte, preserve bool) (ParsedFeed, error) {
 	decoder := json.NewDecoder(bytes.NewReader(body))
 	var document map[string]any
 	if err := decoder.Decode(&document); err != nil || document == nil {
-		return ParsedFeed{}, fmt.Errorf("%w: invalid JSON Feed object", ErrParse)
+		return ParsedFeed{}, &ParseError{Format: JSONFeed, Message: "Invalid JSON Feed object"}
 	}
 	if err := decoder.Decode(new(any)); !errors.Is(err, io.EOF) {
-		return ParsedFeed{}, fmt.Errorf("%w: unexpected data after JSON Feed", ErrParse)
+		return ParsedFeed{}, &ParseError{Format: JSONFeed, Message: "Unexpected data after JSON Feed"}
 	}
 	title, _ := document["title"].(string)
 	out := ParsedFeed{Feed: Metadata{Title: title, Description: field(document, "description"),

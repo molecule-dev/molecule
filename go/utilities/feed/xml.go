@@ -99,7 +99,7 @@ func (b *xmlBuilder) rss(feed Feed) {
 	if len(feed.Authors) > 0 {
 		b.optional("managingEditor", authorEmail(feed.Authors[0]))
 	}
-	b.optional("lastBuildDate", rfc822(feed.UpdatedAt))
+	b.optional("lastBuildDate", FormatRFC822(feed.UpdatedAt))
 	if feed.FeedURL != "" {
 		b.empty("atom:link", attr{"href", safeURL(feed.FeedURL)}, attr{"rel", "self"}, attr{"type", RSS2.ContentType()})
 	}
@@ -127,10 +127,9 @@ func (b *xmlBuilder) rssItem(item Item, podcast bool) {
 	b.start("item")
 	b.text("title", item.Title)
 	b.optional("link", safeURL(item.Link))
-	lowerID := strings.ToLower(strings.TrimSpace(item.ID))
-	permalink := strings.HasPrefix(lowerID, "https://") || strings.HasPrefix(lowerID, "http://")
+	permalink := LooksLikeHTTPURL(item.ID)
 	b.raw("guid", EscapeXML(item.ID), attr{"isPermaLink", strconv.FormatBool(permalink)})
-	b.optional("pubDate", rfc822(item.PublishedAt))
+	b.optional("pubDate", FormatRFC822(item.PublishedAt))
 	if len(item.Authors) > 0 {
 		author := item.Authors[0]
 		if author.Email != "" {
@@ -221,12 +220,12 @@ func authorEmail(author Author) string {
 }
 
 func (b *xmlBuilder) atom(feed Feed, clock func() time.Time) {
-	updated := iso(feed.UpdatedAt)
+	updated := FormatISO(feed.UpdatedAt)
 	if updated == "" {
 		if clock == nil {
 			clock = time.Now
 		}
-		updated = iso(clock())
+		updated = FormatISO(clock())
 	}
 	ns := []attr{{"xmlns", atomNS}}
 	if feed.Language != "" {
@@ -278,7 +277,7 @@ func (b *xmlBuilder) atomItem(item Item, feedUpdated string) {
 	if item.Link != "" {
 		b.empty("link", attr{"rel", "alternate"}, attr{"href", safeURL(item.Link)})
 	}
-	published, updated := iso(item.PublishedAt), iso(item.UpdatedAt)
+	published, updated := FormatISO(item.PublishedAt), FormatISO(item.UpdatedAt)
 	if updated == "" {
 		updated = published
 	}

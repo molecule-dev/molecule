@@ -108,7 +108,7 @@ func SerializePodcast(value Podcast, options PodcastOptions) ([]byte, error) {
 	b.text("link", safeURL(value.Link))
 	b.raw("description", WrapCDATA(value.Description))
 	b.text("language", choose(value.Language, "en"))
-	b.text("lastBuildDate", rfc822(buildDate))
+	b.text("lastBuildDate", FormatRFC822(buildDate))
 	b.text("generator", "@molecule/api-feed-podcast")
 	b.optional("copyright", value.Copyright)
 	if value.FeedURL != "" {
@@ -155,7 +155,7 @@ func (b *xmlBuilder) episode(episode Episode, includePodcastNamespace bool) {
 	b.text("title", episode.Title)
 	b.raw("guid", EscapeXML(episode.GUID), attr{"isPermaLink", "false"})
 	b.optional("link", safeURL(episode.Link))
-	b.optional("pubDate", rfc822(episode.PublishedAt))
+	b.optional("pubDate", FormatRFC822(episode.PublishedAt))
 	b.optional("itunes:author", episode.Author)
 	if episode.Description != nil {
 		b.raw("description", WrapCDATA(*episode.Description))
@@ -168,7 +168,8 @@ func (b *xmlBuilder) episode(episode Episode, includePodcastNamespace bool) {
 		b.empty("itunes:image", attr{"href", safeURL(episode.ImageURL)})
 	}
 	if episode.DurationSeconds != nil {
-		b.text("itunes:duration", podcastTime(*episode.DurationSeconds))
+		duration, _ := FormatPodcastDuration(*episode.DurationSeconds)
+		b.text("itunes:duration", duration)
 	}
 	if episode.EpisodeNumber != nil {
 		b.text("itunes:episode", strconv.Itoa(*episode.EpisodeNumber))
@@ -197,15 +198,16 @@ func (b *xmlBuilder) episode(episode Episode, includePodcastNamespace bool) {
 	b.end("item")
 }
 
-func podcastTime(seconds float64) string {
+// FormatPodcastDuration emits MM:SS or HH:MM:SS according to the episode length.
+func FormatPodcastDuration(seconds float64) (string, error) {
 	value := FormatDuration(seconds)
 	if value == "" {
-		return "00:00"
+		return "", fmt.Errorf("%w: podcast duration must be a non-negative finite number", ErrInput)
 	}
 	if seconds < 3600 {
-		return value[3:]
+		return value[3:], nil
 	}
-	return value
+	return value, nil
 }
 
 func publicMediaURL(raw string) bool {
@@ -239,7 +241,7 @@ func NewPodcastHandler(options PodcastHandlerOptions) (http.Handler, error) {
 		var value *Podcast
 		var err error
 		if id != "" {
-			value, err = options.Load(r.Context(), id)
+			value, err = loadSafely(func() (*Podcast, error) { return options.Load(r.Context(), id) })
 		}
 		if err != nil {
 			podcastError(w, options, err)
@@ -268,8 +270,6 @@ func NewPodcastHandler(options PodcastHandlerOptions) (http.Handler, error) {
 }
 
 func podcastError(w http.ResponseWriter, options PodcastHandlerOptions, err error) {
-	if options.OnError != nil {
-		options.OnError(err)
-	}
+	reportError(options.OnError, err)
 	w.WriteHeader(http.StatusServiceUnavailable)
 }

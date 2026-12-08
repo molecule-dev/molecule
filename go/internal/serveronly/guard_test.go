@@ -28,6 +28,7 @@ func TestBrowserImportGuard(t *testing.T) {
 		{"channel-capture", "bonds/channel/capture"}, {"webhook-capture", "bonds/webhook/capture"},
 		{"logger-console", "bonds/logger/console"},
 		{"search-meilisearch", "bonds/search/meilisearch"}, {"search-typesense", "bonds/search/typesense"},
+		{"feed", "utilities/feed"},
 	} {
 		t.Run(module.name, func(t *testing.T) { verifyModuleGuard(t, node, module.name, module.path) })
 	}
