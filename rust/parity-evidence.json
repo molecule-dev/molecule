@@ -4424,6 +4424,16 @@
   "@molecule/api-fx-rates": {
     "checks": [
       {
+        "case": "fx_rates_application_methods_forward_options_and_preserve_daily_and_quote_shapes",
+        "mode": "contract",
+        "path": "rust/crates/molecule-api/tests/fx_rates_core_contract.rs"
+      },
+      {
+        "case": "fx_rates_requires_and_localizes_the_application_singleton",
+        "mode": "contract",
+        "path": "rust/crates/molecule-api/tests/fx_rates_core_contract.rs"
+      },
+      {
         "case": "openexchange_http_dates_cross_rates_cache_and_rounding",
         "mode": "contract",
         "path": "rust/crates/fx-rates/tests/fx_contract.rs"
@@ -4437,7 +4447,7 @@
     "implementation": [
       "rust/crates/molecule-api/src/fx_rates.rs"
     ],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-fx-rates-ecb": {
     "checks": [

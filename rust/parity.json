@@ -5999,8 +5999,18 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
+        {
+          "case": "fx_rates_application_methods_forward_options_and_preserve_daily_and_quote_shapes",
+          "mode": "contract",
+          "path": "rust/crates/molecule-api/tests/fx_rates_core_contract.rs"
+        },
+        {
+          "case": "fx_rates_requires_and_localizes_the_application_singleton",
+          "mode": "contract",
+          "path": "rust/crates/molecule-api/tests/fx_rates_core_contract.rs"
+        },
         {
           "case": "openexchange_http_dates_cross_rates_cache_and_rounding",
           "mode": "contract",
