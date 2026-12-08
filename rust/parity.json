@@ -462,7 +462,18 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "classifier_resolves_chat_lazily_and_normalizes_only_requested_labels",
+          "mode": "contract",
+          "path": "rust/crates/ai-text/tests/text_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/ai-text/src/lib.rs",
+        "rust/crates/ai-text/src/classification.rs"
+      ]
     },
     "@molecule/api-ai-classification-llm": {
       "group": "bonds",
@@ -473,7 +484,17 @@
         "@molecule/api-ai-classification",
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "classifier_resolves_chat_lazily_and_normalizes_only_requested_labels",
+          "mode": "contract",
+          "path": "rust/crates/ai-text/tests/text_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/ai-text/src/classification.rs"
+      ]
     },
     "@molecule/api-ai-decisions": {
       "group": "core",
@@ -1416,7 +1437,18 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "summarizer_enforces_caps_retries_complete_sentences_and_aggregates_usage",
+          "mode": "contract",
+          "path": "rust/crates/ai-text/tests/text_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/ai-text/src/lib.rs",
+        "rust/crates/ai-text/src/summarization.rs"
+      ]
     },
     "@molecule/api-ai-summarization-llm": {
       "group": "bonds",
@@ -1427,7 +1459,23 @@
         "@molecule/api-ai-summarization",
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "summarizer_enforces_caps_retries_complete_sentences_and_aggregates_usage",
+          "mode": "contract",
+          "path": "rust/crates/ai-text/tests/text_contract.rs"
+        },
+        {
+          "case": "summary_cache_matches_node_keys_and_merges_independent_writes",
+          "mode": "contract",
+          "path": "rust/crates/ai-text/tests/text_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/ai-text/src/summarization.rs",
+        "rust/crates/ai-text/src/summarization/cache.rs"
+      ]
     },
     "@molecule/api-ai-summarization-molecule": {
       "group": "bonds",
@@ -1437,7 +1485,17 @@
         "@molecule/api-ai-summarization",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "hosted_summarization_sends_exact_protocol_to_loopback_and_sanitizes_refusal",
+          "mode": "stub-server",
+          "path": "rust/crates/ai-text/tests/hosted_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/ai-text/src/summarization/hosted.rs"
+      ]
     },
     "@molecule/api-ai-tools": {
       "group": "core",

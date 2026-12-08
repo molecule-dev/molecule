@@ -3294,6 +3294,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "molecule-api-ai-text"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "axum",
+ "fs2",
+ "futures-util",
+ "http",
+ "molecule-api",
+ "molecule-api-http",
+ "regex-lite",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "tokio",
+ "tokio-util",
+ "url",
+ "uuid",
+]
+
+[[package]]
 name = "molecule-api-amadeus"
 version = "0.1.0"
 dependencies = [

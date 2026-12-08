@@ -1,0 +1,351 @@
+use std::{
+    collections::VecDeque,
+    sync::{Arc, Mutex},
+};
+
+use futures_util::stream;
+use molecule_api::{
+    ai::{AI, AiProvider, Chat, ChatStream, Content, Event, Usage},
+    bond::Registry,
+};
+use molecule_api_ai_text::{
+    TextError,
+    classification::{self, ClassifyInput},
+    summarization::{
+        self, CachedSummary, ChatSource, LlmConfig, SummarizeInput, Summarizer, SummaryCache,
+        SummaryFormat,
+    },
+};
+use uuid::Uuid;
+
+#[tokio::test]
+async fn classifier_resolves_chat_lazily_and_normalizes_only_requested_labels() {
+    let registry = Arc::new(Registry::default());
+    let classifier = Arc::new(classification::Llm::new(&registry));
+    assert!(matches!(
+        classification::require_provider(&registry),
+        Err(TextError::MissingProvider)
+    ));
+    classification::set_named_provider(&registry, "rust-default", classifier.clone());
+    assert!(classification::has_provider(&registry, None));
+    assert!(classification::has_provider(
+        &registry,
+        Some("rust-default")
+    ));
+    assert!(!classification::has_provider(
+        &registry,
+        Some("rust-missing")
+    ));
+    let provider = classification::require_provider(&registry).unwrap();
+    assert_eq!(provider.name(), "llm");
+    assert_eq!(classification::get_all_providers(&registry).len(), 1);
+
+    let input = ClassifyInput {
+        labels: vec![
+            "rust-missing".into(),
+            "rust-a".into(),
+            "rust-b".into(),
+            "rust-{c}".into(),
+        ],
+        text: "A rust fixture".into(),
+        multi_label: true,
+        model: Some("rust-model".into()),
+        instructions: Some("Use the test labels".into()),
+        provider: Some("rust-chat".into()),
+        ..ClassifyInput::default()
+    };
+    assert_eq!(
+        provider.classify(ClassifyInput::default()).await,
+        Err(TextError::MissingLabels)
+    );
+    assert_eq!(
+        provider.classify(input.clone()).await,
+        Err(TextError::MissingChatProvider)
+    );
+    let chat = Arc::new(FakeChat::new([
+        vec![
+            Event::Thinking {
+                content: "rust-hidden".into(),
+            },
+            text("Model output:\n```json\n{\"scores\":{\"rust-a\":-2,"),
+            text("\"rust-b\":1.45,\"rust-{c}\":\"0.2\",\"rust-hallucinated\":1}}\n``` trailing"),
+            done(10, 5),
+        ],
+        vec![text("{\"notScores\":{}}"), done(1, 1)],
+        vec![
+            text("{\"scores\":{}}"),
+            Event::Error {
+                message: "opaque error".into(),
+                error_key: None,
+            },
+        ],
+    ]));
+    registry.bond_named(AI, "rust-chat", chat.clone());
+    let chosen = provider.classify(input.clone()).await.unwrap();
+    assert_eq!(chosen.top, "rust-b");
+    assert_eq!(
+        chosen
+            .labels
+            .into_iter()
+            .map(|score| (score.label, score.score))
+            .collect::<Vec<_>>(),
+        [
+            ("rust-b".into(), 1.0),
+            ("rust-{c}".into(), 0.2),
+            ("rust-missing".into(), 0.0),
+            ("rust-a".into(), 0.0)
+        ],
+    );
+    assert_eq!(chosen.usage.unwrap().input_tokens, 10);
+    assert_eq!(
+        provider.classify(input.clone()).await,
+        Err(TextError::InvalidScores)
+    );
+    assert_eq!(
+        provider.classify(input.clone()).await,
+        Err(TextError::ProviderFailed)
+    );
+    input.cancellation.cancel();
+    assert_eq!(provider.classify(input).await, Err(TextError::Cancelled));
+    let calls = chat.calls.lock().unwrap();
+    assert_eq!(calls.len(), 3);
+    assert!(!calls[0].stream);
+    assert_eq!(calls[0].model.as_deref(), Some("rust-model"));
+    assert_eq!(calls[0].temperature, Some(0.0));
+    let prompt = calls[0].system.as_deref().unwrap();
+    assert!(prompt.contains("Multiple labels may apply"));
+    assert!(prompt.contains("Additional guidance: Use the test labels"));
+    assert!(
+        matches!(&calls[0].messages[0].content, Content::Text(text) if text.contains("Text to classify:\nA rust fixture"))
+    );
+}
+
+#[tokio::test]
+async fn summarizer_enforces_caps_retries_complete_sentences_and_aggregates_usage() {
+    let chat = Arc::new(FakeChat::new([
+        vec![
+            text(
+                "<thinking>ignore</thinking> **Summary:** \"This first answer contains too many words. A second sentence.\"",
+            ),
+            done(10, 20),
+        ],
+        vec![
+            text("TL;DR: **Rust tests pass.** Trailing fragment"),
+            done(30, 40),
+        ],
+        vec![
+            text("This fabricated summary exceeds the narrow limit."),
+            done(5, 8),
+        ],
+        vec![text("Unfinished words"), done(1, 3)],
+        vec![text("  A normal answer.  "), done(1, 1)],
+    ]));
+    let registry = Arc::new(Registry::default());
+    let summarizer = Arc::new(summarization::Llm::new(
+        &registry,
+        LlmConfig {
+            ai_provider: Some(ChatSource::Instance(chat.clone())),
+            model: Some("rust-default-model".into()),
+        },
+    ));
+    summarization::set_named_provider(&registry, "rust-primary", summarizer.clone());
+    assert!(summarization::has_provider(&registry, None));
+    assert_eq!(summarization::get_all_providers(&registry).len(), 1);
+    let result = summarization::require_provider(&registry)
+        .unwrap()
+        .summarize(SummarizeInput {
+            text: "rust source".into(),
+            model: Some("rust-override-model".into()),
+            max_words: Some(3),
+            format: Some(SummaryFormat::Tldr),
+            focus: Some("the result".into()),
+            ..SummarizeInput::default()
+        })
+        .await
+        .unwrap();
+    assert_eq!(result.summary, "Rust tests pass.");
+    assert_eq!(result.within_cap, Some(true));
+    assert_eq!(result.attempts, Some(2));
+    let usage = result.usage.unwrap();
+    assert_eq!((usage.input_tokens, usage.output_tokens), (40, 60));
+
+    let too_long = summarizer
+        .summarize(SummarizeInput {
+            text: "rust source".into(),
+            max_words: Some(1),
+            attempts: Some(1),
+            ..SummarizeInput::default()
+        })
+        .await
+        .unwrap();
+    assert_eq!(
+        too_long.summary,
+        "This fabricated summary exceeds the narrow limit."
+    );
+    assert_eq!(too_long.within_cap, Some(false));
+    let no_sentence = summarizer
+        .summarize(SummarizeInput {
+            text: "rust source".into(),
+            sentences: Some(1),
+            attempts: Some(1),
+            ..SummarizeInput::default()
+        })
+        .await;
+    assert_eq!(no_sentence, Err(TextError::NoSummary));
+    let plain = summarizer
+        .summarize(SummarizeInput {
+            text: "rust source".into(),
+            max_length: Some(9),
+            format: Some(SummaryFormat::Bullets),
+            ..SummarizeInput::default()
+        })
+        .await
+        .unwrap();
+    assert_eq!(plain.summary, "A normal answer.");
+    assert_eq!(plain.within_cap, None);
+    let calls = chat.calls.lock().unwrap();
+    assert_eq!(calls.len(), 5);
+    assert_eq!(calls[0].max_tokens, Some(2048));
+    assert!(
+        calls[0]
+            .system
+            .as_deref()
+            .unwrap()
+            .contains("Focus on: the result")
+    );
+    assert_eq!(calls[0].model.as_deref(), Some("rust-override-model"));
+    assert_eq!(calls[1].messages.len(), 3);
+    assert!(
+        matches!(&calls[1].messages[2].content, Content::Text(text) if text.contains("of at most 3 words"))
+    );
+    assert_eq!(calls[4].model.as_deref(), Some("rust-default-model"));
+    assert!(
+        calls[4]
+            .system
+            .as_deref()
+            .unwrap()
+            .contains("roughly 9 words max")
+    );
+    assert!(calls.iter().all(|call| !call.stream));
+}
+
+#[tokio::test]
+async fn summary_cache_matches_node_keys_and_merges_independent_writes() {
+    let directory = std::env::temp_dir().join(format!("rust-summary-{}", Uuid::new_v4()));
+    let path = directory.join("rust-cache.json");
+    let input = SummarizeInput {
+        text: "  rust  sample\ntext ".into(),
+        max_words: Some(5),
+        sentences: Some(1),
+        format: Some(SummaryFormat::Tldr),
+        model: Some("rust-model".into()),
+        ..SummarizeInput::default()
+    };
+    let key = summarization::summary_key(&input);
+    assert_eq!(
+        key,
+        "060d6179fa919ef1720f969bb6f9d8175154251c0a1df2788b5b92778fbc212c"
+    );
+    let mut first = SummaryCache::open(&path).unwrap();
+    let mut second = SummaryCache::open(&path).unwrap();
+    let chat = Arc::new(FakeChat::new([
+        vec![text("A cached rust answer."), done(2, 1)],
+        vec![text("This rust summary is over the limit."), done(2, 1)],
+    ]));
+    let summarizer = summarization::Llm::new(
+        &Arc::new(Registry::default()),
+        LlmConfig {
+            ai_provider: Some(ChatSource::Instance(chat.clone())),
+            model: None,
+        },
+    );
+    let first_request = summarization::summarize_cached(input.clone(), &mut first, &summarizer)
+        .await
+        .unwrap();
+    assert!(!first_request.cached);
+    assert_eq!(first_request.key, key);
+    first.save().unwrap();
+    second.set(
+        "rust-other".into(),
+        CachedSummary {
+            summary: "Separate build.".into(),
+            within_cap: Some(true),
+        },
+    );
+    second.save().unwrap();
+    let mut reopened = SummaryCache::open(&path).unwrap();
+    assert_eq!(reopened.path(), path);
+    assert_eq!(reopened.entries().len(), 2);
+    let hit = summarization::summarize_cached(input, &mut reopened, &summarizer)
+        .await
+        .unwrap();
+    assert!(hit.cached);
+    assert_eq!(hit.result.summary, "A cached rust answer.");
+    assert_eq!(hit.result.usage, None);
+    let missed = summarization::summarize_cached(
+        SummarizeInput {
+            text: "another rust fixture".into(),
+            max_words: Some(1),
+            attempts: Some(1),
+            ..SummarizeInput::default()
+        },
+        &mut reopened,
+        &summarizer,
+    )
+    .await
+    .unwrap();
+    assert_eq!(missed.result.within_cap, Some(false));
+    assert!(reopened.get(&missed.key).is_none());
+    assert_eq!(chat.calls.lock().unwrap().len(), 2);
+    std::fs::write(&path, b"{invalid").unwrap();
+    assert!(SummaryCache::open(&path).unwrap().entries().is_empty());
+    std::fs::remove_dir_all(directory).unwrap();
+}
+
+struct FakeChat {
+    scripts: Mutex<VecDeque<Vec<Event>>>,
+    calls: Mutex<Vec<Chat>>,
+}
+
+impl FakeChat {
+    fn new(scripts: impl IntoIterator<Item = Vec<Event>>) -> Self {
+        Self {
+            scripts: Mutex::new(scripts.into_iter().collect()),
+            calls: Mutex::new(Vec::new()),
+        }
+    }
+}
+
+impl AiProvider for FakeChat {
+    fn name(&self) -> &str {
+        "rust-test"
+    }
+
+    fn chat(&self, params: Chat) -> ChatStream<'_> {
+        self.calls.lock().unwrap().push(params);
+        let script = self
+            .scripts
+            .lock()
+            .unwrap()
+            .pop_front()
+            .expect("configure every fixture call");
+        Box::pin(stream::iter(script.into_iter().map(Ok)))
+    }
+}
+
+fn text(content: &str) -> Event {
+    Event::Text {
+        content: content.into(),
+    }
+}
+
+fn done(input_tokens: u64, output_tokens: u64) -> Event {
+    Event::Done {
+        usage: Usage {
+            input_tokens,
+            output_tokens,
+            ..Usage::default()
+        },
+        provider: None,
+    }
+}
