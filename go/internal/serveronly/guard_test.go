@@ -37,6 +37,7 @@ func TestBrowserImportGuard(t *testing.T) {
 		{"ai-email-composer", "ai/emailcomposer"},
 		{"ai-quiz-generation", "ai/quizgeneration"},
 		{"ai-rag-qa", "ai/ragqa"},
+		{"ai-moderation-pipeline", "ai/moderationpipeline"},
 		{"search-meilisearch", "bonds/search/meilisearch"}, {"search-typesense", "bonds/search/typesense"},
 		{"feed", "utilities/feed"},
 		{"ci-github-actions", "ci/githubactions"},

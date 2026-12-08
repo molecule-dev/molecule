@@ -138,6 +138,33 @@ func TestModerationFailurePoliciesAndUnavailableAudit(t *testing.T) {
 	}
 }
 
+func TestModerationPreservesFirstThresholdTieAndRejectsAmbiguousScores(t *testing.T) {
+	chat := &scriptedChat{reply: `{"scores":{"harassment":0.9,"hate":0.9,"spam":-1},"reasoning":["wrong shape"]}`}
+	p := New(Config{AI: chat})
+	const content = "Go controlled policy fixture"
+	result, err := p.Classify(t.Context(), content)
+	if err != nil || result.Err != nil || len(result.Scores) != 3 || result.Scores[0].Category != Harassment || result.Scores[2].Score != 0 || result.Reasoning != "" {
+		t.Fatal("classification did not retain ordered valid scores and normalize optional reasoning")
+	}
+	decision, err := ApplyPolicy(result.Scores, result.Reasoning, nil)
+	if err != nil || decision.MatchedCategory == nil || *decision.MatchedCategory != Harassment || !decision.Flagged || decision.Action != Flag {
+		t.Fatal("policy did not preserve the first category on equal threshold excess")
+	}
+	for _, conflicting := range [][]Score{{{PII, 1.1}}, {{PII, .4}, {PII, .9}}} {
+		if _, err := ApplyPolicy(conflicting, "", nil); !errors.Is(err, ErrInput) {
+			t.Fatal("policy accepted a conflicted or invalid score")
+		}
+	}
+	audit := false
+	for _, invalid := range []string{`{"scores":{"harassment":0.2,"harassment":0.9}}`, `{"scores":{"harassment":null}}`} {
+		chat.reply = invalid
+		decision, err := p.Moderate(t.Context(), Request{Content: content, Audit: &audit})
+		if err != nil || !decision.Errored || !decision.Flagged || decision.Action != Flag || decision.MatchedCategory != nil || len(decision.Scores) > 0 {
+			t.Fatal("ambiguous classifier output was treated as a clean moderation outcome")
+		}
+	}
+}
+
 func TestOpenAIModerationPipelineLive(t *testing.T) {
 	if os.Getenv("MOLECULE_TEST_AI_COMPOSITION") != "1" || os.Getenv("OPENAI_API_KEY") == "" {
 		t.Skip("requires an opted-in OpenAI chat credential")

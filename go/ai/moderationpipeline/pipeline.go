@@ -2,13 +2,13 @@
 package moderationpipeline
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"log/slog"
 	"math"
 	"os"
-	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -123,29 +123,67 @@ func (p *Pipeline) Classify(ctx context.Context, content string) (Classification
 		return Classification{Scores: []Score{}, Reasoning: "classifier failed", Err: ErrClassifier}, nil
 	}
 	var answer struct {
-		Scores    map[Category]float64
-		Reasoning string
+		Scores    json.RawMessage `json:"scores"`
+		Reasoning json.RawMessage `json:"reasoning"`
 	}
-	if err := aicompose.Object(raw, &answer); err != nil || len(answer.Scores) == 0 {
+	if err := aicompose.Object(raw, &answer); err != nil {
 		return Classification{Scores: []Score{}, Reasoning: "classifier returned malformed JSON", Err: ErrClassifier}, nil
 	}
-	scores := make([]Score, 0, len(answer.Scores))
-	for category, score := range answer.Scores {
-		if validCategory(category) {
-			scores = append(scores, Score{category, min(max(score, 0), 1)})
-		}
+	scores, err := orderedScores(answer.Scores)
+	if err != nil {
+		return Classification{Scores: []Score{}, Reasoning: "classifier returned malformed JSON", Err: ErrClassifier}, nil
 	}
 	if len(scores) == 0 {
 		return Classification{Scores: []Score{}, Reasoning: "classifier returned no recognized category", Err: ErrClassifier}, nil
 	}
-	slices.SortFunc(scores, func(a, b Score) int { return strings.Compare(string(a.Category), string(b.Category)) })
-	return Classification{Scores: scores, Reasoning: bounded(answer.Reasoning, 1000)}, nil
+	var reasoning string
+	_ = json.Unmarshal(answer.Reasoning, &reasoning)
+	return Classification{Scores: scores, Reasoning: bounded(reasoning, 1000)}, nil
+}
+
+func orderedScores(raw json.RawMessage) ([]Score, error) {
+	reader := json.NewDecoder(bytes.NewReader(raw))
+	opening, err := reader.Token()
+	if err != nil || opening != json.Delim('{') {
+		return nil, ErrClassifier
+	}
+	seen := make(map[Category]bool)
+	scores := make([]Score, 0, 10)
+	for reader.More() {
+		token, err := reader.Token()
+		name, isString := token.(string)
+		category := Category(name)
+		var input json.RawMessage
+		if err != nil || !isString || seen[category] || reader.Decode(&input) != nil {
+			return nil, ErrClassifier
+		}
+		seen[category] = true
+		if !validCategory(category) {
+			continue
+		}
+		var score *float64
+		if json.Unmarshal(input, &score) != nil || score == nil {
+			return nil, ErrClassifier
+		}
+		scores = append(scores, Score{category, min(max(*score, 0), 1)})
+	}
+	if closing, err := reader.Token(); err != nil || closing != json.Delim('}') {
+		return nil, ErrClassifier
+	}
+	return scores, nil
 }
 
 func ApplyPolicy(scores []Score, reasoning string, policy *Policy) (Decision, error) {
 	active, err := resolvePolicy(policy)
 	if err != nil {
 		return Decision{}, err
+	}
+	seen := make(map[Category]bool, len(scores))
+	for _, entry := range scores {
+		if !validCategory(entry.Category) || seen[entry.Category] || !(entry.Score >= 0 && entry.Score <= 1) {
+			return Decision{}, ErrInput
+		}
+		seen[entry.Category] = true
 	}
 	return apply(scores, reasoning, active), nil
 }
