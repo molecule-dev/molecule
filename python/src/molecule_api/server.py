@@ -800,6 +800,7 @@ def create_app(
             if selected
             & {
                 USER,
+                ARTICLE,
                 COMMENT,
                 PAYMENT_METHOD,
                 SHARE,
@@ -1108,6 +1109,7 @@ def create_app(
                 follows=FOLLOW in selected,
                 reactions=reactions,
                 comments=comments,
+                rate_limit=rate_limit,
                 search=ArticleSearch(search.get_provider())
                 if search.has_provider()
                 else None,

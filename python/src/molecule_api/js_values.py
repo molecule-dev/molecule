@@ -12,12 +12,15 @@ _EDGE_SPACE = re.compile(rf"^[{JS_SPACE_CLASS}]+|[{JS_SPACE_CLASS}]+$")
 _DECIMAL_PREFIX = re.compile(rf"^[{JS_SPACE_CLASS}]*([+-]?[0-9]+)")
 
 
-def js_decimal_prefix(value: str, default: int = 0) -> int:
+def js_optional_decimal_prefix(value: str) -> int | None:
     """Read the signed decimal prefix of a JavaScript query value."""
     match = _DECIMAL_PREFIX.match(value)
-    if match is None:
-        return default
-    return int(match[1][:300])
+    return int(match[1][:300]) if match else None
+
+
+def js_decimal_prefix(value: str, default: int = 0) -> int:
+    parsed = js_optional_decimal_prefix(value)
+    return default if parsed is None else parsed
 
 
 def js_trim(value: str) -> str:

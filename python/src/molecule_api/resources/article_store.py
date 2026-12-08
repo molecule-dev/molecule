@@ -79,7 +79,7 @@ class ArticleStore:
             marker = bind(f"%{escaped.lower()}%")
             terms = [
                 f"LOWER(a.\"{field}\") LIKE {marker} ESCAPE '!'"
-                for field in ("title", "description", "body")
+                for field in ("title", "description", "body", "tagList")
             ]
             clauses.append(f"({' OR '.join(terms)})")
         if matching_ids is not None:

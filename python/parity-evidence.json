@@ -1783,7 +1783,7 @@
     "checks": [
       {
         "path": "python/tests/test_articles.py",
-        "case": "article CRUD, search, tags and draft privacy with both SQLite and live PostgreSQL",
+        "case": "Public CRUD, write rate limits, draft authorization, stable published permalinks and explicit renames, safe public metadata, trusted metadata and legacy rows, full-text and tag filtering on SQLite and live PostgreSQL",
         "mode": "local-live"
       },
       {

@@ -144,7 +144,8 @@ def test_article_favorites_and_reaction_routes_apply_parent_visibility(
             client.get(article_url, headers=author_headers).json()["favorited"] is False
         )
         renamed = client.put(
-            article_url, headers=author_headers, json={"title": "Renamed"}
+            article_url, headers=author_headers,
+            json={"title": "Renamed", "preserveSlug": False},
         )
         assert renamed.json()["favoritesCount"] == 1
         assert client.get("/api/articles/renamed", headers=viewer_headers).json()[
