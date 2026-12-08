@@ -2,7 +2,7 @@ use std::{num::NonZeroU32, sync::Arc};
 
 use axum::{
     Extension, Json, Router,
-    extract::{Path, Query, Request, State},
+    extract::{Path, RawQuery, Request, State},
     http::StatusCode,
     middleware::{self, Next},
     response::{IntoResponse, Response},
@@ -13,11 +13,14 @@ use molecule_api::{
     bond::Registry,
     database::DatabaseError,
     i18n::{TranslateOptions, translate},
-    middleware::body::JsonBody,
+    middleware::{
+        body::JsonBody,
+        validation::{ValidationIssue, coerce_number, query_values},
+    },
 };
 use molecule_api_auth::{Auth, ResourceUser, authenticate_resource};
 use serde::Deserialize;
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 use uuid::Uuid;
 
 use crate::{CreateTask, DateFilter, ListTasks, Position, TaskPatch, TaskStore};
@@ -147,100 +150,124 @@ impl Validation {
     }
 }
 
-#[derive(Default, Deserialize)]
-struct ListQuery {
-    parent_id: Option<String>,
-    completed: Option<String>,
-    due_date: Option<String>,
-    filter: Option<String>,
-    limit: Option<String>,
-    offset: Option<String>,
-}
-
-impl TryFrom<ListQuery> for ListTasks {
-    type Error = Failure;
-
-    fn try_from(query: ListQuery) -> Result<Self, Self::Error> {
-        let mut issues = Validation::default();
-        let parent_id = query.parent_id.as_deref().map(|value| {
-            let parsed = Uuid::parse_str(value).ok();
+fn list_query(query: &Map<String, Value>) -> Result<ListTasks, Failure> {
+    let mut issues = Validation::default();
+    let parent_id = query_text(query, "parent_id", &mut issues).map(|value| {
+        let parsed = Uuid::parse_str(value).ok().filter(|uuid| {
+            value.len() == 36
+                && (uuid.is_nil()
+                    || uuid.is_max()
+                    || (uuid.get_variant() == uuid::Variant::RFC4122
+                        && (1..=8).contains(&uuid.get_version_num())))
+        });
+        if parsed.is_none() {
+            issues.add("parent_id", "invalid_format", "Invalid UUID");
+        }
+        parsed
+    });
+    let due_date = query_text(query, "due_date", &mut issues)
+        .filter(|value| !value.is_empty())
+        .and_then(|value| {
+            let parsed = NaiveDate::parse_from_str(value, "%Y-%m-%d").ok();
             if parsed.is_none() {
-                issues.add("parent_id", "invalid_format", "Invalid UUID");
+                issues.add("due_date", "invalid_format", "Invalid date");
             }
             parsed
         });
-        let due_date = query
-            .due_date
-            .as_deref()
-            .filter(|value| !value.is_empty())
-            .and_then(|value| {
-                let parsed = NaiveDate::parse_from_str(value, "%Y-%m-%d").ok();
-                if parsed.is_none() {
-                    issues.add("due_date", "invalid_format", "Invalid date");
-                }
-                parsed
-            });
-        let filter = match query.filter.as_deref() {
-            Some("today") => Some(DateFilter::Today),
-            Some("upcoming") => Some(DateFilter::Upcoming),
-            None => None,
-            Some(_) => {
-                issues.add(
-                    "filter",
-                    "invalid_value",
-                    "Invalid option: expected one of \"today\"|\"upcoming\"",
-                );
-                None
-            }
-        };
-        let limit = integer_query(&mut issues, "limit", query.limit.as_deref(), 1, 500)
-            .and_then(NonZeroU32::new);
-        let offset = integer_query(&mut issues, "offset", query.offset.as_deref(), 0, u32::MAX)
-            .unwrap_or_default();
-        issues.finish()?;
-        Ok(Self {
-            parent_id,
-            completed: query.completed.map(|value| !value.is_empty()),
-            due_date,
-            filter,
-            limit,
-            offset,
-        })
+    let filter = match query.get("filter") {
+        Some(value) if value == "today" => Some(DateFilter::Today),
+        Some(value) if value == "upcoming" => Some(DateFilter::Upcoming),
+        None => None,
+        Some(_) => {
+            issues.add(
+                "filter",
+                "invalid_value",
+                "Invalid option: expected one of \"today\"|\"upcoming\"",
+            );
+            None
+        }
+    };
+    let limit =
+        integer_query(&mut issues, "limit", query.get("limit"), 1, 500).and_then(NonZeroU32::new);
+    let offset =
+        integer_query(&mut issues, "offset", query.get("offset"), 0, u32::MAX).unwrap_or_default();
+    issues.finish()?;
+    Ok(ListTasks {
+        parent_id,
+        completed: query
+            .get("completed")
+            .map(|value| value.as_str().is_none_or(|text| !text.is_empty())),
+        due_date,
+        filter,
+        limit,
+        offset,
+    })
+}
+
+fn query_text<'a>(
+    query: &'a Map<String, Value>,
+    field: &str,
+    issues: &mut Validation,
+) -> Option<&'a str> {
+    let value = query.get(field)?;
+    if let Some(text) = value.as_str() {
+        Some(text)
+    } else {
+        issues.0.push(json!(ValidationIssue::expected(
+            field,
+            "string",
+            Some(value)
+        )));
+        None
     }
 }
 
 fn integer_query(
     issues: &mut Validation,
     field: &str,
-    raw: Option<&str>,
+    raw: Option<&Value>,
     minimum: u32,
     maximum: u32,
 ) -> Option<u32> {
-    let raw = raw?.trim();
-    let value = if raw.is_empty() {
-        Ok(0.0)
-    } else {
-        raw.parse::<f64>()
+    let value = coerce_number(raw?);
+    let invalid = match value {
+        n if n.is_nan() => Some("Invalid input: expected number, received NaN"),
+        f64::INFINITY => Some("Invalid input: expected number, received Infinity"),
+        f64::NEG_INFINITY => Some("Invalid input: expected number, received -Infinity"),
+        n if n.fract() != 0.0 => Some("Invalid input: expected int, received number"),
+        _ => None,
     };
-    match value {
-        Ok(value) if value.is_finite() && value.fract() == 0.0 => {
-            if value < f64::from(minimum) {
-                issues.add(
-                    field,
-                    "too_small",
-                    format!("Too small: expected number to be >={minimum}"),
-                );
-            } else if value > f64::from(maximum) {
-                issues.add(
-                    field,
-                    "too_big",
-                    format!("Too big: expected number to be <={maximum}"),
-                );
-            } else {
-                return Some(value as u32);
-            }
-        }
-        Ok(_) | Err(_) => issues.add(field, "invalid_type", "Invalid input: expected int"),
+    if let Some(message) = invalid {
+        issues.add(field, "invalid_type", message);
+        return None;
+    }
+    if value > 9_007_199_254_740_991.0 {
+        issues.add(
+            field,
+            "too_big",
+            "Too big: expected int to be <=9007199254740991",
+        );
+    } else if value < -9_007_199_254_740_991.0 {
+        issues.add(
+            field,
+            "too_small",
+            "Too small: expected int to be >=-9007199254740991",
+        );
+    }
+    if value < f64::from(minimum) {
+        issues.add(
+            field,
+            "too_small",
+            format!("Too small: expected number to be >={minimum}"),
+        );
+    } else if value > f64::from(maximum) {
+        issues.add(
+            field,
+            "too_big",
+            format!("Too big: expected number to be <={maximum}"),
+        );
+    } else {
+        return Some(value as u32);
     }
     None
 }
@@ -253,9 +280,10 @@ struct Reorder {
 async fn list(
     State(resource): State<Resource>,
     Extension(ResourceUser(user)): Extension<ResourceUser>,
-    Query(query): Query<ListQuery>,
+    RawQuery(query): RawQuery,
 ) -> ApiResult {
-    Ok(Json(resource.store.list(user, &query.try_into()?).await?).into_response())
+    let query = list_query(&query_values(query.as_deref().unwrap_or_default()))?;
+    Ok(Json(resource.store.list(user, &query).await?).into_response())
 }
 
 async fn create(

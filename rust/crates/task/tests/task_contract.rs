@@ -179,6 +179,32 @@ async fn assert_contract(db: Arc<dyn Database>) {
     .await;
     assert_eq!(page.as_array().unwrap().len(), 1);
     assert_eq!(page[0]["id"], id);
+    assert_eq!(
+        call(
+            &app,
+            "GET",
+            "/tasks?limit=0x1&offset=0b1",
+            as_owner,
+            Value::Null
+        )
+        .await,
+        (StatusCode::OK, page)
+    );
+    let invalid = "/tasks?parent_id=x&parent_id=y&due_date=x&due_date=y&filter=tomorrow&limit=Infinity&offset=-1";
+    let issue = |field, code, message| json!({"field":field,"code":code,"message":message});
+    assert_eq!(
+        call(&app, "GET", invalid, as_owner, Value::Null).await,
+        (
+            StatusCode::BAD_REQUEST,
+            json!({"error":"Validation failed","errors":[
+                issue("parent_id","invalid_type","Invalid input: expected string, received array"),
+                issue("due_date","invalid_type","Invalid input: expected string, received array"),
+                issue("filter","invalid_value","Invalid option: expected one of \"today\"|\"upcoming\""),
+                issue("limit","invalid_type","Invalid input: expected number, received Infinity"),
+                issue("offset","too_small","Too small: expected number to be >=0")
+            ]})
+        )
+    );
     let (_, filtered) = call(&app, "GET", "/tasks?filter=today", as_owner, Value::Null).await;
     assert_eq!(filtered.as_array().unwrap().len(), 1);
     assert_eq!(filtered[0]["id"], id);
@@ -207,6 +233,17 @@ async fn assert_contract(db: Arc<dyn Database>) {
         call(&app, "GET", "/tasks?completed=true", as_owner, Value::Null).await;
     assert_eq!(completed_list.as_array().unwrap().len(), 1);
     assert_eq!(completed_list[0]["id"], id);
+    assert_eq!(
+        call(
+            &app,
+            "GET",
+            "/tasks?completed=false&completed=",
+            as_owner,
+            Value::Null
+        )
+        .await,
+        (StatusCode::OK, completed_list)
+    );
     let (_, upcoming) = call(&app, "GET", "/tasks?filter=upcoming", as_owner, Value::Null).await;
     assert_eq!(upcoming.as_array().unwrap().len(), 1);
     assert_eq!(upcoming[0]["id"], peer["id"]);
