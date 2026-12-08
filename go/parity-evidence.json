@@ -10522,6 +10522,31 @@
       }
     ]
   },
+  "@molecule/api-payroll-tax-us": {
+    "status": "verified",
+    "implementation": [
+      "go/utilities/payrolltaxus/payroll.go",
+      "go/utilities/payrolltaxus/tables.go",
+      "go/utilities/payrolltaxus/state.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/utilities/payrolltaxus/payroll_test.go",
+        "case": "TestPaychecksMatchTypeScriptSchedules"
+      },
+      {
+        "mode": "contract",
+        "path": "go/utilities/payrolltaxus/payroll_test.go",
+        "case": "TestPayrollSchedulesAndUnsupportedYears"
+      },
+      {
+        "mode": "contract",
+        "path": "go/utilities/payrolltaxus/payroll_test.go",
+        "case": "TestStateRegistryIsolatedOverridesAndRemoval"
+      }
+    ]
+  },
   "@molecule/api-pdf": {
     "status": "verified",
     "implementation": [
