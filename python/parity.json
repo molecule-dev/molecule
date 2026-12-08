@@ -3501,8 +3501,8 @@
           "mode": "browser-e2e"
         },
         {
-          "path": "python/evidence/browser-e2e-local-eed4e7e4.json",
-          "case": "Local Chromium UI and generated Playwright tests with the eed4e7e4 backend and 9a18ad1b CLI",
+          "path": "python/evidence/browser-e2e-local-322a5b81.json",
+          "case": "Local Chromium UI and generated Playwright tests with the 322a5b81 backend and 5f0f8aa9 CLI",
           "mode": "browser-e2e"
         },
         {
@@ -3582,8 +3582,8 @@
           "mode": "browser-e2e"
         },
         {
-          "path": "python/evidence/browser-e2e-local-eed4e7e4.json",
-          "case": "Local Chromium UI and generated Playwright tests with the eed4e7e4 backend and 9a18ad1b CLI",
+          "path": "python/evidence/browser-e2e-local-322a5b81.json",
+          "case": "Local Chromium UI and generated Playwright tests with the 322a5b81 backend and 5f0f8aa9 CLI",
           "mode": "browser-e2e"
         },
         {
@@ -9224,8 +9224,8 @@
           "mode": "browser-e2e"
         },
         {
-          "path": "python/evidence/browser-e2e-local-eed4e7e4.json",
-          "case": "Local Chromium UI and generated Playwright tests with the eed4e7e4 backend and 9a18ad1b CLI",
+          "path": "python/evidence/browser-e2e-local-322a5b81.json",
+          "case": "Local Chromium UI and generated Playwright tests with the 322a5b81 backend and 5f0f8aa9 CLI",
           "mode": "browser-e2e"
         }
       ],
@@ -10121,8 +10121,8 @@
           "mode": "browser-e2e"
         },
         {
-          "path": "python/evidence/browser-e2e-local-eed4e7e4.json",
-          "case": "Local Chromium UI and generated Playwright tests with the eed4e7e4 backend and 9a18ad1b CLI",
+          "path": "python/evidence/browser-e2e-local-322a5b81.json",
+          "case": "Local Chromium UI and generated Playwright tests with the 322a5b81 backend and 5f0f8aa9 CLI",
           "mode": "browser-e2e"
         }
       ],
@@ -10657,8 +10657,8 @@
           "mode": "browser-e2e"
         },
         {
-          "path": "python/evidence/browser-e2e-local-eed4e7e4.json",
-          "case": "Local Chromium UI and generated Playwright tests with the eed4e7e4 backend and 9a18ad1b CLI",
+          "path": "python/evidence/browser-e2e-local-322a5b81.json",
+          "case": "Local Chromium UI and generated Playwright tests with the 322a5b81 backend and 5f0f8aa9 CLI",
           "mode": "browser-e2e"
         }
       ],
