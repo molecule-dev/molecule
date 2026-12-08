@@ -4,7 +4,7 @@ import json
 import os
 from collections.abc import Callable, Mapping
 from copy import deepcopy
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field, fields, replace
 from datetime import UTC, datetime, timedelta
 from math import floor
 from secrets import token_urlsafe
@@ -132,12 +132,15 @@ class CaptureRecords:
 
 class PaymentsCaptureLedger:
     def __init__(self) -> None:
-        self.clear()
-
-    def clear(self) -> None:
         self.records = CaptureRecords()
         self._counters: dict[str, int] = {}
         self.setup_intent_keys: dict[tuple[str, str], str] = {}
+
+    def clear(self) -> None:
+        for record_type in fields(self.records):
+            getattr(self.records, record_type.name).clear()
+        self._counters.clear()
+        self.setup_intent_keys.clear()
 
     def next_id(self, prefix: str) -> str:
         count = self._counters.get(prefix, 0) + 1
@@ -186,13 +189,18 @@ class PaymentsCapture:
         self._catalog = dict(catalog or {})
         self._auto_complete = auto_complete_checkout
         self._strict_catalog = strict_catalog
-        self._webhook_secret = (
-            webhook_secret
-            or os.environ.get("PAYMENTS_CAPTURE_WEBHOOK_SECRET")
-            or token_urlsafe(32)
-        )
+        self._webhook_secret = webhook_secret
+        self._development_secret = token_urlsafe(32)
         self._webhook_tolerance = webhook_tolerance_seconds
         self._clock = clock
+
+    @property
+    def webhook_secret(self) -> str:
+        return (
+            self._webhook_secret
+            or os.environ.get("PAYMENTS_CAPTURE_WEBHOOK_SECRET")
+            or self._development_secret
+        )
 
     @property
     def _records(self) -> CaptureRecords:
@@ -290,21 +298,18 @@ class PaymentsCapture:
         self, subscription_id: str
     ) -> VerifiedSubscription | None:
         via_checkout = subscription_id.startswith("cs_")
-        if (
-            via_checkout
-            and (checkout := self._records.checkouts.get(subscription_id)) is not None
-        ):
-            resolved_id = checkout.subscription_id or ""
-        else:
-            resolved_id = subscription_id
-        found = self._records.subscriptions.get(resolved_id)
+        resolved_id = subscription_id
+        if via_checkout:
+            checkout = self._records.checkouts.get(subscription_id)
+            resolved_id = checkout.subscription_id if checkout else None
+        found = self._records.subscriptions.get(resolved_id) if resolved_id else None
         subscription = self._settle(found) if found else None
         if (
             subscription is None
             or not is_active_status(subscription.status)
             or subscription.current_period_end <= self._clock()
         ):
-            self._record("verifySubscription", "null")
+            self._record("verifySubscription", "null", subscriptionId=subscription_id)
             return None
         self._record("verifySubscription", "ok", subscriptionId=subscription_id)
         return {
@@ -358,11 +363,7 @@ class PaymentsCapture:
         }:
             self._record("updateSubscription", "error", **args)
             return {"updated": False}
-        if (
-            subscription
-            and is_active_status(subscription.status)
-            and subscription.current_period_end > self._clock()
-        ):
+        if subscription and is_active_status(subscription.status):
             subscription.price_id = new_product_id
             subscription.product_id = product_id
             subscription.quantity = quantity
@@ -427,7 +428,9 @@ class PaymentsCapture:
             return None
         result = {
             "id": self.ledger.next_id("bps"),
-            "url": return_url or resolve_billing_portal_return_url(),
+            "url": (
+                resolve_billing_portal_return_url() if return_url is None else return_url
+            ),
         }
         self._records.portal_sessions.append(
             {
@@ -524,7 +527,11 @@ class PaymentsCapture:
 
     async def get_payment_method(self, identifier: str) -> ProviderPaymentMethod | None:
         method = self._records.payment_methods.get(identifier)
-        self._record("getPaymentMethod", "ok" if method else "null")
+        self._record(
+            "getPaymentMethod",
+            "ok" if method else "null",
+            providerPaymentMethodId=identifier,
+        )
         if method is None:
             return None
         details = method.details.copy()
@@ -535,10 +542,10 @@ class PaymentsCapture:
     async def detach_payment_method(self, identifier: str) -> bool:
         method = self._records.payment_methods.get(identifier)
         if method is None or method.customer_id is None:
-            self._record("detachPaymentMethod", "error")
+            self._record("detachPaymentMethod", "error", providerPaymentMethodId=identifier)
             return False
         method.customer_id = None
-        self._record("detachPaymentMethod", "ok", paymentMethodId=identifier)
+        self._record("detachPaymentMethod", "ok", providerPaymentMethodId=identifier)
         return True
 
     def _advance_period(
@@ -688,7 +695,7 @@ class PaymentsCapture:
         body = json.dumps(event, separators=(",", ":"), ensure_ascii=False).encode()
         signature = sign_webhook(
             body,
-            self._webhook_secret if signing_secret is None else signing_secret,
+            self.webhook_secret if signing_secret is None else signing_secret,
             timestamp,
         )
         request = CaptureWebhookRequest(
@@ -707,10 +714,20 @@ class PaymentsCapture:
         else:
             body = request.raw_body
         signature = request.headers.get(SIGNATURE_HEADER, "")
+        secret = self.webhook_secret
+        if (
+            body
+            and signature
+            and os.environ.get("NODE_ENV") == "production"
+            and secret == self._development_secret
+        ):
+            raise RuntimeError(
+                "Set PAYMENTS_CAPTURE_WEBHOOK_SECRET before serving capture webhooks in production."
+            )
         event = read_signed_event(
             body,
             signature,
-            self._webhook_secret,
+            secret,
             now=self._clock(),
             tolerance_seconds=self._webhook_tolerance,
         )
@@ -725,7 +742,9 @@ class PaymentsCapture:
             }
         )
         self._record(
-            "handleWebhookEvent", "ok" if event else "null", signed=bool(signature)
+            "handleWebhookEvent",
+            "ok" if event else "null",
+            **({"type": event["type"]} if event else {"signed": bool(signature)}),
         )
         return result
 

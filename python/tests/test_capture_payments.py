@@ -16,6 +16,7 @@ from molecule_api.bonds.capture_payments import (
     CapturePrice,
     PaymentsCapture,
     PaymentsCaptureError,
+    PaymentsCaptureLedger,
 )
 from molecule_api.bonds.stripe_webhooks import (
     SIGNATURE_HEADER,
@@ -190,6 +191,126 @@ async def test_raw_webhook_and_stripe_normalization():
     assert [
         delivery["verified"] for delivery in capture.get_captured().webhook_deliveries
     ] == [True, False, False, False]
+
+
+async def test_capture_contract_matches_original_provider(monkeypatch):
+    node = shutil.which("node")
+    api = Path(__file__).resolve().parents[2] / "packages/api"
+    source = api / "bonds/payments/capture/src/provider.ts"
+    if node is None or not source.is_file():
+        pytest.skip("Node and the original TypeScript payment capture provider are required")
+    origin = "https://app.example.test"
+    monkeypatch.setenv("APP_ORIGIN", origin)
+    start = datetime(2026, 1, 31, tzinfo=UTC).timestamp()
+    now = start
+    secret = token_urlsafe(32)
+    script = """
+      import { registerHooks } from 'node:module';
+      import { readFileSync } from 'node:fs';
+      const redirects = process.argv[2];
+      registerHooks({resolve(name, context, next) {
+        if (name === '@molecule/api-payments') return {url: redirects, shortCircuit: true};
+        if (name.startsWith('./') && name.endsWith('.js')) return next(name.slice(0, -3) + '.ts', context);
+        return next(name, context);
+      }});
+      const {createPaymentsCaptureProvider} = await import(process.argv[1]);
+      const {secret, start} = JSON.parse(readFileSync(0, 'utf8'));
+      let now = start;
+      const c = createPaymentsCaptureProvider({now: () => now, webhookSecret: secret,
+        strictCatalog: true, autoCompleteCheckout: false,
+        catalog: {monthly: {productId: 'product', unitAmount: 1700, currency: 'eur', interval: 'month'}}});
+      const checkout = result => new URL(result.checkoutUrl).searchParams.get('sessionId');
+      const unexpected = await c.updateSubscription({userId: 'owner', newProductId: 'missing'});
+      const order = {userId: 'owner', newProductId: 'monthly', quantity: 2};
+      const first = await c.updateSubscription(order);
+      const repeat = await c.updateSubscription(order);
+      c.completeCheckout(checkout(first), {outcome: 'declined'});
+      const declined = await c.verifySubscription(checkout(first));
+      const next = await c.updateSubscription(order);
+      const settled = c.completeCheckout(checkout(next));
+      const verified = await c.verifySubscription(settled.id);
+      const portal = await c.createPortalSession({userId: 'owner', returnUrl: ''});
+      now = Date.parse(verified.expiresAt);
+      const expired = await c.verifySubscription(settled.id);
+      const upgrade = await c.updateSubscription({...order, quantity: 4});
+      c.renewSubscription(settled.subscriptionId);
+      const event = c.buildWebhookRequest({type: 'customer.subscription.updated', subscriptionId: settled.subscriptionId});
+      const delivery = await c.handleWebhookEvent(event);
+      const refund = c.refund({subscriptionId: settled.subscriptionId, reason: 'fixture'});
+      const states = c.getCaptured().operations.map(({method, outcome}) => [method, outcome]);
+      process.stdout.write(JSON.stringify({unexpected, first, repeat, declined, next, verified,
+        portal, expired, upgrade, rawBody: event.rawBody, signature: event.headers['stripe-signature'],
+        delivery, refund, states}));
+    """
+    reference = subprocess.run(
+        [node, "--input-type=module", "-e", script, source.as_uri(),
+         (api / "core/payments/src/redirect.ts").as_uri()],
+        input=json.dumps({"secret": secret, "start": int(start * 1000)}),
+        env={"APP_ORIGIN": origin},
+        capture_output=True,
+        check=False,
+        text=True,
+        timeout=16,
+    )
+    assert reference.returncode == 0
+    expected = json.loads(reference.stdout)
+    capture = PaymentsCapture(
+        clock=lambda: now, webhook_secret=secret, strict_catalog=True,
+        auto_complete_checkout=False,
+        catalog={"monthly": CapturePrice("product", 1700, "eur", "month")},
+    )
+    unexpected = await capture.update_subscription("owner", "missing")
+    first = await capture.update_subscription("owner", "monthly", quantity=2)
+    repeat = await capture.update_subscription("owner", "monthly", quantity=2)
+    capture.complete_checkout(checkout_id(first), outcome="declined")
+    declined = await capture.verify_subscription(checkout_id(first))
+    next_order = await capture.update_subscription("owner", "monthly", quantity=2)
+    settled = capture.complete_checkout(checkout_id(next_order))
+    verified = await capture.verify_subscription(settled.id)
+    assert verified is not None and settled.subscription_id is not None
+    assert verified["data"].pop("userId") == "owner"
+    portal = await capture.create_portal_session("owner", "")
+    now = datetime.fromisoformat(verified["expiresAt"]).timestamp()
+    expired = await capture.verify_subscription(settled.id)
+    upgrade = await capture.update_subscription("owner", "monthly", quantity=4)
+    capture.renew_subscription(settled.subscription_id)
+    event = capture.build_webhook_request(
+        "customer.subscription.updated", subscription_id=settled.subscription_id
+    )
+    delivery = await capture.handle_webhook_event(event)
+    assert delivery is not None
+    assert delivery["subscription"].pop("transactionId") == settled.subscription_id
+    refund = capture.refund(settled.subscription_id, reason="fixture")
+    assert bool(event.headers[SIGNATURE_HEADER] == expected.pop("signature"))
+    assert {
+        "unexpected": unexpected, "first": first, "repeat": repeat, "declined": declined,
+        "next": next_order, "verified": verified, "portal": portal, "expired": expired,
+        "upgrade": upgrade, "rawBody": event.raw_body.decode(), "delivery": delivery,
+        "refund": refund,
+        "states": [[op["method"], op["outcome"]] for op in capture.get_captured().operations],
+    } == expected
+
+
+async def test_capture_shared_ledger_reset_and_live_secret_configuration(monkeypatch):
+    monkeypatch.delenv("PAYMENTS_CAPTURE_WEBHOOK_SECRET", raising=False)
+    monkeypatch.setenv("NODE_ENV", "production")
+    ledger = PaymentsCaptureLedger()
+    first = PaymentsCapture(ledger=ledger)
+    second = PaymentsCapture(ledger=ledger)
+    old = first.build_webhook_request("fixture", data_object={})
+    with pytest.raises(RuntimeError, match="PAYMENTS_CAPTURE_WEBHOOK_SECRET"):
+        await first.handle_webhook_event(old)
+    monkeypatch.setenv("PAYMENTS_CAPTURE_WEBHOOK_SECRET", token_urlsafe(32))
+    latest = first.build_webhook_request("fixture", data_object={})
+    assert await second.handle_webhook_event(old) is None
+    assert await second.handle_webhook_event(latest) == {"type": "fixture"}
+    snapshot = ledger.snapshot()
+    reference = ledger.records
+    first.clear()
+    assert ledger.records is reference and not reference.webhook_events
+    assert len(snapshot.webhook_events) == 2
+    next_event = second.build_webhook_request("fixture", data_object={})
+    assert next_event.event["id"] == old.event["id"]
 
 
 def test_signatures_interoperate_with_original_typescript_capture():

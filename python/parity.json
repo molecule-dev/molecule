@@ -7903,12 +7903,22 @@
       "dependencies": [
         "@molecule/api-payments"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_capture_payments.py",
-          "case": "simulated checkout, retry, plan changes, refunds, renewal failures, SetupIntent and card lifecycle, exact ASGI webhook bytes, and two-way signature verification against the original TypeScript bond",
+          "case": "Original TypeScript checkout, idempotent open sessions, plan changes, calendar renewals, expiration, refunds, portal URLs, operation outcomes, byte-exact webhook JSON and signatures, and independent ledger snapshots",
           "mode": "contract"
+        },
+        {
+          "path": "python/tests/test_capture_payments.py",
+          "case": "Payment-method lifecycle, SetupIntent idempotency, raw ASGI webhooks, secret rotation, production fallback refusal, and ownership metadata used by Python billing routes",
+          "mode": "contract"
+        },
+        {
+          "path": "python/tests/test_billing_routes.py",
+          "case": "Authenticated capture-backed billing, checkout verification and webhook revocation against live SQLite and PostgreSQL",
+          "mode": "local-live"
         }
       ],
       "implementation": [
