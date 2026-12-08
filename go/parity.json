@@ -2134,9 +2134,23 @@
       "dependencies": [
         "@molecule/api-ai"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/core/aitools/aitools_test.go",
+          "case": "TestDeferredCatalogRechecksCurrentPermission"
+        },
+        {
+          "mode": "contract",
+          "path": "go/core/aitools/aitools_test.go",
+          "case": "TestProjectToolsBoundAndRedactInspection"
+        }
+      ],
+      "implementation": [
+        "go/core/aitools/catalog.go",
+        "go/core/aitools/project.go"
+      ]
     },
     "@molecule/api-ai-translation": {
       "group": "core",
