@@ -29,6 +29,16 @@ const (
 	Custom   LocationKind = "custom"
 )
 
+// Valid reports whether the location kind is usable by an event type.
+func (kind LocationKind) Valid() bool {
+	switch kind {
+	case Video, Phone, InPerson, Custom:
+		return true
+	default:
+		return false
+	}
+}
+
 type Event struct {
 	ID                   string          `json:"id"`
 	OwnerID              string          `json:"owner_id"`
@@ -92,7 +102,8 @@ type Availability struct {
 	DurationMinutes int    `json:"duration_minutes"`
 }
 
-func validSlug(value string) bool { return len(value) <= 80 && slugPattern.MatchString(value) }
+// ValidSlug reports whether a slug uses lowercase kebab-case and fits the route contract.
+func ValidSlug(value string) bool { return len(value) <= 80 && slugPattern.MatchString(value) }
 
 func validText(value string, limit int) bool {
 	return utf8.RuneCountInString(value) <= limit && !strings.ContainsRune(value, 0)
@@ -107,21 +118,16 @@ func (input Input) values(creating bool) (database.Record, error) {
 		values["name"] = *input.Name.Value
 	}
 	if creating || input.Slug.Set {
-		if input.Slug.Value == nil || !validSlug(*input.Slug.Value) {
+		if input.Slug.Value == nil || !ValidSlug(*input.Slug.Value) {
 			return nil, ErrInput
 		}
 		values["slug"] = *input.Slug.Value
 	}
 	if input.LocationKind.Set {
-		if input.LocationKind.Value == nil {
+		if input.LocationKind.Value == nil || !input.LocationKind.Value.Valid() {
 			return nil, ErrInput
 		}
-		switch kind := *input.LocationKind.Value; kind {
-		case Video, Phone, InPerson, Custom:
-			values["location_kind"] = kind
-		default:
-			return nil, ErrInput
-		}
+		values["location_kind"] = *input.LocationKind.Value
 	}
 	if len(input.LocationValue) > 0 {
 		if !json.Valid(input.LocationValue) {

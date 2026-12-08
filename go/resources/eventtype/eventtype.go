@@ -84,7 +84,7 @@ func (s *Service) Read(ctx context.Context, owner, id string) (Event, error) {
 }
 
 func (s *Service) BySlug(ctx context.Context, slug string) (Event, error) {
-	if !validSlug(slug) {
+	if !ValidSlug(slug) {
 		return Event{}, ErrNotFound
 	}
 	return one(ctx, s.store, []database.Condition{field("slug", slug), field("is_active", true)})
@@ -160,7 +160,7 @@ func conflict(err error) error {
 }
 
 func (s *Service) Availability(ctx context.Context, slug, date string) (Availability, error) {
-	if !validSlug(slug) {
+	if !ValidSlug(slug) {
 		return Availability{}, ErrNotFound
 	}
 	if !datePattern.MatchString(date) {

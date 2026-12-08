@@ -82,11 +82,11 @@ func (s *Service) SetRules(ctx context.Context, owner string, rules []RuleInput)
 
 // GenerateSlots follows the public route's UTC date and minute-offset contract.
 func GenerateSlots(date string, duration, before, after int, rules []Rule) ([]Slot, error) {
-	if duration < 5 || duration > 480 || before < 0 || before > 240 || after < 0 || after > 240 {
+	if duration <= 0 || before < 0 || after < 0 {
 		return nil, ErrInput
 	}
 	result := []Slot{}
-	if !datePattern.MatchString(date) {
+	if duration > 1440 || before > 1440 || after > 1440 || !datePattern.MatchString(date) {
 		return result, nil
 	}
 	year, _ := strconv.Atoi(date[:4])

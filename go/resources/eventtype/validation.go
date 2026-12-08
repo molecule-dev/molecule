@@ -96,10 +96,9 @@ func DecodeInput(raw json.RawMessage, creating bool) (Input, []validation.Issue)
 	if raw, set := values["location_kind"]; set {
 		var kind LocationKind
 		_ = json.Unmarshal(raw, &kind)
-		switch kind {
-		case Video, Phone, InPerson, Custom:
+		if kind.Valid() {
 			input.LocationKind = resourcewire.Optional[*LocationKind]{Set: true, Value: &kind}
-		default:
+		} else {
 			issues = append(issues, validation.Issue{Field: "location_kind", Code: "invalid_value", Message: `Invalid option: expected one of "video"|"phone"|"in_person"|"custom"`})
 		}
 	}
