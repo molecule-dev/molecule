@@ -5299,6 +5299,34 @@
       }
     ]
   },
+  "@molecule/api-project-archive-external-state-d1": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/projectarchive/d1/d1.go",
+      "go/bonds/projectarchive/dumptool/dumptool.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/projectarchive/d1/d1_test.go",
+        "case": "TestD1SnapshotWranglerContract"
+      }
+    ]
+  },
+  "@molecule/api-project-archive-external-state-duckdb": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/projectarchive/duckdb/duckdb.go",
+      "go/bonds/projectarchive/dumptool/dumptool.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/projectarchive/duckdb/duckdb_test.go",
+        "case": "TestDuckDBRejectsMissingOrUnattachedFiles"
+      }
+    ]
+  },
   "@molecule/api-project-archive-external-state-mysql": {
     "status": "partial",
     "implementation": [

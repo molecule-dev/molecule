@@ -9436,9 +9436,18 @@
       "dependencies": [
         "@molecule/api-project-archive"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/projectarchive/d1/d1_test.go",
+          "case": "TestD1SnapshotWranglerContract"
+        }
+      ],
+      "implementation": [
+        "go/bonds/projectarchive/d1/d1.go",
+        "go/bonds/projectarchive/dumptool/dumptool.go"
+      ]
     },
     "@molecule/api-project-archive-external-state-duckdb": {
       "group": "bonds",
@@ -9447,9 +9456,18 @@
       "dependencies": [
         "@molecule/api-project-archive"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/projectarchive/duckdb/duckdb_test.go",
+          "case": "TestDuckDBRejectsMissingOrUnattachedFiles"
+        }
+      ],
+      "implementation": [
+        "go/bonds/projectarchive/duckdb/duckdb.go",
+        "go/bonds/projectarchive/dumptool/dumptool.go"
+      ]
     },
     "@molecule/api-project-archive-external-state-motherduck": {
       "group": "bonds",

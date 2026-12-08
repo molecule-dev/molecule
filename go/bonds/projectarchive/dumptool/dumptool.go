@@ -104,6 +104,12 @@ func Restore(ctx context.Context, run Runner, scope Limit, invocation Invocation
 	return invoke(ctx, run, invocation)
 }
 
+func Execute(ctx context.Context, run Runner, scope Limit, invocation Invocation) error {
+	ctx, cancel := context.WithTimeout(ctx, scope.Timeout)
+	defer cancel()
+	return invoke(ctx, run, invocation)
+}
+
 // OpenDump accepts a regular, nonempty file produced by the archive extractor.
 func OpenDump(path string, maxBytes int64) (*os.File, error) {
 	if !filepath.IsAbs(path) {
