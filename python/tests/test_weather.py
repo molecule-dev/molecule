@@ -1,19 +1,23 @@
 """Verify metric weather, timezone handling, forecast slicing, and safe vendor errors."""
 
+import asyncio
 import json
 import os
 import secrets
+import shutil
+import subprocess
 from datetime import UTC, datetime, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 from threading import Thread
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
-
 from molecule_api.bond import BondRegistry
 from molecule_api.bonds.json_http import VendorError
 from molecule_api.bonds.open_meteo import OpenMeteoWeather
 from molecule_api.bonds.open_weather import OpenWeather, owm_code_to_wmo_code
+from molecule_api.bonds.weather_data import summarize_wmo_code
 from molecule_api.weather import Weather
 
 _LOCATION = {"lat": 59.437, "lon": 24.7536, "timezone": "Europe/Tallinn"}
@@ -153,6 +157,72 @@ async def test_weather_registry_and_open_meteo_contract(weather_stub):
     assert state["requests"][2][1]["forecast_days"] == ["1"]
     state["fallback"] = True
     assert await weather.get_current(_LOCATION) == current
+
+
+async def test_open_meteo_wire_and_weather_fields_match_original_typescript(
+    weather_stub,
+):
+    node = shutil.which("node")
+    source = (
+        Path(__file__).resolve().parents[2]
+        / "packages/api/bonds/weather/open-meteo/src/provider.ts"
+    )
+    if node is None or not source.is_file():
+        pytest.skip("Node and the original TypeScript weather provider are required")
+    endpoint, fixture_key, server = weather_stub
+    config = {
+        "baseUrl": f"{endpoint}/v1",
+        "apiKey": fixture_key,
+        "defaultTimezone": "UTC",
+    }
+    location = {**_LOCATION, "timezone": "UTC"}
+    range_codes = list(range(110))
+    ref = await asyncio.to_thread(
+        subprocess.run,
+        [
+            node,
+            "--input-type=module",
+            "-e",
+            """
+        import { readFileSync } from 'node:fs';
+        const { createProvider, summarizeWmoCode } = await import(process.argv[1]);
+        const { config, location, codes } = JSON.parse(readFileSync(0, 'utf8'));
+        const provider = createProvider(config);
+        const current = await provider.getCurrent(location);
+        const hourly = await provider.getHourly(location, 2);
+        const daily = await provider.getForecast(location, 1);
+        console.log(JSON.stringify({ current, hourly, daily, summaries: codes.map(summarizeWmoCode) }));
+        """,
+            source.as_uri(),
+        ],
+        input=json.dumps(
+            {"config": config, "location": location, "codes": range_codes}
+        ),
+        env={**os.environ, "TZ": "UTC"},
+        capture_output=True,
+        check=True,
+        text=True,
+        timeout=15,
+    )
+    expected = json.loads(ref.stdout)
+    requests = list(server["requests"])
+    server["requests"].clear()
+    weather = OpenMeteoWeather(base_url=f"{endpoint}/v1", api_key=fixture_key)
+    current = await weather.get_current(location)
+    hourly = await weather.get_hourly(location, 2)
+    daily = await weather.get_forecast(location, 1)
+    assert server["requests"] == requests
+    assert current.pop("time").isoformat()[:16] == expected["current"].pop("time")[:16]
+    for left, right in zip(hourly, expected["hourly"], strict=True):
+        assert left.pop("time").isoformat()[:16] == right.pop("time")[:16]
+    for left, right in zip(daily, expected["daily"], strict=True):
+        assert left.pop("date").isoformat()[:10] == right.pop("date")[:10]
+    assert {
+        "current": current,
+        "hourly": hourly,
+        "daily": daily,
+        "summaries": [summarize_wmo_code(code) for code in range_codes],
+    } == expected
 
 
 async def test_openweather_units_keys_and_provider_fallback(weather_stub, monkeypatch):

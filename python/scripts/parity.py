@@ -424,6 +424,20 @@ def validate_live_receipt(relative: str, mode: str) -> None:
             ]
         ):
             raise ValueError(f"Invalid Typesense verification data: {relative}")
+    elif (vendor := receipt.get("vendor")) in {"open-meteo", "ecb"}:
+        expected = {
+            "open-meteo": (
+                "test_open_meteo_live",
+                ["current-conditions", "daily-forecast", "hourly-forecast"],
+            ),
+            "ecb": ("test_live_ecb_reference_feed", ["daily-eur-reference-rates"]),
+        }
+        if (
+            receipt.keys() != common | {"vendor"}
+            or mode != "vendor-live"
+            or (case, operations) != expected[vendor]
+        ):
+            raise ValueError(f"Invalid vendor verification data: {relative}")
     elif receipt.get("vendor") == "public-metadata" and (
         receipt.keys() != common | {"vendor"}
         or mode != "vendor-live"

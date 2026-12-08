@@ -4636,7 +4636,7 @@
           "mode": "local-live"
         },
         {
-          "path": "python/tests/test_fx_rates.py",
+          "path": "python/evidence/vendor-ecb.json",
           "case": "public keyless ECB daily feed returning its published EUR-pivot currency snapshot",
           "mode": "vendor-live"
         }
@@ -11765,11 +11765,11 @@
       "evidence": [
         {
           "path": "python/tests/test_weather.py",
-          "case": "optional authenticated endpoints, forecast slicing, local timezone handling and current-to-hourly fallback",
+          "case": "direct TypeScript comparison of forecast HTTP parameters, current, daily and hourly metric fields and 110 WMO labels, local timestamp handling and current-to-hourly fallback",
           "mode": "stub-server"
         },
         {
-          "path": "python/tests/test_weather.py",
+          "path": "python/evidence/vendor-open-meteo.json",
           "case": "current, daily, and hourly metric weather from the public keyless Open-Meteo forecast API",
           "mode": "vendor-live"
         }
