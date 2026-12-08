@@ -8602,9 +8602,22 @@
         "@molecule/api-model-hosting",
         "@molecule/api-secrets"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/modelhosting/runpod/runpod_test.go",
+          "case": "TestRunPodServerlessLifecycle"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/modelhosting/runpod/runpod_test.go",
+          "case": "TestRunPodRejectsInvalidTargetsAndRedactsVendorErrors"
+        }
+      ],
+      "implementation": [
+        "go/bonds/modelhosting/runpod/runpod.go"
+      ]
     },
     "@molecule/api-monitoring": {
       "group": "core",

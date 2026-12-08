@@ -5232,6 +5232,24 @@
       }
     ]
   },
+  "@molecule/api-model-hosting-runpod": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/modelhosting/runpod/runpod.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/modelhosting/runpod/runpod_test.go",
+        "case": "TestRunPodServerlessLifecycle"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/modelhosting/runpod/runpod_test.go",
+        "case": "TestRunPodRejectsInvalidTargetsAndRedactsVendorErrors"
+      }
+    ]
+  },
   "@molecule/api-monitoring": {
     "status": "partial",
     "implementation": [
