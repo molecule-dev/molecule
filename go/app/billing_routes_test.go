@@ -107,6 +107,10 @@ func frontendBillingHTTP(t *testing.T, pool database.Pool) {
 	f := newResourceFixture(t, Config{Database: pool, Resources: []Resource{ResourceUser, ResourcePayment}, Clock: func() time.Time { return now },
 		BillingTiers: tiers, BillingProviders: map[string]payments.Verifier{"stripe": provider},
 		BillingRedirects: payments.RedirectConfig{AppOrigin: "https://example.test", BillingReturn: "/go-account"}})
+	definitions := f.runtime.Secrets().Definitions([]string{"STRIPE_SECRET_KEY"})
+	if len(definitions) != 1 || definitions[0].HelpURL != "https://dashboard.stripe.com/apikeys" {
+		t.Fatal("billing did not publish the declared configuration to the application")
+	}
 	buyerToken, buyer := f.signup("go-billing-route-buyer")
 	otherToken, _ := f.signup("go-billing-route-other")
 	const api = "/api/billing"

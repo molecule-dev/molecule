@@ -12,21 +12,19 @@ import (
 	"time"
 
 	"github.com/molecule-dev/molecule/go/core/payments"
+	"github.com/molecule-dev/molecule/go/core/secrets"
 	"github.com/molecule-dev/molecule/go/infrastructure/bond"
 	"github.com/molecule-dev/molecule/go/internal/resourcewire"
 	"github.com/molecule-dev/molecule/go/middleware/billingroutes"
 )
 
-func (h handlers) newBillingRoutes(cfg Config) (http.Handler, error) {
+func (h handlers) newBillingRoutes(cfg Config, secretSettings *secrets.Service) (http.Handler, error) {
 	platform, native, err := selectBillingProvider(h.billing.registry, cfg.BillingRouteProvider)
 	if err != nil {
 		return nil, err
 	}
-	if err := h.registerBillingTiers(cfg.BillingTiers, platform); err != nil {
-		return nil, err
-	}
 	return billingroutes.New(billingroutes.Config{
-		Tiers: cfg.BillingTiers, Provider: h.billingRouteProvider(platform, native),
+		Tiers: cfg.BillingTiers, Provider: h.billingRouteProvider(platform, native), ProviderName: platform,
 		ResolveUser: func(r *http.Request) string {
 			viewer, ok := h.auth.authenticate(r)
 			if !ok {
@@ -38,12 +36,14 @@ func (h handlers) newBillingRoutes(cfg Config) (http.Handler, error) {
 			row, err := h.billing.store.FindByID(ctx, "users", user)
 			state := billingroutes.PlanState{Key: resourcewire.ID(row["planKey"])}
 			if row["planExpiresAt"] != nil {
-				expires, _ := time.Parse(time.RFC3339Nano, resourcewire.Time(row["planExpiresAt"]))
-				state.ExpiresAt = &expires
+				if expires, err := time.Parse(time.RFC3339Nano, resourcewire.Time(row["planExpiresAt"])); err == nil {
+					state.ExpiresAt = &expires
+				}
 			}
 			return state, err
 		},
-		Plans: h.billing.catalog, Redirects: h.billing.redirects, Clock: h.clock,
+		Plans: h.billing.catalog, Redirects: h.billing.redirects, Clock: h.clock, Logger: cfg.Logger,
+		Secrets: secretSettings,
 	})
 }
 
@@ -74,38 +74,12 @@ func selectBillingProvider(registry *bond.Registry, configured string) (string, 
 			return options[0].Name, options[0].Provider, nil
 		}
 		for _, item := range options {
-			if item.Name == "stripe" {
+			if item.Name == billingroutes.DefaultProviderName {
 				return item.Name, item.Provider, nil
 			}
 		}
 	}
-	return "stripe", nil, nil
-}
-
-func (h handlers) registerBillingTiers(tiers *billingroutes.Tiers, platform string) error {
-	var newPlans []payments.Plan
-	for _, tier := range tiers.All() {
-		if tier.StripePriceID == "" {
-			continue
-		}
-		if existing, found := h.billing.catalog.FindByKey(tier.ID); found {
-			if existing.Platform != platform {
-				return errors.New("app: billing tier provider conflicts with its existing payment plan")
-			}
-			mapped, matches := h.billing.catalog.FindByIdentifier(platform, tier.StripePriceID)
-			if !matches || mapped.Key != tier.ID {
-				return errors.New("app: billing tier price is missing from its existing payment plan")
-			}
-			continue
-		}
-		period, cents := tier.PeriodAndPrice()
-		autoRenews := cents > 0
-		display := strings.TrimSuffix(strings.TrimSuffix(billingroutes.USD(cents, period), "/mo"), "/yr")
-		newPlans = append(newPlans, payments.Plan{Key: tier.ID, Platform: platform, ProductID: tier.StripePriceID,
-			PriceIDs: []string{tier.StripePriceID}, Period: period, Price: display, AutoRenews: &autoRenews,
-			Title: tier.Name, Description: strings.Join(tier.Features, ", "), Capabilities: map[string]bool{"premium": autoRenews}})
-	}
-	return h.billing.catalog.Register(newPlans...)
+	return billingroutes.DefaultProviderName, nil, nil
 }
 
 func (h handlers) billingRouteProvider(platform string, native payments.Verifier) *billingroutes.Provider {

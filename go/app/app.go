@@ -272,6 +272,7 @@ type Application struct {
 	handler http.Handler
 	pool    database.Pool
 	bonds   *bond.Registry
+	secrets *secrets.Service
 	metrics *requestanalytics.Middleware
 }
 
@@ -941,9 +942,10 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 	if err := registry.Validate(); err != nil {
 		return nil, err
 	}
+	secretSettings := secrets.New(registry)
 	var billingHTTP http.Handler
 	if cfg.BillingTiers != nil {
-		billingHTTP, err = h.newBillingRoutes(cfg)
+		billingHTTP, err = h.newBillingRoutes(cfg, secretSettings)
 		if err != nil {
 			return nil, err
 		}
@@ -984,11 +986,14 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 			r.Mount("/billing", http.StripPrefix("/api/billing", billingHTTP))
 		}
 	})
-	return &Application{handler: router, pool: cfg.Database, bonds: registry, metrics: metrics}, nil
+	return &Application{handler: router, pool: cfg.Database, bonds: registry, secrets: secretSettings, metrics: metrics}, nil
 }
 
 // Registry returns the app's provider registry.
 func (a *Application) Registry() *bond.Registry { return a.bonds }
+
+// Secrets returns the application's configuration service and registered definitions.
+func (a *Application) Secrets() *secrets.Service { return a.secrets }
 
 // Close drains request analytics and releases the pool. Callers manage the
 // lifecycle of any analytics provider shared with the app.

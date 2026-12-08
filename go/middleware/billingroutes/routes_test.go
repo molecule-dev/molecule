@@ -4,13 +4,17 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/molecule-dev/molecule/go/core/logger"
 	"github.com/molecule-dev/molecule/go/core/payments"
+	"github.com/molecule-dev/molecule/go/core/secrets"
+	"github.com/molecule-dev/molecule/go/resources/payment"
 )
 
 func TestTiersAndPublicCatalogue(t *testing.T) {
@@ -54,6 +58,83 @@ func TestTiersAndPublicCatalogue(t *testing.T) {
 			t.Fatalf("private route %s exposed user billing data", tc.path)
 		}
 	}
+}
+
+func TestBillingRouteStartupAndConfigurationContract(t *testing.T) {
+	monthly := int64(1290)
+	tiers, err := DefineTiers(Tier{ID: "free", Name: "Free"}, Tier{ID: "go-paid", Name: "Paid", StripePriceID: "price_go_paid", PriceMonthly: &monthly})
+	if err != nil {
+		t.Fatal(err)
+	}
+	catalog, err := payment.NewCatalog()
+	if err != nil {
+		t.Fatal(err)
+	}
+	secretSettings := secrets.New(nil)
+	var missing bool
+	config := Config{
+		Tiers: tiers, Plans: catalog, ProviderName: "go-provider", Secrets: secretSettings,
+		ResolveUser: func(*http.Request) string { return "go-user" },
+		Provider: &Provider{UpdateSubscription: func(context.Context, string, string) (SubscriptionUpdate, error) {
+			if missing {
+				return SubscriptionUpdate{}, fmt.Errorf("masked: %w", secretSettings.NotConfigured("STRIPE_SECRET_KEY", "checkout"))
+			}
+			return SubscriptionUpdate{Updated: true}, nil
+		}},
+	}
+	h, err := New(config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	plan, ok := catalog.FindByIdentifier("go-provider", "price_go_paid")
+	if !ok || plan.Key != "go-paid" || plan.Price != "$12.9" || !plan.Capabilities["premium"] {
+		t.Fatal("router startup did not share its purchasable tier with payment verification")
+	}
+	if _, err := New(config); err != nil {
+		t.Fatal("billing startup could not be retried")
+	}
+	modified := config
+	modified.ProviderName = "go-conflicting-provider"
+	if _, err := New(modified); err == nil {
+		t.Fatal("conflicting payment rail was silently installed")
+	}
+	checkout := func() *httptest.ResponseRecorder {
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, httptest.NewRequest("POST", "/checkout", strings.NewReader(`{"priceId":"price_go_paid"}`)))
+		return w
+	}
+	if w := checkout(); w.Code != 200 || strings.TrimSpace(w.Body.String()) != `{"updated":true}` {
+		t.Fatal("successful subscription changes without a snapshot must still return an update")
+	}
+	missing = true
+	if w := checkout(); w.Code != 503 || !strings.Contains(w.Body.String(), `"code":"config.notConfigured"`) ||
+		!strings.Contains(w.Body.String(), "STRIPE_SECRET_KEY") || !strings.Contains(w.Body.String(), "https://dashboard.stripe.com/apikeys") || strings.Contains(w.Body.String(), "masked:") {
+		t.Fatal("billing configuration errors lost actionable guidance or exposed internal context")
+	}
+
+	unpriced, err := DefineTiers(Tier{ID: "free", Name: "Free"}, Tier{ID: "go-unpriced", Name: "Unpriced", PriceMonthly: &monthly})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var warnings int
+	config.Tiers = unpriced
+	config.Logger = billingLogger(func(level logger.Level, fields []logger.Field) {
+		if level == logger.Warn && len(fields) == 1 && fields[0].Key == "tiers" {
+			ids, _ := fields[0].Value.([]string)
+			if len(ids) == 1 && ids[0] == "go-unpriced" {
+				warnings++
+			}
+		}
+	})
+	if _, err := New(config); err != nil || warnings != 1 {
+		t.Fatal("missing purchasable prices did not produce one startup warning")
+	}
+}
+
+type billingLogger func(logger.Level, []logger.Field)
+
+func (log billingLogger) Log(_ context.Context, level logger.Level, _ string, fields ...logger.Field) {
+	log(level, fields)
 }
 
 func TestBillingRouteProviderAndStatus(t *testing.T) {

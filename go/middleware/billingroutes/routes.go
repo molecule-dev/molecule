@@ -10,7 +10,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/molecule-dev/molecule/go/core/logger"
 	"github.com/molecule-dev/molecule/go/core/payments"
+	"github.com/molecule-dev/molecule/go/core/secrets"
 	"github.com/molecule-dev/molecule/go/middleware/httpmiddleware"
 )
 
@@ -62,6 +64,7 @@ type PlanState struct {
 type Config struct {
 	Tiers         *Tiers
 	Provider      *Provider
+	ProviderName  string
 	ResolveUser   func(*http.Request) string
 	GetPricing    func() []PricingTier
 	FormatPrice   func(int64, string) string
@@ -70,6 +73,8 @@ type Config struct {
 	Plans         payments.PlanService
 	Redirects     payments.Redirects
 	Clock         func() time.Time
+	Logger        logger.Logger
+	Secrets       *secrets.Service
 }
 
 type handler struct{ config Config }
@@ -91,7 +96,18 @@ func New(cfg Config) (http.Handler, error) {
 		provider := *cfg.Provider
 		cfg.Provider = &provider
 	}
+	if cfg.Secrets != nil {
+		if err := cfg.Secrets.Register(SecretDefinitions()...); err != nil {
+			return nil, err
+		}
+	}
+	if plans, ok := cfg.Plans.(writablePlans); ok {
+		if err := registerTiers(cfg.Tiers, cfg.ProviderName, plans); err != nil {
+			return nil, err
+		}
+	}
 	h := handler{cfg}
+	h.warnUnpricedTiers()
 	router := http.NewServeMux()
 	router.HandleFunc("GET /tiers", h.tiers)
 	router.HandleFunc("GET /status", h.authorized(h.status))
@@ -99,6 +115,25 @@ func New(cfg Config) (http.Handler, error) {
 	router.HandleFunc("POST /cancel", h.authorized(h.cancel))
 	router.HandleFunc("POST /portal", h.authorized(h.portal))
 	return router, nil
+}
+
+func (h handler) warnUnpricedTiers() {
+	if h.config.Logger == nil || h.config.GetPricing != nil {
+		return
+	}
+	var ids []string
+	for _, tier := range h.config.Tiers.ordered {
+		if tier.isFree() {
+			continue
+		}
+		if tier.StripePriceID != "" {
+			return
+		}
+		ids = append(ids, tier.ID)
+	}
+	if len(ids) > 0 {
+		h.config.Logger.Log(context.Background(), logger.Warn, "Billing tiers require provider price IDs before checkout can sell them", logger.Field{Key: "tiers", Value: ids})
+	}
 }
 
 func (h handler) authorized(next func(http.ResponseWriter, *http.Request, string)) http.HandlerFunc {
@@ -126,6 +161,11 @@ func unavailable(w http.ResponseWriter) {
 }
 
 func configError(w http.ResponseWriter, err error) bool {
+	var config *secrets.ConfigError
+	if errors.As(err, &config) && config != nil {
+		failed(w, config.StatusCode(), config.ErrorKey(), config.Error())
+		return true
+	}
 	if !errors.Is(err, payments.ErrProviderConfig) {
 		return false
 	}
@@ -166,10 +206,10 @@ func (h handler) checkout(w http.ResponseWriter, r *http.Request, user string) {
 		httpmiddleware.WriteJSON(w, 200, map[string]string{"checkoutUrl": result.CheckoutURL})
 		return
 	}
-	if err == nil && result.CheckoutURL == "" && result.Updated && result.Subscription != nil {
+	if err == nil && result.CheckoutURL == "" && result.Updated {
 		httpmiddleware.WriteJSON(w, 200, struct {
 			Updated      bool               `json:"updated"`
-			Subscription *SubscriptionState `json:"subscription"`
+			Subscription *SubscriptionState `json:"subscription,omitempty"`
 		}{true, result.Subscription})
 		return
 	}
@@ -289,7 +329,7 @@ func (h handler) storedStatus(ctx context.Context, user string) (Status, error) 
 		return fallback, nil
 	}
 	stored, err := h.config.UserPlan(ctx, user)
-	if err != nil || stored.Key == "" || stored.ExpiresAt != nil && !stored.ExpiresAt.After(h.config.Clock()) {
+	if err != nil || stored.Key == "" || stored.ExpiresAt != nil && stored.ExpiresAt.Before(h.config.Clock()) {
 		return fallback, err
 	}
 	if tier, ok := h.config.Tiers.Get(stored.Key); ok {
