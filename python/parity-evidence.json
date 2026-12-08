@@ -4393,12 +4393,12 @@
     ]
   },
   "@molecule/api-http-axios": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["python/src/molecule_api/bonds/axios_http.py"],
     "checks": [
       {
         "path": "python/tests/test_http_client.py",
-        "case": "isolated defaults, case-insensitive headers, form encoding, removable interceptors, structured errors, and credential redaction",
+        "case": "Original TypeScript client and pinned Axios on a live loopback receiver, isolated and injected clients, request and response hooks, nested form encoding, multipart, empty and binary responses, cancellation and deadlines, and structured credential-safe errors",
         "mode": "stub-server"
       }
     ]

@@ -2,8 +2,11 @@
 
 import asyncio
 import json
+import os
 import secrets
 import shutil
+from email import policy
+from email.parser import BytesParser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import Thread
@@ -409,7 +412,7 @@ async def test_axios_bond_merges_defaults_and_runs_removable_interceptors(origin
     async def error_hook(error):
         sequence.append("error")
         assert error.code == "ERR_BAD_REQUEST"
-        assert error.request["headers"]["authorization"] == "[REDACTED]"
+        assert error.request["headers"]["Authorization"] == "[REDACTED]"
         return error
 
     stop_request = client.add_request_interceptor(request_hook)
@@ -432,7 +435,7 @@ async def test_axios_bond_merges_defaults_and_runs_removable_interceptors(origin
     }
     assert emitted["data"]["body"] == "name=new+form"
     assert emitted["headers"]["x-response-hook"] == "two"
-    with pytest.raises(HttpError, match="HTTP 403"):
+    with pytest.raises(HttpError, match="status code 403"):
         await client.get(
             "denied", {"headers": {"Authorization": secrets.token_hex(16)}}
         )
@@ -447,3 +450,141 @@ async def test_axios_bond_merges_defaults_and_runs_removable_interceptors(origin
     derived = client.create({"headers": {"X-Base": "custom"}})
     assert (await derived.get("items"))["data"]["headers"]["X-Base"] == "custom"
     assert (await client.get("items"))["data"]["headers"]["X-Base"] == "default"
+
+
+async def test_axios_transport_matches_original_client_on_live_local_http(origin):
+    node = shutil.which("node")
+    root = Path(__file__).resolve().parents[2]
+    source = root / "packages/api/bonds/http/axios/src/client.ts"
+    oracle = Path(os.getenv("MOLECULE_TEST_AXIOS_JS_DIR", str(source.parents[1])))
+    package_file = oracle.joinpath("node_modules/axios/package.json")
+    if node is None or not source.is_file() or not package_file.is_file():
+        pytest.skip("Node, the original Axios bond, and its pinned dependency are required")
+    installed = json.loads(package_file.read_text())
+    manifest = json.loads(source.parents[1].joinpath("package.json").read_text())
+    assert installed["version"] == manifest["dependencies"]["axios"]
+    options = {"baseURL": origin, "headers": {"X-Base": "fixture"}, "timeout": 1_000}
+    params = {"query": "café a,b:$~", "limit": 2, "flag": True, "omit": None}
+    body = {"space": "two words ~", "tags": ["first", "β"], "nested": {"enabled": True}}
+    # No process environment or real credential is passed to the reference client.
+    credential = secrets.token_hex(16)
+    script = """
+      import { registerHooks } from 'node:module';
+      import { readFileSync } from 'node:fs';
+      registerHooks({resolve(name, context, next) {
+        if (name === 'axios') return next(name, {...context, parentURL: process.argv[2]});
+        if (name.startsWith('./') && name.endsWith('.js') && !context.parentURL.includes('node_modules')) {
+          return next(name.slice(0, -3) + '.ts', context);
+        }
+        return next(name, context);
+      }});
+      const {createClient} = await import(process.argv[1]);
+      const {options, params, body, credential} = JSON.parse(readFileSync(0, 'utf8'));
+      const c = createClient(options);
+      const stages = [];
+      const detach = c.addRequestInterceptor(options => {
+        stages.push(Object.hasOwn(options, 'baseURL'));
+        return {...options, headers: {...options.headers, 'X-Intercepted': 'hook'}};
+      });
+      const form = await c.post('/items', body, {params, headers: {'Content-Type': 'application/x-www-form-urlencoded'}});
+      const quoted = await c.post('/items', 'plain message', {headers: {'Content-Type': 'application/json'}});
+      const empty = await c.get('/empty');
+      const invalid = await c.get('/invalid-number');
+      const charset = await c.get('/charset', {responseType: 'text'});
+      const binary = await c.get('/binary', {responseType: 'arraybuffer'});
+      const denied = await c.post('/denied', {synthetic: true}, {headers: {Authorization: credential}})
+        .then(() => ({}), error => ({code: error.code, message: error.message, status: error.response?.status,
+          redacted: error.request?.headers?.Authorization === '[REDACTED]' && error.request?.body === '[REDACTED]'}));
+      detach();
+      const next = await c.create({headers: {'X-Base': 'child'}}).get('/items');
+      process.stdout.write(JSON.stringify({form: form.data, quoted: quoted.data, empty: empty.data,
+        invalid: invalid.data, charset: [charset.data, charset.statusText], binary: [...binary.data],
+        denied, next: next.data, stages, requestKeys: Object.keys(form.request).sort()}));
+    """
+    child = await asyncio.create_subprocess_exec(
+        node, "--input-type=module", "-e", script, source.as_uri(),
+        oracle.joinpath("package.json").as_uri(),
+        stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.PIPE, env={},
+    )
+    wire = json.dumps({"options": options, "params": params, "body": body, "credential": credential}).encode()
+    result, _ = await asyncio.wait_for(child.communicate(wire), 15)
+    assert child.returncode == 0
+    expected = json.loads(result)
+    client = AxiosHttp(options)
+    stages = []
+
+    def hook(options):
+        stages.append("baseURL" in options)
+        return {**options, "headers": {**options.get("headers", {}), "X-Intercepted": "hook"}}
+
+    remove = client.add_request_interceptor(hook)
+    form = await client.post("/items", body, {
+        "params": params, "headers": {"Content-Type": "application/x-www-form-urlencoded"},
+    })
+    quoted = await client.post("/items", "plain message", {"headers": {"Content-Type": "application/json"}})
+    empty = await client.get("/empty")
+    invalid = await client.get("/invalid-number")
+    charset = await client.get("/charset", {"responseType": "text"})
+    binary = await client.get("/binary", {"responseType": "arraybuffer"})
+    with pytest.raises(HttpError) as denied:
+        await client.post("/denied", {"synthetic": True}, {"headers": {"Authorization": credential}})
+    error = denied.value
+    remove()
+    child_result = await client.create({"headers": {"X-Base": "child"}}).get("/items")
+    assert {
+        "form": form["data"], "quoted": quoted["data"], "empty": empty["data"],
+        "invalid": invalid["data"], "charset": [charset["data"], charset["statusText"]],
+        "binary": list(binary["data"]),
+        "denied": {
+            "code": error.code, "message": str(error), "status": error.response["status"],
+            "redacted": error.request["headers"]["Authorization"] == "[REDACTED]"
+            and error.request["body"] == "[REDACTED]",
+        },
+        "next": child_result["data"], "stages": stages,
+        "requestKeys": sorted(form["request"]),
+    } == expected
+
+
+async def test_axios_multipart_fields_are_streamable_by_a_regular_http_receiver(origin):
+    client = AxiosHttp({"baseURL": origin})
+    result = await client.post("items", {"label": "café", "tags": ["a", "b"]}, {
+        "headers": {"Content-Type": "multipart/form-data"},
+    })
+    data = result["data"]
+    envelope = f"Content-Type: {data['contentType']}\r\n\r\n{data['body']}".encode()
+    multipart = BytesParser(policy=policy.default).parsebytes(envelope)
+    assert multipart.is_multipart()
+    assert [
+        (part.get_param("name", header="content-disposition"), part.get_payload(decode=True))
+        for part in multipart.iter_parts()
+    ] == [("label", "café".encode()), ("tags[]", b"a"), ("tags[]", b"b")]
+
+
+async def test_axios_explicit_client_and_combined_deadline_and_cancellation():
+    completed = []
+
+    async def reply(request):
+        if request.url.path == "/slow":
+            await asyncio.sleep(0.1)
+        completed.append(request)
+        return httpx.Response(200, json={"ok": True})
+
+    async with httpx.AsyncClient(
+        base_url="https://transport.example.test",
+        headers={"X-Base": "injected"},
+        transport=httpx.MockTransport(reply),
+    ) as underlying:
+        client = AxiosHttp({"headers": {"X-Base": "ignored"}}, instance=underlying)
+        response = await client.get("/ok")
+        assert response["request"] == {"url": "/ok", "method": "GET"}
+        assert completed[-1].headers["x-base"] == "injected"
+        assert (await client.create({"timeout": 1}).get("/ok"))["data"] == {"ok": True}
+        signal = asyncio.Event()
+        with pytest.raises(HttpError, match="timeout of 5ms exceeded") as timed_out:
+            await client.get("/slow", {"timeout": 5, "signal": signal})
+        assert timed_out.value.isTimeout and timed_out.value.code == "ECONNABORTED"
+        signal.set()
+        with pytest.raises(HttpError, match="canceled") as canceled:
+            await client.get("/slow", {"timeout": 1_000, "signal": signal})
+        assert canceled.value.isAborted and canceled.value.code == "ERR_CANCELED"
