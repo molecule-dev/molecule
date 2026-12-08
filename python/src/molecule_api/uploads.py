@@ -21,6 +21,7 @@ from fastapi.responses import StreamingResponse
 from molecule_api.bond import BondRegistry
 from molecule_api.http import ApiError
 from molecule_api.i18n import I18n
+from molecule_api.process_lifecycle import ProcessLifecycle
 
 BOND_TYPE = "uploads"
 _UPLOAD_FACTORY = "body-parser:upload-factory"
@@ -156,6 +157,13 @@ class ReadableUploadProvider(UploadProvider, Protocol):
     """An upload provider that can serve stored objects back to callers."""
 
     async def get_file(self, id: str) -> AsyncIterator[bytes] | None: ...
+
+
+@runtime_checkable
+class UploadLifecycleAware(Protocol):
+    """An upload provider with application-scoped lifecycle checks."""
+
+    def register_upload_lifecycle(self, lifecycle: ProcessLifecycle) -> None: ...
 
 
 class Uploads:

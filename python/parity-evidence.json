@@ -6014,12 +6014,20 @@
     ]
   },
   "@molecule/api-uploads-filesystem": {
-    "status": "partial",
-    "implementation": ["python/src/molecule_api/bonds/filesystem_uploads.py"],
+    "status": "verified",
+    "implementation": [
+      "python/src/molecule_api/bonds/filesystem_uploads.py",
+      "python/src/molecule_api/server.py"
+    ],
     "checks": [
       {
         "path": "python/tests/test_uploads.py",
-        "case": "stream writes, opaque IDs, atomic publication, retrieval, asynchronous abort and deletion",
+        "case": "Original TypeScript and Python providers read each other's streamed files from the same directory, with UUIDs, UTF-16 filename bounds, missing-file behavior, atomic publication, deletion, and asynchronous abort",
+        "mode": "contract"
+      },
+      {
+        "path": "python/tests/test_uploads.py",
+        "case": "Application lifecycle storage readiness reports a missing upload directory as noncritical while the API remains ready",
         "mode": "contract"
       }
     ]

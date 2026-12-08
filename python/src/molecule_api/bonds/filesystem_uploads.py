@@ -12,6 +12,7 @@ from contextlib import suppress
 from pathlib import Path
 from uuid import uuid4
 
+from molecule_api.process_lifecycle import LifecycleCheck, ProcessLifecycle
 from molecule_api.uploads import (
     FileInfo,
     UploadAbortedError,
@@ -23,6 +24,12 @@ from molecule_api.uploads import (
 _ID = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}")
 _MISSING = {errno.ENOENT, errno.ENOTDIR, errno.ENAMETOOLONG, errno.ELOOP}
 logger = logging.getLogger(__name__)
+
+
+def _utf16_prefix(value: str, length: int) -> str:
+    return value.encode("utf-16-le", "surrogatepass")[: length * 2].decode(
+        "utf-16-le", "surrogatepass"
+    )
 
 
 async def _disk[T](call: Callable[[], T]) -> T:
@@ -40,11 +47,29 @@ class FilesystemUploads:
     def __init__(self, directory: str | Path = "uploads") -> None:
         self.directory = Path(directory).resolve()
         self._pending: dict[str, asyncio.Task] = {}
+        try:
+            self._ensure_directory()
+        except OSError as error:
+            raise OSError(
+                error.errno,
+                "Could not create the upload directory. Set FILE_UPLOAD_PATH to a writable directory.",
+            ) from None
 
     @classmethod
     def from_environment(cls) -> "FilesystemUploads":
         """Read the production or local storage directory from FILE_UPLOAD_PATH."""
         return cls(os.getenv("FILE_UPLOAD_PATH") or "uploads")
+
+    def register_upload_lifecycle(self, lifecycle: ProcessLifecycle) -> None:
+        lifecycle.register_readiness_check(
+            LifecycleCheck(
+                "storage",
+                self.ping,
+                timeout_ms=1000,
+                critical=False,
+                description="The upload directory is writable",
+            )
+        )
 
     def _ensure_directory(self) -> None:
         try:
@@ -75,9 +100,9 @@ class FilesystemUploads:
         file = UploadedFile(
             str(uuid4()),
             fieldname,
-            (info.filename or "")[:1023],
-            info.encoding[:1023],
-            info.mime_type[:255],
+            _utf16_prefix(info.filename or "", 1023),
+            _utf16_prefix(info.encoding, 1023),
+            _utf16_prefix(info.mime_type, 255),
             completion=loop.create_future() if refusal is None else None,
         )
         if on_error is not None:
@@ -99,7 +124,6 @@ class FilesystemUploads:
         completion = file.completion
         assert completion is not None
         try:
-            self._ensure_directory()
             fd = os.open(temporary, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
             with os.fdopen(fd, "wb", buffering=0) as writer:
                 async for chunk in stream:
@@ -154,12 +178,8 @@ class FilesystemUploads:
         path = self.directory / id
 
         def remove() -> None:
-            try:
-                if stat.S_ISREG(path.lstat().st_mode):
-                    path.unlink()
-            except OSError as error:
-                if error.errno not in _MISSING:
-                    raise
+            if stat.S_ISREG(path.lstat().st_mode):
+                path.unlink()
 
         await asyncio.to_thread(remove)
 
@@ -191,11 +211,19 @@ class FilesystemUploads:
 
         return chunks()
 
+    async def get_file_stream(self, id: str) -> AsyncIterator[bytes]:
+        """Open a stored upload, with a missing-file error for an absent UUID."""
+        if not _ID.fullmatch(id):
+            raise ValueError("Invalid file ID")
+        stream = await self.get_file(id)
+        if stream is None:
+            raise FileNotFoundError(errno.ENOENT, "No stored file has the ID")
+        return stream
+
     async def ping(self) -> None:
         """Verify that the upload directory allows a temporary write."""
 
         def verify() -> None:
-            self._ensure_directory()
             with tempfile.TemporaryFile(dir=self.directory):
                 pass
 

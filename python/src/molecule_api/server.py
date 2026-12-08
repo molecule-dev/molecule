@@ -129,6 +129,7 @@ from molecule_api.search import Search
 from molecule_api.security import PasswordProvider, TokenProvider
 from molecule_api.session import DEFAULT_AUTH_OPTIONS, AuthOptions, Sessions
 from molecule_api.two_factor import TwoFactor, TwoFactorProvider
+from molecule_api.uploads import UploadLifecycleAware
 
 logger = logging.getLogger(__name__)
 USER = "@molecule/api-resource-user"
@@ -487,6 +488,9 @@ def create_app(
     )
     if lifecycle is not None:
         lifecycle.register_readiness_check(LifecycleCheck("database", check_database))
+        storage = bonds.get("uploads")
+        if isinstance(storage, UploadLifecycleAware):
+            storage.register_upload_lifecycle(process)
         probes = ("queue",)
         if cache_owns_lifecycle:
             lifecycle_cache.register_lifecycle(process)

@@ -348,7 +348,8 @@ class MirrorUploads:
             if target is None:
                 raise LookupError(f"Unknown upload mirror target {copy['target']!r}.")
             if mode == "delete":
-                await target.provider.delete_file(copy["id"])
+                with suppress(FileNotFoundError):
+                    await target.provider.delete_file(copy["id"])
             elif file is not None:
                 await target.provider.abort_upload(replace(file, id=copy["id"]))
 

@@ -1,6 +1,7 @@
 """Verify native filesystem uploads, route ownership, and safe download headers."""
 
 import asyncio
+import errno
 import json
 import shutil
 import subprocess
@@ -12,8 +13,10 @@ from fastapi import Depends, Request, Response
 from fastapi.testclient import TestClient
 from molecule_api.bond import BondRegistry
 from molecule_api.bonds.asgi_body_parser import AsgiBodyParser
+from molecule_api.bonds.asgi_lifecycle import ASGILifecycle
 from molecule_api.bonds.filesystem_uploads import FilesystemUploads
 from molecule_api.bonds.sqlite import SQLitePool
+from molecule_api.process_lifecycle import ProcessLifecycle
 from molecule_api.server import create_app
 from molecule_api.uploads import (
     FileInfo,
@@ -109,6 +112,9 @@ async def test_filesystem_upload_lifecycle_and_abort(tmp_path):
     assert await provider.get_file("not-an-upload-id") is None
     await provider.delete_file(file.id)
     assert await provider.get_file(file.id) is None
+    with pytest.raises(FileNotFoundError) as deleted:
+        await provider.delete_file(file.id)
+    assert deleted.value.errno == errno.ENOENT
 
     ready = asyncio.Event()
     finish = asyncio.Event()
@@ -149,6 +155,112 @@ async def test_filesystem_upload_lifecycle_and_abort(tmp_path):
     assert failures[-1].values == {"type": "text/html"}
     assert not blocked.uploaded and blocked.completion is None
     assert {path.name for path in directory.iterdir()} == {".gitignore"}
+
+
+async def test_filesystem_uploads_interoperate_with_original_node_provider(tmp_path):
+    source = (
+        Path(__file__).resolve().parents[2]
+        / "packages/api/bonds/uploads/filesystem/src/provider.ts"
+    )
+    node = shutil.which("node")
+    if node is None or not source.is_file():
+        pytest.skip("Node and the original filesystem provider are required")
+    directory = tmp_path / "shared-uploads"
+    native = FilesystemUploads(directory)
+    filename = "😀" * 512 + "tail"
+
+    async def pieces():
+        yield b"python fixture"
+
+    file = native.upload("document", pieces(), FileInfo(filename, "7bit", "text/plain"))
+    await file.wait()
+    script = """
+      import {registerHooks} from 'node:module';
+      import {Readable} from 'node:stream';
+      const stubs = {
+        '@molecule/api-bond': 'export const getLogger = () => ({warn() {}, error() {}});',
+        '@molecule/api-uploads': 'export const blockedTypeRefusal = () => null; export class UploadAbortedError extends Error {}',
+        '@molecule/api-i18n': 'export const t = (_, __, opts) => opts.defaultValue;',
+        '@molecule/api-process-lifecycle': 'export function registerReadinessCheck() {}',
+      };
+      registerHooks({
+        resolve(name, context, next) {
+          if (name in stubs) {
+            return {url: 'data:text/javascript,' + encodeURIComponent(stubs[name]),
+                    shortCircuit: true};
+          }
+          if (name.startsWith('./') && name.endsWith('.js')) {
+            return next(name.slice(0, -3) + '.ts', context);
+          }
+          return next(name, context);
+        }
+      });
+      const {provider, getFileStream} = await import(process.argv[1]);
+      const pythonId = process.argv[2];
+      const pieces = [];
+      for await (const piece of getFileStream(pythonId)) pieces.push(piece);
+      const uploaded = provider.upload('document', Readable.from([Buffer.from('node fixture')]),
+        {filename: '😀'.repeat(512) + 'tail', encoding: '7bit', mimeType: 'text/plain'},
+        () => { throw new Error('Unexpected upload failure'); });
+      await uploaded.uploadPromise;
+      await provider.deleteFile(pythonId);
+      const missing = await provider.deleteFile(pythonId).then(() => false, error => error.code);
+      process.stdout.write(JSON.stringify({
+        pythonPayload: Buffer.concat(pieces).toString('utf8'),
+        nodeId: uploaded.id, filename: uploaded.filename, missing,
+      }));
+    """
+    child = await asyncio.create_subprocess_exec(
+        node,
+        "--input-type=module",
+        "-e",
+        script,
+        source.as_uri(),
+        file.id,
+        env={"FILE_UPLOAD_PATH": str(directory)},
+        stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.PIPE,
+    )
+    data, _ = await asyncio.wait_for(child.communicate(), 12)
+    assert child.returncode == 0
+    observed = json.loads(data)
+    node_id = observed.pop("nodeId")
+    assert observed == {
+        "pythonPayload": "python fixture",
+        "filename": file.filename,
+        "missing": "ENOENT",
+    }
+    assert await native.get_file(file.id) is None
+    stream = await native.get_file_stream(node_id)
+    assert b"".join([part async for part in stream]) == b"node fixture"
+    with pytest.raises(ValueError, match="Invalid file ID"):
+        await native.get_file_stream("not-an-upload-id")
+    with pytest.raises(FileNotFoundError):
+        await native.get_file_stream(file.id)
+
+
+async def test_filesystem_upload_readiness_is_noncritical(tmp_path):
+    directory = tmp_path / "uploads"
+    provider = FilesystemUploads(directory)
+    bonds = BondRegistry()
+    bonds.bond("database", SQLitePool(":memory:"))
+    Uploads(bonds).set_provider(provider)
+    lifecycle = ProcessLifecycle(bonds)
+    lifecycle.set_provider(ASGILifecycle())
+    app = create_app(bonds)
+    async with app.router.lifespan_context(app):
+        await lifecycle.run_warmup()
+        first = (await lifecycle.is_ready())["checks"]
+        storage = next(check for check in first if check["name"] == "storage")
+        assert storage["ok"] and not storage["critical"]
+        (directory / ".gitignore").unlink()
+        directory.rmdir()
+        report = await lifecycle.is_ready()
+        storage = next(
+            check for check in report["checks"] if check["name"] == "storage"
+        )
+        assert report["ready"] and not storage["ok"] and not storage["critical"]
+        assert not directory.exists()
 
 
 def test_upload_media_and_download_headers_match_original_typescript():
