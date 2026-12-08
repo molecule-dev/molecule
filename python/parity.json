@@ -6727,11 +6727,16 @@
       "dependencies": [
         "@molecule/api-middleware-cors"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_hono_backend.py",
           "case": "Explicit origin policy, credential wildcard rejection, and allowed and denied preflights through the ASGI bridge",
+          "mode": "contract"
+        },
+        {
+          "path": "python/tests/test_cors.py",
+          "case": "Exact TypeScript Hono and pinned cors HTTP comparison for default mobile origins, callbacks, regex origins, forwarded and handled preflights, status and request headers",
           "mode": "contract"
         }
       ],

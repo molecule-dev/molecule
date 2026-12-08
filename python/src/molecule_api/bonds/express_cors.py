@@ -143,6 +143,13 @@ def create_express_cors(options: ExpressCorsOptions) -> CorsMiddleware:
     return lambda app: ExpressCORSMiddleware(app, lambda: options)
 
 
+def create_hono_cors(options: ExpressCorsOptions) -> CorsMiddleware:
+    """Apply the portable CORS policy with explicit credentialed origins."""
+    if options.credentials and (options.origin is True or options.origin == "*"):
+        raise ValueError("Credentialed CORS requires an explicit origin allowlist.")
+    return create_express_cors(options)
+
+
 class ExpressCorsBinding:
     """Resolve the app's default CORS policy once, on its first HTTP request."""
 
@@ -158,6 +165,8 @@ class ExpressCorsBinding:
     def __call__(self, app: ASGIApp) -> ASGIApp:
         return ExpressCORSMiddleware(app, lambda: self._options)
 
+    _create_factory = staticmethod(create_express_cors)
+
     def create_cors(self, options: CorsOptions) -> CorsMiddleware:
         origin: OriginPolicy = "*" if "*" in options.origins else options.origins
         if origin != "*" and (predicate := options.allow_origin) is not None:
@@ -169,7 +178,7 @@ class ExpressCorsBinding:
                 )
 
             origin = allowed
-        return create_express_cors(
+        return self._create_factory(
             ExpressCorsOptions(
                 origin=origin,
                 methods=options.methods,
@@ -191,6 +200,8 @@ class HonoCorsBinding(ExpressCorsBinding):
     def __init__(self, env: Mapping[str, str | None] | None = None) -> None:
         self._env = dict(env) if env is not None else {}
 
+    _create_factory = staticmethod(create_hono_cors)
+
     @classmethod
     def from_environment(cls) -> "HonoCorsBinding":
         return cls(os.environ)
@@ -205,8 +216,3 @@ class HonoCorsBinding(ExpressCorsBinding):
             credentials=options.credentials,
             exposed_headers=", ".join(options.exposed_headers),
         )
-
-    def create_cors(self, options: CorsOptions) -> CorsMiddleware:
-        if options.credentials and "*" in options.origins:
-            raise ValueError("Credentialed CORS requires an explicit origin allowlist.")
-        return super().create_cors(options)

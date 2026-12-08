@@ -3,14 +3,21 @@
 import json
 import os
 import re
+import shutil
 import subprocess
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import pytest
 from fastapi import FastAPI, Response
 from fastapi.testclient import TestClient
 from molecule_api.bond import BondRegistry
-from molecule_api.bonds.express_cors import ExpressCorsOptions, create_express_cors
+from molecule_api.bonds.express_cors import (
+    ExpressCorsOptions,
+    HonoCorsBinding,
+    create_express_cors,
+    create_hono_cors,
+)
 from molecule_api.bonds.sqlite import SQLitePool
 from molecule_api.cors import Cors, CorsOptions, create_cors, parse_origins
 from molecule_api.default_bonds import DefaultBonds
@@ -196,7 +203,8 @@ def test_installed_express_cors_bond_reads_env_lazily_per_application(monkeypatc
         assert response.headers["access-control-allow-methods"] == "GET"
 
 
-def test_express_cors_factory_matches_pinned_cors_over_http():
+@pytest.mark.parametrize("portable", [False, True], ids=["express", "hono"])
+def test_cors_factories_match_the_typescript_wire_contract(portable):
     path = os.getenv("MOLECULE_TEST_CORS_JS_DIR")
     if path is None:
         pytest.skip("Set MOLECULE_TEST_CORS_JS_DIR to a pinned cors installation")
@@ -245,13 +253,54 @@ def test_express_cors_factory_matches_pinned_cors_over_http():
         (3, "GET", {"origin": "https://bad.example.test"}),
         (4, "OPTIONS", {"origin": "https://allow.example.test"}),
     ]
+    if portable:
+        requests.extend(
+            [
+                (5, "GET", {"origin": "capacitor://localhost"}),
+                (5, "GET", {"origin": "http://localhost:3000"}),
+                (
+                    5,
+                    "OPTIONS",
+                    {
+                        "origin": "capacitor-electron://-",
+                        "access-control-request-headers": "authorization",
+                    },
+                ),
+            ]
+        )
+        for origin in ("*", True):
+            with pytest.raises(ValueError, match="explicit origin"):
+                create_hono_cors(ExpressCorsOptions(origin=origin, credentials=True))
     node_source = """
 import { createServer } from 'node:http';
-import { createRequire } from 'node:module';
+import { createRequire, registerHooks } from 'node:module';
 import { readFileSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
 const require = createRequire(process.argv[1]);
-const cors = require('cors');
+const nativeCors = require('cors');
 if (require('cors/package.json').version !== '2.8.6') throw new Error('Unexpected cors version');
+const portable = process.argv[2];
+let cors = nativeCors;
+let defaultPortable;
+if (portable) {
+  const directory = pathToFileURL(portable + '/');
+  registerHooks({ resolve(specifier, context, next) {
+    return next(specifier === '@molecule/api-middleware-cors' &&
+      context.parentURL === new URL('provider.ts', directory).href ?
+      new URL('defaults.ts', directory).href : specifier, context);
+  }});
+  const { corsFactory, provider } = await import(new URL('provider.ts', directory));
+  for (const origin of ['*', true, undefined]) {
+    try {
+      corsFactory({ origin, credentials: true });
+      throw new Error('The portable guard accepted an implicit credentialed origin.');
+    } catch (error) {
+      if (!error.message.includes('explicit origin allowlist')) throw error;
+    }
+  }
+  cors = (options = {}) => corsFactory(options);
+  defaultPortable = provider;
+}
 const middlewares = [
   cors(),
   cors({origin: ['https://allow.example.test', /\\.test-shell$/, null], methods: ['PATCH', 'HEAD'],
@@ -262,8 +311,10 @@ const middlewares = [
   cors({origin: 'https://fixed.example.test'}),
   cors({origin: false}),
 ];
+if (portable) middlewares.push(defaultPortable);
 const server = createServer((req, res) => {
   res.setHeader('Vary', 'Accept');
+  res.status = (status) => { res.statusCode = status; return res; };
   middlewares[Number(req.url.slice(1))](req, res, () => {
     res.statusCode = 202;
     res.setHeader('x-downstream', 'yes');
@@ -285,26 +336,40 @@ try {
   server.close();
 }
 """
-    node = subprocess.run(
-        [
-            "node",
-            "--input-type=module",
-            "-e",
-            node_source,
-            str(Path(path) / "oracle.mjs"),
-        ],
-        input=json.dumps(requests),
-        text=True,
-        capture_output=True,
-        check=True,
-        timeout=15,
-    )
+    with TemporaryDirectory(dir=path) as temporary:
+        if portable:
+            root = Path(__file__).resolve().parents[2]
+            middleware = (
+                root / "packages/api/bonds/middleware/cors-hono/src/provider.ts"
+            )
+            defaults = root / "packages/api/middleware/cors/src/defaults.ts"
+            for source in (middleware, defaults):
+                shutil.copyfile(source, Path(temporary) / source.name)
+        node = subprocess.run(
+            [
+                "node",
+                "--input-type=module",
+                "-e",
+                node_source,
+                str(Path(path) / "oracle.mjs"),
+                temporary if portable else "",
+            ],
+            input=json.dumps(requests),
+            text=True,
+            capture_output=True,
+            check=True,
+            timeout=15,
+        )
     expected = json.loads(node.stdout)
     for (index, method, headers), (status, expected_headers) in zip(
         requests, expected, strict=True
     ):
         app = FastAPI()
-        app.add_middleware(create_express_cors(options[index]))
+        if index == len(options):
+            app.add_middleware(HonoCorsBinding())
+        else:
+            factory = create_hono_cors if portable else create_express_cors
+            app.add_middleware(factory(options[index]))
 
         @app.api_route("/", methods=["OPTIONS", "GET"])
         def downstream():
