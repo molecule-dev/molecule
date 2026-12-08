@@ -371,6 +371,23 @@ impl push::PushProvider for Push {
 }
 
 #[tokio::test]
+#[ignore = "requires the configured VAPID public key and makes no outbound requests"]
+async fn configured_public_vapid_key_is_available_in_capture_mode() {
+    use push::PushProvider as _;
+
+    let expected = std::env::var("VAPID_PUBLIC_KEY").expect("configured VAPID public key");
+    assert!(!expected.is_empty(), "configured public key is empty");
+    let sink = Arc::new(BrokenSink::default());
+    let capture = PushCapture::new(sink.clone(), None);
+    let resolved = capture.fetch_public_key().await.unwrap();
+    assert!(
+        resolved.as_deref() == Some(expected.as_str()),
+        "capture mode did not expose the configured VAPID public key"
+    );
+    assert!(sink.0.lock().unwrap().is_empty());
+}
+
+#[tokio::test]
 async fn push_capture_preserves_failures_and_excludes_subscription_secrets() {
     use push::PushProvider as _;
 
