@@ -5788,6 +5788,33 @@
     ],
     "status": "partial"
   },
+  "@molecule/api-resource-article": {
+    "checks": [
+      {
+        "case": "sqlite_article_contract",
+        "mode": "contract",
+        "path": "rust/crates/article/tests/article_contract.rs"
+      },
+      {
+        "case": "sqlite_article_schema_upgrades_legacy_published_rows_and_tag_order",
+        "mode": "contract",
+        "path": "rust/crates/article/tests/article_contract.rs"
+      },
+      {
+        "case": "postgres_article_contract",
+        "mode": "local-live",
+        "path": "rust/crates/article/tests/article_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/article/src/lib.rs",
+      "rust/crates/article/src/model.rs",
+      "rust/crates/article/src/queries.rs",
+      "rust/crates/article/src/routes.rs",
+      "rust/crates/article/src/store.rs"
+    ],
+    "status": "partial"
+  },
   "@molecule/api-resource-booking": {
     "checks": [
       {

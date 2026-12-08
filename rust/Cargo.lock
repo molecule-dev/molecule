@@ -3400,6 +3400,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "molecule-api-article"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "axum",
+ "chrono",
+ "molecule-api",
+ "molecule-api-auth",
+ "molecule-api-comment",
+ "molecule-api-follow",
+ "molecule-api-reaction",
+ "molecule-api-sqlx",
+ "molecule-api-utilities",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tower",
+ "uuid",
+]
+
+[[package]]
 name = "molecule-api-audit-providers"
 version = "0.1.0"
 dependencies = [
