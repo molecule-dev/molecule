@@ -987,11 +987,11 @@
         "@molecule/api-ai-embeddings",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_ai_embeddings.py",
-          "case": "authenticated batch embedding requests, restored input order, model and dimension options, transient Retry-After handling, usage aggregation and rejection of duplicate response indexes",
+          "case": "Python and TypeScript match the authenticated OpenAI-compatible receiver for default and explicit routes, dimension and model options, ordered batches, token aggregation, transient Retry-After, duplicate indexes, and redacted failure handling.",
           "mode": "stub-server"
         }
       ],

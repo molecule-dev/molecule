@@ -1,5 +1,6 @@
 """Verify provider selection and OpenAI, Gemini, and hosted embedding APIs."""
 
+import asyncio
 import json
 import os
 import shutil
@@ -81,6 +82,8 @@ def embedding_receiver():
                             {"index": 0, "embedding": [2]},
                         ]
                     }
+                elif values == ["rejected"]:
+                    status, payload = 401, {"error": {"message": key}}
                 else:
                     payload = {
                         "data": [
@@ -185,6 +188,58 @@ async def test_openai_ordered_batches_retry_and_response_validation(
     monkeypatch.delenv("OPENAI_BASE_URL", raising=False)
     with pytest.raises(VendorError, match="Set OPENAI_API_KEY"):
         await OpenAIEmbeddings(api_key="").embed_query("example")
+
+
+async def test_openai_embeddings_match_typescript_on_the_same_http_receiver(embedding_receiver):
+    node = shutil.which("node")
+    fixture = os.getenv("MOLECULE_TEST_OPENAI_EMBEDDINGS_JS_DIR")
+    if not node or not fixture:
+        pytest.skip("The original TypeScript OpenAI embeddings fixture is required")
+    base, key, requests = embedding_receiver
+    provider = OpenAIEmbeddings(
+        api_key=key, base_url=base + "/v1/", max_batch_size=2, dimensions=400,
+    )
+    batch = {"input": ["a", "abcd", "abcdef"], "model": "custom", "dimensions": 250}
+    results = [await provider.embed({"input": []}), await provider.embed(batch)]
+    results.append(await provider.embed_query("retry"))
+    results.append(await provider.embed_documents(["private query"]))
+    errors = []
+    for inputs in (["duplicate-index", "fixture"], ["rejected"]):
+        with pytest.raises(VendorError) as error:
+            await provider.embed_documents(inputs)
+        errors.append({"message": str(error.value), "status": error.value.status})
+    expected_requests = list(requests)
+    requests.clear()
+
+    script = """
+import { readFileSync } from 'node:fs';
+import { createProvider } from './dist/provider.js';
+const fixture = JSON.parse(readFileSync(0, 'utf8'));
+const provider = createProvider({baseUrl:fixture.base+'/v1/', maxBatchSize:2, dimensions:400});
+const results = [await provider.embed({input:[]}), await provider.embed(fixture.batch)];
+results.push(await provider.embedQuery('retry'));
+results.push(await provider.embedDocuments(['private query']));
+const errors = [];
+for (const inputs of [['duplicate-index','fixture'], ['rejected']]) {
+  try { await provider.embedDocuments(inputs); }
+  catch (error) { errors.push({message:error.message,status:error.status ?? null}); }
+}
+process.stdout.write(JSON.stringify({results, errors}) + '\\n');
+"""
+    process = await asyncio.create_subprocess_exec(
+        node, "--input-type=module", "--eval", script,
+        cwd=fixture,
+        env={"PATH": os.environ.get("PATH", os.defpath), "OPENAI_API_KEY": key},
+        stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.PIPE,
+    )
+    payload = json.dumps({"base": base, "batch": batch}).encode()
+    output, diagnostics = await asyncio.wait_for(process.communicate(payload), 15)
+    assert process.returncode == 0, "The original OpenAI embeddings fixture did not complete"
+    leaked = key.encode() in output + diagnostics or any(key in error["message"] for error in errors)
+    assert not leaked
+    assert json.loads(output.splitlines()[-1]) == {"results": results, "errors": errors}
+    assert requests == expected_requests
 
 
 async def test_molecule_hosted_limits_wire_and_quota(embedding_receiver, caplog):

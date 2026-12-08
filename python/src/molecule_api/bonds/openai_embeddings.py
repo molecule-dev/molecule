@@ -42,7 +42,7 @@ class OpenAIEmbeddings(TextEmbeddings):
     ) -> None:
         self._api_key = api_key if api_key is not None else os.getenv("OPENAI_API_KEY")
         self._model, self._dimensions = default_model, dimensions
-        if type(max_batch_size) is not int or max_batch_size < 1:
+        if type(max_batch_size) is not int or not 1 <= max_batch_size < 2**53:
             raise ValueError("OpenAI embedding batch size must be a positive integer")
         self._batch_size = max_batch_size
         base = (
@@ -54,7 +54,9 @@ class OpenAIEmbeddings(TextEmbeddings):
         self._http = JsonHttpClient(base, timeout=timeout, max_bytes=170_000_000)
 
     async def embed(self, params: EmbedParams) -> EmbeddingResult:
-        model = params.get("model", self._model)
+        model = params.get("model")
+        if model is None:
+            model = self._model
         inputs = texts_for(params["input"])
         result = empty_result(model)
         if not inputs:
@@ -63,7 +65,9 @@ class OpenAIEmbeddings(TextEmbeddings):
             raise VendorError(
                 "NOT_CONFIGURED", "Set OPENAI_API_KEY to use OpenAI embeddings."
             )
-        dimensions = params.get("dimensions", self._dimensions)
+        dimensions = params.get("dimensions")
+        if dimensions is None:
+            dimensions = self._dimensions
         headers = {"Authorization": f"Bearer {self._api_key}"} if self._api_key else {}
         for start in range(0, len(inputs), self._batch_size):
             batch = inputs[start : start + self._batch_size]
@@ -83,6 +87,8 @@ class OpenAIEmbeddings(TextEmbeddings):
                 for item in data:
                     row = object_fields(item)
                     index = row.get("index")
+                    if isinstance(index, float) and index.is_integer():
+                        index = int(index)
                     if (
                         type(index) is not int
                         or not 0 <= index < len(batch)

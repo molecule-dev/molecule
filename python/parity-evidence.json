@@ -6036,9 +6036,9 @@
     "checks": [{"path": "python/tests/test_ai_embeddings.py", "case": "app-scoped text and multimodal provider contract, registry access and modality detection", "mode": "contract"}]
   },
   "@molecule/api-ai-embeddings-openai": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["python/src/molecule_api/bonds/openai_embeddings.py", "python/src/molecule_api/bonds/embedding_wire.py"],
-    "checks": [{"path": "python/tests/test_ai_embeddings.py", "case": "authenticated batch embedding requests, restored input order, model and dimension options, transient Retry-After handling, usage aggregation and rejection of duplicate response indexes", "mode": "stub-server"}]
+    "checks": [{"path": "python/tests/test_ai_embeddings.py", "case": "Python and TypeScript match the authenticated OpenAI-compatible receiver for default and explicit routes, dimension and model options, ordered batches, token aggregation, transient Retry-After, duplicate indexes, and redacted failure handling.", "mode": "stub-server"}]
   },
   "@molecule/api-ai-embeddings-molecule": {
     "status": "partial",
