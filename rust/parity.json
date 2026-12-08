@@ -9643,7 +9643,25 @@
         "@molecule/api-realtime",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "sqlite_messages_scope_threads_and_emit_authenticated_realtime_events",
+          "mode": "contract",
+          "path": "rust/crates/message/tests/message_contract.rs"
+        },
+        {
+          "case": "postgres_messages_scope_threads_and_emit_authenticated_realtime_events",
+          "mode": "local-live",
+          "path": "rust/crates/message/tests/message_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/message/src/lib.rs",
+        "rust/crates/message/src/model.rs",
+        "rust/crates/message/src/store.rs",
+        "rust/crates/message/schema/messages.sql"
+      ]
     },
     "@molecule/api-resource-notification": {
       "group": "resources",
