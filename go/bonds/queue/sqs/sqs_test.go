@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -146,6 +147,86 @@ func TestSQSProtocol(t *testing.T) {
 	defer mu.Unlock()
 	if calls["GetQueueUrl"] != 1 || calls["DeleteQueue"] != 1 || calls["ChangeMessageVisibility"] != 1 {
 		t.Fatal("queue operations did not reach expected API actions")
+	}
+}
+
+func TestSQSExplicitAutoCreationAndAccountScope(t *testing.T) {
+	const prefix = "codex-test-go-"
+	const account = "111122223333"
+	const credential = "go-synthetic-sqs-key"
+	var lock sync.Mutex
+	calls := make(map[string]int)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		lock.Lock()
+		defer lock.Unlock()
+		action := strings.TrimPrefix(r.Header.Get("X-Amz-Target"), "AmazonSQS.")
+		calls[action]++
+		var request struct{ QueueName, QueueOwnerAWSAccountId string }
+		if err := json.NewDecoder(r.Body).Decode(&request); err != nil || !strings.HasPrefix(request.QueueName, prefix) ||
+			!strings.Contains(r.Header.Get("Authorization"), credential) {
+			t.Error("local SQS request lost fixture scope or explicit credentials")
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		w.Header().Set("Content-Type", "application/x-amz-json-1.0")
+		switch action {
+		case "GetQueueUrl":
+			if request.QueueOwnerAWSAccountId != account {
+				t.Error("queue lookup omitted its requested AWS account")
+			}
+			if request.QueueName == prefix+"wrong-account" {
+				_ = json.NewEncoder(w).Encode(map[string]string{"QueueUrl": "http://" + r.Host + "/222233334444/" + request.QueueName})
+				return
+			}
+			w.WriteHeader(http.StatusBadRequest)
+			_ = json.NewEncoder(w).Encode(map[string]string{"__type": "com.amazonaws.sqs#QueueDoesNotExist", "message": "go-missing"})
+		case "CreateQueue":
+			if request.QueueName != prefix+"opt-in" {
+				t.Error("a missing queue was implicitly created outside its requested lifecycle")
+			}
+			_ = json.NewEncoder(w).Encode(map[string]string{"QueueUrl": "http://" + r.Host + "/" + account + "/" + request.QueueName})
+		default:
+			t.Error("unexpected SQS fixture operation")
+			w.WriteHeader(http.StatusBadRequest)
+		}
+	}))
+	defer server.Close()
+	for _, key := range []string{"SQS_ENDPOINT", "AWS_ENDPOINT_URL_SQS", "AWS_ENDPOINT_URL"} {
+		t.Setenv(key, "")
+	}
+	if _, err := sqs.Open(t.Context(), sqs.Config{Endpoint: server.URL, Prefix: prefix}); err == nil {
+		t.Fatal("custom endpoint implicitly reused normal AWS credentials")
+	}
+	settings := sqs.Config{Endpoint: server.URL, AccountID: account, Prefix: prefix,
+		Credentials: credentials.NewStaticCredentialsProvider(credential, "go-synthetic-fixture-secret", "")}
+	provider, err := sqs.Open(t.Context(), settings)
+	if err != nil {
+		t.Fatal("SQS rejected its scoped local fixture")
+	}
+	if q, err := provider.Queue(t.Context(), prefix+"opt-in"); err == nil || q != nil {
+		t.Fatal("a missing queue auto-created before explicit opt-in")
+	}
+	settings.AutoCreateQueues = true
+	provider, err = sqs.Open(t.Context(), settings)
+	if err != nil {
+		t.Fatal("SQS rejected opt-in auto-creation")
+	}
+	if q, err := provider.Queue(t.Context(), prefix+"opt-in"); err != nil || q == nil || q.Name() != prefix+"opt-in" {
+		t.Fatal("opt-in auto-creation did not return the scoped standard queue")
+	}
+	if _, err := provider.Queue(t.Context(), prefix+"missing.fifo"); err == nil {
+		t.Fatal("a FIFO queue was implicitly created as a standard queue")
+	}
+	if err := provider.Delete(t.Context(), prefix+"missing"); err == nil {
+		t.Fatal("deleting a missing queue bypassed the explicit create policy")
+	}
+	if _, err := provider.Queue(t.Context(), prefix+"wrong-account"); err == nil {
+		t.Fatal("a queue URL from a different AWS account was accepted")
+	}
+	lock.Lock()
+	defer lock.Unlock()
+	if calls["CreateQueue"] != 1 || calls["GetQueueUrl"] != 5 || strings.Contains(fmt.Sprintf("%+v %#v", settings, provider), credential) {
+		t.Fatal("unexpected SQS lifecycle effects or credential diagnostics")
 	}
 }
 

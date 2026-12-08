@@ -7,12 +7,15 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"net"
 	"net/url"
+	"os"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
+	"github.com/aws/aws-sdk-go-v2/aws/arn"
 	"github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/service/sqs"
 	"github.com/aws/aws-sdk-go-v2/service/sqs/types"
@@ -22,24 +25,57 @@ import (
 
 // Config selects the AWS region and optional custom API endpoint.
 type Config struct {
-	Region   string
-	Endpoint string
-	Prefix   string
+	Region           string
+	Endpoint         string
+	Prefix           string
+	AccountID        string
+	Credentials      aws.CredentialsProvider
+	AutoCreateQueues bool
 }
+
+func (Config) String() string     { return "SQS provider configuration" }
+func (c Config) GoString() string { return c.String() }
 
 // Provider owns the SDK client and scopes queue enumeration to its configured prefix.
 type Provider struct {
-	client *sqs.Client
-	prefix string
+	client     *sqs.Client
+	prefix     string
+	account    string
+	autoCreate bool
 }
+
+func (*Provider) String() string     { return "SQS queue provider" }
+func (p *Provider) GoString() string { return p.String() }
 
 var _ queue.Provider = (*Provider)(nil)
 
 // Open loads the environment's AWS identity and creates a client.
 func Open(ctx context.Context, settings Config) (*Provider, error) {
-	var options []func(*config.LoadOptions) error
+	if settings.AccountID != "" && (len(settings.AccountID) != 12 || strings.IndexFunc(settings.AccountID, func(value rune) bool {
+		return value < '0' || value > '9'
+	}) >= 0) {
+		return nil, errors.New("sqs: expected a 12-digit AWS account ID")
+	}
+	environmentEndpoint := os.Getenv("SQS_ENDPOINT")
+	if settings.Endpoint == "" {
+		settings.Endpoint = environmentEndpoint
+	}
+	if settings.Endpoint != "" {
+		endpoint, err := url.Parse(settings.Endpoint)
+		if err != nil || !validEndpoint(endpoint) {
+			return nil, errors.New("sqs: invalid endpoint")
+		}
+		if settings.Credentials == nil && settings.Endpoint != environmentEndpoint &&
+			settings.Endpoint != os.Getenv("AWS_ENDPOINT_URL_SQS") && settings.Endpoint != os.Getenv("AWS_ENDPOINT_URL") {
+			return nil, errors.New("sqs: an explicit endpoint override requires scoped credentials")
+		}
+	}
+	options := []func(*config.LoadOptions) error{config.WithDefaultRegion("us-east-1")}
 	if settings.Region != "" {
 		options = append(options, config.WithRegion(settings.Region))
+	}
+	if settings.Credentials != nil {
+		options = append(options, config.WithCredentialsProvider(settings.Credentials))
 	}
 	cfg, err := config.LoadDefaultConfig(ctx, options...)
 	if err != nil {
@@ -48,18 +84,12 @@ func Open(ctx context.Context, settings Config) (*Provider, error) {
 	if cfg.Region == "" {
 		return nil, errors.New("sqs: AWS region is required")
 	}
-	if settings.Endpoint != "" {
-		endpoint, err := url.Parse(settings.Endpoint)
-		if err != nil || endpoint.User != nil || endpoint.Hostname() == "" || (endpoint.Scheme != "https" && endpoint.Scheme != "http") {
-			return nil, errors.New("sqs: invalid endpoint")
-		}
-	}
 	client := sqs.NewFromConfig(cfg, func(options *sqs.Options) {
 		if settings.Endpoint != "" {
 			options.BaseEndpoint = aws.String(settings.Endpoint)
 		}
 	})
-	return New(client, settings.Prefix), nil
+	return &Provider{client: client, prefix: settings.Prefix, account: settings.AccountID, autoCreate: settings.AutoCreateQueues}, nil
 }
 
 // New assembles a provider using a preconfigured AWS client.
@@ -80,10 +110,19 @@ func (p *Provider) name(name string) (string, error) {
 	return name, nil
 }
 
-func identify(name, raw string) error {
+func validEndpoint(endpoint *url.URL) bool {
+	if endpoint.Hostname() == "" || endpoint.User != nil || endpoint.RawQuery != "" || endpoint.Fragment != "" || endpoint.ForceQuery || endpoint.Opaque != "" {
+		return false
+	}
+	host := endpoint.Hostname()
+	ip := net.ParseIP(host)
+	return endpoint.Scheme == "https" || endpoint.Scheme == "http" && (strings.EqualFold(host, "localhost") || ip != nil && ip.IsLoopback())
+}
+
+func (p *Provider) identify(name, raw string) error {
 	address, err := url.Parse(raw)
-	if err != nil || address.Host == "" || (address.Scheme != "https" && address.Scheme != "http") ||
-		!strings.HasSuffix(address.Path, "/"+name) || address.User != nil {
+	if err != nil || !validEndpoint(address) || !strings.HasSuffix(address.Path, "/"+name) ||
+		p.account != "" && !strings.HasSuffix(address.Path, "/"+p.account+"/"+name) {
 		return errors.New("sqs: response did not identify the requested queue")
 	}
 	return nil
@@ -91,16 +130,32 @@ func identify(name, raw string) error {
 
 // Queue resolves a named queue within the configured scope.
 func (p *Provider) Queue(ctx context.Context, name string) (queue.Queue, error) {
+	found, err := p.lookup(ctx, name)
+	var missing *types.QueueDoesNotExist
+	if p.autoCreate && !strings.HasSuffix(name, ".fifo") && errors.As(err, &missing) {
+		return p.Create(ctx, name, queue.Options{})
+	}
+	if err != nil {
+		return nil, err
+	}
+	return found, nil
+}
+
+func (p *Provider) lookup(ctx context.Context, name string) (*handle, error) {
 	name, err := p.name(name)
 	if err != nil {
 		return nil, err
 	}
-	out, err := p.client.GetQueueUrl(ctx, &sqs.GetQueueUrlInput{QueueName: aws.String(name)})
+	request := &sqs.GetQueueUrlInput{QueueName: aws.String(name)}
+	if p.account != "" {
+		request.QueueOwnerAWSAccountId = aws.String(p.account)
+	}
+	out, err := p.client.GetQueueUrl(ctx, request)
 	if err != nil {
 		return nil, err
 	}
 	address := aws.ToString(out.QueueUrl)
-	if err = identify(name, address); err != nil {
+	if err = p.identify(name, address); err != nil {
 		return nil, err
 	}
 	return &handle{client: p.client, name: name, url: address}, nil
@@ -142,21 +197,22 @@ func (p *Provider) Create(ctx context.Context, name string, options queue.Option
 		if options.MaxDeliveries < 1 {
 			return nil, errors.New("sqs: dead-letter queue requires a delivery limit")
 		}
-		dead, err := p.Queue(ctx, options.DeadLetter)
+		dead, err := p.lookup(ctx, options.DeadLetter)
 		if err != nil {
 			return nil, err
 		}
 		out, err := p.client.GetQueueAttributes(ctx, &sqs.GetQueueAttributesInput{
-			QueueUrl: aws.String(dead.(*handle).url), AttributeNames: []types.QueueAttributeName{types.QueueAttributeNameQueueArn},
+			QueueUrl: aws.String(dead.url), AttributeNames: []types.QueueAttributeName{types.QueueAttributeNameQueueArn},
 		})
 		if err != nil {
 			return nil, err
 		}
-		arn := out.Attributes["QueueArn"]
-		if arn == "" {
-			return nil, errors.New("sqs: missing dead-letter queue ARN")
+		address := out.Attributes["QueueArn"]
+		target, err := arn.Parse(address)
+		if err != nil || target.Service != "sqs" || target.Resource != dead.Name() || p.account != "" && target.AccountID != p.account {
+			return nil, errors.New("sqs: dead-letter queue ARN did not identify the requested queue")
 		}
-		payload, err := json.Marshal(map[string]any{"deadLetterTargetArn": arn, "maxReceiveCount": options.MaxDeliveries})
+		payload, err := json.Marshal(map[string]any{"deadLetterTargetArn": address, "maxReceiveCount": options.MaxDeliveries})
 		if err != nil {
 			return nil, err
 		}
@@ -167,7 +223,7 @@ func (p *Provider) Create(ctx context.Context, name string, options queue.Option
 		return nil, err
 	}
 	address := aws.ToString(result.QueueUrl)
-	if err = identify(name, address); err != nil {
+	if err = p.identify(name, address); err != nil {
 		return nil, err
 	}
 	return &handle{client: p.client, name: name, url: address}, nil
@@ -175,11 +231,11 @@ func (p *Provider) Create(ctx context.Context, name string, options queue.Option
 
 // Delete removes a scoped queue after resolving its exact URL.
 func (p *Provider) Delete(ctx context.Context, name string) error {
-	q, err := p.Queue(ctx, name)
+	q, err := p.lookup(ctx, name)
 	if err != nil {
 		return err
 	}
-	_, err = p.client.DeleteQueue(ctx, &sqs.DeleteQueueInput{QueueUrl: aws.String(q.(*handle).url)})
+	_, err = p.client.DeleteQueue(ctx, &sqs.DeleteQueueInput{QueueUrl: aws.String(q.url)})
 	return err
 }
 
@@ -206,7 +262,7 @@ func (p *Provider) List(ctx context.Context) ([]string, error) {
 				continue
 			}
 			name := address.Path[lastSlash+1:]
-			if name, err = p.name(name); err == nil && identify(name, raw) == nil {
+			if name, err = p.name(name); err == nil && p.identify(name, raw) == nil {
 				names = append(names, name)
 			}
 		}
