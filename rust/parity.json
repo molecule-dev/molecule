@@ -5049,12 +5049,18 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "rxnorm_normalizes_catalog_records_and_degrades_retired_interactions",
-          "mode": "contract",
+          "mode": "stub-server",
           "path": "rust/crates/drug-rxnorm/tests/rxnorm_contract.rs"
+        },
+        {
+          "case": "rxnorm_live_reads_a_public_catalog_and_reports_retired_interactions",
+          "mode": "vendor-live",
+          "path": "rust/crates/drug-rxnorm/tests/rxnorm_contract.rs",
+          "receipt": "rust/evidence/rxnorm-public-catalog-live.json"
         }
       ],
       "implementation": [
@@ -6028,17 +6034,23 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "amadeus_flights_cache_access_token_and_reprice_original_offer",
-          "mode": "contract",
+          "mode": "stub-server",
+          "path": "rust/crates/amadeus/tests/flights_contract.rs"
+        },
+        {
+          "case": "amadeus_flights_preserve_missing_credentials_and_rate_limit_categories",
+          "mode": "stub-server",
           "path": "rust/crates/amadeus/tests/flights_contract.rs"
         }
       ],
       "implementation": [
         "rust/crates/molecule-api/src/flights.rs",
-        "rust/crates/molecule-api/src/travel.rs"
+        "rust/crates/molecule-api/src/travel.rs",
+        "rust/crates/molecule-api/src/travel/clients.rs"
       ]
     },
     "@molecule/api-flights-amadeus": {
@@ -6515,16 +6527,17 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "amadeus_hotels_batch_enrichment_and_preserve_unpriced_inventory",
-          "mode": "contract",
+          "mode": "stub-server",
           "path": "rust/crates/amadeus/tests/hotel_travel_contract.rs"
         }
       ],
       "implementation": [
-        "rust/crates/molecule-api/src/hotels.rs"
+        "rust/crates/molecule-api/src/hotels.rs",
+        "rust/crates/molecule-api/src/travel/clients.rs"
       ]
     },
     "@molecule/api-hotels-amadeus": {
@@ -9277,7 +9290,7 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "open_food_facts_normalizes_products_and_preserves_retry_after",
@@ -9292,7 +9305,8 @@
         }
       ],
       "implementation": [
-        "rust/crates/molecule-api/src/nutrition.rs"
+        "rust/crates/molecule-api/src/nutrition.rs",
+        "rust/crates/molecule-api/src/nutrition/client.rs"
       ]
     },
     "@molecule/api-nutrition-database-open-food-facts": {
@@ -15195,16 +15209,17 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "amadeus_combines_requested_trip_categories_and_limits_activity_results",
-          "mode": "contract",
+          "mode": "stub-server",
           "path": "rust/crates/amadeus/tests/hotel_travel_contract.rs"
         }
       ],
       "implementation": [
-        "rust/crates/molecule-api/src/travel.rs"
+        "rust/crates/molecule-api/src/travel.rs",
+        "rust/crates/molecule-api/src/travel/clients.rs"
       ]
     },
     "@molecule/api-travel-amadeus": {
