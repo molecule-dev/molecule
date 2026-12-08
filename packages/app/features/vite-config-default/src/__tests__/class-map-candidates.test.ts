@@ -147,6 +147,9 @@ const said = async (run: () => Promise<unknown>): Promise<string> => {
 async function serve(root: string): Promise<ViteDevServer> {
   const server = await createServer(
     config(root, {
+      // These tests only request `/src/index.css`; disable background dep pre-bundling
+      // so Vite is not still crawling the symlinked workspace node_modules during rm(root).
+      optimizeDeps: { noDiscovery: true, include: [] },
       server: { middlewareMode: true, hmr: false, watch: { usePolling: true, interval: 50 } },
     }),
   )
