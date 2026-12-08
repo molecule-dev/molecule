@@ -11018,6 +11018,11 @@
           "mode": "browser-e2e"
         },
         {
+          "path": "python/evidence/browser-e2e-hosted-a1426c93.json",
+          "case": "Checksum-verified GitHub Actions Chromium on backend da38d939 and mlcl merge af7a8f93 from head a1426c93. Three live configurations and all six scaffold tests passed with zero browser errors or unexpected API 5xx responses.",
+          "mode": "browser-e2e"
+        },
+        {
           "path": "python/evidence/browser-e2e-hosted-f286bd11.json",
           "case": "Checksum-verified GitHub Actions Chromium on backend 540b7c60 and CLI merge 4d469a8c from head f286bd11, with three live configurations, six scaffold tests, and zero page errors or unexpected API 5xx responses.",
           "mode": "browser-e2e"
