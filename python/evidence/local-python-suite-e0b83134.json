@@ -1,0 +1,58 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "backendRevision": "e0b8313444aa895a2b595ef081fad3deec02bfc6",
+  "suite": "python/tests",
+  "tests": {
+    "passed": 1240,
+    "skipped": 62,
+    "failed": 0
+  },
+  "services": [
+    "sqlite",
+    "postgresql",
+    "pgvector",
+    "redis",
+    "memcached",
+    "meilisearch",
+    "typesense",
+    "elasticsearch",
+    "chroma",
+    "rabbitmq",
+    "sqs-emulator",
+    "docker",
+    "garage-s3",
+    "mysql",
+    "pglite",
+    "wrangler-d1"
+  ],
+  "firstRun": {
+    "passed": 1221,
+    "skipped": 62,
+    "interrupted": 19
+  },
+  "replay": {
+    "reason": "The workspace ran out of disk space during the live suite. After cache cleanup, 17 cases passed in one replay and the remaining Docker Compose and Workers runtime cases passed separately with their local service fixtures. All replays used the same backend and tests. The Elasticsearch replay temporarily used free-space thresholds on the disposable cluster.",
+    "passed": [
+      "tests.test_docker_compose_staging.test_live_docker_compose_lifecycle",
+      "tests.test_docker_sandbox.test_live_docker_sandbox_exec_files_preview_and_cleanup",
+      "tests.test_elasticsearch.test_live_elasticsearch_contract",
+      "tests.test_meilisearch.test_live_meilisearch_contract",
+      "tests.test_modal_model_hosting.test_modal_cli_deploy_health_scaling_readback_and_idempotent_stop",
+      "tests.test_modal_model_hosting.test_modal_failure_is_redacted_and_real_runner_uses_argv",
+      "tests.test_model_hosting.test_live_docker_model_hosting_cpu_and_container_lifecycle",
+      "tests.test_ocr_bonds.test_native_tesseract_extracts_real_image_and_supports_disposal",
+      "tests.test_ocr_bonds.test_tesseract_downloads_and_reuses_installed_models[False]",
+      "tests.test_ocr_bonds.test_tesseract_downloads_and_reuses_installed_models[True]",
+      "tests.test_pdf_providers.test_chromium_pdf_page_ranges_rasterization_and_private_asset_policy",
+      "tests.test_queue.test_rabbitmq_durable_delay_redelivery_and_dead_letter",
+      "tests.test_queue.test_rabbitmq_subscription_recovers_when_transport_closes",
+      "tests.test_sandbox_rollout.test_live_sandbox_rollout_gates_new_preview_before_draining_old",
+      "tests.test_scheduler.test_cloudflare_scheduler_matches_real_workerd_scheduled_events",
+      "tests.test_screenshot_providers.test_chromium_screenshot_dimensions_formats_and_egress",
+      "tests.test_vector_services.test_live_chroma_collections_ranking_and_filters[cosine-expected0]",
+      "tests.test_vector_services.test_live_chroma_collections_ranking_and_filters[euclidean-expected1]",
+      "tests.test_vector_services.test_live_chroma_collections_ranking_and_filters[inner_product-expected2]"
+    ]
+  }
+}

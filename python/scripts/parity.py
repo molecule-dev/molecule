@@ -350,7 +350,7 @@ def validate_live_receipt(relative: str, mode: str) -> None:
                 or not replay["passed"]
                 or any(
                     not isinstance(case, str)
-                    or not re.fullmatch(r"tests\.[\w.]+\.test_[\w]+", case)
+                    or not re.fullmatch(r"tests\.[\w.]+\.test_\w+(?:\[[\w.-]+\])?", case)
                     for case in replay["passed"]
                 )
                 or len(set(replay["passed"])) != first_run["interrupted"]
