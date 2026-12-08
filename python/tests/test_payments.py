@@ -1,9 +1,12 @@
 """Check the shared payment contract without creating real payment sessions."""
 
+import json
+import shutil
+import subprocess
 from dataclasses import dataclass
+from pathlib import Path
 
 import pytest
-
 from molecule_api.bond import BondRegistry
 from molecule_api.http import ApiError
 from molecule_api.payments import (
@@ -116,3 +119,99 @@ def test_billing_returns_to_a_path_on_the_configured_origin():
     ):
         with pytest.raises(ValueError):
             resolve_app_origin({"APP_ORIGIN": origin})
+
+
+def test_portable_payment_helpers_match_typescript_for_valid_settings():
+    node = shutil.which("node")
+    source = Path(__file__).resolve().parents[2] / "packages/api/core/payments/src"
+    if node is None or not source.is_dir():
+        pytest.skip("Node and the original core payment helpers are required")
+    examples = [
+        {"env": {"PORT": "0xFBE"}, "provider": "card&wallet", "path": "/pricing"},
+        {"env": {"PORT": "4.03e3"}, "provider": "cash", "path": None},
+        {"env": {}, "provider": "card", "path": "//elsewhere.example.test"},
+        {
+            "env": {
+                "APP_ORIGIN": "https://shop.example.test///",
+                "ORIGIN": "https://unused.example.test",
+                "PAYMENTS_PLAN_UPDATED_PATH": "account/upgraded",
+                "PAYMENTS_CHECKOUT_CANCEL_PATH": "plans?canceled=1",
+                "PAYMENTS_BILLING_RETURN_PATH": "account",
+            },
+            "provider": "stripe",
+            "token": "{CHECKOUT_SESSION_ID}",
+            "path": "/billing?tab=history#current",
+        },
+    ]
+    errors = [
+        None,
+        {"errorKey": "config.notConfigured", "statusCode": 503},
+        {"errorKey": "config.notConfigured", "statusCode": 500},
+        {"errorKey": "config.notConfigured", "statusCode": True},
+        {"errorKey": "config.notConfigured", "statusCode": "503"},
+        {"errorKey": "payments.timeout", "statusCode": 503},
+        {"errorKey": "config.notConfigured"},
+    ]
+    statuses = [
+        "active",
+        "trialing",
+        "canceled",
+        "expired",
+        "past_due",
+        "pending",
+        "paused",
+        "unknown",
+    ]
+    oracle = subprocess.run(
+        [
+            node,
+            "--input-type=module",
+            "-e",
+            """
+        import { readFileSync } from 'node:fs';
+        const root = process.argv[1];
+        const { resolveCheckoutRedirectUrls, resolveBillingPortalReturnUrl } = await import(`${root}/redirect.ts`);
+        const { isConfigNotConfiguredError } = await import(`${root}/errors.ts`);
+        const { isActiveStatus } = await import(`${root}/subscription.ts`);
+        const { examples, errors, statuses } = JSON.parse(readFileSync(0, 'utf8'));
+        const redirects = examples.map(({ env, provider, token, path }) => {
+          for (const key of ['APP_ORIGIN', 'ORIGIN', 'PORT', 'PAYMENTS_PLAN_UPDATED_PATH',
+            'PAYMENTS_CHECKOUT_CANCEL_PATH', 'PAYMENTS_BILLING_RETURN_PATH']) delete process.env[key];
+          Object.assign(process.env, env);
+          return { ...resolveCheckoutRedirectUrls({ provider, sessionIdToken: token }),
+            portal: resolveBillingPortalReturnUrl(path) };
+        });
+        console.log(JSON.stringify({ redirects, errors: errors.map(isConfigNotConfiguredError),
+          statuses: statuses.map(isActiveStatus) }));
+        """,
+            source.as_uri(),
+        ],
+        input=json.dumps(
+            {"examples": examples, "errors": errors, "statuses": statuses}
+        ),
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=15,
+    )
+    redirects = []
+    for case in examples:
+        result = resolve_checkout_redirect_urls(
+            case["provider"], case.get("token"), env=case["env"]
+        )
+        redirects.append(
+            {
+                "successUrl": result.success_url,
+                "cancelUrl": result.cancel_url,
+                "appOrigin": result.app_origin,
+                "usingFallbackOrigin": result.using_fallback_origin,
+                "portal": resolve_billing_portal_return_url(
+                    case["path"], env=case["env"]
+                ),
+            }
+        )
+    assert {
+        "redirects": redirects,
+        "errors": list(map(is_config_not_configured_error, errors)),
+        "statuses": list(map(is_active_status, statuses)),
+    } == json.loads(oracle.stdout)

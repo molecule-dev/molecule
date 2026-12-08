@@ -7714,12 +7714,22 @@
       "source": "packages/api/core/payments",
       "version": "1.2.3",
       "dependencies": [],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_payments.py",
-          "case": "named payment selection, active subscription statuses, tagged configuration failures, and safe same-origin checkout and portal redirects",
+          "case": "original TypeScript checkout and billing URL options, configured origins and valid local ports, subscription statuses and tagged errors, plus independent named registries and safe URL validation",
           "mode": "contract"
+        },
+        {
+          "path": "python/tests/test_capture_payments.py",
+          "case": "capture checkout, subscription changes, retries, refunds and saved methods using the public payment provider shapes",
+          "mode": "contract"
+        },
+        {
+          "path": "python/tests/test_stripe_payments.py",
+          "case": "Stripe portal, lookup, checkout, and subscription operations consuming the shared payment types, errors and redirects",
+          "mode": "stub-server"
         }
       ],
       "implementation": [

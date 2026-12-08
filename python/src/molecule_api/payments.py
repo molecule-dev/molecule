@@ -8,11 +8,14 @@ from typing import Literal, NotRequired, Protocol, TypedDict, runtime_checkable
 from urllib.parse import quote, unquote, urlsplit
 
 from molecule_api.bond import BondRegistry
+from molecule_api.config import parse_config_number
 from molecule_api.http import ApiError
 
 BOND_TYPE = "payments"
 DEFAULT_PLAN_UPDATED_PATH = "/plan-updated"
 _CHECKOUT_TOKEN = re.compile(r"[A-Za-z0-9._{}-]+")
+type PaymentProviderName = str
+type PaymentProviderType = PaymentProviderName
 type SubscriptionStatus = Literal[
     "active",
     "canceled",
@@ -28,7 +31,7 @@ type PaymentNotificationFlow = Literal["webhook", "server-notification"]
 
 
 class NormalizedSubscription(TypedDict):
-    provider: str
+    provider: PaymentProviderName
     subscriptionId: str
     productId: str
     status: SubscriptionStatus
@@ -41,12 +44,28 @@ class NormalizedSubscription(TypedDict):
 
 
 class NormalizedPurchase(TypedDict):
-    provider: str
+    provider: PaymentProviderName
     purchaseId: str
     productId: str
     isValid: bool
     purchaseDate: int
     rawData: object
+
+
+class SubscriptionVerifier(Protocol):
+    """Legacy application service for subscriptions keyed by product and token."""
+
+    async def verify_subscription(
+        self, product_id: str, token: str
+    ) -> NormalizedSubscription | None: ...
+
+
+class PurchaseVerifier(Protocol):
+    """Legacy application service for purchases keyed by product and token."""
+
+    async def verify_purchase(
+        self, product_id: str, token: str
+    ) -> NormalizedPurchase | None: ...
 
 
 class VerifiedSubscription(TypedDict):
@@ -177,7 +196,7 @@ class PaymentProvider(Protocol):
     """A named provider may implement hosted, receipt, webhook, and saved-card operations."""
 
     @property
-    def provider_name(self) -> str: ...
+    def provider_name(self) -> PaymentProviderName: ...
 
 
 class Payments:
@@ -214,7 +233,14 @@ def is_active_status(status: str) -> bool:
 
 
 def is_config_not_configured_error(error: object) -> bool:
-    return isinstance(error, ApiError) and error.key == "config.notConfigured"
+    if isinstance(error, ApiError):
+        key, status = error.key, error.status
+    elif isinstance(error, Mapping):
+        key, status = error.get("errorKey"), error.get("statusCode")
+    else:
+        key = getattr(error, "errorKey", None)
+        status = getattr(error, "statusCode", None)
+    return key == "config.notConfigured" and type(status) in {int, float}
 
 
 @dataclass(frozen=True)
@@ -237,7 +263,13 @@ def _contains_unsafe_characters(value: str) -> bool:
 
 def _configured_app_origin(value: str) -> str:
     origin = value.rstrip("/")
-    parts = urlsplit(origin)
+    try:
+        parts = urlsplit(origin)
+        port = parts.port
+    except ValueError:
+        raise ValueError(
+            "APP_ORIGIN must be an absolute web origin for payments."
+        ) from None
     if (
         _contains_unsafe_characters(value)
         or any(char.isspace() for char in origin)
@@ -248,7 +280,7 @@ def _configured_app_origin(value: str) -> str:
         or parts.path
         or "?" in origin
         or "#" in origin
-        or parts.port == 0
+        or port == 0
     ):
         raise ValueError("APP_ORIGIN must be an absolute web origin for payments.")
     return origin
@@ -259,12 +291,14 @@ def resolve_app_origin(env: Mapping[str, str] | None = None) -> AppOrigin:
     configured = settings.get("APP_ORIGIN") or settings.get("ORIGIN")
     if configured:
         return AppOrigin(_configured_app_origin(configured), False)
-    try:
-        port = int(settings.get("PORT", "4000"))
-    except ValueError:
-        port = 4000
-    if not 1000 < port <= 65535:
-        port = 4000
+    configured_port = parse_config_number(settings.get("PORT", "4000"))
+    port = 4000
+    if (
+        configured_port is not None
+        and 1000 < configured_port <= 65535
+        and configured_port.is_integer()
+    ):
+        port = int(configured_port)
     return AppOrigin(f"http://localhost:{port - 1000}", True)
 
 
@@ -322,7 +356,7 @@ def resolve_billing_portal_return_url(
     origin = resolve_app_origin(settings)
     path = (
         return_path
-        if return_path and _path(return_path)
+        if isinstance(return_path, str) and _path(return_path)
         else _configured_path(settings.get("PAYMENTS_BILLING_RETURN_PATH", ""))
     )
     return origin.app_origin + path

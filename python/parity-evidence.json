@@ -5141,9 +5141,9 @@
     ]
   },
   "@molecule/api-payments": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["python/src/molecule_api/payments.py"],
-    "checks": [{"path": "python/tests/test_payments.py", "case": "named payment selection, active subscription statuses, tagged configuration failures, and safe same-origin checkout and portal redirects", "mode": "contract"}]
+    "checks": [{"path": "python/tests/test_payments.py", "case": "original TypeScript checkout and billing URL options, configured origins and valid local ports, subscription statuses and tagged errors, plus independent named registries and safe URL validation", "mode": "contract"}, {"path": "python/tests/test_capture_payments.py", "case": "capture checkout, subscription changes, retries, refunds and saved methods using the public payment provider shapes", "mode": "contract"}, {"path": "python/tests/test_stripe_payments.py", "case": "Stripe portal, lookup, checkout, and subscription operations consuming the shared payment types, errors and redirects", "mode": "stub-server"}]
   },
   "@molecule/api-payments-capture": {
     "status": "partial",
