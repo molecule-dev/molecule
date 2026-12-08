@@ -11508,6 +11508,24 @@
       }
     ]
   },
+  "@molecule/api-bonds-default-express": {
+    "status": "partial",
+    "implementation": [
+      "go/infrastructure/defaultbonds/standard.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/infrastructure/defaultbonds/standard_test.go",
+        "case": "TestStandardBondsServeSQLiteAndExpressCompatibleMiddleware"
+      },
+      {
+        "mode": "contract",
+        "path": "go/infrastructure/defaultbonds/standard_test.go",
+        "case": "TestStandardBondsRequireExplicitMailFallback"
+      }
+    ]
+  },
   "@molecule/api-bonds-default-hono": {
     "status": "partial",
     "implementation": [

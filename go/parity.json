@@ -3117,9 +3117,22 @@
         "@molecule/api-workflow",
         "@molecule/api-workflow-database"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/infrastructure/defaultbonds/standard_test.go",
+          "case": "TestStandardBondsServeSQLiteAndExpressCompatibleMiddleware"
+        },
+        {
+          "mode": "contract",
+          "path": "go/infrastructure/defaultbonds/standard_test.go",
+          "case": "TestStandardBondsRequireExplicitMailFallback"
+        }
+      ],
+      "implementation": [
+        "go/infrastructure/defaultbonds/standard.go"
+      ]
     },
     "@molecule/api-bonds-default-hono": {
       "group": "infrastructure",
