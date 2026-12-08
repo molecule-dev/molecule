@@ -9331,7 +9331,7 @@
       "evidence": [
         {
           "path": "python/tests/test_event_types.py",
-          "case": "Host catalog, public active slug, private malformed IDs and owner-checked rules on SQLite and PostgreSQL, with atomic rule replacement, structured date errors and direct TypeScript comparison of date rollover, input validation and buffered UTC slots",
+          "case": "Host catalog, public active slug, private malformed IDs and owner-checked rules on SQLite and PostgreSQL, with atomic rule replacement, structured body and date errors, and direct TypeScript comparison of date rollover, input validation and buffered UTC slots",
           "mode": "local-live"
         }
       ],

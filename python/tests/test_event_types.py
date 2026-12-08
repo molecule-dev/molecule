@@ -11,6 +11,8 @@ from tempfile import TemporaryDirectory
 
 import pytest
 from fastapi.testclient import TestClient
+from pydantic import ValidationError
+
 from molecule_api.bond import BondRegistry
 from molecule_api.bonds.credentials import BcryptPassword, JwtSessionTokens
 from molecule_api.resources.event_types import (
@@ -22,7 +24,6 @@ from molecule_api.resources.event_types import (
     generate_slots,
 )
 from molecule_api.server import EVENT_TYPE, USER, create_app
-from pydantic import ValidationError
 
 
 def test_event_type_routes_and_atomic_replacement(resource_database):
@@ -47,12 +48,55 @@ def test_event_type_routes_and_atomic_replacement(resource_database):
 
         base = "/api/event-types"
         assert client.get(base).status_code == 401
-        assert (
-            client.post(
-                base, headers=owner, json={"name": "Bad", "slug": "-invalid"}
-            ).status_code
-            == 400
+        invalid = client.post(
+            base,
+            headers=owner,
+            json={
+                "name": "😀" * 121,
+                "slug": "-invalid",
+                "duration_minutes": "30",
+                "location_kind": "unknown",
+            },
         )
+        assert invalid.status_code == 400
+        assert invalid.json() == {
+            "error": "Validation failed",
+            "errors": [
+                {
+                    "field": "name",
+                    "message": "Too big: expected string to have <=120 characters",
+                    "code": "too_big",
+                },
+                {
+                    "field": "slug",
+                    "message": "slug must be lowercase kebab-case",
+                    "code": "invalid_format",
+                },
+                {
+                    "field": "duration_minutes",
+                    "message": "Invalid input: expected number, received string",
+                    "code": "invalid_type",
+                },
+                {
+                    "field": "location_kind",
+                    "message": 'Invalid option: expected one of "video"|"phone"|"in_person"|"custom"',
+                    "code": "invalid_value",
+                },
+            ],
+        }
+        missing = client.post(base, headers=owner, json={})
+        assert missing.status_code == 400
+        assert missing.json() == {
+            "error": "Validation failed",
+            "errors": [
+                {
+                    "field": name,
+                    "message": "Invalid input: expected string, received undefined",
+                    "code": "invalid_type",
+                }
+                for name in ("name", "slug")
+            ],
+        }
         created = client.post(
             base,
             headers=owner,
@@ -190,8 +234,9 @@ def test_event_type_routes_and_atomic_replacement(resource_database):
 
 async def test_event_type_validation_and_slot_generation_match_typescript():
     oracle = os.getenv("MOLECULE_TEST_ZOD_JS_DIR")
-    if not oracle:
-        pytest.skip("Set MOLECULE_TEST_ZOD_JS_DIR to Zod 4.6.7")
+    node = shutil.which("node")
+    if not oracle or not node:
+        pytest.skip("Node and a MOLECULE_TEST_ZOD_JS_DIR with Zod 4.6.7 are required")
     source = (
         Path(__file__).resolve().parents[2] / "packages/api/resources/event-type/src"
     )
@@ -235,7 +280,7 @@ async def test_event_type_validation_and_slot_generation_match_typescript():
         reference = await asyncio.to_thread(
             subprocess.run,
             [
-                "node",
+                node,
                 "--input-type=module",
                 "-e",
                 """
@@ -266,6 +311,7 @@ async def test_event_type_validation_and_slot_generation_match_typescript():
             input=json.dumps({"samples": samples, "slots": slots}),
             check=True,
             capture_output=True,
+            env={},
             timeout=20,
             text=True,
         )

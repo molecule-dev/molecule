@@ -20,6 +20,7 @@ from pydantic import (
 from pydantic import (
     ValidationError as PydanticValidationError,
 )
+from pydantic.errors import PydanticInvalidForJsonSchema
 from pydantic_core import ErrorDetails, PydanticCustomError
 
 from molecule_api.bond import BondRegistry
@@ -177,7 +178,25 @@ class ValidationIssue(TypedDict):
     code: str
 
 
-def _format_issue(issue: ErrorDetails) -> ValidationIssue:
+def _schema_type(schema: dict, location: Sequence[str | int]) -> str | None:
+    node = schema
+    for item in location:
+        if (reference := node.get("$ref")) and reference.startswith("#/$defs/"):
+            node = schema.get("$defs", {}).get(reference.removeprefix("#/$defs/"), {})
+        node = (
+            node.get("items", {})
+            if isinstance(item, int)
+            else node.get("properties", {}).get(item, {})
+        )
+        if not isinstance(node, dict):
+            return None
+    kind = node.get("type")
+    if kind == "integer":
+        return "number"
+    return kind if isinstance(kind, str) else None
+
+
+def _format_issue(issue: ErrorDetails, schema: dict | None = None) -> ValidationIssue:
     kind = issue["type"]
     message = issue["msg"]
     if kind in ("greater_than", "greater_than_equal", "less_than", "less_than_equal"):
@@ -192,6 +211,15 @@ def _format_issue(issue: ErrorDetails) -> ValidationIssue:
         message = (
             f"Too {adjective}: expected number to be {operator}{context[context_key]}"
         )
+    if kind in ("string_too_short", "string_too_long"):
+        too_short = kind == "string_too_short"
+        adjective, operator, name = (
+            ("small", ">=", "min_length") if too_short else ("big", "<=", "max_length")
+        )
+        bound = issue.get("ctx", {})[name]
+        message = (
+            f"Too {adjective}: expected string to have {operator}{bound} characters"
+        )
     expected = {
         "string_type": "string",
         "int_type": "number",
@@ -199,10 +227,18 @@ def _format_issue(issue: ErrorDetails) -> ValidationIssue:
         "float_type": "number",
         "list_type": "array",
         "bool_type": "boolean",
+        "model_type": "object",
+        "dict_type": "object",
     }.get(kind)
     if expected:
         received = validation_input_type(issue.get("input"))
         message = f"Invalid input: expected {expected}, received {received}"
+    if (
+        kind == "missing"
+        and schema
+        and (expected := _schema_type(schema, issue["loc"]))
+    ):
+        message = f"Invalid input: expected {expected}, received undefined"
     return {
         "field": ".".join(map(str, issue["loc"])),
         "message": message,
@@ -305,13 +341,28 @@ def validate(
 
     async def dependency(request: Request) -> ValidationResult:
         try:
+            active = body
+            parsed_body = body.validate_python(await _body(request)) if body else None
+            active = params
+            parsed_params = (
+                params.validate_python(request.path_params) if params else None
+            )
+            active = query
+            parsed_query = query.validate_python(_query(request)) if query else None
             result = ValidationResult(
-                body=body.validate_python(await _body(request)) if body else None,
-                params=params.validate_python(request.path_params) if params else None,
-                query=query.validate_python(_query(request)) if query else None,
+                body=parsed_body, params=parsed_params, query=parsed_query
             )
         except PydanticValidationError as error:
-            issues = [_format_issue(issue) for issue in error.errors(include_url=False)]
+            details = error.errors(include_url=False)
+            issue_schema = None
+            if active is not None and any(
+                issue["type"] == "missing" for issue in details
+            ):
+                try:
+                    issue_schema = active.json_schema()
+                except PydanticInvalidForJsonSchema:
+                    pass
+            issues = [_format_issue(issue, issue_schema) for issue in details]
             raise RequestValidationError(
                 issues, configured, _error_message(request)
             ) from None

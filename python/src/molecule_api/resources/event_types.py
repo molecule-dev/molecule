@@ -1,9 +1,10 @@
 """Bookable event types, recurring availability rules, and UTC slots."""
 
 import json
+import math
 import re
 from datetime import UTC, date, datetime, time, timedelta
-from typing import Annotated, Literal, Self, TypedDict
+from typing import Annotated, Literal, Self, TypedDict, cast
 
 from fastapi import APIRouter, Request, Response
 from pydantic import (
@@ -17,33 +18,54 @@ from pydantic import (
     field_validator,
     model_validator,
 )
+from pydantic_core import PydanticCustomError
 
 from molecule_api.bond import BondRegistry
 from molecule_api.database import DataStore, Row
-from molecule_api.http import json_response, parse_resource_input
+from molecule_api.http import json_response, validation_input_type
 from molecule_api.i18n import I18n
-from molecule_api.request_validation import RequestValidationError, ValidateOptions
+from molecule_api.js_values import js_string
+from molecule_api.request_validation import (
+    RequestValidationError,
+    ValidateOptions,
+    validate_body,
+)
 from molecule_api.session import Sessions, resource_id
 
 _EVENTS = "event_types"
 _RULES = "availability_rules"
 _CALENDAR_DATE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 _NULLABLE = {"description", "location_value", "max_per_day", "color"}
+LOCATION_KINDS = ("video", "phone", "in_person", "custom")
+SLUG_PATTERN = re.compile(r"[a-z0-9](?:[a-z0-9-]*[a-z0-9])?")
 EventName = Annotated[str, StringConstraints(min_length=1, max_length=120)]
-EventSlug = Annotated[
-    str,
-    StringConstraints(
-        min_length=1, max_length=80, pattern=r"^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$"
-    ),
-]
+EventSlug = Annotated[str, StringConstraints(min_length=1, max_length=80)]
 
 
-def _number(value: object) -> object:
-    if type(value) not in (int, float) or not -(2**53 - 1) <= value <= 2**53 - 1:
-        raise ValueError(
-            "A finite JSON number within the safe integer range is required"
+def _number(value: object) -> int:
+    if not isinstance(value, (int, float)) or isinstance(value, bool):
+        raise PydanticCustomError(
+            "invalid_type",
+            f"Invalid input: expected number, received {validation_input_type(value)}",
         )
-    return value
+    if isinstance(value, float):
+        if not math.isfinite(value):
+            raise PydanticCustomError(
+                "invalid_type",
+                f"Invalid input: expected number, received {js_string(value)}",
+            )
+        if not value.is_integer():
+            raise PydanticCustomError(
+                "invalid_type", "Invalid input: expected int, received number"
+            )
+    maximum = 2**53 - 1
+    if value < -maximum:
+        raise PydanticCustomError(
+            "too_small", f"Too small: expected int to be >=-{maximum}"
+        )
+    if value > maximum:
+        raise PydanticCustomError("too_big", f"Too big: expected int to be <={maximum}")
+    return int(value)
 
 
 Integer = Annotated[int, BeforeValidator(_number)]
@@ -70,7 +92,37 @@ class EventTypePatch(BaseModel):
     @classmethod
     def reject_nulls(cls, value: object, info: ValidationInfo) -> object:
         if value is None and info.field_name not in _NULLABLE:
-            raise ValueError("An explicitly supplied field must contain a value")
+            if info.field_name == "location_kind":
+                return cls.validate_location_kind(value)
+            expected = (
+                "string"
+                if info.field_name in ("name", "slug")
+                else "boolean"
+                if info.field_name in ("is_active", "requires_confirmation")
+                else "number"
+            )
+            raise PydanticCustomError(
+                "invalid_type", f"Invalid input: expected {expected}, received null"
+            )
+        return value
+
+    @field_validator("slug")
+    @classmethod
+    def validate_slug(cls, value: str | None) -> str | None:
+        if value is not None and SLUG_PATTERN.fullmatch(value) is None:
+            raise PydanticCustomError(
+                "invalid_format", "slug must be lowercase kebab-case"
+            )
+        return value
+
+    @field_validator("location_kind", mode="before")
+    @classmethod
+    def validate_location_kind(cls, value: object) -> object:
+        if value not in LOCATION_KINDS:
+            raise PydanticCustomError(
+                "invalid_value",
+                'Invalid option: expected one of "video"|"phone"|"in_person"|"custom"',
+            )
         return value
 
 
@@ -94,6 +146,11 @@ class AvailabilityRule(BaseModel):
 
 class AvailabilityRules(RootModel[list[AvailabilityRule]]):
     pass
+
+
+_validate_create = validate_body(EventTypeCreate)
+_validate_update = validate_body(EventTypePatch)
+_validate_rules = validate_body(AvailabilityRules)
 
 
 class AvailabilitySlot(TypedDict):
@@ -274,15 +331,6 @@ class EventTypeRoutes:
     async def _owner(self, request: Request) -> str:
         return (await self.sessions.authenticate(request)).user_id
 
-    @staticmethod
-    async def _parse[Input: BaseModel](request: Request, model: type[Input]) -> Input:
-        return await parse_resource_input(
-            request,
-            model,
-            validation_key="validation.error.invalidBody",
-            message="Invalid request body.",
-        )
-
     async def list(self, request: Request) -> Response:
         return json_response(
             await self.events.list_events(
@@ -291,8 +339,8 @@ class EventTypeRoutes:
         )
 
     async def create(self, request: Request) -> Response:
+        body = cast(EventTypeCreate, (await _validate_create(request)).body)
         owner = await self._owner(request)
-        body = await self._parse(request, EventTypeCreate)
         return json_response(await self.events.create(owner, body), 201)
 
     async def read(self, request: Request, event_id: str) -> Response:
@@ -304,11 +352,11 @@ class EventTypeRoutes:
         return json_response(event) if event is not None else self._not_found()
 
     async def update(self, request: Request, event_id: str) -> Response:
+        body = cast(EventTypePatch, (await _validate_update(request)).body)
         owner = await self._owner(request)
         normalized = resource_id(event_id)
         if normalized is None:
             return self._not_found()
-        body = await self._parse(request, EventTypePatch)
         event = await self.events.update(owner, normalized, body)
         return json_response(event) if event is not None else self._not_found()
 
@@ -367,6 +415,6 @@ class EventTypeRoutes:
         return json_response(await self.events.list_rules(await self._owner(request)))
 
     async def replace_rules(self, request: Request) -> Response:
+        body = cast(AvailabilityRules, (await _validate_rules(request)).body)
         owner = await self._owner(request)
-        body = await self._parse(request, AvailabilityRules)
         return json_response(await self.events.replace_rules(owner, body.root))
