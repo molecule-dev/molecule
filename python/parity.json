@@ -8341,7 +8341,7 @@
         "@molecule/api-payments",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_revenuecat_payments.py",
@@ -8352,6 +8352,11 @@
           "path": "python/tests/test_revenuecat_payments.py",
           "case": "raw-body HMAC with replay tolerance, shared Authorization, alias identity, cancellation versus refund, and sandbox webhook normalization",
           "mode": "contract"
+        },
+        {
+          "path": "python/tests/test_revenuecat_payments.py",
+          "case": "Original TypeScript and Python query the same authenticated customer endpoint and return equal verified entitlements, missing product results, and signed-versus-tampered webhook outcomes.",
+          "mode": "stub-server"
         }
       ],
       "implementation": [

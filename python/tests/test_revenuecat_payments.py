@@ -3,6 +3,7 @@
 import asyncio
 import json
 import logging
+import os
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from secrets import token_urlsafe
@@ -12,7 +13,6 @@ from urllib.parse import unquote
 import httpx
 import pytest
 from fastapi import FastAPI, Request
-
 from molecule_api.bonds.revenuecat_payments import (
     SIGNATURE_HEADER,
     RevenueCatPayments,
@@ -51,10 +51,13 @@ async def revenuecat_stub(monkeypatch):
         try:
             lines = (await reader.readuntil(b"\r\n\r\n")).decode().split("\r\n")
             method, path, _ = lines[0].split(" ", 2)
-            headers = dict(line.split(": ", 1) for line in lines[1:] if line)
+            headers = {
+                name.lower(): value
+                for name, value in (line.split(": ", 1) for line in lines[1:] if line)
+            }
             if (
                 method != "GET"
-                or headers.get("Authorization") != f"Bearer {stub.secret}"
+                or headers.get("authorization") != f"Bearer {stub.secret}"
             ):
                 status, result = 401, {}
             elif path.startswith("/v1/subscribers/"):
@@ -90,6 +93,90 @@ async def revenuecat_stub(monkeypatch):
     async with server:
         stub.origin = f"http://127.0.0.1:{server.sockets[0].getsockname()[1]}/v1"
         yield stub
+
+
+async def test_revenuecat_verification_matches_original_on_same_receiver(
+    revenuecat_stub, run_original_provider
+):
+    fixture = os.getenv("MOLECULE_TEST_ZOD_JS_DIR")
+    if not fixture:
+        pytest.skip("Pinned Molecule payment and configuration packages are required")
+    stub = revenuecat_stub
+    key = token_urlsafe(32)
+    authorization = token_urlsafe(24)
+    now = int(time())
+    event = {
+        "type": "CANCELLATION",
+        "cancel_reason": "UNSUBSCRIBE",
+        "original_app_user_id": "original",
+        "app_user_id": "alias",
+        "product_id": "com.example.paid",
+        "entitlement_ids": ["premium"],
+        "expiration_at_ms": (now + 3600) * 1000,
+    }
+    raw = json.dumps({"event": event})
+    signature = sign_webhook(raw.encode(), key, now)
+    headers = {"Authorization": authorization, SIGNATURE_HEADER: signature}
+    reference = await run_original_provider(
+        "bonds/payments/revenuecat",
+        """
+        const {setProvider} = await import('@molecule/api-config');
+        const {createProvider} = await import('@molecule/api-config-env');
+        setProvider(createProvider({REVENUECAT_BASE_URL:data.endpoint}));
+        if (provider.getBaseUrl() !== data.endpoint) throw new Error('Missing fixture endpoint');
+        process.env.REVENUECAT_SECRET_API_KEY = data.apiKey;
+        process.env.REVENUECAT_WEBHOOK_SIGNING_SECRET = data.webhookKey;
+        process.env.REVENUECAT_WEBHOOK_AUTHORIZATION = data.headers.Authorization;
+        const payments = provider.paymentProvider;
+        const verified = await payments.verifyReceipt('subscriber/alias','premium');
+        const missing = await payments.verifyReceipt('subscriber/alias','missing');
+        const accepted = await payments.handleWebhookEvent({headers:data.headers,rawBody:Buffer.from(data.raw)});
+        const tampered = await payments.handleWebhookEvent({headers:data.headers,rawBody:Buffer.from(data.raw+' ')});
+        process.stdout.write(JSON.stringify({verified,missing,accepted,tampered}));
+        """,
+        {
+            "endpoint": stub.origin,
+            "apiKey": stub.secret,
+            "webhookKey": key,
+            "headers": headers,
+            "raw": raw,
+        },
+        fixtures=(fixture,),
+    )
+    payments = RevenueCatPayments(
+        api_key=stub.secret,
+        endpoint=stub.origin,
+        webhook_signing_secret=key,
+        webhook_authorization=authorization,
+        clock=lambda: now,
+    )
+    app = FastAPI()
+
+    @app.post("/webhook")
+    async def receive_webhook(request: Request):
+        return await payments.handle_webhook_event(request)
+
+    try:
+        verified = await payments.verify_receipt("subscriber/alias", "premium")
+        missing = await payments.verify_receipt("subscriber/alias", "missing")
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://test"
+        ) as client:
+            accepted = (
+                await client.post("/webhook", content=raw, headers=headers)
+            ).json()
+            tampered = (
+                await client.post("/webhook", content=raw + " ", headers=headers)
+            ).json()
+    finally:
+        await payments.close()
+    assert reference == {
+        "verified": verified,
+        "missing": missing,
+        "accepted": accepted,
+        "tampered": tampered,
+    }
+    assert stub.app_user_ids == ["subscriber/alias"] * 4
 
 
 async def test_grace_period_sandbox_refund_and_missing_configuration(
