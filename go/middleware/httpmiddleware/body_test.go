@@ -18,6 +18,7 @@ import (
 
 	"github.com/molecule-dev/molecule/go/bonds/uploads/filesystem"
 	"github.com/molecule-dev/molecule/go/core/uploads"
+	"github.com/molecule-dev/molecule/go/infrastructure/bond"
 )
 
 func runRequest(handler http.Handler, contentType, text string) *httptest.ResponseRecorder {
@@ -254,5 +255,88 @@ func TestCanceledUploadRollsBackBeforeHandler(t *testing.T) {
 	})).ServeHTTP(httptest.NewRecorder(), request)
 	if entries, err := os.ReadDir(directory); err != nil || len(entries) != 0 {
 		t.Fatal("connection cancellation did not clean a committed test upload")
+	}
+}
+
+type retryableUploadCleanup struct {
+	uploads.Provider
+	attempts int
+}
+
+var errUploadCleanup = errors.New("fixture cleanup failed once")
+
+func (s *retryableUploadCleanup) Delete(ctx context.Context, id string) error {
+	s.attempts++
+	if s.attempts == 1 {
+		return errUploadCleanup
+	}
+	return s.Provider.Delete(ctx, id)
+}
+
+func TestScopedUploadReceiveAndDiscard(t *testing.T) {
+	var registry, other bond.Registry
+	if uploads.HasProvider(&registry) || uploads.HasProvider(&other) {
+		t.Fatal("an independent registry inherited storage")
+	}
+	if _, err := uploads.GetProvider(&registry); !errors.Is(err, uploads.ErrProvider) {
+		t.Fatalf("missing storage returned an unexpected error: %v", err)
+	}
+	storage, err := filesystem.Open(t.Context(), t.TempDir(), 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer storage.Close()
+	replacement, err := filesystem.Open(t.Context(), t.TempDir(), 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer replacement.Close()
+
+	options := UploadOptions{Field: "file", ContentTypes: []string{"text/html"}}
+	if _, err = ReceiveUploads(&registry, options); !errors.Is(err, uploads.ErrActiveType) {
+		t.Fatal("route declared active uploads without opting in")
+	}
+	options.AllowActiveTypes = true
+	receive, err := ReceiveUploads(&registry, options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	active := partFixture{"file", "go-file.html", "text/html", "<html>go-readme</html>"}
+	response := httptest.NewRecorder()
+	receive(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+		t.Error("request without a storage bond reached the handler")
+	})).ServeHTTP(response, uploadRequest(t, active))
+	if response.Code != http.StatusInternalServerError {
+		t.Fatal("missing storage was not a server error")
+	}
+	retrying := &retryableUploadCleanup{Provider: storage}
+	if err = uploads.SetProvider(&registry, retrying); err != nil || !uploads.HasProvider(&registry) || uploads.HasProvider(&other) {
+		t.Fatal("storage did not stay scoped to the registry")
+	}
+	var id string
+	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		files := uploads.GetUploads(r, "")
+		if len(files) != 1 || len(uploads.GetUploads(r, "different")) != 0 || files[0].MIMEType != "text/html" {
+			t.Fatal("stored files or field filtering are incorrect")
+		}
+		id = files[0].ID
+		if err := uploads.SetProvider(&registry, replacement); err != nil {
+			t.Fatal(err)
+		}
+		if err := uploads.DiscardUploads(r); !errors.Is(err, errUploadCleanup) || len(uploads.GetUploads(r, "file")) != 1 {
+			t.Fatal("failed deletion lost the request's tracked file")
+		}
+		if err := uploads.DiscardUploads(r); err != nil || len(uploads.GetUploads(r, "file")) != 0 {
+			t.Fatal("retry did not remove the stored file from the request")
+		}
+		w.WriteHeader(http.StatusNoContent)
+	})
+	response = httptest.NewRecorder()
+	receive(handler).ServeHTTP(response, uploadRequest(t, active))
+	if _, err := storage.Get(t.Context(), id); response.Code != http.StatusNoContent || !errors.Is(err, uploads.ErrMissing) || retrying.attempts != 2 {
+		t.Fatal("cleanup did not stay with the original receiving provider")
+	}
+	if provider, err := uploads.GetProvider(&registry); err != nil || provider != replacement {
+		t.Fatal("a later request would not see the replacement provider")
 	}
 }

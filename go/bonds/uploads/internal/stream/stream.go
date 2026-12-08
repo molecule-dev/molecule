@@ -41,8 +41,8 @@ func Source(ctx context.Context, input uploads.Input) (io.Reader, error) {
 	if input.Body == nil {
 		return nil, errors.New("uploads: a source stream is required")
 	}
-	if !input.AllowActiveTypes && uploads.BlockedType(input.MIMEType) {
-		return nil, uploads.ErrActiveType
+	if refusal := uploads.BlockedTypeRefusal(input.MIMEType, input.AllowActiveTypes); refusal != nil {
+		return nil, refusal
 	}
 	source := bufio.NewReader(contextReader{ctx: ctx, reader: input.Body})
 	if !input.AllowActiveTypes {
@@ -53,8 +53,8 @@ func Source(ctx context.Context, input uploads.Input) (io.Reader, error) {
 			}
 			return nil, err
 		}
-		if uploads.BlockedType(http.DetectContentType(head)) {
-			return nil, uploads.ErrActiveType
+		if refusal := uploads.BlockedTypeRefusal(http.DetectContentType(head), false); refusal != nil {
+			return nil, refusal
 		}
 	}
 	return source, nil

@@ -4,7 +4,9 @@ package uploads
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
+	"net/http"
 	"strings"
 )
 
@@ -22,6 +24,25 @@ var ErrActiveType = errors.New("uploads: active content types are disabled")
 
 // ErrTooLarge denotes an upload above its configured size bound.
 var ErrTooLarge = errors.New("uploads: file exceeds the configured size limit")
+
+// Refusal is a public refusal a route can report without exposing storage details.
+type Refusal struct {
+	Status   int
+	ErrorKey string
+	MIMEType string
+}
+
+func (e *Refusal) Error() string {
+	return fmt.Sprintf("Files of type %s cannot be uploaded.", e.MIMEType)
+}
+func (e *Refusal) Unwrap() error { return ErrActiveType }
+
+func BlockedTypeRefusal(mediaType string, allowActiveTypes bool) *Refusal {
+	if allowActiveTypes || !BlockedType(mediaType) {
+		return nil
+	}
+	return &Refusal{Status: http.StatusUnsupportedMediaType, ErrorKey: "uploads.error.fileTypeBlocked", MIMEType: BaseType(mediaType)}
+}
 
 // File describes the stored object and its original request metadata.
 type File struct {
@@ -60,10 +81,14 @@ type Inspector interface {
 	Exists(context.Context, string) (bool, error)
 }
 
+func BaseType(mediaType string) string {
+	mediaType, _, _ = strings.Cut(mediaType, ";")
+	return strings.ToLower(strings.TrimSpace(mediaType))
+}
+
 // BlockedType reports browser-executable MIME types, including parameters and variants.
 func BlockedType(mediaType string) bool {
-	mediaType, _, _ = strings.Cut(mediaType, ";")
-	mediaType = strings.ToLower(strings.TrimSpace(mediaType))
+	mediaType = BaseType(mediaType)
 	switch mediaType {
 	case "text/html", "application/xml", "text/xml":
 		return true

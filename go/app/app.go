@@ -46,6 +46,7 @@ import (
 	"github.com/molecule-dev/molecule/go/core/secrets"
 	"github.com/molecule-dev/molecule/go/core/translation"
 	"github.com/molecule-dev/molecule/go/core/twofactor"
+	"github.com/molecule-dev/molecule/go/core/uploads"
 	"github.com/molecule-dev/molecule/go/core/vectorstore"
 	"github.com/molecule-dev/molecule/go/infrastructure/bond"
 	"github.com/molecule-dev/molecule/go/infrastructure/resource"
@@ -201,6 +202,8 @@ type Config struct {
 	NotificationCenter notificationcenter.Provider
 	// PushNotifications supplies the optional public browser subscription key.
 	PushNotifications pushnotifications.Provider
+	// Uploads is the optional storage provider for multipart routes.
+	Uploads uploads.Provider
 	// Realtime optionally broadcasts events to the app's authorized rooms.
 	Realtime realtime.Publisher
 	// RealtimeSetup registers the app's realtime handlers and guards before binding its transport.
@@ -639,6 +642,11 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 	}
 	if cfg.PushNotifications != nil {
 		if err = bond.Register(registry, pushnotifications.Category, cfg.PushNotifications); err != nil {
+			return nil, err
+		}
+	}
+	if cfg.Uploads != nil {
+		if err = uploads.SetProvider(registry, cfg.Uploads); err != nil {
 			return nil, err
 		}
 	}

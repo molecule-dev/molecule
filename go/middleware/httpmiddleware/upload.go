@@ -12,10 +12,9 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"sync"
-	"time"
 
 	"github.com/molecule-dev/molecule/go/core/uploads"
+	"github.com/molecule-dev/molecule/go/infrastructure/bond"
 )
 
 const DefaultMaxUploadFileBytes = 10 << 20
@@ -27,55 +26,35 @@ type UploadOptions struct {
 	MaxFileBytes, MaxFieldBytes int64
 	MaxFiles, MaxFields         int
 	ContentTypes                []string
+	AllowActiveTypes            bool
 	Required                    *bool
 	Storage                     func(*http.Request) uploads.Provider
 }
 
-type uploadContextKey struct{}
-type uploadState struct {
-	mu    sync.Mutex
-	owned []uploads.File
-}
-
-func (s *uploadState) append(file uploads.File) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.owned = append(s.owned, file)
-}
-
 func ParsedUploads(r *http.Request, field string) []uploads.File {
-	result := []uploads.File{}
-	if state, ok := r.Context().Value(uploadContextKey{}).(*uploadState); ok {
-		state.mu.Lock()
-		defer state.mu.Unlock()
-		for _, file := range state.owned {
-			if field == "" || file.Field == field {
-				result = append(result, file)
-			}
-		}
-	}
-	return result
+	return uploads.GetUploads(r, field)
 }
 
 // DetachUpload gives ownership of this file to the route handler.
 func DetachUpload(r *http.Request, id string) {
-	if state, ok := r.Context().Value(uploadContextKey{}).(*uploadState); ok {
-		state.mu.Lock()
-		defer state.mu.Unlock()
-		state.owned = slices.DeleteFunc(state.owned, func(file uploads.File) bool { return file.ID == id })
-	}
+	uploads.DetachUpload(r, id)
 }
 
-func (s *uploadState) cleanup(ctx context.Context, storage uploads.Provider) {
-	s.mu.Lock()
-	files := s.owned
-	s.owned = nil
-	s.mu.Unlock()
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
-	defer cancel()
-	for _, file := range files {
-		_ = storage.Delete(ctx, file.ID)
+// ReceiveUploads uses the application upload bond unless the route supplies a
+// storage resolver. Request ownership and cleanup stay with the selected store.
+func ReceiveUploads(registry *bond.Registry, options UploadOptions) (func(http.Handler) http.Handler, error) {
+	for _, media := range options.ContentTypes {
+		if refusal := uploads.BlockedTypeRefusal(media, options.AllowActiveTypes); refusal != nil {
+			return nil, fmt.Errorf("uploads: route lists active type %s; enable AllowActiveTypes only for downloads served with SendUpload: %w", refusal.MIMEType, refusal)
+		}
 	}
+	if options.Storage == nil {
+		options.Storage = func(*http.Request) uploads.Provider {
+			provider, _ := uploads.GetProvider(registry)
+			return provider
+		}
+	}
+	return NewUploadParser(options)
 }
 
 type statusWriter struct {
@@ -174,11 +153,10 @@ func NewUploadParser(options UploadOptions) (func(http.Handler) http.Handler, er
 			}
 			body := http.MaxBytesReader(w, r.Body, limit)
 			defer body.Close()
-			state := &uploadState{}
-			r = r.WithContext(context.WithValue(r.Context(), uploadContextKey{}, state))
+			r, state := uploads.TrackRequest(r, storage)
 			parsed, failure := parseParts(r.Context(), multipart.NewReader(body, params["boundary"]), options, storage, state, required)
 			if failure != nil {
-				state.cleanup(r.Context(), storage)
+				_ = state.Discard(r.Context())
 				failure.respond(w, r)
 				return
 			}
@@ -186,7 +164,7 @@ func NewUploadParser(options UploadOptions) (func(http.Handler) http.Handler, er
 			finished := false
 			defer func() {
 				if !finished || recorder.status >= 400 {
-					state.cleanup(r.Context(), storage)
+					_ = state.Discard(r.Context())
 				}
 			}()
 			next.ServeHTTP(recorder, withBody(r, Body{Value: parsed}))
@@ -215,7 +193,7 @@ func partError(err error) *uploadError {
 	return badUpload
 }
 
-func parseParts(ctx context.Context, reader *multipart.Reader, options UploadOptions, storage uploads.Provider, state *uploadState, required bool) (map[string]string, *uploadError) {
+func parseParts(ctx context.Context, reader *multipart.Reader, options UploadOptions, storage uploads.Provider, state *uploads.RequestBatch, required bool) (map[string]string, *uploadError) {
 	fields := map[string]string{}
 	textCount, fileCount := 0, 0
 	for {
@@ -294,7 +272,7 @@ func (b *partSize) Read(buffer []byte) (int, error) {
 	return n, err
 }
 
-func storePart(ctx context.Context, part *multipart.Part, field string, options UploadOptions, storage uploads.Provider, state *uploadState) *uploadError {
+func storePart(ctx context.Context, part *multipart.Part, field string, options UploadOptions, storage uploads.Provider, state *uploads.RequestBatch) *uploadError {
 	contentType := part.Header.Get("Content-Type")
 	media := "application/octet-stream"
 	if contentType != "" {
@@ -312,18 +290,19 @@ func storePart(ctx context.Context, part *multipart.Part, field string, options 
 		}
 		return &uploadError{415, "fileTypeNotAllowed", message, map[string]any{"types": allowed}}
 	}
-	if uploads.BlockedType(media) {
-		return &uploadError{415, "uploads.error.fileTypeBlocked", "Files of type " + media + " cannot be uploaded.", map[string]any{"type": media}}
+	if refusal := uploads.BlockedTypeRefusal(media, options.AllowActiveTypes); refusal != nil {
+		return &uploadError{refusal.Status, refusal.ErrorKey, refusal.Error(), map[string]any{"type": refusal.MIMEType}}
 	}
 	encoding := part.Header.Get("Content-Transfer-Encoding")
 	if encoding == "" {
 		encoding = "7bit"
 	}
 	limited := &partSize{reader: part, left: options.MaxFileBytes}
-	file, err := storage.Upload(ctx, uploads.Input{Body: limited, Field: field, Filename: part.FileName(), Encoding: encoding, MIMEType: media})
+	file, err := storage.Upload(ctx, uploads.Input{Body: limited, Field: field, Filename: part.FileName(), Encoding: encoding,
+		MIMEType: media, AllowActiveTypes: options.AllowActiveTypes})
 	if file.ID != "" {
 		file.Field = field
-		state.append(file)
+		state.Add(file)
 	}
 	if limited.over || errors.Is(err, uploads.ErrTooLarge) {
 		size := humanBytes(options.MaxFileBytes)
@@ -335,6 +314,10 @@ func storePart(ctx context.Context, part *multipart.Part, field string, options 
 	}
 	if errors.Is(err, io.ErrUnexpectedEOF) {
 		return badUpload
+	}
+	var refusal *uploads.Refusal
+	if errors.As(err, &refusal) && refusal != nil && refusal.Status >= 400 && refusal.Status < 500 && refusal.ErrorKey != "" {
+		return &uploadError{refusal.Status, refusal.ErrorKey, refusal.Error(), map[string]any{"type": refusal.MIMEType}}
 	}
 	if errors.Is(err, uploads.ErrActiveType) {
 		return &uploadError{415, "uploads.error.fileTypeBlocked", "Files of type " + media + " cannot be uploaded.", map[string]any{"type": media}}
