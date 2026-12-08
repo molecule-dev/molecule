@@ -2077,6 +2077,11 @@
         "mode": "browser-e2e"
       },
       {
+        "path": "python/evidence/browser-e2e-local-f286bd11.json",
+        "case": "Exact local Chromium on the published 540b7c60 and f286bd11 pair. Nine browser and CLI checks and all six scaffold tests passed on SQLite and both PostgreSQL configurations without page errors or unexpected API 5xx responses.",
+        "mode": "browser-e2e"
+      },
+      {
         "path": "python/evidence/browser-e2e-hosted-9f5c7485.json",
         "case": "Checksum-verified GitHub Actions Chromium on c409a0e9 and mlcl merge d076cf0b from head 9f5c7485. Three live configurations and six scaffold tests passed with zero browser errors or unexpected API 5xx responses.",
         "mode": "browser-e2e"
