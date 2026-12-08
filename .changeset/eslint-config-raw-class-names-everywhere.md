@@ -25,3 +25,4 @@ A class that draws nothing, beside names that are not classes of the build (`'gl
 A text of a template that had a report of its own is reported once.
 Two spellings are one rule when they differ only by a filter's share written as a number or as its percent (`grayscale-[0.3]` and `grayscale-30`), by `rgb` and `rgba`, by the whitespace after a comma, or by a `!` written after a class and before it.
 A workspace that neither declares Tailwind/NativeWind nor imports it in a stylesheet gets no Tailwind oracle, even when a sibling workspace in the same monorepo hoists `@tailwindcss/node`.
+In tailwind-only mode, template literals with non-Tailwind custom stylesheet prefixes (such as `` `language-${lang}` ``) are no longer reported as built Tailwind utilities.

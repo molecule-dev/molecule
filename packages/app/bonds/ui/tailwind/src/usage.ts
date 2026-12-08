@@ -269,6 +269,8 @@ class Reader {
   private readonly constants = new Map<string, Expression>()
   /** Names the file also gives to something else (a parameter), so a constant of that name is not followed. */
   private readonly shared = new Set<string>()
+  /** CSS-variable colour literals (`{ var: '--…', fallback?: '…' }`) written anywhere in the file. */
+  private readonly cssVars = new Map<string, { var: string; fallback?: string }>()
   private readonly calls = new Map<number, ReadCall>()
 
   constructor(
@@ -280,6 +282,11 @@ class Reader {
   /** The calls read so far, in the order of the file. */
   get found(): readonly ReadCall[] {
     return [...this.calls.values()]
+  }
+
+  /** CSS-variable colour objects seen anywhere in the file, for dynamic colour arguments. */
+  get varColors(): readonly { var: string; fallback?: string }[] {
+    return [...this.cssVars.values()]
   }
 
   /**
@@ -309,10 +316,33 @@ class Reader {
       declare(file)
     }
     const use = (node: Node): void => {
+      if (ts.isObjectLiteralExpression(node)) this.recordCssVar(node)
       this.use(node, file, offset, classBindings)
       ts.forEachChild(node, use)
     }
     use(file)
+  }
+
+  /** Records a `{ var: '--…', fallback?: '…' }` literal so opaque colour variables in the same file include it. */
+  private recordCssVar(node: TypeScript.ObjectLiteralExpression): void {
+    const ts = this.ts
+    let varName: string | undefined
+    let fallback: string | undefined
+    for (const property of node.properties) {
+      if (!ts.isPropertyAssignment(property)) return
+      const key = property.name
+      const name = ts.isIdentifier(key) || ts.isStringLiteral(key) ? key.text : ''
+      if (name === 'var' && ts.isStringLiteral(property.initializer)) {
+        varName = property.initializer.text
+      } else if (name === 'fallback' && ts.isStringLiteral(property.initializer)) {
+        fallback = property.initializer.text
+      } else {
+        return
+      }
+    }
+    if (!varName || !varName.startsWith('--')) return
+    const entry = fallback !== undefined ? { var: varName, fallback } : { var: varName }
+    this.cssVars.set(`${varName}\0${fallback ?? ''}`, entry)
   }
 
   /**
@@ -657,18 +687,34 @@ function containers(markup: string): Container[] {
   return found
 }
 
+/** Whether an argument spec accepts a colour value. */
+function takesColor(spec: ArgSpec | undefined): boolean {
+  if (!spec) return false
+  if (spec.kind === 'color') return true
+  return spec.kind === 'one' && spec.of.some((part) => takesColor(part))
+}
+
 /** Every list of values an argument may stand for; `null` when the build cannot see it. */
-function valuesOf(argument: Argument, spec: ArgSpec | undefined, app?: AppNames): Values {
+function valuesOf(
+  argument: Argument,
+  spec: ArgSpec | undefined,
+  app?: AppNames,
+  varColors: readonly { var: string; fallback?: string }[] = [],
+): Values {
   switch (argument.kind) {
     case 'value':
       return [[argument.value]]
     case 'choice':
-      return merge(argument.of.map((one) => valuesOf(one, spec, app)))
+      return merge(argument.of.map((one) => valuesOf(one, spec, app, varColors)))
     case 'unknown': {
       // Only a value with a list can stand for what arrives at run time.
       const listed = spec ? argDomain(spec, app) : null
       // An optional argument's list holds nothing but "left out": that is no value to give.
-      const values = listed?.filter((value) => value !== undefined) ?? null
+      const base = listed?.filter((value) => value !== undefined) ?? null
+      const values =
+        base && base.length > 0 && varColors.length > 0 && takesColor(spec)
+          ? [...base, ...varColors]
+          : base
       return values && values.length > 0 ? values.map((value) => [value]) : null
     }
     case 'list':
@@ -883,7 +929,7 @@ export function classesUsedIn(
         : (combine(call.conditions.map(conditionsOf), (held) => [held.flat()]) as
             readonly (readonly StyleCondition[])[] | null)
     const written = call.args.map((argument, index) =>
-      valuesOf(argument, specs ? specs[index] : undefined, options.app),
+      valuesOf(argument, specs ? specs[index] : undefined, options.app, reader.varColors),
     )
     const valueUnseen = written.some((part) => part === null)
     const given = valueUnseen ? null : combine(written, (values) => [values])

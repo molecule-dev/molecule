@@ -2462,6 +2462,10 @@ export const noRawClassNames = {
           const tail = gluedLeft ? (prev.match(/([A-Za-z0-9_[\]/.:-]+)$/) || ['', ''])[1] : ''
           const head = gluedRight ? (next.match(/^([A-Za-z0-9_[\]/.:-]+)/) || ['', ''])[1] : ''
           if (!(/[:-]$/.test(tail) || /^[-:[\]/]/.test(head) || /\[$/.test(prev))) continue
+          // In tailwind-only mode (`!everyClass`), a custom stylesheet prefix such as `language-${lang}`
+          // or `mol-sheet-${side}` is not a Tailwind utility or variant and belongs to the app's CSS.
+          if (!everyClass && tail && !oracle.isUtilityPrefix(tail) && !tail.startsWith('['))
+            continue
           // Where class text only may sit, the text before the hole must start a real utility and
           // the value must be a class parameter: `row-${id}` is an id, `text-${size}` a class.
           if (

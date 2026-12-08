@@ -179,6 +179,11 @@ ruleTester.run('no-raw-class-names (tailwind)', noRawClassNames, {
       options: tailwindMode,
     },
     {
+      name: "the app's own stylesheet class prefix built from a template in tailwind-only mode",
+      code: 'const El = ({ side, lang }) => <div className={`mol-sheet-${side} language-${lang}`} />',
+      options: tailwindMode,
+    },
+    {
       name: 'an i18n key and a compared option value',
       code: `const label = t('bg-error'); if (layout === 'flex') {}`,
       options: tailwindMode,

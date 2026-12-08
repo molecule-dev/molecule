@@ -485,6 +485,15 @@ describe('a value the file does not write out', () => {
     const dynamicVar = read('c.ts', `${SETUP}cm.bgColor({ var: token })\n`)
     expect(dynamicVar.classes).toEqual([])
     expect(dynamicVar.unseen).toHaveLength(1)
+    // CSS-variable colour objects declared in the same file (for example inside a palette array
+    // mapped into `cm.bgColor(c)`) are included alongside the theme colours for opaque variables.
+    const mappedVars = read(
+      'vars.tsx',
+      `${SETUP}const SERIES = [{ var: '--chart-1' }, { var: '--chart-2', fallback: 'primary' }] as const\nSERIES.map((c) => cm.bgColor(c))\n`,
+    )
+    expect(mappedVars.unseen).toEqual([])
+    expect(mappedVars.classes).toContain('bg-[var(--chart-1)]')
+    expect(mappedVars.classes).toContain('bg-[var(--chart-2,var(--color-primary))]')
     // Two condition branches in a ternary produce the union of both branches, not their intersection.
     const branched = read(
       'd.ts',

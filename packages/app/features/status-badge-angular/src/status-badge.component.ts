@@ -27,10 +27,9 @@ const KIND_TO_COLOR: Record<StatusKind, 'success' | 'warning' | 'error' | 'info'
  * appearances stay a single `<span>`: `'ui'` (default) carries the ClassMap
  * `badge` classes of the framework `<Badge>`, and `'uppercase-pill'` the same
  * per-kind colors plus `cm.uppercase` + `cm.trackingWide`. The optional icon
- * is projected as `[slot=icon]` content inside React's
- * `<span class="mr-1">…</span>` wrapper; the wrapper is detached when the
- * projection carries no nodes, exactly as React renders nothing for an absent
- * icon.
+ * is projected as `[slot=icon]` content inside React's `cm.sp('mr', 1)` icon
+ * wrapper `<span>`; the wrapper is detached when the projection carries no
+ * nodes, exactly as React renders nothing for an absent icon.
  */
 @Component({
   selector: 'span[mol-status-badge]',
