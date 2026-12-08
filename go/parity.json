@@ -1162,7 +1162,7 @@
       "dependencies": [
         "@molecule/api-bond"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "stub-server",
@@ -1190,10 +1190,22 @@
           "mode": "stub-server",
           "path": "go/bonds/embeddings/conformance/embeddings_test.go",
           "case": "TestMoleculeProtocol"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/ai_bonds_test.go",
+          "case": "TestAppAIProviderBonds",
+          "receipt": "go/evidence/local-live-core-ai-d6003d4cd9.json"
+        },
+        {
+          "mode": "contract",
+          "path": "go/core/embeddings/embeddings_test.go",
+          "case": "TestEmbeddingConvenienceContract"
         }
       ],
       "implementation": [
-        "go/core/embeddings/embeddings.go"
+        "go/core/embeddings/embeddings.go",
+        "go/app/app.go"
       ]
     },
     "@molecule/api-ai-embeddings-embeddinggemma": {
@@ -2251,7 +2263,7 @@
       "dependencies": [
         "@molecule/api-bond"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "stub-server",
@@ -2285,10 +2297,17 @@
           "path": "go/bonds/translation/amazon/amazon_test.go",
           "case": "TestAmazonTranslationLive",
           "receipt": "go/evidence/vendor-live-fe85d1d113de.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/ai_bonds_test.go",
+          "case": "TestAppAIProviderBonds",
+          "receipt": "go/evidence/local-live-core-ai-d6003d4cd9.json"
         }
       ],
       "implementation": [
-        "go/core/translation/translation.go"
+        "go/core/translation/translation.go",
+        "go/app/app.go"
       ]
     },
     "@molecule/api-ai-translation-amazon": {
@@ -2489,7 +2508,7 @@
       "dependencies": [
         "@molecule/api-bond"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "local-live",
@@ -2507,10 +2526,23 @@
           "path": "go/bonds/vectorstore/conformance/conformance_test.go",
           "case": "TestPGVectorLive",
           "receipt": "go/evidence/local-live-369b0b9d75.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/ai_bonds_test.go",
+          "case": "TestAppAIProviderBonds",
+          "receipt": "go/evidence/local-live-core-ai-d6003d4cd9.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/vectorstore/conformance/conformance_test.go",
+          "case": "TestPGVectorLive",
+          "receipt": "go/evidence/local-live-core-ai-d6003d4cd9.json"
         }
       ],
       "implementation": [
-        "go/core/vectorstore/store.go"
+        "go/core/vectorstore/store.go",
+        "go/app/app.go"
       ]
     },
     "@molecule/api-ai-vector-store-chroma": {
