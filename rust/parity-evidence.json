@@ -435,6 +435,12 @@
         "mode": "contract",
         "path": "rust/crates/ai-agents-llm/tests/llm_contract.rs",
         "case": "llm_agent_streams_text_and_preserves_usage_from_a_failed_provider_turn"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "rust/crates/ai-agents-llm/tests/llm_contract.rs",
+        "case": "llm_agent_completes_a_live_anthropic_text_turn_and_reports_billed_usage",
+        "receipt": "rust/evidence/anthropic-native-text-agent-live.json"
       }
     ]
   },
