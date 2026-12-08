@@ -5638,6 +5638,12 @@
         "mode": "stub-server",
         "path": "go/bonds/oauth/conformance/oauth_test.go",
         "case": "TestOAuthVendorProtocols/github"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/oauth/conformance/live_test.go",
+        "case": "TestOAuthClientCredentialsLive/github",
+        "receipt": "go/evidence/vendor-live-oauth-002abc4a18.json"
       }
     ]
   },
@@ -5665,6 +5671,12 @@
         "mode": "stub-server",
         "path": "go/bonds/oauth/conformance/oauth_test.go",
         "case": "TestOAuthVendorProtocols/google"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/calendar/conformance/calendar_test.go",
+        "case": "TestCalendarClientCredentialsLive/google",
+        "receipt": "go/evidence/vendor-live-calendar-2093c50f52.json"
       }
     ]
   },
@@ -5679,6 +5691,12 @@
         "mode": "stub-server",
         "path": "go/bonds/oauth/conformance/partners_test.go",
         "case": "TestGitLabMicrosoftAndXOAuth/microsoft"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/calendar/conformance/calendar_test.go",
+        "case": "TestCalendarClientCredentialsLive/microsoft",
+        "receipt": "go/evidence/vendor-live-calendar-2093c50f52.json"
       }
     ]
   },
@@ -5693,6 +5711,12 @@
         "mode": "stub-server",
         "path": "go/bonds/oauth/conformance/partners_test.go",
         "case": "TestGitLabMicrosoftAndXOAuth/twitter"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/oauth/conformance/live_test.go",
+        "case": "TestOAuthClientCredentialsLive/twitter",
+        "receipt": "go/evidence/vendor-live-oauth-002abc4a18.json"
       }
     ]
   },
@@ -7381,7 +7405,7 @@
     ]
   },
   "@molecule/api-resource-bookmark": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/resources/bookmark/bookmark.go",
       "go/app/bookmarks.go",
@@ -7403,6 +7427,18 @@
         "mode": "client-e2e",
         "url": "https://github.com/molecule-dev/mlcl/blob/f22a3d17cfe11b541e23eabf8585fc37eb9c42be/scripts/verify-go-backend.mjs",
         "case": "Opt-in Bookmark injection and authenticated cross-account isolation in all four scaffolds"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/app_test.go",
+        "case": "TestPostgreSQLHTTPContract",
+        "receipt": "go/evidence/local-live-bookmark-contract-4ecdc622e1.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/app_test.go",
+        "case": "TestSQLiteHTTPContract",
+        "receipt": "go/evidence/local-live-bookmark-contract-4ecdc622e1.json"
       }
     ]
   },
@@ -9559,6 +9595,12 @@
         "mode": "stub-server",
         "path": "go/bonds/weather/openweather/openweather_test.go",
         "case": "TestOneCallErrorsAreSanitized"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/weather/openweather/openweather_test.go",
+        "case": "TestOpenWeatherCurrentProductCredentialLive",
+        "receipt": "go/evidence/vendor-live-openweather-4ecdc622e1.json"
       }
     ]
   },
