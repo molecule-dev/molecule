@@ -55,6 +55,7 @@ macro_rules! implement_migrator {
                         ")"
                     );
                     let mut summary = MigrationSummary::default();
+                    let mut failures = Vec::new();
                     $(let ownership = $ownership(plan);)?
                     for migration in plan.entries() {
                         let key = plan.namespace().map_or_else(
@@ -116,10 +117,15 @@ macro_rules! implement_migrator {
                         }
                         let pending = recorded.is_none() && !has_legacy_row;
                         if pending {
-                            let sql = transaction_body(&migration.sql, Dialect::$dialect).ok_or_else(
-                                || MigrationError::InvalidTransaction { file: key.clone() },
-                            )?;
-                            $apply(&mut transaction, sql).await.map_err(fail)?;
+                            let outcome = match transaction_body(&migration.sql, Dialect::$dialect) {
+                                Some(sql) => $apply(&mut transaction, sql).await.map_err(fail),
+                                None => Err(MigrationError::InvalidTransaction { file: key.clone() }),
+                            };
+                            if let Err(error) = outcome {
+                                drop(transaction);
+                                failures.push(error);
+                                continue;
+                            }
                             sqlx::query(RECORD)
                                 .bind(&key)
                                 .bind(plan.namespace().unwrap_or_default())
@@ -142,7 +148,11 @@ macro_rules! implement_migrator {
                             summary.skipped.push(key);
                         }
                     }
-                    Ok(summary)
+                    match failures.len() {
+                        0 => Ok(summary),
+                        1 => Err(failures.pop().expect("one failed migration")),
+                        _ => Err(MigrationError::MultipleFiles(failures)),
+                    }
                 })
             }
         }

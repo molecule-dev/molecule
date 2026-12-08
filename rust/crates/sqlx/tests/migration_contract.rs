@@ -114,6 +114,85 @@ async fn database_cleanup(fixture: &Fixture, db: &impl Database, table: &str) {
     }
 }
 
+async fn reports_all_failed_migration_files_and_keeps_independent_work(
+    db: &(impl Database + Migrator),
+) {
+    let fixture = Fixture::new();
+    let table = format!("\"{}\"", fixture.namespace);
+    db.query(
+        &format!("CREATE TABLE {table} (id BIGINT PRIMARY KEY, value TEXT)"),
+        &[],
+    )
+    .await
+    .unwrap();
+    fixture.write(
+        "010.sql",
+        &format!("BEGIN; INSERT INTO {table} VALUES (1, 'rust-invalid-wrapper');"),
+    );
+    fixture.write("020.sql", &format!("INSERT INTO {table} VALUES (2, 'rust-private-value'); SELECT unknown_column FROM {table};"));
+    fixture.write(
+        "030.sql",
+        &format!("INSERT INTO {table} VALUES (3, 'rust-independent');"),
+    );
+    let error = db.migrate(&fixture.load()).await.unwrap_err();
+    let text = error.to_string();
+    assert!(!text.contains("rust-private-value"));
+    assert!(!format!("{error:?}").contains("rust-private-value"));
+    let MigrationError::MultipleFiles(failures) = error else {
+        panic!("both broken files need reporting");
+    };
+    assert!(matches!(
+        failures.as_slice(),
+        [MigrationError::InvalidTransaction { file: first }, MigrationError::WriteFile { file: second, .. }]
+            if first.ends_with("/010.sql") && second.ends_with("/020.sql")
+    ));
+    let read = format!("SELECT value FROM {table} ORDER BY id");
+    let rows = db.query(&read, &[]).await.unwrap().rows;
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0]["value"], Cell::Text("rust-independent".into()));
+
+    fixture.write(
+        "010.sql",
+        &format!("INSERT INTO {table} VALUES (1, 'rust-repaired-first');"),
+    );
+    fixture.write(
+        "020.sql",
+        &format!("INSERT INTO {table} VALUES (2, 'rust-repaired-second');"),
+    );
+    let retry = db.migrate(&fixture.load()).await.unwrap();
+    assert_eq!(retry.applied.len(), 2);
+    assert_eq!(retry.skipped, [format!("{}/030.sql", fixture.namespace)]);
+    assert_eq!(db.query(&read, &[]).await.unwrap().rows.len(), 3);
+    database_cleanup(&fixture, db, &table).await;
+}
+
+#[tokio::test]
+async fn sqlite_migrations_report_all_failed_files_and_keep_independent_work() {
+    let db = Sqlite::open("sqlite::memory:", FailureReporter::default())
+        .await
+        .unwrap();
+    reports_all_failed_migration_files_and_keeps_independent_work(&db).await;
+    db.close().await;
+}
+
+#[tokio::test]
+#[ignore = "requires an isolated PostgreSQL database in MOLECULE_TEST_POSTGRESQL_URL"]
+async fn postgres_migrations_report_all_failed_files_and_keep_independent_work() {
+    let url = postgres_test_url();
+    let db = Postgres::open(&url, FailureReporter::default())
+        .await
+        .unwrap();
+    reports_all_failed_migration_files_and_keeps_independent_work(&db).await;
+    db.close().await;
+}
+
+fn postgres_test_url() -> String {
+    let url = std::env::var("MOLECULE_TEST_POSTGRESQL_URL").expect("configure the test database");
+    let parsed = url::Url::parse(&url).unwrap_or_else(|_| panic!("invalid test database URL"));
+    assert!(parsed.path().starts_with("/rust-"));
+    url
+}
+
 #[tokio::test]
 async fn sqlite_migrations_serialize_file_replay_and_roll_back_a_failed_script() {
     let fixture = Fixture::new();
@@ -295,9 +374,7 @@ async fn sqlite_migrations_reconcile_only_addable_columns_owned_by_the_declaring
 #[ignore = "requires an isolated PostgreSQL database in MOLECULE_TEST_POSTGRESQL_URL"]
 async fn postgres_migrations_serialize_file_replay_and_roll_back_a_failed_script() {
     let fixture = Fixture::new();
-    let url = std::env::var("MOLECULE_TEST_POSTGRESQL_URL").expect("configure the test database");
-    let parsed = url::Url::parse(&url).unwrap_or_else(|_| panic!("invalid test database URL"));
-    assert!(parsed.path().starts_with("/rust-"));
+    let url = postgres_test_url();
     let first = Postgres::open(&url, FailureReporter::default())
         .await
         .unwrap();
@@ -416,9 +493,7 @@ async fn sqlite_migrations_adopt_typescript_ledger_with_explicit_directory_evide
 #[tokio::test]
 #[ignore = "requires an isolated PostgreSQL database in MOLECULE_TEST_POSTGRESQL_URL"]
 async fn postgres_migrations_adopt_legacy_ledger_with_explicit_directory_evidence() {
-    let url = std::env::var("MOLECULE_TEST_POSTGRESQL_URL").expect("configure the test database");
-    let parsed = url::Url::parse(&url).unwrap_or_else(|_| panic!("invalid test database URL"));
-    assert!(parsed.path().starts_with("/rust-"));
+    let url = postgres_test_url();
     let db = Postgres::open(&url, FailureReporter::default())
         .await
         .unwrap();

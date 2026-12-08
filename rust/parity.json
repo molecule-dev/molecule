@@ -4096,6 +4096,16 @@
           "case": "postgres_migrations_adopt_legacy_ledger_with_explicit_directory_evidence",
           "mode": "local-live",
           "path": "rust/crates/sqlx/tests/migration_contract.rs"
+        },
+        {
+          "case": "sqlite_migrations_report_all_failed_files_and_keep_independent_work",
+          "mode": "contract",
+          "path": "rust/crates/sqlx/tests/migration_contract.rs"
+        },
+        {
+          "case": "postgres_migrations_report_all_failed_files_and_keep_independent_work",
+          "mode": "local-live",
+          "path": "rust/crates/sqlx/tests/migration_contract.rs"
         }
       ],
       "implementation": [
@@ -4362,6 +4372,11 @@
           "case": "postgres_migrations_adopt_legacy_ledger_with_explicit_directory_evidence",
           "mode": "local-live",
           "path": "rust/crates/sqlx/tests/migration_contract.rs"
+        },
+        {
+          "case": "postgres_migrations_report_all_failed_files_and_keep_independent_work",
+          "mode": "local-live",
+          "path": "rust/crates/sqlx/tests/migration_contract.rs"
         }
       ],
       "implementation": [
@@ -4489,6 +4504,11 @@
         },
         {
           "case": "sqlite_migrations_reconcile_only_addable_columns_owned_by_the_declaring_file",
+          "mode": "contract",
+          "path": "rust/crates/sqlx/tests/migration_contract.rs"
+        },
+        {
+          "case": "sqlite_migrations_report_all_failed_files_and_keep_independent_work",
           "mode": "contract",
           "path": "rust/crates/sqlx/tests/migration_contract.rs"
         }

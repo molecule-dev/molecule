@@ -143,6 +143,7 @@ pub enum MigrationError {
     InvalidTransaction { file: String },
     Database(DatabaseError),
     WriteFile { file: String, source: DatabaseError },
+    MultipleFiles(Vec<MigrationError>),
 }
 
 impl fmt::Display for MigrationError {
@@ -166,6 +167,13 @@ impl fmt::Display for MigrationError {
                 "Could not apply migration {file} ({:?})",
                 source.kind()
             ),
+            Self::MultipleFiles(failures) => {
+                write!(formatter, "{} SQL migrations failed", failures.len())?;
+                for failure in failures {
+                    write!(formatter, "\n  - {failure}")?;
+                }
+                Ok(())
+            }
         }
     }
 }
