@@ -13,7 +13,7 @@
 import './secrets.js'
 import type * as nodemailerTypes from 'nodemailer'
 import nodemailer from 'nodemailer'
-import MimeNode from 'nodemailer/lib/mime-node'
+import MimeNode from 'nodemailer/lib/mime-node/index.js'
 import mailgun from 'nodemailer-mailgun-transport'
 
 import { trackBondFailure } from '@molecule/api-analytics'
@@ -57,6 +57,10 @@ function getTransport(): nodemailerTypes.Transporter {
     // self-hosted / credential-broker endpoint). When unset, nodemailer-mailgun-transport
     // uses its built-in default host, so behaviour is unchanged.
     const host = process.env.MAILGUN_API_HOST
+    const endpoint = host ? new URL(host.includes('://') ? host : `https://${host}`) : undefined
+    if (endpoint && !['https:', 'http:'].includes(endpoint.protocol)) {
+      throw new TypeError('MAILGUN_API_HOST must be an HTTP or HTTPS endpoint')
+    }
     const envTimeout = Number(process.env.MAILGUN_TIMEOUT_MS)
     const timeout = Number.isFinite(envTimeout) && envTimeout > 0 ? envTimeout : 10_000
     // `timeout` is read by nodemailer-mailgun-transport (src/index.js passes
@@ -66,7 +70,7 @@ function getTransport(): nodemailerTypes.Transporter {
     // timer fired is reported as failed.
     const options = {
       auth: { api_key: apiKey, domain },
-      ...(host ? { host } : {}),
+      ...(endpoint ? { url: endpoint.href } : {}),
       timeout,
     }
     // as-assert: @types/nodemailer-mailgun-transport (1.4.6, pre-generics) makes

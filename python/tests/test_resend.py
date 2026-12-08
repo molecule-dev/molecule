@@ -5,6 +5,7 @@ import json
 import os
 import subprocess
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from io import BytesIO
 from threading import Thread
 from uuid import uuid4
 
@@ -172,6 +173,7 @@ async def test_resend_matches_the_published_provider(resend):
             "--input-type=module",
             "-e",
             """
+            import {Readable} from 'node:stream';
             import {sendMail} from '@molecule/api-emails-resend';
             const sent = await sendMail({
                 from: {address: 'sender@example.test', name: 'Group+Operations'},
@@ -191,14 +193,26 @@ async def test_resend_matches_the_published_provider(resend):
             } catch (failure) {
                 error = [failure.status, failure.code];
             }
-            console.log(JSON.stringify({sent, error}));
+            let streamError;
+            try {
+                await sendMail({from: '', to: 'recipient@example.test', subject: 'Stream',
+                    attachments: [{filename: 'stream.txt', content: Readable.from(['example'])}]});
+            } catch (failure) {
+                streamError = failure.message;
+            }
+            console.log(JSON.stringify({sent, error, streamError}));
             """,
         ],
         cwd=source_dir,
-        capture_output=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
         text=True,
         timeout=15,
         check=True,
+        env={
+            name: os.environ[name]
+            for name in ("PATH", "RESEND_API_KEY", "RESEND_BASE_URL", "RESEND_FROM")
+        },
     )
     expected = json.loads(original.stdout)
     actual = await provider.send_mail(
@@ -226,4 +240,16 @@ async def test_resend_matches_the_published_provider(resend):
     with pytest.raises(ResendApiError) as failure:
         await provider.send_mail(EmailMessage("", "recipient@example.test", "Quota"))
     assert [failure.value.status, failure.value.vendor_code] == expected["error"]
+    with BytesIO(b"example") as stream:
+        with pytest.raises(TypeError) as unsupported:
+            await provider.send_mail(
+                EmailMessage(
+                    "",
+                    "recipient@example.test",
+                    "Stream",
+                    attachments=(Attachment("stream.txt", stream),),
+                )
+            )
+        assert str(unsupported.value) == expected["streamError"]
+        assert stream.tell() == 0
     assert len(requests) == 4 and requests[:2] == requests[2:]

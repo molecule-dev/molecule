@@ -11,6 +11,7 @@ from base64 import b64decode, b64encode
 from dataclasses import dataclass, field, replace
 from email import policy
 from email.parser import BytesParser
+from email.utils import getaddresses
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from io import BytesIO
 from pathlib import Path
@@ -96,6 +97,18 @@ def _message():
             Attachment("notes.txt", "SGVsbG8=", "text/plain", encoding="base64"),
         ),
     )
+
+
+_ORIGINAL_MESSAGE = """const message = {
+  from: {address:'sender@example.test',name:'Project, Inc.'},
+  to: [{address:'recipient@example.test',name:'Recipient'},'another@example.test'],
+  subject: 'Project notice', text: 'Plain text', html: "<p>Rich text</p><img src='cid:cover'>",
+  cc: 'copy@example.test', bcc: 'private@example.test', replyTo: 'reply@example.test',
+  attachments: [
+    {filename:'image.png',content:Buffer.from('sample image'),contentType:'image/png',cid:'cover'},
+    {filename:'notes.txt',content:'SGVsbG8=',contentType:'text/plain',encoding:'base64'},
+  ],
+};"""
 
 
 @pytest.fixture
@@ -187,9 +200,9 @@ async def test_email_core_matches_scoped_transport_and_stream_contract(
     } == email_core_reference["receipt"]
 
 
-async def test_builtin_email_transports_read_streams_before_serializing(mail_server):
+async def test_email_capture_materializes_streams_before_forwarding(mail_server):
     base, records, replies = mail_server
-    replies.extend([(202, {"X-Message-Id": "fixture"}, {})] * 2)
+    replies.append((202, {"X-Message-Id": "fixture"}, {}))
 
     async def chunks():
         yield b"part one "
@@ -198,9 +211,9 @@ async def test_builtin_email_transports_read_streams_before_serializing(mail_ser
     provider = SendGridEmail(api_key=uuid4().hex, base_url=base)
     capture = EmailCapture(provider)
     expected = [b"streamed file", b"part one part two"]
-    for transport in (provider, capture):
+    try:
         with BytesIO(expected[0]) as stream:
-            await transport.send_mail(
+            await capture.send_mail(
                 replace(
                     _message(),
                     attachments=(
@@ -214,7 +227,9 @@ async def test_builtin_email_transports_read_streams_before_serializing(mail_ser
         assert [
             b64decode(item["content"]) for item in outgoing["attachments"]
         ] == expected
-    assert [item.content for item in capture.messages[-1].attachments] == expected
+        assert [item.content for item in capture.messages[-1].attachments] == expected
+    finally:
+        await provider.close()
 
 
 async def test_sendgrid_sandbox_personalizations_and_receipt(
@@ -261,6 +276,95 @@ async def test_sendgrid_sandbox_personalizations_and_receipt(
         assert len(records) == 2
     finally:
         await provider.close()
+
+
+async def test_sendgrid_matches_original_sdk_requests(
+    mail_server, run_original_provider
+):
+    node_dependencies = os.getenv("MOLECULE_TEST_MAIL_JS_DIR")
+    if not node_dependencies:
+        pytest.skip("The pinned SendGrid SDK fixture is required")
+    base, records, replies = mail_server
+    credential = f"SG.{uuid4().hex}.{uuid4().hex}"
+    replies.extend([(202, {"X-Message-Id": "sdk-receipt"}, {})] * 4)
+    original = await run_original_provider(
+        "bonds/emails/sendgrid",
+        _ORIGINAL_MESSAGE
+        + """
+        process.env.SENDGRID_BASE_URL = data.base;
+        process.env.SENDGRID_API_KEY = data.credential;
+        process.env.SENDGRID_TEST_MODE = 'true';
+        const receipt = await provider.sendMail(message);
+        const [raw] = await provider.getClient().send({
+          from: 'sender@example.test', templateId: 'd-fixture',
+          personalizations: [{to: ['recipient@example.test'], dynamicTemplateData: {name: 'José'}}],
+        });
+        let streamError;
+        try {
+          const {Readable} = await import('node:stream');
+          await provider.sendMail({...message, attachments:[{filename:'file.txt', content:Readable.from(['sample'])}]});
+        } catch (error) {
+          streamError = error.message;
+        }
+        console.log(JSON.stringify({receipt, status: raw.statusCode, id: raw.headers['x-message-id'], streamError}));
+        """,
+        {"base": base, "credential": credential},
+        fixtures=(node_dependencies,),
+    )
+    transport = SendGridEmail(base_url=base, api_key=credential, test_mode=True)
+    try:
+        result = await transport.send_mail(_message())
+        assert original["receipt"] == {
+            "accepted": list(result.accepted),
+            "rejected": list(result.rejected),
+            "messageId": result.message_id,
+            "response": result.response,
+        }
+        dynamic_template = {
+            "from": {"email": "sender@example.test"},
+            "template_id": "d-fixture",
+            "personalizations": [
+                {
+                    "to": [{"email": "recipient@example.test"}],
+                    "dynamic_template_data": {"name": "José"},
+                }
+            ],
+        }
+        raw = await transport.get_client().send(dynamic_template)
+        assert (raw.status_code, raw.headers["x-message-id"]) == (
+            original["status"],
+            original["id"],
+        )
+        with BytesIO(b"sample") as stream:
+            with pytest.raises(TypeError) as unsupported:
+                await transport.send_mail(
+                    replace(
+                        _message(),
+                        attachments=(Attachment("file.txt", stream),),
+                    )
+                )
+            assert str(unsupported.value) == original["streamError"]
+            assert stream.tell() == 0
+        node, node_raw, native, native_raw = records
+        assert all(record.path == "/v3/mail/send" for record in records)
+        if any(
+            record.headers.get("authorization") != f"Bearer {credential}"
+            for record in records
+        ):
+            raise AssertionError("A SendGrid client omitted the fixture credential")
+        node_payload = json.loads(node.payload)
+        # The pinned SDK preserves camelCase in attachment objects. The HTTP
+        # schema names this field content_id.
+        inline = node_payload["attachments"][0]
+        inline["content_id"] = inline.pop("contentId")
+        assert node_payload == json.loads(native.payload)
+        assert (
+            json.loads(node_raw.payload)
+            == json.loads(native_raw.payload)
+            == dynamic_template
+        )
+    finally:
+        await transport.close()
 
 
 async def test_mailgun_authenticated_multipart_and_sandbox_receipts(
@@ -312,6 +416,128 @@ async def test_mailgun_authenticated_multipart_and_sandbox_receipts(
             raise AssertionError("The Mailgun failure exposed a private credential")
     finally:
         await provider.close()
+
+
+async def test_mailgun_matches_original_sdk_requests(
+    mail_server, run_original_provider, tmp_path
+):
+    node_dependencies = os.getenv("MOLECULE_TEST_MAIL_JS_DIR")
+    if not node_dependencies:
+        pytest.skip("The pinned Mailgun SDK fixture is required")
+    base, records, replies = mail_server
+    from molecule_api.bonds.handlebars_templating import HandlebarsTemplates
+
+    template = tmp_path / "proof.hbs"
+    template.write_text("<p>Thanks, {{name}}!</p>", encoding="utf-8")
+    credential, domain = uuid4().hex, "sandbox-01.mailgun.org"
+    replies.extend(
+        [
+            (200, {}, {"id": "mailgun-receipt", "message": "Queued"}),
+            (403, {}, {"message": "Sandbox recipient denied"}),
+            (200, {}, {"id": "mailgun-template", "message": "Queued"}),
+            (200, {}, {"id": "mailgun-rendered", "message": "Queued"}),
+        ]
+        * 2
+    )
+    original = await run_original_provider(
+        "bonds/emails/mailgun",
+        _ORIGINAL_MESSAGE
+        + """
+        process.env.MAILGUN_API_HOST = data.base;
+        process.env.MAILGUN_API_KEY = data.credential;
+        process.env.MAILGUN_DOMAIN = data.domain;
+        const typed = [await provider.sendMail(message), await provider.sendMail(message)];
+        const raw = await provider.transport.sendMail({
+          from: 'sender@example.test', to: 'recipient@example.test', subject: 'Template',
+          template: 'fixture-template', 'o:tag': ['contract', 'receipt'], 'v:case': 'verification',
+        });
+        await provider.transport.sendMail({
+          from: 'sender@example.test', to: 'recipient@example.test', subject: 'Rendered',
+          template: {name: data.template, engine: 'handlebars', context: {name: 'John & Ann'}},
+        });
+        console.log(JSON.stringify({typed, raw}));
+        """,
+        {
+            "base": base,
+            "credential": credential,
+            "domain": domain,
+            "template": str(template),
+        },
+        fixtures=(node_dependencies,),
+    )
+    transport = MailgunEmail(api_host=base, api_key=credential, domain=domain)
+    try:
+        for expected in original["typed"]:
+            result = await transport.send_mail(_message())
+            assert list(result.accepted) == expected["accepted"]
+            assert list(result.rejected) == expected["rejected"]
+            assert result.response == expected["response"]
+            if result.response == "sandbox-test-mode":
+                for identifier in (result.message_id, expected["messageId"]):
+                    assert identifier.startswith("<sandbox-") and identifier.endswith(
+                        f"@{domain}>"
+                    )
+            else:
+                assert result.message_id == expected["messageId"]
+        raw = await transport.send_raw(
+            EmailMessage("sender@example.test", "recipient@example.test", "Template"),
+            options={
+                "template": "fixture-template",
+                "o:tag": ["contract", "receipt"],
+                "v:case": "verification",
+            },
+        )
+        assert (raw.status, raw.message_id, raw.message) == (
+            original["raw"]["status"],
+            original["raw"]["messageId"],
+            original["raw"]["message"],
+        )
+
+        async def render(name, data):
+            assert name == str(template)
+            return await HandlebarsTemplates().render(
+                template.read_text(encoding="utf-8"), data
+            )
+
+        rendered = await transport.send_raw(
+            EmailMessage("sender@example.test", "recipient@example.test", "Rendered"),
+            options={"template": str(template)},
+            template_renderer=render,
+            template_context={"name": "John & Ann"},
+        )
+        assert rendered.message_id == "mailgun-rendered"
+    finally:
+        await transport.close()
+
+    authorization = "Basic " + b64encode(f"api:{credential}".encode()).decode()
+    addresses = {"from", "to", "cc", "bcc", "h:Reply-To"}
+    payloads = []
+    for request in records:
+        assert request.path == f"/v3/{domain}/messages"
+        if request.headers.get("authorization") != authorization:
+            raise AssertionError("A Mailgun client omitted the fixture credential")
+        parsed = BytesParser(policy=policy.default).parsebytes(
+            f"Content-Type: {request.headers['content-type']}\r\n\r\n".encode()
+            + request.payload
+        )
+        parts = {}
+        for part in parsed.iter_parts():
+            name = part.get_param("name", header="content-disposition")
+            body = part.get_payload(decode=True)
+            if name in addresses:
+                parts.setdefault(name, []).extend(getaddresses([body.decode()]))
+            else:
+                parts.setdefault(name, []).append((part.get_filename(), body))
+        payloads.append(parts)
+    assert len(payloads) == 8
+    assert payloads[0] == payloads[1] == payloads[4] == payloads[5]
+    assert payloads[0]["inline"] == [("cover", b"sample image")]
+    assert payloads[2] == payloads[6]
+    assert payloads[2]["o:tag"] == [(None, b"contract"), (None, b"receipt")]
+    assert "o:testmode" not in payloads[2]
+    assert payloads[3] == payloads[7]
+    assert payloads[3]["html"] == [(None, b"<p>Thanks, John &amp; Ann!</p>")]
+    assert "template" not in payloads[3]
 
 
 async def test_ses_v2_sends_signed_raw_mime_without_exposing_credentials(
@@ -377,7 +603,11 @@ async def test_ses_v2_sends_signed_raw_mime_without_exposing_credentials(
         event = await asyncio.wait_for(events.get(), 2)
         assert event == {
             "name": "bond.failure",
-            "properties": {"bond": "emails-ses", "operation": "send", "errorName": "SesHttp400"},
+            "properties": {
+                "bond": "emails-ses",
+                "operation": "send",
+                "errorName": "SesHttp400",
+            },
         }
         if any(
             value in caplog.text or value in str(error.value)
@@ -389,12 +619,11 @@ async def test_ses_v2_sends_signed_raw_mime_without_exposing_credentials(
 
 
 async def test_ses_signatures_recipients_mime_and_receipts_match_nodemailer(
-    mail_server, monkeypatch
+    mail_server, monkeypatch, run_original_provider
 ):
     pytest.importorskip("boto3")
-    node = shutil.which("node")
-    fixture = os.getenv("MOLECULE_TEST_SES_MAIL_JS_DIR")
-    if not node or not fixture:
+    fixture = os.getenv("MOLECULE_TEST_MAIL_JS_DIR")
+    if not fixture:
         pytest.skip("The pinned TypeScript SES SDK and mailer fixture is required")
     from molecule_api.bonds.ses_email import SESEmail
 
@@ -412,7 +641,9 @@ async def test_ses_signatures_recipients_mime_and_receipts_match_nodemailer(
     for name, value in credentials.items():
         monkeypatch.setenv(name, value)
     for _ in range(2):
-        replies.extend([(200, {}, {"MessageId": "same-receipt"}), (400, {}, {"message": secret})])
+        replies.extend(
+            [(200, {}, {"MessageId": "same-receipt"}), (400, {}, {"message": secret})]
+        )
 
     provider = SESEmail()
     try:
@@ -422,39 +653,23 @@ async def test_ses_signatures_recipients_mime_and_receipts_match_nodemailer(
     finally:
         await provider.close()
 
-    script = """
-import { sendMail } from './dist/provider.js';
-const message = {
-  from:{address:'sender@example.test',name:'Project, Inc.'},
-  to:[{address:'recipient@example.test',name:'Recipient'},'another@example.test'],
-  subject:'Project notice', text:'Plain text', html:"<p>Rich text</p><img src='cid:cover'>",
-  cc:'copy@example.test', bcc:'private@example.test', replyTo:'reply@example.test',
-  attachments:[
-    {filename:'image.png',content:Buffer.from('sample image'),contentType:'image/png',cid:'cover'},
-    {filename:'notes.txt',content:'SGVsbG8=',contentType:'text/plain',encoding:'base64'},
-  ],
-};
-const receipt = await sendMail(message);
-let error;
-try { await sendMail(message); } catch (failure) { error = failure.message; }
-process.stdout.write(JSON.stringify({receipt,error}) + '\\n');
-"""
-    process = await asyncio.create_subprocess_exec(
-        node,
-        "--input-type=module",
-        "--eval",
-        script,
-        cwd=fixture,
-        env={"PATH": os.environ.get("PATH", os.defpath), **credentials},
-        stdout=asyncio.subprocess.PIPE,
-        stderr=asyncio.subprocess.PIPE,
+    original = await run_original_provider(
+        "bonds/emails/ses",
+        _ORIGINAL_MESSAGE
+        + """
+            Object.assign(process.env, data);
+            const receipt = await provider.sendMail(message);
+            let error;
+            try { await provider.sendMail(message); } catch (failure) { error = failure.message; }
+            console.log(JSON.stringify({receipt, error}));
+        """,
+        credentials,
+        fixtures=(fixture,),
     )
-    output, diagnostics = await asyncio.wait_for(process.communicate(), 25)
-    assert process.returncode == 0, "The TypeScript AWS SES fixture did not complete"
-    material = output + diagnostics + str(delivery_error.value).encode()
-    leaked = any(value.encode() in material for value in (access, secret, session))
-    assert not leaked
-    assert json.loads(output.splitlines()[-1]) == {
+    material = json.dumps(original) + str(delivery_error.value)
+    if any(value in material for value in (access, secret, session)):
+        raise AssertionError("An SES result exposed AWS credentials")
+    assert original == {
         "receipt": {
             "accepted": list(accepted.accepted),
             "rejected": list(accepted.rejected),
@@ -468,7 +683,8 @@ process.stdout.write(JSON.stringify({receipt,error}) + '\\n');
         assert request.path == "/v2/email/outbound-emails"
         authenticated = (
             f"Credential={access}/" in request.headers.get("authorization", "")
-            and "/eu-west-1/ses/aws4_request" in request.headers.get("authorization", "")
+            and "/eu-west-1/ses/aws4_request"
+            in request.headers.get("authorization", "")
             and request.headers.get("x-amz-security-token") == session
         )
         assert authenticated
@@ -480,13 +696,22 @@ process.stdout.write(JSON.stringify({receipt,error}) + '\\n');
         )
         assert raw["Bcc"] is None
         return {
-            "from": payload["FromEmailAddress"], "destination": payload["Destination"],
-            "headers": {name: str(raw[name]) for name in ("From", "To", "Cc", "Reply-To", "Subject")},
+            "from": payload["FromEmailAddress"],
+            "destination": payload["Destination"],
+            "headers": {
+                name: str(raw[name])
+                for name in ("From", "To", "Cc", "Reply-To", "Subject")
+            },
             "text": raw.get_body(preferencelist=("plain",)).get_content().strip(),
             "html": raw.get_body(preferencelist=("html",)).get_content().strip(),
             "attachments": sorted(
-                (part.get_filename(), part.get_content_type(), part.get_payload(decode=True))
-                for part in raw.walk() if part.get_filename()
+                (
+                    part.get_filename(),
+                    part.get_content_type(),
+                    part.get_payload(decode=True),
+                )
+                for part in raw.walk()
+                if part.get_filename()
             ),
         }
 
@@ -635,12 +860,16 @@ async def test_sendmail_rejects_invalid_envelopes_and_incomplete_delivery(tmp_pa
     provider = SendmailEmail(path=str(private_path))
     with pytest.raises(ValueError, match="requires valid envelope addresses"):
         await provider.send_mail(replace(_message(), to="-option@example.test"))
-    with pytest.raises(RuntimeError, match="could not be started \\(ENOENT\\)") as missing:
+    with pytest.raises(
+        RuntimeError, match="could not be started \\(ENOENT\\)"
+    ) as missing:
         await provider.send_mail(_message())
     assert str(private_path) not in str(missing.value)
 
     private_path.parent.mkdir()
-    private_path.write_text(f"#!{sys.executable}\nraise SystemExit(0)\n", encoding="utf-8")
+    private_path.write_text(
+        f"#!{sys.executable}\nraise SystemExit(0)\n", encoding="utf-8"
+    )
     private_path.chmod(0o700)
     message = replace(_message(), attachments=(Attachment("bulk.txt", b"x" * (2**20)),))
     with pytest.raises(RuntimeError, match="exited before the message was written"):

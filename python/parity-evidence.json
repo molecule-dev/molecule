@@ -255,7 +255,7 @@
   "@molecule/api-staging-docker-compose": {
     "status": "partial",
     "implementation": ["python/src/molecule_api/bonds/docker_compose_staging.py"],
-    "checks": [{"path": "python/tests/test_docker_compose_staging.py", "case": "isolated branch environment files and exact fallback port hash, Compose config, readiness, health, logs, scoped listing and teardown", "mode": "contract"}, {"path": "python/evidence/local-docker-compose-staging.json", "case": "native Compose validation and a real PostgreSQL and fixture web service lifecycle through published loopback ports", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-9d7c40b2.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule merge c9073d07 and draft head 9d7c40b2.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-515901fb.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle on Molecule merge 348be1fd from draft head 515901fb.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-8cd47dd8.json", "case": "Checksum-verified hosted live PostgreSQL Compose lifecycle from Molecule draft head 8cd47dd8.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-32331ca5.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule draft head 32331ca5.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-77eb9de8.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule draft head 77eb9de8.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-a01870a0.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule draft head a01870a0.", "mode": "local-live"}]
+    "checks": [{"path": "python/tests/test_docker_compose_staging.py", "case": "isolated branch environment files and exact fallback port hash, Compose config, readiness, health, logs, scoped listing and teardown", "mode": "contract"}, {"path": "python/evidence/local-docker-compose-staging.json", "case": "native Compose validation and a real PostgreSQL and fixture web service lifecycle through published loopback ports", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-9d7c40b2.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule merge c9073d07 and draft head 9d7c40b2.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-515901fb.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle on Molecule merge 348be1fd from draft head 515901fb.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-8cd47dd8.json", "case": "Checksum-verified hosted live PostgreSQL Compose lifecycle from Molecule draft head 8cd47dd8.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-32331ca5.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule draft head 32331ca5.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-77eb9de8.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule draft head 77eb9de8.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-a01870a0.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule draft head a01870a0.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-1b9b71b4.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule draft head 1b9b71b4.", "mode": "local-live"}]
   },
   "@molecule/api-code-sandbox-docker": {
     "status": "partial",
@@ -942,14 +942,14 @@
     ]
   },
   "@molecule/api-emails-resend": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "python/src/molecule_api/bonds/resend.py"
     ],
     "checks": [
       {
         "path": "python/tests/test_resend.py",
-        "case": "Authenticated Resend receiver with late configuration, missing-setting envelopes, exact published request and encoded attachment comparison, delivery receipts, direct client, and sanitized quota diagnostics",
+        "case": "Published Resend package comparison for authenticated requests, named mailboxes, three Node attachment encodings, unsupported streams, receipt fields and sanitized quota diagnostics. Late credentials, missing sender configuration and the direct client are also exercised.",
         "mode": "stub-server"
       }
     ]
@@ -2159,6 +2159,11 @@
       {
         "path": "python/evidence/browser-e2e-hosted-779cd3c8.json",
         "case": "GitHub Actions Chromium passed nine browser and CLI checks and all six scaffold cases across three live setups for backend d51a720b and CLI merge ef5547d8 from draft head 779cd3c8, with zero browser errors or unexpected API 5xx responses.",
+        "mode": "browser-e2e"
+      },
+      {
+        "path": "python/evidence/browser-e2e-hosted-be6a4a46.json",
+        "case": "Checksum-verified hosted Chromium at backend 1b9b71b4 and mlcl draft head be6a4a46. Nine browser and CLI checks and six generated Playwright cases passed across three live service configurations with zero uncaught page errors or unexpected API 5xx responses.",
         "mode": "browser-e2e"
       },
       {
@@ -6007,14 +6012,14 @@
     ]
   },
   "@molecule/api-emails-sendgrid": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["python/src/molecule_api/bonds/sendgrid_email.py", "python/src/molecule_api/bonds/email_wire.py"],
-    "checks": [{"path": "python/tests/test_email_transports.py", "case": "SendGrid Bearer authentication, sandbox setting, recipient personalizations, header validation, attachment encoding, acceptance receipt and sanitized upstream failures", "mode": "stub-server"}]
+    "checks": [{"path": "python/tests/test_email_transports.py", "case": "Pinned SendGrid SDK differential for direct dynamic-template requests, Bearer authentication, sandbox setting, personalizations, inline content IDs, unsupported streams and acceptance receipts. Python uses the HTTP schema spelling for the content ID and keeps upstream failures private.", "mode": "stub-server"}]
   },
   "@molecule/api-emails-mailgun": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["python/src/molecule_api/bonds/mailgun_email.py", "python/src/molecule_api/bonds/email_wire.py"],
-    "checks": [{"path": "python/tests/test_email_transports.py", "case": "Mailgun Basic authentication, sandbox test mode and sandbox refusal compatibility, multipart recipients, inline and attached bytes, and receipt handling", "mode": "stub-server"}]
+    "checks": [{"path": "python/tests/test_email_transports.py", "case": "Original Mailgun SDK against an authenticated multipart server. Headers and recipients, inline CID filenames, attachment bytes, named and rendered templates, repeated tags, vendor receipts, sandbox refusals, and sanitized failures are verified.", "mode": "stub-server"}]
   },
   "@molecule/api-emails-sendmail": {
     "status": "verified",

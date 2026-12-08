@@ -2,6 +2,8 @@
 
 import os
 from base64 import b64encode
+from collections.abc import Mapping
+from dataclasses import dataclass, field
 
 import httpx
 
@@ -18,7 +20,6 @@ from molecule_api.emails import (
     EmailMessage,
     EmailSendResult,
     Recipient,
-    materialize_attachments,
 )
 from molecule_api.http import ApiError
 from molecule_api.secrets import SecretDefinition
@@ -29,6 +30,73 @@ def _address(value: Recipient) -> dict[str, str]:
     if isinstance(value, Address) and value.name:
         address["name"] = header_text(value.name)
     return address
+
+
+@dataclass(frozen=True)
+class SendGridResponse:
+    status_code: int
+    headers: Mapping[str, str] = field(repr=False)
+    body: bytes = field(repr=False)
+
+
+class SendGridClient:
+    """Post SendGrid API payloads, including vendor-specific mail options."""
+
+    def __init__(
+        self,
+        *,
+        api_key: str | None = None,
+        base_url: str | None = None,
+        timeout: float = 10,
+    ) -> None:
+        self._api_key = api_key
+        self._base_url = base_url
+        self._http = PrivateEndpoint(timeout)
+
+    def api_key(self) -> str:
+        key = (
+            self._api_key
+            if self._api_key is not None
+            else os.getenv("SENDGRID_API_KEY")
+        )
+        if not key:
+            raise ApiError(
+                503,
+                "config.notConfigured",
+                "Set SENDGRID_API_KEY to send email with SendGrid.",
+            )
+        return key
+
+    async def send(
+        self, payload: Mapping[str, object], *, read_body: bool = True
+    ) -> SendGridResponse:
+        key = self.api_key()
+        base = (
+            self._base_url
+            or os.getenv("SENDGRID_BASE_URL")
+            or "https://api.sendgrid.com"
+        ).rstrip("/")
+        try:
+            reply = await self._http.post(
+                base + "/v3/mail/send",
+                encode_payload(dict(payload)),
+                {"Authorization": f"Bearer {key}"},
+                read_body=read_body,
+            )
+        except (httpx.HTTPError, httpx.InvalidURL, ValueError, TimeoutError) as error:
+            raise RuntimeError(
+                f"SendGrid email request failed ({type(error).__name__})."
+            ) from None
+        if not reply.is_success:
+            raise RuntimeError(
+                f"SendGrid email request returned HTTP {reply.status_code}."
+            )
+        return SendGridResponse(
+            reply.status_code, reply.headers, reply.content if read_body else b""
+        )
+
+    async def close(self) -> None:
+        await self._http.close()
 
 
 class SendGridEmail:
@@ -48,23 +116,16 @@ class SendGridEmail:
         test_mode: bool | None = None,
         timeout: float = 10,
     ) -> None:
-        self._api_key = api_key
-        self._base_url = base_url
+        self._client = SendGridClient(
+            api_key=api_key, base_url=base_url, timeout=timeout
+        )
         self._test_mode = test_mode
-        self._http = PrivateEndpoint(timeout)
+
+    def get_client(self) -> SendGridClient:
+        return self._client
 
     async def send_mail(self, message: EmailMessage) -> EmailSendResult:
-        key = (
-            self._api_key
-            if self._api_key is not None
-            else os.getenv("SENDGRID_API_KEY")
-        )
-        if not key:
-            raise ApiError(
-                503,
-                "config.notConfigured",
-                "Set SENDGRID_API_KEY to send email with SendGrid.",
-            )
+        self._client.api_key()
         content = [
             {"type": kind, "value": value}
             for kind, value in (
@@ -92,8 +153,11 @@ class SendGridEmail:
             payload["headers"] = custom_headers(message.headers)
         if message.attachments:
             attachments = []
-            prepared = await materialize_attachments(message)
-            for item in prepared.attachments:
+            for item in message.attachments:
+                if not isinstance(item.content, (bytes, str)):
+                    raise TypeError(
+                        "Stream attachments are not supported by the SendGrid provider"
+                    )
                 attachment = {
                     "filename": header_text(item.filename),
                     "content": b64encode(attachment_bytes(item)).decode(),
@@ -111,26 +175,7 @@ class SendGridEmail:
             else self._test_mode
         ):
             payload["mail_settings"] = {"sandbox_mode": {"enable": True}}
-        base = (
-            self._base_url
-            or os.getenv("SENDGRID_BASE_URL")
-            or "https://api.sendgrid.com"
-        ).rstrip("/")
-        try:
-            reply = await self._http.post(
-                base + "/v3/mail/send",
-                encode_payload(payload),
-                {"Authorization": f"Bearer {key}"},
-                read_body=False,
-            )
-        except (httpx.HTTPError, httpx.InvalidURL, ValueError, TimeoutError) as error:
-            raise RuntimeError(
-                f"SendGrid email request failed ({type(error).__name__})."
-            ) from None
-        if not reply.is_success:
-            raise RuntimeError(
-                f"SendGrid email request returned HTTP {reply.status_code}."
-            )
+        reply = await self._client.send(payload, read_body=False)
         return EmailSendResult(
             tuple(map(address_of, to)),
             message_id=reply.headers.get("x-message-id"),
@@ -138,4 +183,4 @@ class SendGridEmail:
         )
 
     async def close(self) -> None:
-        await self._http.close()
+        await self._client.close()

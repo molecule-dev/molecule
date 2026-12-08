@@ -16,7 +16,6 @@ from molecule_api.emails import (
     EmailSendResult,
     Recipient,
     Recipients,
-    materialize_attachments,
 )
 from molecule_api.http import ApiError
 from molecule_api.secrets import Secrets
@@ -88,9 +87,7 @@ def _attachment(item: Attachment) -> dict[str, str]:
     if isinstance(source, bytes):
         content = source
     elif not isinstance(source, str):
-        raise TypeError(
-            "An email attachment stream has to be read before serialization"
-        )
+        raise TypeError("Stream attachments are not supported by the Resend provider")
     else:
         match (item.encoding or "utf-8").lower():
             case "base64" | "base64url":
@@ -235,7 +232,7 @@ class ResendEmail:
         """Send recipients, optional headers and attachments, then return the delivery receipt."""
         try:
             self._client.api_key()
-            payload, to = await self._request(message)
+            payload, to = self._request(message)
         except Exception as error:
             self._client.record_failure("prepare", error)
             raise
@@ -246,7 +243,7 @@ class ResendEmail:
             response=str(result["status"]),
         )
 
-    async def _request(
+    def _request(
         self, message: EmailMessage
     ) -> tuple[dict[str, object], list[Recipient]]:
         sender = (
@@ -276,6 +273,5 @@ class ResendEmail:
             if value:
                 payload[field] = value
         if message.attachments:
-            prepared = await materialize_attachments(message)
-            payload["attachments"] = list(map(_attachment, prepared.attachments))
+            payload["attachments"] = list(map(_attachment, message.attachments))
         return payload, to
