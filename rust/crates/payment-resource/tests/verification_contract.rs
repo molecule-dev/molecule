@@ -26,6 +26,38 @@ struct Proof {
 struct Payments(RwLock<BTreeMap<&'static str, Proof>>);
 
 struct ReceiptPayments(String);
+struct AccountReceiptPayments(String);
+
+#[async_trait]
+impl PaymentProvider for AccountReceiptPayments {
+    fn provider_name(&self) -> &'static str {
+        "rust-account-receipts"
+    }
+
+    fn verification_flow(&self) -> VerificationFlow {
+        VerificationFlow::Receipt
+    }
+
+    async fn verify_receipt_for(
+        &self,
+        user: Uuid,
+        receipt: &str,
+        product: &str,
+    ) -> Result<Option<VerifiedSubscription>, PaymentError> {
+        if receipt != user.to_string() {
+            return Err(PaymentError::OwnershipMismatch);
+        }
+        assert_eq!(product, "rust-entitlement");
+        Ok(Some(VerifiedSubscription {
+            product_id: "rust-shop-product".to_owned(),
+            price_id: Some(product.into()),
+            transaction_id: Some(self.0.clone()),
+            expires_at: Some("2099-01-01T00:00:00.000Z".to_owned()),
+            auto_renews: Some(false),
+            data: json!({"customerId":"rust-purchase-alias"}),
+        }))
+    }
+}
 
 #[async_trait]
 impl PaymentProvider for ReceiptPayments {
@@ -158,18 +190,32 @@ async fn receipt_contract(database: Arc<dyn Database>) {
     let bonds = Arc::new(Registry::default());
     bonds.bond(
         PLANS,
-        Arc::new(Plans::new(vec![Plan {
-            plan_key: "rust-receipt-plan".to_owned(),
-            platform_key: "rust-receipts".to_owned(),
-            platform_product_id: "rust-receipt-product".to_owned(),
-            ..Plan::default()
-        }])),
+        Arc::new(Plans::new(vec![
+            Plan {
+                plan_key: "rust-receipt-plan".to_owned(),
+                platform_key: "rust-receipts".to_owned(),
+                platform_product_id: "rust-receipt-product".to_owned(),
+                ..Plan::default()
+            },
+            Plan {
+                plan_key: "rust-entitlement-plan".to_owned(),
+                platform_key: "rust-account-receipts".to_owned(),
+                platform_product_id: "rust-entitlement".to_owned(),
+                ..Plan::default()
+            },
+        ])),
     );
     let transaction = format!("rust-receipt-{}", Uuid::new_v4());
     bonds.bond_named(
         PAYMENTS,
         "rust-receipts",
         Arc::new(ReceiptPayments(transaction.clone())),
+    );
+    let account_transaction = format!("rust-account-receipt-{}", Uuid::new_v4());
+    bonds.bond_named(
+        PAYMENTS,
+        "rust-account-receipts",
+        Arc::new(AccountReceiptPayments(account_transaction.clone())),
     );
     let app = auth.router().merge(
         verification_router(auth, bonds, records.clone())
@@ -222,10 +268,54 @@ async fn receipt_contract(database: Arc<dyn Database>) {
             .expect("stored claimant"),
         Some(owner)
     );
+    let verify_account = format!("/users/{first}/verify-payment/rust-account-receipts");
+    let (status, denied) = request(
+        &app,
+        "POST",
+        &verify_account,
+        Some(&first_token),
+        json!({"receipt":second,"planKey":"rust-entitlement-plan"}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    assert_eq!(
+        denied["errorKey"],
+        "user.payment.subscriptionOwnershipMismatch"
+    );
+    assert!(
+        records
+            .find_by_transaction("rust-account-receipts", &account_transaction)
+            .await
+            .unwrap()
+            .is_none()
+    );
+    let (status, granted) = request(
+        &app,
+        "POST",
+        &verify_account,
+        Some(&first_token),
+        json!({"receipt":first,"planKey":"rust-entitlement-plan"}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(granted["props"]["planKey"], "rust-entitlement-plan");
+    assert_eq!(
+        records
+            .find_by_transaction("rust-account-receipts", &account_transaction)
+            .await
+            .unwrap(),
+        Some(first)
+    );
     records
         .delete_by_user(owner)
         .await
         .expect("delete fixture record");
+    if owner != first {
+        records
+            .delete_by_user(first)
+            .await
+            .expect("delete account receipt record");
+    }
     for user in [first, second] {
         database
             .query(

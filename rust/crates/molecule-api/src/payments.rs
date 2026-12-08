@@ -185,6 +185,7 @@ pub struct BillingOperations<'a> {
 pub enum PaymentError {
     Unsupported,
     InvalidInput,
+    OwnershipMismatch,
     RecordsUnavailable,
     InvalidSignature,
     ExpiredSignature,
@@ -205,6 +206,9 @@ impl fmt::Display for PaymentError {
                 formatter.write_str("payment provider does not implement this operation")
             }
             Self::InvalidInput => formatter.write_str("invalid payment operation input"),
+            Self::OwnershipMismatch => {
+                formatter.write_str("the payment does not belong to this account")
+            }
             Self::RecordsUnavailable => {
                 formatter.write_str("verified payment records are unavailable")
             }
@@ -253,6 +257,17 @@ pub trait PaymentProvider: Send + Sync {
         _product_id: &str,
     ) -> Result<Option<VerifiedSubscription>, PaymentError> {
         Err(PaymentError::Unsupported)
+    }
+
+    /// Verify a receipt in the user's authenticated context. Providers that accept
+    /// account identifiers use this entry point to establish ownership first.
+    async fn verify_receipt_for(
+        &self,
+        _user: Uuid,
+        receipt: &str,
+        product_id: &str,
+    ) -> Result<Option<VerifiedSubscription>, PaymentError> {
+        self.verify_receipt(receipt, product_id).await
     }
 
     async fn setup_intent(&self, _options: SetupIntentParams) -> Result<SetupIntent, PaymentError> {

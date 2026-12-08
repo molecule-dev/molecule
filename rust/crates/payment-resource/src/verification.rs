@@ -134,7 +134,7 @@ async fn verify(
                     )
                 })?;
             let verification = provider
-                .verify_receipt(receipt, &plan.platform_product_id)
+                .verify_receipt_for(user, receipt, &plan.platform_product_id)
                 .await;
             (verification, Some((receipt, plan)))
         }
@@ -143,6 +143,7 @@ async fn verify(
         .map_err(|error| match error {
             PaymentError::Unsupported => not_configured(name),
             PaymentError::InvalidInput => verification_failed(name, StatusCode::BAD_REQUEST),
+            PaymentError::OwnershipMismatch => ownership_mismatch(),
             _ => verification_failed(name, StatusCode::INTERNAL_SERVER_ERROR),
         })?
         .ok_or_else(|| verification_failed(name, StatusCode::BAD_REQUEST))?;
@@ -154,19 +155,27 @@ async fn verify(
     if receipt.is_none() {
         state.require_owner(user, name, &verified).await?;
     }
-    if receipt
-        .as_ref()
-        .is_some_and(|(_, plan)| !plan.matches_product(&verified.product_id))
-    {
-        return Err(verification_failed(name, StatusCode::BAD_REQUEST));
-    }
-    let plan = plans
-        .find_by_provider_product(name, &verified.product_id)
-        .or_else(|| {
-            verified
+    if receipt.as_ref().is_some_and(|(_, plan)| {
+        !plan.matches_product(&verified.product_id)
+            && !verified
                 .price_id
                 .as_deref()
-                .and_then(|price| plans.find_by_provider_product(name, price))
+                .is_some_and(|id| plan.matches_product(id))
+    }) {
+        return Err(verification_failed(name, StatusCode::BAD_REQUEST));
+    }
+    let plan = receipt
+        .as_ref()
+        .map(|(_, plan)| plan.clone())
+        .or_else(|| {
+            plans
+                .find_by_provider_product(name, &verified.product_id)
+                .or_else(|| {
+                    verified
+                        .price_id
+                        .as_deref()
+                        .and_then(|price| plans.find_by_provider_product(name, price))
+                })
         })
         .ok_or_else(|| {
             Error::new(
@@ -277,11 +286,7 @@ impl Verification {
         if owned {
             return Ok(());
         }
-        Err(Error::new(
-            StatusCode::FORBIDDEN,
-            "user.payment.subscriptionOwnershipMismatch",
-            "This subscription does not belong to your account.",
-        ))
+        Err(ownership_mismatch())
     }
 }
 
@@ -294,6 +299,14 @@ fn not_configured(provider: &str) -> Error {
         StatusCode::SERVICE_UNAVAILABLE,
         "user.payment.verificationNotConfigured",
         format!("Payment verification is not configured for {provider}."),
+    )
+}
+
+fn ownership_mismatch() -> Error {
+    Error::new(
+        StatusCode::FORBIDDEN,
+        "user.payment.subscriptionOwnershipMismatch",
+        "This subscription does not belong to your account.",
     )
 }
 
