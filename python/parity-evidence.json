@@ -3740,7 +3740,7 @@
     "checks": [
       {
         "path": "python/tests/test_event_types.py",
-        "case": "host catalog, public active slug and buffered UTC slots, owner-scoped rules, and replacement under concurrent writes on SQLite and live PostgreSQL",
+        "case": "Host catalog, public active slug, owner-checked rules and atomic replacement on SQLite and PostgreSQL, plus direct TypeScript validation and buffered UTC slot comparisons",
         "mode": "local-live"
       }
     ]

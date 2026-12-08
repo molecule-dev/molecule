@@ -1,14 +1,28 @@
 """Verify event catalogs, recurring windows, and public availability."""
 
 import asyncio
+import json
+import os
 import secrets
+import shutil
+import subprocess
+from datetime import date
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
+import pytest
 from fastapi.testclient import TestClient
-
 from molecule_api.bond import BondRegistry
 from molecule_api.bonds.credentials import BcryptPassword, JwtSessionTokens
-from molecule_api.resources.event_types import AvailabilityRule, EventTypes
+from molecule_api.resources.event_types import (
+    AvailabilityRule,
+    EventTypeCreate,
+    EventTypePatch,
+    EventTypes,
+    generate_slots,
+)
 from molecule_api.server import EVENT_TYPE, USER, create_app
+from pydantic import ValidationError
 
 
 def test_event_type_routes_and_atomic_replacement(resource_database):
@@ -134,8 +148,112 @@ def test_event_type_routes_and_atomic_replacement(resource_database):
         )
         assert retired.status_code == 200
         assert retired.json()["location_value"] == "contact phone"
+        assert retired.json()["updated_at"] == entry["updated_at"]
         assert client.get(private_url, headers=owner).json()["is_active"] is False
         assert client.get(base, headers=owner).json()[0]["id"] == entry["id"]
         assert client.get(published_url).status_code == 404
         assert client.get(slots_url, params={"date": "2026-03-02"}).status_code == 404
         assert client.delete(private_url, headers=owner).status_code == 204
+
+
+async def test_event_type_validation_and_slot_generation_match_typescript():
+    oracle = os.getenv("MOLECULE_TEST_ZOD_JS_DIR")
+    if not oracle:
+        pytest.skip("Set MOLECULE_TEST_ZOD_JS_DIR to Zod 4.6.7")
+    source = (
+        Path(__file__).resolve().parents[2] / "packages/api/resources/event-type/src"
+    )
+    samples = [
+        ("create", {"name": "😀" * 120, "slug": "meet-23", "position": 2**53 - 1}),
+        ("create", {"name": "😀" * 121, "slug": "meet-23"}),
+        ("create", {"name": "Meet", "slug": "-meet"}),
+        ("create", {"name": "Meet", "slug": "meet", "duration_minutes": "30"}),
+        ("create", {"name": "Meet", "slug": "meet", "location_value": {"x": [True]}}),
+        ("update", {"position": 2**53}),
+        ("update", {"position": 2.0, "description": "😀" * 2000, "color": None}),
+        ("update", {"description": "😀" * 2001}),
+        ("update", {"color": "😀" * 41}),
+        ("update", {"buffer_before_minutes": 7.5}),
+        ("update", {"location_value": None, "name": None}),
+        ("update", {"location_value": None, "description": None}),
+    ]
+    slots = [
+        {
+            "date": "2026-03-02",
+            "durationMinutes": 30,
+            "bufferBeforeMinutes": 5,
+            "bufferAfterMinutes": 10,
+            "rules": [
+                {"day_of_week": 1, "start_minute": 540, "end_minute": 660},
+                {"day_of_week": 1, "start_minute": 720, "end_minute": 780},
+                {"day_of_week": 3, "start_minute": 0, "end_minute": 1440},
+            ],
+        },
+        {
+            "date": "2026-11-01",
+            "durationMinutes": 45,
+            "rules": [{"day_of_week": 0, "start_minute": 15, "end_minute": 150}],
+        },
+    ]
+    with TemporaryDirectory(dir=oracle) as temporary:
+        target = Path(temporary)
+        for name in ("service", "validation"):
+            shutil.copyfile(source / f"{name}.ts", target / f"{name}.ts")
+        reference = await asyncio.to_thread(
+            subprocess.run,
+            [
+                "node",
+                "--input-type=module",
+                "-e",
+                """
+                import { readFileSync } from 'node:fs';
+                import { registerHooks } from 'node:module';
+                import { pathToFileURL } from 'node:url';
+                const root = pathToFileURL(process.cwd() + '/');
+                registerHooks({ resolve(specifier, context, next) {
+                  if (specifier === '@molecule/api-database') {
+                    return next('data:text/javascript,' + encodeURIComponent(
+                      'export const create=0,deleteById=0,findById=0,findMany=0,findOne=0,updateById=0;'),
+                      context);
+                  }
+                  return next(specifier, context);
+                }});
+                const validation = await import(new URL('validation.ts', root));
+                const { generateSlots } = await import(new URL('service.ts', root));
+                const fixtures = JSON.parse(readFileSync(0, 'utf8'));
+                const inputs = fixtures.samples.map(([mode, values]) => {
+                  const schema = mode === 'create' ? validation.eventTypeCreateSchema : validation.eventTypeUpdateSchema;
+                  const parsed = schema.safeParse(values);
+                  return parsed.success ? parsed.data : null;
+                });
+                console.log(JSON.stringify({ inputs, slots: fixtures.slots.map(generateSlots) }));
+                """,
+            ],
+            cwd=target,
+            input=json.dumps({"samples": samples, "slots": slots}),
+            check=True,
+            capture_output=True,
+            timeout=20,
+            text=True,
+        )
+    expected = json.loads(reference.stdout)
+    validated = []
+    for mode, values in samples:
+        schema = EventTypeCreate if mode == "create" else EventTypePatch
+        try:
+            validated.append(
+                schema.model_validate(values).model_dump(exclude_unset=True)
+            )
+        except ValidationError:
+            validated.append(None)
+    assert validated == expected["inputs"]
+    assert [
+        generate_slots(
+            date.fromisoformat(case["date"]),
+            case["durationMinutes"],
+            case["rules"],
+            buffer_before_minutes=case.get("bufferBeforeMinutes", 0),
+            buffer_after_minutes=case.get("bufferAfterMinutes", 0),
+        )
+        for case in slots
+    ] == expected["slots"]

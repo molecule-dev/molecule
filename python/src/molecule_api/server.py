@@ -1044,7 +1044,7 @@ def create_app(
             events = EventTypes(store)
             bonds.bond("event-type", events)
             app.include_router(
-                EventTypeRoutes(events, sessions).router(), prefix="/api"
+                EventTypeRoutes(events, sessions, bonds).router(), prefix="/api"
             )
         access = None
         if selected & {COMMENT, REACTION}:

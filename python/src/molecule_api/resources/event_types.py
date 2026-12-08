@@ -18,8 +18,10 @@ from pydantic import (
     model_validator,
 )
 
+from molecule_api.bond import BondRegistry
 from molecule_api.database import DataStore, Row
 from molecule_api.http import ApiError, json_response, parse_resource_input
+from molecule_api.i18n import I18n
 from molecule_api.session import Sessions
 
 _EVENTS = "event_types"
@@ -35,8 +37,10 @@ EventSlug = Annotated[
 
 
 def _number(value: object) -> object:
-    if type(value) not in (int, float):
-        raise ValueError("A JSON number is required")
+    if type(value) not in (int, float) or not -(2**53 - 1) <= value <= 2**53 - 1:
+        raise ValueError(
+            "A finite JSON number within the safe integer range is required"
+        )
     return value
 
 
@@ -155,7 +159,11 @@ class EventTypes:
             "requires_confirmation": bool(row["requires_confirmation"]),
         }
         if isinstance(row["location_value"], str):
-            result["location_value"] = json.loads(row["location_value"])
+            try:
+                result["location_value"] = json.loads(row["location_value"])
+            except ValueError:
+                # Older SQLite rows can store this field as an ordinary string.
+                return result
         return result
 
     async def find_active(self, slug: str) -> Row | None:
@@ -189,8 +197,6 @@ class EventTypes:
         self, owner: str, event_id: str, body: EventTypePatch
     ) -> Row | None:
         patch = self._fields(body)
-        if patch:
-            patch["updated_at"] = datetime.now(UTC)
         row = await self.store.update(_EVENTS, patch, id=event_id, owner_id=owner)
         return self._event(row) if row is not None else None
 
@@ -216,16 +222,25 @@ class EventTypes:
             return await self.list_rules(owner)
 
 
-def _not_found() -> Response:
-    return json_response({"error": "Event type not found"}, 404)
-
-
 class EventTypeRoutes:
     """Expose the host catalog and the public slug and slot routes."""
 
-    def __init__(self, events: EventTypes, sessions: Sessions) -> None:
+    def __init__(
+        self, events: EventTypes, sessions: Sessions, bonds: BondRegistry | None = None
+    ) -> None:
         self.events = events
         self.sessions = sessions
+        self.locale = I18n(bonds if bonds is not None else BondRegistry())
+
+    def _not_found(self) -> Response:
+        return json_response(
+            {
+                "error": self.locale.translate(
+                    "eventType.notFound", default="Event type not found"
+                )
+            },
+            404,
+        )
 
     def router(self) -> APIRouter:
         router = APIRouter(prefix="/event-types")
@@ -270,22 +285,24 @@ class EventTypeRoutes:
 
     async def read(self, request: Request, event_id: UUID) -> Response:
         event = await self.events.get(await self._owner(request), str(event_id))
-        return json_response(event) if event is not None else _not_found()
+        return json_response(event) if event is not None else self._not_found()
 
     async def update(self, request: Request, event_id: UUID) -> Response:
         owner = await self._owner(request)
         body = await self._parse(request, EventTypePatch)
         event = await self.events.update(owner, str(event_id), body)
-        return json_response(event) if event is not None else _not_found()
+        return json_response(event) if event is not None else self._not_found()
 
     async def delete(self, request: Request, event_id: UUID) -> Response:
         removed = await self.events.delete(await self._owner(request), str(event_id))
-        return Response(status_code=204) if removed else _not_found()
+        return Response(status_code=204) if removed else self._not_found()
 
     async def published(self, slug: str) -> Response:
         event = await self.events.find_active(slug)
         return (
-            json_response({"eventType": event}) if event is not None else _not_found()
+            json_response({"eventType": event})
+            if event is not None
+            else self._not_found()
         )
 
     async def availability(self, request: Request, slug: str) -> Response:
@@ -300,7 +317,7 @@ class EventTypeRoutes:
             ) from None
         event = await self.events.find_active(slug)
         if event is None:
-            return _not_found()
+            return self._not_found()
         rules = await self.events.list_rules(event["owner_id"])
         slots = generate_slots(
             day,
