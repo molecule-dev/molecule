@@ -1160,9 +1160,30 @@
       "dependencies": [
         "@molecule/api-ai-embeddings"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/embeddings/embeddinggemma/embeddinggemma_test.go",
+          "case": "TestGemmaPrefixesAndMatryoshka"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/embeddings/embeddinggemma/embeddinggemma_test.go",
+          "case": "TestGemmaTypedMediaAndScope"
+        },
+        {
+          "mode": "contract",
+          "path": "go/internal/localembedding/worker_test.go",
+          "case": "TestNodeWorkerReuseAndCancellation"
+        }
+      ],
+      "implementation": [
+        "go/bonds/embeddings/embeddinggemma/embeddinggemma.go",
+        "go/internal/localembedding/worker.go",
+        "go/internal/localembedding/batch.go",
+        "go/internal/localembedding/worker.mjs"
+      ]
     },
     "@molecule/api-ai-embeddings-gemini": {
       "group": "bonds",
@@ -1197,9 +1218,25 @@
       "dependencies": [
         "@molecule/api-ai-embeddings"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/embeddings/local/local_test.go",
+          "case": "TestLocalTextBatchesAndLifecycle"
+        },
+        {
+          "mode": "contract",
+          "path": "go/internal/localembedding/worker_test.go",
+          "case": "TestNodeWorkerReuseAndCancellation"
+        }
+      ],
+      "implementation": [
+        "go/bonds/embeddings/local/local.go",
+        "go/internal/localembedding/worker.go",
+        "go/internal/localembedding/batch.go",
+        "go/internal/localembedding/worker.mjs"
+      ]
     },
     "@molecule/api-ai-embeddings-molecule": {
       "group": "bonds",

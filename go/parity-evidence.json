@@ -11941,5 +11941,52 @@
         "case": "TestCloudRunRejectsInlineSecretsAndUnavailableGPUs"
       }
     ]
+  },
+  "@molecule/api-ai-embeddings-local": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/embeddings/local/local.go",
+      "go/internal/localembedding/worker.go",
+      "go/internal/localembedding/batch.go",
+      "go/internal/localembedding/worker.mjs"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/embeddings/local/local_test.go",
+        "case": "TestLocalTextBatchesAndLifecycle"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/localembedding/worker_test.go",
+        "case": "TestNodeWorkerReuseAndCancellation"
+      }
+    ]
+  },
+  "@molecule/api-ai-embeddings-embeddinggemma": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/embeddings/embeddinggemma/embeddinggemma.go",
+      "go/internal/localembedding/worker.go",
+      "go/internal/localembedding/batch.go",
+      "go/internal/localembedding/worker.mjs"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/embeddings/embeddinggemma/embeddinggemma_test.go",
+        "case": "TestGemmaPrefixesAndMatryoshka"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/embeddings/embeddinggemma/embeddinggemma_test.go",
+        "case": "TestGemmaTypedMediaAndScope"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/localembedding/worker_test.go",
+        "case": "TestNodeWorkerReuseAndCancellation"
+      }
+    ]
   }
 }
