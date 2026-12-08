@@ -46,7 +46,7 @@ func (NativeRaster) Decode(ctx context.Context, encoded []byte) (RawImage, error
 		return RawImage{}, err
 	}
 	raw := newRaw(config.Width, config.Height)
-	target := raw.nrgba()
+	target := nrgba(raw)
 	draw.Draw(target, target.Bounds(), source, source.Bounds().Min, draw.Src)
 	return raw, nil
 }
@@ -55,24 +55,24 @@ func (r NativeRaster) Encode(ctx context.Context, raw RawImage, format Format, q
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	if !raw.valid() || quality < 0 || quality > 100 {
+	if !validRaw(raw) || quality < 0 || quality > 100 {
 		return nil, ErrInvalid
 	}
 	var output bytes.Buffer
 	var err error
 	switch format {
 	case PNG:
-		err = png.Encode(&output, raw.nrgba())
+		err = png.Encode(&output, nrgba(raw))
 	case JPEG:
 		if quality == 0 {
 			quality = jpeg.DefaultQuality
 		}
-		err = jpeg.Encode(&output, raw.nrgba(), &jpeg.Options{Quality: quality})
+		err = jpeg.Encode(&output, nrgba(raw), &jpeg.Options{Quality: quality})
 	case WebP:
 		if r.WebPEncoder == nil {
 			return nil, bondimage.ErrUnsupported
 		}
-		if err := png.Encode(&output, raw.nrgba()); err != nil {
+		if err := png.Encode(&output, nrgba(raw)); err != nil {
 			return nil, err
 		}
 		return r.WebPEncoder.Convert(ctx, output.Bytes(), bondimage.WebP, quality)
@@ -92,7 +92,7 @@ func (NativeRaster) ResizeRaw(ctx context.Context, raw RawImage, width, height i
 	if err := ctx.Err(); err != nil {
 		return RawImage{}, err
 	}
-	if !raw.valid() || !validDimensions(width, height) {
+	if !validRaw(raw) || !validDimensions(width, height) {
 		return RawImage{}, ErrInvalid
 	}
 	resized := newRaw(width, height)
@@ -110,6 +110,6 @@ func (NativeRaster) ResizeRaw(ctx context.Context, raw RawImage, width, height i
 	return resized, nil
 }
 
-func (raw RawImage) nrgba() *image.NRGBA {
+func nrgba(raw RawImage) *image.NRGBA {
 	return &image.NRGBA{Pix: raw.Data, Stride: raw.Width * 4, Rect: image.Rect(0, 0, raw.Width, raw.Height)}
 }

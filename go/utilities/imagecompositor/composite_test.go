@@ -7,12 +7,16 @@ import (
 	"encoding/json"
 	"errors"
 	"image/color"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"os/exec"
 	"strconv"
 	"strings"
 	"testing"
 
+	"github.com/molecule-dev/molecule/go/bonds/image/sharp"
 	bondimage "github.com/molecule-dev/molecule/go/core/image"
 	"github.com/molecule-dev/molecule/go/infrastructure/bond"
 	"github.com/molecule-dev/molecule/go/utilities/imagecompositor"
@@ -161,5 +165,106 @@ func TestCompositeRejectsMalformedMasksAndResourceLimits(t *testing.T) {
 	decoded, err := native.Decode(ctx, encoded)
 	if err != nil || decoded.Width != 1 || decoded.Height != 1 || decoded.Data[0] < 240 || decoded.Data[3] != 255 {
 		t.Fatalf("JPEG roundtrip = %+v, %v", decoded, err)
+	}
+}
+
+func TestColorAndRasterCapabilityContract(t *testing.T) {
+	for _, test := range []struct {
+		input string
+		want  color.NRGBA
+		ok    bool
+	}{
+		{"\uFEFF black\uFEFF", color.NRGBA{A: 255}, true},
+		{"rgb(2.5px 25% .5e2 / 0.5)", color.NRGBA{R: 3, G: 64, B: 50, A: 128}, true},
+		{"rgba(300 -20 1 / 1.8)", color.NRGBA{R: 255, B: 1, A: 255}, true},
+		{"rgb(1 2) 3)", color.NRGBA{}, false},
+	} {
+		got, ok := imagecompositor.ParseCSSColor(test.input)
+		if got != test.want || ok != test.ok {
+			t.Errorf("color %q = %v, %t, want %v, %t", test.input, got, ok, test.want, test.ok)
+		}
+	}
+	if imagecompositor.Clamp(-4, -1, 2) != -1 || imagecompositor.Clamp(4, -1, 2) != 2 || imagecompositor.Clamp(1, -1, 2) != 1 {
+		t.Fatal("clamp did not preserve inclusive bounds")
+	}
+	var absent *sharp.Provider
+	if imagecompositor.IsRasterCodec(absent) || imagecompositor.IsRasterCodec(struct{}{}) || !imagecompositor.IsRasterCodec(imagecompositor.NativeRaster{}) {
+		t.Fatal("raster capability accepted an unusable provider or rejected a usable one")
+	}
+	if _, err := imagecompositor.CompositeImage(t.Context(), imagecompositor.Document{Width: 1, Height: 1}, imagecompositor.Options{}, nil, absent); !errors.Is(err, imagecompositor.ErrMissingRasterCodec) {
+		t.Fatal("a missing injected raster provider reached the compositor")
+	}
+}
+
+func TestCompositeLiveBondedFormats(t *testing.T) {
+	if _, err := exec.LookPath("magick"); err != nil {
+		if os.Getenv("MOLECULE_TEST_IMAGE_TOOLS") != "" {
+			t.Fatal("live compositor verification requires ImageMagick")
+		}
+		t.Skip("ImageMagick is needed for this live raster test")
+	}
+	ctx := t.Context()
+	registry := new(bond.Registry)
+	provider, err := sharp.New(sharp.Config{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := bondimage.SetProvider(registry, provider); err != nil {
+		t.Fatal(err)
+	}
+	codec, err := imagecompositor.GetRasterCodec(registry)
+	if err != nil || codec != provider {
+		t.Fatal("the compositor could not resolve the wired raster capability")
+	}
+	input := imagecompositor.RawImage{Width: 1, Height: 1, Data: []byte{100, 150, 200, 128}}
+	png, err := codec.Encode(ctx, input, imagecompositor.PNG, 90)
+	if err != nil {
+		t.Fatal(err)
+	}
+	roundTrip, err := codec.Decode(ctx, png)
+	if err != nil || !bytes.Equal(roundTrip.Data, input.Data) {
+		t.Fatal("decoding lossless PNG changed straight-alpha pixels")
+	}
+	server := httptest.NewServer(imagecompositor.CreateImageCompositeHandler(imagecompositor.HandlerOptions{Registry: registry}))
+	t.Cleanup(server.Close)
+	data := make([]int, len(png))
+	for i, value := range png {
+		data[i] = int(value)
+	}
+	source := map[string]any{"type": "Buffer", "data": data}
+	for _, format := range []imagecompositor.Format{imagecompositor.PNG, imagecompositor.JPEG, imagecompositor.WebP} {
+		t.Run(string(format), func(t *testing.T) {
+			payload := map[string]any{
+				"doc": map[string]any{"width": 2, "height": 2, "background": "white", "layers": []any{
+					map[string]any{"kind": "image", "src": source, "position": map[string]int{"x": 0, "y": 0, "width": 2, "height": 2}},
+				}},
+				"options": map[string]any{"format": format, "quality": 94, "resize": map[string]int{"width": 3, "height": 2}},
+			}
+			body, err := json.Marshal(payload)
+			if err != nil {
+				t.Fatal(err)
+			}
+			request, err := http.NewRequestWithContext(t.Context(), http.MethodPost, server.URL+"/image/composite", bytes.NewReader(body))
+			if err != nil {
+				t.Fatal(err)
+			}
+			request.Header.Set("Content-Type", "application/json")
+			response, err := server.Client().Do(request)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer response.Body.Close()
+			if response.StatusCode != http.StatusOK || response.Header.Get("Content-Type") != imagecompositor.ContentTypeForFormat(format) {
+				t.Fatal("the bonded codec did not return the requested image format")
+			}
+			encoded, err := io.ReadAll(io.LimitReader(response.Body, 64<<10))
+			if err != nil {
+				t.Fatal(err)
+			}
+			image, err := codec.Decode(t.Context(), encoded)
+			if err != nil || image.Width != 3 || image.Height != 2 || image.Data[3] != 255 {
+				t.Fatal("the rendered output did not preserve the requested dimensions and alpha")
+			}
+		})
 	}
 }

@@ -4,13 +4,18 @@ import (
 	"encoding/hex"
 	"image/color"
 	"math"
+	"regexp"
 	"strconv"
 	"strings"
 	"unicode"
 )
 
+var cssDecimalPrefix = regexp.MustCompile(`^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?`)
+
+func cssSpace(ch rune) bool { return ch == '\uFEFF' || ch != '\u0085' && unicode.IsSpace(ch) }
+
 func ParseCSSColor(input string) (color.NRGBA, bool) {
-	value := strings.ToLower(strings.TrimSpace(input))
+	value := strings.ToLower(strings.TrimFunc(input, cssSpace))
 	switch value {
 	case "transparent":
 		return color.NRGBA{}, true
@@ -40,8 +45,12 @@ func ParseCSSColor(input string) (color.NRGBA, bool) {
 	if !ok || name != "rgb" && name != "rgba" || !strings.HasSuffix(body, ")") {
 		return color.NRGBA{}, false
 	}
-	fields := strings.FieldsFunc(body[:len(body)-1], func(ch rune) bool {
-		return unicode.IsSpace(ch) || ch == ',' || ch == '/'
+	body = body[:len(body)-1]
+	if strings.ContainsRune(body, ')') {
+		return color.NRGBA{}, false
+	}
+	fields := strings.FieldsFunc(body, func(ch rune) bool {
+		return cssSpace(ch) || ch == ',' || ch == '/'
 	})
 	if len(fields) != 3 && len(fields) != 4 {
 		return color.NRGBA{}, false
@@ -49,7 +58,7 @@ func ParseCSSColor(input string) (color.NRGBA, bool) {
 	channels := [4]byte{0, 0, 0, 255}
 	for index, field := range fields {
 		scalar, percent := strings.CutSuffix(field, "%")
-		number, err := strconv.ParseFloat(scalar, 64)
+		number, err := strconv.ParseFloat(cssDecimalPrefix.FindString(scalar), 64)
 		if err != nil || !finite(number) {
 			return color.NRGBA{}, false
 		}
@@ -66,6 +75,17 @@ func ParseCSSColor(input string) (color.NRGBA, bool) {
 func cssColor(input string) color.NRGBA {
 	pixel, _ := ParseCSSColor(input)
 	return pixel
+}
+
+// Clamp limits a scalar to the supplied inclusive lower and upper bounds.
+func Clamp(value, lower, upper float64) float64 {
+	if value < lower {
+		return lower
+	}
+	if value > upper {
+		return upper
+	}
+	return value
 }
 
 func LerpRGBA(a, b color.NRGBA, t float64) color.NRGBA {
@@ -124,7 +144,7 @@ func bounded(value, high float64) float64 {
 	if math.IsNaN(value) {
 		return 0
 	}
-	return min(max(value, 0), high)
+	return Clamp(value, 0, high)
 }
 
 func roundByte(value float64) byte { return byte(math.Floor(bounded(value, 255) + 0.5)) }

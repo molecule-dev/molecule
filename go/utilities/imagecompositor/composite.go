@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"image/color"
 	"math"
+	"reflect"
 	"slices"
 
 	bondimage "github.com/molecule-dev/molecule/go/core/image"
@@ -23,12 +24,12 @@ var (
 	ErrMissingRasterCodec = errors.New("bonded image provider does not expose a raster codec")
 )
 
-type Format string
+type Format = bondimage.Format
 
 const (
-	PNG  Format = "png"
-	JPEG Format = "jpeg"
-	WebP Format = "webp"
+	PNG  = bondimage.PNG
+	JPEG = bondimage.JPEG
+	WebP = bondimage.WebP
 )
 
 type BlendMode string
@@ -87,16 +88,22 @@ type Options struct {
 	Resize  *Resize
 }
 
-// RawImage contains straight-alpha, row-major RGBA pixels.
-type RawImage struct {
-	Width, Height int
-	Data          []byte
-}
+type RawImage = bondimage.RawImage
+type RasterCodec = bondimage.RasterCodec
 
-type RasterCodec interface {
-	Decode(context.Context, []byte) (RawImage, error)
-	Encode(context.Context, RawImage, Format, int) ([]byte, error)
-	ResizeRaw(context.Context, RawImage, int, int) (RawImage, error)
+// IsRasterCodec detects providers with the codec capability and a usable value.
+func IsRasterCodec(value any) bool {
+	codec, ok := value.(RasterCodec)
+	if !ok {
+		return false
+	}
+	codecValue := reflect.ValueOf(codec)
+	switch codecValue.Kind() {
+	case reflect.Chan, reflect.Func, reflect.Map, reflect.Pointer, reflect.Slice:
+		return !codecValue.IsNil()
+	default:
+		return true
+	}
 }
 
 func GetRasterCodec(registry *bond.Registry) (RasterCodec, error) {
@@ -118,6 +125,8 @@ func CompositeImage(ctx context.Context, document Document, options Options, reg
 		if err != nil {
 			return nil, err
 		}
+	} else if !IsRasterCodec(codec) {
+		return nil, ErrMissingRasterCodec
 	}
 	format := options.Format
 	if format == "" {
@@ -140,7 +149,7 @@ func CompositeImage(ctx context.Context, document Document, options Options, reg
 			if err != nil {
 				return nil, err
 			}
-			if !flat.valid() || flat.Width != width || flat.Height != height {
+			if !validRaw(flat) || flat.Width != width || flat.Height != height {
 				return nil, ErrInvalid
 			}
 		}
@@ -154,6 +163,9 @@ func CompositeRGBA(ctx context.Context, document Document, codec RasterCodec) (R
 	}
 	if !validDimensions(document.Width, document.Height) || len(document.Layers) > maxLayers {
 		return RawImage{}, ErrInvalid
+	}
+	if codec != nil && !IsRasterCodec(codec) {
+		return RawImage{}, ErrMissingRasterCodec
 	}
 	base := newRaw(document.Width, document.Height)
 	fill(base, cssColor(document.Background))
@@ -185,7 +197,7 @@ func rasterize(ctx context.Context, layer Layer, codec RasterCodec, available in
 		if err != nil {
 			return RawImage{}, err
 		}
-		if !source.valid() {
+		if !validRaw(source) {
 			return RawImage{}, ErrInvalid
 		}
 	}
@@ -206,7 +218,7 @@ func rasterize(ctx context.Context, layer Layer, codec RasterCodec, available in
 		if err != nil {
 			return RawImage{}, err
 		}
-		if !resized.valid() || resized.Width != width || resized.Height != height {
+		if !validRaw(resized) || resized.Width != width || resized.Height != height {
 			return RawImage{}, ErrInvalid
 		}
 		return resized, nil
@@ -331,7 +343,7 @@ func validDimensions(width, height int) bool {
 	return width > 0 && width <= 8192 && height > 0 && height <= 8192 && width <= maxPixels/height
 }
 
-func (raw RawImage) valid() bool {
+func validRaw(raw RawImage) bool {
 	return validDimensions(raw.Width, raw.Height) && len(raw.Data) == raw.Width*raw.Height*4
 }
 
