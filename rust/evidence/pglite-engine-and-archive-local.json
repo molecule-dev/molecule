@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "1615a58911295cdccd550981ef7d3e2ff2a9a8eb",
+  "sourceTree": "3de5125e96e233d62884c58b47e33bf0d4214334",
+  "environment": "Molecule Codex Cloud",
+  "runDate": "2026-12-08",
+  "command": [
+    "cargo",
+    "test",
+    "--manifest-path",
+    "rust/Cargo.toml",
+    "--locked",
+    "-p",
+    "molecule-api-database-pglite",
+    "--test",
+    "pglite_contract",
+    "--test",
+    "pglite_archive_contract",
+    "--",
+    "--ignored"
+  ],
+  "services": {
+    "PGlite": {
+      "engineVersion": "0.5.11",
+      "socketVersion": "0.2.14",
+      "transport": "private Unix socket",
+      "cases": [
+        {
+          "case": "pglite_live_sqlx_preserves_savepoints_native_constraints_and_persistent_rows",
+          "path": "rust/crates/database-pglite/tests/pglite_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "pglite_archive_roundtrips_native_rows_and_sequences_with_the_original_engine",
+          "path": "rust/crates/database-pglite/tests/pglite_archive_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "coverage": "SQLx exercised typed PostgreSQL parameters, savepoints, partial unique indexes, cascading foreign keys and persistence against real PGlite. A competing open was refused. The original pinned WebAssembly engine imported the Rust archive and matched its rows. The Rust provider rejected changed bytes and re-opened a restored database whose sequence preserved the next identifier.",
+  "tests": {
+    "passed": 2,
+    "failed": 0,
+    "ignored": 0
+  }
+}
