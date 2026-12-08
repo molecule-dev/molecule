@@ -490,7 +490,7 @@
     "@molecule/api-ai-alibaba": {
       "group": "bonds",
       "source": "packages/api/bonds/ai/alibaba",
-      "version": "1.3.0",
+      "version": "1.3.1",
       "dependencies": [
         "@molecule/api-ai",
         "@molecule/api-bond",
@@ -2364,7 +2364,7 @@
     "@molecule/api-bonds-default-express": {
       "group": "infrastructure",
       "source": "packages/api/infrastructure/bonds-default-express",
-      "version": "1.3.1",
+      "version": "1.3.2",
       "dependencies": [
         "@molecule/api-ai",
         "@molecule/api-ai-anthropic",
@@ -2478,6 +2478,37 @@
         "python/src/molecule_api/project.py",
         "python/src/molecule_api/billing_routes.py"
       ]
+    },
+    "@molecule/api-bonds-default-hono": {
+      "group": "infrastructure",
+      "source": "packages/api/infrastructure/bonds-default-hono",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-bond",
+        "@molecule/api-config",
+        "@molecule/api-config-env",
+        "@molecule/api-database",
+        "@molecule/api-emails",
+        "@molecule/api-emails-capture",
+        "@molecule/api-i18n",
+        "@molecule/api-jwt",
+        "@molecule/api-jwt-webcrypto",
+        "@molecule/api-middleware-body-parser",
+        "@molecule/api-middleware-body-parser-hono",
+        "@molecule/api-middleware-cookie-parser",
+        "@molecule/api-middleware-cookie-parser-hono",
+        "@molecule/api-middleware-cors",
+        "@molecule/api-middleware-cors-hono",
+        "@molecule/api-password",
+        "@molecule/api-password-scrypt",
+        "@molecule/api-rate-limit",
+        "@molecule/api-rate-limit-memory",
+        "@molecule/api-resource",
+        "@molecule/api-resource-device",
+        "@molecule/api-resource-user",
+        "@molecule/api-server-default-hono"
+      ],
+      "status": "unported"
     },
     "@molecule/api-breach-check": {
       "group": "utilities",
@@ -3021,7 +3052,7 @@
     "@molecule/api-config-env": {
       "group": "bonds",
       "source": "packages/api/bonds/config/env",
-      "version": "1.0.4",
+      "version": "1.1.0",
       "dependencies": [
         "@molecule/api-config",
         "@molecule/api-i18n"
@@ -4077,6 +4108,15 @@
         "python/src/molecule_api/bonds/aes_encryption.py",
         "python/src/molecule_api/bonds/aes_stream.py"
       ]
+    },
+    "@molecule/api-encryption-webcrypto": {
+      "group": "bonds",
+      "source": "packages/api/bonds/encryption/webcrypto",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-encryption"
+      ],
+      "status": "unported"
     },
     "@molecule/api-entitlements": {
       "group": "core",
@@ -5206,7 +5246,7 @@
     "@molecule/api-jwt": {
       "group": "core",
       "source": "packages/api/core/jwt",
-      "version": "1.0.12",
+      "version": "1.1.0",
       "dependencies": [
         "@molecule/api-bond"
       ],
@@ -5244,6 +5284,15 @@
         "python/src/molecule_api/bonds/jsonwebtoken.py",
         "python/src/molecule_api/bonds/credentials.py"
       ]
+    },
+    "@molecule/api-jwt-webcrypto": {
+      "group": "bonds",
+      "source": "packages/api/bonds/jwt/webcrypto",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-jwt"
+      ],
+      "status": "unported"
     },
     "@molecule/api-kyc": {
       "group": "core",
@@ -6502,6 +6551,16 @@
         "python/src/molecule_api/bonds/multipart_uploads.py"
       ]
     },
+    "@molecule/api-middleware-body-parser-hono": {
+      "group": "bonds",
+      "source": "packages/api/bonds/middleware/body-parser-hono",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-i18n",
+        "@molecule/api-middleware-body-parser"
+      ],
+      "status": "unported"
+    },
     "@molecule/api-middleware-cookie-parser": {
       "group": "middleware",
       "source": "packages/api/middleware/cookie-parser",
@@ -6543,10 +6602,19 @@
         "python/src/molecule_api/server.py"
       ]
     },
+    "@molecule/api-middleware-cookie-parser-hono": {
+      "group": "bonds",
+      "source": "packages/api/bonds/middleware/cookie-parser-hono",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-middleware-cookie-parser"
+      ],
+      "status": "unported"
+    },
     "@molecule/api-middleware-cors": {
       "group": "middleware",
       "source": "packages/api/middleware/cors",
-      "version": "1.0.3",
+      "version": "1.1.0",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-secrets"
@@ -6568,7 +6636,7 @@
     "@molecule/api-middleware-cors-express": {
       "group": "bonds",
       "source": "packages/api/bonds/middleware/cors-express",
-      "version": "1.0.5",
+      "version": "1.0.6",
       "dependencies": [
         "@molecule/api-middleware-cors"
       ],
@@ -6586,6 +6654,15 @@
         "python/src/molecule_api/default_bonds.py",
         "python/src/molecule_api/project.py"
       ]
+    },
+    "@molecule/api-middleware-cors-hono": {
+      "group": "bonds",
+      "source": "packages/api/bonds/middleware/cors-hono",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-middleware-cors"
+      ],
+      "status": "unported"
     },
     "@molecule/api-middleware-request-logging": {
       "group": "middleware",
@@ -6610,9 +6687,10 @@
     "@molecule/api-middleware-validation": {
       "group": "middleware",
       "source": "packages/api/middleware/validation",
-      "version": "1.1.3",
+      "version": "1.2.0",
       "dependencies": [
-        "@molecule/api-i18n"
+        "@molecule/api-i18n",
+        "@molecule/api-resource"
       ],
       "status": "partial",
       "evidence": [
@@ -7503,6 +7581,26 @@
         "python/src/molecule_api/server.py"
       ]
     },
+    "@molecule/api-password-scrypt": {
+      "group": "bonds",
+      "source": "packages/api/bonds/password/scrypt",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-password"
+      ],
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_password_scrypt.py",
+          "case": "Fixed-profile scrypt and bcrypt migration with Unicode round trips against the exact TypeScript source and verified default bond selection",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/credentials.py",
+        "python/src/molecule_api/default_bonds.py"
+      ]
+    },
     "@molecule/api-payments": {
       "group": "core",
       "source": "packages/api/core/payments",
@@ -8374,7 +8472,7 @@
     "@molecule/api-rate-limit-memory": {
       "group": "bonds",
       "source": "packages/api/bonds/rate-limit/memory",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "dependencies": [
         "@molecule/api-rate-limit"
       ],
@@ -8635,7 +8733,7 @@
     "@molecule/api-resource": {
       "group": "infrastructure",
       "source": "packages/api/infrastructure/resource",
-      "version": "1.5.2",
+      "version": "1.6.0",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-database",
@@ -8740,7 +8838,7 @@
     "@molecule/api-resource-ai-models": {
       "group": "resources",
       "source": "packages/api/resources/ai-models",
-      "version": "1.25.1",
+      "version": "1.25.2",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-i18n",
@@ -8989,7 +9087,7 @@
     "@molecule/api-resource-device": {
       "group": "resources",
       "source": "packages/api/resources/device",
-      "version": "1.2.6",
+      "version": "1.3.0",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-database",
@@ -9061,7 +9159,7 @@
     "@molecule/api-resource-event-type": {
       "group": "resources",
       "source": "packages/api/resources/event-type",
-      "version": "1.0.8",
+      "version": "1.1.0",
       "dependencies": [
         "@molecule/api-database",
         "@molecule/api-i18n",
@@ -9084,7 +9182,7 @@
     "@molecule/api-resource-feature-flag": {
       "group": "resources",
       "source": "packages/api/resources/feature-flag",
-      "version": "1.0.8",
+      "version": "1.1.0",
       "dependencies": [
         "@molecule/api-database",
         "@molecule/api-i18n",
@@ -9107,7 +9205,7 @@
     "@molecule/api-resource-firmware": {
       "group": "resources",
       "source": "packages/api/resources/firmware",
-      "version": "1.0.11",
+      "version": "1.1.0",
       "dependencies": [
         "@molecule/api-database",
         "@molecule/api-i18n",
@@ -9157,7 +9255,7 @@
     "@molecule/api-resource-forum-thread": {
       "group": "resources",
       "source": "packages/api/resources/forum-thread",
-      "version": "1.0.9",
+      "version": "1.1.0",
       "dependencies": [
         "@molecule/api-database",
         "@molecule/api-i18n",
@@ -9242,7 +9340,7 @@
     "@molecule/api-resource-invoice": {
       "group": "resources",
       "source": "packages/api/resources/invoice",
-      "version": "1.0.9",
+      "version": "1.1.0",
       "dependencies": [
         "@molecule/api-database",
         "@molecule/api-i18n",
@@ -9271,7 +9369,7 @@
     "@molecule/api-resource-journal-entry": {
       "group": "resources",
       "source": "packages/api/resources/journal-entry",
-      "version": "1.0.9",
+      "version": "1.1.0",
       "dependencies": [
         "@molecule/api-database",
         "@molecule/api-encryption",
@@ -9297,7 +9395,7 @@
     "@molecule/api-resource-medication": {
       "group": "resources",
       "source": "packages/api/resources/medication",
-      "version": "1.0.8",
+      "version": "1.1.0",
       "dependencies": [
         "@molecule/api-database",
         "@molecule/api-i18n",
@@ -9321,7 +9419,7 @@
     "@molecule/api-resource-meeting": {
       "group": "resources",
       "source": "packages/api/resources/meeting",
-      "version": "1.0.9",
+      "version": "1.1.0",
       "dependencies": [
         "@molecule/api-database",
         "@molecule/api-i18n",
@@ -9598,7 +9696,7 @@
     "@molecule/api-resource-readings": {
       "group": "resources",
       "source": "packages/api/resources/readings",
-      "version": "1.0.10",
+      "version": "1.1.0",
       "dependencies": [
         "@molecule/api-database",
         "@molecule/api-middleware-validation",
@@ -9788,7 +9886,7 @@
     "@molecule/api-resource-task": {
       "group": "resources",
       "source": "packages/api/resources/task",
-      "version": "1.0.9",
+      "version": "1.1.0",
       "dependencies": [
         "@molecule/api-database",
         "@molecule/api-i18n",
@@ -9859,7 +9957,7 @@
     "@molecule/api-resource-user": {
       "group": "resources",
       "source": "packages/api/resources/user",
-      "version": "1.11.11",
+      "version": "1.12.0",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-config",
@@ -9964,7 +10062,7 @@
     "@molecule/api-resource-wiki-page": {
       "group": "resources",
       "source": "packages/api/resources/wiki-page",
-      "version": "1.0.11",
+      "version": "1.1.0",
       "dependencies": [
         "@molecule/api-database",
         "@molecule/api-i18n",
@@ -10461,6 +10559,21 @@
       "implementation": [
         "python/src/molecule_api/server.py"
       ]
+    },
+    "@molecule/api-server-default-hono": {
+      "group": "infrastructure",
+      "source": "packages/api/infrastructure/server-default-hono",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-error-tracking",
+        "@molecule/api-logger",
+        "@molecule/api-middleware-body-parser",
+        "@molecule/api-middleware-cookie-parser",
+        "@molecule/api-middleware-cookie-parser-hono",
+        "@molecule/api-middleware-cors",
+        "@molecule/api-resource"
+      ],
+      "status": "unported"
     },
     "@molecule/api-shipping": {
       "group": "core",

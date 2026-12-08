@@ -1,6 +1,10 @@
 """Password and JWT adapters compatible with the upstream credential formats."""
 
 import asyncio
+import hashlib
+import hmac
+import re
+import secrets
 import time
 from collections.abc import Mapping
 
@@ -19,6 +23,10 @@ from molecule_api.jwt import (
 )
 from molecule_api.secrets import COMMON_SECRETS
 from molecule_api.security import PasswordTooLong, password_rounds
+
+_SCRYPT_PREFIX = "$scrypt$32768$8$3$"
+_SCRYPT_HASH = re.compile(r"\$scrypt\$32768\$8\$3\$([a-f0-9]{32})\$([a-f0-9]{64})")
+_LEGACY_BCRYPT_HASH = re.compile(r"\$2[aby]\$(?:0[4-9]|1[0-6])\$[./A-Za-z0-9]{53}")
 
 
 def _bcrypt_cost(rounds: float) -> int:
@@ -112,6 +120,52 @@ class BcryptPassword:
             bcrypt.checkpw(encoded, self._dummy)
             return False
         return bool(digest and matches)
+
+
+class ScryptPassword:
+    """Create portable scrypt hashes and verify existing bcrypt credentials."""
+
+    @staticmethod
+    def _derive(password: str, salt: bytes) -> bytes:
+        encoded = (
+            password.encode("utf-16-le", "surrogatepass")
+            .decode("utf-16-le", "replace")
+            .encode()
+        )
+        return hashlib.scrypt(
+            encoded, salt=salt, n=32768, r=8, p=3, dklen=32, maxmem=40 * 1024 * 1024
+        )
+
+    async def hash(self, password: str, salt_rounds: float | None = None) -> str:
+        """Use the published, fixed scrypt profile for every new credential."""
+        salt = secrets.token_bytes(16)
+        derived = await asyncio.to_thread(self._derive, password, salt)
+        return f"{_SCRYPT_PREFIX}{salt.hex()}${derived.hex()}"
+
+    async def compare(self, password: str, digest: str) -> bool:
+        if match := _SCRYPT_HASH.fullmatch(digest):
+            salt, expected = (bytes.fromhex(value) for value in match.groups())
+            actual = await asyncio.to_thread(self._derive, password, salt)
+            return hmac.compare_digest(actual, expected)
+        if not _LEGACY_BCRYPT_HASH.fullmatch(digest):
+            return False
+        try:
+            return await asyncio.to_thread(
+                bcrypt.checkpw,
+                _bcrypt_password_bytes(password)[:72],
+                digest.encode("ascii"),
+            )
+        except ValueError:
+            return False
+
+    async def verify(self, password: str, digest: str | None) -> bool:
+        """Apply password work even when the account has no supported stored hash."""
+        if digest is not None and (
+            _SCRYPT_HASH.fullmatch(digest) or _LEGACY_BCRYPT_HASH.fullmatch(digest)
+        ):
+            return await self.compare(password, digest)
+        await asyncio.to_thread(self._derive, password, bytes(16))
+        return False
 
 
 class JwtSessionTokens:

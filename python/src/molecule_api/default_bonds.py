@@ -73,6 +73,7 @@ _PROVIDERS = {
         "cors", "bonds.express_cors", "ExpressCorsBinding"
     ),
     "password-bcrypt": _Provider("password", "bonds.credentials", "BcryptPassword"),
+    "password-scrypt": _Provider("password", "bonds.credentials", "ScryptPassword"),
     "rate-limit-redis": _Provider(
         "rate-limit", "bonds.redis_rate_limit", "RedisRateLimit.from_environment"
     ),

@@ -1586,6 +1586,13 @@
       }
     ]
   },
+  "@molecule/api-password-scrypt": {
+    "status": "verified",
+    "implementation": ["python/src/molecule_api/bonds/credentials.py", "python/src/molecule_api/default_bonds.py"],
+    "checks": [
+      {"path": "python/tests/test_password_scrypt.py", "case": "Fixed-profile scrypt and bcrypt migration with Unicode round trips against the exact TypeScript source and verified default bond selection", "mode": "contract"}
+    ]
+  },
   "@molecule/api-rank-score": {
     "status": "verified",
     "implementation": [
