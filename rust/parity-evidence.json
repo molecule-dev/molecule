@@ -4881,6 +4881,25 @@
     ],
     "status": "verified"
   },
+  "@molecule/api-model-hosting-runpod": {
+    "checks": [
+      {
+        "case": "runpod_creates_updates_scales_and_removes_a_scoped_fixture",
+        "mode": "stub-server",
+        "path": "rust/crates/model-hosting-runpod/tests/runpod_contract.rs"
+      },
+      {
+        "case": "runpod_rejects_unsupported_hardware_before_mutating_a_template",
+        "mode": "stub-server",
+        "path": "rust/crates/model-hosting-runpod/tests/runpod_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/model-hosting-runpod/src/lib.rs",
+      "rust/crates/model-hosting-runpod/src/client.rs"
+    ],
+    "status": "partial"
+  },
   "@molecule/api-monitoring": {
     "checks": [
       {
