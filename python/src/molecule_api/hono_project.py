@@ -21,6 +21,8 @@ from molecule_api.cors import Cors
 from molecule_api.database import Database, DataStore
 from molecule_api.database_provider import Databases
 from molecule_api.emails import Emails, EmailTransport
+from molecule_api.error_tracking import ErrorTracking
+from molecule_api.http import ApiError, apply_security_headers, json_response
 from molecule_api.i18n import I18n
 from molecule_api.jwt import Jwt
 from molecule_api.rate_limit import RateLimitProvider
@@ -99,13 +101,31 @@ async def create_hono_server(
         raise RuntimeError(
             "Wire the body parser, cookie parser, and CORS bonds before creating the server."
         )
+
+    async def portable_response(
+        request: Request, call_next: Callable[[Request], Awaitable[Response]],
+    ) -> Response:
+        try:
+            return await call_next(request)
+        except ApiError as error:
+            return error.response(strip_credentials=True)
+        except Exception:  # noqa: BLE001 - untagged route errors cannot expose request data.
+            ErrorTracking(bonds).capture_exception(
+                RuntimeError("An API request failed."),
+                {"tags": {"source": "hono"}, "request": {"method": request.method}},
+            )
+            return json_response({"error": "Internal Server Error"}, 500)
+
     databases = Databases(bonds)
     has_pool = databases.has_pool()
     if has_pool or tuple(resources):
-        backend = create_app(bonds, resources, auth=AuthOptions(secure=production))
+        backend = create_app(
+            bonds, resources, auth=AuthOptions(secure=production), portable_errors=True,
+        )
     else:
         backend = FastAPI(openapi_url=None)
         backend.add_middleware(body.wrap)
+        backend.middleware("http")(portable_response)
         backend.get("/health")(_health)
         backend.state.bonds = bonds
 
@@ -149,20 +169,8 @@ async def create_hono_server(
         path = request.scope["path"]
         if len(path) > 1 and path.endswith("/"):
             request.scope["path"] = path[:-1]
-        response = await call_next(request)
-        response.headers.update(
-            {
-                "X-Content-Type-Options": "nosniff",
-                "X-Frame-Options": "DENY",
-                "X-XSS-Protection": "0",
-                "Referrer-Policy": "strict-origin-when-cross-origin",
-                "Content-Security-Policy": "frame-ancestors 'none'",
-            }
-        )
-        if production:
-            response.headers["Strict-Transport-Security"] = (
-                "max-age=31536000; includeSubDomains; preload"
-            )
+        response = await portable_response(request, call_next)
+        apply_security_headers(response.headers, production=production)
         return response
 
     return app

@@ -11,11 +11,42 @@ from fastapi import Request
 from fastapi.encoders import jsonable_encoder
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ValidationError
-from starlette.types import Message
+from starlette.datastructures import MutableHeaders
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from molecule_api.js_values import js_decimal_prefix
 
 _UNDEFINED = object()
+_SECURITY_HEADERS = {
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "X-XSS-Protection": "0",
+    "Referrer-Policy": "strict-origin-when-cross-origin",
+    "Content-Security-Policy": "frame-ancestors 'none'",
+}
+
+
+def apply_security_headers(headers: MutableHeaders, *, production: bool) -> None:
+    """Apply the common Molecule server security headers."""
+    headers.update(_SECURITY_HEADERS)
+    if production:
+        headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains; preload"
+
+
+class SecurityHeadersMiddleware:
+    """Include the server security headers on every ASGI HTTP response."""
+
+    def __init__(self, app: ASGIApp, *, production: bool = False) -> None:
+        self.app = app
+        self.production = production
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        async def with_headers(message: Message) -> None:
+            if message["type"] == "http.response.start":
+                apply_security_headers(MutableHeaders(scope=message), production=self.production)
+            await send(message)
+
+        await self.app(scope, receive, with_headers if scope["type"] == "http" else send)
 
 
 def response_finished(message: Message, trailers: bool) -> bool:
@@ -46,12 +77,19 @@ class ApiError(Exception):
         self.key = key
         self.headers = headers
 
-    def response(self) -> JSONResponse:
+    def response(self, *, strip_credentials: bool = False) -> JSONResponse:
         """Serialize the resource error envelope."""
+        headers = self.headers
+        if strip_credentials and headers is not None:
+            headers = {
+                name: value
+                for name, value in headers.items()
+                if name.lower() not in {"authorization", "set-cookie", "content-length"}
+            }
         return JSONResponse(
             {"error": str(self), "errorKey": self.key},
             status_code=self.status,
-            headers=self.headers,
+            headers=headers,
         )
 
 

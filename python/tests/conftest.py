@@ -102,7 +102,8 @@ def run_original_provider():
         """
         parents = [str(Path(path).resolve() / "package.json") for path in fixtures if path]
         child = await asyncio.create_subprocess_exec(
-            node, "--input-type=module", "-e", script + program, loader, package_path, *parents,
+            node, "--experimental-transform-types", "--input-type=module", "-e",
+            script + program, loader, package_path, *parents,
             stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.DEVNULL,
             env={"PATH": os.environ.get("PATH", os.defpath)},

@@ -11334,12 +11334,17 @@
         "@molecule/api-middleware-cors",
         "@molecule/api-resource"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_hono_backend.py",
           "case": "ASGI API prefix, async setup and mount, slash handling, ISO health timestamps, trusted host addresses, security headers and pre-parser route ordering plus database-backed auth",
           "mode": "local-live"
+        },
+        {
+          "path": "python/tests/test_hono_backend.py",
+          "case": "Original Hono and FastAPI agree on asynchronous setup and mount, raw requests before parsing, API prefix, repeated query parameters, trusted client address, JSON and health responses, production security headers, and credential-free errors with and without SQLite or PostgreSQL.",
+          "mode": "contract"
         }
       ],
       "implementation": [

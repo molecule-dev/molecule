@@ -168,6 +168,23 @@ def test_cookie_restore_header_auth_device_revoke_and_health():
         assert client.get("/api/users/me", headers=bearer).status_code == 401
 
 
+@pytest.mark.parametrize("production", [False, True])
+def test_default_server_adds_security_headers_to_success_and_error(monkeypatch, production):
+    monkeypatch.setenv("NODE_ENV", "production" if production else "development")
+    with TestClient(app()) as client:
+        for path, status in (("/health", 200), ("/api/users/me", 401), ("/absent", 404)):
+            response = client.get(path)
+            assert response.status_code == status
+            assert response.headers["X-Content-Type-Options"] == "nosniff"
+            assert response.headers["X-Frame-Options"] == "DENY"
+            assert response.headers["X-XSS-Protection"] == "0"
+            assert response.headers["Referrer-Policy"] == "strict-origin-when-cross-origin"
+            assert response.headers["Content-Security-Policy"] == "frame-ancestors 'none'"
+            assert response.headers.get("Strict-Transport-Security") == (
+                "max-age=31536000; includeSubDomains; preload" if production else None
+            )
+
+
 def test_credentials_and_same_device_and_profile_reauthentication():
     with TestClient(app()) as client:
         signup(client)

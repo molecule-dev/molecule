@@ -61,11 +61,12 @@ function makeExchange(
 /** Maps handler failures to the shared status and payload conventions. */
 function sanitizedError(error: unknown, exchange: Exchange): Response {
   const { request, response } = exchange
-  const headers = new Headers(response.headers)
   // Never send a credential written by a handler that failed before completion.
-  headers.delete('authorization')
-  headers.delete('set-cookie')
-  headers.delete('content-length')
+  // Earlier middleware also reads the shared headers after the handler returns.
+  response.headers.delete('authorization')
+  response.headers.delete('set-cookie')
+  response.headers.delete('content-length')
+  const headers = new Headers(response.headers)
   if (typeof error === 'string' && /^Unauthorized\.?$/.test(error)) {
     headers.set('content-type', 'text/html; charset=utf-8')
     return new Response(error, { status: 401, headers })

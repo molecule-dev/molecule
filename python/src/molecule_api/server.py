@@ -1,6 +1,7 @@
 """Compose a FastAPI ASGI app from an application-scoped Molecule bond registry."""
 
 import logging
+import os
 from collections.abc import Callable, Iterable
 from contextlib import AsyncExitStack, asynccontextmanager
 from datetime import UTC, datetime
@@ -41,7 +42,12 @@ from molecule_api.emails_inbound import InboundEmailBondsAware
 from molecule_api.encryption import Encryption
 from molecule_api.entitlements import EntitlementError
 from molecule_api.error_tracking import ErrorRequest, ErrorTracking
-from molecule_api.http import ApiError, ResourceOperationFailure, json_response
+from molecule_api.http import (
+    ApiError,
+    ResourceOperationFailure,
+    SecurityHeadersMiddleware,
+    json_response,
+)
 from molecule_api.i18n import I18n, I18nProvider
 from molecule_api.import_export import ImportExportStoreAware
 from molecule_api.leaderboard import Leaderboard
@@ -255,6 +261,7 @@ def create_app(
     oauth_origin: str = "",
     email_from: str | None = None,
     allow_guest_comments: bool = False,
+    portable_errors: bool = False,
 ) -> FastAPI:
     """Mount selected resources, manage the database lifecycle and provide health routes."""
     databases = Databases(bonds)
@@ -585,7 +592,8 @@ def create_app(
             if isinstance(route, str):
                 context["url"] = route
             app_errors.capture_exception(
-                error, {"tags": {"source": "fastapi"}, "request": context}
+                RuntimeError("An API request failed.") if portable_errors else error,
+                {"tags": {"source": "hono" if portable_errors else "fastapi"}, "request": context},
             )
             if app_logs.has_logger():
                 try:
@@ -600,6 +608,8 @@ def create_app(
                     )
             else:
                 logger.error("Unhandled API error (%s)", type(error).__name__)
+            if portable_errors:
+                return json_response({"error": "Internal Server Error"}, 500)
             key, message = (
                 (failure.key, str(failure))
                 if failure
@@ -652,7 +662,7 @@ def create_app(
 
     @app.exception_handler(ApiError)
     async def resource_error(_request: Request, error: ApiError) -> Response:
-        return error.response()
+        return error.response(strip_credentials=portable_errors)
 
     @app.exception_handler(EntitlementError)
     async def entitlement_error(_request: Request, error: EntitlementError) -> Response:
@@ -1138,6 +1148,10 @@ def create_app(
                 ).router(),
                 prefix="/api",
             )
+    if not portable_errors:
+        app.add_middleware(
+            SecurityHeadersMiddleware, production=os.getenv("NODE_ENV") == "production"
+        )
     return app
 
 

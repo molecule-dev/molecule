@@ -34,12 +34,124 @@ from molecule_api.database import DataStore
 from molecule_api.database_provider import Databases
 from molecule_api.emails import Emails
 from molecule_api.hono_project import create_hono_server, setup_default_hono_bonds
+from molecule_api.http import ApiError
 from molecule_api.jwt import Jwt
 from molecule_api.rate_limit import RateLimits
 from molecule_api.resources.device_service import DeviceService
 from molecule_api.server import DEVICE, USER
 
 ROOT = Path(__file__).resolve().parents[2]
+
+
+@pytest.mark.parametrize("with_database", [False, True])
+async def test_portable_server_matches_original_hono_requests_and_errors(
+    with_database, resource_database, run_original_provider,
+):
+    node_dependencies = os.getenv("MOLECULE_TEST_HONO_SERVER_JS_DIR")
+    if not node_dependencies:
+        pytest.skip("The pinned Hono server fixture is required")
+    requests = [
+        ("GET", "/health", None),
+        ("GET", "/api/echo/some%20name?term=one&term=two&empty=", None),
+        ("POST", "/api/body", '{"count":2}'),
+        ("POST", "/raw", "not JSON"),
+        ("GET", "/api/tagged", None),
+        ("GET", "/api/crash", None),
+    ]
+    headers = [
+        "x-content-type-options", "x-xss-protection", "x-frame-options", "referrer-policy",
+        "content-security-policy", "strict-transport-security", "x-fixture", "authorization", "set-cookie",
+    ]
+    original = await run_original_provider("infrastructure/server-default-hono", """
+        const body = await import('@molecule/api-middleware-body-parser');
+        const cookies = await import('@molecule/api-middleware-cookie-parser');
+        const cors = await import('@molecule/api-middleware-cors');
+        const bodyProvider = await import('@molecule/api-middleware-body-parser-hono');
+        const cookieProvider = await import('@molecule/api-middleware-cookie-parser-hono');
+        const corsProvider = await import('@molecule/api-middleware-cors-hono');
+        const app = await provider.createServer({production:true, clientAddress:()=> '203.0.113.14',
+          setup:async () => {
+            body.setBodyParser(bodyProvider.provider);
+            cookies.setCookieParser(cookieProvider.provider);
+            cors.setCors(corsProvider.provider);
+          },
+          beforeBodyParser:async (root) => {
+            root.post('/raw', async (ctx) => ctx.json({raw:await ctx.req.text()}));
+          },
+          mount:async (router) => {
+            router.get('/echo/:name', (req,res) => res.json({name:req.params.name,query:req.query,ip:req.ip}));
+            router.post('/body', (req,res) => res.json({value:req.body}));
+            router.get('/tagged', (_req,res) => {
+              res.set({'Authorization':'fixture', 'Set-Cookie':'fixture=value', 'X-Fixture':'preserve'});
+              throw Object.assign(new Error('Configure fixture provider'), {statusCode:503,errorKey:'config.notConfigured'});
+            });
+            router.get('/crash', () => { throw new Error('private diagnostic'); });
+          },
+        });
+        const result = [];
+        for (const [method,path,body] of data.requests) {
+          const response = await app.request(path, {method,...(body === null ? {} :
+             {body,headers:{'Content-Type':'application/json'}})});
+          const payload = await response.json();
+          if (path === '/health') payload.timestamp = new Date(payload.timestamp).toISOString().endsWith('Z');
+          result.push({status:response.status,body:payload,
+            headers:data.headers.map(name=>response.headers.get(name))});
+        }
+        console.log(JSON.stringify(result));
+        """, {"requests": requests, "headers": headers}, fixtures=(node_dependencies,))
+
+    pool = resource_database if with_database else None
+    bonds = setup_default_hono_bonds(
+        {"JWT_HMAC_SECRET": uuid4().hex}, pool=pool, store=DataStore(pool) if pool else None,
+    )
+
+    async def raw_callback(app: FastAPI) -> None:
+        @app.post("/raw")
+        async def raw(request: Request) -> dict:
+            return {"raw": (await request.body()).decode()}
+
+    async def mount(router: APIRouter) -> None:
+        @router.get("/echo/{name}")
+        async def echo(name: str, request: Request) -> dict:
+            query = {
+                key: values[0] if len(values := request.query_params.getlist(key)) == 1 else values
+                for key in request.query_params
+            }
+            return {"name": name, "query": query, "ip": request.client.host}
+
+        @router.post("/body")
+        async def body(request: Request) -> dict:
+            return {"value": request.state.body}
+
+        @router.get("/tagged")
+        async def tagged() -> None:
+            raise ApiError(503, "config.notConfigured", "Configure fixture provider", headers={
+                "Authorization": "fixture", "Set-Cookie": "fixture=value", "X-Fixture": "preserve",
+            })
+
+        @router.get("/crash")
+        async def crash() -> None:
+            raise RuntimeError("private diagnostic")
+
+    app = await create_hono_server(
+        bonds, mount=mount, before_body_parser=raw_callback, production=True,
+        client_address=lambda _: "203.0.113.14",
+    )
+    async with (
+        app.router.lifespan_context(app),
+        httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://fixture.test") as client,
+    ):
+        result = []
+        for method, path, body in requests:
+            options = {} if body is None else {"content": body, "headers": {"Content-Type": "application/json"}}
+            response = await client.request(method, path, **options)
+            payload = response.json()
+            if path == "/health":
+                timestamp = payload["timestamp"]
+                payload["timestamp"] = timestamp.endswith("Z") and datetime.fromisoformat(timestamp).tzinfo is not None
+            result.append({"status": response.status_code, "body": payload,
+                           "headers": [response.headers.get(name) for name in headers]})
+    assert result == original
 
 
 async def test_portable_asgi_routes_parse_form_and_preserve_the_raw_callback():
