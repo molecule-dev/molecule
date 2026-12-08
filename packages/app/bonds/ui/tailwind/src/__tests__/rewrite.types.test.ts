@@ -11,6 +11,7 @@
  * @module
  */
 
+import { readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -37,30 +38,44 @@ const HEADER = [
  * Compile calls, one to a line, as a component would write them on a class map.
  *
  * @param calls - The calls, each `cm.…` or `cm.when(…).…`.
+ * @param beside - Other files of the module's directory, by name: an app's declarations.
  * @returns For each call the compiler refuses, by its index, the compiler's messages.
  */
-function refused(calls: readonly string[]): Map<number, string> {
+function refused(
+  calls: readonly string[],
+  beside: Record<string, string> = {},
+): Map<number, string> {
   const text = [...HEADER, ...calls.map((call) => `${call},`), ']', ''].join('\n')
   const options: ts.CompilerOptions = {
     strict: true,
     noEmit: true,
     target: ts.ScriptTarget.ESNext,
-    module: ts.ModuleKind.ESNext,
+    module: ts.ModuleResolutionKind.ESNext,
     moduleResolution: ts.ModuleResolutionKind.Bundler,
     skipLibCheck: true,
     types: [],
   }
   const host = ts.createCompilerHost(options)
-  const isVirtual = (fileName: string): boolean => resolve(fileName) === VIRTUAL
+  const files = new Map<string, string>([
+    [VIRTUAL, text],
+    ...Object.entries(beside).map(([name, content]) => [resolve(dirname(VIRTUAL), name), content]),
+  ])
+  const isVirtual = (fileName: string): boolean => files.has(resolve(fileName))
   const getSourceFile = host.getSourceFile.bind(host)
   host.getSourceFile = (fileName, languageVersion, onError, shouldCreate) =>
     isVirtual(fileName)
-      ? ts.createSourceFile(VIRTUAL, text, languageVersion, true)
+      ? ts.createSourceFile(
+          resolve(fileName),
+          files.get(resolve(fileName)) ?? '',
+          languageVersion,
+          true,
+        )
       : getSourceFile(fileName, languageVersion, onError, shouldCreate)
   host.fileExists = (fileName) => isVirtual(fileName) || ts.sys.fileExists(fileName)
-  host.readFile = (fileName) => (isVirtual(fileName) ? text : ts.sys.readFile(fileName))
+  host.readFile = (fileName) =>
+    isVirtual(fileName) ? files.get(resolve(fileName)) : ts.sys.readFile(fileName)
   host.writeFile = () => undefined
-  const program = ts.createProgram([VIRTUAL], options, host)
+  const program = ts.createProgram([...files.keys()], options, host)
   const refusals = new Map<number, string>()
   for (const diagnostic of ts.getPreEmitDiagnostics(program)) {
     if (!diagnostic.file || diagnostic.start === undefined) continue
@@ -117,4 +132,39 @@ describe('the calls the reader writes', () => {
     expect([...refused(['cm.tabularNumbers()', 'cm.cornerRadius()']).keys()]).toEqual([0, 1])
     expect(refused(['cm.tabularNumbers', "cm.cornerRadius('default')"]).size).toBe(0)
   })
+
+  it(
+    'take a colour an app declares in src/app-colors.d.ts, exactly as the interface documents, and refuse it until the app declares it',
+    { timeout: 120_000 },
+    () => {
+      const calls = [
+        "cm.bgColor('tile-absent')",
+        "cm.textColor('tile-absent', 50)",
+        "cm.bgColor('emerald-500')",
+      ]
+      // The palette the bond names is the interface's own; a colour of the app's is not, until declared.
+      expect([...refused(calls).keys()]).toEqual([0, 1])
+      // Declared as the documentation shows, it is; and a colour the declaration leaves out still is not.
+      const declared = { 'app-colors.d.ts': documentedDeclaration() }
+      expect(refused(calls, declared).size).toBe(0)
+      expect([...refused(["cm.bgColor('tile-present')"], declared).keys()]).toEqual([0])
+    },
+  )
 })
+
+/** The interface's source, where its documentation shows the declaration an app writes. */
+const CORE = fileURLToPath(new URL('../../../../../core/ui/src/primitives.ts', import.meta.url))
+
+/**
+ * The declaration the interface's documentation shows, read from its source so that what is
+ * documented and what is tested cannot drift.
+ */
+function documentedDeclaration(): string {
+  const source = readFileSync(CORE, 'utf8')
+  const doc = /\/\*\*((?:(?!\*\/)[\s\S])*?)\*\/\n(?:\/\/[^\n]*\n)*export interface AppColors/.exec(
+    source,
+  )?.[1]
+  const block = /```ts\n([\s\S]*?)```/.exec(doc ?? '')?.[1]
+  if (!block) throw new Error('AppColors no longer documents the declaration an app writes')
+  return block.replace(/^ *\* ?/gm, '')
+}

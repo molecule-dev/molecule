@@ -301,6 +301,13 @@ const CLASS_FIXTURE_KITS = ['packages/app/frameworks/conformance/src/**']
 export default tseslint.config(
   eslint.configs.recommended,
   ...tseslint.configs.recommended,
+  // An interface left empty for apps to augment is a declaration-merging target, not an accident:
+  // the name registries an app adds to (icon names, colours), as i18next's `CustomTypeOptions`.
+  {
+    rules: {
+      '@typescript-eslint/no-empty-object-type': ['error', { allowInterfaces: 'always' }],
+    },
+  },
   jsdoc.configs['flat/recommended-typescript'],
   // .svelte components (the Svelte binding and UI packages): eslint-plugin-svelte parses the
   // markup, typescript-eslint the <script lang="ts">, so they are held to the rules around them.

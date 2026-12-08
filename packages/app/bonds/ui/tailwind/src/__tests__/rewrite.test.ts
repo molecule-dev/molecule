@@ -55,13 +55,59 @@ describe('classCallSource', () => {
     expect(classCallSource('border-error/50')).toBe("cm.borderColor('error', undefined, 50)")
   })
 
+  it('reads a colour of the standard palette', () => {
+    expect(classCallSource('bg-emerald-500')).toBe("cm.bgColor('emerald-500')")
+    expect(classCallSource('text-slate-400/70')).toBe("cm.textColor('slate-400', 70)")
+    expect(classCallSource('border-indigo-500')).toBe("cm.borderColor('indigo-500')")
+    expect(classCallSource('to-emerald-500')).toBe("cm.gradientTo('emerald-500')")
+    // A colour's name on its own is no class.
+    expect(classCallSource('emerald-500')).toBeNull()
+  })
+
+  it('reads a colour the app adds when the caller passes the names its workspace knows', () => {
+    const colours = new Set(['accent', 'on-accent', 'bg-secondary'])
+    expect(classCallSource('bg-accent', colours)).toBe("cm.bgColor('accent')")
+    expect(classCallSource('hover:bg-accent/90', colours)).toBe(
+      "cm.when({ on: 'hover' }).bgColor('accent', 90)",
+    )
+    expect(classCallSource('text-on-accent', colours)).toBe("cm.textColor('on-accent')")
+    expect(classCallSource('focus:ring-accent', colours)).toBe(
+      "cm.when({ on: 'focus' }).ringColor('accent')",
+    )
+    // Without the names nothing is read; and a word that is no colour of the workspace never is.
+    expect(classCallSource('bg-accent')).toBeNull()
+    expect(classCallSource('bg-notacolour', colours)).toBeNull()
+    expect(classCallSource('text-not-a-colour', colours)).toBeNull()
+  })
+
+  it('reads a colour a class reads from a CSS variable', () => {
+    expect(classCallSource('bg-[var(--chart-color)]')).toBe("cm.bgColor({ var: '--chart-color' })")
+    expect(classCallSource('bg-[var(--panel)]/60')).toBe("cm.bgColor({ var: '--panel' }, 60)")
+    expect(classCallSource('text-[var(--video-text-muted)]')).toBe(
+      "cm.textColor({ var: '--video-text-muted' })",
+    )
+    expect(classCallSource('from-[var(--brand-from)]')).toBe(
+      "cm.gradientFrom({ var: '--brand-from' })",
+    )
+    // The type written out in brackets changes nothing.
+    expect(classCallSource('border-[color:var(--color-border)]')).toBe(
+      "cm.borderColor({ var: '--color-border' })",
+    )
+    expect(classCallSource('border-t-[var(--line)]')).toBe(
+      "cm.borderColor({ var: '--line' }, 'top')",
+    )
+    expect(classCallSource('hover:text-[var(--link)]')).toBe(
+      "cm.when({ on: 'hover' }).textColor({ var: '--link' })",
+    )
+  })
+
   it('gives nothing for a class the interface does not express', () => {
     // `prose` is not `cm.prose`: that member is a whole list of classes for prose content.
     for (const token of [
       'chart-tooltip',
       'bg-accent',
       'emerald-500',
-      'text-[var(--muted)]',
+      'bg-[not-a-colour]',
       'after:absolute',
       'prose',
       'hover:sr-only',
@@ -71,11 +117,10 @@ describe('classCallSource', () => {
       expect(classCallSource(token), token).toBeNull()
   })
 
-  it('gives nothing for a class only some other member happens to return', () => {
-    // A component's class string is that component's, not a style primitive to reuse.
-    const own = classMap.transactionsTableDateCell
-    expect(own).toBe('text-slate-500')
-    expect(classCallSource(own)).toBeNull()
+  it('reads a class a component member also returns as the style primitive whose class it is', () => {
+    // The call named is the primitive's, found through the table; never the component's member.
+    expect(classMap.transactionsTableDateCell).toBe('text-slate-500')
+    expect(classCallSource('text-slate-500')).toBe("cm.textColor('slate-500')")
   })
 })
 

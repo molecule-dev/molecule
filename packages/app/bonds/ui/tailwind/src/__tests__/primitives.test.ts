@@ -20,6 +20,13 @@ import { classMap } from '../classMap.js'
 import { emitPrimitive, parsePrimitive, sampleCalls } from '../primitives.js'
 import { PRIMITIVE_SPECS } from '../primitiveSpecs.js'
 
+// A colour this app adds, as an app declares the ones it uses.
+declare module '@molecule/app-ui' {
+  interface AppColors {
+    'tile-absent': true
+  }
+}
+
 /** A call of a primitive, and the class it writes. */
 interface Golden {
   readonly call: (p: UIClassMapPrimitives) => string
@@ -34,6 +41,14 @@ const GOLDEN: readonly Golden[] = [
   // Colour
 
   { call: (p) => p.textColor('primary'), className: 'text-primary' },
+  // The standard palette, a colour the app adds, and a CSS variable.
+  { call: (p) => p.bgColor('emerald-500'), className: 'bg-emerald-500' },
+  { call: (p) => p.textColor('slate-400', 70), className: 'text-slate-400/70' },
+  { call: (p) => p.bgColor('tile-absent'), className: 'bg-tile-absent' },
+  { call: (p) => p.bgColor({ var: '--chart-color' }), className: 'bg-[var(--chart-color)]' },
+  { call: (p) => p.bgColor({ var: '--panel' }, 60), className: 'bg-[var(--panel)]/60' },
+  { call: (p) => p.borderColor({ var: '--line' }, 'top'), className: 'border-t-[var(--line)]' },
+  { call: (p) => p.gradientFrom({ var: '--brand-from' }), className: 'from-[var(--brand-from)]' },
   { call: (p) => p.textColor('primary', 50), className: 'text-primary/50' },
   { call: (p) => p.textColor('white'), className: 'text-white' },
   { call: (p) => p.textColor('black'), className: 'text-black' },
@@ -537,15 +552,40 @@ describe('reading a class back', () => {
     })
   })
 
+  it('reads a colour of the standard palette, one the caller knows the workspace declares, and one read from a CSS variable', () => {
+    expect(parsePrimitive('bg-emerald-500')).toEqual({
+      method: 'bgColor',
+      args: ['emerald-500'],
+      condition: {},
+    })
+    expect(parsePrimitive('bg-accent', new Set(['accent']))).toEqual({
+      method: 'bgColor',
+      args: ['accent'],
+      condition: {},
+    })
+    // The type hint of a colour in brackets says nothing the class does not.
+    for (const token of ['text-[var(--photo-text)]', 'border-[color:var(--color-border)]']) {
+      const [method, variable] = token.startsWith('text-')
+        ? ['textColor', '--photo-text']
+        : ['borderColor', '--color-border']
+      expect(parsePrimitive(token), token).toEqual({
+        method,
+        args: [{ var: variable }],
+        condition: {},
+      })
+    }
+  })
+
   it('gives nothing for a class the interface does not express', () => {
     for (const className of [
       'before:p-4',
       '[&>*]:p-2',
       'disabled:hover:text-primary',
+      // A colour the app adds is read only when the caller knows of it.
       'bg-accent',
-      'text-[var(--photo-text)]',
-      'bg-emerald-500',
-      'border-[color:var(--color-border)]',
+      'bg-not-a-colour',
+      'bg-[not-a-colour]',
+      'bg-[var(--x)]/[0.05]',
       'p-3.7',
       'gap-px',
       'grid-cols-13',
@@ -641,7 +681,12 @@ describe('an argument a member does not take', () => {
 
   it('is not written into a class', () => {
     expect(emitPrimitive(PRIMITIVE_SPECS.gap, [3.7])).toBeNull()
-    expect(emitPrimitive(PRIMITIVE_SPECS.textColor, ['blue-500'])).toBeNull()
+    // A colour is a name spelled as the theme's are, or a variable's name after `--`.
+    expect(emitPrimitive(PRIMITIVE_SPECS.textColor, ['blue 500'])).toBeNull()
+    expect(emitPrimitive(PRIMITIVE_SPECS.textColor, ['not-a-colour!'])).toBeNull()
+    expect(emitPrimitive(PRIMITIVE_SPECS.textColor, [{ var: 'chart-color' }])).toBeNull()
+    expect(emitPrimitive(PRIMITIVE_SPECS.textColor, [{ css: '--chart-color' }])).toBeNull()
+    expect(emitPrimitive(PRIMITIVE_SPECS.bgColor, [{ var: '--chart-color' }, 101])).toBeNull()
     expect(emitPrimitive(PRIMITIVE_SPECS.cornerRadius, [12])).toBeNull()
     expect(emitPrimitive(PRIMITIVE_SPECS.w, [-4])).toBeNull()
     expect(emitPrimitive(PRIMITIVE_SPECS.scale, [-1])).toBeNull()
@@ -659,8 +704,11 @@ describe('an argument a member does not take', () => {
     expect(() => untyped('gridColumns')(13)).toThrowError(
       'cm.gridColumns(13): 13 is not a value it takes. It takes a whole number from 1 to 12.',
     )
-    expect(() => untyped('textColor')('blue-500')).toThrowError(
-      "cm.textColor('blue-500'): 'blue-500' is not a value it takes. It takes a theme colour such as 'primary', 'on-primary', 'surface' or 'outline'.",
+    expect(() => untyped('textColor')('blue 500')).toThrowError(
+      "cm.textColor('blue 500'): 'blue 500' is not a value it takes. It takes a colour such as 'primary', 'on-primary', 'surface', 'emerald-500', one the app declares in AppColors, or a CSS variable as { var: '--name' }.",
+    )
+    expect(() => untyped('textColor')({ var: 'chart-color' })).toThrowError(
+      /^cm\.textColor\(\{ var: 'chart-color' \}\): \{ var: 'chart-color' \} is not a value it takes\. It takes a colour/,
     )
     expect(() => untyped('borderColor')('primary', 'middle')).toThrowError(
       /^cm\.borderColor\('primary', 'middle'\): 'middle' is not a value it takes \(argument 2 of 2\)\. It takes one of: top, right, bottom, left, x, y\.$/,

@@ -16,6 +16,8 @@
  */
 
 import type {
+  AppColors,
+  CssColorVariable,
   Fraction,
   Length,
   Measure,
@@ -29,6 +31,7 @@ import type {
 } from '@molecule/app-ui'
 
 import type {
+  COLOR_NAMES,
   CONDITION_VALUES,
   EnumArg,
   FRACTION_NAMES,
@@ -37,7 +40,6 @@ import type {
   PRIMITIVE_SPECS,
   SideArg,
   SPACING_STEP_NAMES,
-  THEME_COLORS,
 } from './primitiveSpecs.js'
 
 /** `true` while nothing is missing; otherwise what is, for the build error to name. */
@@ -49,8 +51,14 @@ type Check<Missing> = [Missing] extends [never] ? true : Missing
 type SpacingStepMissing = Exclude<`${SpacingScale}`, (typeof SPACING_STEP_NAMES)[number]>
 /** The fractions of the interface that the table does not write. */
 type FractionMissing = Exclude<Fraction, (typeof FRACTION_NAMES)[number]>
-/** The theme colours of the interface that the table does not write. */
-type ColourMissing = Exclude<ThemeColor, (typeof THEME_COLORS)[number]>
+/**
+ * The colours the interface names that the table does not write by name. A colour read from a
+ * CSS variable is not a name, and a colour an app adds is the app's to declare.
+ */
+type ColourMissing = Exclude<
+  ThemeColor,
+  CssColorVariable | keyof AppColors | (typeof COLOR_NAMES)[number]
+>
 /** The names a condition key takes in the interface that the table does not read. */
 type ConditionMissing = {
   [Key in keyof typeof CONDITION_VALUES]: Exclude<

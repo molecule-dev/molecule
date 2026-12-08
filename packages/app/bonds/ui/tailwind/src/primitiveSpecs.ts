@@ -13,6 +13,7 @@
 
 import type {
   Fraction,
+  PaletteColor,
   SpacingProperty,
   SpacingScale,
   StyleCondition,
@@ -75,12 +76,13 @@ export const FRACTION_NAMES = [
 /** The fractions, to look a name up in. */
 export const FRACTIONS = new Set<string>(FRACTION_NAMES)
 
-/** The theme colour roles of `theme.css`, with the four colours that are the same in any theme. */
+/** The theme colour roles of `theme.css`, with the five colours that are the same in any theme. */
 export const THEME_COLORS = [
   'white',
   'black',
   'transparent',
   'current',
+  'inherit',
   'background',
   'background-secondary',
   'background-tertiary',
@@ -172,6 +174,50 @@ export const THEME_COLORS = [
   'warning-light',
   'warning-text',
 ] as const satisfies readonly ThemeColor[]
+
+/** The hues of the standard palette, as `PaletteColor` names them. */
+const PALETTE_HUES = [
+  'slate',
+  'gray',
+  'zinc',
+  'neutral',
+  'stone',
+  'red',
+  'orange',
+  'amber',
+  'yellow',
+  'lime',
+  'green',
+  'emerald',
+  'teal',
+  'cyan',
+  'sky',
+  'blue',
+  'indigo',
+  'violet',
+  'purple',
+  'fuchsia',
+  'pink',
+  'rose',
+] as const
+/** The steps of a hue of the standard palette. */
+const PALETTE_SHADES = [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950] as const
+/** Every colour of the standard palette: `slate-50` to `rose-950`, each one of `PaletteColor`. */
+export const PALETTE_COLORS = PALETTE_HUES.flatMap((hue) =>
+  PALETTE_SHADES.map((shade) => `${hue}-${shade}`),
+)
+/** The palette colour this table would miss: it names none. */
+type PaletteColorMissing = Exclude<PaletteColor, (typeof PALETTE_COLORS)[number]>
+const paletteIsWhole: [PaletteColorMissing] extends [never] ? true : never = true
+void paletteIsWhole
+/**
+ * Every colour the table writes by name: the theme's roles, the five that are the same in any
+ * theme, and the standard palette. A colour an app adds it writes too: its name is the app's to
+ * declare, in `AppColors`.
+ */
+export const COLOR_NAMES = [...THEME_COLORS, ...PALETTE_COLORS]
+/** A few palette colours, to try a primitive with. */
+export const PALETTE_SAMPLE = ['slate-50', 'emerald-500', 'rose-950'] as const
 /** The keys of a condition whose value is one of a fixed set of names. */
 type NamedConditionKey = Exclude<keyof StyleCondition, 'first' | 'last' | 'dark'>
 

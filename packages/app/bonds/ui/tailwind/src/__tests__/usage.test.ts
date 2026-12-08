@@ -16,6 +16,7 @@ import * as ts from 'typescript'
 import { describe, expect, it } from 'vitest'
 
 import { classMap } from '../classMap.js'
+import { COLOR_NAMES } from '../primitiveSpecs.js'
 import type { UsedClasses } from '../usage.js'
 import { classesUsedIn } from '../usage.js'
 
@@ -382,7 +383,7 @@ describe('a value the file does not write out', () => {
       classes('a.ts', `${SETUP}cm.when({ on: 'hover' }).when({ dark: true }).bgColor('surface')\n`),
       ['hover:dark:bg-surface'],
     )
-    expect(classes('a.ts', `${SETUP}cm.textColor(colour, 20)\n`)).toHaveLength(94)
+    expect(classes('a.ts', `${SETUP}cm.textColor(colour, 20)\n`)).toHaveLength(COLOR_NAMES.length)
   })
 
   it('is reported when the member has no list to give, with where the call is and what to write', () => {
@@ -455,11 +456,11 @@ describe('a value the file does not write out', () => {
       'cm.when({ on: state, group: group }).textColor(colour)',
     ])
     expect(used.unseen[0]?.fix).toBe(
-      "This call would stand for more than 2048 classes. Narrow it, for example cm.textColor('primary').",
+      "This call would stand for more than 4096 classes. Narrow it, for example cm.textColor('primary').",
     )
     // The same call with one condition written out fits.
     expect(classes('a.ts', `${SETUP}cm.when({ on: state }).textColor(colour)\n`)).toHaveLength(
-      8 * 94,
+      8 * COLOR_NAMES.length,
     )
   })
 

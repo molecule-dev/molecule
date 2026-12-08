@@ -131,8 +131,11 @@ interface Container {
 /** Several lists of values; `null` when one value cannot be seen. */
 type Values = readonly (readonly unknown[])[] | null
 
-/** The most values one call may stand for. */
-const MAX_VALUES = 2048
+/**
+ * The most values one call may stand for: a colour not written out, under a condition that is
+ * not either, with every colour the table names (314) and every state (8).
+ */
+const MAX_VALUES = 4096
 
 const BREAKPOINTS: ArgSpec = { kind: 'enum', options: { sm: 'sm', md: 'md', lg: 'lg', xl: 'xl' } }
 /** What the members written by hand take; the table has no entry for them. */

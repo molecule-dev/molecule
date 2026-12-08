@@ -110,14 +110,10 @@ export type SignedLength =
 /**
  * The colour roles of the standard theme: a primary brand colour and the colour readable on
  * it, containers and their "on" colours, surfaces in five levels, the text colours of a
- * surface, outlines, backgrounds and the status colours. `white`, `black`, `transparent`
- * and `current` (the element's own text colour) are the same everywhere.
+ * surface, outlines, backgrounds and the status colours.
  *
  * A theme changes their values, never their names.
  */
-export type ThemeColor = ThemeColorRole | 'white' | 'black' | 'transparent' | 'current'
-
-/** Every colour role the standard theme provides. */
 export type ThemeColorRole =
   | 'background'
   | 'background-secondary'
@@ -209,6 +205,95 @@ export type ThemeColorRole =
   | 'warning-container'
   | 'warning-light'
   | 'warning-text'
+
+/** The hues of the standard palette. */
+export type PaletteHue =
+  | 'slate'
+  | 'gray'
+  | 'zinc'
+  | 'neutral'
+  | 'stone'
+  | 'red'
+  | 'orange'
+  | 'amber'
+  | 'yellow'
+  | 'lime'
+  | 'green'
+  | 'emerald'
+  | 'teal'
+  | 'cyan'
+  | 'sky'
+  | 'blue'
+  | 'indigo'
+  | 'violet'
+  | 'purple'
+  | 'fuchsia'
+  | 'pink'
+  | 'rose'
+
+/** A step of a hue of the standard palette: 50 is the lightest and 950 the darkest. */
+export type PaletteShade = 50 | 100 | 200 | 300 | 400 | 500 | 600 | 700 | 800 | 900 | 950
+
+/** A colour of the standard palette: one hue at one step, such as `emerald-500`. */
+export type PaletteColor = {
+  [Hue in PaletteHue]: { [Shade in PaletteShade]: `${Hue}-${Shade}` }[PaletteShade]
+}[PaletteHue]
+
+/**
+ * The colours an app adds to the theme's own, by name. An app declares each colour it uses in
+ * `src/app-colors.d.ts`, and every styling bond answers that name. On the web it is a colour the
+ * app's stylesheet defines (`--color-tile-absent`).
+ *
+ * @example
+ * ```ts
+ * // src/app-colors.d.ts
+ * export {}
+ *
+ * declare module '@molecule/app-ui' {
+ *   interface AppColors {
+ *     'tile-absent': true
+ *   }
+ * }
+ * ```
+ */
+// Empty until an app declares its colours: a declaration-merging target, so `keyof AppColors` is
+// `never` until one does.
+export interface AppColors {}
+
+/**
+ * A colour read where the element sits, from a CSS variable: one the theme sets for each mode, or
+ * one an element sets for itself (`style={{ '--chart-color': color }}`). Web only: a platform
+ * without CSS variables has no value to read there, and shows none.
+ */
+export interface CssColorVariable {
+  /** The variable's name, starting with `--`. */
+  readonly var: string
+}
+
+/**
+ * A colour a call takes: a role of the standard theme, a colour of the standard palette, a
+ * colour the app adds ({@link AppColors}), a CSS variable, or one of the five that are the same
+ * everywhere: `white`, `black`, `transparent`, `current` (the element's own text colour) and
+ * `inherit`.
+ *
+ * @example
+ * ```tsx
+ * cm.bgColor('primary')
+ * cm.bgColor('emerald-500', 15)
+ * cm.bgColor('tile-absent')
+ * cm.bgColor({ var: '--chart-color' })
+ * ```
+ */
+export type ThemeColor =
+  | ThemeColorRole
+  | PaletteColor
+  | keyof AppColors
+  | CssColorVariable
+  | 'white'
+  | 'black'
+  | 'transparent'
+  | 'current'
+  | 'inherit'
 
 /** A side of an element's border. */
 export type BorderSide = 'top' | 'right' | 'bottom' | 'left'

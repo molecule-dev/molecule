@@ -7,7 +7,8 @@
  * made on the real map and must give back the class it was read from, or the class is `unread`.
  * What can be read is what {@link parsePrimitive} reads, the table and nothing beside it: a class
  * some other member happens to return (a component's own class string) is not a style primitive,
- * and is left unread.
+ * and is left unread. So is a colour the app adds, unless the caller passes the names its
+ * workspace knows (`colours`): the table names the theme's roles and the standard palette.
  *
  * @module
  */
@@ -133,12 +134,16 @@ export function callSource(call: ParsedPrimitive): string | null {
  * express.
  *
  * @param token - One class, with any conditions.
+ * @param colours - The colours of the caller's workspace the table does not name.
  * @returns The call, or `null`.
  */
-export function classCallOf(token: string): ParsedPrimitive | null {
-  const parsed = parsePrimitive(token)
-  // Made on the real map, the call must give back the very class.
-  return parsed && emitted(parsed) === token ? parsed : null
+export function classCallOf(token: string, colours?: ReadonlySet<string>): ParsedPrimitive | null {
+  const parsed = parsePrimitive(token, colours)
+  if (!parsed) return null
+  // Made on the real map, the call must give back the very class. A colour in brackets with its
+  // type written out (`border-[color:var(--line)]`) is the class without it.
+  const out = emitted(parsed)
+  return out === token || out === token.replaceAll('[color:var(', '[var(') ? parsed : null
 }
 
 /**
@@ -154,13 +159,18 @@ export function classCallOf(token: string): ParsedPrimitive | null {
  * classCallSource('p-4') // "cm.sp('p', 4)"
  * classCallSource('rounded') // "cm.cornerRadius('default')"
  * classCallSource('hover:bg-primary/10') // "cm.when({ on: 'hover' }).bgColor('primary', 10)"
+ * classCallSource('bg-emerald-500') // "cm.bgColor('emerald-500')"
+ * classCallSource('bg-[var(--chart-color)]') // "cm.bgColor({ var: '--chart-color' })"
+ * classCallSource('bg-accent', new Set(['accent'])) // "cm.bgColor('accent')"
  * ```
  *
  * @param token - One class, with any conditions.
+ * @param colours - The colours of the caller's workspace the table does not name, such as the ones
+ *   its stylesheet declares (`--color-accent`); without them a class naming one is left unread.
  * @returns The call as source text, or `null`.
  */
-export function classCallSource(token: string): string | null {
-  const call = classCallOf(token)
+export function classCallSource(token: string, colours?: ReadonlySet<string>): string | null {
+  const call = classCallOf(token, colours)
   return call ? callSource(call) : null
 }
 
@@ -173,13 +183,14 @@ export function classCallSource(token: string): string | null {
  * // { calls: ["cm.bgColor('surface')", "cm.cornerRadius('xl')", "cm.when({ on: 'hover' }).bgColor('primary', 10)"], unread: [] }
  * ```
  * @param classList - The class list: one or more classes separated by spaces.
+ * @param colours - The colours of the caller's workspace the table does not name.
  * @returns The calls, and the classes the interface does not express.
  */
-export function classListCalls(classList: string): ClassListCalls {
+export function classListCalls(classList: string, colours?: ReadonlySet<string>): ClassListCalls {
   const calls: string[] = []
   const unread: string[] = []
   for (const token of classList.split(/\s+/).filter(Boolean)) {
-    const call = classCallSource(token)
+    const call = classCallSource(token, colours)
     if (call) calls.push(call)
     else unread.push(token)
   }

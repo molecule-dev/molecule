@@ -15,11 +15,13 @@ import type { StyleCondition } from '@molecule/app-ui'
 
 import {
   type ArgSpec,
+  COLOR_NAMES,
   CONDITION_VALUES,
   FRACTIONS,
   MARGIN_PROPERTIES,
   type OptionalArg,
   PADDING_PROPERTIES,
+  PALETTE_SAMPLE,
   PRIMITIVE_SPECS,
   type PrimitiveSpec,
   SPACING_STEPS,
@@ -29,7 +31,8 @@ import {
 /** A member the table provides. */
 export type PrimitiveName = keyof typeof PRIMITIVE_SPECS
 
-const COLOR_SET = new Set<string>(THEME_COLORS)
+/** The colours the table reads by name; a caller may know of more, which it passes along. */
+const COLOR_SET = new Set<string>(COLOR_NAMES)
 
 /** Not a value of the kind that was asked for. */
 export const INVALID = Symbol('invalid')
@@ -131,6 +134,40 @@ function readLength(spec: ArgSpec, text: string, keywords: readonly string[]): u
   return unit ? { [unit[0]]: Number(bracket[1]) } : INVALID
 }
 
+/** A colour an app adds: a name spelled as the theme's are, known to the app alone. */
+const COLOR_NAME = /^[a-z][a-z0-9-]*$/
+/** The name of a CSS variable a colour is read from. */
+const CSS_VARIABLE = /^--[\w-]+$/
+/** A class that reads its colour from a CSS variable: `bg-[var(--chart-color)]`, with or without the type hint. */
+const CSS_VARIABLE_CLASS = /^\[(?:color:)?var\((--[\w-]+)\)\]$/
+
+/** Whether a value is a colour read from a CSS variable. */
+function colorVariableOf(value: unknown): string | undefined {
+  return typeof value === 'object' &&
+    value !== null &&
+    'var' in value &&
+    typeof value.var === 'string' &&
+    CSS_VARIABLE.test(value.var)
+    ? value.var
+    : undefined
+}
+
+/**
+ * Writes a colour: one the table names, one the app adds, or one read from a CSS variable.
+ *
+ * @param value - The colour.
+ * @returns The text the class holds, or `null` for a value that is no colour.
+ */
+function writeColor(value: unknown): Written | null {
+  const variable = colorVariableOf(value)
+  if (variable !== undefined) return { text: `[var(${variable})]`, negative: false }
+  // An app's own colour is known to the app alone (`AppColors` declares it to the compiler);
+  // any name spelled as the theme's are is written, for a bond to answer with its own class.
+  return typeof value === 'string' && COLOR_NAME.test(value)
+    ? { text: value, negative: false }
+    : null
+}
+
 /** Writes one argument. A `side` is written as its infix text; an `alpha` is not written here. */
 function write(spec: ArgSpec, value: unknown): Written | null {
   switch (spec.kind) {
@@ -159,9 +196,7 @@ function write(spec: ArgSpec, value: unknown): Written | null {
     case 'signedLength':
       return writeLength(spec, value, spec.kind === 'length' ? (spec.keywords ?? []) : [])
     case 'color':
-      return typeof value === 'string' && COLOR_SET.has(value)
-        ? { text: value, negative: false }
-        : null
+      return writeColor(value)
     // Opacity is written after the value, by `emitPrimitive`.
     case 'alpha':
       return null
@@ -213,7 +248,7 @@ function write(spec: ArgSpec, value: unknown): Written | null {
 }
 
 /** Reads one argument back. A `side` is read from its infix text. */
-function read(spec: ArgSpec, text: string): unknown {
+function read(spec: ArgSpec, text: string, colours?: ReadonlySet<string>): unknown {
   switch (spec.kind) {
     case 'enum':
       return Object.entries(spec.options).find(([, option]) => option === text)?.[0] ?? INVALID
@@ -238,8 +273,15 @@ function read(spec: ArgSpec, text: string): unknown {
     case 'length':
     case 'signedLength':
       return readLength(spec, text, spec.kind === 'length' ? (spec.keywords ?? []) : [])
-    case 'color':
-      return COLOR_SET.has(text) ? text : INVALID
+    case 'color': {
+      // `bg-[var(--chart-color)]` and `bg-[color:var(--chart-color)]` read from a variable.
+      const variable = text.match(CSS_VARIABLE_CLASS)
+      return variable
+        ? { var: variable[1] }
+        : COLOR_SET.has(text) || colours?.has(text)
+          ? text
+          : INVALID
+    }
     case 'ratio': {
       const match = text.match(/^\[(\d+)\/(\d+)\]$/)
       return match ? [Number(match[1]), Number(match[2])] : INVALID
@@ -264,7 +306,7 @@ function read(spec: ArgSpec, text: string): unknown {
       return Object.entries(spec.options).find(([, option]) => option === text)?.[0] ?? INVALID
     case 'one':
       for (const inner of spec.of) {
-        const value = read(inner, text)
+        const value = read(inner, text, colours)
         if (value !== INVALID) return value
       }
       return INVALID
@@ -353,7 +395,7 @@ const show = (value: unknown): string => {
   if (typeof value === 'string') return `'${value}'`
   if (typeof value === 'object' && value !== null) {
     return `{ ${Object.entries(value)
-      .map(([key, inner]) => `${key}: ${String(inner)}`)
+      .map(([key, inner]) => `${key}: ${show(inner)}`)
       .join(', ')} }`
   }
   return String(value)
@@ -390,7 +432,7 @@ function takes(arg: ArgSpec | OptionalArg): string {
     case 'count':
       return `a whole number from 1 to ${MOST_COUNT}`
     case 'color':
-      return "a theme colour such as 'primary', 'on-primary', 'surface' or 'outline'"
+      return "a colour such as 'primary', 'on-primary', 'surface', 'emerald-500', one the app declares in AppColors, or a CSS variable as { var: '--name' }"
     case 'alpha':
       return 'a whole percentage from 0 to 100'
     case 'ratio':
@@ -610,7 +652,12 @@ function matchSide(
 }
 
 /** Reads what follows the utility and its side: the value, with its alpha if there is one. */
-function readValue(spec: PrimitiveSpec, rest: string, negative: boolean): Slot | null {
+function readValue(
+  spec: PrimitiveSpec,
+  rest: string,
+  negative: boolean,
+  colours?: ReadonlySet<string>,
+): Slot | null {
   const arg = spec.args.find((candidate) => !isSide(candidate) && candidate.kind !== 'alpha')
   if (!arg) return rest === '' ? ABSENT : null
   let value: unknown
@@ -621,12 +668,12 @@ function readValue(spec: PrimitiveSpec, rest: string, negative: boolean): Slot |
       present = false
     } else {
       // A default the class leaves out: `shadow` is the shadow primitive with its default size.
-      value = read(arg, rest)
+      value = read(arg, rest, colours)
       if (value === INVALID) return null
       present = false
     }
   } else {
-    value = read(arg, rest)
+    value = read(arg, rest, colours)
     if (value === INVALID) return null
     if (negative) value = negate(value)
     if (value === INVALID) return null
@@ -638,10 +685,14 @@ function readValue(spec: PrimitiveSpec, rest: string, negative: boolean): Slot |
 const ABSENT: Slot = { value: undefined, present: false }
 
 /** Reads a class as one primitive, without its conditions. */
-function readSpec(spec: PrimitiveSpec, token: string): readonly unknown[] | null {
+function readSpec(
+  spec: PrimitiveSpec,
+  token: string,
+  colours?: ReadonlySet<string>,
+): readonly unknown[] | null {
   // A primitive whose options are whole class names is read by its text alone.
   if (spec.utility === '' && !spec.args.some(isSide)) {
-    const key = read(spec.args[0], token)
+    const key = read(spec.args[0], token, colours)
     return key === INVALID ? null : key === '' ? [] : [key]
   }
   let negative = false
@@ -692,7 +743,7 @@ function readSpec(spec: PrimitiveSpec, token: string): readonly unknown[] | null
     } else if (!isOptional(alphaArg)) return null
     else slots.set(alphaArg, { value: alphaArg.fallback, present: false })
   }
-  const value = readValue(spec, rest, negative)
+  const value = readValue(spec, rest, negative, colours)
   if (!value) return null
   const valueArg = spec.args.find((arg) => !isSide(arg) && arg.kind !== 'alpha')
   if (valueArg) slots.set(valueArg, value)
@@ -739,7 +790,10 @@ export interface ParsedPrimitive {
  * @returns The member, its arguments and its condition, or `null` for a class the interface
  *   does not express (an app's own colour, a rule for a pseudo-element).
  */
-export function parsePrimitive(className: string): ParsedPrimitive | null {
+export function parsePrimitive(
+  className: string,
+  colours?: ReadonlySet<string>,
+): ParsedPrimitive | null {
   const split = splitCondition(className)
   if (!split) return null
   const { condition, rest } = split
@@ -755,10 +809,10 @@ export function parsePrimitive(className: string): ParsedPrimitive | null {
   const spacing = readSpacing(rest)
   if (spacing) return { method: 'sp', args: spacing, condition }
   for (const [method, spec] of Object.entries(PRIMITIVE_SPECS)) {
-    const args = readSpec(spec, rest)
+    const args = readSpec(spec, rest, colours)
     if (args) return { method, args, condition }
   }
-  return legacy(rest, condition) ?? equivalent(rest, condition)
+  return legacy(rest, condition) ?? equivalent(rest, condition, colours)
 }
 
 /**
@@ -771,11 +825,15 @@ const EQUIVALENT: Readonly<Record<string, string>> = {
 }
 
 /** A class the table has under another spelling, read as that one. */
-function equivalent(token: string, condition: StyleCondition): ParsedPrimitive | null {
+function equivalent(
+  token: string,
+  condition: StyleCondition,
+  colours?: ReadonlySet<string>,
+): ParsedPrimitive | null {
   const other = EQUIVALENT[token]
   if (other === undefined) return null
   for (const [method, spec] of Object.entries(PRIMITIVE_SPECS)) {
-    const args = readSpec(spec, other)
+    const args = readSpec(spec, other, colours)
     if (args) return { method, args, condition }
   }
   return null
@@ -845,7 +903,9 @@ export function argDomain(arg: ArgSpec): readonly unknown[] | null {
         ...[...FRACTIONS].flatMap((fraction) => [fraction, `-${fraction}`]),
       ]
     case 'color':
-      return [...optional, ...THEME_COLORS]
+      // Every colour the table names, for a build to hand its styling tool. A CSS variable
+      // cannot be listed: its names are the app's.
+      return [...optional, ...COLOR_NAMES]
     case 'count':
       return [...optional, ...Array.from({ length: MOST_COUNT }, (_, index) => index + 1)]
     case 'side':
@@ -860,6 +920,18 @@ export function argDomain(arg: ArgSpec): readonly unknown[] | null {
     default:
       return optional.length ? optional : null
   }
+}
+
+/**
+ * The values to try a primitive with for one argument: the ones it lists, else samples of its
+ * kind. A colour is tried with the theme's, a few of the palette's and a variable: the whole
+ * palette is too many to try each with.
+ */
+function valuesToTry(arg: ArgSpec): readonly unknown[] {
+  const optional = isOptional(arg) ? [undefined] : []
+  if (arg.kind === 'color')
+    return [...optional, ...THEME_COLORS, ...PALETTE_SAMPLE, { var: '--chart-color' }]
+  return argDomain(arg) ?? [...optional, ...samples(arg)]
 }
 
 /** One value of each kind an argument of `one` may be, so every part of it is tried. */
@@ -893,7 +965,7 @@ export function shownValue(arg: ArgSpec): unknown {
 export function sampleCalls(spec: PrimitiveSpec): readonly (readonly unknown[])[] {
   let calls: readonly (readonly unknown[])[] = [[]]
   for (const arg of spec.args) {
-    const values = argDomain(arg) ?? [...(isOptional(arg) ? [undefined] : []), ...samples(arg)]
+    const values = valuesToTry(arg)
     calls = calls.flatMap((call) => values.map((value) => [...call, value]))
   }
   return calls
