@@ -3353,7 +3353,7 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "contract",
@@ -3371,6 +3371,11 @@
           "path": "go/bonds/cache/conformance/conformance_test.go",
           "case": "TestMemcachedLive",
           "receipt": "go/evidence/local-live-369b0b9d75.json"
+        },
+        {
+          "mode": "contract",
+          "path": "go/core/cache/cache_test.go",
+          "case": "TestCacheAccessorsAndOptionalNativeLoader"
         }
       ],
       "implementation": [
@@ -4138,7 +4143,7 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "contract",
@@ -4154,6 +4159,11 @@
           "mode": "contract",
           "path": "go/bonds/cron/inprocess/inprocess_test.go",
           "case": "TestCronOverlapFailureAndShutdown"
+        },
+        {
+          "mode": "contract",
+          "path": "go/core/cron/cron_test.go",
+          "case": "TestCronProviderContract"
         }
       ],
       "implementation": [
@@ -9225,12 +9235,17 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "contract",
           "path": "go/bonds/notifications/conformance/notifications_test.go",
           "case": "TestNotificationFanOut"
+        },
+        {
+          "mode": "contract",
+          "path": "go/core/notifications/notifications_test.go",
+          "case": "TestNamedNotificationProviderContract"
         }
       ],
       "implementation": [

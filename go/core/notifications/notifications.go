@@ -32,6 +32,33 @@ type Provider interface {
 	Send(context.Context, Notification) Result
 }
 
+// SetProvider installs or replaces the named notification channel.
+func SetProvider(registry *bond.Registry, name string, provider Provider) error {
+	return bond.ReplaceNamed(registry, Category, name, provider)
+}
+
+// GetProvider resolves one named notification channel.
+func GetProvider(registry *bond.Registry, name string) (Provider, bool) {
+	if registry == nil {
+		return nil, false
+	}
+	return bond.GetNamed[Provider](registry, Category, name)
+}
+
+// GetAllProviders returns a snapshot of named channels.
+func GetAllProviders(registry *bond.Registry) (map[string]Provider, error) {
+	if registry == nil {
+		return map[string]Provider{}, nil
+	}
+	return bond.Named[Provider](registry, Category)
+}
+
+// HasProvider reports whether any named channel is available.
+func HasProvider(registry *bond.Registry) bool {
+	providers, err := GetAllProviders(registry)
+	return err == nil && len(providers) > 0
+}
+
 // NotifyAll starts each named channel independently and returns the results
 // in registration order. A channel can fail without blocking the others from
 // being attempted. Delivery implementations are responsible for honoring ctx.
