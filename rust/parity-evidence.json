@@ -6091,6 +6091,28 @@
     ],
     "status": "partial"
   },
+  "@molecule/api-resource-project": {
+    "checks": [
+      {
+        "case": "sqlite_projects_preserve_owner_isolation_and_merge_configuration",
+        "mode": "contract",
+        "path": "rust/crates/project/tests/project_contract.rs"
+      },
+      {
+        "case": "postgres_projects_preserve_owner_isolation_and_merge_configuration",
+        "mode": "local-live",
+        "path": "rust/crates/project/tests/project_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/project/src/lib.rs",
+      "rust/crates/project/src/model.rs",
+      "rust/crates/project/src/store.rs",
+      "rust/crates/project/schema/postgresql.sql",
+      "rust/crates/project/schema/sqlite.sql"
+    ],
+    "status": "partial"
+  },
   "@molecule/api-resource-property": {
     "checks": [
       {
