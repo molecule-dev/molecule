@@ -12,6 +12,7 @@ from molecule_api.http import (
     ApiError,
     json_response,
     parse_resource_input,
+    resource_operation,
     resource_pagination,
 )
 from molecule_api.session import Session, Sessions, resource_id
@@ -58,7 +59,7 @@ class ThreadMessageInput(BaseModel):
 
 class ReadPosition(BaseModel):
     model_config = ConfigDict(strict=True)
-    lastReadMessageId: ResourceText
+    lastReadMessageId: Annotated[str, StringConstraints(min_length=1)]
 
 
 class ThreadFilters(TypedDict, total=False):
@@ -214,12 +215,8 @@ class Threads:
         return int(result.rows[0]["count"])
 
 
-def _not_found(message: bool = False) -> ApiError:
-    return ApiError(
-        404,
-        "resource.error.notFound",
-        "Message not found" if message else "Thread not found",
-    )
+def _not_found() -> ApiError:
+    return ApiError(404, "resource.error.notFound", "Not found.")
 
 
 class ThreadRoutes:
@@ -258,12 +255,12 @@ class ThreadRoutes:
         return router
 
     async def _subject(
-        self, request: Request, identifier: str, *, message: bool = False
+        self, request: Request, identifier: str
     ) -> tuple[Session, str]:
         session = await self.sessions.authenticate(request)
         normalized = resource_id(identifier)
         if not normalized:
-            raise _not_found(message)
+            raise _not_found()
         return session, normalized
 
     async def create(self, request: Request) -> Response:
@@ -273,8 +270,11 @@ class ThreadRoutes:
             ThreadInput,
             validation_key=_VALIDATION_KEY,
             message="Invalid thread",
+            report_fields=True,
+            count_code_points=True,
         )
-        return json_response(await self.threads.create(session.user_id, data), 201)
+        with resource_operation("thread.error.createFailed", "Failed to create thread"):
+            return json_response(await self.threads.create(session.user_id, data), 201)
 
     async def list(self, request: Request) -> Response:
         session = await self.sessions.authenticate(request)
@@ -286,15 +286,19 @@ class ThreadRoutes:
             filters["resourceId"] = parent_id
         if (closed := query.get("closed")) in ("true", "false"):
             filters["closed"] = closed == "true"
-        return json_response(
-            await self.threads.page(
-                session.user_id, filters, **resource_pagination(request)
+        with resource_operation("thread.error.listFailed", "Failed to list threads"):
+            return json_response(
+                await self.threads.page(
+                    session.user_id,
+                    filters,
+                    **resource_pagination(request, retain_offset=True),
+                )
             )
-        )
 
     async def read(self, threadId: str, request: Request) -> Response:
         session, thread = await self._subject(request, threadId)
-        row = await self.threads.get(thread, session.user_id)
+        with resource_operation("thread.error.readFailed", "Failed to read thread"):
+            row = await self.threads.get(thread, session.user_id)
         if not row:
             raise _not_found()
         return json_response(row)
@@ -306,27 +310,34 @@ class ThreadRoutes:
             ThreadPatch,
             validation_key=_VALIDATION_KEY,
             message="Invalid thread update",
+            report_fields=True,
+            count_code_points=True,
         )
-        row = await self.threads.update(thread, session.user_id, patch)
+        with resource_operation("thread.error.updateFailed", "Failed to update thread"):
+            row = await self.threads.update(thread, session.user_id, patch)
         if not row:
             raise _not_found()
         return json_response(row)
 
     async def delete(self, threadId: str, request: Request) -> Response:
         session, thread = await self._subject(request, threadId)
-        if not await self.threads.delete(thread, session.user_id):
+        with resource_operation("thread.error.deleteFailed", "Failed to delete thread"):
+            deleted = await self.threads.delete(thread, session.user_id)
+        if not deleted:
             raise _not_found()
         return Response(status_code=204)
 
     async def messages(self, threadId: str, request: Request) -> Response:
         session, thread = await self._subject(request, threadId)
-        if not await self.threads.get(thread, session.user_id):
-            raise _not_found()
-        return json_response(
-            await self.threads.messages(
-                thread, **resource_pagination(request, default_limit=50)
+        with resource_operation("thread.error.messagesFailed", "Failed to list messages"):
+            if not await self.threads.get(thread, session.user_id):
+                raise _not_found()
+            return json_response(
+                await self.threads.messages(
+                    thread,
+                    **resource_pagination(request, default_limit=50, retain_offset=True),
+                )
             )
-        )
 
     async def create_message(self, threadId: str, request: Request) -> Response:
         session, thread = await self._subject(request, threadId)
@@ -335,33 +346,41 @@ class ThreadRoutes:
             ThreadMessageInput,
             validation_key=_VALIDATION_KEY,
             message="Invalid thread message",
+            report_fields=True,
+            count_code_points=True,
         )
-        row = await self.threads.add_message(thread, session.user_id, message.body)
+        with resource_operation("thread.error.messageFailed", "Failed to create message"):
+            row = await self.threads.add_message(thread, session.user_id, message.body)
         if not row:
             raise ApiError(
                 404,
                 "thread.error.closedOrNotFound",
-                "Thread is closed or does not exist",
+                "Thread is closed or not found",
             )
         return json_response(row, 201)
 
     async def edit_message(self, messageId: str, request: Request) -> Response:
-        session, message = await self._subject(request, messageId, message=True)
+        session, message = await self._subject(request, messageId)
         data = await parse_resource_input(
             request,
             ThreadMessageInput,
             validation_key=_VALIDATION_KEY,
             message="Invalid thread message",
+            report_fields=True,
+            count_code_points=True,
         )
-        updated = await self.threads.edit_message(message, session.user_id, data.body)
+        with resource_operation("thread.error.updateMessageFailed", "Failed to update message"):
+            updated = await self.threads.edit_message(message, session.user_id, data.body)
         if not updated:
-            raise _not_found(message=True)
+            raise _not_found()
         return json_response(updated)
 
     async def delete_message(self, messageId: str, request: Request) -> Response:
-        session, message = await self._subject(request, messageId, message=True)
-        if not await self.threads.delete_message(message, session.user_id):
-            raise _not_found(message=True)
+        session, message = await self._subject(request, messageId)
+        with resource_operation("thread.error.deleteMessageFailed", "Failed to delete message"):
+            deleted = await self.threads.delete_message(message, session.user_id)
+        if not deleted:
+            raise _not_found()
         return Response(status_code=204)
 
     async def mark_read(self, threadId: str, request: Request) -> Response:
@@ -373,12 +392,14 @@ class ThreadRoutes:
             message="Message ID is required",
         )
         message = resource_id(data.lastReadMessageId)
-        if not message or not await self.threads.mark_read(
-            thread, session.user_id, message
-        ):
-            raise _not_found()
+        with resource_operation("thread.error.markReadFailed", "Failed to mark thread as read"):
+            if not message or not await self.threads.mark_read(
+                thread, session.user_id, message
+            ):
+                raise _not_found()
         return Response(status_code=204)
 
     async def unread(self, request: Request) -> Response:
         session = await self.sessions.authenticate(request)
-        return json_response({"count": await self.threads.unread(session.user_id)})
+        with resource_operation("thread.error.unreadFailed", "Failed to get unread count"):
+            return json_response({"count": await self.threads.unread(session.user_id)})

@@ -117,7 +117,11 @@ def validation_input_type(value: object) -> str:
 
 
 def _resource_validation_messages(
-    model: type[BaseModel], payload: object, rejected_fields: set[str | int]
+    model: type[BaseModel],
+    payload: object,
+    rejected_fields: set[str | int],
+    *,
+    count_code_points: bool,
 ) -> list[str]:
     """Describe simple public schema failures without echoing the request values."""
     if not isinstance(payload, dict):
@@ -166,7 +170,11 @@ def _resource_validation_messages(
             )
             continue
         if expected == "string" and isinstance(value, str):
-            length = len(value.encode("utf-16-le", errors="surrogatepass")) // 2
+            length = (
+                len(value)
+                if count_code_points
+                else len(value.encode("utf-16-le", errors="surrogatepass")) // 2
+            )
             low, high = (
                 property_schema.get("minLength", 0),
                 property_schema.get("maxLength"),
@@ -202,6 +210,7 @@ async def parse_resource_input[T: BaseModel](
     message: str,
     report_fields: bool | Callable[[object], list[str]] = False,
     empty_as_object: bool = False,
+    count_code_points: bool = False,
 ) -> T:
     """Validate input after authentication and return its resource error envelope."""
     body = await request.body()
@@ -223,6 +232,7 @@ async def parse_resource_input[T: BaseModel](
                         model,
                         payload,
                         {issue["loc"][0] for issue in issues if issue["loc"]},
+                        count_code_points=count_code_points,
                     )
                 )
             except (ValueError, RecursionError):

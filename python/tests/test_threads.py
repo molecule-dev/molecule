@@ -81,7 +81,12 @@ def test_thread_http_does_not_expose_or_change_another_users_threads(resource_da
         client.cookies.clear()
         url = "/api/threads"
         assert client.get(url + "/unread").status_code == 401
-        assert client.post(url, headers=owner, json={}).status_code == 400
+        invalid = client.post(url, headers=owner, json={"title": "😀" * 500, "resourceType": None})
+        assert invalid.status_code == 400
+        assert invalid.json() == {
+            "error": "resourceType: Invalid input: expected string, received null",
+            "errorKey": "thread.error.validationFailed",
+        }
         row = client.post(
             url,
             headers=owner,
@@ -89,13 +94,21 @@ def test_thread_http_does_not_expose_or_change_another_users_threads(resource_da
         ).json()
         thread_id = row["id"]
         detail = f"{url}/{thread_id}"
-        assert client.get(detail, headers=viewer).status_code == 404
+        denied = client.get(detail, headers=viewer)
+        assert denied.status_code == 404 and denied.json() == {
+            "error": "Not found.", "errorKey": "resource.error.notFound"
+        }
         assert (
             client.patch(detail, headers=viewer, json={"closed": True}).status_code
             == 404
         )
         assert client.delete(detail, headers=viewer).status_code == 404
         assert client.get(detail + "/messages", headers=viewer).status_code == 404
+        message_error = client.post(detail + "/messages", headers=owner, json={"body": ""})
+        assert message_error.status_code == 400 and message_error.json() == {
+            "error": "body: Too small: expected string to have >=1 characters",
+            "errorKey": "thread.error.validationFailed",
+        }
         assert (
             client.post(
                 detail + "/messages", headers=viewer, json={"body": "Other"}
@@ -167,12 +180,10 @@ def test_thread_http_does_not_expose_or_change_another_users_threads(resource_da
             ).json()["total"]
             == 1
         )
-        assert (
-            client.post(
-                detail + "/messages", headers=owner, json={"body": "Closed"}
-            ).json()["errorKey"]
-            == "thread.error.closedOrNotFound"
-        )
+        closed_write = client.post(detail + "/messages", headers=owner, json={"body": "Closed"})
+        assert closed_write.status_code == 404 and closed_write.json() == {
+            "error": "Thread is closed or not found", "errorKey": "thread.error.closedOrNotFound"
+        }
         assert client.delete(message_url, headers=viewer).status_code == 404
         assert client.delete(message_url, headers=owner).status_code == 204
         assert client.delete(detail, headers=owner).status_code == 204

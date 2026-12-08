@@ -3765,7 +3765,7 @@
     "checks": [
       {
         "path": "python/tests/test_threads.py",
-        "case": "all eleven owner-scoped thread and author-scoped message routes, closed writes, paging, unread counts, and concurrent same-thread read markers on SQLite and PostgreSQL",
+        "case": "all eleven owner-scoped thread and author-scoped message routes, closed writes, code-point validation with typed errors, operation-specific errors, paging, unread counts, and concurrent same-thread read markers on SQLite and PostgreSQL",
         "mode": "local-live"
       }
     ]
