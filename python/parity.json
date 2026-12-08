@@ -5104,7 +5104,7 @@
       "evidence": [
         {
           "path": "python/tests/test_imap.py",
-          "case": "password and OAuth sessions, folder metadata, UID-based search and paging, MIME and flags, moves, and message-specific deletion",
+          "case": "Password and OAuth sessions, UID searches and mutations, plus differential checks of header folding, repeated fields, normalized envelopes and mailbox metadata, and attachment part classification against the TypeScript source",
           "mode": "stub-server"
         },
         {

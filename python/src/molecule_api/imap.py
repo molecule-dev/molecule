@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 import asyncio
+import re
 import ssl
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from datetime import UTC, date, datetime
 from email import policy
 from email.header import decode_header, make_header
 from email.parser import BytesParser
-from email.utils import getaddresses
+from email.utils import getaddresses, parsedate_to_datetime
 from typing import TYPE_CHECKING, Literal, NotRequired, TypedDict, cast
 
 from molecule_api.bonds.emails_inbound_wire import combine_headers, unwrap_message_id
@@ -51,6 +52,30 @@ class ImapFolder(TypedDict):
 class ImapAddress(TypedDict):
     address: str
     name: NotRequired[str]
+
+
+ImapEnvelopeInput = TypedDict(
+    "ImapEnvelopeInput",
+    {
+        "from": Sequence[Mapping[str, str]],
+        "to": Sequence[Mapping[str, str]],
+        "cc": Sequence[Mapping[str, str]],
+        "subject": str,
+        "date": str | datetime,
+    },
+    total=False,
+)
+
+NormalizedEnvelope = TypedDict(
+    "NormalizedEnvelope",
+    {
+        "from": list[ImapAddress],
+        "to": list[ImapAddress],
+        "cc": list[ImapAddress],
+        "subject": str,
+        "date": datetime,
+    },
+)
 
 
 MessageSummary = TypedDict(
@@ -111,6 +136,7 @@ type ImapErrorCode = Literal[
     "protocol-error",
 ]
 _EPOCH = datetime.fromtimestamp(0, UTC)
+_HEADER_NAME = re.compile(r"^([!-9;-~]+):[\t ]?(.*)$")
 _SPECIAL = {
     "\\All",
     "\\Archive",
@@ -130,6 +156,177 @@ class ImapError(Exception):
         self.code = code
 
 
+class ImapBodyNode(TypedDict, total=False):
+    part: str
+    type: str
+    encoding: str
+    id: str
+    disposition: str
+    dispositionParameters: Mapping[str, str]
+    parameters: Mapping[str, str]
+    childNodes: Sequence[ImapBodyNode]
+    size: int
+
+
+class DiscoveredPart(TypedDict):
+    part: str
+    type: str
+    inline: bool
+    size: int
+    encoding: NotRequired[str]
+    filename: NotRequired[str]
+    contentId: NotRequired[str]
+    disposition: NotRequired[str]
+
+
+def parse_headers(raw: bytes | str | None) -> dict[str, str | list[str]]:
+    """Unfold a raw header block and keep repeated fields in wire order."""
+    if not raw:
+        return {}
+    text = raw.decode("utf-8-sig", errors="replace") if isinstance(raw, bytes) else raw
+    unfolded = re.sub(r"\r?\n[\t ]+", " ", text)
+    return combine_headers(
+        (match[1], match[2])
+        for line in re.split(r"\r?\n", unfolded)
+        if (match := _HEADER_NAME.fullmatch(line)) is not None
+    )
+
+
+def normalize_addresses(raw: Iterable[Mapping[str, str]] | None) -> list[ImapAddress]:
+    """Keep populated per-recipient addresses and optional display names."""
+    addresses: list[ImapAddress] = []
+    for item in raw or ():
+        if address := item.get("address"):
+            row: ImapAddress = {"address": address}
+            if name := item.get("name"):
+                row["name"] = name
+            addresses.append(row)
+    return addresses
+
+
+def normalize_date(raw: datetime | str | None) -> datetime:
+    """Return the envelope date in UTC, with the epoch for an absent or invalid date."""
+    if isinstance(raw, str):
+        try:
+            raw = datetime.fromisoformat(raw)
+        except ValueError:
+            try:
+                raw = parsedate_to_datetime(raw)
+            except (TypeError, ValueError, OverflowError):
+                return _EPOCH
+    if isinstance(raw, datetime):
+        return raw.replace(tzinfo=raw.tzinfo or UTC).astimezone(UTC)
+    return _EPOCH
+
+
+def normalize_flags(raw: Iterable[str] | None) -> list[str]:
+    return list(raw or ())
+
+
+def normalize_subject(raw: str | None) -> str:
+    return raw.strip() if raw is not None else ""
+
+
+def normalize_envelope(raw: ImapEnvelopeInput | None) -> NormalizedEnvelope:
+    """Normalize sender, recipients, subject, and date from partial driver metadata."""
+    envelope = raw or {}
+    return {
+        "from": normalize_addresses(envelope.get("from")),
+        "to": normalize_addresses(envelope.get("to")),
+        "cc": normalize_addresses(envelope.get("cc")),
+        "subject": normalize_subject(envelope.get("subject")),
+        "date": normalize_date(envelope.get("date")),
+    }
+
+
+def normalize_folder(raw: Mapping[str, object]) -> ImapFolder:
+    """Resolve names and subscription metadata from a listed mailbox."""
+    path = _text(raw["path"])
+    delimiter = raw.get("delimiter")
+    delimiter = delimiter if isinstance(delimiter, str) else "/"
+    name = raw.get("name")
+    if not isinstance(name, str):
+        name = path.rsplit(delimiter, 1)[-1] if delimiter else path[-1:]
+    folder: ImapFolder = {
+        "path": path,
+        "name": name,
+        "delimiter": delimiter,
+        "subscribed": bool(raw.get("subscribed")),
+    }
+    if special := raw.get("specialUse"):
+        folder["specialUse"] = _text(special)
+    return folder
+
+
+def flatten_body_structure(root: ImapBodyNode | None) -> list[DiscoveredPart]:
+    """Return leaf parts in encounter order with their MIME metadata and part IDs."""
+    if root is None:
+        return []
+    parts: list[DiscoveredPart] = []
+    pending = [(root, "1")]
+    while pending:
+        node, path = pending.pop()
+        if children := node.get("childNodes"):
+            pending.extend(
+                (children[i], f"{path}.{i + 1}")
+                for i in range(len(children) - 1, -1, -1)
+            )
+            continue
+        filename = (node.get("dispositionParameters") or {}).get("filename")
+        if filename is None:
+            filename = (node.get("parameters") or {}).get("name")
+        disposition = node.get("disposition")
+        disposition = disposition.lower() if disposition is not None else None
+        content_id = node.get("id")
+        part: DiscoveredPart = {
+            "part": node.get("part", path),
+            "type": node.get("type", "application/octet-stream").lower(),
+            "inline": disposition == "inline"
+            or (disposition is None and bool(content_id)),
+            "size": node.get("size", 0),
+        }
+        if filename is not None:
+            part["filename"] = filename
+        if disposition is not None:
+            part["disposition"] = disposition
+        if content_id:
+            part["contentId"] = (
+                content_id[1:-1]
+                if content_id.startswith("<") and content_id.endswith(">")
+                else content_id
+            )
+        if "encoding" in node:
+            part["encoding"] = node["encoding"]
+        parts.append(part)
+    return parts
+
+
+def detect_has_attachments(root: ImapBodyNode | None) -> bool:
+    return any(
+        part.get("disposition") == "attachment"
+        or (part.get("filename") and part.get("disposition") != "inline")
+        for part in flatten_body_structure(root)
+    )
+
+
+def classify_text_part(part: DiscoveredPart) -> Literal["text", "html"] | None:
+    if part.get("disposition") == "attachment" or part.get("filename"):
+        return None
+    if part["type"] == "text/plain":
+        return "text"
+    if part["type"] == "text/html":
+        return "html"
+    return None
+
+
+def is_attachment_part(part: DiscoveredPart) -> bool:
+    return bool(
+        part.get("disposition") == "attachment"
+        or part.get("filename")
+        or part.get("contentId")
+    )
+
+
 def _text(value: object) -> str:
     if isinstance(value, bytes):
         return value.decode("utf-8", errors="replace")
@@ -139,30 +336,21 @@ def _text(value: object) -> str:
 def _decode_header(value: object) -> str:
     text = _text(value)
     try:
-        return str(make_header(decode_header(text))).strip()
+        return normalize_subject(str(make_header(decode_header(text))))
     except (UnicodeError, LookupError, ValueError):
-        return text.strip()
-
-
-def _date(value: datetime | None) -> datetime:
-    return (
-        value.replace(tzinfo=value.tzinfo or UTC).astimezone(UTC)
-        if isinstance(value, datetime)
-        else _EPOCH
-    )
+        return normalize_subject(text)
 
 
 def _addresses(values: Sequence[Address] | None) -> list[ImapAddress]:
-    result: list[ImapAddress] = []
+    result: list[dict[str, str]] = []
     for address in values or ():
         mailbox, host = _text(address.mailbox), _text(address.host)
         if not mailbox or not host:
             continue
-        mapped: ImapAddress = {"address": f"{mailbox}@{host}"}
-        if name := _decode_header(address.name):
-            mapped["name"] = name
-        result.append(mapped)
-    return result
+        result.append(
+            {"address": f"{mailbox}@{host}", "name": _decode_header(address.name)}
+        )
+    return normalize_addresses(result)
 
 
 def _fields(node: object) -> dict[str, str]:
@@ -215,18 +403,15 @@ def _folder(
 ) -> ImapFolder:
     flags, raw_delimiter, path = raw
     delimiter = _text(raw_delimiter) or "/"
-    result: ImapFolder = {
-        "path": path,
-        "name": path.rsplit(delimiter, 1)[-1],
-        "delimiter": delimiter,
-        "subscribed": path in subscribed or b"\\Subscribed" in flags,
-    }
     special = next((flag for value in flags if (flag := _text(value)) in _SPECIAL), "")
-    if special:
-        result["specialUse"] = special
-    elif path.upper() == "INBOX":
-        result["specialUse"] = "\\Inbox"
-    return result
+    return normalize_folder(
+        {
+            "path": path,
+            "delimiter": delimiter,
+            "subscribed": path in subscribed or b"\\Subscribed" in flags,
+            "specialUse": special or ("\\Inbox" if path.upper() == "INBOX" else ""),
+        }
+    )
 
 
 def _wire_string(value: str) -> str:
@@ -256,11 +441,9 @@ def _full_message(uid: int, envelope: Envelope | None, raw: bytes) -> FullMessag
         "subject": _decode_header(envelope.subject)
         if envelope
         else _text(parsed.get("Subject")).strip(),
-        "date": _date(envelope.date) if envelope else _EPOCH,
+        "date": normalize_date(envelope.date) if envelope else _EPOCH,
         "attachments": [],
-        "headers": combine_headers(
-            (name, str(value)) for name, value in parsed.items()
-        ),
+        "headers": parse_headers(re.split(rb"\r?\n\r?\n", raw, maxsplit=1)[0]),
     }
     if not envelope:
         for header, key in (("From", "from"), ("To", "to")):
@@ -284,12 +467,20 @@ def _full_message(uid: int, envelope: Envelope | None, raw: bytes) -> FullMessag
         kind = part.get_content_type()
         filename = part.get_filename()
         content_id = unwrap_message_id(part.get("Content-ID"))
-        if (
-            not filename
-            and disposition != "attachment"
-            and not content_id
-            and kind in {"text/plain", "text/html"}
-        ):
+        metadata: DiscoveredPart = {
+            "part": "",
+            "type": kind,
+            "size": 0,
+            "inline": disposition == "inline"
+            or (content_id is not None and disposition != "attachment"),
+        }
+        if filename is not None:
+            metadata["filename"] = filename
+        if disposition is not None:
+            metadata["disposition"] = disposition
+        if content_id is not None:
+            metadata["contentId"] = content_id
+        if text_kind := classify_text_part(metadata):
             try:
                 original = part.get_content()
             except (LookupError, UnicodeError):
@@ -300,19 +491,15 @@ def _full_message(uid: int, envelope: Envelope | None, raw: bytes) -> FullMessag
                     else ""
                 )
             if isinstance(original, str):
-                if kind == "text/plain":
-                    result.setdefault("text", original)
-                else:
-                    result.setdefault("html", original)
-        elif filename or content_id or disposition in {"attachment", "inline"}:
+                result.setdefault(text_kind, original)
+        elif is_attachment_part(metadata):
             original_bytes = part.get_payload(decode=True)
             content = original_bytes if isinstance(original_bytes, bytes) else b""
             attachment: Attachment = {
                 "contentType": kind,
                 "content": content,
                 "size": len(content),
-                "inline": disposition == "inline"
-                or (content_id is not None and disposition != "attachment"),
+                "inline": metadata["inline"],
             }
             if filename:
                 attachment["filename"] = filename
@@ -401,9 +588,11 @@ class ImapClient:
                         "from": _addresses(envelope.from_) if envelope else [],
                         "to": _addresses(envelope.to) if envelope else [],
                         "subject": _decode_header(envelope.subject) if envelope else "",
-                        "date": _date(envelope.date) if envelope else _EPOCH,
+                        "date": normalize_date(envelope.date) if envelope else _EPOCH,
                         "hasAttachments": _has_attachment(row.get(b"BODYSTRUCTURE")),
-                        "flags": [_text(flag) for flag in row.get(b"FLAGS", ())],
+                        "flags": normalize_flags(
+                            _text(flag) for flag in row.get(b"FLAGS", ())
+                        ),
                     }
                 )
             return result

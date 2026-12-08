@@ -1,19 +1,142 @@
 """IMAP client behavior against a local wire fixture and optional local mail service."""
 
 import asyncio
+import json
 import os
 import smtplib
 import socketserver
+import subprocess
 from datetime import UTC, datetime
 from email.message import EmailMessage
+from pathlib import Path
 from threading import Thread
 from uuid import uuid4
 
 import pytest
-
-from molecule_api.imap import ImapError, connect_imap
+from molecule_api.imap import (
+    ImapError,
+    classify_text_part,
+    connect_imap,
+    detect_has_attachments,
+    flatten_body_structure,
+    is_attachment_part,
+    normalize_envelope,
+    normalize_flags,
+    normalize_folder,
+    parse_headers,
+)
 
 pytest.importorskip("imapclient")
+
+
+def test_imap_metadata_matches_the_typescript_utilities():
+    root = Path(__file__).resolve().parents[2]
+    cases = [
+        {},
+        {
+            "headers": "Subject: =?UTF-8?Q?Caf=C3=A9?=\r\nX-Trace: first\r\n\tcontinued\r\nX-Trace: second\r\nignored line",
+            "root": {
+                "type": "multipart/mixed",
+                "childNodes": [
+                    {"part": "1", "type": "TEXT/PLAIN", "encoding": "7bit"},
+                    {
+                        "type": "multipart/related",
+                        "childNodes": [
+                            {"type": "text/html", "id": "<body@example.test>"},
+                            {
+                                "part": "2.2",
+                                "type": "image/png",
+                                "disposition": "INLINE",
+                                "id": "<logo@example.test>",
+                                "size": 42,
+                            },
+                        ],
+                    },
+                    {"parameters": {"name": "data.bin"}, "encoding": "BASE64"},
+                    {
+                        "type": "text/plain",
+                        "disposition": "attachment",
+                        "dispositionParameters": {"filename": "note.txt"},
+                    },
+                ],
+            },
+            "envelope": {
+                "from": [
+                    {"address": "creator@example.test", "name": "Creator"},
+                    {"name": "Malformed"},
+                ],
+                "to": [{"address": "reader@example.test", "name": ""}],
+                "subject": "  A subject  ",
+                "date": "2026-12-08T04:00:00+02:00",
+            },
+            "flags": ["\\Seen", "$Custom", "\\Flagged"],
+            "folder": {
+                "path": "Root.Archive",
+                "delimiter": ".",
+                "specialUse": "\\Archive",
+            },
+        },
+        {
+            "headers": "from: sender@example.test\nBad Header: skipped\nx-test:  two spaces\nX-A: leading",
+            "root": {
+                "type": "image/png",
+                "disposition": "inline",
+                "parameters": {"name": "inline.png"},
+            },
+            "envelope": {
+                "date": "not a date",
+                "cc": [{"address": "copy@example.test"}],
+            },
+            "folder": {"path": "primary", "name": "", "subscribed": True},
+        },
+    ]
+    run = subprocess.run(
+        [
+            "node",
+            "--input-type=module",
+            "-e",
+            """
+            import { readFileSync } from 'node:fs';
+            import { parseHeaders } from './packages/api/utilities/imap/src/headers.ts';
+            import { flattenBodyStructure, classifyTextPart, isAttachmentPart } from './packages/api/utilities/imap/src/bodyStructure.ts';
+            import { detectHasAttachments, normalizeEnvelope, normalizeFlags, normalizeFolder } from './packages/api/utilities/imap/src/normalize.ts';
+            const cases = JSON.parse(readFileSync(0, 'utf8'));
+            console.log(JSON.stringify(cases.map((entry) => {
+              const parts = flattenBodyStructure(entry.root);
+              return {
+                headers: parseHeaders(entry.headers), parts,
+                types: parts.map(classifyTextPart), attach: parts.map(isAttachmentPart),
+                hasAttachments: detectHasAttachments(entry.root),
+                envelope: normalizeEnvelope(entry.envelope), flags: normalizeFlags(entry.flags),
+                folder: entry.folder ? normalizeFolder(entry.folder) : null,
+              };
+            })));
+            """,
+        ],
+        cwd=root,
+        input=json.dumps(cases),
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    for entry, expected in zip(cases, json.loads(run.stdout), strict=True):
+        parts = flatten_body_structure(entry.get("root"))
+        envelope = normalize_envelope(entry.get("envelope"))
+        assert {
+            "headers": parse_headers(entry.get("headers")),
+            "parts": parts,
+            "types": [classify_text_part(part) for part in parts],
+            "attach": [is_attachment_part(part) for part in parts],
+            "hasAttachments": detect_has_attachments(entry.get("root")),
+            "envelope": {
+                **envelope,
+                "date": envelope["date"]
+                .isoformat(timespec="milliseconds")
+                .replace("+00:00", "Z"),
+            },
+            "flags": normalize_flags(entry.get("flags")),
+            "folder": normalize_folder(entry["folder"]) if "folder" in entry else None,
+        } == expected
 
 
 @pytest.fixture
