@@ -8916,9 +8916,33 @@
       "dependencies": [
         "@molecule/api-bond"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/processlifecycle/nethttp/lifecycle_test.go",
+          "case": "TestProcessLifecycleChecksAndWaiters"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/processlifecycle/nethttp/lifecycle_test.go",
+          "case": "TestProcessLifecycleDeferredBindings"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/processlifecycle/nethttp/lifecycle_test.go",
+          "case": "TestProcessLifecycleHTTPDrainLive"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/processlifecycle/nethttp/lifecycle_test.go",
+          "case": "TestProcessLifecycleSignalLive"
+        }
+      ],
+      "implementation": [
+        "go/core/processlifecycle/lifecycle.go",
+        "go/core/processlifecycle/bindings.go"
+      ]
     },
     "@molecule/api-process-lifecycle-express": {
       "group": "bonds",
@@ -8928,9 +8952,34 @@
         "@molecule/api-bond",
         "@molecule/api-process-lifecycle"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/processlifecycle/nethttp/lifecycle_test.go",
+          "case": "TestProcessLifecycleChecksAndWaiters"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/processlifecycle/nethttp/lifecycle_test.go",
+          "case": "TestProcessLifecycleDeferredBindings"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/processlifecycle/nethttp/lifecycle_test.go",
+          "case": "TestProcessLifecycleHTTPDrainLive"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/processlifecycle/nethttp/lifecycle_test.go",
+          "case": "TestProcessLifecycleSignalLive"
+        }
+      ],
+      "implementation": [
+        "go/bonds/processlifecycle/nethttp/provider.go",
+        "go/bonds/processlifecycle/nethttp/passes.go",
+        "go/bonds/processlifecycle/nethttp/http.go"
+      ]
     },
     "@molecule/api-project-archive": {
       "group": "core",

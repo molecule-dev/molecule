@@ -9445,5 +9445,64 @@
         "case": "TestPortableScryptAndLegacyBcrypt"
       }
     ]
+  },
+  "@molecule/api-process-lifecycle": {
+    "status": "verified",
+    "implementation": [
+      "go/core/processlifecycle/lifecycle.go",
+      "go/core/processlifecycle/bindings.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/processlifecycle/nethttp/lifecycle_test.go",
+        "case": "TestProcessLifecycleChecksAndWaiters"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/processlifecycle/nethttp/lifecycle_test.go",
+        "case": "TestProcessLifecycleDeferredBindings"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/processlifecycle/nethttp/lifecycle_test.go",
+        "case": "TestProcessLifecycleHTTPDrainLive"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/processlifecycle/nethttp/lifecycle_test.go",
+        "case": "TestProcessLifecycleSignalLive"
+      }
+    ]
+  },
+  "@molecule/api-process-lifecycle-express": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/processlifecycle/nethttp/provider.go",
+      "go/bonds/processlifecycle/nethttp/passes.go",
+      "go/bonds/processlifecycle/nethttp/http.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/processlifecycle/nethttp/lifecycle_test.go",
+        "case": "TestProcessLifecycleChecksAndWaiters"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/processlifecycle/nethttp/lifecycle_test.go",
+        "case": "TestProcessLifecycleDeferredBindings"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/processlifecycle/nethttp/lifecycle_test.go",
+        "case": "TestProcessLifecycleHTTPDrainLive"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/processlifecycle/nethttp/lifecycle_test.go",
+        "case": "TestProcessLifecycleSignalLive"
+      }
+    ]
   }
 }
