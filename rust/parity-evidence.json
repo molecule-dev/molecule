@@ -3143,6 +3143,11 @@
         "case": "postgres_migrations_report_all_failed_files_and_keep_independent_work",
         "mode": "local-live",
         "path": "rust/crates/sqlx/tests/migration_contract.rs"
+      },
+      {
+        "case": "postgres_migration_open_creates_one_scoped_database_for_concurrent_boots",
+        "mode": "local-live",
+        "path": "rust/crates/sqlx/tests/postgres_provision_contract.rs"
       }
     ],
     "implementation": [

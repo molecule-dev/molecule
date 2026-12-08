@@ -30,13 +30,51 @@ impl Postgres {
         let options = connection_options(url)
             .map_err(|error| reporter.driver(Operation::Open, error))?
             .disable_statement_logging();
-        let pool = PgPoolOptions::new()
-            .max_connections(10)
-            .acquire_timeout(Duration::from_secs(10))
-            .idle_timeout(Duration::from_secs(30))
+        let pool = standard_pool()
             .connect_with(options)
             .await
             .map_err(|error| reporter.driver(Operation::Open, error))?;
+        Ok(Self { pool, reporter })
+    }
+
+    /// Open the target database, provisioning it if the server confirms it is missing.
+    pub async fn open_for_migrations(
+        url: &str,
+        reporter: FailureReporter,
+    ) -> Result<Self, DatabaseError> {
+        let options = connection_options(url)
+            .map_err(|error| reporter.driver(Operation::Open, error))?
+            .disable_statement_logging();
+        let initial = match standard_pool().connect_with(options.clone()).await {
+            Ok(pool) => return Ok(Self { pool, reporter }),
+            Err(error) => error,
+        };
+        let absent = initial
+            .as_database_error()
+            .and_then(|error| error.code())
+            .as_deref()
+            == Some("3D000");
+        let Some(database) = options
+            .get_database()
+            .filter(|name| absent && (1..=63).contains(&name.len()) && !name.contains('\0'))
+        else {
+            return Err(reporter.driver(Operation::Open, initial));
+        };
+        let quoted = database.replace('"', "\"\"");
+        let mut admin = options
+            .clone()
+            .database("postgres")
+            .connect()
+            .await
+            .map_err(|error| reporter.driver(Operation::Open, error))?;
+        let provision = admin
+            .execute(format!("CREATE DATABASE \"{quoted}\"").as_str())
+            .await;
+        let pool = match (provision, standard_pool().connect_with(options).await) {
+            (_, Ok(pool)) => pool,
+            (Err(error), Err(_)) => return Err(reporter.driver(Operation::Migrate, error)),
+            (Ok(_), Err(error)) => return Err(reporter.driver(Operation::Open, error)),
+        };
         Ok(Self { pool, reporter })
     }
 
@@ -65,6 +103,13 @@ impl Postgres {
             .map_err(|error| reporter.driver(Operation::Open, error))?;
         Ok(Self { pool, reporter })
     }
+}
+
+fn standard_pool() -> PgPoolOptions {
+    PgPoolOptions::new()
+        .max_connections(10)
+        .acquire_timeout(Duration::from_secs(10))
+        .idle_timeout(Duration::from_secs(30))
 }
 
 fn connection_options(input: &str) -> Result<PgConnectOptions, sqlx::Error> {
