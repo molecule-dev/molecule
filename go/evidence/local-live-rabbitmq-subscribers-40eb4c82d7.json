@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "40eb4c82d7a9a667b97f087e7fe0c4aaba5bd1e3",
+  "mode": "local-live",
+  "recordedAt": "2026-12-08T21:50:17Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/app/subscribers_test.go",
+      "case": "TestPostgreSQLSubscribersHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/subscribers_test.go",
+      "case": "TestSQLiteSubscribersHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/queue/rabbitmq/rabbitmq_test.go",
+      "case": "TestRabbitMQDelayedLive",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/queue/rabbitmq/rabbitmq_test.go",
+      "case": "TestRabbitMQLifecycleLive",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/queue/rabbitmq/rabbitmq_test.go",
+      "case": "TestRabbitMQLive",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/queue/rabbitmq/rabbitmq_test.go",
+      "case": "TestRabbitMQSubscriptionRecoveryLive",
+      "status": "passed"
+    }
+  ]
+}

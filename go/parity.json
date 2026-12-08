@@ -13326,10 +13326,41 @@
           "path": "go/bonds/queue/rabbitmq/rabbitmq_test.go",
           "case": "TestRabbitMQLive",
           "receipt": "go/evidence/local-live-369b0b9d75.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/queue/rabbitmq/rabbitmq_test.go",
+          "case": "TestRabbitMQDelayedLive",
+          "receipt": "go/evidence/local-live-rabbitmq-subscribers-40eb4c82d7.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/queue/rabbitmq/rabbitmq_test.go",
+          "case": "TestRabbitMQSubscriptionRecoveryLive",
+          "receipt": "go/evidence/local-live-rabbitmq-subscribers-40eb4c82d7.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/queue/rabbitmq/rabbitmq_test.go",
+          "case": "TestRabbitMQLifecycleLive",
+          "receipt": "go/evidence/local-live-rabbitmq-subscribers-40eb4c82d7.json"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/queue/rabbitmq/rabbitmq_test.go",
+          "case": "TestRabbitMQConfiguration"
+        },
+        {
+          "mode": "contract",
+          "path": "go/internal/serveronly/guard_test.go",
+          "case": "TestBrowserImportGuard/queue-rabbitmq"
         }
       ],
       "implementation": [
-        "go/bonds/queue/rabbitmq/rabbitmq.go"
+        "go/bonds/queue/rabbitmq/rabbitmq.go",
+        "go/bonds/queue/rabbitmq/config.go",
+        "go/bonds/queue/rabbitmq/subscription.go",
+        "go/bonds/queue/rabbitmq/browser_js.go"
       ]
     },
     "@molecule/api-queue-redis": {
@@ -16213,7 +16244,7 @@
         "@molecule/api-permissions",
         "@molecule/api-resource"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "contract",
@@ -16227,6 +16258,34 @@
           "receipt": "go/evidence/local-live-369b0b9d75.json"
         },
         {
+          "mode": "local-live",
+          "path": "go/app/subscribers_test.go",
+          "case": "TestSQLiteSubscribersHTTP",
+          "receipt": "go/evidence/local-live-rabbitmq-subscribers-40eb4c82d7.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/subscribers_test.go",
+          "case": "TestPostgreSQLSubscribersHTTP",
+          "receipt": "go/evidence/local-live-subscriber-claims-28890d13ad.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/subscribers_test.go",
+          "case": "TestSQLiteSubscribersHTTP",
+          "receipt": "go/evidence/local-live-subscriber-claims-28890d13ad.json"
+        },
+        {
+          "mode": "contract",
+          "path": "go/resources/subscriber/subscriber_test.go",
+          "case": "TestSubscriberUtilityContract"
+        },
+        {
+          "mode": "contract",
+          "path": "go/internal/serveronly/guard_test.go",
+          "case": "TestBrowserImportGuard/resource-subscriber"
+        },
+        {
           "mode": "contract",
           "path": "go/app/resource_routes_test.go",
           "case": "TestTypeScriptResourceRoutesAreMounted/@molecule/api-resource-subscriber"
@@ -16234,6 +16293,7 @@
       ],
       "implementation": [
         "go/resources/subscriber/subscriber.go",
+        "go/resources/subscriber/browser_js.go",
         "go/app/subscribers.go"
       ]
     },
