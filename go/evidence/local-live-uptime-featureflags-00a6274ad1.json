@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "00a6274ad131d424c3d7c22463158357a20ae802",
+  "mode": "local-live",
+  "recordedAt": "2026-12-08T20:54:17Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/featureflags/database/database_test.go",
+      "case": "TestLegacyFeatureFlagTablesLive/postgresql",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/featureflags/database/database_test.go",
+      "case": "TestLegacyFeatureFlagTablesLive/sqlite",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/uptime/fetch/fetch_test.go",
+      "case": "TestUptimeMailpitLive",
+      "status": "passed"
+    }
+  ]
+}

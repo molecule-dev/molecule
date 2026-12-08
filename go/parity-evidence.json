@@ -4809,9 +4809,10 @@
     ]
   },
   "@molecule/api-feature-flags-database": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
-      "go/bonds/featureflags/database/database.go"
+      "go/bonds/featureflags/database/database.go",
+      "go/bonds/featureflags/database/browser_js.go"
     ],
     "checks": [
       {
@@ -4824,6 +4825,23 @@
         "path": "go/bonds/featureflags/database/database_test.go",
         "case": "TestPostgreSQLFeatureFlagBond",
         "receipt": "go/evidence/local-live-369b0b9d75.json"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/feature-flags-database"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/featureflags/database/database_test.go",
+        "case": "TestLegacyFeatureFlagTablesLive/sqlite",
+        "receipt": "go/evidence/local-live-uptime-featureflags-00a6274ad1.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/featureflags/database/database_test.go",
+        "case": "TestLegacyFeatureFlagTablesLive/postgresql",
+        "receipt": "go/evidence/local-live-uptime-featureflags-00a6274ad1.json"
       }
     ]
   },
@@ -12579,9 +12597,10 @@
     ]
   },
   "@molecule/api-uptime-fetch": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
-      "go/bonds/uptime/fetch/fetch.go"
+      "go/bonds/uptime/fetch/fetch.go",
+      "go/bonds/uptime/fetch/browser_js.go"
     ],
     "checks": [
       {
@@ -12593,19 +12612,52 @@
         "mode": "stub-server",
         "path": "go/bonds/uptime/fetch/fetch_test.go",
         "case": "TestUptimeProbeRejectsPrivateRedirectAndBoundsBodyTime"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/uptime/fetch/fetch_test.go",
+        "case": "TestUptimeResolverTLSAndBodyDecoding"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/uptime-fetch"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/uptime/fetch/fetch_test.go",
+        "case": "TestUptimeMailpitLive",
+        "receipt": "go/evidence/local-live-uptime-featureflags-00a6274ad1.json"
       }
     ]
   },
   "@molecule/api-uptime-molecule": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
-      "go/bonds/uptime/molecule/molecule.go"
+      "go/bonds/uptime/molecule/molecule.go",
+      "go/bonds/uptime/molecule/browser_js.go",
+      "go/internal/moleculewire/service.go"
     ],
     "checks": [
       {
         "mode": "stub-server",
         "path": "go/bonds/uptime/molecule/molecule_test.go",
         "case": "TestHostedUptimeServiceProtocol"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/uptime/molecule/molecule_test.go",
+        "case": "TestHostedUptimeCredentialsStayScoped"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/uptime/molecule/molecule_test.go",
+        "case": "TestHostedMonitorScheduleAndRemove"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/uptime-molecule"
       }
     ]
   },
