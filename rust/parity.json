@@ -3854,7 +3854,8 @@
         {
           "case": "postgres_plan_reader_refreshes_real_billing_fields",
           "mode": "local-live",
-          "path": "rust/crates/entitlements/tests/entitlement_contract.rs"
+          "path": "rust/crates/entitlements/tests/entitlement_contract.rs",
+          "receipt": "rust/evidence/docker-postgres-booking-meeting-entitlements-live.json"
         }
       ],
       "implementation": [
@@ -8374,7 +8375,8 @@
         {
           "case": "postgres_bookings_atomically_reserve_and_transition",
           "mode": "local-live",
-          "path": "rust/crates/booking/tests/booking_contract.rs"
+          "path": "rust/crates/booking/tests/booking_contract.rs",
+          "receipt": "rust/evidence/docker-postgres-booking-meeting-entitlements-live.json"
         },
         {
           "case": "Live booking scaffold preflight covers ownership, resource-wide overlap, lifecycle, availability and listing on both scaffold shapes and both databases",
@@ -8859,7 +8861,8 @@
         {
           "case": "postgres_meetings_scope_records_and_action_items",
           "mode": "local-live",
-          "path": "rust/crates/meeting/tests/meeting_contract.rs"
+          "path": "rust/crates/meeting/tests/meeting_contract.rs",
+          "receipt": "rust/evidence/docker-postgres-booking-meeting-entitlements-live.json"
         },
         {
           "case": "Live meeting scaffold preflight covers owner-scoped CRUD, nested action items and duration totals on both scaffold shapes and both databases",
@@ -10805,7 +10808,8 @@
         {
           "case": "uptime_reports_certificate_fields_from_a_real_trusted_tls_connection",
           "mode": "local-live",
-          "path": "rust/crates/uptime/src/fetch.rs"
+          "path": "rust/crates/uptime/src/fetch.rs",
+          "receipt": "rust/evidence/docker-postgres-booking-meeting-entitlements-live.json"
         }
       ],
       "implementation": [
@@ -10829,7 +10833,8 @@
         {
           "case": "uptime_reports_certificate_fields_from_a_real_trusted_tls_connection",
           "mode": "local-live",
-          "path": "rust/crates/uptime/src/fetch.rs"
+          "path": "rust/crates/uptime/src/fetch.rs",
+          "receipt": "rust/evidence/docker-postgres-booking-meeting-entitlements-live.json"
         }
       ],
       "implementation": [
