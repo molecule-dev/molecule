@@ -2224,7 +2224,7 @@
         },
         {
           "path": "python/tests/test_analytics_transports.py",
-          "case": "Original TypeScript provider with the pinned PostHog SDK against the same authenticated receiver for server attribution, nullable identity, profile modifiers, group traits, geography opt-out and batched delivery",
+          "case": "Original TypeScript with PostHog SDK 5.57.1 and Python agree on server attribution, identity and group fields, geography opt-out, stable delivery through a 503 retry, and smaller batches after a 413. Native checks also verify discarding a permanently rejected batch. The optional live probe needs a configured API key.",
           "mode": "contract"
         }
       ],

@@ -379,7 +379,10 @@ async def test_mixpanel_messages_match_original_provider_and_sdk(receiver):
 
 async def test_posthog_batches_and_keeps_stable_events_across_retry(receiver):
     client = PostHogAnalytics(
-        receiver.token, host=receiver.origin, group_type="workspace"
+        receiver.token,
+        host=receiver.origin,
+        group_type="workspace",
+        fetch_retry_delay_ms=1,
     )
     app = from_environment(SQLitePool(":memory:"), [], providers={"analytics": client})
     async with app.router.lifespan_context(app):
@@ -394,8 +397,6 @@ async def test_posthog_batches_and_keeps_stable_events_across_retry(receiver):
         await analytics.group("team-1", {"plan": "demo"})
         assert receiver.events.empty()
         receiver.statuses.put_nowait((503, b"{}"))
-        with pytest.raises(RuntimeError, match="HTTP 503"):
-            await analytics.flush()
         await analytics.flush()
         await analytics.reset()
         await analytics.track({"name": "shutdown", "anonymousId": "visit"})
@@ -403,7 +404,7 @@ async def test_posthog_batches_and_keeps_stable_events_across_retry(receiver):
     assert all(
         request[:3] == ("POST", "/batch/", True) for request in [first, second, last]
     )
-    assert first[3]["batch"] == second[3]["batch"]
+    assert first[3] == second[3]
     assert first[3]["sent_at"].endswith("Z")
     track, person, page, group = first[3]["batch"]
     assert track["event"] == "purchase" and track["properties"]["amount"] == 9
@@ -427,6 +428,27 @@ async def test_posthog_batches_and_keeps_stable_events_across_retry(receiver):
     assert last[3]["batch"][0]["distinct_id"] == "visit"
 
 
+async def test_posthog_splits_rejected_batches_and_discards_permanent_failures(receiver):
+    client = PostHogAnalytics(receiver.token, host=receiver.origin, fetch_retry_delay_ms=1)
+    try:
+        receiver.statuses.put_nowait((413, b"{}"))
+        for event in ("one", "two", "three"):
+            await client.track({"name": event})
+        await client.flush()
+        rejected, *delivered = [receiver.events.get_nowait()[3] for _ in range(4)]
+        assert [item["batch"][0] for item in delivered] == rejected["batch"]
+
+        receiver.statuses.put_nowait((403, b"{}"))
+        await client.track({"name": "invalid"})
+        with pytest.raises(RuntimeError, match="HTTP 403"):
+            await client.flush()
+        assert receiver.events.get_nowait()[3]["batch"][0]["event"] == "invalid"
+        await client.flush()
+        assert receiver.events.empty()
+    finally:
+        await client.close()
+
+
 async def test_posthog_batches_match_original_provider_and_sdk(receiver):
     node = shutil.which("node")
     dependencies = os.getenv("MOLECULE_TEST_POSTHOG_JS_DIR")
@@ -436,6 +458,24 @@ async def test_posthog_batches_match_original_provider_and_sdk(receiver):
     )
     if node is None or not dependencies or not source.is_file():
         pytest.skip("Node and the pinned PostHog SDK are required")
+    def queue_transient_and_oversized():
+        receiver.statuses.put_nowait((503, b"{}"))
+        receiver.statuses.put_nowait((413, b"{}"))
+
+    def delivered():
+        requests = [receiver.events.get_nowait() for _ in range(4)]
+        assert all(request[:3] == ("POST", "/batch/", True) for request in requests)
+        initial, retry, left, right = [request[3] for request in requests]
+        assert initial == retry
+        assert len(left["batch"]) == len(right["batch"]) == 2
+        assert initial["batch"] == [*left["batch"], *right["batch"]]
+        assert all(
+            datetime.fromisoformat(request[3]["sent_at"]).tzinfo is not None
+            for request in requests
+        )
+        return initial["batch"]
+
+    queue_transient_and_oversized()
     process = await asyncio.create_subprocess_exec(
         node,
         "--input-type=module",
@@ -480,12 +520,14 @@ async def test_posthog_batches_match_original_provider_and_sdk(receiver):
         15,
     )
     assert process.returncode == 0, "The TypeScript PostHog fixture did not finish"
-    expected = receiver.events.get_nowait()
+    expected = delivered()
+    queue_transient_and_oversized()
     client = PostHogAnalytics(
         receiver.token,
         host=receiver.origin,
         group_type="workspace",
         flush_interval_ms=0,
+        fetch_retry_delay_ms=1,
     )
     try:
         await client.track(
@@ -516,15 +558,9 @@ async def test_posthog_batches_match_original_provider_and_sdk(receiver):
         await client.flush()
     finally:
         await client.close()
-    received = receiver.events.get_nowait()
-    assert expected[:3] == received[:3] == ("POST", "/batch/", True)
-    for batch, library in (
-        (expected[3], "posthog-node"),
-        (received[3], "molecule-python"),
-    ):
-        assert datetime.fromisoformat(batch.pop("sent_at")).tzinfo is not None
-        assert len(batch["batch"]) == 4
-        for event in batch["batch"]:
+    received = delivered()
+    for events, library in ((expected, "posthog-node"), (received, "molecule-python")):
+        for event in events:
             assert event.pop("uuid")
             if event["event"] != "purchase":
                 assert datetime.fromisoformat(event.pop("timestamp")).tzinfo is not None

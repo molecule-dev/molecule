@@ -31,6 +31,16 @@ def _identity(event: AnalyticsEvent | AnalyticsPage) -> str:
     return "anonymous"
 
 
+class _DeliveryError(RuntimeError):
+    def __init__(self, message: str, status: int | None = None) -> None:
+        super().__init__(message)
+        self.status = status
+
+    @property
+    def retryable(self) -> bool:
+        return self.status is None or self.status in (408, 429) or self.status >= 500
+
+
 class PostHogAnalytics:
     secret_definitions = (
         SecretDefinition(
@@ -63,6 +73,8 @@ class PostHogAnalytics:
         flush_interval_ms: int = 10_000,
         group_type: str | None = None,
         timeout: float = 10,
+        fetch_retry_count: int = 3,
+        fetch_retry_delay_ms: int = 3000,
     ) -> None:
         self._key = (
             os.environ.get("POSTHOG_API_KEY", "") if api_key is None else api_key
@@ -74,7 +86,9 @@ class PostHogAnalytics:
             if group_type is None
             else group_type
         )
-        self._flush_at = max(1, flush_at)
+        self._flush_at = max(1, flush_at or 20)
+        self._retry_count = max(0, fetch_retry_count)
+        self._retry_delay = max(0, fetch_retry_delay_ms) / 1000
         self._batch_size = max(self._flush_at, 100)
         self._interval = max(0, flush_interval_ms) / 1000
         self._capacity = max(1000, self._flush_at)
@@ -192,24 +206,28 @@ class PostHogAnalytics:
             except RuntimeError as error:
                 _logger.warning("%s", error)
 
-    async def _send(self, batch: list[dict[str, object]]) -> None:
-        try:
-            payload = encode_payload(
-                {"api_key": self._key, "batch": batch, "sent_at": analytics_time()}
-            )
-            reply = await self._http.post(self._url, payload, read_body=False)
-        except (
-            httpx.HTTPError,
-            httpx.InvalidURL,
-            ValueError,
-            TypeError,
-            TimeoutError,
-        ) as error:
-            raise RuntimeError(
-                f"PostHog request failed ({type(error).__name__})."
-            ) from None
-        if not reply.is_success:
-            raise RuntimeError(f"PostHog rejected a batch (HTTP {reply.status_code}).")
+    async def _send(self, payload: bytes) -> None:
+        for attempt in range(self._retry_count + 1):
+            try:
+                reply = await self._http.post(self._url, payload, read_body=False)
+                if reply.is_success:
+                    return
+                error = _DeliveryError(
+                    f"PostHog rejected a batch (HTTP {reply.status_code}).",
+                    reply.status_code,
+                )
+            except (httpx.HTTPError, httpx.InvalidURL, TimeoutError) as failure:
+                error = _DeliveryError(
+                    f"PostHog request failed ({type(failure).__name__})."
+                )
+            if not error.retryable or attempt == self._retry_count:
+                raise error from None
+            await asyncio.sleep(self._retry_delay)
+
+    def _restore(self, batch: list[dict[str, object]]) -> None:
+        capacity = self._capacity - len(self._queue)
+        if capacity:
+            self._queue.extendleft(reversed(batch[-capacity:]))
 
     async def _drain(self) -> None:
         async with self._flush_lock:
@@ -218,11 +236,23 @@ class PostHogAnalytics:
                 count = min(remaining, len(self._queue), self._batch_size)
                 batch = [self._queue.popleft() for _ in range(count)]
                 try:
-                    await self._send(batch)
-                except (RuntimeError, asyncio.CancelledError):
-                    capacity = self._capacity - len(self._queue)
-                    if capacity:
-                        self._queue.extendleft(reversed(batch[-capacity:]))
+                    payload = encode_payload(
+                        {"api_key": self._key, "batch": batch, "sent_at": analytics_time()}
+                    )
+                except (TypeError, ValueError):
+                    raise RuntimeError("PostHog could not encode an analytics batch.") from None
+                try:
+                    await self._send(payload)
+                except asyncio.CancelledError:
+                    self._restore(batch)
+                    raise
+                except _DeliveryError as error:
+                    if error.status == 413 and count > 1:
+                        self._batch_size = max(1, count // 2)
+                        self._restore(batch)
+                        continue
+                    if error.status is None:
+                        self._restore(batch)
                     raise
                 remaining -= count
 
@@ -238,7 +268,7 @@ class PostHogAnalytics:
             self._worker.cancel()
             await asyncio.gather(self._worker, return_exceptions=True)
         try:
-            async with asyncio.timeout(5):
+            async with asyncio.timeout(30):
                 await self._drain()
         except (TimeoutError, RuntimeError):
             _logger.warning("PostHog could not drain its analytics queue at shutdown.")
