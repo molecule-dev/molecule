@@ -49,17 +49,16 @@ impl State {
             }
             self.buckets.pop(key);
         }
-        if self.buckets.len() == self.buckets.cap().get() {
-            while let Some((_, oldest)) = self.buckets.peek_lru() {
-                // Insertion order is window-start order. Preserve existing identities at capacity.
-                if now < end(oldest.started, limit) {
-                    return Bucket {
-                        started: oldest.started,
-                        count: limit.max,
-                    };
-                }
-                self.buckets.pop_lru();
+        let full = self.buckets.len() == self.buckets.cap().get();
+        if let Some((_, oldest)) = self.buckets.peek_lru().filter(|_| full) {
+            // Insertion order is window-start order. Reclaim only the slot needed by this key.
+            if now < end(oldest.started, limit) {
+                return Bucket {
+                    started: oldest.started,
+                    count: limit.max,
+                };
             }
+            self.buckets.pop_lru();
         }
         Bucket {
             started: now,
@@ -145,5 +144,49 @@ impl Limiter for Memory {
         if let Ok(mut state) = self.0.lock() {
             state.options = options;
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn one_expired_memory_bucket_admits_a_new_key_at_capacity() {
+        let timestamp = |millis| DateTime::from_timestamp_millis(millis).unwrap();
+        let limit = Limit {
+            window_ms: NonZeroU32::new(100).unwrap(),
+            max: 1,
+        };
+        let mut state = State {
+            options: Options {
+                limit,
+                ..Options::default()
+            },
+            buckets: LruCache::new(NonZeroUsize::new(2).unwrap()),
+        };
+        state.buckets.put(
+            "rust-expired".into(),
+            Bucket {
+                started: timestamp(0),
+                count: 1,
+            },
+        );
+        state.buckets.put(
+            "rust-active".into(),
+            Bucket {
+                started: timestamp(90),
+                count: 1,
+            },
+        );
+        let available = state.bucket("rust-new", timestamp(101), limit);
+        assert_eq!(available.started, timestamp(101));
+        assert_eq!(available.count, 0);
+        state.buckets.put("rust-new".into(), available);
+        let full = state.bucket("rust-refused", timestamp(102), limit);
+        assert_eq!(full.count, limit.max);
+        assert_eq!(full.started, timestamp(90));
+        assert!(state.buckets.contains("rust-active"));
+        assert!(!state.buckets.contains("rust-expired"));
     }
 }

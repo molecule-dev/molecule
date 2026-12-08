@@ -158,6 +158,27 @@ async fn notification_contract(database: Arc<dyn Database>) {
     assert_eq!(page["limit"], 500);
     assert_eq!(page["total"], 2);
     assert_eq!(page["items"].as_array().unwrap().len(), 1);
+    let (status, repeated) = request(
+        &app,
+        "GET",
+        "/notifications?limit=1&limit=2&read=true&read=false",
+        token,
+        Value::Null,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(repeated["limit"], 50);
+    assert_eq!(repeated["total"], 2);
+    let (status, repeated_type) = request(
+        &app,
+        "GET",
+        "/notifications?type=rust-alert&type=rust-message",
+        token,
+        Value::Null,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(repeated_type["items"], json!([]));
     let (_, outsider_page) = request(
         &app,
         "GET",
@@ -233,6 +254,13 @@ async fn notification_contract(database: Arc<dyn Database>) {
 
     let pref = "/notifications/preferences";
     let defaults = json!({"email":true,"push":true,"sms":false,"channels":{}});
+    assert_eq!(
+        request(&app, "PUT", pref, token, json!([])).await,
+        (
+            StatusCode::BAD_REQUEST,
+            json!({"error":"Invalid notification preferences"})
+        )
+    );
     assert_eq!(
         request(&app, "GET", pref, token, Value::Null).await.1,
         defaults

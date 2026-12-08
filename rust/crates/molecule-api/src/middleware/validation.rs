@@ -197,26 +197,30 @@ impl<S: Send + Sync, T: Schema> FromRequestParts<S> for ValidatedQuery<T> {
     type Rejection = Response;
 
     async fn from_request_parts(parts: &mut Parts, _state: &S) -> Result<Self, Self::Rejection> {
-        let mut input = Map::new();
-        for (key, value) in
-            url::form_urlencoded::parse(parts.uri.query().unwrap_or_default().as_bytes())
-        {
-            let value = Value::String(value.into_owned());
-            input
-                .entry(key.into_owned())
-                .and_modify(|previous| {
-                    if let Value::Array(values) = previous {
-                        values.push(value.clone());
-                    } else {
-                        *previous = Value::Array(vec![previous.take(), value.clone()]);
-                    }
-                })
-                .or_insert(value);
-        }
+        let input = query_values(parts.uri.query().unwrap_or_default());
         T::parse(Value::Object(input))
             .map(Self)
             .map_err(|issues| FailureResponse::from_extensions(&parts.extensions).answer(issues))
     }
+}
+
+/// Parse URL-encoded query parameters, preserving repeated names in wire order.
+pub fn query_values(query: &str) -> Map<String, Value> {
+    let mut input = Map::new();
+    for (key, value) in url::form_urlencoded::parse(query.as_bytes()) {
+        let value = Value::String(value.into_owned());
+        input
+            .entry(key.into_owned())
+            .and_modify(|previous| {
+                if let Value::Array(values) = previous {
+                    values.push(value.clone());
+                } else {
+                    *previous = Value::Array(vec![previous.take(), value.clone()]);
+                }
+            })
+            .or_insert(value);
+    }
+    input
 }
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
@@ -431,7 +435,8 @@ fn expected(field: &str, kind: &str, value: Option<&Value>) -> ValidationIssue {
     )
 }
 
-fn coerce_number(mut value: &Value) -> f64 {
+/// Coerce a JSON input using the numeric semantics of the TypeScript schemas.
+pub fn coerce_number(mut value: &Value) -> f64 {
     if let Value::Bool(value) = value {
         return f64::from(u8::from(*value));
     }

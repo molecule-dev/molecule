@@ -8036,12 +8036,17 @@
         "case": "memory_fixed_window_is_atomic_refundable_and_bounded",
         "mode": "contract",
         "path": "rust/crates/rate-limit/tests/rate_limit_contract.rs"
+      },
+      {
+        "case": "one_expired_memory_bucket_admits_a_new_key_at_capacity",
+        "mode": "contract",
+        "path": "rust/crates/rate-limit/src/memory.rs"
       }
     ],
     "implementation": [
       "rust/crates/rate-limit/src/memory.rs"
     ],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-rate-limit-redis": {
     "checks": [
@@ -9138,7 +9143,7 @@
     "implementation": [
       "rust/crates/notification-resource/src/lib.rs"
     ],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-resource-order": {
     "checks": [

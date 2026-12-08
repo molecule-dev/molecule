@@ -6289,7 +6289,6 @@ dependencies = [
  "molecule-api-auth",
  "molecule-api-notification-center-database",
  "molecule-api-sqlx",
- "serde",
  "serde_json",
  "tokio",
  "tower",

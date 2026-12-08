@@ -10786,12 +10786,17 @@
       "dependencies": [
         "@molecule/api-rate-limit"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "memory_fixed_window_is_atomic_refundable_and_bounded",
           "mode": "contract",
           "path": "rust/crates/rate-limit/tests/rate_limit_contract.rs"
+        },
+        {
+          "case": "one_expired_memory_bucket_admits_a_new_key_at_capacity",
+          "mode": "contract",
+          "path": "rust/crates/rate-limit/src/memory.rs"
         }
       ],
       "implementation": [
@@ -12202,7 +12207,7 @@
       "dependencies": [
         "@molecule/api-notification-center"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "sqlite_notification_http_and_provider_contract",

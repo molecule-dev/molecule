@@ -3,7 +3,7 @@
 use std::num::NonZeroU32;
 use std::sync::Arc;
 
-use axum::extract::{Path, Query, Request, State};
+use axum::extract::{Path, RawQuery, Request, State};
 use axum::http::StatusCode;
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
@@ -11,12 +11,12 @@ use axum::routing::{delete, get, post};
 use axum::{Extension, Json, Router};
 use molecule_api::database::DatabaseError;
 use molecule_api::middleware::body::{BodyRejection, JsonBody};
+use molecule_api::middleware::validation::{coerce_number, query_values};
 use molecule_api::notification_center::{
     NotificationCenter, NotificationPage, NotificationQuery, PreferencePatch, Preferences,
 };
 use molecule_api_auth::{Auth, AuthenticationError, ResourceUser};
-use serde::Deserialize;
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 use uuid::Uuid;
 
 /// Mount notification listing, read status, deletion and preferences under `/api`.
@@ -56,42 +56,33 @@ async fn authenticate(
     Ok(next.run(request).await)
 }
 
-#[derive(Deserialize)]
-struct QueryParameters {
-    limit: Option<String>,
-    offset: Option<String>,
-    read: Option<String>,
-    #[serde(rename = "type")]
-    kind: Option<String>,
-}
-
-fn query_number(value: Option<&str>) -> Option<f64> {
-    let raw = value.filter(|value| !value.is_empty())?.trim();
-    if raw.is_empty() {
-        return Some(0.0);
-    }
-    let lower = raw.to_ascii_lowercase();
-    for (prefix, radix) in [("0x", 16), ("0o", 8), ("0b", 2)] {
-        if let Some(digits) = lower.strip_prefix(prefix) {
-            return u64::from_str_radix(digits, radix)
-                .ok()
-                .map(|value| value as f64);
-        }
-    }
-    raw.parse::<f64>().ok().filter(|value| value.is_finite())
+fn query_number(value: Option<&Value>) -> Option<f64> {
+    let number = coerce_number(value.filter(|value| value.as_str() != Some(""))?);
+    number.is_finite().then_some(number)
 }
 
 async fn list(
     State(center): State<Arc<dyn NotificationCenter>>,
     Extension(ResourceUser(user)): Extension<ResourceUser>,
-    Query(query): Query<QueryParameters>,
+    RawQuery(query): RawQuery,
 ) -> Result<Json<NotificationPage>, HttpError> {
+    let query = query_values(query.as_deref().unwrap_or_default());
     let options = NotificationQuery {
-        limit: query_number(query.limit.as_deref())
+        limit: query_number(query.get("limit"))
             .and_then(|value| NonZeroU32::new(value.trunc().clamp(1.0, 500.0) as u32)),
-        offset: query_number(query.offset.as_deref()).map_or(0, |value| value.trunc() as u32),
-        read: query.read.map(|read| read == "true"),
-        kind: query.kind,
+        offset: query_number(query.get("offset")).map_or(0, |value| value.trunc() as u32),
+        read: query.get("read").map(|read| read.as_str() == Some("true")),
+        kind: match query.get("type") {
+            Some(Value::String(kind)) if !kind.is_empty() => Some(kind.clone()),
+            Some(Value::Array(kinds)) => Some(
+                kinds
+                    .iter()
+                    .filter_map(Value::as_str)
+                    .collect::<Vec<_>>()
+                    .join(","),
+            ),
+            _ => None,
+        },
     };
     Ok(Json(center.get_all(user, options).await?))
 }
@@ -113,15 +104,18 @@ async fn preferences(
 async fn update_preferences(
     State(center): State<Arc<dyn NotificationCenter>>,
     Extension(ResourceUser(user)): Extension<ResourceUser>,
-    patch: Result<JsonBody<PreferencePatch>, BodyRejection>,
+    patch: Result<JsonBody<Map<String, Value>>, BodyRejection>,
 ) -> Result<StatusCode, HttpError> {
+    let invalid = || HttpError(StatusCode::BAD_REQUEST, "Invalid notification preferences");
     let patch = patch.map_err(|error| match error {
         BodyRejection::TooLarge => {
             HttpError(StatusCode::PAYLOAD_TOO_LARGE, "The request is too large.")
         }
-        _ => HttpError(StatusCode::BAD_REQUEST, "Invalid notification preferences"),
+        _ => invalid(),
     })?;
-    center.set_preferences(user, patch.value).await?;
+    let preferences: PreferencePatch =
+        serde_json::from_value(Value::Object(patch.value)).map_err(|_| invalid())?;
+    center.set_preferences(user, preferences).await?;
     Ok(StatusCode::NO_CONTENT)
 }
 
