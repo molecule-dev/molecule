@@ -9547,9 +9547,30 @@
         "@molecule/api-payments",
         "@molecule/api-secrets"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/payments/paypal/paypal_test.go",
+          "case": "TestPayPalOAuthCacheScopeAndErrorDialects"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/payments/paypal/paypal_test.go",
+          "case": "TestPayPalCheckoutAndBuyerBoundVerification"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/payments/paypal/paypal_test.go",
+          "case": "TestPayPalWebhookVerificationPrecedesAuthorityLookup"
+        }
+      ],
+      "implementation": [
+        "go/bonds/payments/paypal/client.go",
+        "go/bonds/payments/paypal/operations.go",
+        "go/bonds/payments/paypal/verification.go",
+        "go/bonds/payments/paypal/webhook.go"
+      ]
     },
     "@molecule/api-payments-revenuecat": {
       "group": "bonds",
