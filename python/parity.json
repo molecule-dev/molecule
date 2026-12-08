@@ -1605,7 +1605,7 @@
         "@molecule/api-ai-speech",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_whistle_speech.py",
@@ -1615,6 +1615,11 @@
         {
           "path": "python/tests/test_whistle_speech.py",
           "case": "original Whistle weights through the native Cactus Python CPU runtime, checked against the historical WebAssembly engine for batch and streamed transcripts and word timestamps",
+          "mode": "local-live"
+        },
+        {
+          "path": "python/evidence/local-whistle-cpu-fda3e7d0.json",
+          "case": "Pinned native CPU and original WASM engines produced the same batch and stream transcripts and all 22 word labels, with start and end timestamps within 80 ms, from the same weights and local WAV fixture.",
           "mode": "local-live"
         }
       ],

@@ -459,6 +459,32 @@ def validate_live_receipt(relative: str, mode: str) -> None:
             )
         ):
             raise ValueError(f"Invalid Docker Engine verification data: {relative}")
+    elif receipt.get("service") == "whistle-cpu":
+        fields = {
+            "service",
+            "nativeVersion",
+            "nativeEngineRevision",
+            "wasmRevision",
+            "assetSha256",
+            "timestampToleranceMs",
+        }
+        assets = receipt.get("assetSha256", {})
+        if (
+            receipt.keys() != common | fields
+            or case != "test_live_whistle_native_matches_original_cpu_model"
+            or not re.fullmatch(r"\d+\.\d+\.\d+", receipt["nativeVersion"])
+            or not re.fullmatch(r"[a-f0-9]{40}", receipt["nativeEngineRevision"])
+            or not re.fullmatch(r"[a-f0-9]{40}", receipt["wasmRevision"])
+            or not isinstance(assets, dict)
+            or set(assets) != {"weights", "wasm", "glue", "audio"}
+            or any(
+                not isinstance(sha, str) or not re.fullmatch(r"[a-f0-9]{64}", sha)
+                for sha in assets.values()
+            )
+            or receipt["timestampToleranceMs"] != 80
+            or operations != ["batch-transcription", "word-timestamps", "stream-transcription"]
+        ):
+            raise ValueError(f"Invalid Whistle CPU verification data: {relative}")
     elif receipt.get("service") == "docker-buildkit":
         if (
             receipt.keys() != common | {"service", "pythonImage", "uvImage", "runtimeUser"}
