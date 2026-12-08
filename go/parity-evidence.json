@@ -5429,6 +5429,24 @@
       }
     ]
   },
+  "@molecule/api-proxy-agent": {
+    "status": "verified",
+    "implementation": [
+      "go/utilities/proxyagent/proxy.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/utilities/proxyagent/proxy_test.go",
+        "case": "TestProxyEnvironmentAndTransportCache"
+      },
+      {
+        "mode": "contract",
+        "path": "go/utilities/proxyagent/proxy_test.go",
+        "case": "TestLiveHTTPSConnectionThroughAuthenticatedProxy"
+      }
+    ]
+  },
   "@molecule/api-queue": {
     "status": "partial",
     "implementation": [
@@ -7577,6 +7595,20 @@
         "mode": "stub-server",
         "path": "go/bonds/search/meilisearch/meili_test.go",
         "case": "TestBulkIndexDistinguishesUnconfirmedTasks"
+      }
+    ]
+  },
+  "@molecule/api-search-elasticsearch": {
+    "status": "verified",
+    "implementation": [
+      "go/bonds/search/elasticsearch/elasticsearch.go",
+      "go/bonds/search/elasticsearch/query.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/search/elasticsearch/elasticsearch_test.go",
+        "case": "TestElasticsearchWireContract"
       }
     ]
   },

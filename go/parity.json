@@ -9625,9 +9625,22 @@
       "source": "packages/api/utilities/proxy-agent",
       "version": "1.1.2",
       "dependencies": [],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/utilities/proxyagent/proxy_test.go",
+          "case": "TestProxyEnvironmentAndTransportCache"
+        },
+        {
+          "mode": "contract",
+          "path": "go/utilities/proxyagent/proxy_test.go",
+          "case": "TestLiveHTTPSConnectionThroughAuthenticatedProxy"
+        }
+      ],
+      "implementation": [
+        "go/utilities/proxyagent/proxy.go"
+      ]
     },
     "@molecule/api-push-capture": {
       "group": "bonds",
@@ -12753,9 +12766,18 @@
         "@molecule/api-proxy-agent",
         "@molecule/api-search"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/search/elasticsearch/elasticsearch_test.go",
+          "case": "TestElasticsearchWireContract"
+        }
+      ],
+      "implementation": [
+        "go/bonds/search/elasticsearch/elasticsearch.go",
+        "go/bonds/search/elasticsearch/query.go"
+      ]
     },
     "@molecule/api-search-meilisearch": {
       "group": "bonds",
