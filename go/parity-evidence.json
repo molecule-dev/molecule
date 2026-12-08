@@ -12885,13 +12885,51 @@
     "status": "partial",
     "implementation": [
       "go/testing/mockserver/routes.go",
-      "go/testing/mockserver/server.go"
+      "go/testing/mockserver/server.go",
+      "go/testing/mockserver/browser_js.go",
+      "go/testing/mockserver/directory.go",
+      "go/testing/mockserver/seed.go",
+      "go/testing/mockserver/schema.go",
+      "go/testing/mockserver/semantic.go",
+      "go/testing/mockserver/semantic_pools.go"
     ],
     "checks": [
       {
         "mode": "contract",
         "path": "go/testing/mockserver/server_test.go",
         "case": "TestFixtureServerStatesOverHTTP"
+      },
+      {
+        "mode": "contract",
+        "path": "go/testing/mockserver/seed_test.go",
+        "case": "TestFixtureSeedMatchesTypeScript"
+      },
+      {
+        "mode": "contract",
+        "path": "go/testing/mockserver/schema_test.go",
+        "case": "TestFixtureSchemaMatchesTypeScript"
+      },
+      {
+        "mode": "contract",
+        "path": "go/testing/mockserver/schema_test.go",
+        "case": "TestFixtureSchemaRespectsSafeBounds"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/mock-server"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/testing/mockserver/server_test.go",
+        "case": "TestFixtureServerStatesOverHTTP",
+        "receipt": "go/evidence/local-live-mockserver-c0f417ec4b.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/testing/mockserver/server_test.go",
+        "case": "TestLoadFixtureDirectoryOverHTTP",
+        "receipt": "go/evidence/local-live-mockserver-c0f417ec4b.json"
       }
     ]
   },
