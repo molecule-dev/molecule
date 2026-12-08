@@ -11960,6 +11960,12 @@
         "mode": "contract",
         "path": "go/internal/localembedding/worker_test.go",
         "case": "TestNodeWorkerReuseAndCancellation"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/embeddings/local/local_test.go",
+        "case": "TestLocalONNXLive",
+        "receipt": "go/evidence/local-live-onnx-embeddings-cdce568310.json"
       }
     ]
   },
@@ -11986,6 +11992,12 @@
         "mode": "contract",
         "path": "go/internal/localembedding/worker_test.go",
         "case": "TestNodeWorkerReuseAndCancellation"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/embeddings/embeddinggemma/embeddinggemma_test.go",
+        "case": "TestGemmaONNXPythonReferenceLive",
+        "receipt": "go/evidence/local-live-onnx-embeddings-cdce568310.json"
       }
     ]
   }
