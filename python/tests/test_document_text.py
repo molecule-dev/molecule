@@ -13,7 +13,6 @@ from pathlib import Path
 from uuid import uuid4
 
 import pytest
-
 from molecule_api.bond import BondRegistry
 from molecule_api.bonds.molecule_service import MoleculeServiceError
 from molecule_api.bonds.pdf_document_text import (
@@ -135,6 +134,102 @@ async def test_pdf_password_and_registry_contract(pdf_fixtures):
         await service.extract({"data": pages}, {"maxPages": 501})
 
 
+async def test_pdfjs_live_password_empty_page_and_unicode_metadata_contract(
+    pdf_fixtures, run_original_provider
+):
+    pypdf = pytest.importorskip("pypdf")
+    fixture = os.getenv("MOLECULE_TEST_PDFJS_JS_DIR")
+    if not fixture:
+        pytest.skip("The pinned original PDF.js fixture is required")
+    password = uuid4().hex
+    writer = pypdf.PdfWriter(clone_from=BytesIO(pdf_fixtures[1]))
+    writer.add_blank_page(width=144, height=144)
+    writer.add_metadata(
+        {
+            "/Title": "\ufeff" + "x" * 1999 + "🙂 trailing\u00a0",
+            "/Author": "\ufeff  Fixture author  \u00a0",
+            "/Subject": "\ufeff\u00a0",
+            "/Keywords": "Outside the projected metadata",
+        }
+    )
+    writer.encrypt(password, algorithm="AES-256")
+    output = BytesIO()
+    writer.write(output)
+    document = {"data": output.getvalue(), "password": password}
+    reference = await run_original_provider(
+        "bonds/document-text/pdfjs",
+        """
+        const input = () => ({data: new Uint8Array(Buffer.from(data.document,'base64')), password: data.password});
+        const providerOptions = {maxPages: 2, maxTextChars: 6};
+        const result = [
+          await provider.createProvider().extract(input()),
+          await provider.createProvider(providerOptions).extract(input(), {maxPages:null, includePages:null}),
+          await provider.createProvider(providerOptions).extract(input(), {maxPages:1, includePages:false}),
+        ];
+        for (const opts of [{maxPages:0}, {maxPages:1.5}, {includePages:'false'}]) {
+          try { await provider.createProvider().extract(input(), opts); }
+          catch (error) { result.push(error.message); }
+        }
+        for (const password of [undefined, 'wrong']) {
+          try { await provider.createProvider().extract({...input(), password}); }
+          catch (error) { result.push(error.name === 'PasswordException'); }
+        }
+        process.stdout.write(JSON.stringify(result));
+        """,
+        {"document": b64encode(document["data"]).decode(), "password": password},
+        fixtures=(fixture,),
+    )
+    reader = LocalPDFDocumentText()
+    restricted = LocalPDFDocumentText(max_pages=2, max_text_chars=6)
+    actual = [
+        await reader.extract(document),
+        await restricted.extract(document, {"maxPages": None, "includePages": None}),
+        await restricted.extract(document, {"maxPages": 1, "includePages": False}),
+    ]
+    for options in ({"maxPages": 0}, {"maxPages": 1.5}, {"includePages": "false"}):
+        with pytest.raises((TypeError, ValueError)) as invalid:
+            await reader.extract(document, options)
+        actual.append(str(invalid.value))
+    for input_document in (
+        {"data": document["data"]},
+        {**document, "password": "wrong"},
+    ):
+        with pytest.raises(ValueError, match="valid password"):
+            await reader.extract(input_document)
+        actual.append(True)
+    assert actual == reference
+    assert actual[0]["pages"][-1] == {"pageNumber": 4, "text": ""}
+    assert actual[0]["info"]["title"].encode("unicode_escape").endswith(b"\\ud83d")
+
+
+async def test_pdfjs_extracts_cjk_with_local_character_maps(run_original_provider):
+    canvas = pytest.importorskip("reportlab.pdfgen.canvas")
+    pdfmetrics = pytest.importorskip("reportlab.pdfbase.pdfmetrics")
+    cidfonts = pytest.importorskip("reportlab.pdfbase.cidfonts")
+    fixture = os.getenv("MOLECULE_TEST_PDFJS_JS_DIR")
+    if not fixture:
+        pytest.skip("The pinned PDF.js fixture and local character maps are required")
+    document = BytesIO()
+    writer = canvas.Canvas(document)
+    pdfmetrics.registerFont(cidfonts.UnicodeCIDFont("STSong-Light"))
+    writer.setFont("STSong-Light", 14)
+    writer.drawString(30, 670, "你好世界")
+    writer.save()
+    pdf = document.getvalue()
+    reference = await run_original_provider(
+        "bonds/document-text/pdfjs",
+        """
+        const input = {data: new Uint8Array(Buffer.from(data.pdf, 'base64'))};
+        const result = await provider.createProvider().extract(input);
+        process.stdout.write(JSON.stringify(result));
+        """,
+        {"pdf": b64encode(pdf).decode()},
+        fixtures=(fixture,),
+    )
+    assert await LocalPDFDocumentText().extract({"data": pdf}) == reference
+    assert reference["text"] == "你好世界"
+
+
 @pytest.fixture
 def hosted_receiver():
     requests = []
@@ -160,7 +255,10 @@ def hosted_receiver():
                 self.send_header("Retry-After", "3")
             self.end_headers()
             response = (
-                {"error": "private PDF response", "errorKey": "broker.error.rateLimited"}
+                {
+                    "error": "private PDF response",
+                    "errorKey": "broker.error.rateLimited",
+                }
                 if refused
                 else result
             )
@@ -227,13 +325,21 @@ async def test_hosted_pdf_matches_typescript_on_the_same_receiver(hosted_receive
     key = uuid4().hex
     provider = MoleculeDocumentText(key, services_url=endpoint)
     options = {"maxPages": 2.0, "includePages": False}
-    result = await provider.extract({"data": b"PDF fixture", "password": "sample"}, options)
+    result = await provider.extract(
+        {"data": b"PDF fixture", "password": "sample"}, options
+    )
     errors = []
-    for pdf, password in ((b"PDF fixture", "fixture-refused"), (b"", "sample"), (b"PDF fixture", "🙂" * 129)):
+    for pdf, password in (
+        (b"PDF fixture", "fixture-refused"),
+        (b"", "sample"),
+        (b"PDF fixture", "🙂" * 129),
+    ):
         with pytest.raises(MoleculeServiceError) as failure:
             await provider.extract({"data": pdf, "password": password}, options)
         error = failure.value
-        errors.append([str(error), error.status, error.error_key, error.retry_after_seconds])
+        errors.append(
+            [str(error), error.status, error.error_key, error.retry_after_seconds]
+        )
     expected_requests = list(requests)
     requests.clear()
     script = """
@@ -255,16 +361,23 @@ async def test_hosted_pdf_matches_typescript_on_the_same_receiver(hosted_receive
         process.stdout.write(JSON.stringify({ result, errors }));
     """
     process = await asyncio.create_subprocess_exec(
-        node, "--input-type=module", "--eval", script, source.as_uri(),
+        node,
+        "--input-type=module",
+        "--eval",
+        script,
+        source.as_uri(),
         env={"PATH": os.environ.get("PATH", os.defpath), "MOLECULE_API_KEY": key},
-        stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
+        stdin=asyncio.subprocess.PIPE,
+        stdout=asyncio.subprocess.PIPE,
         stderr=asyncio.subprocess.PIPE,
     )
     payload = json.dumps({"endpoint": endpoint, "options": options}).encode()
     output, diagnostics = await asyncio.wait_for(process.communicate(payload), 15)
     assert process.returncode == 0, "The original document text fixture failed"
     messages = output + diagnostics + json.dumps(errors).encode()
-    assert not any(secret in messages for secret in (key.encode(), b"private PDF response"))
+    assert not any(
+        secret in messages for secret in (key.encode(), b"private PDF response")
+    )
     assert json.loads(output) == {"result": result, "errors": errors}
     assert [(path, body) for path, _, body in requests] == [
         (path, body) for path, _, body in expected_requests

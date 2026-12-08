@@ -19,6 +19,7 @@ from molecule_api.document_text import (
     DocumentTextPage,
     DocumentTextResult,
 )
+from molecule_api.js_values import js_trim
 
 DOCUMENT_TEXT_LIMITS = {
     "maxTextChars": 500_000,
@@ -78,16 +79,22 @@ def _validated(
     if options is not None and not isinstance(options, Mapping):
         raise ValueError('"options" must be an object.')
     params = options or {}
+    hosted = max_pdf_bytes is not None
+    option_prefix = "options." if hosted else ""
     maximum = params.get("maxPages", default_pages)
+    if maximum is None and not hosted:
+        maximum = default_pages
     if (
         type(maximum) not in (int, float)
         or not 1 <= maximum <= DOCUMENT_TEXT_LIMITS["maxPages"]
         or int(maximum) != maximum
     ):
-        raise ValueError('"options.maxPages" must be an integer from 1 to 500.')
+        raise ValueError(f'"{option_prefix}maxPages" must be an integer from 1 to 500.')
     include = params.get("includePages", True)
+    if include is None and not hosted:
+        include = True
     if not isinstance(include, bool):
-        raise TypeError('"options.includePages" must be a boolean.')
+        raise TypeError(f'"{option_prefix}includePages" must be a boolean.')
     return pdf, password, int(maximum), include
 
 
@@ -140,7 +147,7 @@ class LocalPDFDocumentText:
         truncated = len(utf16) > cap
         returned = pages if include_pages else []
         result: DocumentTextResult = {
-            "text": utf16[:cap].decode("utf-16-le", errors="ignore")
+            "text": utf16[:cap].decode("utf-16-le", errors="surrogatepass")
             if truncated
             else joined,
             "pages": returned,
@@ -161,9 +168,9 @@ class LocalPDFDocumentText:
                 if metadata is not None and source in metadata
                 else None
             )
-            if isinstance(text, str) and text.strip():
-                values[field] = _utf16(text.strip())[:4000].decode(
-                    "utf-16-le", errors="ignore"
+            if isinstance(text, str) and (trimmed := js_trim(text)):
+                values[field] = _utf16(trimmed)[:4000].decode(
+                    "utf-16-le", errors="surrogatepass"
                 )
         return cast(DocumentTextInfo, values)
 
@@ -193,7 +200,10 @@ class MoleculeDocumentText:
             services_url=services_url,
             timeout_ms=timeout_ms,
             hints=_HINTS,
-            error_keys={"broker.error.capacityPaused", "hostedServices.error.invalidResponse"},
+            error_keys={
+                "broker.error.capacityPaused",
+                "hostedServices.error.invalidResponse",
+            },
         )
 
     async def extract(

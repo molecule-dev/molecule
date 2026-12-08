@@ -4086,12 +4086,17 @@
       "dependencies": [
         "@molecule/api-document-text"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_document_text.py",
           "case": "original PDF.js invoice and multipage fixtures, exact text and metadata projection, page suppression, text cap, and AES-encrypted PDF password handling",
           "mode": "contract"
+        },
+        {
+          "path": "python/tests/test_document_text.py",
+          "case": "Pinned PDF.js and pypdf match real AES-256 PDFs, empty pages, Unicode metadata and UTF-16 caps, invalid option and password behavior, and Chinese text decoded using local character maps",
+          "mode": "local-live"
         }
       ],
       "implementation": [
