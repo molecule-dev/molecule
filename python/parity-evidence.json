@@ -2052,6 +2052,11 @@
         "mode": "browser-e2e"
       },
       {
+        "path": "python/evidence/browser-e2e-local-22dee6c8.json",
+        "case": "Exact local Chromium on c1161753 and 22dee6c8 across the three live configurations, with six scaffold Playwright cases and the verified runtime pin before and after swap",
+        "mode": "browser-e2e"
+      },
+      {
         "path": "python/evidence/browser-e2e-hosted-8a745fb5.json",
         "case": "Hosted Chromium on af7413ef and mlcl PR merge 2fad4faa for head 8a745fb5 across SQLite, both PostgreSQL service configurations, and six scaffold Playwright cases",
         "mode": "browser-e2e"
