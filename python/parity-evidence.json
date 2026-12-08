@@ -3784,20 +3784,20 @@
     ]
   },
   "@molecule/api-content-moderation-openai": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "python/src/molecule_api/bonds/content_classifiers.py"
     ],
     "checks": [
       {
         "path": "python/tests/test_content_classifiers.py",
-        "case": "original TypeScript category and threshold normalization plus authenticated OpenAI text and image endpoints and redacted refusals through a local wire receiver",
+        "case": "Original TypeScript and Python match authenticated text and inline image requests under an explicit versioned base URL, category filters and thresholds, rate refusals, and redirect handling with credential-safe errors.",
         "mode": "stub-server"
       }
     ]
   },
   "@molecule/api-content-moderation-molecule": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "python/src/molecule_api/bonds/content_classifiers.py",
       "python/src/molecule_api/bonds/molecule_service.py"
@@ -3805,7 +3805,7 @@
     "checks": [
       {
         "path": "python/tests/test_content_classifiers.py",
-        "case": "authenticated hosted text and image moderation, local size checks, and project rate-limit metadata through a protocol receiver",
+        "case": "Original TypeScript and Python send identical scope-authenticated text and image requests and normalize the same hosted results. They preserve recognized project refusal codes and Retry-After, enforce the image limit, and reject redirects without forwarding credentials.",
         "mode": "stub-server"
       }
     ]

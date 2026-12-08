@@ -62,11 +62,19 @@ export function toModerationResult(
   const threshold = options.threshold
   const categories = Object.entries(entry.category_scores)
     .filter(([name]) => !wanted || wanted.has(name))
-    .map(([category, score]) => ({
-      category,
-      score,
-      flagged: threshold === undefined ? entry.categories[category] === true : score >= threshold,
-    }))
+    .map(([category, score]) => {
+      if (!Number.isFinite(score) || score < 0 || score > 1) {
+        throw new OpenaiModerationError(
+          'The moderation response has an invalid category score.',
+          200,
+        )
+      }
+      return {
+        category,
+        score,
+        flagged: threshold === undefined ? entry.categories[category] === true : score >= threshold,
+      }
+    })
     .sort((a, b) => b.score - a.score)
   return { flagged: categories.some((c) => c.flagged), categories }
 }
@@ -130,23 +138,45 @@ export class OpenaiContentClassifier implements ContentClassifierProvider {
     if (!this.apiKey) {
       throw new OpenaiModerationError('OPENAI_API_KEY is not set.', 401)
     }
-    const response = await fetch(`${this.baseUrl}/v1/moderations`, {
-      method: 'POST',
-      headers: { authorization: `Bearer ${this.apiKey}`, 'content-type': 'application/json' },
-      body: JSON.stringify({ model: this.model, input }),
-      signal: AbortSignal.timeout(this.timeoutMs),
-    })
-    if (!response.ok) {
-      const detail = (await response.text()).slice(0, 300)
-      throw new OpenaiModerationError(
-        `OpenAI moderation failed (${response.status}): ${detail}`,
-        response.status,
-      )
+    let response: Response
+    try {
+      const path = new URL(this.baseUrl).pathname.endsWith('/v1') ? 'moderations' : 'v1/moderations'
+      response = await fetch(`${this.baseUrl}/${path}`, {
+        method: 'POST',
+        headers: { authorization: `Bearer ${this.apiKey}`, 'content-type': 'application/json' },
+        body: JSON.stringify({ model: this.model, input }),
+        signal: AbortSignal.timeout(this.timeoutMs),
+        redirect: 'manual',
+      })
+    } catch (_error) {
+      throw new OpenaiModerationError('OpenAI moderation request failed.', 0)
     }
-    const data = (await response.json()) as { results?: OpenaiModerationEntry[] }
-    const entry = data.results?.[0]
-    if (!entry || typeof entry.category_scores !== 'object') {
+    if (!response.ok) {
+      await response.body?.cancel().catch((_error) => {
+        // The HTTP status still describes this refusal if stream cleanup fails.
+      })
+      throw new OpenaiModerationError('OpenAI moderation request failed.', response.status)
+    }
+    const data = (await response.json().catch((_error) => {
+      // Parsing errors may echo the private response body.
+      return null
+    })) as {
+      results?: OpenaiModerationEntry[]
+    } | null
+    if (!data) throw new OpenaiModerationError('OpenAI moderation request failed.', 0)
+    const entry = Array.isArray(data.results) ? data.results[0] : undefined
+    if (!entry || typeof entry !== 'object') {
       throw new OpenaiModerationError('OpenAI moderation returned no result.', response.status)
+    }
+    if (
+      !entry.category_scores ||
+      typeof entry.category_scores !== 'object' ||
+      Array.isArray(entry.category_scores) ||
+      !entry.categories ||
+      typeof entry.categories !== 'object' ||
+      Array.isArray(entry.categories)
+    ) {
+      throw new OpenaiModerationError('OpenAI moderation returned no scores.', response.status)
     }
     return entry
   }

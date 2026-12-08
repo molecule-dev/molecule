@@ -40,22 +40,21 @@ export const DEFAULT_SERVICES_URL = 'https://api.molecule.dev/api/v1/services'
  */
 function resolveServicesUrl(raw: string): string {
   const trimmed = raw.replace(/\/+$/, '')
-  let parsed: URL
-  try {
-    parsed = new URL(trimmed)
-  } catch (_error) {
-    // Not a URL at all (e.g. a bare hostname) — refuse it with the fix spelled out.
+  if (!URL.canParse(trimmed)) {
     throw new Error(
-      `Invalid MOLECULE_SERVICES_URL "${raw}" — it must be an absolute https URL (default ${DEFAULT_SERVICES_URL}).`,
-      { cause: _error },
+      `Invalid MOLECULE_SERVICES_URL. It must be an absolute https URL (default ${DEFAULT_SERVICES_URL}).`,
     )
+  }
+  const parsed = new URL(trimmed)
+  if (parsed.username || parsed.password || parsed.search || parsed.hash) {
+    throw new Error('MOLECULE_SERVICES_URL cannot include credentials, a query, or a fragment.')
   }
   const host = parsed.hostname.toLowerCase()
   if (parsed.protocol === 'https:' || (parsed.protocol === 'http:' && isPrivateHttpHost(host))) {
     return trimmed
   }
   throw new Error(
-    `MOLECULE_SERVICES_URL "${raw}" must use https: the project API key is sent as a Bearer token on every request and must not cross the public internet in cleartext. ` +
+    `MOLECULE_SERVICES_URL must use https: the project API key is sent as a Bearer token on every request and must not cross the public internet in cleartext. ` +
       `Point it at ${DEFAULT_SERVICES_URL} or a private https endpoint; only loopback and private-network (RFC 1918 / *.docker.internal) http is allowed, for a local services instance or an in-sandbox app reaching its own platform.`,
   )
 }
@@ -70,7 +69,7 @@ function resolveServicesUrl(raw: string): string {
  * @returns True when plain http to this host is a private-network hop.
  */
 function isPrivateHttpHost(host: string): boolean {
-  if (host === 'localhost' || host === '[::1]' || host === '::1' || host.startsWith('127.')) {
+  if (host === 'localhost' || host === '[::1]' || host === '::1') {
     return true
   }
   if (host === 'host.docker.internal' || host.endsWith('.docker.internal')) return true
@@ -78,7 +77,7 @@ function isPrivateHttpHost(host: string): boolean {
   if (!octets) return false
   const [a, b, c, d] = octets.slice(1).map(Number)
   if ([a, b, c, d].some((n) => n > 255)) return false
-  if (a === 10) return true
+  if (a === 10 || a === 127) return true
   if (a === 172) return b >= 16 && b <= 31
   if (a === 192) return b === 168
   return false
@@ -98,6 +97,8 @@ export class MoleculeServiceError extends Error {
   readonly status: number
   /** Stable error key from molecule.dev, e.g. `broker.error.budgetExceeded`. */
   readonly errorKey: string | undefined
+  /** Seconds the service asks callers to wait before retrying. */
+  readonly retryAfterSeconds: number | undefined
 
   /**
    * Create the error.
@@ -106,12 +107,20 @@ export class MoleculeServiceError extends Error {
    * @param status - HTTP status.
    * @param errorKey - Stable error key, when the service sent one.
    * @param cause - The underlying error, if any.
+   * @param retryAfterSeconds - Retry delay parsed from the service response.
    */
-  constructor(message: string, status: number, errorKey?: string, cause?: unknown) {
+  constructor(
+    message: string,
+    status: number,
+    errorKey?: string,
+    cause?: unknown,
+    retryAfterSeconds?: number,
+  ) {
     super(message, cause === undefined ? undefined : { cause })
     this.name = 'MoleculeServiceError'
     this.status = status
     this.errorKey = errorKey
+    this.retryAfterSeconds = retryAfterSeconds
   }
 }
 
@@ -122,6 +131,27 @@ const HINTS: Record<number, string> = {
   413: 'Text is limited to 100,000 characters and images to 4 MB per check.',
   429: 'Too many requests for this project right now. Slow down and retry.',
   503: 'molecule.dev has paused this service briefly. Retry after the Retry-After delay.',
+}
+
+const ERROR_KEYS = new Set([
+  'hostedServices.error.invalidInput',
+  'hostedServices.error.inputTooLarge',
+  'hostedServices.error.tokenInvalid',
+  'hostedServices.error.invalidResponse',
+  'broker.error.budgetExceeded',
+  'broker.error.rateLimited',
+  'broker.error.disabled',
+  'broker.error.scopeInsufficient',
+])
+
+/** Parse the standard Retry-After header without exposing its raw value. */
+function retryDelay(value: string | null): number | undefined {
+  if (!value?.trim()) return undefined
+  const seconds = Number(value)
+  if (!Number.isNaN(seconds))
+    return Number.isFinite(seconds) && seconds >= 0 ? Math.ceil(seconds) : undefined
+  const date = Date.parse(value)
+  return Number.isNaN(date) ? undefined : Math.max(0, Math.ceil((date - Date.now()) / 1000))
 }
 
 /**
@@ -192,32 +222,42 @@ export class MoleculeContentClassifier implements ContentClassifierProvider {
         'hostedServices.error.tokenInvalid',
       )
     }
-    const response = await fetch(`${this.servicesUrl}/moderation/${operation}`, {
-      method: 'POST',
-      headers: { authorization: `Bearer ${this.apiKey}`, 'content-type': 'application/json' },
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(this.timeoutMs),
-    })
-    const text = await response.text()
-    let data: unknown
+    let response: Response
     try {
-      data = text ? JSON.parse(text) : {}
-    } catch (error) {
-      // A proxy/gateway error page, not the service: report the status only.
+      response = await fetch(`${this.servicesUrl}/moderation/${operation}`, {
+        method: 'POST',
+        headers: { authorization: `Bearer ${this.apiKey}`, 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(this.timeoutMs),
+        redirect: 'manual',
+      })
+    } catch (_error) {
+      throw new MoleculeServiceError('The hosted moderation request failed.', 502)
+    }
+    const data: unknown = await response.json().catch((_error) => {
+      // Parsing errors may echo the private response body.
+      return null
+    })
+    if (!response.ok) {
+      const err = data && typeof data === 'object' ? (data as Record<string, unknown>) : {}
+      const code = err.errorKey ?? err.code
       throw new MoleculeServiceError(
-        `molecule.dev returned ${response.status} with a non-JSON body.`,
+        HINTS[response.status] ?? `The hosted moderation service returned HTTP ${response.status}.`,
         response.status,
+        typeof code === 'string' && ERROR_KEYS.has(code) ? code : undefined,
         undefined,
-        error,
+        retryDelay(response.headers.get('retry-after')),
       )
     }
-    if (!response.ok) {
-      const err = data as { error?: string; errorKey?: string }
-      const hint = HINTS[response.status]
+    if (!data || typeof data !== 'object' || Array.isArray(data)) {
+      throw new MoleculeServiceError('The hosted moderation response must be an object.', 502)
+    }
+    const result = data as Partial<ModerationResult>
+    if (typeof result.flagged !== 'boolean' || !Array.isArray(result.categories)) {
       throw new MoleculeServiceError(
-        `molecule.dev moderation/${operation} failed (${response.status}): ${err.error ?? 'error'}${hint ? ` ${hint}` : ''}`,
-        response.status,
-        err.errorKey,
+        'The service returned an invalid moderation result.',
+        502,
+        'hostedServices.error.invalidResponse',
       )
     }
     return data as ModerationResult

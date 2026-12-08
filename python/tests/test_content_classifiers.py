@@ -118,10 +118,20 @@ def receiver():
         def do_POST(self):
             body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
             requests.append((self.path, self.headers["Authorization"], body))
+            marker = (
+                body.get("input", [{}])[0].get("text")
+                if self.path == "/v1/moderations"
+                else body.get("content")
+            )
+            if marker == "unexpected redirect":
+                self.send_response(307)
+                self.send_header("Location", "/never-follow")
+                self.end_headers()
+                return
             status = 200
             if self.path == "/v1/moderations":
                 if body["input"][0].get("text") == "provider refusal":
-                    status, result = 429, {"error": "fixture refused"}
+                    status, result = 429, {"error": "fixture-openai"}
                 else:
                     result = {
                         "results": [
@@ -133,7 +143,10 @@ def receiver():
                         ]
                     }
             elif body.get("content") == "limited":
-                status, result = 429, {"errorKey": "broker.error.rateLimited"}
+                status, result = 429, {
+                    "errorKey": "broker.error.rateLimited",
+                    "error": "fixture-molecule",
+                }
                 self.send_response(status)
                 self.send_header("Retry-After", "5")
                 self.send_header("Content-Type", "application/json")
@@ -178,14 +191,12 @@ async def test_text_image_and_error_contracts(receiver):
         inline, {"mimeType": "image/png", "threshold": 0.6}
     )
     assert visual["flagged"] and visual["categories"][0]["category"] == "harassment"
-    assert (
-        await molecule.check(
-            "Safe sample", {"categories": ["violence"], "context": "Local"}
-        )
-    )["flagged"] is False
-    assert (await molecule.check_image(inline, {"threshold": 0.5}))[
-        "reasoning"
-    ] == "local receiver"
+    hosted_text = await molecule.check(
+        "Safe sample", {"categories": ["violence"], "context": "Local"}
+    )
+    assert hosted_text["flagged"] is False
+    hosted_image = await molecule.check_image(inline, {"threshold": 0.5})
+    assert hosted_image["reasoning"] == "local receiver"
     assert requests == [
         (
             "/v1/moderations",
@@ -231,6 +242,73 @@ async def test_text_image_and_error_contracts(receiver):
     with pytest.raises(OpenAIModerationError) as refused:
         await openai.check("provider refusal")
     assert refused.value.status == 429 and "fixture-openai" not in str(refused.value)
+    assert rate.value.error_key == "broker.error.rateLimited"
+    assert "fixture-molecule" not in str(rate.value)
+    with pytest.raises(OpenAIModerationError) as openai_redirect:
+        await openai.check("unexpected redirect")
+    with pytest.raises(MoleculeServiceError) as hosted_redirect:
+        await molecule.check("unexpected redirect")
+    assert openai_redirect.value.status == hosted_redirect.value.status == 307
+    assert all(path != "/never-follow" for path, _, _ in requests)
+
+    native_requests = list(requests)
+    requests.clear()
+    node = shutil.which("node")
+    if not node:
+        return
+    script = """
+        import { readFileSync } from 'node:fs';
+        import { OpenaiContentClassifier } from './packages/api/bonds/moderation/openai/src/classifier.ts';
+        import { MoleculeContentClassifier, MODERATION_SERVICE_LIMITS } from './packages/api/bonds/moderation/molecule/src/classifier.ts';
+        const { origin, inline } = JSON.parse(readFileSync(0, 'utf8'));
+        const openai = new OpenaiContentClassifier({apiKey: 'fixture-openai', baseUrl: origin + '/v1'});
+        const molecule = new MoleculeContentClassifier({apiKey: 'fixture-molecule', servicesUrl: origin + '/api/v1/services'});
+        const image = Buffer.from(inline, 'base64');
+        const results = [
+          await openai.check('Neutral fixture', {categories: ['harassment']}),
+          await openai.checkImage(image, {mimeType: 'image/png', threshold: 0.6}),
+          await molecule.check('Safe sample', {categories: ['violence'], context: 'Local'}),
+          await molecule.checkImage(image, {threshold: 0.5}),
+        ];
+        const failures = [];
+        for (const call of [
+          () => molecule.checkImage(Buffer.alloc(MODERATION_SERVICE_LIMITS.maxImageBytes + 1)),
+          () => molecule.check('limited'),
+          () => openai.check('provider refusal'),
+          () => openai.check('unexpected redirect'),
+          () => molecule.check('unexpected redirect'),
+        ]) {
+          try {
+            await call();
+          } catch (error) {
+            if (/fixture-(molecule|openai)/.test(error.message)) {
+              throw new Error('Provider authentication material was exposed');
+            }
+            failures.push([error.status, error.errorKey ?? null, error.retryAfterSeconds ?? null]);
+          }
+        }
+        console.log(JSON.stringify({results, failures}));
+    """
+    original = subprocess.run(
+        [node, "--input-type=module", "-e", script],
+        cwd=Path(__file__).resolve().parents[2],
+        input=json.dumps({"origin": origin, "inline": encoded}),
+        capture_output=True,
+        text=True,
+        timeout=20,
+        check=True,
+    )
+    assert json.loads(original.stdout) == {
+        "results": [filtered, visual, hosted_text, hosted_image],
+        "failures": [
+            [413, "hostedServices.error.inputTooLarge", None],
+            [429, rate.value.error_key, rate.value.retry_after_seconds],
+            [429, None, None],
+            [307, None, None],
+            [307, None, None],
+        ],
+    }
+    assert requests == native_requests
 
 
 @pytest.mark.parametrize(
