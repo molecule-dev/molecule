@@ -1,16 +1,14 @@
+use super::{Rendered, Template, TemplateValues};
 use molecule_api::{
     bond::Registry,
     i18n::{TranslateOptions, translate},
 };
-use serde_json::Value;
-
-use super::{Rendered, Template, Variables};
 
 /// Localize the template and write the variables as text or HTML.
 pub fn render(
     registry: &Registry,
     template: &Template,
-    variables: &Variables,
+    variables: &(impl TemplateValues + ?Sized),
     locale: Option<&str>,
 ) -> Rendered {
     let resolve = |key, fallback, html| {
@@ -29,20 +27,24 @@ pub fn render(
     Rendered {
         subject: resolve(&template.subject_key, &template.default_subject, false),
         text: resolve(&template.text_key, &template.default_text, false),
-        html: template.html_key.as_deref().map(|key| {
-            resolve(
-                key,
-                template
-                    .default_html
-                    .as_deref()
-                    .unwrap_or(&template.default_text),
-                true,
-            )
-        }),
+        html: template
+            .html_key
+            .as_deref()
+            .filter(|key| !key.is_empty())
+            .map(|key| {
+                resolve(
+                    key,
+                    template
+                        .default_html
+                        .as_deref()
+                        .unwrap_or(&template.default_text),
+                    true,
+                )
+            }),
     }
 }
 
-fn fill(template: &str, variables: &Variables, html: bool) -> String {
+fn fill(template: &str, variables: &(impl TemplateValues + ?Sized), html: bool) -> String {
     let mut output = String::with_capacity(template.len());
     let mut offset = 0;
     while let Some(open) = template[offset..].find("{{") {
@@ -62,11 +64,7 @@ fn fill(template: &str, variables: &Variables, html: bool) -> String {
             offset = open + 2;
             continue;
         }
-        let value = match variables.get(key) {
-            None | Some(Value::Null) => String::new(),
-            Some(Value::String(value)) => value.clone(),
-            Some(value) => value.to_string(),
-        };
+        let value = variables.shown(key).unwrap_or_default();
         if html {
             write_html(
                 &mut output,
@@ -99,7 +97,7 @@ fn write_html(
     value: &str,
     context: Context<'_>,
     suffix: &str,
-    variables: &Variables,
+    variables: &(impl TemplateValues + ?Sized),
 ) {
     match context {
         Context::Suppressed => {}
@@ -149,7 +147,7 @@ fn safe_address(
     prefix: &str,
     suffix: &str,
     quote: Option<u8>,
-    variables: &Variables,
+    variables: &(impl TemplateValues + ?Sized),
 ) -> bool {
     let end = suffix
         .bytes()

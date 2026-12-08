@@ -1,3 +1,4 @@
+use std::process::Command;
 use std::sync::{Arc, Mutex};
 
 use molecule_api::{
@@ -7,7 +8,7 @@ use molecule_api::{
 };
 use molecule_api_email_templates::{
     Error, PAYMENT_FAILED, SUBSCRIPTION_RENEWED, SUBSCRIPTION_STARTED, SendOptions, Template,
-    Templates, defaults, render,
+    Templates, TypedVariables, Variable, defaults, render,
 };
 use molecule_api_i18n_simple::{LocaleConfig, Simple};
 use serde_json::json;
@@ -128,6 +129,39 @@ fn templates_localize_text_and_escape_values_in_their_html_context() {
         html,
         "<a href=\"##\">Link</a><img src=#><p>{&quot;ok&quot;:true}</p>"
     );
+}
+
+#[test]
+fn typed_template_dates_and_numbers_match_the_typescript_formatter() {
+    let registry = Registry::default();
+    let date = chrono::NaiveDate::from_ymd_opt(2026, 4, 25).unwrap();
+    let node = Command::new("node").args([
+        "-e",
+        "process.stdout.write(JSON.stringify([new Date(2026,3,25,12).toLocaleDateString(),String(-0),String(1e21),String(1e-7)]))",
+    ]).output().unwrap();
+    assert!(node.status.success());
+    let expected: [String; 4] = serde_json::from_slice(&node.stdout).unwrap();
+    let variables = TypedVariables::from([
+        ("when".into(), Variable::from(date)),
+        ("zero".into(), Variable::from(json!(-0.0))),
+        ("large".into(), Variable::from(json!(1e21))),
+        ("small".into(), Variable::from(json!(1e-7))),
+    ]);
+    let mut value = template(
+        "rust-date",
+        "{{when}} {{zero}}",
+        "{{large}} {{small}}",
+        Some("<p>{{when}}</p>"),
+    );
+    let result = render(&registry, &value, &variables, Some("fr"));
+    assert_eq!(result.subject, format!("{} {}", expected[0], expected[1]));
+    assert_eq!(result.text, format!("{} {}", expected[2], expected[3]));
+    assert_eq!(
+        result.html.as_deref(),
+        Some(format!("<p>{}</p>", expected[0]).as_str())
+    );
+    value.html_key = Some(String::new());
+    assert!(render(&registry, &value, &variables, None).html.is_none());
 }
 
 #[derive(Default)]

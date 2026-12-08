@@ -4711,7 +4711,7 @@
         "@molecule/api-emails",
         "@molecule/api-i18n"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "bundled definitions match the TypeScript source",
@@ -4737,13 +4737,19 @@
           "case": "templates_send_rendered_fields_with_bonded_transport_signature",
           "mode": "contract",
           "path": "rust/crates/email-templates/tests/template_contract.rs"
+        },
+        {
+          "case": "typed_template_dates_and_numbers_match_the_typescript_formatter",
+          "mode": "contract",
+          "path": "rust/crates/email-templates/tests/template_contract.rs"
         }
       ],
       "implementation": [
         "rust/crates/catalogs/src/lib.rs",
         "rust/crates/catalogs/data/email-templates.json",
         "rust/crates/email-templates/src/lib.rs",
-        "rust/crates/email-templates/src/render.rs"
+        "rust/crates/email-templates/src/render.rs",
+        "rust/crates/email-templates/src/values.rs"
       ]
     },
     "@molecule/api-emails": {

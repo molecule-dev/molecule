@@ -1,6 +1,7 @@
 //! Application-scoped transactional email templates and locale-aware delivery.
 
 mod render;
+mod values;
 
 use std::{
     fmt,
@@ -14,9 +15,9 @@ use molecule_api::{
     i18n::{Interpolation, TranslateOptions, Values, translate},
 };
 use serde::{Deserialize, Serialize};
-use serde_json::{Map, Value};
 
 pub use render::render;
+pub use values::{TemplateValues, TypedVariables, Variable, Variables};
 
 /// Types of transactional email distributed with Molecule.
 pub const SUBSCRIPTION_STARTED: &str = "subscription.started";
@@ -59,8 +60,6 @@ static DEFAULTS: LazyLock<IndexMap<String, Template>> = LazyLock::new(|| {
 pub fn defaults() -> &'static IndexMap<String, Template> {
     &DEFAULTS
 }
-
-pub type Variables = Map<String, Value>;
 
 #[derive(Eq, PartialEq, Serialize)]
 pub struct Rendered {
@@ -121,11 +120,11 @@ impl Templates {
             .collect()
     }
 
-    pub async fn send(
+    pub async fn send<V: TemplateValues>(
         &self,
         registry: &Registry,
         key: &str,
-        options: SendOptions,
+        options: SendOptions<V>,
     ) -> Result<SendResult, Error> {
         let template = self.get(key).ok_or_else(|| {
             let values = Values::from([("key".to_owned(), Interpolation::Text(key.to_owned()))]);
@@ -137,7 +136,6 @@ impl Templates {
                     default_value: Some(
                         "sendTemplate: no template registered with key \"{{key}}\".",
                     ),
-                    locale: options.locale.as_deref(),
                     ..TranslateOptions::default()
                 },
             ))
@@ -169,13 +167,13 @@ impl Templates {
     }
 }
 
-pub struct SendOptions {
+pub struct SendOptions<V = Variables> {
     pub from: Address,
     pub to: Recipients,
     pub cc: Option<Recipients>,
     pub bcc: Option<Recipients>,
     pub reply_to: Option<Address>,
-    pub variables: Variables,
+    pub variables: V,
     pub locale: Option<String>,
 }
 
