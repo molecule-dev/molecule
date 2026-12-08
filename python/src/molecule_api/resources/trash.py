@@ -3,23 +3,36 @@
 import json
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime, timedelta
-from typing import TypedDict
+from typing import Annotated, TypedDict
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, Request, Response
-from pydantic import BaseModel, ConfigDict, Field, JsonValue
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, JsonValue
 
 from molecule_api.database import DataStore, Row
 from molecule_api.http import (
     ApiError,
     json_response,
     parse_resource_input,
-    resource_pagination,
+    resource_operation,
+    validation_input_type,
 )
+from molecule_api.js_values import js_decimal_prefix
 from molecule_api.session import Session, Sessions, resource_id
 
 _TABLE = "trashedItems"
+_MAX_SAFE_INTEGER = 2**53 - 1
+TRASH_PERMISSION_ACTION = "manage"
+TRASH_PERMISSION_RESOURCE = "trash"
+TRASH_ADMIN_PERMISSION = f"{TRASH_PERMISSION_RESOURCE}:{TRASH_PERMISSION_ACTION}"
 type RestoreCallback = Callable[[JsonValue, Row], Awaitable[None]]
+
+
+def is_trash_admin(session: Session | None) -> bool:
+    """Check verified session claims for the opt-in trash administrator."""
+    return bool(
+        session and session.user_id and session.has_admin_claim(TRASH_ADMIN_PERMISSION)
+    )
 
 
 class TrashFilters(TypedDict, total=False):
@@ -161,7 +174,7 @@ class Trash:
             _TABLE,
             order_by=(("trashedAt", True), "id"),
             limit=limit,
-            offset=offset,
+            offset=min(2**63 - 1, max(0, offset)),
             **where,
         )
         return {
@@ -228,11 +241,54 @@ class Trash:
         )
 
 
-class TrashInput(BaseModel):
+class RestoreTrashInput(BaseModel):
     model_config = ConfigDict(strict=True, allow_inf_nan=False)
-    snapshot: JsonValue
     reason: str | None = Field(default=None, max_length=2000)
-    ttlMs: int | None = Field(default=None, gt=0)
+
+
+def _integral_number(value: object) -> object:
+    if isinstance(value, float) and value.is_integer():
+        return int(value)
+    return value
+
+
+class TrashInput(RestoreTrashInput):
+    snapshot: JsonValue
+    ttlMs: (
+        Annotated[
+            int, Field(gt=0, le=_MAX_SAFE_INTEGER), BeforeValidator(_integral_number)
+        ]
+        | None
+    ) = None
+
+
+def _validation_messages(payload: object) -> list[str]:
+    if not isinstance(payload, dict):
+        return [
+            f": Invalid input: expected object, received {validation_input_type(payload)}"
+        ]
+    issues = []
+    if "snapshot" not in payload:
+        issues.append("snapshot: Invalid input")
+    reason = payload.get("reason")
+    if isinstance(reason, str) and len(reason) > 2000:
+        issues.append("reason: Too big: expected string to have <=2000 characters")
+    elif reason is not None and not isinstance(reason, str):
+        issues.append(
+            f"reason: Invalid input: expected string, received {validation_input_type(reason)}"
+        )
+    ttl = payload.get("ttlMs")
+    if isinstance(ttl, bool) or ttl is not None and not isinstance(ttl, (float, int)):
+        issues.append(
+            f"ttlMs: Invalid input: expected number, received {validation_input_type(ttl)}"
+        )
+    elif isinstance(ttl, float) and not ttl.is_integer():
+        issues.append("ttlMs: Invalid input: expected int, received number")
+    elif ttl is not None and ttl <= 0:
+        issues.append("ttlMs: Too small: expected number to be >0")
+    elif ttl is not None and ttl > _MAX_SAFE_INTEGER:
+        issues.append(f"ttlMs: Too big: expected int to be <={_MAX_SAFE_INTEGER}")
+    return issues
 
 
 def _not_found() -> ApiError:
@@ -265,7 +321,7 @@ class TrashRoutes:
 
     async def _grant_admin(self, request: Request) -> None:
         session = await self.sessions.authenticate(request)
-        if session.has_admin_claim("trash:manage"):
+        if is_trash_admin(session):
             request.state.trash_admin = self._admin_grant
 
     def _is_admin(self, request: Request) -> bool:
@@ -284,16 +340,19 @@ class TrashRoutes:
     ) -> tuple[str | None, str | None, bool] | None:
         session = await self.sessions.authenticate(request)
         query = request.query_params
-        requested = query.get("userId") or None
+        users = query.getlist("userId")
+        requested = users[0] if len(users) == 1 else None
         selected = (
             resource_id(requested) if self._is_admin(request) else session.user_id
         )
         if requested and selected is None:
             return None
+        resource_types = query.getlist("resourceType")
+        include_inactive = query.getlist("includeInactive")
         return (
-            query.get("resourceType") or None,
+            resource_types[0] if len(resource_types) == 1 else None,
             selected,
-            query.get("includeInactive") in ("1", "true"),
+            include_inactive in (["1"], ["true"]),
         )
 
     async def capture(
@@ -309,50 +368,68 @@ class TrashRoutes:
             TrashInput,
             validation_key="trash.error.validationFailed",
             message="Invalid trash snapshot",
+            report_fields=_validation_messages,
         )
-        row = await self.trash.capture(
-            resourceType,
-            resourceId,
-            data.snapshot,
-            user_id=session.user_id,
-            reason=data.reason,
-            ttl_ms=data.ttlMs,
-        )
+        with resource_operation("trash.error.trashFailed", "Failed to trash item"):
+            row = await self.trash.capture(
+                resourceType,
+                resourceId,
+                data.snapshot,
+                user_id=session.user_id,
+                reason=data.reason,
+                ttl_ms=data.ttlMs,
+            )
         return json_response(row, 201)
 
     async def list(self, request: Request) -> Response:
         query = await self._query(request)
-        page = resource_pagination(request)
-        if query is None:
-            return json_response({"data": [], "total": 0, **page})
-        resource_type, user_id, include_inactive = query
-        return json_response(
-            await self.trash.page(
-                resource_type=resource_type,
-                user_id=user_id,
-                include_inactive=include_inactive,
-                **page,
-            )
+        raw_limit = (
+            js_decimal_prefix(",".join(request.query_params.getlist("limit"))) or 20
         )
+        limit = min(500, max(1, raw_limit))
+        offset = js_decimal_prefix(",".join(request.query_params.getlist("offset")))
+        if query is None:
+            return json_response(
+                {"data": [], "total": 0, "limit": limit, "offset": offset}
+            )
+        resource_type, user_id, include_inactive = query
+        with resource_operation(
+            "trash.error.listFailed", "Failed to list trashed items"
+        ):
+            return json_response(
+                await self.trash.page(
+                    resource_type=resource_type,
+                    user_id=user_id,
+                    include_inactive=include_inactive,
+                    limit=limit,
+                    offset=offset,
+                )
+            )
 
     async def count(self, request: Request) -> Response:
         query = await self._query(request)
         if query is None:
             return json_response({"total": 0})
         resource_type, user_id, include_inactive = query
-        return json_response(
-            {
-                "total": await self.trash.count(
-                    resource_type=resource_type,
-                    user_id=user_id,
-                    include_inactive=include_inactive,
-                )
-            }
-        )
+        with resource_operation(
+            "trash.error.countFailed", "Failed to count trashed items"
+        ):
+            return json_response(
+                {
+                    "total": await self.trash.count(
+                        resource_type=resource_type,
+                        user_id=user_id,
+                        include_inactive=include_inactive,
+                    )
+                }
+            )
 
     async def read(self, trashId: str, request: Request) -> Response:
-        _, row = await self._authorized(request, trashId)
-        return json_response(row)
+        with resource_operation(
+            "trash.error.readFailed", "Failed to read trashed item"
+        ):
+            _, row = await self._authorized(request, trashId)
+            return json_response(row)
 
     async def restore(self, trashId: str, request: Request) -> Response:
         session, row = await self._authorized(request, trashId)
@@ -380,8 +457,11 @@ class TrashRoutes:
         return json_response(result["trashedItem"])
 
     async def purge(self, trashId: str, request: Request) -> Response:
-        _, row = await self._authorized(request, trashId)
-        purged = await self.trash.purge(row["id"])
-        if purged is None:
-            raise _not_found()
-        return json_response(purged)
+        with resource_operation(
+            "trash.error.purgeFailed", "Failed to purge trashed item"
+        ):
+            _, row = await self._authorized(request, trashId)
+            purged = await self.trash.purge(row["id"])
+            if purged is None:
+                raise _not_found()
+            return json_response(purged)

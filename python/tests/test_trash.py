@@ -1,8 +1,11 @@
 """Verify trash ownership, expiry, and atomic restoration on both database bonds."""
 
 import asyncio
+import json
 import secrets
+import shutil
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from uuid import uuid4
 
 import pytest
@@ -10,8 +13,17 @@ from fastapi.testclient import TestClient
 
 from molecule_api.bond import BondRegistry
 from molecule_api.bonds.credentials import BcryptPassword, JwtSessionTokens
-from molecule_api.resources.trash import RestoreCallbacks, Trash, TrashRoutes
+from molecule_api.resources.trash import (
+    TRASH_ADMIN_PERMISSION,
+    TRASH_PERMISSION_ACTION,
+    TRASH_PERMISSION_RESOURCE,
+    RestoreCallbacks,
+    Trash,
+    TrashRoutes,
+    is_trash_admin,
+)
 from molecule_api.server import TRASH, USER, create_app
+from molecule_api.session import Session
 
 
 def _bonds(database):
@@ -21,6 +33,89 @@ def _bonds(database):
     bonds.bond("jwt", JwtSessionTokens(key, key, "HS256"))
     bonds.bond("password", BcryptPassword(4))
     return bonds
+
+
+async def test_callback_registration_and_admin_claims_match_typescript():
+    node = shutil.which("node")
+    source = Path(__file__).resolve().parents[2] / "packages/api/resources/trash/src"
+    if not node or not source.is_dir():
+        pytest.skip(
+            "Node and the original trash authorization and registry are required"
+        )
+    claims = [
+        None,
+        {"isAdmin": True},
+        {"userId": "fixture"},
+        {"userId": "fixture", "isAdmin": True},
+        {"userId": "fixture", "isAdmin": "true"},
+        {"userId": "fixture", "role": "admin"},
+        {"userId": "fixture", "roles": ["admin"]},
+        {"userId": "fixture", "permissions": ["admin"]},
+        {"userId": "fixture", "permissions": ["trash:manage"]},
+        {"userId": "fixture", "permissions": ["versionHistory:manage"]},
+    ]
+    process = await asyncio.create_subprocess_exec(
+        node,
+        "--input-type=module",
+        "-e",
+        """
+        const base = process.argv[1];
+        const registry = await import(base + '/registry.ts');
+        const rules = await import(base + '/authorizers/trashAdmin.ts');
+        const first = async () => {};
+        const second = async () => {};
+        const states = [registry.getRestoreCallback('document') === undefined];
+        registry.registerRestoreCallback('document', first);
+        states.push(registry.getRestoreCallback('document') === first);
+        registry.registerRestoreCallback('document', second);
+        states.push(registry.getRestoreCallback('document') === second);
+        states.push(registry.unregisterRestoreCallback('document'));
+        states.push(registry.unregisterRestoreCallback('document'));
+        registry.registerRestoreCallback('document', first);
+        registry.clearRestoreCallbacks();
+        states.push(registry.getRestoreCallback('document') === undefined);
+        const admin = JSON.parse(process.argv[2]).map(session => rules.isTrashAdmin({ locals: { session } }));
+        console.log(JSON.stringify({ states, admin, constants: [rules.TRASH_ADMIN_PERMISSION,
+          rules.TRASH_PERMISSION_ACTION, rules.TRASH_PERMISSION_RESOURCE] }));
+        """,
+        source.as_uri(),
+        json.dumps(claims),
+        env={},
+        stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.PIPE,
+    )
+    output, diagnostic = await asyncio.wait_for(process.communicate(), 10)
+    assert process.returncode == 0, diagnostic.decode()
+
+    async def first(_snapshot, _row):
+        pass
+
+    async def second(_snapshot, _row):
+        pass
+
+    callbacks = RestoreCallbacks()
+    states = [callbacks.get("document") is None]
+    callbacks.register("document", first)
+    states.append(callbacks.get("document") is first)
+    callbacks.register("document", second)
+    states.append(callbacks.get("document") is second)
+    states.extend((callbacks.unregister("document"), callbacks.unregister("document")))
+    callbacks.register("document", first)
+    callbacks.clear()
+    states.append(callbacks.get("document") is None)
+    sessions = [
+        Session(claim.get("userId", ""), "device", None, claim) if claim else None
+        for claim in claims
+    ]
+    assert {
+        "states": states,
+        "admin": [is_trash_admin(session) for session in sessions],
+        "constants": [
+            TRASH_ADMIN_PERMISSION,
+            TRASH_PERMISSION_ACTION,
+            TRASH_PERMISSION_RESOURCE,
+        ],
+    } == json.loads(output)
 
 
 async def test_restore_callback_rolls_back_and_only_one_concurrent_restore_runs(
@@ -92,6 +187,7 @@ async def test_restore_callback_rolls_back_and_only_one_concurrent_restore_runs(
 
 def test_trash_routes_isolate_owners_and_require_explicit_admin_mount(
     resource_database,
+    monkeypatch,
 ):
     bonds = _bonds(resource_database)
     app = create_app(bonds, [USER, TRASH])
@@ -105,7 +201,7 @@ def test_trash_routes_isolate_owners_and_require_explicit_admin_mount(
     async def restore(snapshot, row):
         calls.append((snapshot, row["resourceId"]))
 
-    with TestClient(app) as client:
+    with TestClient(app, raise_server_exceptions=False) as client:
         registered = []
         for username in ("trash-owner", "trash-viewer"):
             response = client.post(
@@ -118,6 +214,12 @@ def test_trash_routes_isolate_owners_and_require_explicit_admin_mount(
         owner_id = tokens.verify(registered[0])["userId"]
         item = "/api/document/weekly-report/trash"
         assert client.post(item, json={"snapshot": 1}).status_code == 401
+        invalid = client.post(item, headers=owner, json={"reason": True, "ttlMs": "1"})
+        assert invalid.status_code == 400
+        assert invalid.json() == {
+            "error": "snapshot: Invalid input, reason: Invalid input: expected string, received boolean, ttlMs: Invalid input: expected number, received string",
+            "errorKey": "trash.error.validationFailed",
+        }
         assert (
             client.post(
                 item, headers=owner, json={"snapshot": 1, "ttlMs": 0}
@@ -133,7 +235,7 @@ def test_trash_routes_isolate_owners_and_require_explicit_admin_mount(
         capture = client.post(
             item,
             headers=owner,
-            json={"snapshot": "archived", "ttlMs": 600_000, "userId": str(uuid4())},
+            json={"snapshot": "archived", "ttlMs": 600_000.0, "userId": str(uuid4())},
         )
         assert capture.status_code == 201
         row = capture.json()
@@ -153,6 +255,14 @@ def test_trash_routes_isolate_owners_and_require_explicit_admin_mount(
             "limit": 20,
             "offset": 0,
         }
+        assert client.get(
+            "/api/trash", headers=owner, params={"limit": "1item", "offset": "-2"}
+        ).json() == {
+            "data": [row],
+            "total": 1,
+            "limit": 1,
+            "offset": -2,
+        }
 
         signed = tokens.sign(
             {**tokens.verify(registered[1]), "permissions": ["trash:manage"]}, 60
@@ -171,6 +281,34 @@ def test_trash_routes_isolate_owners_and_require_explicit_admin_mount(
             and absent.json()["errorKey"] == "trash.error.noRestoreHandler"
         )
         callbacks.register("document", restore)
+
+        async def unavailable(*_args, **_kwargs):
+            raise OSError("Private fixture diagnostic.")
+
+        for operation, method, path, payload, action, message in (
+            ("capture", "POST", item, {"snapshot": {}}, "trash", "trash item"),
+            ("page", "GET", "/api/trash", None, "list", "list trashed items"),
+            ("count", "GET", "/api/trash/count", None, "count", "count trashed items"),
+            ("get", "GET", link, None, "read", "read trashed item"),
+            (
+                "restore",
+                "POST",
+                link + "/restore",
+                {},
+                "restore",
+                "restore trashed item",
+            ),
+            ("purge", "POST", link + "/purge", {}, "purge", "purge trashed item"),
+        ):
+            with monkeypatch.context() as patch:
+                patch.setattr(Trash, operation, unavailable)
+                response = client.request(method, path, headers=owner, json=payload)
+            assert response.status_code == 500
+            assert response.json() == {
+                "error": f"Failed to {message}",
+                "errorKey": f"trash.error.{action}Failed",
+            }
+
         recovered = client.post(link + "/restore", headers=owner)
         assert (
             recovered.status_code == 200 and recovered.json()["restoredBy"] == owner_id

@@ -1,5 +1,6 @@
 """String coercion for values shared with JavaScript contracts."""
 
+import re
 from decimal import Decimal
 from math import isnan
 
@@ -7,6 +8,15 @@ UNDEFINED = object()
 JS_SPACE_CLASS = (
     "\u0009-\u000d\u0020\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff"
 )
+_DECIMAL_PREFIX = re.compile(rf"^[{JS_SPACE_CLASS}]*([+-]?[0-9]+)")
+
+
+def js_decimal_prefix(value: str) -> int:
+    """Read the signed decimal prefix of a JavaScript query value."""
+    match = _DECIMAL_PREFIX.match(value)
+    if match is None:
+        return 0
+    return int(match[1][:300])
 
 
 def js_string(value: object) -> str:

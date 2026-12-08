@@ -1,7 +1,6 @@
 """Append-only polymorphic snapshots and forward field diffs."""
 
 import json
-import re
 from typing import Annotated, NotRequired, TypedDict
 from uuid import uuid4
 
@@ -16,7 +15,7 @@ from molecule_api.http import (
     resource_operation,
     validation_input_type,
 )
-from molecule_api.js_values import JS_SPACE_CLASS
+from molecule_api.js_values import js_decimal_prefix
 from molecule_api.resources.access import (
     OwnershipResolver,
     OwnershipResolvers,
@@ -35,7 +34,6 @@ VersionOwnershipResolver = OwnershipResolver
 VersionOwnershipResolvers = OwnershipResolvers
 
 Reason = Annotated[str, Field(max_length=2000)]
-_DECIMAL_PREFIX = re.compile(rf"^[{JS_SPACE_CLASS}]*([+-]?[0-9]+)")
 
 
 def is_version_history_admin(session: Session | None) -> bool:
@@ -268,13 +266,6 @@ def _validation_messages(payload: object, *, snapshot_required: bool) -> list[st
     return issues
 
 
-def _decimal_prefix(value: str) -> int:
-    match = _DECIMAL_PREFIX.match(value)
-    if match is None:
-        return 0
-    return int(match[1][:300])
-
-
 def _not_found() -> ApiError:
     return ApiError(404, "versionHistory.error.notFound", "Version not found")
 
@@ -380,8 +371,10 @@ class VersionRoutes:
         with resource_operation(
             "versionHistory.error.listFailed", "Failed to list versions"
         ):
-            limit = _decimal_prefix(request.query_params.get("limit", "")) or 20
-            offset = _decimal_prefix(request.query_params.get("offset", ""))
+            limit = (
+                js_decimal_prefix(",".join(request.query_params.getlist("limit"))) or 20
+            )
+            offset = js_decimal_prefix(",".join(request.query_params.getlist("offset")))
             return json_response(
                 await self.versions.page(
                     resourceType,
@@ -406,7 +399,7 @@ class VersionRoutes:
         self, resourceType: str, resourceId: str, version: str, request: Request
     ) -> Response:
         await self._parent(request, resourceType, resourceId)
-        number = _decimal_prefix(version)
+        number = js_decimal_prefix(version)
         if number < 1:
             raise ApiError(
                 400,

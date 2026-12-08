@@ -3760,7 +3760,7 @@
     ]
   },
   "@molecule/api-trash": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "python/src/molecule_api/resources/trash.py",
       "python/src/molecule_api/schemas/trashedItems.sql",
@@ -3769,8 +3769,13 @@
     "checks": [
       {
         "path": "python/tests/test_trash.py",
-        "case": "all six trash routes, owner-only visibility, opt-in administration, retention, and rollback and race handling for restore callbacks on SQLite and PostgreSQL",
+        "case": "All six trash routes on SQLite and PostgreSQL, with owner-only visibility, opt-in administration, signed decimal pagination, retention, validation and operation errors, and atomic restoration under failures and concurrent requests",
         "mode": "local-live"
+      },
+      {
+        "path": "python/tests/test_trash.py",
+        "case": "Original TypeScript restore callback lifecycle and signed administrator permission predicate",
+        "mode": "contract"
       }
     ]
   },
