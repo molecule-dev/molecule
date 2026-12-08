@@ -15306,12 +15306,17 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "contract",
           "path": "go/resources/streak/streak_test.go",
           "case": "TestRollingStreakTransitions"
+        },
+        {
+          "mode": "contract",
+          "path": "go/resources/streak/streak_test.go",
+          "case": "TestTypeScriptStreakContract"
         },
         {
           "mode": "contract",
@@ -15333,6 +15338,18 @@
           "mode": "contract",
           "path": "go/app/resource_routes_test.go",
           "case": "TestTypeScriptResourceRoutesAreMounted/@molecule/api-streak"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/streaks_test.go",
+          "case": "TestPostgreSQLStreakHTTP",
+          "receipt": "go/evidence/local-live-streak-contract-a279d40a65.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/streaks_test.go",
+          "case": "TestSQLiteStreakHTTP",
+          "receipt": "go/evidence/local-live-streak-contract-a279d40a65.json"
         }
       ],
       "implementation": [
