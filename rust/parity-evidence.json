@@ -8522,5 +8522,25 @@
       "rust/crates/shipping/src/wire.rs"
     ],
     "status": "partial"
+  },
+  "@molecule/api-resource-version-history": {
+    "checks": [
+      {
+        "case": "sqlite_history_serializes_appends_and_enforces_parent_ownership",
+        "mode": "contract",
+        "path": "rust/crates/version-history/tests/version_history_contract.rs"
+      },
+      {
+        "case": "postgres_history_serializes_appends_and_enforces_parent_ownership",
+        "mode": "local-live",
+        "path": "rust/crates/version-history/tests/version_history_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/version-history/src/routes.rs",
+      "rust/crates/version-history/src/store.rs",
+      "rust/crates/version-history/src/model.rs"
+    ],
+    "status": "partial"
   }
 }
