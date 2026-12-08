@@ -10228,7 +10228,8 @@
     "status": "partial",
     "implementation": [
       "go/resources/roomtype/catalog.go",
-      "go/app/room_types.go"
+      "go/app/room_types.go",
+      "go/resources/roomtype/browser_js.go"
     ],
     "checks": [
       {
@@ -10257,6 +10258,28 @@
         "mode": "contract",
         "path": "go/app/resource_routes_test.go",
         "case": "TestTypeScriptResourceRoutesAreMounted/@molecule/api-resource-room-type"
+      },
+      {
+        "mode": "contract",
+        "path": "go/resources/roomtype/catalog_test.go",
+        "case": "TestRoomTypeSerializationAndValidation"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/room-type"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/room_types_test.go",
+        "case": "TestSQLiteRoomTypeHTTP",
+        "receipt": "go/evidence/local-live-room-status-7ec42a5f37.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/room_types_test.go",
+        "case": "TestPostgreSQLRoomTypeHTTP",
+        "receipt": "go/evidence/local-live-room-status-7ec42a5f37.json"
       }
     ]
   },
@@ -10328,6 +10351,18 @@
         "mode": "contract",
         "path": "go/app/resource_routes_test.go",
         "case": "TestTypeScriptResourceRoutesAreMounted/@molecule/api-resource-status-page"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/status_page_test.go",
+        "case": "TestSQLiteStatusPageHTTP",
+        "receipt": "go/evidence/local-live-room-status-7ec42a5f37.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/status_page_test.go",
+        "case": "TestPostgreSQLStatusPageHTTP",
+        "receipt": "go/evidence/local-live-room-status-7ec42a5f37.json"
       }
     ]
   },
