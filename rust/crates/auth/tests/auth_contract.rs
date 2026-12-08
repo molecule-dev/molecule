@@ -37,6 +37,30 @@ async fn call(
     (meta.status, meta.headers, result)
 }
 
+async fn api_key_prefix_contract(keys: &ApiKeys, owner: Uuid) {
+    for prefix in ["rust_service_", "rust-Δ-", ""] {
+        let issued = keys
+            .create_with_prefix(owner, "rust-prefix", &[], None, prefix)
+            .await
+            .unwrap();
+        let random = issued.plaintext.strip_prefix(prefix).unwrap();
+        assert_eq!(random.len(), 43);
+        assert!(issued.api_key.masked == format!("{prefix}…{}", &random[random.len() - 4..]));
+        let original = keys.verify(&issued.plaintext).await.unwrap().unwrap();
+        assert_eq!(original.id, issued.api_key.id);
+        keys.record_use(original.id).await.unwrap();
+        let used = keys.verify(&issued.plaintext).await.unwrap().unwrap();
+        assert!(used.last_used_at.is_some());
+
+        let rotated = keys.rotate(owner, original.id).await.unwrap().unwrap();
+        assert!(rotated.plaintext.starts_with("sk_"));
+        assert!(keys.verify(&issued.plaintext).await.unwrap().is_none());
+        let active = keys.verify(&rotated.plaintext).await.unwrap().unwrap();
+        assert_eq!(active.id, rotated.api_key.id);
+        assert!(keys.revoke(owner, active.id).await.unwrap());
+    }
+}
+
 async fn browser_session_contract(database: Arc<dyn Database>) {
     let mut signing_key = [0; 32];
     getrandom::fill(&mut signing_key).unwrap();
@@ -240,6 +264,8 @@ async fn browser_session_contract(database: Arc<dyn Database>) {
     .await;
     assert_eq!(status, StatusCode::OK);
     assert!(keys.verify(new_token).await.unwrap().is_none());
+
+    api_key_prefix_contract(&keys, Uuid::parse_str(user).unwrap()).await;
 
     let totp_route = format!("/users/{user}/verify-two-factor");
     let (status, _, setup) = call(

@@ -13,6 +13,8 @@ use uuid::Uuid;
 
 use crate::store::{decode_error, identifier, nullable, required, text, timestamp};
 
+const DEFAULT_PREFIX: &str = "sk_";
+
 const SCHEMA: &str = "CREATE TABLE IF NOT EXISTS api_keys (
     id TEXT PRIMARY KEY,
     user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -69,8 +71,21 @@ impl ApiKeys {
         scopes: &[String],
         expires: Option<DateTime<Utc>>,
     ) -> Result<IssuedKey, DatabaseError> {
+        self.create_with_prefix(user, name, scopes, expires, DEFAULT_PREFIX)
+            .await
+    }
+
+    /// Issue a key with a caller-selected display prefix and 256 bits of random material.
+    pub async fn create_with_prefix(
+        &self,
+        user: Uuid,
+        name: &str,
+        scopes: &[String],
+        expires: Option<DateTime<Utc>>,
+        prefix: &str,
+    ) -> Result<IssuedKey, DatabaseError> {
         let mut connection = self.0.connect().await?;
-        insert(connection.as_mut(), user, name, scopes, expires).await
+        insert(connection.as_mut(), user, name, scopes, expires, prefix).await
     }
 
     /// Return keys belonging to a user in newest-first order.
@@ -106,7 +121,15 @@ impl ApiKeys {
         };
         let previous = ApiKey::try_from(previous)?;
         let expires = previous.expires_at.as_deref().map(parse_date).transpose()?;
-        let result = insert(tx.as_mut(), user, &previous.name, &previous.scopes, expires).await?;
+        let result = insert(
+            tx.as_mut(),
+            user,
+            &previous.name,
+            &previous.scopes,
+            expires,
+            DEFAULT_PREFIX,
+        )
+        .await?;
         tx.commit().await?;
         Ok(Some(result))
     }
@@ -157,12 +180,13 @@ async fn insert(
     name: &str,
     scopes: &[String],
     expires: Option<DateTime<Utc>>,
+    prefix: &str,
 ) -> Result<IssuedKey, DatabaseError> {
     let mut random = [0; 32];
     getrandom::fill(&mut random).map_err(|_| DatabaseError::new(ErrorKind::Query, None, None))?;
     let base = URL_SAFE_NO_PAD.encode(random);
-    let plaintext = format!("sk_{base}");
-    let masked = format!("sk_…{}", &base[base.len() - 4..]);
+    let plaintext = format!("{prefix}{base}");
+    let masked = format!("{prefix}…{}", &base[base.len() - 4..]);
     let digest = hash(&plaintext);
     let user = user.to_string();
     let id = Uuid::new_v4().to_string();
