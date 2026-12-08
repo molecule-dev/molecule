@@ -98,8 +98,6 @@ class DeviceTokens:
         """Return a matching live credential or no token."""
         hashed = hash_plaintext_token(plaintext if isinstance(plaintext, str) else "")
         row = await self.store.find_one(_TABLE, hashed_token=hashed)
-        if row is None or row.get("version") != 1:
-            return None
         return verify_token_record(row, hashed)
 
     async def revoke(self, token_id: str) -> None:

@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import re
 import subprocess
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -13,8 +14,12 @@ from pydantic import ValidationError
 
 from molecule_api.bond import BondRegistry
 from molecule_api.resources.api_keys import (
+    DEFAULT_PREFIX,
+    MASKED_TAIL_LENGTH,
+    PLAINTEXT_BYTES,
     ApiKeys,
     constant_time_equal,
+    generate_plaintext_token,
     hash_plaintext_token,
     mask_plaintext_token,
     resource,
@@ -56,22 +61,28 @@ def test_api_key_resource_schema_requires_metadata_and_hides_digests():
 
 def test_api_key_utility_bytes_match_original_typescript():
     node = which("node")
-    source = (
-        Path(__file__).resolve().parents[2]
-        / "packages/api/resources/api-key/src/utilities.ts"
-    )
-    if not node or not source.is_file():
+    source = Path(__file__).resolve().parents[2] / "packages/api/resources/api-key/src"
+    if not node or not source.is_dir():
         pytest.skip(
             "Node and the original Molecule API key utility source are required"
         )
     fixtures = ["fixture-public", "sk_stage_a🌐😃💡", "pretend_\ud800"]
     oracle = """
 import { readFileSync } from 'node:fs';
-const {hashPlaintextToken, maskPlaintextToken, constantTimeEqual} = await import(process.argv[1]);
+const base = process.argv[1];
+const tokens = await import(base + '/utilities.ts');
+const { resource } = await import(base + '/resource.ts');
 const fixtures = JSON.parse(readFileSync(0, 'utf8'));
-console.log(JSON.stringify(fixtures.map(value => [
-  hashPlaintextToken(value), maskPlaintextToken(value), constantTimeEqual(value, value + '\\0')
-])));
+const generated = Array.from({ length: 4 }, () => tokens.generatePlaintextToken());
+console.log(JSON.stringify({
+  constants: [tokens.DEFAULT_PREFIX, tokens.PLAINTEXT_BYTES, tokens.MASKED_TAIL_LENGTH],
+  cases: fixtures.map(value => [tokens.hashPlaintextToken(value), tokens.maskPlaintextToken(value),
+    tokens.maskPlaintextToken(value, ''), tokens.constantTimeEqual(value, value + '\\0')]),
+  format: generated.every(value => /^sk_[A-Za-z0-9_-]{43}$/.test(value)),
+  distinct: new Set(generated).size === generated.length,
+  schema: [resource.name, resource.tableName, resource.schema.additionalProperties,
+    Object.keys(resource.schema.properties).sort(), [...resource.schema.required].sort()],
+}));
 """
     run = subprocess.run(
         [node, "--input-type=module", "-e", oracle, source.as_uri()],
@@ -82,24 +93,47 @@ console.log(JSON.stringify(fixtures.map(value => [
         timeout=15,
         env={},
     )
-    assert [
-        [
-            hash_plaintext_token(value),
-            mask_plaintext_token(value),
-            constant_time_equal(value, value + "\0"),
-        ]
-        for value in fixtures
-    ] == json.loads(run.stdout)
+    generated = [generate_plaintext_token() for _ in range(4)]
+    schema = resource.schema.model_json_schema()
+    assert {
+        "constants": [DEFAULT_PREFIX, PLAINTEXT_BYTES, MASKED_TAIL_LENGTH],
+        "cases": [
+            [
+                hash_plaintext_token(value),
+                mask_plaintext_token(value),
+                mask_plaintext_token(value, ""),
+                constant_time_equal(value, value + "\0"),
+            ]
+            for value in fixtures
+        ],
+        "format": all(
+            re.fullmatch(r"sk_[A-Za-z0-9_-]{43}", value) for value in generated
+        ),
+        "distinct": len(set(generated)) == len(generated),
+        "schema": [
+            resource.name,
+            resource.table_name,
+            schema["additionalProperties"],
+            sorted(schema["properties"]),
+            sorted(schema["required"]),
+        ],
+    } == json.loads(run.stdout)
 
 
-async def test_corrupted_api_key_expiry_cannot_grant_access():
+@pytest.mark.parametrize(
+    ("version", "expires_at"), [(1, "bad timestamp"), (2, None), (True, None)]
+)
+async def test_corrupted_api_key_expiry_or_version_cannot_grant_access(
+    version, expires_at
+):
     fixture = "sk_nonsecret_test_fixture"
 
     class OldStore:
         async def find_one(self, table, **where):
             return {
                 "hashed_token": hash_plaintext_token(fixture),
-                "expires_at": "bad timestamp",
+                "expires_at": expires_at,
+                "version": version,
             }
 
     assert await ApiKeys(OldStore()).verify(fixture) is None

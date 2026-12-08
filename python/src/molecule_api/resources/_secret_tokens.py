@@ -113,6 +113,9 @@ def verify_token_record(row: Row | None, digest: str) -> Row | None:
     stored = row.get("hashed_token")
     if not isinstance(stored, str) or not constant_time_equal(stored, digest):
         return None
+    version = row.get("version")
+    if type(version) is not int or version != 1:
+        return None
     try:
         record = normalize_token_record(row)
     except (TypeError, ValueError):
