@@ -9330,5 +9330,43 @@
       "rust/crates/paracrine-file/src/schema.sql"
     ],
     "status": "partial"
+  },
+  "@molecule/api-animation-renderer": {
+    "checks": [
+      {
+        "case": "animation_tracks_match_typescript_at_boundaries_and_between_keyframes",
+        "mode": "contract",
+        "path": "rust/crates/utilities/tests/utilities_contract.rs"
+      },
+      {
+        "case": "animation_snapshot_applies_ordered_tracks_transforms_and_nested_groups",
+        "mode": "contract",
+        "path": "rust/crates/utilities/tests/utilities_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/utilities/src/animation.rs",
+      "rust/crates/utilities/data/contract.json"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-canvas-render": {
+    "checks": [
+      {
+        "case": "animation_tracks_match_typescript_at_boundaries_and_between_keyframes",
+        "mode": "contract",
+        "path": "rust/crates/utilities/tests/utilities_contract.rs"
+      },
+      {
+        "case": "animation_snapshot_applies_ordered_tracks_transforms_and_nested_groups",
+        "mode": "contract",
+        "path": "rust/crates/utilities/tests/utilities_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/utilities/src/animation.rs",
+      "rust/crates/utilities/data/contract.json"
+    ],
+    "status": "partial"
   }
 }

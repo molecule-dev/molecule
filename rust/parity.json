@@ -2142,7 +2142,23 @@
       "source": "packages/api/utilities/animation-renderer",
       "version": "1.0.6",
       "dependencies": [],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "animation_tracks_match_typescript_at_boundaries_and_between_keyframes",
+          "mode": "contract",
+          "path": "rust/crates/utilities/tests/utilities_contract.rs"
+        },
+        {
+          "case": "animation_snapshot_applies_ordered_tracks_transforms_and_nested_groups",
+          "mode": "contract",
+          "path": "rust/crates/utilities/tests/utilities_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/utilities/src/animation.rs",
+        "rust/crates/utilities/data/contract.json"
+      ]
     },
     "@molecule/api-audio-render": {
       "group": "utilities",
@@ -2678,7 +2694,23 @@
       "source": "packages/api/utilities/canvas-render",
       "version": "1.0.5",
       "dependencies": [],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "animation_tracks_match_typescript_at_boundaries_and_between_keyframes",
+          "mode": "contract",
+          "path": "rust/crates/utilities/tests/utilities_contract.rs"
+        },
+        {
+          "case": "animation_snapshot_applies_ordered_tracks_transforms_and_nested_groups",
+          "mode": "contract",
+          "path": "rust/crates/utilities/tests/utilities_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/utilities/src/animation.rs",
+        "rust/crates/utilities/data/contract.json"
+      ]
     },
     "@molecule/api-channel": {
       "group": "core",
