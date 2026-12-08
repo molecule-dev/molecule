@@ -23,6 +23,7 @@ import (
 	"github.com/molecule-dev/molecule/go/core/analytics"
 	"github.com/molecule-dev/molecule/go/core/database"
 	"github.com/molecule-dev/molecule/go/core/emails"
+	"github.com/molecule-dev/molecule/go/core/embeddings"
 	"github.com/molecule-dev/molecule/go/core/encryption"
 	"github.com/molecule-dev/molecule/go/core/entitlements"
 	"github.com/molecule-dev/molecule/go/core/featureflags"
@@ -37,7 +38,9 @@ import (
 	"github.com/molecule-dev/molecule/go/core/pushnotifications"
 	"github.com/molecule-dev/molecule/go/core/ratelimit"
 	"github.com/molecule-dev/molecule/go/core/realtime"
+	"github.com/molecule-dev/molecule/go/core/translation"
 	"github.com/molecule-dev/molecule/go/core/twofactor"
+	"github.com/molecule-dev/molecule/go/core/vectorstore"
 	"github.com/molecule-dev/molecule/go/infrastructure/bond"
 	"github.com/molecule-dev/molecule/go/infrastructure/resource"
 	"github.com/molecule-dev/molecule/go/internal/resourcewire"
@@ -176,6 +179,9 @@ type Config struct {
 	AnalyticsMiddleware *requestanalytics.Config
 	// ChatProvider enables generation for project conversations.
 	ChatProvider ai.Provider
+	Embeddings   embeddings.Provider
+	Translation  translation.Provider
+	VectorStore  vectorstore.Provider
 	// ConversationModels lists models that authenticated callers may request by name.
 	ConversationModels []string
 	FeatureFlags       featureflags.Provider
@@ -370,9 +376,17 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 			return nil, err
 		}
 	}
-	if cfg.ChatProvider != nil {
-		if err = bond.Register(registry, ai.Category, cfg.ChatProvider); err != nil {
-			return nil, err
+	for _, entry := range []struct {
+		category string
+		provider any
+	}{
+		{ai.Category, cfg.ChatProvider}, {embeddings.Category, cfg.Embeddings},
+		{translation.Category, cfg.Translation}, {vectorstore.Category, cfg.VectorStore},
+	} {
+		if entry.provider != nil {
+			if err = bond.Register(registry, entry.category, entry.provider); err != nil {
+				return nil, err
+			}
 		}
 	}
 	if cfg.Encryption != nil {

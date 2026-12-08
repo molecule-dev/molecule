@@ -4,7 +4,10 @@ package vectorstore
 import (
 	"context"
 	"errors"
+	"fmt"
 	"math"
+
+	"github.com/molecule-dev/molecule/go/infrastructure/bond"
 )
 
 // Category is the vector store provider bond category.
@@ -24,7 +27,13 @@ var (
 	ErrDimension         = errors.New("vector store: conflicting dimensions")
 	ErrInvalidVector     = errors.New("vector store: vector must be finite and nonempty")
 	ErrMissingCollection = errors.New("vector store: collection does not exist")
+	ErrUnbonded          = errors.New("AI vector store provider is not configured")
 )
+
+type Config struct {
+	ConnectionString string
+	APIKey           string
+}
 
 // Collection declares a vector space.
 type Collection struct {
@@ -73,6 +82,27 @@ type Provider interface {
 	Query(context.Context, Query) ([]Result, error)
 	Fetch(context.Context, string, []string) ([]Record, error)
 	Delete(context.Context, string, []string) error
+}
+
+func SetProvider(registry *bond.Registry, provider Provider) error {
+	return bond.Replace(registry, Category, provider)
+}
+
+func GetProvider(registry *bond.Registry) (Provider, bool) {
+	return bond.GetSingleton[Provider](registry, Category)
+}
+
+func HasProvider(registry *bond.Registry) bool {
+	_, found := GetProvider(registry)
+	return found
+}
+
+func RequireProvider(registry *bond.Registry) (Provider, error) {
+	provider, err := bond.RequireSingleton[Provider](registry, Category)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrUnbonded, err)
+	}
+	return provider, nil
 }
 
 // Validate checks dimensionality and rejects nonfinite vectors before a write.

@@ -1,9 +1,28 @@
 // Package embeddings defines provider-neutral text and multimodal embeddings.
 package embeddings
 
-import "context"
+import (
+	"context"
+	"errors"
+	"fmt"
+	"slices"
+
+	"github.com/molecule-dev/molecule/go/infrastructure/bond"
+)
 
 const Category = "ai-embeddings"
+
+var (
+	ErrUnbonded = errors.New("AI embeddings provider is not configured")
+	ErrResponse = errors.New("embeddings: provider returned an invalid result")
+)
+
+// Config contains common settings available to provider implementations.
+type Config struct {
+	APIKey       string
+	DefaultModel string
+	BaseURL      string
+}
 
 type Task string
 
@@ -79,4 +98,70 @@ type MultimodalProvider interface {
 	Provider
 	Modalities() []Modality
 	EmbedContent(context.Context, []Content, Options) (Result, error)
+}
+
+func SetProvider(registry *bond.Registry, provider Provider) error {
+	return bond.Replace(registry, Category, provider)
+}
+
+func GetProvider(registry *bond.Registry) (Provider, bool) {
+	return bond.GetSingleton[Provider](registry, Category)
+}
+
+func HasProvider(registry *bond.Registry) bool {
+	_, found := GetProvider(registry)
+	return found
+}
+
+func RequireProvider(registry *bond.Registry) (Provider, error) {
+	provider, err := bond.RequireSingleton[Provider](registry, Category)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrUnbonded, err)
+	}
+	return provider, nil
+}
+
+// Modalities reports the media that the provider explicitly supports.
+func Modalities(provider Provider) []Modality {
+	if multimedia, ok := provider.(MultimodalProvider); ok {
+		if modes := multimedia.Modalities(); len(modes) > 0 {
+			return slices.Clone(modes)
+		}
+	}
+	return []Modality{Text}
+}
+
+// EmbedQuery requests the query side of an embedding model.
+func EmbedQuery(ctx context.Context, provider Provider, text string, options Options) ([]float64, error) {
+	options.InputType = QueryInput
+	vectors, err := embed(ctx, provider, []string{text}, options)
+	if err != nil {
+		return nil, err
+	}
+	return vectors[0], nil
+}
+
+// EmbedDocuments returns one embedding for each input, in input order.
+func EmbedDocuments(ctx context.Context, provider Provider, texts []string, options Options) ([][]float64, error) {
+	options.InputType = DocumentInput
+	return embed(ctx, provider, texts, options)
+}
+
+func embed(ctx context.Context, provider Provider, texts []string, options Options) ([][]float64, error) {
+	if provider == nil {
+		return nil, ErrUnbonded
+	}
+	result, err := provider.Embed(ctx, texts, options)
+	if err != nil {
+		return nil, err
+	}
+	if len(result.Vectors) != len(texts) {
+		return nil, ErrResponse
+	}
+	for _, vector := range result.Vectors {
+		if len(vector) == 0 || options.Dimensions > 0 && len(vector) != options.Dimensions {
+			return nil, ErrResponse
+		}
+	}
+	return result.Vectors, nil
 }

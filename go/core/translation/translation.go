@@ -4,6 +4,9 @@ package translation
 import (
 	"context"
 	"errors"
+	"fmt"
+
+	"github.com/molecule-dev/molecule/go/infrastructure/bond"
 )
 
 const Category = "ai-translation"
@@ -18,7 +21,13 @@ const (
 var (
 	ErrPlaceholder = errors.New("translation: provider did not preserve all protected values")
 	ErrQuota       = errors.New("translation: vendor quota exhausted")
+	ErrUnbonded    = errors.New("AI translation provider is not configured")
 )
+
+type Config struct {
+	APIKey  string
+	BaseURL string
+}
 
 // Request contains a batch of texts and optional linguistic preferences.
 type Request struct {
@@ -64,4 +73,25 @@ type Provider interface {
 	Translate(context.Context, Request) (Result, error)
 	Languages(context.Context, LanguageType) ([]Language, error)
 	Usage(context.Context) (Usage, error)
+}
+
+func SetProvider(registry *bond.Registry, provider Provider) error {
+	return bond.Replace(registry, Category, provider)
+}
+
+func GetProvider(registry *bond.Registry) (Provider, bool) {
+	return bond.GetSingleton[Provider](registry, Category)
+}
+
+func HasProvider(registry *bond.Registry) bool {
+	_, found := GetProvider(registry)
+	return found
+}
+
+func RequireProvider(registry *bond.Registry) (Provider, error) {
+	provider, err := bond.RequireSingleton[Provider](registry, Category)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrUnbonded, err)
+	}
+	return provider, nil
 }

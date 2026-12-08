@@ -1,0 +1,128 @@
+package app
+
+import (
+	"encoding/json"
+	"errors"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/molecule-dev/molecule/go/bonds/database/sqlite"
+	"github.com/molecule-dev/molecule/go/bonds/embeddings/openai"
+	"github.com/molecule-dev/molecule/go/bonds/translation/google"
+	"github.com/molecule-dev/molecule/go/bonds/vectorstore/memory"
+	"github.com/molecule-dev/molecule/go/core/embeddings"
+	"github.com/molecule-dev/molecule/go/core/translation"
+	"github.com/molecule-dev/molecule/go/core/vectorstore"
+	"github.com/molecule-dev/molecule/go/infrastructure/bond"
+)
+
+func TestAppAIProviderBonds(t *testing.T) {
+	pool, err := sqlite.Open(t.Context(), filepath.Join(t.TempDir(), "go-ai-bonds.sqlite"))
+	if err != nil {
+		t.Fatal("could not create the application database")
+	}
+	defer pool.Close()
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Path {
+		case "/v1/embeddings":
+			var request struct {
+				Input      []string `json:"input"`
+				Dimensions int      `json:"dimensions"`
+			}
+			if r.Method != http.MethodPost || r.Header.Get("Authorization") != "Bearer go-fixture-embedding" ||
+				json.NewDecoder(r.Body).Decode(&request) != nil || len(request.Input) != 1 || request.Input[0] != "go-search" || request.Dimensions != 2 {
+				t.Error("resolved embeddings provider produced an unexpected request")
+				w.WriteHeader(http.StatusBadRequest)
+				return
+			}
+			_, _ = io.WriteString(w, `{"data":[{"index":0,"embedding":[0.25,0.75]}],"model":"go-fixture-model","usage":{"prompt_tokens":1,"total_tokens":1}}`)
+		case "/language/translate/v2":
+			var request struct {
+				Target string   `json:"target"`
+				Text   []string `json:"q"`
+			}
+			if r.Method != http.MethodPost || json.NewDecoder(r.Body).Decode(&request) != nil ||
+				len(request.Text) != 1 || request.Target != "fr" {
+				t.Error("resolved translation provider produced an unexpected request")
+				w.WriteHeader(http.StatusBadRequest)
+				return
+			}
+			_, _ = io.WriteString(w, `{"data":{"translations":[{"translatedText":"bonjour","detectedSourceLanguage":"en"}]}}`)
+		default:
+			t.Error("resolved provider called an unknown endpoint")
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer server.Close()
+	embedder, err := openai.New(openai.Config{BaseURL: server.URL, APIKey: "go-fixture-embedding"})
+	if err != nil {
+		t.Fatal("could not configure the isolated embeddings fixture")
+	}
+	translator, err := google.New(google.Config{BaseURL: server.URL, APIKey: "go-fixture-translation"})
+	if err != nil {
+		t.Fatal("could not configure the isolated translation fixture")
+	}
+	vectors := new(memory.Provider)
+	config := Config{Database: pool, JWTSecret: strings.Repeat("a", 40), Resources: []Resource{},
+		RequiredSingletons: []string{embeddings.Category, translation.Category, vectorstore.Category}}
+	if runtime, err := New(t.Context(), config); runtime != nil || err == nil {
+		t.Fatal("application boot accepted missing required AI providers")
+	} else {
+		var missing *bond.UnsatisfiedRequirements
+		if !errors.As(err, &missing) || len(missing.Missing) != 3 {
+			t.Fatal("application startup did not report all missing AI bonds together")
+		}
+	}
+	config.Embeddings, config.Translation, config.VectorStore = embedder, translator, vectors
+	runtime, err := New(t.Context(), config)
+	if err != nil {
+		t.Fatal("application could not start with its configured AI bonds")
+	}
+	registry := runtime.Registry()
+	ctx := t.Context()
+	activeEmbedder, err := embeddings.RequireProvider(registry)
+	if err != nil || activeEmbedder != embedder || !embeddings.HasProvider(registry) {
+		t.Fatal("application did not retain its typed embeddings bond")
+	}
+	activeTranslation, err := translation.RequireProvider(registry)
+	if err != nil || activeTranslation != translator || !translation.HasProvider(registry) {
+		t.Fatal("application did not retain its typed translation bond")
+	}
+	activeStore, err := vectorstore.RequireProvider(registry)
+	if err != nil || activeStore != vectors || !vectorstore.HasProvider(registry) {
+		t.Fatal("application did not retain its typed vector store bond")
+	}
+	query, err := embeddings.EmbedQuery(ctx, activeEmbedder, "go-search", embeddings.Options{Dimensions: 2})
+	if err != nil || len(query) != 2 {
+		t.Fatal("resolved embeddings provider did not return a vector")
+	}
+	translated, err := activeTranslation.Translate(ctx, translation.Request{Texts: []string{"hello"}, TargetLang: "fr"})
+	if err != nil || len(translated.Translations) != 1 || translated.Translations[0].Text != "bonjour" || translated.Translations[0].DetectedSourceLang != "en" {
+		t.Fatal("resolved translation provider did not preserve translation and language")
+	}
+	collection := vectorstore.Collection{Name: "go-ai-bonds", Dimension: len(query)}
+	if activeStore.Create(ctx, collection) != nil || activeStore.Create(ctx, collection) != nil ||
+		activeStore.Upsert(ctx, collection.Name, []vectorstore.Record{{ID: "go-record", Embedding: query}}) != nil {
+		t.Fatal("resolved vector provider did not persist the embedding idempotently")
+	}
+	if matches, err := activeStore.Query(ctx, vectorstore.Query{Collection: collection.Name, Embedding: query}); err != nil ||
+		len(matches) != 1 || matches[0].Record.ID != "go-record" || matches[0].Score < 0.999 {
+		t.Fatal("the application could not query its newly inserted embedding")
+	}
+	isolated := new(bond.Registry)
+	if err := bond.RegisterNamed(isolated, vectorstore.Category, "go-named", vectors); err != nil {
+		t.Fatal("could not register a named fixture provider")
+	}
+	if _, err := vectorstore.RequireProvider(isolated); !errors.Is(err, vectorstore.ErrUnbonded) || vectorstore.HasProvider(isolated) {
+		t.Fatal("typed default accessor picked a named provider implicitly")
+	}
+	if embeddings.SetProvider(isolated, embedder) != nil || translation.SetProvider(isolated, translator) != nil || vectorstore.SetProvider(isolated, vectors) != nil ||
+		!embeddings.HasProvider(isolated) || !translation.HasProvider(isolated) || !vectorstore.HasProvider(isolated) {
+		t.Fatal("explicit typed accessors did not register defaults on an independent registry")
+	}
+}
