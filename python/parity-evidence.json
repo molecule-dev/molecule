@@ -2062,6 +2062,11 @@
         "mode": "browser-e2e"
       },
       {
+        "path": "python/evidence/cli-contracts-local-8a745fb5.json",
+        "case": "Exact public registry, scaffold, bond injection, swap and check with live services and the unchanged Molecule client for the 308-Verified checkpoint",
+        "mode": "client-e2e"
+      },
+      {
         "path": "python/evidence/cli-contracts-local-047ea1eb.json",
         "case": "Exact public 524-entry catalog, generated standalone and full-stack applications, provider injection and swap, CLI check, and five unchanged-client contracts on live services",
         "mode": "client-e2e"
@@ -4383,14 +4388,14 @@
     ]
   },
   "@molecule/api-middleware-validation": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "python/src/molecule_api/request_validation.py"
     ],
     "checks": [
       {
         "path": "python/tests/test_request_validation.py",
-        "case": "First failing request part, UUID case and version checks, localized and custom structured errors, body and path wrappers, and exact standard pagination JSON, coercion and errors against pinned Zod 4.6.7",
+        "case": "Parsed body, path and query values and stripping unknown keys on a real ASGI route, first failing request part, UUID checks, localized and custom errors, enum and array errors, and pinned Zod 4.6.7 pagination output",
         "mode": "contract"
       }
     ]

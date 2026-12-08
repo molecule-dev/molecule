@@ -45,6 +45,8 @@ _ISSUE_CODES = {
     "less_than_equal": "too_big",
     "string_too_short": "too_small",
     "string_too_long": "too_big",
+    "too_short": "too_small",
+    "too_long": "too_big",
     "string_pattern_mismatch": "invalid_format",
 }
 
@@ -178,7 +180,7 @@ class ValidationIssue(TypedDict):
     code: str
 
 
-def _schema_type(schema: dict, location: Sequence[str | int]) -> str | None:
+def _schema_property(schema: dict, location: Sequence[str | int]) -> dict:
     node = schema
     for item in location:
         if (reference := node.get("$ref")) and reference.startswith("#/$defs/"):
@@ -189,16 +191,14 @@ def _schema_type(schema: dict, location: Sequence[str | int]) -> str | None:
             else node.get("properties", {}).get(item, {})
         )
         if not isinstance(node, dict):
-            return None
-    kind = node.get("type")
-    if kind == "integer":
-        return "number"
-    return kind if isinstance(kind, str) else None
+            return {}
+    return node
 
 
 def _format_issue(issue: ErrorDetails, schema: dict | None = None) -> ValidationIssue:
     kind = issue["type"]
     message = issue["msg"]
+    property_schema = _schema_property(schema, issue["loc"]) if schema else {}
     if kind in ("greater_than", "greater_than_equal", "less_than", "less_than_equal"):
         context = issue.get("ctx", {})
         context_key, operator = {
@@ -220,6 +220,24 @@ def _format_issue(issue: ErrorDetails, schema: dict | None = None) -> Validation
         message = (
             f"Too {adjective}: expected string to have {operator}{bound} characters"
         )
+    if kind == "string_pattern_mismatch":
+        message = f"Invalid string: must match pattern /{issue['ctx']['pattern']}/"
+    if kind == "int_from_float":
+        message = "Invalid input: expected int, received number"
+    if kind == "literal_error":
+        if "const" in property_schema:
+            expected_literal = json.dumps(property_schema["const"], ensure_ascii=False)
+            message = f"Invalid input: expected {expected_literal}"
+        elif "enum" in property_schema:
+            choices = "|".join(
+                json.dumps(value, ensure_ascii=False) for value in property_schema["enum"]
+            )
+            message = f"Invalid option: expected one of {choices}"
+    if kind in {"too_short", "too_long"} and property_schema.get("type") == "array":
+        short = kind == "too_short"
+        bound = issue["ctx"]["min_length" if short else "max_length"]
+        adjective, operator = ("small", ">=") if short else ("big", "<=")
+        message = f"Too {adjective}: expected array to have {operator}{bound} items"
     expected = {
         "string_type": "string",
         "int_type": "number",
@@ -233,11 +251,9 @@ def _format_issue(issue: ErrorDetails, schema: dict | None = None) -> Validation
     if expected:
         received = validation_input_type(issue.get("input"))
         message = f"Invalid input: expected {expected}, received {received}"
-    if (
-        kind == "missing"
-        and schema
-        and (expected := _schema_type(schema, issue["loc"]))
-    ):
+    expected_type = property_schema.get("type")
+    if kind == "missing" and isinstance(expected_type, str):
+        expected = "number" if expected_type == "integer" else expected_type
         message = f"Invalid input: expected {expected}, received undefined"
     return {
         "field": ".".join(map(str, issue["loc"])),
@@ -309,7 +325,9 @@ async def _body(request: Request) -> object:
     return json.loads(raw) if raw else {}
 
 
-def _query(request: Request) -> dict[str, str | list[str]]:
+def _query(request: Request) -> object:
+    if hasattr(request.state, "query"):
+        return request.state.query
     result: dict[str, str | list[str]] = {}
     for name, value in request.query_params.multi_items():
         previous = result.get(name)
@@ -320,6 +338,10 @@ def _query(request: Request) -> dict[str, str | list[str]]:
         else:
             result[name] = value
     return result
+
+
+def _validated_request_value(value: object) -> object:
+    return value.model_dump(by_alias=True) if isinstance(value, BaseModel) else value
 
 
 def _error_message(request: Request) -> str:
@@ -333,7 +355,7 @@ def _error_message(request: Request) -> str:
 def validate(
     schema: ValidationSchema, options: ValidateOptions | None = None
 ) -> Callable[[Request], Awaitable[ValidationResult]]:
-    """Build a FastAPI dependency that validates the selected request parts in order."""
+    """Validate the selected parts in order and expose their parsed values on request state."""
     body = _adapter(schema.body)
     params = _adapter(schema.params)
     query = _adapter(schema.query)
@@ -343,12 +365,20 @@ def validate(
         try:
             active = body
             parsed_body = body.validate_python(await _body(request)) if body else None
+            if body:
+                request.state.body = _validated_request_value(parsed_body)
             active = params
             parsed_params = (
-                params.validate_python(request.path_params) if params else None
+                params.validate_python(getattr(request.state, "params", request.path_params))
+                if params
+                else None
             )
+            if params:
+                request.state.params = _validated_request_value(parsed_params)
             active = query
             parsed_query = query.validate_python(_query(request)) if query else None
+            if query:
+                request.state.query = _validated_request_value(parsed_query)
             result = ValidationResult(
                 body=parsed_body, params=parsed_params, query=parsed_query
             )
@@ -356,7 +386,8 @@ def validate(
             details = error.errors(include_url=False)
             issue_schema = None
             if active is not None and any(
-                issue["type"] == "missing" for issue in details
+                issue["type"] in {"missing", "literal_error", "too_short", "too_long"}
+                for issue in details
             ):
                 try:
                     issue_schema = active.json_schema()

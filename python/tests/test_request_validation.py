@@ -4,7 +4,7 @@ import json
 import os
 import subprocess
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import uuid4
 
 import pytest
@@ -30,7 +30,7 @@ from molecule_api.request_validation import (
     validate_query,
 )
 from molecule_api.server import create_app
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class Payload(BaseModel):
@@ -54,6 +54,9 @@ def test_route_validation_coerces_inputs_and_supports_custom_errors():
         request: Request, parsed: Annotated[ValidationResult, Depends(validate_all)]
     ):
         assert request.state.validated_input is parsed
+        assert request.state.body == parsed.body.model_dump(by_alias=True)
+        assert request.state.params == parsed.params.model_dump(by_alias=True)
+        assert request.state.query == parsed.query.model_dump(by_alias=True)
         return success(parsed)
 
     @app.get("/query")
@@ -74,10 +77,23 @@ def test_route_validation_coerces_inputs_and_supports_custom_errors():
     def body_only(parsed: Annotated[ValidationResult, Depends(validate_body(Payload))]):
         return success(parsed.body)
 
+    class PublishedPayload(BaseModel):
+        slug: str = Field(pattern=r"^[a-z]+$")
+        edition: Literal["first", "second"] = "first"
+        formats: list[str] = Field(
+            default_factory=lambda: ["print", "digital"], min_length=2
+        )
+
+    @app.post("/slug")
+    async def slug(request: Request):
+        await validate_body(PublishedPayload)(request)
+        return success(request.state.body)
+
     with TestClient(app) as client:
         item_id = str(uuid4())
         response = client.post(
-            f"/items/{item_id}?page=2&q=example", json={"count": "4"}
+            f"/items/{item_id}?page=2&q=example&unused=1",
+            json={"count": "4", "ignored": True},
         )
         assert response.status_code == 200
         content = response.json()["data"]
@@ -113,6 +129,32 @@ def test_route_validation_coerces_inputs_and_supports_custom_errors():
         }
         assert client.post("/body", data={"count": "7"}).json() == {
             "data": {"count": 7}
+        }
+        assert client.post("/slug", json={"slug": "entry", "role": "admin"}).json() == {
+            "data": {"slug": "entry", "edition": "first", "formats": ["print", "digital"]}
+        }
+        malformed = client.post(
+            "/slug", json={"slug": "Entry", "edition": "third", "formats": []}
+        )
+        assert malformed.status_code == 400 and malformed.json() == {
+            "error": "Validation failed",
+            "errors": [
+                {
+                    "field": "slug",
+                    "message": "Invalid string: must match pattern /^[a-z]+$/",
+                    "code": "invalid_format",
+                },
+                {
+                    "field": "edition",
+                    "message": 'Invalid option: expected one of "first"|"second"',
+                    "code": "invalid_value",
+                },
+                {
+                    "field": "formats",
+                    "message": "Too small: expected array to have >=2 items",
+                    "code": "too_small",
+                },
+            ],
         }
         translator = SimpleI18n()
         translator.add_translations("en", {"validation": {"failed": "Invalid request"}})
