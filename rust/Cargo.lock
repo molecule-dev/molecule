@@ -4450,6 +4450,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "molecule-api-database-remote"
+version = "0.1.0"
+dependencies = [
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+]
+
+[[package]]
 name = "molecule-api-deploy-rollout-default"
 version = "0.1.0"
 dependencies = [

@@ -4035,7 +4035,23 @@
       "dependencies": [
         "@molecule/api-uptime"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "rust/crates/database-remote/tests/sqlite_contract.rs",
+          "case": "scoped_sqlite_file_inspects_tables_and_reopens_in_readonly_mode"
+        },
+        {
+          "mode": "contract",
+          "path": "rust/crates/database-remote/tests/sqlite_contract.rs",
+          "case": "scoped_sqlite_caps_rows_preserves_bound_types_and_cancels_expensive_queries"
+        }
+      ],
+      "implementation": [
+        "rust/crates/database-remote/src/lib.rs",
+        "rust/crates/database-remote/src/sqlite.rs"
+      ]
     },
     "@molecule/api-database-sqlite": {
       "group": "bonds",

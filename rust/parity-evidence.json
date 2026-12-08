@@ -2756,6 +2756,25 @@
     ],
     "status": "partial"
   },
+  "@molecule/api-database-remote": {
+    "status": "partial",
+    "implementation": [
+      "rust/crates/database-remote/src/lib.rs",
+      "rust/crates/database-remote/src/sqlite.rs"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "rust/crates/database-remote/tests/sqlite_contract.rs",
+        "case": "scoped_sqlite_file_inspects_tables_and_reopens_in_readonly_mode"
+      },
+      {
+        "mode": "contract",
+        "path": "rust/crates/database-remote/tests/sqlite_contract.rs",
+        "case": "scoped_sqlite_caps_rows_preserves_bound_types_and_cancels_expensive_queries"
+      }
+    ]
+  },
   "@molecule/api-database-sqlite": {
     "checks": [
       {
