@@ -11,12 +11,14 @@ from contextlib import asynccontextmanager, suppress
 from functools import cache
 from ipaddress import ip_address
 from math import isfinite
-from urllib.parse import parse_qs, unquote, urlsplit
+from typing import TypedDict
+from urllib.parse import parse_qs, unquote, urlencode, urlsplit
 
 import asyncpg
 
 from molecule_api.bonds.sql_pool import DriverConnection, FailureSink, SqlPool
 from molecule_api.database import (
+    DatabaseConfig,
     Field,
     PoolStatistics,
     QueryResult,
@@ -41,6 +43,14 @@ SQL_CAPABILITIES: SqlCapabilities = {
         "note": "PostgreSQL enforces uniqueness only on rows that match the predicate.",
     },
 }
+
+
+class _ConnectionOptions(TypedDict):
+    host: str | None
+    port: int | None
+    database: str | None
+    user: str | None
+    password: str | None
 
 
 def is_local_url(dsn: str) -> bool:
@@ -184,6 +194,11 @@ class PostgreSQLPool(SqlPool):
         self,
         dsn: str | None = None,
         *,
+        host: str | None = None,
+        port: int | None = None,
+        database: str | None = None,
+        user: str | None = None,
+        password: str | None = None,
         max_size: int | None = None,
         min_size: int = 1,
         connection_timeout: float = 10,
@@ -193,6 +208,9 @@ class PostgreSQLPool(SqlPool):
     ) -> None:
         super().__init__(on_failure)
         self._dsn = dsn
+        self._connection_options = _ConnectionOptions(
+            host=host, port=port, database=database, user=user, password=password
+        )
         if max_size is None:
             try:
                 max_size = int(os.getenv("DATABASE_POOL_MAX", "10"))
@@ -227,7 +245,11 @@ class PostgreSQLPool(SqlPool):
         self._waiting = 0
 
     def _tls_options(self) -> ssl.SSLContext | bool | None:
-        return derive_ssl(self._dsn) if self._tls is None and self._dsn else self._tls
+        if self._tls is not None:
+            return self._tls
+        if host := self._connection_options.get("host"):
+            return derive_ssl(f"postgresql:///?{urlencode({'host': host})}")
+        return derive_ssl(self._dsn) if self._dsn else None
 
     async def open(self) -> None:
         """Connect to PostgreSQL using explicit configuration or standard PG environment variables."""
@@ -242,6 +264,7 @@ class PostgreSQLPool(SqlPool):
                     max_inactive_connection_lifetime=self._idle_timeout,
                     init=_configure,
                     statement_cache_size=0,
+                    **self._connection_options,
                 )
 
     async def open_for_migrations(self) -> None:
@@ -255,7 +278,8 @@ class PostgreSQLPool(SqlPool):
             parsed = urlsplit(self._dsn or "")
             query = parse_qs(parsed.query)
             database = (
-                unquote(parsed.path.removeprefix("/"))
+                self._connection_options.get("database")
+                or unquote(parsed.path.removeprefix("/"))
                 or (query.get("dbname") or query.get("database") or [""])[-1]
                 or os.getenv("PGDATABASE")
             )
@@ -263,9 +287,9 @@ class PostgreSQLPool(SqlPool):
                 raise
             admin = await asyncpg.connect(
                 self._dsn,
-                database="postgres",
                 ssl=self._tls_options(),
                 timeout=self._connection_timeout,
+                **{**self._connection_options, "database": "postgres"},
             )
             exists = "SELECT 1 FROM pg_catalog.pg_database WHERE datname = $1"
             try:
@@ -317,3 +341,21 @@ class PostgreSQLPool(SqlPool):
             "idle": pool.get_idle_size() if pool is not None else 0,
             "waiting": self._waiting,
         }
+
+
+def create_pool(config: DatabaseConfig | None = None) -> PostgreSQLPool:
+    """Create an independent pool from a DSN or individual connection options."""
+    settings = config if config is not None else DatabaseConfig()
+    return PostgreSQLPool(
+        settings.connection_string,
+        host=settings.host,
+        port=settings.port,
+        database=settings.database,
+        user=settings.user,
+        password=settings.password,
+        max_size=settings.max_size,
+        min_size=settings.min_size,
+        connection_timeout=settings.connection_timeout_millis / 1000,
+        idle_timeout=settings.idle_timeout_millis / 1000,
+        tls=settings.tls,
+    )

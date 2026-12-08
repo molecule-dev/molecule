@@ -5,6 +5,8 @@ import re
 from collections.abc import Mapping, Sequence
 from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass
+from dataclasses import field as dataclass_field
+from ssl import SSLContext
 from typing import Any, Literal, NotRequired, Protocol, TypedDict, runtime_checkable
 
 Row = dict[str, Any]
@@ -53,6 +55,23 @@ class SqlCompatibilityIssue(SqlRequirement):
 class SqlCompatibilityOptions(TypedDict, total=False):
     provider: str
     source: str
+
+
+@dataclass(frozen=True)
+class DatabaseConfig:
+    """Explicit connection settings with credential material omitted from repr."""
+
+    host: str | None = None
+    port: int | None = None
+    database: str | None = None
+    user: str | None = None
+    password: str | None = dataclass_field(default=None, repr=False)
+    connection_string: str | None = dataclass_field(default=None, repr=False)
+    max_size: int = 10
+    min_size: int = 0
+    connection_timeout_millis: float = 10_000
+    idle_timeout_millis: float = 30_000
+    tls: SSLContext | bool | None = dataclass_field(default=None, repr=False)
 
 
 class WhereCondition(TypedDict):

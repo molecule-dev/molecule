@@ -7,13 +7,13 @@ import sqlite3
 import ssl
 import subprocess
 from pathlib import Path
-from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
+from urllib.parse import parse_qsl, unquote, urlencode, urlsplit, urlunsplit
 from uuid import uuid4
 
 import pytest
 from molecule_api.bond import BondRegistry
 from molecule_api.bonds.sqlite import SQLitePool, convert_placeholders
-from molecule_api.database import DataStore
+from molecule_api.database import DatabaseConfig, DataStore
 from molecule_api.database_provider import Databases
 from molecule_api.migrations import create_migrator
 from molecule_api.server import create_app
@@ -118,6 +118,42 @@ async def test_native_migration_capabilities_match_the_source_and_live_engine(da
     finally:
         await pool.query(f"DROP TABLE IF EXISTS {children}")
         await pool.query(f"DROP TABLE IF EXISTS {parents}")
+
+
+async def test_postgresql_factory_connects_with_explicit_secure_configuration():
+    from molecule_api.bonds.postgresql import create_pool
+
+    external = create_pool(DatabaseConfig(host="pg.fixture.test"))
+    tls = external._tls_options()
+    assert isinstance(tls, ssl.SSLContext)
+    assert tls.check_hostname and tls.verify_mode == ssl.CERT_REQUIRED
+    url = os.getenv("MOLECULE_TEST_POSTGRESQL_URL")
+    if not url:
+        pytest.skip("The fixture requires a live PostgreSQL connection.")
+    target = urlsplit(url)
+    settings = DatabaseConfig(
+        host=target.hostname,
+        port=target.port,
+        database=unquote(target.path.removeprefix("/")),
+        user=unquote(target.username) if target.username else None,
+        password=unquote(target.password) if target.password else None,
+        max_size=2,
+        min_size=0,
+        connection_timeout_millis=1200,
+        idle_timeout_millis=1600,
+    )
+    if settings.password and settings.password in repr(settings):
+        raise AssertionError("The config repr exposed credential material.")
+    pool = create_pool(settings)
+    try:
+        await pool.open()
+        assert pool.stats()["total"] == 0
+        assert (await pool.query("SELECT current_database() AS name")).rows == [
+            {"name": settings.database}
+        ]
+        assert pool.stats()["total"] == 1
+    finally:
+        await pool.close()
 
 
 def test_sqlite_placeholder_lexing():
