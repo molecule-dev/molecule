@@ -9,6 +9,8 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"github.com/molecule-dev/molecule/go/infrastructure/bond"
 )
 
 const Category = "sms"
@@ -23,6 +25,7 @@ const (
 )
 
 var (
+	ErrUnbonded       = errors.New("SMS provider is not configured")
 	ErrInvalid        = errors.New("sms: invalid recipient, message or delivery settings")
 	ErrSenderRequired = errors.New("sms: sender is required")
 	ErrStatusPolling  = errors.New("sms: provider does not support polling delivery status")
@@ -44,7 +47,7 @@ type Result struct {
 type Message struct {
 	To      string  `json:"to"`
 	Message string  `json:"message"`
-	Options Options `json:"options"`
+	Options Options `json:"options,omitzero"`
 }
 
 type BatchResult struct {
@@ -69,6 +72,49 @@ type Provider interface {
 
 type Sender interface {
 	Send(context.Context, string, string, Options) (Result, error)
+}
+
+func SetProvider(registry *bond.Registry, provider Provider) error {
+	return bond.Replace(registry, Category, provider)
+}
+
+func GetProvider(registry *bond.Registry) (Provider, error) {
+	if registry != nil {
+		if provider, ok := bond.Get[Provider](registry, Category); ok {
+			return provider, nil
+		}
+	}
+	return nil, ErrUnbonded
+}
+
+func HasProvider(registry *bond.Registry) bool {
+	_, err := GetProvider(registry)
+	return err == nil
+}
+
+func Send(ctx context.Context, registry *bond.Registry, to, message string, options Options) (Result, error) {
+	provider, err := GetProvider(registry)
+	if err != nil {
+		return Result{}, err
+	}
+	return provider.Send(ctx, to, message, options)
+}
+
+// SendBatch dispatches a batch using the configured provider's bulk implementation.
+func SendBatch(ctx context.Context, registry *bond.Registry, messages []Message) (BatchResult, error) {
+	provider, err := GetProvider(registry)
+	if err != nil {
+		return BatchResult{}, err
+	}
+	return provider.SendBulk(ctx, messages), nil
+}
+
+func GetStatus(ctx context.Context, registry *bond.Registry, messageID string) (Delivery, error) {
+	provider, err := GetProvider(registry)
+	if err != nil {
+		return Delivery{}, err
+	}
+	return provider.GetStatus(ctx, messageID)
 }
 
 var e164 = regexp.MustCompile(`^\+[1-9][0-9]{1,14}$`)

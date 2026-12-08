@@ -4146,7 +4146,7 @@
     ]
   },
   "@molecule/api-kyc": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/core/kyc/kyc.go"
     ],
@@ -9394,7 +9394,7 @@
     ]
   },
   "@molecule/api-shipping": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/core/shipping/shipping.go"
     ],
@@ -9525,7 +9525,7 @@
     ]
   },
   "@molecule/api-sms": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/core/sms/sms.go"
     ],

@@ -13,6 +13,7 @@ import (
 
 	"github.com/molecule-dev/molecule/go/bonds/shipping/shippo"
 	"github.com/molecule-dev/molecule/go/core/shipping"
+	"github.com/molecule-dev/molecule/go/infrastructure/bond"
 )
 
 func TestShippoProtocol(t *testing.T) {
@@ -82,48 +83,55 @@ func TestShippoProtocol(t *testing.T) {
 	if err != nil || provider.Probe(t.Context()) != nil {
 		t.Fatal("Shippo credential probe failed")
 	}
-	carriers, err := provider.ListSupportedCarriers(t.Context())
+	registry := new(bond.Registry)
+	if _, err := shipping.GetRates(t.Context(), registry, shipping.Shipment{}); !errors.Is(err, shipping.ErrUnbonded) {
+		t.Fatal("shipping rate request accepted a missing configuration")
+	}
+	if err := shipping.SetProvider(registry, provider); err != nil || !shipping.HasProvider(registry) || shipping.HasProvider(new(bond.Registry)) {
+		t.Fatal("shipping provider did not register in just one application")
+	}
+	carriers, err := shipping.ListSupportedCarriers(t.Context(), registry)
 	if err != nil || !slices.Contains(carriers, "usps") {
 		t.Fatal("Shippo carrier discovery failed")
 	}
-	if _, err := provider.CreateShipment(t.Context(), shipping.Shipment{}); !errors.Is(err, shippo.ErrInput) {
+	if _, err := shipping.CreateShipment(t.Context(), registry, shipping.Shipment{}); !errors.Is(err, shippo.ErrInput) {
 		t.Fatal("invalid shipment could reach the provider")
 	}
 	input := shipping.Shipment{From: shipping.Address{Street1: "1 Go Street", City: "Go City", PostalCode: "10001", Country: "us"},
 		To:      shipping.Address{Street1: "2 Go Road", City: "Go Town", PostalCode: "10004", Country: "US"},
 		Parcels: []shipping.Parcel{{Length: 10, Width: 8, Height: 6, Weight: 1.25}}}
-	quote, err := provider.CreateShipment(t.Context(), input)
+	quote, err := shipping.CreateShipment(t.Context(), registry, input)
 	if err != nil || quote.ShipmentID != "go-shipment" || len(quote.Rates) != 1 || quote.Rates[0].Carrier != "usps" || quote.Rates[0].Amount.Amount != "8.40" ||
 		quote.Rates[0].DeliveryEstimate == nil || *quote.Rates[0].DeliveryEstimate.BusinessDays != 2 {
 		t.Fatal("shipment quote lost stable ID, decimal precision, or delivery information")
 	}
-	if rates, err := provider.GetRates(t.Context(), input); err != nil || len(rates) != 1 || rates[0].RateID != quote.Rates[0].RateID {
+	if rates, err := shipping.GetRates(t.Context(), registry, input); err != nil || len(rates) != 1 || rates[0].RateID != quote.Rates[0].RateID {
 		t.Fatal("quote-only entry point did not reuse the shipment mapping")
 	}
-	if _, err := provider.CreateLabel(t.Context(), quote.ShipmentID, quote.Rates[0]); !errors.Is(err, shippo.ErrLabelWrites) {
+	if _, err := shipping.CreateLabel(t.Context(), registry, quote.ShipmentID, quote.Rates[0]); !errors.Is(err, shippo.ErrLabelWrites) {
 		t.Fatal("label purchase was enabled by default")
 	}
-	if err := provider.VoidLabel(t.Context(), "go-label"); !errors.Is(err, shippo.ErrLabelWrites) {
+	if err := shipping.VoidLabel(t.Context(), registry, "go-label"); !errors.Is(err, shippo.ErrLabelWrites) {
 		t.Fatal("refund was enabled by default")
 	}
 	config.AllowLabelWrites = true
 	provider, err = shippo.New(config)
-	if err != nil {
+	if err != nil || shipping.SetProvider(registry, provider) != nil {
 		t.Fatal("could not initialize authorized label fixture")
 	}
 	stale := quote.Rates[0]
 	stale.Amount.Amount = "0.01"
-	if _, err := provider.CreateLabel(t.Context(), quote.ShipmentID, stale); !errors.Is(err, shippo.ErrRate) || purchases.Load() != 0 {
+	if _, err := shipping.CreateLabel(t.Context(), registry, quote.ShipmentID, stale); !errors.Is(err, shippo.ErrRate) || purchases.Load() != 0 {
 		t.Fatal("a changed client price permitted a purchase")
 	}
-	label, err := provider.CreateLabel(t.Context(), quote.ShipmentID, quote.Rates[0])
+	label, err := shipping.CreateLabel(t.Context(), registry, quote.ShipmentID, quote.Rates[0])
 	if err != nil || purchases.Load() != 1 || label.ID != "go-label" || label.TrackingNumber != "go-package" || label.Amount == nil || *label.Amount != quote.Rates[0].Amount {
 		t.Fatal("the bound purchase lost its quoted price or tracking identifier")
 	}
-	if err := provider.VoidLabel(t.Context(), label.ID); err != nil || refunds.Load() != 1 {
+	if err := shipping.VoidLabel(t.Context(), registry, label.ID); err != nil || refunds.Load() != 1 {
 		t.Fatal("refund was not requested for the acquired label")
 	}
-	tracking, err := provider.TrackPackage(t.Context(), "USPS", label.TrackingNumber)
+	tracking, err := shipping.TrackPackage(t.Context(), registry, "USPS", label.TrackingNumber)
 	if err != nil || tracking.Status != shipping.Delivered || len(tracking.Events) != 2 || tracking.Events[0].Status != shipping.InTransit ||
 		tracking.Events[1].Location != "Go City, NY, US" || tracking.EstimatedDelivery == nil || tracking.EstimatedDelivery.Latest == nil {
 		t.Fatal("tracking history or delivery estimate did not normalize correctly")

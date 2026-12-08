@@ -3,10 +3,82 @@ package shipping
 
 import (
 	"context"
+	"errors"
 	"time"
+
+	"github.com/molecule-dev/molecule/go/infrastructure/bond"
 )
 
 const Category = "shipping"
+
+var ErrUnbonded = errors.New("shipping provider is not configured")
+
+func SetProvider(registry *bond.Registry, provider Provider) error {
+	return bond.Replace(registry, Category, provider)
+}
+
+func GetProvider(registry *bond.Registry) (Provider, error) {
+	if registry != nil {
+		if provider, ok := bond.Get[Provider](registry, Category); ok {
+			return provider, nil
+		}
+	}
+	return nil, ErrUnbonded
+}
+
+func HasProvider(registry *bond.Registry) bool {
+	_, err := GetProvider(registry)
+	return err == nil
+}
+
+func ListSupportedCarriers(ctx context.Context, registry *bond.Registry) ([]string, error) {
+	provider, err := GetProvider(registry)
+	if err != nil {
+		return nil, err
+	}
+	return provider.ListSupportedCarriers(ctx)
+}
+
+// CreateShipment retains the provider shipment ID needed to purchase a label.
+func CreateShipment(ctx context.Context, registry *bond.Registry, shipment Shipment) (Quote, error) {
+	provider, err := GetProvider(registry)
+	if err != nil {
+		return Quote{}, err
+	}
+	return provider.CreateShipment(ctx, shipment)
+}
+
+func GetRates(ctx context.Context, registry *bond.Registry, shipment Shipment) ([]Rate, error) {
+	provider, err := GetProvider(registry)
+	if err != nil {
+		return nil, err
+	}
+	return provider.GetRates(ctx, shipment)
+}
+
+func CreateLabel(ctx context.Context, registry *bond.Registry, shipmentID string, rate Rate) (Label, error) {
+	provider, err := GetProvider(registry)
+	if err != nil {
+		return Label{}, err
+	}
+	return provider.CreateLabel(ctx, shipmentID, rate)
+}
+
+func VoidLabel(ctx context.Context, registry *bond.Registry, labelID string) error {
+	provider, err := GetProvider(registry)
+	if err != nil {
+		return err
+	}
+	return provider.VoidLabel(ctx, labelID)
+}
+
+func TrackPackage(ctx context.Context, registry *bond.Registry, carrier, trackingNumber string) (Tracking, error) {
+	provider, err := GetProvider(registry)
+	if err != nil {
+		return Tracking{}, err
+	}
+	return provider.TrackPackage(ctx, carrier, trackingNumber)
+}
 
 type Address struct {
 	Name       string `json:"name,omitempty"`

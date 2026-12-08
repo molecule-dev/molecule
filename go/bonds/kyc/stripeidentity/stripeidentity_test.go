@@ -17,6 +17,7 @@ import (
 
 	"github.com/molecule-dev/molecule/go/bonds/kyc/stripeidentity"
 	"github.com/molecule-dev/molecule/go/core/kyc"
+	"github.com/molecule-dev/molecule/go/infrastructure/bond"
 	"github.com/molecule-dev/molecule/go/internal/uuid"
 )
 
@@ -64,20 +65,33 @@ func TestStripeIdentityProtocol(t *testing.T) {
 	if err != nil || p.Probe(t.Context()) != nil {
 		t.Fatal("could not initialize or probe Stripe Identity")
 	}
-	if _, err := p.CreateVerificationSession(t.Context(), kyc.CreateOptions{UserID: "go-invalid", Type: kyc.Document, ReturnURL: "http://go.invalid"}); !errors.Is(err, stripeidentity.ErrInput) {
+	registry := new(bond.Registry)
+	if _, err := kyc.GetProvider(registry); !errors.Is(err, kyc.ErrUnbonded) {
+		t.Fatal("empty application registry returned an identity provider")
+	}
+	if _, err := kyc.CreateVerificationSession(t.Context(), registry, kyc.CreateOptions{}); !errors.Is(err, kyc.ErrUnbonded) {
+		t.Fatal("creating a session without a provider did not report configuration failure")
+	}
+	if err := kyc.SetProvider(registry, p); err != nil || !kyc.HasProvider(registry) || kyc.HasProvider(new(bond.Registry)) {
+		t.Fatal("could not register Stripe Identity only in the target application")
+	}
+	if registered, ok := kyc.GetOptionalProvider(registry); !ok || registered != p {
+		t.Fatal("KYC registry did not return the configured provider")
+	}
+	if _, err := kyc.CreateVerificationSession(t.Context(), registry, kyc.CreateOptions{UserID: "go-invalid", Type: kyc.Document, ReturnURL: "http://go.invalid"}); !errors.Is(err, stripeidentity.ErrInput) {
 		t.Fatal("identity flow accepted an insecure callback")
 	}
-	created, err := p.CreateVerificationSession(t.Context(), kyc.CreateOptions{UserID: "go-original", Type: kyc.Document, ReturnURL: "https://go.invalid/go-return", IdempotencyKey: "go-attempt",
+	created, err := kyc.CreateVerificationSession(t.Context(), registry, kyc.CreateOptions{UserID: "go-original", Type: kyc.Document, ReturnURL: "https://go.invalid/go-return", IdempotencyKey: "go-attempt",
 		Metadata: map[string]string{"go-molecule_user_id": "go-spoof", "go-purpose": "go-test"}})
 	if err != nil || created.SessionID != "vs_go_fixture" || created.URL == nil || created.ExpiresAt == nil || *created.ExpiresAt != 1800000000000 {
 		t.Fatal("Stripe Identity creation changed the session projection")
 	}
-	status, err := p.GetVerificationStatus(t.Context(), created.SessionID)
+	status, err := kyc.GetVerificationStatus(t.Context(), registry, created.SessionID)
 	if err != nil || status.Status != kyc.RequiresInput || status.LastErrorCode != "document_expired" || strings.Contains(status.LastErrorReason, "go-fixture") {
 		t.Fatal("Stripe Identity status mapping or secret-free error projection failed")
 	}
 	for range 2 {
-		status, err := p.CancelVerificationSession(t.Context(), created.SessionID)
+		status, err := kyc.CancelVerificationSession(t.Context(), registry, created.SessionID)
 		if err != nil || status.Status != kyc.Canceled {
 			t.Fatal("repeated cancellation was not idempotent")
 		}
@@ -91,9 +105,13 @@ func TestStripeIdentityWebhook(t *testing.T) {
 	if err != nil {
 		t.Fatal("could not initialize Stripe Identity webhook fixture")
 	}
+	registry := new(bond.Registry)
+	if err := kyc.SetProvider(registry, p); err != nil {
+		t.Fatal("could not install Stripe Identity webhook provider")
+	}
 	body := []byte(`{"id":"evt_go_fixture","type":"identity.verification_session.verified","data":{"object":{"id":"vs_go_fixture","status":"verified","type":"id_number","metadata":{"go-molecule_user_id":"go-user","go-case":"go-case-1"}, "client_secret":"go-private-field"}}}`)
 	headers := http.Header{"stripe-signature": {signature(body, fixtureSecret, now)}}
-	event, err := p.ProcessWebhook(t.Context(), headers, body)
+	event, err := kyc.ProcessWebhook(t.Context(), registry, headers, body)
 	if err != nil || event.Type != kyc.EventVerified || event.SessionID != "vs_go_fixture" || event.UserID != "go-user" ||
 		event.VerificationType != kyc.IDNumber || event.Metadata["go-case"] != "go-case-1" || event.Raw != nil {
 		t.Fatal("signed KYC event lost normalized scope or exposed raw private fields")
@@ -105,11 +123,11 @@ func TestStripeIdentityWebhook(t *testing.T) {
 		{"Stripe-Signature": {"t=," + signature(body, fixtureSecret, now)}},
 	}
 	for _, headers := range invalid {
-		if _, err := p.ProcessWebhook(t.Context(), headers, body); !errors.Is(err, stripeidentity.ErrSignature) {
+		if _, err := kyc.ProcessWebhook(t.Context(), registry, headers, body); !errors.Is(err, stripeidentity.ErrSignature) {
 			t.Fatal("invalid, duplicated, or stale Stripe Identity signatures were accepted")
 		}
 	}
-	if _, err := p.ProcessWebhook(t.Context(), headers, append([]byte(" "), body...)); !errors.Is(err, stripeidentity.ErrSignature) {
+	if _, err := kyc.ProcessWebhook(t.Context(), registry, headers, append([]byte(" "), body...)); !errors.Is(err, stripeidentity.ErrSignature) {
 		t.Fatal("changed raw payload passed signature verification")
 	}
 }

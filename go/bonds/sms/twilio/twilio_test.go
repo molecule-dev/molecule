@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/molecule-dev/molecule/go/core/sms"
+	"github.com/molecule-dev/molecule/go/infrastructure/bond"
 	"github.com/molecule-dev/molecule/go/internal/vendorwire"
 )
 
@@ -62,30 +63,37 @@ func TestTwilioSMSProtocol(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	result, err := p.Send(t.Context(), recipient, "go-scheduled", sms.Options{
+	registry := new(bond.Registry)
+	if _, err := sms.Send(t.Context(), registry, recipient, "go-unconfigured", sms.Options{}); !errors.Is(err, sms.ErrUnbonded) || sends.Load() != 0 {
+		t.Fatal("SMS send accepted a missing configuration")
+	}
+	if err := sms.SetProvider(registry, p); err != nil || !sms.HasProvider(registry) || sms.HasProvider(new(bond.Registry)) {
+		t.Fatal("SMS provider did not register in just one application")
+	}
+	result, err := sms.Send(t.Context(), registry, recipient, "go-scheduled", sms.Options{
 		ScheduledAt: time.Date(2026, 12, 8, 10, 0, 0, 0, time.UTC), CallbackURL: callback,
 	})
 	if err != nil || result.ID != "go-queued-id" || result.Status != sms.Queued || result.To != recipient {
 		t.Fatal("Twilio queued receipt did not map to the SMS contract")
 	}
-	if failed, err := p.Send(t.Context(), recipient, "go-denied", sms.Options{}); err == nil ||
+	if failed, err := sms.Send(t.Context(), registry, recipient, "go-denied", sms.Options{}); err == nil ||
 		strings.Contains(err.Error(), "go-fixture-sensitive-message") || failed.ID != "" {
 		t.Fatal("Twilio HTTP error leaked vendor detail or returned a misleading receipt")
 	}
-	batch := p.SendBulk(t.Context(), []sms.Message{{To: recipient, Message: "go-denied"}, {To: recipient, Message: "go-delivered"}})
-	if batch.Total != 2 || batch.Failed != 1 || batch.Successful != 1 || batch.Results[0].Status != sms.Failed ||
+	batch, err := sms.SendBatch(t.Context(), registry, []sms.Message{{To: recipient, Message: "go-denied"}, {To: recipient, Message: "go-delivered"}})
+	if err != nil || batch.Total != 2 || batch.Failed != 1 || batch.Successful != 1 || batch.Results[0].Status != sms.Failed ||
 		batch.Results[1].Status != sms.Queued {
 		t.Fatal("Twilio bulk did not preserve ordered outcomes")
 	}
-	delivered, err := p.GetStatus(t.Context(), "go-delivered")
+	delivered, err := sms.GetStatus(t.Context(), registry, "go-delivered")
 	if err != nil || delivered.Status != sms.Delivered || delivered.DeliveredAt.IsZero() {
 		t.Fatal("Twilio read status did not retain the delivery timestamp")
 	}
-	canceled, err := p.GetStatus(t.Context(), "go-canceled")
+	canceled, err := sms.GetStatus(t.Context(), registry, "go-canceled")
 	if err != nil || canceled.Status != sms.Failed || !canceled.DeliveredAt.IsZero() || canceled.Error != "Twilio error 30006" {
 		t.Fatal("canceled Twilio message did not report terminal failure cleanly")
 	}
-	if _, err := p.GetStatus(t.Context(), "../go-other"); !errors.Is(err, sms.ErrInvalid) {
+	if _, err := sms.GetStatus(t.Context(), registry, "../go-other"); !errors.Is(err, sms.ErrInvalid) {
 		t.Fatal("unsafe message identifier reached the transport")
 	}
 }
