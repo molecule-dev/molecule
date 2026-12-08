@@ -63,6 +63,11 @@ async function complete(
     } else if (event.type === 'usage' || event.type === 'done') {
       // Latest wins; the final `done.usage` is authoritative.
       usage = event.usage
+    } else if (event.type === 'error') {
+      // Provider messages can echo private inputs. Preserve the structured error key only.
+      throw Object.assign(new Error('AI generation failed while producing a grounded answer'), {
+        errorKey: event.errorKey,
+      })
     }
   }
   return { text, usage }

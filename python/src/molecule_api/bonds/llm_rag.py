@@ -9,10 +9,17 @@ from molecule_api.ai_rag import (
     RemoveInput,
 )
 from molecule_api.bond import BondRegistry
+from molecule_api.i18n import I18n
 from molecule_api.semantic_search import SearchParams, SemanticSearch
 
 _GROUNDING = "Answer the question using ONLY the provided context. Cite sources as [n]. If the context is insufficient, say so."
 _EMPTY = "The context is empty — no relevant documents were retrieved. Tell the user you do not have information on that rather than guessing."
+
+
+class RagGenerationError(RuntimeError):
+    def __init__(self, error_key: str | None) -> None:
+        super().__init__("AI generation failed while producing a grounded answer")
+        self.error_key = error_key
 
 
 class LlmRag:
@@ -35,10 +42,11 @@ class LlmRag:
 
     async def query(self, params: RagQueryInput) -> RagQueryResult:
         bonds = self._registry()
+        limit = params.get("topK")
         retrieval: SearchParams = {
             "collection": params["collection"],
             "query": params["query"],
-            "topK": params.get("topK", 5),
+            "topK": 5 if limit is None else limit,
         }
         if "filter" in params:
             retrieval["filter"] = params["filter"]
@@ -50,14 +58,18 @@ class LlmRag:
             model = chat_models.get_provider_by_name(name)
             if model is None:
                 raise LookupError(
-                    f"AI provider {name!r} is not bonded. Bond it before querying."
+                    I18n(bonds).translate(
+                        "ai-rag.error.aiProviderNotBonded",
+                        {"name": name},
+                        default='AI provider "{{name}}" is not bonded. Bond it before querying.',
+                    )
                 )
         else:
             model = chat_models.require_provider()
 
         system = [_GROUNDING]
         context = "\n\n".join(
-            f"[{i}] {hit.get('content', '')}" for i, hit in enumerate(hits, start=1)
+            f"[{i}] {hit.get('content') or ''}" for i, hit in enumerate(hits, start=1)
         )
         if not hits:
             context = "(no relevant documents were found)"
@@ -83,12 +95,10 @@ class LlmRag:
         async for event in model.chat(chat):
             if event["type"] == "text":
                 fragments.append(event["content"])
-            elif event["type"] in ("usage", "done") and "usage" in event:
-                usage = event["usage"]
+            elif event["type"] in ("usage", "done"):
+                usage = event.get("usage")
             elif event["type"] == "error":
-                raise RuntimeError(
-                    "AI generation failed while producing a grounded answer"
-                )
+                raise RagGenerationError(event.get("errorKey"))
         answer: RagQueryResult = {"answer": "".join(fragments), "sources": hits}
         if usage is not None:
             answer["usage"] = usage

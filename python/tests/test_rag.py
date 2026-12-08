@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import os
 import shutil
 import subprocess
 from pathlib import Path
@@ -14,7 +15,7 @@ from molecule_api.ai_rag import AIRag
 from molecule_api.ai_vector_store import AIVectorStore
 from molecule_api.bond import BondRegistry
 from molecule_api.bonds.embedding_wire import TextEmbeddings, empty_result, texts_for
-from molecule_api.bonds.llm_rag import LlmRag
+from molecule_api.bonds.llm_rag import LlmRag, RagGenerationError
 from molecule_api.bonds.memory_vector_store import MemoryVectorStore
 from molecule_api.bonds.sqlite import SQLitePool
 from molecule_api.rag_qa import RagQA, chunk_text
@@ -47,7 +48,9 @@ class ChatFixture:
     async def chat(self, request):
         self.requests.append(request)
         if "generation error" in request["messages"][0]["content"]:
-            yield {"type": "error", "message": "private vendor detail"}
+            yield {
+                "type": "error", "message": "private vendor detail", "errorKey": "modelUnavailable"
+            }
             return
         yield {"type": "keep_alive"}
         yield {"type": "text", "content": "Read "}
@@ -234,6 +237,108 @@ async def test_llm_rag_app_context_named_model_usage_and_filter(retrieval_app):
         assert "private vendor detail" not in str(error.value)
         await rag.remove({"collection": "docs", "ids": ["reset"]})
         assert await vectors.fetch({"collection": "docs", "ids": ["reset"]}) == []
+
+
+async def test_llm_rag_matches_original_composition_across_the_public_contract(retrieval_app):
+    node = shutil.which("node")
+    fixture_root = os.getenv("MOLECULE_TEST_LLM_RAG_JS_DIR")
+    if not node or not fixture_root:
+        pytest.skip("The original TypeScript LLM RAG fixture is required")
+    app, _, _, default, specific = retrieval_app
+    rag = AIRag(app.state.bonds).require_provider()
+    ingestion = {
+        "collection": "docs",
+        "model": "embedding-fixture",
+        "documents": [
+            {"id": "reset", "text": "Reset settings.", "metadata": {"kind": "guide"}},
+            {"id": "museum", "text": "Dinosaur exhibit.", "metadata": {"kind": "other"}},
+        ],
+    }
+    queries = [
+        {"collection": "docs", "query": "How do I reset?", "topK": 1},
+        {
+            "collection": "docs", "query": "How?", "provider": "specific",
+            "model": "chat-fixture", "system": "Be brief.", "minScore": 0.5,
+            "filter": [{"field": "kind", "operator": "eq", "value": "other"}],
+        },
+    ]
+    removal = {"collection": "docs", "ids": ["reset", "museum"]}
+    missing = {"collection": "docs", "query": "How?", "provider": "absent"}
+    failing = {"collection": "docs", "query": "generation error"}
+    async with app.router.lifespan_context(app):
+        indexed = await rag.ingest(ingestion)
+        answers = [await rag.query(query) for query in queries]
+        with pytest.raises(LookupError) as missing_model:
+            await rag.query(missing)
+        with pytest.raises(RagGenerationError) as generation:
+            await rag.query(failing)
+        await rag.remove(removal)
+        empty = await rag.query(queries[0])
+
+    script = """
+import { readFileSync } from 'node:fs';
+import { setProvider as setChat } from '@molecule/api-ai';
+import { setProvider as setEmbeddings } from '@molecule/api-ai-embeddings';
+import { setProvider as setVectors } from '@molecule/api-ai-vector-store';
+import { provider as vectors } from '@molecule/api-ai-vector-store-memory';
+import { provider as rag } from './dist/provider.js';
+const fixture = JSON.parse(readFileSync(0, 'utf8'));
+const embedding = text => text.toLowerCase().includes('dinosaur') ? [0, 1] : [1, 0];
+setEmbeddings({
+  name: 'fixture',
+  async embed({input}) { return {embeddings: [].concat(input).map(embedding)}; },
+  async embedDocuments(inputs) { return inputs.map(embedding); },
+  async embedQuery(text) { return embedding(text); },
+});
+setVectors(vectors);
+const requests = {default: [], specific: []};
+function chatProvider(name) { return { name, async *chat(request) {
+  requests[name].push(request);
+  if (request.messages[0].content.includes('generation error')) {
+    yield { type:'error', message:'private vendor detail', errorKey:'modelUnavailable' };
+    return;
+  }
+  yield {type:'keep_alive'};
+  yield {type:'text', content:'Read '};
+  yield {type:'usage', usage:{inputTokens:5, outputTokens:1}};
+  yield {type:'text', content:'source [1].'};
+  yield {type:'done', usage:{inputTokens:6, outputTokens:3}};
+} }; }
+setChat(chatProvider('default'));
+setChat('specific', chatProvider('specific'));
+const indexed = await rag.ingest(fixture.ingestion);
+const answers = [];
+for (const query of fixture.queries) answers.push(await rag.query(query));
+let missing, error;
+try { await rag.query(fixture.missing); } catch (reason) { missing = reason.message; }
+try { await rag.query(fixture.failing); }
+catch (reason) { error = { message:reason.message, key:reason.errorKey }; }
+await rag.remove(fixture.removal);
+const empty = await rag.query(fixture.queries[0]);
+process.stdout.write(JSON.stringify({indexed, answers, missing, error, requests, empty}) + '\\n');
+"""
+    process = await asyncio.create_subprocess_exec(
+        node, "--input-type=module", "--eval", script,
+        cwd=fixture_root, env={"PATH": os.environ.get("PATH", os.defpath)},
+        stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.PIPE,
+    )
+    payload = {
+        "ingestion": ingestion, "queries": queries, "missing": missing,
+        "failing": failing, "removal": removal,
+    }
+    output, diagnostics = await asyncio.wait_for(
+        process.communicate(json.dumps(payload).encode()), 15
+    )
+    assert process.returncode == 0, "The TypeScript RAG fixture did not complete"
+    leaked = b"private vendor detail" in output + diagnostics
+    assert not leaked
+    assert json.loads(output.splitlines()[-1]) == {
+        "indexed": indexed, "answers": answers, "missing": str(missing_model.value),
+        "error": {"message": str(generation.value), "key": generation.value.error_key},
+        "requests": {"default": default.requests, "specific": specific.requests},
+        "empty": empty,
+    }
 
 
 def test_chunk_text_matches_original_typescript():

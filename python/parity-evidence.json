@@ -6077,9 +6077,9 @@
     "checks": [{"path": "python/tests/test_rag.py", "case": "app-scoped default and named RAG selection, single-named fallback and explicit default registration", "mode": "contract"}]
   },
   "@molecule/api-ai-rag-llm": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["python/src/molecule_api/bonds/llm_rag.py", "python/src/molecule_api/server.py"],
-    "checks": [{"path": "python/tests/test_rag.py", "case": "generated app composition, ingestion, ranked and filtered retrieval, numbered grounding prompts, named model selection, cancellation signal forwarding, token usage and removal", "mode": "contract"}]
+    "checks": [{"path": "python/tests/test_rag.py", "case": "The original TypeScript and Python providers use their semantic-search and memory vector store to verify identical ingestion, ranking, filters, grounded and empty prompts, named and default models, token usage, safe errors, and removal. Native app composition also verifies cancellation forwarding.", "mode": "contract"}]
   },
   "@molecule/api-ai-rag-qa": {
     "status": "verified",
