@@ -8704,7 +8704,7 @@
         "@molecule/api-queue",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_queue.py",
@@ -8714,6 +8714,11 @@
         {
           "path": "python/evidence/browser-e2e.json",
           "case": "Generated PostgreSQL browser project creates a RabbitMQ queue and sends, receives, and acknowledges a test message",
+          "mode": "local-live"
+        },
+        {
+          "path": "python/tests/test_queue.py",
+          "case": "Original amqplib and Python share a live RabbitMQ queue and exchange payloads and attributes. The two runtimes agree on durable delayed delivery, per-delivery settlement, bounded subscriber retries, and routing to a live dead-letter queue.",
           "mode": "local-live"
         }
       ],

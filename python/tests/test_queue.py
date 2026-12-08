@@ -440,6 +440,46 @@ async def test_sqs_local_broker_contract_for_batch_visibility_fifo_and_redrive(
 
 
 
+async def _original_queue(steps, **fixture):
+    script = """
+        import { readFileSync } from 'node:fs';
+        import { registerHooks } from 'node:module';
+        import { resolve } from 'node:path';
+        import { pathToFileURL } from 'node:url';
+        const fixture = JSON.parse(readFileSync(0, 'utf8'));
+        const root = pathToFileURL(process.cwd() + '/');
+        const packages = {
+          '@molecule/api-bond': 'infrastructure/bond',
+          '@molecule/api-secrets': 'core/secrets',
+          '@molecule/api-i18n': 'core/i18n',
+        };
+        registerHooks({
+          resolve(name, context, next) {
+            if (fixture.external.includes(name)) {
+              return next(name, {...context, parentURL: pathToFileURL(resolve(fixture.dependencies, 'package.json')).href});
+            }
+            if (Object.hasOwn(packages, name)) {
+              return next(new URL('packages/api/' + packages[name] + '/src/index.ts', root).href, context);
+            }
+            if (name.startsWith('.') && name.endsWith('.js') &&
+                context.parentURL?.startsWith(root.href)) return next(name.slice(0, -3) + '.ts', context);
+            return next(name, context);
+          },
+        });
+    """ + steps
+    run = await asyncio.to_thread(
+        subprocess.run,
+        ["node", "--input-type=module", "-e", script],
+        cwd=Path(__file__).resolve().parents[2],
+        input=json.dumps(fixture),
+        capture_output=True,
+        text=True,
+        timeout=20,
+        check=True,
+    )
+    return json.loads(run.stdout)
+
+
 async def test_original_redis_bond_consumes_and_produces_on_live_broker():
     url = os.getenv("MOLECULE_TEST_REDIS_URL")
     dependencies = os.getenv("MOLECULE_TEST_REDIS_QUEUE_JS_DIR")
@@ -452,29 +492,7 @@ async def test_original_redis_bond_consumes_and_produces_on_live_broker():
     provider = RedisQueues(url, prefix=prefix)
     name = "shared"
     script = """
-        import { readFileSync } from 'node:fs';
-        import { registerHooks } from 'node:module';
-        import { resolve } from 'node:path';
-        import { pathToFileURL } from 'node:url';
-        const { url, prefix, name, action, dependencies, privateValue } = JSON.parse(readFileSync(0, 'utf8'));
-        const root = pathToFileURL(process.cwd() + '/');
-        const packages = {
-          '@molecule/api-bond': 'infrastructure/bond',
-          '@molecule/api-secrets': 'core/secrets',
-        };
-        registerHooks({
-          resolve(name, context, next) {
-            if (name === 'bullmq') {
-              return next(name, {...context, parentURL: pathToFileURL(resolve(dependencies, 'package.json')).href});
-            }
-            if (Object.hasOwn(packages, name)) {
-              return next(new URL('packages/api/' + packages[name] + '/src/index.ts', root).href, context);
-            }
-            if (name.startsWith('.') && name.endsWith('.js') &&
-                context.parentURL?.startsWith(root.href)) return next(name.slice(0, -3) + '.ts', context);
-            return next(name, context);
-          },
-        });
+        const { url, prefix, name, action, privateValue } = fixture;
         const { Queue } = await import('bullmq');
         const { createProvider } = await import('./packages/api/bonds/queue/redis/src/provider.ts');
         const provider = createProvider({url, prefix});
@@ -540,20 +558,10 @@ async def test_original_redis_bond_consumes_and_produces_on_live_broker():
     """
 
     async def original(action):
-        run = await asyncio.to_thread(
-            subprocess.run,
-            ["node", "--input-type=module", "-e", script],
-            cwd=Path(__file__).resolve().parents[2],
-            input=json.dumps({
-                "url": url, "dependencies": dependencies, "prefix": prefix,
-                "name": name, "action": action, "privateValue": private,
-            }),
-            capture_output=True,
-            text=True,
-            timeout=20,
-            check=True,
+        return await _original_queue(
+            script, url=url, dependencies=dependencies, prefix=prefix, name=name,
+            action=action, privateValue=private, external=["bullmq"],
         )
-        return json.loads(run.stdout)
 
     queue = await provider.create_queue(name)
     try:
@@ -595,3 +603,112 @@ async def test_original_redis_bond_consumes_and_produces_on_live_broker():
     finally:
         await provider.delete_queue(name)
         await provider.close()
+
+
+
+async def test_original_rabbitmq_bond_delivers_across_runtimes():
+    url = os.getenv("MOLECULE_TEST_RABBITMQ_URL")
+    dependencies = os.getenv("MOLECULE_TEST_RABBITMQ_JS_DIR")
+    if not url or not dependencies:
+        pytest.skip("Live RabbitMQ and pinned amqplib are required")
+    import aio_pika
+
+    from molecule_api.bonds.rabbitmq_queue import RabbitMQQueues
+
+    provider = RabbitMQQueues(url)
+    name = f"cross-runtime-{uuid4().hex}"
+    dead = f"{name}-dead"
+    options = {"deadLetterQueue": {"name": dead, "maxReceiveCount": 2}}
+    dlq = await provider.create_queue(dead)
+    queue = await provider.create_queue(name, options)
+    script = """
+        const { url, name, dead, options, action } = fixture;
+        const { createProvider } = await import('./packages/api/bonds/queue/rabbitmq/src/provider.ts');
+        const provider = await createProvider({url});
+        const fields = ({id, body, attributes, receiveCount, receiptHandle}) =>
+          ({id, body, attributes: attributes ?? {}, receiveCount, receiptHandle});
+        async function take(queue) {
+          for (let attempts = 0; attempts < 100; attempts++) {
+            const [message] = await queue.receive({maxMessages: 1});
+            if (message) return message;
+            await new Promise((resolve) => setTimeout(resolve, 30));
+          }
+          throw new Error('No RabbitMQ delivery before timeout');
+        }
+        try {
+          await provider.ping();
+          const dlq = await provider.createQueue(dead);
+          const queue = await provider.createQueue(name, options);
+          if (action === 'manual') {
+            const first = await take(queue);
+            await first.nack();
+            await first.ack();
+            const retry = await take(queue);
+            await retry.ack();
+            await retry.ack();
+            const ids = await queue.sendBatch([
+              {id: 'node-delayed', body: [2], delaySeconds: 0.33},
+              {id: 'node-now', body: {origin: 'node'}, attributes: {agreed: true}},
+            ]);
+            console.log(JSON.stringify({first: fields(first), retry: fields(retry), ids}));
+          } else {
+            const attempts = [];
+            const stop = queue.subscribe(async (message) => {
+              attempts.push(message.id);
+              throw new Error('Fixture delivery declined');
+            }, {maxMessages: 1});
+            try {
+              const message = await take(dlq);
+              await message.ack();
+              console.log(JSON.stringify({attempts, dead: fields(message), size: await queue.size()}));
+            } finally {
+              stop();
+            }
+          }
+        } finally {
+          await provider.close();
+        }
+    """
+
+    async def take():
+        async with asyncio.timeout(4):
+            while not (messages := await queue.receive({"maxMessages": 1})):
+                await asyncio.sleep(0.03)
+        return messages[0]
+
+    async def original(action):
+        return await _original_queue(
+            script, url=url, dependencies=dependencies, name=name, dead=dead,
+            options=options, action=action, external=["amqplib"],
+        )
+
+    try:
+        await queue.send({
+            "id": "python-now", "body": {"origin": "python"}, "attributes": {"active": True}
+        })
+        read = await original("manual")
+        assert read["ids"] == ["node-delayed", "node-now"]
+        for row in (read["first"], read["retry"]):
+            assert row["id"] == "python-now"
+            assert row["body"] == {"origin": "python"} and row["attributes"] == {"active": True}
+        assert read["first"]["receiptHandle"] != read["retry"]["receiptHandle"]
+
+        one, two = await take(), await take()
+        assert one.id == "node-now" and one.body == {"origin": "node"}
+        assert one.attributes == {"agreed": True}
+        assert two.id == "node-delayed" and two.body == [2]
+        await one.ack()
+        await two.ack()
+
+        await queue.send({"id": "python-poison", "body": None})
+        rejected = await original("consumer")
+        assert rejected["attempts"] == ["python-poison", "python-poison"]
+        assert rejected["dead"]["id"] == "python-poison" and rejected["dead"]["body"] is None
+        assert rejected["size"] == await queue.size() == await dlq.size() == 0
+    finally:
+        await provider.delete_queue(name)
+        await provider.delete_queue(dead)
+        await provider.close()
+        async with await aio_pika.connect(url) as connection:
+            cleanup = await connection.channel()
+            await cleanup.queue_delete(f"{name}.delay.330", if_unused=False, if_empty=False)
