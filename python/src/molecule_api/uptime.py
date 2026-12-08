@@ -7,6 +7,7 @@ from typing import Literal, NotRequired, Protocol, TypedDict, runtime_checkable
 import httpx
 
 from molecule_api.bond import BondRegistry
+from molecule_api.i18n import I18n
 from molecule_api.public_ip import (
     PublicAddress,
     ipv6_to_bytes,
@@ -239,15 +240,20 @@ class UptimeProvider(Protocol):
 class Uptime:
     def __init__(self, bonds: BondRegistry) -> None:
         self.bonds = bonds
+        self.bonds.expect_bond(BOND_TYPE)
 
     def set_provider(self, provider: UptimeProvider) -> None:
         self.bonds.bond(BOND_TYPE, provider)
 
     def get_provider(self) -> UptimeProvider:
-        provider: object = self.bonds.require(BOND_TYPE)
-        if not isinstance(provider, UptimeProvider):
-            raise TypeError("The uptime bond must implement UptimeProvider")
-        return provider
+        try:
+            return self.bonds.require(BOND_TYPE, as_type=UptimeProvider)
+        except LookupError as error:
+            message = I18n(self.bonds).translate(
+                "uptime.error.noProvider",
+                default="Uptime provider not configured. Call setProvider() first.",
+            )
+            raise LookupError(message) from error
 
     def has_provider(self) -> bool:
         return self.bonds.is_bonded(BOND_TYPE)

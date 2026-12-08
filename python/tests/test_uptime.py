@@ -3,22 +3,25 @@
 import asyncio
 import json
 import shutil
+import socket
 import subprocess
 from contextlib import asynccontextmanager, suppress
 from datetime import datetime
 from pathlib import Path
+from unittest.mock import AsyncMock
 from uuid import uuid4
 
 import pytest
-
 from molecule_api.bond import BondRegistry
 from molecule_api.bonds.fetch_uptime import FetchUptime
 from molecule_api.bonds.molecule_service import MoleculeServiceError
 from molecule_api.bonds.molecule_uptime import MoleculeUptime
 from molecule_api.uptime import (
+    UPTIME_LIMITS,
     Uptime,
     derive_probe_status,
     ipv6_to_bytes,
+    is_dialable,
     is_public_ipv4,
     is_public_ipv6,
     resolve_public_address,
@@ -51,6 +54,26 @@ def test_uptime_validation_and_verdicts_match_typescript():
         ([], {}),
         ({"url": url}, {"failure": "fixture"}),
         ({"url": url}, {}),
+        ({"url": url, "expectText": "🩷" * 129}, {}),
+        (
+            {"url": url, "expectText": "🩷" * 128, "timeoutMs": 30_000},
+            {"httpStatus": 200},
+        ),
+        ({"url": url, "expectStatus": 100, "method": "HEAD"}, {"httpStatus": 100}),
+        ({"url": url, "expectStatus": 600}, {}),
+        ({"url": url, "expectStatus": None}, {}),
+        ({"url": url, "timeoutMs": 2000.5}, {}),
+        (
+            {"url": url, "timeoutMs": 1000, "degradedLatencyMs": 30_000},
+            {"httpStatus": 299},
+        ),
+        ({"url": url, "degradedLatencyMs": 30_001}, {}),
+        ({"url": url, "method": "get"}, {}),
+        ({"url": url + "x" * 2048}, {}),
+        ({"url": url, "extra": "ignored"}, {}),
+        ({"url": "file:///tmp/probe"}, {}),
+        ({"url": ""}, {}),
+        (None, {}),
     ]
     ips = [
         "8.8.8.8",
@@ -62,6 +85,24 @@ def test_uptime_validation_and_verdicts_match_typescript():
         "224.0.0.1",
         "192.168.0.4",
         "2001:db8::5",
+        "100.63.255.255",
+        "100.64.0.1",
+        "100.127.255.255",
+        "192.0.0.9",
+        "192.0.2.1",
+        "198.18.0.5",
+        "198.51.100.5",
+        "203.0.113.5",
+        "255.255.255.255",
+        "64:ff9b::1",
+        "2002::1",
+        "2001:0::1",
+        "::ffff:7f00:1",
+        "0:0:0:0:0:ffff:0808:0808",
+        "::8.8.8.8",
+        "fc00::2",
+        "fe80::1",
+        "ff02::1",
     ]
     result = subprocess.run(
         [
@@ -70,10 +111,12 @@ def test_uptime_validation_and_verdicts_match_typescript():
             "-e",
             """
 import { readFileSync } from 'node:fs';
-const { deriveProbeStatus, validateProbeSpec } = await import(`${process.argv[1]}/validate.ts`);
-const { isPublicIpv4, isPublicIpv6 } = await import(`${process.argv[1]}/public-ip.ts`);
+const { UPTIME_LIMITS, deriveProbeStatus, validateProbeSpec } = await import(`${process.argv[1]}/validate.ts`);
+const { ipv6ToBytes, isPublicIpv4, isPublicIpv6 } = await import(`${process.argv[1]}/public-ip.ts`);
 const { examples, ips } = JSON.parse(readFileSync(0, 'utf8'));
 console.log(JSON.stringify({
+  limits: UPTIME_LIMITS,
+  ipv6Bytes: ips.filter(ip => ip.includes(':')).map(ipv6ToBytes),
   results: examples.map(([raw, observation]) => {
     const result = validateProbeSpec(raw);
     return result.ok ? [result.spec, deriveProbeStatus(observation, result.spec)] : result.message;
@@ -84,6 +127,7 @@ console.log(JSON.stringify({
             source.as_uri(),
         ],
         input=json.dumps({"examples": examples, "ips": ips}),
+        env={},
         capture_output=True,
         text=True,
         check=True,
@@ -98,6 +142,8 @@ console.log(JSON.stringify({
         else:
             results.append([spec, derive_probe_status(observation, spec)])
     assert {
+        "limits": dict(UPTIME_LIMITS),
+        "ipv6Bytes": [list(ipv6_to_bytes(ip)) for ip in ips if ":" in ip],
         "results": results,
         "addresses": [
             is_public_ipv6(ip) if ":" in ip else is_public_ipv4(ip) for ip in ips
@@ -114,6 +160,36 @@ async def test_public_resolution_refuses_local_addresses():
     }
     assert ipv6_to_bytes("::1") == b"\0" * 15 + b"\x01"
     assert ipv6_to_bytes("invalid") is None
+
+
+async def test_public_resolution_checks_every_returned_address(monkeypatch):
+    loop = asyncio.get_running_loop()
+    ipv4 = (socket.AF_INET, socket.SOCK_STREAM, 6, "", ("8.8.8.8", 0))
+    ipv6 = (
+        socket.AF_INET6,
+        socket.SOCK_STREAM,
+        6,
+        "",
+        ("2001:4860:4860::8888", 0, 0, 0),
+    )
+    local = (socket.AF_INET, socket.SOCK_STREAM, 6, "", ("127.0.0.1", 0))
+    resolver = AsyncMock(return_value=[ipv4, ipv6])
+    monkeypatch.setattr(loop, "getaddrinfo", resolver)
+    hostname = "probe.example.test"
+    assert await resolve_public_address(hostname) == {"address": "8.8.8.8", "family": 4}
+    resolver.assert_awaited_once_with(hostname, 0, type=socket.SOCK_STREAM)
+    resolver.return_value = [ipv6, ipv4, local]
+    assert await resolve_public_address(hostname) is None
+    assert not is_dialable(
+        [
+            {"address": "8.8.8.8", "family": 4},
+            {"address": "fe80::1", "family": 6},
+        ]
+    )
+    resolver.return_value = []
+    assert await resolve_public_address(hostname) is None
+    resolver.side_effect = socket.gaierror()
+    assert await resolve_public_address(hostname) is None
 
 
 @asynccontextmanager
@@ -178,7 +254,7 @@ async def test_fetch_probe_registry_redirects_body_cap_tls_and_timeout(loopback_
     )
     bonds = Uptime(BondRegistry())
     assert not bonds.has_provider()
-    with pytest.raises(LookupError):
+    with pytest.raises(LookupError, match="Uptime provider not configured"):
         bonds.get_provider()
     try:
         async with _server(route, tls=loopback_tls[0]) as base:

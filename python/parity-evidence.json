@@ -5443,9 +5443,9 @@
     ]
   },
   "@molecule/api-uptime": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["python/src/molecule_api/uptime.py", "python/src/molecule_api/public_ip.py"],
-    "checks": [{"path": "python/tests/test_uptime.py", "case": "application registry, input bounds and verdict comparison with original TypeScript, public IPv4 and IPv6 classification, and resolver output", "mode": "contract"}]
+    "checks": [{"path": "python/tests/test_uptime.py", "case": "application-scoped provider registration, localized missing-provider error, exact original TypeScript limits, normalization, verdicts and public address comparisons, and resolution fail-closed on mixed or missing answers", "mode": "contract"}]
   },
   "@molecule/api-uptime-fetch": {
     "status": "partial",

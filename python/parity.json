@@ -11449,11 +11449,11 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_uptime.py",
-          "case": "application registry, input bounds and verdict comparison with original TypeScript, public IPv4 and IPv6 classification, and resolver output",
+          "case": "application-scoped provider registration, localized missing-provider error, exact original TypeScript limits, normalization, verdicts and public address comparisons, and resolution fail-closed on mixed or missing answers",
           "mode": "contract"
         }
       ],
