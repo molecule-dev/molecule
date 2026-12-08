@@ -59,8 +59,20 @@ func reviewHTTP(t *testing.T, pool database.Pool) {
 	f.call(401, "POST", entries, "", valid)
 	f.call(404, "POST", private, other, valid)
 	f.call(404, "GET", "/api/go-unknown/go-public/reviews", owner, "")
-	f.call(400, "POST", entries, owner, `{"rating":7,"title":"Go invalid","body":"Go invalid"}`)
-	f.call(400, "POST", entries, owner, `{"rating":4,"title":null,"body":"Go invalid"}`)
+	for _, fixture := range []struct{ body, message string }{
+		{`{"rating":7,"title":"","body":null}`, "rating: Too big: expected number to be <=5, title: Too small: expected string to have >=1 characters, body: Invalid input: expected string, received null"},
+		{`{"rating":4,"title":null,"body":"Go invalid"}`, "title: Invalid input: expected string, received null"},
+		{`[]`, ": Invalid input: expected object, received array"},
+	} {
+		response := f.call(400, "POST", entries, owner, fixture.body)
+		var output struct {
+			Error    string `json:"error"`
+			ErrorKey string `json:"errorKey"`
+		}
+		if json.Unmarshal(response.Body.Bytes(), &output) != nil || output.ErrorKey != "review.error.validationFailed" || output.Error != fixture.message {
+			t.Fatal("review validation did not preserve its TypeScript diagnostics and error key")
+		}
+	}
 	read := func(body []byte) review.Review {
 		t.Helper()
 		var result review.Review
@@ -77,9 +89,10 @@ func reviewHTTP(t *testing.T, pool database.Pool) {
 	if !strings.Contains(duplicate.Body.String(), "review.error.createFailed") {
 		t.Fatal("duplicate response did not use the published error key")
 	}
-	r2 := read(f.call(201, "POST", entries, other, `{"rating":2,"title":"Go second","body":"Go second review"}`).Body.Bytes())
-	if r2.UserID != otherID {
-		t.Fatal("second reviewer was placed in the wrong owner scope")
+	fullTitle := strings.Repeat("🙂", 200)
+	r2 := read(f.call(201, "POST", entries, other, `{"rating":2,"title":"`+fullTitle+`","body":"Go second review"}`).Body.Bytes())
+	if r2.UserID != otherID || r2.Title != fullTitle {
+		t.Fatal("second reviewer lost the owner scope or maximum-length Unicode title")
 	}
 	hidden := read(f.call(201, "POST", private, owner, valid).Body.Bytes())
 	f.call(404, "GET", private, other, "")

@@ -1,10 +1,8 @@
 package app
 
 import (
-	"bytes"
 	"encoding/json"
 	"errors"
-	"math"
 	"net/http"
 	"strings"
 
@@ -125,53 +123,19 @@ func (h handlers) markReviewHelpful(w http.ResponseWriter, r *http.Request, view
 
 func reviewInput(w http.ResponseWriter, r *http.Request, required bool) (review.Input, bool) {
 	var raw json.RawMessage
-	if !httpmiddleware.ParseJSON(r, w, &raw) {
+	if !httpmiddleware.ParseJSONValue(r, w, &raw) {
 		return review.Input{}, false
 	}
-	var fields map[string]json.RawMessage
-	if json.Unmarshal(raw, &fields) != nil || fields == nil {
-		httpmiddleware.WriteError(w, 400, "review.error.validationFailed", ": Invalid input: expected object")
-		return review.Input{}, false
-	}
-	var reasons []string
-	var out review.Input
-	if value := fields["rating"]; value != nil {
-		var n float64
-		if bytes.Equal(value, []byte("null")) || json.Unmarshal(value, &n) != nil {
-			reasons = append(reasons, "rating: Invalid input: expected number")
-		} else if n < 1 || n > 5 || n != math.Trunc(n) {
-			reasons = append(reasons, "rating: Expected an integer between 1 and 5")
-		} else {
-			rating := int(n)
-			out.Rating = &rating
+	input, issues := review.DecodeInput(raw, required)
+	if len(issues) > 0 {
+		reasons := make([]string, len(issues))
+		for i, issue := range issues {
+			reasons[i] = issue.Field + ": " + issue.Message
 		}
-	} else if required {
-		reasons = append(reasons, "rating: Invalid input: expected number, received undefined")
-	}
-	for _, field := range []struct {
-		name   string
-		target **string
-	}{{"title", &out.Title}, {"body", &out.Body}} {
-		name := field.name
-		value := fields[name]
-		if value == nil && !required {
-			continue
-		}
-		var text string
-		switch {
-		case value == nil:
-			reasons = append(reasons, name+": Invalid input: expected string, received undefined")
-		case bytes.Equal(value, []byte("null")) || json.Unmarshal(value, &text) != nil:
-			reasons = append(reasons, name+": Invalid input: expected string")
-		default:
-			*field.target = &text
-		}
-	}
-	if len(reasons) != 0 {
 		httpmiddleware.WriteError(w, 400, "review.error.validationFailed", strings.Join(reasons, ", "))
 		return review.Input{}, false
 	}
-	return out, true
+	return input, true
 }
 
 func reviewResponse(w http.ResponseWriter, status int, value any, err error, code, message string) {

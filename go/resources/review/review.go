@@ -6,7 +6,7 @@ import (
 	"errors"
 	"math"
 	"time"
-	"unicode/utf16"
+	"unicode/utf8"
 
 	"github.com/molecule-dev/molecule/go/core/database"
 	"github.com/molecule-dev/molecule/go/infrastructure/resource"
@@ -285,8 +285,8 @@ func equal(field string, value any) database.Condition {
 
 func valid(input Input) bool {
 	return (input.Rating == nil || *input.Rating >= 1 && *input.Rating <= 5) &&
-		(input.Title == nil || *input.Title != "" && len(utf16.Encode([]rune(*input.Title))) <= 200) &&
-		(input.Body == nil || *input.Body != "" && len(utf16.Encode([]rune(*input.Body))) <= 10000)
+		(input.Title == nil || *input.Title != "" && utf8.RuneCountInString(*input.Title) <= 200) &&
+		(input.Body == nil || *input.Body != "" && utf8.RuneCountInString(*input.Body) <= 10000)
 }
 
 func fromRow(row database.Record) Review {
