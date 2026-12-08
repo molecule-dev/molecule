@@ -115,8 +115,13 @@ func TestActivityCaptureSandboxAndTee(t *testing.T) {
 				t.Fatal(err)
 			}
 			text, _ := bond.Get[sms.Provider](reg, sms.Category)
-			if _, err := text.Send(ctx, "+15550123456", "go-private-sms", sms.Options{}); err != nil {
-				t.Fatal(err)
+			wantSMSStatus := sms.Sent
+			if mode == "tee" {
+				wantSMSStatus = sms.Delivered
+			}
+			result, err := text.Send(ctx, "+15550123456", "go-private-sms", sms.Options{})
+			if err != nil || result.Status != wantSMSStatus {
+				t.Fatal("activity capture changed the SMS transport outcome")
 			}
 			push, _ := bond.Get[pushnotifications.Provider](reg, pushnotifications.Category)
 			if _, err := push.Send(ctx, pushnotifications.Subscription{Endpoint: "https://example.invalid/go-push", Keys: pushnotifications.Keys{P256DH: "go-fixture-p256dh", Auth: "go-fixture-auth"}},
@@ -145,8 +150,12 @@ func TestActivityCaptureSandboxAndTee(t *testing.T) {
 					t.Fatal("sandbox sent a real side effect")
 				}
 			}
-			if mode == "tee" && (events[activity.Webhook][0].Status != activity.Failed || events[activity.SMS][0].Status != activity.Delivered) {
-				t.Fatal("tee did not retain real failure and delivery outcomes")
+			if mode == "tee" {
+				observed := events[activity.SMS][0]
+				outcome, _ := observed.Result.(map[string]any)
+				if events[activity.Webhook][0].Status != activity.Failed || observed.Status != activity.Sent || outcome["status"] != string(sms.Delivered) {
+					t.Fatal("tee did not distinguish a sent activity from the transport's delivered result")
+				}
 			}
 			wire, _ := json.Marshal(events)
 			if strings.Contains(string(wire), "go-private") || strings.Contains(string(wire), "go-fixture-p256dh") {
