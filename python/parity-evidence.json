@@ -3262,9 +3262,9 @@
     ]
   },
   "@molecule/api-wallet-pass": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["python/src/molecule_api/wallet_pass.py"],
-    "checks": [{"path": "python/tests/test_wallet_pass.py", "case": "Apple archive entries, SHA-1 manifest and detached CMS, encrypted RSA signing keys, all Google Wallet pass categories and JWT claims, and response headers and redirects", "mode": "contract"}]
+    "checks": [{"path": "python/tests/test_wallet_pass.py", "case": "Byte-identical unsigned ZIP with UTF-8 paths, byte-identical Apple manifest and detached CMS verified with OpenSSL, encrypted RSA keys, byte-identical Google Wallet signatures across eight pass types, safe response filenames, opaque errors, and redirects", "mode": "contract"}]
   },
   "@molecule/api-openapi": {
     "status": "partial",

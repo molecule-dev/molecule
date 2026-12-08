@@ -12015,11 +12015,11 @@
       "source": "packages/api/utilities/wallet-pass",
       "version": "1.0.6",
       "dependencies": [],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_wallet_pass.py",
-          "case": "Apple archive entries, SHA-1 manifest and detached CMS, encrypted RSA signing keys, all Google Wallet pass categories and JWT claims, and response headers and redirects",
+          "case": "Byte-identical unsigned ZIP with UTF-8 paths, byte-identical Apple manifest and detached CMS verified with OpenSSL, encrypted RSA keys, byte-identical Google Wallet signatures across eight pass types, safe response filenames, opaque errors, and redirects",
           "mode": "contract"
         }
       ],

@@ -4,8 +4,13 @@ import asyncio
 import hashlib
 import io
 import json
+import os
 import shutil
+import subprocess
+from base64 import b64decode
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from types import SimpleNamespace
 from zipfile import ZipFile
 
 import jwt
@@ -45,6 +50,19 @@ def test_wallet_zip_helpers_preserve_paths_and_checksums():
         assert package.read("nested/fixture.txt") == data
         assert package.getinfo("nested/fixture.txt").CRC == crc32(data) == 0xCBF43926
     assert sha1_hex(data) == "f7c3bc1d808e04732adf679965ccc34ca7ae3441"
+
+
+async def _verify_manifest(openssl, directory, manifest, signature):
+    source, cms = directory / "manifest.json", directory / "signature"
+    source.write_bytes(manifest)
+    cms.write_bytes(signature)
+    process = await asyncio.create_subprocess_exec(
+        openssl, "cms", "-verify", "-binary", "-inform", "DER", "-in", str(cms),
+        "-content", str(source), "-noverify", stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.PIPE,
+    )
+    output, _ = await process.communicate()
+    assert process.returncode == 0 and output == manifest
 
 
 @pytest.fixture(scope="module")
@@ -128,26 +146,7 @@ async def test_apple_manifest_and_detached_cms(wallet_keys, tmp_path):
     } == serials
     openssl = shutil.which("openssl")
     if openssl:
-        source, cms = tmp_path / "manifest.json", tmp_path / "signature"
-        source.write_bytes(manifest)
-        cms.write_bytes(signature)
-        process = await asyncio.create_subprocess_exec(
-            openssl,
-            "cms",
-            "-verify",
-            "-binary",
-            "-inform",
-            "DER",
-            "-in",
-            str(cms),
-            "-content",
-            str(source),
-            "-noverify",
-            stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.PIPE,
-        )
-        output, _ = await process.communicate()
-        assert process.returncode == 0 and output == manifest
+        await _verify_manifest(openssl, tmp_path, manifest, signature)
     with pytest.raises(ValueError, match="asset filename"):
         await create_apple_pass(_PASS, certificates, {"manifest.json": b"fixture"})
     with pytest.raises(ValueError, match="signer private key"):
@@ -267,3 +266,64 @@ async def test_wallet_handlers_decode_resolve_and_emit_response(wallet_keys):
         claims["origins"] == ["https://wallet.google"]
         and "offerObjects" in claims["payload"]
     )
+
+
+async def test_wallet_node_matches_zip_manifest_and_google_signatures(wallet_keys, monkeypatch, tmp_path):
+    runtime = os.getenv("MOLECULE_TEST_WALLET_JS_DIR")
+    node = shutil.which("node")
+    if not runtime or not node:
+        pytest.skip("The locally built TypeScript Wallet package is required")
+    module = Path(runtime, "dist/index.js").resolve()
+    assert module.is_file()
+    certificates, account, _, _ = wallet_keys
+    when = 1_770_000_000
+    assets = {"café.lproj/pass.strings": "Fixture café", "__proto__": "fixture"}
+    entries = [{"name": name, "data": value.encode()} for name, value in assets.items()]
+    wallet_class = {"id": "fixture.class", "localized": "Lend café"}
+    wallet_object = {"id": "fixture.object", "classId": "fixture.class"}
+    kinds = ["eventTicket", "offer", "coupon", "loyalty", "giftCard", "flight", "transit", "generic"]
+    script = """
+import { readFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+const { buildZipBuffer, createApplePass, createGoogleWalletJwt } = await import(process.argv[1])
+const fixture = JSON.parse(readFileSync(0, 'utf8'))
+const { assets, data, certificates, account, walletClass, walletObject, kinds, when } = fixture
+const entries = Object.entries(assets).map(([name, text]) => ({ name, data: Buffer.from(text) }))
+const unsigned = buildZipBuffer(entries)
+const apple = await createApplePass(data, certificates, Object.fromEntries(entries.map(({ name, data }) => [name, data])))
+Date.now = () => when * 1000
+const digests = kinds.map(kind => createHash('sha256')
+  .update(createGoogleWalletJwt(walletClass, walletObject, account, ['https://example.org'], kind))
+  .digest('hex'))
+process.stdout.write(JSON.stringify({ unsigned: unsigned.toString('base64'), apple: apple.toString('base64'), digests }))
+"""
+    reference = subprocess.run(
+        [node, "--input-type=module", "--eval", script, module.as_uri()],
+        input=json.dumps({
+            "assets": assets, "data": _PASS, "certificates": certificates, "account": account,
+            "walletClass": wallet_class, "walletObject": wallet_object, "kinds": kinds, "when": when,
+        }),
+        text=True,
+        capture_output=True,
+        check=True,
+        timeout=20,
+        env={"PATH": os.environ.get("PATH", os.defpath)},
+    )
+    expected = json.loads(reference.stdout)
+    assert build_zip_buffer(entries) == b64decode(expected["unsigned"])
+    archive = await create_apple_pass(_PASS, certificates, {entry["name"]: entry["data"] for entry in entries})
+    with ZipFile(io.BytesIO(archive)) as native, ZipFile(io.BytesIO(b64decode(expected["apple"]))) as original:
+        assert native.namelist() == original.namelist()
+        for name in ("pass.json", "manifest.json", *assets):
+            assert native.read(name) == original.read(name)
+        openssl = shutil.which("openssl")
+        if openssl:
+            for archive in (native, original):
+                await _verify_manifest(openssl, tmp_path, archive.read("manifest.json"), archive.read("signature"))
+    monkeypatch.setattr("molecule_api.wallet_pass.time", SimpleNamespace(time=lambda: when))
+    native_digests = [
+        hashlib.sha256(create_google_wallet_jwt(
+            wallet_class, wallet_object, account, ["https://example.org"], kind
+        ).encode()).hexdigest() for kind in kinds
+    ]
+    assert native_digests == expected["digests"]

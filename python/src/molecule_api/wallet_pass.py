@@ -1,16 +1,15 @@
 """Sign Apple Wallet archives and Google Wallet save links locally."""
 
 import hashlib
-import io
 import json
 import re
 import time
 import zlib
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from pathlib import PurePosixPath
+from struct import Struct
 from typing import Literal, NotRequired, Protocol, TypedDict
 from urllib.parse import unquote
-from zipfile import ZIP_STORED, ZipFile, ZipInfo
 
 import jwt
 from cryptography import x509
@@ -20,6 +19,9 @@ from cryptography.hazmat.primitives.asymmetric.rsa import RSAPrivateKey
 from cryptography.hazmat.primitives.serialization import pkcs7
 
 PKPASS_CONTENT_TYPE = "application/vnd.apple.pkpass"
+_LOCAL_ZIP_HEADER = Struct("<IHHHHHIIIHH")
+_CENTRAL_ZIP_HEADER = Struct("<IHHHHHHIIIHHHHHII")
+_END_OF_ZIP = Struct("<IHHHHIIH")
 GOOGLE_SAVE_URL = "https://pay.google.com/gp/v/save/"
 _RESERVED_FILES = {"pass.json", "manifest.json", "signature"}
 _DEFAULT_ORIGINS = ("https://wallet.google",)
@@ -62,11 +64,25 @@ class ZipFileEntry(TypedDict):
 
 
 def build_zip_buffer(entries: Sequence[ZipFileEntry]) -> bytes:
-    archive = io.BytesIO()
-    with ZipFile(archive, "w", compression=ZIP_STORED) as bundle:
-        for entry in entries:
-            bundle.writestr(ZipInfo(entry["name"]), entry["data"])
-    return archive.getvalue()
+    """Write the uncompressed ZIP records used by PassKit and the TypeScript bond."""
+    files = bytearray()
+    directory = bytearray()
+    for entry in entries:
+        name = entry["name"].encode("utf-8")
+        data = entry["data"]
+        flags = 0 if name.isascii() else 0x0800
+        metadata = (flags, 0, 0, 0, crc32(data), len(data), len(data), len(name), 0)
+        directory.extend(_CENTRAL_ZIP_HEADER.pack(
+            0x02014B50, 0x031E, 20, *metadata, 0, 0, 0, 0, len(files)
+        ))
+        directory.extend(name)
+        files.extend(_LOCAL_ZIP_HEADER.pack(0x04034B50, 20, *metadata))
+        files.extend(name)
+        files.extend(data)
+    trailer = _END_OF_ZIP.pack(
+        0x06054B50, 0, 0, len(entries), len(entries), len(directory), len(files), 0
+    )
+    return b"".join((files, directory, trailer))
 
 
 def sha1_hex(data: bytes) -> str:
@@ -102,10 +118,12 @@ def _asset_name(name: str) -> str:
     path = PurePosixPath(name)
     if (
         not name
+        or not path.parts
         or name in _RESERVED_FILES
         or path.is_absolute()
         or str(path) != name
         or any(part == ".." for part in path.parts)
+        or re.match(r"^[A-Za-z]:", name)
         or re.search(r"[\\\x00-\x1f\x7f]", name)
     ):
         raise ValueError("Invalid Apple Wallet asset filename.")
@@ -201,7 +219,9 @@ def create_google_wallet_jwt(
         },
     }
     try:
-        return jwt.encode(payload, service_account["privateKey"], algorithm="RS256")
+        return jwt.api_jws.encode(
+            _json(payload), service_account["privateKey"], algorithm="RS256"
+        )
     except (jwt.PyJWTError, UnsupportedAlgorithm, TypeError, ValueError):
         raise ValueError(
             "Failed to sign Google Wallet JWT with the provided service-account private key."
