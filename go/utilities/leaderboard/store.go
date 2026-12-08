@@ -64,7 +64,7 @@ func (s *Service) RecordMetric(ctx context.Context, userID, metric string, value
 		when = s.clock()
 	}
 	_, err := s.store.Create(ctx, eventsTable, database.Record{"id": uuid.New(), "user_id": userID,
-		"metric": metric, "value": value, "scope_key": scopeValue(scope), "occurred_at": when.UTC().Truncate(time.Millisecond)})
+		"metric": metric, "value": value, "scope_key": scopeValue(scope), "occurred_at": when.UTC()})
 	return err
 }
 
@@ -165,13 +165,30 @@ func readBoard(ctx context.Context, store database.DataStore, options Options, w
 	events := make([]Event, 0, len(rows))
 	for _, row := range rows {
 		value, ok := attribute.Number(row["value"])
-		when, err := time.Parse(time.RFC3339Nano, resourcewire.Time(row["occurred_at"]))
-		if err != nil || !ok {
+		when, validTime := eventTime(row["occurred_at"])
+		if !validTime || !ok {
 			return nil, errors.New("leaderboard: stored metric row is invalid")
 		}
 		events = append(events, Event{UserID: resourcewire.ID(row["user_id"]), Value: value, When: when, ScopeKey: options.ScopeKey})
 	}
 	return compute(events, options, window, aggregation)
+}
+
+func eventTime(value any) (time.Time, bool) {
+	switch when := value.(type) {
+	case time.Time:
+		return when.UTC(), !when.IsZero()
+	case *time.Time:
+		if when != nil {
+			return when.UTC(), !when.IsZero()
+		}
+		return time.Time{}, false
+	case string:
+		parsed, err := time.Parse(time.RFC3339Nano, when)
+		return parsed.UTC(), err == nil && !parsed.IsZero()
+	default:
+		return time.Time{}, false
+	}
 }
 
 func validPartition(metric string, scope *string) bool {

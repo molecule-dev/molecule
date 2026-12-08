@@ -17,6 +17,29 @@ import (
 	"github.com/molecule-dev/molecule/go/internal/uuid"
 )
 
+func TestLeaderboardStoredWindowShape(t *testing.T) {
+	const input = `{"events":[{"user_id":"go-one","value":4,"when":"2026-12-08T14:00:00Z"},{"user_id":"go-two","value":7,"when":"2026-12-08T18:00:00Z"},{"user_id":"go-private","value":200,"scopeKey":"go-private","when":"2026-12-08T15:00:00Z"}],"options":{"metric":"go-score","window":{"start":"2026-12-08T14:00:00Z","end":"2026-12-08T18:00:00Z"}},"aggregation":"sum"}`
+	var request ComputeInput
+	if err := json.Unmarshal([]byte(input), &request); err != nil {
+		t.Fatal(err)
+	}
+	entries, err := ComputeLeaderboard(request)
+	if err != nil || len(entries) != 1 || entries[0].UserID != "go-one" || entries[0].Score != 4 {
+		t.Fatal("custom half-open or scoped leaderboard window changed")
+	}
+	var window Window
+	if err := json.Unmarshal([]byte(`"weekly"`), &window); err != nil || window.Kind != Weekly {
+		t.Fatal("named leaderboard window did not decode")
+	}
+	encoded, err := json.Marshal(window)
+	if err != nil || string(encoded) != `"weekly"` {
+		t.Fatal("named leaderboard window did not preserve its wire shape")
+	}
+	if err := json.Unmarshal([]byte(`{"start":"2026-12-08T18:00:00Z","end":"2026-12-08T14:00:00Z"}`), &window); !errors.Is(err, ErrInput) {
+		t.Fatal("reversed custom window decoded successfully")
+	}
+}
+
 func TestLeaderboardRankingAndWindows(t *testing.T) {
 	now := time.Date(2026, 3, 8, 22, 30, 0, 0, time.FixedZone("go-west", -7*60*60))
 	day := time.Date(2026, 3, 9, 0, 0, 0, 0, time.UTC)
@@ -187,5 +210,16 @@ func testStore(t *testing.T, pool database.Pool) {
 	}
 	if n, err := store.Count(ctx, eventsTable, []database.Condition{equal("metric", metric)}); err != nil || n != 0 {
 		t.Fatal("metric deletion left rows behind")
+	}
+	const precise = "go-precise-latest"
+	if err := svc.RecordMetric(ctx, a, precise, 12, now.Add(175*time.Microsecond), nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.RecordMetric(ctx, a, precise, 4, now.Add(75*time.Microsecond), nil); err != nil {
+		t.Fatal(err)
+	}
+	latest, err := svc.Get(ctx, Options{Metric: precise, Window: Window{Kind: AllTime}}, Latest)
+	if err != nil || len(latest) != 1 || latest[0].Score != 12 {
+		t.Fatal("latest event aggregation lost the precision of stored timestamps")
 	}
 }

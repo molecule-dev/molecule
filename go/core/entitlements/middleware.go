@@ -21,6 +21,26 @@ type LimitError struct {
 	RetryAfter     int64   `json:"retryAfter,omitempty"`
 }
 
+type LimitErrorOptions[Limits any] struct {
+	LimitType            string
+	Category             string
+	CurrentLimit         int64
+	ResolveUpgradedLimit func(Limits) int64
+	RetryAfter           int64
+	Message              *string
+}
+
+func BuildLimitError[Limits any](registry *Registry[Limits], options LimitErrorOptions[Limits]) (LimitError, error) {
+	if registry == nil || options.LimitType == "" || options.Category == "" || options.CurrentLimit < Unlimited {
+		return LimitError{}, errors.New("entitlements: invalid limit error options")
+	}
+	result := registry.LimitExceeded(options.LimitType, options.Category, options.CurrentLimit, options.ResolveUpgradedLimit, options.RetryAfter)
+	if options.Message != nil {
+		result.Error = *options.Message
+	}
+	return result, nil
+}
+
 type Subject func(*http.Request) string
 
 type Gate[Limits any] struct {

@@ -778,7 +778,7 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 		if err != nil {
 			return nil, err
 		}
-		if err = bond.Register(registry, entitlements.PlanCacheCategory, planCache); err != nil {
+		if err = entitlements.SetPlanCache(registry, planCache); err != nil {
 			return nil, err
 		}
 	}

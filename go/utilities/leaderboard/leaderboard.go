@@ -2,6 +2,8 @@
 package leaderboard
 
 import (
+	"bytes"
+	"encoding/json"
 	"errors"
 	"math"
 	"sort"
@@ -26,6 +28,50 @@ const (
 type Window struct {
 	Kind       WindowKind
 	Start, End time.Time
+}
+
+type windowWire struct {
+	Kind  WindowKind `json:"kind,omitempty"`
+	Start time.Time  `json:"start"`
+	End   time.Time  `json:"end"`
+}
+
+func (window Window) MarshalJSON() ([]byte, error) {
+	if _, err := ResolveWindow(window, time.Now()); err != nil {
+		return nil, err
+	}
+	if window.Kind == Custom {
+		return json.Marshal(windowWire{Start: window.Start, End: window.End})
+	}
+	if window.Kind == "" {
+		window.Kind = AllTime
+	}
+	return json.Marshal(window.Kind)
+}
+
+func (window *Window) UnmarshalJSON(payload []byte) error {
+	var value Window
+	if bytes.HasPrefix(bytes.TrimSpace(payload), []byte("\"")) {
+		if err := json.Unmarshal(payload, &value.Kind); err != nil || value.Kind == "" || value.Kind == Custom {
+			return ErrInput
+		}
+	} else {
+		var data windowWire
+		decoder := json.NewDecoder(bytes.NewReader(payload))
+		decoder.DisallowUnknownFields()
+		if decoder.Decode(&data) != nil {
+			return ErrInput
+		}
+		value = Window{Kind: data.Kind, Start: data.Start, End: data.End}
+		if value.Kind == "" {
+			value.Kind = Custom
+		}
+	}
+	if _, err := ResolveWindow(value, time.Now()); err != nil {
+		return err
+	}
+	*window = value
+	return nil
 }
 
 // ResolvedWindow has zero times on unbounded edges.
@@ -84,20 +130,30 @@ const (
 )
 
 type Options struct {
-	Metric   string
-	Window   Window
-	ScopeKey *string
-	TieBreak TieBreak
-	Limit    *int
-	Offset   int
-	Now      time.Time
+	Metric   string    `json:"metric"`
+	Window   Window    `json:"window"`
+	ScopeKey *string   `json:"scopeKey,omitempty"`
+	TieBreak TieBreak  `json:"tieBreak,omitempty"`
+	Limit    *int      `json:"limit,omitempty"`
+	Offset   int       `json:"offset,omitempty"`
+	Now      time.Time `json:"now,omitzero"`
 }
 
 type Event struct {
-	UserID   string
-	Value    float64
-	When     time.Time
-	ScopeKey *string
+	UserID   string    `json:"user_id"`
+	Value    float64   `json:"value"`
+	When     time.Time `json:"when"`
+	ScopeKey *string   `json:"scopeKey,omitempty"`
+}
+
+type ComputeInput struct {
+	Events      []Event     `json:"events"`
+	Options     Options     `json:"options"`
+	Aggregation Aggregation `json:"aggregation,omitempty"`
+}
+
+func ComputeLeaderboard(input ComputeInput) ([]Entry, error) {
+	return Compute(input.Events, input.Options, input.Aggregation)
 }
 
 type Entry struct {

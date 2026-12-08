@@ -9,10 +9,10 @@ import (
 const Category = "entitlements"
 
 type Tier[Limits any] struct {
-	PlanKey  string
-	Category string
-	Name     string
-	Limits   Limits
+	PlanKey  string `json:"planKey"`
+	Category string `json:"category"`
+	Name     string `json:"name"`
+	Limits   Limits `json:"limits"`
 }
 
 type Config[Limits any] struct {

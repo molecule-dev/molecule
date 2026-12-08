@@ -11,6 +11,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/molecule-dev/molecule/go/infrastructure/bond"
 )
 
 func TestPlanCacheExpiryAndInvalidation(t *testing.T) {
@@ -115,9 +117,29 @@ func TestEntitlementGates(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	gate, err := NewGate(registry, cache, func(r *http.Request) string { return r.Header.Get("X-Go-Test-Subject") })
+	var application, independent bond.Registry
+	subject := func(r *http.Request) string { return r.Header.Get("X-Go-Test-Subject") }
+	if _, err = NewBoundGate[limits](&application, subject); !errors.Is(err, ErrProvider) {
+		t.Fatal("missing typed entitlement provider was not reported")
+	}
+	if err = SetProvider(&application, registry); err != nil || !HasProvider[limits](&application) || HasProvider[int](&application) || HasProvider[limits](&independent) {
+		t.Fatal("entitlement limits did not stay scoped to their application and type")
+	}
+	if _, err = NewBoundGate[limits](&application, subject); !errors.Is(err, ErrPlanCache) {
+		t.Fatal("missing plan cache was not reported")
+	}
+	if err = SetPlanCache(&application, cache); err != nil {
+		t.Fatal(err)
+	}
+	gate, err := NewBoundGate[limits](&application, subject)
 	if err != nil {
 		t.Fatal(err)
+	}
+	message := "go-custom-upgrade"
+	payload, err := BuildLimitError(registry, LimitErrorOptions[limits]{LimitType: "go-items", Category: "free", CurrentLimit: 2, RetryAfter: 3,
+		ResolveUpgradedLimit: func(value limits) int64 { return value["go-items"] }, Message: &message})
+	if err != nil || payload.Error != message || payload.RetryAfter != 3 || payload.UpgradedLimit == nil || *payload.UpgradedLimit != 4 || payload.UpgradeTier == nil || *payload.UpgradeTier != "pro" {
+		t.Fatal("public limit error lost its configured message, retry, or upgrade details")
 	}
 	next := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(204) })
 	call := func(handler http.Handler, user string) *httptest.ResponseRecorder {
