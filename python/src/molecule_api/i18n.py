@@ -3,14 +3,15 @@
 import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
-from datetime import date
-from decimal import Decimal
-from math import isfinite, isnan
+from datetime import date, datetime
 from typing import Literal, Protocol, TypedDict, Unpack, runtime_checkable
 
 from molecule_api.bond import BondRegistry
+from molecule_api.js_values import JS_SPACE_CLASS, js_string
 
-_PLACEHOLDER = re.compile(r"\{\{\s*(\w+)\s*\}\}", re.ASCII)
+_PLACEHOLDER = re.compile(
+    rf"\{{\{{[{JS_SPACE_CLASS}]*([A-Za-z0-9_]+)[{JS_SPACE_CLASS}]*\}}\}}"
+)
 type DateStyle = Literal["full", "long", "medium", "short"]
 type DateValue = date | int | float | str
 
@@ -183,20 +184,10 @@ def interpolate(text: str, values: Mapping[str, object]) -> str:
         if key not in values:
             return "{{" + key + "}}"
         value = values[key]
-        if isinstance(value, bool):
-            return str(value).lower()
+        if isinstance(value, datetime):
+            value = value.astimezone().date()
         if isinstance(value, date):
             return f"{value.month}/{value.day}/{value.year}"
-        if isinstance(value, float):
-            if value == 0:
-                return "0"
-            if not isfinite(value):
-                return (
-                    "NaN" if isnan(value) else "Infinity" if value > 0 else "-Infinity"
-                )
-            if 1e-6 <= abs(value) < 1e21:
-                return format(Decimal(str(value)).normalize(), "f")
-            return str(value).replace("e-0", "e-")
-        return "null" if value is None else str(value)
+        return js_string(value)
 
     return _PLACEHOLDER.sub(substitute, text)

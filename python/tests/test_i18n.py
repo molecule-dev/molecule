@@ -2,7 +2,8 @@
 
 import json
 import subprocess
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
+from pathlib import Path
 from shutil import which
 
 import pytest
@@ -35,6 +36,67 @@ def test_translation_prefers_flat_keys_and_preserves_fallbacks():
     )
     with pytest.raises(LookupError):
         translator.set_locale("x-missing")
+
+
+def test_i18n_translation_helpers_match_original_typescript():
+    node = which("node")
+    source = (
+        Path(__file__).resolve().parents[2] / "packages/api/core/i18n/src/utilities.ts"
+    )
+    if node is None or not source.is_file():
+        pytest.skip("Node and the original TypeScript i18n helpers are required")
+    cases = [
+        ["{{\ufefflabel}} {{\u0085label}} {{missing}}", {"label": "Molecule"}],
+        [
+            "{{large}} {{small}} {{number}}",
+            {"large": 1e21, "small": 1e-7, "number": 7.0},
+        ],
+        [
+            "{{flag}} {{nothing}} {{empty}}",
+            {"flag": False, "nothing": None, "empty": ""},
+        ],
+        [
+            "{{array}} {{map}}",
+            {"array": [1, None, [False, 2]], "map": {"name": "Example"}},
+        ],
+        ["{{when}}", {}],
+    ]
+    dictionary = {
+        "article": {"title": "Nested", "body": "Body"},
+        "article.title": "Flat",
+        "empty": "",
+    }
+    keys = ["article.title", "article.body", "article.unknown", "article", "empty"]
+    result = subprocess.run(
+        [
+            node,
+            "--input-type=module",
+            "-e",
+            """
+            import { readFileSync } from 'node:fs';
+            const { getNestedValue, interpolate } = await import(process.argv[1]);
+            const { cases, dictionary, keys } = JSON.parse(readFileSync(0, 'utf8'));
+            cases.at(-1)[1].when = new Date('2026-12-08T00:00:00Z');
+            console.log(JSON.stringify({
+              texts: cases.map(([text, values]) => interpolate(text, values)),
+              resolved: keys.map(key => getNestedValue(dictionary, key)),
+            }));
+            """,
+            source.as_uri(),
+        ],
+        input=json.dumps({"cases": cases, "dictionary": dictionary, "keys": keys}),
+        env={"TZ": "UTC", "LANG": "en_US.UTF-8"},
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=10,
+    )
+    assert result.returncode == 0, result.stderr
+    cases[-1][1]["when"] = date(2026, 12, 8)
+    assert {
+        "texts": [interpolate(text, values) for text, values in cases],
+        "resolved": [nested_translation(dictionary, key) for key in keys],
+    } == json.loads(result.stdout)
 
 
 def test_package_loading_plural_rules_and_number_formats():

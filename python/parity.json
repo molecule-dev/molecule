@@ -5051,11 +5051,11 @@
       "dependencies": [
         "@molecule/api-bond"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_i18n.py",
-          "case": "Application-scoped lazy default provider, standalone translation fallback, locale registration and namespace merges, bonded provider swap, RTL defaults, and number, date, relative-time and plural comparisons against Node Intl",
+          "case": "original TypeScript comparison for interpolation, Unicode whitespace, unresolved variables, nested and flat keys, and scoped lazy provider and locale registration with native number, date, relative-time and plural comparisons against Node Intl",
           "mode": "contract"
         }
       ],

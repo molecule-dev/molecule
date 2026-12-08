@@ -824,7 +824,7 @@
     ]
   },
   "@molecule/api-i18n": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "python/src/molecule_api/i18n.py",
       "python/src/molecule_api/bonds/simple_i18n.py"
@@ -832,7 +832,7 @@
     "checks": [
       {
         "path": "python/tests/test_i18n.py",
-        "case": "Application-scoped lazy default provider, standalone translation fallback, locale registration and namespace merges, bonded provider swap, RTL defaults, and number, date, relative-time and plural comparisons against Node Intl",
+        "case": "original TypeScript comparison for interpolation, Unicode whitespace, unresolved variables, nested and flat keys, and scoped lazy provider and locale registration with native number, date, relative-time and plural comparisons against Node Intl",
         "mode": "contract"
       }
     ]
