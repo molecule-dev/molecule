@@ -19519,10 +19519,33 @@
           "path": "go/bonds/weather/openweather/openweather_test.go",
           "case": "TestOpenWeatherCurrentProductCredentialLive",
           "receipt": "go/evidence/vendor-live-openweather-4ecdc622e1.json"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/weather/openweather/openweather_test.go",
+          "case": "TestOpenWeatherTypeScriptWMOReference"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/weather/openweather/openweather_test.go",
+          "case": "TestOneCallScopedRotatingCredentialAndRequiredFields"
+        },
+        {
+          "mode": "contract",
+          "path": "go/internal/serveronly/guard_test.go",
+          "case": "TestBrowserImportGuard/weather-openweather"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/weather/openweather/openweather_test.go",
+          "case": "TestOpenWeatherCurrentProductCredentialLive",
+          "receipt": "go/evidence/vendor-live-openweather-f25ab61226.json"
         }
       ],
       "implementation": [
-        "go/bonds/weather/openweather/openweather.go"
+        "go/bonds/weather/openweather/openweather.go",
+        "go/bonds/weather/openweather/secrets.go",
+        "go/bonds/weather/openweather/browser_js.go"
       ]
     },
     "@molecule/api-web-content": {
