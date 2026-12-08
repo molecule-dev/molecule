@@ -9108,10 +9108,11 @@
     ]
   },
   "@molecule/api-rate-limit-redis": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/bonds/ratelimit/redis/redis.go",
-      "go/bonds/ratelimit/redis/scripts.go"
+      "go/bonds/ratelimit/redis/scripts.go",
+      "go/bonds/ratelimit/redis/browser_js.go"
     ],
     "checks": [
       {
@@ -9539,6 +9540,33 @@
         "url": "https://github.com/molecule-dev/mlcl/blob/838265ffe181803139f14a80187f737459a5f050/scripts/verify-go-backend.mjs",
         "case": "Generated React Chromium journey on PostgreSQL",
         "receipt": "go/evidence/browser-e2e-838265ffe1.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/ratelimit/conformance/ratelimit_test.go",
+        "case": "TestRedisFailurePoliciesLive",
+        "receipt": "go/evidence/local-live-redis-policies-773aa815f1.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/ratelimit/conformance/ratelimit_test.go",
+        "case": "TestRedisSlidingWindowLive",
+        "receipt": "go/evidence/local-live-redis-policies-773aa815f1.json"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/ratelimit/conformance/ratelimit_test.go",
+        "case": "TestRedisConfigurationDoesNotExposeCredentials"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/ratelimit/redis/redis_test.go",
+        "case": "TestRedisConnectionSettings"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/rate-limit-redis"
       }
     ]
   },
