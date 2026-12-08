@@ -17,7 +17,7 @@ use axum::{
 use chrono::{DateTime, TimeDelta, Utc};
 use molecule_api::{
     bond::Registry,
-    fx_rates::{self, FX_RATES, FxError, FxRatesProvider, Options},
+    fx_rates::{self, FX_RATES, FxError, FxRatesClient, FxRatesProvider, Options},
     http::HttpError,
 };
 use molecule_api_cache::Memory;
@@ -286,24 +286,28 @@ async fn openexchange_live_authenticates_latest_historical_and_currencies() {
         ..OpenExchangeConfig::default()
     })
     .expect("OpenExchangeRates client");
-    let latest = provider
+    let registry = Registry::default();
+    let client = FxRatesClient::new(&registry);
+    client.set_provider(Arc::new(provider)).unwrap();
+    let latest = client
         .daily_rates(Options::default())
         .await
         .expect("authenticated latest quote");
     assert!(latest.rates["EUR"] > 0.0 && latest.rates["JPY"] > 0.0);
     let older = latest.as_of - TimeDelta::days(7);
-    let historical = provider
+    let historical = client
         .daily_rates(Options { as_of: Some(older) })
         .await
         .expect("authenticated historical quote");
     assert_eq!(historical.as_of.date_naive(), older.date_naive());
     assert!(
         historical
-            .rate("EUR", "JPY")
+            .quote("EUR", "JPY")
             .expect("historical cross-rate")
+            .rate
             > 0.0
     );
-    let codes = provider
+    let codes = client
         .supported_currencies()
         .await
         .expect("supported currencies");
@@ -318,14 +322,17 @@ async fn ecb_live_reads_daily_and_90_day_reference_feeds() {
         ..EcbConfig::default()
     })
     .expect("ECB client");
-    let latest = provider
+    let registry = Registry::default();
+    let client = FxRatesClient::new(&registry);
+    client.set_provider(Arc::new(provider)).unwrap();
+    let latest = client
         .daily_rates(Options::default())
         .await
         .expect("daily feed");
     assert_eq!(latest.pivot, "EUR");
     assert!(latest.rates["USD"] > 0.0);
     let requested = latest.as_of - TimeDelta::days(7);
-    let historical = provider
+    let historical = client
         .daily_rates(Options {
             as_of: Some(requested),
         })
@@ -334,8 +341,9 @@ async fn ecb_live_reads_daily_and_90_day_reference_feeds() {
     assert!(historical.as_of <= requested);
     assert!(
         historical
-            .rate("USD", "JPY")
+            .quote("USD", "JPY")
             .expect("historical cross-rate")
+            .rate
             > 0.0
     );
 }
