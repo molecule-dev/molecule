@@ -706,6 +706,15 @@ export default tseslint.config(
     },
   },
   {
+    // CommonMark's fenced-code-block contract puts `language-<info>` on `<code>` for
+    // highlighters (HTML5 / Prism / highlight.js). Keep Tailwind utility checks on so no
+    // styling class can leak into the markdown bond.
+    files: ['packages/app/bonds/markdown/marked/src/provider.ts'],
+    rules: {
+      'molecule-local/no-raw-class-names': ['error', { classes: 'tailwind' }],
+    },
+  },
+  {
     // Rule 8 for the components every app renders: an English literal in an attribute a user reads
     // or a screen reader announces reaches every locale untranslated.
     files: ['packages/app/**/src/**/*.tsx'],
