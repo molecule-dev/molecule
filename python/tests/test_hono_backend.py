@@ -17,6 +17,7 @@ from fastapi import APIRouter, FastAPI, Request, Response
 from molecule_api.body_parser import JsonParserOptions
 from molecule_api.bond import BondRegistry
 from molecule_api.bonds.asgi_body_parser import HonoBodyParser
+from molecule_api.bonds.email_capture import EmailCapture
 from molecule_api.bonds.express_cors import HonoCorsBinding
 from molecule_api.bonds.hono_cookies import (
     CookieOptions,
@@ -25,11 +26,17 @@ from molecule_api.bonds.hono_cookies import (
     serialize_cookie,
     verify_cookie,
 )
+from molecule_api.bonds.memory_rate_limit import MemoryRateLimit
+from molecule_api.config import Config
 from molecule_api.cookie_parser import CookieParsers
 from molecule_api.cors import CorsOptions
 from molecule_api.database import DataStore
+from molecule_api.database_provider import Databases
+from molecule_api.emails import Emails
 from molecule_api.hono_project import create_hono_server, setup_default_hono_bonds
 from molecule_api.jwt import Jwt
+from molecule_api.rate_limit import RateLimits
+from molecule_api.resources.device_service import DeviceService
 from molecule_api.server import DEVICE, USER
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -75,6 +82,7 @@ async def test_portable_asgi_routes_parse_form_and_preserve_the_raw_callback():
     ) as client:
         health = await client.get("/health")
         assert health.json()["status"] == "ok"
+        assert health.json()["timestamp"].endswith("Z")
         assert health.headers["x-content-type-options"] == "nosniff"
         assert health.headers["strict-transport-security"].startswith("max-age=")
         invalid_json = {"content-type": "application/json"}
@@ -111,6 +119,60 @@ async def test_portable_asgi_routes_parse_form_and_preserve_the_raw_callback():
                 preflight.headers.get("access-control-allow-origin") == origin
             ) == allowed
             assert preflight.headers["access-control-allow-headers"] == "x-fixture"
+
+
+async def test_hono_defaults_honor_host_overrides_and_late_database_binding(
+    resource_database,
+):
+    registry = BondRegistry()
+    with pytest.raises(ValueError, match="together"):
+        setup_default_hono_bonds({}, bonds=registry, pool=resource_database)
+    assert not registry.is_bonded("config")
+    with pytest.raises(ValueError, match="JWT_HMAC_SECRET"):
+        setup_default_hono_bonds({}, bonds=registry)
+    assert not registry.is_bonded("device")
+    email, limiter = EmailCapture(), MemoryRateLimit()
+    assert (
+        setup_default_hono_bonds(
+            {"JWT_HMAC_SECRET": uuid4().hex, "FIXTURE_HOST": "explicit.example.test"},
+            bonds=registry,
+            email=email,
+            rate_limit=limiter,
+        )
+        is registry
+    )
+    assert (
+        Config(registry).get_provider().get("FIXTURE_HOST") == "explicit.example.test"
+    )
+    assert Emails(registry).get_transport() is email
+    assert RateLimits(registry).get_provider() is limiter
+    device = registry.require("device", as_type=DeviceService)
+    assert not Databases(registry).has_pool()
+    store = DataStore(resource_database)
+    Databases(registry).set_store(store)
+    assert device.store is store
+
+    async def mount(_: APIRouter) -> APIRouter:
+        router = APIRouter()
+
+        @router.get("/client")
+        async def address(request: Request) -> dict:
+            return {"address": request.client.host if request.client else None}
+
+        return router
+
+    app = await create_hono_server(
+        registry, mount=mount, client_address=lambda _: "203.0.113.14"
+    )
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://fixture.test"
+    ) as client:
+        response = await client.get(
+            "/api/client/", headers={"x-forwarded-for": "192.0.2.12"}
+        )
+    assert response.status_code == 200
+    assert response.json() == {"address": "203.0.113.14"}
+    assert "strict-transport-security" not in response.headers
 
 
 async def test_portable_signup_uses_scrypt_jwt_and_the_selected_database(

@@ -5762,14 +5762,14 @@
   }
 ,
   "@molecule/api-bonds-default-hono": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "python/src/molecule_api/hono_project.py"
     ],
     "checks": [
       {
         "path": "python/tests/test_hono_backend.py",
-        "case": "Explicit portable configuration and paired database scope with scrypt, JWT, devices and account-session revocation on SQLite and PostgreSQL",
+        "case": "Explicit configuration, paired and late-bound database state, email and rate-limit overrides, scoped devices, and scrypt/JWT session creation and revocation on SQLite and PostgreSQL",
         "mode": "local-live"
       }
     ]
@@ -5784,7 +5784,7 @@
     "checks": [
       {
         "path": "python/tests/test_hono_backend.py",
-        "case": "ASGI API prefix, setup, health, security headers and pre-parser route ordering plus database-backed auth",
+        "case": "ASGI API prefix, async setup and mount, slash handling, ISO health timestamps, trusted host addresses, security headers and pre-parser route ordering plus database-backed auth",
         "mode": "local-live"
       }
     ]

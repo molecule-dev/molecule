@@ -2,7 +2,6 @@
 
 from collections.abc import Awaitable, Callable, Iterable, Mapping
 from contextlib import asynccontextmanager
-from datetime import UTC, datetime
 from inspect import isawaitable
 
 from fastapi import APIRouter, FastAPI, Request, Response
@@ -22,12 +21,11 @@ from molecule_api.cors import Cors
 from molecule_api.database import Database, DataStore
 from molecule_api.database_provider import Databases
 from molecule_api.emails import Emails, EmailTransport
-from molecule_api.http import json_response
 from molecule_api.jwt import Jwt
 from molecule_api.rate_limit import RateLimitProvider
 from molecule_api.resources.device_service import DeviceService
 from molecule_api.secrets import Secrets
-from molecule_api.server import create_app
+from molecule_api.server import create_app, health_response
 from molecule_api.session import AuthOptions
 
 
@@ -58,7 +56,7 @@ def setup_default_hono_bonds(
         databases = Databases(registry)
         databases.set_pool(pool)
         databases.set_store(store)
-        registry.bond("device", DeviceService(store, registry))
+    registry.bond("device", DeviceService(store, registry))
     Jwt(registry).set_async_provider(tokens)
     Secrets(registry).register_provider_definitions(tokens)
     registry.bond("password", ScryptPassword())
@@ -82,6 +80,7 @@ async def create_hono_server(
     mount: Callable[[APIRouter], APIRouter | Awaitable[APIRouter | None] | None],
     setup: Callable[[], Awaitable[None] | None] | None = None,
     before_body_parser: Callable[[FastAPI], Awaitable[None] | None] | None = None,
+    client_address: Callable[[Request], str | None] | None = None,
     resources: Iterable[str] = (),
     production: bool = False,
 ) -> FastAPI:
@@ -136,6 +135,15 @@ async def create_hono_server(
     async def security_headers(
         request: Request, call_next: Callable[[Request], Awaitable[Response]]
     ) -> Response:
+        if (
+            client_address is not None
+            and (address := client_address(request)) is not None
+        ):
+            client = request.client
+            request.scope["client"] = (address, client.port if client else 0)
+        path = request.scope["path"]
+        if len(path) > 1 and path.endswith("/"):
+            request.scope["path"] = path[:-1]
         response = await call_next(request)
         response.headers.update(
             {
@@ -156,4 +164,4 @@ async def create_hono_server(
 
 
 async def _health() -> Response:
-    return json_response({"status": "ok", "timestamp": datetime.now(UTC)})
+    return health_response()

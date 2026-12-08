@@ -7,6 +7,7 @@ from uuid import uuid4
 from molecule_api.analytics import Analytics
 from molecule_api.bond import BondRegistry
 from molecule_api.database import DataStore, Row, json_object
+from molecule_api.database_provider import Databases
 from molecule_api.logger import Logs
 
 _TABLE = "devices"
@@ -15,12 +16,21 @@ type RevocationListener = Callable[[str | None], None]
 
 
 class DeviceService:
-    def __init__(self, store: DataStore, bonds: BondRegistry) -> None:
-        self.store = store
+    def __init__(self, store: DataStore | None, bonds: BondRegistry) -> None:
+        self._store = store
+        self._databases = Databases(bonds)
         self.analytics = Analytics(bonds)
         self.logs = Logs(bonds)
         self._listeners: dict[int, RevocationListener] = {}
         self._listener_id = 0
+
+    @property
+    def store(self) -> DataStore:
+        return self._store if self._store is not None else self._databases.get_store()
+
+    @store.setter
+    def store(self, store: DataStore) -> None:
+        self._store = store
 
     async def create_or_update(self, user_id: str, device_name: str) -> str | None:
         """Return the named device ID, touching the existing session if found."""

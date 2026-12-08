@@ -231,6 +231,14 @@ SESSION_RESOURCES = {
 }
 
 
+def health_response() -> Response:
+    """Report liveness with a UTC timestamp at JavaScript Date precision."""
+    timestamp = (
+        datetime.now(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+    )
+    return json_response({"status": "ok", "timestamp": timestamp})
+
+
 def create_app(
     bonds: BondRegistry,
     resources: Iterable[str] = (),
@@ -624,7 +632,7 @@ def create_app(
 
     @app.get("/health")
     async def health() -> Response:
-        return json_response({"status": "ok", "timestamp": datetime.now(UTC)})
+        return health_response()
 
     @app.get("/health/live")
     async def live() -> Response:
