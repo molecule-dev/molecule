@@ -23,4 +23,5 @@ uuid.workspace = true
 workspace = true
 
 [dev-dependencies]
+reqwest = { workspace = true, features = ["stream"] }
 tokio-tungstenite = "=0.28.0"

@@ -1,5 +1,7 @@
 //! Shared-port Axum WebSocket transport for the Molecule realtime protocol.
 
+pub mod sse;
+
 use std::{
     num::NonZeroUsize,
     panic::AssertUnwindSafe,

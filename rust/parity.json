@@ -8704,7 +8704,18 @@
         "@molecule/api-bond",
         "@molecule/api-realtime"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "sse_stream_scopes_http_posts_to_the_connected_session_and_enforces_membership",
+          "mode": "contract",
+          "path": "rust/crates/realtime/tests/sse_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/realtime/src/ws/sse.rs",
+        "rust/crates/realtime/src/ws.rs"
+      ]
     },
     "@molecule/api-realtime-ws": {
       "group": "bonds",
