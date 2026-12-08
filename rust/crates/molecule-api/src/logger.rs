@@ -27,6 +27,15 @@ pub enum Level {
     Silent,
 }
 
+impl Level {
+    pub(crate) fn from_env() -> Self {
+        std::env::var("LOG_LEVEL")
+            .ok()
+            .and_then(|value| value.parse().ok())
+            .unwrap_or_default()
+    }
+}
+
 impl FromStr for Level {
     type Err = UnknownLevel;
 
@@ -104,11 +113,7 @@ impl Log {
 
     /// Read `LOG_LEVEL` when the application builds its logger. Invalid values use `info`.
     pub fn from_env(registry: Arc<Registry>) -> Self {
-        let minimum = std::env::var("LOG_LEVEL")
-            .ok()
-            .and_then(|value| value.parse().ok())
-            .unwrap_or_default();
-        Self::new(registry, minimum)
+        Self::new(registry, Level::from_env())
     }
 
     /// Make the new minimum apply to future events on this handle.

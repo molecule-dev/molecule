@@ -2798,10 +2798,27 @@
           "case": "readers_keep_their_provider_when_other_threads_replace_it",
           "mode": "contract",
           "path": "rust/crates/molecule-api/tests/bond_contract.rs"
+        },
+        {
+          "case": "strict_registration_is_atomic_and_startup_lists_named_only_and_missing_bonds",
+          "mode": "contract",
+          "path": "rust/crates/molecule-api/tests/bond_contract.rs"
+        },
+        {
+          "case": "lazy_bond_handles_resolve_replacements_and_allow_missing_analytics",
+          "mode": "contract",
+          "path": "rust/crates/molecule-api/tests/bond_contract.rs"
+        },
+        {
+          "case": "runtime_rejects_unresolved_bond_requirements_before_mounting_routes",
+          "mode": "contract",
+          "path": "rust/crates/runtime-defaults/tests/defaults_contract.rs"
         }
       ],
       "implementation": [
-        "rust/crates/molecule-api/src/bond.rs"
+        "rust/crates/molecule-api/src/bond.rs",
+        "rust/crates/molecule-api/src/logger.rs",
+        "rust/crates/runtime-defaults/src/lib.rs"
       ]
     },
     "@molecule/api-bonds-default-express": {

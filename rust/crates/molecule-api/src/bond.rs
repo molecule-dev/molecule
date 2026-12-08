@@ -7,7 +7,9 @@ use std::fmt;
 use std::marker::PhantomData;
 use std::sync::{Arc, RwLock};
 
-use indexmap::IndexMap;
+use indexmap::{IndexMap, IndexSet};
+
+use crate::{analytics, logger};
 
 /// The identity and Rust interface of a provider category.
 ///
@@ -105,20 +107,209 @@ impl Error for MissingBond {}
 /// finish using its existing provider.
 #[derive(Default)]
 pub struct Registry {
-    providers: RwLock<HashMap<CategoryKey, Providers>>,
+    state: RwLock<RegistryState>,
 }
 
+#[derive(Default)]
+struct RegistryState {
+    providers: HashMap<CategoryKey, Providers>,
+    expected: IndexSet<CategoryKey>,
+    config: BondConfig,
+}
+
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct BondConfig {
+    pub strict: bool,
+    pub verbose: bool,
+}
+
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct Configure {
+    pub strict: Option<bool>,
+    pub verbose: Option<bool>,
+}
+
+#[derive(Debug, Eq, PartialEq)]
+pub struct AlreadyBonded {
+    pub category: &'static str,
+    pub name: Option<String>,
+}
+
+impl fmt::Display for AlreadyBonded {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match &self.name {
+            Some(name) => write!(
+                formatter,
+                "Provider '{}:{name}' is already bonded. Unbond first or disable strict mode.",
+                self.category
+            ),
+            None => write!(
+                formatter,
+                "Provider '{}' is already bonded. Unbond first or disable strict mode.",
+                self.category,
+            ),
+        }
+    }
+}
+
+impl Error for AlreadyBonded {}
+
+#[derive(Debug, Default, Eq, PartialEq)]
+pub struct UnresolvedBonds {
+    pub missing: Vec<&'static str>,
+    pub named_only: Vec<&'static str>,
+}
+
+impl fmt::Display for UnresolvedBonds {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if !self.missing.is_empty() {
+            write!(
+                formatter,
+                "Missing required bond providers: {}. Wire them before starting the server.",
+                self.missing.join(", "),
+            )?;
+        }
+        if !self.named_only.is_empty() {
+            if !self.missing.is_empty() {
+                formatter.write_str(" ")?;
+            }
+            write!(
+                formatter,
+                "Bond types expected as singletons but bonded ONLY as named providers: {}. Review the expect_bond() call for each category.",
+                self.named_only.join(", "),
+            )?;
+        }
+        Ok(())
+    }
+}
+
+impl Error for UnresolvedBonds {}
+
 impl Registry {
-    /// Install or replace a singleton and return the previous provider.
+    pub fn configure(&self, update: Configure) -> BondConfig {
+        let mut state = self.state.write().expect("bond registry lock poisoned");
+        if let Some(strict) = update.strict {
+            state.config.strict = strict;
+        }
+        if let Some(verbose) = update.verbose {
+            state.config.verbose = verbose;
+        }
+        state.config
+    }
+
+    pub fn config(&self) -> BondConfig {
+        self.state
+            .read()
+            .expect("bond registry lock poisoned")
+            .config
+    }
+
+    /// Register a singleton under the current strict-mode rules.
+    pub fn register<T: ?Sized + Send + Sync + 'static>(
+        &self,
+        category: Category<T>,
+        provider: Arc<T>,
+    ) -> Result<Option<Arc<T>>, AlreadyBonded> {
+        let mut state = self.state.write().expect("bond registry lock poisoned");
+        let strict = state.config.strict;
+        let singleton = &mut state.providers.entry(category.key()).or_default().singleton;
+        if strict && singleton.is_some() {
+            return Err(AlreadyBonded {
+                category: category.name,
+                name: None,
+            });
+        }
+        let previous = singleton.replace(Box::new(provider));
+        drop(state);
+        Ok(previous.and_then(owned_provider))
+    }
+
+    /// Register a named provider under the current strict-mode rules.
+    pub fn register_named<T: ?Sized + Send + Sync + 'static>(
+        &self,
+        category: Category<T>,
+        name: impl Into<String>,
+        provider: Arc<T>,
+    ) -> Result<Option<Arc<T>>, AlreadyBonded> {
+        let name = name.into();
+        let mut state = self.state.write().expect("bond registry lock poisoned");
+        let strict = state.config.strict;
+        let named = &mut state.providers.entry(category.key()).or_default().named;
+        if strict && named.contains_key(&name) {
+            return Err(AlreadyBonded {
+                category: category.name,
+                name: Some(name),
+            });
+        }
+        let previous = named.insert(name, Box::new(provider));
+        drop(state);
+        Ok(previous.and_then(owned_provider))
+    }
+
+    /// Declare a singleton requirement for this application.
+    pub fn expect_bond<T: ?Sized + Send + Sync + 'static>(&self, category: Category<T>) {
+        self.state
+            .write()
+            .expect("bond registry lock poisoned")
+            .expected
+            .insert(category.key());
+    }
+
+    pub fn unexpect_bond<T: ?Sized + Send + Sync + 'static>(&self, category: Category<T>) {
+        self.state
+            .write()
+            .expect("bond registry lock poisoned")
+            .expected
+            .shift_remove(&category.key());
+    }
+
+    pub fn validate_bonds(&self) -> Result<(), UnresolvedBonds> {
+        let state = self.state.read().expect("bond registry lock poisoned");
+        let mut issues = UnresolvedBonds::default();
+        for category in &state.expected {
+            match state.providers.get(category) {
+                Some(providers) if providers.singleton.is_some() => {}
+                Some(providers) if !providers.named.is_empty() => {
+                    issues.named_only.push(category.name)
+                }
+                _ => issues.missing.push(category.name),
+            }
+        }
+        if issues.missing.is_empty() && issues.named_only.is_empty() {
+            Ok(())
+        } else {
+            Err(issues)
+        }
+    }
+
+    /// Remove providers while retaining this application's requirements and configuration.
+    pub fn reset(&self) {
+        let previous = {
+            let mut state = self.state.write().expect("bond registry lock poisoned");
+            std::mem::take(&mut state.providers)
+        };
+        drop(previous);
+    }
+
+    pub fn logger(self: &Arc<Self>) -> BondedLogger {
+        BondedLogger(self.clone())
+    }
+
+    pub fn analytics(self: &Arc<Self>) -> BondedAnalytics {
+        BondedAnalytics(self.clone())
+    }
+
+    /// Explicitly replace a singleton. Use registration to enforce strict mode at startup.
     pub fn bond<T: ?Sized + Send + Sync + 'static>(
         &self,
         category: Category<T>,
         provider: Arc<T>,
     ) -> Option<Arc<T>> {
         let previous = self
-            .providers
+            .state
             .write()
             .expect("bond registry lock poisoned")
+            .providers
             .entry(category.key())
             .or_default()
             .singleton
@@ -132,8 +323,8 @@ impl Registry {
         category: Category<T>,
         provider: Arc<T>,
     ) -> Arc<T> {
-        let mut providers = self.providers.write().expect("bond registry lock poisoned");
-        let singleton = &mut providers.entry(category.key()).or_default().singleton;
+        let mut state = self.state.write().expect("bond registry lock poisoned");
+        let singleton = &mut state.providers.entry(category.key()).or_default().singleton;
         if let Some(existing) = singleton
             .as_ref()
             .and_then(|value| value.downcast_ref::<Arc<T>>())
@@ -144,7 +335,7 @@ impl Registry {
         provider
     }
 
-    /// Install or replace one named provider and return the previous provider.
+    /// Explicitly replace a named provider. Use registration to enforce strict mode at startup.
     pub fn bond_named<T: ?Sized + Send + Sync + 'static>(
         &self,
         category: Category<T>,
@@ -153,9 +344,10 @@ impl Registry {
     ) -> Option<Arc<T>> {
         let name = name.into();
         let previous = self
-            .providers
+            .state
             .write()
             .expect("bond registry lock poisoned")
+            .providers
             .entry(category.key())
             .or_default()
             .named
@@ -165,7 +357,8 @@ impl Registry {
 
     /// Retrieve the singleton for a category, if one is registered.
     pub fn get<T: ?Sized + Send + Sync + 'static>(&self, category: Category<T>) -> Option<Arc<T>> {
-        let providers = self.providers.read().expect("bond registry lock poisoned");
+        let state = self.state.read().expect("bond registry lock poisoned");
+        let providers = &state.providers;
         providers
             .get(&category.key())?
             .singleton
@@ -178,7 +371,8 @@ impl Registry {
         &self,
         category: Category<T>,
     ) -> DefaultProvider<T> {
-        let providers = self.providers.read().expect("bond registry lock poisoned");
+        let state = self.state.read().expect("bond registry lock poisoned");
+        let providers = &state.providers;
         let Some(category) = providers.get(&category.key()) else {
             return DefaultProvider::Missing;
         };
@@ -208,13 +402,28 @@ impl Registry {
         category: Category<T>,
         name: &str,
     ) -> Option<Arc<T>> {
-        let providers = self.providers.read().expect("bond registry lock poisoned");
+        let state = self.state.read().expect("bond registry lock poisoned");
+        let providers = &state.providers;
         providers
             .get(&category.key())?
             .named
             .get(name)?
             .downcast_ref::<Arc<T>>()
             .cloned()
+    }
+
+    /// Whether a singleton provider is registered.
+    pub fn is_bonded<T: ?Sized + Send + Sync + 'static>(&self, category: Category<T>) -> bool {
+        self.get(category).is_some()
+    }
+
+    /// Whether one named provider is registered.
+    pub fn is_named_bonded<T: ?Sized + Send + Sync + 'static>(
+        &self,
+        category: Category<T>,
+        name: &str,
+    ) -> bool {
+        self.get_named(category, name).is_some()
     }
 
     /// Find a singleton required by the caller.
@@ -253,7 +462,8 @@ impl Registry {
         &self,
         category: Category<T>,
     ) -> Vec<(String, Arc<T>)> {
-        let providers = self.providers.read().expect("bond registry lock poisoned");
+        let state = self.state.read().expect("bond registry lock poisoned");
+        let providers = &state.providers;
         let Some(category) = providers.get(&category.key()) else {
             return Vec::new();
         };
@@ -272,9 +482,10 @@ impl Registry {
         category: Category<T>,
     ) -> Option<Arc<T>> {
         let previous = self
-            .providers
+            .state
             .write()
             .expect("bond registry lock poisoned")
+            .providers
             .get_mut(&category.key())?
             .singleton
             .take();
@@ -288,9 +499,10 @@ impl Registry {
         name: &str,
     ) -> Option<Arc<T>> {
         let previous = self
-            .providers
+            .state
             .write()
             .expect("bond registry lock poisoned")
+            .providers
             .get_mut(&category.key())?
             .named
             .shift_remove(name);
@@ -300,9 +512,10 @@ impl Registry {
     /// Remove all providers bonded to a category.
     pub fn clear<T: ?Sized + Send + Sync + 'static>(&self, category: Category<T>) {
         let previous = self
-            .providers
+            .state
             .write()
             .expect("bond registry lock poisoned")
+            .providers
             .remove(&category.key());
         drop(previous);
     }
@@ -310,4 +523,43 @@ impl Registry {
 
 fn owned_provider<T: ?Sized + Send + Sync + 'static>(provider: ErasedProvider) -> Option<Arc<T>> {
     provider.downcast::<Arc<T>>().ok().map(|provider| *provider)
+}
+
+/// Logger handle that resolves the provider and applies the console fallback per event.
+pub struct BondedLogger(Arc<Registry>);
+
+impl logger::Logger for BondedLogger {
+    fn emit(&self, entry: logger::Entry<'_>) {
+        if let Some(provider) = self.0.get(logger::LOGGER) {
+            provider.emit(entry);
+        } else if entry.level >= logger::Level::from_env() {
+            logger::Console.emit(entry);
+        }
+    }
+}
+
+/// Analytics handle that resolves the provider for each event.
+pub struct BondedAnalytics(Arc<Registry>);
+
+impl BondedAnalytics {
+    pub async fn identify(&self, user: analytics::User) -> Result<(), analytics::AnalyticsError> {
+        if let Some(provider) = self.0.get(analytics::ANALYTICS) {
+            provider.identify(user).await?;
+        }
+        Ok(())
+    }
+
+    pub async fn track(&self, event: analytics::Event) -> Result<(), analytics::AnalyticsError> {
+        if let Some(provider) = self.0.get(analytics::ANALYTICS) {
+            provider.track(event).await?;
+        }
+        Ok(())
+    }
+
+    pub async fn page(&self, view: analytics::PageView) -> Result<(), analytics::AnalyticsError> {
+        if let Some(provider) = self.0.get(analytics::ANALYTICS) {
+            provider.page(view).await?;
+        }
+        Ok(())
+    }
 }

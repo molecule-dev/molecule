@@ -7,6 +7,7 @@ use axum::{
     routing::post,
 };
 use molecule_api::{
+    bond::Category,
     config::{ConfigProvider, Values},
     database::{DATABASE, Database, Parameter},
     email::{EMAILS, Message},
@@ -123,6 +124,36 @@ async fn sqlite_runtime_defaults_serve_auth_readiness_and_unparsed_webhooks() {
         .await
         .unwrap();
     exercise(Arc::new(sqlite)).await;
+}
+
+#[tokio::test]
+async fn runtime_rejects_unresolved_bond_requirements_before_mounting_routes() {
+    let sqlite = Arc::new(
+        Sqlite::open("sqlite::memory:", FailureReporter::default())
+            .await
+            .unwrap(),
+    );
+    let app = App::new(options(Profile::Portable, Some(sqlite.clone()))).unwrap();
+    let bonds = app.bonds();
+    let readiness = Arc::new(DatabaseReadiness(sqlite));
+    let existing = Category::<u8>::new("rust-existing");
+    let missing = Category::<bool>::new("rust-missing");
+    bonds.expect_bond(existing);
+    bonds.expect_bond(missing);
+    bonds
+        .register_named(existing, "choice", Arc::new(1))
+        .unwrap();
+
+    let router = || app.router(Router::new(), Router::new(), readiness.clone(), false);
+    let Err(Error::UnresolvedBonds(error)) = router() else {
+        panic!("application accepted unmet startup requirements");
+    };
+    assert_eq!(error.missing, ["rust-missing"]);
+    assert_eq!(error.named_only, ["rust-existing"]);
+
+    bonds.register(existing, Arc::new(2)).unwrap();
+    bonds.unexpect_bond(missing);
+    assert!(router().is_ok());
 }
 
 #[tokio::test]

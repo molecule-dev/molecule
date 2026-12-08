@@ -9,7 +9,7 @@ use std::{
 use axum::Router;
 use molecule_api::{
     activity::{ACTIVITY, ActivityEvent, ActivityFuture, ActivitySink},
-    bond::{MissingBond, Registry},
+    bond::{MissingBond, Registry, UnresolvedBonds},
     config::{CONFIG, ConfigProvider},
     database::{DATABASE, Database},
     email::{EMAILS, EmailTransport},
@@ -78,6 +78,7 @@ pub enum Error {
     InvalidCookieKey,
     EnvironmentSecrets,
     MissingBond(MissingBond),
+    UnresolvedBonds(UnresolvedBonds),
     Auth(StartupError),
 }
 
@@ -94,6 +95,7 @@ impl fmt::Display for Error {
                 formatter.write_str("could not initialize environment secrets")
             }
             Self::MissingBond(error) => error.fmt(formatter),
+            Self::UnresolvedBonds(error) => error.fmt(formatter),
             Self::Auth(error) => error.fmt(formatter),
         }
     }
@@ -232,6 +234,9 @@ impl App {
         readiness: Arc<dyn Readiness>,
         production: bool,
     ) -> Result<Router, Error> {
+        self.bonds
+            .validate_bonds()
+            .map_err(Error::UnresolvedBonds)?;
         server::portable_router(
             api,
             before_body_parser,
