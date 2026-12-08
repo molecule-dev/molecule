@@ -3,6 +3,7 @@
 import asyncio
 import logging
 import os
+import re
 import sqlite3
 from collections.abc import Awaitable, Callable, Sequence
 from datetime import UTC, datetime
@@ -14,6 +15,8 @@ from molecule_api.database import Database, DataStore
 MIGRATION_LEDGER = "_molecule_migrations"
 _LEDGER_LOCK = "molecule-schema-migrations"
 _LOG = logging.getLogger(__name__)
+_DUPLICATE_POSTGRES_DDL = {"42P07", "42710", "42701"}
+_DUPLICATE_PGLITE_DDL = _DUPLICATE_POSTGRES_DDL | {"42P06", "42P04", "42723"}
 
 
 async def _prepare_ledger(store: DataStore, provider: str) -> bool:
@@ -57,6 +60,7 @@ async def _apply_recorded(
     legacy_directories: tuple[Path, ...] | None,
     adopting: bool,
     reconcile: Callable[[], Awaitable[None]] | None,
+    provider: str,
 ) -> None:
     identity = f"{namespace}/{filename}" if namespace else filename
     async with store.transaction():
@@ -92,7 +96,9 @@ async def _apply_recorded(
             try:
                 await store.database.migrate([source])
             except Exception as error:
-                if not _is_duplicate_ddl(error) or (not adopting and reconcile is None):
+                if not _is_duplicate_ddl(error, provider) or (
+                    not adopting and reconcile is None
+                ):
                     raise
                 record = adopting
                 if adopting:
@@ -113,9 +119,15 @@ async def _apply_recorded(
             await reconcile()
 
 
-def _is_duplicate_ddl(error: Exception) -> bool:
+def _is_duplicate_ddl(error: Exception, provider: str) -> bool:
+    state = getattr(error, "sqlstate", None)
+    if provider == "pglite":
+        if state == "42P16":
+            return bool(re.match(r"multiple primary keys for table ", str(error), re.I))
+        if state is not None:
+            return state in _DUPLICATE_PGLITE_DDL
     return (
-        getattr(error, "sqlstate", None) in {"42P07", "42710", "42701"}
+        state in _DUPLICATE_POSTGRES_DDL
         or isinstance(error, sqlite3.OperationalError)
         and (
             "already exists" in str(error).lower()
@@ -142,10 +154,11 @@ def create_migrator(
         await getattr(database, "open_for_migrations", database.open)()
         store = DataStore(database)
         provider = getattr(database, "provider", "")
-        recorded = provider in {"sqlite", "postgresql"}
+        recorded = provider in {"sqlite", "postgresql", "pglite"}
         prepared = False
         adopting = False
         owners: dict[str, Path] = {}
+        failures: list[Exception] = []
         for root in (primary, *extra):
             try:
                 files = await asyncio.to_thread(list, root.iterdir())
@@ -182,15 +195,23 @@ def create_migrator(
                             legacy,
                             adopting,
                             reconcile,
+                            provider,
                         )
                     else:
                         await database.migrate([source])
                 except Exception as error:
-                    if not _is_duplicate_ddl(error):
+                    if _is_duplicate_ddl(error, provider):
+                        _LOG.warning(
+                            "Skipping an already existing object during migration %s",
+                            file.name,
+                        )
+                    elif provider == "pglite":
+                        failures.append(
+                            RuntimeError(f"Migration {file.name} failed ({type(error).__name__}).")
+                        )
+                    else:
                         raise
-                    _LOG.warning(
-                        "Skipping an already existing object during migration %s",
-                        file.name,
-                    )
+        if failures:
+            raise ExceptionGroup("PGlite migration files failed", failures)
 
     return migrate

@@ -3483,13 +3483,14 @@
       "evidence": [
         {
           "path": "python/tests/test_database_pglite.py",
-          "case": "The real PGlite engine over a private Unix socket, persisted data directories, first-use startup, bounded leases and statistics, SQL scripts, bigint wire options, abandoned transaction and savepoint rollback, and unchanged signup and login routes",
+          "case": "The real PGlite engine over a private Unix socket, resolved data directories, first-use startup, bounded leases and statistics, native SQL capabilities, bigint wire defaults and override, abandoned transactions and savepoints, ordered atomic file migrations with an applied-file ledger and retries, and unchanged signup and login routes",
           "mode": "local-live"
         }
       ],
       "implementation": [
         "python/src/molecule_api/bonds/pglite.py",
-        "python/src/molecule_api/bonds/pglite_server.mjs"
+        "python/src/molecule_api/bonds/pglite_server.mjs",
+        "python/src/molecule_api/migrations.py"
       ]
     },
     "@molecule/api-database-postgresql": {

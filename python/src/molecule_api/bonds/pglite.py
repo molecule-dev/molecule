@@ -20,11 +20,21 @@ from psycopg.pq import TransactionStatus
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
+from molecule_api.bonds.postgresql import SQL_CAPABILITIES as POSTGRESQL_CAPABILITIES
 from molecule_api.bonds.sql_pool import DriverConnection, FailureSink, SqlPool
-from molecule_api.database import Field, PoolStatistics, QueryResult, Row, Values
+from molecule_api.database import (
+    Field,
+    PoolStatistics,
+    QueryResult,
+    Row,
+    SqlCapabilities,
+    Values,
+)
+from molecule_api.secrets import SecretDefinition
 
 _SOCKET_PORT = 5432
 _START_TIMEOUT = 25
+SQL_CAPABILITIES: SqlCapabilities = POSTGRESQL_CAPABILITIES
 
 
 class _BigIntTextLoader(Loader):
@@ -78,6 +88,16 @@ class PGlitePool(SqlPool):
     """Access the embedded PostgreSQL instance without exposing a TCP listener."""
 
     provider = "pglite"
+    sql_capabilities = SQL_CAPABILITIES
+    secret_definitions = (
+        SecretDefinition(
+            "PGLITE_DATA_DIR",
+            "Filesystem directory for PGlite or memory:// for transient storage.",
+            required=False,
+            example="./data/pglite",
+            default="./data/pglite",
+        ),
+    )
 
     def __init__(
         self,
@@ -85,7 +105,7 @@ class PGlitePool(SqlPool):
         *,
         node_packages: str | None = None,
         acquire_timeout: float = 10,
-        int8_as_string: bool = False,
+        int8_as_string: bool = True,
         on_failure: FailureSink | None = None,
     ) -> None:
         super().__init__(on_failure)
@@ -99,6 +119,7 @@ class PGlitePool(SqlPool):
         self._server: asyncio.subprocess.Process | None = None
         self._socket_dir: TemporaryDirectory[str] | None = None
         self._directory_lock: BinaryIO | None = None
+        self._resolved_data_dir: str | None = None
         self._connection: psycopg.AsyncConnection | None = None
         self._lease = asyncio.Lock()
         self._waiting = 0
@@ -196,6 +217,7 @@ class PGlitePool(SqlPool):
             )
             if self._int8_as_string:
                 self._connection.adapters.register_loader("int8", _BigIntTextLoader)
+            self._resolved_data_dir = storage
         except BaseException:
             try:
                 await self._close_connection()
@@ -284,6 +306,11 @@ class PGlitePool(SqlPool):
             if self._connection is not None:
                 connection, self._connection = self._connection, None
                 await connection.close()
+
+    @property
+    def data_dir(self) -> str | None:
+        """Return the storage location resolved by the first successful open."""
+        return self._resolved_data_dir
 
     @property
     def active_data_directory(self) -> Path | None:

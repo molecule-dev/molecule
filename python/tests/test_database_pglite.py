@@ -14,6 +14,7 @@ from molecule_api.bond import BondRegistry
 from molecule_api.bonds.credentials import BcryptPassword, JwtSessionTokens
 from molecule_api.bonds.pglite import PGlitePool
 from molecule_api.database import DataStore
+from molecule_api.migrations import MIGRATION_LEDGER, create_migrator
 from molecule_api.server import USER, create_app
 
 pytestmark = pytest.mark.skipif(
@@ -24,7 +25,9 @@ pytestmark = pytest.mark.skipif(
 async def test_pglite_persists_data_and_serializes_private_leases(tmp_path):
     path = tmp_path / "nested" / "pglite"
     database = PGlitePool(str(path))
+    assert database.data_dir is None
     await database.open()
+    assert database.data_dir == str(path.resolve())
     store = DataStore(database)
     try:
         await database.migrate(
@@ -59,10 +62,11 @@ async def test_pglite_persists_data_and_serializes_private_leases(tmp_path):
 
 
 async def test_pglite_lease_deadline_cleanup_and_simple_query_protocol():
-    pool = PGlitePool("memory://", acquire_timeout=0.02, int8_as_string=True)
+    pool = PGlitePool("memory://", acquire_timeout=0.02)
     try:
         assert pool.stats() == {"total": 0, "idle": 0, "waiting": 0}
         await pool.exec("CREATE TABLE records (id BIGINT); INSERT INTO records VALUES (9223372036854775807);")
+        assert pool.data_dir == "memory://"
         assert (await pool.query("SELECT id FROM records")).rows == [{"id": "9223372036854775807"}]
         async with pool.connect() as lease:
             assert pool.stats() == {"total": 1, "idle": 0, "waiting": 0}
@@ -81,6 +85,41 @@ async def test_pglite_lease_deadline_cleanup_and_simple_query_protocol():
         await pool.close()
         with pytest.raises(RuntimeError, match="connection is closed"):
             await pool.query("SELECT 1")
+    finally:
+        await pool.close()
+
+
+async def test_pglite_file_migrations_record_success_and_retry_failed_files(tmp_path):
+    migrations = tmp_path / "migrations"
+    migrations.mkdir()
+    (migrations / "001.sql").write_text(
+        "CREATE TABLE events (id BIGINT PRIMARY KEY); INSERT INTO events VALUES (1);"
+    )
+    (migrations / "002.sql").write_text(
+        "INSERT INTO events VALUES (2); CREATE TABLE events (id BIGINT);"
+    )
+    (migrations / "003.sql").write_text("INSERT INTO events VALUES (3); INVALID SYNTAX;")
+    (migrations / "004.sql").write_text("INSERT INTO missing VALUES (4);")
+    (migrations / "005.sql").write_text("INSERT INTO events VALUES (5);")
+    pool = PGlitePool(str(tmp_path / "data"), int8_as_string=False)
+    try:
+        assert {feature["support"] for feature in pool.sql_capabilities.values()} == {"native"}
+        migrate = create_migrator(pool, migrations)
+        with pytest.raises(ExceptionGroup, match="PGlite migration files failed") as failure:
+            await migrate()
+        assert [str(error).split()[1] for error in failure.value.exceptions] == ["003.sql", "004.sql"]
+        assert (await pool.query("SELECT id FROM events ORDER BY id")).rows == [{"id": 1}, {"id": 5}]
+        ledger = f'SELECT "file" FROM "{MIGRATION_LEDGER}" ORDER BY "file"'
+        assert (await pool.query(ledger)).rows == [{"file": "001.sql"}, {"file": "005.sql"}]
+        (migrations / "002.sql").write_text("INSERT INTO events VALUES (2);")
+        (migrations / "003.sql").write_text("INSERT INTO events VALUES (3);")
+        (migrations / "004.sql").write_text("INSERT INTO events VALUES (4);")
+        await migrate()
+        await migrate()
+        assert (await pool.query("SELECT id FROM events ORDER BY id")).rows == [
+            {"id": value} for value in range(1, 6)
+        ]
+        assert len((await pool.query(ledger)).rows) == 5
     finally:
         await pool.close()
 
