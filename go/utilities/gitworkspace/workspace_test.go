@@ -2,13 +2,43 @@ package gitworkspace
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 )
+
+func TestGitWorkspacePublicReportRedactsRemotes(t *testing.T) {
+	const secret = "go-fixture-credential"
+	endpoint := url.URL{Scheme: "https", Host: "example.test", Path: "/go-fixture.git",
+		User: url.UserPassword("go-tool", secret), RawQuery: "go-fixture=" + secret, Fragment: secret}
+	remote := Remote{Name: "origin", URL: endpoint.String()}
+	fixture := Discovery{Repos: []Repository{{Path: "go-fixture", Branch: "main", Remotes: []Remote{remote},
+		RemotesContainingHead: []string{}}}, Unreadable: []Unreadable{{Path: "go-hidden", Reason: SkippedDirectory + ": skipped"}}}
+	encoded, err := json.Marshal(fixture)
+	if err != nil || strings.Contains(string(encoded), secret) || strings.Contains(fmt.Sprintf("%+v %#v", remote, remote), secret) ||
+		!strings.Contains(string(encoded), `"url":"https://example.test/go-fixture.git"`) ||
+		!strings.Contains(string(encoded), `"headSha":null`) || !strings.Contains(string(encoded), `"branch":"main"`) ||
+		fixture.Unreadable[0].ReasonCode() != SkippedDirectory {
+		t.Fatal("Git workspace discovery changed its public shape or exposed remote credentials")
+	}
+	var report ReconstructionReport
+	report.report(HeadMismatch, "go-fixture", "head differs")
+	encoded, err = json.Marshal(report)
+	if err != nil || string(encoded) != `{"ok":false,"mismatches":[{"kind":"head-mismatch","path":"go-fixture","detail":"head differs"}],"checkedRepos":0}` {
+		t.Fatal("Git reconstruction reports did not preserve the public diagnostic shape")
+	}
+	defaults := DefaultSkipDirectories()
+	defaults[0] = "go-mutated"
+	if DefaultSkipDirectories()[0] == "go-mutated" {
+		t.Fatal("default Git discovery exclusions were mutable by callers")
+	}
+}
 
 func localGit(t *testing.T, optional bool) Exec {
 	t.Helper()

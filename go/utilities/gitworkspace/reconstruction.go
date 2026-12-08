@@ -16,20 +16,32 @@ import (
 )
 
 type ArchivedRepo struct {
-	RepoPath   string
-	BundlePath string
+	RepoPath   string `json:"repoPath"`
+	BundlePath string `json:"bundlePath"`
 }
 
 type Mismatch struct {
-	Kind   string
-	Path   string
-	Detail string
+	Kind   string `json:"kind"`
+	Path   string `json:"path"`
+	Detail string `json:"detail"`
 }
 
+const (
+	UnarchivedRepo        = "unarchived-repo"
+	UnverifiableRepo      = "unverifiable-repo"
+	BundleUnrestorable    = "bundle-unrestorable"
+	HeadMismatch          = "head-mismatch"
+	RefMismatch           = "ref-mismatch"
+	ContentMismatch       = "content-mismatch"
+	UnattestableContent   = "unattestable-content"
+	UncommittedWork       = "uncommitted-work"
+	EnumerationIncomplete = "enumeration-incomplete"
+)
+
 type ReconstructionReport struct {
-	OK           bool
-	Mismatches   []Mismatch
-	CheckedRepos int
+	OK           bool       `json:"ok"`
+	Mismatches   []Mismatch `json:"mismatches"`
+	CheckedRepos int        `json:"checkedRepos"`
 }
 
 func (r *ReconstructionReport) report(kind, path, detail string) {
@@ -54,7 +66,7 @@ func VerifyWorkspaceReconstruction(ctx context.Context, run Exec, workspace stri
 		return report, err
 	}
 	for _, inaccessible := range discovery.Unreadable {
-		report.report("enumeration-incomplete", inaccessible.Path, inaccessible.Reason)
+		report.report(EnumerationIncomplete, inaccessible.Path, inaccessible.Reason)
 	}
 	known := make(map[string]Repository, len(discovery.Repos))
 	for _, repo := range discovery.Repos {
@@ -72,7 +84,7 @@ func VerifyWorkspaceReconstruction(ctx context.Context, run Exec, workspace stri
 		}
 		repo, exists := known[archived.RepoPath]
 		if !exists || !filepath.IsAbs(archived.BundlePath) || covered[archived.RepoPath] {
-			report.report("unverifiable-repo", archived.RepoPath, "archive entry does not uniquely identify a discovered repository and bundle")
+			report.report(UnverifiableRepo, archived.RepoPath, "archive entry does not uniquely identify a discovered repository and bundle")
 			continue
 		}
 		covered[archived.RepoPath] = true
@@ -80,7 +92,7 @@ func VerifyWorkspaceReconstruction(ctx context.Context, run Exec, workspace stri
 		destination := filepath.Join(stage, fmt.Sprintf("repo-%d", i))
 		options := RestoreOptions{HeadBranch: repo.Branch, DetachedHead: repo.HeadSHA != "" && repo.Branch == "", Bare: repo.Bare}
 		if err := RestoreRepo(ctx, run, archived.BundlePath, destination, options); err != nil {
-			report.report("bundle-unrestorable", repo.Path, "bundle could not be completely restored")
+			report.report(BundleUnrestorable, repo.Path, "bundle could not be completely restored")
 			continue
 		}
 		compareRepos(ctx, run, repo, root, source, destination, &report)
@@ -96,7 +108,7 @@ func VerifyWorkspaceReconstruction(ctx context.Context, run Exec, workspace stri
 				continue
 			}
 		}
-		report.report("unarchived-repo", repo.Path, "discovered repository has no archive")
+		report.report(UnarchivedRepo, repo.Path, "discovered repository has no archive")
 	}
 	report.OK = len(report.Mismatches) == 0
 	return report, ctx.Err()
@@ -106,26 +118,26 @@ func compareRepos(ctx context.Context, run Exec, repo Repository, workspace, sou
 	sourceRefs, sourceErr := readRefs(ctx, run, source)
 	copyRefs, copyErr := readRefs(ctx, run, copy)
 	if sourceErr != nil || copyErr != nil {
-		report.report("unverifiable-repo", repo.Path, "source or reconstructed refs could not be read")
+		report.report(UnverifiableRepo, repo.Path, "source or reconstructed refs could not be read")
 		return
 	}
 	sourceHead, sourceBranch, sourceErr := resolveHead(ctx, run, source)
 	copyHead, copyBranch, copyErr := resolveHead(ctx, run, copy)
 	if sourceErr != nil || copyErr != nil {
-		report.report("unverifiable-repo", repo.Path, "source or reconstructed HEAD could not be read")
+		report.report(UnverifiableRepo, repo.Path, "source or reconstructed HEAD could not be read")
 		return
 	}
 	if sourceHead != copyHead || sourceBranch != copyBranch || sourceHead != repo.HeadSHA || sourceBranch != repo.Branch {
-		report.report("head-mismatch", repo.Path, "the current source and reconstructed branch or HEAD differ")
+		report.report(HeadMismatch, repo.Path, "the current source and reconstructed branch or HEAD differ")
 	}
 	for _, ref := range slices.Sorted(maps.Keys(sourceRefs)) {
 		if sourceRefs[ref] != copyRefs[ref] {
-			report.report("ref-mismatch", repo.Path, "archive is missing or differs at "+ref)
+			report.report(RefMismatch, repo.Path, "archive is missing or differs at "+ref)
 		}
 	}
 	for _, ref := range slices.Sorted(maps.Keys(copyRefs)) {
 		if _, exists := sourceRefs[ref]; !exists {
-			report.report("ref-mismatch", repo.Path, "unexpected reconstructed ref "+ref)
+			report.report(RefMismatch, repo.Path, "unexpected reconstructed ref "+ref)
 		}
 	}
 	if repo.Bare {
@@ -135,33 +147,33 @@ func compareRepos(ctx context.Context, run Exec, repo Repository, workspace, sou
 	sourceIndex, sourceHidden, sourceErr := treeIndex(ctx, run, source)
 	copyIndex, _, copyErr := treeIndex(ctx, run, copy)
 	if sourceErr != nil || copyErr != nil {
-		report.report("unverifiable-repo", repo.Path, "source or reconstructed working tree could not be read")
+		report.report(UnverifiableRepo, repo.Path, "source or reconstructed working tree could not be read")
 		return
 	}
 	layout, err := inspectLayout(ctx, run, workspace, source)
 	if err != nil {
-		report.report("unverifiable-repo", repo.Path, "source working tree layout could not be confirmed")
+		report.report(UnverifiableRepo, repo.Path, "source working tree layout could not be confirmed")
 		return
 	}
 	status, err := statusPorcelain(ctx, run, source, layout)
 	if err != nil {
-		report.report("unverifiable-repo", repo.Path, "source working tree status could not be confirmed")
+		report.report(UnverifiableRepo, repo.Path, "source working tree status could not be confirmed")
 		return
 	}
 	if repo.Dirty || status != "" {
-		report.report("uncommitted-work", repo.Path, "working tree contains staged or uncommitted content")
+		report.report(UncommittedWork, repo.Path, "working tree contains staged or uncommitted content")
 	}
 	for _, path := range sourceHidden {
-		report.report("unattestable-content", joined(repo.Path, path), "index hides working tree changes")
+		report.report(UnattestableContent, joined(repo.Path, path), "index hides working tree changes")
 	}
 	for _, path := range slices.Sorted(maps.Keys(sourceIndex)) {
 		if sourceIndex[path] != copyIndex[path] {
-			report.report("content-mismatch", joined(repo.Path, path), "tracked path mode or indexed content differs")
+			report.report(ContentMismatch, joined(repo.Path, path), "tracked path mode or indexed content differs")
 		}
 	}
 	for _, path := range slices.Sorted(maps.Keys(copyIndex)) {
 		if _, exists := sourceIndex[path]; !exists {
-			report.report("content-mismatch", joined(repo.Path, path), "unexpected tracked path in archive")
+			report.report(ContentMismatch, joined(repo.Path, path), "unexpected tracked path in archive")
 		}
 	}
 	root, sourceErr := os.OpenRoot(source)
@@ -173,7 +185,7 @@ func compareRepos(ctx context.Context, run Exec, repo Repository, workspace, sou
 		if restored != nil {
 			_ = restored.Close()
 		}
-		report.report("unverifiable-repo", repo.Path, "could not open source or restored repository")
+		report.report(UnverifiableRepo, repo.Path, "could not open source or restored repository")
 		return
 	}
 	defer root.Close()
@@ -186,7 +198,7 @@ func compareRepos(ctx context.Context, run Exec, repo Repository, workspace, sou
 		a, ae := trackedHash(ctx, root, path, item)
 		b, be := trackedHash(ctx, restored, path, item)
 		if ae != nil || be != nil || a != b {
-			report.report("content-mismatch", joined(repo.Path, path), "actual working tree content or executable mode differs")
+			report.report(ContentMismatch, joined(repo.Path, path), "actual working tree content or executable mode differs")
 		}
 	}
 	report.CheckedRepos++

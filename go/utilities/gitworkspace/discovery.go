@@ -2,38 +2,89 @@ package gitworkspace
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io/fs"
+	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
 type Remote struct {
-	Name string
+	Name string `json:"name"`
 	// URL may contain credentials. Keep it inside the working session.
-	URL string
+	URL string `json:"-"`
+}
+
+func (Remote) String() string     { return "Git remote configuration" }
+func (r Remote) GoString() string { return r.String() }
+
+// MarshalJSON keeps userinfo, query credentials and fragments out of discovery reports.
+func (r Remote) MarshalJSON() ([]byte, error) {
+	var visible string
+	address, err := url.Parse(r.URL)
+	if err == nil && address.Opaque == "" {
+		address.User, address.RawQuery, address.ForceQuery = nil, "", false
+		address.Fragment, address.RawFragment = "", ""
+		visible = address.String()
+	}
+	return json.Marshal(struct {
+		Name string `json:"name"`
+		URL  string `json:"url"`
+	}{r.Name, visible})
 }
 
 type Repository struct {
-	Path                    string
-	HeadSHA                 string
-	Branch                  string
-	Remotes                 []Remote
-	Bare                    bool
-	Dirty                   bool
-	HeadOnRemoteTrackingRef bool
-	RemotesContainingHead   []string
+	Path                    string   `json:"path"`
+	HeadSHA                 string   `json:"headSha"`
+	Branch                  string   `json:"branch"`
+	Remotes                 []Remote `json:"remotes"`
+	Bare                    bool     `json:"bare"`
+	Dirty                   bool     `json:"dirty"`
+	HeadOnRemoteTrackingRef bool     `json:"headOnRemoteTrackingRef"`
+	RemotesContainingHead   []string `json:"remotesContainingHead"`
+}
+
+func (r Repository) MarshalJSON() ([]byte, error) {
+	type repository Repository
+	result := struct {
+		repository
+		HeadSHA *string `json:"headSha"`
+		Branch  *string `json:"branch"`
+	}{repository: repository(r)}
+	if r.HeadSHA != "" {
+		result.HeadSHA = &r.HeadSHA
+	}
+	if r.Branch != "" {
+		result.Branch = &r.Branch
+	}
+	return json.Marshal(result)
 }
 
 type Unreadable struct {
-	Path   string
-	Reason string
+	Path   string `json:"path"`
+	Reason string `json:"reason"`
+}
+
+const (
+	GitRefused          = "git-refused"
+	SkippedDirectory    = "skipped-directory"
+	DepthLimit          = "depth-limit"
+	UnreadableDirectory = "unreadable-directory"
+	SymlinkedDirectory  = "symlinked-directory"
+)
+
+// ReasonCode returns the stable prefix of an unreadable directory report.
+func (entry Unreadable) ReasonCode() string {
+	code, _, _ := strings.Cut(entry.Reason, ":")
+	return code
 }
 
 type Discovery struct {
-	Repos      []Repository
-	Unreadable []Unreadable
+	Repos      []Repository `json:"repos"`
+	Unreadable []Unreadable `json:"unreadable"`
 }
 
 type DiscoverOptions struct {
@@ -41,7 +92,10 @@ type DiscoverOptions struct {
 	MaxDepth int
 }
 
-var defaultSkipped = []string{"node_modules", ".pnpm-store", ".yarn", "bower_components", "__pycache__"}
+var defaultSkipped = []string{"node_modules", ".git", ".pnpm-store", ".yarn", "bower_components", "__pycache__"}
+
+// DefaultSkipDirectories returns a caller-owned list of the standard exclusions.
+func DefaultSkipDirectories() []string { return slices.Clone(defaultSkipped) }
 
 func DiscoverRepos(ctx context.Context, run Exec, workspace string, options DiscoverOptions) (Discovery, error) {
 	result := Discovery{Repos: []Repository{}, Unreadable: []Unreadable{}}
@@ -81,14 +135,14 @@ func DiscoverRepos(ctx context.Context, run Exec, workspace string, options Disc
 		}
 		children, err := os.ReadDir(directory)
 		if err != nil {
-			report(directory, "unreadable-directory: unable to list directory")
+			report(directory, UnreadableDirectory+": unable to list directory")
 			return nil
 		}
 		gitEntry, bare := candidate(children)
 		if gitEntry || bare {
 			repository, err := describe(ctx, run, root, directory, relative(directory), !gitEntry && bare)
 			if err != nil {
-				report(directory, "git-refused: repository layout or state could not be read")
+				report(directory, GitRefused+": repository layout or state could not be read")
 			} else {
 				result.Repos = append(result.Repos, repository)
 				if repository.Bare {
@@ -107,12 +161,12 @@ func DiscoverRepos(ctx context.Context, run Exec, workspace string, options Disc
 					continue
 				}
 				if err != nil {
-					report(path, "symlinked-directory: target could not be resolved")
+					report(path, SymlinkedDirectory+": target could not be resolved")
 					continue
 				}
 				stat, err := os.Stat(target)
 				if err != nil || stat.IsDir() && !within(root, target) {
-					report(path, "symlinked-directory: target is outside the searched workspace")
+					report(path, SymlinkedDirectory+": target is outside the searched workspace")
 				}
 				continue
 			}
@@ -124,7 +178,7 @@ func DiscoverRepos(ctx context.Context, run Exec, workspace string, options Disc
 				continue
 			}
 			if level >= depth {
-				report(path, "depth-limit: directory was not searched")
+				report(path, DepthLimit+": directory was not searched")
 				continue
 			}
 			if err := visit(path, level+1); err != nil {
@@ -155,11 +209,11 @@ func candidate(children []os.DirEntry) (gitEntry bool, bare bool) {
 func probeSkipped(directory string, depth int, report func(string, string)) {
 	entries, err := os.ReadDir(directory)
 	if err != nil {
-		report(directory, "skipped-directory: directory could not be searched for repositories")
+		report(directory, SkippedDirectory+": directory could not be searched for repositories")
 		return
 	}
 	if regular, bare := candidate(entries); regular || bare {
-		report(directory, "skipped-directory: repository found in excluded directory")
+		report(directory, SkippedDirectory+": repository found in excluded directory")
 		return
 	}
 	if depth > 0 {
