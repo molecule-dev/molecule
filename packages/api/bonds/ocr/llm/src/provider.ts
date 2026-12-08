@@ -79,7 +79,8 @@ class LlmOcrProvider implements OcrProvider {
     })) {
       if (event.type === 'text') answer += event.content
       else if (event.type === 'error') {
-        throw Object.assign(new Error(`OCR model error: ${event.message}`), {
+        // A model transport error may echo its private endpoint or request. Expose the error key.
+        throw Object.assign(new Error('The OCR model returned an error'), {
           errorKey: event.errorKey,
         })
       }

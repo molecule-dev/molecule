@@ -6,6 +6,7 @@ from base64 import b64encode
 
 from molecule_api.ai import AI, AIProvider, ChatParams
 from molecule_api.bond import BondRegistry
+from molecule_api.js_values import js_trim
 from molecule_api.ocr import OcrInput, OcrOptions, OcrResult, single_page
 
 DEFAULT_TELEOCR_MODEL = "StarDoc-AI/TeleOCR"
@@ -67,13 +68,13 @@ class _VisionChat:
         async for event in provider.chat(params):
             if event["type"] == "text":
                 parts.append(event["content"])
-            elif event["type"] in {"usage", "done"}:
-                maximum = max(maximum, event["usage"]["outputTokens"])
+            elif event["type"] in {"usage", "done"} and (usage := event.get("usage")):
+                maximum = max(maximum, usage["outputTokens"])
             elif event["type"] == "error":
                 raise OcrModelError(
                     "The OCR model returned an error", event.get("errorKey")
                 )
-        return "".join(parts).strip(), maximum
+        return js_trim("".join(parts)), maximum
 
 
 def _image_prompt(
@@ -122,7 +123,9 @@ class LlmOCR(_VisionChat):
     async def recognize(
         self, data: OcrInput, options: OcrOptions | None = None
     ) -> OcrResult:
-        language = (options or {}).get("language", self._language)
+        language = (options or {}).get("language")
+        if language is None:
+            language = self._language
         request = "Transcribe all text in this image."
         if language:
             request += f' The text is expected to be in "{language}" — transcribe it in that language.'

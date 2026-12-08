@@ -11,8 +11,10 @@ import threading
 from base64 import b64encode
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from uuid import uuid4
 
 import pytest
+from molecule_api.ai import AI
 from molecule_api.bond import BondRegistry
 from molecule_api.bonds.local_ai import LocalAI
 from molecule_api.bonds.molecule_service import MoleculeServiceError
@@ -21,6 +23,7 @@ from molecule_api.bonds.teleocr_tables import convert_otsl_to_html, format_formu
 from molecule_api.bonds.vision_ocr import (
     DEFAULT_TELEOCR_MODEL,
     LlmOCR,
+    OcrModelError,
     TeleOCR,
     TeleOcrTruncatedError,
 )
@@ -290,6 +293,86 @@ async def test_vision_chat_and_teleocr_budget_through_a_model_server(
         specialized["messages"][1]["content"][1]["text"]
         == "Please output the text content from the image."
     )
+
+
+async def test_llm_ocr_matches_original_prompts_limits_streaming_and_errors():
+    node = shutil.which("node")
+    fixture = os.getenv("MOLECULE_TEST_LLM_OCR_JS_DIR")
+    if not node or not fixture:
+        pytest.skip("The original TypeScript LLM OCR fixture is required")
+    private = uuid4().hex
+    received = []
+    parts = ["\ufeff```text\n", "First line\n", "Second Line", "\n```\u00a0"]
+
+    class VisionModel:
+        name = "fixture"
+
+        async def chat(self, params):
+            received.append(params)
+            if params.get("model") == "fail":
+                yield {"type": "error", "message": private, "errorKey": "imageTooLarge"}
+                return
+            for part in parts:
+                yield {"type": "text", "content": part}
+            yield {"type": "done"}
+
+    case_bytes = (0, 9, 2049, 70_001, 17)
+    raw = [{"data": bytes([42]) * size, "mimeType": "image/webp"} for size in case_bytes]
+    config = {"instructions": "Preserve tabs", "language": "de"}
+    explicit = {**config, "model": "custom", "temperature": 0, "max_output_tokens": 1200}
+    bonds = BondRegistry()
+    AI(bonds).set_provider(VisionModel())
+    default = LlmOCR(bonds, **config)
+    results = [await default.recognize(image) for image in raw[:-1]]
+    results.append(await LlmOCR(ai=VisionModel(), **explicit).recognize(raw[-1], {"language": "fr"}))
+    with pytest.raises(OcrModelError) as failure:
+        await LlmOCR(bonds, model="fail").recognize(raw[0])
+    expected_error = {"message": str(failure.value), "key": failure.value.error_key}
+
+    script = """
+import { readFileSync } from 'node:fs';
+import { setProvider } from '@molecule/api-ai';
+import { createProvider } from './dist/provider.js';
+const fixture = JSON.parse(readFileSync(0, 'utf8'));
+const received = [];
+const ai = { name: 'fixture', async *chat(params) {
+  received.push(params);
+  if (params.model === 'fail') {
+    yield {type: 'error', message: fixture.private, errorKey: 'imageTooLarge'};
+    return;
+  }
+  for (const content of fixture.parts) yield {type: 'text', content};
+  yield {type: 'done'};
+} };
+setProvider(ai);
+const input = size => ({data: Buffer.alloc(size, 42), mimeType: 'image/webp'});
+const options = { instructions: 'Preserve tabs', language: 'de' };
+const fallback = createProvider(options);
+const results = [];
+for (const size of fixture.sizes.slice(0, -1)) results.push(await fallback.recognize(input(size)));
+const explicit = createProvider({...options, ai, model: 'custom', temperature: 0, maxOutputTokens: 1200});
+results.push(await explicit.recognize(input(fixture.sizes.at(-1)), {language:'fr'}));
+let error;
+try { await createProvider({model: 'fail'}).recognize(input(0)); }
+catch (reason) { error = {message: reason.message, key: reason.errorKey}; }
+process.stdout.write(JSON.stringify({results, received, error}) + '\\n');
+"""
+    process = await asyncio.create_subprocess_exec(
+        node, "--input-type=module", "--eval", script,
+        cwd=fixture, env={"PATH": os.environ.get("PATH", os.defpath)},
+        stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.PIPE,
+    )
+    request = {"private": private, "parts": parts, "sizes": case_bytes}
+    output, diagnostics = await asyncio.wait_for(
+        process.communicate(json.dumps(request).encode()), 15
+    )
+    assert process.returncode == 0, "The original LLM OCR fixture did not complete"
+    leaked = private in str(failure.value) or private.encode() in output + diagnostics
+    assert not leaked
+    original = json.loads(output.splitlines()[-1])
+    assert original == {"results": results, "received": received, "error": expected_error}
+    assert [event["maxTokens"] for event in received] == [1024, 1024, 1025, 32000, 1200, 1024]
 
 
 async def test_textract_and_hosted_ocr_requests_and_limits(ocr_receiver, png):

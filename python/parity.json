@@ -7652,11 +7652,11 @@
         "@molecule/api-ai",
         "@molecule/api-ocr"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_ocr_bonds.py",
-          "case": "image bytes and MIME type, language and transcription instructions, token defaults, and Markdown cleanup through an OpenAI-compatible local receiver",
+          "case": "Python and TypeScript match vision requests, model selection, token floor and cap, language, instructions, streaming transcription, fenced output, and credential-safe error metadata. The Python provider also runs against an OpenAI-compatible local receiver.",
           "mode": "stub-server"
         }
       ],
