@@ -1748,6 +1748,12 @@
         "case": "coingecko_rejects_cleartext_remote_credentials_and_embedded_url_secrets",
         "mode": "contract",
         "path": "rust/crates/crypto-prices/tests/coingecko_contract.rs"
+      },
+      {
+        "case": "coingecko_live_reads_public_bitcoin_price",
+        "mode": "vendor-live",
+        "path": "rust/crates/crypto-prices/tests/coingecko_contract.rs",
+        "receipt": "rust/evidence/coingecko-public-spot-live.json"
       }
     ],
     "implementation": [

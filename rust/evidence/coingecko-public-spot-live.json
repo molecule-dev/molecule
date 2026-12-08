@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "case": "coingecko_live_reads_public_bitcoin_price",
+  "mode": "vendor-live",
+  "result": "passed",
+  "runtimeCommit": "cf6a72e38edc36bb6180be1f3f34035b67895945",
+  "sourceTree": "b87f0e4f0d07d9da476cc53f5cd1ba77006f73bf",
+  "verifiedAt": "2026-12-08T03:03:30Z",
+  "environment": "Codex Cloud",
+  "command": [
+    "cargo",
+    "test",
+    "--manifest-path",
+    "rust/Cargo.toml",
+    "-p",
+    "molecule-api-crypto-prices",
+    "--locked",
+    "--test",
+    "coingecko_contract",
+    "coingecko_live_reads_public_bitcoin_price",
+    "--",
+    "--exact",
+    "--ignored"
+  ],
+  "scope": {
+    "service": "CoinGecko public v3",
+    "operation": "read public BTC spot quote in USD",
+    "configuredCredentialSlots": 0
+  },
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}
