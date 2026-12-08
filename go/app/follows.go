@@ -3,6 +3,8 @@ package app
 import (
 	"net/http"
 	"strconv"
+	"strings"
+	"unicode"
 
 	"github.com/go-chi/chi/v5"
 
@@ -55,12 +57,34 @@ func queryLimitOffset(r *http.Request) (int, int) {
 	return limit, offset
 }
 
+func followListBounds(r *http.Request) (limit, offset int) {
+	params := r.URL.Query()
+	return followDecimalPrefix(params.Get("limit")), followDecimalPrefix(params.Get("offset"))
+}
+
+func followDecimalPrefix(raw string) int {
+	text := strings.TrimLeftFunc(raw, func(r rune) bool { return unicode.IsSpace(r) || r == '\ufeff' })
+	start := 0
+	if strings.HasPrefix(text, "+") || strings.HasPrefix(text, "-") {
+		start = 1
+	}
+	end := start
+	for end < len(text) && text[end] >= '0' && text[end] <= '9' {
+		end++
+	}
+	if start == end {
+		return 0
+	}
+	value, _ := strconv.ParseInt(text[:end], 10, strconv.IntSize)
+	return int(value)
+}
+
 func (h handlers) listFollowers(w http.ResponseWriter, r *http.Request) {
 	kind, id, ok := followTarget(w, r)
 	if !ok {
 		return
 	}
-	limit, offset := queryLimitOffset(r)
+	limit, offset := followListBounds(r)
 	page, err := h.follows.Followers(r.Context(), kind, id, limit, offset)
 	if err != nil {
 		followError(w, http.StatusInternalServerError, "listFailed", "Failed to list followers")
@@ -70,7 +94,7 @@ func (h handlers) listFollowers(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h handlers) listFollowing(w http.ResponseWriter, r *http.Request, viewer identity) {
-	limit, offset := queryLimitOffset(r)
+	limit, offset := followListBounds(r)
 	page, err := h.follows.Following(r.Context(), viewer.UserID, limit, offset)
 	if err != nil {
 		followError(w, http.StatusInternalServerError, "followingFailed", "Failed to list following")
