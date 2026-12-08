@@ -16,17 +16,21 @@ const CORSCategory = "middleware:cors"
 const CORSFactoryCategory = "middleware:cors:factory"
 
 type CORSOptions struct {
-	Origins              []string
-	OriginPatterns       []*regexp.Regexp
-	AllowOrigin          func(*http.Request, string) (bool, error)
-	AllowAnyOrigin       bool
-	Credentials          bool
-	Methods              []string
-	AllowedHeaders       []string
-	ExposedHeaders       []string
-	MaxAge               int
-	PreflightContinue    bool
-	OptionsSuccessStatus int
+	Origins               []string
+	OriginPatterns        []*regexp.Regexp
+	AllowOrigin           func(*http.Request, string) (bool, error)
+	AllowAnyOrigin        bool
+	FixedOrigin           string
+	Disabled              bool
+	Credentials           bool
+	Methods               []string
+	AllowedHeaders        []string
+	ExposedHeaders        []string
+	ExposedHeaderValue    string
+	MaxAge                int
+	DisablePreflightCache bool
+	PreflightContinue     bool
+	OptionsSuccessStatus  int
 }
 
 func originValue(raw string) (*url.URL, bool) {
@@ -49,11 +53,20 @@ func corsTokens(input []string) (map[string]bool, error) {
 }
 
 func NewCORS(options CORSOptions) (func(http.Handler) http.Handler, error) {
+	if options.Disabled {
+		return func(next http.Handler) http.Handler { return next }, nil
+	}
+	if options.FixedOrigin != "" {
+		if options.AllowAnyOrigin || options.Origins != nil || options.OriginPatterns != nil || options.AllowOrigin != nil {
+			return nil, errors.New("cors: fixed origin cannot be combined with other origin policies")
+		}
+		options.Origins = []string{options.FixedOrigin}
+	}
 	if options.AllowAnyOrigin && options.Credentials {
 		return nil, errors.New("cors: credentialed requests require an explicit origin policy")
 	}
-	if options.MaxAge < 0 {
-		return nil, errors.New("cors: maximum preflight age must be nonnegative")
+	if options.MaxAge < 0 || options.DisablePreflightCache && options.MaxAge > 0 {
+		return nil, errors.New("cors: invalid preflight cache age")
 	}
 	status := options.OptionsSuccessStatus
 	if status == 0 {
@@ -78,7 +91,7 @@ func NewCORS(options CORSOptions) (func(http.Handler) http.Handler, error) {
 	if headers == nil {
 		headers = []string{"Authorization", "Content-Type"}
 	}
-	if exposed == nil {
+	if exposed == nil && options.ExposedHeaderValue == "" {
 		exposed = []string{"Authorization"}
 	}
 	acceptedMethods, err := corsTokens(methods)
@@ -89,10 +102,11 @@ func NewCORS(options CORSOptions) (func(http.Handler) http.Handler, error) {
 	if err != nil {
 		return nil, err
 	}
-	if _, err := corsTokens(exposed); err != nil {
+	exposedList, err := exposedHeaderValue(exposed, options.ExposedHeaderValue, ", ")
+	if err != nil {
 		return nil, err
 	}
-	methodList, headerList, exposedList := strings.Join(methods, ", "), strings.Join(headers, ", "), strings.Join(exposed, ", ")
+	methodList, headerList := strings.Join(methods, ", "), strings.Join(headers, ", ")
 	policy := OriginPolicy{}
 	allowed := func(r *http.Request, origin string) bool {
 		if _, ok := originValue(origin); !ok {
@@ -149,7 +163,7 @@ func NewCORS(options CORSOptions) (func(http.Handler) http.Handler, error) {
 				if headerList != "" {
 					w.Header().Set("Access-Control-Allow-Headers", headerList)
 				}
-				if options.MaxAge > 0 {
+				if options.MaxAge > 0 || options.DisablePreflightCache {
 					w.Header().Set("Access-Control-Max-Age", strconv.Itoa(options.MaxAge))
 				}
 				if !options.PreflightContinue {
@@ -160,6 +174,23 @@ func NewCORS(options CORSOptions) (func(http.Handler) http.Handler, error) {
 			next.ServeHTTP(w, r)
 		})
 	}, nil
+}
+
+func exposedHeaderValue(names []string, value, separator string) (string, error) {
+	if names == nil && value != "" {
+		var tokens []string
+		for token := range strings.SplitSeq(value, ",") {
+			tokens = append(tokens, strings.Trim(token, " \t"))
+		}
+		if _, err := corsTokens(tokens); err != nil {
+			return "", err
+		}
+		return value, nil
+	}
+	if _, err := corsTokens(names); err != nil {
+		return "", err
+	}
+	return strings.Join(names, separator), nil
 }
 
 func corsHeaderAllowed(accepted map[string]bool, header []string) bool {

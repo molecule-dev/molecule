@@ -9601,12 +9601,22 @@
         "@molecule/api-i18n",
         "@molecule/api-middleware-body-parser"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "contract",
           "path": "go/middleware/httpmiddleware/hono_test.go",
           "case": "TestHonoBodyParserFormJSONAndPassThrough"
+        },
+        {
+          "mode": "contract",
+          "path": "go/middleware/httpmiddleware/hono_test.go",
+          "case": "TestHonoBodyParserMediaAndFetchDecoding"
+        },
+        {
+          "mode": "contract",
+          "path": "go/infrastructure/defaultbonds/portable_test.go",
+          "case": "TestPortableDefaultsWireSQLiteSessionsAndServer"
         }
       ],
       "implementation": [
@@ -10052,12 +10062,27 @@
       "dependencies": [
         "@molecule/api-middleware-cookie-parser"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "contract",
           "path": "go/middleware/httpmiddleware/hono_test.go",
           "case": "TestHonoCookiesMatchNodeWire"
+        },
+        {
+          "mode": "contract",
+          "path": "go/middleware/httpmiddleware/hono_test.go",
+          "case": "TestHonoCookieCustomDecodeContract"
+        },
+        {
+          "mode": "contract",
+          "path": "go/middleware/httpmiddleware/hono_test.go",
+          "case": "TestHonoCookieValuesAreJSONSerializable"
+        },
+        {
+          "mode": "contract",
+          "path": "go/infrastructure/defaultbonds/portable_test.go",
+          "case": "TestPortableDefaultsWireSQLiteSessionsAndServer"
         }
       ],
       "implementation": [
@@ -10144,16 +10169,27 @@
       "dependencies": [
         "@molecule/api-middleware-cors"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "contract",
           "path": "go/middleware/httpmiddleware/hono_test.go",
           "case": "TestHonoCORSHeadersAndDefaultAllowlist"
+        },
+        {
+          "mode": "contract",
+          "path": "go/middleware/httpmiddleware/hono_test.go",
+          "case": "TestHonoCORSFactoryNodeWire"
+        },
+        {
+          "mode": "contract",
+          "path": "go/infrastructure/defaultbonds/portable_test.go",
+          "case": "TestPortableDefaultsWireSQLiteSessionsAndServer"
         }
       ],
       "implementation": [
-        "go/middleware/httpmiddleware/cors_hono.go"
+        "go/middleware/httpmiddleware/cors_hono.go",
+        "go/middleware/httpmiddleware/cors.go"
       ]
     },
     "@molecule/api-middleware-request-logging": {

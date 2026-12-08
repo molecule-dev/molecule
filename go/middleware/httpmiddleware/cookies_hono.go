@@ -61,6 +61,10 @@ func NewHonoCookieParser(options CookieOptions) (func(http.Handler) http.Handler
 					seen[name] = true
 					raw = strings.Trim(raw, " \t")
 					value, err := decode(raw)
+					if err != nil && options.Decode != nil {
+						writeHonoMiddlewareError(w, r)
+						return
+					}
 					if err != nil || !utf8.ValidString(value) {
 						value = raw
 					}

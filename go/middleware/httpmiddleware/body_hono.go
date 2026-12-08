@@ -1,7 +1,6 @@
 package httpmiddleware
 
 import (
-	"bytes"
 	"encoding/json"
 	"errors"
 	"math"
@@ -10,6 +9,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"golang.org/x/text/encoding/unicode"
 )
 
 type HonoJSONBodyOptions struct {
@@ -77,8 +78,11 @@ func honoBodyParser(options HonoJSONBodyOptions, parseForms bool) (func(http.Han
 				honoBodyError(w, r, form, err)
 				return
 			}
-			text := bytes.TrimPrefix(raw, []byte{0xef, 0xbb, 0xbf})
-			text = bytes.ToValidUTF8(text, []byte("�"))
+			text, err := unicode.UTF8BOM.NewDecoder().Bytes(raw)
+			if err != nil {
+				honoBodyError(w, r, form, err)
+				return
+			}
 			var body Body
 			if form {
 				body.Value, err = parseHonoForm(string(text), limit)
@@ -106,7 +110,7 @@ func acceptsHonoMedia(types []string, actual string) bool {
 		}
 		top, sub, hasType := strings.Cut(offered, "/")
 		if split && hasType && actualTop != "" && actualSub != "" && (top == "*" || top == actualTop) &&
-			(sub == "*" || strings.HasPrefix(sub, "*+") && strings.HasSuffix(actualSub, sub[1:])) {
+			(sub == actualSub || sub == "*" || strings.HasPrefix(sub, "*+") && strings.HasSuffix(actualSub, sub[1:])) {
 			return true
 		}
 	}
@@ -118,6 +122,10 @@ func honoBodyError(w http.ResponseWriter, r *http.Request, form bool, err error)
 		bodyError(w, r, err)
 		return
 	}
+	writeHonoMiddlewareError(w, r)
+}
+
+func writeHonoMiddlewareError(w http.ResponseWriter, r *http.Request) {
 	if r.Context().Err() == nil {
 		w.Header().Del("Set-Cookie")
 		w.Header().Del("Content-Length")
@@ -165,5 +173,6 @@ func decodeFormField(value string) string {
 		}
 		decoded.WriteByte(current)
 	}
-	return strings.ToValidUTF8(decoded.String(), "�")
+	value, _ = unicode.UTF8.NewDecoder().String(decoded.String())
+	return value
 }

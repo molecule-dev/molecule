@@ -14601,7 +14601,7 @@
     ]
   },
   "@molecule/api-middleware-body-parser-hono": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/middleware/httpmiddleware/body_hono.go"
     ],
@@ -14610,11 +14610,21 @@
         "mode": "contract",
         "path": "go/middleware/httpmiddleware/hono_test.go",
         "case": "TestHonoBodyParserFormJSONAndPassThrough"
+      },
+      {
+        "mode": "contract",
+        "path": "go/middleware/httpmiddleware/hono_test.go",
+        "case": "TestHonoBodyParserMediaAndFetchDecoding"
+      },
+      {
+        "mode": "contract",
+        "path": "go/infrastructure/defaultbonds/portable_test.go",
+        "case": "TestPortableDefaultsWireSQLiteSessionsAndServer"
       }
     ]
   },
   "@molecule/api-middleware-cookie-parser-hono": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/middleware/httpmiddleware/cookies_hono.go"
     ],
@@ -14623,19 +14633,45 @@
         "mode": "contract",
         "path": "go/middleware/httpmiddleware/hono_test.go",
         "case": "TestHonoCookiesMatchNodeWire"
+      },
+      {
+        "mode": "contract",
+        "path": "go/middleware/httpmiddleware/hono_test.go",
+        "case": "TestHonoCookieCustomDecodeContract"
+      },
+      {
+        "mode": "contract",
+        "path": "go/middleware/httpmiddleware/hono_test.go",
+        "case": "TestHonoCookieValuesAreJSONSerializable"
+      },
+      {
+        "mode": "contract",
+        "path": "go/infrastructure/defaultbonds/portable_test.go",
+        "case": "TestPortableDefaultsWireSQLiteSessionsAndServer"
       }
     ]
   },
   "@molecule/api-middleware-cors-hono": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
-      "go/middleware/httpmiddleware/cors_hono.go"
+      "go/middleware/httpmiddleware/cors_hono.go",
+      "go/middleware/httpmiddleware/cors.go"
     ],
     "checks": [
       {
         "mode": "contract",
         "path": "go/middleware/httpmiddleware/hono_test.go",
         "case": "TestHonoCORSHeadersAndDefaultAllowlist"
+      },
+      {
+        "mode": "contract",
+        "path": "go/middleware/httpmiddleware/hono_test.go",
+        "case": "TestHonoCORSFactoryNodeWire"
+      },
+      {
+        "mode": "contract",
+        "path": "go/infrastructure/defaultbonds/portable_test.go",
+        "case": "TestPortableDefaultsWireSQLiteSessionsAndServer"
       }
     ]
   },

@@ -2,6 +2,7 @@ package httpmiddleware_test
 
 import (
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -123,6 +124,7 @@ func TestHonoCookiesMatchNodeWire(t *testing.T) {
 func TestHonoCORSHeadersAndDefaultAllowlist(t *testing.T) {
 	options := httpmiddleware.HonoCORSDefaults(map[string]string{
 		"NODE_ENV": "test", "APP_URL": "https://app.example.test:443/profile", "APP_URL_SCHEME": "go-app",
+		"SITE_ORIGIN": "https://BÜCHER.example.invalid:0443/config, http://[0:0:0:0:0:0:0:1]:080/fallback",
 	})
 	options.MaxAge = 600
 	factory, err := httpmiddleware.NewHonoCORS(options)
@@ -142,7 +144,7 @@ func TestHonoCORSHeadersAndDefaultAllowlist(t *testing.T) {
 		handler.ServeHTTP(w, r)
 		return w
 	}
-	for _, origin := range []string{"https://app.example.test", "http://127.0.0.1:3000", "capacitor://localhost", "go-app://-"} {
+	for _, origin := range []string{"https://app.example.test", "http://127.0.0.1:3000", "capacitor://localhost", "go-app://-", "https://xn--bcher-kva.example.invalid", "http://[::1]"} {
 		response := run(http.MethodOptions, origin)
 		header := response.Header()
 		if response.Code != http.StatusNoContent || header.Get("Access-Control-Allow-Origin") != origin ||
@@ -172,5 +174,109 @@ func TestHonoCookieValuesAreJSONSerializable(t *testing.T) {
 	})).ServeHTTP(response, r)
 	if response.Body.String() != "{\"go-data\":{\"active\":true}}\n" {
 		t.Fatalf("parsed JSON cookie = %s", response.Body)
+	}
+}
+
+func TestHonoBodyParserMediaAndFetchDecoding(t *testing.T) {
+	observe := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		httpmiddleware.WriteJSON(w, http.StatusOK, httpmiddleware.ParsedBody(r).Value)
+	})
+	request := func(handler http.Handler, media, text string) *httptest.ResponseRecorder {
+		request := httptest.NewRequest(http.MethodPost, "/go-body", strings.NewReader(text))
+		request.Header.Set("Content-Type", media)
+		response := httptest.NewRecorder()
+		handler.ServeHTTP(response, request)
+		return response
+	}
+	factory, err := httpmiddleware.NewHonoJSONBodyParser(httpmiddleware.HonoJSONBodyOptions{Types: []string{"*/json"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if response := request(factory(observe), "text/json", "\xef\xbb\xbf{\"value\":\"\xff\xfe\"}"); response.Code != 200 || response.Body.String() != `{"value":"��"}` {
+		t.Fatalf("wildcard subtype or Fetch UTF-8 decoding differed: %d %s", response.Code, response.Body)
+	}
+	handler := httpmiddleware.HonoBodyParser(observe)
+	if response := request(handler, "application/x-www-form-urlencoded", "go-invalid=%FF%FE&go-bom=%EF%BB%BFkeep&go-cut=%E2%82"); response.Code != 200 || response.Body.String() != "{\"go-bom\":\"\ufeffkeep\",\"go-cut\":\"�\",\"go-invalid\":\"��\"}" {
+		t.Fatalf("URLSearchParams UTF-8 decoding differed: %d %s", response.Code, response.Body)
+	}
+}
+
+func TestHonoCookieCustomDecodeContract(t *testing.T) {
+	parser, err := httpmiddleware.NewHonoCookieParser(httpmiddleware.CookieOptions{
+		Decode: func(value string) (string, error) {
+			if value == "go-invalid" {
+				return "", errors.New("go-internal decoder diagnostic")
+			}
+			return strings.ToUpper(value), nil
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	handler := parser(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		httpmiddleware.WriteJSON(w, 200, httpmiddleware.IncomingCookies(req).Unsigned)
+	}))
+	for _, item := range []struct {
+		value, body string
+		status      int
+	}{
+		{"go-valid", `{"go-value":"GO-VALID"}`, 200},
+		{"go-invalid", `{"error":"Internal Server Error"}`, 500},
+	} {
+		r := httptest.NewRequest(http.MethodGet, "/go-cookies", nil)
+		r.Header.Set("Cookie", "go-value="+item.value)
+		w := httptest.NewRecorder()
+		handler.ServeHTTP(w, r)
+		if w.Code != item.status || w.Body.String() != item.body {
+			t.Fatalf("cookie decoder did not preserve its terminal contract: %d %s", w.Code, w.Body)
+		}
+	}
+}
+
+func TestHonoCORSFactoryNodeWire(t *testing.T) {
+	const appOrigin = "https://go-app.example.invalid"
+	const otherOrigin = "https://go-other.example.invalid"
+	pass := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusAccepted)
+	})
+	for _, item := range []struct {
+		name, origin, allow, vary, methods, headers, expose, age string
+		options                                                  httpmiddleware.CORSOptions
+		status                                                   int
+	}{
+		{"wildcard", otherOrigin, "*", "Access-Control-Request-Headers", "GET,HEAD,PUT,PATCH,POST,DELETE", "X-Go-Fixture", "", "", httpmiddleware.CORSOptions{}, 204},
+		{"fixed", otherOrigin, appOrigin, "Origin", "PATCH,PUT", "X-Go-Fixture", "X-Go-One,X-Go-Two", "0", httpmiddleware.CORSOptions{
+			FixedOrigin: appOrigin, Methods: []string{"PATCH", "PUT"}, AllowedHeaders: []string{"X-Go-Fixture"},
+			ExposedHeaders: []string{"X-Go-One", "X-Go-Two"}, DisablePreflightCache: true, OptionsSuccessStatus: http.StatusOK,
+		}, 200},
+		{"empty allowlist", appOrigin, "", "Origin, Access-Control-Request-Headers", "GET,HEAD,PUT,PATCH,POST,DELETE", "X-Go-Fixture", "", "", httpmiddleware.CORSOptions{Origins: []string{}}, 204},
+		{"disabled", appOrigin, "", "", "", "", "", "", httpmiddleware.CORSOptions{Disabled: true}, 202},
+		{"declined", otherOrigin, "", "", "", "", "", "", httpmiddleware.CORSOptions{
+			AllowOrigin: func(_ *http.Request, origin string) (bool, error) { return origin == appOrigin, nil },
+		}, 202},
+		{"callback failure", otherOrigin, "", "", "", "", "", "", httpmiddleware.CORSOptions{
+			AllowOrigin: func(*http.Request, string) (bool, error) { return false, errors.New("go-internal origin diagnostic") },
+		}, 500},
+	} {
+		t.Run(item.name, func(t *testing.T) {
+			factory, err := httpmiddleware.NewHonoCORS(item.options)
+			if err != nil {
+				t.Fatal(err)
+			}
+			r := httptest.NewRequest(http.MethodOptions, "/go-cors", nil)
+			r.Header.Set("Origin", item.origin)
+			r.Header.Set("Access-Control-Request-Headers", "X-Go-Fixture")
+			w := httptest.NewRecorder()
+			factory(pass).ServeHTTP(w, r)
+			h := w.Header()
+			if w.Code != item.status || h.Get("Access-Control-Allow-Origin") != item.allow || h.Get("Vary") != item.vary ||
+				h.Get("Access-Control-Allow-Methods") != item.methods || h.Get("Access-Control-Allow-Headers") != item.headers ||
+				h.Get("Access-Control-Expose-Headers") != item.expose || h.Get("Access-Control-Max-Age") != item.age {
+				t.Fatalf("CORS headers differed from cors 2.8.6: %d %v", w.Code, h)
+			}
+			if w.Code == 500 && w.Body.String() != `{"error":"Internal Server Error"}` {
+				t.Fatal("CORS leaked a callback diagnostic")
+			}
+		})
 	}
 }
