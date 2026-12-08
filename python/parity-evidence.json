@@ -1865,14 +1865,14 @@
     ]
   },
   "@molecule/api-recurring-schedule": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "python/src/molecule_api/recurring_schedule.py"
     ],
     "checks": [
       {
         "path": "python/tests/test_recurring_schedule.py",
-        "case": "differential UTC expansions for all four frequencies, filters, date limits, reduced ISO dates, end-of-day and overflow normalization, integer-valued numerics and malformed rules within Python datetime range",
+        "case": "Differential checks against the original TypeScript scheduler for validation, all four frequencies, recurrence filters, inclusive and exclusive bounds, offsets, calendar overflow, expanded ISO years and the full ECMAScript date range",
         "mode": "contract"
       }
     ]

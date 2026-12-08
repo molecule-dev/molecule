@@ -2,11 +2,11 @@
 
 import json
 import os
+import random
 import subprocess
 from pathlib import Path
 
 import pytest
-
 from molecule_api.recurring_schedule import (
     expand_occurrences,
     next_occurrence,
@@ -112,10 +112,94 @@ def test_recurrences_match_typescript():
                 "2032-03-01",
                 {},
             ),
+            (
+                {"startDate": "9999-12-31T18:42:01.512-0500", "count": 4},
+                "9999-12-30",
+                "+010000-01-05",
+                {},
+            ),
+            (
+                {
+                    "frequency": "WEEKLY",
+                    "startDate": "+010000-01-01T12:00:00Z",
+                    "byDay": ["MO", "SA"],
+                },
+                "+010000-01-01",
+                "+010000-01-15",
+                {},
+            ),
+            (
+                {
+                    "frequency": "MONTHLY",
+                    "startDate": "-000001-12-01",
+                    "byMonthDay": [-1],
+                },
+                "-000001-12-01",
+                "+001901-03-01",
+                {"maxOccurrences": 4},
+            ),
+            (
+                {"startDate": "0000-02-29T08:15:00Z", "count": 3},
+                "1900-02-28",
+                "1900-03-05",
+                {},
+            ),
+            (
+                {
+                    "frequency": "YEARLY",
+                    "startDate": "+010400-02-29",
+                    "byMonthDay": [-1],
+                },
+                "+010400-02-01",
+                "+010403-04-01",
+                {},
+            ),
+            (
+                {"startDate": "+275760-09-11"},
+                "+275760-09-12",
+                "+275760-09-13",
+                {},
+            ),
             ({}, "2022-01-04", "2022-01-02", {}),
             ({}, "2022-01-01", "2022-01-06", {"maxOccurrences": 0}),
         ]
     ]
+    randomizer = random.Random(2311)
+    for year in (
+        "-050000",
+        "-000001",
+        "0000",
+        "0099",
+        "2024",
+        "9999",
+        "+010000",
+        "+275760",
+    ):
+        for frequency in ("DAILY", "WEEKLY", "MONTHLY", "YEARLY"):
+            for index in range(6):
+                month = 8 if year == "+275760" else randomizer.randrange(2, 8)
+                start = f"{year}-{month:02d}-17T13:33:21.274-0230"
+                rule = {
+                    "frequency": frequency,
+                    "startDate": start,
+                    "interval": randomizer.randrange(1, 4),
+                    "count": randomizer.randrange(2, 12),
+                }
+                if frequency != "DAILY" and index % 2:
+                    rule["byDay"] = randomizer.sample(
+                        ["MO", "TU", "WE", "TH", "FR", "SA", "SU"], 4
+                    )
+                if frequency in ("MONTHLY", "YEARLY") and index % 3:
+                    rule["byMonthDay"] = randomizer.sample([1, 17, 29, -1, -2], 3)
+                if frequency == "YEARLY" and index % 2 == 0:
+                    rule["byMonth"] = randomizer.sample([1, 3, 6, 10, 12], 3)
+                cases.append(
+                    {
+                        "rule": rule,
+                        "window": {"start": start, "end": "+275760-09-13"},
+                        "options": {"maxOccurrences": 3},
+                    }
+                )
     run = subprocess.run(
         [
             "node",
@@ -153,3 +237,11 @@ def test_recurrences_match_typescript():
 def test_invalid_window():
     with pytest.raises(ValueError, match="valid ISO date strings"):
         expand_occurrences(MINIMAL_RULE, {"start": "yesterday", "end": "2026-04-01"})
+
+
+@pytest.mark.parametrize(
+    "start", ["+275760-09-13T00:00:00.001Z", "-271821-04-19", "-000000-01-01T12:00:00Z"]
+)
+def test_dates_outside_ecmascript_range_are_rejected(start):
+    with pytest.raises(ValueError, match="Invalid startDate"):
+        validate_rule({**MINIMAL_RULE, "startDate": start})
