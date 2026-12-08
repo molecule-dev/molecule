@@ -308,7 +308,15 @@ func (s *statement) values(record database.Record) ([]string, []string, error) {
 
 // UpdateByID updates one row and returns it when present.
 func (s *Store) UpdateByID(ctx context.Context, table string, id any, data database.Record) (database.Mutation, error) {
-	sql, stmt, err := s.update(table, []database.Condition{{Field: "id", Operator: database.Equal, Value: id}}, data)
+	if len(data) == 0 {
+		row, err := s.FindByID(ctx, table, id)
+		if err != nil || row == nil {
+			return database.Mutation{}, err
+		}
+		return database.Mutation{Data: row, Affected: 1}, nil
+	}
+	where := []database.Condition{{Field: "id", Operator: database.Equal, Value: id}}
+	sql, stmt, err := s.update(table, where, data)
 	if err != nil {
 		return database.Mutation{}, err
 	}

@@ -113,6 +113,12 @@ func dataStore(t *testing.T, pool datastorePool) {
 	if err != nil || changed.Affected != 1 || changed.Data["note"] != "updated" {
 		t.Fatal("update did not return the updated row")
 	}
+	if unchanged, err := store.UpdateByID(ctx, "things", 1, database.Record{}); err != nil || unchanged.Affected != 1 || unchanged.Data["note"] != "updated" {
+		t.Fatal("an empty update did not return the unchanged row")
+	}
+	if missing, err := store.UpdateByID(ctx, "things", 99, nil); err != nil || missing.Affected != 0 || missing.Data != nil {
+		t.Fatal("an empty update reported a nonexistent row")
+	}
 
 	rollback := errors.New("go-store rollback")
 	if err = pool.WithinTransaction(ctx, func(ctx context.Context, _ database.Transaction) error {
