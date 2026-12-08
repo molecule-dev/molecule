@@ -2192,6 +2192,11 @@
           "path": "python/tests/test_analytics_transports.py",
           "case": "authenticated SDK-compatible track, engagement and group requests, seconds timestamps, profile modifiers, no-op when unconfigured, and redacted vendor rejection",
           "mode": "stub-server"
+        },
+        {
+          "path": "python/tests/test_analytics_transports.py",
+          "case": "Original TypeScript provider with the pinned Mixpanel SDK against the same authenticated receiver for anonymous identity fallback, second and millisecond timestamps, profile IP and time modifiers, page views, group traits and flush",
+          "mode": "contract"
         }
       ],
       "implementation": [

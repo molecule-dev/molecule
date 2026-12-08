@@ -4,7 +4,7 @@ import base64
 import logging
 import os
 from collections.abc import Mapping
-from datetime import UTC
+from datetime import UTC, datetime
 from math import floor
 from typing import Literal, cast
 from urllib.parse import urlencode
@@ -19,12 +19,17 @@ from molecule_api.secrets import SecretDefinition
 _logger = logging.getLogger(__name__)
 
 
+def _identity(event: AnalyticsEvent | AnalyticsPage) -> str | None:
+    user_id = event.get("userId")
+    return user_id if user_id is not None else event.get("anonymousId")
+
+
 class MixpanelAnalytics:
     secret_definitions = (
         SecretDefinition(
             "MIXPANEL_TOKEN",
-            "Mixpanel project token.",
-            help_url="https://mixpanel.com/project/",
+            "Mixpanel project token — Copy the Project Token from Mixpanel → Project Settings → Access Keys.",
+            help_url="https://mixpanel.com/settings/project",
         ),
         SecretDefinition(
             "MIXPANEL_GROUP_TYPE",
@@ -79,6 +84,16 @@ class MixpanelAnalytics:
             _logger.debug("Mixpanel acknowledged a %s request.", path)
 
     async def _track(self, name: str, properties: Mapping[str, object]) -> None:
+        if not self._token:
+            return
+        when = properties.get("time")
+        if isinstance(when, datetime):
+            instant = when if when.tzinfo else when.replace(tzinfo=UTC)
+            properties = {**properties, "time": floor(instant.timestamp() * 1000)}
+        elif when and type(when) not in (int, float):
+            raise ValueError(
+                "`time` property must be a Date or Unix timestamp and is only required for `import` endpoint"
+            )
         content = cast(dict[str, object], safe_value(properties))
         content["token"] = self._token
         await self._send("/track", {"event": name, "properties": content})
@@ -114,7 +129,7 @@ class MixpanelAnalytics:
         )
 
     async def track(self, event: AnalyticsEvent) -> None:
-        identity = event.get("userId", event.get("anonymousId"))
+        identity = _identity(event)
         properties: dict[str, object] = (
             {"distinct_id": identity} if identity is not None else {}
         )
@@ -125,7 +140,7 @@ class MixpanelAnalytics:
         await self._track(event["name"], {**properties, **event.get("properties", {})})
 
     async def page(self, page: AnalyticsPage) -> None:
-        identity = page.get("userId", page.get("anonymousId"))
+        identity = _identity(page)
         properties: dict[str, object] = (
             {"distinct_id": identity} if identity is not None else {}
         )

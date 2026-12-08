@@ -13,6 +13,7 @@ from urllib.parse import parse_qs, urlsplit
 from uuid import uuid4
 
 import pytest
+
 from molecule_api.analytics import Analytics
 from molecule_api.bonds.http_analytics import HttpAnalytics
 from molecule_api.bonds.mixpanel_analytics import MixpanelAnalytics
@@ -263,6 +264,110 @@ async def test_mixpanel_wire_profile_modifiers_and_rejection(receiver, caplog):
     }
     leaked = receiver.token in caplog.text
     assert not leaked
+
+
+async def test_mixpanel_messages_match_original_provider_and_sdk(receiver):
+    node = shutil.which("node")
+    dependencies = os.getenv("MOLECULE_TEST_MIXPANEL_JS_DIR")
+    source = (
+        Path(__file__).resolve().parents[2]
+        / "packages/api/bonds/analytics/mixpanel/src/provider.ts"
+    )
+    if node is None or not dependencies or not source.is_file():
+        pytest.skip("Node and the pinned Mixpanel SDK are required")
+    process = await asyncio.create_subprocess_exec(
+        node,
+        "--input-type=module",
+        "-e",
+        """
+        import { readFileSync } from 'node:fs';
+        import { registerHooks } from 'node:module';
+        import { pathToFileURL } from 'node:url';
+        const parentURL = pathToFileURL(process.argv[2] + '/package.json').href;
+        registerHooks({ resolve(specifier, context, next) {
+          if (specifier === 'mixpanel') return next(specifier, { ...context, parentURL });
+          if (specifier === './secrets.js' && context.parentURL === process.argv[1]) {
+            return next('./secrets.ts', context);
+          }
+          if (specifier === '@molecule/api-secrets') return next(
+            'data:text/javascript,export const configNotConfiguredError = () => new Error("MIXPANEL_TOKEN"); export const registerSecrets = () => {};', context);
+          return next(specifier, context);
+        } });
+        const { host, token } = JSON.parse(readFileSync(0, 'utf8'));
+        const { createProvider } = await import(process.argv[1]);
+        const provider = createProvider({ host, token, protocol: 'http', groupType: 'workspace' });
+        await provider.track({ name: 'purchase', userId: null, anonymousId: 'visit',
+          timestamp: new Date('2026-12-06T00:00:00.987Z'), properties: { amount: 4 } });
+        await provider.identify({ userId: 'member', email: 'test@example.test',
+          traits: { plan: 'demo', $ignore_time: true, ip: '192.0.2.1' } });
+        await provider.page({ userId: null, anonymousId: 'visit', name: 'Help', category: 'Support',
+          url: 'https://example.test/help', path: '/help',
+          properties: { route: 'docs', time: new Date('2026-12-06T00:00:01.234Z') } });
+        await provider.group('team', { status: 'trial' });
+        await provider.flush();
+        """,
+        source.as_uri(),
+        dependencies,
+        env={},
+        stdin=asyncio.subprocess.PIPE,
+        stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.PIPE,
+    )
+    host = f"127.0.0.1:{receiver.port}"
+    await asyncio.wait_for(
+        process.communicate(
+            json.dumps({"host": host, "token": receiver.token}).encode()
+        ),
+        15,
+    )
+    assert process.returncode == 0, "The TypeScript Mixpanel fixture did not finish"
+    expected = [receiver.events.get_nowait() for _ in range(4)]
+    for _, path, _, content in expected:
+        if path == "/track":
+            properties = content["properties"]
+            assert properties.pop("mp_lib") == "node"
+            assert properties.pop("$lib_version") == "0.23.0"
+    client = MixpanelAnalytics(
+        receiver.token, host=host, protocol="http", group_type="workspace"
+    )
+    try:
+        await client.track(
+            {
+                "name": "purchase",
+                "userId": None,
+                "anonymousId": "visit",
+                "timestamp": datetime(2026, 12, 6, 0, 0, 0, 987000, tzinfo=UTC),
+                "properties": {"amount": 4},
+            }
+        )
+        await client.identify(
+            {
+                "userId": "member",
+                "email": "test@example.test",
+                "traits": {"plan": "demo", "$ignore_time": True, "ip": "192.0.2.1"},
+            }
+        )
+        await client.page(
+            {
+                "userId": None,
+                "anonymousId": "visit",
+                "name": "Help",
+                "category": "Support",
+                "url": "https://example.test/help",
+                "path": "/help",
+                "properties": {
+                    "route": "docs",
+                    "time": datetime(2026, 12, 6, 0, 0, 1, 234000, tzinfo=UTC),
+                },
+            }
+        )
+        await client.group("team", {"status": "trial"})
+        await client.flush()
+    finally:
+        await client.close()
+    received = [receiver.events.get_nowait() for _ in range(4)]
+    assert all(authenticated for _, _, authenticated, _ in received)
+    assert received == expected
 
 
 async def test_posthog_batches_and_keeps_stable_events_across_retry(receiver):
