@@ -3718,6 +3718,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "molecule-api-ai-translation-madlad"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "axum",
+ "http",
+ "molecule-api",
+ "molecule-api-http",
+ "regex-lite",
+ "serde",
+ "serde_json",
+ "tokio",
+ "url",
+]
+
+[[package]]
 name = "molecule-api-ai-workflow-engine"
 version = "0.1.0"
 dependencies = [

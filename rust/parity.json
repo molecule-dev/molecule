@@ -1977,7 +1977,23 @@
       "dependencies": [
         "@molecule/api-ai-translation"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "madlad_caches_languages_retries_and_preserves_protected_text_through_all_passes",
+          "mode": "stub-server",
+          "path": "rust/crates/translation-madlad/tests/madlad_contract.rs"
+        },
+        {
+          "case": "madlad_refuses_unsupported_targets_and_inconsistent_sidecar_results",
+          "mode": "stub-server",
+          "path": "rust/crates/translation-madlad/tests/madlad_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/translation-madlad/src/lib.rs",
+        "rust/crates/translation-madlad/src/protect.rs"
+      ]
     },
     "@molecule/api-ai-translation-molecule": {
       "group": "bonds",
