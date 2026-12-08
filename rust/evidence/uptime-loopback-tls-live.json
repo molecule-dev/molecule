@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "case": "uptime_reports_certificate_fields_from_a_real_trusted_tls_connection",
+  "mode": "local-live",
+  "result": "passed",
+  "verifiedAt": "2026-12-08T00:19:35Z",
+  "runtimeCommit": "bc95ec9870206850631d19fe471beb3a270be413",
+  "sourceTree": "16f0325bf9da43647bae6fa6394c100a19ba43d9",
+  "environment": "Codex Cloud",
+  "command": [
+    "cargo",
+    "test",
+    "--manifest-path",
+    "rust/Cargo.toml",
+    "--offline",
+    "--locked",
+    "-p",
+    "molecule-api-uptime-providers",
+    "--lib",
+    "fetch::tests::uptime_reports_certificate_fields_from_a_real_trusted_tls_connection",
+    "--",
+    "--exact"
+  ],
+  "scope": {
+    "operation": "HTTPS request to an isolated loopback fixture with an ephemeral trust root and verification of the peer certificate subject, issuer and expiry",
+    "route": "one explicitly approved loopback socket"
+  },
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}
