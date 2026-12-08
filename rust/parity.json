@@ -8113,6 +8113,12 @@
           "case": "push_capture_preserves_failures_and_excludes_subscription_secrets",
           "mode": "contract",
           "path": "rust/crates/activity-capture/tests/delivery_contract.rs"
+        },
+        {
+          "case": "configured_public_vapid_key_is_available_in_capture_mode",
+          "mode": "credential-live",
+          "path": "rust/crates/activity-capture/tests/delivery_contract.rs",
+          "receipt": "rust/evidence/push-capture-vapid-configured-live.json"
         }
       ],
       "implementation": [

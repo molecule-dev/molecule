@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "case": "redis_live_queue_contract_and_independent_client_leases",
+  "mode": "local-live",
+  "result": "passed",
+  "verifiedAt": "2026-12-08T03:29:30Z",
+  "runtimeCommit": "b6a7016b281500c9332328547aa77b7813c172a4",
+  "queueTree": "e6498e5fc6da1f316c7e3755b37637f6d81f1be5",
+  "environment": "isolated Codex Cloud Docker Compose",
+  "service": "Redis 7",
+  "isolationPrefix": "rust-",
+  "scope": {
+    "provider": "Rust native Redis lease queue",
+    "independentClients": 2,
+    "configuredLoopbackReachable": false,
+    "configuredEndpointFailure": "TCP connection refused"
+  },
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

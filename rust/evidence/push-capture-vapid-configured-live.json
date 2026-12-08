@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "case": "configured_public_vapid_key_is_available_in_capture_mode",
+  "mode": "credential-live",
+  "result": "passed",
+  "verifiedAt": "2026-12-08T03:30:40Z",
+  "runtimeCommit": "d998456b464eaaaf11525fbcb6a06888f405aa96",
+  "sourceTree": "0f46a0636bc8736ec5ad8405cf23563c1df51edb",
+  "environment": "Codex Cloud",
+  "command": [
+    "cargo",
+    "test",
+    "--manifest-path",
+    "rust/Cargo.toml",
+    "--locked",
+    "-p",
+    "molecule-api-activity-capture",
+    "--test",
+    "delivery_contract",
+    "configured_public_vapid_key_is_available_in_capture_mode",
+    "--",
+    "--exact",
+    "--ignored"
+  ],
+  "scope": {
+    "operation": "confirmed actual VAPID public key fallback in network-free capture mode",
+    "configuredPublicKeySlots": 1,
+    "outboundRequests": 0
+  },
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}
