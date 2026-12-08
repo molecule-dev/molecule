@@ -13,8 +13,29 @@ from uuid import uuid4
 import aiosqlite
 
 from molecule_api.bonds.sql_pool import DriverConnection, FailureSink, SqlPool
-from molecule_api.database import Field, PoolStatistics, QueryResult, Values
+from molecule_api.database import (
+    Field,
+    PoolStatistics,
+    QueryResult,
+    SqlCapabilities,
+    Values,
+)
 from molecule_api.sql_script import migration_body, rewrite_sql_code, sql_code_mask
+
+SQL_CAPABILITIES: SqlCapabilities = {
+    "fk-referential-action": {
+        "support": "native",
+        "note": "SQLite enforces referential actions with foreign key enforcement enabled.",
+    },
+    "partial-index": {
+        "support": "native",
+        "note": "The bond preserves partial index predicates while translating PostgreSQL syntax.",
+    },
+    "unique-partial-index": {
+        "support": "native",
+        "note": "SQLite enforces uniqueness only on rows that match the predicate.",
+    },
+}
 
 _PARAMETER = re.compile(r"(?<![\w$])\$([0-9]+)")
 _POSTGRES_CAST = re.compile(
@@ -262,4 +283,16 @@ class SQLitePool(SqlPool):
             "total": int(self._driver is not None),
             "idle": int(self._driver is not None and not self._lock.locked()),
             "waiting": self._waiting,
+        }
+
+    @property
+    def sql_capabilities(self) -> SqlCapabilities:
+        if self._foreign_keys:
+            return SQL_CAPABILITIES
+        return {
+            **SQL_CAPABILITIES,
+            "fk-referential-action": {
+                "support": "unsupported",
+                "note": "This pool was configured with foreign key enforcement disabled.",
+            },
         }

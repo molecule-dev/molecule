@@ -24,6 +24,35 @@ type WhereOperator = Literal[
     "is_null",
     "is_not_null",
 ]
+type SqlFeature = Literal[
+    "fk-referential-action", "partial-index", "unique-partial-index"
+]
+type SqlSupport = Literal["native", "translated", "unsupported"]
+
+
+class SqlCapability(TypedDict):
+    support: SqlSupport
+    note: NotRequired[str]
+
+
+type SqlCapabilities = Mapping[SqlFeature, SqlCapability]
+
+
+class SqlRequirement(TypedDict):
+    feature: SqlFeature
+    detail: str
+    statement: str
+    source: NotRequired[str]
+
+
+class SqlCompatibilityIssue(SqlRequirement):
+    kind: Literal["unsupported", "missing-capability"]
+    message: str
+
+
+class SqlCompatibilityOptions(TypedDict, total=False):
+    provider: str
+    source: str
 
 
 class WhereCondition(TypedDict):

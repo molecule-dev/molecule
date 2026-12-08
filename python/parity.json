@@ -3319,6 +3319,11 @@
       "evidence": [
         {
           "path": "python/tests/test_database_conformance.py",
+          "case": "Published SQL capability declarations with live SQLite and PostgreSQL referential actions, partial indexes, and predicate-scoped uniqueness",
+          "mode": "local-live"
+        },
+        {
+          "path": "python/tests/test_database_conformance.py",
           "case": "Parameterized queries, store mutations, scoped transactions, rollback, pool statistics, canceled raw checkouts and abandoned transaction cleanup, filtered and projected store reads, literal search, typed mutation counts and rejection of malformed condition shapes, app-scoped pool, store and migrator selection, delegated CRUD and nested callback rollback on SQLite and live PostgreSQL",
           "mode": "contract"
         }
@@ -3467,6 +3472,11 @@
       "evidence": [
         {
           "path": "python/tests/test_database_conformance.py",
+          "case": "Published SQL capability declarations with live SQLite and PostgreSQL referential actions, partial indexes, and predicate-scoped uniqueness",
+          "mode": "local-live"
+        },
+        {
+          "path": "python/tests/test_database_conformance.py",
           "case": "PostgreSQL database conformance including rollback, row and field metadata, pool statistics and timeouts, verified TLS settings, raw transaction cleanup, connection-loss callbacks, and concurrent provisioning a disposable database from eager and lazy pools",
           "mode": "local-live"
         },
@@ -3541,6 +3551,11 @@
       ],
       "status": "partial",
       "evidence": [
+        {
+          "path": "python/tests/test_database_conformance.py",
+          "case": "Published SQL capability declarations with live SQLite and PostgreSQL referential actions, partial indexes, and predicate-scoped uniqueness",
+          "mode": "local-live"
+        },
         {
           "path": "python/tests/test_database_conformance.py",
           "case": "SQLite database conformance including pragmas, row counts, rollback, error codes, pool statistics, raw transaction cleanup, trigger-body boundaries, conditional column drops and owner-scoped reconciliation, PostgreSQL cast syntax and index access methods",

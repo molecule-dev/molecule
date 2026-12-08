@@ -1,9 +1,12 @@
 """Python cases for the shared database bond CONFORMANCE.md contract."""
 
 import asyncio
+import json
 import os
 import sqlite3
 import ssl
+import subprocess
+from pathlib import Path
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 from uuid import uuid4
 
@@ -35,6 +38,86 @@ async def database(request, tmp_path):
         yield pool, events
     finally:
         await pool.close()
+
+
+async def test_native_migration_capabilities_match_the_source_and_live_engine(database):
+    pool, _ = database
+    source = (
+        Path(__file__).resolve().parents[2]
+        / "packages/api/bonds/database"
+        / pool.provider
+        / "src/capabilities.ts"
+    )
+    oracle = await asyncio.to_thread(
+        subprocess.run,
+        [
+            "node",
+            "--input-type=module",
+            "-e",
+            """
+            import { pathToFileURL } from 'node:url';
+            const { sqlCapabilities } = await import(pathToFileURL(process.argv[1]));
+            console.log(JSON.stringify(Object.fromEntries(Object.entries(sqlCapabilities)
+              .map(([name, capability]) => [name, capability.support]))));
+            """,
+            str(source),
+        ],
+        check=True,
+        capture_output=True,
+        text=True,
+        timeout=15,
+    )
+    supported = {name: item["support"] for name, item in pool.sql_capabilities.items()}
+    assert supported == json.loads(oracle.stdout)
+    assert set(supported.values()) == {"native"}
+
+    suffix = uuid4().hex
+    parents, children = f"parents_{suffix}", f"children_{suffix}"
+    if isinstance(pool, SQLitePool):
+        outside = SQLitePool(":memory:", foreign_keys=False)
+        assert (
+            outside.sql_capabilities["fk-referential-action"]["support"]
+            == "unsupported"
+        )
+        integrity_error = sqlite3.IntegrityError
+    else:
+        import asyncpg
+
+        integrity_error = asyncpg.UniqueViolationError
+    try:
+        await pool.migrate(
+            [
+                f"CREATE TABLE {parents} (id TEXT PRIMARY KEY)",
+                f"""
+            CREATE TABLE {children} (
+                id TEXT PRIMARY KEY,
+                parent_id TEXT REFERENCES {parents}(id) ON UPDATE CASCADE ON DELETE SET NULL,
+                label TEXT NOT NULL,
+                active INTEGER NOT NULL
+            )
+            """,
+                f"CREATE INDEX lbl_{suffix} ON {children}(label) WHERE active = 0",
+                f"CREATE UNIQUE INDEX uq_{suffix} ON {children}(label) WHERE active = 1",
+            ]
+        )
+        await pool.query(f"INSERT INTO {parents}(id) VALUES ($1)", ("initial",))
+        insert = f"INSERT INTO {children}(id, parent_id, label, active) VALUES ($1, $2, $3, $4)"
+        await pool.query(insert, ("active", "initial", "label", 1))
+        await pool.query(insert, ("inactive-a", "initial", "label", 0))
+        await pool.query(insert, ("inactive-b", "initial", "label", 0))
+        with pytest.raises(integrity_error):
+            await pool.query(insert, ("duplicate", "initial", "label", 1))
+        await pool.query(
+            f"UPDATE {parents} SET id = $1 WHERE id = $2", ("updated", "initial")
+        )
+        rows = await pool.query(f"SELECT parent_id FROM {children}")
+        assert rows.rows == [{"parent_id": "updated"}] * 3
+        await pool.query(f"DELETE FROM {parents} WHERE id = $1", ("updated",))
+        rows = await pool.query(f"SELECT parent_id FROM {children}")
+        assert rows.rows == [{"parent_id": None}] * 3
+    finally:
+        await pool.query(f"DROP TABLE IF EXISTS {children}")
+        await pool.query(f"DROP TABLE IF EXISTS {parents}")
 
 
 def test_sqlite_placeholder_lexing():

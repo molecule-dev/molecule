@@ -16,10 +16,31 @@ from urllib.parse import parse_qs, unquote, urlsplit
 import asyncpg
 
 from molecule_api.bonds.sql_pool import DriverConnection, FailureSink, SqlPool
-from molecule_api.database import Field, PoolStatistics, QueryResult, Values
+from molecule_api.database import (
+    Field,
+    PoolStatistics,
+    QueryResult,
+    SqlCapabilities,
+    Values,
+)
 from molecule_api.sql_script import migration_body
 
 _LOG = logging.getLogger(__name__)
+
+SQL_CAPABILITIES: SqlCapabilities = {
+    "fk-referential-action": {
+        "support": "native",
+        "note": "PostgreSQL applies the migration as written and enforces its referential actions.",
+    },
+    "partial-index": {
+        "support": "native",
+        "note": "The bond applies PostgreSQL partial indexes as written.",
+    },
+    "unique-partial-index": {
+        "support": "native",
+        "note": "PostgreSQL enforces uniqueness only on rows that match the predicate.",
+    },
+}
 
 
 def is_local_url(dsn: str) -> bool:
@@ -157,6 +178,7 @@ class PostgreSQLPool(SqlPool):
     """Lease PostgreSQL connections and keep credentials out of diagnostics."""
 
     provider = "postgresql"
+    sql_capabilities = SQL_CAPABILITIES
 
     def __init__(
         self,
