@@ -5,10 +5,13 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
+	"net"
 	nethttp "net/http"
 	"net/url"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/molecule-dev/molecule/go/core/activity"
@@ -65,6 +68,27 @@ func configured(value *string, key string) string {
 	return os.Getenv(key)
 }
 
+// Enabled reports whether the sink has an endpoint and checks it without I/O.
+func Enabled(config Config) (bool, error) {
+	endpoint := configured(config.URL, URLKey)
+	if endpoint == "" {
+		return false, nil
+	}
+	return true, validateEndpoint(endpoint, configured(config.Token, TokenKey) != "")
+}
+
+func validateEndpoint(endpoint string, authenticated bool) error {
+	address, err := url.Parse(endpoint)
+	if err != nil || address.Hostname() == "" || address.User != nil || address.Fragment != "" || (address.Scheme != "https" && address.Scheme != "http") {
+		return errors.New("activity: invalid ingest endpoint")
+	}
+	host := address.Hostname()
+	if ip := net.ParseIP(host); authenticated && address.Scheme == "http" && !strings.EqualFold(host, "localhost") && (ip == nil || !ip.IsLoopback()) {
+		return errors.New("activity: authenticated ingest requires HTTPS outside loopback")
+	}
+	return nil
+}
+
 func (s *Sink) log(ctx context.Context, level logger.Level, message string, fields ...logger.Field) {
 	defer func() { _ = recover() }()
 	s.config.Logger.Log(ctx, level, message, fields...)
@@ -76,8 +100,8 @@ func (s *Sink) Record(ctx context.Context, event activity.Event) error {
 		s.log(ctx, logger.Debug, "[activity] no activity URL configured (MOLECULE_ACTIVITY_URL); skipping POST")
 		return nil
 	}
-	address, err := url.Parse(endpoint)
-	if err != nil || address.Host == "" || address.User != nil || (address.Scheme != "https" && address.Scheme != "http") {
+	token := configured(s.config.Token, TokenKey)
+	if err := validateEndpoint(endpoint, token != ""); err != nil {
 		s.log(ctx, logger.Warn, "[activity] invalid activity endpoint")
 		return nil
 	}
@@ -94,7 +118,7 @@ func (s *Sink) Record(ctx context.Context, event activity.Event) error {
 		return nil
 	}
 	request.Header.Set("Content-Type", "application/json")
-	if token := configured(s.config.Token, TokenKey); token != "" {
+	if token != "" {
 		request.Header.Set("Authorization", "Bearer "+token)
 	}
 	if app := configured(s.config.AppID, AppIDKey); app != "" {

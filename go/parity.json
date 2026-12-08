@@ -41,9 +41,28 @@
         "@molecule/api-sms-capture",
         "@molecule/api-webhook-capture"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/utilities/activitycapture/setup_test.go",
+          "case": "TestActivityCaptureSandboxAndTee"
+        },
+        {
+          "mode": "contract",
+          "path": "go/app/activity_capture_test.go",
+          "case": "TestActivityCaptureRoutesPasswordResetEmail"
+        },
+        {
+          "mode": "contract",
+          "path": "go/utilities/activitycapture/setup_test.go",
+          "case": "TestActivityCaptureWithoutEndpointKeepsProvider"
+        }
+      ],
+      "implementation": [
+        "go/utilities/activitycapture/setup.go",
+        "go/app/app.go"
+      ]
     },
     "@molecule/api-activity-console": {
       "group": "bonds",
@@ -4280,6 +4299,16 @@
           "mode": "contract",
           "path": "go/bonds/emails/capture/capture_test.go",
           "case": "TestCapture"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/utilities/activitycapture/setup_test.go",
+          "case": "TestActivityCaptureSandboxAndTee"
+        },
+        {
+          "mode": "contract",
+          "path": "go/app/activity_capture_test.go",
+          "case": "TestActivityCaptureRoutesPasswordResetEmail"
         }
       ],
       "implementation": [

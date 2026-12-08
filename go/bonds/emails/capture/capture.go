@@ -1,4 +1,4 @@
-// Package capture records outgoing email without external delivery.
+// Package capture records outgoing email and can tee a real transport.
 package capture
 
 import (
@@ -7,7 +7,9 @@ import (
 	"net/mail"
 	"slices"
 	"sync"
+	"time"
 
+	"github.com/molecule-dev/molecule/go/core/activity"
 	"github.com/molecule-dev/molecule/go/core/emails"
 	"github.com/molecule-dev/molecule/go/internal/uuid"
 )
@@ -16,25 +18,75 @@ import (
 type Provider struct {
 	mu      sync.Mutex
 	records []emails.Message
+	config  *Config
 }
 
 var _ emails.Transport = (*Provider)(nil)
 
-// SendMail stores a snapshot of the message and reports local capture acceptance.
+type Config struct {
+	Sink           activity.Sink
+	Delegate       emails.Transport
+	IncludePayload bool
+}
+
+func New(config Config) *Provider { return &Provider{config: &config} }
+
+func (p *Provider) RecordsActivity() bool { return p.config != nil && p.config.Sink != nil }
+
+// SendMail records the configured activity or stores a snapshot in memory.
 func (p *Provider) SendMail(ctx context.Context, message emails.Message) (emails.Result, error) {
 	if err := ctx.Err(); err != nil {
 		return emails.Result{}, err
 	}
+	if p.config != nil {
+		return p.send(ctx, message)
+	}
 	p.mu.Lock()
 	p.records = append(p.records, clone(message))
 	p.mu.Unlock()
+	return captured(message, uuid.New()), nil
+}
+
+func captured(message emails.Message, id string) emails.Result {
 	accepted := make([]string, 0, len(message.To)+len(message.CC)+len(message.BCC))
 	for _, list := range [][]mail.Address{message.To, message.CC, message.BCC} {
 		for _, address := range list {
 			accepted = append(accepted, address.Address)
 		}
 	}
-	return emails.Result{Accepted: accepted, Rejected: []string{}, MessageID: uuid.New()}, nil
+	return emails.Result{Accepted: accepted, Rejected: []string{}, MessageID: id}
+}
+
+func (p *Provider) send(ctx context.Context, message emails.Message) (emails.Result, error) {
+	id := uuid.New()
+	result := captured(message, "captured-"+id)
+	var err error
+	status := activity.Captured
+	if p.config.Delegate != nil {
+		result, err = p.config.Delegate.SendMail(ctx, message)
+		status = activity.Sent
+		if err != nil || len(result.Rejected) > 0 && len(result.Accepted) == 0 {
+			status = activity.Failed
+		}
+	}
+	event := activity.Event{ID: id, Type: activity.Email, Status: status,
+		Timestamp: time.Now().UTC().Format("2006-01-02T15:04:05.000Z"), Result: map[string]string{"messageId": result.MessageID}}
+	if err != nil {
+		event.Result = map[string]string{"error": "Email delivery failed."}
+	}
+	if p.config.IncludePayload {
+		event.Summary = message.Subject
+		if len(message.To) > 0 {
+			event.Recipient = message.To[0].Address
+		}
+		event.Payload = struct {
+			Subject string `json:"subject"`
+			Text    string `json:"text,omitempty"`
+			HTML    string `json:"html,omitempty"`
+		}{message.Subject, message.Text, message.HTML}
+	}
+	activity.Record(ctx, p.config.Sink, event)
+	return result, err
 }
 
 // Messages returns an isolated snapshot of captured mail.

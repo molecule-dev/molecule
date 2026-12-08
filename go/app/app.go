@@ -90,6 +90,7 @@ import (
 	"github.com/molecule-dev/molecule/go/resources/versionhistory"
 	"github.com/molecule-dev/molecule/go/resources/wikipage"
 	"github.com/molecule-dev/molecule/go/resources/workspace"
+	"github.com/molecule-dev/molecule/go/utilities/activitycapture"
 )
 
 // Resource identifies built-in HTTP routes and their dependencies.
@@ -559,6 +560,12 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 			}
 			reset.origin = origin
 		}
+	}
+	if err := activitycapture.Setup(registry, activitycapture.Config{}); err != nil {
+		return nil, err
+	}
+	if transport, ok := bond.Get[emails.Transport](registry, emails.Category); ok {
+		reset.transport = transport
 	}
 	s := store{db: cfg.Database, paymentRecords: resources[ResourcePayment], paymentMethods: resources[ResourcePaymentMethod]}
 	if err = s.migrate(ctx, resources, len(cfg.OAuthProviders) != 0, cfg.ResourceAccess); err != nil {

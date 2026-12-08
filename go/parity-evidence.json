@@ -2462,6 +2462,16 @@
         "mode": "contract",
         "path": "go/bonds/emails/capture/capture_test.go",
         "case": "TestCapture"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/utilities/activitycapture/setup_test.go",
+        "case": "TestActivityCaptureSandboxAndTee"
+      },
+      {
+        "mode": "contract",
+        "path": "go/app/activity_capture_test.go",
+        "case": "TestActivityCaptureRoutesPasswordResetEmail"
       }
     ]
   },
@@ -9119,6 +9129,30 @@
         "mode": "contract",
         "path": "go/utilities/openapi/openapi_test.go",
         "case": "TestOpenAPIDocumentHTTPMethods"
+      }
+    ]
+  },
+  "@molecule/api-activity-capture": {
+    "status": "verified",
+    "implementation": [
+      "go/utilities/activitycapture/setup.go",
+      "go/app/app.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/utilities/activitycapture/setup_test.go",
+        "case": "TestActivityCaptureSandboxAndTee"
+      },
+      {
+        "mode": "contract",
+        "path": "go/app/activity_capture_test.go",
+        "case": "TestActivityCaptureRoutesPasswordResetEmail"
+      },
+      {
+        "mode": "contract",
+        "path": "go/utilities/activitycapture/setup_test.go",
+        "case": "TestActivityCaptureWithoutEndpointKeepsProvider"
       }
     ]
   }
