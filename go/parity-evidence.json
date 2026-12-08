@@ -12638,7 +12638,8 @@
       "go/staging/dockercompose/artifacts.go",
       "go/staging/dockercompose/driver.go",
       "go/staging/dockercompose/lifecycle.go",
-      "go/staging/dockercompose/inspect.go"
+      "go/staging/dockercompose/inspect.go",
+      "go/staging/dockercompose/browser_js.go"
     ],
     "checks": [
       {
@@ -12662,6 +12663,23 @@
         "path": "go/staging/dockercompose/driver_test.go",
         "case": "TestLiveDockerComposeConfig",
         "receipt": "go/evidence/local-live-staging-ab667ab6f5.json"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/staging-docker-compose"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/staging/dockercompose/driver_test.go",
+        "case": "TestLiveDockerComposeConfig",
+        "receipt": "go/evidence/local-live-staging-nginx-3f12fe64da.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/staging/dockercompose/nginx_test.go",
+        "case": "TestLiveStagingFrontendRoutingAndCache",
+        "receipt": "go/evidence/local-live-staging-nginx-3f12fe64da.json"
       }
     ]
   },
