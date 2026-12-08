@@ -2,10 +2,59 @@ package streak
 
 import (
 	"encoding/json"
+	"os"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
 )
+
+func TestTypeScriptStreakContract(t *testing.T) {
+	raw, err := os.ReadFile("testdata/contract.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var contract struct {
+		Initial  json.RawMessage
+		Fixtures []struct {
+			State State
+			Hours float64
+			Cap   int
+			Steps []struct {
+				When   time.Time
+				Result json.RawMessage
+				Stale  bool
+			}
+			Manual json.RawMessage
+		}
+	}
+	if err := json.Unmarshal(raw, &contract); err != nil || len(contract.Fixtures) == 0 {
+		t.Fatal("invalid TypeScript streak fixture")
+	}
+	match := func(got any, expected json.RawMessage) {
+		t.Helper()
+		data, err := json.Marshal(got)
+		var left, right any
+		if err != nil || json.Unmarshal(data, &left) != nil || json.Unmarshal(expected, &right) != nil || !reflect.DeepEqual(left, right) {
+			t.Fatalf("streak wire contract changed: got %s, want %s", data, expected)
+		}
+	}
+	var initial State
+	if err := json.Unmarshal(contract.Initial, &initial); err != nil || initial.LastActivity == nil {
+		t.Fatal("invalid TypeScript initial streak state")
+	}
+	match(InitialState(initial.UserID, initial.Activity, *initial.LastActivity), contract.Initial)
+	for _, fixture := range contract.Fixtures {
+		rules := Rules{Window: time.Duration(fixture.Hours * float64(time.Hour)), FreezeCap: fixture.Cap}
+		for _, step := range fixture.Steps {
+			match(Compute(fixture.State, rules, step.When), step.Result)
+			if IsStale(fixture.State, rules, step.When) != step.Stale {
+				t.Fatalf("stale verdict changed for %s", step.When)
+			}
+		}
+		match(ConsumeFreeze(fixture.State, rules), fixture.Manual)
+	}
+}
 
 func TestRollingStreakTransitions(t *testing.T) {
 	when := time.Date(2026, 12, 7, 23, 0, 0, 0, time.FixedZone("go-east", 2*60*60))

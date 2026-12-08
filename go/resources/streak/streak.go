@@ -11,14 +11,16 @@ import (
 	"unicode/utf8"
 
 	"github.com/molecule-dev/molecule/go/core/database"
+	"github.com/molecule-dev/molecule/go/infrastructure/bond"
 	"github.com/molecule-dev/molecule/go/internal/attribute"
 	"github.com/molecule-dev/molecule/go/internal/resourcewire"
 	"github.com/molecule-dev/molecule/go/internal/uuid"
 )
 
 const (
-	Category = "streak"
-	table    = "streaks"
+	Category         = "streak"
+	resolverCategory = "streak-config"
+	table            = "streaks"
 )
 
 var ErrInput = errors.New("streak: invalid user, activity, or rules")
@@ -29,6 +31,27 @@ type Rules struct {
 }
 
 type ConfigResolver func(ctx context.Context, userID, activity string) (Rules, error)
+
+// SetConfigResolver configures trusted reset windows and freeze allowances for an app.
+func SetConfigResolver(registry *bond.Registry, resolver ConfigResolver) error {
+	return bond.Replace(registry, resolverCategory, resolver)
+}
+
+func GetConfigResolver(registry *bond.Registry) (ConfigResolver, bool) {
+	if registry == nil {
+		return nil, false
+	}
+	return bond.Get[ConfigResolver](registry, resolverCategory)
+}
+
+func ClearConfigResolver(registry *bond.Registry) bool {
+	return registry != nil && registry.Remove(resolverCategory)
+}
+
+func ResolveConfig(ctx context.Context, registry *bond.Registry, user, activity string) Rules {
+	resolver, _ := GetConfigResolver(registry)
+	return Resolve(ctx, resolver, user, activity)
+}
 
 type State struct {
 	UserID       string     `json:"user_id"`
@@ -133,7 +156,13 @@ func New(store database.TransactionalDataStore, clock func() time.Time) (*Servic
 	return &Service{store, clock}, nil
 }
 
-func Resolve(ctx context.Context, resolver ConfigResolver, user, activity string) Rules {
+// Resolve defaults to a 24-hour window with no freezes when server configuration fails.
+func Resolve(ctx context.Context, resolver ConfigResolver, user, activity string) (resolved Rules) {
+	defer func() {
+		if recover() != nil {
+			resolved = Rules{}
+		}
+	}()
 	if resolver != nil {
 		if rules, err := resolver(ctx, user, activity); err == nil && rules.valid() {
 			return rules

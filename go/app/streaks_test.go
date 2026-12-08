@@ -135,4 +135,30 @@ func streakHTTP(t *testing.T, pool database.Pool) {
 	if got := read(base, token); got.Current != 0 || got.Longest != 2 || got.FreezesUsed != 0 || !got.LastActivity.Equal(later) {
 		t.Fatal("stale audit reset lost historical highs or the activity timestamp")
 	}
+	registry := f.runtime.Registry()
+	if _, ok := streak.GetConfigResolver(registry); !ok || !streak.ClearConfigResolver(registry) || streak.ClearConfigResolver(registry) {
+		t.Fatal("streak configuration could not be removed exactly once")
+	}
+	if got := update(base+"/freeze", token, ""); got.FreezeConsumed {
+		t.Fatal("cleared resolver continued granting freezes")
+	}
+	if err := streak.SetConfigResolver(registry, func(_ context.Context, id, kind string) (streak.Rules, error) {
+		if id != user || kind != activity {
+			return streak.Rules{}, errors.New("unexpected request scope")
+		}
+		return rules, nil
+	}); err != nil {
+		t.Fatal("could not replace this application's streak resolver")
+	}
+	if got := update(base+"/freeze", token, ""); !got.FreezeConsumed || got.State.FreezesUsed != 1 {
+		t.Fatal("HTTP freeze did not resolve the authenticated account's new server rules")
+	}
+	if err := streak.SetConfigResolver(registry, func(context.Context, string, string) (streak.Rules, error) {
+		panic("go-fixture resolver failure")
+	}); err != nil {
+		t.Fatal("could not install failing streak resolver")
+	}
+	if got := update(base+"/freeze", token, ""); got.FreezeConsumed || got.State.FreezesUsed != 1 {
+		t.Fatal("resolver failure changed the caller's persisted freeze state")
+	}
 }

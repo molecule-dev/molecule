@@ -1,0 +1,446 @@
+{
+  "initial": {
+    "user_id": "go-user",
+    "activity_kind": "go-study",
+    "current_streak": 1,
+    "longest_streak": 1,
+    "last_activity_date": "2026-03-28T21:30:00.125Z",
+    "freezes_used": 0
+  },
+  "fixtures": [
+    {
+      "state": {
+        "user_id": "go-user",
+        "activity_kind": "go-study",
+        "current_streak": 0,
+        "longest_streak": 0,
+        "last_activity_date": null,
+        "freezes_used": 0
+      },
+      "hours": 24,
+      "cap": 0,
+      "steps": [
+        {
+          "when": "2026-03-28T21:30:00.125Z",
+          "result": {
+            "state": {
+              "user_id": "go-user",
+              "activity_kind": "go-study",
+              "current_streak": 1,
+              "longest_streak": 1,
+              "last_activity_date": "2026-03-28T21:30:00.125Z",
+              "freezes_used": 0
+            },
+            "freezeConsumed": false,
+            "reset": false
+          },
+          "stale": false
+        },
+        {
+          "when": "2026-03-29T21:30:00.125Z",
+          "result": {
+            "state": {
+              "user_id": "go-user",
+              "activity_kind": "go-study",
+              "current_streak": 1,
+              "longest_streak": 1,
+              "last_activity_date": "2026-03-29T21:30:00.125Z",
+              "freezes_used": 0
+            },
+            "freezeConsumed": false,
+            "reset": false
+          },
+          "stale": false
+        }
+      ],
+      "manual": {
+        "state": {
+          "user_id": "go-user",
+          "activity_kind": "go-study",
+          "current_streak": 0,
+          "longest_streak": 0,
+          "last_activity_date": null,
+          "freezes_used": 0
+        },
+        "freezeConsumed": false,
+        "reset": false
+      }
+    },
+    {
+      "state": {
+        "user_id": "go-user",
+        "activity_kind": "go-study",
+        "current_streak": 4,
+        "longest_streak": 4,
+        "last_activity_date": "2026-03-28T21:30:00.125Z",
+        "freezes_used": 0
+      },
+      "hours": 24,
+      "cap": 0,
+      "steps": [
+        {
+          "when": "2026-03-28T17:30:00.125Z",
+          "result": {
+            "state": {
+              "user_id": "go-user",
+              "activity_kind": "go-study",
+              "current_streak": 4,
+              "longest_streak": 4,
+              "last_activity_date": "2026-03-28T21:30:00.125Z",
+              "freezes_used": 0
+            },
+            "freezeConsumed": false,
+            "reset": false
+          },
+          "stale": false
+        },
+        {
+          "when": "2026-03-28T21:30:00.125Z",
+          "result": {
+            "state": {
+              "user_id": "go-user",
+              "activity_kind": "go-study",
+              "current_streak": 4,
+              "longest_streak": 4,
+              "last_activity_date": "2026-03-28T21:30:00.125Z",
+              "freezes_used": 0
+            },
+            "freezeConsumed": false,
+            "reset": false
+          },
+          "stale": false
+        },
+        {
+          "when": "2026-03-29T21:29:24.125Z",
+          "result": {
+            "state": {
+              "user_id": "go-user",
+              "activity_kind": "go-study",
+              "current_streak": 4,
+              "longest_streak": 4,
+              "last_activity_date": "2026-03-29T21:29:24.125Z",
+              "freezes_used": 0
+            },
+            "freezeConsumed": false,
+            "reset": false
+          },
+          "stale": false
+        },
+        {
+          "when": "2026-03-29T21:30:00.125Z",
+          "result": {
+            "state": {
+              "user_id": "go-user",
+              "activity_kind": "go-study",
+              "current_streak": 5,
+              "longest_streak": 5,
+              "last_activity_date": "2026-03-29T21:30:00.125Z",
+              "freezes_used": 0
+            },
+            "freezeConsumed": false,
+            "reset": false
+          },
+          "stale": false
+        },
+        {
+          "when": "2026-03-30T21:29:24.125Z",
+          "result": {
+            "state": {
+              "user_id": "go-user",
+              "activity_kind": "go-study",
+              "current_streak": 5,
+              "longest_streak": 5,
+              "last_activity_date": "2026-03-30T21:29:24.125Z",
+              "freezes_used": 0
+            },
+            "freezeConsumed": false,
+            "reset": false
+          },
+          "stale": false
+        },
+        {
+          "when": "2026-03-30T21:30:00.125Z",
+          "result": {
+            "state": {
+              "user_id": "go-user",
+              "activity_kind": "go-study",
+              "current_streak": 1,
+              "longest_streak": 4,
+              "last_activity_date": "2026-03-30T21:30:00.125Z",
+              "freezes_used": 0
+            },
+            "freezeConsumed": false,
+            "reset": true
+          },
+          "stale": true
+        }
+      ],
+      "manual": {
+        "state": {
+          "user_id": "go-user",
+          "activity_kind": "go-study",
+          "current_streak": 4,
+          "longest_streak": 4,
+          "last_activity_date": "2026-03-28T21:30:00.125Z",
+          "freezes_used": 0
+        },
+        "freezeConsumed": false,
+        "reset": false
+      }
+    },
+    {
+      "state": {
+        "user_id": "go-user",
+        "activity_kind": "go-study",
+        "current_streak": 2,
+        "longest_streak": 2,
+        "last_activity_date": "2026-03-28T21:30:00.125Z",
+        "freezes_used": 0
+      },
+      "hours": 12,
+      "cap": 1,
+      "steps": [
+        {
+          "when": "2026-03-29T09:29:24.125Z",
+          "result": {
+            "state": {
+              "user_id": "go-user",
+              "activity_kind": "go-study",
+              "current_streak": 2,
+              "longest_streak": 2,
+              "last_activity_date": "2026-03-29T09:29:24.125Z",
+              "freezes_used": 0
+            },
+            "freezeConsumed": false,
+            "reset": false
+          },
+          "stale": false
+        },
+        {
+          "when": "2026-03-29T09:30:00.125Z",
+          "result": {
+            "state": {
+              "user_id": "go-user",
+              "activity_kind": "go-study",
+              "current_streak": 3,
+              "longest_streak": 3,
+              "last_activity_date": "2026-03-29T09:30:00.125Z",
+              "freezes_used": 0
+            },
+            "freezeConsumed": false,
+            "reset": false
+          },
+          "stale": false
+        },
+        {
+          "when": "2026-03-29T21:29:24.125Z",
+          "result": {
+            "state": {
+              "user_id": "go-user",
+              "activity_kind": "go-study",
+              "current_streak": 3,
+              "longest_streak": 3,
+              "last_activity_date": "2026-03-29T21:29:24.125Z",
+              "freezes_used": 0
+            },
+            "freezeConsumed": false,
+            "reset": false
+          },
+          "stale": false
+        },
+        {
+          "when": "2026-03-29T21:30:00.125Z",
+          "result": {
+            "state": {
+              "user_id": "go-user",
+              "activity_kind": "go-study",
+              "current_streak": 3,
+              "longest_streak": 3,
+              "last_activity_date": "2026-03-29T21:30:00.125Z",
+              "freezes_used": 1
+            },
+            "freezeConsumed": true,
+            "reset": false
+          },
+          "stale": true
+        },
+        {
+          "when": "2026-03-31T21:30:00.125Z",
+          "result": {
+            "state": {
+              "user_id": "go-user",
+              "activity_kind": "go-study",
+              "current_streak": 3,
+              "longest_streak": 3,
+              "last_activity_date": "2026-03-31T21:30:00.125Z",
+              "freezes_used": 1
+            },
+            "freezeConsumed": true,
+            "reset": false
+          },
+          "stale": true
+        }
+      ],
+      "manual": {
+        "state": {
+          "user_id": "go-user",
+          "activity_kind": "go-study",
+          "current_streak": 2,
+          "longest_streak": 2,
+          "last_activity_date": "2026-03-28T21:30:00.125Z",
+          "freezes_used": 1
+        },
+        "freezeConsumed": true,
+        "reset": false
+      }
+    },
+    {
+      "state": {
+        "user_id": "go-user",
+        "activity_kind": "go-study",
+        "current_streak": 5,
+        "longest_streak": 5,
+        "last_activity_date": "2026-03-28T21:30:00.125Z",
+        "freezes_used": 1
+      },
+      "hours": 12,
+      "cap": 1,
+      "steps": [
+        {
+          "when": "2026-03-29T09:30:00.125Z",
+          "result": {
+            "state": {
+              "user_id": "go-user",
+              "activity_kind": "go-study",
+              "current_streak": 6,
+              "longest_streak": 6,
+              "last_activity_date": "2026-03-29T09:30:00.125Z",
+              "freezes_used": 1
+            },
+            "freezeConsumed": false,
+            "reset": false
+          },
+          "stale": false
+        },
+        {
+          "when": "2026-03-29T21:30:00.125Z",
+          "result": {
+            "state": {
+              "user_id": "go-user",
+              "activity_kind": "go-study",
+              "current_streak": 1,
+              "longest_streak": 5,
+              "last_activity_date": "2026-03-29T21:30:00.125Z",
+              "freezes_used": 0
+            },
+            "freezeConsumed": false,
+            "reset": true
+          },
+          "stale": true
+        },
+        {
+          "when": "2026-04-01T21:30:00.125Z",
+          "result": {
+            "state": {
+              "user_id": "go-user",
+              "activity_kind": "go-study",
+              "current_streak": 1,
+              "longest_streak": 5,
+              "last_activity_date": "2026-04-01T21:30:00.125Z",
+              "freezes_used": 0
+            },
+            "freezeConsumed": false,
+            "reset": true
+          },
+          "stale": true
+        }
+      ],
+      "manual": {
+        "state": {
+          "user_id": "go-user",
+          "activity_kind": "go-study",
+          "current_streak": 5,
+          "longest_streak": 5,
+          "last_activity_date": "2026-03-28T21:30:00.125Z",
+          "freezes_used": 1
+        },
+        "freezeConsumed": false,
+        "reset": false
+      }
+    },
+    {
+      "state": {
+        "user_id": "go-user",
+        "activity_kind": "go-study",
+        "current_streak": 1,
+        "longest_streak": 1,
+        "last_activity_date": "2026-03-28T21:30:00.125Z",
+        "freezes_used": 1
+      },
+      "hours": 0.25,
+      "cap": 2,
+      "steps": [
+        {
+          "when": "2026-03-28T21:45:00.125Z",
+          "result": {
+            "state": {
+              "user_id": "go-user",
+              "activity_kind": "go-study",
+              "current_streak": 2,
+              "longest_streak": 2,
+              "last_activity_date": "2026-03-28T21:45:00.125Z",
+              "freezes_used": 1
+            },
+            "freezeConsumed": false,
+            "reset": false
+          },
+          "stale": false
+        },
+        {
+          "when": "2026-03-28T21:59:56.525Z",
+          "result": {
+            "state": {
+              "user_id": "go-user",
+              "activity_kind": "go-study",
+              "current_streak": 2,
+              "longest_streak": 2,
+              "last_activity_date": "2026-03-28T21:59:56.525Z",
+              "freezes_used": 1
+            },
+            "freezeConsumed": false,
+            "reset": false
+          },
+          "stale": false
+        },
+        {
+          "when": "2026-03-28T22:00:00.125Z",
+          "result": {
+            "state": {
+              "user_id": "go-user",
+              "activity_kind": "go-study",
+              "current_streak": 2,
+              "longest_streak": 2,
+              "last_activity_date": "2026-03-28T22:00:00.125Z",
+              "freezes_used": 2
+            },
+            "freezeConsumed": true,
+            "reset": false
+          },
+          "stale": true
+        }
+      ],
+      "manual": {
+        "state": {
+          "user_id": "go-user",
+          "activity_kind": "go-study",
+          "current_streak": 1,
+          "longest_streak": 1,
+          "last_activity_date": "2026-03-28T21:30:00.125Z",
+          "freezes_used": 2
+        },
+        "freezeConsumed": true,
+        "reset": false
+      }
+    }
+  ]
+}

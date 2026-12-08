@@ -667,7 +667,11 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 		if err != nil {
 			return nil, err
 		}
-		h.streakRules = cfg.StreakRules
+		if cfg.StreakRules != nil {
+			if err = streak.SetConfigResolver(registry, cfg.StreakRules); err != nil {
+				return nil, err
+			}
+		}
 		if err = bond.Register(registry, streak.Category, h.streaks); err != nil {
 			return nil, err
 		}
@@ -968,7 +972,6 @@ type handlers struct {
 	reputation              *reputation.Service
 	reviews                 *review.Service
 	streaks                 *streak.Service
-	streakRules             streak.ConfigResolver
 	wikiPages               *wikipage.Service
 	workspaces              *workspace.Service
 	meetings                *meeting.Service

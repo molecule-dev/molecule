@@ -41,14 +41,14 @@ func (h handlers) readStreak(w http.ResponseWriter, r *http.Request, viewer iden
 
 func (h handlers) recordStreak(w http.ResponseWriter, r *http.Request, viewer identity) {
 	activity := chi.URLParam(r, "activityKind")
-	rules := streak.Resolve(r.Context(), h.streakRules, viewer.UserID, activity)
+	rules := streak.ResolveConfig(r.Context(), h.registry, viewer.UserID, activity)
 	result, err := h.streaks.Record(r.Context(), viewer.UserID, activity, rules, time.Time{})
 	streakResponse(w, result, err, "recordFailed", "Failed to record streak activity")
 }
 
 func (h handlers) freezeStreak(w http.ResponseWriter, r *http.Request, viewer identity) {
 	activity := chi.URLParam(r, "activityKind")
-	rules := streak.Resolve(r.Context(), h.streakRules, viewer.UserID, activity)
+	rules := streak.ResolveConfig(r.Context(), h.registry, viewer.UserID, activity)
 	result, err := h.streaks.Freeze(r.Context(), viewer.UserID, activity, rules)
 	streakResponse(w, result, err, "freezeFailed", "Failed to consume streak freeze")
 }

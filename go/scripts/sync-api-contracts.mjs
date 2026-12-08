@@ -28,6 +28,44 @@ const { groupErrors } = await import(new URL('groupErrors.ts', stackSource))
 hooks.deregister()
 const { initialSm2State, reviewSm2 } =
   await import('../../packages/api/utilities/spaced-repetition/src/sm2.ts')
+const { initialState, computeStreakUpdate, consumeFreezeUpdate, isStale } =
+  await import('../../packages/api/resources/streak/src/engine.ts')
+
+const streakStart = new Date('2026-03-28T23:30:00.125+02:00')
+const streakInitial = initialState('go-user', 'go-study', streakStart)
+const streakFixtures = [
+  { hours: 24, cap: 0, used: 0, current: 0, previous: false, offsets: [0, 24] },
+  { hours: 24, cap: 0, used: 0, current: 4, offsets: [-4, 0, 23.99, 24, 47.99, 48] },
+  { hours: 12, cap: 1, used: 0, current: 2, offsets: [11.99, 12, 23.99, 24, 72] },
+  { hours: 12, cap: 1, used: 1, current: 5, offsets: [12, 24, 96] },
+  { hours: 0.25, cap: 2, used: 1, current: 1, offsets: [0.25, 0.499, 0.5] },
+].map(({ hours, cap, used, current, previous = true, offsets }) => {
+  const state = {
+    ...streakInitial,
+    current_streak: current,
+    longest_streak: current,
+    freezes_used: used,
+    last_activity_date: previous ? streakStart : null,
+  }
+  const config = {
+    activity_kind: state.activity_kind,
+    reset_after_hours: hours === 24 ? undefined : hours,
+    freezes_per_period: cap,
+  }
+  const steps = offsets.map((offset) => {
+    const when = new Date(streakStart.getTime() + offset * 3_600_000)
+    return {
+      when,
+      result: computeStreakUpdate({ previous: state, config, when }),
+      stale: isStale(state, config, when),
+    }
+  })
+  return { state, hours, cap, steps, manual: consumeFreezeUpdate(state, config) }
+})
+await syncData(
+  new URL('../resources/streak/testdata/contract.json', import.meta.url),
+  JSON.stringify({ initial: streakInitial, fixtures: streakFixtures }, null, 2) + '\n',
+)
 
 const algorithms = ['hn', 'reddit-hot', 'reddit-best', 'reddit-controversial', 'recency', 'score']
 const voteFixtures = [
