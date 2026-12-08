@@ -6843,11 +6843,16 @@
       "dependencies": [
         "@molecule/api-media-streaming"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_media_streaming.py",
           "case": "real FFmpeg encoding from bytes and local files, custom destinations, disk fallback, multivariant transcoding, exact playlist formatting, and cleanup after failed encoding",
+          "mode": "local-live"
+        },
+        {
+          "path": "python/tests/test_media_streaming.py",
+          "case": "Original TypeScript and Python match live FFmpeg segment and transcode SHA-256 digests, generated media and master playlists, automatic dimensions, exported path helpers, and cached bytes after file removal",
           "mode": "local-live"
         }
       ],
@@ -11864,6 +11869,16 @@
         {
           "path": "python/evidence/hosted-python-deployment-5fb030bb.json",
           "case": "Checksum-verified hosted Docker BuildKit image build and non-root FastAPI health path from Molecule draft head 5fb030bb.",
+          "mode": "local-live"
+        },
+        {
+          "path": "python/evidence/hosted-docker-compose-f526fc07.json",
+          "case": "Checksum-verified hosted PostgreSQL Compose lifecycle at Molecule draft head f526fc07.",
+          "mode": "local-live"
+        },
+        {
+          "path": "python/evidence/hosted-python-deployment-f526fc07.json",
+          "case": "Checksum-verified hosted Docker BuildKit image and non-root FastAPI health path at Molecule draft head f526fc07.",
           "mode": "local-live"
         }
       ],

@@ -15,6 +15,7 @@ from time import time_ns
 from typing import Literal, TypedDict
 from uuid import uuid4
 
+from molecule_api.js_values import js_string
 from molecule_api.media_streaming import (
     MediaInput,
     StreamManifest,
@@ -47,21 +48,32 @@ class HLSConfig:
     timeout_seconds: float = 1800
 
 
-def _component(value: str, label: str) -> str:
-    if value in (".", "..") or not _PATH_COMPONENT.fullmatch(value):
+def assert_safe_path_component(value: str, label: str) -> str:
+    if (
+        not isinstance(value, str)
+        or value in (".", "..")
+        or not _PATH_COMPONENT.fullmatch(value)
+    ):
         raise ValueError(f"Invalid {label}. Expected a single path component.")
     return value
 
 
-def _within(base: Path, *parts: str) -> Path:
-    resolved = base.joinpath(*parts).resolve()
-    if not resolved.is_relative_to(base):
+def assert_segment_index(index: int) -> int:
+    if type(index) is not int or index < 0:
+        raise ValueError("Segment index must be a non-negative integer.")
+    return index
+
+
+def resolve_within_base(base: str | Path, *parts: str) -> Path:
+    root = Path(base).resolve()
+    resolved = root.joinpath(*parts).resolve()
+    if not resolved.is_relative_to(root):
         raise ValueError("The stream path escapes its output directory.")
     return resolved
 
 
 def _decimal(value: float) -> str:
-    return str(int(value)) if float(value).is_integer() else str(value)
+    return js_string(value)
 
 
 def _playlist_value(uri: str) -> str:
@@ -76,7 +88,7 @@ def generate_media_playlist(
     options = options or {}
     target = options.get("targetDuration")
     if target is None:
-        target = ceil(max((item["duration"] for item in segments), default=0))
+        target = ceil(max(0, max((item["duration"] for item in segments), default=0)))
     lines = [
         "#EXTM3U",
         f"#EXT-X-VERSION:{options.get('version', 3)}",
@@ -85,7 +97,7 @@ def generate_media_playlist(
         f"#EXT-X-PLAYLIST-TYPE:{options.get('playlistType', 'vod').upper()}",
     ]
     for item in segments:
-        duration = Decimal(item["duration"]).quantize(
+        duration = Decimal(item["duration"] or 0).quantize(
             Decimal("0.000001"), rounding=ROUND_HALF_UP
         )
         lines.extend((f"#EXTINF:{duration:f},", _playlist_value(item["uri"])))
@@ -96,7 +108,7 @@ def generate_media_playlist(
 def generate_master_playlist(variants: Sequence[TranscodeVariant]) -> str:
     lines = ["#EXTM3U"]
     for variant in variants:
-        profile = _component(variant["profile"], "profile name")
+        profile = assert_safe_path_component(variant["profile"], "profile name")
         metadata = (
             f"#EXT-X-STREAM-INF:BANDWIDTH={variant['bitrate']},"
             f'RESOLUTION={variant["width"]}x{variant["height"]},NAME="{profile}"'
@@ -115,7 +127,7 @@ class HLSStreaming:
     def __init__(self, config: HLSConfig | None = None) -> None:
         self.config = config or HLSConfig()
         self._base = Path(self.config.output_base_path or gettempdir()).resolve()
-        self._override_paths: dict[str, Path] = {}
+        self._segments: dict[str, tuple[bytes, ...]] = {}
 
     def _duration(self, options: StreamOptions | None = None) -> float:
         duration = (options or {}).get("segmentDuration", self.config.segment_duration)
@@ -138,7 +150,7 @@ class HLSStreaming:
             if not await asyncio.to_thread(input_path.is_file):
                 raise ValueError("Media input must be a regular local file.")
         stream_id = f"hls-{time_ns() // 1_000_000}-{uuid4().hex}"
-        output = _within(root, stream_id)
+        output = resolve_within_base(root, stream_id)
         await asyncio.to_thread(output.mkdir, parents=True, mode=0o700)
         try:
             if input_path is None:
@@ -200,15 +212,16 @@ class HLSStreaming:
             await self._ffmpeg(input_path, output, duration, ("-codec", "copy"))
             filenames = await asyncio.to_thread(os.listdir, output)
             filenames = sorted(
-                (name for name in filenames if _SEGMENT_FILE.fullmatch(name)),
-                key=lambda name: int(name[4:-3]),
+                name for name in filenames if _SEGMENT_FILE.fullmatch(name)
             )
             segments: list[StreamSegment] = [
                 {"index": index, "duration": duration, "uri": f"/{stream_id}/{name}"}
                 for index, name in enumerate(filenames)
             ]
-        if root != self._base:
-            self._override_paths[stream_id] = root
+            encoded = await asyncio.to_thread(
+                lambda: tuple((output / name).read_bytes() for name in filenames)
+            )
+        self._segments[stream_id] = encoded
         return {
             "id": stream_id,
             "protocol": "hls",
@@ -222,11 +235,11 @@ class HLSStreaming:
     ) -> TranscodeResult:
         duration = self._duration()
         for profile in profiles:
-            _component(profile["name"], "profile name")
+            assert_safe_path_component(profile["name"], "profile name")
             if not _VIDEO_CODEC.fullmatch(profile.get("codec", "h264")):
                 raise ValueError("Invalid video codec.")
             if any(
-                type(item) is not int or item <= 0
+                type(item) is not int
                 for item in (
                     profile["width"],
                     profile["height"],
@@ -234,16 +247,14 @@ class HLSStreaming:
                     profile["audioBitrate"],
                 )
             ):
-                raise ValueError(
-                    "Video dimensions and bitrates must be positive integers."
-                )
+                raise ValueError("Video dimensions and bitrates must be integers.")
         if len({profile["name"] for profile in profiles}) != len(profiles):
             raise ValueError("Transcode profile names must be unique.")
         async with self._output(source, self._base) as (stream_id, output, input_path):
             variants: list[TranscodeVariant] = []
             for profile in profiles:
                 name = profile["name"]
-                directory = _within(output, name)
+                directory = resolve_within_base(output, name)
                 await asyncio.to_thread(directory.mkdir)
                 codec = profile.get("codec", "h264")
                 await self._ffmpeg(
@@ -295,9 +306,11 @@ class HLSStreaming:
         )
 
     async def get_segment(self, stream_id: str, segment_index: int) -> bytes:
-        _component(stream_id, "stream id")
-        if type(segment_index) is not int or segment_index < 0:
-            raise ValueError("Segment index must be a non-negative integer.")
-        root = self._override_paths.get(stream_id, self._base)
-        path = _within(root, stream_id, f"seg-{segment_index:03d}.ts")
+        assert_safe_path_component(stream_id, "stream id")
+        index = assert_segment_index(segment_index)
+        if (segments := self._segments.get(stream_id)) is not None and index < len(
+            segments
+        ):
+            return segments[index]
+        path = resolve_within_base(self._base, stream_id, f"seg-{index:03d}.ts")
         return await asyncio.to_thread(path.read_bytes)

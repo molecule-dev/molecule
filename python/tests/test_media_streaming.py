@@ -2,14 +2,17 @@
 
 import shutil
 import subprocess
+from hashlib import sha256
 
 import pytest
-
 from molecule_api.bond import BondRegistry
 from molecule_api.bonds.hls_streaming import (
     HLSConfig,
     HLSStreaming,
+    assert_safe_path_component,
+    assert_segment_index,
     generate_media_playlist,
+    resolve_within_base,
 )
 from molecule_api.media_streaming import MediaStreaming
 
@@ -132,3 +135,134 @@ async def test_ffmpeg_hls_from_bytes_file_and_transcode(tmp_path, input_media):
     with pytest.raises(RuntimeError, match="FFmpeg HLS encoding failed"):
         await streaming.create_stream(b"not a media file")
     assert set(base.iterdir()) == outputs_before
+
+
+async def test_hls_matches_original_ffmpeg_bytes_and_playlists(
+    tmp_path,
+    input_media,
+    run_original_provider,
+):
+    ffmpeg, source = input_media
+    profiles = [
+        {
+            "name": "fixed",
+            "width": 64,
+            "height": 48,
+            "videoBitrate": 40_000,
+            "audioBitrate": 16_000,
+        },
+        {
+            "name": "auto",
+            "width": -2,
+            "height": 48,
+            "videoBitrate": 52_000,
+            "audioBitrate": 16_000,
+        },
+    ]
+    reference = await run_original_provider(
+        "bonds/media-streaming/hls",
+        """
+        const {readFile, unlink} = await import('node:fs/promises');
+        const {createHash} = await import('node:crypto');
+        const {join} = await import('node:path');
+        const hash = bytes => createHash('sha256').update(bytes).digest('hex');
+        const strip = (data, id) => JSON.parse(JSON.stringify(data).replaceAll(id, '<stream>'));
+        const options = {
+          ffmpegPath: data.ffmpeg, outputBasePath: data.base, segmentDuration: 1, hlsVersion: 6,
+        };
+        const subject = provider.createProvider(options);
+        const manifest = await subject.createStream(await readFile(data.source));
+        const segments = await Promise.all(manifest.segments.map(
+          item => subject.getSegment(manifest.id, item.index).then(hash),
+        ));
+        const fallback = hash(await provider.createProvider(options).getSegment(manifest.id, 0));
+        await unlink(join(data.base, manifest.id, 'seg-000.ts'));
+        const cached = hash(await subject.getSegment(manifest.id, 0));
+        const playlist = subject.generateManifest(manifest.segments).replaceAll(manifest.id, '<stream>');
+        const variants = await subject.transcode(data.source, data.profiles);
+        const master = (await readFile(join(data.base, variants.id, 'master.m3u8'), 'utf8'))
+          .replaceAll(variants.id, '<stream>');
+        const video = await Promise.all(data.profiles.map(
+          profile => readFile(join(data.base, variants.id, profile.name, 'seg-000.ts')).then(hash),
+        ));
+        const paths = [
+          provider.assertSafePathComponent('variant_1.0', 'profile name'),
+          provider.assertSegmentIndex(12),
+          provider.resolveWithinBase(data.base, 'variant_1.0'),
+        ];
+        process.stdout.write(JSON.stringify({
+          manifest: strip(manifest, manifest.id), segments, fallback, cached, playlist,
+          variants: strip(variants, variants.id), master, video, paths,
+        }));
+        """,
+        {
+            "ffmpeg": ffmpeg,
+            "source": str(source),
+            "base": str(tmp_path / "original"),
+            "profiles": profiles,
+        },
+    )
+    base = tmp_path / "python"
+    options = HLSConfig(
+        ffmpeg_path=ffmpeg, output_base_path=base, segment_duration=1, hls_version=6
+    )
+    subject = HLSStreaming(options)
+    manifest = await subject.create_stream(source.read_bytes())
+    stream_id = manifest["id"]
+    segments = [
+        sha256(await subject.get_segment(stream_id, item["index"])).hexdigest()
+        for item in manifest["segments"]
+    ]
+    fallback = sha256(await HLSStreaming(options).get_segment(stream_id, 0)).hexdigest()
+    (base / stream_id / "seg-000.ts").unlink()
+    cached = sha256(await subject.get_segment(stream_id, 0)).hexdigest()
+    playlist = subject.generate_manifest(manifest["segments"]).replace(
+        stream_id, "<stream>"
+    )
+    variants = await subject.transcode(source, profiles)
+    transcoded = base / variants["id"]
+    master = (
+        (transcoded / "master.m3u8").read_text().replace(variants["id"], "<stream>")
+    )
+    video = [
+        sha256((transcoded / item["name"] / "seg-000.ts").read_bytes()).hexdigest()
+        for item in profiles
+    ]
+    assert (
+        assert_safe_path_component("variant_1.0", "profile name")
+        == reference["paths"][0]
+    )
+    assert assert_segment_index(12) == reference["paths"][1]
+    assert (
+        resolve_within_base(base, "variant_1.0").relative_to(base).as_posix()
+        == reference["paths"][2].split("/")[-1]
+    )
+    reference.pop("paths")
+    assert reference == {
+        "manifest": {
+            **manifest,
+            "id": "<stream>",
+            "manifestUri": manifest["manifestUri"].replace(stream_id, "<stream>"),
+            "segments": [
+                {**part, "uri": part["uri"].replace(stream_id, "<stream>")}
+                for part in manifest["segments"]
+            ],
+        },
+        "segments": segments,
+        "fallback": fallback,
+        "cached": cached,
+        "playlist": playlist,
+        "variants": {
+            **variants,
+            "id": "<stream>",
+            "masterManifestUri": variants["masterManifestUri"].replace(
+                variants["id"], "<stream>"
+            ),
+            "variants": [
+                {**item, "uri": item["uri"].replace(variants["id"], "<stream>")}
+                for item in variants["variants"]
+            ],
+        },
+        "master": master,
+        "video": video,
+    }
