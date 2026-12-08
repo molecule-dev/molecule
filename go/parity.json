@@ -1770,7 +1770,7 @@
         "@molecule/api-ai",
         "@molecule/api-ai-image-generation"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "contract",
@@ -1781,10 +1781,22 @@
           "mode": "contract",
           "path": "go/ai/imagepipeline/pipeline_test.go",
           "case": "TestImagePipelinePromptEnhancementFallback"
+        },
+        {
+          "mode": "contract",
+          "path": "go/internal/serveronly/guard_test.go",
+          "case": "TestBrowserImportGuard/ai-image-generation-pipeline"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/ai/imagepipeline/pipeline_test.go",
+          "case": "TestOpenAIImagePipelineLive",
+          "receipt": "go/evidence/vendor-live-openai-imagepipeline-b3ce5d9f03.json"
         }
       ],
       "implementation": [
-        "go/ai/imagepipeline/pipeline.go"
+        "go/ai/imagepipeline/pipeline.go",
+        "go/ai/imagepipeline/browser_js.go"
       ]
     },
     "@molecule/api-ai-image-generation-stability": {

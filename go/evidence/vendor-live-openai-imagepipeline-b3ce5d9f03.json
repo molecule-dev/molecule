@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "b3ce5d9f039e30c3bd9029f62715e5086f2ed9ab",
+  "mode": "vendor-live",
+  "recordedAt": "2026-12-08T19:51:59Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/ai/imagepipeline/pipeline_test.go",
+      "case": "TestOpenAIImagePipelineLive",
+      "status": "passed"
+    }
+  ]
+}
