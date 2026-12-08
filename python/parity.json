@@ -8768,7 +8768,7 @@
         "@molecule/api-project-archive",
         "@molecule/api-uploads"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_object_storage_archive.py",
@@ -8778,6 +8778,11 @@
         {
           "path": "python/evidence/local-garage-project-archive-object-storage.json",
           "case": "live verified archive publication, status, restore, and removal on Garage",
+          "mode": "local-live"
+        },
+        {
+          "path": "python/evidence/local-garage-archive-cross-runtime-aa5738be.json",
+          "case": "Original TypeScript and Python publish, validate, restore and remove each other\u2019s format-3 archives on the same live Garage bucket",
           "mode": "local-live"
         }
       ],

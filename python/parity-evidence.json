@@ -143,9 +143,9 @@
     "checks": [{"path": "python/tests/test_archive_motherduck.py", "case": "native DuckDB Parquet export and import using a MotherDuck connection fixture, account-scoped restore routing, required material and token configuration", "mode": "contract"}]
   },
   "@molecule/api-project-archive-object-storage": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["python/src/molecule_api/bonds/object_storage_archive.py", "python/src/molecule_api/bonds/archive_artifact.py"],
-    "checks": [{"path": "python/tests/test_object_storage_archive.py", "case": "two-way interop with published TypeScript format-3 archives, manifest and part digest validation, read-back failure and cleanup, storage limits, and app registry wiring", "mode": "contract"}, {"path": "python/evidence/local-garage-project-archive-object-storage.json", "case": "live verified archive publication, status, restore, and removal on Garage", "mode": "local-live"}]
+    "checks": [{"path": "python/tests/test_object_storage_archive.py", "case": "two-way interop with published TypeScript format-3 archives, manifest and part digest validation, read-back failure and cleanup, storage limits, and app registry wiring", "mode": "contract"}, {"path": "python/evidence/local-garage-project-archive-object-storage.json", "case": "live verified archive publication, status, restore, and removal on Garage", "mode": "local-live"}, {"path": "python/evidence/local-garage-archive-cross-runtime-aa5738be.json", "case": "Original TypeScript and Python publish, validate, restore and remove each other’s format-3 archives on the same live Garage bucket", "mode": "local-live"}]
   },
   "@molecule/api-project-archive": {
     "status": "verified",
