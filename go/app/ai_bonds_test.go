@@ -104,6 +104,9 @@ func TestAppAIProviderBonds(t *testing.T) {
 		t.Fatal("application could not start with its configured AI bonds")
 	}
 	registry := runtime.Registry()
+	if len(runtime.Secrets().Definitions([]string{"LAYA_URL", "LAYA_API_KEY"})) != 2 {
+		t.Fatal("application did not capture its decision provider's configuration declarations")
+	}
 	ctx := t.Context()
 	activeEmbedder, err := embeddings.RequireProvider(registry)
 	if err != nil || activeEmbedder != embedder || !embeddings.HasProvider(registry) {

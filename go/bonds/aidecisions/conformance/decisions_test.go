@@ -20,6 +20,7 @@ import (
 	"github.com/molecule-dev/molecule/go/bonds/aidecisions/laya"
 	"github.com/molecule-dev/molecule/go/bonds/aidecisions/liquidd1"
 	"github.com/molecule-dev/molecule/go/core/aidecisions"
+	"github.com/molecule-dev/molecule/go/core/secrets"
 	"github.com/molecule-dev/molecule/go/infrastructure/bond"
 )
 
@@ -201,6 +202,116 @@ func TestDecisionRetryAndMalformedAnswers(t *testing.T) {
 	defer cancel()
 	if _, err := provider.Decide(ctx, testQuestions(t, false)); !errors.Is(err, context.DeadlineExceeded) || calls.Load() != 3 {
 		t.Fatal("decision request ignored cancellation during Retry-After")
+	}
+}
+
+func TestSystemOneProviderConfigurationAndLimits(t *testing.T) {
+	t.Setenv("TYPESAFE_API_KEY", "")
+	t.Setenv("LIQUID_API_KEY", "")
+	t.Setenv("LIQUID_DECISIONS_URL", "")
+	var requests atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests.Add(1)
+		w.WriteHeader(http.StatusBadRequest)
+	}))
+	t.Cleanup(server.Close)
+	for _, fixture := range protocols() {
+		t.Run(fixture.name, func(t *testing.T) {
+			provider := fixture.new(server.URL)
+			declared, ok := provider.(interface{ SecretDefinitions() []secrets.Definition })
+			if !ok || len(declared.SecretDefinitions()) == 0 {
+				t.Fatal("provider did not expose its source credential declarations")
+			}
+			service := secrets.New(nil)
+			if err := service.Register(declared.SecretDefinitions()...); err != nil || len(service.Definitions(nil)) != len(declared.SecretDefinitions()) {
+				t.Fatal("provider configuration declarations could not be registered")
+			}
+		})
+	}
+	ctx := t.Context()
+	for _, fixture := range []struct {
+		provider aidecisions.Provider
+		help     string
+	}{
+		{jev.New(jev.Config{BaseURL: server.URL}), "https://docs.typesafe.ai/api"},
+		{liquidd1.New(liquidd1.Config{Connection: liquidd1.Connection{BaseURL: server.URL}}), "https://console.liquid.ai"},
+	} {
+		_, err := fixture.provider.Decide(ctx, testQuestions(t, false))
+		var config *secrets.ConfigError
+		if !errors.As(err, &config) || config.StatusCode() != 503 || !strings.Contains(config.Error(), fixture.help) {
+			t.Fatal("hosted provider did not fail early with actionable credential guidance")
+		}
+	}
+	base := aidecisions.TextState("go-synthetic")
+	input := aidecisions.Input{State: base, Questions: map[string]aidecisions.Question{"scale": aidecisions.Score("How urgent?", "one", "two", "three")}}
+	k := kev.New(kev.Config{Connection: kev.Connection{BaseURL: server.URL}, MaxOptions: 2})
+	if _, err := k.Decide(ctx, input); !errors.Is(err, aidecisions.ErrInput) {
+		t.Fatal("Kev accepted more levels than its configured head")
+	}
+	input.Questions["scale"] = aidecisions.Choice("Which option?", aidecisions.Option{Label: "one"}, aidecisions.Option{Label: "two"})
+	j := jeff.New(jeff.Config{Connection: jeff.Connection{BaseURL: server.URL}, MaxOptions: 1})
+	if _, err := j.Decide(ctx, input); !errors.Is(err, aidecisions.ErrInput) {
+		t.Fatal("Jeff accepted more options than its configured head")
+	}
+	for i := range 16 {
+		input.Questions[fmt.Sprintf("go-question-%d", i)] = aidecisions.YesNo("Does this match?", "", "")
+	}
+	intern := interndecision.New(interndecision.Config{BaseURL: server.URL})
+	if _, err := intern.Decide(ctx, input); !errors.Is(err, aidecisions.ErrInput) {
+		t.Fatal("Intern-Decision accepted more than 16 questions")
+	}
+	free := testQuestions(t, true)
+	free.Model = "d1:free"
+	d1 := liquidd1.New(liquidd1.Config{DecisionsURL: server.URL})
+	if _, err := d1.Decide(ctx, free); !errors.Is(err, aidecisions.ErrImages) || requests.Load() != 0 {
+		t.Fatal("the text-only Liquid model accepted images, or invalid input reached a provider")
+	}
+}
+
+func TestSystemOneTypedResponsesAndRetryAfter(t *testing.T) {
+	var calls atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer go-fixture-decision" || r.Header.Get("X-Go-Decision") != "go-per-request" {
+			t.Error("provider settings did not set the expected request headers")
+		}
+		var request struct{ Model string }
+		if json.NewDecoder(r.Body).Decode(&request) != nil || request.Model != "go-overridden-model" {
+			t.Error("a caller's input model did not override the provider default")
+		}
+		switch calls.Add(1) {
+		case 1, 2:
+			w.Header().Set("Retry-After", "0.01")
+			w.WriteHeader(http.StatusTooManyRequests)
+		case 3:
+			fmt.Fprint(w, `{"answers":{"department":{"choice":"technical","probabilities":{"billing":0,"technical":0}},"urgency":{"score":1.25,"probabilities":{"0":0,"1":0,"2":0}},"__proto__":{"noul":0}}}`)
+		default:
+			w.WriteHeader(http.StatusUnauthorized)
+			fmt.Fprint(w, `{"detail":"go-private-upstream-details"}`)
+		}
+	}))
+	t.Cleanup(server.Close)
+	t.Setenv("TYPESAFE_API_KEY", "go-fixture-decision")
+	t.Setenv("TYPESAFE_BASE_URL", server.URL)
+	provider := jev.New(jev.Config{Model: "go-provider-default", Headers: func(context.Context) (http.Header, error) {
+		return http.Header{"X-Go-Decision": {"go-per-request"}}, nil
+	}})
+	input := testQuestions(t, false)
+	input.Model = "go-overridden-model"
+	result, err := provider.Decide(t.Context(), input)
+	if err != nil || calls.Load() != 3 {
+		t.Fatal("temporary upstream refusal did not retry to success")
+	}
+	choice, choiceOK := result.Answers["department"].(aidecisions.ChoiceAnswer)
+	score, scoreOK := result.Answers["urgency"].(aidecisions.ScoreAnswer)
+	yes, yesOK := result.Answers["__proto__"].(aidecisions.YesNoAnswer)
+	if !choiceOK || choice.Choice != "technical" || choice.Confidence != 0 || choice.LowConfidence == nil || !*choice.LowConfidence ||
+		!scoreOK || score.Score != 1.25 || score.Confidence != 0 || !yesOK || yes.Answer || yes.Confidence != 1 {
+		t.Fatal("typed probability, low confidence, or provider score changed during normalization")
+	}
+	_, err = provider.Decide(t.Context(), input)
+	var failure *aidecisions.ProviderError
+	if !errors.As(err, &failure) || failure.StatusCode() != 401 || strings.Contains(failure.Error(), "go-private-upstream-details") || calls.Load() != 4 {
+		t.Fatal("permanent upstream refusal did not preserve its status safely")
 	}
 }
 

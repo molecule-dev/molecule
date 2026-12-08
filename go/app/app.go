@@ -974,6 +974,11 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 		return nil, err
 	}
 	secretSettings := secrets.New(registry)
+	if declared, ok := cfg.Decisions.(interface{ SecretDefinitions() []secrets.Definition }); ok {
+		if err := secretSettings.Register(declared.SecretDefinitions()...); err != nil {
+			return nil, err
+		}
+	}
 	var billingHTTP http.Handler
 	if cfg.BillingTiers != nil {
 		billingHTTP, err = h.newBillingRoutes(cfg, secretSettings)

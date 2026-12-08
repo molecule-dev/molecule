@@ -10,5 +10,5 @@ type Provider = systemone.Provider
 
 func New(config Config) *Provider {
 	return systemone.New(config, systemone.Profile{Name: "laya", BaseURL: DefaultURL, BaseURLEnv: "LAYA_URL",
-		APIKeyEnv: "LAYA_API_KEY", Path: "/v1/systemone"})
+		APIKeyEnv: "LAYA_API_KEY", Path: "/v1/systemone", SecretDefinitions: SecretDefinitions})
 }

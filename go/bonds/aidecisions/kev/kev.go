@@ -25,9 +25,10 @@ type Provider = systemone.Provider
 
 func New(config Config) *Provider {
 	limit := config.MaxOptions
-	if limit <= 0 || limit > DefaultMaxOptions {
+	if limit == 0 {
 		limit = DefaultMaxOptions
 	}
 	return systemone.New(config.Connection, systemone.Profile{Name: "kev", BaseURL: DefaultURL, BaseURLEnv: "KEV_URL",
-		APIKeyEnv: "KEV_API_KEY", Model: DefaultModel, Path: "/v1/systemone", MaxChoices: limit, MaxLevels: limit, Timeout: DefaultTimeout})
+		APIKeyEnv: "KEV_API_KEY", Model: DefaultModel, Path: "/v1/systemone", MaxChoices: limit, MaxLevels: limit,
+		Timeout: DefaultTimeout, SecretDefinitions: SecretDefinitions})
 }

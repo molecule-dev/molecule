@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"math"
 	"slices"
 	"strings"
@@ -21,6 +22,19 @@ var (
 	ErrImages   = errors.New("AI decisions: this provider cannot answer from the supplied images")
 	ErrResponse = errors.New("AI decisions: provider returned an invalid answer")
 )
+
+// ProviderError describes a decision request refused by the upstream service.
+type ProviderError struct {
+	Status int
+	Cause  error
+}
+
+func (e *ProviderError) Error() string {
+	return fmt.Sprintf("AI decisions: upstream request failed (HTTP %d)", e.Status)
+}
+
+func (e *ProviderError) StatusCode() int { return e.Status }
+func (e *ProviderError) Unwrap() error   { return e.Cause }
 
 type Kind string
 

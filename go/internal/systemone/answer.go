@@ -34,9 +34,6 @@ func Normalize(question aidecisions.Question, wire *Distribution, floor *float64
 				top = option.Label
 			}
 		}
-		if probabilities[top] == 0 {
-			return nil, aidecisions.ErrResponse
-		}
 		if _, present := probabilities[wire.Choice]; present && wire.Choice != "" {
 			top = wire.Choice
 		}
@@ -53,11 +50,8 @@ func Normalize(question aidecisions.Question, wire *Distribution, floor *float64
 				level = i
 			}
 		}
-		if probabilities[level] == 0 {
-			return nil, aidecisions.ErrResponse
-		}
-		score := min(expected, float64(len(probabilities)-1))
-		if wire.Score != nil && *wire.Score >= 0 && *wire.Score <= float64(len(probabilities)-1) {
+		score := expected
+		if wire.Score != nil && !math.IsNaN(*wire.Score) && !math.IsInf(*wire.Score, 0) {
 			score = *wire.Score
 		}
 		return aidecisions.ScoreAnswer{Type: aidecisions.KindScore, Score: score, Level: level, Probabilities: probabilities,

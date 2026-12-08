@@ -5,9 +5,12 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
+	"math"
 	"net/http"
 	"os"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -44,6 +47,7 @@ type Profile struct {
 	AllowGIF                                          bool
 	TextModel                                         string
 	MaxRequestBytes                                   int
+	SecretDefinitions                                 func() []secrets.Definition
 }
 
 type Provider struct {
@@ -60,6 +64,13 @@ func New(config Config, profile Profile) *Provider {
 func (p *Provider) Name() string     { return p.profile.Name }
 func (*Provider) String() string     { return "AI decisions HTTP provider" }
 func (p *Provider) GoString() string { return p.String() }
+
+func (p *Provider) SecretDefinitions() []secrets.Definition {
+	if p.profile.SecretDefinitions == nil {
+		return nil
+	}
+	return p.profile.SecretDefinitions()
+}
 
 type wireQuestion struct {
 	Type         string `json:"type"`
@@ -104,6 +115,9 @@ func (p *Provider) Decide(ctx context.Context, input aidecisions.Input) (aidecis
 		return aidecisions.Result{}, err
 	}
 	profile := p.profile
+	if profile.MaxChoices < 0 || profile.MaxLevels < 0 {
+		return aidecisions.Result{}, aidecisions.ErrInput
+	}
 	model := first(input.Model, p.config.Model, profile.Model)
 	request := wireRequest{Model: model, State: input.State, Questions: make(map[string]wireQuestion, len(input.Questions))}
 	if profile.OmitModel {
@@ -154,7 +168,11 @@ func (p *Provider) Decide(ctx context.Context, input aidecisions.Input) (aidecis
 	defer cancel()
 	key := first(p.config.APIKey, os.Getenv(profile.APIKeyEnv))
 	if profile.RequiresKey && strings.TrimSpace(key) == "" {
-		return aidecisions.Result{}, secrets.New(nil).NotConfigured(profile.APIKeyEnv, "AI decisions")
+		secretSettings := secrets.New(nil)
+		if err := secretSettings.Register(p.SecretDefinitions()...); err != nil {
+			return aidecisions.Result{}, err
+		}
+		return aidecisions.Result{}, secretSettings.NotConfigured(profile.APIKeyEnv, "AI decisions")
 	}
 	base := first(p.config.BaseURL, os.Getenv(profile.BaseURLEnv), profile.BaseURL)
 	client := p.config.HTTP
@@ -184,9 +202,18 @@ func (p *Provider) Decide(ctx context.Context, input aidecisions.Input) (aidecis
 			headers[http.CanonicalHeaderKey(name)] = slices.Clone(values)
 		}
 	}
-	response, err := vendorwire.RequestJSON[wireResponse](ctx, transport,
-		httpclient.Request{Method: http.MethodPost, URL: profile.Path, Header: headers, Body: body}, 4, retryable)
+	response, err := vendorwire.RequestJSONWithBackoff[wireResponse](ctx, transport,
+		httpclient.Request{Method: http.MethodPost, URL: profile.Path, Header: headers, Body: body}, 4, retryable, retryDelay)
 	if err != nil {
+		var failure *vendorwire.Failure
+		if errors.As(err, &failure) {
+			if failure.Status >= 200 && failure.Status < 300 {
+				return aidecisions.Result{}, aidecisions.ErrResponse
+			}
+			if failure.Status >= 300 {
+				return aidecisions.Result{}, &aidecisions.ProviderError{Status: failure.Status, Cause: err}
+			}
+		}
 		return aidecisions.Result{}, err
 	}
 	result := aidecisions.Result{Answers: make(map[string]aidecisions.Answer, len(input.Questions)), Model: response.Model}
@@ -269,4 +296,13 @@ func retryable(response httpclient.Response) bool {
 	default:
 		return false
 	}
+}
+
+func retryDelay(attempt int, response httpclient.Response) time.Duration {
+	value := strings.TrimSpace(response.Header.Get("Retry-After"))
+	seconds, err := strconv.ParseFloat(value, 64)
+	if err == nil && seconds > 0 && !math.IsInf(seconds, 0) {
+		return time.Duration(min(seconds, 10) * float64(time.Second))
+	}
+	return 250 * time.Millisecond << attempt
 }

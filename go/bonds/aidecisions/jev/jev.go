@@ -13,5 +13,5 @@ type Provider = systemone.Provider
 
 func New(config Config) *Provider {
 	return systemone.New(config, systemone.Profile{Name: "jev", BaseURL: DefaultURL, BaseURLEnv: "TYPESAFE_BASE_URL",
-		APIKeyEnv: "TYPESAFE_API_KEY", RequiresKey: true, Model: DefaultModel, Path: "/v1/systemone"})
+		APIKeyEnv: "TYPESAFE_API_KEY", RequiresKey: true, Model: DefaultModel, Path: "/v1/systemone", SecretDefinitions: SecretDefinitions})
 }

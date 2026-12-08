@@ -37,7 +37,7 @@ func (p *Provider) Decide(ctx context.Context, input aidecisions.Input) (aidecis
 	config := p.config.Connection
 	profile := systemone.Profile{Name: p.Name(), BaseURL: DefaultURL, BaseURLEnv: "LIQUID_BASE_URL", APIKeyEnv: "LIQUID_API_KEY", RequiresKey: true,
 		Model: DefaultModel, Path: HostedPath, MinLevels: 2, MaxLevels: 10, ImageFormat: systemone.LiquidImage, MaxImages: 8, MaxImageBytes: 4_500_000,
-		MaxTotalImageBytes: 4_500_000, MaxRequestBytes: 4_500_000, AllowGIF: true, TextModel: "d1:free"}
+		MaxTotalImageBytes: 4_500_000, MaxRequestBytes: 4_500_000, AllowGIF: true, TextModel: "d1:free", SecretDefinitions: SecretDefinitions}
 	selfHosted := p.config.DecisionsURL
 	if selfHosted == "" {
 		selfHosted = os.Getenv("LIQUID_DECISIONS_URL")

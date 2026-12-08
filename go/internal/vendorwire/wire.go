@@ -148,9 +148,23 @@ func RetryAfter(raw string, now time.Time) *time.Duration {
 // RequestJSON retries a bounded number of confirmed upstream refusal responses.
 // Transport failures return immediately because the remote operation may have run.
 func RequestJSON[T any](ctx context.Context, transport Transport, request httpclient.Request, attempts int, retry func(httpclient.Response) bool) (T, error) {
+	return RequestJSONWithBackoff[T](ctx, transport, request, attempts, retry, func(attempt int, response httpclient.Response) time.Duration {
+		delay := min(time.Second<<attempt, 30*time.Second)
+		if hint := RetryAfter(response.Header.Get("Retry-After"), time.Now()); hint != nil {
+			delay = min(*hint, time.Minute)
+		}
+		return delay
+	})
+}
+
+// RequestJSONWithBackoff preserves a provider's documented retry timing.
+func RequestJSONWithBackoff[T any](ctx context.Context, transport Transport, request httpclient.Request, attempts int, retry func(httpclient.Response) bool, backoff func(int, httpclient.Response) time.Duration) (T, error) {
 	var zero T
 	if transport.client == nil {
 		return zero, errors.New("provider HTTP: initialize the transport first")
+	}
+	if retry == nil || backoff == nil {
+		return zero, errors.New("provider HTTP: configure retry and backoff handlers")
 	}
 	request.URL = transport.base + request.URL
 	request.Timeout = transport.timeout
@@ -165,11 +179,7 @@ func RequestJSON[T any](ctx context.Context, transport Transport, request httpcl
 		if attempt+1 >= attempts || !retry(response) {
 			return zero, &Failure{Status: response.Status, Cause: errors.New("provider HTTP: upstream request failed")}
 		}
-		delay := min(time.Second<<attempt, 30*time.Second)
-		if hint := RetryAfter(response.Header.Get("Retry-After"), time.Now()); hint != nil {
-			delay = min(*hint, time.Minute)
-		}
-		timer := time.NewTimer(delay)
+		timer := time.NewTimer(backoff(attempt, response))
 		select {
 		case <-timer.C:
 		case <-ctx.Done():
