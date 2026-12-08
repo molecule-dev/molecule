@@ -9724,7 +9724,7 @@
         "@molecule/api-locales-resource-course",
         "@molecule/api-resource"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_course_grades.py",
@@ -9734,6 +9734,11 @@
         {
           "path": "python/tests/test_course_grades.py",
           "case": "tenant filtering, idempotent concurrent enrollments, and active instructor, assistant, and student checks",
+          "mode": "contract"
+        },
+        {
+          "path": "python/tests/test_course_grades.py",
+          "case": "Original TypeScript services on SQLite and PostgreSQL match course and module writes, JSON scalar and aggregate payloads, simultaneous enrollment retries, staff and enrollment gates, and cascading deletion.",
           "mode": "contract"
         }
       ],
@@ -10365,7 +10370,7 @@
         "@molecule/api-resource",
         "@molecule/api-slug"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_property_listing.py",
@@ -10375,6 +10380,11 @@
         {
           "path": "python/tests/test_property_listing.py",
           "case": "ownerless legacy schema migration, concurrent slug allocation, unit totals, and unique amenity codes",
+          "mode": "contract"
+        },
+        {
+          "path": "python/tests/test_property_listing.py",
+          "case": "Twenty-three requests against original Express per database cover drafts, public filters, units, photos, amenities, duplicate codes, and soft deletion.",
           "mode": "contract"
         }
       ],
@@ -10452,7 +10462,7 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_reviews.py",
@@ -10462,6 +10472,11 @@
         {
           "path": "python/tests/test_reviews.py",
           "case": "concurrent review creation and helpful votes maintain author and voter uniqueness and accurate counters",
+          "mode": "contract"
+        },
+        {
+          "path": "python/tests/test_reviews.py",
+          "case": "Twenty-three requests against original Express per database cover validation messages, duplicate creation, polymorphic reads, rating distribution, owner scoping, and idempotent helpful votes.",
           "mode": "contract"
         }
       ],
@@ -11484,6 +11499,11 @@
           "mode": "browser-e2e"
         },
         {
+          "path": "python/evidence/browser-e2e-hosted-19f960f3.json",
+          "case": "Hosted Chromium at backend ca774d38 and mlcl draft head 19f960f3 passed nine browser and CLI checks and six scaffold tests with zero page errors and unexpected API 5xx responses.",
+          "mode": "browser-e2e"
+        },
+        {
           "path": "python/evidence/browser-e2e-hosted-293d4d65.json",
           "case": "Checksum-verified Chromium at backend 5fb030bb and mlcl draft head 293d4d65. Nine journey and CLI checks and six scaffold tests passed across live SQLite and two PostgreSQL service configurations.",
           "mode": "browser-e2e"
@@ -12097,8 +12117,18 @@
           "mode": "local-live"
         },
         {
+          "path": "python/evidence/hosted-docker-compose-ca774d38.json",
+          "case": "Checksum-verified hosted PostgreSQL Compose lifecycle at Molecule draft head ca774d38.",
+          "mode": "local-live"
+        },
+        {
           "path": "python/evidence/hosted-python-deployment-c14535fd.json",
           "case": "Checksum-verified hosted Docker BuildKit image and non-root FastAPI health path at Molecule draft head c14535fd.",
+          "mode": "local-live"
+        },
+        {
+          "path": "python/evidence/hosted-python-deployment-ca774d38.json",
+          "case": "Checksum-verified hosted Docker BuildKit image and non-root FastAPI health path at Molecule draft head ca774d38.",
           "mode": "local-live"
         }
       ],

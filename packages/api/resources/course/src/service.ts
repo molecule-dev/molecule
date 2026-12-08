@@ -224,6 +224,15 @@ export async function listModules(courseId: string): Promise<Module[]> {
 // ---------------------------------------------------------------------------
 
 /**
+ * Encodes JSON scalar payloads before a database driver binds them as SQL values.
+ * @param payload - The module item's JSON payload.
+ * @returns The value to pass to the datastore.
+ */
+function serializeModulePayload(payload: unknown): unknown {
+  return payload !== null && typeof payload === 'object' ? payload : JSON.stringify(payload)
+}
+
+/**
  * Creates a module item.
  *
  * @param input - Required module-item fields.
@@ -233,7 +242,7 @@ export async function createModuleItem(input: CreateModuleItemInput): Promise<Mo
   const result = await dbCreate<ModuleItem>(COURSE_MODULE_ITEMS_TABLE, {
     module_id: input.module_id,
     kind: input.kind,
-    payload: input.payload,
+    payload: serializeModulePayload(input.payload),
     sort_order: input.sort_order,
   })
   return result.data!
@@ -261,7 +270,13 @@ export async function updateModuleItem(
   itemId: string,
   patch: UpdateModuleItemInput,
 ): Promise<ModuleItem | null> {
-  const result = await updateById<ModuleItem>(COURSE_MODULE_ITEMS_TABLE, itemId, patch)
+  const result = await updateById<ModuleItem>(
+    COURSE_MODULE_ITEMS_TABLE,
+    itemId,
+    patch.payload === undefined
+      ? patch
+      : { ...patch, payload: serializeModulePayload(patch.payload) },
+  )
   return result.data ?? null
 }
 
@@ -301,18 +316,25 @@ export async function listModuleItems(moduleId: string): Promise<ModuleItem[]> {
  * @returns The new or existing enrollment.
  */
 export async function createEnrollment(input: CreateEnrollmentInput): Promise<Enrollment> {
-  const existing = await findOne<Enrollment>(COURSE_ENROLLMENTS_TABLE, [
-    { field: 'user_id', operator: '=', value: input.user_id },
-    { field: 'course_id', operator: '=', value: input.course_id },
-  ])
+  const existing = await getEnrollment(input.user_id, input.course_id)
   if (existing) return existing
-  const result = await dbCreate<Enrollment>(COURSE_ENROLLMENTS_TABLE, {
-    user_id: input.user_id,
-    course_id: input.course_id,
-    role: input.role,
-    status: input.status ?? 'active',
-  })
-  return result.data!
+  try {
+    const result = await dbCreate<Enrollment>(COURSE_ENROLLMENTS_TABLE, {
+      user_id: input.user_id,
+      course_id: input.course_id,
+      role: input.role,
+      status: input.status ?? 'active',
+    })
+    return result.data!
+  } catch (error) {
+    const code = (error as { code?: string } | null)?.code
+    if (code !== '23505' && code !== 'SQLITE_CONSTRAINT_UNIQUE' && code !== 'ER_DUP_ENTRY') {
+      throw error
+    }
+    const winningEnrollment = await getEnrollment(input.user_id, input.course_id)
+    if (!winningEnrollment) throw error
+    return winningEnrollment
+  }
 }
 
 /**

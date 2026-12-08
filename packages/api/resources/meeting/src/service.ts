@@ -123,6 +123,11 @@ export async function listActionItems(
   return rows.map(normalizeActionItem)
 }
 
+/**
+ * Serializes a database driver's date-only value as a calendar date.
+ * @param row - The stored action item.
+ * @returns The action item with its date-only field normalized.
+ */
 function normalizeActionItem(row: ActionItemRow): ActionItemRow {
   const dueDate: unknown = row.due_date
   if (!(dueDate instanceof Date)) return row

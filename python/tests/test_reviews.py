@@ -5,7 +5,6 @@ import secrets
 from uuid import uuid4
 
 from fastapi.testclient import TestClient
-
 from molecule_api.bond import BondRegistry
 from molecule_api.bonds.credentials import BcryptPassword, JwtSessionTokens
 from molecule_api.http import ApiError
@@ -112,3 +111,43 @@ def test_review_routes_polymorphic_public_reads_stats_and_author_only_mutations(
         assert client.get(root + "/rating").json()["average"] == 2.5
         assert client.delete(item, headers=author).status_code == 204
         assert client.get(item).status_code == 404
+
+
+async def test_review_routes_match_original_express(compare_mounted_resource):
+    root = "/product/fixture-sku/reviews"
+    alternate = "/course/fixture-sku/reviews"
+    detail = "/reviews/:id"
+    body = {"rating": 5, "title": "Good", "body": "Fixture"}
+    await compare_mounted_resource(
+        "review",
+        None,
+        "reviews.sql",
+        REVIEW,
+        [
+            ["GET", root + "/rating", "none", None],
+            ["POST", root, "none", body],
+            ["POST", root, "owner", {**body, "rating": 0}],
+            ["POST", root, "owner", {**body, "rating": 1.2, "title": ""}],
+            ["POST", root, "owner", {**body, "rating": 1e17, "body": None}],
+            ["POST", root, "owner", body, "id"],
+            ["POST", root, "owner", body, "duplicate"],
+            ["POST", root, "observer", {**body, "rating": 2}, "second"],
+            ["POST", alternate, "owner", body, "course"],
+            ["GET", root + "?sortBy=rating&sortDirection=asc&limit=1", "none", None],
+            ["GET", root + "/rating", "none", None],
+            ["GET", detail, "none", None],
+            ["PUT", detail, "observer", {"rating": 1}],
+            ["PUT", detail, "owner", {"title": "🙂" * 101, "rating": None}],
+            ["PUT", detail, "owner", {"title": "🙂" * 101}],
+            ["DELETE", detail, "observer", None],
+            ["POST", detail + "/helpful", "observer", None],
+            ["POST", detail + "/helpful", "observer", None],
+            ["GET", detail, "none", None],
+            ["PUT", detail, "owner", {"rating": 3}],
+            ["GET", root + "/rating", "none", None],
+            ["DELETE", detail, "owner", None],
+            ["GET", detail, "none", None],
+        ],
+        same_database_engine=True,
+        path_prefix="",
+    )

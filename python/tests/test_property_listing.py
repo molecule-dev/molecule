@@ -24,6 +24,64 @@ from molecule_api.resources.room_types import RoomTypes
 from molecule_api.server import PROPERTY, ROOM_TYPE, USER, create_app
 
 
+async def test_property_routes_match_original_express(compare_mounted_resource):
+    body = {
+        "name": "Harbor View",
+        "addressLine1": "1 Test",
+        "city": "Tallinn",
+        "countryCode": "ee",
+        "type": "hotel",
+        "latitude": 59.437,
+    }
+    room = {"name": "Deck Room", "floor": 0, "isAvailable": False}
+    amenity = {"code": "Pool", "label": "Outdoor pool"}
+    await compare_mounted_resource(
+        "property",
+        None,
+        "properties.sql",
+        PROPERTY,
+        [
+            ["POST", "", "none", body],
+            ["POST", "", "owner", body],
+            ["GET", "/:id", "none", None],
+            ["GET", "/:id", "observer", None],
+            ["GET", "?status=draft", "observer", None],
+            ["GET", "?status=draft", "owner", None],
+            ["PATCH", "/:id", "observer", {"status": "active"}],
+            ["GET", "/:id/units", "none", None],
+            ["POST", "/:id/units", "observer", room],
+            ["POST", "/:id/units", "owner", room, "unit"],
+            [
+                "POST",
+                "/:id/photos",
+                "owner",
+                {"url": "https://example.org/two", "position": 2},
+                "photo",
+            ],
+            [
+                "POST",
+                "/:id/photos",
+                "owner",
+                {"url": "https://example.org/one", "position": 1},
+                "otherPhoto",
+            ],
+            ["POST", "/:id/amenities", "owner", amenity, "amenity"],
+            ["POST", "/:id/amenities", "owner", amenity, "duplicate"],
+            ["PATCH", "/:id", "owner", {"status": "active"}],
+            ["GET", "?type=hotel&city=Tallinn&perPage=1", "none", None],
+            ["GET", "/:id", "none", None],
+            ["GET", "/:id/units", "none", None],
+            ["GET", "/:id/photos", "none", None],
+            ["GET", "/:id/amenities", "none", None],
+            ["DELETE", "/:id", "observer", None],
+            ["DELETE", "/:id", "owner", None],
+            ["GET", "/:id", "none", None],
+        ],
+        same_database_engine=True,
+        path_prefix="/properties",
+    )
+
+
 def _bonds(database):
     key = secrets.token_hex(32)
     bonds = BondRegistry()

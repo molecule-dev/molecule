@@ -2,6 +2,7 @@
 
 import json
 from datetime import UTC, datetime
+from math import isfinite
 from typing import Annotated, Literal, TypedDict, cast
 
 from fastapi import APIRouter, Request, Response
@@ -19,7 +20,9 @@ from molecule_api.http import (
     json_response,
     parse_resource_input,
     resource_pagination,
+    validation_input_type,
 )
+from molecule_api.js_values import js_string
 from molecule_api.session import Sessions, resource_id
 
 _REVIEWS = "reviews"
@@ -39,18 +42,59 @@ def _rating(value: object) -> int:
 Rating = Annotated[int, BeforeValidator(_rating), Field(ge=1, le=5)]
 
 
+def _review_validation_errors(payload: object, *, partial: bool = False) -> list[str]:
+    if not isinstance(payload, dict):
+        return [
+            f": Invalid input: expected object, received {validation_input_type(payload)}"
+        ]
+    errors = []
+    if not partial or "rating" in payload:
+        value = payload.get("rating")
+        if type(value) not in (int, float):
+            received = (
+                validation_input_type(value) if "rating" in payload else "undefined"
+            )
+            errors.append(
+                f"rating: Invalid input: expected number, received {received}"
+            )
+        elif type(value) is float and not isfinite(value):
+            errors.append(
+                f"rating: Invalid input: expected number, received {js_string(value)}"
+            )
+        elif type(value) is float and not value.is_integer():
+            errors.append("rating: Invalid input: expected int, received number")
+        elif value < 1:
+            if value < -(2**53 - 1):
+                errors.append(
+                    "rating: Too small: expected int to be >=-9007199254740991"
+                )
+            errors.append("rating: Too small: expected number to be >=1")
+        elif value > 5:
+            if value > 2**53 - 1:
+                errors.append("rating: Too big: expected int to be <=9007199254740991")
+            errors.append("rating: Too big: expected number to be <=5")
+    for name, limit in (("title", 200), ("body", 10_000)):
+        if partial and name not in payload:
+            continue
+        value = payload.get(name)
+        if not isinstance(value, str):
+            received = validation_input_type(value) if name in payload else "undefined"
+            errors.append(
+                f"{name}: Invalid input: expected string, received {received}"
+            )
+        elif not value:
+            errors.append(f"{name}: Too small: expected string to have >=1 characters")
+        elif len(value) > limit:
+            errors.append(
+                f"{name}: Too big: expected string to have <={limit} characters"
+            )
+    return errors
+
+
 class CreateReviewInput(BaseModel):
     rating: Rating
     title: Title
     body: Body
-
-    @field_validator("title", "body")
-    @classmethod
-    def validate_text_length(cls, value: str, info) -> str:
-        limit = 200 if info.field_name == "title" else 10_000
-        if len(value.encode("utf-16-le", "surrogatepass")) // 2 > limit:
-            raise ValueError(f"Review text exceeds {limit} characters")
-        return value
 
 
 class UpdateReviewInput(BaseModel):
@@ -64,11 +108,6 @@ class UpdateReviewInput(BaseModel):
         if value is None:
             raise ValueError("An explicitly supplied review field must contain a value")
         return value
-
-    @field_validator("title", "body")
-    @classmethod
-    def validate_text_length(cls, value: str, info) -> str:
-        return CreateReviewInput.validate_text_length(value, info)
 
 
 class ReviewQuery(TypedDict, total=False):
@@ -239,6 +278,7 @@ class ReviewRoutes:
             CreateReviewInput,
             validation_key="review.error.validationFailed",
             message="Invalid review data",
+            report_fields=_review_validation_errors,
         )
         return json_response(
             await self.reviews.create_review(
@@ -282,6 +322,9 @@ class ReviewRoutes:
             UpdateReviewInput,
             validation_key="review.error.validationFailed",
             message="Invalid review data",
+            report_fields=lambda payload: _review_validation_errors(
+                payload, partial=True
+            ),
         )
         row = await self.reviews.update_review(reviewId, session.user_id, body)
         if row is None:

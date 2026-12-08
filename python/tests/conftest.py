@@ -163,8 +163,59 @@ def run_original_database(run_original_provider):
     return run
 
 
+_ORIGINAL_RESOURCE_DATABASE = r"""
+            const backend = data.postgresUrl
+              ? await import('@molecule/api-database-postgresql')
+              : await import('@molecule/api-database-sqlite');
+            const database = await import('@molecule/api-database');
+            const pool = backend.createPool(data.postgresUrl
+              ? {connectionString:data.postgresUrl} : {path:':memory:'});
+            database.setPool(pool);
+            database.setStore(backend.createStore(pool));
+            const schema = data.schema.replace(/^\s*--.*$/gm, '');
+            for (const original of schema.split(';')) {
+              if (!original.trim()) continue;
+              const command = data.postgresUrl ? original : backend.translateDdlToSqlite(original);
+              try { await pool.query(command); }
+              catch (error) {
+                if (data.postgresUrl || !/ADD COLUMN IF NOT EXISTS\b/i.test(original) ||
+                    !String(error.message).includes('duplicate column name:')) throw error;
+              }
+            }
+            """
+
+
 @pytest.fixture
-def compare_mounted_resource(resource_database, run_original_provider):
+def run_original_resource_database(resource_database, run_original_provider):
+    async def run(resource, program, schema, payload, *, same_database_engine=True):
+        fixtures = os.getenv("MOLECULE_TEST_RESOURCE_JS_DIR")
+        if not fixtures:
+            pytest.skip("The original Molecule resource fixtures are required")
+        schema_file = (
+            Path(__file__).resolve().parents[1] / "src/molecule_api/schemas" / schema
+        )
+        async with AsyncExitStack() as scopes:
+            postgres_url = None
+            if same_database_engine and resource_database.provider == "postgresql":
+                postgres_url = await scopes.enter_async_context(
+                    isolated_resource_postgres(node=True)
+                )
+            return await run_original_provider(
+                f"resources/{resource}",
+                _ORIGINAL_RESOURCE_DATABASE + program,
+                {
+                    **payload,
+                    "schema": schema_file.read_text(),
+                    "postgresUrl": postgres_url,
+                },
+                fixtures=(fixtures,),
+            )
+
+    return run
+
+
+@pytest.fixture
+def compare_mounted_resource(resource_database, run_original_resource_database):
     async def compare(
         resource,
         router,
@@ -174,35 +225,16 @@ def compare_mounted_resource(resource_database, run_original_provider):
         *,
         moderation_bond=None,
         same_database_engine=False,
+        path_prefix=None,
     ):
-        fixtures = os.getenv("MOLECULE_TEST_RESOURCE_JS_DIR")
-        if not fixtures:
-            pytest.skip(
-                "The original Express and SQLite resource fixtures are required"
-            )
         from httpx import ASGITransport, AsyncClient
         from molecule_api.bond import BondRegistry
         from molecule_api.bonds.credentials import BcryptPassword, JwtSessionTokens
         from molecule_api.server import USER, create_app
 
-        prefix = f"/api/{resource}s"
-        schema_file = (
-            Path(__file__).resolve().parents[1] / "src/molecule_api/schemas" / schema
-        )
+        prefix = f"/api/{resource}s" if path_prefix is None else "/api" + path_prefix
         reference_script = r"""
-            const backend = data.postgresUrl
-              ? await import('@molecule/api-database-postgresql')
-              : await import('@molecule/api-database-sqlite');
-            const database = await import('@molecule/api-database');
             const {default: express} = await import('express');
-            const pool = backend.createPool(data.postgresUrl
-              ? {connectionString:data.postgresUrl} : {path:':memory:'});
-            database.setPool(pool);
-            database.setStore(backend.createStore(pool));
-            const schema = data.postgresUrl ? data.schema : backend.translateDdlToSqlite(data.schema);
-            for (const command of schema.split(';')) {
-              if (command.trim()) await pool.query(command);
-            }
             const personas = {
               owner: '11111111-2222-4555-8222-111111111111',
               observer: '22222222-3333-4555-8222-222222222222',
@@ -263,25 +295,18 @@ def compare_mounted_resource(resource_database, run_original_provider):
             }
             process.stdout.write(JSON.stringify({result, ids}));
             """
-        async with AsyncExitStack() as scopes:
-            postgres_url = None
-            if same_database_engine and resource_database.provider == "postgresql":
-                postgres_url = await scopes.enter_async_context(
-                    isolated_resource_postgres(node=True)
-                )
-            reference = await run_original_provider(
-                f"resources/{resource}",
-                reference_script,
-                {
-                    "schema": schema_file.read_text(),
-                    "cases": cases,
-                    "prefix": prefix,
-                    "router": router,
-                    "moderation": moderation_bond is not None,
-                    "postgresUrl": postgres_url,
-                },
-                fixtures=(fixtures,),
-            )
+        reference = await run_original_resource_database(
+            resource,
+            reference_script,
+            schema,
+            {
+                "cases": cases,
+                "prefix": prefix,
+                "router": router,
+                "moderation": moderation_bond is not None,
+            },
+            same_database_engine=same_database_engine,
+        )
 
         key = secrets.token_hex(32)
         bonds = BondRegistry()

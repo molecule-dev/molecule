@@ -24,6 +24,12 @@ import {
 
 const resourceId = z.guid()
 
+/**
+ * Reads a UUID route parameter before sending it to a database.
+ * @param req - The incoming request.
+ * @param name - Optional parameter name.
+ * @returns The UUID if the parameter is valid.
+ */
 function validParamId(req: MoleculeRequest, name?: string): string | undefined {
   const id = resourceId.safeParse(getParamId(req, name))
   return id.success ? id.data : undefined
